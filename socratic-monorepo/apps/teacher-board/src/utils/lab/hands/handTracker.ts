@@ -256,12 +256,17 @@ const ours = (e: unknown, ...names: string[]) => e instanceof DOMException && na
  * Mở camera, chịu được các lỗi hay gặp: mã camera đã lưu không còn (đổi trình duyệt, rút camera) → thử lại bằng camera mặc định;
  * camera không đáp ứng độ phân giải xin → thử lại không ràng buộc.
  */
-async function openCamera(deviceId?: string): Promise<MediaStream> {
+async function openCamera(deviceId?: string, busyTries = 6): Promise<MediaStream> {
   const want = {width: {ideal: 640}, height: {ideal: 360}, frameRate: {ideal: 30}};
   const get = (video: MediaTrackConstraints | true) => navigator.mediaDevices.getUserMedia({video});
   try {
     return await get({...want, deviceId: deviceId ? {exact: deviceId} : undefined});
   } catch (e) {
+    // vừa tải lại trang: trang cũ có thể chưa nhả camera USB (Windows chỉ cho một nơi giữ) → chờ một lúc rồi thử lại
+    if (busyTries > 0 && ours(e, 'NotReadableError', 'AbortError')) {
+      await new Promise((r) => setTimeout(r, 500));
+      return openCamera(deviceId, busyTries - 1);
+    }
     if (deviceId && ours(e, 'OverconstrainedError', 'NotFoundError')) return openCamera();
     if (ours(e, 'OverconstrainedError')) return get(true);
     throw new HandsError('camera', e);

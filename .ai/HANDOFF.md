@@ -2668,3 +2668,6 @@ Chạy backend + Teacher Board + Student App, giáo viên gõ `y = x^2 - 3` lên
 ## Bỏ nút cam "(lần N)": thao tác làm thí nghiệm bằng khóa / cần gạt / kéo vật
 - `HandsBench3D.tsx`: xoá hẳn nút tròn cam ở góc phải. Bài có `BENCH_PULL` → kéo–thả vật. Bài còn lại có bảng số liệu → KHÓA DAO (bài điện: OHM_LAW, EMF_INTERNAL_R, CAPACITOR_RC, TRANSFORMER, SPECIFIC_HEAT, WAVE_INTERFERENCE, STANDING_WAVE, SOUND_FREQUENCY; lưỡi đồng quay mở→đóng) hoặc CẦN TRƯỢT trên ray (bài khác), đặt ở mép trước bộ dụng cụ; nắm tay cầm, gạt hết hành trình thì chạy + ghi số đo, thả ra tự bật về. Bài không có bảng số liệu giữ "giữ chụm". Đã thử OHM_LAW bằng chuột: đóng khóa → "U = 5 V · I = 0,107 A · U/I = 46,7 Ω".
 - Hạn chế trung thực: cần trượt là cử chỉ CHUNG cho ~35 bài (nhãn đổi theo hành động của bài), chưa phải thao tác riêng của từng bài (rót, khuấy, bóp, đặt lam kính…); đợt sau thay dần bằng `BENCH_PULL` + phần động Blender riêng. Chưa thử cần trượt trên từng bài, chưa thử tay thật.
+
+## Lab: tải lại trang không còn rơi về camera của máy
+- `HandsLab.tsx`: camera đã chọn luôn được khôi phục (cả khi lúc tải lại camera đang tắt — trước đây nút "Bật camera tay" dùng camera mặc định). Lưu thêm `hands-lab-camLabel`; mã cũ không còn thì tìm lại camera theo tên. Lần mở phải rơi về camera mặc định (USB chưa sẵn) KHÔNG ghi đè lựa chọn, lần sau vẫn thử USB. Chưa thử với cam USB thật.

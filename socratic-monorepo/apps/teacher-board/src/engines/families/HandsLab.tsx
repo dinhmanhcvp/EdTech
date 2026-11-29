@@ -348,17 +348,16 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     setFlipX(stored('flipX'));
     setFlipY(stored('flipY'));
     setSizeState(storedNum('size', 0.6));
-    // đổi bài (kể cả đổi bằng tay) dựng lại khung này: camera đang bật thì tự bật lại, không bắt người dùng với tới chuột
-    if (stored('cam')) {
-      let id = '';
-      try {
-        id = localStorage.getItem('hands-lab-camId') ?? '';
-      } catch {
-        /* dùng camera mặc định */
-      }
-      setCamId(id);
-      void startCam(id);
+    // camera đã chọn luôn được khôi phục (cả khi lúc tải lại camera đang tắt), để nút "Bật camera tay" không rơi về camera của máy
+    let id = '';
+    try {
+      id = localStorage.getItem('hands-lab-camId') ?? '';
+    } catch {
+      /* dùng camera mặc định */
     }
+    setCamId(id);
+    // đổi bài (kể cả đổi bằng tay) dựng lại khung này: camera đang bật thì tự bật lại, không bắt người dùng với tới chuột
+    if (stored('cam')) void startCam(id);
     return () => {
       runId.current++;
       stop.current?.();
@@ -384,6 +383,17 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     const hovered: (HTMLElement | null)[] = [null, null];
     const run = ++runId.current;
     try {
+      // mã camera USB có thể đổi (cắm cổng khác, trình duyệt cấp mã mới): tìm lại theo tên đã lưu trước khi rơi về camera của máy
+      if (deviceId) {
+        const list = await listCameras().catch(() => [] as MediaDeviceInfo[]);
+        let label = '';
+        try {
+          label = localStorage.getItem('hands-lab-camLabel') ?? '';
+        } catch {
+          /* không có tên đã lưu */
+        }
+        if (!list.some((c) => c.deviceId === deviceId)) deviceId = list.find((c) => label && c.label === label)?.deviceId || deviceId;
+      }
       const halt = await startHands(video.current, deviceId || undefined, (hands) => {
         const t = performance.now() / 1000;
         const {flipX: fx, flipY: fy} = flips.current;
@@ -436,10 +446,14 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
       stop.current = halt;
       setCam('on');
       remember('cam', '1');
-      // lưu mã camera THẬT đang dùng (không phải mã cũ đã hỏng, nếu đã phải rơi về camera mặc định)
-      const realId = (video.current?.srcObject as MediaStream | null)?.getVideoTracks()[0]?.getSettings().deviceId ?? '';
-      remember('camId', realId);
-      setCamId(realId);
+      const track = (video.current?.srcObject as MediaStream | null)?.getVideoTracks()[0];
+      const realId = track?.getSettings().deviceId ?? '';
+      // chỉ ghi nhớ khi mở đúng camera đã xin (hoặc không xin camera nào): camera USB chưa sẵn lúc tải trang thì lần sau vẫn thử lại nó, không bị camera của máy ghi đè
+      if (!deviceId || realId === deviceId) {
+        remember('camId', deviceId ? realId : '');
+        remember('camLabel', deviceId ? track?.label ?? '' : '');
+      }
+      setCamId(deviceId ? realId : '');
       setCams(await listCameras());
     } catch (e) {
       setCam('off');

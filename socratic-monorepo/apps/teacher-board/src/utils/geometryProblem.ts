@@ -2870,6 +2870,28 @@ export function buildScene(raw0: string): SceneBuild {
     addExtras(m!, normalizeProblem(pt.text));
     drawNamedSegments(m!, pt.text);
   });
+  // điểm có tên trong PHẦN ĐỀ (giả thiết) mà không dựng được: nói rõ tên điểm và mệnh đề chứa nó, để giáo viên sửa câu chữ (hình vẫn vẽ phần đã hiểu)
+  if (m.dim === 2 || m.faces.length > 0) {
+    const have = new Set([...m.order, ...[...m.merged.values()].flat()]);
+    const lost = new Map<string, string>();
+    for (const cl of figText.split(/[;\n]|\.(?![A-Z]|\d)/)) {
+      if (/chứng minh|cm rằng|c\/m|tính|tìm|so sánh|xác định/i.test(cl)) continue;
+      // chỉ xét tên đứng ở chỗ ĐỊNH NGHĨA một điểm: "N là…", "N thuộc…", "… = N", "… tại N", "điểm N"
+      for (const k of cl.matchAll(/(?<![\p{L}A-Z'])([A-Z]'?)\s*(?:là|thuộc)(?![\p{L}])|(?:=|tại|ở|điểm)\s*([A-Z]'?)(?![\p{L}A-Z'(])/gu)) {
+        const n = k[1] ?? k[2];
+        if (!have.has(n) && !lost.has(n) && !/^[RSV]$/.test(n)) lost.set(n, cl.trim());
+      }
+    }
+    if (lost.size > 0 && !m.ignored.some((x) => /^Chưa/.test(x))) {
+      const byClause = new Map<string, string[]>();
+      for (const [n, cl] of lost) byClause.set(cl, [...(byClause.get(cl) ?? []), n]);
+      for (const [cl, ns] of byClause) m.ignored.push(`Chưa dựng được điểm ${ns.join(', ')}: "${cl.slice(0, 60)}"`);
+    } else if (lost.size > 0) {
+      const named = m.ignored.join(' ');
+      const rest = [...lost.keys()].filter((n) => !new RegExp(`(?<![\\p{L}'])${n}(?![\\p{L}'])`, 'u').test(named));
+      if (rest.length) m.ignored.push(`Chưa dựng được điểm ${rest.join(', ')}`);
+    }
+  }
   m.ignored = [...new Set(m.ignored)];
   m.notes = [...new Set(m.notes)];
   return {scene: toScene(m, parts.length ? parts : [{label: 'Đề', text: raw}]), notes: m.notes, ignored: m.ignored};

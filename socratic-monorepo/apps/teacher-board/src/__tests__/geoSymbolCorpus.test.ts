@@ -592,6 +592,8 @@ describe('không hiểu một mệnh đề: vẫn vẽ phần hiểu được v�
     ['(O; R), M ngoài (O), tt MA, MB. P là điểm Miquel của tứ giác', 'OMAB', 'P'],
     ['ΔABC, M: tđ BC, N ∈ (d): d là đường thẳng Euler', 'ABCM', 'N'],
     ['hbh ABCD, AC ∩ BD = O, T: tâm vị tự ngoài của hai đường tròn', 'ABCDO', 'T'],
+    ['ΔABC, AH ⊥ BC, đường thẳng Simson của M cắt AC tại T', 'ABCH', 'T'],
+    ['ΔABC, M: tđ BC, đường đối trung qua A ∩ BC = L', 'ABCM', 'L'],
   ])('%s', (t, have, lost) => {
     const s = draw(t)!;
     expect(s, 'vẫn có hình').toBeTruthy();

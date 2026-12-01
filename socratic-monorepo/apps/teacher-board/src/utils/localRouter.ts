@@ -15,7 +15,10 @@ import {matchPhysKeywords} from './physicsModels';
 import {matchAdvancedKeywords, ADVANCED_TEMPLATES} from './advancedStemModels';
 import {parseBoxplot, parseVariationTable} from './mathModels';
 import {matchLegacyTemplate} from './legacyTemplates';
-import {matchPreset} from './presets';
+import {matchPreset, makePresetBlueprint, PRESETS} from './presets';
+import {matchFormula} from './formulaRouter';
+import {LEGACY_BLUEPRINTS} from './legacyBlueprints';
+import {makeOpticsBlueprint} from './legacyTemplates';
 
 /** Tách "y = x^2 - 3; y = A sin x + B" thành từng phương trình. */
 export function splitEquations(text: string): string[] {
@@ -161,8 +164,24 @@ export function makePlaneGeometryBlueprint(shape: SketchPlaneShape): SimulationB
 // ------------------------------------------------------------------ mô hình STEM từ cú pháp giáo viên viết
 const stemBase = {parameters: [] as SimulationBlueprint['parameters'], ocrAlternatives: [] as string[]};
 
+/** Công thức SGK viết trên bảng (h = ½gt², F = ma, i = λD/a…) → mô phỏng của đúng bài đó; xem `formulaRouter.ts`. */
+export function matchFormulaBlueprint(text: string): SimulationBlueprint | null {
+  const hit = matchFormula(text);
+  if (!hit) return null;
+  if (hit.via) return matchStemModelCore(hit.via);
+  const id = hit.templateId;
+  if (Object.prototype.hasOwnProperty.call(PRESETS, id)) return makePresetBlueprint(id);
+  if (id === 'PHYS_OPTICS_LENS') return makeOpticsBlueprint();
+  const legacy = (LEGACY_BLUEPRINTS as Record<string, ((raw: string) => SimulationBlueprint) | undefined>)[id];
+  return legacy ? legacy(hit.formula) : null;
+}
+
 /** Lai Menđen, cân bằng Hardy–Weinberg, quy hoạch tuyến tính, dãy số quy nạp (mạng nhện). Trả null nếu không chắc. */
 export function matchStemModel(text: string): SimulationBlueprint | null {
+  return matchFormulaBlueprint(text) ?? matchStemModelCore(text);
+}
+
+function matchStemModelCore(text: string): SimulationBlueprint | null {
   const raw = text || '';
   const advanced = matchAdvancedKeywords(raw);
   if (advanced) {

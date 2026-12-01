@@ -49,8 +49,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     engine: 'PHYSICS',
     title: 'Chuyển động thẳng: đồ thị độ dịch chuyển–thời gian và vận tốc–thời gian',
     question: 'Trước khi chạy: em đoán đồ thị độ dịch chuyển–thời gian của chuyển động biến đổi đều có dạng gì? Sau khi chạy: ghi vận tốc tức thời em đọc được ở hai thời điểm và độ dốc tương ứng trên đồ thị. Bạn em nói "vận tốc âm nghĩa là vật chậm dần" — trường hợp nào của em bác bỏ?',
-    keywords: /do thi do dich chuyen|do thi van toc (?:thoi gian|theo thoi gian)|chuyen dong thang (?:deu|bien doi deu)|roi tu do|ong newton|do dich chuyen va quang duong|gia toc roi tu do/,
-    examples: ['đồ thị độ dịch chuyển thời gian', 'chuyển động thẳng biến đổi đều', 'rơi tự do', 'ống Newton'],
+    keywords: /do thi do dich chuyen|do thi van toc (?:thoi gian|theo thoi gian)|chuyen dong thang (?:deu|bien doi deu|nhanh dan deu|cham dan deu)|do dich chuyen va quang duong|chuyen dong (?:nhanh|cham) dan deu/,
+    examples: ['đồ thị độ dịch chuyển thời gian', 'chuyển động thẳng biến đổi đều', 'chuyển động thẳng đều', 'chuyển động nhanh dần đều'],
     data: {
       viewBox: [560, 340],
       choices: [{key: 'm', label: 'Chuyển động', value: 'accel', options: [['uniform', 'Thẳng đều'], ['accel', 'Biến đổi đều'], ['fall', 'Rơi tự do']]}],

@@ -825,6 +825,45 @@ def _has(text: str, words: List[str]) -> bool:
     return False
 
 
+def _formula_skeleton(text: str) -> str:
+    """Bộ khung công thức (bản rút gọn của `formulaSkeleton` ở teacher-board/src/utils/formulaRouter.ts):
+    `h = \\frac{1}{2}gt^{2}`, `h=1/2.gt^2`, `h = ½·g·t²` đều thành `h=1/2gt^2`."""
+    s = (text or "").strip().lower()
+    s = s.replace("½", "1/2").replace("²", "^2")
+    for _ in range(4):
+        n = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"(\1)/(\2)", s)
+        if n == s:
+            break
+        s = n
+    s = re.sub(r"\\sqrt", "sqrt", s).replace("√", "sqrt")
+    s = re.sub(r"\\cdot|\\times|[×·⋅*]", "*", s)
+    s = re.sub(r"(\d),(\d)", r"\1.\2", s)
+    s = re.sub(r"\.(?!\d)|(?<!\d)\.", "*", s)
+    s = re.sub(r"\\(?:left|right)", "", s)
+    s = re.sub(r"\^\{\s*(-?\w+)\s*\}", r"^\1", s)
+    s = re.sub(r"[\s*_{}()|$]", "", s)
+    return s.rstrip(".,;")
+
+
+_HALF_GT2 = r"(?:(?:1/2|0\.5)gt\^?2|gt\^?2/2)"
+_HALF_AT2 = r"(?:(?:1/2|0\.5)at\^?2|at\^?2/2)"
+_FREE_FALL_RE = re.compile(rf"^(?:[hsdy]={_HALF_GT2}|v=gt|v=sqrt2g[hs]|v\^2=2g[hs]|t=sqrt2[hs]/g|g=2[hs]/t\^2)$")
+_KINEMATICS_RE = re.compile(rf"^(?:[sdx]=(?:x0\+)?v0?t(?:[+-]{_HALF_AT2})?|[sd]={_HALF_AT2}|v=v0[+-]at|v\^2-v0\^2=2a[sd]|a=(?:δ|\\delta|∆|Δ)v/(?:δ|\\delta|∆|Δ)t|v=[sd]/t)$")
+
+
+def _kinematics_formula_template(hint: str) -> Optional[str]:
+    """Công thức rơi tự do / chuyển động thẳng viết trần (không kèm chữ) → đúng mô phỏng; None nếu không phải."""
+    if _has(hint, ["rơi tự do", "roi tu do", "ống newton", "ong newton"]) and "PHYS_FREE_FALL" in OFFLINE_TEMPLATE_REGISTRY:
+        return "PHYS_FREE_FALL"
+    for part in re.split(r"[;\n]|,\s+", hint):
+        k = _formula_skeleton(part)
+        if _FREE_FALL_RE.match(k) and "PHYS_FREE_FALL" in OFFLINE_TEMPLATE_REGISTRY:
+            return "PHYS_FREE_FALL"
+        if _KINEMATICS_RE.match(k) and "PHYS_KINEMATICS_1D" in OFFLINE_TEMPLATE_REGISTRY:
+            return "PHYS_KINEMATICS_1D"
+    return None
+
+
 def intelligent_fallback_matcher(
     image_bytes: Optional[bytes] = None,
     raw_strokes_json: Optional[str] = None,
@@ -836,7 +875,11 @@ def intelligent_fallback_matcher(
     # 1. Direct Keyword / Preset matching on hint
     matched_template = None
     if hint:
-        if _has(hint, ["dna", "adn", "double helix", "helicase", "chạc sao chép", "xoắn kép"]):
+        formula_template = _kinematics_formula_template(hint)
+        if formula_template:
+            # công thức rơi tự do / chuyển động thẳng: không để mẩu "v0" kéo sang ném xiên, không rơi về đồ thị hàm số
+            matched_template = formula_template
+        elif _has(hint, ["dna", "adn", "double helix", "helicase", "chạc sao chép", "xoắn kép"]):
             matched_template = "BIO_DNA_HELIX"
         elif _has(hint, ["giao thoa", "ripple", "bể sóng", "sóng nước", "hai nguồn", "d_2 - d_1", "d2 - d1", "d2-d1", "lambda", "\\lambda", "k\\lambda", "2a\\cos"]):
             matched_template = "PHYS_RIPPLE_TANK"

@@ -28,7 +28,8 @@ export function canonicalFormula(raw: string): string {
   // mũ một ký hiệu: ^{2} → ^2, ^{-1} → ^-1 chỉ khi không phải biểu thức dài
   s = s.replace(/\^\{\s*(-?[A-Za-z0-9]+)\s*\}/g, '^$1');
   // chỉ số hóa học sau ký hiệu nguyên tố/ngoặc: O_{2} → O2, Fe_{2} → Fe2, (NO_3)_2 → (NO3)2
-  s = s.replace(/([A-Z][a-z]?|\))_\{?(\d+)\}?/g, '$1$2');
+  // ngoặc đóng chỉ bỏ khi có ngoặc mở của chính chỉ số: \frac{U_1}{U_2} không được mất ngoặc của phân số
+  s = s.replace(/([A-Z][a-z]?|\))_(?:\{(\d+)\}|(\d+))/g, (_m, el, a, b) => `${el}${a ?? b}`);
   // chỉ số một ký hiệu: v_{0} → v_0, x_{n} → x_n (x_{n+1} giữ nguyên)
   s = s.replace(/_\{\s*([A-Za-z0-9])\s*\}/g, '_$1');
 

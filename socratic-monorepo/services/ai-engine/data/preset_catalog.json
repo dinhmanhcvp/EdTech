@@ -966,6 +966,13 @@
   "question": "Trước khi thả: em đoán nâng 2 quả thì bên kia bật lên mấy quả? Sau khi thử: ghi số quả bật lên và biên độ em thấy với 1, 2, 3 quả. Một bạn nói \"nâng 2 quả, bên kia bật 1 quả nhanh gấp đôi cũng bảo toàn động lượng\" — điều kiện nào nữa bác bỏ khả năng đó, em kiểm bằng số liệu nào?"
  },
  {
+  "id": "PHYS_FREE_FALL",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Rơi tự do: h = ½gt², v = gt",
+  "question": "Trước khi thả: em đoán viên bi thép và chiếc lông chim, vật nào chạm đáy ống chân không trước? Sau khi thả: đo trên thước quãng đường rơi trong giây thứ nhất và giây thứ hai, hai quãng ấy hơn kém nhau mấy lần và vì sao? Bạn em nói \"vật nặng rơi nhanh hơn vật nhẹ\" — lần thả nào của em bác bỏ, lần thả nào dễ làm bạn tin như vậy?"
+ },
+ {
   "id": "PHYS_KINEMATICS_1D",
   "engine": "PHYSICS",
   "family": "SCENE_LAB",

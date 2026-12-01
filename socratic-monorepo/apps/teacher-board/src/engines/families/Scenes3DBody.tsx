@@ -112,6 +112,13 @@ export function bodyScene(spec: AtlasSpec): SceneDef {
             if (on) m.color.set('#F2864A');
             else if (hot) m.color.set('#F0C46A');
             else m.color.copy(m.userData.c as THREE.Color).multiplyScalar(sel ? 0.72 : 1);
+            // nội tạng nằm lồng trong nhau: khi đã chọn một cơ quan thì các cơ quan khác trong mờ để nhìn xuyên tới nó
+            if (spec.xray) {
+              const dim = !!sel && !on;
+              m.opacity = m.userData.o * (dim ? 0.28 : 1);
+              m.transparent = m.userData.t || dim;
+              m.depthWrite = !dim;
+            }
           });
         });
         const label = (id: string) => s[`L:${id}`] ?? id;

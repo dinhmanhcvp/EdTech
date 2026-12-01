@@ -959,6 +959,13 @@
   "question": "Trước khi xem: em đoán phần não nào giúp em giữ thăng bằng khi đi xe đạp, phần nào giữ cho tim vẫn đập khi em ngủ? Bấm \"Bổ dọc\" rồi chỉ thể chai, đồi thị, tuyến yên: ba cấu trúc ấy nằm thế nào so với nhau? Bạn em nói \"não chỉ là một khối, vùng nào cũng làm mọi việc\" — người bị tổn thương riêng thùy chẩm hay riêng tiểu não cho thấy điều gì?"
  },
  {
+  "id": "BIO_HUMAN_BODY",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Cơ thể người 3D: các cơ quan nội tạng",
+  "question": "Trước khi xem: em hãy đặt tay lên chỗ em nghĩ là gan, dạ dày, hai quả thận của mình. Tắt lần lượt từng hệ cơ quan: cơ quan nào nằm trong khoang ngực, cơ quan nào trong khoang bụng, cái gì ngăn hai khoang ấy? Bạn em nói \"tim nằm hẳn bên trái ngực, thận nằm phía trước bụng\" — nhìn mô hình từ phía Trước và phía Sau thì câu nào sai, sai ở đâu?"
+ },
+ {
   "id": "PHYS_EM_WAVE_3D",
   "engine": "PHYSICS",
   "family": "SCENE_LAB",

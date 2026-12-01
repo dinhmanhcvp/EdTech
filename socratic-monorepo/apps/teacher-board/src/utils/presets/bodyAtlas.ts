@@ -141,3 +141,53 @@ export const BRAIN_GROUPS: AtlasGroup[] = [
     ],
   },
 ];
+
+export const ORGAN_GROUPS: AtlasGroup[] = [
+  {id: 'skin', label: 'Vỏ cơ thể (trong mờ)', fill: '#F3E3D3', stroke: '#C9A98C', rows: [['skin', 'Cơ thể', 'Hình dáng cơ thể để định vị các cơ quan bên trong. Tắt nhóm này để nhìn rõ nội tạng.']]},
+  {
+    id: 'nervous', label: 'Hệ thần kinh', fill: '#E3B8AA', stroke: '#8E5F58',
+    rows: [
+      ['brain', 'Não', 'Nằm trong hộp sọ, nặng khoảng 1,3–1,4 kg: trung ương điều khiển mọi hoạt động có ý thức, cảm giác, trí nhớ, cảm xúc và nhiều phản xạ. Viết "não" để mở mô hình não chi tiết.', [['Khối lượng', '≈ 1,3–1,4 kg'], ['Tiêu thụ', '≈ 20 % oxygen của cơ thể']]],
+      ['spinal', 'Tủy sống', 'Nằm trong ống xương sống, nối não với cơ thể qua 31 đôi dây thần kinh tủy; trung khu của các phản xạ không điều kiện.', [['Dài khoảng', '45 cm']]],
+    ],
+  },
+  {
+    id: 'respiratory', label: 'Hệ hô hấp', fill: '#F2B9C4', stroke: '#B0566B',
+    rows: [
+      ['trachea', 'Khí quản', 'Ống dẫn khí dài khoảng 10–12 cm, có 15–20 vòng sụn hình chữ C giữ cho ống luôn mở; lớp lông rung và chất nhầy quét bụi ra ngoài.', [['Vòng sụn', '15–20, hình chữ C']]],
+      ['lung', 'Hai lá phổi', 'Phổi phải ba thùy, phổi trái hai thùy (nhường chỗ cho tim). Mỗi phổi có hàng trăm triệu phế nang, tổng diện tích trao đổi khí khoảng 70–80 m². Viết "phổi" để mở mô hình hệ hô hấp.', [['Phổi phải / trái', '3 thùy / 2 thùy'], ['Phế nang', '≈ 700 triệu']]],
+      ['diaphragm', 'Cơ hoành', 'Tấm cơ hình vòm ngăn khoang ngực với khoang bụng. Khi hít vào cơ hoành co, hạ xuống, thể tích lồng ngực tăng, không khí tràn vào phổi.', [['Hít vào', 'Co, hạ xuống'], ['Thở ra', 'Dãn, nâng lên']]],
+    ],
+  },
+  {
+    id: 'circulatory', label: 'Hệ tuần hoàn và bạch huyết', fill: '#E58B86', stroke: '#9B2E2E',
+    rows: [
+      ['heart', 'Tim', 'Khối cơ rỗng to bằng nắm tay, nằm giữa hai lá phổi, mỏm tim lệch trái. Bốn ngăn; mỗi phút bơm khoảng 5 lít máu. Viết "tim" để mở mô hình tim bổ dọc.', [['Khối lượng', '≈ 300 g'], ['Lưu lượng lúc nghỉ', '≈ 5 lít/phút']]],
+      ['aorta', 'Động mạch chủ', 'Động mạch lớn nhất: từ tâm thất trái đi lên, uốn thành cung rồi chạy dọc trước cột sống xuống bụng, chia hai động mạch chậu. Mang máu giàu oxygen đi nuôi cơ thể.', [['Đường kính', '≈ 2,5 cm'], ['Máu', 'Đỏ tươi, giàu O₂']]],
+      ['vena_cava', 'Tĩnh mạch chủ', 'Tĩnh mạch chủ trên (từ đầu, tay) và tĩnh mạch chủ dưới (từ bụng, chân) đưa máu nghèo oxygen về tâm nhĩ phải.', [['Máu', 'Đỏ thẫm, nghèo O₂'], ['Đổ về', 'Tâm nhĩ phải']]],
+      ['spleen', 'Lách', 'Cơ quan bạch huyết lớn nhất, nằm bên trái dưới cơ hoành, sau dạ dày: lọc máu, phá hủy hồng cầu già, dự trữ máu và là nơi tế bào lympho hoạt động.', [['Vị trí', 'Trên trái ổ bụng'], ['Vai trò', 'Lọc máu, miễn dịch']]],
+    ],
+  },
+  {
+    id: 'digestive', label: 'Hệ tiêu hóa', fill: '#EBB7A6', stroke: '#A0624F',
+    rows: [
+      ['esophagus', 'Thực quản', 'Ống cơ dài khoảng 25 cm nằm sau khí quản; nhu động đẩy viên thức ăn từ họng xuống dạ dày trong vài giây.', [['Dài khoảng', '25 cm']]],
+      ['stomach', 'Dạ dày', 'Túi cơ hình chữ J ở trên trái ổ bụng, chứa được khoảng 1–1,5 lít. Co bóp nhào trộn thức ăn với dịch vị (HCl, pepsin) để tiêu hóa một phần protein.', [['Dịch vị', 'pH ≈ 2'], ['Enzyme', 'Pepsin']]],
+      ['liver', 'Gan', 'Cơ quan nội tạng lớn nhất (≈ 1,5 kg), nằm dưới cơ hoành bên phải. Tiết mật nhũ tương hóa lipid, dự trữ glycogen, khử độc, tổng hợp protein huyết tương.', [['Khối lượng', '≈ 1,5 kg'], ['Tiết', 'Mật']]],
+      ['gallbladder', 'Túi mật', 'Túi nhỏ dưới gan dự trữ và cô đặc mật; khi có thức ăn chứa lipid xuống tá tràng thì co lại đẩy mật vào ruột.', [['Dung tích', '≈ 50 mL']]],
+      ['pancreas', 'Tụy', 'Tuyến pha: phần ngoại tiết tiết dịch tụy chứa đủ enzyme tiêu hóa tinh bột, protein, lipid; phần nội tiết (đảo tụy) tiết insulin và glucagon điều hòa đường huyết.', [['Ngoại tiết', 'Dịch tụy'], ['Nội tiết', 'Insulin, glucagon']]],
+      ['smallint', 'Ruột non', 'Dài khoảng 6 m, cuộn khúc giữa ổ bụng. Nơi hoàn tất tiêu hóa và hấp thụ gần hết chất dinh dưỡng nhờ nếp gấp, lông ruột và vi nhung mao (diện tích hàng trăm m²).', [['Dài khoảng', '6 m'], ['Vai trò', 'Tiêu hóa và hấp thụ chính']]],
+      ['largeint', 'Ruột già', 'Dài khoảng 1,5 m, chạy khung quanh ruột non: hấp thụ lại nước và muối khoáng, vi khuẩn lên men chất xơ, tạo và thải phân qua trực tràng.', [['Dài khoảng', '1,5 m'], ['Vai trò', 'Hấp thụ nước, thải phân']]],
+    ],
+  },
+  {
+    id: 'urinary', label: 'Hệ bài tiết và tuyến nội tiết', fill: '#D9A441', stroke: '#8C5A1E',
+    rows: [
+      ['kidney', 'Hai quả thận', 'Hình hạt đậu, nằm hai bên cột sống sát thành lưng, thận phải thấp hơn thận trái một chút. Mỗi quả có khoảng 1 triệu nephron; mỗi ngày lọc khoảng 180 lít dịch, tạo 1,5 lít nước tiểu. Viết "nephron" để xem đơn vị thận.', [['Nephron mỗi quả', '≈ 1 triệu'], ['Nước tiểu', '≈ 1,5 lít/ngày']]],
+      ['ureter', 'Niệu quản', 'Hai ống cơ dài 25–30 cm, nhu động đưa nước tiểu từ bể thận xuống bàng quang.', [['Dài khoảng', '25–30 cm']]],
+      ['bladder', 'Bàng quang', 'Túi cơ chứa nước tiểu trong khung chậu; khi chứa khoảng 200–300 mL thì có cảm giác buồn tiểu. Nước tiểu ra ngoài qua niệu đạo.', [['Buồn tiểu khi', '≈ 200–300 mL']]],
+      ['adrenal', 'Tuyến trên thận', 'Úp trên cực mỗi quả thận. Phần tủy tiết adrenaline (tim đập nhanh, tăng đường huyết khi căng thẳng); phần vỏ tiết cortisol, aldosterone.', [['Hormone', 'Adrenaline, cortisol, aldosterone']]],
+      ['thyroid', 'Tuyến giáp', 'Hình cánh bướm ôm trước khí quản ở cổ. Tiết thyroxine (cần iodine) điều hòa trao đổi chất và sinh trưởng; thiếu iodine gây bướu cổ.', [['Hormone', 'Thyroxine (T4), T3'], ['Thiếu iodine', 'Bướu cổ']]],
+    ],
+  },
+];

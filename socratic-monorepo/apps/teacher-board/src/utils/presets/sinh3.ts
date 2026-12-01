@@ -80,8 +80,8 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Cấu tạo tai và cơ chế nghe',
     question: 'Trước khi đi theo đường âm: em đoán âm cao và âm thấp làm rung vùng nào của màng đáy? Sau khi đi hết: ghi đường đi của âm em thấy và chỗ em đoán sai. Bạn em nói "tai nghe bằng màng nhĩ, màng nhĩ thủng là điếc hoàn toàn" — các bộ phận em vừa xem phản biện thế nào?',
-    keywords: /cau tao cua tai|cau tao tai|oc tai|mang nhi|xuong con|co quan thinh giac|co che nghe|ong tai|tai trong|tai giua/,
-    examples: ['cấu tạo của tai', 'ốc tai', 'màng nhĩ', 'cơ chế nghe', 'chuỗi xương con'],
+    keywords: /^\s*(?:tai|lo tai|tai nguoi)(?: nguoi| 3d| ba chieu)?\s*$|cau tao cua tai|cau tao tai|oc tai|mang nhi|xuong con|co quan thinh giac|co che nghe|ong tai|tai trong|tai giua/,
+    examples: ['cấu tạo của tai', 'tai', 'tai người', 'ốc tai', 'màng nhĩ', 'cơ chế nghe', 'chuỗi xương con'],
     data: {
       viewBox: [440, 300],
       tour: ['pinna', 'canal', 'drum', 'ossicles', 'cochlea', 'nerve'],

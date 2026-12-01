@@ -160,7 +160,7 @@ export const SINH_ANATOMY_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Nephron và sự tạo thành nước tiểu',
     question: 'Trước khi đi theo dịch lọc: em đoán glucose có trong nước tiểu người khoẻ không? Sau khi đi hết: ghi các chất được lọc, tái hấp thụ, bài tiết em đọc được ở từng đoạn, chỗ em đoán sai. Một bạn nói "thận chỉ lọc chất thải ra" — đoạn nào em thấy thận lấy lại chất cần thiết?',
-    keywords: /nephron|tao (?:thanh )?nuoc tieu|he tiet nieu|cau than|nang bowman|\bong than\b/,
+    keywords: /^\s*(?:qua than|than nguoi|don vi than)(?: nguoi| 3d| ba chieu)?\s*$|nephron|tao (?:thanh )?nuoc tieu|he tiet nieu|cau than|nang bowman|\bong than\b/,
     examples: ['nephron', 'sự tạo thành nước tiểu', 'cầu thận và nang Bowman'],
     data: {
       viewBox: [340, 390],

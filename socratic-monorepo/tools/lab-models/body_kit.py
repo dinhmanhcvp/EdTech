@@ -296,3 +296,30 @@ def render(path, cam_at, look_at, lens=50, bg='#EEEAE0', res=(900, 1200)):
     for o in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         bpy.data.objects.remove(o, do_unlink=True)
     print('RENDER', path)
+
+
+def keep(prefix, pid, o):
+    """đăng kí một lưới CÓ SẴN (đã có vật liệu, màu đỉnh riêng) làm bộ phận `<prefix>_<pid>`"""
+    o.name = '%s_%s' % (prefix, pid)
+    o.data.name = o.name
+    origin(o)
+    _parts.append((pid, o))
+    return o
+
+
+def remap(o, fn):
+    """đổi chỗ từng đỉnh: fn(p three.js) → p three.js mới (xoay / co giãn một cơ quan có sẵn về đúng chỗ trong cơ thể đứng)"""
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for v in o.data.vertices:
+        x, y, z = fn((v.co.x, v.co.z, -v.co.y))
+        v.co = (x, -z, y)
+    o.data.update()
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data)
+    bm.free()
+    return o

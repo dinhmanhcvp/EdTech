@@ -77,6 +77,8 @@ export interface AtlasSpec {
   tall?: boolean;
   /** hệ số nhân màu vật liệu (< 1 làm sẫm mô hình sáng màu như xương để nổi trên nền kem) */
   tone?: number;
+  /** chọn một bộ phận thì các bộ phận khác trong mờ (cơ quan nằm lồng trong nhau) */
+  xray?: boolean;
   hint: string;
 }
 

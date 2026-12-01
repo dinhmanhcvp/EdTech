@@ -6,8 +6,8 @@ export const SINH2_ANAT_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Hệ hô hấp ở người và trao đổi khí ở phế nang',
     question: 'Trước khi đi theo dòng khí: em đoán O₂ đi từ phế nang vào máu nhờ cơ chế gì? Sau khi xem: ghi đường đi của không khí và chỗ trao đổi khí em thấy, chỗ em đoán sai. Bạn em nói "thở ra là thải hết O₂ ra ngoài" — mô phỏng em vừa xem bác bỏ thế nào?',
-    keywords: /he ho hap|phe nang|khi quan|phe quan|thong khi o phoi|trao doi khi o phoi|co hoanh|ho hap o nguoi/,
-    examples: ['hệ hô hấp', 'phế nang', 'trao đổi khí ở phổi', 'cơ hoành'],
+    keywords: /^\s*(?:phoi|la phoi|hai la phoi)(?: nguoi| 3d| ba chieu)?\s*$|he ho hap|phe nang|khi quan|phe quan|thong khi o phoi|trao doi khi o phoi|co hoanh|ho hap o nguoi/,
+    examples: ['hệ hô hấp', 'phổi', 'lá phổi', 'phế nang', 'trao đổi khí ở phổi', 'cơ hoành'],
     data: {
       viewBox: [340, 430],
       tour: ['nose', 'trachea', 'bronchi', 'lungs', 'alveoli', 'diaphragm'],
@@ -52,8 +52,8 @@ export const SINH2_ANAT_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Cấu tạo mắt và sự tạo ảnh',
     question: 'Trước khi đi theo tia sáng: em đoán ảnh trên màng lưới cùng chiều hay ngược chiều vật? Sau khi xem: ghi đường đi của ánh sáng và bộ phận điều tiết em thấy, chỗ em đoán sai. Bạn em nói "mắt cận nhìn xa không rõ vì thể thuỷ tinh quá dẹt" — mô phỏng em vừa xem phản biện thế nào?',
-    keywords: /cau tao cua mat|cau tao mat|vong mac|the thuy tinh|giac mac|diem vang|can thi|vien thi|co quan thi giac|te bao que va te bao non|dieu tiet cua mat/,
-    examples: ['cấu tạo của mắt', 'võng mạc', 'thể thủy tinh', 'cận thị viễn thị', 'cơ quan thị giác'],
+    keywords: /^\s*(?:mat|con mat|nhan cau|mat nguoi)(?: nguoi| 3d| ba chieu)?\s*$|cau tao cua mat|cau tao mat|vong mac|the thuy tinh|giac mac|diem vang|can thi|vien thi|co quan thi giac|te bao que va te bao non|dieu tiet cua mat/,
+    examples: ['cấu tạo của mắt', 'mắt', 'con mắt', 'võng mạc', 'thể thủy tinh', 'cận thị viễn thị', 'cơ quan thị giác'],
     data: {
       viewBox: [420, 330],
       tour: ['cornea', 'iris', 'lens', 'vitreous', 'retina', 'fovea', 'nerve'],

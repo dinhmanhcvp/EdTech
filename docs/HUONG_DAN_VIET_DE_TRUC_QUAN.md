@@ -790,6 +790,10 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Viết:** `bộ xương người` · `hệ xương` · `xương` · `cột sống` · `hộp sọ` · `xương đùi` · `các loại khớp`
 - **Chỉnh:** rê để xem tên, chạm để chọn một trong 37 nhóm xương (hai bên trái – phải chọn chung); nút hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; bật tắt từng nhóm (xương đầu, cột sống, lồng ngực, chi trên, chi dưới); ô tìm tên; nút **Đố: chỉ đúng bộ phận** (bảng nêu tên, học sinh chạm vào mô hình).
 
+### BIO_HUMAN_BODY — Cơ thể người 3D: các cơ quan nội tạng
+- **Viết:** `cơ thể người` · `các hệ cơ quan` · `nội tạng` · `giải phẫu người` · `hệ bài tiết` · `bàng quang` · `hệ nội tiết`
+- **Chỉnh:** 21 cơ quan trong vỏ cơ thể trong mờ; bật tắt từng hệ (thần kinh, hô hấp, tuần hoàn, tiêu hóa, bài tiết và nội tiết); hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; nút Đố.
+
 ### BIO_BRAIN — Não người 3D
 - **Viết:** `não` · `não bộ` · `đại não` · `tiểu não` · `bán cầu não` · `thùy trán` · `hệ thần kinh trung ương`
 - **Chỉnh:** nút **Nguyên vẹn / Bổ dọc** (bổ dọc lộ thể chai, đồi thị, vùng dưới đồi, tuyến yên, tuyến tùng); hướng nhìn Trái / Trước / Phải / Sau / Trên; thanh Tách rời; chạm bốn thùy, tiểu não, não giữa, cầu não, hành não, tủy sống; nút Đố.
@@ -828,7 +832,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** hai điểm gây chết và điểm cực thuận của loài A; so với loài B có giới hạn hẹp; bảng đọc khoảng thuận lợi (≥ 50 %) và độ rộng giới hạn.
 
 ### BIO_DIGESTIVE_SYSTEM — Hệ tiêu hóa ở người
-- **Viết:** `hệ tiêu hóa` · `ống tiêu hóa ở người` · `tiêu hóa ở người`
+- **Viết:** `hệ tiêu hóa` · `ống tiêu hóa ở người` · `tiêu hóa ở người` · `dạ dày` · `ruột non` · `gan`
 - **Chỉnh:** chạm bộ phận để xem enzyme và sản phẩm (miệng, thực quản, dạ dày, gan, túi mật, tụy, ruột non, ruột già, hậu môn); nút "Đi theo thức ăn" lần lượt qua từng bộ phận; hạt chuyển động dọc đường đi của thức ăn.
 
 ### BIO_GENE_ENGINEERING — DNA tái tổ hợp, chuyển gene
@@ -868,7 +872,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** chạm ngăn tim, van, mạch; "Đi theo máu" qua vòng phổi và vòng hệ thống; hạt chạy dọc đường đi của máu. (Nhịp tim và điện tâm đồ vẫn ở BIO_HEART_CYCLE.)
 
 ### BIO_NEPHRON — Nephron và sự tạo thành nước tiểu
-- **Viết:** `nephron` · `sự tạo thành nước tiểu` · `cầu thận và nang Bowman`
+- **Viết:** `nephron` · `sự tạo thành nước tiểu` · `cầu thận và nang Bowman` · `quả thận`
 - **Chỉnh:** chạm cầu thận, nang Bowman, ống thận, ống góp… xem giai đoạn lọc, tái hấp thu, tiết; "Đi theo dịch lọc".
 
 ### BIO_FLOWER_STRUCTURE — Cấu tạo hoa và thụ tinh kép
@@ -960,7 +964,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Nhiệt độ chuyển màu lông (thỏ Himalaya); kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### BIO_RESPIRATORY_SYSTEM — Hệ hô hấp ở người và trao đổi khí ở phế nang
-- **Viết:** `hệ hô hấp` · `phế nang` · `trao đổi khí ở phổi` · `cơ hoành`
+- **Viết:** `hệ hô hấp` · `phế nang` · `trao đổi khí ở phổi` · `cơ hoành` · `phổi` · `lá phổi`
 - **Chỉnh:** .
 
 ### BIO_WATER_TRANSPORT_PLANT — Vận chuyển nước và chất hữu cơ ở thực vật
@@ -968,7 +972,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** .
 
 ### BIO_SENSE_ORGANS — Cấu tạo mắt và sự tạo ảnh
-- **Viết:** `cấu tạo của mắt` · `võng mạc` · `thể thủy tinh` · `cận thị viễn thị` · `cơ quan thị giác`
+- **Viết:** `cấu tạo của mắt` · `võng mạc` · `thể thủy tinh` · `cận thị viễn thị` · `cơ quan thị giác` · `mắt` · `con mắt`
 - **Chỉnh:** .
 
 ### BIO_METABOLISM_PATHWAYS — Đường phân và lên men
@@ -1012,7 +1016,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** .
 
 ### BIO_EAR_HEARING — Cấu tạo tai và cơ chế nghe
-- **Viết:** `cấu tạo của tai` · `ốc tai` · `màng nhĩ` · `cơ chế nghe` · `chuỗi xương con`
+- **Viết:** `cấu tạo của tai` · `ốc tai` · `màng nhĩ` · `cơ chế nghe` · `chuỗi xương con` · `tai` · `tai người`
 - **Chỉnh:** .
 
 ### BIO_POPULATION_ECOLOGY — Tháp tuổi và ước lượng kích thước quần thể (đánh dấu – bắt lại)

@@ -6,8 +6,8 @@ export const ANATOMY_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Hệ tiêu hóa ở người',
     question: 'Trước khi đi theo dòng thức ăn: em đoán tinh bột, protein, lipid bắt đầu được tiêu hoá hoá học ở đâu. Sau khi đi hết: ghi enzyme và cơ quan em đọc được cho từng chất, chỗ em đoán sai. Một bạn nói "dạ dày là nơi hấp thụ chất dinh dưỡng chủ yếu" — mô phỏng em vừa xem bác bỏ thế nào?',
-    keywords: /he tieu hoa|ong tieu hoa|tieu hoa (?:o )?nguoi|enzyme tieu hoa|digestive/,
-    examples: ['hệ tiêu hóa', 'ống tiêu hóa ở người', 'tiêu hóa ở người'],
+    keywords: /^\s*(?:da day|ruot|ruot non|ruot gia|la gan|gan|tuy|tuyen tuy|thuc quan|tui mat)(?: nguoi| 3d| ba chieu)?\s*$|he tieu hoa|ong tieu hoa|tieu hoa (?:o )?nguoi|enzyme tieu hoa|digestive/,
+    examples: ['hệ tiêu hóa', 'dạ dày', 'ruột non', 'gan', 'ống tiêu hóa ở người', 'tiêu hóa ở người'],
     data: {
       viewBox: [340, 450],
       tour: ['mouth', 'esophagus', 'stomach', 'liver', 'gallbladder', 'pancreas', 'small', 'large', 'anus'],

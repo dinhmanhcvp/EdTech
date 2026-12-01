@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import type {PhysExperiment} from '../../utils/lab/phys/types';
 
 /**
- * Chuyển động của các bài thực hành SGK (Vật lí) trong /lab: dụng cụ không đứng yên mà CHẠY theo đúng quy luật vật lí của bài —
- * xe lăn qua cổng quang, bi rơi, con lắc đung đưa, lò xo nảy, hạt khí va vào pit-tông, dòng điện chạy trong mạch, sóng lan ra và sóng dừng,
- * kim đồng hồ đo lệch theo số đo… Số liệu lấy từ chính thanh trượt và lựa chọn của bài (cùng `live.st` với bảng điều khiển), nên kéo thanh trượt
- * hay cầm dụng cụ là thấy chuyển động đổi theo. Toạ độ theo hệ của bộ dụng cụ Blender (`tools/lab-models/bench_parts.py`).
- * Bấm ĐO (một dòng mới vào bảng số liệu) cho chạy lại thí nghiệm từ đầu.
+ * Chuyển động của các bài thực hành SGK (Vật lí) trong /lab: dụng cụ CHẠY đúng như thí nghiệm thật —
+ * - mỗi lần LÀM thí nghiệm chạy MỘT lượt theo thời gian thật và đúng tỉ lệ (xe 0,35 m/s, vật rơi với g = 9,79 m/s², con lắc đúng chu kì, tụ nạp đúng τ = RC),
+ *   xong thì vật được đem về chỗ cũ, không tự lặp lại mãi;
+ * - số trên đồng hồ hiện số, kim ampe kế / vôn kế / áp kế, mực nhiệt kế, kim đồng hồ bấm giây đều chỉ ĐÚNG số vừa ghi vào bảng (`L.row`), khi chưa đo thì
+ *   chỉ theo đúng công thức của bài (hàm `measure` không nhiễu); kim về 0 khi khóa K mở;
+ * - không vẽ thứ không nhìn thấy được ngoài đời (hạt electron chạy trong dây, phân tử khí, quầng sáng "nhiệt"): chỉ còn đèn LED, sóng trên mặt nước, sợi dây rung…
+ * Toạ độ theo hệ của bộ dụng cụ Blender (`tools/lab-models/bench_parts.py`); thang chia của đồng hồ kim khai ở `METERS` phải khớp tệp đó.
  */
 export interface FxLive {
   /** bài kéo–thả vật để làm thí nghiệm: chưa làm lần nào thì vật đứng yên ở vị trí xuất phát, chờ tay kéo và thả */
@@ -14,6 +16,12 @@ export interface FxLive {
   p: Record<string, number>;
   s: Record<string, string>;
   rows: number;
+  /** dòng số đo mới nhất, chỉ khi nó được đo ở ĐÚNG thông số và lựa chọn hiện tại (đổi thông số thì bỏ trống): dụng cụ chỉ đúng số đã ghi */
+  row?: Record<string, number>;
+  /** bài có khóa K: khóa đang đóng (false = mạch hở, kim về 0); bỏ trống = coi như đang đóng */
+  on?: boolean;
+  /** đã chuẩn bị xong (nối đủ dây, cắm đủ ống); bỏ trống = coi như xong */
+  ready?: boolean;
 }
 export interface FxCtx {
   e: PhysExperiment;
@@ -35,14 +43,29 @@ export const FX_PARTS: Record<string, number[]> = {
   LEVER_MOMENT: [2, 3],
   PROJECTILE_HORIZONTAL: [2],
   ERROR_MEASURE: [1],
-  SOUND_FREQUENCY: [1, 2],
+  SOUND_FREQUENCY: [1, 2, 4],
+  SOUND_SPEED: [2],
   EMF_INTERNAL_R: [2, 3],
   OHM_LAW: [1, 2],
-  EM_INDUCTION: [2],
+  EM_INDUCTION: [1, 2],
   CAPACITOR_RC: [1, 2],
   TRANSFORMER: [1, 2],
   PENDULUM_G: [3],
   SPECIFIC_HEAT: [1],
+  BOYLE: [2],
+};
+
+/** góc quét của thang chia: đồng hồ kim (ampe kế, vôn kế) 90°, áp kế 270° — khớp `METER_HALF`, `GAUGE_HALF` trong bench_parts.py */
+export const METER_SWEEP = Math.PI / 2;
+export const GAUGE_SWEEP = 1.5 * Math.PI;
+/** thang chia [nhỏ nhất, lớn nhất] của từng đồng hồ kim (theo số phần động của kim): phải khớp `scale=` của `meter()` trong bench_parts.py */
+export const METERS: Record<string, Record<number, [number, number]>> = {
+  EMF_INTERNAL_R: {2: [0, 1], 3: [0, 2]},
+  OHM_LAW: {1: [0, 0.3], 2: [0, 12]},
+  EM_INDUCTION: {2: [-15, 15]},
+  CAPACITOR_RC: {1: [0, 6]},
+  TRANSFORMER: {1: [0, 15], 2: [0, 50]},
+  BOYLE: {2: [0, 300]},
 };
 
 // ------------------------------------------------------------------ dụng cụ vẽ nhỏ
@@ -78,6 +101,19 @@ export const glow = (root: THREE.Object3D, x: number, y: number, z: number, r: n
   set.mesh = g;
   return set;
 };
+/** đèn LED báo nhỏ gắn trên dụng cụ (cổng quang, nam châm điện): tắt thì sẫm, bật thì sáng — không có quầng sáng lơ lửng */
+function led(root: THREE.Object3D, x: number, y: number, z: number, color: string, r = 0.022) {
+  const m = new THREE.MeshStandardMaterial({color: '#1B1D20', emissive: color, emissiveIntensity: 0, roughness: 0.3});
+  const g = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), m);
+  g.position.set(x, y, z);
+  root.add(g);
+  const set = (on: boolean) => {
+    m.emissiveIntensity = on ? 2.2 : 0;
+    m.color.set(on ? color : '#1B1D20');
+  };
+  set.mesh = g;
+  return set;
+}
 /** mặt hiển thị số: bản vẽ chữ lên canvas rồi dán lên mặt đồng hồ/cân/nguồn của dụng cụ */
 export function display(root: THREE.Object3D, x: number, y: number, z: number, w: number, h: number, color = '#7CFFB2') {
   const cv = document.createElement('canvas');
@@ -101,48 +137,62 @@ export function display(root: THREE.Object3D, x: number, y: number, z: number, w
     tex.needsUpdate = true;
   };
 }
-/** dòng hạt chạy dọc đường dây khép kín: tốc độ theo cường độ dòng */
-function flow(root: THREE.Object3D, path: [number, number, number][], n: number, color = '#FFD166') {
-  const d = dots(root, n, 0.028, color, 0.9);
-  const pts = path.map((q) => new THREE.Vector3(...q));
-  const seg = pts.map((a, i) => a.distanceTo(pts[(i + 1) % pts.length]));
-  const total = seg.reduce((a, b) => a + b, 0);
-  let ph = 0;
-  const at = (u: number, out: THREE.Vector3) => {
-    let d0 = (((u % 1) + 1) % 1) * total;
-    for (let i = 0; i < pts.length; i++) {
-      if (d0 <= seg[i]) return out.lerpVectors(pts[i], pts[(i + 1) % pts.length], d0 / (seg[i] || 1));
-      d0 -= seg[i];
-    }
-    return out.copy(pts[0]);
-  };
-  const v = new THREE.Vector3();
-  return (dt: number, speed: number) => {
-    ph += dt * speed;
-    for (let i = 0; i < n; i++) {
-      at(i / n + ph, v);
-      d.put(i, v.x, v.y, v.z);
-    }
-  };
-}
 /** vòng sóng phẳng nằm trên mặt nước, lớn dần rồi mờ đi */
 export function rippleRing(root: THREE.Object3D, color: string) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0, side: THREE.DoubleSide}));
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.955, 1, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false}));
   root.add(m);
   return (x: number, y: number, z: number, r: number, a: number) => {
     m.position.set(x, y, z);
     m.scale.setScalar(Math.max(r, 1e-3));
     (m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, a);
+    m.visible = a > 0.005;
+  };
+}
+/**
+ * Sợi dây / vệt sáng liền nét qua `n` điểm: ống mảnh `sides` cạnh, mỗi khung chỉ ghi lại toạ độ đỉnh (không dựng lại hình).
+ * Trục dây chạy gần dọc x nên vòng đỉnh nằm trong mặt phẳng yz. `flat`: dải phẳng quay mặt về +z (vệt trên màn dao động kí).
+ */
+export function strand(root: THREE.Object3D, n: number, r: number, material: THREE.Material, flat = false) {
+  const sides = flat ? 2 : 6;
+  const pos = new Float32Array(n * sides * 3);
+  const idx: number[] = [];
+  for (let i = 0; i < n - 1; i++)
+    for (let j = 0; j < (flat ? 1 : sides); j++) {
+      const a = i * sides + j;
+      const b = i * sides + ((j + 1) % sides);
+      idx.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.frustumCulled = false;
+  root.add(mesh);
+  const ring = Array.from({length: sides}, (_, j) => (flat ? [j ? -1 : 1, 0] : [Math.cos((j * 2 * Math.PI) / sides), Math.sin((j * 2 * Math.PI) / sides)]));
+  return {
+    mesh,
+    put(i: number, x: number, y: number, z: number) {
+      for (let j = 0; j < sides; j++) pos.set([x, y + r * ring[j][0], z + r * ring[j][1]], (i * sides + j) * 3);
+    },
+    done() {
+      geo.attributes.position.needsUpdate = true;
+      if (!flat) geo.computeVertexNormals();
+    },
   };
 }
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-/** kim đồng hồ đo: lệch dần tới số đo (có quán tính) và run nhẹ như kim thật */
-const needle = (o: THREE.Object3D | undefined, frac: number) => {
+const smooth = (u: number) => u * u * (3 - 2 * u);
+/**
+ * Kim đồng hồ đo chỉ giá trị `v` trên thang [lo, hi] (thang quét `sweep`, kim dựng thẳng = giữa thang): lệch dần tới số đo (có quán tính) và run rất nhẹ.
+ * Lần đầu kim đứng ngay ở giá trị đầu tiên nhận được (không vung từ 0 lên khi mở bài).
+ */
+const needle = (o: THREE.Object3D | undefined, v: number, [lo, hi]: [number, number], sweep = METER_SWEEP, dt = 1 / 60) => {
   if (!o) return;
   const u = o.userData as {v?: number; k?: number};
-  u.v = (u.v ?? 0) + (clamp(frac, -1.1, 1.15) - (u.v ?? 0)) * 0.08;
-  u.k = (u.k ?? 0) + 1;
-  o.rotation.z = -(u.v + 0.006 * Math.sin(u.k * 0.7)) * 0.9;
+  const frac = clamp((v - lo) / (hi - lo), -0.03, 1.03);
+  u.v = u.v === undefined ? frac : u.v + (frac - u.v) * (1 - Math.exp(-dt * 7));
+  u.k = (u.k ?? 0) + dt;
+  o.rotation.z = sweep / 2 - (u.v + 0.0015 * Math.sin(u.k * 23)) * sweep;
 };
 export const fix = (v: number, d: number) => v.toFixed(d).replace('.', ',');
 /** chu kì lặp: trả về pha 0..1 trong chu kì dài `T` giây */
@@ -168,78 +218,155 @@ export const restart = () => {
     return T - t0;
   };
 };
+/**
+ * Thời gian (s) từ lần LÀM thí nghiệm gần nhất (một dòng mới vào bảng): −1 = chưa làm lần nào (dụng cụ đứng yên ở trạng thái đầu);
+ * vô cùng = đã có số đo từ trước nhưng không có lượt nào đang chạy (dụng cụ ở trạng thái cuối).
+ */
+export const since = () => {
+  let rows = -1;
+  let t0 = -Infinity;
+  return (L: FxLive, T: number): number => {
+    if (L.rows !== rows) {
+      if (rows >= 0 && L.rows > rows) t0 = T;
+      rows = L.rows;
+    }
+    return L.rows > 0 ? T - t0 : -1;
+  };
+};
+/** số đo "thật" của bài ở thông số hiện tại (công thức của `measure`, nhiễu bằng 0); nhớ theo trạng thái để không tính lại mỗi khung hình */
+function model(c: FxCtx) {
+  let key = '';
+  let row: Record<string, number> = {};
+  return (L: FxLive): Record<string, number> => {
+    const k = JSON.stringify([L.p, L.s]);
+    if (k !== key) {
+      key = k;
+      // hai số liên tiếp (0,5; 0,25) cho nhiễu Gauss đúng bằng 0 (cos(π/2) = 0)
+      let i = 0;
+      row = c.e.measure(L.p, L.s, () => (i++ % 2 ? 0.25 : 0.5), 0);
+    }
+    return row;
+  };
+}
+/** giá trị dụng cụ đang chỉ: số đã ghi vào bảng nếu có (cùng thông số), không thì theo công thức */
+const val = (L: FxLive, m: Record<string, number>, key: string) => L.row?.[key] ?? m[key];
+/** vật được nhấc về chỗ cũ sau khi chạy xong: u 0..1 → [phần quãng về, độ nhấc cao] (đường vòng cung như tay cầm đem về) */
+const carry = (u: number): [number, number] => [smooth(clamp(u, 0, 1)), Math.sin(Math.PI * clamp(u, 0, 1))];
+/** cột chất lỏng màu của nhiệt kế vẽ theo số đo: đáy ở `y0` (chỗ khuất), đỉnh do `set(y)` đặt */
+function column(parent: THREE.Object3D, x: number, y0: number, z: number) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 1, 8).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({color: '#C4261A', roughness: 0.4}));
+  m.position.set(x, y0, z);
+  parent.add(m);
+  return (y: number) => {
+    m.scale.y = Math.max(0.01, y - y0);
+  };
+}
+/** gia tốc rơi tự do dùng trong mọi bài (cùng giá trị với `experiments.ts`) */
+const G = 9.79;
 
 // ------------------------------------------------------------------ từng bài
 export const BENCH_FX: Record<string, FxBuild> = {
-  // xe chạy qua hai cổng quang; đồng hồ hiện số hiện thời gian giữa hai cổng
+  // xe chạy đều 0,35 m/s qua hai cổng quang (ray: 4 đơn vị = 1 m, vạch 5 cm); đồng hồ hiện số đếm từ cổng 1 tới cổng 2 rồi giữ đúng số ghi vào bảng
   SPEED: (c) => {
-    const lamp1 = glow(c.root, -1.2, 0.64, 0.225, 0.07, '#7CFFB2');
-    const lamp2 = glow(c.root, 0, 0.64, 0.225, 0.07, '#7CFFB2');
+    const lamp1 = led(c.root, -1.2, 0.64, 0.225, '#39FF6A');
+    const lamp2 = led(c.root, 0, 0.64, 0.225, '#39FF6A');
     const show = display(c.root, 1.8, 0.12, 1.0075, 0.56, 0.13);
-    const v = 1.3;
-    const r = restart();
+    const K = 4;
+    const v = 0.35 * K;
+    const END = 2.3;
+    const run = since();
+    const M = model(c);
     return (_dt, L, T) => {
       const cart = c.part(2);
       const gate = c.part(1);
-      const t = cyc(r(L, T), 5) * 5;
-      const x = -2 + v * Math.max(0, t - 0.6);
-      if (cart) cart.position.x = x;
-      const x2 = gate ? gate.position.x : 0.5;
-      lamp1(Math.abs(x - -1.2) < 0.3 ? 1 : 0);
+      const x2 = gate ? gate.position.x : 0;
+      const t = L.idle ? -1 : run(L, T);
+      const tEnd = (END + 2) / v;
+      let x = -2;
+      let lift = 0;
+      if (t >= 0 && t <= tEnd) x = -2 + v * t;
+      else if (t > tEnd && t < tEnd + 1) x = END;
+      else if (t >= tEnd + 1 && t < tEnd + 1.9) {
+        const [u, h] = carry((t - tEnd - 1) / 0.9);
+        x = END + (-2 - END) * u;
+        lift = 0.3 * h;
+      }
+      if (cart) {
+        cart.position.x = x;
+        cart.position.y += lift;
+      }
+      lamp1(Math.abs(x + 1.2) < 0.08 && lift === 0);
       lamp2.mesh.position.x = x2;
-      lamp2(Math.abs(x - x2) < 0.3 ? 1 : 0);
-      show(x > x2 ? fix((x2 + 1.2) / v / 2.2, 3) : x > -1.2 ? fix((x + 1.2) / v / 2.2, 3) : '0,000');
+      lamp2(Math.abs(x - x2) < 0.08 && lift === 0);
+      const passed = t > (x2 + 2) / v;
+      show(t < 0 ? '0,000' : passed ? fix(val(L, M(L), 't'), 3) : x > -1.2 ? fix((x + 1.2) / v, 3) : '0,000');
     };
   },
 
-  // bi thép rơi khỏi nam châm điện, chạm cổng quang rồi xuống đệm xốp
+  // trụ thép rơi tự do khỏi nam châm điện (2 đơn vị = 1 m, g = 9,79 m/s², thời gian thật), qua cổng quang rồi xuống đệm xốp; đồng hồ dừng ở cổng quang
   FREE_FALL_G: (c) => {
-    const mag = glow(c.root, 0, 2.1, -0.2, 0.12, '#FF6B6B');
-    const lamp = glow(c.root, 0.19, 0, 0.05, 0.07, '#7CFFB2');
+    const mag = led(c.root, 0.11, 2.2, -0.2, '#FF4A3A', 0.02);
+    const lamp = led(c.root, 0.19, 0, 0.05, '#39FF6A');
     const show = display(c.root, 1.6, 0.12, 0.6575, 0.56, 0.13);
-    const r = restart();
-    const g = 3.6;
+    const run = since();
+    const M = model(c);
+    const g = G * 2;
+    const Y0 = 1.95;
+    const FLOOR = 0.15;
     return (_dt, L, T) => {
       const ball = c.part(2);
       const gate = c.part(1);
-      const t = cyc(r(L, T), 4.2) * 4.2;
-      const fall = Math.max(0, t - 1);
-      const y = Math.max(0.15, 1.95 - 0.5 * g * fall * fall);
-      if (ball) ball.position.y = y;
-      mag(t < 1 ? 0.5 + 0.4 * Math.sin(T * 8) : 0);
-      const gy = gate ? gate.position.y : 1;
-      const tg = Math.sqrt((2 * (1.95 - gy)) / g);
-      lamp.mesh.position.y = gy + 0.3;
-      lamp(Math.abs(y - gy) < 0.12 ? 1 : 0);
-      show(fall > tg ? fix(tg / 2.7, 3) : fall > 0 ? fix(fall / 2.7, 3) : '0,000');
+      const t = run(L, T);
+      const tLand = Math.sqrt((2 * (Y0 - FLOOR)) / g);
+      const gy = gate ? gate.position.y : 1.15;
+      const tg = Math.sqrt((2 * Math.max(0.01, Y0 - gy)) / g);
+      let y = Y0;
+      let dx = 0;
+      if (t >= 0 && t <= tLand) y = Y0 - 0.5 * g * t * t;
+      else if (t > tLand && t < tLand + 1.2) y = FLOOR;
+      else if (t >= tLand + 1.2 && t < tLand + 2.1) {
+        const [u, h] = carry((t - tLand - 1.2) / 0.9);
+        y = FLOOR + (Y0 - FLOOR) * u;
+        dx = 0.22 * h;
+      }
+      if (ball) {
+        ball.position.y = y;
+        ball.position.x += dx;
+      }
+      mag(t < 0 || t > tLand + 2.1);
+      lamp.mesh.position.y = gy;
+      lamp(Math.abs(y - gy) < 0.06 && dx === 0);
+      show(t < 0 ? '0,0000' : t >= tg ? fix(val(L, M(L), 't'), 4) : fix(t, 4));
     };
   },
 
-  // ba lực đồng quy: mũi tên F₁, F₂ và hợp lực theo quy tắc hình bình hành
+  // ba lực đồng quy: F₁, F₂ và hợp lực vẽ bằng bút lên bảng theo quy tắc hình bình hành (nét phẳng, không phát sáng)
   FORCE_COMPOSITION: (c) => {
     const grp = new THREE.Group();
-    grp.position.set(0, 1.0, -0.375);
+    grp.position.set(0, 1.0, -0.366);
     c.root.add(grp);
+    const ink = (color: string) => new THREE.MeshBasicMaterial({color});
     const mk = (color: string) => {
-      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 10).translate(0, 0.5, 0), mat(color, {emissive: 0.6}));
-      const hd = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 12), mat(color, {emissive: 0.6}));
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1).translate(0, 0.5, 0), ink(color));
+      const hd = new THREE.Mesh(new THREE.CircleGeometry(0.06, 3).rotateZ(Math.PI / 2), ink(color));
       const g = new THREE.Group();
       g.add(sh, hd);
       grp.add(g);
       return (vx: number, vy: number) => {
         const len = Math.hypot(vx, vy) * 0.18;
         g.rotation.z = Math.atan2(vy, vx) - Math.PI / 2;
-        sh.scale.y = Math.max(0.01, len - 0.1);
+        sh.scale.y = Math.max(0.01, len - 0.06);
         hd.position.y = len - 0.05;
       };
     };
-    const a1 = mk('#FF6B6B');
-    const a2 = mk('#4DA3FF');
-    const aR = mk('#7CFFB2');
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 8, 24), mat('#E3B341', {emissive: 0.8}));
-    grp.add(ring);
-    const par = dots(grp, 24, 0.012, '#FFFFFF', 0.5);
-    return (_dt, L, T) => {
+    const a1 = mk('#B3261E');
+    const a2 = mk('#1F4FA8');
+    const aR = mk('#1F7A4D');
+    const par = new THREE.InstancedMesh(new THREE.CircleGeometry(0.009, 8), ink('#55524B'), 24);
+    par.frustumCulled = false;
+    grp.add(par);
+    const m4 = new THREE.Matrix4();
+    return (_dt, L) => {
       const a = (L.p.a * Math.PI) / 180;
       const t1 = Math.PI / 2 + a / 2;
       const t2 = Math.PI / 2 - a / 2;
@@ -248,130 +375,169 @@ export const BENCH_FX: Record<string, FxBuild> = {
       a1(...f1);
       a2(...f2);
       aR(f1[0] + f2[0], f1[1] + f2[1]);
-      ring.position.set(0.012 * Math.sin(T * 40), 0.012 * Math.cos(T * 33), 0);
-      // hai cạnh còn lại của hình bình hành (chấm trắng)
+      // hai cạnh còn lại của hình bình hành (nét đứt)
       for (let i = 0; i < 24; i++) {
         const u = (i % 12) / 11;
-        const [a, b] = i < 12 ? [f1, f2] : [f2, f1];
-        par.put(i, (a[0] + b[0] * u) * 0.18, (a[1] + b[1] * u) * 0.18, 0.01);
+        const [p, q] = i < 12 ? [f1, f2] : [f2, f1];
+        par.setMatrixAt(i, m4.makeTranslation((p[0] + q[0] * u) * 0.18, (p[1] + q[1] * u) * 0.18, 0.001));
       }
+      par.instanceMatrix.needsUpdate = true;
     };
   },
 
-  // âm thoa rung, sóng âm lan ra, màn dao động kí vẽ đường hình sin theo tần số âm thoa
+  // búa cao su gõ vào âm thoa: hai nhánh rung tắt dần, micro đưa tín hiệu lên dao động kí — vệt hình sin liền nét trên lưới 10 ô, biên độ giảm dần
   SOUND_FREQUENCY: (c) => {
-    const rings = [0, 1, 2].map(() => rippleRing(c.root, '#9AD1FF'));
-    const trace = dots(c.root, 64, 0.012, '#7CFFB2', 1);
+    const N = 96;
+    const trace = strand(c.root, N, 0.007, new THREE.MeshBasicMaterial({color: '#7CFFB2', side: THREE.DoubleSide}), true);
+    const run = since();
+    const REST = new THREE.Vector3(-1.55, 0.055, 0.5);
+    const HIT = new THREE.Vector3(-1.62, 1.02, 0.02);
     return (_dt, L, T) => {
-      const f = c.choiceNum('fork', 440);
-      const w = 2 * Math.PI * (f / 440) * 9;
-      const amp = 0.035 * Math.sin(T * w);
+      const t = run(L, T);
+      const ready = L.ready !== false;
+      // âm thoa rung từ lúc búa chạm (0,12 s sau khi thả búa), tắt dần sau vài giây
+      const ring = t >= 0.12 ? Math.exp(-(t - 0.12) / 3.2) : 0;
       const l = c.part(1);
       const rr = c.part(2);
-      if (l) l.rotation.z = -amp;
-      if (rr) rr.rotation.z = amp;
-      rings.forEach((r, i) => {
-        const k = (T * 0.8 + i / 3) % 1;
-        r(-1.8, 0.75, 0, 0.1 + k * 0.9, 0.5 * (1 - k));
-      });
-      const cycles = (f * L.p.td * 8) / 1000;
-      for (let i = 0; i < 64; i++) {
-        const u = i / 63;
-        trace.put(i, 0.78 + 0.74 * u, 0.5 + 0.22 * Math.sin(2 * Math.PI * (cycles * u - T * 0.6)), 0.17);
+      const sw = 0.02 * ring * Math.sin(T * 150);
+      if (l) l.rotation.z = -sw;
+      if (rr) rr.rotation.z = sw;
+      const mallet = c.part(4);
+      if (mallet && t >= 0 && t < 0.9) {
+        // búa vung tới nhánh âm thoa, chạm rồi bật lại, đặt về chỗ cũ
+        const u = t < 0.12 ? smooth(t / 0.12) : t < 0.3 ? 1 - 0.35 * smooth((t - 0.12) / 0.18) : 0.65 * (1 - smooth((t - 0.3) / 0.6));
+        mallet.position.lerpVectors(REST, HIT, u);
       }
-    };
-  },
-
-  // cột không khí trong ống cộng hưởng: hạt khí dao động thành sóng dừng, nút ở pit-tông
-  SOUND_SPEED: (c) => {
-    const N = 44;
-    const gas = dots(c.root, N, 0.03, '#9AD1FF', 0.7);
-    const cone = glow(c.root, -1.64, 0.45, 0, 0.16, '#FFD166');
-    return (_dt, L, T) => {
-      const f = c.choiceNum('f', 512);
-      const v = 331 + 0.6 * L.p.T;
-      const lam = (v / f) * 3.4;
-      const k = (2 * Math.PI) / lam;
+      const ft = L.s.fork === 'f512' ? 511.2 : 439.6;
+      const cycles = (ft * L.p.td * 10) / 1000;
+      const amp = ready ? 0.24 * ring : 0;
       for (let i = 0; i < N; i++) {
-        const x0 = -1.3 + (2.2 * i) / (N - 1);
-        const disp = 0.09 * Math.sin(k * (0.9 - x0)) * Math.cos(T * 11);
-        gas.put(i, x0 + disp, 0.45 + 0.1 * Math.sin(i * 2.3), 0.09 * Math.cos(i * 1.7));
+        const u = i / (N - 1);
+        trace.put(i, 0.75 + 0.8 * u, 0.5 + amp * Math.sin(2 * Math.PI * (cycles * u - T * 0.7)), 0.159);
       }
-      cone(0.35 + 0.3 * Math.sin(T * 11));
+      trace.done();
     };
   },
 
-  // dòng điện chạy trong mạch; kim ampe kế, vôn kế lệch theo I và U = E − Ir
+  // ống cộng hưởng: pit-tông được kéo tới vị trí cộng hưởng thứ nhất l₁ rồi thứ hai l₂ (thước dọc ống: 0,05 đơn vị = 1 cm), màng loa rung
+  SOUND_SPEED: (c) => {
+    const run = since();
+    const M = model(c);
+    const K = 0.05;
+    const MOUTH = -1.4;
+    let x = MOUTH + 0.9;
+    return (dt, L, T) => {
+      const pis = c.part(2);
+      const t = run(L, T);
+      const m = M(L);
+      const l1 = val(L, m, 'l1');
+      const l2 = val(L, m, 'l2');
+      // chưa đo: pit-tông ở sát miệng ống; đang đo: kéo ra l₁ (dừng nghe), rồi l₂ và để ở đó
+      const goal = t < 0 ? MOUTH + 0.15 : t < 2.4 ? MOUTH + l1 * K : MOUTH + l2 * K;
+      x += (goal - x) * (1 - Math.exp(-dt * 2.2));
+      if (pis) pis.position.x = x + 0.0008 * Math.sin(T * 90);
+    };
+  },
+
+  // pin – biến trở – ampe kế – vôn kế: khóa K mở thì I = 0 và vôn kế chỉ suất điện động; đóng khóa thì kim chỉ đúng U và I ghi vào bảng
   EMF_INTERNAL_R: (c) => {
-    const go = flow(c.root, [[-2.3, 0.46, 0.2], [-2.08, 0.1, -0.6], [-1.1, 0.56, -0.5], [-0.7, 0.56, -0.5], [0.95, 0.4, 0.3], [2.45, 0.4, 0.3], [2.45, 0.1, 0.85], [-2.3, 0.1, 0.85]], 26);
+    const M = model(c);
     return (dt, L) => {
-      const I = 1.52 / (L.p.R + 0.82);
-      go(dt, I * 0.55);
-      needle(c.part(2), I / 1.6);
-      needle(c.part(3), (1.52 - I * 0.82) / 1.7);
+      const on = L.on !== false && L.ready !== false;
+      const m = M(L);
+      needle(c.part(2), on ? val(L, m, 'I') : 0, METERS.EMF_INTERNAL_R[2], METER_SWEEP, dt);
+      needle(c.part(3), on ? val(L, m, 'U') : L.ready === false ? 0 : 1.52, METERS.EMF_INTERNAL_R[3], METER_SWEEP, dt);
     };
   },
 
-  // xe được quả cân kéo: chuyển động nhanh dần đều a = F/m, quả cân hạ theo
+  // xe được quả cân kéo: nhanh dần đều a = F/m (ray 4 đơn vị = 1 m, thời gian thật); đồng hồ đo thời gian đi 0,5 m từ vạch xuất phát tới cổng quang
   NEWTON2: (c) => {
     const show = display(c.root, 0.4, 0.12, 1.0575, 0.56, 0.13);
-    const r = restart();
+    const lamp = led(c.root, 0.4, 1.24, 0.225, '#39FF6A');
+    const run = since();
+    const M = model(c);
+    const K = 4;
+    const END = 1.5;
     return (_dt, L, T) => {
       const cart = c.part(2);
       const wt = c.part(1);
-      const a = 2.6 * (L.p.F / L.p.m);
-      const t = cyc(r(L, T), 6) * 6;
-      const d = Math.min(3.1, 0.5 * a * Math.max(0, t - 0.5) ** 2);
-      if (cart) cart.position.x = -1.6 + d;
-      if (wt) wt.position.y -= Math.min(0.42, d * 0.18);
+      const a = Math.max(0.02, val(L, M(L), 'a')) * K;
+      const t = L.idle ? -1 : run(L, T);
+      const tEnd = Math.sqrt((2 * (END + 1.6)) / a);
       const tg = Math.sqrt((2 * 2.0) / a);
-      show(fix(Math.min(Math.max(0, t - 0.5), tg) / 2, 2));
+      let d = 0;
+      let lift = 0;
+      if (t >= 0 && t <= tEnd) d = 0.5 * a * t * t;
+      else if (t > tEnd && t < tEnd + 1) d = END + 1.6;
+      else if (t >= tEnd + 1 && t < tEnd + 1.9) {
+        const [u, h] = carry((t - tEnd - 1) / 0.9);
+        d = (END + 1.6) * (1 - u);
+        lift = 0.3 * h;
+      }
+      if (cart) {
+        cart.position.x = -1.6 + d;
+        cart.position.y += lift;
+      }
+      // quả cân hạ theo quãng xe đi (dây vắt qua ròng rọc), chạm đệm thì dừng
+      if (wt) wt.position.y -= Math.min(0.28, d * 0.09);
+      lamp(Math.abs(-1.6 + d - 0.4) < 0.08 && lift === 0);
+      show(t < 0 ? '0,000' : fix(Math.min(t, tg) / Math.sqrt(K / 4), 3));
     };
   },
 
-  // khối gỗ được kéo trượt trên mặt phẳng: dây căng, giật nhẹ theo hệ số ma sát
+  // khối gỗ được lực kế kéo trượt đều một quãng rồi dừng; kính trơn hơn gỗ, cao su ráp hơn (giật nhẹ khi bắt đầu trượt)
   FRICTION: (c) => {
-    const r = restart();
+    const run = since();
     return (_dt, L, T) => {
       const blk = c.part(2);
       const str = c.part(3);
       const w = c.part(1);
-      const mu = L.s.surf === 'glass' ? 0.2 : L.s.surf === 'rubber' ? 0.7 : 0.4;
-      const t = cyc(r(L, T), 4) * 4;
-      const dx = Math.min(0.75, Math.max(0, t - 0.4) * 0.5) + (t > 0.4 && t < 2.2 ? 0.012 * mu * Math.sin(T * 40) : 0);
+      const mu = L.s.surf === 'glass' ? 0.12 : L.s.surf === 'rubber' ? 0.7 : 0.25;
+      const t = L.idle ? -1 : run(L, T);
+      let dx = 0;
+      if (t >= 0 && t < 2.1) dx = Math.min(0.7, Math.max(0, t - 0.25) * 0.4) + (t > 0.25 && t < 0.6 ? 0.012 * mu * Math.sin(T * 40) : 0);
+      else if (t >= 2.1 && t < 3.1) dx = 0.7;
+      else if (t >= 3.1 && t < 4) dx = 0.7 * (1 - smooth((t - 3.1) / 0.9));
       if (blk) blk.position.x = -0.8 + dx;
       if (w) w.position.x += dx;
       if (str) str.scale.x = Math.max(0.05, (0.72 - dx) / 0.72);
     };
   },
 
-  // lò xo nảy tắt dần mỗi khi đổi quả cân; dao động nhỏ liên tục
+  // lò xo dãn đúng Δl = mg/k theo lò xo đang chọn (thước: 0,1 đơn vị = 1 cm); đổi quả cân thì nảy tắt dần với tần số √(k/m)
   HOOKE: (c) => {
-    let last = NaN;
+    let last = '';
     let t0 = -10;
+    const M = model(c);
+    const K = 10;
     return (_dt, L, T) => {
-      if (L.p.m !== last) {
-        if (!Number.isNaN(last)) t0 = T;
-        last = L.p.m;
+      const key = `${L.p.m}|${L.s.spring}`;
+      if (key !== last) {
+        if (last) t0 = T;
+        last = key;
       }
       const t = T - t0;
-      const w = 2 * Math.PI * (1.3 / Math.sqrt(L.p.m * 6));
-      const b = 0.1 * Math.exp(-1.4 * t) * Math.sin(w * t) + 0.006 * Math.sin(T * 2.2);
+      const k = L.s.spring === 'stiff' ? 80 : 30;
+      const dl = val(L, M(L), 'dl') * K;
+      const w = Math.sqrt(k / Math.max(0.02, L.p.m));
+      const b = 0.25 * dl * Math.exp(-1.6 * t) * Math.cos(w * t);
       const sp = c.part(1);
       const wt = c.part(2);
-      if (sp) sp.scale.y *= 1 + b / (0.72 * sp.scale.y);
-      if (wt) wt.position.y -= b;
+      // phần động đã được đặt theo thanh trượt (tuyến tính theo m): ghi đè bằng độ dãn thật của lò xo đang chọn
+      if (sp) sp.scale.y = (0.72 + dl + b) / 0.72;
+      if (wt) wt.position.y += 0.648 * ((L.p.m - 0.05) / 0.25) - dl - b;
     };
   },
 
-  // con lắc đơn đung đưa theo T = 2π√(l/g); kim đồng hồ bấm giây quay
+  // con lắc đơn: thả từ biên độ góc nhỏ (≈ 9°), dao động đúng chu kì T = 2π√(l/g) theo thời gian thật; kim đồng hồ bấm giây chạy 20 dao động rồi dừng
   PENDULUM_G: (c) => {
     const hinge = new THREE.Vector3(0, 2.37, -0.2);
-    const r = restart();
+    const run = since();
+    const M = model(c);
     return (_dt, L, T) => {
-      const t = r(L, T);
-      const Tp = 2 * Math.PI * Math.sqrt(L.p.l / 9.81);
-      const th = 0.38 * Math.cos((2 * Math.PI * t) / Tp) * Math.exp(-0.012 * t);
+      const t = run(L, T);
+      const Tp = 2 * Math.PI * Math.sqrt(L.p.l / G);
+      const th = t < 0 ? 0 : 0.16 * Math.cos((2 * Math.PI * Math.min(t, 600)) / Tp) * Math.exp(-0.012 * Math.min(t, 600));
       for (const n of [1, 2]) {
         const o = c.part(n);
         if (!o) continue;
@@ -380,90 +546,76 @@ export const BENCH_FX: Record<string, FxBuild> = {
         o.rotation.z = th;
       }
       const h = c.part(3);
-      if (h) h.rotation.y = -t * 0.6;
+      const t20 = val(L, M(L), 't20');
+      if (h) h.rotation.y = t < 0 ? 0 : (-Math.min(t, t20) / 60) * 2 * Math.PI;
     };
   },
 
-  // hạt khí va chạm thành bình và pit-tông: thể tích nhỏ thì hạt dày hơn, va chạm dồn dập hơn
+  // áp kế (tuyệt đối, 0–300 kPa): chưa nối ống thì chỉ áp suất khí quyển, nối rồi thì chỉ đúng p = 5000/V
   BOYLE: (c) => {
-    const N = 42;
-    const d = dots(c.root, N, 0.025, '#FFD166', 0.8);
-    const st = Array.from({length: N}, (_, i) => ({x: Math.sin(i * 12.9) * 0.2, y: 0.3 + (i % 7) * 0.1, z: Math.cos(i * 7.1) * 0.2, vx: Math.cos(i * 3.1), vy: Math.sin(i * 5.3), vz: Math.cos(i * 1.7)}));
-    return (dt, _L) => {
-      const top = (c.part(1)?.position.y ?? 0.9) - 0.06;
-      for (let i = 0; i < N; i++) {
-        const q = st[i];
-        q.x += q.vx * dt * 0.7;
-        q.y += q.vy * dt * 0.7;
-        q.z += q.vz * dt * 0.7;
-        if (Math.abs(q.x) > 0.21) q.vx *= -1;
-        if (Math.abs(q.z) > 0.21) q.vz *= -1;
-        if (q.y < 0.17) q.vy = Math.abs(q.vy);
-        if (q.y > top) q.vy = -Math.abs(q.vy);
-        q.x = clamp(q.x, -0.21, 0.21);
-        q.z = clamp(q.z, -0.21, 0.21);
-        q.y = clamp(q.y, 0.17, Math.max(0.2, top));
-        d.put(i, q.x, q.y, q.z);
-      }
-    };
+    const M = model(c);
+    return (dt, L) => needle(c.part(2), L.ready === false ? 100 : val(L, M(L), 'p'), METERS.BOYLE[2], GAUGE_SWEEP, dt);
   },
 
-  // khí nóng lên nở đẩy pit-tông; bọt nước sôi lăn tăn trong cốc, nhanh dần khi nóng
+  // khí trong bình nóng lên nở đẩy pit-tông (theo thanh trượt); mực nhiệt kế trong cốc nước chỉ đúng nhiệt độ
   CHARLES: (c) => {
-    const N = 34;
-    const gas = dots(c.root, N, 0.022, '#FFB36B', 0.8);
-    const bub = dots(c.root, 14, 0.03, '#FFFFFF', 0.4);
-    const st = Array.from({length: N}, (_, i) => ({x: 0.2 + (i % 9) * 0.07, y: 0.9 + Math.sin(i * 2.9) * 0.1, z: Math.cos(i * 1.3) * 0.1, vx: Math.cos(i * 3.1), vy: Math.sin(i * 5.3), vz: Math.cos(i * 1.7)}));
-    const heat = glow(c.root, -1.4, 0.2, 0, 0.34, '#FF8A3D');
-    return (dt, L, T) => {
-      const px = (c.part(1)?.position.x ?? 0.9) - 0.06;
-      const sp = 0.45 + (L.p.T - 20) / 60;
-      for (let i = 0; i < N; i++) {
-        const q = st[i];
-        q.x += q.vx * dt * sp;
-        q.y += q.vy * dt * sp * 0.4;
-        q.z += q.vz * dt * sp * 0.4;
-        if (Math.abs(q.y - 0.9) > 0.11) q.vy *= -1;
-        if (Math.abs(q.z) > 0.11) q.vz *= -1;
-        if (q.x < 0.14) q.vx = Math.abs(q.vx);
-        if (q.x > px) q.vx = -Math.abs(q.vx);
-        q.x = clamp(q.x, 0.14, Math.max(0.2, px));
-        q.y = clamp(q.y, 0.79, 1.01);
-        q.z = clamp(q.z, -0.11, 0.11);
-        gas.put(i, q.x, q.y, q.z);
+    let col: ((y: number) => void) | null = null;
+    let host: THREE.Object3D | null = null;
+    return (_dt, L) => {
+      const th = c.part(2);
+      if (th && th !== host) {
+        host = th;
+        // nhiệt kế (gốc ở y = 0,37): 0 °C ở y = 0,62; 100 °C ở y = 1,25
+        col = column(th, 0, 0.58 - 0.37, 0);
       }
-      for (let i = 0; i < 14; i++) {
-        const k = (T * (0.25 + (L.p.T - 20) / 90) + i / 14) % 1;
-        bub.put(i, -1.4 + 0.26 * Math.sin(i * 5.3 + k * 4), 0.35 + 0.5 * k, 0.2 * Math.cos(i * 3.7), 1 - 0.5 * k);
-      }
-      heat(0.15 + (L.p.T - 20) / 120 + 0.05 * Math.sin(T * 6));
+      col?.(0.62 - 0.37 + L.p.T * 0.0063);
     };
   },
 
-  // nam châm lên xuống trong lòng cuộn dây: kim mV lệch qua lại, đèn báo sáng theo suất điện động cảm ứng
+  // nam châm được đưa vào lòng cuộn dây rồi rút ra (10 đơn vị = 1 m, đúng tốc độ v): kim milivôn kế lệch một phía khi đưa vào, phía kia khi rút ra, đứng yên thì về 0
   EM_INDUCTION: (c) => {
-    const lamp = glow(c.root, -0.6, 0.95, 0, 0.1, '#7CFFB2');
-    return (_dt, L, T) => {
-      const n = c.choiceNum('N', 100);
-      const w = 1.1 + L.p.v * 0.55;
+    const run = since();
+    const M = model(c);
+    const OUT = 0.5;
+    const IN = -0.6;
+    return (dt, L, T) => {
+      const t = L.idle ? -1 : run(L, T);
+      const v = Math.max(0.5, L.p.v) * 0.1;
+      const D = OUT - IN;
+      const tIn = D / v;
+      const e = val(L, M(L), 'e');
+      let x = OUT;
+      let emf = 0;
+      if (t >= 0 && t < tIn) {
+        const u = t / tIn;
+        x = OUT - D * u;
+        emf = e * Math.sin(Math.PI * u);
+      } else if (t >= tIn && t < tIn + 1) x = IN;
+      else if (t >= tIn + 1 && t < 2 * tIn + 1) {
+        const u = (t - tIn - 1) / tIn;
+        x = IN + D * u;
+        emf = -e * Math.sin(Math.PI * u);
+      }
       const m = c.part(1);
-      if (m) m.position.x = -0.6 + 0.62 * Math.sin(T * w);
-      const emf = 0.62 * w * Math.cos(T * w) * (n / 200) * 0.9;
-      const nd = c.part(2);
-      needle(nd, emf / 1.2);
-      lamp(Math.abs(emf) * 0.8);
+      if (m) m.position.x = x;
+      needle(c.part(2), L.ready === false ? 0 : emf, METERS.EM_INDUCTION[2], METER_SWEEP, dt);
     };
   },
 
-  // đòn bẩy nghiêng về bên nặng hơn (mômen lớn hơn), dao động tắt dần quanh vị trí cân bằng
+  // đòn bẩy nghiêng về bên có mômen lớn hơn; sau khi dịch quả cân phải tới d₂ (số ghi vào bảng) thì thanh nằm ngang. Thước: 0,04 đơn vị = 1 cm
   LEVER_MOMENT: (c) => {
     let th = 0;
     let om = 0;
+    let x2 = 1.2;
     const hinge = new THREE.Vector3(0, 1.5, 0);
     return (dt, L) => {
+      // chưa tìm vị trí cân bằng cho bộ số liệu này: quả cân phải treo ở lỗ 30 cm; đã đo: ở đúng d₂ ghi vào bảng (giới hạn trong chiều dài thanh)
+      const d2 = L.row ? clamp(L.row.d2, 2, 44) : 30;
+      x2 += (d2 * 0.04 - x2) * (1 - Math.exp(-dt * 3));
       const M1 = L.p.m1 * L.p.d1;
-      const M2 = 0.2 * 20;
-      const target = clamp((M1 - M2) / 30, -0.25, 0.25) * -1;
+      const M2 = (L.p.m2 ?? 0.2) * (x2 / 0.04);
+      // bên trái nặng hơn thì đầu trái chúc xuống (quay ngược chiều kim đồng hồ: góc dương)
+      const target = clamp(((M1 - M2) / (M1 + M2)) * 0.9, -0.22, 0.22);
       for (let k = 0; k < 4; k++) {
         const a = -14 * (th - target) - 2.4 * om;
         om += (a * dt) / 4;
@@ -474,215 +626,211 @@ export const BENCH_FX: Record<string, FxBuild> = {
       const attach = (x: number) => new THREE.Vector3(hinge.x + x * Math.cos(th), hinge.y + x * Math.sin(th), 0);
       const left = c.part(1);
       if (left) {
-        const x0 = left.position.x;
-        const a = attach(x0);
+        const a = attach(left.position.x);
         left.position.x = a.x;
         left.position.y += a.y - hinge.y;
       }
       const right = c.part(3);
       if (right) {
-        const a = attach(1.2);
+        const a = attach(x2);
         right.position.set(a.x, 1.5 + (a.y - hinge.y), 0);
       }
     };
   },
 
-  // bi lăn khỏi máng rồi bay theo quỹ đạo parabol, rơi xuống giấy than; để lại vệt
+  // bi lăn khỏi máng rồi bay theo parabol (1,5 đơn vị = 1 m, g = 9,79 m/s², thời gian thật), rơi xuống giấy than để lại vết ở đúng tầm xa L ghi vào bảng
   PROJECTILE_HORIZONTAL: (c) => {
-    const trail = dots(c.root, 18, 0.02, '#FFD166', 0.7);
-    const r = restart();
+    const K = 1.5;
+    const marks = new THREE.InstancedMesh(new THREE.CircleGeometry(0.035, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#0F1114'}), 8);
+    marks.frustumCulled = false;
+    marks.count = 0;
+    c.root.add(marks);
+    const m4 = new THREE.Matrix4();
+    const run = since();
+    const M = model(c);
+    let marked = -1;
+    let rows = 0;
     return (_dt, L, T) => {
       const ball = c.part(2);
       const ramp = c.part(1);
       if (!ball) return;
-      const yOff = ramp ? ramp.position.y : 0.5;
-      const t = cyc(r(L, T), 5) * 5;
+      if (L.rows < rows) marks.count = 0; // xóa bảng số liệu: thay tờ giấy mới
+      rows = L.rows;
+      const yOff = ramp ? ramp.position.y : 0.7;
+      const t = L.idle ? -1 : run(L, T);
       const y0 = 0.07 + yOff;
-      const v = L.p.v0 * 0.9;
-      const g = 3.2;
-      const tf = Math.sqrt((2 * (y0 - 0.04)) / g);
-      const fly = clamp(t - 1, 0, tf);
-      if (t < 1) ball.position.set(-0.45 + 0.25 * t, y0, 0);
-      else ball.position.set(-0.2 + v * fly, y0 - 0.5 * g * fly * fly, 0);
-      for (let i = 0; i < 18; i++) {
-        const ti = (tf * (i + 1)) / 18;
-        trail.put(i, -0.2 + v * ti, y0 - 0.5 * g * ti * ti, 0, t - 1 > ti ? 1 : 0.0001);
+      const g = G * K;
+      const tf = Math.sqrt((2 * (y0 - 0.06)) / g);
+      const v = L.p.v0 * K;
+      const xl = -0.2 + val(L, M(L), 'L') * K;
+      const tRoll = 0.25 / v;
+      if (t < 0) ball.position.set(-0.45, y0, 0);
+      else if (t < tRoll) ball.position.set(-0.45 + v * t, y0, 0);
+      else if (t < tRoll + tf) {
+        const f = t - tRoll;
+        ball.position.set(-0.2 + ((xl + 0.2) * f) / tf, y0 - 0.5 * g * f * f, 0);
+      } else if (t < tRoll + tf + 1.2) ball.position.set(xl, 0.06, 0);
+      else if (t < tRoll + tf + 2.1) {
+        const [u, h] = carry((t - tRoll - tf - 1.2) / 0.9);
+        ball.position.set(xl + (-0.45 - xl) * u, 0.06 + (y0 - 0.06) * u + 0.25 * h, 0);
+      } else ball.position.set(-0.45, y0, 0);
+      // vết bi trên giấy than: mỗi lần rơi thêm một chấm (giữ 8 chấm gần nhất)
+      if (t >= tRoll + tf && Number.isFinite(t) && marked !== L.rows) {
+        marked = L.rows;
+        const i = marks.count < 8 ? marks.count++ : L.rows % 8;
+        marks.setMatrixAt(i, m4.makeTranslation(xl, 0.019, (((L.rows * 37) % 9) - 4) * 0.012));
+        marks.instanceMatrix.needsUpdate = true;
       }
     };
   },
 
-  // ampe kế và vôn kế lệch theo I = U/R và U; dòng điện chạy; điện trở nóng sáng theo công suất
+  // nguồn – điện trở – ampe kế – vôn kế: khóa mở thì hai kim về 0; đóng khóa thì kim chỉ đúng I ghi vào bảng và U đặt ở nguồn
   OHM_LAW: (c) => {
-    const go = flow(c.root, [[-2.4, 0.12, 0.14], [-0.6, 0.14, 0.5], [-0.2, 0.14, 0.5], [0.5, 0.56, -0.4], [0.9, 0.56, -0.4], [-2.1, 0.12, 0.14]], 22);
     const show = display(c.root, -2.3, 0.34, 0.1065, 0.46, 0.14);
-    const hot = glow(c.root, -0.4, 0.2, 0.5, 0.2, '#FF8A3D');
-    return (dt, L, T) => {
-      const R = c.choiceNum('res', 10);
-      const I = L.p.U / R;
-      go(dt, I * 0.9);
-      needle(c.part(1), I / 1.2);
-      needle(c.part(2), L.p.U / 11);
+    const M = model(c);
+    return (dt, L) => {
+      const on = L.on !== false && L.ready !== false;
+      needle(c.part(1), on ? val(L, M(L), 'I') : 0, METERS.OHM_LAW[1], METER_SWEEP, dt);
+      needle(c.part(2), on ? L.p.U : 0, METERS.OHM_LAW[2], METER_SWEEP, dt);
       show(`${fix(L.p.U, 1)} V`);
-      hot(Math.min(0.3, (L.p.U * I) / 30) + 0.05 * Math.sin(T * 5) * (I > 0.3 ? 1 : 0));
     };
   },
 
-  // đun nước: dây nung sáng, bọt và hơi bốc lên nhiều dần, kim bấm giây quay, số cân hiện khối lượng
+  // đun nước bằng điện trở 40 W: kim bấm giây chạy hết thời gian đun (tua nhanh), mực nhiệt kế dâng từ 25 °C lên đúng ΔT ghi vào bảng; cân chỉ 200 g nước
   SPECIFIC_HEAT: (c) => {
-    const steam = dots(c.root, 20, 0.03, '#FFFFFF', 0.4);
-    const heater = glow(c.root, -0.4, 0.35, 0, 0.26, '#FF6B3D');
     const show = display(c.root, -2.2, 0.34, 0.1065, 0.46, 0.14, '#FFB36B');
     const bal = display(c.root, 2.1, 0.12, 0.1575, 0.6, 0.13);
-    const merc = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1, 8).translate(0, 0.5, 0), mat('#FF3B3B', {emissive: 0.9}));
-    merc.position.set(-0.3, 0.3, 0);
-    c.root.add(merc);
-    const r = restart();
+    // nhiệt kế của nhiệt lượng kế: 0 °C ở y = 0,62; 100 °C ở y = 1,12
+    const col = column(c.root, -0.3, 0.58, 0);
+    const run = since();
+    const M = model(c);
     return (_dt, L, T) => {
-      const t = r(L, T);
-      const frac = Math.min(1, (cyc(t, 7) * 7) / 5);
+      const t = run(L, T);
+      const frac = t < 0 ? 0 : clamp(t / 5, 0, 1);
       const sim = frac * L.p.t;
-      show('40 W');
+      show(t >= 0 && t < 5 ? '40 W' : '0 W');
       bal('200,0 g');
-      heater(0.1 + 0.55 * frac + 0.06 * Math.sin(T * 7));
-      merc.scale.y = 0.2 + 0.42 * frac;
+      col(0.62 + (25 + frac * val(L, M(L), 'dT')) * 0.005);
       const h = c.part(1);
       if (h) h.rotation.y = -(sim / 60) * 2 * Math.PI;
-      for (let i = 0; i < 20; i++) {
-        const k = (T * (0.2 + frac * 0.5) + i / 20) % 1;
-        steam.put(i, -0.4 + 0.18 * Math.sin(i * 4.1 + k * 3), 0.6 + 0.55 * k, 0.18 * Math.cos(i * 2.7), frac > 0.25 ? 1 - k * 0.7 : 0.0001);
-      }
     };
   },
 
-  // viên đá rơi vào nhiệt lượng kế rồi tan dần: số cân (khối lượng nước đá đã tan) tăng
+  // viên đá đã lau khô được thả vào nhiệt lượng kế rồi tan dần; mực nhiệt kế hạ từ T₁ xuống đúng nhiệt độ cân bằng ghi vào bảng; cân chỉ khối lượng nước đá
   LATENT_HEAT_FUSION: (c) => {
-    const ice = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), mat('#CFEFFF', {emissive: 0.5, opacity: 0.8}));
+    const ice = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), new THREE.MeshStandardMaterial({color: '#DCEFFA', transparent: true, opacity: 0.7, roughness: 0.08}));
+    ice.visible = false;
     c.root.add(ice);
     const bal = display(c.root, 2.0, 0.12, 0.2575, 0.6, 0.13);
-    const cool = glow(c.root, -1.0, 0.3, 0, 0.3, '#7FD3FF');
-    const r = restart();
+    const col = column(c.root, -0.9, 0.58, 0);
+    const run = since();
+    const M = model(c);
     return (_dt, L, T) => {
-      const t = cyc(r(L, T), 7) * 7;
-      const m = L.p.mi;
-      if (t < 1.2) {
+      const t = run(L, T);
+      const Tf = val(L, M(L), 'Tf');
+      ice.visible = t >= 0 && t < 6;
+      if (t >= 0 && t < 1.2) {
         const u = t / 1.2;
-        ice.position.set(0.4 + (-1.0 - 0.4) * u, 0.1 + 0.8 * Math.sin(u * Math.PI), 0.5 * (1 - u));
+        ice.position.set(0.4 + (-1.0 - 0.4) * u, 0.1 + 0.8 * Math.sin(u * Math.PI) + 0.55 * u, 0.5 * (1 - u));
         ice.rotation.set(u * 6, u * 4, 0);
         ice.scale.setScalar(1);
-      } else {
+      } else if (t >= 1.2) {
         const k = clamp((t - 1.2) / 4.8, 0, 1);
-        ice.position.set(-1.0, 0.42 - 0.06 * k, 0);
+        ice.position.set(-1.0, 0.5 - 0.06 * k, 0);
         ice.scale.setScalar(Math.max(0.05, 1 - k));
-        cool(0.1 + 0.3 * (1 - k));
       }
-      bal(`${fix(m * clamp((t - 1.2) / 4.8, 0, 1) * 0.55 + 20, 1)} g`);
+      const k = t < 0 ? 0 : clamp((t - 1.2) / 4.8, 0, 1);
+      col(0.62 + (L.p.T1 + (Tf - L.p.T1) * smooth(k)) * 0.005);
+      bal(`${fix(L.p.mi, 1)} g`);
     };
   },
 
-  // vòng sóng từ hai nguồn lan ra, chồng lên nhau tạo cực đại, cực tiểu giao thoa
+  // cần rung bật thì hai mũi nhọn tạo vòng sóng trên mặt nước: bước sóng λ = v/f (v = 30 cm/s; 0,1 đơn vị = 1 cm); đèn hoạt nghiệm làm vòng sóng trôi chậm
   WAVE_INTERFERENCE: (c) => {
-    const rs = [0, 1].map(() => [0, 1, 2, 3, 4].map(() => rippleRing(c.root, '#DDF3FF')));
+    const NR = 9;
+    const rs = [0, 1].map(() => Array.from({length: NR}, () => rippleRing(c.root, '#EAF6FF')));
+    const run = since();
     return (_dt, L, T) => {
-      // vòng sóng chỉ lan trong khay nước (mép khay gần nhất cách nguồn 0,5): tần số cao thì vòng sóng dày hơn (bước sóng ngắn hơn)
-      const count = clamp(Math.round(L.p.f / 12), 2, 5);
+      const on = run(L, T) >= 0 && c.part(1) !== undefined;
+      const lam = (30 / L.p.f) * 0.1;
+      const count = Math.min(NR, Math.floor(0.46 / lam));
       [-0.3, 0.3].forEach((sx, s) =>
         rs[s].forEach((ring, i) => {
-          const k = (T * 0.55 + i / count) % 1;
-          ring(sx, 0.62, -0.3, 0.04 + k * 0.44, i < count ? 0.8 * (1 - k) : 0);
+          const r = ((T * 0.45) % 1 + i) * lam;
+          ring(sx, 0.622, -0.3, r, on && i < count ? 0.75 * (1 - r / (count * lam + lam)) : 0);
         }),
       );
     };
   },
 
-  // sợi dây rung thành sóng dừng: nút đứng yên, bụng dao động mạnh; số bụng tăng theo tần số
+  // sợi dây giữa cần rung và cầu chặn: máy phát bật ở tần số cơ bản f₁ = v/(2L) thì dây rung thành MỘT bụng (hai nút ở hai đầu); mắt thấy dây nhòe thành hình thoi
   STANDING_WAVE: (c) => {
-    const N = 78;
-    const wire = dots(c.root, N, 0.014, '#FF8A3D', 0.9);
-    const env = dots(c.root, N, 0.007, '#FFB380', 0.6);
-    return (_dt, L, T) => {
-      const n = clamp(Math.round(L.p.L * 5), 2, 5);
+    const N = 64;
+    const cord = new THREE.MeshStandardMaterial({color: '#EDE7D6', roughness: 0.6});
+    const wire = strand(c.root, N, 0.007, cord);
+    const blurMat = new THREE.MeshBasicMaterial({color: '#EDE7D6', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false});
+    const hi = strand(c.root, N, 1, blurMat, true);
+    const run = since();
+    let amp = 0;
+    return (dt, L, T) => {
+      const on = run(L, T) >= 0 && L.ready !== false;
+      amp += ((on ? 0.13 : 0) - amp) * (1 - Math.exp(-dt * 3));
+      const len = 3.8 * clamp(L.p.L, 0.4, 1);
+      wire.mesh.visible = hi.mesh.visible = L.ready !== false;
       for (let i = 0; i < N; i++) {
-        const x = -1.9 + (3.8 * i) / (N - 1);
-        // chỉ đoạn dây giữa máy phát và cầu chặn dao động; phần sau cầu căng thẳng tới ròng rọc
-        const len = 3.8 * clamp(L.p.L, 0.4, 1);
-        const s = x + 1.9 <= len ? Math.sin((n * Math.PI * (x + 1.9)) / len) : 0;
-        wire.put(i, x, 0.78 + 0.17 * s * Math.cos(T * (6 + n * 2.2)), 0);
-        env.put(i, x, 0.78 + 0.17 * s, 0.0, 0.7);
+        const x = -1.9 + (3.9 * i) / (N - 1);
+        // chỉ đoạn dây giữa cần rung và cầu chặn dao động; phần sau cầu căng thẳng tới ròng rọc
+        const s = x + 1.9 <= len ? Math.sin((Math.PI * (x + 1.9)) / len) : 0;
+        wire.put(i, x, 0.78 + amp * s * Math.cos(T * 21), 0);
+        // dải nhòe: đỉnh trên và dưới của đường bao (ghi trực tiếp hai mép dải)
+        hi.put(i, x, 0.78, 0);
+        const p = hi.mesh.geometry.attributes.position as THREE.BufferAttribute;
+        p.setY(i * 2, 0.78 + amp * s);
+        p.setY(i * 2 + 1, 0.78 - amp * s);
       }
+      wire.done();
+      hi.done();
+      hi.mesh.visible = hi.mesh.visible && amp > 0.004;
     };
   },
 
-  // tụ nạp điện: điện áp tiến dần tới U theo hằng số thời gian RC; dòng giảm dần, kim vôn kế và kim bấm giây quay
+  // nạp tụ qua điện trở theo thời gian thật: đóng khóa thì kim vôn kế lên theo U = E(1 − e^(−t/RC)), tới thời gian nạp đã chọn thì đọc — kim giữ đúng số ghi vào bảng
   CAPACITOR_RC: (c) => {
-    const go = flow(c.root, [[-2.5, 0.12, 0.14], [-0.62, 0.1, -0.25], [-0.38, 0.1, -0.25], [-0.4, 0.14, 0.3], [-0.8, 0.46, 0], [1.0, 0.56, -0.4], [-2.2, 0.12, 0.14]], 20);
-    const cap = glow(c.root, -0.8, 0.25, 0, 0.2, '#4DA3FF');
     const show = display(c.root, -2.4, 0.34, 0.1065, 0.46, 0.14);
-    const r = restart();
+    const run = since();
+    const M = model(c);
     return (dt, L, T) => {
-      const t = r(L, T);
-      const R = c.choiceNum('R', 10);
-      const tau = (R * 100e-6) * 1000 * 0.6 + 0.1;
-      const sim = Math.min(L.p.t, (cyc(t, 8) * 8) / 5 * L.p.t);
-      const V = 6 * (1 - Math.exp(-sim / tau));
-      const I = (6 - V) / Math.max(1, R);
-      go(dt, I * 0.35);
-      needle(c.part(1), V / 7);
+      const t = run(L, T);
+      const tau = Number(L.s.R ?? 22) * 0.1;
+      const sim = t < 0 ? 0 : Math.min(L.p.t, t);
+      const V = L.ready === false || t < 0 ? 0 : sim >= L.p.t ? val(L, M(L), 'U') : 6 * (1 - Math.exp(-sim / tau));
+      needle(c.part(1), V, METERS.CAPACITOR_RC[1], METER_SWEEP, dt);
       const h = c.part(2);
-      if (h) h.rotation.y = -sim * 0.9;
-      cap(0.08 + 0.45 * (V / 6) + 0.05 * Math.sin(T * 5));
+      if (h) h.rotation.y = -(sim / 60) * 2 * Math.PI;
       show('6,0 V');
     };
   },
 
-  // dòng xoay chiều trong cuộn sơ cấp tạo từ thông biến thiên chạy trong lõi sắt, cảm ứng ra cuộn thứ cấp
+  // máy biến áp: đóng nguồn xoay chiều thì vôn kế sơ cấp chỉ U₁, vôn kế thứ cấp chỉ đúng U₂ ghi vào bảng (≈ U₁·N₂/N₁); ngắt nguồn thì hai kim về 0
   TRANSFORMER: (c) => {
-    const flux = dots(c.root, 30, 0.03, '#7CE8FF', 0.9);
-    const g1 = glow(c.root, -0.5, 0.6, 0, 0.36, '#FFB36B');
-    const g2 = glow(c.root, 0.5, 0.6, 0, 0.36, '#6BB6FF');
     const show = display(c.root, -2.4, 0.34, 0.2065, 0.46, 0.14);
-    const ring: [number, number][] = [[-0.5, 0.15], [0.5, 0.15], [0.5, 1.17], [-0.5, 1.17]];
-    return (_dt, L, T) => {
-      const k = c.choiceNum('ratio', 2);
-      const ratio = k >= 1 ? k : 1 / (1 / k);
-      const U2 = L.p.U1 * ratio;
+    const M = model(c);
+    return (dt, L) => {
+      const on = L.on !== false && L.ready !== false;
       show(`${fix(L.p.U1, 1)} V~`);
-      needle(c.part(1), L.p.U1 / 13);
-      needle(c.part(2), U2 / 26);
-      const s = Math.sin(T * 7);
-      g1(0.12 + 0.35 * Math.abs(s));
-      g2(0.06 + 0.3 * Math.abs(s) * Math.min(1.2, ratio / 2));
-      for (let i = 0; i < 30; i++) {
-        const u = ((i / 30 + T * 0.35 * s) % 1 + 1) % 1;
-        const per = u * 4;
-        const sgm = Math.floor(per) % 4;
-        const f = per - Math.floor(per);
-        const a = ring[sgm];
-        const b = ring[(sgm + 1) % 4];
-        flux.put(i, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 0.0, 1);
-      }
+      needle(c.part(1), on ? L.p.U1 : 0, METERS.TRANSFORMER[1], METER_SWEEP, dt);
+      needle(c.part(2), on ? val(L, M(L), 'U2') : 0, METERS.TRANSFORMER[2], METER_SWEEP, dt);
     };
   },
 
-  // biển báo sáng lần lượt, đèn cảnh báo nhấp nháy: gợi ý các điều cần chú ý trước khi làm
-  SAFETY: (c) => {
-    const signs = [-2, -0.9, 0.2].map((x, i) => glow(c.root, x, 1.05, -0.27, 0.26, ['#FFD166', '#FF6B6B', '#4DA3FF'][i]));
-    const beacon = glow(c.root, 2.6, 0.62, -0.3, 0.14, '#FF3B3B');
-    const ext = dots(c.root, 16, 0.03, '#FFFFFF', 0.5);
-    return (_dt, _L, T) => {
-      signs.forEach((g, i) => g(Math.max(0, 0.55 - Math.abs(((T * 0.5) % 3) - i) * 0.5)));
-      beacon(0.2 + 0.7 * Math.max(0, Math.sin(T * 5)));
-      for (let i = 0; i < 16; i++) {
-        const k = (T * 0.6 + i / 16) % 1;
-        ext.put(i, 2.0 + 0.25 * k + 0.05 * Math.sin(i * 3.3), 0.5 - 0.25 * k + 0.1 * Math.sin(i * 1.7) * k, -0.2 + 0.1 * Math.cos(i * 2.9) * k, Math.sin(T * 0.4) > 0.6 ? 1 - k : 0.0001);
-      }
-    };
-  },
+  // biển báo, bình chữa cháy, tủ sơ cứu đứng yên như trong phòng thật (không có đèn nhấp nháy hay quầng sáng)
+  SAFETY: () => () => undefined,
 
-  // thước kẹp: hàm kẹp trượt khép lại và mở ra quanh vật cần đo
+  // thước kẹp: hàm động khép vào thanh rồi mở ra chậm (đang đo); đã ghi số đo thì giữ nguyên ở thanh
   ERROR_MEASURE: (c) => {
-    return (_dt, _L, T) => {
+    return (_dt, L, T) => {
       const j = c.part(1);
-      if (j) j.position.x = -0.2 - 0.6 * (0.5 + 0.5 * Math.sin(T * 0.9));
+      if (j) j.position.x = L.rows > 0 ? -0.8 : -0.2 - 0.6 * (0.5 + 0.5 * Math.sin(T * 0.9));
     };
   },
 };

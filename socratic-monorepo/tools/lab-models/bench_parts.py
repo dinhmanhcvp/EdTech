@@ -16,6 +16,7 @@ from kit import *  # noqa: E402,F401,F403
 
 WHICH = argv[2] if len(argv) > 2 else 'phys'
 R90 = math.radians(90)
+GAUGE_HALF = math.radians(135)  # nửa góc quét của áp kế (khớp `GAUGE_SWEEP` trong benchMotion.ts)
 
 
 def liq(name, h, a=0.75):
@@ -77,9 +78,9 @@ def TB(pts, r, m, smooth=True):
     return tube('t', [T(*p) for p in pts], r, m, smooth=smooth)
 
 
-def TX(body, size, x, y, z, m=INK):
-    """chữ dựng đứng, quay mặt về phía người nhìn"""
-    return text('tx', body, size, T(x, y, z), m, rot=(R90, 0, 0))
+def TX(body, size, x, y, z, m=INK, depth=0.002):
+    """chữ dựng đứng, quay mặt về phía người nhìn; depth = 0: chữ phẳng (số trên thang chia, ít tam giác)"""
+    return text('tx', body, size, T(x, y, z), m, rot=(R90, 0, 0), depth=depth)
 
 
 def part(name, objs, pivot=(0, 0, 0)):
@@ -110,8 +111,35 @@ def stand(x, z, h=2.0, arm=0.5):
 
 
 def needle(x, z, tint=RED):
-    """kim của đồng hồ đo (phần động, gốc ở chân kim: quay quanh z)"""
-    return [B(0.012, 0.22, 0.006, x, 0.31, z + 0.13, tint, 0)]
+    """kim của đồng hồ đo (phần động, gốc ở chân kim: quay quanh z); dựng thẳng đứng = giữa thang, cảnh quay ±45° theo số đo"""
+    return [B(0.01, 0.2, 0.006, x, 0.29, z + 0.131, tint, 0)]
+
+
+METER_HALF = math.radians(45)  # nửa góc quét của thang chia đồng hồ kim (khớp `METER_SWEEP` trong benchMotion.ts)
+
+
+def scale_arc(cx, cy, z, r, a0, a1, lo, hi, major, minor, size=0.034, m=None):
+    """thang chia của đồng hồ kim: vạch nhỏ, vạch lớn có số, dọc cung tâm (cx, cy) bán kính r trên mặt đứng quay về người nhìn.
+    Góc tính từ phương thẳng đứng theo chiều kim đồng hồ (rad): giá trị lo ở a0, hi ở a1. Số âm in không dấu (thang có số 0 ở giữa)."""
+    m = m or INK
+    o = []
+    n = int(round((hi - lo) / minor))
+    for i in range(n + 1):
+        v = lo + i * minor
+        th = a0 + (a1 - a0) * i / n
+        big = abs(v / major - round(v / major)) < 1e-6
+        ln = 0.034 if big else 0.018
+        rr = r + ln / 2
+        o.append(B(0.006 if big else 0.004, ln, 0.002, cx + rr * math.sin(th), cy + rr * math.cos(th), z, m, 0, rz=-th))
+        if big:
+            rr = r + 0.066
+            o.append(TX(('%g' % abs(round(v, 6))).replace('.', ','), size, cx + rr * math.sin(th), cy + rr * math.cos(th), z + 0.0005, m, depth=0))
+    return o
+
+
+def FT(body, size, x, y, z, m=None):
+    """chữ nằm phẳng trên mặt ngang (mặt đồng hồ bấm giây), đầu chữ hướng ra xa người nhìn"""
+    return text('ft', body, size, T(x, y, z), m or INK, depth=0)
 
 
 def swhand(x, z):
@@ -119,13 +147,19 @@ def swhand(x, z):
     return [B(0.012, 0.005, 0.11, x, 0.066, z - 0.04, INK, 0)]
 
 
-def meter(x, z, sym='V', tint=RED, lean=0.0):
-    return [
+def meter(x, z, sym='V', tint=RED, lean=0.0, scale=None):
+    """đồng hồ kim: mặt kem có THANG CHIA thật (scale = (lo, hi, khoảng vạch lớn có số, khoảng vạch nhỏ)), kí hiệu đơn vị ở góc phải, chốt kim.
+    Thang phải khớp bảng `METERS` trong benchMotion.ts để kim chỉ đúng số đo ghi vào bảng."""
+    o = [
         B(0.62, 0.5, 0.24, x, 0.25, z, BAKELITE, 0.02),
-        B(0.52, 0.3, 0.012, x, 0.3, z + 0.121, CREAM, 0),
-        TX(sym, 0.11, x, 0.19, z + 0.13),
+        B(0.52, 0.33, 0.012, x, 0.305, z + 0.121, CREAM, 0),
+        TX(sym, 0.06, x + 0.17, 0.185, z + 0.13),
+        C(0.022, 0.012, x, 0.2, z + 0.135, BAKELITE, 'z', seg=16),
         C(0.03, 0.07, x - 0.2, 0.53, z, RED), C(0.03, 0.07, x + 0.2, 0.53, z, INK),
     ]
+    if scale:
+        o += scale_arc(x, 0.2, z + 0.1285, 0.165, -METER_HALF, METER_HALF, *scale)
+    return o
 
 
 def digital(x, z, txt='0.000', w=0.8, pan=False, live=True):
@@ -141,7 +175,16 @@ def digital(x, z, txt='0.000', w=0.8, pan=False, live=True):
 
 
 def stopwatch(x, z, hand=True):
-    o = [C(0.16, 0.05, x, 0.03, z, CHROME), C(0.135, 0.01, x, 0.058, z, CREAM), C(0.03, 0.06, x, 0.03, z - 0.19, CHROME, 'z')]
+    """đồng hồ bấm giây cơ: mặt số 60 giây (vạch mỗi giây, vạch đậm mỗi 5 giây, số 15 · 30 · 45 · 60), núm bấm ở phía xa người nhìn; kim quay một vòng = 60 s"""
+    o = [C(0.16, 0.05, x, 0.03, z, CHROME, bevel=0.008, seg=40), C(0.135, 0.01, x, 0.058, z, CREAM, seg=40), C(0.03, 0.06, x, 0.03, z - 0.19, CHROME, 'z'), C(0.012, 0.008, x, 0.068, z, CHROME, seg=12)]
+    for i in range(60):
+        a = i * math.pi / 30
+        big = i % 5 == 0
+        rr = 0.122 if big else 0.127
+        o.append(B(0.005 if big else 0.0025, 0.0015, 0.022 if big else 0.012, x + rr * math.sin(a), 0.0638, z - rr * math.cos(a), INK, 0, ry=-a))
+    for i, lab in ((0, '60'), (15, '15'), (30, '30'), (45, '45')):
+        a = i * math.pi / 30
+        o.append(FT(lab, 0.03, x + 0.088 * math.sin(a), 0.0635, z - 0.088 * math.cos(a)))
     return o + swhand(x, z) if hand else o
 
 
@@ -274,8 +317,10 @@ def burner(x, z):
             LA([(0, 0), (0.03, 0.02), (0.035, 0.08), (0, 0.2)], x, 0.29, z, mat('flame', hexc('#FFB35C'), emit=2.0, alpha=0.8))]
 
 
-def thermometer(x, y, z, h=0.9, lean=0.0):
-    return [C(0.018, h, x + lean * h / 2, y + h / 2, z, GLASS, seg=10), C(0.008, h * 0.55, x + lean * h * 0.28, y + h * 0.28, z, RED, seg=8), S(0.03, x, y, z, RED)]
+def thermometer(x, y, z, h=0.9, lean=0.0, col=0.55):
+    """nhiệt kế rượu màu; col = phần chiều cao có cột chất lỏng dựng sẵn. Bài mà cảnh vẽ mực nhiệt kế theo số đo (benchMotion.ts) dùng col nhỏ:
+    cột dựng sẵn chỉ tới chỗ khuất trong cốc, phần nhìn thấy do cảnh vẽ tiếp."""
+    return [C(0.018, h, x + lean * h / 2, y + h / 2, z, GLASS, seg=10), C(0.008, h * col, x + lean * h * col / 2, y + h * col / 2, z, RED, seg=8), S(0.03, x, y, z, RED)]
 
 
 def microscope(x, z):
@@ -365,8 +410,9 @@ def mortar(x, z, lm=L_GREEN):
 
 
 def calorimeter(x, z):
+    # nhiệt kế: bầu ở y = 0,3 trong cốc, cột dựng sẵn tới y ≈ 0,6 (khuất dưới nắp); mực nhìn thấy phía trên nắp do cảnh vẽ (0 °C ở y = 0,62; 100 °C ở y = 1,12)
     return [LA([(0, 0), (0.3, 0), (0.3, 0.55), (0.26, 0.55), (0.26, 0.04), (0, 0.04)], x, 0, z, FOAM), C(0.31, 0.05, x, 0.575, z, BAKELITE), LA([(0, 0), (0.22, 0), (0.22, 0.45), (0.21, 0.45), (0.21, 0.01), (0, 0.01)], x, 0.05, z, ALU),
-            C(0.01, 0.6, x - 0.1, 0.7, z, CHROME), C(0.03, 0.03, x - 0.1, 1.0, z, BAKELITE)] + thermometer(x + 0.1, 0.3, z, 0.85)
+            C(0.01, 0.6, x - 0.1, 0.7, z, CHROME), C(0.03, 0.03, x - 0.1, 1.0, z, BAKELITE)] + thermometer(x + 0.1, 0.3, z, 0.85, col=0.36)
 
 
 def tank(x, z, w=1.6, h=0.7, d=0.8, fill=0.7, lm=WATER, y=0.0):
@@ -458,24 +504,30 @@ def phys():
     o = [B(0.9, 0.3, 0.4, -1.8, 0.15, 0, WOOD, 0.01), C(0.02, 0.25, -1.8, 0.42, 0, CHROME), B(0.17, 0.04, 0.04, -1.8, 0.55, 0, CHROME, 0.006)]
     o += [B(1.4, 0.9, 0.7, 1.4, 0.45, -0.2, CASE, 0.03), B(0.8, 0.6, 0.012, 1.15, 0.5, 0.151, SCREEN, 0)]
     o += [C(0.05, 0.04, 1.85, 0.7 - i * 0.2, 0.16, BAKELITE, 'z') for i in range(1, 3)] + [wire((-0.6, 0.05, 0), (1.0, 0.1, 0.16), INK, 0.4)]
+    grid = mat('grid', hexc('#2F6B4C'), rough=0.6)  # lưới chia của màn dao động kí: 10 ô ngang × 8 ô dọc (0,08 × 0,075)
+    o += [B(0.004 if i == 5 else 0.0025, 0.6, 0.001, 0.75 + i * 0.08, 0.5, 0.1575, grid, 0) for i in range(11)] + [B(0.8, 0.004 if j == 4 else 0.0025, 0.001, 1.15, 0.2 + j * 0.075, 0.1575, grid, 0) for j in range(9)]
     part('Set_SOUND_FREQUENCY', o)
     part('Mov_SOUND_FREQUENCY_3', [C(0.14, 0.03, -0.6, 0.015, 0, IRON), C(0.015, 0.6, -0.6, 0.3, 0, CHROME), C(0.05, 0.22, -0.72, 0.62, 0, BAKELITE, 'x'), S(0.07, -0.85, 0.62, 0, STEEL)], pivot=(-0.6, 0, 0))  # micro: đặt sát âm thoa
     part('Mov_SOUND_FREQUENCY_9', knob(1.85, 0.7, 0.17, 0.05), pivot=(1.85, 0.7, 0.17))
+    # búa cao su: nằm trước hộp cộng hưởng, học sinh nhấc lên rồi thả để gõ vào nhánh âm thoa (gốc ở tâm đầu búa)
+    part('Mov_SOUND_FREQUENCY_4', [C(0.055, 0.13, -1.55, 0.055, 0.5, RUBBER, 'z', bevel=0.012, seg=24), C(0.016, 0.52, -1.27, 0.055, 0.5, WOOD, 'x', seg=14), C(0.02, 0.05, -1.02, 0.055, 0.5, BAKELITE, 'x', seg=14)], pivot=(-1.55, 0.055, 0.5))
     part('Mov_SOUND_FREQUENCY_1', [B(0.03, 0.6, 0.04, -1.87, 0.85, 0, CHROME, 0.006)], pivot=(-1.87, 0.55, 0))
     part('Mov_SOUND_FREQUENCY_2', [B(0.03, 0.6, 0.04, -1.73, 0.85, 0, CHROME, 0.006)], pivot=(-1.73, 0.55, 0))
 
     # SOUND_SPEED: ống cộng hưởng có pit-tông, loa, thước, nhiệt kế
-    o = [C(0.2, 3.2, 0.2, 0.45, 0, GLASS, 'x', seg=28), C(0.19, 0.12, 0.9, 0.45, 0, RUBBER, 'x'), C(0.02, 1.4, 1.6, 0.45, 0, CHROME, 'x'), C(0.08, 0.04, 2.3, 0.45, 0, BAKELITE, 'x')]
+    o = [C(0.2, 3.2, 0.2, 0.45, 0, GLASS, 'x', seg=28)]
     for x in (-1.0, 1.4):
         o += [B(0.1, 0.25, 0.5, x, 0.125, 0, WOOD, 0.01)]
     o += [B(0.5, 0.6, 0.5, -1.9, 0.3, 0, BAKELITE, 0.02), LA([(0, 0), (0.18, 0.06), (0.2, 0.08), (0, 0.08)], -1.64, 0.45, 0, IRON)]
     o[-1].rotation_euler = (0, R90, 0)
     o += thermometer(2.6, 0.1, 0.5, 0.8) + [C(0.1, 0.05, 2.6, 0.025, 0.5, IRON)]
     part('Set_SOUND_SPEED', o)
-    part('Mov_SOUND_SPEED_1', ruler(-1.4, 1.8, 0.45), pivot=(0.2, 0, 0.45))  # thước: đặt dọc ống
+    part('Mov_SOUND_SPEED_1', ruler(-1.4, 1.8, 0.45), pivot=(0.2, 0, 0.45))
+    # pit-tông (động): cảnh kéo tới các vị trí cộng hưởng l₁, l₂; gốc ở mặt pit-tông
+    part('Mov_SOUND_SPEED_2', [C(0.19, 0.12, 0.96, 0.45, 0, RUBBER, 'x'), C(0.02, 1.4, 1.66, 0.45, 0, CHROME, 'x'), C(0.08, 0.04, 2.36, 0.45, 0, BAKELITE, 'x')], pivot=(0.9, 0.45, 0))  # thước: đặt dọc ống
 
     # EMF_INTERNAL_R: pin, biến trở (con chạy động), ampe kế, vôn kế, khóa K, dây
-    o = battery(-2.3, 0.2) + meter(-0.9, -0.5, 'A', RED, 0.3) + meter(0.2, -0.5, 'V', BLUE, -0.2) + switch(-2.2, -0.6)
+    o = battery(-2.3, 0.2) + meter(-0.9, -0.5, 'A', RED, scale=(0, 1, 0.2, 0.05)) + meter(0.2, -0.5, 'V', BLUE, scale=(0, 2, 0.5, 0.1)) + switch(-2.2, -0.6)
     o += [B(1.6, 0.06, 0.3, 1.7, 0.03, 0.3, PANEL, 0.01), C(0.1, 1.3, 1.7, 0.2, 0.3, CREAM, 'x'), C(0.012, 1.5, 1.7, 0.42, 0.3, CHROME, 'x'), B(0.06, 0.4, 0.2, 0.95, 0.23, 0.3, IRON, 0.01), B(0.06, 0.4, 0.2, 2.45, 0.23, 0.3, IRON, 0.01)]
     o += [C(0.102, 0.012, 1.1 + i * 0.05, 0.2, 0.3, COPPER, 'x') for i in range(25)]
     o += [wire((-2.3, 0.46, 0.2), (-2.08, 0.1, -0.6)), wire((-0.7, 0.56, -0.5), (0.95, 0.4, 0.3), INK)]  # hai dây còn lại học sinh tự nối (benchMoves: connect)
@@ -521,12 +573,14 @@ def phys():
     o = [B(0.9, 0.08, 0.7, 0, 0.04, 0, IRON, 0.02), C(0.26, 1.5, 0, 0.83, 0, GLASS, seg=32), C(0.28, 0.06, 0, 0.11, 0, CHROME), C(0.28, 0.04, 0, 1.6, 0, CHROME)]
     o += [B(0.006, 0.004, 0.006, 0.262, 0.25 + i * 0.06, 0.0, INK, 0) for i in range(22)] + [B(0.05, 0.004, 0.006, 0.27, 0.25 + i * 0.3, 0.0, INK, 0) for i in range(5)]
     o += [C(0.035, 0.1, 0.3, 0.2, 0, BRASS, 'x')]  # núm ra ở đáy xi lanh để cắm ống áp kế
-    o += [C(0.34, 0.12, 1.2, 0.75, 0, CHROME, 'z', seg=36), C(0.3, 0.012, 1.2, 0.75, 0.061, CREAM, 'z', seg=36), B(0.012, 0.24, 0.006, 1.27, 0.82, 0.07, RED, 0, rz=-0.6), TX('kPa', 0.07, 1.2, 0.6, 0.07), C(0.03, 0.2, 1.2, 0.38, 0, BRASS), B(0.3, 0.3, 0.2, 1.2, 0.15, 0, IRON, 0.02)]  # áp kế đứng trên đế, núm đồng ở chân để nối ống
+    o += [C(0.34, 0.12, 1.2, 0.75, 0, CHROME, 'z', seg=36), C(0.3, 0.012, 1.2, 0.75, 0.061, CREAM, 'z', seg=36), TX('kPa', 0.055, 1.2, 0.62, 0.07), C(0.03, 0.2, 1.2, 0.38, 0, BRASS), B(0.3, 0.3, 0.2, 1.2, 0.15, 0, IRON, 0.02)]  # áp kế đứng trên đế, núm đồng ở chân để nối ống
+    o += scale_arc(1.2, 0.75, 0.0685, 0.19, -GAUGE_HALF, GAUGE_HALF, 0, 300, 50, 10, size=0.036)  # áp kế tuyệt đối 0–300 kPa, quét 270°
     part('Set_BOYLE', o)
+    part('Mov_BOYLE_2', [B(0.012, 0.25, 0.006, 1.2, 0.835, 0.074, RED, 0), C(0.03, 0.012, 1.2, 0.75, 0.078, BAKELITE, 'z', seg=16)], pivot=(1.2, 0.75, 0.074))  # kim áp kế (dựng đứng = 150 kPa)
     part('Mov_BOYLE_1', [C(0.245, 0.1, 0, 0, 0, RUBBER, seg=32), C(0.03, 1.2, 0, 0.6, 0, CHROME), C(0.2, 0.04, 0, 1.22, 0, BAKELITE)], pivot=(0, 0, 0))
 
     # OHM_LAW: nguồn chỉnh được, điện trở, ampe kế, vôn kế
-    o = psu(-2.2, -0.2, '5.0 V', knob=False) + resistor(-0.4, 0.5) + resistor(-0.4, 0.95, BLUE) + meter(0.7, -0.4, 'A', RED, 0.2) + meter(1.9, -0.4, 'V', BLUE, 0.4)
+    o = psu(-2.2, -0.2, '5.0 V', knob=False) + resistor(-0.4, 0.5) + resistor(-0.4, 0.95, BLUE) + meter(0.7, -0.4, 'A', RED, scale=(0, 0.3, 0.1, 0.01)) + meter(1.9, -0.4, 'V', BLUE, scale=(0, 12, 3, 0.5))
     o += [wire((-2.4, 0.12, 0.14), (-0.6, 0.14, 0.5)), wire((0.9, 0.56, -0.4), (-2.1, 0.12, 0.14), INK, 0.5), wire((-0.2, 0.14, 0.5), (2.1, 0.56, -0.4), BLUE, 0.6)]  # R→ampe kế và R→vôn kế: học sinh tự nối
     part('Set_OHM_LAW', o)
     part('Mov_OHM_LAW_9', knob(-1.9, 0.34, 0.13), pivot=(-1.9, 0.34, 0.13))
@@ -544,12 +598,12 @@ def phys():
     o += [TB([(-1.4, 0.88, 0), (-1.4, 1.2, 0), (-0.6, 1.2, 0), (-0.2, 0.9, 0), (0.1, 0.9, 0)], 0.02, RUBBER), C(0.16, 1.6, 0.9, 0.9, 0, GLASS, 'x', seg=24)] + stand(0.9, -0.3, 0.9, 0.0) + [B(0.1, 0.1, 0.4, 0.9, 0.9, -0.15, IRON, 0.01)]
     o += [B(0.004, 0.006, 0.006, 0.2 + i * 0.1, 1.062, 0, INK, 0) for i in range(15)]
     part('Set_CHARLES', o)
-    part('Mov_CHARLES_2', thermometer(-1.6, 0.4, 0.1, 0.9, 0.15), pivot=(-1.6, 0.37, 0.1))  # nhiệt kế: cắm vào cốc nước
+    part('Mov_CHARLES_2', thermometer(-1.6, 0.4, 0.1, 0.9, col=0.22), pivot=(-1.6, 0.37, 0.1))  # nhiệt kế: cắm vào cốc nước
     part('Mov_CHARLES_1', [C(0.15, 0.08, 0, 0.9, 0, RUBBER, 'x', seg=24), C(0.02, 0.9, 0.45, 0.9, 0, CHROME, 'x')], pivot=(0, 0, 0))
 
     # EM_INDUCTION: cuộn dây, nam châm thẳng (động), milivôn kế
     o = [B(1.0, 0.06, 0.8, -0.6, 0.03, 0, PANEL, 0.01), C(0.36, 0.7, -0.6, 0.5, 0, COPPER, 'x', seg=36), C(0.4, 0.04, -0.97, 0.5, 0, BAKELITE, 'x', seg=36), C(0.4, 0.04, -0.23, 0.5, 0, BAKELITE, 'x', seg=36), B(0.3, 0.14, 0.5, -0.6, 0.1, 0, WOOD, 0.01)]
-    o += meter(1.9, -0.4, 'mV', BLUE, 0.3) + [wire((-0.3, 0.2, 0.3), (2.1, 0.56, -0.4), INK, 0.3)]  # cuộn dây→cực đỏ milivôn kế: học sinh tự nối
+    o += meter(1.9, -0.4, 'mV', BLUE, scale=(-15, 15, 5, 1)) + [wire((-0.3, 0.2, 0.3), (2.1, 0.56, -0.4), INK, 0.3)]  # cuộn dây→cực đỏ milivôn kế: học sinh tự nối
     part('Set_EM_INDUCTION', o)
     part('Mov_EM_INDUCTION_2', needle(1.9, -0.4, BLUE), pivot=(1.9, 0.2, -0.27))
     part('Mov_EM_INDUCTION_1', [B(0.45, 0.14, 0.14, -0.225, 0.5, 0, RED, 0.01), B(0.45, 0.14, 0.14, 0.225, 0.5, 0, BLUE, 0.01), TX('N', 0.1, -0.22, 0.5, 0.075, WHITE), TX('S', 0.1, 0.22, 0.5, 0.075, WHITE)], pivot=(0, 0, 0))
@@ -576,7 +630,7 @@ def phys():
 
     # CAPACITOR_RC: bảng mạch có tụ và điện trở, nguồn 6 V, vôn kế, đồng hồ bấm giây, khóa
     o = [B(1.4, 0.05, 0.9, -0.5, 0.025, 0.1, GREENM, 0.01), C(0.14, 0.4, -0.8, 0.25, 0, BLUE), C(0.142, 0.05, -0.8, 0.4, 0, CHROME), TX('100 µF', 0.07, -0.8, 0.22, 0.145, WHITE)] + resistor(-0.2, 0.3) + switch(-0.5, -0.25)
-    o += psu(-2.3, -0.2, '6.0 V') + meter(1.2, -0.4, 'V', BLUE, 0.1) + stopwatch(2.3, 0.5, False) + [wire((-2.5, 0.12, 0.14), (-0.62, 0.1, -0.25)), wire((-2.2, 0.12, 0.14), (1.4, 0.56, -0.4), INK, 0.9)]  # khóa→điện trở và tụ→vôn kế: học sinh tự nối
+    o += psu(-2.3, -0.2, '6.0 V') + meter(1.2, -0.4, 'V', BLUE, scale=(0, 6, 2, 0.2)) + stopwatch(2.3, 0.5, False) + [wire((-2.5, 0.12, 0.14), (-0.62, 0.1, -0.25)), wire((-2.2, 0.12, 0.14), (1.4, 0.56, -0.4), INK, 0.9)]  # khóa→điện trở và tụ→vôn kế: học sinh tự nối
     part('Set_CAPACITOR_RC', o)
     part('Mov_CAPACITOR_RC_1', needle(1.2, -0.4, BLUE), pivot=(1.2, 0.2, -0.27))
     part('Mov_CAPACITOR_RC_2', swhand(2.3, 0.5), pivot=(2.3, 0.066, 0.5))
@@ -596,7 +650,7 @@ def phys():
 
     # PROJECTILE_HORIZONTAL: máng ném trên bệ (động theo h), bi thép, giấy than, thước
     o = [B(2.2, 0.01, 0.9, 1.3, 0.006, 0, PAPER, 0)] + ruler(0.2, 2.6, 0.6)
-    o += [S(0.035, 0.3 + 0.35 * i, 1.4 - 0.2 * i * i * 0.55, 0, mat('trail%d' % i, (0.6, 0.62, 0.65), metallic=1, rough=0.3, alpha=0.35 + 0.1 * i)) for i in range(1, 5)] + [C(0.03, 1.6, -0.9, 0.8, -0.4, CHROME), B(0.6, 0.06, 0.5, -1.0, 0.03, -0.3, IRON, 0.015)]
+    o += [C(0.03, 1.6, -0.9, 0.8, -0.4, CHROME), B(0.6, 0.06, 0.5, -1.0, 0.03, -0.3, IRON, 0.015)]  # không dựng "bóng mờ" của bi giữa không trung: bi bay thật trong cảnh
     part('Set_PROJECTILE_HORIZONTAL', o)
     part('Mov_PROJECTILE_HORIZONTAL_1', [B(1.2, 0.06, 0.4, -0.8, -0.05, 0, WOOD, 0.01), B(1.0, 0.04, 0.12, -1.0, 0.22, 0, ALU, 0.006, rz=0.45), B(0.5, 0.04, 0.12, -0.35, 0.0, 0, ALU, 0.006), B(0.1, 0.1, 0.1, -0.9, -0.05, -0.4, IRON, 0.01)], pivot=(0, 0, 0))
     part('Mov_PROJECTILE_HORIZONTAL_3', [B(2.0, 0.006, 0.8, 1.3, 0.014, 0, mat('carbon', hexc('#2A2E33'), rough=0.8), 0)], pivot=(1.3, 0.011, 0))  # giấy than: đặt lên tờ giấy trắng
@@ -606,7 +660,7 @@ def phys():
     o = [B(0.3, 0.9, 0.3, -0.5, 0.6, 0, IRON, 0.01), B(0.3, 0.9, 0.3, 0.5, 0.6, 0, IRON, 0.01), B(1.3, 0.3, 0.3, 0, 0.15, 0, IRON, 0.01), B(1.3, 0.25, 0.3, 0, 1.17, 0, IRON, 0.01)]
     o += [B(0.31, 0.004, 0.31, sx, 0.2 + i * 0.1, 0, STEEL, 0) for sx in (-0.5, 0.5) for i in range(9)]
     o += [C(0.3, 0.5, -0.5, 0.6, 0, COPPER, seg=32), C(0.34, 0.03, -0.5, 0.86, 0, BAKELITE, seg=32), C(0.34, 0.03, -0.5, 0.34, 0, BAKELITE, seg=32), C(0.3, 0.5, 0.5, 0.6, 0, BLUE, seg=32), C(0.34, 0.03, 0.5, 0.86, 0, BAKELITE, seg=32), C(0.34, 0.03, 0.5, 0.34, 0, BAKELITE, seg=32)]
-    o += psu(-2.3, -0.1, '6 V ~', knob=False) + meter(-1.3, 0.7, 'V~', RED, 0.1) + meter(1.9, -0.1, 'V~', BLUE, 0.5) + [wire((-2.2, 0.12, 0.24), (-0.8, 0.7, 0.2), INK, 0.4), wire((0.8, 0.7, 0.2), (2.1, 0.56, -0.1), BLUE, 0.4)]  # nguồn→sơ cấp và thứ cấp→vôn kế: học sinh tự nối
+    o += psu(-2.3, -0.1, '6 V ~', knob=False) + meter(-1.3, 0.7, 'V~', RED, scale=(0, 15, 5, 1)) + meter(1.9, -0.1, 'V~', BLUE, scale=(0, 50, 10, 2)) + [wire((-2.2, 0.12, 0.24), (-0.8, 0.7, 0.2), INK, 0.4), wire((0.8, 0.7, 0.2), (2.1, 0.56, -0.1), BLUE, 0.4)]  # nguồn→sơ cấp và thứ cấp→vôn kế: học sinh tự nối
     part('Set_TRANSFORMER', o)
     part('Mov_TRANSFORMER_9', knob(-2.0, 0.34, 0.23), pivot=(-2.0, 0.34, 0.23))
     part('Mov_TRANSFORMER_1', needle(-1.3, 0.7, RED), pivot=(-1.3, 0.2, 0.83))

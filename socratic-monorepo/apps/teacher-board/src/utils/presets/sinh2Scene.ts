@@ -238,7 +238,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Chiều chuyển động thực', value: (p, _t, s) => {
           const g = p.out - p.in;
-          if (s.m === 'active') return p.atp === 1 ? (g === 0 ? 'cân bằng' : g > 0 ? 'đi vào trong, ngược chiều gradient (cần ATP)' : 'đi ra ngoài, ngược chiều gradient (cần ATP)') : 'không vận chuyển được khi thiếu ATP';
+          if (s.m === 'active') return p.atp === 1 ? (g === 0 ? 'cân bằng' : g > 0 ? 'bơm ra ngoài (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP' : 'bơm vào trong (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP') : 'không vận chuyển được khi thiếu ATP';
           return g === 0 ? 'cân bằng động, không có dòng thực' : g > 0 ? 'từ ngoài vào trong (xuôi gradient)' : 'từ trong ra ngoài (xuôi gradient)';
         }},
         {label: 'Tiêu tốn năng lượng', value: (_p, _t, s) => (s.m === 'active' ? 'có (ATP)' : 'không (thụ động)')},

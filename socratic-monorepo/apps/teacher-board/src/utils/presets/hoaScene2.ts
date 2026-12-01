@@ -179,8 +179,9 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
           return out;
         }
         const pts: [number, number][] = [[360, 130], [320, 190], [240, 190], [200, 130], [240, 70], [320, 70]];
-        out.push(poly(pts, {stroke: C.ink, w: 2.6}));
-        out.push(txt(280, 70, 'O', {size: 16, bold: true, fill: C.red}));
+        // công thức Haworth: O của vòng là MỘT ĐỈNH của lục giác (5 C + 1 O), nằm giữa C5 và C1 — trước đây chữ O đặt giữa cạnh nên vòng thành 6 C + O
+        out.push(poly(pts, {stroke: C.ink, w: 2.6}), {t: 'circle', cx: 320, cy: 70, r: 12, fill: '#FBF9F4', o: 1});
+        out.push(txt(320, 76, 'O', {size: 16, bold: true, fill: C.red}), txt(232, 62, 'C5', {size: 10, fill: C.grey, anchor: 'end'}), txt(188, 134, 'C4', {size: 10, fill: C.grey, anchor: 'end'}), txt(232, 204, 'C3', {size: 10, fill: C.grey, anchor: 'end'}), txt(330, 204, 'C2', {size: 10, fill: C.grey, anchor: 'start'}));
         const sub: [number, number, 'up' | 'down', string][] = [[360, 130, s.form === 'alpha' ? 'down' : 'up', 'OH'], [320, 190, 'down', 'OH'], [240, 190, 'up', 'OH'], [200, 130, 'down', 'OH'], [240, 70, 'up', 'CH₂OH']];
         sub.forEach(([x, y, d, l], i) => {
           const sgn = d === 'up' ? -1 : 1;

@@ -27,6 +27,11 @@ export interface CurveData {
   params: PresetParam[];
   curves: {id: string; label: string; color: string; fn: (x: number, p: P) => number; dashed?: boolean}[];
   readouts?: {label: string; value: (p: P) => string}[];
+  /**
+   * Dải "ảnh thật" đặt dưới đồ thị, cùng trục x: màu và độ sáng tại mỗi x (ví dụ hệ vân giao thoa trên màn, đúng màu của bước sóng).
+   * `color` trả màu #rrggbb, `level` trả độ sáng 0–1 (nền đen).
+   */
+  strip?: {label: string; color: (x: number, p: P) => string; level: (x: number, p: P) => number};
   note?: string;
 }
 

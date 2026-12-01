@@ -230,8 +230,9 @@ const shmScene: SceneDef = {
 // ------------------------------------------------------------------ lò xo và định luật Hooke
 const springScene: SceneDef = {
   floor: true,
-  dist: 15,
-  target: [0, 3.8, 0],
+  // lùi máy quay và ngắm cao hơn: đỉnh giá nằm dưới hai dòng chú thích, đế giá không đè dòng hướng dẫn ở đáy
+  dist: 18.5,
+  target: [0, 4.3, 0],
   orbit: () => [10, 10],
   setup: (k) => {
     const coils = [group(k), group(k)];
@@ -304,8 +305,9 @@ const springScene: SceneDef = {
 // ------------------------------------------------------------------ mặt phẳng nghiêng và bảo toàn cơ năng
 const rampScene: SceneDef = {
   floor: true,
-  dist: 12,
-  target: [0, 2.3, 0],
+  // đủ xa để dốc cao 10 m, nghiêng 60° vẫn nằm trọn trong khung và dưới dòng chú thích
+  dist: 15.5,
+  target: [0.4, 3.2, 0],
   orbit: () => [8, 8],
   setup: (k) => {
     const plank = group(k);
@@ -456,8 +458,9 @@ const circuitScene: SceneDef = {
       tBat(V(-2.6, 1.0, 0), undefined, `E = ${f1(p.E)} V · r = ${f1(p.r)} Ω`);
       tR[0](V(R[0].position.x, 0.75, R[0].position.z), undefined, `R₁ = ${f1(p.R1)} Ω`);
       tR[1](V(R[1].position.x, 0.75, R[1].position.z), undefined, `R₂ = ${f1(p.R2)} Ω`);
-      tM[0](V(-1.0, 2.0, -2.3), undefined, `ampe kế ${f2(c.I)} A (0–${maxI})`);
-      tM[1](V(1.2, 2.0, -2.3), undefined, `vôn kế ${f2(c.U)} V (0–${maxU})`);
+      // nhãn ngắn, đặt lệch ra hai phía: trước đây hai nhãn dài đè lên nhau và đè lên nhãn điện trở
+      tM[0](V(-1.9, 2.15, -2.3), undefined, `ampe kế: ${f2(c.I)} A`);
+      tM[1](V(2.1, 2.15, -2.3), undefined, `vôn kế: ${f2(c.U)} V`);
       k.caption(`I = ${f2(c.I)} A · U = ${f2(c.U)} V · P = ${f1(c.P)} W · H = ${f1(c.H * 100)} %\n${par ? 'Song song: hiệu điện thế chung, dòng chia hai nhánh' : 'Nối tiếp: dòng điện chung, hiệu điện thế chia'} · hạt sáng là electron (ngược chiều quy ước)`);
     };
   },

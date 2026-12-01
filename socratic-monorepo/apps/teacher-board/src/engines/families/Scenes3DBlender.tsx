@@ -261,8 +261,9 @@ const FZ = [-0.8, 0, 0.8];
 const RX = [-1.2, -0.4, 0.4, 1.2];
 const reactorScene: SceneDef = {
   floor: true,
-  dist: 23,
-  target: [0, 4.2, 0],
+  // ngắm cao hơn tâm lò để cả lò và ba nhãn nằm dưới hai dòng chú thích
+  dist: 27,
+  target: [0, 5.6, 0],
   orbit: () => [18, 10],
   setup: (k) => {
     const fuelG = group(k);

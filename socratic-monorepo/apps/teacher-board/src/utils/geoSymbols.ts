@@ -1,0 +1,203 @@
+/**
+ * ĐỀ VIẾT BẰNG KÍ HIỆU (giáo viên tóm tắt đề lên bảng, không viết thành câu): đưa các cách ghi tắt về đúng câu chữ mà bộ dựng hình đã hiểu.
+ * Chạy trong `normalizeProblem`, SAU khi kí hiệu đã thành chữ (⊥ → "vuông góc", ∥ → "song song", ∩ → "giao", ∈ → "thuộc", ∉ → "không thuộc",
+ * △ → "tam giác"), viết tắt đã mở (tđ, pg, đk, tt…) và tên điểm đã thành chữ hoa. Mỗi luật là MỘT LOẠI cách ghi, không phải một đề cụ thể:
+ *   - "X: vai trò"            "M: tđ BC", "AM: trung tuyến", "MA, MB: tt", "M, N: tđ AB, AC", "H: hình chiếu của A trên SB", "ABCD: hv"
+ *   - "… : điều kiện"         "N ∈ CD: ∠MAN = 45°", "D ∈ MA: MD = MB"  (dấu hai chấm = "sao cho")
+ *   - tập hợp                 "= {H}", "{A; B}"
+ *   - giao của MỌI loại đường  "AO ∩ (O) = K", "(O) ∩ (O') = {A; B}", "tt tại C ∩ tt tại A = D", "(O; BC/2) ∩ AB = F", "P = SD ∩ (BMN)", "d = (SAB) ∩ (SCD)"
+ *   - đường tròn ghi tắt      "(O) đk BC", "(O; BC/2)", "(A; AH)", "(I) nt ΔABC", "nửa (O)", "2 đk AB ⊥ CD", "⌢BC nhỏ"
+ *   - "khác"                  "(C ≠ A, B)", "(M, N ≠ H)", "M ∉ (O)"
+ *   - dấu phẩy ngăn hai mệnh đề ("AH ⊥ BC, HD ⊥ AB") thành dấu chấm phẩy để mỗi mệnh đề là một câu; dấu phẩy trong danh sách ("M, N", "AB, AC") giữ nguyên.
+ */
+const PT = "[A-Z]'?";
+const SEG = `${PT}${PT}`;
+/** đường tròn ghi bằng ngoặc: (O), (O; R), (O'; 3cm) */
+const CIRC = `\\(\\s*${PT}\\s*(?:[;,][^()]*)?\\)`;
+/** mặt phẳng ghi bằng ngoặc: (ABC), (A'BD), (ABCD) */
+const PLANE = `\\(\\s*(?:${PT}){3,5}\\s*\\)`;
+const B = "(?<![\\p{L}A-Z'])";
+const E = "(?![\\p{L}A-Z'])";
+const re = (src: string, flags = 'gu') => new RegExp(src, flags);
+
+/** vai trò của MỘT ĐIỂM đứng sau dấu hai chấm */
+const POINT_ROLE = 'trung điểm|trọng tâm|trực tâm|tâm|hình chiếu|chân|giao điểm|điểm|đối xứng|tiếp điểm|đỉnh';
+/** vai trò của MỘT ĐOẠN/ĐƯỜNG đứng sau dấu hai chấm */
+const LINE_ROLE = 'trung tuyến|đường trung tuyến|đường cao|phân giác|đường phân giác|tia phân giác|đường kính|tiếp tuyến|dây cung|dây|cát tuyến|đường trung bình|đường trung trực|trung trực|bán kính|đường chéo';
+
+/** Quan hệ đứng ngay sau tên → phần sau dấu phẩy là một mệnh đề mới ("…, HD ⊥ AB", "…, BD ∩ CE = H", "…, K đối xứng H qua M"). */
+const RELATION = 'vuông góc|song song|giao|cắt|đối xứng|trùng|không thuộc|=|<|>|≤|≥';
+/** Vị ngữ dùng được cho cả một danh sách chủ ngữ ("M, N là…", "AD, BE, CF cắt nhau tại H", "OA, OB, OC đôi một vuông góc"). */
+const LIST_PRED = `lần lượt\\s*(?:là|thuộc)|là|thuộc|:|nằm|cắt nhau|đồng quy|đôi một|cùng|thẳng hàng|(?:vuông góc|song song)\\s*(?:với\\s*)?nhau`;
+
+/** Tách theo dấu phẩy ở ngoài ngoặc. */
+function splitTopCommas(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of s) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+const NAMES_ONLY = re(`^\\s*(?:và\\s*)?(?:${PT}){1,5}(?:\\s*và\\s*(?:${PT}){1,5})*\\s*$`, 'u');
+/** mở đầu một danh sách chủ ngữ: chỉ có tên, có thể sau động từ / tên loại đường ("Gọi M", "đường cao AD", "kẻ hai tiếp tuyến MA", "các điểm A") */
+const LIST_HEAD = re(`^[\\s(]*(?!.*(?:tam giác|tứ giác|hình|chóp|lăng trụ|tứ diện|đường tròn|đáy|trực tâm|trọng tâm|trung điểm|tâm|tiếp điểm))(?:(?:\\p{Lu}?[\\p{Ll}]+|\\d+)\\s+)*(?:${PT}){1,5}\\s*$`, 'u');
+
+/** số chữ cái của tên đầu tiên trong mảnh (1 = điểm, 2 = đoạn, 3 = tam giác/góc…) để biết hai mảnh có cùng loại không */
+const kindOf = (chunk: string) => (re(`${B}(?:${PT}){1,5}${E}`, 'u').exec(chunk)?.[0].replace(/'/g, '').length ?? 0);
+/** mảnh kết thúc bằng một tên (để biết tên đứng sau dấu phẩy có thể là phần đuôi của danh sách "… tại F, E") */
+const tailKind = (chunk: string) => (re(`${B}((?:${PT}){1,5})\\s*$`, 'u').exec(chunk)?.[1].replace(/'/g, '').length ?? 0);
+
+/**
+ * Dấu phẩy ngăn hai mệnh đề viết bằng kí hiệu → "; " (ngoài ngoặc): vế sau mở đầu bằng TÊN + quan hệ ("HD ⊥ AB", "AC ∩ BD = O", "M ∈ AB", "N là tđ CD")
+ * hoặc bằng một đường tròn/mặt phẳng trong ngoặc. Dấu phẩy của danh sách giữ nguyên: "M, N là…", "cắt AB, AC lần lượt tại F, E", "tiếp tuyến MA, MB".
+ * Danh sách chủ ngữ đứng sau một mệnh đề khác ("M ngoài (O), MA, MB là tiếp tuyến") thì dấu phẩy TRƯỚC danh sách thành ranh giới.
+ * Nhờ đó mỗi mệnh đề là một câu riêng (bộ dựng đường tròn đọc từng câu, mỗi loại quan hệ một lần cho mỗi câu).
+ */
+export function commasToClauses(t: string): string {
+  return t
+    .split(/(?<=[;\n]|\.(?=\s))/)
+    .map((sent) => {
+      const chunks = splitTopCommas(sent);
+      if (chunks.length < 2) return sent;
+      const sep: string[] = chunks.map(() => ',');
+      let list = LIST_HEAD.test(chunks[0]) ? 0 : -1; // mảnh mở đầu danh sách chủ ngữ đang chờ vị ngữ (−1: không có)
+      for (let i = 1; i < chunks.length; i++) {
+        const right = chunks[i];
+        const head = re(`^\\s*(?:(?:${PT}){1,5})(?:\\s*và\\s*(?:${PT}){1,5})*\\s*(${LIST_PRED}|${RELATION})?`, 'u').exec(right);
+        const namesOnly = NAMES_ONLY.test(right);
+        let boundary = false;
+        if (re(`^\\s*(?:${CIRC}|${PLANE}\\s*(?:giao|vuông góc|song song|cắt))`, 'u').test(right)) boundary = true;
+        else if (head?.[1] && re(`^(?:${LIST_PRED})$`, 'u').test(head[1])) {
+          // vị ngữ của cả danh sách: dãy mảnh chỉ gồm tên CÙNG LOẠI (điểm với điểm, đoạn với đoạn) đứng ngay trước nó, tính từ `list`
+          if (list >= 0 && !chunks.slice(list + 1, i).every((c) => NAMES_ONLY.test(c))) list = -1;
+          while (list >= 0 && list < i && kindOf(chunks[list]) !== kindOf(right)) list = list + 1 < i ? list + 1 : -1;
+          const subjectList = list >= 0;
+          if (subjectList && list > 0 && NAMES_ONLY.test(chunks[list])) {
+            // danh sách đứng sau một mệnh đề khác. Mệnh đề ấy kết thúc bằng tên cùng loại ("… tại F, E, M là tđ BC") thì các tên đầu có thể là
+            // phần đuôi của nó: chủ ngữ chỉ gồm số tên bằng số đối tượng của vị ngữ ("M, N là tđ AB, AC" có hai)
+            let from = list;
+            if (tailKind(chunks[list - 1]) === kindOf(right)) {
+              let objs = 1;
+              while (i + objs < chunks.length && NAMES_ONLY.test(chunks[i + objs])) objs++;
+              from = Math.max(list, i - (objs - 1));
+            }
+            sep[from] = ';';
+          } else if (!subjectList) boundary = true;
+          list = -1;
+        } else if (head?.[1]) boundary = true;
+        if (boundary) {
+          sep[i] = ';';
+          list = -1;
+        } else if (namesOnly) {
+          if (list < 0) list = i; // có thể là đầu một danh sách chủ ngữ mới ("…, MA, MB là tiếp tuyến") hoặc đuôi danh sách cũ ("trên AB, AC")
+        } else if (LIST_HEAD.test(right)) list = i; // "…, các đường cao AD, BE, CF cắt nhau tại H"
+        else if (!head) list = -1;
+      }
+      return chunks.map((c, i) => (i ? sep[i] : '') + c).join('');
+    })
+    .join('');
+}
+
+export function expandSymbols(t0: string): string {
+  let t = t0;
+  // ---- tập hợp: "= {H}", "{A; B}", "\{H\}"
+  t = t.replace(/\\([{}])/g, '$1');
+  t = t.replace(re(`\\{\\s*(${PT})\\s*\\}`), '$1').replace(re(`\\{\\s*(${PT})\\s*[;,]\\s*(${PT})\\s*\\}`), '$1, $2');
+  // gạch đầu dòng, đánh số "(1)", "1)" ở đầu dòng của khối GT
+  t = t.replace(/(^|[\n;])\s*(?:[•●▪◦‣·*+]|[-–—](?=\s))\s*/gu, '$1');
+  t = t.replace(/(^|[\n;])\s*\(\s*\d\s*\)\s*/gu, '$1');
+  t = commasToClauses(t);
+
+  // ---- "khác": "(C ≠ A, B)", "(M, N ≠ H)", "(E khác D)" là lời dặn, không dựng gì; "M không thuộc (O)" khi kẻ tiếp tuyến/cát tuyến từ M = M nằm ngoài
+  t = t.replace(re(`\\(\\s*(?:${PT}\\s*(?:,|và)\\s*)*${PT}\\s*(?:≠|khác)\\s*(?:${PT}\\s*(?:,|và)\\s*)*${PT}\\s*\\)`), ' ');
+  t = t.replace(re(`,\\s*(?:≠|khác)\\s*${PT}\\s*(?=\\))`), '');
+  t = t.replace(/≠/g, ' khác ');
+  t = t.replace(re(`${B}(${PT})\\s*không thuộc\\s*(${CIRC})`), 'điểm $1 nằm ngoài $2');
+  t = t.replace(re(`(^|[;,.\\n]\\s*)(?:điểm\\s*)?(${PT})\\s*(?:ở\\s*)?ngoài\\s*(${CIRC}|đường tròn)`), '$1điểm $2 nằm ngoài $3');
+
+  // ---- dấu hai chấm
+  // nhãn đứng đầu không mang nghĩa hình học
+  t = t.replace(/(^|[;\n.]\s*)(?:Oxy|Oxyz|mp Oxy|hệ Oxy|hệ trục Oxy)\s*[:：]\s*/giu, '$1');
+  // "đáy: ΔABC", "đáy ABCD: hv" → "đáy là …"
+  t = t.replace(re(`(đáy(?:\\s*(?:${PT}){3,4})?)\\s*[:：]\\s*(?=tam giác|hình|tứ giác)`), '$1 là ');
+  // "M, N: tđ AB, AC" → "M, N lần lượt là trung điểm AB, AC"; "M: tđ BC" → "M là trung điểm BC"; "H: trực tâm"; "D: đối xứng của H qua M"
+  t = t.replace(re(`${B}((?:${PT}\\s*(?:,|và)\\s*)+${PT})\\s*[:：]\\s*(?=(?:${POINT_ROLE})(?![\\p{L}]))`), '$1 lần lượt là ');
+  t = t.replace(re(`${B}(${PT})\\s*[:：]\\s*(?=(?:${POINT_ROLE})(?![\\p{L}]))`), '$1 là ');
+  // "AM: trung tuyến", "MA, MB: tiếp tuyến", "AD, BE, CF: đường cao"
+  t = t.replace(re(`${B}((?:${SEG}\\s*(?:,|và)\\s*)+${SEG})\\s*[:：]\\s*(?:(?:hai|ba|các|[23])\\s*)?(${LINE_ROLE})(?![\\p{L}])`), (_w: string, list: string, role: string) => `${role} ${list}`);
+  t = t.replace(re(`${B}(${SEG})\\s*[:：]\\s*(?=(?:${LINE_ROLE})(?![\\p{L}]))`), '$1 là ');
+  // "MBC: cát tuyến"
+  t = t.replace(re(`${B}((?:${PT}){3})\\s*[:：]\\s*cát tuyến`), 'cát tuyến $1');
+  t = t.replace(re(`${B}(${SEG})\\s*là\\s*(?:một\\s*)?(dây cung|dây)(?![\\p{L}])`), '$2 $1');
+  // "Ax, By: tt"
+  t = t.replace(re(`${B}((?:[A-Z][a-z]\\s*(?:,|và)\\s*)*[A-Z][a-z])\\s*[:：]\\s*(?:(?:hai|các|2)\\s*)?(tiếp tuyến|tia tiếp tuyến)`), '$2 $1');
+  // "tam giác ABC: …", "hình vuông ABCD: …" → dấu phẩy
+  t = t.replace(re(`((?:tam giác|tứ giác|hình\\s+[\\p{L} ]{2,20}?|tứ diện|lăng trụ[\\p{L} ]*?|chóp[\\p{L} ]*?)\\s*(?:${PT}\\.)?(?:${PT}){3,8}(?:\\.(?:${PT}){3,4})?)\\s*[:：]`), '$1,');
+  // "N ∈ CD: ∠MAN = 45°", "D ∈ tia MA: MD = MB", "A: OA = 2R" → "sao cho"
+  t = t.replace(re(`(thuộc\\s*(?:cạnh\\s*|đoạn(?: thẳng)?\\s*|tia\\s*(?:đối\\s*(?:của\\s*)?tia\\s*)?|cung\\s*(?:nhỏ\\s*|lớn\\s*)?)?${SEG}(?:\\s*(?:nhỏ|lớn))?)\\s*[:：]\\s*`), '$1 sao cho ');
+  t = t.replace(re(`(^|[;,.\\n]\\s*)(${PT})\\s*[:：]\\s*(?=${SEG}\\s*=)`), '$1điểm $2 sao cho ');
+
+  // ---- thiếu chữ chỉ hình: "ABCD nt (O)", "ABC nt (O)" ở đầu mệnh đề
+  t = t.replace(re(`(^|[;.\\n]\\s*)((?:${PT}){3,4})\\s+(?=(?:nội|ngoại)\\s*tiếp(?![\\p{L}]))`), (_w: string, pre: string, ns: string) => `${pre}${ns.replace(/'/g, '').length === 3 ? 'tam giác' : 'tứ giác'} ${ns} `);
+  // "đường tròn nội tiếp (I)" (không nói của tam giác nào) → của tam giác đầu tiên trong đề
+  const tri0 = re(`tam giác\\s*(?:[\\p{Ll}]+\\s+)*((?:${PT}){3})${E}`, 'u').exec(t)?.[1];
+  if (tri0) t = t.replace(re(`đường tròn\\s*(nội|ngoại)\\s*tiếp\\s*\\(\\s*(${PT})\\s*\\)(?!\\s*(?:của\\s*)?tam giác)`), `đường tròn ($2) $1 tiếp tam giác ${tri0}`);
+  // "dây XY ⊥ AB tại C" viết thiếu chữ "dây": "MN ⊥ AB tại C (M, N ∈ (O))"
+  t = t.replace(re(`${B}(${PT})(${PT})(\\s*vuông góc\\s*(?:với\\s*)?${SEG}(?:\\s*tại\\s*${PT})?)\\s*\\(\\s*\\1\\s*(?:,|và)\\s*\\2\\s*thuộc\\s*${CIRC}\\s*\\)`), 'dây $1$2$3');
+  // tiếp điểm ghi trong ngoặc sau tiếp tuyến ("(A, B ∈ (O))", "(A, B là tiếp điểm)", "(D: tiếp điểm khác H)"): tiếp tuyến đã xác định chúng
+  t = t.replace(re(`(tiếp tuyến(?:\\s*của\\s*${CIRC})?\\s*(?:${SEG}\\s*(?:,|và)\\s*)*${SEG}(?:\\s*(?:của|với|tới)\\s*(?:đường tròn\\s*)?${CIRC})?)\\s*\\(\\s*(?:${PT}\\s*(?:,|và)\\s*)*${PT}\\s*(?:thuộc\\s*${CIRC}|(?:lần lượt\\s*)?là\\s*(?:các\\s*|hai\\s*)?tiếp điểm[^()]*)\\s*\\)`), '$1');
+  // "A, B ∈ (O)" → "A thuộc (O); B thuộc (O)"
+  t = t.replace(re(`${B}((?:${PT}\\s*(?:,|và)\\s*)+${PT})\\s*thuộc\\s*(${CIRC})`), (_w: string, list: string, c: string) => (list.match(re(PT)) ?? []).map((n) => `${n} thuộc ${c}`).join('; '));
+  // "(O; R), AB = 2R" (dây dài 2R là đường kính), "AB = 2R: đk"
+  t = t.replace(re(`${B}(${SEG})\\s*=\\s*2\\s*R\\s*[:：]\\s*(?:là\\s*)?đường kính`), 'đường kính $1 = 2R');
+  t = t.replace(re(`(\\(\\s*(${PT})\\s*[;,]\\s*R\\s*\\))\\s*[,;]\\s*(${PT})(${PT})\\s*=\\s*2\\s*R(?![\\p{L}\\d])`), (w: string, c: string, o: string, a: string, b: string) => (a === o || b === o ? w : `${c} đường kính ${a}${b}`));
+  // "Ax, By là (hai) tiếp tuyến" → "tiếp tuyến Ax, By"
+  t = t.replace(re(`${B}((?:[A-Z][a-z]\\s*(?:,|và)\\s*)+[A-Z][a-z])\\s*(?:lần lượt\\s*)?là\\s*(?:(?:hai|các|2)\\s*)?(?:tia\\s*)?tiếp tuyến`), 'tiếp tuyến $1');
+  // "tiếp tuyến BM, CN" kẻ từ HAI điểm khác nhau → từng tiếp tuyến một
+  t = t.replace(re(`tiếp tuyến\\s*(${PT})(${PT})\\s*(?:,|và)\\s*(?!\\1)(${PT})(${PT})${E}`), 'tiếp tuyến $1$2; tiếp tuyến $3$4');
+  // góc giữa đường và mặt, giữa hai mặt ghi bằng ngoặc: "(SC, (ABCD)) = 60°", "((SBC), (ABCD)) = 60°"
+  t = t.replace(re(`(?:góc\\s*)?\\(\\s*(${SEG}|${PLANE})\\s*[,;]\\s*(${PLANE}|đáy)\\s*\\)\\s*(?:=|bằng)\\s*(\\d+(?:[.,]\\d+)?\\s*°)`), 'góc giữa $1 và $2 bằng $3');
+
+  // ---- cung: "⌢BC nhỏ" (cleanHandwritten đã đổi "⌢BC" → "cung BC")
+  t = t.replace(re(`cung\\s*(${SEG})\\s*(nhỏ|lớn)(?![\\p{L}])`), 'cung $2 $1');
+
+  // ---- đường tròn ghi tắt
+  t = t.replace(re(`(\\(\\s*${PT}\\s*[;,]\\s*(?:[Rr]\\s*=\\s*)?\\d+(?:[.,]\\d+)?)\\s*(?:cm|dm|mm|m)\\s*\\)`), '$1)');
+  t = t.replace(re(`(?<!đường tròn\\s*)(?<![\\p{L}])[Nn]ửa\\s*(?=${CIRC})`), 'nửa đường tròn ');
+  // "(O; BC/2)" = đường tròn (O) đường kính BC; "(A; AH)" = đường tròn tâm A bán kính AH
+  t = t.replace(re(`(?:đường tròn\\s*)?\\(\\s*(${PT})\\s*[;,]\\s*(?:(${SEG})\\s*/\\s*2|\\(\\(\\s*(${SEG})\\s*\\)/\\(\\s*2\\s*\\)\\))\\s*\\)`), (_w: string, o: string, s1?: string, s2?: string) => `đường tròn (${o}) đường kính ${s1 ?? s2}`);
+  t = t.replace(re(`(?:đường tròn\\s*)?\\(\\s*(${PT})\\s*[;,]\\s*(${SEG})\\s*\\)`), (w: string, o: string, s: string) => (s.includes(o) ? `đường tròn tâm ${o} bán kính ${s}` : w));
+  // "(O) đường kính BC", "(I) nội tiếp tam giác ABC", "(O) ngoại tiếp tam giác ABC" thiếu chữ "đường tròn"
+  t = t.replace(re(`(?<!đường tròn\\s*)(?<!tâm\\s*)(${CIRC})\\s*(?=đường kính\\s*${SEG}|(?:nội|ngoại)\\s*tiếp\\s*(?:tam giác|tứ giác))`), 'đường tròn $1 ');
+  // "2 đk AB ⊥ CD", "đk AB ⊥ đk CD" → "hai đường kính AB và CD vuông góc"
+  t = t.replace(re(`(?:(?:hai|2)\\s*)?đường kính\\s*(${SEG})\\s*vuông góc\\s*(?:với\\s*)?(?:đường kính\\s*)?(${SEG})${E}`), 'hai đường kính $1 và $2 vuông góc');
+  t = t.replace(re(`đường kính\\s*(${SEG})\\s*(?:,|;|và)\\s*đường kính\\s*(${SEG})\\s*(?:,|;|và)\\s*(?:\\1\\s*vuông góc\\s*(?:với\\s*)?\\2|\\2\\s*vuông góc\\s*(?:với\\s*)?\\1)${E}`), 'hai đường kính $1 và $2 vuông góc');
+
+  // ---- giao: đưa "X = A giao B" về "A giao B = X", rồi xét từng loại vế
+  const OPER = `(?:${CIRC}|${PLANE}|${SEG}|tiếp tuyến\\s*tại\\s*${PT}(?:\\s*của\\s*${CIRC})?|đường tròn\\s*${CIRC}(?:\\s*đường kính\\s*${SEG})?|đường tròn\\s*tâm\\s*${PT}\\s*bán kính\\s*${SEG})`;
+  t = t.replace(re(`${B}(${PT}|[a-z])\\s*=\\s*(${OPER})\\s*giao\\s*(${OPER})${E}`), '$2 giao $3 = $1');
+  // ba đường đồng quy: "AD ∩ BE ∩ CF = H"
+  t = t.replace(re(`${B}(${SEG})\\s*giao\\s*(${SEG})\\s*giao\\s*${SEG}\\s*(=|tại)\\s*(${PT})${E}`), '$1 giao $2 $3 $4');
+  // hai đường tròn: "(O) ∩ (O') = A, B"
+  t = t.replace(re(`(?:đường tròn\\s*)?(${CIRC})\\s*giao\\s*(?:đường tròn\\s*)?(${CIRC})\\s*(?:=|tại)\\s*(${PT})\\s*(?:,|;|và)\\s*(${PT})${E}`), 'hai đường tròn $1 và $2 cắt nhau tại $3 và $4');
+  // mặt phẳng trước, đường thẳng sau: "(BMN) ∩ SD = P" → "SD giao (BMN) = P"
+  t = t.replace(re(`(${PLANE})\\s*giao\\s*(${SEG})\\s*(=|tại)\\s*(${PT})${E}`), '$2 giao $1 $3 $4');
+  // đường thẳng với đường tròn (hai chiều): "AO ∩ (O) = K", "(O; BC/2) ∩ AB = F"
+  t = t.replace(re(`${B}(${SEG})\\s*giao\\s*((?:đường tròn\\s*)?${CIRC})\\s*(?:=|tại)\\s*(${PT})${E}`), '$1 cắt $2 tại $3');
+  t = t.replace(re(`((?:đường tròn\\s*)?${CIRC}(?:\\s*đường kính\\s*${SEG})?|đường tròn\\s*tâm\\s*${PT}\\s*bán kính\\s*${SEG})\\s*giao\\s*(${SEG})\\s*(?:=|tại)\\s*(${PT})${E}`), '$1 cắt $2 tại $3');
+  // tiếp tuyến tại một điểm với đường khác: "tt tại C ∩ tt tại A = D", "tt tại A của (O) ∩ BC = D"
+  t = t.replace(re(`(tiếp tuyến\\s*tại\\s*${PT}(?:\\s*của\\s*${CIRC})?)\\s*giao\\s*(tiếp tuyến\\s*tại\\s*${PT}|${SEG})\\s*(?:=|tại)\\s*(${PT})${E}`), '$1 cắt $2 tại $3');
+
+  // ---- dấu phẩy ngăn mệnh đề
+  t = commasToClauses(t);
+  return t;
+}

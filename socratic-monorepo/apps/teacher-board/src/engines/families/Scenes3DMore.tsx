@@ -3,6 +3,7 @@ import {C, f2, f3, gauss, seeded} from '../../utils/presets/sceneKit';
 import {orbitPeriodH, orbitSpeed} from '../../utils/presets/lyScene1';
 import {bounce, emfPeak, lorentzPeriod, lorentzRadius, wireForcePerLength} from '../../utils/presets/lyScene2';
 import {MOLECULES} from '../../utils/presets/hoaScene1';
+import {lorentzAngle} from '../../utils/presets/physKit';
 import {setLine, type Kit, type SceneDef} from './Stage3D';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -94,7 +95,7 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const orbit = k.line('#9DB4E8', 1.2, zeros(97 * 3));
       field.add(e, trail, orbit);
       const tag = k.label('B hướng xuống (vào mặt phẳng quỹ đạo)', '#8A857A');
-      tag(V(0, 1.7, 0), field);
+      tag(V(2.1, 1.2, -1.9), field); // đặt ở góc xa bên phải: không đè lên chú thích hai dòng ở góc trái trên
       // hai dây thẳng song song
       const rod = new THREE.CylinderGeometry(0.06, 0.06, 3.4, 20);
       const wires = [C.blue, C.red].map((col) => {
@@ -118,11 +119,12 @@ export const MORE_SCENES: Record<string, SceneDef> = {
           const r = lorentzRadius(p.v * 1e6, p.B * 1e-3);
           const R = Math.max(0.15, Math.min(2.4, r / 5.69e-3));
           const dir = p.pos === 1 ? 1 : -1;
-          const w = 1.1 / R;
-          const at = (u: number) => [R * Math.cos(-dir * w * u), 0, R * Math.sin(-dir * w * u)];
+          // tần số góc ω = |q|B/m: chỉ phụ thuộc B, không phụ thuộc tốc độ hạt (cùng quy đổi với bản 2D)
+          const at = (u: number) => [R * Math.cos(-dir * lorentzAngle(p.B, u)), 0, R * Math.sin(-dir * lorentzAngle(p.B, u))];
           e.position.set(...(at(t) as [number, number, number]));
           (e.material as THREE.MeshStandardMaterial).color.set(p.pos === 1 ? C.red : C.blue);
-          setLine(trail, Array.from({length: 61}, (_, i) => at(t - i * 0.04)).flat());
+          const span = Math.min(0.04, 1.6 / Math.max(1e-6, lorentzAngle(p.B, 1)) / 60); // vệt dài không quá một phần tư vòng
+          setLine(trail, Array.from({length: 61}, (_, i) => at(t - i * span)).flat());
           setLine(orbit, Array.from({length: 97}, (_, i) => [R * Math.cos((2 * Math.PI * i) / 96), 0, R * Math.sin((2 * Math.PI * i) / 96)]).flat());
           k.caption(`Lực Lorentz luôn vuông góc v nên chỉ đổi hướng\nr = ${f2(r * 1000)} mm · T = ${f2(lorentzPeriod(p.B * 1e-3) * 1e9)} ns · hạt ${p.pos === 1 ? 'dương' : 'âm (electron)'}`);
         } else {

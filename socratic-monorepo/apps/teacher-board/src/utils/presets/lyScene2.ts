@@ -1,5 +1,6 @@
 import type {P, PresetSpec, Shape} from './types';
-import {C, arrow, box, deg, dot, f1, f2, f3, ln, miniGraph, poly, rad, ring, seeded, gauss, tick, txt} from './sceneKit';
+import {C, arrow, batteryV, box, deg, dot, f1, f2, f3, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt} from './sceneKit';
+import {lorentzAngle} from './physKit';
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
 export const K_COULOMB = 9e9;
@@ -158,14 +159,33 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
       time: {max: 10, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (p, t, s) => {
         const c = circuit(s.mode, p.E, p.r, p.R1, p.R2);
-        const loop: [number, number][] = [[60, 80], [300, 80], [300, 240], [60, 240], [60, 80]];
-        const out: Shape[] = [poly(loop, {stroke: C.ink, w: 2, close: false}), box(40, 140, 40, 40, '#FFFFFF', C.ink), txt(60, 165, 'E, r', {size: 12, bold: true})];
-        if (s.mode === 'series') out.push(box(120, 68, 50, 24, C.blue), box(200, 68, 50, 24, C.orange), txt(145, 84, 'R₁', {fill: '#fff'}), txt(225, 84, 'R₂', {fill: '#fff'}));
-        else out.push(ln(300, 130, 300, 190, {stroke: C.ink, w: 2}), box(284, 100, 32, 20, C.blue), box(284, 200, 32, 20, C.orange), txt(300, 115, 'R₁', {fill: '#fff', size: 10}), txt(300, 215, 'R₂', {fill: '#fff', size: 10}));
-        for (let i = 0; i < 14; i++) {
-          const [x, y] = loopPoint(loop, i / 14 + (t * c.I) / 40);
-          out.push(dot(x, y, 3.5, C.red));
+        // sơ đồ mạch: nguồn (vạch dài là cực +) bên trái; dòng điện quy ước đi từ cực + qua mạch ngoài về cực −.
+        // Song song: hai nhánh tách ở nút M, nhập lại ở nút N (trước đây vẽ hai điện trở trên cùng một dây, tức vẫn là nối tiếp).
+        const wire = (pts: [number, number][]) => poly(pts, {stroke: '#B5651D', w: 2.4, close: false});
+        const out: Shape[] = [];
+        const paths: [number, number][][] = [];
+        if (s.mode === 'series') {
+          const loop: [number, number][] = [[60, 80], [300, 80], [300, 240], [60, 240], [60, 80]];
+          paths.push(loop);
+          out.push(wire(loop), ...resistor(135, 80, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(230, 80, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`));
+        } else {
+          const up: [number, number][] = [[60, 104], [120, 104], [120, 60], [250, 60], [250, 104], [300, 104], [300, 240], [60, 240], [60, 104]];
+          const down: [number, number][] = [[60, 104], [120, 104], [120, 148], [250, 148], [250, 104], [300, 104], [300, 240], [60, 240], [60, 104]];
+          paths.push(up, down);
+          out.push(wire(up), wire(down), ...resistor(185, 60, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(185, 148, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`), dot(120, 104, 3.5, '#B5651D'), dot(250, 104, 3.5, '#B5651D'), txt(108, 96, 'M', {size: 11}), txt(262, 96, 'N', {size: 11}));
         }
+        out.push(...batteryV(60, 172, true, 'E, r'));
+        // hạt chạy theo chiều dòng điện quy ước, nhanh chậm theo I; nhánh song song chia SỐ hạt theo tỉ lệ dòng (I₁/I₂ = R₂/R₁)
+        const total = 14;
+        const share = s.mode === 'series' ? [total] : [Math.round((total * p.R2) / (p.R1 + p.R2)), total - Math.round((total * p.R2) / (p.R1 + p.R2))];
+        paths.forEach((path, k) => {
+          for (let i = 0; i < share[k]; i++) {
+            const [x, y] = loopPoint(path, i / Math.max(1, share[k]) + (t * c.I) / 40 + k * 0.035);
+            if (Math.abs(x - 60) < 1 && y > 150 && y < 194) continue; // không vẽ hạt đè lên kí hiệu nguồn
+            out.push(dot(x, y, 3.2, C.red));
+          }
+        });
+        out.push(arrow(210, 258, 150, 258, C.red, 1.6), txt(216, 262, 'chiều dòng điện I (từ cực + qua mạch ngoài về cực −)', {size: 10, fill: C.red, anchor: 'start'}));
         // đặc tuyến U = E − I r
         const gx = 340;
         const gy = 250;
@@ -336,7 +356,8 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const dir = p.pos === 1 ? 1 : -1;
           const cx = 140;
           const cy = 170 - dir * rpx;
-          const ang = (dir * Math.PI) / 2 - dir * (t * 60) / rpx;
+          // tần số góc ω = |q|B/m chỉ phụ thuộc B: đổi tốc độ hạt thì vòng tròn to nhỏ khác nhau nhưng thời gian quay một vòng như nhau
+          const ang = (dir * Math.PI) / 2 - dir * lorentzAngle(p.B, t);
           const x = cx + rpx * Math.cos(ang);
           const y = cy + rpx * Math.sin(ang);
           out.push(ring(cx, cy, rpx, 'rgba(37,99,235,0.35)', 1.6), dot(x, y, 7, p.pos === 1 ? C.red : C.blue), txt(x + 12, y - 8, p.pos === 1 ? '+' : '−', {size: 14, bold: true}));
@@ -468,7 +489,8 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const g = Math.round(p.g);
         const bars = Array.from({length: g + 1}, (_, i) => Math.pow(k, i));
         const mx = Math.max(...bars, 1);
-        bars.forEach((v, i) => out.push(box(270 + i * 28, 260 - (Math.log10(v * 10) / Math.log10(mx * 10)) * 190 - 4, 22, (Math.log10(v * 10) / Math.log10(mx * 10)) * 190 + 4, k > 1.001 ? C.red : k < 0.999 ? C.blue : C.green), txt(281 + i * 28, 276, String(i), {size: 10})));
+        const barH = (v: number) => Math.max(0, (Math.log10(Math.max(v, 1e-3) * 10) / Math.log10(mx * 10)) * 190) + 4;
+        bars.forEach((v, i) => out.push(box(270 + i * 28, 260 - barH(v), 22, barH(v), k > 1.001 ? C.red : k < 0.999 ? C.blue : C.green), txt(281 + i * 28, 276, String(i), {size: 10})));
         out.push(txt(400, 36, `k = ${f2(k)} → ${k > 1.001 ? 'trên tới hạn' : k < 0.999 ? 'dưới tới hạn' : 'tới hạn'}`, {size: 13, bold: true, fill: k > 1.001 ? C.red : k < 0.999 ? C.blue : C.green}));
         return out;
       },

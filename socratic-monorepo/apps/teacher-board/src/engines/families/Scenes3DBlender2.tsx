@@ -4,6 +4,7 @@ import {G, atwood, cartAccel, collide, shmV, shmX, slideAccel, springEq} from '.
 import {circuit} from '../../utils/presets/lyScene2';
 import {CIRC_PATHS, kinematicsX, niceMax, rampLayout} from '../../utils/presets/scene3dPhys';
 import {polyAt} from '../../utils/presets/scene3dExtra';
+import {collisionRun, dampedShm, frictionForce} from '../../utils/presets/physKit';
 import {glassify, loadModel, partOf, type Skin} from './labParts';
 import {setLine, type Kit, type SceneDef} from './Stage3D';
 import {V, group, swarm} from './Scenes3DMore';
@@ -128,13 +129,16 @@ const newtonScene: SceneDef = {
         const front = X + 0.62 * sc;
         pull.set(V(front, TRACK_Y + 0.3 * sc, 0), V(front + Math.min(2.4, p.F * 0.05), TRACK_Y + 0.3 * sc, 0));
         const fm = p.mu * p.m * G;
-        fric.set(V(X - 0.5 * sc, TRACK_Y + 0.06, 0.5), V(X - 0.5 * sc - Math.min(2.4, fm * 0.05), TRACK_Y + 0.06, 0.5));
+        // mũi tên đỏ = ma sát THẬT (ma sát nghỉ bằng F khi xe chưa chạy); tay nắm đỏ vẫn đặt ở mức cực đại μmg để kéo đổi μ
+        const fNow = frictionForce(p.F, p.m, p.mu);
+        fric.set(V(X - 0.5 * sc, TRACK_Y + 0.06, 0.5), V(X - 0.5 * sc - Math.min(2.4, fNow * 0.05), TRACK_Y + 0.06, 0.5));
+        fric.obj.visible = fNow > 0.01;
         Object.assign(cur, {front, back: X - 0.5 * sc, m: p.m});
         gF.position.set(front + Math.min(2.4, p.F * 0.05), TRACK_Y + 0.3 * sc, 0);
         gM.position.set(X - 0.5 * sc - Math.min(2.4, fm * 0.05), TRACK_Y + 0.06, 0.5);
         tags[0](V(X, TRACK_Y + 1.1 * sc, 0), undefined, `${f1(p.m)} kg`);
         tags[1](null);
-        k.caption(`a = ${f2(a)} m/s² · v = ${f2(a * t)} m/s · x = ${f2(x)} m\nMũi tên xanh: lực kéo F · đỏ: ma sát μmg`);
+        k.caption(`a = ${f2(a)} m/s² · v = ${f2(a * t)} m/s · x = ${f2(x)} m\nXanh: lực kéo F = ${f1(p.F)} N · đỏ: ma sát ${a > 0 ? 'trượt' : 'nghỉ'} ${f1(fNow)} N (tối đa μmg = ${f1(fm)} N)`);
       } else {
         const {a, T} = atwood(p.m, p.m2);
         const dy = clamp(0.5 * a * t * t * 0.4, -1.6, 1.6);
@@ -168,17 +172,13 @@ const collisionScene: SceneDef = {
     gv.forEach((g, i) => k.drag(g, {onMove: (pt) => k.set(i ? 'v2' : 'v1', (pt.x - cx0[i]) / 0.25)}));
     const tags = [k.label('', '#2459C9'), k.label('', '#D9481C')];
     return ({p, t}) => {
-      const gap = 300;
-      const approach = p.v1 - p.v2;
       const [u1, u2] = collide(p.m1, p.v1, p.m2, p.v2, p.e);
-      const s = 40;
-      const tcol = approach > 0 ? Math.min(3, gap / (approach * s)) : Infinity;
-      const pos = (x0: number, v: number, u: number) => (t < tcol ? x0 + v * s * t : x0 + v * s * tcol + u * s * (t - tcol));
       const w = [28 + p.m1 * 4, 28 + p.m2 * 4].map((v) => v / 40);
-      const a = clamp(pos(90, p.v1, u1), 40, 480);
-      const b = clamp(pos(90 + gap, p.v2, u2), 40, 480);
-      const cx = [(a - 260) / 40 - w[0] / 2, (b - 260) / 40 + w[1] / 2];
-      const vv = t < tcol ? [p.v1, p.v2] : [u1, u2];
+      // đệm dài 11 đơn vị (−5,5 … 5,5); hai xe xuất phát cách nhau đúng (v₁ − v₂)·tc nên chạm nhau thật, và dừng ở đầu đệm chứ không chạy ra ngoài
+      const run = collisionRun(p.v1, p.v2, u1, u2, t, w[0] + 0.25, 11 - w[1] - 0.25);
+      const tcol = run.tc;
+      const cx = [run.a - 5.5 - w[0] / 2, run.b - 5.5 + w[1] / 2];
+      const vv = [run.va, run.vb];
       carts.forEach((c, i) => {
         c.position.x = cx[i];
         c.scale.setScalar(w[i]);
@@ -212,8 +212,9 @@ const shmScene: SceneDef = {
     const tag = k.label('VTCB', '#8A857A');
     const tx = k.label('', '#2459C9');
     return ({p, t}) => {
-      const x = shmX(p.A, p.T, p.phi, t, p.b);
-      const v = shmV(p.A, p.T, p.phi, t);
+      const q = dampedShm(p.A, p.T, p.phi, t, p.b);
+      const x = q.x;
+      const v = q.v;
       const X = x * 0.225;
       carts[0].position.x = X;
       const left = X - 0.5;
@@ -221,9 +222,7 @@ const shmScene: SceneDef = {
       coil.scale.y = Math.max(0.3, left + 5.5);
       tag(V(0, TRACK_Y + 1.75, 0.6));
       tx(V(X, TRACK_Y + 1.3, 0), undefined, `x = ${f1(x)} cm`);
-      const E0 = p.A * p.A;
-      const wt = Math.min(1, (x * x) / E0);
-      k.caption(`x = ${f2(x)} cm · v = ${f2(v / 100)} m/s\nThế năng ${f1(wt * 100)} % · động năng ${f1((1 - wt) * 100)} % (cơ năng ${p.b > 0 ? 'giảm dần vì tắt dần' : 'không đổi'})`);
+      k.caption(`x = ${f2(x)} cm · v = ${f2(v / 100)} m/s\nThế năng ${f1(q.wt * 100)} % · động năng ${f1(q.wd * 100)} % cơ năng ban đầu (${p.b > 0 ? `còn ${f1((q.wt + q.wd) * 100)} % vì tắt dần` : 'tổng không đổi'})`);
     };
   },
 };

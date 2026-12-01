@@ -189,6 +189,8 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       root.position.set(-0.3, 0, -0.8);
       root.scale.setScalar(1.4);
       let setObj: THREE.Object3D | null = null;
+      // chưa tải xong bộ dụng cụ thì chưa bày gì lên bàn: vòng đích, số hiện trên đồng hồ, vệt sáng của hiệu ứng không được lơ lửng trên mặt bàn trống
+      root.visible = false;
       k.scene.add(root);
       const movers: {obj: THREE.Object3D; base: THREE.Vector3; m: (typeof BENCH_MOVES)[string][number]}[] = [];
       /** mọi phần động theo số thứ tự (kể cả phần chạy tự do không gắn thanh trượt) để hiệu ứng chuyển động ghi đè */
@@ -254,9 +256,11 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             if (a && q && !done[i] && !partOffs.has(q.obj)) partOffs.set(q.obj, new THREE.Vector3(spot[i][0] - q.base.x, 0.06 - q.base.y, spot[i][2] - q.base.z));
           }
           setLoaded = true;
+          root.visible = true;
         })
         .catch(() => {
           setLoaded = true; // không tải được bộ dụng cụ: bước dùng phần động được bỏ qua thay vì kẹt
+          root.visible = true;
         });
 
       const slider = (key: string) => e.sliders.find((p) => p.key === key)!;
@@ -1202,6 +1206,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         last = now;
         elapsed += dt;
         P.step(1 - Math.exp(-dt * 28));
+        if (!setLoaded) return k.caption(`${e.lesson}\nĐang bày dụng cụ lên bàn…`);
         sliders.step(Object.fromEntries(e.sliders.map((p) => [p.key, unit(p.key)])));
         buttons.step(dt);
         grabs.step();

@@ -227,14 +227,21 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     } else {
       scene.fog = def.bright ? new THREE.Fog(bg, def.dist * 1.2, def.dist * 3.0) : new THREE.Fog(bg, def.dist * 1.6, def.dist * 3.2);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      const sun = new THREE.DirectionalLight('#FFF6E8', def.room ? 1.5 : 2.2);
+      // phòng thí nghiệm sáng (chỉ các cảnh /lab): đèn chính mạnh, ánh sáng tản và phản xạ môi trường yếu hơn, phơi sáng 0,9 —
+      // bóng đổ rõ, vật có khối, tường và tủ không cháy trắng (trước: đèn tản 0,7 làm cả cảnh bạc màu, bóng gần như mất)
+      const lab = !!def.room && !!def.bright;
+      const sun = new THREE.DirectionalLight('#FFF6E8', lab ? 2.8 : def.room ? 1.5 : 2.2);
       sun.position.set(2.5, 4.5, 3.5);
       sun.castShadow = true;
       sun.shadow.mapSize.set(1024, 1024);
-      sun.shadow.radius = 5;
+      sun.shadow.radius = lab ? 3 : 5;
       const sh = def.room ? 5 : 3;
       Object.assign(sun.shadow.camera, {left: -sh, right: sh, top: sh, bottom: -sh, near: 0.5, far: 14});
-      scene.add(sun, new THREE.HemisphereLight('#FFFFFF', '#D8D2C4', def.room ? (def.bright ? 0.7 : 0.25) : 0.5));
+      scene.add(sun, new THREE.HemisphereLight('#FFFFFF', '#D8D2C4', def.room ? (def.bright ? 0.3 : 0.25) : 0.5));
+      if (lab) {
+        scene.environmentIntensity = 0.5;
+        renderer.toneMappingExposure = 0.9;
+      }
       if (!def.noGrid && !def.room) scene.add(new THREE.GridHelper(24, 48, '#CFC8B8', '#DDD7C9'));
       if (def.floor && !def.room) {
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({opacity: 0.22}));
@@ -399,7 +406,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     const update = def.setup(kit);
     const post = def.post?.(renderer, scene, camera) ?? null;
     // chỉ khi phát triển: máy đo hiệu năng đọc số lệnh vẽ / tam giác (`renderer.info`) của cảnh đang mở
-    if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__stage?: unknown}).__stage = {renderer, scene, camera, post: !!post};
+    if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__stage?: unknown}).__stage = {renderer, scene, camera, controls, post: !!post};
 
     const resize = () => {
       const w = el.clientWidth || 560;

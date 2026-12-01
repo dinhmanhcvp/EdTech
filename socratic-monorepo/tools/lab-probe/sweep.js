@@ -3,6 +3,7 @@
 // Dùng: node tools/lab-probe/sweep.js [mã bài …]   (bỏ trống = mọi bài trong ids.json, tệp do PROBE_IDS chỉ)
 // Lưu ý: Chromium phần mềm trên máy ảo — tin số ms JS/khung, đừng tin FPS.
 const {chromium} = require('playwright');
+const PORT = process.env.PROBE_PORT || 3001; // cổng bản dev (mặc định 3001)
 const fs = require('fs');
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : JSON.parse(fs.readFileSync(process.env.PROBE_IDS || 'ids.json', 'utf8')).map((x) => x[0]);
 const OUT = process.env.PROBE_OUT || '.';
@@ -30,10 +31,12 @@ const OUT = process.env.PROBE_OUT || '.';
     try {
     const t0 = Date.now();
     try {
-      await p.goto(`http://localhost:3001/lab?bai=${id}`, {timeout: 240000});
+      await p.goto(`http://localhost:${PORT}/lab?bai=${id}`, {timeout: 240000});
       await p.waitForSelector('canvas', {timeout: 120000});
     } catch (e) { rows.push({id, load: 'TIMEOUT'}); console.log(id, 'LOAD TIMEOUT'); continue; }
-    await p.waitForTimeout(4000);
+    await p.waitForTimeout(+(process.env.PROBE_WAIT || 4000)); // máy ảo đang tải nặng thì đặt PROBE_WAIT lớn hơn để mô hình kịp tải
+    // ảnh trạng thái đầu (máy quay mặc định, trước khi kéo): để soi độ chân thật bằng mắt; ảnh sau khi kéo là sweep-<mã>.png
+    if (process.env.PROBE_SHOT0) await p.screenshot({path: `${OUT}/sweep0-${id}.png`});
     const c = await p.$eval('canvas', (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; });
     await p.evaluate(() => { window.__js.length = 0; window.__long = 0; });
     // kéo bằng sự kiện con trỏ tổng hợp, đo thời gian xử lý JS của từng sự kiện (không phụ thuộc tốc độ vẽ phần mềm của máy ảo)

@@ -1,11 +1,12 @@
 // Máy dò /lab (bản dev, cổng 3001): chạy trọn ca bắc cầu động mạch vành của bài heart-surgery (tới đóng ngực) bằng chuột thật; in từng bước và lỗi. Ảnh lưu ở /tmp/claude-0/sp (sửa đường dẫn nếu cần).
 // chạy trọn ca bắc cầu: bước dụng cụ bằng chuột thật trên tim, bước của kíp bằng nút ở bảng điều khiển
 const {chromium} = require('playwright');
+const PORT = process.env.PROBE_PORT || 3001; // cổng bản dev (mặc định 3001)
 (async () => {
   const b = await chromium.launch({args: ['--enable-gpu-rasterization', '--ignore-gpu-blocklist']});
   const p = await b.newPage({viewport: {width: 1280, height: 800}});
   const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
-  console.log('start'); await p.goto('http://localhost:3001/lab?bai=heart-surgery', {timeout: 180000}); console.log('goto ok');
+  console.log('start'); await p.goto(`http://localhost:${PORT}/lab?bai=heart-surgery`, {timeout: 180000}); console.log('goto ok');
   await p.waitForFunction(() => window.__cabgScene && window.__surgery, null, {timeout: 120000});
   await p.waitForTimeout(1500); console.log('scene ok');
   const st = () => p.evaluate(() => { const c = window.__surgery.cabg; return {tool: c.tool, warn: c.warn, errors: c.errors, stitches: c.stitches, rhythm: c.rhythm, act: Math.round(c.act)}; });

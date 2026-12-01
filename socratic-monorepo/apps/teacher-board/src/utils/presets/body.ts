@@ -1,0 +1,53 @@
+import type {PresetSpec} from './types';
+import {BRAIN_GROUPS, SKELETON_GROUPS, atlasData, type Outline} from './bodyAtlas';
+import brainOutline from '../../data/body/brain.json';
+import skeletonOutline from '../../data/body/skeleton.json';
+
+/**
+ * CƠ THỂ NGƯỜI 3D (KHTN 8, Sinh học 11): mỗi mô hình là một tập bản đồ nhiều bộ phận nhỏ chạm chọn được.
+ * Mô hình dựng bằng `tools/lab-models/body_*.py` → `public/models/body-*.glb`; đường bao bản 2D ở `src/data/body/*.json`.
+ */
+const VIEWS: [string, number, number][] = [['Trước', 0, 6], ['Trái', 90, 6], ['Sau', 180, 6], ['Phải', -90, 6]];
+
+export const BODY_PRESETS: Record<string, PresetSpec> = {
+  BIO_SKELETON: {
+    family: 'ANATOMY_FLOW',
+    engine: 'BIOLOGY',
+    title: 'Bộ xương người 3D',
+    question:
+      'Trước khi xem: em đoán cơ thể người trưởng thành có khoảng bao nhiêu xương và xương nào dài nhất? Chạm lần lượt hộp sọ, cột sống, khớp gối: ba chỗ ấy thuộc loại khớp bất động, bán động hay động, dấu hiệu nào trên mô hình cho em biết? Bạn em nói "xương sườn nào cũng nối với xương ức" — những xương nào trên mô hình bác bỏ câu đó?',
+    keywords: /bo xuong|he xuong|khung xuong|xuong nguoi|^(?:xuong|cac xuong|bo xuong 3d)$|hop so|xuong so|cot song|dot song|long nguc|xuong suon|xuong chau|xuong dui|xuong (?:canh tay|cang tay|ban tay|ban chan|cang chan|don|ba vai|uc|ham)|he van dong|cac loai khop|khop xuong/,
+    examples: ['bộ xương người', 'hệ xương', 'xương', 'cột sống', 'hộp sọ', 'xương đùi', 'các loại khớp'],
+    data: atlasData(
+      skeletonOutline as unknown as Outline,
+      SKELETON_GROUPS,
+      {model: '/models/body-skeleton.glb', prefix: 'sk', dist: 12.5, target: [0, 3.5, 0], tall: true, tone: 0.6, views: VIEWS, hint: 'Rê để xem tên, chạm để chọn một xương; kéo nền để xoay, lăn để phóng to vào chi tiết nhỏ'},
+      {viewBox: [360, 460], scale: 60, ox: 180, oy: 440},
+      {
+        tour: ['frontal', 'mandible', 'cervical', 'thoracic', 'ribs_true', 'sternum', 'lumbar', 'hip', 'femur', 'patella', 'tibia', 'tarsals', 'scapula', 'humerus', 'radius', 'carpals'],
+        note: 'Người trưởng thành có 206 xương, chia ba phần: xương đầu, xương thân (cột sống, lồng ngực) và xương chi. Ba loại khớp: bất động (hộp sọ), bán động (cột sống), động (vai, gối, khuỷu). Mô hình dựng theo số đo nhân trắc người cao 1,75 m; hai bên trái – phải của cùng một xương được chọn chung.',
+      },
+    ),
+  },
+  BIO_BRAIN: {
+    family: 'ANATOMY_FLOW',
+    engine: 'BIOLOGY',
+    title: 'Não người 3D',
+    question:
+      'Trước khi xem: em đoán phần não nào giúp em giữ thăng bằng khi đi xe đạp, phần nào giữ cho tim vẫn đập khi em ngủ? Bấm "Bổ dọc" rồi chỉ thể chai, đồi thị, tuyến yên: ba cấu trúc ấy nằm thế nào so với nhau? Bạn em nói "não chỉ là một khối, vùng nào cũng làm mọi việc" — người bị tổn thương riêng thùy chẩm hay riêng tiểu não cho thấy điều gì?',
+    keywords: /nao bo|bo nao|nao nguoi|^(?:nao|nao 3d)$|dai nao|tieu nao|than nao|hanh nao|vo nao|ban cau nao|thuy (?:tran|dinh|cham|thai duong)|the chai|vung duoi doi|tuyen yen|he than kinh trung uong|tuy song/,
+    examples: ['não', 'não bộ', 'đại não', 'tiểu não', 'bán cầu não', 'thùy trán', 'hệ thần kinh trung ương'],
+    data: atlasData(
+      brainOutline as unknown as Outline,
+      BRAIN_GROUPS,
+      {
+        model: '/models/body-brain.glb', prefix: 'br', dist: 9.5, target: [0, -0.3, 0],
+        views: [['Trái', 90, 8], ['Trước', 0, 8], ['Phải', -90, 8], ['Sau', 180, 8], ['Trên', 90, 78]],
+        modes: [{id: 'whole', label: 'Nguyên vẹn'}, {id: 'cut', label: 'Bổ dọc', hideSuffix: 'R'}],
+        hint: 'Rê để xem tên, chạm để chọn; bấm "Bổ dọc" rồi nhìn từ bên Phải để thấy thể chai, đồi thị, tuyến yên',
+      },
+      {viewBox: [360, 330], scale: 72, ox: 180, oy: 130},
+      {tour: ['frontal', 'parietal', 'occipital', 'temporal', 'cerebellum', 'midbrain', 'pons', 'medulla', 'spinal'], note: 'Não người nặng khoảng 1,3–1,4 kg, gồm đại não (hai bán cầu, vỏ não nhiều nếp cuộn làm tăng diện tích tới khoảng 2 200 cm²), não trung gian, thân não và tiểu não. Hình dựng bằng mô hình, nếp cuộn chỉ gần đúng; ranh giới thùy theo rãnh trung tâm và rãnh bên.'},
+    ),
+  },
+};

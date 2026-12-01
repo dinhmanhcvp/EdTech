@@ -786,6 +786,14 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** hoán vị gen f; tỉ lệ 9:3:3:1 khi phân li độc lập.
 - **Lưu ý:** hai kiểu gen cùng số cặp gen, cùng chữ cái.
 
+### BIO_SKELETON — Bộ xương người 3D
+- **Viết:** `bộ xương người` · `hệ xương` · `xương` · `cột sống` · `hộp sọ` · `xương đùi` · `các loại khớp`
+- **Chỉnh:** rê để xem tên, chạm để chọn một trong 37 nhóm xương (hai bên trái – phải chọn chung); nút hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; bật tắt từng nhóm (xương đầu, cột sống, lồng ngực, chi trên, chi dưới); ô tìm tên; nút **Đố: chỉ đúng bộ phận** (bảng nêu tên, học sinh chạm vào mô hình).
+
+### BIO_BRAIN — Não người 3D
+- **Viết:** `não` · `não bộ` · `đại não` · `tiểu não` · `bán cầu não` · `thùy trán` · `hệ thần kinh trung ương`
+- **Chỉnh:** nút **Nguyên vẹn / Bổ dọc** (bổ dọc lộ thể chai, đồi thị, vùng dưới đồi, tuyến yên, tuyến tùng); hướng nhìn Trái / Trước / Phải / Sau / Trên; thanh Tách rời; chạm bốn thùy, tiểu não, não giữa, cầu não, hành não, tủy sống; nút Đố.
+
 ### BIO_HARDY_WEINBERG — Cân bằng di truyền quần thể
 - **Viết:** `0,04AA + 0,32Aa + 0,64aa = 1` · `4% AA, 32% Aa, 64% aa` · `p^2 + 2pq + q^2 = 1` · `p² + 2pq + q² = 1` · `p^{2}+2pq+q^{2}=1` · `p^2AA + 2pqAa + q^2aa = 1`
 - **Chỉnh:** tần số alen p, q; báo cân bằng hay không.

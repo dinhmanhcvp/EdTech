@@ -1,5 +1,6 @@
 import type {SimulationBlueprint} from '@socratic/types';
 import {ANATOMY_PRESETS} from './anatomy';
+import {BODY_PRESETS} from './body';
 import {CURVE_PRESETS} from './curve';
 import {FEEDBACK_PRESETS} from './feedback';
 import {HOA_CURVE_PRESETS} from './hoaCurve';
@@ -52,6 +53,7 @@ export const PRESETS: Record<string, PresetSpec> = {
   ...SINH2_SCENE_PRESETS,
   ...SINH2_CURVE_PRESETS,
   ...SINH2_ANAT_PRESETS,
+  ...BODY_PRESETS,
   // 3D cụ thể (con lắc Newton, sóng điện từ, Trái Đất nghiêng) đứng trước họ cơ học chung để không bị từ khóa rộng như "va chạm" nuốt
   ...LY_SCENE3_PRESETS,
   // rơi tự do đứng trước động học chung ("chuyển động thẳng") để công thức và tên bài rơi tự do mở đúng mô phỏng riêng

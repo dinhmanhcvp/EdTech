@@ -171,7 +171,10 @@ const QUALITY = {ratio: 0, shadows: true};
 /** Bề rộng (px) bên phải bị bảng điều khiển che: cảnh được thu nhỏ vào phần còn trống bên trái để không dụng cụ nào nằm dưới bảng. */
 export const StageShift = React.createContext(0);
 
-export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean}> = ({def, p, t, s, onFail, onPick, onSet, fill}) => {
+export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onHover?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; tall?: boolean}> = ({def, p, t, s, onFail, onPick, onHover, onSet, fill, tall}) => {
+  /** bộ phận đang nằm dưới con trỏ (chỉ báo khi đổi): cho tập bản đồ giải phẫu tô sáng và hiện tên khi rê qua */
+  const hovRef = useRef<string | null>(null);
+  const hovAt = useRef(0);
   const shiftRef = useRef(0);
   const redoRef = useRef<(() => void) | null>(null);
   shiftRef.current = React.useContext(StageShift);
@@ -633,8 +636,20 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         // chạm (không kéo) thì chọn vật dưới ngón tay
         if (onPick && Math.hypot(e.clientX - down.current[0], e.clientY - down.current[1]) < 6) onPick(pickAt.current?.(e.clientX, e.clientY) ?? null);
       }}
+      onPointerMove={
+        onHover
+          ? (e) => {
+              // rê chuột / bút (không nhấn): bắn tia thưa (mỗi 70 ms) để không tốn khung hình
+              if (e.buttons || e.timeStamp - hovAt.current < 70) return;
+              hovAt.current = e.timeStamp;
+              const id = pickAt.current?.(e.clientX, e.clientY) ?? null;
+              if (id !== hovRef.current) onHover((hovRef.current = id));
+            }
+          : undefined
+      }
+      onPointerLeave={onHover ? () => hovRef.current !== null && onHover((hovRef.current = null)) : undefined}
       onWheel={(e) => e.stopPropagation()}
-      className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : 'aspect-[560/340] rounded-2xl border'} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
+      className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : `${tall ? 'aspect-[4/5] max-h-[76vh]' : 'aspect-[560/340]'} rounded-2xl border`} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
     >
       <div ref={cap} data-avoid-labels className={`pointer-events-none absolute max-w-[70%] ${fill ? 'bottom-4 left-4 origin-bottom-left rounded-xl bg-[#11143A]/85 font-mono tabular-nums px-3 py-2 empty:hidden' : 'left-4 top-3'}`} />
       <span className="pointer-events-none absolute bottom-2 right-3 text-[10px] opacity-70">Kéo nền để xoay · lăn để phóng · kéo vật có chấm cam để thao tác</span>

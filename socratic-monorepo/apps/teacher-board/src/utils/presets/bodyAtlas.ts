@@ -1,0 +1,143 @@
+import type {AnatomyData, AnatomyPart, AtlasSpec} from './types';
+
+/**
+ * TẬP BẢN ĐỒ GIẢI PHẪU 3D (bộ xương, não, hệ cơ, cơ thể người…): mỗi mô hình là một preset họ ANATOMY_FLOW có thêm `atlas`.
+ * Hình 2D dự phòng KHÔNG viết tay: đường bao từng bộ phận lấy từ tệp JSON do kịch bản Blender ghi (`tools/lab-models/body_kit.py`,
+ * bao lồi hình chiếu mặt trước / mặt bên), nên bản 2D luôn khớp mô hình 3D.
+ */
+export type Outline = Record<string, {hulls: number[][][]; c: number[]; box: number[][]}>;
+/** một bộ phận: [id (= hậu tố tên nút GLB), tên ngắn, mô tả, các dòng số liệu] */
+export type AtlasRow = [id: string, label: string, body: string, facts?: [string, string][]];
+export interface AtlasGroup {
+  id: string;
+  label: string;
+  fill: string;
+  stroke: string;
+  rows: AtlasRow[];
+}
+export interface AtlasFrame {
+  viewBox: [number, number];
+  /** px trên một đơn vị mô hình; gốc (ox, oy) là chỗ điểm (0, 0) của hình chiếu */
+  scale: number;
+  ox: number;
+  oy: number;
+}
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+export function atlasData(outline: Outline, groups: AtlasGroup[], spec: Omit<AtlasSpec, 'groups'>, frame: AtlasFrame, extra: Pick<AnatomyData, 'tour' | 'note'> = {}): AnatomyData {
+  const X = (x: number) => r1(frame.ox + x * frame.scale);
+  const Y = (y: number) => r1(frame.oy - y * frame.scale);
+  const parts: AnatomyPart[] = [];
+  for (const g of groups) {
+    for (const [id, label, body, facts] of g.rows) {
+      const o = outline[id];
+      const d = o ? o.hulls.filter((h) => h.length >= 3).map((h) => `M${h.map(([x, y]) => `${X(x)} ${Y(y)}`).join(' L')} Z`).join(' ') : '';
+      // bộ phận không có trong tệp đường bao (mô hình chưa dựng lại) vẫn có một chấm để bản 2D không vỡ
+      parts.push({id, label, d: d || `M${X(0) - 3} ${Y(0)} a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0 Z`, fill: g.fill, stroke: g.stroke, strokeWidth: 1, labelAt: o ? [Math.min(frame.viewBox[0] - 96, X(o.box[1][o.hulls.length > 1 ? 0 : 0]) + 6), Y(o.c[1]) + 4] : [X(0), Y(0)], title: label, body, facts});
+    }
+  }
+  return {viewBox: frame.viewBox, parts, atlas: {...spec, groups: groups.map((g) => ({id: g.id, label: g.label, ids: g.rows.map((r) => r[0])}))}, ...extra};
+}
+
+const BONE = {fill: '#EDE3CB', stroke: '#8C7B5A'};
+
+export const SKELETON_GROUPS: AtlasGroup[] = [
+  {
+    id: 'skull', label: 'Xương đầu', ...BONE,
+    rows: [
+      ['frontal', 'Xương trán', 'Tạo nên trán và trần hai hốc mắt, che phía trước thùy trán của não. Nối với hai xương đỉnh bằng đường khớp vành (khớp bất động).', [['Số lượng', '1'], ['Loại khớp', 'Bất động (đường khớp răng cưa)']]],
+      ['parietal', 'Xương đỉnh', 'Hai xương dẹt lớn tạo nên vòm và hai bên hộp sọ. Hai xương gặp nhau ở đường khớp dọc giữa đỉnh đầu.', [['Số lượng', '2'], ['Vai trò', 'Bảo vệ não']]],
+      ['occipital', 'Xương chẩm', 'Tạo nên phía sau và đáy hộp sọ. Có lỗ chẩm lớn để tủy sống nối với não; hai lồi cầu chẩm khớp với đốt sống cổ thứ nhất (đốt đội), nhờ đó đầu gật được.', [['Số lượng', '1'], ['Chi tiết', 'Lỗ chẩm, lồi cầu chẩm']]],
+      ['temporal', 'Xương thái dương', 'Nằm hai bên đầu, quanh tai. Bên trong chứa tai giữa và tai trong (ba xương con, ốc tai, ống bán khuyên); phía dưới có ổ khớp cho xương hàm dưới.', [['Số lượng', '2'], ['Chứa', 'Cơ quan thính giác và thăng bằng']]],
+      ['sphenoid', 'Xương bướm', 'Xương hình con bướm nằm ở nền sọ, nối với hầu hết các xương sọ khác; ở thái dương chỉ lộ ra một cánh nhỏ. Hố yên của xương bướm là chỗ nằm của tuyến yên.', [['Số lượng', '1'], ['Chi tiết', 'Hố yên chứa tuyến yên']]],
+      ['zygomatic', 'Xương gò má', 'Tạo nên gò má và thành ngoài hốc mắt; cung gò má là chỗ bám của cơ nhai.', [['Số lượng', '2']]],
+      ['nasal', 'Xương mũi', 'Hai xương nhỏ tạo nên sống mũi; phần còn lại của mũi ngoài là sụn nên không còn trên bộ xương.', [['Số lượng', '2']]],
+      ['maxilla', 'Xương hàm trên', 'Mang hàm răng trên, tạo nên sàn hốc mắt, thành hốc mũi và vòm miệng cứng. Hai xương hàm trên dính liền với sọ, không cử động.', [['Số lượng', '2'], ['Mang', '16 răng hàm trên']]],
+      ['mandible', 'Xương hàm dưới', 'Xương DUY NHẤT của sọ cử động được: khớp với xương thái dương (khớp thái dương – hàm) để nhai, nói. Mang hàm răng dưới.', [['Số lượng', '1'], ['Loại khớp', 'Động'], ['Mang', '16 răng hàm dưới']]],
+      ['teeth', 'Răng', 'Người trưởng thành có 32 răng: mỗi nửa hàm 2 răng cửa (cắt), 1 răng nanh (xé), 2 răng tiền hàm và 3 răng hàm (nghiền). Men răng là mô cứng nhất cơ thể.', [['Răng sữa', '20'], ['Răng vĩnh viễn', '32'], ['Lớp ngoài', 'Men răng']]],
+    ],
+  },
+  {
+    id: 'spine', label: 'Cột sống', ...BONE,
+    rows: [
+      ['cervical', 'Đốt sống cổ (C1–C7)', '7 đốt sống nhỏ, linh hoạt nhất. Đốt đội (C1) đỡ hộp sọ cho đầu gật; đốt trục (C2) có mỏm răng làm trục cho đầu quay. Đoạn cổ cong ưỡn ra trước.', [['Số đốt', '7'], ['Đoạn cong', 'Ưỡn ra trước']]],
+      ['thoracic', 'Đốt sống ngực (T1–T12)', '12 đốt sống, mỗi đốt khớp với một đôi xương sườn; mỏm gai dài chúc xuống. Đoạn ngực cong lồi ra sau.', [['Số đốt', '12'], ['Khớp với', '12 đôi xương sườn']]],
+      ['lumbar', 'Đốt sống thắt lưng (L1–L5)', '5 đốt sống to và khỏe nhất vì chịu gần hết trọng lượng nửa thân trên. Đoạn thắt lưng cong ưỡn ra trước; ngồi sai tư thế lâu dễ đau và thoát vị đĩa đệm ở đây.', [['Số đốt', '5'], ['Đặc điểm', 'Thân đốt to nhất']]],
+      ['disc', 'Đĩa đệm (đĩa gian đốt)', 'Đĩa sụn sợi nằm giữa hai thân đốt sống: vòng sợi bên ngoài, nhân nhầy bên trong. Đĩa đệm giảm chấn động và cho cột sống cúi, ngửa, xoay. Cột sống là khớp bán động.', [['Loại khớp', 'Bán động'], ['Cấu tạo', 'Vòng sợi + nhân nhầy']]],
+      ['sacrum', 'Xương cùng', '5 đốt sống cùng dính liền thành một khối hình tam giác, khớp với hai xương chậu tạo thành khung chậu vững chắc truyền trọng lượng xuống hai chân.', [['Số đốt', '5 (dính liền)']]],
+      ['coccyx', 'Xương cụt', '4–5 đốt nhỏ dính nhau ở tận cùng cột sống: di tích của đuôi ở tổ tiên động vật có xương sống, là một cơ quan thoái hóa.', [['Số đốt', '4–5 (dính liền)'], ['Ý nghĩa tiến hóa', 'Cơ quan thoái hóa']]],
+    ],
+  },
+  {
+    id: 'thorax', label: 'Lồng ngực', ...BONE,
+    rows: [
+      ['sternum', 'Xương ức', 'Xương dẹt ở giữa ngực gồm cán ức, thân ức và mũi ức. Trong xương ức có tủy đỏ tạo máu. Khi ép tim ngoài lồng ngực, đặt tay ở nửa dưới xương ức.', [['Ba phần', 'Cán, thân, mũi ức'], ['Chứa', 'Tủy đỏ tạo máu']]],
+      ['ribs_true', 'Xương sườn thật (đôi 1–7)', '7 đôi sườn trên, mỗi xương nối TRỰC TIẾP với xương ức bằng một sụn sườn riêng. Khi hít vào, cơ liên sườn ngoài co nâng các xương sườn lên, lồng ngực nở ra.', [['Số đôi', '7'], ['Nối với xương ức', 'Trực tiếp qua sụn sườn']]],
+      ['ribs_false', 'Xương sườn giả (đôi 8–10)', '3 đôi sườn có sụn không tới xương ức mà bám vào sụn của xương sườn phía trên, tạo thành bờ sườn.', [['Số đôi', '3'], ['Nối với xương ức', 'Gián tiếp']]],
+      ['ribs_floating', 'Xương sườn cụt (đôi 11–12)', '2 đôi sườn ngắn, đầu trước tự do trong thành bụng, không nối với xương ức. Chúng che phía sau hai quả thận.', [['Số đôi', '2'], ['Đầu trước', 'Tự do']]],
+      ['cartilage', 'Sụn sườn', 'Các thanh sụn trong nối xương sườn với xương ức. Sụn đàn hồi nên lồng ngực co giãn được theo nhịp thở và chịu được va đập.', [['Loại mô', 'Sụn trong'], ['Vai trò', 'Đàn hồi khi thở']]],
+    ],
+  },
+  {
+    id: 'arm', label: 'Xương chi trên', ...BONE,
+    rows: [
+      ['clavicle', 'Xương đòn', 'Xương dài cong hình chữ S nối xương ức với xương bả vai, chống đỡ cho vai dang rộng. Là xương hay gãy nhất khi ngã chống tay.', [['Số lượng', '2'], ['Thuộc', 'Đai vai']]],
+      ['scapula', 'Xương bả vai', 'Xương dẹt hình tam giác áp vào mặt sau lồng ngực. Ổ chảo của nó khớp với chỏm xương cánh tay tạo thành khớp vai, khớp linh hoạt nhất cơ thể.', [['Số lượng', '2'], ['Khớp vai', 'Khớp động (chỏm – ổ chảo)']]],
+      ['humerus', 'Xương cánh tay', 'Xương dài của cánh tay: đầu trên có chỏm cầu khớp với xương bả vai, đầu dưới khớp với xương trụ và xương quay ở khuỷu. Thân xương rỗng chứa tủy.', [['Loại xương', 'Xương dài'], ['Dài khoảng', '30–33 cm']]],
+      ['ulna', 'Xương trụ', 'Xương cẳng tay ở phía ngón út. Mỏm khuỷu của nó là chỗ nhô ở khuỷu tay; khớp khuỷu chỉ gập – duỗi theo một chiều (khớp bản lề).', [['Vị trí', 'Phía ngón út'], ['Khớp khuỷu', 'Khớp bản lề']]],
+      ['radius', 'Xương quay', 'Xương cẳng tay ở phía ngón cái. Xương quay xoay quanh xương trụ khi ta sấp, ngửa bàn tay; bắt mạch cổ tay là bắt động mạch chạy trên đầu dưới xương quay.', [['Vị trí', 'Phía ngón cái'], ['Cử động', 'Sấp – ngửa bàn tay']]],
+      ['carpals', 'Xương cổ tay', '8 xương ngắn xếp hai hàng, trượt nhẹ lên nhau nên cổ tay vừa linh hoạt vừa chịu lực tốt.', [['Số xương mỗi tay', '8'], ['Loại xương', 'Xương ngắn']]],
+      ['metacarpals', 'Xương bàn tay', '5 xương đốt bàn tạo nên lòng bàn tay. Đốt bàn ngón cái khớp kiểu yên ngựa nên ngón cái đối diện được với bốn ngón kia: đặc điểm giúp người cầm nắm và lao động.', [['Số xương mỗi tay', '5'], ['Đặc điểm', 'Ngón cái đối diện các ngón']]],
+      ['phalanges_hand', 'Xương đốt ngón tay', 'Mỗi ngón có 3 đốt, riêng ngón cái có 2 đốt: 14 đốt mỗi bàn tay. Các khớp đốt ngón là khớp bản lề.', [['Số đốt mỗi tay', '14'], ['Ngón cái', '2 đốt']]],
+    ],
+  },
+  {
+    id: 'leg', label: 'Xương chi dưới', ...BONE,
+    rows: [
+      ['hip', 'Xương chậu', 'Mỗi xương chậu do ba xương cánh chậu, xương ngồi và xương mu dính lại. Hai xương chậu cùng xương cùng tạo thành khung chậu đỡ nội tạng; ổ cối sâu khớp với chỏm xương đùi. Khung chậu nữ rộng và nông hơn nam.', [['Gồm', 'Cánh chậu, ngồi, mu'], ['Thuộc', 'Đai hông']]],
+      ['femur', 'Xương đùi', 'Xương dài, to và khỏe nhất cơ thể. Chỏm cầu khớp với ổ cối tạo khớp háng; cổ xương đùi là chỗ hay gãy ở người già loãng xương.', [['Dài khoảng', '43–48 cm (≈ 1/4 chiều cao)'], ['Đặc điểm', 'Xương dài nhất']]],
+      ['patella', 'Xương bánh chè', 'Xương vừng lớn nhất, nằm trong gân cơ tứ đầu đùi ở trước khớp gối: bảo vệ khớp và làm tăng lực duỗi gối. Gõ vào gân dưới bánh chè gây phản xạ đầu gối.', [['Loại xương', 'Xương vừng'], ['Liên quan', 'Phản xạ đầu gối']]],
+      ['tibia', 'Xương chày', 'Xương cẳng chân to ở phía trong, chịu gần hết trọng lượng cơ thể. Mặt trước nằm ngay dưới da (ống quyển); đầu dưới tạo mắt cá trong.', [['Vị trí', 'Phía trong cẳng chân'], ['Vai trò', 'Chịu lực chính']]],
+      ['fibula', 'Xương mác', 'Xương mảnh ở phía ngoài cẳng chân, hầu như không chịu trọng lượng mà là chỗ bám của cơ; đầu dưới tạo mắt cá ngoài giữ vững khớp cổ chân.', [['Vị trí', 'Phía ngoài cẳng chân']]],
+      ['tarsals', 'Xương cổ chân', '7 xương, trong đó xương gót to nhất chịu lực khi đứng và xương sên khớp với xương chày. Các xương xếp thành vòm bàn chân giúp giảm chấn động khi đi, chạy.', [['Số xương mỗi chân', '7'], ['Lớn nhất', 'Xương gót']]],
+      ['metatarsals', 'Xương bàn chân', '5 xương đốt bàn cùng xương cổ chân tạo vòm bàn chân. Bàn chân hình vòm, xương gót phát triển là đặc điểm thích nghi với đứng thẳng và đi bằng hai chân.', [['Số xương mỗi chân', '5']]],
+      ['phalanges_foot', 'Xương đốt ngón chân', '14 đốt mỗi bàn chân: ngón cái 2 đốt, các ngón khác 3 đốt. Ngón chân ngắn, ngón cái không đối diện các ngón khác (khác với bàn tay).', [['Số đốt mỗi chân', '14']]],
+    ],
+  },
+];
+
+const CORTEX = {fill: '#E3B8AA', stroke: '#8E5F58'};
+const DEEP = {fill: '#EADCC8', stroke: '#8C7B5A'};
+
+export const BRAIN_GROUPS: AtlasGroup[] = [
+  {
+    id: 'cerebrum', label: 'Đại não (vỏ não)', ...CORTEX,
+    rows: [
+      ['frontal', 'Thùy trán', 'Phần trước rãnh trung tâm. Điều khiển vận động có ý thức (vùng vận động), lập kế hoạch, ra quyết định, kiềm chế hành vi; vùng Broca (thường ở bán cầu trái) điều khiển việc nói.', [['Chức năng chính', 'Vận động, tư duy, ngôn ngữ nói'], ['Ranh giới', 'Trước rãnh trung tâm']]],
+      ['parietal', 'Thùy đỉnh', 'Sau rãnh trung tâm. Nhận cảm giác từ da và cơ (đau, nóng lạnh, xúc giác, vị trí cơ thể), giúp định hướng trong không gian.', [['Chức năng chính', 'Cảm giác thân thể'], ['Ranh giới', 'Sau rãnh trung tâm']]],
+      ['temporal', 'Thùy thái dương', 'Nằm dưới rãnh bên, ngang tai. Vùng thính giác, hiểu tiếng nói (vùng Wernicke); mặt trong có hồi hải mã liên quan trí nhớ.', [['Chức năng chính', 'Nghe, hiểu ngôn ngữ, trí nhớ']]],
+      ['occipital', 'Thùy chẩm', 'Phía sau cùng của đại não. Vùng thị giác: xung thần kinh từ võng mạc theo dây thần kinh thị giác về đây mới thành hình ảnh; ngã đập gáy có thể "nổ đom đóm mắt".', [['Chức năng chính', 'Thị giác']]],
+    ],
+  },
+  {
+    id: 'inner', label: 'Não trung gian và cấu trúc giữa', ...DEEP,
+    rows: [
+      ['callosum', 'Thể chai', 'Bó khoảng 200 triệu sợi thần kinh (chất trắng) nối hai bán cầu đại não, cho hai bán cầu trao đổi thông tin. Chỉ thấy khi bổ dọc não.', [['Cấu tạo', 'Chất trắng'], ['Vai trò', 'Nối hai bán cầu']]],
+      ['thalamus', 'Đồi thị', 'Trạm trung chuyển: hầu hết đường cảm giác (trừ khứu giác) đều dừng ở đồi thị trước khi lên vỏ não.', [['Thuộc', 'Não trung gian']]],
+      ['hypothalamus', 'Vùng dưới đồi', 'Trung khu điều hòa thân nhiệt, đói no, khát, và điều khiển tuyến yên: cầu nối giữa hệ thần kinh và hệ nội tiết. Tiết ADH giữ nước cho cơ thể.', [['Thuộc', 'Não trung gian'], ['Điều hòa', 'Thân nhiệt, nước, nội tiết']]],
+      ['pituitary', 'Tuyến yên', 'Tuyến nội tiết nhỏ bằng hạt đậu nằm trong hố yên của xương bướm, treo dưới vùng dưới đồi. Tiết hormone tăng trưởng (GH) và các hormone điều khiển tuyến giáp, tuyến trên thận, tuyến sinh dục.', [['Khối lượng', '≈ 0,5 g'], ['Hormone', 'GH, TSH, ACTH, FSH, LH…']]],
+      ['pineal', 'Tuyến tùng', 'Tuyến nội tiết nhỏ tiết melatonin khi trời tối, điều hòa nhịp thức – ngủ.', [['Hormone', 'Melatonin']]],
+    ],
+  },
+  {
+    id: 'stem', label: 'Thân não, tiểu não, tủy sống', ...DEEP,
+    rows: [
+      ['midbrain', 'Não giữa', 'Phần trên của thân não: trung khu của phản xạ định hướng với ánh sáng, âm thanh (quay đầu, co đồng tử).', [['Thuộc', 'Thân não']]],
+      ['pons', 'Cầu não', 'Phần phình giữa thân não, nối đại não với tiểu não và hành não; tham gia điều hòa nhịp thở.', [['Thuộc', 'Thân não']]],
+      ['medulla', 'Hành não', 'Phần dưới cùng của thân não, nối với tủy sống. Chứa trung khu hô hấp và tim mạch: tổn thương hành não có thể chết ngay.', [['Thuộc', 'Thân não'], ['Trung khu', 'Hô hấp, tuần hoàn']]],
+      ['cerebellum', 'Tiểu não', 'Nằm sau thân não, dưới thùy chẩm. Điều hòa, phối hợp các cử động phức tạp và giữ thăng bằng. Mặt cắt có hình "cây sống" của chất trắng.', [['Chức năng', 'Phối hợp vận động, thăng bằng'], ['Khi tổn thương', 'Đi loạng choạng, run tay']]],
+      ['spinal', 'Tủy sống', 'Nằm trong ống xương sống, dài khoảng 45 cm, từ hành não tới đốt thắt lưng I–II. Trung khu của các phản xạ không điều kiện (rụt tay, đầu gối) và đường dẫn truyền giữa não với cơ thể; phát ra 31 đôi dây thần kinh tủy.', [['Dài khoảng', '45 cm'], ['Dây thần kinh tủy', '31 đôi']]],
+    ],
+  },
+];

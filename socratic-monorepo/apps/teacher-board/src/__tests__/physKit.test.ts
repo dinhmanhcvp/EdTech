@@ -1,5 +1,6 @@
 import {describe, it, expect} from 'vitest';
-import {collisionRun, dampedShm, frictionForce, longitudinal, lorentzAngle, niceTicks, strongAcidH, weakAcidH} from '../utils/presets/physKit';
+import {collisionRun, dampedShm, frictionForce, longitudinal, lorentzAngle, niceTicks, standingMode, standingU, strongAcidH, weakAcidH} from '../utils/presets/physKit';
+import {PRESETS} from '../utils/presets';
 import {collide} from '../utils/presets/lyScene1';
 
 describe('dao động tắt dần: vận tốc và năng lượng khớp với li độ', () => {
@@ -152,5 +153,33 @@ describe('vạch chia trục', () => {
   it('khoảng suy biến thì trả rỗng', () => {
     expect(niceTicks(3, 3)).toEqual([]);
     expect(niceTicks(0, NaN)).toEqual([]);
+  });
+});
+
+describe('sóng dừng dây hai đầu cố định', () => {
+  it('mọi bước sóng của thanh trượt: hai đầu là nút ở mọi thời điểm, L = n·λ/2', () => {
+    for (let lam = 1; lam <= 4; lam += 0.25) {
+      const m = standingMode(10, lam);
+      expect(m.n).toBeGreaterThanOrEqual(1);
+      expect((m.n * m.lam) / 2).toBeCloseTo(10, 9);
+      for (const t of [0, 0.3, 1.7]) {
+        expect(Math.abs(standingU(0.6, 10, m.n, Math.PI, 0, t))).toBeLessThan(1e-9);
+        expect(Math.abs(standingU(0.6, 10, m.n, Math.PI, 10, t))).toBeLessThan(1e-9);
+      }
+      // có đúng n bụng: biên độ cực đại ở x = (j + 1/2)·λn/2
+      expect(Math.abs(standingU(0.6, 10, m.n, 0, m.lam / 4, 0))).toBeCloseTo(0.6, 9);
+    }
+  });
+  it('PHYS_WAVE_MECH chế độ sóng dừng: dây đi qua trục ở hai đầu với mọi λ', () => {
+    const d = (PRESETS as any).PHYS_WAVE_MECH.data;
+    for (const lam of [1.5, 1.75, 2.25, 3, 3.75]) {
+      for (const t of [0.4, 1.1]) {
+        const sh = d.draw({lam, f: 0.5, A: 0.6}, t, {mode: 'standing'});
+        const rope = sh.find((x: any) => x.t === 'poly' && x.w === 4.2);
+        const pts = rope.pts ?? rope.points;
+        expect(pts[0][1]).toBeCloseTo(150, 6);
+        expect(pts[pts.length - 1][1]).toBeCloseTo(150, 6);
+      }
+    }
   });
 });

@@ -1,6 +1,6 @@
 import type {PresetSpec, Shape} from './types';
 import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt} from './sceneKit';
-import {collisionRun, dampedShm, frictionForce, longitudinal} from './physKit';
+import {collisionRun, dampedShm, frictionForce, longitudinal, standingMode, standingU} from './physKit';
 const cylH_ = () => ['#4A4F58', '#C9CED6', '#8E96A1', '#3D424A'];
 
 export const G = 9.8;
@@ -753,14 +753,15 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push({t: 'rect', x: pist - 12, y: cy - 42, w: 9, h: 84, rx: 2, fill: '#6F7783', grad: cylH_(), gdir: 'h'}, txt(x0 + 5 * k, cy + 62, 'đỏ: chỗ nén · xanh nhạt: chỗ dãn · mỗi vòng chỉ dao động quanh chỗ của nó', {size: 11, fill: C.grey}));
           return out;
         }
+        // sóng dừng: dây 10 m hai đầu cố định → chỉ có mode L = n·λ/2, lấy mode gần bước sóng đã chọn (hai đầu luôn là nút)
+        const sm = standingMode(10, p.lam);
+        const yAt = (x: number) => (s.mode === 'travel' ? p.A * Math.sin(kk * x - w * t) : standingU(p.A, 10, sm.n, w, x, t));
         for (let i = 0; i <= 200; i++) {
           const x = (i / 200) * 10;
-          const y = s.mode === 'travel' ? p.A * Math.sin(kk * x - w * t) : 2 * p.A * 0.5 * Math.sin(kk * x) * Math.cos(w * t);
-          pts.push([x0 + x * k, cy - y * 60]);
+          pts.push([x0 + x * k, cy - yAt(x) * 60]);
         }
         // sợi dây: nét dày màu dây thừng, các phần tử (hạt) trên dây chỉ đi lên xuống
         out.push(poly(pts, {stroke: '#B08D57', w: 4.2, close: false}), poly(pts, {stroke: '#E9D3A6', w: 1.2, close: false, o: 0.9}));
-        const yAt = (x: number) => (s.mode === 'travel' ? p.A * Math.sin(kk * x - w * t) : p.A * Math.sin(kk * x) * Math.cos(w * t));
         for (let i = 1; i < 40; i++) out.push({t: 'circle', cx: x0 + i * 0.25 * k, cy: cy - yAt(i * 0.25) * 60, r: 2.6, fill: C.blue, o: 0.9});
         if (s.mode === 'travel') {
           // cần rung ở đầu dây và thước đo bước sóng giữa hai đỉnh liên tiếp
@@ -772,17 +773,19 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(ln(x0 + c1 * k, 52, x0 + (c1 + p.lam) * k, 52, {stroke: C.orange, w: 1.6}), ln(x0 + c1 * k, 46, x0 + c1 * k, 58, {stroke: C.orange, w: 1.6}), ln(x0 + (c1 + p.lam) * k, 46, x0 + (c1 + p.lam) * k, 58, {stroke: C.orange, w: 1.6}), txt(x0 + (c1 + p.lam / 2) * k, 44, 'λ', {size: 13, fill: C.orange, bold: true}));
           out.push(arrow(430, 262, 490, 262, C.green, 2), txt(424, 266, 'chiều truyền', {size: 10, fill: C.green, anchor: 'end'}));
         } else {
-          const env = (sg: number) => poly(Array.from({length: 101}, (_, i) => [x0 + (i / 10) * k, cy - sg * p.A * Math.sin(kk * (i / 10)) * 60] as [number, number]), {stroke: C.grey, w: 1, dash: '4 3', close: false});
+          const env = (sg: number) => poly(Array.from({length: 201}, (_, i) => [x0 + (i / 20) * k, cy - sg * standingU(p.A, 10, sm.n, 0, i / 20, 0) * 60] as [number, number]), {stroke: C.grey, w: 1, dash: '4 3', close: false});
           out.push(env(1), env(-1));
-          for (let n = 0; n * (p.lam / 2) <= 10; n++) out.push(dot(x0 + n * (p.lam / 2) * k, cy, 4.5, C.red));
-          out.push(txt(x0 + 5 * k, 262, 'chấm đỏ: nút (đứng yên) · giữa hai nút là bụng', {size: 11, fill: C.grey}));
+          // hai đầu dây kẹp chặt vào giá (cần rung biên độ rất nhỏ coi như nút)
+          for (const xe of [x0, x0 + 10 * k]) out.push({t: 'rect', x: xe + (xe === x0 ? -12 : 0), y: cy - 40, w: 12, h: 80, rx: 2, fill: '#6F7783', grad: ['#A9B0BA', '#4A4F58'], gdir: 'h'});
+          for (let n = 0; n <= sm.n; n++) out.push(dot(x0 + n * (sm.lam / 2) * k, cy, 4.5, C.red));
+          out.push(txt(x0 + 5 * k, 262, `chấm đỏ: nút (đứng yên) · ${sm.n} bụng · L = ${sm.n}·λ/2, λ = ${f2(sm.lam)} m`, {size: 11, fill: C.grey}));
         }
         return out;
       },
       readouts: [
         {label: 'Tốc độ truyền sóng v = λf', value: (p) => `${f2(p.lam * p.f)} m/s`},
         {label: 'Chu kì T = 1/f', value: (p) => `${f2(1 / p.f)} s`},
-        {label: 'Sóng dừng: khoảng cách hai nút liên tiếp', value: (p) => `${f2(p.lam / 2)} m`},
+        {label: 'Sóng dừng (dây 10 m, hai đầu cố định): khoảng cách hai nút', value: (p) => `${f2(standingMode(10, p.lam).lam / 2)} m (${standingMode(10, p.lam).n} bụng)`},
       ],
       note: 'Sóng truyền năng lượng và pha dao động, các phần tử chỉ dao động quanh vị trí cân bằng. Sóng dừng: hai nút (chấm đỏ) cách nhau λ/2.',
     },

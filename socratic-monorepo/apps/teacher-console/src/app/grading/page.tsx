@@ -4,6 +4,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
 import {NotebookGrader} from '../../components/NotebookGrader';
 import {ReviewInbox} from '../../components/ReviewInbox';
+import {BatchScan} from '../../components/BatchScan';
 import {HubError, hub, type ClassRun, type ResourceItem} from '../../lib/hub';
 
 const PHASE: Record<ClassRun['phase'], string> = {in_class: 'đang nhận bài', homework: 'bài về nhà', closed: 'đã đóng'};
@@ -103,6 +104,7 @@ function Grading() {
       {runs?.length === 0 && (
         <p className="text-sm text-stone-500">Giao bài cho lớp trước (trên bảng bằng mã QR, hoặc ở trang tiết học), rồi quay lại đây để chụp vở và chấm.</p>
       )}
+      {run && <BatchScan key={`b-${run.runId}`} runId={run.runId} />}
       {run && <NotebookGrader key={run.runId} runId={run.runId} assignmentId={run.assignmentId} />}
       </>)}
     </div>

@@ -279,7 +279,7 @@ def _line_text(ln: Dict[str, Any]) -> str:
     return str(ln.get("latex") or ln.get("text") or "").strip()[:600]
 
 
-def teacher_photo(run: Dict[str, Any], student_id: str, question_id: str, data: bytes) -> Dict[str, Any]:
+def teacher_photo(run: Dict[str, Any], student_id: str, question_id: str, data: bytes, defer_ocr: bool = False) -> Dict[str, Any]:
     """Giáo viên chụp bài trong vở của một học sinh cho một câu (cả khi lượt giao đã đóng: vở thu sau giờ).
     Bài vào hàng chờ duyệt ngay (`pending_teacher`) với các dòng OCR; AI chấm từng bước chạy nền rồi báo `submission_update`."""
     from hub.assignments import files, jobs, ocr, pages, runs
@@ -292,16 +292,31 @@ def teacher_photo(run: Dict[str, Any], student_id: str, question_id: str, data: 
     if len(data) > MAX_TEACHER_PHOTO_BYTES:
         raise ValueError("too_large")
     jpeg = pages.shrink_photo(data)
-    read = _ocr(run, jpeg)
+    read = {"lines": [], "uncertain": [], "deferred": True} if defer_ocr else _ocr(run, jpeg)
     lines = [t for t in (_line_text(ln) for ln in read.get("lines") or []) if t][:MAX_LINES]
     request_id = f"teacher:{new_id('tp')}"
     sub = insert(run, student_id, question_id, version, request_id, json.dumps([run["id"], question_id, version, "teacher-photo"]), "photo",
                  "pending_teacher", None, ocr={**read, "by": "teacher"}, confirmed=lines, answer=lines[-1][:200] if lines else None)
     sub = update(sub["id"], photo_path=files.save_photo(sub["id"], jpeg))
     notify(sub, run)
-    if lines:
+    if defer_ocr:
+        jobs.spawn(lambda: _ocr_then_grade_job(sub["id"], run, jpeg))
+    elif lines:
         jobs.spawn(lambda: _grade_job(sub["id"], run))
     return {**view(sub), "lines": lines, "uncertain": read.get("uncertain") or [], "ocr": bool(read.get("lines")), "aiDisabled": bool(read.get("aiDisabled"))}
+
+
+def _ocr_then_grade_job(submission_id: str, run: Dict[str, Any], jpeg: bytes) -> None:
+    """Lô ảnh: đọc chữ rồi chấm ở luồng nền (giáo viên không phải chờ cả lô); lớp chưa cho phép AI thì chỉ đánh dấu."""
+    try:
+        read = _ocr(run, jpeg)
+        lines = [t for t in (_line_text(ln) for ln in read.get("lines") or []) if t][:MAX_LINES]
+        sub = update(submission_id, ocr={**read, "by": "teacher"}, confirmed=lines, answer=lines[-1][:200] if lines else None)
+        notify(sub, run)
+        if lines or read.get("aiDisabled"):
+            _grade_job(submission_id, run)
+    except Exception:
+        return
 
 
 def regrade(run: Dict[str, Any], submission_id: str, lines: List[str]) -> Dict[str, Any]:

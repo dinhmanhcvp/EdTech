@@ -291,6 +291,42 @@ async def teacher_photo(run_id: str, request: Request, claims: dict = Depends(te
     return await run_in_threadpool(_submission_errors, run_it)
 
 
+@router.get("/runs/{run_id}/print.pdf")
+def teacher_print(run_id: str, claims: dict = Depends(teacher)):
+    """Phiếu in riêng từng học sinh (tên + mã QR + ô góc) để thu vở/phiếu về chụp hàng loạt."""
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from hub.assignments import batch
+
+    run = _teacher_run(claims, run_id)
+    try:
+        data = batch.print_pdf(run)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote('phieu-' + run['code'] + '.pdf')}"})
+
+
+@router.post("/runs/{run_id}/batch-photos")
+async def teacher_batch(run_id: str, request: Request, claims: dict = Depends(teacher)):
+    """Lô ảnh chụp các trang phiếu đã làm (multipart `files`, tối đa 60, mỗi ảnh ≤ 10 MB): tự nhận học sinh, trang và tách từng câu."""
+    from hub.assignments import batch
+
+    run = _teacher_run(claims, run_id)
+    form = await request.form()
+    uploads = []
+    for f in form.getlist("files"):
+        if hasattr(f, "read"):
+            data = await f.read()
+            if len(data) > submissions.MAX_TEACHER_PHOTO_BYTES:
+                raise HTTPException(status_code=413, detail="too_large")
+            uploads.append((getattr(f, "filename", "") or "anh.jpg", data))
+    if not uploads:
+        raise HTTPException(status_code=422, detail="photo_required")
+    return await run_in_threadpool(batch.process, run, uploads)
+
+
 class RegradeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     lines: List[str] = Field(min_length=1, max_length=60)

@@ -22,6 +22,8 @@ export interface FxLive {
   on?: boolean;
   /** đã chuẩn bị xong (nối đủ dây, cắm đủ ống); bỏ trống = coi như xong */
   ready?: boolean;
+  /** bài kéo–thả (BENCH_PULL): vật đang bị kéo lệch khỏi chỗ xuất phát bao nhiêu (đơn vị bộ dụng cụ, theo chiều kéo); cảnh tự dời vật, hiệu ứng chỉ cần cho phần nối với vật (dây) */
+  pull?: number;
 }
 export interface FxCtx {
   e: PhysExperiment;
@@ -35,6 +37,8 @@ export type FxUpdate = (dt: number, L: FxLive, T: number) => void;
 export type FxBuild = (c: FxCtx) => FxUpdate;
 
 /** các phần động chạy tự do (không gắn thanh trượt) cần tải thêm */
+/** bộ dụng cụ phải đặt sát MÉP PHẢI mặt bàn: x (hệ bộ dụng cụ) trùng mép bàn (ròng rọc bài định luật II Newton kẹp ở mép bàn, quả cân rơi xuống sàn) */
+export const FX_EDGE: Record<string, number> = {NEWTON2: 2.2};
 export const FX_PARTS: Record<string, number[]> = {
   SPEED: [2],
   FREE_FALL_G: [2],
@@ -265,6 +269,90 @@ function column(parent: THREE.Object3D, x: number, y0: number, z: number) {
 const G = 9.79;
 
 // ------------------------------------------------------------------ từng bài
+/** dây mảnh qua các điểm (ống tròn thật, dựng lại hình khi điểm đổi): sợi dây vắt qua ròng rọc */
+function rope(root: THREE.Object3D, r: number, color: string) {
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({color, roughness: 0.8}));
+  mesh.visible = false;
+  mesh.castShadow = true;
+  root.add(mesh);
+  let key = '';
+  return {
+    show: (on: boolean) => void (mesh.visible = on),
+    set(pts: [number, number, number][]) {
+      const k = pts.map((p) => `${p[0].toFixed(3)},${p[1].toFixed(3)}`).join(';');
+      if (k === key) return;
+      key = k;
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.TubeGeometry(polyCurve(pts), pts.length * 2, r, 6, false);
+    },
+  };
+}
+/** đường gấp khúc qua các điểm, tham số theo chiều dài (không làm tròn góc như Catmull–Rom: dây căng thẳng giữa xe và ròng rọc) */
+class PolyCurve extends THREE.Curve<THREE.Vector3> {
+  private acc: number[] = [0];
+  constructor(private pts: THREE.Vector3[]) {
+    super();
+    for (let i = 1; i < pts.length; i++) this.acc.push(this.acc[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  }
+  getPoint(t: number, target = new THREE.Vector3()): THREE.Vector3 {
+    const total = this.acc[this.acc.length - 1] || 1;
+    const s = clamp(t, 0, 1) * total;
+    let i = 1;
+    while (i < this.acc.length - 1 && this.acc[i] < s) i++;
+    const seg = this.acc[i] - this.acc[i - 1] || 1;
+    return target.copy(this.pts[i - 1]).lerp(this.pts[i], clamp((s - this.acc[i - 1]) / seg, 0, 1));
+  }
+}
+const polyCurve = (pts: [number, number, number][]) => new PolyCurve(pts.map((p) => new THREE.Vector3(...p)));
+/** sàn phòng thí nghiệm (mặt bàn y = 0): phải khớp `FLOOR` của `handsKit.labRoom` */
+const ROOM_FLOOR = -2.6;
+/** ròng rọc bài định luật II Newton (hệ bộ dụng cụ, bench_parts.py): tâm, bán kính; móc dây ở đầu xe cao 1,1; móc quả cân lúc treo ở y 0,75 */
+export const NEWTON_PULLEY = {x: 2.3, y: 1.1, r: 0.14};
+/** quả cân hạ bao nhiêu khi xe đã dời D khỏi vạch xuất phát (dây không giãn): hạ đúng D tới khi chạm sàn (`drop`), kéo xe lùi thì quả cân lên — không lên quá ròng rọc */
+export const newtonFall = (D: number, drop: number) => clamp(D, -(NEWTON_PULLEY.y - 0.75 - 0.06), drop);
+/**
+ * Một lượt chạy: thời gian t (s) từ lúc thả → quãng xe đi d (đơn vị), độ nhấc khi đem xe về, thời điểm qua cổng quang (đi 2 đơn vị = 0,5 m).
+ * Nhanh dần đều gia tốc `a` (đơn vị/s²) tới khi quả cân chạm sàn (d = drop), sau đó dây chùng, xe chạy đều tới đệm cuối ray (d = end), đứng 1 s rồi được đem về.
+ */
+export function newtonRun(a: number, t: number, drop: number, end: number): {d: number; lift: number; tGate: number} {
+  const tl = Math.sqrt((2 * Math.min(drop, end)) / a);
+  const v = a * tl;
+  const at = (s: number) => (s <= tl ? 0.5 * a * s * s : Math.min(end, Math.min(drop, end) + v * (s - tl)));
+  const tAt = (x: number) => (x <= drop ? Math.sqrt((2 * x) / a) : tl + (x - drop) / v);
+  const tEnd = tAt(end);
+  const tGate = tAt(2.0);
+  if (t < 0) return {d: 0, lift: 0, tGate};
+  if (t <= tEnd) return {d: at(t), lift: 0, tGate};
+  if (t < tEnd + 1) return {d: end, lift: 0, tGate};
+  if (t < tEnd + 1.9) {
+    const [u, h] = carry((t - tEnd - 1) / 0.9);
+    return {d: end * (1 - u), lift: 0.3 * h, tGate};
+  }
+  return {d: 0, lift: 0, tGate};
+}
+/**
+ * Các điểm của sợi dây (hệ bộ dụng cụ, mặt phẳng z = 0): từ móc đầu xe `hookX` (cao 1,1) căng tới đỉnh ròng rọc, ôm 1/4 vòng, thẳng xuống móc quả cân ở `wy`.
+ * `slack` > 0 (quả cân đã nằm trên sàn, xe vẫn chạy): đoạn ngang chùng võng xuống (độ võng parabol ứng với phần dây thừa), không chui qua mặt ray.
+ */
+export function newtonString(hookX: number, wy: number, slack = 0, hookY = 1.1): [number, number, number][] {
+  const {x: px, y: py, r} = NEWTON_PULLEY;
+  const pts: [number, number, number][] = [];
+  const top = py + r;
+  const c = Math.max(0.01, px - hookX);
+  const sag = slack > 0 ? Math.sqrt((3 * c * slack) / 8) : 0;
+  const N = 12;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    pts.push([hookX + c * u, Math.max(1.0, hookY + (top - hookY) * u - 4 * sag * u * (1 - u)), 0]);
+  }
+  for (let i = 1; i <= 6; i++) {
+    const th = Math.PI / 2 - (i / 6) * (Math.PI / 2);
+    pts.push([px + r * Math.cos(th), py + r * Math.sin(th), 0]);
+  }
+  pts.push([px + r, Math.min(py - 0.001, wy), 0]);
+  return pts;
+}
+
 export const BENCH_FX: Record<string, FxBuild> = {
   // xe chạy đều 0,35 m/s qua hai cổng quang (ray: 4 đơn vị = 1 m, vạch 5 cm); đồng hồ hiện số đếm từ cổng 1 tới cổng 2 rồi giữ đúng số ghi vào bảng
   SPEED: (c) => {
@@ -280,7 +368,9 @@ export const BENCH_FX: Record<string, FxBuild> = {
       const cart = c.part(2);
       const gate = c.part(1);
       const x2 = gate ? gate.position.x : 0;
-      const t = L.idle ? -1 : run(L, T);
+      // gọi `run` cả khi đang chờ kéo: nó phải thấy số dòng 0 trước, lần thả đầu tiên mới chạy từ đầu (không nhảy thẳng tới trạng thái cuối)
+      const tr = run(L, T);
+      const t = L.idle ? -1 : tr;
       const tEnd = (END + 2) / v;
       let x = -2;
       let lift = 0;
@@ -450,7 +540,9 @@ export const BENCH_FX: Record<string, FxBuild> = {
     };
   },
 
-  // xe được quả cân kéo: nhanh dần đều a = F/m (ray 4 đơn vị = 1 m, thời gian thật); đồng hồ đo thời gian đi 0,5 m từ vạch xuất phát tới cổng quang
+  // xe được quả cân kéo bằng MỘT SỢI DÂY vắt qua ròng rọc ở mép bàn: chiều dài dây không đổi nên quả cân hạ đúng bằng quãng xe đi (kéo xe lùi thì quả cân được kéo lên);
+  // nhanh dần đều a = F/m (ray 4 đơn vị = 1 m, thời gian thật) tới khi quả cân chạm sàn, sau đó dây chùng, xe chạy đều tới đệm cuối ray.
+  // Đồng hồ đo thời gian đi 0,5 m từ vạch xuất phát tới cổng quang.
   NEWTON2: (c) => {
     const show = display(c.root, 0.4, 0.12, 1.0575, 0.56, 0.13);
     const lamp = led(c.root, 0.4, 1.24, 0.225, '#39FF6A');
@@ -458,30 +550,41 @@ export const BENCH_FX: Record<string, FxBuild> = {
     const M = model(c);
     const K = 4;
     const END = 1.5;
+    const string = rope(c.root, 0.006, '#E9E2CF');
+    const wb = new THREE.Box3();
+    const fw = new THREE.Vector3();
     return (_dt, L, T) => {
       const cart = c.part(2);
       const wt = c.part(1);
       const a = Math.max(0.02, val(L, M(L), 'a')) * K;
-      const t = L.idle ? -1 : run(L, T);
-      const tEnd = Math.sqrt((2 * (END + 1.6)) / a);
-      const tg = Math.sqrt((2 * 2.0) / a);
-      let d = 0;
-      let lift = 0;
-      if (t >= 0 && t <= tEnd) d = 0.5 * a * t * t;
-      else if (t > tEnd && t < tEnd + 1) d = END + 1.6;
-      else if (t >= tEnd + 1 && t < tEnd + 1.9) {
-        const [u, h] = carry((t - tEnd - 1) / 0.9);
-        d = (END + 1.6) * (1 - u);
-        lift = 0.3 * h;
+      // gọi `run` cả khi đang chờ kéo: nó phải thấy số dòng 0 trước, lần thả đầu tiên mới chạy từ đầu (không nhảy thẳng tới trạng thái cuối)
+      const tr = run(L, T);
+      const t = L.idle ? -1 : tr;
+      const pull = L.pull ?? 0;
+      // quãng rơi tới sàn: từ đáy quả cân (đã co giãn theo F) tới sàn phòng, trong hệ bộ dụng cụ
+      let drop = 3;
+      if (wt) {
+        c.root.updateMatrixWorld();
+        wb.setFromObject(wt);
       }
+      if (wt && !wb.isEmpty()) {
+        const bottom = c.root.worldToLocal(fw.set(0, wb.min.y, 0)).y;
+        drop = Math.max(0.3, bottom - c.root.worldToLocal(fw.set(0, ROOM_FLOOR, 0)).y - 0.01);
+      }
+      const run1 = newtonRun(a, t, drop, END + 1.6);
+      const d = run1.d;
       if (cart) {
         cart.position.x = -1.6 + d;
-        cart.position.y += lift;
+        cart.position.y += run1.lift;
       }
-      // quả cân hạ theo quãng xe đi (dây vắt qua ròng rọc), chạm đệm thì dừng
-      if (wt) wt.position.y -= Math.min(0.28, d * 0.09);
-      lamp(Math.abs(-1.6 + d - 0.4) < 0.08 && lift === 0);
-      show(t < 0 ? '0,000' : fix(Math.min(t, tg) / Math.sqrt(K / 4), 3));
+      const D = d - pull;
+      const fall = newtonFall(D, drop);
+      if (wt) wt.position.y -= fall;
+      // dây: móc đầu xe → đỉnh ròng rọc → vòng 1/4 ròng rọc → thẳng đứng xuống móc quả cân; chưa đặt xe / chưa treo quả cân thì chưa có dây
+      string.show(!!cart && !!wt);
+      if (cart && wt) string.set(newtonString(-1.6 + D + 0.25, 0.75 - fall, Math.max(0, D - drop), 1.1 + run1.lift));
+      lamp(Math.abs(-1.6 + d - 0.4) < 0.08 && run1.lift === 0);
+      show(t < 0 ? '0,000' : fix(Math.min(t, run1.tGate) / Math.sqrt(K / 4), 3));
     };
   },
 
@@ -493,7 +596,9 @@ export const BENCH_FX: Record<string, FxBuild> = {
       const str = c.part(3);
       const w = c.part(1);
       const mu = L.s.surf === 'glass' ? 0.12 : L.s.surf === 'rubber' ? 0.7 : 0.25;
-      const t = L.idle ? -1 : run(L, T);
+      // gọi `run` cả khi đang chờ kéo: nó phải thấy số dòng 0 trước, lần thả đầu tiên mới chạy từ đầu (không nhảy thẳng tới trạng thái cuối)
+      const tr = run(L, T);
+      const t = L.idle ? -1 : tr;
       let dx = 0;
       if (t >= 0 && t < 2.1) dx = Math.min(0.7, Math.max(0, t - 0.25) * 0.4) + (t > 0.25 && t < 0.6 ? 0.012 * mu * Math.sin(T * 40) : 0);
       else if (t >= 2.1 && t < 3.1) dx = 0.7;
@@ -579,7 +684,9 @@ export const BENCH_FX: Record<string, FxBuild> = {
     const OUT = 0.5;
     const IN = -0.6;
     return (dt, L, T) => {
-      const t = L.idle ? -1 : run(L, T);
+      // gọi `run` cả khi đang chờ kéo: nó phải thấy số dòng 0 trước, lần thả đầu tiên mới chạy từ đầu (không nhảy thẳng tới trạng thái cuối)
+      const tr = run(L, T);
+      const t = L.idle ? -1 : tr;
       const v = Math.max(0.5, L.p.v) * 0.1;
       const D = OUT - IN;
       const tIn = D / v;
@@ -657,7 +764,9 @@ export const BENCH_FX: Record<string, FxBuild> = {
       if (L.rows < rows) marks.count = 0; // xóa bảng số liệu: thay tờ giấy mới
       rows = L.rows;
       const yOff = ramp ? ramp.position.y : 0.7;
-      const t = L.idle ? -1 : run(L, T);
+      // gọi `run` cả khi đang chờ kéo: nó phải thấy số dòng 0 trước, lần thả đầu tiên mới chạy từ đầu (không nhảy thẳng tới trạng thái cuối)
+      const tr = run(L, T);
+      const t = L.idle ? -1 : tr;
       const y0 = 0.07 + yOff;
       const g = G * K;
       const tf = Math.sqrt((2 * (y0 - 0.06)) / g);

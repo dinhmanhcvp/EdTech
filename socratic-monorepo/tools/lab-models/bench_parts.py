@@ -536,12 +536,13 @@ def phys():
     part('Mov_EMF_INTERNAL_R_3', needle(0.2, -0.5, BLUE), pivot=(0.2, 0.2, -0.37))
     part('Mov_EMF_INTERNAL_R_1', [B(0.12, 0.14, 0.16, 0, 0.42, 0.3, RED, 0.01), B(0.03, 0.14, 0.03, 0, 0.3, 0.3, COPPER, 0)], pivot=(0, 0, 0))
 
-    # NEWTON2: đường ray, xe, ròng rọc, quả cân treo (động), cổng quang
-    o = track(-2.6, 2.2, 0, 0.9) + gate(0.4, 0, 0.94) + [C(0.14, 0.04, 2.3, 1.1, 0, ALU, 'z'), B(0.2, 0.06, 0.06, 2.25, 1.0, -0.05, IRON, 0.008), TB([(-1.35, 1.1, 0), (2.3, 1.24, 0)], 0.005, INK, False), TB([(2.44, 1.1, 0), (2.44, 0.55, 0)], 0.005, INK, False)]
+    # NEWTON2: đường ray, xe, ròng rọc, quả cân treo (động), cổng quang. SỢI DÂY không dựng ở đây: benchMotion vẽ dây thật nối xe → vắt qua ròng rọc → quả cân,
+    # chiều dài không đổi (quả cân hạ đúng bằng quãng xe đi). Ròng rọc kẹp ở MÉP BÀN (HandsBench3D đặt x = 2,2 trùng mép phải mặt bàn), quả cân rơi xuống sàn.
+    o = track(-2.6, 2.2, 0, 0.9) + gate(0.4, 0, 0.94) + [C(0.14, 0.04, 2.3, 1.1, 0, ALU, 'z'), C(0.03, 0.06, 2.3, 1.1, 0, IRON, 'z'), B(0.2, 0.06, 0.06, 2.25, 1.0, -0.05, IRON, 0.008), B(0.06, 0.16, 0.06, 2.2, 0.98, -0.05, IRON, 0.008)]
     o += [B(0.5, 0.9, 0.6, -2.3, 0.45, 0, WOOD, 0.01), B(0.5, 0.9, 0.6, 1.9, 0.45, 0, WOOD, 0.01)] + digital(0.4, 0.8, '1.25')
     part('Set_NEWTON2', o)
     part('Mov_NEWTON2_2', cart(-1.6, 0, 0.94), pivot=(-1.6, 0.94, 0))
-    part('Mov_NEWTON2_1', weight(2.44, 0.3, 0, 0.1, 0.25), pivot=(2.44, 0.55, 0))
+    part('Mov_NEWTON2_1', weight(2.44, 0.44, 0, 0.1, 0.25), pivot=(2.44, 0.75, 0))
 
     # FRICTION: tấm bề mặt, khối gỗ, quả cân (động), lực kế kéo ngang
     o = [B(3.6, 0.06, 0.9, 0, 0.03, 0, WOOD, 0.01), B(1.1, 0.012, 0.8, -1.9, 0.07, 0.95, GLASS, 0), B(1.1, 0.03, 0.8, -0.6, 0.02, 0.95, RUBBER, 0.004), ]

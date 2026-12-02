@@ -2,7 +2,7 @@ import {readFileSync} from 'fs';
 import {join} from 'path';
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
-import {BENCH_FX, FX_PARTS, METERS, METER_SWEEP, type FxCtx} from '../engines/families/benchMotion';
+import {BENCH_FX, FX_EDGE, FX_PARTS, METERS, METER_SWEEP, NEWTON_PULLEY, newtonFall, newtonRun, newtonString, type FxCtx} from '../engines/families/benchMotion';
 import {LAB_ALIAS} from '../engines/families/labLessons';
 import {BENCH_MOVES, BENCH_PULL} from '../utils/lab/hands/benchMoves';
 import {PHYS_EXPERIMENTS} from '../utils/lab/phys/experiments';
@@ -109,5 +109,42 @@ describe('bài thực hành Vật lí không đứng yên: mỗi bài có chuy�
       expect(pl.max).toBeGreaterThan(0.2);
       expect(pl.max).toBeLessThan(1.5);
     }
+  });
+});
+
+describe('NEWTON2: sợi dây thật vắt qua ròng rọc, chiều dài không đổi', () => {
+  const len = (p: [number, number, number][]) => p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1], q[2] - p[i][2]), 0);
+  it('xe đi D thì quả cân hạ đúng D (kéo xe lùi thì quả cân lên), tổng chiều dài dây không đổi tới khi quả cân chạm sàn', () => {
+    const drop = 2.3;
+    const L0 = len(newtonString(-1.35, 0.75 - newtonFall(0, drop)));
+    for (const D of [-0.25, -0.1, 0.3, 1.0, 1.9, 2.29]) {
+      const fall = newtonFall(D, drop);
+      expect(fall).toBeCloseTo(D, 6);
+      expect(len(newtonString(-1.35 + D, 0.75 - fall))).toBeCloseTo(L0, 2);
+    }
+    // quả cân nằm trên sàn: không hạ thêm, dây chùng — phần dây thừa võng xuống (nằm trên mặt ray), không dài hơn dây thật
+    const D = 2.8;
+    const fall = newtonFall(D, drop);
+    expect(fall).toBe(drop);
+    const slackPts = newtonString(-1.35 + D, 0.75 - fall, D - drop);
+    expect(len(slackPts)).toBeGreaterThan(len(newtonString(-1.35 + D, 0.75 - fall)));
+    expect(len(slackPts)).toBeLessThan(L0 + 0.02);
+    expect(Math.min(...slackPts.slice(0, 13).map((q) => q[1]))).toBeGreaterThanOrEqual(1.0);
+    // kéo lùi không thể kéo quả cân lên quá ròng rọc
+    expect(0.75 - newtonFall(-5, drop)).toBeLessThan(NEWTON_PULLEY.y);
+    expect(BENCH_PULL.NEWTON2.max).toBeLessThanOrEqual(NEWTON_PULLEY.y - 0.75);
+  });
+  it('lượt chạy: nhanh dần đều tới khi quả cân chạm sàn rồi chạy đều tới đệm; thời gian qua cổng quang đúng √(2·s/a) khi quả cân chưa chạm sàn', () => {
+    const a = 2.4;
+    const r = newtonRun(a, 0.5, 2.3, 3.1);
+    expect(r.d).toBeCloseTo(0.5 * a * 0.25, 6);
+    expect(r.tGate).toBeCloseTo(Math.sqrt((2 * 2) / a), 6);
+    const tl = Math.sqrt((2 * 2.3) / a);
+    const v = a * tl;
+    expect(newtonRun(a, tl + 0.1, 2.3, 3.1).d).toBeCloseTo(2.3 + v * 0.1, 6);
+    expect(newtonRun(a, 99, 2.3, 3.1)).toMatchObject({d: 0, lift: 0});
+    expect(newtonRun(a, -1, 2.3, 3.1).d).toBe(0);
+    // ròng rọc kẹp ở mép bàn, quả cân rơi ngoài mặt bàn
+    expect(FX_EDGE.NEWTON2).toBeLessThan(NEWTON_PULLEY.x + NEWTON_PULLEY.r);
   });
 });

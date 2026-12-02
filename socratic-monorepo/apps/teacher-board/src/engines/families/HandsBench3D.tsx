@@ -6,7 +6,7 @@ import {BENCH_ACTION, BENCH_AFTER, BENCH_KNIFE, BENCH_MOVES, BENCH_WATCH, BENCH_
 import {AUTO_FLAG, PARAM_PICK, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLayout} from '../../utils/lab/hands/benchPick';
 import {addTriangles, newGrid, routeWire, sealGrid, wireHits, type WireGrid} from '../../utils/lab/hands/wireRoute';
 import {OVER_R, dropped, newSqueeze, newStir, pourStep, pourTilt, squash, squeezeStep, stirProgress, stirStep} from '../../utils/lab/hands/benchActs';
-import {BENCH_FX, FX_PARTS} from './benchMotion';
+import {BENCH_FX, FX_EDGE, FX_PARTS} from './benchMotion';
 import {BIO_FX, BIO_FX_PARTS} from './benchMotionBio';
 import {benchTop, handPointers, handSliders, labRoom, type HandsInput} from './handsKit';
 import {solid} from './handsModels';
@@ -211,6 +211,9 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             const s = Math.min(1.7, Math.max(0.9, Math.min(7.4 / sz.x, 2.9 / sz.y, 3.0 / sz.z)));
             root.scale.setScalar(s);
             root.position.set(-0.3 - ((bb.min.x + bb.max.x) / 2) * s, 0, 0.75 - bb.max.z * s);
+            // bộ dụng cụ kẹp ở mép bàn (ròng rọc bài định luật II Newton): điểm x = FX_EDGE trùng mép phải mặt bàn (bàn rộng 8,4, tâm x −0,3)
+            const edgeX = FX_EDGE[e.id];
+            if (edgeX !== undefined) root.position.x = -0.3 + 8.4 / 2 - 0.02 - edgeX * s;
             root.add(set.obj);
             setObj = set.obj;
           }
@@ -1618,7 +1621,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             else pokes++;
           }
         });
-        fx?.(dt, {p: live.st.p, s: live.st.s, rows: live.st.rows.length + pokes * 1000, idle: !!pull && live.st.rows.length + pokes === 0, row: live.st.rows.length && rowSig === sigOf() ? live.st.rows[live.st.rows.length - 1] : undefined, on: knife ? setupDone() && levT >= 0.9 : undefined, ready: setupDone()}, elapsed);
+        fx?.(dt, {p: live.st.p, s: live.st.s, rows: live.st.rows.length + pokes * 1000, idle: !!pull && live.st.rows.length + pokes === 0, row: live.st.rows.length && rowSig === sigOf() ? live.st.rows[live.st.rows.length - 1] : undefined, on: knife ? setupDone() && levT >= 0.9 : undefined, ready: setupDone(), pull: pull ? (pullHeld >= 0 ? pullD : pullFrom) : 0}, elapsed);
         // vật đang được kéo: dịch theo tay; thả ra thì bật về nhanh (hiệu ứng của bài chạy từ đầu)
         if (pull) {
           const o = pullObj();

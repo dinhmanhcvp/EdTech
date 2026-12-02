@@ -68,7 +68,8 @@ export interface BenchPull {
 }
 export const BENCH_PULL: Record<string, BenchPull> = {
   SPEED: {n: 2, dir: [-1, 0, 0], max: 0.35, what: 'xe lăn: kéo lùi rồi thả cho xe lao qua hai cổng quang'},
-  NEWTON2: {n: 2, dir: [-1, 0, 0], max: 0.8, what: 'xe lăn: kéo lùi rồi thả cho quả cân kéo xe đi'},
+  // kéo lùi được tới khi quả cân lên sát ròng rọc (dây không giãn): 0,3 đơn vị
+  NEWTON2: {n: 2, dir: [-1, 0, 0], max: 0.3, what: 'xe lăn: kéo lùi rồi thả cho quả cân kéo xe đi'},
   SOUND_FREQUENCY: {n: 4, dir: [0, 1, 0], max: 0.5, what: 'búa cao su: nhấc lên rồi thả để gõ vào nhánh âm thoa'},
   EM_INDUCTION: {n: 1, dir: [1, 0, 0], max: 0.5, what: 'nam châm: kéo ra xa rồi thả để đưa nam châm vào lòng cuộn dây rồi rút ra'},
   PROJECTILE_HORIZONTAL: {n: 2, dir: [-1, 0, 0], max: 0.5, what: 'viên bi: kéo lùi lên máng rồi thả cho bi lăn xuống'},

@@ -194,8 +194,7 @@ const CORE: Record<string, SceneDef> = {
     setup: (k) => {
       const R = 3.2; // bán kính quỹ đạo; kích thước Trái Đất, Mặt Trời phóng đại cho dễ nhìn
       const r = 0.6;
-      const sun = new THREE.Mesh(new THREE.SphereGeometry(0.55, 40, 24), new THREE.MeshBasicMaterial({color: '#FFD84A'}));
-      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.85, 32, 20), new THREE.MeshBasicMaterial({color: '#FACC15', transparent: true, opacity: 0.16, depthWrite: false}));
+      const {sun, halo} = glowingSun(0.55);
       const orbit = k.line(NIGHT.grey, 1.2, Array.from({length: 97}, (_, i) => [R * Math.cos((2 * Math.PI * i) / 96), 0, R * Math.sin((2 * Math.PI * i) / 96)]).flat());
       // Mặt Trời là nguồn sáng duy nhất: nửa ngày – nửa đêm hiện ra tự nhiên
       k.scene.add(sun, halo, orbit, new THREE.PointLight('#FFF4D6', 3.2, 0, 0), new THREE.AmbientLight('#8F9BFF', 0.14));
@@ -365,6 +364,42 @@ const CORE: Record<string, SceneDef> = {
     },
   },
 };
+
+/**
+ * Mặt Trời phát sáng: quả cầu có tối rìa (limb darkening — tâm trắng vàng, rìa cam như ảnh chụp qua kính lọc) và quầng sáng cộng màu
+ * (sprite gradient tròn, AdditiveBlending) thay cho đĩa phẳng một màu + vỏ cầu trong mờ (nhìn thành đĩa có viền sẫm).
+ * Kết cấu quầng tính bằng mảng điểm ảnh (không cần canvas 2D → chạy được trong kiểm thử).
+ */
+export function glowingSun(radius: number): {sun: THREE.Mesh; halo: THREE.Sprite} {
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 48, 32),
+    new THREE.ShaderMaterial({
+      uniforms: {},
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      // I(μ) = 1 − 0,6(1 − μ) (định luật tối rìa bậc nhất, μ = cos góc nhìn); màu ngả cam ở rìa
+      fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float mu = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0); float I = 1.0 - 0.6 * (1.0 - mu); vec3 core = vec3(1.0, 0.97, 0.86); vec3 rim = vec3(1.0, 0.55, 0.12); vec3 c = mix(rim, core, pow(mu, 0.45)) * (0.55 + 0.6 * I); gl_FragColor = vec4(c, 1.0); }',
+    }),
+  );
+  sun.material.toneMapped = false;
+  const N = 64;
+  const px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const r = Math.hypot(x + 0.5 - N / 2, y + 0.5 - N / 2) / (N / 2);
+      const a = r >= 1 ? 0 : Math.pow(1 - r, 2.2);
+      const i = (y * N + x) * 4;
+      px[i] = 255;
+      px[i + 1] = Math.round(200 + 40 * (1 - r));
+      px[i + 2] = Math.round(90 + 80 * (1 - r));
+      px[i + 3] = Math.round(255 * a);
+    }
+  const tex = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false}));
+  halo.scale.setScalar(radius * 6.5);
+  return {sun, halo};
+}
 
 export const SCENES: Record<string, SceneDef> = {...CORE, ...MORE_SCENES, ...BIO_SCENES, ...EXTRA_SCENES, ...BLENDER_SCENES, ...BLENDER2_SCENES, ...BLENDER3_SCENES, ...BLENDER4_SCENES, ...FALL_SCENES};
 

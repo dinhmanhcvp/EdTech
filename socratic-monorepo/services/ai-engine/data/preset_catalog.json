@@ -966,6 +966,13 @@
   "question": "Trước khi xem: em hãy đặt tay lên chỗ em nghĩ là gan, dạ dày, hai quả thận của mình. Tắt lần lượt từng hệ cơ quan: cơ quan nào nằm trong khoang ngực, cơ quan nào trong khoang bụng, cái gì ngăn hai khoang ấy? Bạn em nói \"tim nằm hẳn bên trái ngực, thận nằm phía trước bụng\" — nhìn mô hình từ phía Trước và phía Sau thì câu nào sai, sai ở đâu?"
  },
  {
+  "id": "BIO_MUSCLES",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Hệ cơ người 3D",
+  "question": "Trước khi xem: khi em gập khuỷu tay, cơ nào co và cơ nào dãn? Chạm cơ nhị đầu rồi cơ tam đầu, nhìn chỗ hai cơ bám vào xương: vì sao một cơ không thể tự làm cả hai việc gập và duỗi? Bạn em nói \"cơ đẩy xương đi\" — cấu tạo cơ và gân trên mô hình cho thấy cơ chỉ làm được gì?"
+ },
+ {
   "id": "PHYS_EM_WAVE_3D",
   "engine": "PHYSICS",
   "family": "SCENE_LAB",

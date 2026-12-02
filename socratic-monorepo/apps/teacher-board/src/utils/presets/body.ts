@@ -1,6 +1,7 @@
 import type {PresetSpec} from './types';
-import {BRAIN_GROUPS, ORGAN_GROUPS, SKELETON_GROUPS, atlasData, type Outline} from './bodyAtlas';
+import {BRAIN_GROUPS, MUSCLE_GROUPS, ORGAN_GROUPS, SKELETON_GROUPS, atlasData, type Outline} from './bodyAtlas';
 import brainOutline from '../../data/body/brain.json';
+import musclesOutline from '../../data/body/muscles.json';
 import organsOutline from '../../data/body/organs.json';
 import skeletonOutline from '../../data/body/skeleton.json';
 
@@ -65,6 +66,22 @@ export const BODY_PRESETS: Record<string, PresetSpec> = {
       {model: '/models/body-organs.glb', prefix: 'bd', dist: 12.5, target: [0, 3.9, 0], tall: true, xray: true, ghost: ['skin'], views: VIEWS, hint: 'Rê để xem tên, chạm để chọn một cơ quan; bật tắt từng hệ cơ quan ở danh sách; nhìn từ phía Sau để thấy thận, lách, tủy sống'},
       {viewBox: [360, 460], scale: 60, ox: 180, oy: 440},
       {tour: ['brain', 'trachea', 'lung', 'heart', 'diaphragm', 'liver', 'stomach', 'pancreas', 'smallint', 'largeint', 'kidney', 'ureter', 'bladder'], note: 'Phổi, tim, cơ hoành, gan, dạ dày, ruột lấy từ bộ giải phẫu mở Z-Anatomy / BodyParts3D (CC BY-SA 4.0); các cơ quan còn lại và vỏ cơ thể dựng bằng mô hình theo số đo người 1,75 m. Vị trí theo tư thế giải phẫu: bên trái của người nằm ở bên phải màn hình khi nhìn từ phía trước.'},
+    ),
+  },
+  BIO_MUSCLES: {
+    family: 'ANATOMY_FLOW',
+    engine: 'BIOLOGY',
+    title: 'Hệ cơ người 3D',
+    question:
+      'Trước khi xem: khi em gập khuỷu tay, cơ nào co và cơ nào dãn? Chạm cơ nhị đầu rồi cơ tam đầu, nhìn chỗ hai cơ bám vào xương: vì sao một cơ không thể tự làm cả hai việc gập và duỗi? Bạn em nói "cơ đẩy xương đi" — cấu tạo cơ và gân trên mô hình cho thấy cơ chỉ làm được gì?',
+    keywords: /he co\b|he co nguoi|cac co (?:cua )?(?:co the|nguoi)|^(?:co|co bap|bap thit|cac co)(?: nguoi| 3d)?$|co nhi dau|co tam dau|co tu dau|co delta|co nguc|co bung|co van|su co co|co va xuong|co doi khang|gan achilles/,
+    examples: ['hệ cơ', 'cơ bắp', 'cơ nhị đầu', 'cơ tam đầu', 'sự co cơ', 'cơ đối kháng'],
+    data: atlasData(
+      musclesOutline as unknown as Outline,
+      MUSCLE_GROUPS,
+      {model: '/models/body-muscles.glb', prefix: 'ms', dist: 12.5, target: [0, 3.5, 0], tall: true, views: VIEWS, hint: 'Rê để xem tên, chạm để chọn một cơ; nhìn từ phía Sau để thấy cơ thang, cơ lưng rộng, cơ mông, cơ bụng chân'},
+      {viewBox: [360, 460], scale: 60, ox: 180, oy: 440},
+      {tour: ['deltoid', 'biceps', 'triceps', 'pectoralis', 'rectus', 'quadriceps', 'hamstrings', 'gastrocnemius', 'achilles'], note: 'Cơ thể người có khoảng 600 cơ vân; mô hình chỉ dựng 18 nhóm cơ lớn ở lớp nông, hình dạng giản lược. Cơ chỉ KÉO (co ngắn lại) nên luôn làm việc theo cặp đối kháng: gập – duỗi, khép – dang.'},
     ),
   },
 };

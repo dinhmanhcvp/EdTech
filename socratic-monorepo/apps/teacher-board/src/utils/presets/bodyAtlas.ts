@@ -191,3 +191,41 @@ export const ORGAN_GROUPS: AtlasGroup[] = [
     ],
   },
 ];
+
+const MUSCLE = {fill: '#D8756B', stroke: '#8E2A24'};
+export const MUSCLE_GROUPS: AtlasGroup[] = [
+  {id: 'bones', label: 'Bộ xương (nền)', fill: '#EDE3CB', stroke: '#8C7B5A', rows: [['bones', 'Bộ xương', 'Cơ bám vào xương bằng gân; khi cơ co, xương được kéo quanh khớp như một đòn bẩy. Viết "bộ xương" để mở mô hình từng xương.']]},
+  {
+    id: 'head', label: 'Cơ đầu, cổ, thân', ...MUSCLE,
+    rows: [
+      ['masseter', 'Cơ cắn', 'Cơ nhai khỏe nhất, kéo xương hàm dưới lên để cắn và nghiền thức ăn.', [['Động tác', 'Khép hàm']]],
+      ['scm', 'Cơ ức đòn chũm', 'Chạy chéo từ xương ức và xương đòn lên mỏm chũm sau tai: co một bên thì quay đầu sang bên đối diện, co cả hai bên thì cúi đầu.', [['Động tác', 'Quay, cúi đầu']]],
+      ['pectoralis', 'Cơ ngực lớn', 'Cơ hình quạt phủ ngực, bám vào xương cánh tay: khép và đưa cánh tay ra trước (động tác ôm, chống đẩy).', [['Động tác', 'Khép cánh tay']]],
+      ['rectus', 'Cơ thẳng bụng', 'Hai dải cơ dọc trước bụng, chia múi bởi các vách gân ("cơ sáu múi"): gập thân, ép các tạng trong ổ bụng khi thở ra mạnh, ho, rặn.', [['Động tác', 'Gập thân']]],
+      ['oblique', 'Cơ chéo bụng ngoài', 'Thành bên của bụng, thớ chạy chéo: xoay và nghiêng thân, cùng cơ thẳng bụng tạo thành bụng bảo vệ nội tạng.', [['Động tác', 'Xoay, nghiêng thân']]],
+      ['trapezius', 'Cơ thang', 'Cơ rộng hình thang ở gáy và lưng trên: nâng, hạ và khép xương bả vai, ngửa đầu. Ngồi cúi lâu hay mỏi ở cơ này.', [['Động tác', 'Nâng vai, ngửa đầu']]],
+      ['latissimus', 'Cơ lưng rộng', 'Cơ rộng nhất cơ thể, phủ lưng dưới, bám vào xương cánh tay: kéo cánh tay xuống và ra sau (bơi, kéo xà).', [['Động tác', 'Kéo tay xuống, ra sau']]],
+    ],
+  },
+  {
+    id: 'arm', label: 'Cơ tay', ...MUSCLE,
+    rows: [
+      ['deltoid', 'Cơ delta', 'Cơ hình tam giác trùm khớp vai: dang cánh tay. Là chỗ thường tiêm bắp.', [['Động tác', 'Dang tay']]],
+      ['biceps', 'Cơ nhị đầu cánh tay', 'Mặt trước cánh tay, có hai đầu bám: co thì GẬP khuỷu tay ("con chuột"). Hoạt động đối kháng với cơ tam đầu: cơ này co thì cơ kia dãn.', [['Động tác', 'Gập cẳng tay'], ['Đối kháng', 'Cơ tam đầu']]],
+      ['triceps', 'Cơ tam đầu cánh tay', 'Mặt sau cánh tay, có ba đầu bám: co thì DUỖI khuỷu tay.', [['Động tác', 'Duỗi cẳng tay'], ['Đối kháng', 'Cơ nhị đầu']]],
+      ['forearm', 'Cơ cẳng tay', 'Nhiều cơ nhỏ gập, duỗi cổ tay và ngón tay; gân dài của chúng chạy qua cổ tay tới các đốt ngón.', [['Động tác', 'Gập, duỗi cổ tay và ngón tay']]],
+    ],
+  },
+  {
+    id: 'leg', label: 'Cơ chân', ...MUSCLE,
+    rows: [
+      ['gluteus', 'Cơ mông lớn', 'Cơ to và khỏe, duỗi đùi ra sau và giữ thân thẳng đứng: rất phát triển ở người do đi bằng hai chân.', [['Động tác', 'Duỗi đùi']]],
+      ['quadriceps', 'Cơ tứ đầu đùi', 'Bốn đầu cơ ở mặt trước đùi, chung một gân bọc xương bánh chè: DUỖI gối (đá bóng, đứng lên). Cơ khỏe nhất cơ thể.', [['Động tác', 'Duỗi cẳng chân'], ['Gân', 'Qua xương bánh chè']]],
+      ['hamstrings', 'Cơ đùi sau', 'Nhóm cơ mặt sau đùi: GẬP gối và duỗi háng, đối kháng với cơ tứ đầu.', [['Động tác', 'Gập cẳng chân']]],
+      ['adductors', 'Cơ khép đùi', 'Mặt trong đùi: khép hai đùi lại với nhau.', [['Động tác', 'Khép đùi']]],
+      ['gastrocnemius', 'Cơ bụng chân', 'Hai bụng cơ ở bắp chân: kiễng gót, đẩy cơ thể khi đi, chạy, nhảy. Chuột rút hay gặp ở cơ này.', [['Động tác', 'Kiễng gót']]],
+      ['tibialis', 'Cơ chày trước', 'Dọc mặt trước ngoài xương chày: nâng mũi bàn chân lên khi bước.', [['Động tác', 'Gập mu bàn chân']]],
+      ['achilles', 'Gân gót (gân Achilles)', 'Gân to và khỏe nhất cơ thể, nối cơ bụng chân với xương gót. Gân không co được mà truyền lực của cơ tới xương.', [['Nối', 'Cơ bụng chân – xương gót']]],
+    ],
+  },
+];

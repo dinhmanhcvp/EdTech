@@ -794,6 +794,10 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Viết:** `cơ thể người` · `các hệ cơ quan` · `nội tạng` · `giải phẫu người` · `hệ bài tiết` · `bàng quang` · `hệ nội tiết`
 - **Chỉnh:** 21 cơ quan trong vỏ cơ thể trong mờ; bật tắt từng hệ (thần kinh, hô hấp, tuần hoàn, tiêu hóa, bài tiết và nội tiết); hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; nút Đố.
 
+### BIO_MUSCLES — Hệ cơ người 3D
+- **Viết:** `hệ cơ` · `cơ bắp` · `cơ nhị đầu` · `cơ tam đầu` · `sự co cơ` · `cơ đối kháng`
+- **Chỉnh:** 18 nhóm cơ lớn trên nền bộ xương; bật tắt nhóm (đầu – cổ – thân, tay, chân, bộ xương); hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; nút Đố.
+
 ### BIO_BRAIN — Não người 3D
 - **Viết:** `não` · `não bộ` · `đại não` · `tiểu não` · `bán cầu não` · `thùy trán` · `hệ thần kinh trung ương`
 - **Chỉnh:** nút **Nguyên vẹn / Bổ dọc** (bổ dọc lộ thể chai, đồi thị, vùng dưới đồi, tuyến yên, tuyến tùng); hướng nhìn Trái / Trước / Phải / Sau / Trên; thanh Tách rời; chạm bốn thùy, tiểu não, não giữa, cầu não, hành não, tủy sống; nút Đố.

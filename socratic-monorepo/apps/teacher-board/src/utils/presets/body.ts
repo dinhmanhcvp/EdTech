@@ -17,7 +17,7 @@ export const BODY_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Bộ xương người 3D',
     question:
-      'Trước khi xem: em đoán cơ thể người trưởng thành có khoảng bao nhiêu xương và xương nào dài nhất? Chạm lần lượt hộp sọ, cột sống, khớp gối: ba chỗ ấy thuộc loại khớp bất động, bán động hay động, dấu hiệu nào trên mô hình cho em biết? Bạn em nói "xương sườn nào cũng nối với xương ức" — những xương nào trên mô hình bác bỏ câu đó?',
+      'Trước khi xem: em đoán cơ thể người trưởng thành có khoảng bao nhiêu xương và xương nào dài nhất? Sau khi xem: chạm lần lượt hộp sọ, cột sống, khớp gối: ba chỗ ấy thuộc loại khớp bất động, bán động hay động, dấu hiệu nào trên mô hình cho em biết? Bạn em nói "xương sườn nào cũng nối với xương ức" — những xương nào trên mô hình bác bỏ câu đó?',
     keywords: /bo xuong|he xuong|khung xuong|xuong nguoi|^(?:xuong|cac xuong|bo xuong 3d)$|hop so|xuong so|cot song|dot song|long nguc|xuong suon|xuong chau|xuong dui|xuong (?:canh tay|cang tay|ban tay|ban chan|cang chan|don|ba vai|uc|ham)|he van dong|cac loai khop|khop xuong/,
     examples: ['bộ xương người', 'hệ xương', 'xương', 'cột sống', 'hộp sọ', 'xương đùi', 'các loại khớp'],
     data: atlasData(
@@ -36,7 +36,7 @@ export const BODY_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Não người 3D',
     question:
-      'Trước khi xem: em đoán phần não nào giúp em giữ thăng bằng khi đi xe đạp, phần nào giữ cho tim vẫn đập khi em ngủ? Bấm "Bổ dọc" rồi chỉ thể chai, đồi thị, tuyến yên: ba cấu trúc ấy nằm thế nào so với nhau? Bạn em nói "não chỉ là một khối, vùng nào cũng làm mọi việc" — người bị tổn thương riêng thùy chẩm hay riêng tiểu não cho thấy điều gì?',
+      'Trước khi xem: em đoán phần não nào giúp em giữ thăng bằng khi đi xe đạp, phần nào giữ cho tim vẫn đập khi em ngủ? Sau khi xem: bấm "Bổ dọc" rồi chỉ thể chai, đồi thị, tuyến yên: ba cấu trúc ấy nằm thế nào so với nhau? Bạn em nói "não chỉ là một khối, vùng nào cũng làm mọi việc" — người bị tổn thương riêng thùy chẩm hay riêng tiểu não cho thấy điều gì?',
     keywords: /nao bo|bo nao|nao nguoi|^(?:nao|nao 3d)$|dai nao|tieu nao|than nao|hanh nao|vo nao|ban cau nao|thuy (?:tran|dinh|cham|thai duong)|the chai|vung duoi doi|tuyen yen|he than kinh trung uong|tuy song/,
     examples: ['não', 'não bộ', 'đại não', 'tiểu não', 'bán cầu não', 'thùy trán', 'hệ thần kinh trung ương'],
     data: atlasData(
@@ -57,7 +57,7 @@ export const BODY_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Cơ thể người 3D: các cơ quan nội tạng',
     question:
-      'Trước khi xem: em hãy đặt tay lên chỗ em nghĩ là gan, dạ dày, hai quả thận của mình. Tắt lần lượt từng hệ cơ quan: cơ quan nào nằm trong khoang ngực, cơ quan nào trong khoang bụng, cái gì ngăn hai khoang ấy? Bạn em nói "tim nằm hẳn bên trái ngực, thận nằm phía trước bụng" — nhìn mô hình từ phía Trước và phía Sau thì câu nào sai, sai ở đâu?',
+      'Trước khi xem: em hãy đặt tay lên chỗ em nghĩ là gan, dạ dày, hai quả thận của mình. Sau khi xem: tắt lần lượt từng hệ cơ quan, cơ quan nào nằm trong khoang ngực, cơ quan nào trong khoang bụng, cái gì ngăn hai khoang ấy? Bạn em nói "tim nằm hẳn bên trái ngực, thận nằm phía trước bụng" — nhìn mô hình từ phía Trước và phía Sau thì câu nào sai, sai ở đâu?',
     keywords: /co the nguoi|cac he co quan|noi tang|cac co quan trong co the|giai phau nguoi|^(?:co the|nguoi|than nguoi)(?: 3d)?$|khoang nguc|khoang bung|o bung|he bai tiet|bang quang|nieu quan|la lach|tuyen giap|tuyen tren than|he noi tiet|cac tuyen noi tiet/,
     examples: ['cơ thể người', 'các hệ cơ quan', 'nội tạng', 'giải phẫu người', 'hệ bài tiết', 'bàng quang', 'hệ nội tiết'],
     data: atlasData(
@@ -73,7 +73,7 @@ export const BODY_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Hệ cơ người 3D',
     question:
-      'Trước khi xem: khi em gập khuỷu tay, cơ nào co và cơ nào dãn? Chạm cơ nhị đầu rồi cơ tam đầu, nhìn chỗ hai cơ bám vào xương: vì sao một cơ không thể tự làm cả hai việc gập và duỗi? Bạn em nói "cơ đẩy xương đi" — cấu tạo cơ và gân trên mô hình cho thấy cơ chỉ làm được gì?',
+      'Trước khi xem: khi em gập khuỷu tay, cơ nào co và cơ nào dãn? Sau khi xem: chạm cơ nhị đầu rồi cơ tam đầu, nhìn chỗ hai cơ bám vào xương: vì sao một cơ không thể tự làm cả hai việc gập và duỗi? Bạn em nói "cơ đẩy xương đi" — cấu tạo cơ và gân trên mô hình cho thấy cơ chỉ làm được gì?',
     keywords: /he co\b|he co nguoi|cac co (?:cua )?(?:co the|nguoi)|^(?:co|co bap|bap thit|cac co)(?: nguoi| 3d)?$|co nhi dau|co tam dau|co tu dau|co delta|co nguc|co bung|co van|su co co|co va xuong|co doi khang|gan achilles/,
     examples: ['hệ cơ', 'cơ bắp', 'cơ nhị đầu', 'cơ tam đầu', 'sự co cơ', 'cơ đối kháng'],
     data: atlasData(

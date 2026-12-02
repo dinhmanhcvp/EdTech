@@ -490,9 +490,19 @@ export function applyDefs(sc: GeoScene): GeoScene {
   const hasCircleOf = sc.circles?.some((c) => c.of);
   if (Object.keys(defs).length === 0 && !hasCircleOf) return sc;
   const pts = {...sc.pts};
-  for (const [name, d] of Object.entries(defs)) {
-    const p = calcDef(d, pts);
-    if (p) pts[name] = p;
+  // công thức có thể tham chiếu điểm định nghĩa SAU nó (vd. chân đường vuông góc hạ xuống cạnh nối tới điểm dựng muộn hơn):
+  // tính lặp tới khi ổn định, nếu không điểm đó trễ một nhịp và lệch khỏi tính chất khi kéo
+  const entries = Object.entries(defs);
+  for (let pass = 0; pass < 6; pass++) {
+    let moved = 0;
+    for (const [name, d] of entries) {
+      const p = calcDef(d, pts);
+      if (!p) continue;
+      const o = pts[name];
+      if (!o || Math.abs(o[0] - p[0]) + Math.abs(o[1] - p[1]) + Math.abs((o[2] ?? 0) - (p[2] ?? 0)) > 1e-12) moved++;
+      pts[name] = p;
+    }
+    if (!moved) break;
   }
   if (!hasCircleOf) return {...sc, pts};
   const circles = sc.circles!.map((c) => {
@@ -533,6 +543,8 @@ export function freePoints(sc: GeoScene): string[] {
     if (d.k === 'tan') onEdge.add(d.p);
     else if ((d.k === 'lcint' || d.k === 'lcx') && d.a !== d.o) onEdge.add(d.a);
   }
+  // điểm gốc nằm trên đường tròn cố định (đề chỉ có đường tròn, dây, đường kính…): kéo được, trượt theo đường tròn
+  for (const n of sc.order) if (!n.startsWith('#') && !onEdge.has(n) && fixedCircleThrough(sc, n)) onEdge.add(n);
   return sc.order.filter((n) => !sc.defs?.[n] && onEdge.has(n));
 }
 
@@ -555,8 +567,74 @@ export function inferCyclic(sc: GeoScene, live: string[]): Cons[] {
 }
 
 /** Kéo điểm tự do `name` tới `to`; các điểm khác của hình tự chỉnh để giữ vuông góc / bằng nhau / song song. Không giữ được tính chất thì trả cảnh cũ. */
+/** đường tròn cố định (không có công thức) có tâm là điểm có tên và đi qua điểm `name` (điểm gốc, không công thức) */
+function fixedCircleThrough(sc: GeoScene, name: string): {c: NonNullable<GeoScene['circles']>[number]; o: string} | null {
+  if (sc.defs?.[name]) return null;
+  const P = sc.pts[name];
+  for (const c of sc.circles ?? []) {
+    if (c.of || c.kind === 'sphere') continue;
+    const o = Object.keys(sc.pts).find((n) => !n.startsWith('#') && len(sub(sc.pts[n], c.center)) < 1e-6);
+    if (o && o !== name && Math.abs(len(sub(P, c.center)) - c.r) < 1e-6 * Math.max(1, c.r)) return {c, o};
+  }
+  return null;
+}
+
+/**
+ * Phép đồng dạng thuận (xoay + phóng quanh `anchor`) đưa điểm `name` tới `to`: áp cho MỌI điểm, đường tròn và tham số tuyệt đối của công thức.
+ * Dùng khi đề cho số đo (hình xác định tới đồng dạng): kéo không làm méo hình nên mọi tính chất suy ra từ số đo vẫn đúng.
+ */
+function similarity2(sc: GeoScene, anchor: V3, name: string, to: V3): GeoScene {
+  const P = sc.pts[name];
+  const u = [P[0] - anchor[0], P[1] - anchor[1]];
+  const w = [to[0] - anchor[0], to[1] - anchor[1]];
+  const uu = u[0] * u[0] + u[1] * u[1];
+  if (uu < 1e-12) return sc;
+  let kr = (w[0] * u[0] + w[1] * u[1]) / uu;
+  let ki = (w[1] * u[0] - w[0] * u[1]) / uu;
+  const s = Math.hypot(kr, ki);
+  if (s < 0.25 || s > 4) {
+    const c = Math.min(4, Math.max(0.25, s)) / s;
+    kr *= c;
+    ki *= c;
+  }
+  const sc2 = Math.hypot(kr, ki);
+  const rot = Math.atan2(ki, kr);
+  const T = (p: V3): V3 => {
+    const x = p[0] - anchor[0];
+    const y = p[1] - anchor[1];
+    return [anchor[0] + kr * x - ki * y, anchor[1] + ki * x + kr * y, p[2]];
+  };
+  const pts = Object.fromEntries(Object.entries(sc.pts).map(([n, p]) => [n, T(p)]));
+  const circles = sc.circles?.map((c) => ({...c, center: T(c.center), r: c.r * sc2, ...(c.arc ? {arc: {...c.arc, from: T([c.arc.from[0] + anchor[0], c.arc.from[1] + anchor[1], 0]).map((v, i) => (i < 2 ? v - [anchor[0], anchor[1]][i] : 0)) as V3}} : {})}));
+  const defs = Object.fromEntries(
+    Object.entries(sc.defs ?? {}).map(([n, d]) => {
+      const e = {...d} as GeoDef & {ang?: number; r?: number; q?: string};
+      if (e.k === 'onc' && typeof e.ang === 'number') e.ang += rot;
+      if ('r' in e && typeof e.r === 'number' && !e.q) e.r *= sc2;
+      return [n, e as GeoDef];
+    }),
+  );
+  return {...sc, pts, circles, defs};
+}
+
 export function moveFreePoint(sc: GeoScene, name: string, to: V3): GeoScene {
   if (sc.dim === 3) return moveFree3(sc, name, to);
+  const fc = fixedCircleThrough(sc, name);
+  if (fc) {
+    // điểm gốc nằm trên đường tròn cố định: trượt theo đường tròn; đề có số đo (dây dài 8…) thì xoay cả hình quanh tâm
+    const O = fc.c.center;
+    const d = Math.hypot(to[0] - O[0], to[1] - O[1]);
+    if (d < 1e-9) return sc;
+    const on: V3 = [O[0] + ((to[0] - O[0]) / d) * fc.c.r, O[1] + ((to[1] - O[1]) / d) * fc.c.r, sc.pts[name][2]];
+    if (sc.rigid && (sc.ptPart?.[name] ?? 0) === 0) return similarity2(sc, O, name, on);
+    return applyDefs({...sc, pts: {...sc.pts, [name]: on}});
+  }
+  // chỉ đỉnh của hình gốc (phần 0, nằm trên cạnh); điểm giáo viên đặt thêm sau thì vẫn kéo riêng điểm đó
+  if (sc.rigid && (sc.ptPart?.[name] ?? 0) === 0 && sc.edges.some((e) => e.includes(name)) && freePoints(sc).includes(name)) {
+    // đề cho số đo: xoay + phóng quanh một đỉnh khác (đỉnh tự do đầu tiên), không làm méo hình
+    const other = freePoints(sc).find((n) => n !== name && !sc.defs?.[n]);
+    if (other) return similarity2(sc, sc.pts[other], name, to);
+  }
   const oc = sc.defs?.[name];
   if (oc?.k === 'onc') {
     // điểm trên đường tròn: trượt theo đường tròn (góc theo hướng con trỏ nhìn từ tâm)
@@ -1218,6 +1296,44 @@ function baseFrame(sc: GeoScene) {
 function moveFree3(sc: GeoScene, name: string, to: V3): GeoScene {
   if (!freePoints3(sc).includes(name)) return sc;
   const d = sc.defs?.[name];
+  if (sc.rigid) {
+    // đề cho số đo: kéo đỉnh trên = phóng to / thu nhỏ CẢ khối (chiều cao theo tỉ lệ đã cho); đỉnh đáy = xoay + phóng trong mặt đáy quanh một đỉnh đáy khác
+    const {root, o, e1, e2, n} = baseFrame(sc);
+    if (d) {
+      const A0 = sc.pts[root[0]];
+      const h0 = dot(sub(sc.pts[name], A0), n);
+      const h1 = dot(sub(to, A0), n);
+      if (Math.abs(h0) < 1e-9 || h1 / h0 <= 0) return sc;
+      const k = Math.min(4, Math.max(0.25, h1 / h0));
+      const pts = Object.fromEntries(Object.entries(sc.pts).map(([q, p]) => [q, add(A0, mul(sub(p, A0), k)) as V3]));
+      return {...sc, pts};
+    }
+    const anchorName = root.find((x) => x !== name && !sc.defs?.[x]);
+    if (!anchorName) return sc;
+    const A = sc.pts[anchorName];
+    const loc = (p: V3) => [dot(sub(p, A), e1), dot(sub(p, A), e2), dot(sub(p, A), n)];
+    const u = loc(sc.pts[name]);
+    const w = loc(to);
+    const uu = u[0] * u[0] + u[1] * u[1];
+    if (uu < 1e-12) return sc;
+    let kr = (w[0] * u[0] + w[1] * u[1]) / uu;
+    let ki = (w[1] * u[0] - w[0] * u[1]) / uu;
+    const s = Math.hypot(kr, ki);
+    if (s < 0.25 || s > 4) {
+      const c = Math.min(4, Math.max(0.25, s)) / s;
+      kr *= c;
+      ki *= c;
+    }
+    const k = Math.hypot(kr, ki);
+    const T = (p: V3): V3 => {
+      const [x, y, z] = loc(p);
+      const X = kr * x - ki * y;
+      const Y = ki * x + kr * y;
+      return add(A, add(add(mul(e1, X), mul(e2, Y)), mul(n, z * k))) as V3;
+    };
+    const pts = Object.fromEntries(Object.entries(sc.pts).map(([q, p]) => [q, T(p)]));
+    return {...sc, pts};
+  }
   if (d?.k === 'aff') {
     // đỉnh chóp / đỉnh trên: chỉ đổi chiều cao (tỉ lệ với cạnh đáy), không đổi phía, không bẹp
     const [O, A, B] = [sc.pts[d.o], sc.pts[d.a], sc.pts[d.b]];

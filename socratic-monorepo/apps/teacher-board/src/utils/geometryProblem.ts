@@ -583,7 +583,8 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
           return out;
         }
         const big = ab ?? 2.4;
-        const small = L(C, D) ?? big * 0.5;
+        // 0,42 (không phải 0,5): đáy lớn gấp đúng 2 lần đáy nhỏ làm giao điểm với đường trung bình rơi đúng trung điểm (quan hệ "ăn may")
+        const small = L(C, D) ?? big * (desc.kind === 'trap' ? 0.42 : 0.5);
         const h = (L(A, D) && desc.kind === 'trap_right' ? L(A, D)! : undefined) ?? big * 0.5;
         // hình thang thường KHÔNG được cân: đáy nhỏ lệch về một phía (trước đặt giữa → hai cạnh bên bằng nhau)
         const x0 = desc.kind === 'trap_right' ? 0 : desc.kind === 'trap_iso' ? (big - small) / 2 : (big - small) * 0.22;
@@ -1607,6 +1608,18 @@ function addExtras(m: Model, text0: string): void {
             define(cn, ci.center, `${cn} là tâm đường tròn ngoại tiếp ${ns.join('')}`);
             if (ns.length === 3) setDef(cn, {k: 'calc', f: 'circum', n: ns});
           }
+          // "tứ giác ABCD nội tiếp đường tròn tâm O đường kính AD": D là điểm đối xứng của A qua O, O là tâm đường tròn qua A, B, C
+          // (trước: kéo đỉnh thì AD hết là đường kính, mất các góc vuông ABD, ACD)
+          const dk = /đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/u.exec(c);
+          if (cn && dk && ns.length >= 3 && ns.includes(dk[1]) && ns.includes(dk[2]) && !(m.defs.get(dk[2]) || m.defs.get(dk[1]))?.k?.startsWith('x')) {
+            const rest = ns.filter((x) => x !== dk[2]).slice(0, 3);
+            if (rest.length === 3) {
+              setDef(cn, {k: 'calc', f: 'circum', n: rest});
+              setDef(dk[2], {k: 'refp', p: dk[1], o: cn});
+              const last = m.circles[m.circles.length - 1];
+              if (last) last.of = {f: 'circum', n: rest};
+            }
+          }
           inscribedDone.add(c);
         }
       }
@@ -2343,6 +2356,8 @@ function fixView(m: Model, target = 300): void {
 
 // ------------------------------------------------------------------ cảnh (dạng lưu được) ⇄ mô hình
 export interface GeoScene {
+  /** đề cho số đo (độ dài, bán kính, góc): hình xác định tới phép đồng dạng, kéo đỉnh = xoay / phóng cả hình (không méo, giữ mọi tính chất suy ra từ số đo) */
+  rigid?: boolean;
   dim: 2 | 3;
   title: string;
   pts: Record<string, V3>;
@@ -2913,7 +2928,10 @@ export function buildScene(raw0: string): SceneBuild {
   }
   m.ignored = [...new Set(m.ignored)];
   m.notes = [...new Set(m.notes)];
-  return {scene: toScene(m, parts.length ? parts : [{label: 'Đề', text: raw}]), notes: m.notes, ignored: m.ignored};
+  const scene = toScene(m, parts.length ? parts : [{label: 'Đề', text: raw}]);
+  // số đo trong đề: "AB = a", "AD = 2a", "SA = a√2", "OA = 2R", "(O; 5)", "dây AB = 8", "góc A = 60°"
+  if (/(?<![A-Za-z])[A-Z]'?[A-Z]'?\s*=\s*(?:\d+(?:[.,]\d+)?(?!\s*[A-Z])|√|\(?\s*a(?![\p{L}])|\d*\s*R(?![\p{L}]))|\(\s*[A-Z]'?\s*[;,]\s*\d|=\s*\d+(?:[.,]\d+)?\s*°/u.test(base)) scene.rigid = true;
+  return {scene, notes: m.notes, ignored: m.ignored};
 }
 
 /** Thêm một phần/yêu cầu mới vào cảnh đang có (phần cũ giữ nguyên). Trả cảnh mới. */

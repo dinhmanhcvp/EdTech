@@ -1,12 +1,58 @@
 import type {PresetSpec, ProcessItem} from './types';
+import {DAD, MOM, cell, chromatidItem, labelItem, shapeItem, shift, sis, spindle} from './bioKit';
+import type {Pose} from './bioKit';
 
-/** NST gồm hai chromatid chị em (a, b); `at` = bước hiện ra; vị trí theo từng bước. */
-function chromosome(id: string, color: string, bAt: number, pos: [number, number, number, number][]): ProcessItem[] {
-  // pos[step] = [ax, ay, bx, by]
-  const frames = (which: 0 | 1) => pos.map((p, i) => ({at: i, x: p[which * 2], y: p[which * 2 + 1], o: which === 1 && i < bAt ? 0 : 1}));
+/** Nguyên phân 2n = 4: hai cặp NST tương đồng (dài, ngắn), mỗi cặp một chiếc nguồn mẹ (đỏ) một chiếc nguồn bố (xanh). */
+function mitosisItems(): ProcessItem[] {
+  const C0: [number, number] = [320, 150];
+  // [mã, màu, NST lớn?, vị trí kì trung gian, kì đầu (x, y, góc), hàng ở kì giữa (y), y ở kì sau, tế bào con (dx, dy, góc)]
+  const chroms: [string, string, boolean, [number, number, number], [number, number, number], number, number, [number, number, number]][] = [
+    ['c1', MOM, true, [288, 132, 28], [282, 128, 24], 86, 84, [-14, -10, 30]],
+    ['k1', MOM, false, [334, 122, -38], [342, 112, -32], 127, 125, [16, -14, -30]],
+    ['c2', DAD, true, [304, 172, -58], [300, 182, -48], 173, 172, [-12, 16, -50]],
+    ['k2', DAD, false, [352, 168, 22], [358, 176, 18], 214, 214, [18, 14, 20]],
+  ];
+  const items: ProcessItem[] = [];
+  const kin: [number, number][] = [];
+  for (const [id, color, big, inter, pro, metaY, anaY, telo] of chroms) {
+    for (const side of [-1, 1] as const) {
+      const [ix, iy] = sis(inter[0], inter[1], inter[2], side, 3.2);
+      const [px, py] = sis(pro[0], pro[1], pro[2], side);
+      const toL = side < 0; // chromatid trái về cực trái
+      const [tx, ty] = [(toL ? 190 : 450) + telo[0], 150 + telo[1]];
+      const poses: Pose[] = [
+        side < 0 ? [inter[0], inter[1], inter[2], 'thin'] : [inter[0], inter[1], inter[2], 'thin', 0],
+        [ix, iy, inter[2], 'thin'],
+        [px, py, pro[2], 'pair'],
+        [320 + side * 4, metaY, 0, 'meta'],
+        [toL ? 206 : 434, anaY, 0, toL ? 'anaL' : 'anaR'],
+        [tx, ty, telo[2], 'thin'],
+      ];
+      items.push(chromatidItem(`${id}${side < 0 ? 'a' : 'b'}`, color, big ? [15, 24] : [9, 15], side, poses));
+      kin.push([side * 4, metaY - C0[1]]);
+    }
+  }
+  const cellAt = (pinch: number, rx: number, ry: number, nucleus?: 'whole' | 'broken') => cell({rx, ry, pinch, organelles: true, nucleus: nucleus ? {rx: 78, ry: 62, broken: nucleus === 'broken'} : undefined});
   return [
-    {id: `${id}a`, kind: 'rect', w: 15, h: 58, fill: color, stroke: '#1F2937', frames: frames(0)},
-    {id: `${id}b`, kind: 'rect', w: 15, h: 58, fill: color, stroke: '#1F2937', frames: frames(1)},
+    shapeItem('cell', [], [
+      {at: 0, x: C0[0], y: C0[1], shapes: cellAt(0, 150, 106, 'whole')},
+      {at: 2, x: C0[0], y: C0[1], shapes: cellAt(0, 150, 106, 'broken')},
+      {at: 3, x: C0[0], y: C0[1], shapes: cellAt(0, 152, 104)},
+      {at: 4, x: C0[0], y: C0[1], shapes: cellAt(0.22, 170, 100)},
+      {at: 5, x: C0[0], y: C0[1], o: 0, shapes: cellAt(0.22, 170, 100)},
+    ]),
+    shapeItem('cellL', cell({rx: 124, ry: 98, organelles: true, nucleus: {rx: 52, ry: 44}}), [{at: 5, x: 192, y: 150}]),
+    shapeItem('cellR', cell({rx: 124, ry: 98, organelles: true, nucleus: {rx: 52, ry: 44}}), [{at: 5, x: 448, y: 150}]),
+    shapeItem('spindle', [], [
+      {at: 2, x: C0[0], y: C0[1], o: 0.85, shapes: spindle(80, 26).map((s) => shift(s, 0, -68))},
+      {at: 3, x: C0[0], y: C0[1], shapes: spindle(132, 72, kin, false)},
+      {at: 4, x: C0[0], y: C0[1], shapes: spindle(150, 64, kin.map(([x, y]) => [x < 0 ? -112 : 112, y * 0.85 + 4] as [number, number]), false)},
+      {at: 5, x: C0[0], y: C0[1], o: 0, shapes: spindle(150, 64)},
+    ]),
+    ...items,
+    labelItem('cell-label', 'tế bào mẹ 2n = 4 (2 cặp NST tương đồng)', [{at: 0, x: 320, y: 26}, {at: 1, x: 320, y: 26, label: 'NST nhân đôi: mỗi NST thành 2 chromatid chị em'}, {at: 2, x: 320, y: 26, label: 'NST kép co xoắn, màng nhân tiêu biến, thoi hình thành'}, {at: 3, x: 320, y: 26, label: '4 NST kép xếp một hàng ở mặt phẳng xích đạo'}, {at: 4, x: 320, y: 26, label: 'chromatid chị em tách ra, bị sợi thoi kéo về hai cực'}, {at: 5, x: 320, y: 26, label: '2 tế bào con, mỗi tế bào 2n = 4 NST đơn'}], '#5B4A1E', {size: 13}),
+    shapeItem('lab-cen', [{t: 'line', x1: 6, y1: -2, x2: 62, y2: -26, stroke: '#78716C', w: 1, dash: '3 3'}, {t: 'text', x: 66, y: -26, s: 'tâm động', size: 11, anchor: 'start', fill: '#44403C'}], [{at: 3, x: 324, y: 96}, {at: 4, x: 324, y: 96, o: 0}]),
+    shapeItem('lab-pole', [{t: 'text', x: 0, y: 0, s: 'cực (trung thể)', size: 11, fill: '#475569'}], [{at: 3, x: 188, y: 182}, {at: 4, x: 170, y: 182}, {at: 5, x: 170, y: 182, o: 0}]),
   ];
 }
 
@@ -21,36 +67,15 @@ export const SINH_PROCESS_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [640, 300],
       steps: [
-        {title: 'Trước nhân đôi: mỗi NST là một chromatid', body: 'Tế bào mẹ 2n = 4 có 2 cặp NST; mỗi NST ở dạng sợi đơn (hình minh họa vẽ 2 NST đại diện).'},
+        {title: 'Trước nhân đôi: mỗi NST là một chromatid', body: 'Tế bào mẹ 2n = 4 có 2 cặp NST; mỗi NST ở dạng sợi mảnh dãn xoắn (chất nhiễm sắc) trong nhân.'},
         {title: 'Kì trung gian: nhân đôi NST', body: 'DNA nhân đôi, mỗi NST thành NST kép gồm hai chromatid chị em dính nhau ở tâm động.'},
         {title: 'Kì đầu', body: 'NST kép co xoắn và đóng xoắn dần, thoi phân bào hình thành, màng nhân tiêu biến.'},
         {title: 'Kì giữa', body: 'Các NST kép co xoắn cực đại, xếp thành một hàng ở mặt phẳng xích đạo, mỗi NST kép gắn vào sợi thoi phân bào ở tâm động.'},
         {title: 'Kì sau', body: 'Hai chromatid chị em tách nhau, mỗi chromatid (nay là một NST đơn) được kéo về một cực của tế bào.'},
         {title: 'Kì cuối và phân chia tế bào chất', body: 'NST dãn xoắn, màng nhân tái lập, tế bào chất phân chia tạo hai tế bào con có bộ NST 2n giống tế bào mẹ.'},
       ],
-      items: [
-        {id: 'cell', kind: 'pill', w: 260, h: 210, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 0, x: 190, y: 45}, {at: 5, x: 190, y: 45, o: 0}]},
-        {id: 'cell-label', kind: 'text', fill: '#713F12', label: 'tế bào mẹ (2n = 4)', frames: [{at: 0, x: 255, y: 72}, {at: 5, x: 255, y: 72, o: 0}]},
-        {id: 'cellL', kind: 'pill', w: 150, h: 180, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 5, x: 120, y: 60}]},
-        {id: 'cellR', kind: 'pill', w: 150, h: 180, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 5, x: 370, y: 60}]},
-        ...chromosome('c1', '#EF4444', 1, [
-          [292, 90, 292, 90],
-          [292, 90, 306, 90],
-          [262, 80, 276, 80],
-          [314, 70, 328, 70],
-          [200, 80, 440, 80],
-          [165, 95, 455, 95],
-        ]),
-        ...chromosome('c2', '#3B82F6', 1, [
-          [340, 150, 340, 150],
-          [340, 150, 354, 150],
-          [360, 140, 374, 140],
-          [314, 130, 328, 130],
-          [200, 150, 440, 150],
-          [165, 150, 455, 150],
-        ]),
-      ],
-      note: 'Đỏ và xanh là hai NST đại diện. Số NST ở mỗi tế bào con (2n) bằng tế bào mẹ vì mỗi NST kép tách thành hai chromatid chia đều cho hai cực.',
+      items: mitosisItems(),
+      note: 'Đỏ: NST nguồn mẹ, xanh: NST nguồn bố (hai cặp tương đồng, một dài một ngắn). Số NST ở mỗi tế bào con (2n) bằng tế bào mẹ vì mỗi NST kép tách thành hai chromatid chia đều cho hai cực.',
     },
   },
 

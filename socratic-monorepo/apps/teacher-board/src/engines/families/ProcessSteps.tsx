@@ -3,7 +3,7 @@
 import React, {Suspense, useEffect, useRef, useState} from 'react';
 import type {ProcessData, ProcessFrame, ProcessItem} from '../../utils/presets/types';
 import {usePrefersReducedMotion} from '../visualKit';
-import {StageBackdrop, canWebGL} from './SceneLab';
+import {StageBackdrop, canWebGL, renderShape} from './SceneLab';
 
 /** Chuỗi bước có bản 3D thật; bản SVG luôn còn làm dự phòng. */
 export const PROCESS_3D = new Set(['BIO_MITOSIS']);
@@ -78,6 +78,10 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
           const fill = f?.fill ?? it.fill;
           const w = it.w ?? 0;
           const h = it.h ?? 0;
+          const rot = f?.rot ?? it.frames[0]?.rot ?? 0;
+          const sc = f?.scale ?? it.frames[0]?.scale ?? 1;
+          const shapes = f?.shapes ?? it.shapes;
+          const anchor = it.anchor ?? (it.kind === 'text' ? 'start' : 'middle');
           return (
             <g
               key={it.id}
@@ -86,19 +90,25 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
               data-y={y}
               data-o={f ? f.o : 0}
               data-label={label ?? ''}
-              style={{transform: `translate(${x}px, ${y}px)`, opacity: f ? f.o : 0, transition: trans}}
+              data-rot={rot}
+              style={{transform: `translate(${x}px, ${y}px)${rot ? ` rotate(${rot}deg)` : ''}${sc !== 1 ? ` scale(${sc})` : ''}`, transformOrigin: '0 0', opacity: f ? f.o : 0, transition: trans}}
               pointerEvents="none"
             >
               {it.kind === 'circle' && <circle r={it.r ?? 10} fill={fill} stroke={it.stroke} strokeWidth="2" style={{filter: 'drop-shadow(0 2px 2px rgba(29,27,22,.18))'}} />}
               {(it.kind === 'rect' || it.kind === 'pill') && <rect width={w} height={h} rx={it.kind === 'pill' ? h / 2.4 : 6} fill={fill} stroke={it.stroke} strokeWidth="2" style={{filter: 'drop-shadow(0 2px 2px rgba(29,27,22,.18))'}} />}
+              {it.kind === 'shapes' && shapes?.map((sh, i) => renderShape(sh, i))}
               {label && (
                 <text
-                  x={it.kind === 'text' ? 0 : it.kind === 'circle' ? 0 : w / 2}
-                  y={it.kind === 'text' ? 0 : it.kind === 'circle' ? 4 : h / 2 + 4}
-                  textAnchor={it.kind === 'text' ? 'start' : 'middle'}
-                  fontSize="12"
+                  x={it.kind === 'shapes' ? it.lx ?? 0 : it.kind === 'text' ? 0 : it.kind === 'circle' ? 0 : w / 2}
+                  y={it.kind === 'shapes' ? it.ly ?? 0 : it.kind === 'text' ? 0 : it.kind === 'circle' ? 4 : h / 2 + 4}
+                  textAnchor={anchor}
+                  fontSize={it.size ?? 12}
                   fontWeight="600"
-                  fill={it.kind === 'text' ? it.fill : '#292524'}
+                  fill={it.kind === 'text' || it.kind === 'shapes' ? it.fill : '#292524'}
+                  stroke={it.kind === 'text' || it.kind === 'shapes' ? '#FBF9F4' : undefined}
+                  strokeWidth={it.kind === 'text' || it.kind === 'shapes' ? 3 : undefined}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
                 >
                   {label}
                 </text>

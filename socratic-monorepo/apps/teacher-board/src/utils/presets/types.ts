@@ -95,16 +95,32 @@ export interface ProcessFrame {
   o?: number;
   label?: string;
   fill?: string;
+  /** góc quay (độ, quanh gốc của vật) và hệ số phóng; chuyển mượt giữa các bước như x, y */
+  rot?: number;
+  scale?: number;
+  /** thay bộ hình của vật `shapes` từ bước này (vd. NST dãn xoắn → co xoắn) */
+  shapes?: Shape[];
 }
 export interface ProcessItem {
   id: string;
-  kind: 'rect' | 'circle' | 'pill' | 'text';
+  /**
+   * 'shapes': vật vẽ bằng hình của SCENE_LAB (`Shape[]`, tọa độ quanh gốc (0, 0) của vật, gốc đặt tại (x, y) của khung) —
+   * dùng cho hình nhận ra được (NST có tâm động, thực khuẩn thể, chuỗi DNA, nơ-ron…); bộ dựng ở `presets/bioKit.ts`.
+   */
+  kind: 'rect' | 'circle' | 'pill' | 'text' | 'shapes';
   w?: number;
   h?: number;
   r?: number;
   fill: string;
   stroke?: string;
   label?: string;
+  /** vật 'shapes': hình vẽ; nhãn (nếu có) đặt tại (lx, ly) tương đối gốc */
+  shapes?: Shape[];
+  lx?: number;
+  ly?: number;
+  /** căn chữ của nhãn ('text' mặc định 'start', vật khác 'middle') */
+  anchor?: 'start' | 'middle' | 'end';
+  size?: number;
   /** trạng thái từ bước `at` trở đi (giữ nguyên tới khung kế); trước khung đầu vật ẩn */
   frames: ProcessFrame[];
 }

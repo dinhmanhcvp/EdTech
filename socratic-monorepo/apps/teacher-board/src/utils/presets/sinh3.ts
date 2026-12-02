@@ -1,8 +1,8 @@
 import type {PresetSpec, ProcessItem, Shape} from './types';
 import {C, box, dot, f1, seeded, txt} from './sceneKit';
+import {DAD, MOM, cell, chromatidItem, shapeItem, labelItem, sis, spindle} from './bioKit';
 
 const rect = (id: string, x: number, y: number, w: number, h: number, fill: string, label: string, from: number, frames?: ProcessItem['frames']): ProcessItem => ({id, kind: 'rect', w, h, fill, stroke: '#44403C', label, frames: frames ?? [{at: from, x, y}]});
-const chr = (id: string, fill: string, frames: ProcessItem['frames']): ProcessItem => ({id, kind: 'rect', w: 14, h: 56, fill, stroke: '#1F2937', frames});
 
 /** Ước lượng kích thước quần thể bằng phương pháp đánh dấu – bắt lại (Lincoln–Petersen). */
 export const lincolnPetersen = (M: number, n: number, m: number) => (m > 0 ? (M * n) / m : Infinity);
@@ -11,6 +11,52 @@ export const PYRAMIDS: Record<string, {label: string; widths: [number, number, n
   stable: {label: 'Dạng ổn định', widths: [170, 170, 120], trend: 'ba nhóm tuổi gần bằng nhau: quần thể giữ ổn định'},
   decline: {label: 'Dạng suy giảm (đáy hẹp)', widths: [90, 150, 190], trend: 'nhóm trước sinh sản ít: quần thể suy giảm'},
 };
+
+/**
+ * Giảm phân, một cặp NST tương đồng (đỏ nguồn mẹ, xanh nguồn bố), mỗi chromatid một vật: ra, rb (chị em đỏ), ba, bb (chị em xanh).
+ * Trao đổi chéo giữa hai chromatid KHÔNG chị em rb – ba: từ kì đầu I đầu vai dài của rb mang màu xanh, của ba mang màu đỏ.
+ */
+function meiosisItems(): ProcessItem[] {
+  const PQ: [number, number] = [20, 33];
+  const X1 = {color: DAD, from: 9};
+  const X2 = {color: MOM, from: 9};
+  const g = [80, 240, 400, 560];
+  const chrom = (id: string, color: string, side: -1 | 1, inter: [number, number, number], pro: number, meta: number, half: number, gamete: number, cross?: {color: string; from: number}): ProcessItem => {
+    const [ix, iy] = sis(inter[0], inter[1], inter[2], side, 3.2);
+    const first = side < 0;
+    return chromatidItem(id, color, PQ, side, [
+      [inter[0], inter[1], inter[2], 'thin', first ? 1 : 0],
+      [ix, iy, inter[2], 'thin'],
+      [pro + side * 4.3, 150, 0, 'pair', 1, cross],
+      [meta + side * 4.3, 150, 0, 'pair', 1, cross],
+      [half + side * 4.3, 150, 0, 'pair', 1, cross],
+      [gamete, 152, 0, 'one', 1, cross],
+    ]);
+  };
+  const cellOf = (rx: number, ry: number, nucleus?: 'whole' | 'broken', nr = 0.5) => cell({rx, ry, organelles: true, nucleus: nucleus ? {rx: rx * nr, ry: ry * nr, broken: nucleus === 'broken'} : undefined});
+  const kin: [number, number][] = [[-21, 0], [21, 0]];
+  return [
+    shapeItem('cell', [], [
+      {at: 0, x: 320, y: 150, shapes: cellOf(150, 106, 'whole')},
+      {at: 2, x: 320, y: 150, shapes: cellOf(150, 106, 'broken')},
+      {at: 3, x: 320, y: 150, shapes: cellOf(150, 106)},
+      {at: 4, x: 320, y: 150, o: 0, shapes: cellOf(150, 106)},
+    ]),
+    shapeItem('cellL', cellOf(118, 100, 'whole', 0.42), [{at: 4, x: 196, y: 150}, {at: 5, x: 196, y: 150, o: 0}]),
+    shapeItem('cellR', cellOf(118, 100, 'whole', 0.42), [{at: 4, x: 444, y: 150}, {at: 5, x: 444, y: 150, o: 0}]),
+    ...g.map((x, i) => shapeItem(`g${i}`, cellOf(72, 74, 'whole', 0.58), [{at: 5, x, y: 150}])),
+    shapeItem('spindle', [], [
+      {at: 3, x: 320, y: 150, shapes: spindle(126, 66, kin, false)},
+      {at: 4, x: 320, y: 150, o: 0, shapes: spindle(126, 66)},
+    ]),
+    chrom('ra', MOM, -1, [292, 146, 24], 310, 299, 196, g[0]),
+    chrom('rb', MOM, 1, [292, 146, 24], 310, 299, 196, g[1], X1),
+    chrom('ba', DAD, -1, [348, 156, -30], 330, 341, 444, g[2], X2),
+    chrom('bb', DAD, 1, [348, 156, -30], 330, 341, 444, g[3]),
+    labelItem('title', 'tế bào mẹ 2n (vẽ một cặp NST tương đồng)', [{at: 0, x: 320, y: 26}, {at: 1, x: 320, y: 26, label: 'nhân đôi: mỗi NST thành NST kép (2 chromatid chị em)'}, {at: 2, x: 320, y: 26, label: 'kì đầu I: cặp tương đồng tiếp hợp, trao đổi chéo'}, {at: 3, x: 320, y: 26, label: 'kì giữa I: cặp NST kép tương đồng xếp hai hàng ở xích đạo'}, {at: 4, x: 320, y: 26, label: 'giảm phân I xong: 2 tế bào, mỗi tế bào n NST KÉP'}, {at: 5, x: 320, y: 26, label: 'giảm phân II: 4 tế bào n NST đơn, tổ hợp gene khác nhau'}], '#5B4A1E', {size: 13}),
+    shapeItem('lab-chiasma', [{t: 'line', x1: 4, y1: 14, x2: 62, y2: 44, stroke: '#78716C', w: 1, dash: '3 3'}, {t: 'text', x: 66, y: 50, s: 'đoạn trao đổi chéo', size: 11, anchor: 'start', fill: '#44403C'}], [{at: 2, x: 320, y: 166}, {at: 3, x: 320, y: 166, o: 0}]),
+  ];
+}
 
 export const SINH3_PRESETS: Record<string, PresetSpec> = {
   BIO_MEIOSIS: {
@@ -30,18 +76,7 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
         {title: 'Kì sau I', body: 'Hai NST kép trong cặp tương đồng phân li về hai cực (chromatid chị em vẫn dính nhau): tạo hai tế bào có n NST kép.'},
         {title: 'Giảm phân II', body: 'Các chromatid chị em tách nhau: tạo 4 tế bào con, mỗi tế bào n NST đơn, khác nhau về tổ hợp gene.'},
       ],
-      items: [
-        {id: 'cell', kind: 'pill', w: 280, h: 200, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 0, x: 180, y: 50}, {at: 4, x: 180, y: 50, o: 0}]},
-        {id: 'cellL', kind: 'pill', w: 170, h: 190, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 4, x: 100, y: 55}, {at: 5, x: 100, y: 55, o: 0}]},
-        {id: 'cellR', kind: 'pill', w: 170, h: 190, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 4, x: 370, y: 55}, {at: 5, x: 370, y: 55, o: 0}]},
-        ...[40, 160, 330, 450].map((x, i): ProcessItem => ({id: `g${i}`, kind: 'pill', w: 110, h: 150, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 5, x, y: 75}]})),
-        chr('ra', '#EF4444', [{at: 0, x: 280, y: 100}, {at: 1, x: 280, y: 100}, {at: 2, x: 290, y: 100}, {at: 3, x: 280, y: 100}, {at: 4, x: 160, y: 100}, {at: 5, x: 80, y: 110}]),
-        chr('rb', '#EF4444', [{at: 0, x: 280, y: 100, o: 0}, {at: 1, x: 296, y: 100}, {at: 2, x: 306, y: 100}, {at: 3, x: 296, y: 100}, {at: 4, x: 176, y: 100}, {at: 5, x: 192, y: 110}]),
-        chr('ba', '#3B82F6', [{at: 0, x: 340, y: 160}, {at: 1, x: 340, y: 160}, {at: 2, x: 324, y: 100}, {at: 3, x: 330, y: 190}, {at: 4, x: 440, y: 100}, {at: 5, x: 365, y: 110}]),
-        chr('bb', '#3B82F6', [{at: 0, x: 340, y: 160, o: 0}, {at: 1, x: 356, y: 160}, {at: 2, x: 340, y: 100}, {at: 3, x: 346, y: 190}, {at: 4, x: 456, y: 100}, {at: 5, x: 485, y: 110}]),
-        {id: 'x1', kind: 'rect', w: 14, h: 18, fill: '#3B82F6', stroke: '#1F2937', label: '', frames: [{at: 2, x: 306, y: 118}, {at: 3, x: 296, y: 118}, {at: 4, x: 176, y: 118}, {at: 5, x: 192, y: 128}]},
-        {id: 'x2', kind: 'rect', w: 14, h: 18, fill: '#EF4444', stroke: '#1F2937', label: '', frames: [{at: 2, x: 324, y: 118}, {at: 3, x: 330, y: 208}, {at: 4, x: 440, y: 118}, {at: 5, x: 365, y: 128}]},
-      ],
+      items: meiosisItems(),
       note: 'Giảm phân gồm hai lần phân bào liên tiếp nhưng chỉ một lần nhân đôi NST. Đa dạng giao tử tạo bởi trao đổi chéo và sự phân li độc lập, tổ hợp tự do của các cặp NST.',
     },
   },

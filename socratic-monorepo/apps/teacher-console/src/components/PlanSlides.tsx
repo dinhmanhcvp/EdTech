@@ -16,7 +16,7 @@ function SlideThumb({id, page, title}: {id: string; page: number; title: string}
   return (
     <figure className="flex flex-col gap-1">
       <div className="aspect-video overflow-hidden rounded-lg border border-rule bg-stone-100">{src && <img src={src} alt={title} className="h-full w-full object-cover" />}</div>
-      <figcaption className="truncate text-[11px] text-stone-500">{page + 1}. {title}</figcaption>
+      <figcaption className="truncate text-xs text-stone-500">{page + 1}. {title}</figcaption>
     </figure>
   );
 }

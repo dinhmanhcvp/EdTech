@@ -61,7 +61,7 @@ export function PracticePanel({consoleClassId, className, onClose}: {consoleClas
             {p.questions.map((q, i) => (
               <li key={q.id} data-testid="practice-q" className={`flex gap-2 rounded-lg bg-white px-2 py-1.5 text-sm ${skip.includes(q.id) ? 'opacity-40' : ''}`}>
                 <span className="w-5 shrink-0 text-stone-500">{i + 1}.</span>
-                <span className="min-w-0 flex-1"><MathText text={q.text} /> <span className="text-[11px] text-stone-500">· {q.level ? LEVEL_LABEL[q.level] : ''}</span>{q.ai && <span className="ml-1 rounded bg-violet-100 px-1 text-[10px] text-violet-800">AI</span>}</span>
+                <span className="min-w-0 flex-1"><MathText text={q.text} /> <span className="text-xs text-stone-500">· {q.level ? LEVEL_LABEL[q.level] : ''}</span>{q.ai && <span className="ml-1 rounded bg-violet-100 px-1 text-xs text-violet-800">AI</span>}</span>
                 <button onClick={() => setSkip(skip.includes(q.id) ? skip.filter((x) => x !== q.id) : [...skip, q.id])} className="shrink-0 text-xs text-stone-500 hover:underline">{skip.includes(q.id) ? 'Lấy lại' : 'Bỏ'}</button>
               </li>
             ))}

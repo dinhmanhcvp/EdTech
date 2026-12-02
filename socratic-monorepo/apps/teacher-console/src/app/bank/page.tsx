@@ -4,7 +4,7 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {startTask} from '../../lib/pilot';
 import Link from 'next/link';
 import {ArrowDown, ArrowUp, Dices, FileText, Plus, Sparkles, Trash2, X} from 'lucide-react';
-import {ErrorNote, Shell, useConsole} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell, useConsole} from '../../components/Shell';
 import {AssignDialog} from '../../components/AssignDialog';
 import {AttachToPeriod} from '../../components/AttachToPeriod';
 import {SUBJECT_LABEL} from '../../components/BookShelf';
@@ -21,7 +21,7 @@ function QuestionCard({q, n, actions}: {q: BankQuestion; n?: number; actions: Re
   return (
     <li data-testid="bank-question" className={`flex gap-3 rounded-xl border bg-white p-3 text-sm ${q.ai ? 'border-violet-200' : 'border-rule'}`}>
       <div className="min-w-0 flex-1">
-        <div className="mb-1 flex flex-wrap gap-1.5 text-[11px] text-stone-500">
+        <div className="mb-1 flex flex-wrap gap-1.5 text-xs text-stone-500">
           {n !== undefined && <b className="text-stone-700">Câu {n}</b>}
           <span>{TYPE_LABEL[q.type]}</span>
           {q.level && <span className="rounded bg-stone-100 px-1.5">{LEVEL_LABEL[q.level]}</span>}
@@ -270,6 +270,7 @@ function Bank() {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="content" />
       <Bank />
     </Shell>
   );

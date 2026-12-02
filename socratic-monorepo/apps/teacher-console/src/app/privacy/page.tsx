@@ -2,7 +2,7 @@
 
 import React, {useCallback, useEffect, useState} from 'react';
 import {Download, ShieldCheck, Trash2} from 'lucide-react';
-import {ErrorNote, Shell, useConsole} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell, useConsole} from '../../components/Shell';
 import {HubError, hub, type ClassPrivacy, type HubStudent} from '../../lib/hub';
 import {download} from '../../lib/desk';
 
@@ -136,6 +136,7 @@ function Privacy() {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="people" />
       <Privacy />
     </Shell>
   );

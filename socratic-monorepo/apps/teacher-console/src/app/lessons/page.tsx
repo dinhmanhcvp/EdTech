@@ -5,7 +5,7 @@ import {Download, Trash2, Upload} from 'lucide-react';
 import {ApiError, api} from '../../lib/api';
 import {LessonFileError, lessonToFile, parseLessonFile} from '../../lib/lessonFile';
 import type {LessonMeta} from '../../lib/types';
-import {ErrorNote, Shell} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell} from '../../components/Shell';
 import {BookShelf, SUBJECT_HUE, SUBJECT_LABEL, subjectFromText, type Book} from '../../components/BookShelf';
 
 const when = (t: number) => new Date(t * 1000).toLocaleString('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric'});
@@ -138,6 +138,7 @@ function Lessons() {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="teach" />
       <Lessons />
     </Shell>
   );

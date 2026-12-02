@@ -10,6 +10,7 @@ const hub = vi.hoisted(() => ({
 vi.mock('../lib/hub', async () => ({...(await vi.importActual<typeof import('../lib/hub')>('../lib/hub')), hub}));
 vi.mock('../components/Shell', () => ({
   Shell: ({children}: {children: React.ReactNode}) => <>{children}</>,
+  SectionTabs: () => null,
   ErrorNote: ({error}: {error: string | null}) => (error ? <p role="alert">{error}</p> : null),
   useConsole: () => ({classes: [{id: 'c1', name: '10A1'}], classId: 'c1', setClassId: () => {}}),
 }));

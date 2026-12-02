@@ -395,7 +395,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
             </div>
             <div className="grid gap-2 sm:grid-cols-[1fr_7.5rem]">
               <textarea className={f} rows={2} value={s.objective} onChange={(e) => setSection(i, {...s, objective: e.target.value})} placeholder="Mục tiêu của phần này (hiện trên trang bảng)" maxLength={500} />
-              <label className="flex flex-col gap-0.5 text-[11px] text-stone-500">
+              <label className="flex flex-col gap-0.5 text-xs text-stone-500">
                 Thời lượng (phút)
                 <input data-testid="section-minutes" type="number" min={1} max={180} className={f} value={s.minutes ?? ''} onChange={(e) => setSection(i, {...s, minutes: e.target.value ? Math.max(1, Math.min(180, Math.round(Number(e.target.value)) || 1)) : undefined})} placeholder="—" />
               </label>
@@ -429,7 +429,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
             <ol className="flex flex-col gap-2">
               {s.items.map((it, j) => (
                 <li key={it.id} data-testid="plan-item" data-type={it.type} className="flex gap-2 rounded-lg bg-stone-50 p-2">
-                  <span className="mt-1 w-20 shrink-0 text-[11px] font-semibold text-stone-500">{ITEM_LABEL[it.type]}</span>
+                  <span className="mt-1 w-20 shrink-0 text-xs font-semibold text-stone-500">{ITEM_LABEL[it.type]}</span>
                   <div className="min-w-0 flex-1">
                     <ItemFields it={it} catalog={catalog} set={(x) => setSection(i, {...s, items: s.items.map((y, k) => (k === j ? x : y))})} />
                   </div>

@@ -13,7 +13,7 @@ import {useConsole, useTeacher} from '../Shell';
 import {LessonTimeline} from './LessonTimeline';
 
 const card = 'rounded-2xl border border-rule bg-white p-5 shadow-card';
-const eyebrow = 'text-[10px] font-semibold uppercase tracking-[.14em] text-mute';
+const eyebrow = 'text-xs font-semibold uppercase tracking-[.14em] text-mute';
 const greeting = (h: number) => (h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối');
 
 

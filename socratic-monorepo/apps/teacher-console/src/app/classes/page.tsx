@@ -4,7 +4,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {BarChart3, BookOpen, Pencil, Trash2, Users} from 'lucide-react';
 import {ApiError, api} from '../../lib/api';
 import type {ClassInfo} from '../../lib/types';
-import {ErrorNote, Shell} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell} from '../../components/Shell';
 import {StudentsPanel} from '../../components/StudentsPanel';
 import {ClassMetricsPanel} from '../../components/ClassMetricsPanel';
 import {NotebookPanel} from '../../components/NotebookPanel';
@@ -133,6 +133,7 @@ function Classes() {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="people" />
       <Classes />
     </Shell>
   );

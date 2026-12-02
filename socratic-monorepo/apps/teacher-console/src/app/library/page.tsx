@@ -3,7 +3,7 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {BookOpen, ClipboardList, FlaskConical, ListChecks, Printer, ShoppingBasket} from 'lucide-react';
-import {ErrorNote, Shell} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell} from '../../components/Shell';
 import {BookShelf, SUBJECT_LABEL} from '../../components/BookShelf';
 import {shelfBooks} from '../../lib/library';
 import {Formula} from '../../components/Formula';
@@ -70,7 +70,7 @@ function LessonView({lesson, sims, onAdd}: {lesson: LibraryLesson; sims: Record<
         <ol className="flex flex-col gap-2">
           {lesson.questions.map((q, i) => (
             <li key={q.id} className="rounded-xl border border-rule bg-white p-3 text-sm">
-              <div className="mb-1 flex flex-wrap gap-1.5 text-[11px] text-stone-500">
+              <div className="mb-1 flex flex-wrap gap-1.5 text-xs text-stone-500">
                 <b className="text-stone-700">Câu {i + 1}</b>
                 <span>{TYPE_LABEL[q.type]}</span>
                 {q.level && <span className="rounded bg-stone-100 px-1.5">{LEVEL_LABEL[q.level]}</span>}
@@ -200,7 +200,7 @@ function Library() {
             </div>
             {open.chapters.map((c) => (
               <div key={c.title}>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">{c.title}</div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-stone-500">{c.title}</div>
                 <ul className="mt-1 flex flex-col">
                   {c.lessons.map((l) => (
                     <li key={l.id}>
@@ -234,6 +234,7 @@ function Library() {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="content" />
       <Library />
     </Shell>
   );

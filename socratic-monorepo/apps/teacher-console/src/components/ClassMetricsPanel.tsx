@@ -18,7 +18,7 @@ export function StatusPill({p, onClick, label}: {p: number; onClick?: () => void
       <span className="font-mono opacity-70">{pct(p)}</span>
     </>
   );
-  const cls = `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium ${lv.pill}`;
+  const cls = `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${lv.pill}`;
   return onClick ? (
     <button type="button" data-testid="status-pill" data-level={levelOf(p)} aria-label={label} onClick={onClick} className={`${cls} transition-shadow hover:shadow-card`}>
       {body}
@@ -88,7 +88,7 @@ export function ClassMetricsPanel({consoleClassId}: {consoleClassId: string}) {
           <div className="overflow-x-auto">
             <table data-testid="metrics-table" className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="text-[10px] font-semibold uppercase tracking-[.1em] text-mute">
+                <tr className="text-xs font-semibold uppercase tracking-[.1em] text-mute">
                   <th className="py-2 pr-3 font-semibold">Học sinh</th>
                   <th className="px-2 font-semibold">Hoàn thành</th>
                   <th className="px-2 font-semibold" title="Tỉ lệ câu đúng ngay lần đầu">Đúng lần đầu</th>
@@ -141,7 +141,7 @@ export function ClassMetricsPanel({consoleClassId}: {consoleClassId: string}) {
 function Stat({label, value, suffix, testId, tone = ''}: {label: string; value: string; suffix?: string; testId?: string; tone?: string}) {
   return (
     <div>
-      <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-mute">{label}</div>
+      <div className="text-xs font-semibold uppercase tracking-[.12em] text-mute">{label}</div>
       <div className={`font-serif text-3xl leading-tight ${tone}`}>
         <span data-testid={testId} className="font-mono text-2xl">{value}</span>
         {suffix && <span className="ml-1 text-sm text-mute">{suffix}</span>}

@@ -88,10 +88,10 @@ export function BoardRemote({period, live, send, onClaimed}: {period: Period; li
 
       {(period.resource_ids?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">Tài liệu của tiết</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">Tài liệu của tiết</span>
           {period.resource_ids!.map((id) => (
             <button key={id} data-testid="remote-open-resource" disabled={off} aria-pressed={viewer?.id === id} onClick={() => cmd({cmd: 'open_resource', id})} className={`${chip} aria-[pressed=true]:border-brand-500 aria-[pressed=true]:bg-brand-50`}>
-              <span className="rounded bg-stone-100 px-1.5 text-[10px] text-stone-600">{KIND[titles[id]?.kind ?? ''] ?? 'Tài liệu'}</span>
+              <span className="rounded bg-stone-100 px-1.5 text-xs text-stone-600">{KIND[titles[id]?.kind ?? ''] ?? 'Tài liệu'}</span>
               <span className="truncate">{titles[id]?.title ?? 'Tài liệu đã xóa'}</span>
             </button>
           ))}
@@ -107,7 +107,7 @@ export function BoardRemote({period, live, send, onClaimed}: {period: Period; li
       {plan && (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
-            <span className="flex-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">Giáo án: {plan.title}</span>
+            <span className="flex-1 text-xs font-semibold uppercase tracking-wider text-stone-500">Giáo án: {plan.title}</span>
             <button data-testid="remote-build-plan" disabled={off} onClick={() => cmd({cmd: 'build_plan'}, 'Bảng đang dựng các trang từ giáo án.')} className="flex items-center gap-1 rounded-lg bg-brand-600 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"><LayoutTemplate className="h-3.5 w-3.5" /> Dựng thành trang bảng</button>
           </div>
           {plan.sections.map((s, i) => (

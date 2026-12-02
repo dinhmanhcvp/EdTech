@@ -131,7 +131,7 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
         <span data-testid="inbox-count" className="text-sm text-stone-600">{items === null ? 'Đang tải…' : `${list.length} bài chờ duyệt`}</span>
         <span className="hidden items-center gap-1 text-xs text-stone-500 md:flex"><Keyboard className="h-3.5 w-3.5" /> 1–5 chọn điểm · A nhận gợi ý AI · J/K chuyển bài</span>
         {acceptable.length > 0 && gate && !gate.open && (
-          <span data-testid="inbox-batch-locked" className="ml-auto max-w-sm text-right text-[12px] text-stone-500" title="Xem docs/pilot/KICH_BAN_THU_NGHIEM.md mục 4">
+          <span data-testid="inbox-batch-locked" className="ml-auto max-w-sm text-right text-xs text-stone-500" title="Xem docs/pilot/KICH_BAN_THU_NGHIEM.md mục 4">
             Duyệt hàng loạt theo AI đang khóa: AI chưa được đo trên ≥ {gate.n} bài vở thật của trường. Thầy cô vẫn nhận gợi ý từng bài (phím A) sau khi xem.
           </span>
         )}
@@ -168,11 +168,11 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
                 <li key={x.submissionId}>
                   <button data-testid="inbox-item" aria-pressed={x.submissionId === item.submissionId} onClick={() => setCur(x.submissionId)} className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-stone-50 aria-[pressed=true]:bg-brand-50">
                     <span className="flex items-center gap-1.5">
-                      <span className="rounded bg-stone-100 px-1.5 font-mono text-[10px]">{x.className}</span>
+                      <span className="rounded bg-stone-100 px-1.5 font-mono text-xs">{x.className}</span>
                       <span className="min-w-0 flex-1 truncate">{x.studentName}</span>
-                      {s !== null && <span className="text-[10px] text-violet-700">AI {s * 100}%</span>}
+                      {s !== null && <span className="text-xs text-violet-700">AI {s * 100}%</span>}
                     </span>
-                    <span className="block truncate text-[11px] text-stone-500">{x.title} · {x.label}</span>
+                    <span className="block truncate text-xs text-stone-500">{x.title} · {x.label}</span>
                   </button>
                 </li>
               );
@@ -198,7 +198,7 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
               {SCORES.map((v, i) => (
                 <button key={v} data-testid={`inbox-score-${v}`} disabled={busy} onClick={() => void review(v)} title={`Phím ${i + 1}`}
                   className={`rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:opacity-40 ${suggested === v ? 'border-violet-500 bg-violet-50 text-violet-900' : 'border-rule bg-white text-stone-700 hover:bg-stone-50'}`}>
-                  <kbd className="mr-1 font-mono text-[10px] text-stone-400">{i + 1}</kbd>{LABEL[i]}
+                  <kbd className="mr-1 font-mono text-xs text-stone-400">{i + 1}</kbd>{LABEL[i]}
                 </button>
               ))}
               {suggested !== null && <span className="text-xs text-violet-700">AI gợi ý {suggested * 100}% (phím A)</span>}

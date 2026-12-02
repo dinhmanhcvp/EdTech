@@ -5,7 +5,7 @@ import {Plus} from 'lucide-react';
 import {api} from '../../lib/api';
 import {HubError, hub, type PlanBody, type PlanListItem} from '../../lib/hub';
 import type {ClassInfo, SimEntry} from '../../lib/types';
-import {ErrorNote, Shell} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell} from '../../components/Shell';
 import {PlanEditor} from '../../components/PlanEditor';
 import {PlanStart} from '../../components/PlanStart';
 
@@ -108,6 +108,7 @@ function Plans() {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="teach" />
       <Plans />
     </Shell>
   );

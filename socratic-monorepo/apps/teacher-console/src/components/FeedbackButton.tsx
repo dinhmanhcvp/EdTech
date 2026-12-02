@@ -25,8 +25,8 @@ export function FeedbackButton() {
   };
   if (!open)
     return (
-      <button data-testid="feedback-open" onClick={() => (setOpen(true), setMsg(null))} className="no-print fixed bottom-4 right-4 z-40 flex items-center gap-1.5 rounded-full bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white shadow-lg">
-        <MessageSquarePlus className="h-4 w-4" /> Góp ý
+      <button data-testid="feedback-open" aria-label="Góp ý" onClick={() => (setOpen(true), setMsg(null))} className="no-print fixed bottom-24 right-3 z-40 flex items-center gap-1.5 rounded-full bg-stone-900/90 p-3 text-sm font-semibold text-white shadow-lg md:bottom-4 md:right-4 md:px-4 md:py-2.5">
+        <MessageSquarePlus className="h-4 w-4" /> <span className="hidden md:inline">Góp ý</span>
       </button>
     );
   return (

@@ -8,6 +8,11 @@
   color-scheme: light;
 }
 
+/* chữ nhỏ nhất ≥ 13 px (text-xs) cho giáo viên lớn tuổi đọc trên điện thoại; mọi cỡ chữ theo rem cùng tăng */
+html {
+  font-size: 106.25%;
+}
+
 body {
   margin: 0;
   background: #faf7f0;

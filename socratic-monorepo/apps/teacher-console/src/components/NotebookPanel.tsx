@@ -55,8 +55,8 @@ export function NotebookPanel({consoleClassId}: {consoleClassId: string}) {
               <li key={e.itemKey} className="rounded-lg bg-white p-2.5 text-sm">
                 <div className="flex flex-wrap items-baseline gap-2">
                   <span className="font-medium text-stone-900">{titles[e.itemKey] ?? e.itemKey}</span>
-                  {e.done && <span className="rounded-full bg-mastery-bg px-2 text-[11px] text-mastery-fg">đã học</span>}
-                  <span className="ml-auto text-[11px] text-stone-500">{day(e.updatedAt)}</span>
+                  {e.done && <span className="rounded-full bg-mastery-bg px-2 text-xs text-mastery-fg">đã học</span>}
+                  <span className="ml-auto text-xs text-stone-500">{day(e.updatedAt)}</span>
                 </div>
                 <p className="mt-1 text-stone-700"><span className="text-stone-500">Dự đoán: </span>{e.prediction || '—'}</p>
                 <p className="text-stone-700"><span className="text-stone-500">Kết quả và giải thích: </span>{e.result || <em className="text-stone-400">chưa ghi</em>}</p>

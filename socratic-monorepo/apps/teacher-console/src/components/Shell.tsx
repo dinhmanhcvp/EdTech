@@ -33,22 +33,37 @@ interface ConsoleState {
 const ConsoleCtx = createContext<ConsoleState>({classes: [], classId: '', setClassId: () => {}, stage: 'before', setStage: () => {}, periods: [], reload: () => {}});
 export const useConsole = () => useContext(ConsoleCtx);
 
+/** Thanh bên gọn: một mục cho mỗi việc lớn; các trang con của một mục chuyển qua thanh tab ở đầu trang (`SectionTabs`). */
 const NAV = [
-  {href: '/', label: 'Tổng quan', icon: LayoutDashboard, group: 'Làm việc'},
-  {href: '/desk', label: 'Mọi lớp của tôi', icon: LayoutGrid, group: 'Làm việc'},
-  {href: '/pair', label: 'Nhận bảng', icon: MonitorSmartphone, group: 'Làm việc'},
-  {href: '/classes', label: 'Lớp & học sinh', icon: GraduationCap, group: 'Lớp'},
-  {href: '/periods', label: 'Hồ sơ tiết học', icon: CalendarDays, group: 'Lớp'},
-  {href: '/grading', label: 'Chấm bài', icon: Camera, group: 'Lớp'},
-  {href: '/gradebook', label: 'Sổ điểm', icon: BookMarked, group: 'Lớp'},
-  {href: '/privacy', label: 'Quyền riêng tư', icon: ShieldCheck, group: 'Lớp'},
-  {href: '/library', label: 'Thư viện học liệu', icon: Library, group: 'Kho'},
-  {href: '/bank', label: 'Kho bài tập & đề', icon: ListChecks, group: 'Kho'},
-  {href: '/resources', label: 'Kho tài nguyên', icon: FolderOpen, group: 'Kho'},
-  {href: '/lessons', label: 'Bài soạn', icon: BookOpen, group: 'Kho'},
-  {href: '/plans', label: 'Giáo án', icon: ClipboardList, group: 'Kho'},
-  {href: '/simulations', label: 'Kho mô phỏng', icon: FlaskConical, group: 'Kho'},
+  {href: '/', label: 'Hôm nay', icon: LayoutDashboard, group: 'Làm việc', match: ['/']},
+  {href: '/desk', label: 'Mọi lớp của tôi', icon: LayoutGrid, group: 'Làm việc', match: ['/desk']},
+  {href: '/pair', label: 'Nhận bảng', icon: MonitorSmartphone, group: 'Làm việc', match: ['/pair']},
+  {href: '/periods', label: 'Tiết dạy & giáo án', icon: CalendarDays, group: 'Soạn & dạy', match: ['/periods', '/plans', '/lessons']},
+  {href: '/library', label: 'Học liệu & đề', icon: Library, group: 'Soạn & dạy', match: ['/library', '/bank', '/resources', '/simulations']},
+  {href: '/grading', label: 'Chấm bài', icon: Camera, group: 'Lớp', match: ['/grading']},
+  {href: '/gradebook', label: 'Sổ điểm', icon: BookMarked, group: 'Lớp', match: ['/gradebook']},
+  {href: '/classes', label: 'Lớp & học sinh', icon: GraduationCap, group: 'Lớp', match: ['/classes', '/privacy']},
 ];
+
+/** Các trang con của từng mục lớn: hiện thành tab ở đầu trang. */
+export const SECTIONS: Record<string, {href: string; label: string}[]> = {
+  teach: [{href: '/periods', label: 'Tiết dạy'}, {href: '/plans', label: 'Giáo án'}, {href: '/lessons', label: 'Bài soạn trên bảng'}],
+  content: [{href: '/library', label: 'Thư viện học liệu'}, {href: '/bank', label: 'Kho bài tập & đề'}, {href: '/resources', label: 'Tài liệu của tôi'}, {href: '/simulations', label: 'Mô phỏng'}],
+  people: [{href: '/classes', label: 'Lớp & học sinh'}, {href: '/privacy', label: 'Quyền riêng tư'}],
+};
+
+export function SectionTabs({section}: {section: keyof typeof SECTIONS}) {
+  const path = usePathname() || '';
+  return (
+    <nav aria-label="Trang con" data-testid="section-tabs" className="no-print -mt-1 mb-1 flex gap-1 overflow-x-auto border-b border-rule">
+      {SECTIONS[section].map((t) => (
+        <Link key={t.href} href={t.href} aria-current={path.startsWith(t.href) ? 'page' : undefined} className="shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-mute hover:text-ink aria-[current=page]:border-brand-600 aria-[current=page]:font-semibold aria-[current=page]:text-ink">
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 const read = (k: string) => {
   try {
@@ -160,7 +175,10 @@ export function Shell({children}: {children: React.ReactNode}) {
     .sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live') || byTeachingOrder(a, b))
     .slice(0, 4);
   const className = (id: string | null) => classes.find((c) => c.id === id)?.name;
-  const onNav = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+  const onNav = (href: string) => {
+    const item = NAV.find((n) => n.href === href);
+    return href === '/' ? path === '/' : !!item?.match.some((m) => m !== '/' && path.startsWith(m));
+  };
   const field = 'rounded-lg border border-rule bg-white px-2.5 py-1.5 text-sm text-ink';
 
   return (
@@ -171,7 +189,7 @@ export function Shell({children}: {children: React.ReactNode}) {
             <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
               <Link href="/" className="flex items-baseline gap-2" aria-label="AXIOMA, trang tổng quan">
                 <span className="font-serif text-xl font-semibold tracking-[.18em] text-brand-600">AXIOMA</span>
-                <span className="hidden text-[11px] uppercase tracking-wider text-mute lg:inline">Quản lý giáo viên</span>
+                <span className="hidden text-xs uppercase tracking-wider text-mute lg:inline">Quản lý giáo viên</span>
               </Link>
               <select data-testid="class-picker" aria-label="Lớp đang xem" value={activeClass} onChange={(e) => setClassId(e.target.value)} className={field} disabled={classes.length === 0}>
                 {classes.length === 0 && <option value="">Chưa có lớp</option>}
@@ -192,13 +210,14 @@ export function Shell({children}: {children: React.ReactNode}) {
                     title={`Phím ${i + 1}`}
                     className="flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-sm text-mute transition-colors hover:text-ink aria-selected:bg-white aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-card"
                   >
-                    <kbd className="rounded border border-rule bg-white px-1 font-mono text-[10px] text-mute">{i + 1}</kbd>
-                    {s.label}
+                    <kbd className="rounded border border-rule bg-white px-1 font-mono text-xs text-mute">{i + 1}</kbd>
+                    <span className="hidden sm:inline">{s.label}</span>
+                    <span className="sm:hidden">{s.label.replace('giờ học', '').replace('Đang dạy', 'Dạy').trim()}</span>
                     {s.key === 'live' && liveNow && <span aria-label="có tiết đang dạy" className="h-1.5 w-1.5 rounded-full bg-mastery-fg shadow-[0_0_6px_#15803D]" />}
                   </button>
                 ))}
               </div>
-              <span data-testid="teacher-name" className="ml-auto text-sm text-mute">
+              <span data-testid="teacher-name" className="ml-auto hidden text-sm text-mute sm:inline">
                 {teacher?.display_name}
               </span>
               <button data-testid="logout" onClick={() => void logout()} className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm text-mute hover:bg-sunk" title="Đăng xuất">
@@ -212,7 +231,7 @@ export function Shell({children}: {children: React.ReactNode}) {
               <nav aria-label="Điều hướng" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
                 {NAV.map(({href, label, icon: Icon, group}, i) => (
                   <React.Fragment key={href}>
-                    {(i === 0 || NAV[i - 1].group !== group) && <div className="mt-3 hidden px-3 pb-1 text-[10px] font-semibold uppercase tracking-[.14em] text-mute first:mt-0 md:block">{group}</div>}
+                    {(i === 0 || NAV[i - 1].group !== group) && <div className="mt-3 hidden px-3 pb-1 text-xs font-semibold uppercase tracking-[.14em] text-mute first:mt-0 md:block">{group}</div>}
                     <Link href={href} aria-current={onNav(href) ? 'page' : undefined} className="relative flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-mute transition-colors hover:bg-sunk hover:text-ink aria-[current=page]:bg-white aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-card aria-[current=page]:before:absolute aria-[current=page]:before:left-0 aria-[current=page]:before:top-2 aria-[current=page]:before:h-[calc(100%-1rem)] aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-brand-600">
                       <Icon className="h-4 w-4" />
                       {label}
@@ -221,11 +240,11 @@ export function Shell({children}: {children: React.ReactNode}) {
                 ))}
               </nav>
               <div data-testid="upcoming" className="mt-6 hidden border-t border-rule pt-4 md:block">
-                <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-mute">Tiết sắp tới</div>
+                <div className="px-3 pb-2 text-xs font-semibold uppercase tracking-[.14em] text-mute">Tiết sắp tới</div>
                 {upcoming.length === 0 && <p className="px-3 text-xs text-mute">Chưa có tiết nào đã soạn.</p>}
                 {upcoming.map((p) => (
                   <Link key={p.id} href={`/periods/${p.id}`} data-testid="upcoming-item" className="block rounded-lg px-3 py-2 hover:bg-sunk">
-                    <span className="flex items-center gap-1.5 text-[11px] text-mute">
+                    <span className="flex items-center gap-1.5 text-xs text-mute">
                       {p.status === 'live' ? <span className="h-1.5 w-1.5 rounded-full bg-mastery-fg shadow-[0_0_6px_#15803D]" /> : <span className="h-1.5 w-1.5 rounded-full bg-hint-fg" />}
                       <span className="font-mono">{className(p.class_id) ?? 'Chưa chọn lớp'}</span>
                       <span>{p.status === 'live' ? 'đang dạy' : scheduleLabel(p.scheduled_at) || 'đã soạn'}</span>

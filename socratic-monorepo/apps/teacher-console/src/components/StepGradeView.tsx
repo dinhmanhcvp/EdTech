@@ -46,11 +46,11 @@ export function StepGradeView({grade, lines, pending}: {grade: StepGrade | null 
           return (
             <li key={s.index} data-testid="step" data-status={s.status} className={`rounded-lg border px-2.5 py-1.5 text-xs ${st.cls} ${root ? 'ring-2 ring-rose-400' : ''}`}>
               <div className="flex items-start gap-2">
-                <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-[10px] opacity-70">{s.index + 1}</span>
+                <span className="mt-0.5 w-5 shrink-0 text-right font-mono text-xs opacity-70">{s.index + 1}</span>
                 <st.Icon aria-label={st.label} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 text-stone-900">{looksMath(s.latex) ? <Formula latex={s.latex} /> : s.latex}</span>
-                {root && <span className="shrink-0 rounded bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">lỗi gốc</span>}
-                {s.source === 'machine' && <span className="shrink-0 rounded border border-current px-1 text-[10px]">máy kiểm</span>}
+                {root && <span className="shrink-0 rounded bg-rose-600 px-1.5 py-0.5 text-xs font-bold uppercase text-white">lỗi gốc</span>}
+                {s.source === 'machine' && <span className="shrink-0 rounded border border-current px-1 text-xs">máy kiểm</span>}
               </div>
               {(s.status !== 'ok' && (s.title || s.explain || s.fix || s.corrected)) && (
                 <div className="ml-7 mt-1 flex flex-col gap-0.5">

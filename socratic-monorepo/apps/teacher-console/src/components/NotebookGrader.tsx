@@ -162,7 +162,7 @@ export function NotebookGrader({runId, assignmentId}: {runId: string; assignment
               <li key={s.studentId}>
                 <button data-testid="grader-student" aria-pressed={s.studentId === sid} onClick={() => setSid(s.studentId)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-stone-50 aria-[pressed=true]:bg-brand-50">
                   <span className="min-w-0 flex-1 truncate">{s.name}</span>
-                  <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${c.cls}`}>{r?.status === 'teacher_confirmed' || r?.status === 'graded' ? `${(r.score ?? 0) * 100}%` : c.text}</span>
+                  <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${c.cls}`}>{r?.status === 'teacher_confirmed' || r?.status === 'graded' ? `${(r.score ?? 0) * 100}%` : c.text}</span>
                 </button>
               </li>
             );
@@ -211,12 +211,12 @@ export function NotebookGrader({runId, assignmentId}: {runId: string; assignment
                       {label}
                     </button>
                   ))}
-                  {suggested !== null && <span className="text-[11px] text-violet-700">AI gợi ý: {suggested * 100}%</span>}
+                  {suggested !== null && <span className="text-xs text-violet-700">AI gợi ý: {suggested * 100}%</span>}
                   <button onClick={nextStudent} className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-stone-600 hover:bg-stone-100">
                     Bạn tiếp <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
-                <p className="text-[11px] text-stone-500">Bấm một mức điểm là duyệt bài (ghi vào kết quả học của học sinh) và chuyển sang bạn chưa duyệt kế tiếp.</p>
+                <p className="text-xs text-stone-500">Bấm một mức điểm là duyệt bài (ghi vào kết quả học của học sinh) và chuyển sang bạn chưa duyệt kế tiếp.</p>
               </div>
             </div>
           )}

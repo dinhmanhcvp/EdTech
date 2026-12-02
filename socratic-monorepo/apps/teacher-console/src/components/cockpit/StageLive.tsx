@@ -12,7 +12,7 @@ import {AssignmentLive} from '../AssignmentLive';
 import {useConsole} from '../Shell';
 
 const card = 'rounded-2xl border border-rule bg-white p-5 shadow-card';
-const eyebrow = 'text-[10px] font-semibold uppercase tracking-[.14em] text-mute';
+const eyebrow = 'text-xs font-semibold uppercase tracking-[.14em] text-mute';
 
 function Dot({on}: {on: boolean}) {
   return <span className={`h-2 w-2 rounded-full ${on ? 'bg-mastery-fg shadow-[0_0_8px_#15803D]' : 'bg-hint-fg'}`} />;

@@ -100,7 +100,7 @@ export function PlanStart({onStart}: {onStart: (body: PlanBody | null, origin: '
             <li key={t.id} data-testid="template-item" className="flex items-center gap-2 rounded-lg border border-rule px-3 py-2">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-stone-900">{t.title}</div>
-                <div className="text-[11px] text-stone-500">{SUBJECT[t.subject] ?? t.subject} {t.grade} · {t.sections} phần · {t.minutes} phút</div>
+                <div className="text-xs text-stone-500">{SUBJECT[t.subject] ?? t.subject} {t.grade} · {t.sections} phần · {t.minutes} phút</div>
               </div>
               <button type="button" data-testid="template-use" onClick={() => void use(t.id)} className="shrink-0 rounded-lg border border-brand-600 px-3 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50">
                 Dùng mẫu

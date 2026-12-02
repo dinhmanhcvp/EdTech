@@ -53,7 +53,7 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
 
   const cls = classes.find((c) => c.id === f.class_id);
   const field = 'rounded-lg border border-[#DCD9D0] bg-white px-3 py-2 text-sm text-stone-900 disabled:bg-stone-50';
-  const label = 'flex flex-col gap-0.5 text-[11px] text-stone-500';
+  const label = 'flex flex-col gap-0.5 text-xs text-stone-500';
   const build = (): PeriodInput => ({...f, prompts: promptText.split('\n').map((s) => s.trim()).filter(Boolean)});
 
   return (
@@ -102,7 +102,7 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
         <textarea data-testid="prep-prompts" className={`${field} font-mono`} rows={3} value={promptText} onChange={(e) => setPromptText(e.target.value)} disabled={disabled} placeholder={'Giải phương trình x² − 5x + 6 = 0\nVẽ đồ thị y = x² − 4'} />
       </label>
       <fieldset data-testid="prep-resources" className="flex flex-col gap-1 sm:col-span-2" disabled={disabled}>
-        <legend className="mb-1 text-[11px] text-stone-500">Chọn từ kệ: bài soạn nạp lên bảng (chọn một) và tài nguyên mở sẵn (chọn nhiều)</legend>
+        <legend className="mb-1 text-xs text-stone-500">Chọn từ kệ: bài soạn nạp lên bảng (chọn một) và tài nguyên mở sẵn (chọn nhiều)</legend>
         <BookShelf
           testId="prep-shelf"
           books={books}
@@ -123,7 +123,7 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
         />
       </fieldset>
       <div data-testid="prep-sims" className="flex flex-col gap-1 sm:col-span-2">
-        <span className="text-[11px] text-stone-500">Mô phỏng định mở (bảng mở bằng một chạm)</span>
+        <span className="text-xs text-stone-500">Mô phỏng định mở (bảng mở bằng một chạm)</span>
         {(f.sims ?? []).length > 0 && (
           <div className="flex flex-wrap gap-1">
             {(f.sims ?? []).map((id) => (

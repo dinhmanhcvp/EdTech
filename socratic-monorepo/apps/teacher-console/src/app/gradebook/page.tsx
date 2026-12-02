@@ -118,10 +118,10 @@ function Book() {
                 {gb.runs.map((r) => (
                   <th key={r.runId} className="max-w-[9rem] px-2 py-2 text-center font-medium" title={r.title}>
                     <span className="line-clamp-2">{r.title}</span>
-                    <select data-testid="run-assessment" aria-label="Loại đánh giá" value={r.assessment} onChange={(e) => void setKind(r.runId, e.target.value as Assessment)} className="mt-0.5 rounded border border-rule px-1 text-[12px]">
+                    <select data-testid="run-assessment" aria-label="Loại đánh giá" value={r.assessment} onChange={(e) => void setKind(r.runId, e.target.value as Assessment)} className="mt-0.5 rounded border border-rule px-1 text-xs">
                       <option value="tx">Thường xuyên</option><option value="gk">Giữa kỳ</option><option value="ck">Cuối kỳ</option><option value="none">Không tính</option>
                     </select>
-                    {r.pending > 0 && <span className="block text-[10px] text-amber-700">{r.pending} chờ duyệt</span>}
+                    {r.pending > 0 && <span className="block text-xs text-amber-700">{r.pending} chờ duyệt</span>}
                   </th>
                 ))}
                 <th className="px-3 py-2 text-center">TB</th>

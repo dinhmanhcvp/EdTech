@@ -293,7 +293,7 @@ export function bacterium(w: number, h: number, o: {plasmids?: Pt[]; plasmidColo
     const pts: Pt[] = [];
     for (let i = 0; i <= 60; i++) {
       const a = (i / 60) * Math.PI * 2;
-      const rr = 1 + 0.35 * Math.sin(a * 7 + 1) + 0.15 * Math.sin(a * 13);
+      const rr = 1 + 0.16 * Math.sin(a * 5 + 1) + 0.09 * Math.sin(a * 9);
       pts.push([Math.cos(a) * w * 0.17 * rr - w * 0.08, Math.sin(a) * h * 0.24 * rr]);
     }
     out.push(o.nucleoid === 'broken' ? {t: 'poly', pts, stroke: '#64748B', w: 1.6, close: false, dash: '4 7', o: 0.6} : {t: 'poly', pts, stroke: '#475569', w: 1.8, close: true});
@@ -314,7 +314,7 @@ export function plasmid(r: number, o: {insert?: string; open?: boolean; color?: 
   const gap = o.open ? 0.32 : 0;
   const top = -Math.PI / 2;
   const thick = Math.max(1.6, r * 0.09);
-  for (const rr of [r, r - thick * 1.7]) out.push({t: 'path', d: arc(rr, top + gap / 2, top + 2 * Math.PI - gap / 2 - 0.0001), stroke: col, w: thick});
+  for (const rr of [r, r - thick * 1.7]) out.push(o.open ? {t: 'path', d: arc(rr, top + gap / 2, top + 2 * Math.PI - gap / 2), stroke: col, w: thick} : {t: 'circle', cx: 0, cy: 0, r: rr, stroke: col, w: thick});
   if (o.marker) out.push({t: 'path', d: arc(r - thick * 0.85, Math.PI * 0.55, Math.PI * 0.95), stroke: o.marker, w: thick * 2.6, o: 0.85});
   if (o.insert) out.push({t: 'path', d: arc(r - thick * 0.85, top - 0.55, top + 0.55), stroke: o.insert, w: thick * 3});
   if (o.open) {

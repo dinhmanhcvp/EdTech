@@ -29,7 +29,8 @@ function PeriodPage({id}: {id: string}) {
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [planPolls, setPlanPolls] = useState<{question: string; options: string[]}[]>([]);
-  const [copyTo, setCopyTo] = useState<string | null>(null); // null = chưa mở hộp "dạy lại"
+  const [copyTo, setCopyTo] = useState<string[] | null>(null); // null = chưa mở hộp "dạy lại"; mảng = các lớp đã tích
+  const [copied, setCopied] = useState<number | null>(null)
   const {state: live, send} = useLiveRoom(creds);
 
   const fail = (e: unknown, fallback: string) => setError(e instanceof ApiError ? e.message : fallback);
@@ -90,14 +91,16 @@ function PeriodPage({id}: {id: string}) {
     };
   }, [planId]);
 
-  /** Dạy lại cho lớp khác: tiết mới với cùng chuẩn bị (giáo án, bài soạn, tài nguyên, mô phỏng, đề thu bài), chưa hẹn giờ. */
+  /** Dạy lại cho lớp khác: mỗi lớp được tích một tiết mới với cùng chuẩn bị (giáo án, bài soạn, tài nguyên, mô phỏng, đề thu bài), chưa hẹn giờ. */
   const duplicate = async () => {
-    if (!period || copyTo === null) return;
+    if (!period || copyTo === null || !copyTo.length) return;
     setError(null);
     try {
-      const p = await api.createPeriod(periodInput(period, {class_id: copyTo || null, scheduled_at: null}));
+      const made = [];
+      for (const cid of copyTo) made.push(await api.createPeriod(periodInput(period, {class_id: cid, scheduled_at: null})));
       setCopyTo(null);
-      router.push(`/periods/${p.id}`);
+      if (made.length === 1) router.push(`/periods/${made[0].id}`);
+      else setCopied(made.length);
     } catch (e) {
       fail(e, 'Không tạo được tiết mới.');
     }
@@ -158,28 +161,26 @@ function PeriodPage({id}: {id: string}) {
       {period.status !== 'live' && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {copyTo === null ? (
-            <button data-testid="period-copy" onClick={() => setCopyTo(classes.find((c) => c.id !== period.class_id)?.id ?? period.class_id ?? '')} className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-1.5 text-stone-700 hover:bg-stone-50">
+            <button data-testid="period-copy" onClick={() => (setCopied(null), setCopyTo(classes.filter((c) => c.id !== period.class_id).slice(0, 1).map((c) => c.id)))} className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-1.5 text-stone-700 hover:bg-stone-50">
               <Copy className="h-4 w-4" /> Dạy lại cho lớp khác
             </button>
           ) : (
             <span data-testid="period-copy-form" className="flex flex-wrap items-center gap-2 rounded-lg border border-rule bg-white px-3 py-1.5">
-              Tạo tiết mới cùng chuẩn bị cho lớp
-              <select data-testid="period-copy-class" value={copyTo} onChange={(e) => setCopyTo(e.target.value)} className="rounded-lg border border-[#DCD9D0] bg-white px-2 py-1">
-                <option value="">(chưa chọn lớp)</option>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <button data-testid="period-copy-confirm" onClick={() => void duplicate()} className="rounded-lg bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
-                Tạo tiết
+              Tạo tiết mới cùng chuẩn bị cho các lớp
+              {classes.filter((c) => c.id !== period.class_id).map((c) => (
+                <label key={c.id} className="flex items-center gap-1 rounded border border-rule px-1.5 py-0.5">
+                  <input data-testid="period-copy-class" type="checkbox" value={c.id} checked={copyTo.includes(c.id)} onChange={() => setCopyTo(copyTo.includes(c.id) ? copyTo.filter((x) => x !== c.id) : [...copyTo, c.id])} /> {c.name}
+                </label>
+              ))}
+              <button data-testid="period-copy-confirm" disabled={!copyTo.length} onClick={() => void duplicate()} className="rounded-lg bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
+                Tạo {copyTo.length > 1 ? `${copyTo.length} tiết` : 'tiết'}
               </button>
               <button onClick={() => setCopyTo(null)} className="rounded-lg px-2 py-1 text-stone-500 hover:bg-stone-100">
                 Hủy
               </button>
             </span>
           )}
+          {copied !== null && <span data-testid="period-copy-done" className="text-emerald-700">Đã tạo {copied} tiết mới cùng chuẩn bị; xem ở Hồ sơ tiết học để hẹn giờ.</span>}
         </div>
       )}
 

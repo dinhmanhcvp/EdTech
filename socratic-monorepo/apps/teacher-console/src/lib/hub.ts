@@ -31,6 +31,7 @@ const MESSAGES: Record<string, string> = {
   lines_required: 'Chưa có dòng bài làm nào để chấm.',
   too_large: 'Ảnh quá lớn (tối đa 10 MB).',
   photo_required: 'Chưa chọn ảnh.',
+  due_in_past: 'Hạn nộp phải ở sau thời điểm hiện tại.',
   assignment_has_no_questions: 'Bài này chưa duyệt câu hỏi. Mở bài trong Kho tài nguyên để soạn câu trước.',
 };
 
@@ -127,6 +128,22 @@ export interface LibraryLessonRef {id: string; title: string; questionCount: num
 export interface LibraryBookRef {id: string; subject: Subject; grade: string; title: string; series: string; chapters: {title: string; lessons: LibraryLessonRef[]}[]}
 export interface LibraryLesson {id: string; title: string; summary: string[]; formulas: {latex: string; caption?: string}[]; mistakes: string[]; sims: string[]; templates: string[]; questions: BankQuestion[]}
 export interface LibraryBook extends Omit<LibraryBookRef, 'chapters'> {chapters: {title: string; lessons: LibraryLesson[]}[]}
+/** Bàn làm việc giáo viên nhiều lớp (`/api/v1/hub/desk/*`). */
+export interface DeskClass {
+  consoleClassId: string; hubClassId: string; name: string; grade: string; subject: string; studentCount: number; pending: number; openRuns: number; runs: number;
+  progress: number; lastRun: {runId: string; title: string; phase: ClassRun['phase']; openedAt: number; submittedRate: number; avgScore10: number | null} | null;
+  needsSupport: {studentId: string; name: string; reasons: string[]}[]; weakKcs: {id: string; label: string; mastery: number; students: number}[];
+}
+export interface DeskOverview {classes: DeskClass[]; totals: {classes: number; students: number; pending: number; needsSupport: number}}
+export interface QueueItem {
+  submissionId: string; runId: string; hubClassId: string; className: string; title: string; questionId: string; label: string; questionText: string; type: QuestionType;
+  key?: string | null; studentId: string; studentName: string; mode: GridRow['mode']; answer: string | null; confirmed: string[] | null; grade: StepGrade | null;
+  hasPhoto: boolean; byTeacher: boolean; createdAt: number;
+}
+export interface Gradebook {consoleClassId: string; className: string; runs: {runId: string; title: string; kind: ResourceKind; openedAt: number; phase: ClassRun['phase']; pending: number}[]; students: {studentId: string; name: string; scores: Record<string, number | null>; average: number | null; missing: number}[]}
+export interface Practice {className: string; subject: Subject | null; weakKcs: DeskClass['weakKcs']; chosen: {id: string; label: string}[]; questions: BankQuestion[]; unmatched: string[]; aiUsed?: boolean}
+export interface AssignedRun {consoleClassId: string; className: string; runId: string; code: string; url: string; phase: ClassRun['phase']; dueAt: number | null; classHasStudents: boolean}
+
 export interface Slide {kind: 'title' | 'content' | 'problem' | 'poll' | 'end'; title: string; subtitle?: string; bullets?: string[]; text?: string; options?: string[]; formulas?: {latex: string; caption?: string}[]}
 export interface HubStudent {id: string; name: string; loginCode: string; parentToken: string | null}
 export interface ClassRun {runId: string; assignmentId: string; classId: string; periodId: string | null; openedAt: number; closedAt: number | null; dueAt: number | null; phase: 'in_class' | 'homework' | 'closed'}
@@ -286,6 +303,14 @@ export const hub = {
   regrade: (submissionId: string, lines: string[]) => hubFetch<{submissionId: string; lines: string[]}>('POST', `/submissions/${submissionId}/regrade`, {lines}),
   reviewLines: (submissionId: string, score: number, lines?: string[]) => hubFetch<{status: string}>('POST', `/submissions/${submissionId}/review`, {score, ...(lines ? {lines} : {})}),
   runMetrics: (runId: string) => hubFetch<RunMetrics>('GET', `/runs/${runId}/metrics`),
+
+  desk: () => hubFetch<DeskOverview>('GET', '/desk/overview'),
+  reviewQueue: (consoleClassId?: string) => hubFetch<{items: QueueItem[]}>('GET', `/desk/review-queue${consoleClassId ? `?classId=${encodeURIComponent(consoleClassId)}` : ''}`).then((r) => r.items),
+  reviewBatch: (items: {submissionId: string; score: number}[]) => hubFetch<{done: string[]; failed: {submissionId: string; reason: string}[]}>('POST', '/desk/review-batch', {items}),
+  /** Giao một bài cho nhiều lớp; có `dueAt` (giây) → bài về nhà tới hạn. */
+  assignMany: (assignmentId: string, classIds: string[], dueAt?: number | null) => hubFetch<{runs: AssignedRun[]}>('POST', '/desk/assign', {assignmentId, classIds, ...(dueAt ? {dueAt} : {})}),
+  gradebook: (consoleClassId: string) => hubFetch<Gradebook>('GET', `/desk/classes/${consoleClassId}/gradebook`),
+  practice: (consoleClassId: string, kcIds: string[] = []) => hubFetch<Practice>('POST', `/desk/classes/${consoleClassId}/practice`, {kcIds}),
 
   library: () => hubFetch<{note: string; books: LibraryBookRef[]; mySubjects: Subject[]}>('GET', '/library'),
   libraryBook: (id: string) => hubFetch<LibraryBook>('GET', `/library/books/${id}`),

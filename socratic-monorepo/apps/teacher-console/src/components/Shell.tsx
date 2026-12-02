@@ -3,7 +3,7 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
-import {BookOpen, CalendarDays, Camera, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, Library, ListChecks, LogOut} from 'lucide-react';
+import {BookMarked, BookOpen, CalendarDays, Camera, LayoutGrid, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, Library, ListChecks, LogOut} from 'lucide-react';
 import {api, clearToken, getToken} from '../lib/api';
 import {byTeachingOrder, scheduleLabel} from '../lib/periods';
 import type {ClassInfo, Period, Teacher} from '../lib/types';
@@ -33,9 +33,11 @@ export const useConsole = () => useContext(ConsoleCtx);
 
 const NAV = [
   {href: '/', label: 'Tổng quan', icon: LayoutDashboard, group: 'Làm việc'},
+  {href: '/desk', label: 'Mọi lớp của tôi', icon: LayoutGrid, group: 'Làm việc'},
   {href: '/classes', label: 'Lớp & học sinh', icon: GraduationCap, group: 'Lớp'},
   {href: '/periods', label: 'Hồ sơ tiết học', icon: CalendarDays, group: 'Lớp'},
-  {href: '/grading', label: 'Chấm bài vở', icon: Camera, group: 'Lớp'},
+  {href: '/grading', label: 'Chấm bài', icon: Camera, group: 'Lớp'},
+  {href: '/gradebook', label: 'Sổ điểm', icon: BookMarked, group: 'Lớp'},
   {href: '/library', label: 'Thư viện học liệu', icon: Library, group: 'Kho'},
   {href: '/bank', label: 'Kho bài tập & đề', icon: ListChecks, group: 'Kho'},
   {href: '/resources', label: 'Kho tài nguyên', icon: FolderOpen, group: 'Kho'},

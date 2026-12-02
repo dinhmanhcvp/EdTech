@@ -3,6 +3,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
 import {NotebookGrader} from '../../components/NotebookGrader';
+import {ReviewInbox} from '../../components/ReviewInbox';
 import {HubError, hub, type ClassRun, type ResourceItem} from '../../lib/hub';
 
 const PHASE: Record<ClassRun['phase'], string> = {in_class: 'đang nhận bài', homework: 'bài về nhà', closed: 'đã đóng'};
@@ -18,6 +19,10 @@ function Grading() {
   const [give, setGive] = useState('');
   const [given, setGiven] = useState<{code: string; url: string} | null>(null);
   const [reload, setReload] = useState(0);
+  const [tab, setTab] = useState<'inbox' | 'notebook'>('inbox');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'notebook') setTab('notebook');
+  }, []);
 
   useEffect(() => {
     hub.resources().then((items) => setTitles(Object.fromEntries(items.map((r) => [r.id, r])))).catch(() => setTitles({}));
@@ -63,6 +68,12 @@ function Grading() {
       <p className="text-sm text-stone-600">
         Chụp bài làm trong vở của từng học sinh: máy đọc chữ viết tay, AI chấm theo từng bước và chỉ ra bước sai đầu tiên. Thầy cô xem lại, sửa dòng máy đọc nhầm nếu cần, chọn điểm. Điểm đã duyệt đi vào kết quả học của học sinh và báo cáo phụ huynh. Học sinh tự chụp nộp qua mã QR cũng hiện ở đây.
       </p>
+      <div role="tablist" aria-label="Cách chấm" className="flex gap-1">
+        <button role="tab" data-testid="tab-inbox" aria-selected={tab === 'inbox'} onClick={() => setTab('inbox')} className="rounded-lg border border-rule bg-white px-3 py-1.5 text-sm aria-selected:border-brand-500 aria-selected:bg-brand-50 aria-selected:font-semibold">Hộp chấm mọi lớp</button>
+        <button role="tab" data-testid="tab-notebook" aria-selected={tab === 'notebook'} onClick={() => setTab('notebook')} className="rounded-lg border border-rule bg-white px-3 py-1.5 text-sm aria-selected:border-brand-500 aria-selected:bg-brand-50 aria-selected:font-semibold">Chụp vở theo bài</button>
+      </div>
+      {tab === 'inbox' && <ReviewInbox classes={classes} />}
+      {tab === 'notebook' && (<>
       <ErrorNote error={error} />
       <div className="flex flex-wrap items-center gap-2">
         <select data-testid="grading-class" value={classId} onChange={(e) => setClassId(e.target.value)} className="rounded-lg border border-rule bg-white px-2.5 py-1.5 text-sm">
@@ -93,6 +104,7 @@ function Grading() {
         <p className="text-sm text-stone-500">Giao bài cho lớp trước (trên bảng bằng mã QR, hoặc ở trang tiết học), rồi quay lại đây để chụp vở và chấm.</p>
       )}
       {run && <NotebookGrader key={run.runId} runId={run.runId} assignmentId={run.assignmentId} />}
+      </>)}
     </div>
   );
 }

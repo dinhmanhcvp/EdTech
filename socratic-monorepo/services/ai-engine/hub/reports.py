@@ -40,7 +40,7 @@ def _kc_labels(student_id: str) -> Dict[str, str]:
         teacher = conn.execute("SELECT c.teacher_id FROM students s JOIN classes c ON c.id = s.class_id WHERE s.id=?",
                                (student_id,)).fetchone()["teacher_id"]
     labels: Dict[str, str] = {}
-    for p in plans.list_plans(teacher):
+    for p in plans.list_plans(teacher, include_archived=True):
         for section in plans.get_plan(p["id"])["body"]["sections"]:
             for kc in section.get("kcs", []):
                 labels.setdefault(kc["id"], kc["label"])

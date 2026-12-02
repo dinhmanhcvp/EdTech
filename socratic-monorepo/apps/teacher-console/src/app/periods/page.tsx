@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {Plus, Radio} from 'lucide-react';
 import {ApiError, api} from '../../lib/api';
+import {byTeachingOrder, scheduleLabel} from '../../lib/periods';
 import type {ClassInfo, Period} from '../../lib/types';
 import {ErrorNote, Shell} from '../../components/Shell';
 
@@ -50,7 +51,9 @@ function Dashboard() {
 
   const className = (id: string | null) => classes.find((c) => c.id === id)?.name;
   const live = (periods ?? []).filter((p) => p.status === 'live');
-  const rest = (periods ?? []).filter((p) => p.status !== 'live');
+  // tiết đã soạn theo thứ tự sẽ dạy, rồi tới tiết đã dạy (mới nhất trước)
+  const all = periods ?? [];
+  const rest = [...all.filter((p) => p.status === 'planned').sort(byTeachingOrder), ...all.filter((p) => p.status === 'ended')];
 
   return (
     <div className="flex flex-col gap-5">
@@ -111,7 +114,11 @@ function PeriodRow({p, cls}: {p: Period; cls?: string}) {
       <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.label}</span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-stone-900">{p.title}</span>
       {cls && <span className="text-xs text-stone-500">{cls}</span>}
-      <span className="font-mono text-[11px] text-stone-400">{when(p.started_at ?? p.created_at)}</span>
+      {p.status === 'planned' && p.scheduled_at ? (
+        <span data-testid="period-when" className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">{scheduleLabel(p.scheduled_at)}</span>
+      ) : (
+        <span className="font-mono text-[11px] text-stone-400">{when(p.started_at ?? p.created_at)}</span>
+      )}
       {p.status === 'ended' && p.submission_count > 0 && <span className="text-[11px] text-stone-500">{p.submission_count} bài nộp</span>}
     </Link>
   );

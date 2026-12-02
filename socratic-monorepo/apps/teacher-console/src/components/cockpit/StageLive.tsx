@@ -6,6 +6,7 @@ import {Power, RefreshCw, Wifi, WifiOff} from 'lucide-react';
 import {ApiError, api} from '../../lib/api';
 import {useLiveRoom} from '../../lib/live';
 import {readPair, startAndRemember} from '../../lib/pairing';
+import {nextPlanned} from '../../lib/periods';
 import type {Period} from '../../lib/types';
 import {AssignmentLive} from '../AssignmentLive';
 import {useConsole} from '../Shell';
@@ -22,7 +23,7 @@ export function StageLive() {
   const {periods, classId, classes, reload, setStage} = useConsole();
   const [error, setError] = useState<string | null>(null);
   const live = periods.find((p) => p.status === 'live' && p.class_id === classId) ?? periods.find((p) => p.status === 'live');
-  const next = periods.filter((p) => p.status === 'planned' && (!classId || p.class_id === classId)).sort((a, b) => a.created_at - b.created_at)[0];
+  const next = nextPlanned(periods, classId);
 
   const start = async (p: Period) => {
     setError(null);

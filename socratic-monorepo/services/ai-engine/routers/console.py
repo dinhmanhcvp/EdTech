@@ -85,6 +85,7 @@ class PeriodBody(BaseModel):
     resource_ids: List[str] = Field(default_factory=list, max_length=20)
     sims: List[str] = Field(default_factory=list, max_length=12)
     plan_id: Optional[str] = Field(default=None, max_length=80)
+    scheduled_at: Optional[float] = Field(default=None, gt=0, lt=4e9)
 
 
 # ------------------------------------------------------------------ tài khoản

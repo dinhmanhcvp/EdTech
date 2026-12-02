@@ -2,7 +2,9 @@
 
 import React, {useEffect, useMemo, useState} from 'react';
 import {Save, X} from 'lucide-react';
+import Link from 'next/link';
 import type {PeriodInput} from '../lib/api';
+import {fromLocalInput, periodInput, toLocalInput} from '../lib/periods';
 import type {PlanListItem, ResourceItem} from '../lib/hub';
 import type {ClassInfo, LessonMeta, Period, SimEntry} from '../lib/types';
 import {BookShelf, SUBJECT_HUE, SUBJECT_LABEL, subjectFromText, type Book} from './BookShelf';
@@ -21,10 +23,7 @@ interface Props {
   catalog?: SimEntry[];
 }
 
-const toInput = (p: Period): PeriodInput => ({
-  title: p.title, class_id: p.class_id, lesson_id: p.lesson_id, goals: p.goals, notes: p.notes, prompts: p.prompts,
-  resource_ids: p.resource_ids ?? [], sims: p.sims ?? [], plan_id: p.plan_id ?? null,
-});
+const toInput = (p: Period): PeriodInput => periodInput(p);
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const KIND: Record<string, string> = {slides: 'Slide', exercise: 'Bài tập', exam: 'Đề'};
 const MAX_SIMS = 12;
@@ -82,6 +81,10 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
             </option>
           ))}
         </select>
+      </label>
+      <label className={label}>
+        Giờ dạy dự kiến (để xếp tiết kế tiếp)
+        <input data-testid="prep-when" type="datetime-local" className={field} value={toLocalInput(f.scheduled_at)} onChange={(e) => setF({...f, scheduled_at: fromLocalInput(e.target.value)})} disabled={disabled} />
       </label>
       {cls && (cls.notes || cls.size > 0) && (
         <div data-testid="prep-class-context" className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600 sm:col-span-2">
@@ -156,7 +159,14 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
         )}
       </div>
       <label className={`${label} sm:col-span-2`}>
-        Giáo án theo mục (hiện trên bảng để giáo viên bám theo)
+        <span>
+          Giáo án theo mục: khi ghép, mỗi phần của giáo án thành một trang bảng dựng sẵn (không gắn bài soạn thì bảng mở đúng các trang này)
+          {f.plan_id && (
+            <Link data-testid="prep-plan-open" href={`/plans?id=${f.plan_id}`} className="ml-2 font-medium text-brand-600 underline">
+              Mở giáo án
+            </Link>
+          )}
+        </span>
         <select data-testid="prep-plan" className={field} value={f.plan_id ?? ''} onChange={(e) => setF({...f, plan_id: e.target.value || null})} disabled={disabled}>
           <option value="">(không dùng giáo án)</option>
           {plans.map((p) => (

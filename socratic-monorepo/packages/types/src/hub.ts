@@ -38,25 +38,28 @@ export const PlanItemPublicSchema = z.discriminatedUnion('type', [FormulaItemSch
 
 const KcSchema = z.object({id: z.string().regex(/^[a-z0-9-]{1,80}$/), label: z.string().min(1).max(80)}).strict();
 
-function sectionSchema<T extends z.ZodTypeAny>(item: T) {
+/** `minutes` (thời lượng dự kiến) tới cả bảng; `note` là ghi chú riêng của giáo viên, chỉ có ở bản đầy đủ của portal. */
+function sectionSchema<T extends z.ZodTypeAny>(item: T, teacher = false) {
   return z.object({
     id: IdSchema, title: z.string().min(1).max(160), objective: z.string().max(500).default(''),
+    minutes: z.number().int().min(1).max(180).optional(),
+    ...(teacher ? {note: z.string().min(1).max(1000).optional()} : {}),
     kcs: z.array(KcSchema).max(8).default([]), items: z.array(item).max(HUB_LIMITS.itemsPerSection).default([]),
   }).strict();
 }
 
-function planSchema<T extends z.ZodTypeAny>(item: T) {
+function planSchema<T extends z.ZodTypeAny>(item: T, teacher = false) {
   return z.object({
     title: z.string().min(1).max(160), subject: SubjectSchema, boardContext: z.string().max(HUB_LIMITS.boardContext).default(''),
-    sections: z.array(sectionSchema(item)).min(1).max(HUB_LIMITS.sections),
+    sections: z.array(sectionSchema(item, teacher)).min(1).max(HUB_LIMITS.sections),
   }).strict().refine((p) => {
     const ids = p.sections.flatMap((s) => [s.id, ...(s.items as {id: string}[]).map((i) => i.id)]);
     return new Set(ids).size === ids.length;
   }, {message: 'duplicate_ids'});
 }
 
-export const PlanSectionSchema = sectionSchema(PlanItemSchema);
-export const LessonPlanBodySchema = planSchema(PlanItemSchema);
+export const PlanSectionSchema = sectionSchema(PlanItemSchema, true);
+export const LessonPlanBodySchema = planSchema(PlanItemSchema, true);
 export const LessonPlanBodyPublicSchema = planSchema(PlanItemPublicSchema);
 
 /** Gói tri thức cuối tiết (POST /api/v1/hub/sessions/{id}/package): bọc snapshot v1 của Mode 2 + nối với giáo án. */

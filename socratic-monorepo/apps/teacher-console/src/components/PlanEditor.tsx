@@ -1,9 +1,11 @@
 'use client';
 
 import React, {useEffect, useMemo, useState} from 'react';
-import {ArrowDown, ArrowUp, Plus, Save, Sparkles, Trash2, X} from 'lucide-react';
+import {ArrowDown, ArrowUp, Copy, Plus, Printer, Save, Sparkles, Trash2, X} from 'lucide-react';
 import {HubError, hub, type PlanBody, type PlanItem, type PlanSection, type SectionMetrics, type Subject, type Suggestion} from '../lib/hub';
 import type {ClassInfo, SimEntry} from '../lib/types';
+import {Formula} from './Formula';
+import {PlanPrint} from './PlanPrint';
 
 const SUBJECTS: [Subject, string][] = [['MATH', 'Toán'], ['PHYSICS', 'Vật lí'], ['CHEMISTRY', 'Hóa học'], ['BIOLOGY', 'Sinh học']];
 const ITEM_LABEL: Record<PlanItem['type'], string> = {formula: 'Công thức', problem: 'Bài tập', sim: 'Mô phỏng', poll: 'Câu hỏi nhanh'};
@@ -19,6 +21,10 @@ const blankSection = (n: number): PlanSection => ({id: rid('s'), title: `Phần 
 export const blankPlan = (): PlanBody => ({title: '', subject: 'MATH', boardContext: '', sections: [blankSection(1)]});
 const newItem = (type: PlanItem['type']): PlanItem =>
   type === 'formula' ? {id: rid('it'), type, latex: ''} : type === 'problem' ? {id: rid('it'), type, text: ''} : type === 'sim' ? {id: rid('it'), type, templateId: '', params: {}} : {id: rid('it'), type, question: '', options: ['', '']};
+
+/** Giáo án mới đã có nội dung gì chưa (để cảnh báo khi rời trang). */
+export const planTouched = (b: PlanBody): boolean =>
+  !!b.title.trim() || !!b.boardContext.trim() || b.sections.length > 1 || b.sections.some((s) => s.items.length > 0 || !!s.objective.trim() || !!s.note || s.kcs.length > 0);
 
 /** Lỗi phải sửa trước khi lưu (máy chủ cũng kiểm lại theo schema). */
 export function planProblems(b: PlanBody): string[] {
@@ -42,8 +48,10 @@ function clean(b: PlanBody): PlanBody {
   return {
     ...b,
     title: b.title.trim(),
-    sections: b.sections.map((s) => ({
+    sections: b.sections.map(({minutes, note, ...s}) => ({
       ...s,
+      ...(minutes && minutes >= 1 ? {minutes: Math.min(180, Math.round(minutes))} : {}),
+      ...(note?.trim() ? {note: note.trim()} : {}),
       title: s.title.trim(),
       items: s.items.map((it): PlanItem => {
         if (it.type === 'formula') return {id: it.id, type: it.type, latex: it.latex.trim(), ...(it.caption?.trim() ? {caption: it.caption.trim()} : {})};
@@ -86,6 +94,11 @@ function ItemFields({it, set, catalog}: {it: PlanItem; set: (it: PlanItem) => vo
       <div className="grid gap-1 sm:grid-cols-2">
         <input className={`${inp} font-mono`} value={it.latex} onChange={(e) => set({...it, latex: e.target.value})} placeholder="Công thức LaTeX, ví dụ v = v_0 + at" maxLength={400} />
         <input className={inp} value={it.caption ?? ''} onChange={(e) => set({...it, caption: e.target.value})} placeholder="Chú thích (không bắt buộc)" maxLength={200} />
+        {it.latex.trim() && (
+          <div data-testid="formula-preview" className="overflow-x-auto rounded-lg bg-white px-3 py-2 text-lg sm:col-span-2">
+            <Formula latex={it.latex} />
+          </div>
+        )}
       </div>
     );
   if (it.type === 'problem')
@@ -127,7 +140,23 @@ const describe = (sg: Suggestion, catalog: SimEntry[]): string => {
 };
 
 /** Soạn giáo án theo mục (lưu ở hub, có version). AI gợi ý sửa từng mục từ kết quả học của một lớp; giáo viên áp dụng từng gợi ý. */
-export function PlanEditor({planId, catalog, classes, onSaved}: {planId: string | null; catalog: SimEntry[]; classes: ClassInfo[]; onSaved: (id: string) => void}) {
+/** Bản sao để nhân bản giáo án: mã phần/mục mới (mã phải là duy nhất), mã kiến thức giữ nguyên để chỉ số vẫn gộp. */
+export function copyPlan(b: PlanBody): PlanBody {
+  return {...b, title: `${b.title} (bản sao)`.slice(0, 160), sections: b.sections.map((s) => ({...s, id: rid('s'), items: s.items.map((it) => ({...it, id: rid('it')}))}))};
+}
+
+interface EditorProps {
+  planId: string | null;
+  catalog: SimEntry[];
+  classes: ClassInfo[];
+  onSaved: (id: string) => void;
+  /** sau khi xóa giáo án đang mở */
+  onDeleted?: () => void;
+  /** sau khi nhân bản: mở bản sao */
+  onDuplicated?: (id: string) => void;
+}
+
+export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDuplicated}: EditorProps) {
   const [body, setBody] = useState<PlanBody | null>(planId ? null : blankPlan());
   const [saved, setSaved] = useState<{id: string; version: number; json: string} | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -161,7 +190,21 @@ export function PlanEditor({planId, catalog, classes, onSaved}: {planId: string 
     hub.linkClass(classId).then((r) => setHubClassId(r.hubClassId)).catch(() => setError('Không liên kết được lớp.'));
   }, [classId]);
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const dirty = useMemo(() => !body || !saved || JSON.stringify(body) !== saved.json, [body, saved]);
+  // giáo án mới còn trống thì không tính là "chưa lưu"
+  const unsaved = !!body && (saved ? dirty : planTouched(body));
+
+  // rời trang khi còn thay đổi chưa lưu: trình duyệt hỏi lại
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
   const problems = body ? planProblems(body) : [];
 
   if (!body) return error ? <p role="alert" className="text-sm text-rose-700">{error}</p> : <p className="text-sm text-stone-500">Đang tải giáo án…</p>;
@@ -212,9 +255,68 @@ export function PlanEditor({planId, catalog, classes, onSaved}: {planId: string 
     }
   };
 
+  const duplicate = async () => {
+    if (!saved) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const r = await hub.createPlan(copyPlan(JSON.parse(saved.json) as PlanBody));
+      onDuplicated?.(r.id);
+    } catch (e) {
+      setError(e instanceof HubError ? e.message : 'Không nhân bản được giáo án.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!saved) return;
+    setError(null);
+    try {
+      await hub.deletePlan(saved.id);
+      onDeleted?.();
+    } catch (e) {
+      setError(e instanceof HubError ? e.message : 'Không xóa được giáo án.');
+    }
+  };
+
+  const total = body.sections.reduce((n, s) => n + (s.minutes ?? 0), 0);
   const f = 'rounded-lg border border-[#DCD9D0] bg-white px-3 py-2 text-sm';
+  const tool = 'flex items-center gap-1.5 rounded-lg border border-rule bg-white px-2.5 py-1.5 text-xs text-stone-700 hover:bg-stone-50 disabled:opacity-40';
   return (
-    <div data-testid="plan-editor" className="flex flex-col gap-3">
+    <>
+      <PlanPrint body={body} catalog={catalog} />
+    <div data-testid="plan-editor" className="no-print flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span data-testid="plan-total" className="mr-auto text-xs text-stone-600">
+          {body.sections.length} phần → {body.sections.length} trang bảng dựng sẵn khi ghép
+          {total > 0 && (
+            <>
+              {' · '}
+              <b className={total > 45 ? 'text-amber-700' : 'text-stone-800'}>{total} phút</b>
+              {total > 45 ? ' (quá một tiết 45 phút)' : ''}
+            </>
+          )}
+        </span>
+        <button type="button" data-testid="plan-print-btn" onClick={() => window.print()} className={tool} title="In hoặc lưu PDF để nộp tổ chuyên môn (có đáp án và ghi chú)">
+          <Printer className="h-3.5 w-3.5" /> In giáo án
+        </button>
+        <button type="button" data-testid="plan-duplicate" disabled={!saved || dirty || busy} onClick={() => void duplicate()} className={tool} title={!saved || dirty ? 'Lưu trước khi nhân bản' : 'Tạo một bản sao để sửa cho lớp khác'}>
+          <Copy className="h-3.5 w-3.5" /> Nhân bản
+        </button>
+        {saved &&
+          (confirmDelete ? (
+            <span className="flex items-center gap-1.5 text-xs text-stone-700">
+              Xóa giáo án này? Tiết đã gắn vẫn dùng được.
+              <button type="button" data-testid="plan-delete-confirm" onClick={() => void remove()} className="rounded-lg bg-rose-600 px-2.5 py-1 font-semibold text-white">Xóa</button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg px-2 py-1 text-stone-500 hover:bg-stone-100">Hủy</button>
+            </span>
+          ) : (
+            <button type="button" data-testid="plan-delete" onClick={() => setConfirmDelete(true)} className={`${tool} text-rose-700`}>
+              <Trash2 className="h-3.5 w-3.5" /> Xóa
+            </button>
+          ))}
+      </div>
       <div className="grid gap-2 rounded-2xl border border-rule bg-white shadow-card p-3 sm:grid-cols-[1fr_10rem]">
         <input data-testid="plan-title" className={f} value={body.title} onChange={(e) => setBody({...body, title: e.target.value})} placeholder="Tên giáo án, ví dụ: Bài 12. Chuyển động ném" maxLength={160} />
         <select data-testid="plan-subject" className={f} value={body.subject} onChange={(e) => setBody({...body, subject: e.target.value as Subject})}>
@@ -233,7 +335,13 @@ export function PlanEditor({planId, catalog, classes, onSaved}: {planId: string 
               <button type="button" aria-label="Chuyển phần xuống" disabled={i === body.sections.length - 1} onClick={() => setBody({...body, sections: move(body.sections, i, 1)})} className="rounded p-1.5 text-stone-500 hover:bg-stone-100 disabled:opacity-30"><ArrowDown className="h-4 w-4" /></button>
               <button type="button" aria-label="Xóa phần" disabled={body.sections.length === 1} onClick={() => setBody({...body, sections: body.sections.filter((_, j) => j !== i)})} className="rounded p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-30"><Trash2 className="h-4 w-4" /></button>
             </div>
-            <textarea className={f} rows={2} value={s.objective} onChange={(e) => setSection(i, {...s, objective: e.target.value})} placeholder="Mục tiêu của phần này" maxLength={500} />
+            <div className="grid gap-2 sm:grid-cols-[1fr_7.5rem]">
+              <textarea className={f} rows={2} value={s.objective} onChange={(e) => setSection(i, {...s, objective: e.target.value})} placeholder="Mục tiêu của phần này (hiện trên trang bảng)" maxLength={500} />
+              <label className="flex flex-col gap-0.5 text-[11px] text-stone-500">
+                Thời lượng (phút)
+                <input data-testid="section-minutes" type="number" min={1} max={180} className={f} value={s.minutes ?? ''} onChange={(e) => setSection(i, {...s, minutes: e.target.value ? Math.max(1, Math.min(180, Math.round(Number(e.target.value)) || 1)) : undefined})} placeholder="—" />
+              </label>
+            </div>
             <div className="flex flex-wrap items-center gap-1 text-xs">
               <span className="text-stone-500">Kiến thức:</span>
               {s.kcs.map((k) => (
@@ -275,6 +383,7 @@ export function PlanEditor({planId, catalog, classes, onSaved}: {planId: string 
                 </li>
               ))}
             </ol>
+            <textarea data-testid="section-note" className={`${f} bg-amber-50/40`} rows={2} value={s.note ?? ''} onChange={(e) => setSection(i, {...s, note: e.target.value || undefined})} placeholder="Ghi chú riêng khi dạy phần này: câu hỏi gợi mở, lỗi sai thường gặp… (chỉ bạn thấy, không lên bảng)" maxLength={1000} />
             {s.items.length < MAX_ITEMS && (
               <div className="flex flex-wrap gap-1 text-xs">
                 {(Object.keys(ITEM_LABEL) as PlanItem['type'][]).map((t) => (
@@ -341,5 +450,6 @@ export function PlanEditor({planId, catalog, classes, onSaved}: {planId: string 
         </label>
       </div>
     </div>
+    </>
   );
 }

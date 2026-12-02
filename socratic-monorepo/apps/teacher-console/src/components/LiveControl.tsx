@@ -15,13 +15,15 @@ interface Props {
   pairCode: string | null;
   onRepair: () => void;
   onEnd: () => void;
+  /** câu hỏi nhanh soạn sẵn trong giáo án của tiết: một chạm là gửi cho lớp */
+  planPolls?: {question: string; options: string[]}[];
 }
 
 /**
  * Điều khiển tiết đang dạy (thay panel Lớp học trên bảng): mã ghép bảng, học sinh trong phòng (có tên, chỉ ở màn hình này),
  * thu bài vẽ tay và chọn bài chiếu lên bảng (bảng chỉ nhận nhãn ẩn danh), bình chọn nhanh, kết thúc tiết.
  */
-export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, onEnd}: Props) {
+export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, onEnd, planPolls = []}: Props) {
   const [prompt, setPrompt] = useState('');
   const [showNames, setShowNames] = useState(true);
   const [question, setQuestion] = useState('Dự đoán: kết quả sẽ thay đổi thế nào?');
@@ -179,6 +181,17 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
 
       <section className="flex flex-col gap-2 rounded-2xl border border-rule bg-white shadow-card p-4">
         <h3 className="text-sm font-semibold text-stone-800">Bình chọn dự đoán</h3>
+        {planPolls.length > 0 && !poll?.open && (
+          <div data-testid="plan-polls" className="flex flex-col gap-1">
+            <span className="text-[11px] text-stone-500">Câu hỏi nhanh trong giáo án (bấm để gửi cho lớp)</span>
+            {planPolls.map((q, i) => (
+              <button key={i} data-testid="plan-poll" disabled={!online} onClick={() => send({type: 'POLL_START', question: q.question, options: q.options})} className="rounded-lg border border-brand-200 bg-brand-50/60 px-3 py-2 text-left text-sm text-stone-900 hover:bg-brand-50 disabled:opacity-40">
+                {q.question}
+                <span className="mt-0.5 block text-[11px] text-stone-500">{q.options.join(' · ')}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {poll?.open || result ? (
           <>
             <p className="text-sm font-medium text-stone-900">{poll?.question}</p>

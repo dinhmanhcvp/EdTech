@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS teachers (id TEXT PRIMARY KEY, name TEXT NOT NULL, pi
 CREATE TABLE IF NOT EXISTS classes (id TEXT PRIMARY KEY, name TEXT NOT NULL, subject TEXT NOT NULL, teacher_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS students (id TEXT PRIMARY KEY, class_id TEXT NOT NULL, name TEXT NOT NULL, login_code TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS parent_links (token TEXT PRIMARY KEY, student_id TEXT NOT NULL, revoked_at REAL);
-CREATE TABLE IF NOT EXISTS teaching_plans (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, subject TEXT NOT NULL, title TEXT NOT NULL, current_version INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS teaching_plans (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, subject TEXT NOT NULL, title TEXT NOT NULL, current_version INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS teaching_plan_versions (plan_id TEXT NOT NULL, version INTEGER NOT NULL, payload TEXT NOT NULL, created_at REAL NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (plan_id, version));
 CREATE TABLE IF NOT EXISTS class_sessions (id TEXT PRIMARY KEY, class_id TEXT NOT NULL, plan_id TEXT NOT NULL, plan_version INTEGER NOT NULL, board_id TEXT NOT NULL, status TEXT NOT NULL, started_at REAL NOT NULL, ended_at REAL);
 CREATE TABLE IF NOT EXISTS board_pairings (code TEXT PRIMARY KEY, board_id TEXT NOT NULL, board_secret_hash TEXT NOT NULL, expires_at REAL NOT NULL, session_id TEXT);
@@ -59,6 +59,10 @@ def connect() -> sqlite3.Connection:
     if str(path) not in _READY:
         with LOCK:
             conn.executescript(SCHEMA)
+            # CSDL tạo trước khi có xóa mềm giáo án
+            if "archived" not in {r[1] for r in conn.execute("PRAGMA table_info(teaching_plans)")}:
+                conn.execute("ALTER TABLE teaching_plans ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+                conn.commit()
             _READY.add(str(path))
     return conn
 

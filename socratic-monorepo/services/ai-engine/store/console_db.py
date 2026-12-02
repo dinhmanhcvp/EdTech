@@ -101,8 +101,11 @@ def _ids(v: Any, pattern: "re.Pattern[str]", limit: int) -> List[str]:
 def _prep(d: Dict[str, Any]) -> Dict[str, Any]:
     """Chuẩn bị tiết: id tài nguyên (bài tập/đề/slide của hub), mã mô phỏng định mở, id giáo án hub. Chủ sở hữu do lớp REST kiểm."""
     plan = d.get("plan_id")
+    at = d.get("scheduled_at")
     return {"resource_ids": _ids(d.get("resource_ids"), _REF, 20), "sims": _ids(d.get("sims"), _SIM, 12),
-            "plan_id": plan if isinstance(plan, str) and _REF.match(plan) else None}
+            "plan_id": plan if isinstance(plan, str) and _REF.match(plan) else None,
+            # giờ dạy dự kiến (giây epoch) để xếp "tiết kế tiếp"; không có thì xếp theo lúc tạo
+            "scheduled_at": float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and 0 < at < 4e9 else None}
 
 
 class ConsoleDB:

@@ -132,4 +132,6 @@ export interface PeriodInput {
   resource_ids?: string[];
   sims?: string[];
   plan_id?: string | null;
+  /** giờ dạy dự kiến, giây epoch */
+  scheduled_at?: number | null;
 }

@@ -90,7 +90,7 @@ function Lessons() {
         </button>
         <input ref={fileRef} data-testid="lesson-import-file" type="file" accept=".json,application/json" className="hidden" onChange={(e) => void onFile(e)} />
       </div>
-      <p className="text-xs text-stone-500">Soạn bài trên bảng chiếu, bấm “Lưu vào bài của tôi” khi đang dạy, hoặc nhập tệp xuất từ thư viện bài trên bảng. Bài nằm trong tài khoản của riêng bạn, giáo viên khác không thấy.</p>
+      <p className="text-xs text-stone-500">Bài soạn là các trang bảng viết tay đã lưu: trên bảng bấm “Lưu vào bài của tôi” khi đang dạy, hoặc nhập tệp xuất từ thư viện bài trên bảng. Muốn soạn trước ở nhà thì dùng mục Giáo án: mỗi phần tự thành một trang bảng khi ghép. Bài nằm trong tài khoản của riêng bạn, giáo viên khác không thấy.</p>
       <ErrorNote error={error} />
       {note && (
         <p data-testid="lesson-note" role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">

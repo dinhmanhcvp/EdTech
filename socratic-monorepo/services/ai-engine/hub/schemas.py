@@ -78,6 +78,9 @@ class PlanSection(_Strict):
     id: str = Field(pattern=ID)
     title: str = Field(min_length=1, max_length=160)
     objective: str = Field(default="", max_length=500)
+    # thời lượng dự kiến (phút) hiện cả trên bảng; `note` là ghi chú riêng của giáo viên, không bao giờ rời portal
+    minutes: Optional[int] = Field(default=None, ge=1, le=180)
+    note: Optional[str] = Field(default=None, min_length=1, max_length=1000)
     kcs: List[KC] = Field(default_factory=list, max_length=8)
     items: List[PlanItem] = Field(default_factory=list, max_length=MAX_ITEMS)
 
@@ -102,9 +105,10 @@ def clean_plan(body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def strip_answers(body: Dict[str, Any]) -> Dict[str, Any]:
-    """Bản sao bỏ đáp án (`answer` của đề bài, `correct` của poll): chỉ bản này được gửi cho bảng, học sinh, phụ huynh."""
+    """Bản sao bỏ đáp án (`answer` của đề bài, `correct` của poll) và ghi chú riêng của phần: chỉ bản này được gửi cho bảng, học sinh, phụ huynh."""
     out = copy.deepcopy(body)
     for section in out.get("sections", []):
+        section.pop("note", None)
         for item in section.get("items", []):
             item.pop("answer", None)
             item.pop("correct", None)

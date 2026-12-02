@@ -8,7 +8,7 @@ import {buildBriefing, withAdvice} from '../../lib/briefing';
 import {HubError, hub, type ClassMetrics} from '../../lib/hub';
 import {startAndRemember} from '../../lib/pairing';
 import {buildScenes, type Scene} from '../../lib/timeline';
-import type {Period} from '../../lib/types';
+import {nextPlanned, periodInput, scheduleLabel} from '../../lib/periods';
 import {useConsole, useTeacher} from '../Shell';
 import {LessonTimeline} from './LessonTimeline';
 
@@ -16,18 +16,13 @@ const card = 'rounded-2xl border border-rule bg-white p-5 shadow-card';
 const eyebrow = 'text-[10px] font-semibold uppercase tracking-[.14em] text-mute';
 const greeting = (h: number) => (h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối');
 
-/** Giữ nguyên mọi trường của tiết khi chỉ sửa một trường (API PUT nhận cả bộ). */
-const asInput = (p: Period, over: Partial<Period> = {}) => {
-  const q = {...p, ...over};
-  return {title: q.title, class_id: q.class_id, lesson_id: q.lesson_id, goals: q.goals, notes: q.notes, prompts: q.prompts, resource_ids: q.resource_ids ?? [], sims: q.sims ?? [], plan_id: q.plan_id ?? null};
-};
 
 /** Trạng thái 1, Trước giờ học: tóm tắt sáng từ số liệu học sau giờ, tiết kế tiếp và kịch bản của nó dạng playlist. */
 export function StageBefore() {
   const {classes, classId, periods, reload, setStage} = useConsole();
   const teacher = useTeacher();
   const cls = classes.find((c) => c.id === classId);
-  const next = useMemo(() => periods.filter((p) => p.status === 'planned' && (!classId || p.class_id === classId)).sort((a, b) => a.created_at - b.created_at)[0], [periods, classId]);
+  const next = useMemo(() => nextPlanned(periods, classId), [periods, classId]);
 
   const [metrics, setMetrics] = useState<ClassMetrics | null | 'error'>(null);
   const [scenes, setScenes] = useState<Scene[] | null>(null);
@@ -74,7 +69,7 @@ export function StageBefore() {
     if (!next || !briefing?.advice) return;
     setError(null);
     try {
-      await api.updatePeriod(next.id, asInput(next, {notes: withAdvice(next.notes, briefing.advice)}));
+      await api.updatePeriod(next.id, periodInput(next, {notes: withAdvice(next.notes, briefing.advice)}));
       setNote(`Đã thêm gợi ý vào ghi chú của “${next.title}”. Mở tiết để xem.`);
       reload();
     } catch (e) {
@@ -129,7 +124,7 @@ export function StageBefore() {
       </section>
 
       <section data-testid="next-period" className={`${card} flex flex-col gap-3 lg:col-span-4`}>
-        <div className={eyebrow}>Tiết kế tiếp</div>
+        <div className={eyebrow}>Tiết kế tiếp{next?.scheduled_at ? <span data-testid="next-when" className="ml-1 normal-case tracking-normal text-ink"> · {scheduleLabel(next.scheduled_at)}</span> : null}</div>
         {next ? (
           <>
             <h2 className="font-serif text-2xl font-medium leading-tight">{next.title}</h2>
@@ -169,8 +164,8 @@ export function StageBefore() {
             <h2 className="font-serif text-xl font-medium">{next ? next.title : 'Chưa chọn tiết'}</h2>
           </div>
           {next && (
-            <Link href="/plans" className="text-xs font-medium text-brand-600 hover:underline">
-              Sửa thứ tự ở Giáo án
+            <Link href={next.plan_id ? `/plans?id=${next.plan_id}` : `/periods/${next.id}`} className="text-xs font-medium text-brand-600 hover:underline">
+              {next.plan_id ? 'Sửa giáo án của tiết' : 'Gắn giáo án cho tiết'}
             </Link>
           )}
         </div>

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {BookOpen, CalendarDays, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, LogOut} from 'lucide-react';
 import {api, clearToken, getToken} from '../lib/api';
+import {byTeachingOrder, scheduleLabel} from '../lib/periods';
 import type {ClassInfo, Period, Teacher} from '../lib/types';
 
 const TeacherCtx = createContext<Teacher | null>(null);
@@ -142,7 +143,7 @@ export function Shell({children}: {children: React.ReactNode}) {
   const liveNow = periods.some((p) => p.status === 'live');
   const upcoming = periods
     .filter((p) => (p.status === 'live' || p.status === 'planned') && (!activeClass || p.class_id === activeClass || !p.class_id))
-    .sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live'))
+    .sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live') || byTeachingOrder(a, b))
     .slice(0, 4);
   const className = (id: string | null) => classes.find((c) => c.id === id)?.name;
   const onNav = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
@@ -213,7 +214,7 @@ export function Shell({children}: {children: React.ReactNode}) {
                     <span className="flex items-center gap-1.5 text-[11px] text-mute">
                       {p.status === 'live' ? <span className="h-1.5 w-1.5 rounded-full bg-mastery-fg shadow-[0_0_6px_#15803D]" /> : <span className="h-1.5 w-1.5 rounded-full bg-hint-fg" />}
                       <span className="font-mono">{className(p.class_id) ?? 'Chưa chọn lớp'}</span>
-                      <span>{p.status === 'live' ? 'đang dạy' : 'đã soạn'}</span>
+                      <span>{p.status === 'live' ? 'đang dạy' : scheduleLabel(p.scheduled_at) || 'đã soạn'}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-sm text-ink">{p.title}</span>
                   </Link>

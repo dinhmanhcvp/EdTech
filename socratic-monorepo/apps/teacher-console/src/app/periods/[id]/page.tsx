@@ -3,11 +3,12 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {ArrowLeft, Trash2} from 'lucide-react';
+import {ArrowLeft, Copy, Trash2} from 'lucide-react';
 import {ApiError, api, type PeriodInput} from '../../../lib/api';
 import {useLiveRoom} from '../../../lib/live';
 import type {ClassInfo, LessonMeta, Period, PeriodRecord, SimEntry} from '../../../lib/types';
 import {hub, type PlanListItem, type ResourceItem} from '../../../lib/hub';
+import {periodInput} from '../../../lib/periods';
 import {ErrorNote, Shell} from '../../../components/Shell';
 import {PeriodPrep} from '../../../components/PeriodPrep';
 import {LiveControl} from '../../../components/LiveControl';
@@ -27,6 +28,8 @@ function PeriodPage({id}: {id: string}) {
   const [record, setRecord] = useState<PeriodRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [planPolls, setPlanPolls] = useState<{question: string; options: string[]}[]>([]);
+  const [copyTo, setCopyTo] = useState<string | null>(null); // null = chưa mở hộp "dạy lại"
   const {state: live, send} = useLiveRoom(creds);
 
   const fail = (e: unknown, fallback: string) => setError(e instanceof ApiError ? e.message : fallback);
@@ -71,6 +74,34 @@ function PeriodPage({id}: {id: string}) {
       alive = false;
     };
   }, []);
+
+  // câu hỏi nhanh của giáo án: lúc dạy bấm một lần là gửi cho lớp
+  const planId = period?.status === 'live' ? period.plan_id ?? null : null;
+  useEffect(() => {
+    let alive = true;
+    setPlanPolls([]);
+    if (!planId) return;
+    hub
+      .plan(planId)
+      .then((p) => alive && setPlanPolls(p.body.sections.flatMap((s) => s.items.flatMap((it) => (it.type === 'poll' ? [{question: it.question, options: it.options}] : [])))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [planId]);
+
+  /** Dạy lại cho lớp khác: tiết mới với cùng chuẩn bị (giáo án, bài soạn, tài nguyên, mô phỏng, đề thu bài), chưa hẹn giờ. */
+  const duplicate = async () => {
+    if (!period || copyTo === null) return;
+    setError(null);
+    try {
+      const p = await api.createPeriod(periodInput(period, {class_id: copyTo || null, scheduled_at: null}));
+      setCopyTo(null);
+      router.push(`/periods/${p.id}`);
+    } catch (e) {
+      fail(e, 'Không tạo được tiết mới.');
+    }
+  };
 
   const save = async (input: PeriodInput) => {
     setError(null);
@@ -123,6 +154,34 @@ function PeriodPage({id}: {id: string}) {
         </span>
       </div>
       <ErrorNote error={error} />
+
+      {period.status !== 'live' && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {copyTo === null ? (
+            <button data-testid="period-copy" onClick={() => setCopyTo(classes.find((c) => c.id !== period.class_id)?.id ?? period.class_id ?? '')} className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-1.5 text-stone-700 hover:bg-stone-50">
+              <Copy className="h-4 w-4" /> Dạy lại cho lớp khác
+            </button>
+          ) : (
+            <span data-testid="period-copy-form" className="flex flex-wrap items-center gap-2 rounded-lg border border-rule bg-white px-3 py-1.5">
+              Tạo tiết mới cùng chuẩn bị cho lớp
+              <select data-testid="period-copy-class" value={copyTo} onChange={(e) => setCopyTo(e.target.value)} className="rounded-lg border border-[#DCD9D0] bg-white px-2 py-1">
+                <option value="">(chưa chọn lớp)</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button data-testid="period-copy-confirm" onClick={() => void duplicate()} className="rounded-lg bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700">
+                Tạo tiết
+              </button>
+              <button onClick={() => setCopyTo(null)} className="rounded-lg px-2 py-1 text-stone-500 hover:bg-stone-100">
+                Hủy
+              </button>
+            </span>
+          )}
+        </div>
+      )}
 
       {period.status === 'planned' && (
         <>
@@ -181,7 +240,7 @@ function PeriodPage({id}: {id: string}) {
             ) : null}
           </details>
           {creds ? (
-            <LiveControl roomId={creds.roomId} live={live} send={send} prompts={period.prompts} pairCode={pairCode} onRepair={() => void start()} onEnd={() => void end()} />
+            <LiveControl roomId={creds.roomId} live={live} send={send} prompts={period.prompts} pairCode={pairCode} onRepair={() => void start()} onEnd={() => void end()} planPolls={planPolls} />
           ) : (
             <div data-testid="room-lost" className="flex flex-col items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
               Phòng học của tiết này không còn (máy chủ có thể đã khởi động lại). Mở lại phòng để tiếp tục; học sinh cần vào lại bằng mã mới.

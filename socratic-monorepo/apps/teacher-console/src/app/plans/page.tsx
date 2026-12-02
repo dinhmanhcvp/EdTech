@@ -26,6 +26,9 @@ function Plans() {
     }
   }, []);
   useEffect(() => {
+    // mở thẳng một giáo án từ trang soạn tiết / tổng quan: /plans?id=<mã>
+    const id = new URLSearchParams(window.location.search).get('id');
+    if (id) setCurrent(id);
     void load();
     api.simCatalog().then(setCatalog).catch(() => setCatalog([]));
     api.classes().then(setClasses).catch(() => setClasses([]));
@@ -33,17 +36,17 @@ function Plans() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
+      <div className="no-print flex items-center gap-3">
         <h1 className="flex-1 font-serif text-2xl font-medium tracking-tight">Giáo án theo mục</h1>
         <button data-testid="plan-new" onClick={() => setCurrent(null)} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
           <Plus className="h-4 w-4" /> Giáo án mới
         </button>
       </div>
-      <p className="text-sm text-stone-600">
-        Mỗi giáo án chia thành phần: mục tiêu, kiến thức, công thức, bài tập, mô phỏng, câu hỏi nhanh. Gắn giáo án vào tiết ở trang soạn tiết để bảng hiện đúng trình tự; sau khi lớp học, AI đọc kết quả của lớp và gợi ý sửa từng phần.
+      <p className="no-print text-sm text-stone-600">
+        Mỗi giáo án chia thành phần: mục tiêu, kiến thức, công thức, bài tập, mô phỏng, câu hỏi nhanh. Gắn giáo án vào tiết ở trang soạn tiết: khi ghép bảng, mỗi phần thành một trang bảng dựng sẵn (đáp án và ghi chú riêng không lên bảng), câu hỏi nhanh gửi cho lớp bằng một chạm ở màn hình Đang dạy. Sau khi lớp học, AI đọc kết quả của lớp và gợi ý sửa từng phần.
       </p>
       <ErrorNote error={error} />
-      <ul data-testid="plan-list" className="flex flex-wrap gap-2">
+      <ul data-testid="plan-list" className="no-print flex flex-wrap gap-2">
         {plans === null && <li className="text-sm text-stone-500">Đang tải…</li>}
         {plans?.length === 0 && current === undefined && <li className="text-sm text-stone-500">Chưa có giáo án nào.</li>}
         {plans?.map((p) => (
@@ -63,6 +66,14 @@ function Plans() {
           classes={classes}
           onSaved={(id) => {
             setCurrent(id);
+            void load();
+          }}
+          onDuplicated={(id) => {
+            setCurrent(id);
+            void load();
+          }}
+          onDeleted={() => {
+            setCurrent(undefined);
             void load();
           }}
         />

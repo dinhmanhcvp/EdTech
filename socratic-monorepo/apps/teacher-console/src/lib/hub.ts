@@ -124,7 +124,8 @@ export type PlanItem =
   | {id: string; type: 'problem'; text: string; latex?: string; answer?: string}
   | {id: string; type: 'sim'; templateId: string; params: Record<string, number>}
   | {id: string; type: 'poll'; question: string; options: string[]; correct?: number};
-export interface PlanSection {id: string; title: string; objective: string; kcs: {id: string; label: string}[]; items: PlanItem[]}
+/** `minutes`: thời lượng dự kiến (tới cả bảng); `note`: ghi chú riêng của giáo viên (không rời portal). */
+export interface PlanSection {id: string; title: string; objective: string; minutes?: number; note?: string; kcs: {id: string; label: string}[]; items: PlanItem[]}
 export interface PlanBody {title: string; subject: Subject; boardContext: string; sections: PlanSection[]}
 export interface PlanListItem {id: string; title: string; subject: Subject; currentVersion: number}
 export interface SectionMetrics {sectionId: string; attemptedRate: number; firstTryRate: number | null; avgHints: number; weakestKc: string | null; needsSupport: string[]; wrongAnswers: {answer: string; count: number}[]}
@@ -208,6 +209,7 @@ export const hub = {
   plan: (id: string) => hubFetch<{id: string; version: number; body: PlanBody}>('GET', `/plans/${id}`),
   createPlan: (body: PlanBody) => hubFetch<{id: string; version: number; body: PlanBody}>('POST', '/plans', {body}),
   savePlan: (id: string, body: PlanBody, baseVersion: number) => hubFetch<{id: string; version: number; body: PlanBody}>('PUT', `/plans/${id}`, {body, baseVersion}),
+  deletePlan: (id: string) => hubFetch<{ok: boolean}>('DELETE', `/plans/${id}`),
   sectionMetrics: (planId: string, sectionId: string, hubClassId: string) => hubFetch<SectionMetrics>('GET', `/plans/${planId}/sections/${sectionId}/metrics?classId=${encodeURIComponent(hubClassId)}`),
   suggest: (planId: string, sectionId: string, hubClassId: string) => hubFetch<{suggestions: Suggestion[]; source: string; note?: string; grounded?: boolean}>('POST', `/plans/${planId}/sections/${sectionId}/suggestions`, {classId: hubClassId}),
   applySuggestion: (planId: string, sgId: string) => hubFetch<{version: number; body: PlanBody}>('POST', `/plans/${planId}/suggestions/${sgId}/apply`),

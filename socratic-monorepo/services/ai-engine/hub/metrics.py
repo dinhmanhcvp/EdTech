@@ -155,7 +155,7 @@ def class_metrics(class_id: str, teacher_id: str) -> Dict:
         for q in (store.get(a["id"]).get("body") or {}).get("questions", []):
             for kc in q.get("kcs", []):
                 labels.setdefault(kc["id"], kc["label"])
-    for p in plans.list_plans(teacher_id):
+    for p in plans.list_plans(teacher_id, include_archived=True):
         for section in plans.get_plan(p["id"])["body"]["sections"]:
             for kc in section.get("kcs", []):
                 labels.setdefault(kc["id"], kc["label"])

@@ -33,7 +33,7 @@ export type PrepPlanItem =
 export interface BoardPrep {
   resources: {id: string; title: string; kind: string; pageCount: number}[];
   sims: {id: string; title: string}[];
-  plan: {id: string; version: number; body: {title: string; boardContext: string; sections: {id: string; title: string; objective: string; items: PrepPlanItem[]}[]}} | null;
+  plan: {id: string; version: number; body: {title: string; boardContext: string; sections: {id: string; title: string; objective: string; minutes?: number; items: PrepPlanItem[]}[]}} | null;
   simTitles: Record<string, string>;
 }
 
@@ -55,7 +55,7 @@ export function parsePrep(d: any): BoardPrep {
   return {
     resources: arr(d?.resources).filter((r) => str(r?.id)).map((r) => ({id: str(r.id), title: str(r.title), kind: str(r.kind), pageCount: Number(r.pageCount) || 0})),
     sims: arr(d?.sims).filter((s) => str(s?.id)).map((s) => ({id: str(s.id), title: str(s.title) || str(s.id)})),
-    plan: p && p.body ? {id: str(p.id), version: Number(p.version) || 1, body: {title: str(p.body.title), boardContext: str(p.body.boardContext), sections: arr(p.body.sections).map((s) => ({id: str(s?.id), title: str(s?.title), objective: str(s?.objective), items: items(s?.items)}))}} : null,
+    plan: p && p.body ? {id: str(p.id), version: Number(p.version) || 1, body: {title: str(p.body.title), boardContext: str(p.body.boardContext), sections: arr(p.body.sections).map((s) => ({id: str(s?.id), title: str(s?.title), objective: str(s?.objective), ...(Number(s?.minutes) > 0 ? {minutes: Math.round(Number(s.minutes))} : {}), items: items(s?.items)}))}} : null,
     simTitles: d?.simTitles && typeof d.simTitles === 'object' ? Object.fromEntries(Object.entries(d.simTitles).map(([k, v]) => [k, str(v)])) : {},
   };
 }

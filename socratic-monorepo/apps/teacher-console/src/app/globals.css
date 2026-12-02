@@ -1,3 +1,5 @@
+@import 'katex/dist/katex.min.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -39,5 +41,23 @@ button {
   * {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* Bản in giáo án: chỉ tờ `.print-sheet` ra giấy; khung giao diện (`header`, `aside`, `.no-print`) không chiếm chỗ trên giấy. */
+.print-sheet {
+  display: none;
+}
+@media print {
+  header,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .print-sheet {
+    display: block;
   }
 }

@@ -61,6 +61,16 @@ def save_plan(plan_id: str, req: SavePlan, claims: dict = Depends(teacher)):
         raise HTTPException(status_code=409, detail="version_conflict")
 
 
+@router.delete("/{plan_id}")
+def delete_plan(plan_id: str, claims: dict = Depends(teacher)):
+    """Xóa mềm: tiết đã gắn giáo án này vẫn mở được, số liệu cũ vẫn có nhãn kiến thức."""
+    try:
+        plans.archive_plan(claims["subject"], plan_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="not_found")
+    return {"ok": True}
+
+
 class SuggestRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     classId: str = Field(min_length=1, max_length=40)

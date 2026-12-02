@@ -3,6 +3,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Check, Plus, Search} from 'lucide-react';
 import {ApiError, api} from '../../lib/api';
+import {periodInput} from '../../lib/periods';
 import type {SimEntry} from '../../lib/types';
 import {SUBJECT_HUE, SUBJECT_LABEL} from '../../components/BookShelf';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
@@ -37,10 +38,7 @@ function Simulations() {
     if (!period) return;
     setError(null);
     try {
-      await api.updatePeriod(period.id, {
-        title: period.title, class_id: period.class_id, lesson_id: period.lesson_id, goals: period.goals, notes: period.notes, prompts: period.prompts,
-        resource_ids: period.resource_ids ?? [], sims: [...(period.sims ?? []), id], plan_id: period.plan_id ?? null,
-      });
+      await api.updatePeriod(period.id, periodInput(period, {sims: [...(period.sims ?? []), id]}));
       reload();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Không thêm được mô phỏng.');

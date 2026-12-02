@@ -47,6 +47,7 @@ import { toBoardStrokes, type Submission } from '../../utils/submissionInk';
 import { PairPanel } from './PairPanel';
 import { ResourcePanel } from '../resources/ResourcePanel';
 import { PrepPanel } from './PrepPanel';
+import { PLAN_TEXT, contentBottom as pageContentBottom, itemStrokes, pageHasContent, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
@@ -2271,9 +2272,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     storeSession(r.session);
     setSession(r.session);
     lastSnap.current = '';
-    loadLessonPages(r.pages);
+    // tiết có giáo án mà chưa có trang nào (không gắn bài soạn, chưa có ảnh chụp): dựng sẵn trang bảng từ giáo án
+    const plan = r.session.prep?.plan?.body;
+    const built = !r.resumed && plan && !pageHasContent(r.pages) ? planToPages(plan) : null;
+    loadLessonPages(built ?? r.pages);
     setActiveBlueprint(null);
     room.attachTeacher(r.session.roomId, r.session.roomToken);
+    if (built) return flashInfo(`Đã ghép với tiết "${r.session.title}": ${built.length} trang bảng dựng sẵn từ giáo án. Lật trang ở góc trên trái.`, 8000);
     flashInfo(r.resumed ? `Đã ghép lại với tiết "${r.session.title}".` : `Đã ghép với tiết "${r.session.title}" của ${r.session.teacherName}.`, 5000);
   };
   const pairWithCode = async (code: string): Promise<string | null> => {
@@ -3712,6 +3717,27 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 if (isPreset(id)) setActiveBlueprint(makePresetBlueprint(id));
                 else flashError('Bảng này chưa có mô phỏng đó; hãy cập nhật bảng.');
               }}
+              onPlaceItem={(item) => {
+                const add = itemStrokes(item, pageContentBottom(strokes));
+                if (!add.length) return;
+                saveToUndo();
+                setStrokes((prev) => [...prev, ...add]);
+                flashInfo('Đã đưa lên bảng. Kéo ⠿ để đổi chỗ.', 3000);
+              }}
+              onBuildPages={() => {
+                const plan = session.prep?.plan?.body;
+                if (!plan) return;
+                const built = planToPages(plan);
+                const cur = withCurrentPage();
+                // bảng còn trắng thì thay luôn, đã có nội dung thì nối vào sau
+                const next = pageHasContent(cur) ? [...cur, ...built] : built;
+                const at = pageHasContent(cur) ? cur.length : 0;
+                setPages(next);
+                setPageIdx(at);
+                setStrokes(next[at]);
+                resetPageState();
+                flashInfo(`Đã dựng ${built.length} trang bảng từ giáo án.`, 4000);
+              }}
             />
           )}
           {viewerId && <ResourceViewer resourceId={viewerId} onClose={() => setViewerId(null)} onInsertPage={insertResourcePage} />}
@@ -3975,7 +4001,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                         <X className="w-3 h-3" />
                       </button>
                     </div>
-                    {s.id.startsWith('text-') && t.text.length * t.size * 0.55 > t.w * 1.05 ? (
+                    {s.id.startsWith(PLAN_TEXT) || (s.id.startsWith('text-') && t.text.length * t.size * 0.55 > t.w * 1.05) ? (
                       <div data-testid="typeset-wrapped" style={{ whiteSpace: 'pre-wrap', width: t.w * boardScale }}>{t.text}</div>
                     ) : (
                       <MathView latex={t.latex} />

@@ -14,6 +14,7 @@ import {shelfBooks} from '../lib/library';
 import {StepGradeView} from '../components/StepGradeView';
 import {NotebookGrader, cellState} from '../components/NotebookGrader';
 import {PlanSlides} from '../components/PlanSlides';
+import {MathText, splitMath} from '../components/MathText';
 import type {BankQuestion, GridRow, LibraryBookRef} from '../lib/hub';
 
 const q = (id: string, level: 'nb' | 'th' | 'vd'): BankQuestion => ({id, type: 'short', text: id, answer: '1', level});
@@ -150,5 +151,17 @@ describe('PlanSlides', () => {
     expect(hub.planSlides).toHaveBeenCalledWith('p1', true, '10');
     expect(screen.getByRole('link', {name: 'Mở slide'})).toHaveAttribute('href', '/resources/asg-9');
     await waitFor(() => expect(hub.pageBlobUrl).toHaveBeenCalledWith('asg-9', 1));
+  });
+});
+
+describe('MathText', () => {
+  it('tách và vẽ công thức xen giữa câu bằng KaTeX, phần chữ giữ nguyên', () => {
+    expect(splitMath('Cho $v = v_0 + at$ và \\(x^2\\).')).toEqual([
+      {math: false, s: 'Cho '}, {math: true, s: 'v = v_0 + at'}, {math: false, s: ' và '}, {math: true, s: 'x^2'}, {math: false, s: '.'},
+    ]);
+    const {container} = render(<p><MathText text="Động năng $\\frac{1}{2}mv^2$ (J)" /></p>);
+    expect(screen.getAllByTestId('math-inline')).toHaveLength(1);
+    expect(container.textContent).toContain('Động năng');
+    expect(container.textContent).not.toContain('$');
   });
 });

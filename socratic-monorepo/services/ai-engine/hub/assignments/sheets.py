@@ -63,6 +63,85 @@ def wrap(text: str, f: ImageFont.FreeTypeFont, width: int) -> List[str]:
     return out
 
 
+def _display_fracs(tex: str) -> str:
+    """\\frac ở tầng ngoài → \\dfrac (phân số cỡ chữ thường, dễ đọc trên bảng); trong số mũ / chỉ số giữ \\frac nhỏ."""
+    out, stack, i = [], [], 0
+    while i < len(tex):
+        if tex.startswith("\\frac", i) and not tex.startswith("\\fract", i):
+            small = any(stack)
+            out.append("\\frac" if small else "\\dfrac")
+            i += 5
+            continue
+        ch = tex[i]
+        if ch == "{":
+            prev = "".join(out).rstrip()[-1:] if out else ""
+            stack.append(prev in ("^", "_") or (stack[-1] if stack else False))
+        elif ch == "}" and stack:
+            stack.pop()
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def normalize_tex(tex: str) -> str:
+    """LaTeX kiểu KaTeX → dạng mathtext của matplotlib hiểu và trình bày đẹp."""
+    # \text{...} → \mathrm với khoảng trắng giữ nguyên
+    tex = re.sub(r"\\text\{([^}]*)\}", lambda m: r"\mathrm{" + m.group(1).replace(" ", r"\ ") + "}", tex)
+    tex = tex.replace(r"\tfrac", r"\frac").replace(r"\dfrac", r"\frac")
+    tex = re.sub(r"\\frac\s*(\d)\s*(\d)", r"\\frac{\1}{\2}", tex)  # \frac12 viết tắt
+    tex = re.sub(r"\\(overline|mathcal|vec|bar|hat)\s+([A-Za-z])", r"\\\1{\2}", tex)  # \overline A → \overline{A}
+    tex = re.sub(r"\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}", r"\ \\overset{\1}{\\longrightarrow}\ ", tex)
+    tex = tex.replace(r"\quad", r"\ \ \ ")
+    # phân số nằm trong số mũ quá nhỏ để đọc trên bảng: viết dạng gạch chéo (γ^{(t₂−t₁)/10})
+    tex = re.sub(r"\^\{\s*\\frac\{([^{}]*)\}\{([^{}]*)\}\s*\}", r"^{(\1)/\2}", tex)
+    return _display_fracs(tex)
+
+
+_GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "Delta": "Δ", "varphi": "φ", "phi": "φ", "pi": "π", "omega": "ω",
+          "Omega": "Ω", "lambda": "λ", "mu": "μ", "rho": "ρ", "sigma": "σ", "theta": "θ", "varepsilon": "ε", "epsilon": "ε"}
+_SYM = {"cdot": "·", "times": "×", "div": ":", "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "neq": "≠", "ne": "≠", "approx": "≈",
+        "infty": "∞", "pm": "±", "to": "→", "rightarrow": "→", "Rightarrow": "⇒", "Leftrightarrow": "⇔", "in": "∈", "perp": "⊥",
+        "parallel": "∥", "circ": "°", "degree": "°", "cap": "∩", "cup": "∪", "subset": "⊂", "rightleftharpoons": "⇌", "sqrt": "√",
+        "sin": "sin", "cos": "cos", "tan": "tan", "log": "log", "ln": "ln", "lim": "lim", "left": "", "right": "", "mid": "|",
+        "vec": "", "overrightarrow": ""}
+_SUP = str.maketrans("0123456789+-=()n", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ")
+_SUB = str.maketrans("0123456789+-=()aehijklmnoprstuvx", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ")
+
+
+def tex_to_text(tex: str) -> str:
+    """Công thức ngắn → chữ Unicode đọc được (x^2 → x², \\frac{a}{b} → (a)/(b), \\sqrt{x} → √(x)) để in giữa câu."""
+    t = tex
+    for _ in range(3):
+        t = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", lambda m: f"({m.group(1).strip()}/{m.group(2).strip()})", t)
+        t = re.sub(r"\\sqrt\{([^{}]*)\}", lambda m: "√" + _wrap(m.group(1)), t)
+        t = re.sub(r"\\(?:text|mathrm|mathbf|operatorname)\{([^{}]*)\}", r"\1", t)
+    t = re.sub(r"\^\{?\\circ\}?", "°", t)
+    t = re.sub(r"\^\{([^{}]*)\}|\^(\S)", lambda m: _script(m.group(1) or m.group(2), _SUP, "^"), t)
+    t = re.sub(r"_\{([^{}]*)\}|_(\S)", lambda m: _script(m.group(1) or m.group(2), _SUB, "_"), t)
+    t = re.sub(r"\\([A-Za-z]+)", lambda m: _GREEK.get(m.group(1)) or _SYM.get(m.group(1), m.group(1)), t)
+    t = t.replace("\\,", " ").replace("\\;", " ").replace("\\ ", " ").replace("{", "").replace("}", "")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _wrap(s: str) -> str:
+    s = s.strip()
+    return s if re.fullmatch(r"[\w.,]+", s) else f"({s})"
+
+
+def _script(s: str, table, mark: str) -> str:
+    """Chỉ số / số mũ: dùng ký tự Unicode nhỏ khi mọi ký tự đổi được (x², v₀, aⁿ⁻¹), ngược lại giữ dạng ^(...) / _(...)."""
+    conv = s.translate(table)
+    if s and all(a != b for a, b in zip(s, conv)):
+        return conv
+    return f"{mark}{s}" if len(s) == 1 else f"{mark}({s})"
+
+
+def plain(text: str) -> str:
+    """Câu có công thức xen giữa ($...$ hoặc \\(...\\)) → chữ thường đọc được trên trang ảnh."""
+    text = re.sub(r"\$\$(.+?)\$\$|\$(.+?)\$|\\\((.+?)\\\)", lambda m: tex_to_text(m.group(1) or m.group(2) or m.group(3)), text or "")
+    return text
+
+
 def _mathtext_png(latex: str, size: int, color: Tuple[int, int, int]) -> Optional[Image.Image]:
     """Công thức → ảnh RGBA (nền trong suốt). Không vẽ được → None."""
     from matplotlib import mathtext
@@ -71,12 +150,7 @@ def _mathtext_png(latex: str, size: int, color: Tuple[int, int, int]) -> Optiona
     tex = (latex or "").strip()
     if not tex:
         return None
-    # mathtext không hiểu \text{...}: đổi sang \mathrm với khoảng trắng giữ nguyên
-    tex = re.sub(r"\\text\{([^}]*)\}", lambda m: r"\mathrm{" + m.group(1).replace(" ", r"\ ") + "}", tex)
-    tex = tex.replace(r"\,", r"\ ").replace(r"\tfrac", r"\frac").replace(r"\dfrac", r"\frac")
-    tex = re.sub(r"\\frac\s*(\d)\s*(\d)", r"\\frac{\1}{\2}", tex)  # \frac12 viết tắt
-    tex = re.sub(r"\\(overline|mathcal|vec|bar|hat)\s+([A-Za-z])", r"\\\1{\2}", tex)  # \overline A → \overline{A}
-    tex = re.sub(r"\\xrightarrow\{((?:[^{}]|\{[^{}]*\})*)\}", r"\\overset{\1}{\\rightarrow}", tex)
+    tex = normalize_tex(tex)
     buf = io.BytesIO()
     try:
         with _MPL_LOCK:
@@ -124,13 +198,13 @@ def _question_block(q: Dict[str, Any], number: int, width: int, show_level: bool
         label += f" ({LEVEL_VI[q['level']]})"
     label += "."
     lab_w = int(fb.getlength(label)) + 12
-    lines = wrap(q.get("text", ""), ft, width - lab_w)
+    lines = wrap(plain(q.get("text", "")), ft, width - lab_w)
     lh = 44
     parts: List[Tuple[str, Any]] = [("text", ln) for ln in lines]
     if q.get("latex"):
         parts.append(("formula", formula_image(q["latex"], 30, max_w=width - lab_w)))
     if q.get("type") == "choice" and q.get("options"):
-        opts = [f"{chr(65 + i)}. {o}" for i, o in enumerate(q["options"])]
+        opts = [f"{chr(65 + i)}. {plain(o)}" for i, o in enumerate(q["options"])]
         col = (width - lab_w) // 2
         if all(ft.getlength(o) < col - 20 for o in opts):  # hai cột khi phương án ngắn
             for i in range(0, len(opts), 2):
@@ -225,35 +299,35 @@ def render_slide(slide: Dict[str, Any], subject: str, number: int, total: int, d
         tag = slide.get("tag") or SUBJECT_VI.get(subject, "")
         if tag:
             d.text((M, y - 60), tag.upper(), font=font(30, bold=True), fill=(255, 255, 255))
-        for ln in wrap(slide.get("title", ""), font(76, bold=True), SLIDE_W - 2 * M)[:3]:
+        for ln in wrap(plain(slide.get("title", "")), font(76, bold=True), SLIDE_W - 2 * M)[:3]:
             d.text((M, y), ln, font=font(76, bold=True), fill=(255, 255, 255))
             y += 96
-        for ln in wrap(slide.get("subtitle", ""), font(34), SLIDE_W - 2 * M)[:3]:
+        for ln in wrap(plain(slide.get("subtitle", "")), font(34), SLIDE_W - 2 * M)[:3]:
             d.text((M, y + 20), ln, font=font(34), fill=(240, 240, 240))
             y += 48
         return to_jpeg(im)
     d.rectangle([0, 0, 18, SLIDE_H], fill=color)
     y = 60
     title_font = font(54, bold=True)
-    for ln in wrap(slide.get("title", ""), title_font, SLIDE_W - 2 * M)[:2]:
+    for ln in wrap(plain(slide.get("title", "")), title_font, SLIDE_W - 2 * M)[:2]:
         d.text((M, y), ln, font=title_font, fill=INK)
         y += 70
     if slide.get("subtitle"):
-        for ln in wrap(slide["subtitle"], font(30), SLIDE_W - 2 * M)[:2]:
+        for ln in wrap(plain(slide["subtitle"]), font(30), SLIDE_W - 2 * M)[:2]:
             d.text((M, y), ln, font=font(30), fill=color)
             y += 42
     y += 24
     bottom = SLIDE_H - 80
     body = font(36)
     if kind == "problem" and slide.get("text"):
-        for ln in wrap(slide["text"], font(40), SLIDE_W - 2 * M):
+        for ln in wrap(plain(slide["text"]), font(40), SLIDE_W - 2 * M):
             if y > bottom - 50:
                 break
             d.text((M, y), ln, font=font(40), fill=INK)
             y += 56
         y += 10
     if kind == "poll":
-        q = slide.get("text", "")
+        q = plain(slide.get("text", ""))
         for ln in wrap(q, font(40, bold=True), SLIDE_W - 2 * M):
             d.text((M, y), ln, font=font(40, bold=True), fill=INK)
             y += 56
@@ -263,10 +337,10 @@ def render_slide(slide: Dict[str, Any], subject: str, number: int, total: int, d
                 break
             d.rounded_rectangle([M, y, SLIDE_W - M, y + 72], radius=14, outline=color, width=3, fill=(255, 255, 255))
             d.text((M + 24, y + 16), f"{chr(65 + i)}", font=font(36, bold=True), fill=color)
-            d.text((M + 80, y + 18), wrap(o, body, SLIDE_W - 2 * M - 110)[0], font=body, fill=INK)
+            d.text((M + 80, y + 18), wrap(plain(o), body, SLIDE_W - 2 * M - 110)[0], font=body, fill=INK)
             y += 90
     for b in slide.get("bullets") or []:
-        lines = wrap(b, body, SLIDE_W - 2 * M - 50)
+        lines = wrap(plain(b), body, SLIDE_W - 2 * M - 50)
         if y + 50 * len(lines) > bottom:
             break
         d.ellipse([M + 4, y + 16, M + 18, y + 30], fill=color)

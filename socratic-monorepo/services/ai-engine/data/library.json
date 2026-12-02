@@ -82,7 +82,8 @@
        ],
        "formulas": [
         {
-         "latex": "F(x;y) = px + qy \\text{ đạt cực trị tại đỉnh miền nghiệm}"
+         "latex": "F(x;y) = px + qy",
+         "caption": "đạt giá trị lớn nhất, nhỏ nhất tại một đỉnh của miền nghiệm"
         }
        ],
        "mistakes": [
@@ -131,7 +132,7 @@
        ],
        "formulas": [
         {
-         "latex": "a^2 = b^2 + c^2 - 2bc\\cos A",
+         "latex": "a^2 = b^2 + c^2 - 2bc\\,\\cos A",
          "caption": "định lí côsin"
         },
         {
@@ -139,7 +140,7 @@
          "caption": "định lí sin"
         },
         {
-         "latex": "S = \\frac12 ab\\sin C = \\sqrt{p(p-a)(p-b)(p-c)}"
+         "latex": "S = \\frac{1}{2} ab\\,\\sin C = \\sqrt{p(p-a)(p-b)(p-c)}"
         }
        ],
        "mistakes": [
@@ -508,7 +509,7 @@
          "latex": "\\cos 2x = \\cos^2 x - \\sin^2 x = 1 - 2\\sin^2 x"
         },
         {
-         "latex": "\\sin x = \\sin\\alpha \\Leftrightarrow x = \\alpha + k2\\pi \\text{ hoặc } x = \\pi - \\alpha + k2\\pi"
+         "latex": "\\sin x = \\sin\\alpha \\Leftrightarrow x = \\alpha + k2\\pi \\ \\text{hoặc}\\ x = \\pi - \\alpha + k2\\pi"
         }
        ],
        "mistakes": [
@@ -771,7 +772,7 @@
        ],
        "formulas": [
         {
-         "latex": "d \\perp a,\\ d \\perp b,\\ a \\cap b \\subset (P) \\Rightarrow d \\perp (P)"
+         "latex": "d \\perp a,\\ d \\perp b,\\ a, b \\subset (P),\\ a \\cap b \\neq \\varnothing \\Rightarrow d \\perp (P)"
         }
        ],
        "mistakes": [
@@ -830,7 +831,8 @@
        ],
        "formulas": [
         {
-         "latex": "f'(x_0) = 0,\\ f' \\text{ đổi dấu qua } x_0 \\Rightarrow x_0 \\text{ là điểm cực trị}"
+         "latex": "f'(x_0) = 0",
+         "caption": "và f' đổi dấu khi qua x₀ thì x₀ là điểm cực trị"
         }
        ],
        "mistakes": [
@@ -1181,7 +1183,7 @@
          "latex": "\\vec F = m\\vec a"
         },
         {
-         "latex": "F_{ms} = \\mu N"
+         "latex": "F_{\\mathrm{ms}} = \\mu N"
         }
        ],
        "mistakes": [
@@ -1232,7 +1234,8 @@
          "latex": "M = F d"
         },
         {
-         "latex": "\\sum M_{\\circlearrowright} = \\sum M_{\\circlearrowleft}"
+         "latex": "\\sum M_{\\mathrm{thuận}} = \\sum M_{\\mathrm{ngược}}",
+         "caption": "moment làm vật quay theo / ngược chiều kim đồng hồ"
         }
        ],
        "mistakes": [
@@ -1275,13 +1278,13 @@
        ],
        "formulas": [
         {
-         "latex": "A = Fs\\cos\\alpha,\\quad P = \\frac{A}{t}"
+         "latex": "A = Fs\\,\\cos\\alpha,\\quad P = \\frac{A}{t}"
         },
         {
          "latex": "W = \\tfrac12 mv^2 + mgh"
         },
         {
-         "latex": "H = \\frac{A_{ich}}{A_{tp}}"
+         "latex": "H = \\frac{A_{\\mathrm{ích}}}{A_{\\mathrm{tp}}}"
         }
        ],
        "mistakes": [
@@ -1377,10 +1380,10 @@
        ],
        "formulas": [
         {
-         "latex": "a_{ht} = \\frac{v^2}{r} = \\omega^2 r"
+         "latex": "a_{\\mathrm{ht}} = \\frac{v^2}{r} = \\omega^2 r"
         },
         {
-         "latex": "F_{dh} = k|\\Delta l|"
+         "latex": "F_{\\mathrm{đh}} = k\\,|\\Delta l|"
         }
        ],
        "mistakes": [
@@ -1803,7 +1806,7 @@
        ],
        "formulas": [
         {
-         "latex": "F = BIl\\sin\\alpha"
+         "latex": "F = BIl\\,\\sin\\alpha"
         },
         {
          "latex": "e_c = -\\frac{\\Delta\\Phi}{\\Delta t}"
@@ -1860,7 +1863,7 @@
          "latex": "N = N_0 \\cdot 2^{-t/T}"
         },
         {
-         "latex": "E = \\Delta m\\, c^2"
+         "latex": "E = \\Delta m \\cdot c^2"
         }
        ],
        "mistakes": [
@@ -2137,7 +2140,7 @@
        ],
        "formulas": [
         {
-         "latex": "\\Delta_r H^\\circ_{298} = \\sum \\Delta_f H^\\circ(sp) - \\sum \\Delta_f H^\\circ(cd)"
+         "latex": "\\Delta_r H^{0}_{298} = \\sum \\Delta_f H^{0}(\\mathrm{sp}) - \\sum \\Delta_f H^{0}(\\mathrm{cđ})"
         }
        ],
        "mistakes": [
@@ -2298,7 +2301,7 @@
          "latex": "K_C = \\frac{[C]^c[D]^d}{[A]^a[B]^b}"
         },
         {
-         "latex": "pH = -\\log[H^+]"
+         "latex": "\\mathrm{pH} = -\\log[\\mathrm{H}^+]"
         }
        ],
        "mistakes": [
@@ -2411,7 +2414,7 @@
        ],
        "formulas": [
         {
-         "latex": "C_nH_{2n+2},\\ C_nH_{2n},\\ C_nH_{2n-2}"
+         "latex": "\\mathrm{C}_n\\mathrm{H}_{2n+2},\\ \\mathrm{C}_n\\mathrm{H}_{2n},\\ \\mathrm{C}_n\\mathrm{H}_{2n-2}"
         }
        ],
        "mistakes": [
@@ -2616,10 +2619,10 @@
        ],
        "formulas": [
         {
-         "latex": "E_{pin} = E_{cathode} - E_{anode}"
+         "latex": "E_{\\mathrm{pin}} = E_{\\mathrm{cathode}} - E_{\\mathrm{anode}}"
         },
         {
-         "latex": "m = \\frac{A I t}{nF},\\ F = 96500"
+         "latex": "m = \\frac{A I t}{n F},\\quad F = 96500"
         }
        ],
        "mistakes": [
@@ -2880,7 +2883,8 @@
        ],
        "formulas": [
         {
-         "latex": "\\text{Số tế bào sau } k \\text{ lần nguyên phân} = 2^k"
+         "latex": "N = 2^k",
+         "caption": "số tế bào con sau k lần nguyên phân"
         }
        ],
        "mistakes": [
@@ -3016,7 +3020,8 @@
        ],
        "formulas": [
         {
-         "latex": "6CO_2 + 6H_2O \\xrightarrow{\\text{ánh sáng, diệp lục}} C_6H_{12}O_6 + 6O_2"
+         "latex": "6\\mathrm{CO_2} + 6\\mathrm{H_2O} \\xrightarrow{\\text{ánh sáng}} \\mathrm{C_6H_{12}O_6} + 6\\mathrm{O_2}",
+         "caption": "cần diệp lục"
         }
        ],
        "mistakes": [

@@ -7,6 +7,7 @@ import {ErrorNote, Shell} from '../../components/Shell';
 import {BookShelf, SUBJECT_LABEL} from '../../components/BookShelf';
 import {shelfBooks} from '../../lib/library';
 import {Formula} from '../../components/Formula';
+import {MathText} from '../../components/MathText';
 import {api} from '../../lib/api';
 import {HubError, hub, type LibraryBook, type LibraryBookRef, type LibraryLesson, type Subject} from '../../lib/hub';
 import {LEVEL_LABEL, TYPE_LABEL, addToCart, loadCart, saveCart} from '../../lib/bank';
@@ -74,8 +75,8 @@ function LessonView({lesson, sims, onAdd}: {lesson: LibraryLesson; sims: Record<
                 <span>{TYPE_LABEL[q.type]}</span>
                 {q.level && <span className="rounded bg-stone-100 px-1.5">{LEVEL_LABEL[q.level]}</span>}
               </div>
-              <p className="text-stone-900">{q.text}</p>
-              {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={answers && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{String.fromCharCode(65 + k)}. {o}</li>)}</ol>}
+              <p className="text-stone-900"><MathText text={q.text} /></p>
+              {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={answers && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{String.fromCharCode(65 + k)}. <MathText text={o} /></li>)}</ol>}
               {answers && q.answer && q.type !== 'choice' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
             </li>
           ))}

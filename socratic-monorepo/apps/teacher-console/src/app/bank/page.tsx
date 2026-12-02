@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {ArrowDown, ArrowUp, Dices, FileText, Plus, Sparkles, Trash2, X} from 'lucide-react';
 import {ErrorNote, Shell} from '../../components/Shell';
 import {SUBJECT_LABEL} from '../../components/BookShelf';
+import {MathText} from '../../components/MathText';
 import {HubError, hub, type BankQuestion, type Level, type LibraryBookRef, type Subject} from '../../lib/hub';
 import {LEVEL_LABEL, TYPE_LABEL, addToCart, levelCounts, loadCart, moveInCart, pickMatrix, saveCart} from '../../lib/bank';
 
@@ -23,8 +24,8 @@ function QuestionCard({q, n, actions}: {q: BankQuestion; n?: number; actions: Re
           {q.lessonTitle && <span className="truncate">{q.grade ? `Lớp ${q.grade} · ` : ''}{q.lessonTitle}</span>}
           {q.ai && <span className="rounded bg-violet-100 px-1.5 text-violet-800">AI soạn · kiểm tra trước khi dùng</span>}
         </div>
-        <p className="text-stone-900">{q.text}</p>
-        {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{String.fromCharCode(65 + k)}. {o}</li>)}</ol>}
+        <p className="text-stone-900"><MathText text={q.text} /></p>
+        {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{String.fromCharCode(65 + k)}. <MathText text={o} /></li>)}</ol>}
         {q.answer && q.type !== 'choice' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">{actions}</div>
@@ -211,7 +212,7 @@ function Bank() {
             {cart.map((q, i) => (
               <li key={q.id} data-testid="cart-item" className="flex items-start gap-1 rounded-lg bg-stone-50 px-2 py-1 text-xs">
                 <span className="w-6 shrink-0 font-semibold text-stone-600">{i + 1}.</span>
-                <span className="min-w-0 flex-1 text-stone-800">{q.text}{q.ai ? ' (AI)' : ''}</span>
+                <span className="min-w-0 flex-1 text-stone-800"><MathText text={q.text} />{q.ai ? ' (AI)' : ''}</span>
                 <button aria-label="Lên" onClick={() => setCart(moveInCart(cart, q.id, -1))} className="text-stone-400 hover:text-stone-700"><ArrowUp className="h-3.5 w-3.5" /></button>
                 <button aria-label="Xuống" onClick={() => setCart(moveInCart(cart, q.id, 1))} className="text-stone-400 hover:text-stone-700"><ArrowDown className="h-3.5 w-3.5" /></button>
                 <button aria-label="Bỏ" onClick={() => setCart(cart.filter((x) => x.id !== q.id))} className="text-rose-500"><Trash2 className="h-3.5 w-3.5" /></button>

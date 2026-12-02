@@ -228,3 +228,29 @@ def test_chup_vo_kiem_quyen_va_loai_cau(client, asg_env, grading):
     assert client.post(url, data={"studentId": outsiders[0]["id"], "questionId": "q3"}, files=photo, headers=h).status_code == 404
     assert client.post(url, data={"studentId": asg_env["students"][0]["id"], "questionId": "q1"}, files=photo, headers=h).status_code == 422  # trắc nghiệm
     assert client.post(url, data={"studentId": asg_env["students"][0]["id"], "questionId": "q3"}, headers=h).status_code == 422
+
+
+# ------------------------------------------------------------------ công thức trên trang ảnh (phiếu, slide)
+def test_moi_cong_thuc_cua_kho_va_giao_an_mau_ve_duoc_bang_mathtext():
+    from hub.assignments import sheets
+    tpl = json.loads((library.Path(library.__file__).resolve().parent.parent / "data" / "plan_templates.json").read_text(encoding="utf-8"))
+    formulas = [f["latex"] for b in library._data()["books"] for ch in b["chapters"] for l in ch["lessons"] for f in l["formulas"]]
+    formulas += [i["latex"] for t in tpl["templates"] for s in t["body"]["sections"] for i in s["items"] if i.get("latex")]
+    assert [t for t in formulas if sheets._mathtext_png(t, 30, (0, 0, 0)) is None] == []  # không công thức nào rơi về mã nguyên văn
+
+
+def test_chu_hoa_hoc_va_chi_so_chu_khong_in_nghieng():
+    for b, lesson, _ in _all_questions():
+        for f in lesson["formulas"]:
+            assert "CO_2" not in f["latex"].replace(r"\mathrm{CO_2}", ""), lesson["id"]
+            for word in ("_{ms}", "_{ht}", "_{dh}", "_{pin}", "_{ich}"):
+                assert word not in f["latex"], (lesson["id"], f["latex"])
+
+
+def test_cong_thuc_xen_giua_cau_thanh_chu_doc_duoc():
+    from hub.assignments.sheets import normalize_tex, plain
+    assert plain(r"Cho $y = x^2 - 4x + 3$, $v_0 = 5$ m/s và $\frac{1}{2}mv^2$, \(\alpha = 30^\circ\), $3 \cdot 4$") == \
+        "Cho y = x² - 4x + 3, v₀ = 5 m/s và (1/2)mv², α = 30°, 3 · 4"
+    assert plain("Không có công thức") == "Không có công thức"
+    assert normalize_tex(r"\frac{v_2}{v_1} = \gamma^{\frac{t_2 - t_1}{10}}") == r"\dfrac{v_2}{v_1} = \gamma^{(t_2 - t_1)/10}"
+    assert normalize_tex(r"S = \frac12 ab") == r"S = \dfrac{1}{2} ab"

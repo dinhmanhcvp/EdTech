@@ -5,6 +5,7 @@ import {Camera, ChevronRight, RefreshCw, Sparkles} from 'lucide-react';
 import {HubError, hub, type GridRow, type Question, type RunMetrics} from '../lib/hub';
 import {suggestScore} from '../lib/bank';
 import {StepGradeView} from './StepGradeView';
+import {MathText} from './MathText';
 
 const SCORES: [number, string][] = [[0, '0'], [0.25, '¼'], [0.5, '½'], [0.75, '¾'], [1, 'Đủ điểm']];
 
@@ -166,7 +167,7 @@ export function NotebookGrader({runId, assignmentId}: {runId: string; assignment
           <div className="flex flex-wrap items-start gap-2">
             <div className="min-w-0 flex-1">
               <div className="text-xs text-stone-500">{question?.label} · {students.find((s) => s.studentId === sid)?.name}</div>
-              <p className="text-sm text-stone-900">{question?.text}</p>
+              <p className="text-sm text-stone-900"><MathText text={question?.text ?? ''} /></p>
               {question?.answer && <p className="text-xs text-stone-500">Đáp án: <span className="font-mono">{question.answer}</span></p>}
             </div>
             <label className={`flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700 ${busy ? 'pointer-events-none opacity-50' : ''}`}>

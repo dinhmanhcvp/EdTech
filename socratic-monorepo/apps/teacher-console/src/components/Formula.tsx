@@ -7,7 +7,7 @@ import katex from 'katex';
 export function Formula({latex, block = false}: {latex: string; block?: boolean}) {
   const html = useMemo(() => {
     try {
-      return katex.renderToString(latex, {displayMode: block, throwOnError: false, errorColor: '#be123c'});
+      return katex.renderToString(latex, {displayMode: block, throwOnError: false, strict: false, errorColor: '#be123c'});
     } catch {
       return '';
     }

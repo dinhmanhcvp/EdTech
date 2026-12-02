@@ -43,7 +43,15 @@ function sectionSchema<T extends z.ZodTypeAny>(item: T, teacher = false) {
   return z.object({
     id: IdSchema, title: z.string().min(1).max(160), objective: z.string().max(500).default(''),
     minutes: z.number().int().min(1).max(180).optional(),
-    ...(teacher ? {note: z.string().min(1).max(1000).optional()} : {}),
+    ...(teacher
+      ? {
+          note: z.string().min(1).max(1000).optional(),
+          // mẫu Kế hoạch bài dạy (Công văn 5512): b) Nội dung, c) Sản phẩm, d) Tổ chức thực hiện — chỉ ở bản của giáo viên
+          content: z.string().max(2000).optional(),
+          product: z.string().max(2000).optional(),
+          steps: z.object({assign: z.string().max(2000).default(''), perform: z.string().max(2000).default(''), report: z.string().max(2000).default(''), conclude: z.string().max(2000).default('')}).strict().optional(),
+        }
+      : {}),
     kcs: z.array(KcSchema).max(8).default([]), items: z.array(item).max(HUB_LIMITS.itemsPerSection).default([]),
   }).strict();
 }
@@ -52,6 +60,13 @@ function planSchema<T extends z.ZodTypeAny>(item: T, teacher = false) {
   return z.object({
     title: z.string().min(1).max(160), subject: SubjectSchema, boardContext: z.string().max(HUB_LIMITS.boardContext).default(''),
     sections: z.array(sectionSchema(item, teacher)).min(1).max(HUB_LIMITS.sections),
+    ...(teacher
+      ? {
+          grade: z.string().max(10).optional(),
+          objectives: z.object({knowledge: z.string().max(2000).default(''), competencies: z.string().max(2000).default(''), qualities: z.string().max(2000).default('')}).strict().optional(),
+          equipment: z.string().max(2000).optional(),
+        }
+      : {}),
   }).strict().refine((p) => {
     const ids = p.sections.flatMap((s) => [s.id, ...(s.items as {id: string}[]).map((i) => i.id)]);
     return new Set(ids).size === ids.length;

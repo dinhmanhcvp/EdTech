@@ -114,3 +114,43 @@ def test_thu_vien_giao_an_mau_hop_le_va_dung_duoc(client):
     assert client.post("/api/v1/hub/plans", json={"body": a}, headers=h).status_code == 200
     assert client.get("/api/v1/hub/plans/templates/khong-co", headers=h).status_code == 404
     assert client.get("/api/v1/hub/plans/templates").status_code == 401
+
+
+def test_mau_5512_luu_duoc_xuat_word_va_khong_toi_bang(client, monkeypatch):
+    import io
+
+    import docx
+
+    from hub.schemas import strip_answers
+    h = console_login(client)
+    body = client.get("/api/v1/hub/plans/templates/phys10-nem-ngang", headers=h).json()["body"]
+    body.update(grade="10", equipment="Máy chiếu; Bộ thí nghiệm ném ngang",
+                objectives={"knowledge": "Nêu được tính chất độc lập của hai chuyển động thành phần", "competencies": "Giải quyết vấn đề", "qualities": "Trung thực khi đo"})
+    body["sections"][0].update(content="Dự đoán viên nào chạm đất trước", product="Câu trả lời có giải thích",
+                               steps={"assign": "GV chiếu câu hỏi", "perform": "HS bình chọn", "report": "2 HS giải thích", "conclude": "GV chốt"})
+    plan = client.post("/api/v1/hub/plans", json={"body": body}, headers=h)
+    assert plan.status_code == 200, plan.text
+    pid = plan.json()["id"]
+    r = client.get(f"/api/v1/hub/plans/{pid}/docx", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
+    d = docx.Document(io.BytesIO(r.content))
+    text = "\n".join(p.text for p in d.paragraphs)
+    for need in ("KẾ HOẠCH BÀI DẠY", "I. MỤC TIÊU", "2. Về năng lực", "II. THIẾT BỊ DẠY HỌC VÀ HỌC LIỆU", "III. TIẾN TRÌNH DẠY HỌC",
+                 "a) Mục tiêu", "b) Nội dung", "c) Sản phẩm", "d) Tổ chức thực hiện", "Lớp: 10", "Trung thực khi đo", "Bộ thí nghiệm ném ngang"):
+        assert need in text, need
+    assert "Bước 1. Chuyển giao nhiệm vụ: GV chiếu câu hỏi" in d.tables[0].rows[1].cells[0].text
+    pub = strip_answers(client.get(f"/api/v1/hub/plans/{pid}", headers=h).json()["body"])
+    assert "objectives" not in pub and "steps" not in pub["sections"][0]  # trường riêng của giáo viên không tới bảng
+    assert client.get(f"/api/v1/hub/plans/{pid}/docx", headers=console_login(client, "thaybinh")).status_code == 404
+
+
+def test_ai_soan_nhap_dien_mau_5512(client, monkeypatch):
+    plan = dict(AI_PLAN, objectives={"knowledge": "Biết ném ngang", "competencies": "GQVĐ", "qualities": "Chăm chỉ"}, equipment="Bộ thí nghiệm")
+    plan["sections"] = [dict(AI_PLAN["sections"][0], content="Dự đoán", product="Câu trả lời", steps={"assign": "Chiếu câu hỏi", "perform": "Bình chọn", "report": "Giải thích", "conclude": "Chốt"})] + AI_PLAN["sections"][1:]
+    fake = _fake(json.dumps(plan, ensure_ascii=False))
+    monkeypatch.setattr(dr, "_llm_json", fake)
+    h = console_login(client)
+    body = client.post("/api/v1/hub/plans/draft", json={"title": "Ném ngang", "subject": "PHYSICS", "grade": "10"}, headers=h).json()["body"]
+    assert body["grade"] == "10" and body["objectives"]["qualities"] == "Chăm chỉ" and body["equipment"] == "Bộ thí nghiệm"
+    assert body["sections"][0]["steps"]["report"] == "Giải thích" and body["sections"][0]["product"] == "Câu trả lời"
+    assert "Công văn 5512" in fake.seen[0]

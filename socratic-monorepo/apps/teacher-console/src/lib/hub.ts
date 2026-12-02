@@ -172,8 +172,17 @@ export type PlanItem =
   | {id: string; type: 'sim'; templateId: string; params: Record<string, number>}
   | {id: string; type: 'poll'; question: string; options: string[]; correct?: number};
 /** `minutes`: thời lượng dự kiến (tới cả bảng); `note`: ghi chú riêng của giáo viên (không rời portal). */
-export interface PlanSection {id: string; title: string; objective: string; minutes?: number; note?: string; kcs: {id: string; label: string}[]; items: PlanItem[]}
-export interface PlanBody {title: string; subject: Subject; boardContext: string; sections: PlanSection[]}
+/** d) Tổ chức thực hiện (Công văn 5512): chuyển giao → thực hiện → báo cáo, thảo luận → kết luận, nhận định. */
+export interface Steps5512 {assign: string; perform: string; report: string; conclude: string}
+export interface PlanSection {
+  id: string; title: string; objective: string; minutes?: number; note?: string; kcs: {id: string; label: string}[]; items: PlanItem[];
+  /** mẫu 5512 (chỉ giáo viên: in / Word): b) Nội dung, c) Sản phẩm, d) Tổ chức thực hiện */
+  content?: string; product?: string; steps?: Steps5512;
+}
+export interface PlanBody {
+  title: string; subject: Subject; boardContext: string; sections: PlanSection[];
+  grade?: string; objectives?: {knowledge: string; competencies: string; qualities: string}; equipment?: string;
+}
 export interface PlanTemplate {id: string; title: string; subject: Subject; grade: string; minutes: number; sections: number}
 export type AssistWant = 'problem' | 'poll' | 'formula' | 'objective';
 export interface PlanListItem {id: string; title: string; subject: Subject; currentVersion: number}
@@ -188,6 +197,18 @@ export function supportReason(code: string, kcLabel: (id: string) => string): st
 }
 
 const blobCache = new Map<string, string>();
+
+/** Tải tệp (Word…) có kiểm quyền: fetch kèm token rồi trả Blob để lưu về máy. */
+export async function fileBlob(path: string): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`${backendBase()}/api/v1/hub${path}`, {headers: {Authorization: `Bearer ${getToken()}`}});
+  } catch {
+    throw new HubError('Không kết nối được máy chủ.', 0);
+  }
+  if (!res.ok) throw new HubError(res.status === 404 ? 'Không tìm thấy.' : `Máy chủ trả lỗi ${res.status}.`, res.status);
+  return res.blob();
+}
 
 async function blob(path: string): Promise<string> {
   const hit = blobCache.get(path);
@@ -266,6 +287,8 @@ export const hub = {
   /** AI gợi ý thêm cho một phần đang soạn (chưa cần lưu). */
   assistSection: (req: {want: AssistWant; title: string; subject: Subject; section: PlanSection; grade?: string; request?: string}) =>
     hubFetch<{items: PlanItem[]; objective?: string; source: string; note?: string}>('POST', '/plans/assist', req),
+  /** Kế hoạch bài dạy theo mẫu Công văn 5512 dạng Word (.docx). */
+  planDocx: (id: string) => fileBlob(`/plans/${id}/docx`),
   deletePlan: (id: string) => hubFetch<{ok: boolean}>('DELETE', `/plans/${id}`),
   sectionMetrics: (planId: string, sectionId: string, hubClassId: string) => hubFetch<SectionMetrics>('GET', `/plans/${planId}/sections/${sectionId}/metrics?classId=${encodeURIComponent(hubClassId)}`),
   suggest: (planId: string, sectionId: string, hubClassId: string) => hubFetch<{suggestions: Suggestion[]; source: string; note?: string; grounded?: boolean}>('POST', `/plans/${planId}/sections/${sectionId}/suggestions`, {classId: hubClassId}),

@@ -113,6 +113,25 @@ def get_plan(plan_id: str, claims: dict = Depends(teacher)):
     return {"id": plan["id"], "version": plan["version"], "body": plan["body"]}
 
 
+@router.get("/{plan_id}/docx")
+def plan_docx(plan_id: str, claims: dict = Depends(teacher)):
+    """Kế hoạch bài dạy theo mẫu Công văn 5512 dạng Word (có đáp án và ghi chú riêng: chỉ giáo viên)."""
+    from fastapi.responses import Response
+    from urllib.parse import quote
+
+    from hub.docx_export import plan_docx as build
+    from routers.console import sim_catalog
+
+    try:
+        plan = plans.owned_plan(claims["subject"], plan_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="not_found")
+    data = build(plan["body"], "", {s["id"]: s["title"] for s in sim_catalog()})
+    name = f"KHBD - {plan['body']['title']}.docx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}"})
+
+
 @router.put("/{plan_id}")
 def save_plan(plan_id: str, req: SavePlan, claims: dict = Depends(teacher)):
     try:

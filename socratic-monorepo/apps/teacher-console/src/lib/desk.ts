@@ -16,8 +16,8 @@ export function gradebookCsv(gb: Gradebook): string {
 }
 
 /** Tải một tệp văn bản về máy (sổ điểm…). */
-export function download(name: string, text: string, type = 'text/csv;charset=utf-8'): void {
-  const url = URL.createObjectURL(new Blob([text], {type}));
+export function download(name: string, text: string | Blob, type = 'text/csv;charset=utf-8'): void {
+  const url = URL.createObjectURL(typeof text === 'string' ? new Blob([text], {type}) : text);
   const a = document.createElement('a');
   a.href = url;
   a.download = name;

@@ -7,3 +7,4 @@ python-multipart
 pillow
 google-generativeai
 pypdfium2>=4.30
+python-docx>=1.1

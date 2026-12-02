@@ -1,10 +1,22 @@
-# Triển khai bản web: Vercel (hai giao diện) + Render (máy chủ AI)
+# Triển khai bản web: Vercel (ba giao diện) + Render (máy chủ AI)
 
 ```
-Trình duyệt ─┬─► Vercel  socratic-board    (bảng giáo viên, Next.js, tệp tĩnh qua CDN)
-             ├─► Vercel  socratic-student  (ứng dụng học sinh, Next.js)
-             └─► Render  socratic-ai-engine (FastAPI)  ◄── trình duyệt gọi THẲNG (REST + WebSocket Lớp học)
+Bảng ở lớp ──► Vercel  socratic-board    (bảng chiếu, Next.js)         ─┐
+Điện thoại GV ► Vercel  socratic-console  (trang quản lý giáo viên)     ├─► Render socratic-ai-engine (FastAPI + SQLite + ảnh)
+Học sinh ────► Vercel  socratic-student  (ứng dụng học sinh)            ─┘   ◄── trình duyệt gọi THẲNG (REST + WebSocket)
 ```
+
+**Tóm tắt phương án** (chi tiết từng bước bên dưới):
+
+| Thành phần | Nơi chạy | Gói đề xuất | Vì sao |
+|---|---|---|---|
+| Máy chủ AI `services/ai-engine` | Render, Singapore | **Thử nghiệm**: Free. **Dùng thật ở trường**: Starter + **Disk 1 GB** gắn `/var/data` | Free ngủ sau 15 phút và **mất dữ liệu** (tài khoản, giáo án, kho, bài nộp, ảnh vở) mỗi lần khởi động lại. Phòng học, mã ghép giữ trong bộ nhớ nên chỉ chạy **một** máy (không bật nhiều instance) |
+| Bảng `apps/teacher-board` | Vercel, `sin1` | Hobby (phi thương mại) / Pro | Tệp tĩnh + mô hình 3D qua CDN; camera tay cần https |
+| Trang quản lý `apps/teacher-console` | Vercel, `sin1` | như trên | Giáo viên dùng trên điện thoại: nhận bảng bằng QR, điều khiển bảng, chấm vở bằng camera |
+| App học sinh `apps/student-app` | Vercel, `sin1` | như trên | Mở bằng QR giao bài, chụp vở nộp bài |
+| Tên miền (khuyên dùng) | DNS của trường | — | `board.`, `console.`, `hocsinh.`, `api.` cùng một tên miền: QR ngắn, dễ đặt CORS. Đặt tên có chữ `board`/`console` thì bảng tự đoán được địa chỉ trang quản lý |
+
+Khi trường cần dữ liệu ở trong nước hoặc không có internet ổn định: chạy cả bốn thành phần trên **một máy chủ trong mạng LAN** (`npm run build && npm start` cho ba app + `uvicorn` cho máy chủ AI, xem mục 10); bảng và điện thoại dùng địa chỉ IP LAN.
 
 ## 0. Vì sao bản web vẫn mượt như chạy cục bộ
 
@@ -56,31 +68,45 @@ Tối ưu tải cho phòng thực hành `/lab` (3D):
    | `VISION_PROVIDER` | `auto` (đã đặt sẵn) | Gemini trước, OpenRouter dự phòng; `openrouter` hoặc `gemini` để chỉ dùng một bên |
    | `GEMINI_API_KEYS` | `AQ.…1,AQ.…2` | Nhiều khóa, mỗi khóa một dự án Google; `GEMINI_RPM_PER_KEY` (mặc định 8) giữ mỗi khóa dưới hạn mức |
    | `OPENROUTER_VISION_MODELS` | để trống | Tùy chọn. Mặc định thử lần lượt `google/gemini-2.5-flash`, `google/gemini-2.5-flash-lite`, `qwen/qwen3-vl-30b-a3b-instruct`, `openai/gpt-4o-mini`, rồi `google/gemma-4-31b-it:free` |
-   | `CORS_ORIGINS` | để trống lúc đầu | Điền sau bước 4 (hai địa chỉ Vercel) |
+   | `CORS_ORIGINS` | để trống lúc đầu | Điền sau bước 4 (ba địa chỉ Vercel) |
+   | `STUDENT_CONTEXT_SECRET` | Render tự sinh | **Bắt buộc**: thiếu thì mọi `/api/v1/hub/*` (giáo án, kho, chấm bài, app học sinh) trả 503 `hub_secret_not_configured` |
+   | `STUDENT_APP_URL` | địa chỉ app học sinh (bước 3) | Đường dẫn/QR giao bài `…/a/<mã>`; điền sau khi có địa chỉ Vercel |
    | `ADMIN_TOKEN` | Render tự sinh | Chỉ cần khi muốn ghi khóa AI qua API (xem mục 6) |
 
    Đã đặt sẵn trong `render.yaml`: `APP_ENV=production`, `CORS_ORIGIN_REGEX` (cho mọi `*.vercel.app`), `RATE_LIMIT_PER_MIN=90`, `PYTHON_VERSION=3.12.8`.
-3. Chờ build (vài phút) tới **Live**. Mở `https://<tên>.onrender.com/health` phải thấy `"status":"healthy"` và `"gemini_configured":true` nếu đã nhập khóa. **Ghi lại địa chỉ này** (không có `/` cuối).
+3. Chờ build (vài phút) tới **Live**. Mở `https://<tên>.onrender.com/health` phải thấy `"status":"healthy"`, `"deploy": {"hub_secret_ok": true, …}` và `"gemini_configured":true` nếu đã nhập khóa. **Ghi lại địa chỉ này** (không có `/` cuối).
 
-## 3. Vercel: hai dự án giao diện
+### Dữ liệu bền (bắt buộc khi dùng thật)
 
-Làm **hai lần**, mỗi lần một dự án (cùng repo, khác thư mục gốc): **Add New… → Project → Import** repo `EdTech`.
+Tài khoản giáo viên, lớp, tiết, giáo án, kho tài nguyên (ảnh trang), bài nộp và ảnh vở nằm trong hai tệp SQLite + thư mục ảnh cạnh tệp hub. Gói Free không có đĩa bền: **mỗi lần máy chủ ngủ dậy hoặc deploy lại, mọi thứ này mất**. Khi đưa vào dùng:
 
-| | Dự án 1: bảng giáo viên | Dự án 2: ứng dụng học sinh |
-|---|---|---|
-| Tên gợi ý | `socratic-board` | `socratic-student` |
-| Root Directory | `socratic-monorepo/apps/teacher-board` | `socratic-monorepo/apps/student-app` |
-| Include source files outside of the Root Directory | **Bật** (bắt buộc: dùng `packages/types`, `packages/ui`) | **Bật** |
-| `BACKEND_URL` | địa chỉ Render (bước 2) | địa chỉ Render |
-| Biến liên kết chéo | `NEXT_PUBLIC_STUDENT_URL` = địa chỉ dự án 2 | `NEXT_PUBLIC_TEACHER_URL` = địa chỉ dự án 1 |
+1. Render → dịch vụ → *Settings → Instance Type* → **Starter** (hoặc cao hơn).
+2. *Disks* → **Add Disk**: mount path `/var/data`, 1 GB (đủ cho vài nghìn trang ảnh; tăng sau được). Hoặc bỏ dấu `#` ở khối `disk:` trong `render.yaml`.
+3. *Environment*: `SOCRATIC_DB_PATH=/var/data/console.db`, `STUDENT_CONTEXT_DB=/var/data/student_context.sqlite3` (có sẵn dạng chú thích trong `render.yaml`).
+4. Kiểm tra `/health` → `deploy.data_paths_configured: true` và hai đường dẫn bắt đầu bằng `/var/data`.
+5. Sao lưu: Render chụp đĩa hằng ngày; muốn tự giữ thêm, tải hai tệp `.db`/`.sqlite3` qua *Shell* định kỳ.
 
-Lệnh cài đặt/build đã nằm trong `vercel.json`, không cần sửa. Hai biến liên kết chéo chỉ dùng cho nút mở ứng dụng kia: có thể điền sau khi cả hai dự án đã có địa chỉ rồi bấm **Redeploy**.
+Đĩa gắn vào **một** instance: không bật autoscale / nhiều instance (phòng học realtime, mã ghép bảng cũng đang giữ trong bộ nhớ của một tiến trình).
+
+## 3. Vercel: ba dự án giao diện
+
+Làm **ba lần**, mỗi lần một dự án (cùng repo, khác thư mục gốc): **Add New… → Project → Import** repo `EdTech`.
+
+| | Dự án 1: bảng | Dự án 2: trang quản lý | Dự án 3: ứng dụng học sinh |
+|---|---|---|---|
+| Tên gợi ý | `socratic-board` | `socratic-console` | `socratic-student` |
+| Root Directory | `socratic-monorepo/apps/teacher-board` | `socratic-monorepo/apps/teacher-console` | `socratic-monorepo/apps/student-app` |
+| Include source files outside of the Root Directory | **Bật** (dùng `packages/types`, `packages/ui`) | **Bật** | **Bật** |
+| `BACKEND_URL` | địa chỉ Render (bước 2) | địa chỉ Render | địa chỉ Render |
+| Biến liên kết chéo | `NEXT_PUBLIC_CONSOLE_URL` = dự án 2 (**QR "Nhận bảng" trên bảng mở trang này**), `NEXT_PUBLIC_STUDENT_URL` = dự án 3 | `NEXT_PUBLIC_BOARD_URL` = dự án 1, `NEXT_PUBLIC_STUDENT_APP_URL` = dự án 3 (link phụ huynh) | `NEXT_PUBLIC_TEACHER_URL` = dự án 1 |
+
+Lệnh cài đặt/build đã nằm trong `vercel.json`, không cần sửa. Biến liên kết chéo được nhúng lúc build: điền sau khi cả ba dự án đã có địa chỉ rồi bấm **Redeploy** từng dự án. Thiếu `NEXT_PUBLIC_CONSOLE_URL` thì bảng đoán bằng cách đổi chữ `board` trong tên miền thành `console` (đúng với tên gợi ý ở trên).
 
 > Build sẽ **dừng ngay với thông báo rõ** nếu thiếu `BACKEND_URL` hoặc nếu có biến `NEXT_PUBLIC_GEMINI_API_KEY` (biến `NEXT_PUBLIC_*` bị nhúng vào mã gửi cho mọi người truy cập nên lộ khóa). Khóa AI chỉ đặt trên Render.
 
 ## 4. Nối hai bên rồi kiểm tra
 
-1. Quay lại Render → *Environment* → `CORS_ORIGINS` = `https://socratic-board.vercel.app,https://socratic-student.vercel.app` (địa chỉ thật của bạn) → lưu. (Trước bước này, mọi `*.vercel.app` vẫn gọi được nhờ `CORS_ORIGIN_REGEX`; dùng tên miền riêng thì bắt buộc đặt biến này.)
+1. Quay lại Render → *Environment* → `CORS_ORIGINS` = `https://socratic-board.vercel.app,https://socratic-console.vercel.app,https://socratic-student.vercel.app` (địa chỉ thật của bạn) và `STUDENT_APP_URL` = địa chỉ app học sinh → lưu. (Trước bước này, mọi `*.vercel.app` vẫn gọi được nhờ `CORS_ORIGIN_REGEX`; dùng tên miền riêng thì bắt buộc đặt biến này.)
 2. Kiểm tra theo thứ tự:
    - [ ] `…onrender.com/health` → `healthy`.
    - [ ] Mở `socratic-board.vercel.app`; góc trên phải **không** hiện lỗi đỏ; thanh trạng thái (nếu bật) báo sẵn sàng.
@@ -90,6 +116,11 @@ Lệnh cài đặt/build đã nằm trong `vercel.json`, không cần sửa. Hai
    - [ ] **Lớp học → Tạo lớp học**: mở `/join/<mã>` trên điện thoại → thấy mô phỏng của bảng, kéo thanh trượt đồng bộ.
    - [ ] Mở `socratic-student.vercel.app` → tab Gia sư AI; thử nhập "cho đáp án" → hàng rào Socratic.
    - [ ] Nhấn F12 → Console/Network: **không** có lời gọi tới `127.0.0.1`, không có lỗi CORS.
+   - [ ] **Trang quản lý**: đăng ký tài khoản, tạo lớp, mở Thư viện học liệu và Kho bài tập (thấy sách/câu) → tạo phiếu → có trang ảnh.
+   - [ ] **Lên lớp chỉ với điện thoại**: mở bảng `…/?cho-ghep=1` → bảng hiện QR. Quét bằng điện thoại → đăng nhập → chọn tiết → bảng nạp chuẩn bị. Trên điện thoại bấm "Sau" → bảng lật trang.
+   - [ ] **Chấm vở**: giao phiếu cho lớp, mở Chấm bài → Chụp vở bằng điện thoại (camera phải mở được) → thấy ảnh và danh sách dòng.
+   - [ ] **App học sinh**: mở mã giao bài (`…/a/<mã>`) trên điện thoại khác, nộp một câu → hiện ở hộp chấm / sổ điểm.
+   - [ ] Render khởi động lại (*Manual Deploy → Restart*) → đăng nhập lại vẫn còn giáo án/kho (chỉ đúng khi đã gắn đĩa bền).
 
 ## 5. Giữ máy chủ luôn thức (quan trọng để "mượt")
 
@@ -114,7 +145,8 @@ Ngoài ra: giao diện gọi `/ping` NGAY khi HTML được phân tích (trướ
 - **Khóa AI chỉ đặt trên Render.** Điểm cuối ghi khóa AI vào máy chủ (`/api/v1/canvas/settings/keys`) bị **tắt** ở `APP_ENV=production` (trả `status: disabled`); ai cũng gọi được web công khai nên không thể để họ ghi đè khóa dùng chung. Muốn ghi qua API: gửi tiêu đề `X-Admin-Token: <ADMIN_TOKEN>`.
 - **Giới hạn tần suất**: `POST …/recognize-ink` và `POST …/compile-lasso` tối đa `RATE_LIMIT_PER_MIN` (mặc định 90) lần mỗi phút mỗi IP, vượt thì trả 429 kèm `Retry-After`. Các lớp học đông dùng chung một IP (mạng trường) vẫn thoải mái vì các điểm cuối của học sinh không bị giới hạn.
 - **CORS**: đặt `CORS_ORIGINS` chính xác khi dùng tên miền riêng; `CORS_ORIGIN_REGEX` mặc định cho mọi `*.vercel.app` (siết lại thành tiền tố dự án của bạn nếu muốn).
-- **Dữ liệu lớp học** (phòng, ghi chú, heatmap) nằm trong bộ nhớ máy chủ: mất khi Render khởi động lại. Đây là hành vi thiết kế hiện tại.
+- **Khóa ký phiên hub** `STUDENT_CONTEXT_SECRET` (Render tự sinh, ≥ 32 ký tự): ai có khóa này ký được phiên giáo viên/học sinh. Không đưa ra ngoài; đổi khóa = mọi người đăng nhập lại.
+- **Dữ liệu**: tài khoản, giáo án, kho, bài nộp, ảnh vở lưu trong SQLite + thư mục ảnh (bền khi gắn đĩa, xem "Dữ liệu bền"). Phòng học realtime, mã ghép bảng, mã chờ QR nằm trong bộ nhớ: mất khi máy chủ khởi động lại (bảng tự xin mã mới; tiết đang dạy bấm "Mở lại phòng").
 - Khóa từng được dán vào chat hoặc tệp tạm thì nên **tạo khóa mới** và thu hồi khóa cũ.
 
 ## 7. Giới hạn cần biết

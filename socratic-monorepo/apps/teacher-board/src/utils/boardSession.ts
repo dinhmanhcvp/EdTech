@@ -227,7 +227,10 @@ export function consoleBase(): string {
   if (typeof window === 'undefined') return '';
   const {protocol, hostname} = window.location;
   // chạy cục bộ / mạng LAN: trang quản lý ở cổng 3003 cùng máy
-  return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname) ? `${protocol}//${hostname}:3003` : `${protocol}//${hostname.replace(/^board\./, 'console.')}`;
+  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname)) return `${protocol}//${hostname}:3003`;
+  // đoán theo quy ước đặt tên (board.truong.vn → console.truong.vn, socratic-board.vercel.app → socratic-console.vercel.app);
+  // triển khai thật nên đặt NEXT_PUBLIC_CONSOLE_URL
+  return `${protocol}//${hostname.replace(/board/, 'console')}`;
 }
 
 export const claimUrl = (code: string, base = consoleBase()) => `${base}/pair?b=${encodeURIComponent(code)}`;

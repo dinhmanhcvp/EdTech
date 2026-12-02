@@ -154,6 +154,20 @@ def ping():
     return {"ok": True}
 
 
+def _deploy_check():
+    import student_context
+    from store.console_db import db as console_db
+
+    secret = os.getenv("STUDENT_CONTEXT_SECRET", "")
+    return {
+        "hub_secret_ok": len(secret) >= 32 and secret != "local-development-secret",
+        "data_paths_configured": bool(os.getenv("SOCRATIC_DB_PATH") and os.getenv("STUDENT_CONTEXT_DB")),
+        "console_db": str(console_db().path),
+        "hub_db": str(student_context.DB_PATH),
+        "student_app_url": os.getenv("STUDENT_APP_URL", ""),
+    }
+
+
 @app.get("/health")
 def health_check():
     room_stats = _public_size()
@@ -170,6 +184,8 @@ def health_check():
             "BioSystemEngine",
             "AdvancedStemEngines"
         ],
+        # chẩn đoán triển khai: dữ liệu giáo viên (SQLite + ảnh) có nằm trên đĩa bền không, khóa ký phiên hub đã đặt chưa
+        "deploy": _deploy_check(),
         "runtime": {
             "student_context_store": store_ready(),
             "rapidocr": RAPIDOCR_ENGINE is not None,

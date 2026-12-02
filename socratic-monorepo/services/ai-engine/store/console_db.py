@@ -110,6 +110,7 @@ def _prep(d: Dict[str, Any]) -> Dict[str, Any]:
 
 class ConsoleDB:
     def __init__(self, path: str) -> None:
+        self.path = path
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()

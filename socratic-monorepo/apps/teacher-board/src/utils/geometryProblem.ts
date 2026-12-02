@@ -2350,7 +2350,9 @@ function addExtras(m: Model, text0: string): void {
     }
     // H là trực tâm tam giác ABC
     if ((r = /([A-Z]'?)\s*là\s*trực tâm\s*(?:của\s*)?(?:tam giác\s*)?((?:[A-Z]'?){3})?/u.exec(c))) {
-      const ns = r[2] ? pointsIn(r[2]) : basePoly()?.length === 3 ? basePoly()! : [];
+      // hình gốc không phải tam giác (đề bắt đầu bằng đường tròn): lấy tam giác được nhắc trong đề
+      const named = /tam giác\s*((?:[A-Z]'?){3})(?![A-Za-z'])/u.exec(sentences.join('; '))?.[1];
+      const ns = r[2] ? pointsIn(r[2]) : basePoly()?.length === 3 ? basePoly()! : named && pointsIn(named).every(has) ? pointsIn(named) : [];
       const ci = circumOf(ns);
       if (ci && !has(r[1])) {
         define(r[1], sub(add(add(P(ns[0])!, P(ns[1])!), P(ns[2])!), mul(ci.center, 2)), `${r[1]} là trực tâm tam giác ${ns.join('')}`);

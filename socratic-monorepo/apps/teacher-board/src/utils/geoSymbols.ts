@@ -277,6 +277,23 @@ export function canonicalPolyClauses(t: string): string {
   t = t.replace(re(`(?:^|(?<=[;.\\n]\\s*))đường tròn\\s*(${CIRC})\\s*nội tiếp\\s*tam giác\\s*((?:${PT}){3})(?![A-Za-z'])`), (_m, circ: string, nm: string) => `tam giác ${nm} có đường tròn ${circ} nội tiếp tam giác ${nm}`);
   // "(đường) phân giác AD (của góc BAC) cắt (O) tại E" → "phân giác AD; AD cắt đường tròn tại E" (trước: E bị đặt trùng C)
   t = t.replace(re(`(?:[Tt]ia\\s*|[Đđ]ường\\s*)?phân giác\\s*(?:trong\\s*)?(${PT})(${PT})(?:\\s*(?:của\\s*)?góc\\s*(?:${PT}){1,3})?\\s*cắt\\s*(?:lại\\s*)?(?:đường tròn\\s*)?(?:${CIRC}|đường tròn)\\s*(?:tại|ở)\\s*(?:điểm\\s*)?(?:thứ\\s*hai\\s*)?(${PT})(?![A-Za-z'])`), 'phân giác $1$2; $1$2 cắt đường tròn tại $3');
+  // "Đường tròn (O), dây BC; A thuộc cung lớn BC. Các đường cao BE, CF cắt nhau tại H": không ghi "tam giác ABC" nhưng đường cao kẻ từ B, C
+  // chỉ có nghĩa với tam giác của ba điểm đã có (A, B, C) → thêm "tam giác ABC" trước mệnh đề đường cao (trước: báo "chưa hiểu H là trực tâm")
+  if (!/tam giác|tứ giác|hình\s+(?:vuông|chữ nhật|thang|thoi|bình hành|chóp|lăng trụ|hộp)|S\.[A-Z]/u.test(t)) {
+    const alt = re(`(?:[Cc]ác\\s*)?(?:hai\\s*)?(?:đường cao|đcao)\\s+(${PT})(${PT})\\s*(?:,|và)\\s*(${PT})(${PT})`).exec(t);
+    if (alt) {
+      const before = t.slice(0, alt.index);
+      const centers = new Set([...before.matchAll(re(`\\(\\s*(${PT})`))].map((x) => x[1]).concat([...before.matchAll(re(`tâm\\s*(${PT})`))].map((x) => x[1])));
+      // mọi tên điểm đã nhắc, kể cả trong tên đoạn ("dây BC"): cụm chữ hoa đứng riêng, tách từng điểm
+      const seen = [...new Set([...before.matchAll(/(?<![\p{L}])((?:[A-Z]'?){1,4})(?![\p{Ll}'])/gu)].flatMap((x) => x[1].match(/[A-Z]'?/g) ?? []))].filter((n) => !centers.has(n));
+      const [p1, p2] = [alt[1], alt[3]];
+      const third = seen.filter((n) => n !== p1 && n !== p2);
+      if (seen.includes(p1) && seen.includes(p2) && third.length === 1) {
+        const v = [third[0], p1, p2].sort().join('');
+        t = t.slice(0, alt.index) + `tam giác ${v}; ` + t.slice(alt.index);
+      }
+    }
+  }
   const tri = /tam giác\s+((?:[A-Z]'?){3})(?![A-Za-z'])/u.exec(t);
   if (tri) {
     const ns = tri[1].match(/[A-Z]'?/g)!;

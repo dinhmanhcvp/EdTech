@@ -29,6 +29,9 @@ const CASES: [string, string[], string][] = [
   ['tam giác ABC nội tiếp (O). Đường phân giác AD của góc BAC cắt (O) tại E', ['onc O A B C E', 'eqang BAE EAC', 'on D BC'], 'ABCDEO'],
   ['tam giác ABC nội tiếp (O). Tia phân giác góc BAC cắt BC tại E và cắt (O) tại D', ['onc O A B C D', 'eqang BAD DAC', 'on E BC'], 'ABCDEO'],
   ['ΔABC nhọn (AB < AC), nt (O), đcao AD, BE', ['onc O A B C', 'foot D A BC', 'foot E B AC'], 'ABCDEO'],
+  // không ghi "tam giác ABC": đường cao kẻ từ B, C ngầm chỉ tam giác của ba điểm đã có
+  ['Cho đường tròn (O) và dây BC cố định không đi qua tâm. Điểm A di động trên cung lớn BC. Các đường cao BE, CF cắt nhau tại H', ['onc O A B C', 'foot E B AC', 'foot F C AB', 'orth H ABC'], 'ABCEFHO'],
+  ['(O), dây BC, A ∈ cung lớn BC, các đường cao BE, CF cắt nhau tại H', ['onc O A B C', 'foot E B AC', 'foot F C AB', 'orth H ABC'], 'ABCEFHO'],
 ];
 
 describe('đề tương tự: đường tròn của đa giác viết rời / viết tắt', () => {
@@ -81,5 +84,17 @@ describe('hình mặc định không vô tình đặc biệt hóa', () => {
     expect(Math.abs(ang(rh, 'D', 'A', 'B') - 90)).toBeGreaterThan(5);
     const pa = draw('hình bình hành ABCD')!;
     expect(Math.abs(ang(pa, 'D', 'A', 'B') - 90)).toBeGreaterThan(10);
+  });
+});
+
+describe('kéo tâm đường tròn cố định', () => {
+  it('dời cả hình, mọi tính chất giữ nguyên', () => {
+    const s = draw('Cho đường tròn (O) và dây BC. Điểm A trên cung lớn BC. Các đường cao BE, CF cắt nhau tại H')!;
+    expect(freePoints(s)).toContain('O');
+    const q = s.pts.O;
+    const s2 = moveFreePoint(s, 'O', [q[0] + 0.7, q[1] - 0.4, 0]);
+    expect(s2.pts.O[0]).toBeCloseTo(q[0] + 0.7, 9);
+    expect(s2.pts.A[0] - s.pts.A[0]).toBeCloseTo(0.7, 9);
+    for (const sp of ['onc O A B C', 'foot E B AC', 'foot F C AB', 'orth H ABC']) expect(check(s2, sp), sp).toBe('');
   });
 });

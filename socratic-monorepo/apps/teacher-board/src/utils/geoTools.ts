@@ -566,6 +566,8 @@ export function freePoints(sc: GeoScene): string[] {
   }
   // điểm gốc nằm trên đường tròn cố định (đề chỉ có đường tròn, dây, đường kính…): kéo được, trượt theo đường tròn
   for (const n of sc.order) if (!n.startsWith('#') && !onEdge.has(n) && fixedCircleThrough(sc, n)) onEdge.add(n);
+  // tâm của đường tròn cố định: kéo = dời CẢ hình (mọi tính chất giữ nguyên)
+  for (const n of sc.order) if (!n.startsWith('#') && !onEdge.has(n) && centerOfFixed(sc, n)) onEdge.add(n);
   return sc.order.filter((n) => !sc.defs?.[n] && onEdge.has(n));
 }
 
@@ -638,8 +640,21 @@ function similarity2(sc: GeoScene, anchor: V3, name: string, to: V3): GeoScene {
   return {...sc, pts, circles, defs};
 }
 
+/** `name` là tâm (điểm gốc, không công thức) của một đường tròn cố định của hình */
+function centerOfFixed(sc: GeoScene, name: string): boolean {
+  if (sc.defs?.[name] || sc.dim !== 2) return false;
+  const P = sc.pts[name];
+  return (sc.circles ?? []).some((c) => !c.of && c.kind !== 'sphere' && len(sub(P, c.center)) < 1e-6);
+}
+
 export function moveFreePoint(sc: GeoScene, name: string, to: V3): GeoScene {
   if (sc.dim === 3) return moveFree3(sc, name, to);
+  if (centerOfFixed(sc, name)) {
+    const d: V3 = [to[0] - sc.pts[name][0], to[1] - sc.pts[name][1], 0];
+    const pts = Object.fromEntries(Object.entries(sc.pts).map(([n, p]) => [n, [p[0] + d[0], p[1] + d[1], p[2]] as V3]));
+    const circles = sc.circles?.map((c) => ({...c, center: [c.center[0] + d[0], c.center[1] + d[1], c.center[2]] as V3}));
+    return {...sc, pts, circles};
+  }
   const fc = fixedCircleThrough(sc, name);
   if (fc) {
     // điểm gốc nằm trên đường tròn cố định: trượt theo đường tròn; đề có số đo (dây dài 8…) thì xoay cả hình quanh tâm

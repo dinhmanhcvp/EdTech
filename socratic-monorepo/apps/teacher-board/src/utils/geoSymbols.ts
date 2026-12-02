@@ -200,6 +200,7 @@ export function expandSymbols(t0: string): string {
   // ---- dấu phẩy ngăn mệnh đề
   t = commasToClauses(t);
   t = attachDanglingCircle(t);
+  t = canonicalPolyClauses(t);
   return t;
 }
 
@@ -211,12 +212,43 @@ export function expandSymbols(t0: string): string {
 export function attachDanglingCircle(t: string): string {
   const POLY = /(tam giác|tứ giác|hình vuông|hình chữ nhật|hình thang(?: cân| vuông)?|hình thoi|hình bình hành|ngũ giác|lục giác)\s+((?:[A-Z]'?){3,6})(?![A-Za-z'])/gu;
   return t.replace(re(`([,;]\\s*|\\s+và\\s+)(nội tiếp|ngoại tiếp)\\s*(?:đường tròn\\s*)?(?:tâm\\s*(${PT})(?![\\p{L}'])|(${CIRC}))`), (m, sep: string, kind: string, ctr: string | undefined, circ: string | undefined, at: number) => {
-    // đã có chủ ngữ là đa giác ngay trước (vd. "tam giác ABC nội tiếp (O)") thì không đụng
+    // mệnh đề luôn tách bằng dấu phẩy / chấm phẩy / "và" nên không có chủ ngữ; "ΔABC, nội tiếp (O)" → "ΔABC; tam giác ABC nội tiếp đường tròn (O)"
     const before = t.slice(0, at);
-    if (/(?:tam giác|tứ giác|hình \p{L}+(?: \p{L}+)?)\s+(?:[A-Z]'?){3,6}\s*$/u.test(before)) return m;
     let last: RegExpExecArray | null = null;
     for (const x of before.matchAll(POLY)) last = x as RegExpExecArray;
     if (!last) return m;
     return `; ${last[1]} ${last[2]} ${kind} đường tròn ${circ ?? `(${ctr})`}`;
   });
+}
+
+const SPECIAL_QUAD = 'hình vuông|hình chữ nhật|hình thang cân|hình thang vuông|hình thang|hình thoi|hình bình hành';
+/**
+ * Đưa các cách nói về đường tròn của một đa giác về dạng bộ dựng hình hiểu đúng:
+ *  - "hình vuông ABCD nội tiếp (O)": ĐA GIÁC nội tiếp đường tròn = đường tròn NGOẠI tiếp (trước bị đọc thành đường tròn nội tiếp, báo "chỉ vẽ được cho tam giác")
+ *    → "hình vuông ABCD; tứ giác ABCD nội tiếp đường tròn (O)" (giữ tên hình để vẫn vẽ hình vuông);
+ *  - "tam giác ABC ngoại tiếp (đường tròn) (I)", "đường tròn (I) nội tiếp tam giác ABC", "(I) là đường tròn nội tiếp" → "tam giác ABC có đường tròn nội tiếp (I)";
+ *  - "phân giác (của) góc A" (một chữ) trong đề có tam giác ABC → "phân giác góc BAC".
+ */
+export function canonicalPolyClauses(t: string): string {
+  t = t.replace(re(`(${SPECIAL_QUAD})\\s*((?:${PT}){4})(?![A-Za-z'])((?:\\s*(?:có|với|tâm)?[^;.,]{0,0})?)\\s*nội tiếp\\s*(?:trong\\s*)?(?:đường tròn\\s*)?(?:tâm\\s*(${PT})(?![\\p{L}'])|(${CIRC}))`), (_m, w: string, nm: string, _x: string, ctr?: string, circ?: string) => {
+    // "tứ giác ABCD nội tiếp (O)" làm mất dạng hình (vuông, chữ nhật…): nói theo tâm đường tròn ngoại tiếp thì giữ được hình
+    const o = ctr ?? /\(\s*([A-Z]'?)/.exec(circ ?? '')?.[1] ?? 'O';
+    // không lặp tên hình sau "tâm": "tâm hình thang …" bị hiểu là giao hai đường chéo; "tứ giác … nội tiếp" thì đặt lại đỉnh, mất dạng hình
+    return `${w} ${nm}; ${o} là tâm đường tròn ngoại tiếp ${nm}`;
+  });
+  t = t.replace(re(`tam giác\\s*((?:${PT}){3})(?![A-Za-z'])\\s*ngoại tiếp\\s*(?:đường tròn\\s*)?(?:tâm\\s*(${PT})(?![\\p{L}'])|(${CIRC}))`), (_m, nm: string, ctr?: string, circ?: string) => `tam giác ${nm} có đường tròn ${circ ?? `(${ctr})`} nội tiếp tam giác ${nm}`);
+  t = t.replace(re(`(?:^|(?<=[;.\\n]\\s*))đường tròn\\s*(${CIRC})\\s*nội tiếp\\s*tam giác\\s*((?:${PT}){3})(?![A-Za-z'])`), (_m, circ: string, nm: string) => `tam giác ${nm} có đường tròn ${circ} nội tiếp tam giác ${nm}`);
+  // "(đường) phân giác AD (của góc BAC) cắt (O) tại E" → "phân giác AD; AD cắt đường tròn tại E" (trước: E bị đặt trùng C)
+  t = t.replace(re(`(?:[Tt]ia\\s*|[Đđ]ường\\s*)?phân giác\\s*(?:trong\\s*)?(${PT})(${PT})(?:\\s*(?:của\\s*)?góc\\s*(?:${PT}){1,3})?\\s*cắt\\s*(?:lại\\s*)?(?:đường tròn\\s*)?(?:${CIRC}|đường tròn)\\s*(?:tại|ở)\\s*(?:điểm\\s*)?(?:thứ\\s*hai\\s*)?(${PT})(?![A-Za-z'])`), 'phân giác $1$2; $1$2 cắt đường tròn tại $3');
+  const tri = /tam giác\s+((?:[A-Z]'?){3})(?![A-Za-z'])/u.exec(t);
+  if (tri) {
+    const ns = tri[1].match(/[A-Z]'?/g)!;
+    t = t.replace(re(`(${CIRC})\\s*là\\s*đường tròn\\s*nội tiếp(?!\\s*(?:tam giác|tứ giác))`), (_m, circ: string) => `tam giác ${tri[1]} có đường tròn ${circ} nội tiếp tam giác ${tri[1]}`);
+    // không đụng "chân đường phân giác (trong) góc A" (đã có cách đọc riêng)
+    t = t.replace(re(`(?<!chân\\s*(?:của\\s*)?(?:đường\\s*)?)(phân giác(?:\\s*trong)?(?:\\s*của)?\\s*góc\\s*)(${PT})(?![A-Za-z'])`), (m, head: string, v: string) => {
+      const i = ns.indexOf(v);
+      return i < 0 ? m : `${head}${ns[(i + 1) % 3]}${v}${ns[(i + 2) % 3]}`;
+    });
+  }
+  return t;
 }

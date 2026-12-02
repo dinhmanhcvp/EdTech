@@ -179,6 +179,18 @@ export function runCircleLore(api: LoreApi, sentences: string[], st: State): num
       if (has(r[1])) addAux(r[1], o);
     }
 
+    // ---- phân giác góc XYZ (đỉnh Y) cắt đường tròn ngoại tiếp tại D (không kèm "cắt XZ tại …"): D là điểm chính giữa cung XZ không chứa Y
+    if (c && oP && (r = new RegExp(String.raw`(?:[Tt]ia\s*|[Đđ]ường\s*)?phân giác\s*(?:trong\s*)?(?:của\s*)?góc\s*([A-Z])([A-Z])([A-Z])\s*cắt\s*(?:lại\s*)?(?:đường tròn\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^()]*)?\)|đường tròn)\s*(?:tại|ở)\s*(?:điểm\s*)?(?:thứ\s*hai\s*)?${N}`, 'u').exec(s) ?? null) && !has(r[4]) && [r[1], r[2], r[3]].every(has)) {
+      const [x, v, z, nm] = [r[1], r[2], r[3], r[4]];
+      const X = P(x)!, Z = P(z)!, Y = P(v)!;
+      let n: V3 = [-(Z[1] - X[1]), Z[0] - X[0], 0];
+      const l = Math.hypot(n[0], n[1]) || 1;
+      n = [n[0] / l, n[1] / l, 0];
+      const sgn = (Y[0] - X[0]) * n[0] + (Y[1] - X[1]) * n[1] > 0 ? -1 : 1;
+      mk(nm, [oP[0] + n[0] * c.r * sgn, oP[1] + n[1] * c.r * sgn, 0], `${nm} là giao thứ hai của phân giác góc ${x}${v}${z} với đường tròn (điểm chính giữa cung ${x}${z} không chứa ${v})`, {k: 'rad', o: o!, ...rad(c), mode: 'away', a: x, b: z, f: 1, p: v});
+      if (has(nm)) api.addAux(v, nm);
+    }
+
     // ---- điểm chính giữa cung
     if (c && oP && (r = new RegExp(String.raw`(?:${N}\s*là\s*điểm\s*chính\s*giữa\s*(?:của\s*)?|điểm\s*chính\s*giữa\s*${N}\s*của\s*)cung\s*(nhỏ|lớn)?\s*([A-Z])([A-Z])\s*(nhỏ|lớn)?`, 'u').exec(s) ?? null) && !has(r[1] ?? r[2]) && has(r[4]) && has(r[5])) {
       const nm = r[1] ?? r[2];

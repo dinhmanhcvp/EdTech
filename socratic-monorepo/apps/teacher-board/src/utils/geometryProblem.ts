@@ -357,6 +357,14 @@ const pointsIn = (s: string): string[] => s.match(/[A-Z]'?/g) ?? [];
 const key2 = (a: string, b: string) => (a < b ? `${a}${b}` : `${b}${a}`);
 
 // ------------------------------------------------------------------ hình đáy (hệ tọa độ phẳng, y hướng lên)
+/** "tam giác tù ABC", "ΔABC tù tại B", "tam giác ABC có góc A tù", "góc B tù" → đỉnh có góc tù (mặc định đỉnh đầu); null nếu đề không nói tù */
+function obtuseAt(text: string, tri: string): string | null {
+  const ns: string[] = tri.match(/[A-Z]'?/g) ?? [];
+  const v = new RegExp(`(?:góc\\s*(${PT})\\s*tù|tù\\s*(?:tại|ở)\\s*(${PT}))`).exec(text);
+  if (v && ns.includes(v[1] ?? v[2])) return v[1] ?? v[2];
+  if (new RegExp(`tam giác\\s*tù|tam giác\\s*${tri.replace(/'/g, "'")}\\s*(?:là tam giác\\s*)?(?:tù|tu)(?![\\p{L}])`, 'u').test(text)) return ns[0] ?? null;
+  return null;
+}
 type BaseKind = 'tri' | 'tri_obtuse' | 'tri_right' | 'tri_iso' | 'tri_eq' | 'square' | 'rect' | 'para' | 'rhombus' | 'trap' | 'trap_right' | 'trap_iso';
 interface BaseDesc {
   kind: BaseKind;
@@ -517,9 +525,13 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
       return out;
     }
     if (desc.kind === 'tri_obtuse') {
-      out[A] = [0, 0];
-      out[B] = [2, 0];
-      out[C] = [-0.6, 0.85];
+      // góc tù ở đỉnh desc.at (mặc định đỉnh đầu): hai đỉnh còn lại theo thứ tự vòng
+      const o = desc.at && names.includes(desc.at) ? desc.at : A;
+      const i = names.indexOf(o);
+      out[o] = [0, 0];
+      out[names[(i + 1) % 3]] = [2, 0];
+      // góc tù ≈ 113°, hai góc còn lại 23° và 44°: rõ là tù mà không có cạnh quá ngắn
+      out[names[(i + 2) % 3]] = [-0.5, 1.2];
       return out;
     }
     const ab = L(A, B);
@@ -555,6 +567,8 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
       }
       case 'rhombus': {
         const s = ab ?? ad ?? 1.6;
+        // không cho góc: 70° (60° làm đường chéo ngắn bằng cạnh, thành hai tam giác đều)
+        const phi = ((angleDeg ?? 70) * Math.PI) / 180;
         Object.assign(out, {[A]: [0, 0], [B]: [s, 0], [D]: [s * Math.cos(phi), s * Math.sin(phi)], [C]: [s + s * Math.cos(phi), s * Math.sin(phi)]});
         return out;
       }
@@ -571,7 +585,8 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
         const big = ab ?? 2.4;
         const small = L(C, D) ?? big * 0.5;
         const h = (L(A, D) && desc.kind === 'trap_right' ? L(A, D)! : undefined) ?? big * 0.5;
-        const x0 = desc.kind === 'trap_right' ? 0 : (big - small) / 2;
+        // hình thang thường KHÔNG được cân: đáy nhỏ lệch về một phía (trước đặt giữa → hai cạnh bên bằng nhau)
+        const x0 = desc.kind === 'trap_right' ? 0 : desc.kind === 'trap_iso' ? (big - small) / 2 : (big - small) * 0.22;
         Object.assign(out, {[A]: [0, 0], [B]: [big, 0], [C]: [x0 + small, h], [D]: [x0, h]});
         return out;
       }
@@ -620,8 +635,9 @@ export type GeoDef =
   /** giao của tiếp tuyến tại điểm t của đường tròn tâm o với đường thẳng cd */
   | {k: 'tanx'; o: string; t: string; c: string; d: string}
   /** các điểm của đề đường tròn tâm o: bán kính = |oq| (q rỗng thì dùng r cố định) */
-  /** X = o + f·R·hướng: 'to' = hướng oa; 'perp' = hướng vuông góc ab; 'mid' = hướng từ o tới trung điểm ab (đầu mút đường kính, điểm chính giữa cung) */
-  | {k: 'rad'; o: string; q: string; r?: number; mode: 'to' | 'perp' | 'mid'; a: string; b: string; f: number}
+  /** X = o + f·R·hướng: 'to' = hướng oa; 'perp' = hướng vuông góc ab; 'mid' = hướng từ o tới trung điểm ab (đầu mút đường kính, điểm chính giữa cung);
+   *  'away' = vuông góc ab, về phía KHÔNG chứa p: điểm chính giữa cung ab không chứa p (giao thứ hai của phân giác góc p với đường tròn ngoại tiếp), đúng cả khi góc p tù */
+  | {k: 'rad'; o: string; q: string; r?: number; mode: 'to' | 'perp' | 'mid' | 'away'; a: string; b: string; f: number; p?: string}
   /** đầu mút (f = ±1) hoặc chân (f = 0) của dây vuông góc đường thẳng ab (đi qua tâm), cách tâm d·R dọc theo ab */
   | {k: 'chd'; o: string; q: string; r?: number; a: string; b: string; d: number; f: number}
   /** giao của đường tròn (o, |oq|) với đường thẳng qua a theo hướng ab quay `deg` độ; w = 1: giao điểm gần a, 2: xa a (cát tuyến) */
@@ -1226,8 +1242,8 @@ function buildFigure(text: string, notes: string[]): Model | null {
     const names = pointsIn(useQuad ? quad![2] : tri![1]);
     const desc: BaseDesc = useQuad
       ? {kind: ({'hình vuông': 'square', 'hình chữ nhật': 'rect', 'hình bình hành': 'para', 'hình thoi': 'rhombus', 'hình thang': 'trap', 'hình thang vuông': 'trap_right', 'hình thang cân': 'trap_iso'} as Record<string, BaseKind>)[quad![1]]}
-      : /tam giác\s*tù/.test(text)
-        ? {kind: 'tri_obtuse'}
+      : obtuseAt(text, tri![1])
+        ? {kind: 'tri_obtuse', at: obtuseAt(text, tri![1])!}
         : describeBase(text, names);
     const noLengths = [0, 1, 2].every((i) => L(names[i], names[(i + 1) % 3]) === undefined);
     const c =
@@ -1794,7 +1810,8 @@ function addExtras(m: Model, text0: string): void {
         }
       }
       // tâm đáy / giao điểm hai đường chéo
-      if ((r = /([A-Z]'?)\s*là\s*(?:tâm|giao điểm(?: của)?\s*(?:hai\s*)?đường chéo)/.exec(c)) && /(?:đáy|đường chéo|hình (?:vuông|chữ nhật|bình hành|thoi)|[A-Z]{4})/.test(c)) {
+      // "O là tâm ĐƯỜNG TRÒN ngoại tiếp ABCD" không phải tâm hình (giao hai đường chéo): với hình thang cân hai điểm này khác nhau
+      if ((r = /([A-Z]'?)\s*là\s*(?:tâm(?!\s*(?:của\s*)?đường tròn)|giao điểm(?: của)?\s*(?:hai\s*)?đường chéo)/.exec(c)) && /(?:đáy|đường chéo|hình (?:vuông|chữ nhật|bình hành|thoi)|[A-Z]{4})/.test(c)) {
         const quadNames = pointsIn((/(?:hình [a-zA-Zà-ỹ ]+|đáy)\s*([A-Z]{4})/.exec(c) ?? [])[1] ?? '');
         const baseNames = quadNames.length === 4 ? quadNames : m.faces[0]?.length === 4 ? m.faces[0] : m.order.slice(0, 4);
         if (baseNames.length === 4 && baseNames.every(has)) {
@@ -2097,9 +2114,10 @@ function addExtras(m: Model, text0: string): void {
         const ci = circumOf(ns);
         if (!ci) m.ignored.push(`${ns.join('')} không có đường tròn ngoại tiếp (không nằm trên một đường tròn)`);
         else {
-          addCircle(ci.center, ci.normal, ci.r, label, ns.length === 3 ? {f: 'circum', n: ns} : undefined);
+          // đa giác đã nội tiếp (hình chữ nhật, hình vuông, thang cân…): tâm theo ba đỉnh đầu, kéo đỉnh vẫn đúng
+          addCircle(ci.center, ci.normal, ci.r, label, ns.length >= 3 ? {f: 'circum', n: ns.slice(0, 3)} : undefined);
           if (nameCenter && !has(nameCenter[1])) define(nameCenter[1], ci.center, `${nameCenter[1]} là tâm đường tròn ngoại tiếp ${ns.join('')}`);
-          if (nameCenter && ns.length === 3) setDef(nameCenter[1], {k: 'calc', f: 'circum', n: ns});
+          if (nameCenter && ns.length >= 3) setDef(nameCenter[1], {k: 'calc', f: 'circum', n: ns.slice(0, 3)});
         }
       }
       continue;

@@ -76,8 +76,8 @@ function LessonView({lesson, sims, onAdd}: {lesson: LibraryLesson; sims: Record<
                 {q.level && <span className="rounded bg-stone-100 px-1.5">{LEVEL_LABEL[q.level]}</span>}
               </div>
               <p className="text-stone-900"><MathText text={q.text} /></p>
-              {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={answers && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{String.fromCharCode(65 + k)}. <MathText text={o} /></li>)}</ol>}
-              {answers && q.answer && q.type !== 'choice' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
+              {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={answers && q.type === 'choice' && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{q.type === 'truefalse' ? `${String.fromCharCode(97 + k)}) ` : `${String.fromCharCode(65 + k)}. `}<MathText text={o} />{q.type === 'truefalse' && q.answer ? <b className="ml-1 text-emerald-700">{q.answer[k] === '1' ? '(Đ)' : '(S)'}</b> : null}</li>)}</ol>}
+              {answers && q.answer && q.type !== 'choice' && q.type !== 'truefalse' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
             </li>
           ))}
         </ol>

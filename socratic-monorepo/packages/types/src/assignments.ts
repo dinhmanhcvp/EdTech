@@ -14,7 +14,8 @@ const SubjectSchema = z.enum(['MATH', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY']);
 const IdSchema = z.string().regex(/^[a-z0-9-]{1,40}$/);
 const KcSchema = z.object({id: z.string().regex(/^[a-z0-9-]{1,80}$/), label: z.string().min(1).max(80)}).strict();
 
-export const QuestionTypeSchema = z.enum(['choice', 'short', 'essay', 'open']);
+/** `truefalse`: Đúng/Sai nhiều ý của định dạng đề mới — `options` là các mệnh đề a) b) c) d), đáp án dạng "1010" (1 = Đúng). */
+export const QuestionTypeSchema = z.enum(['choice', 'truefalse', 'short', 'essay', 'open']);
 
 const questionShape = {
   id: IdSchema,
@@ -26,6 +27,8 @@ const questionShape = {
   options: z.array(z.string().min(1).max(200)).min(ASSIGNMENT_LIMITS.options[0]).max(ASSIGNMENT_LIMITS.options[1]).optional(),
   kcs: z.array(KcSchema).max(8).default([]),
   points: z.number().positive().max(100).optional(),
+  /** mức độ nhận thức cho bảng đặc tả: nhận biết / thông hiểu / vận dụng */
+  level: z.enum(['nb', 'th', 'vd']).optional(),
 };
 
 /** Câu đầy đủ (chỉ giáo viên): `answer` bắt buộc với choice/short/essay (choice: chỉ số 0-based dạng chuỗi), cấm với open. */
@@ -34,6 +37,9 @@ export const QuestionSchema = z.object({...questionShape, answer: z.string().min
   if (q.type !== 'open' && q.answer === undefined) ctx.addIssue({code: 'custom', message: 'answer_required'});
   if (q.type === 'choice' && (!q.options || !/^\d+$/.test(q.answer ?? '') || Number(q.answer) >= q.options.length)) {
     ctx.addIssue({code: 'custom', message: 'choice_answer_out_of_range'});
+  }
+  if (q.type === 'truefalse' && (!q.options || q.options.length < 2 || !/^[01]+$/.test(q.answer ?? '') || (q.answer ?? '').length !== q.options.length)) {
+    ctx.addIssue({code: 'custom', message: 'truefalse_answer_invalid'});
   }
 });
 

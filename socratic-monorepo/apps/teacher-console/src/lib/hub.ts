@@ -34,6 +34,7 @@ const MESSAGES: Record<string, string> = {
   notice_not_acked: 'Hãy đọc và xác nhận thông báo xử lý dữ liệu trước khi bật AI cho lớp.',
   consent_note_required: 'Ghi căn cứ đồng ý (ví dụ: phiếu đồng ý của phụ huynh ngày…) trước khi bật AI.',
   batch_ai_locked: 'Duyệt hàng loạt theo AI đang khóa cho tới khi AI được đo đạt ngưỡng trên bài thật.',
+  truefalse_answer_invalid: 'Câu Đúng/Sai: đáp án phải có đủ Đ/S cho từng ý.',
   due_in_past: 'Hạn nộp phải ở sau thời điểm hiện tại.',
   assignment_has_no_questions: 'Bài này chưa duyệt câu hỏi. Mở bài trong Kho tài nguyên để soạn câu trước.',
 };
@@ -84,7 +85,7 @@ export function studentAppBase(): string {
 }
 
 export type ResourceKind = 'exercise' | 'exam' | 'slides';
-export type QuestionType = 'choice' | 'short' | 'essay' | 'open';
+export type QuestionType = 'choice' | 'truefalse' | 'short' | 'essay' | 'open';
 export interface Question {
   id: string;
   type: QuestionType;
@@ -96,6 +97,7 @@ export interface Question {
   answer?: string;
   kcs: {id: string; label: string}[];
   points?: number;
+  level?: 'nb' | 'th' | 'vd';
 }
 export interface ResourceItem {id: string; title: string; subject: string; kind: ResourceKind; source: string; currentVersion: number; pageCount: number; updatedAt: number}
 export interface Resource {
@@ -289,6 +291,8 @@ export const hub = {
     hubFetch<{items: PlanItem[]; objective?: string; source: string; note?: string}>('POST', '/plans/assist', req),
   /** Kế hoạch bài dạy theo mẫu Công văn 5512 dạng Word (.docx). */
   planDocx: (id: string) => fileBlob(`/plans/${id}/docx`),
+  /** Đề / phiếu dạng Word: ba phần theo định dạng mới + tự luận, đáp án và biểu điểm, bảng đặc tả. */
+  assignmentDocx: (id: string) => fileBlob(`/assignments/${id}/docx`),
   deletePlan: (id: string) => hubFetch<{ok: boolean}>('DELETE', `/plans/${id}`),
   sectionMetrics: (planId: string, sectionId: string, hubClassId: string) => hubFetch<SectionMetrics>('GET', `/plans/${planId}/sections/${sectionId}/metrics?classId=${encodeURIComponent(hubClassId)}`),
   suggest: (planId: string, sectionId: string, hubClassId: string) => hubFetch<{suggestions: Suggestion[]; source: string; note?: string; grounded?: boolean}>('POST', `/plans/${planId}/sections/${sectionId}/suggestions`, {classId: hubClassId}),

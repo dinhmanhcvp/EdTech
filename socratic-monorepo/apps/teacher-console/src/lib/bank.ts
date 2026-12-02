@@ -2,7 +2,20 @@
 import type {BankQuestion, Level, StepGrade} from './hub';
 
 export const LEVEL_LABEL: Record<Level, string> = {nb: 'Nhận biết', th: 'Thông hiểu', vd: 'Vận dụng'};
-export const TYPE_LABEL: Record<string, string> = {choice: 'Trắc nghiệm', short: 'Trả lời ngắn', essay: 'Tự luận', open: 'Tự luận mở'};
+export const TYPE_LABEL: Record<string, string> = {choice: 'Trắc nghiệm', truefalse: 'Đúng/Sai', short: 'Trả lời ngắn', essay: 'Tự luận', open: 'Tự luận mở'};
+
+/** Bảng đặc tả xem trước từ giỏ đề: nội dung (bài) × mức độ → số câu (mỗi câu 1 điểm nếu chưa đặt điểm). */
+export function specPreview(cart: BankQuestion[]): {topic: string; nb: number; th: number; vd: number; total: number}[] {
+  const rows = new Map<string, {topic: string; nb: number; th: number; vd: number; total: number}>();
+  cart.forEach((q) => {
+    const topic = q.kcLabel || q.lessonTitle || 'Khác';
+    const r = rows.get(topic) ?? {topic, nb: 0, th: 0, vd: 0, total: 0};
+    r[q.level ?? 'th'] += 1;
+    r.total += 1;
+    rows.set(topic, r);
+  });
+  return [...rows.values()];
+}
 
 /** Bộ sinh số giả ngẫu nhiên có hạt giống (bốc lại cùng hạt → cùng đề, để "Đổi đề" có thể quay lại). */
 export function rng(seed: number): () => number {

@@ -159,12 +159,17 @@ def answer(run: Dict[str, Any], student_id: str, question_id: str, version: int,
     elif q["type"] == "short" and text is not None and text.strip():
         correct = grader.grade_short(text, q["answer"])
         given = text.strip()[:200]
+    elif q["type"] == "truefalse" and text is not None:
+        part = grader.grade_truefalse(text, q["answer"])
+        if part is None:
+            raise ValueError("bad_truefalse")
+        correct, given = part, text.strip()
     else:
         raise ValueError("wrong_mode")
     status = "pending_teacher" if correct is None else "graded"
-    score = None if correct is None else (1.0 if correct else 0.0)
+    score = None if correct is None else (float(correct) if q["type"] == "truefalse" else (1.0 if correct else 0.0))
     try:
-        sub = insert(run, student_id, question_id, version, request_id, fingerprint, "choice" if q["type"] == "choice" else "typed",
+        sub = insert(run, student_id, question_id, version, request_id, fingerprint, "choice" if q["type"] in ("choice", "truefalse") else "typed",
                      status, score, answer=given)
     except _Duplicate as dup:
         return view(_replay(dup.existing, fingerprint))
@@ -282,7 +287,7 @@ def teacher_photo(run: Dict[str, Any], student_id: str, question_id: str, data: 
     runs.check_student(run, student_id)
     version = store.get(run["assignmentId"])["version"]
     q = question_of(run, version, question_id)
-    if q["type"] == "choice":
+    if q["type"] in ("choice", "truefalse"):
         raise ValueError("wrong_mode")
     if len(data) > MAX_TEACHER_PHOTO_BYTES:
         raise ValueError("too_large")

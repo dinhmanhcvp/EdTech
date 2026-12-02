@@ -203,6 +203,10 @@ def _question_block(q: Dict[str, Any], number: int, width: int, show_level: bool
     parts: List[Tuple[str, Any]] = [("text", ln) for ln in lines]
     if q.get("latex"):
         parts.append(("formula", formula_image(q["latex"], 30, max_w=width - lab_w)))
+    if q.get("type") == "truefalse" and q.get("options"):
+        for i, o in enumerate(q["options"]):  # mệnh đề a) b) c) d) với hai ô Đ / S để học sinh đánh dấu
+            for k, ln in enumerate(wrap(f"{chr(97 + i)}) {plain(o)}", ft, width - lab_w - 150)):
+                parts.append(("tf", (ln, k == 0)))
     if q.get("type") == "choice" and q.get("options"):
         opts = [f"{chr(65 + i)}. {plain(o)}" for i, o in enumerate(q["options"])]
         col = (width - lab_w) // 2
@@ -221,6 +225,15 @@ def _question_block(q: Dict[str, Any], number: int, width: int, show_level: bool
     for kind, val in parts:
         if kind == "text":
             d.text((lab_w, y), val, font=ft, fill=INK)
+            y += lh
+        elif kind == "tf":
+            ln, first = val
+            d.text((lab_w, y), ln, font=ft, fill=INK)
+            if first:
+                for j, mark in enumerate(("Đ", "S")):
+                    x = width - 130 + j * 66
+                    d.rectangle([x, y + 4, x + 30, y + 34], outline=INK, width=2)
+                    d.text((x + 36, y + 2), mark, font=ft, fill=MUTED)
             y += lh
         elif kind == "pair":
             for i, o in enumerate(val):

@@ -18,6 +18,18 @@ def grade_choice(index: int, answer: str) -> bool:
     return str(index) == str(answer)
 
 
+TF_SCORE = {0: 0.0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0}  # quy định chấm câu Đúng/Sai 4 ý (tính theo phần điểm của câu)
+
+
+def grade_truefalse(marks: str, answer: str) -> Optional[float]:
+    """`marks` = chuỗi 0/1 cùng độ dài đáp án ("?" = bỏ trống, tính sai). 4 ý: 1→0,1; 2→0,25; 3→0,5; 4→1. Số ý khác: tỉ lệ đúng."""
+    marks = (marks or "").strip()
+    if len(marks) != len(answer) or set(marks) - {"0", "1", "?"}:
+        return None
+    k = sum(a == b for a, b in zip(marks, answer))
+    return TF_SCORE[k] if len(answer) == 4 else round(k / len(answer), 4)
+
+
 def _solved(text: str) -> Optional[Tuple[str, Any]]:
     """("x", giá trị) nếu text có dạng `ẩn = hằng số`, ngược lại None."""
     m = re.fullmatch(r"\s*([A-Za-z])\s*=\s*([^=]+)", latex_to_plain(text or ""))

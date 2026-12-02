@@ -165,3 +165,15 @@ describe('MathText', () => {
     expect(container.textContent).not.toContain('$');
   });
 });
+
+describe('bảng đặc tả xem trước', () => {
+  it('gom giỏ theo bài và mức độ', async () => {
+    const {specPreview} = await import('../lib/bank');
+    const rows = specPreview([
+      {id: 'a', type: 'choice', text: 'a', level: 'nb', lessonTitle: 'Rơi tự do'},
+      {id: 'b', type: 'truefalse', text: 'b', level: 'th', lessonTitle: 'Rơi tự do'},
+      {id: 'c', type: 'essay', text: 'c', kcLabel: 'Ném ngang'},
+    ]);
+    expect(rows).toEqual([{topic: 'Rơi tự do', nb: 1, th: 1, vd: 0, total: 2}, {topic: 'Ném ngang', nb: 0, th: 1, vd: 0, total: 1}]);
+  });
+});

@@ -147,3 +147,23 @@ describe('ParentReportView', () => {
     expect(api.parentReport).toHaveBeenCalledWith('tok-p');
   });
 });
+
+describe('câu Đúng/Sai nhiều ý', () => {
+  it('chọn Đúng/Sai đủ các ý mới gửi được, gửi chuỗi 1/0 theo thứ tự', async () => {
+    saveStudent({token: 'tok-s', student: {id: 's-1', name: 'Lan', classId: 'cc', className: '10A3'}});
+    const tf = {id: 'q4', type: 'truefalse', label: 'Câu 4', text: 'Vật ném ngang', options: ['Rơi 2 s', 'Tầm xa 20 m', 'Phụ thuộc v0', 'Parabol'], kcs: []};
+    api.byCode.mockResolvedValue({...run, mine: {}, body: {...run.body, questions: [tf]}});
+    api.answer.mockResolvedValue({submissionId: 'x', status: 'graded', score: 0.5, attempt: 1});
+    render(<AssignmentPage code="ABCD2345" />);
+    const q = await screen.findByTestId('q-q4');
+    const send = within(q).getByTestId('tf-submit');
+    fireEvent.click(within(q).getByTestId('tf-0-d'));
+    fireEvent.click(within(q).getByTestId('tf-1-s'));
+    fireEvent.click(within(q).getByTestId('tf-2-s'));
+    expect(send).toBeDisabled();
+    fireEvent.click(within(q).getByTestId('tf-3-d'));
+    fireEvent.click(send);
+    await waitFor(() => expect(api.answer).toHaveBeenCalled());
+    expect(api.answer.mock.calls[0][1]).toMatchObject({questionId: 'q4', text: '1001'});
+  });
+});

@@ -164,6 +164,12 @@ def plan_docx(body: Dict[str, Any], teacher_name: str = "", sim_titles: Optional
 
 
 # ------------------------------------------------------------------ đề kiểm tra / phiếu bài tập
+def _num(x: float) -> str:
+    """Điểm kiểu Việt Nam: 1; 0,25; 2,5 (không có ",0" thừa)."""
+    r = round(float(x), 2)
+    return str(int(r)) if r == int(r) else f"{r:g}".replace(".", ",")
+
+
 TF_RULE = "Mỗi câu Đúng/Sai: đúng 1 ý 0,1 điểm; 2 ý 0,25 điểm; 3 ý 0,5 điểm; 4 ý 1 điểm."
 
 
@@ -218,8 +224,8 @@ def assignment_docx(body: Dict[str, Any], kind_label: str, spec: Optional[List[D
             row[1].text = q.get("answer") or ""
         rubric = q.get("rubric") or []
         if rubric:
-            row[1].text += "\n" + "\n".join(f"- {r['step']}: {str(r['points']).replace('.', ',')} đ" for r in rubric)
-        row[2].text = str(q.get("points", 1)).replace(".", ",")
+            row[1].text += "\n" + "\n".join(f"- {r['step']}: {_num(r['points'])} đ" for r in rubric)
+        row[2].text = _num(q.get("points", 1))
     if any(q["type"] == "truefalse" for q in qs):
         _p(d, TF_RULE, italic=True)
     if spec:
@@ -236,8 +242,8 @@ def assignment_docx(body: Dict[str, Any], kind_label: str, spec: Optional[List[D
             cells[0].text, cells[1].text = str(n), r["topic"]
             for i, (k, _) in enumerate(levels):
                 c = r["levels"].get(k) or {"count": 0, "points": 0}
-                cells[2 + i].text = f"{c['count']} câu ({str(round(c['points'], 2)).replace('.', ',')} đ)" if c["count"] else ""
-            cells[-1].text = f"{r['count']} câu ({str(round(r['points'], 2)).replace('.', ',')} đ)"
+                cells[2 + i].text = f"{c['count']} câu ({_num(c['points'])} đ)" if c["count"] else ""
+            cells[-1].text = f"{r['count']} câu ({_num(r['points'])} đ)"
     buf = io.BytesIO()
     d.save(buf)
     return buf.getvalue()

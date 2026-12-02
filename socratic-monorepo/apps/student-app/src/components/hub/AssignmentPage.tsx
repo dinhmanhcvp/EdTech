@@ -88,6 +88,7 @@ function ConfirmBox({ocr, onSubmit, onCancel}: {ocr: OcrResult; onSubmit: (b: {l
 
 function QuestionCard({run, q, mine, onResult, onAuthLost}: {run: RunForStudent; q: QuestionPublic; mine?: Mine; onResult: (r: SubmissionResult) => void; onAuthLost: () => void}) {
   const [text, setText] = useState('');
+  const [tf, setTf] = useState<Record<number, '1' | '0'>>({});
   const [ocr, setOcr] = useState<OcrResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +118,21 @@ function QuestionCard({run, q, mine, onResult, onAuthLost}: {run: RunForStudent;
           {(q.options || []).map((o, i) => (
             <button key={i} disabled={busy} onClick={() => answer({choice: i})} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-50">{`${'ABCDEF'[i]}. ${o}`}</button>
           ))}
+        </div>
+      )}
+      {q.type === 'truefalse' && (
+        <div data-testid="tf-box" className="mt-2 flex flex-col gap-1.5">
+          {(q.options || []).map((o, i) => (
+            <div key={i} className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 text-stone-800">{`${'abcdef'[i]}) ${o}`}</span>
+              {(['1', '0'] as const).map((v) => (
+                <button key={v} data-testid={`tf-${i}-${v === '1' ? 'd' : 's'}`} aria-pressed={tf[i] === v} disabled={busy} onClick={() => setTf((x) => ({...x, [i]: v}))}
+                  className="h-9 w-12 rounded-lg border border-stone-300 font-semibold aria-[pressed=true]:border-ink aria-[pressed=true]:bg-ink aria-[pressed=true]:text-white">{v === '1' ? 'Đúng' : 'Sai'}</button>
+              ))}
+            </div>
+          ))}
+          <button data-testid="tf-submit" disabled={busy || Object.keys(tf).length !== (q.options || []).length} onClick={() => answer({text: (q.options || []).map((_, i) => tf[i]).join('')})}
+            className="self-start rounded-lg bg-ink px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Gửi</button>
         </div>
       )}
       {q.type === 'short' && (

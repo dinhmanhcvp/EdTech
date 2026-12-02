@@ -140,3 +140,25 @@ async def extract_assignment(aid: str, claims: dict = Depends(teacher)):
         raise HTTPException(status_code=404, detail="not_found")
     jpegs = [files.read("assignments", files.page_path(aid, p["page"])) for p in a["pages"]]
     return await run_in_threadpool(extract.extract_questions, jpegs)
+
+
+@router.get("/assignments/{aid}/docx")
+def assignment_docx(aid: str, spec: bool = True, claims: dict = Depends(teacher)):
+    """Đề / phiếu dạng Word: ba phần theo định dạng mới + tự luận, trang đáp án và biểu điểm, bảng đặc tả (mặc định có)."""
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from hub import library
+    from hub.docx_export import assignment_docx as build
+
+    try:
+        a = store.owned(claims["subject"], aid)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="not_found")
+    if not a["body"] or a["kind"] == "slides" or not a["body"]["questions"]:
+        raise HTTPException(status_code=422, detail="assignment_has_no_questions")
+    body = a["body"]
+    data = build(body, "Đề kiểm tra" if a["kind"] == "exam" else "Phiếu bài tập", library.spec_table(body["questions"]) if spec else None)
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(body['title'] + '.docx')}"})

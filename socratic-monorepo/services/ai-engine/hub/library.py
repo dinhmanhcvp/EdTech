@@ -99,7 +99,9 @@ def _question(raw: Dict[str, Any], n: int) -> Dict[str, Any]:
     """Câu từ máy khách (từ kho, AI, hoặc tự gõ) → câu hợp lệ của tài nguyên. Hỏng → ValueError có mã."""
     if not isinstance(raw, dict):
         raise ValueError("bad_question")
-    q = {k: raw[k] for k in ("type", "text", "options", "answer") if raw.get(k) not in (None, "", [])}
+    q = {k: raw[k] for k in ("type", "text", "options", "answer", "rubric") if raw.get(k) not in (None, "", [])}
+    if raw.get("level") in LEVELS:
+        q["level"] = raw["level"]
     if q.get("type") == "open":
         q.pop("answer", None)
     label = str(raw.get("kcLabel") or raw.get("lessonTitle") or "").strip()[:80]
@@ -117,8 +119,7 @@ def compose(teacher_id: str, title: str, subject: str, kind: str, questions: Lis
     if len(questions) > MAX_COMPOSE:
         raise ValueError("too_many_questions")
     clean = [_question(q, i + 1) for i, q in enumerate(questions)]
-    levels = {f"q{i + 1}": q.get("level") for i, q in enumerate(questions) if isinstance(q, dict)}
-    pages, where = sheets.render_questions(title, subject, kind, [{**q, "level": levels.get(q["id"])} for q in clean], show_level)
+    pages, where = sheets.render_questions(title, subject, kind, clean, show_level)
     for q in clean:
         page, box = where[q["id"]]
         q["page"], q["box"] = page, box
@@ -137,6 +138,8 @@ QUY TẮC:
 - Đúng kiến thức sách giáo khoa của lớp đó, tiếng Việt, ngắn gọn, mỗi câu tự đứng được (đủ số liệu).
 - Công thức, biểu thức trong đề và phương án viết LaTeX trong cặp $...$ (ví dụ "$v = v_0 + at$", "$\\frac{1}{2}mv^2$"); số và đơn vị đơn giản viết chữ thường. "answer" KHÔNG dùng $.
 - Loại câu: "choice" (trắc nghiệm 4 phương án, "answer" là CHỈ SỐ phương án đúng tính từ 0, dạng chuỗi "0".."3"),
+  "truefalse" (Đúng/Sai theo định dạng đề mới: "text" là phần dẫn, "options" là ĐÚNG 4 mệnh đề a) b) c) d), "answer" là chuỗi 4 ký tự
+  "1"/"0" theo thứ tự mệnh đề, 1 = Đúng, ví dụ "1010"),
   "short" (trả lời ngắn: "answer" là MỘT con số, ví dụ "12", "0.5", "1/4"), "essay" (tự luận có đáp số cuối dạng "x = 2" hoặc
   một con số), "open" (tự luận không có đáp số, KHÔNG có "answer").
 - Số liệu phải cho đáp số gọn và ĐÚNG; tự kiểm tra lại phép tính. Không chắc đáp số thì dùng loại "open".
@@ -147,14 +150,14 @@ TRẢ VỀ DUY NHẤT một JSON: {"questions":[{"type":"short","text":"...","an
 
 def clean_generated(raw: Any) -> Optional[Dict[str, Any]]:
     """Một câu AI trả về → câu dùng được (chưa có id), hoặc None. Đáp án máy không chấm được → thành câu "open"."""
-    if not isinstance(raw, dict) or raw.get("type") not in ("choice", "short", "essay", "open"):
+    if not isinstance(raw, dict) or raw.get("type") not in ("choice", "truefalse", "short", "essay", "open"):
         return None
     text = str(raw.get("text") or "").strip()[:2000]
     if not text:
         return None
     q: Dict[str, Any] = {"type": raw["type"], "text": text}
     level = raw.get("level") if raw.get("level") in LEVELS else "th"
-    if raw["type"] == "choice":
+    if raw["type"] in ("choice", "truefalse"):
         opts = [str(o).strip()[:200] for o in raw.get("options") or [] if str(o).strip()][:6] if isinstance(raw.get("options"), list) else []
         if len(opts) < 2:
             return None
@@ -162,13 +165,11 @@ def clean_generated(raw: Any) -> Optional[Dict[str, Any]]:
     if raw["type"] != "open":
         q["answer"] = str(raw.get("answer") if raw.get("answer") is not None else "").strip()[:200]
     for attempt in (q, {"type": "open", "text": text}):
-        if attempt["type"] == "choice" and "options" not in attempt:
-            continue
         try:
             Question.model_validate({**attempt, "id": "q1", "label": "Câu 1"})
             return {**attempt, "level": level}
         except Exception:
-            if q["type"] == "choice":  # trắc nghiệm hỏng đáp án: bỏ hẳn (không có câu "open" kèm phương án)
+            if q["type"] in ("choice", "truefalse"):  # trắc nghiệm / Đúng-Sai hỏng đáp án: bỏ hẳn (không có câu "open" kèm phương án)
                 return None
     return None
 
@@ -179,7 +180,7 @@ def generate(subject: str, grade: str, topic: str, count: int, level: str = "", 
 
     ask = {"môn": SUBJECT_VI.get(subject, subject), "lớp": grade, "chủ đề": topic, "số câu": count,
            "mức độ": {"nb": "nhận biết", "th": "thông hiểu", "vd": "vận dụng"}.get(level, "trộn đủ ba mức"),
-           "loại câu": kinds or ["choice", "short", "essay"], "câu mẫu": seed}
+           "loại câu": kinds or ["choice", "truefalse", "short", "essay"], "câu mẫu": seed}
     try:
         llm = _llm_json(GEN_PROMPT, "YÊU_CẦU_JSON:\n" + json.dumps(ask, ensure_ascii=False) + f"\n\nSoạn đúng {count} câu.", gemini_key, openrouter_key, 3000, 40.0)
     except Exception:
@@ -273,3 +274,20 @@ def slides_from_plan(teacher_id: str, plan: Dict[str, Any], use_ai: bool, grade:
     if use_ai and not bullets:
         note = "AI chưa sẵn sàng nên slide dựng từ nội dung giáo án (mục tiêu, công thức, bài tập, câu hỏi)."
     return {"id": draft["id"], "pages": len(pages), "slides": deck, "source": source, **({"note": note} if note else {})}
+
+
+# ------------------------------------------------------------------ bảng đặc tả (nội dung × mức độ × số câu × điểm)
+def spec_table(questions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Gom câu theo nội dung (nhãn kiến thức đầu tiên, không có thì "Khác") và mức độ; câu chưa gán mức độ tính là thông hiểu."""
+    rows: Dict[str, Dict[str, Any]] = {}
+    for q in questions:
+        topic = (q.get("kcs") or [{}])[0].get("label") or "Khác"
+        lv = q.get("level") if q.get("level") in LEVELS else "th"
+        r = rows.setdefault(topic, {"topic": topic, "levels": {}, "count": 0, "points": 0.0})
+        cell = r["levels"].setdefault(lv, {"count": 0, "points": 0.0})
+        pts = float(q.get("points", 1))
+        cell["count"] += 1
+        cell["points"] += pts
+        r["count"] += 1
+        r["points"] += pts
+    return list(rows.values())

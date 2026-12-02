@@ -10,7 +10,8 @@ import {AttachToPeriod} from '../../components/AttachToPeriod';
 import {SUBJECT_LABEL} from '../../components/BookShelf';
 import {MathText} from '../../components/MathText';
 import {HubError, hub, type BankQuestion, type Level, type LibraryBookRef, type Subject} from '../../lib/hub';
-import {LEVEL_LABEL, TYPE_LABEL, addToCart, levelCounts, loadCart, moveInCart, pickMatrix, saveCart} from '../../lib/bank';
+import {LEVEL_LABEL, TYPE_LABEL, addToCart, levelCounts, loadCart, moveInCart, pickMatrix, saveCart, specPreview} from '../../lib/bank';
+import {download} from '../../lib/desk';
 
 const SUBJECTS: Subject[] = ['MATH', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY'];
 const LEVELS: Level[] = ['nb', 'th', 'vd'];
@@ -28,8 +29,8 @@ function QuestionCard({q, n, actions}: {q: BankQuestion; n?: number; actions: Re
           {q.ai && <span className="rounded bg-violet-100 px-1.5 text-violet-800">AI soạn · kiểm tra trước khi dùng</span>}
         </div>
         <p className="text-stone-900"><MathText text={q.text} /></p>
-        {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{String.fromCharCode(65 + k)}. <MathText text={o} /></li>)}</ol>}
-        {q.answer && q.type !== 'choice' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
+        {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={q.type === 'choice' && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{q.type === 'truefalse' ? `${String.fromCharCode(97 + k)}) ` : `${String.fromCharCode(65 + k)}. `}<MathText text={o} />{q.type === 'truefalse' && q.answer ? <b className="ml-1 text-emerald-700">{q.answer[k] === '1' ? '(Đ)' : '(S)'}</b> : null}</li>)}</ol>}
+        {q.answer && q.type !== 'choice' && q.type !== 'truefalse' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">{actions}</div>
     </li>
@@ -228,6 +229,19 @@ function Bank() {
               </li>
             ))}
           </ol>
+          {cart.length > 0 && (
+            <details data-testid="spec-preview" className="rounded-lg bg-stone-50 px-2 py-1.5 text-xs">
+              <summary className="cursor-pointer font-semibold text-stone-700">Bảng đặc tả (nội dung × mức độ)</summary>
+              <table className="mt-1 w-full text-center">
+                <thead className="text-stone-500"><tr><th className="text-left">Nội dung</th><th>NB</th><th>TH</th><th>VD</th><th>Tổng</th></tr></thead>
+                <tbody>
+                  {specPreview(cart).map((r) => (
+                    <tr key={r.topic} className="border-t border-rule"><td className="py-0.5 text-left">{r.topic}</td><td>{r.nb || ''}</td><td>{r.th || ''}</td><td>{r.vd || ''}</td><td className="font-semibold">{r.total}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          )}
           <input data-testid="compose-title" className={field} placeholder="Tên phiếu / đề" value={form.title} maxLength={160} onChange={(e) => setForm({...form, title: e.target.value})} />
           <div className="flex gap-3 text-sm">
             <label className="flex items-center gap-1"><input type="radio" checked={form.kind === 'exercise'} onChange={() => setForm({...form, kind: 'exercise'})} /> Phiếu bài tập</label>
@@ -242,6 +256,7 @@ function Bank() {
               Đã tạo {made.questions} câu, {made.pages} trang trong Kho tài nguyên. <Link href={`/resources/${made.id}`} className="font-semibold underline">Xem trang & sửa câu</Link>
               <p className="mt-1">Để chiếu lên bảng: gắn vào tiết ở trang soạn tiết.</p>
               <AttachToPeriod resourceId={made.id} periods={periods} classes={classes} onAttached={reload} />
+              <button data-testid="compose-docx" onClick={() => hub.assignmentDocx(made.id).then((b) => download(`${form.title || 'De'}.docx`, b)).catch((e) => setError(e instanceof HubError ? e.message : 'Không xuất được Word.'))} className="mr-1 mt-1 rounded-lg border border-emerald-700 px-2.5 py-1 font-semibold text-emerald-800">Xuất Word (đề + đáp án + đặc tả)</button>
               <button data-testid="compose-assign" onClick={() => setAssigning(true)} className="mt-1 rounded-lg bg-emerald-700 px-2.5 py-1 font-semibold text-white">Giao cho các lớp…</button>
             </div>
           )}

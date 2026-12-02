@@ -198,7 +198,9 @@ export const MORE_SCENES: Record<string, SceneDef> = {
   },
 
   PHYS_CIRCULAR_MOTION: {
-    dist: 7.5,
+    // không lưới sàn: lưới cắt ngang mặt phẳng quỹ đạo (và vô lí quanh Trái Đất ở chế độ vệ tinh)
+    noGrid: true,
+    dist: 6.2,
     target: [0, 0, 0],
     orbit: () => [25, 38],
     setup: (k) => {
@@ -210,7 +212,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const av = k.arrow(C.green, 0.035);
       const aa = k.arrow(C.red, 0.035);
       const lv = k.label('v', C.green, true);
-      const la = k.label('a (hướng tâm)', C.red, true);
+      // nhãn gia tốc đặt cạnh mũi tên về phía ngược chiều v (tâm nhãn ở điểm neo), không đè lên sợi dây / cọc giữa
+      const la = k.label('a (hướng tâm)', C.red, true, undefined, 0.5);
       const circle = group(k, bob, string, post, path, av.obj, aa.obj);
       // vệ tinh
       const earth = ball('#3D7BE0', 1, {roughness: 0.6});
@@ -241,14 +244,15 @@ export const MORE_SCENES: Record<string, SceneDef> = {
           const at = (u: number) => V(R * Math.cos(u), 0.0, -R * Math.sin(u));
           const B = at(ang);
           bob.position.copy(B);
-          setLine(string, [0, 0.5, 0, B.x, B.y, B.z]);
+          // dây nằm ngang (cùng độ cao với vật): lực căng chính là lực hướng tâm, không có thành phần thẳng đứng
+          setLine(string, [0, 0, 0, B.x, B.y, B.z]);
           setLine(path, Array.from({length: 97}, (_, i) => [R * Math.cos((2 * Math.PI * i) / 96), 0, -R * Math.sin((2 * Math.PI * i) / 96)]).flat());
           const tan = V(-Math.sin(ang), 0, -Math.cos(ang));
           const lenV = Math.min(1.0, v * 0.14);
           av.set(B, B.clone().addScaledVector(tan, lenV));
           aa.set(B, B.clone().multiplyScalar(1 - Math.min(0.6, ((v * v) / p.r) * 0.05)));
           lv(B.clone().addScaledVector(tan, lenV + 0.15));
-          la(B.clone().multiplyScalar(0.55));
+          la(B.clone().multiplyScalar(0.8).addScaledVector(tan, -0.62));
           ls(null);
           k.caption(`v = ${f2(v)} m/s · a = ${f2(a)} m/s² · F = ${f2(p.m * a)} N\nLực hướng tâm luôn vuông góc v nên chỉ đổi hướng`);
         } else {

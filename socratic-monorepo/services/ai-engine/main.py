@@ -61,6 +61,7 @@ from routers.hub_runs import router as hub_runs_router
 from routers.hub_files import router as hub_files_router
 from routers.hub_library import router as hub_library_router
 from routers.hub_desk import router as hub_desk_router
+from routers.hub_privacy import router as hub_privacy_router
 from routers.lesson import router as lesson_router
 from llm.key_pool import global_key_pool
 
@@ -116,6 +117,12 @@ app.include_router(lesson_router)
 def _startup_hub() -> None:
     # khi khởi động, không phải lúc import: pytest import main mà không được seed vào DB thật (bảng hub vẫn tự tạo khi cần)
     init_hub_db()
+    try:  # hạn lưu ảnh vở (PHOTO_RETENTION_DAYS): xóa ảnh quá hạn mỗi lần máy chủ khởi động
+        from hub import privacy
+
+        privacy.purge_photos()
+    except Exception:
+        pass
 
 
 app.include_router(hub_auth_router)
@@ -131,6 +138,7 @@ app.include_router(hub_runs_router)
 app.include_router(hub_files_router)
 app.include_router(hub_library_router)
 app.include_router(hub_desk_router)
+app.include_router(hub_privacy_router)
 
 from fastapi.responses import Response, JSONResponse
 from graph_engine import generate_neon_graph

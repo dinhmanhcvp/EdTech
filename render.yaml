@@ -43,6 +43,10 @@ services:
       # Đổi giá trị này = mọi người phải đăng nhập lại.
       - key: STUDENT_CONTEXT_SECRET
         generateValue: true
+      # Bảo vệ dữ liệu học sinh: ảnh vở tự xóa sau số ngày này (điểm, lời giải giữ lại). AI đọc bài làm mặc định TẮT ở production,
+      # giáo viên bật cho từng lớp ở trang Quyền riêng tư sau khi có đồng ý (đặt AI_STUDENT_DATA_DEFAULT=on để bật sẵn cho mọi lớp).
+      - key: PHOTO_RETENTION_DAYS
+        value: "180"
       # Địa chỉ app học sinh: mã QR / đường dẫn giao bài (`/a/<mã>`) trỏ về đây. Ví dụ https://socratic-student.vercel.app
       - key: STUDENT_APP_URL
         sync: false

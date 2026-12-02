@@ -3,7 +3,7 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
-import {BookMarked, BookOpen, CalendarDays, Camera, LayoutGrid, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, Library, ListChecks, LogOut, MonitorSmartphone} from 'lucide-react';
+import {BookMarked, BookOpen, CalendarDays, Camera, LayoutGrid, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, Library, ListChecks, LogOut, MonitorSmartphone, ShieldCheck} from 'lucide-react';
 import {api, clearToken, getToken} from '../lib/api';
 import {byTeachingOrder, scheduleLabel} from '../lib/periods';
 import type {ClassInfo, Period, Teacher} from '../lib/types';
@@ -39,6 +39,7 @@ const NAV = [
   {href: '/periods', label: 'Hồ sơ tiết học', icon: CalendarDays, group: 'Lớp'},
   {href: '/grading', label: 'Chấm bài', icon: Camera, group: 'Lớp'},
   {href: '/gradebook', label: 'Sổ điểm', icon: BookMarked, group: 'Lớp'},
+  {href: '/privacy', label: 'Quyền riêng tư', icon: ShieldCheck, group: 'Lớp'},
   {href: '/library', label: 'Thư viện học liệu', icon: Library, group: 'Kho'},
   {href: '/bank', label: 'Kho bài tập & đề', icon: ListChecks, group: 'Kho'},
   {href: '/resources', label: 'Kho tài nguyên', icon: FolderOpen, group: 'Kho'},

@@ -128,7 +128,7 @@ export function NotebookGrader({runId, assignmentId}: {runId: string; assignment
     if (!f || !sid || !qid) return;
     void act('photo', async () => {
       const r = await hub.teacherPhoto(runId, sid, qid, f);
-      setInfo(r.ocr ? `Đã đọc ${r.lines.length} dòng từ ảnh. AI đang chấm từng bước…` : 'Máy chưa đọc được chữ trong ảnh (hoặc chưa có AI). Gõ các dòng bài làm bên dưới rồi bấm "Chấm lại", hoặc chấm thẳng bằng điểm.');
+      setInfo(r.aiDisabled ? 'Lớp này chưa cho phép AI đọc bài làm (trang Quyền riêng tư): ảnh chỉ lưu trên máy chủ. Gõ các dòng bài làm nếu muốn máy kiểm, hoặc chấm thẳng bằng điểm.' : r.ocr ? `Đã đọc ${r.lines.length} dòng từ ảnh. AI đang chấm từng bước…` : 'Máy chưa đọc được chữ trong ảnh (hoặc chưa có AI). Gõ các dòng bài làm bên dưới rồi bấm "Chấm lại", hoặc chấm thẳng bằng điểm.');
     });
     if (fileRef.current) fileRef.current.value = '';
   };

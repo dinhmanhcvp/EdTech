@@ -200,7 +200,7 @@ def upload_photo(run: Dict[str, Any], student_id: str, question_id: str, version
     if len(data) > MAX_PHOTO_BYTES:
         raise ValueError("too_large")
     jpeg = pages.shrink_photo(data)
-    read = ocr.recognize_image(jpeg) or {"lines": [], "uncertain": []}
+    read = _ocr(run, jpeg)
     try:
         sub = insert(run, student_id, question_id, version, request_id, fingerprint, "photo", "draft", None, ocr=read)
     except _Duplicate as dup:
@@ -210,7 +210,25 @@ def upload_photo(run: Dict[str, Any], student_id: str, question_id: str, version
     return {"photoId": sub["id"], **read}
 
 
+AI_OFF_NOTE = "Lớp chưa cho phép AI đọc bài làm (trang Quyền riêng tư). Bài vẫn lưu để thầy cô tự chấm."
+
+
+def _ocr(run: Dict[str, Any], jpeg: bytes) -> Dict[str, Any]:
+    """Đọc chữ ảnh vở bằng AI CHỈ KHI lớp cho phép; không thì ảnh không rời máy chủ."""
+    from hub import privacy
+    from hub.assignments import ocr
+
+    if not privacy.ai_allowed(run["classId"]):
+        return {"lines": [], "uncertain": [], "aiDisabled": True}
+    return ocr.recognize_image(jpeg) or {"lines": [], "uncertain": []}
+
+
 def _grade_job(submission_id: str, run: Dict[str, Any]) -> None:
+    from hub import privacy
+
+    if not privacy.ai_allowed(run["classId"]):
+        notify(update(submission_id, grade={"status": "DISABLED", "summary": AI_OFF_NOTE, "first_error": None, "steps": []}), run)
+        return
     sub = get(submission_id)
     q = question_of(run, sub["version"], sub["question_id"])
     subject = store.get(run["assignmentId"])["subject"]
@@ -269,7 +287,7 @@ def teacher_photo(run: Dict[str, Any], student_id: str, question_id: str, data: 
     if len(data) > MAX_TEACHER_PHOTO_BYTES:
         raise ValueError("too_large")
     jpeg = pages.shrink_photo(data)
-    read = ocr.recognize_image(jpeg) or {"lines": [], "uncertain": []}
+    read = _ocr(run, jpeg)
     lines = [t for t in (_line_text(ln) for ln in read.get("lines") or []) if t][:MAX_LINES]
     request_id = f"teacher:{new_id('tp')}"
     sub = insert(run, student_id, question_id, version, request_id, json.dumps([run["id"], question_id, version, "teacher-photo"]), "photo",
@@ -278,7 +296,7 @@ def teacher_photo(run: Dict[str, Any], student_id: str, question_id: str, data: 
     notify(sub, run)
     if lines:
         jobs.spawn(lambda: _grade_job(sub["id"], run))
-    return {**view(sub), "lines": lines, "uncertain": read.get("uncertain") or [], "ocr": bool(read.get("lines"))}
+    return {**view(sub), "lines": lines, "uncertain": read.get("uncertain") or [], "ocr": bool(read.get("lines")), "aiDisabled": bool(read.get("aiDisabled"))}
 
 
 def regrade(run: Dict[str, Any], submission_id: str, lines: List[str]) -> Dict[str, Any]:

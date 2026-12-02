@@ -31,6 +31,8 @@ const MESSAGES: Record<string, string> = {
   lines_required: 'Chưa có dòng bài làm nào để chấm.',
   too_large: 'Ảnh quá lớn (tối đa 10 MB).',
   photo_required: 'Chưa chọn ảnh.',
+  notice_not_acked: 'Hãy đọc và xác nhận thông báo xử lý dữ liệu trước khi bật AI cho lớp.',
+  consent_note_required: 'Ghi căn cứ đồng ý (ví dụ: phiếu đồng ý của phụ huynh ngày…) trước khi bật AI.',
   due_in_past: 'Hạn nộp phải ở sau thời điểm hiện tại.',
   assignment_has_no_questions: 'Bài này chưa duyệt câu hỏi. Mở bài trong Kho tài nguyên để soạn câu trước.',
 };
@@ -143,6 +145,8 @@ export interface QueueItem {
 export interface Gradebook {consoleClassId: string; className: string; runs: {runId: string; title: string; kind: ResourceKind; openedAt: number; phase: ClassRun['phase']; pending: number}[]; students: {studentId: string; name: string; scores: Record<string, number | null>; average: number | null; missing: number}[]}
 export interface Practice {className: string; subject: Subject | null; weakKcs: DeskClass['weakKcs']; chosen: {id: string; label: string}[]; questions: BankQuestion[]; unmatched: string[]; aiUsed?: boolean}
 export interface AssignedRun {consoleClassId: string; className: string; runId: string; code: string; url: string; phase: ClassRun['phase']; dueAt: number | null; classHasStudents: boolean}
+
+export interface ClassPrivacy {classId: string; aiAllowed: boolean; consentNote: string; updatedAt: number | null; isDefault: boolean}
 
 export interface Slide {kind: 'title' | 'content' | 'problem' | 'poll' | 'end'; title: string; subtitle?: string; bullets?: string[]; text?: string; options?: string[]; formulas?: {latex: string; caption?: string}[]}
 export interface HubStudent {id: string; name: string; loginCode: string; parentToken: string | null}
@@ -298,7 +302,7 @@ export const hub = {
     form.set('studentId', studentId);
     form.set('questionId', questionId);
     form.set('photo', photo);
-    return hubFetch<{submissionId: string; status: string; lines: string[]; ocr: boolean}>('POST', `/runs/${runId}/teacher-photos`, form);
+    return hubFetch<{submissionId: string; status: string; lines: string[]; ocr: boolean; aiDisabled?: boolean}>('POST', `/runs/${runId}/teacher-photos`, form);
   },
   regrade: (submissionId: string, lines: string[]) => hubFetch<{submissionId: string; lines: string[]}>('POST', `/submissions/${submissionId}/regrade`, {lines}),
   reviewLines: (submissionId: string, score: number, lines?: string[]) => hubFetch<{status: string}>('POST', `/submissions/${submissionId}/review`, {score, ...(lines ? {lines} : {})}),
@@ -311,6 +315,15 @@ export const hub = {
   assignMany: (assignmentId: string, classIds: string[], dueAt?: number | null) => hubFetch<{runs: AssignedRun[]}>('POST', '/desk/assign', {assignmentId, classIds, ...(dueAt ? {dueAt} : {})}),
   gradebook: (consoleClassId: string) => hubFetch<Gradebook>('GET', `/desk/classes/${consoleClassId}/gradebook`),
   practice: (consoleClassId: string, kcIds: string[] = []) => hubFetch<Practice>('POST', `/desk/classes/${consoleClassId}/practice`, {kcIds}),
+
+  privacyNotice: () => hubFetch<{version: string; title: string; items: string[]; retentionDays: number; acked: boolean}>('GET', '/privacy/notice'),
+  privacyAck: () => hubFetch<{acked: boolean}>('POST', '/privacy/ack'),
+  classPrivacy: (hubClassId: string) => hubFetch<ClassPrivacy>('GET', `/privacy/classes/${hubClassId}`),
+  setClassPrivacy: (hubClassId: string, aiAllowed: boolean, consentNote: string) => hubFetch<ClassPrivacy>('PUT', `/privacy/classes/${hubClassId}`, {aiAllowed, consentNote}),
+  exportStudent: (studentId: string) => hubFetch<Record<string, unknown>>('GET', `/privacy/students/${studentId}/export`),
+  deleteStudent: (studentId: string) => hubFetch<{ok: boolean; deleted: Record<string, number>}>('DELETE', `/privacy/students/${studentId}`),
+  purgePhotos: (days?: number) => hubFetch<{removed: number}>('POST', '/privacy/purge-photos', days ? {days} : {}),
+  auditLog: () => hubFetch<{items: {action: string; target: string; detail: string; at: number}[]}>('GET', '/privacy/audit').then((r) => r.items),
 
   library: () => hubFetch<{note: string; books: LibraryBookRef[]; mySubjects: Subject[]}>('GET', '/library'),
   libraryBook: (id: string) => hubFetch<LibraryBook>('GET', `/library/books/${id}`),

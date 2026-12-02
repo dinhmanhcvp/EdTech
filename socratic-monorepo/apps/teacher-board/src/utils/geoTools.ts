@@ -205,6 +205,13 @@ export interface GeoLayout {
 
 const PAD = 30;
 
+/** Dời kí hiệu trên hình (góc vuông, vạch, cung) theo cùng độ dời với các đỉnh. */
+const shiftDecor = (d: NonNullable<ReturnType<typeof renderScene>['decor']>, dx: number, dy: number) => ({
+  rights: d.rights.map((r) => ({...r, at: {x: r.at.x + dx, y: r.at.y + dy}})),
+  ticks: d.ticks.map((t) => ({...t, at: {x: t.at.x + dx, y: t.at.y + dy}})),
+  arcs: d.arcs.map((a) => ({...a, at: {x: a.at.x + dx, y: a.at.y + dy}})),
+});
+
 /**
  * Chiếu cảnh đến phần `upTo` và đặt lên bảng với góc gốc của hình gốc tại `origin` (tọa độ bảng).
  * Vị trí tuyệt đối của mọi điểm KHÔNG đổi khi thêm/bớt phần; chỉ khung bao (neo, w, h) co giãn.
@@ -233,6 +240,7 @@ export function layoutGeo(sc: GeoScene, upTo: number, origin: {x: number; y: num
       polys: fig.polys,
       faces: fig.faces,
       curves: fig.curves.map((c) => ({label: c.label, dashed: c.dashed, own: c.own, pts: c.pts.map((p) => ({x: origin.x + p.x - ax, y: origin.y + p.y - ay}))})),
+      ...(fig.decor ? {decor: shiftDecor(fig.decor, origin.x - ax, origin.y - ay)} : {}),
       fixed: true,
     },
   };

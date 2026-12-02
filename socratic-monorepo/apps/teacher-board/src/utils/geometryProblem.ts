@@ -14,6 +14,7 @@ import {expandLore, newLoreState, runCircleLore, type LoreApi} from './geoCircle
 import {expandTangentLore} from './geoTangentLore';
 import {namedLines, newLineCtx, type LineCtx} from './geoLines';
 import {expandPhrasing} from './geoPhrasing';
+import {figureMarks, type FigureDecor} from './geoMarks';
 import {aliasSubscripts, expandSymbols, shownName, shownText} from './geoSymbols';
 
 export interface DrawnFigure {
@@ -30,6 +31,8 @@ export interface DrawnFigure {
   curves: {pts: {x: number; y: number}[]; label: string; dashed?: boolean; own?: boolean}[];
   /** mặt của khối đã chiếu (khi bật tô màu): chỉ số đỉnh, màu, mặt nhìn thấy hay bị che */
   faces: {poly: number[]; color: string; visible: boolean}[];
+  /** kí hiệu tự động: góc vuông, vạch đoạn bằng nhau, cung góc bằng nhau (cùng hệ tọa độ với verts) */
+  decor?: FigureDecor;
 }
 
 /** bảng màu các mặt (tô nhạt, dễ phân biệt mặt nào là mặt nào) */
@@ -228,7 +231,9 @@ export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): 
  */
 export function equalSidesToShape(t0: string): string {
   let t = t0;
-  const eqs = [...t.matchAll(/(?<![A-Z'])([A-Z]{2})\s*=\s*([A-Z]{2})(?:\s*=\s*([A-Z]{2}))?(?![A-Z'(\d])/g)].map((m) => m.slice(1).filter(Boolean).map((s) => s.split('').sort().join('')));
+  // chỉ đẳng thức của GIẢ THIẾT: "Chứng minh AB = AC" là điều phải chứng minh, không được vẽ thành tam giác cân
+  const gtText = t.split(/chứng minh|cmr|c\/m/iu)[0];
+  const eqs = [...gtText.matchAll(/(?<![A-Z'])([A-Z]{2})\s*=\s*([A-Z]{2})(?:\s*=\s*([A-Z]{2}))?(?![A-Z'(\d])/g)].map((m) => m.slice(1).filter(Boolean).map((s) => s.split('').sort().join('')));
   const tri = /tam giác\s*((?:[\p{Ll}]+\s+)*?)([A-Z])([A-Z])([A-Z])(?![A-Z'.])/u.exec(t);
   if (tri) {
     const vs = tri.slice(2, 5);
@@ -2690,7 +2695,11 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
       polysOut.push(sec.map((_, i) => first + i));
     }
   }
+  // kí hiệu góc vuông / đoạn bằng nhau / góc bằng nhau trên các đoạn đang hiện (tính lại theo vị trí điểm hiện tại)
+  const shownSegs: [string, string][] = [...m.edges, ...m.aux.filter(([a, b], i) => partShown(sc, m.auxPart[i] ?? 0, upTo) && idx.has(a) && idx.has(b))];
+  const decor = figureMarks({dim: m.dim, pts: m.pts, shown: new Set(names), segs: shownSegs, edges: m.edges, faces: m.faces, defs: m.defs, text: sc.parts[0]?.text ?? '', pv});
   return {
+    decor,
     title: m.title,
     dim: m.dim,
     verts,

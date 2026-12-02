@@ -87,7 +87,7 @@ describe('/lab: bài thực hành SGK là thí nghiệm 3D điều khiển bằn
     expect(dragT(boyle, 0.9, 5)).toBe(1);
     expect(dragT(boyle, 0.1, -5)).toBe(0);
     // thang đảo chiều (cổng quang hạ thấp khi quãng rơi dài): kéo xuống = tăng
-    expect(dragT(grabOf('FREE_FALL_G', 'h')!, 0.2, -0.55)).toBeCloseTo(0.7);
+    expect(dragT(grabOf('FREE_FALL_G', 'h')!, 0.2, -0.6)).toBeCloseTo(0.7);
     // núm vặn trên bộ nguồn: kéo ngang 1,1 đơn vị = nửa thang, sang phải là tăng và núm quay theo chiều kim đồng hồ (góc giảm)
     const knob = grabOf('OHM_LAW', 'U')!;
     expect(knob.axis).toBe('rz');

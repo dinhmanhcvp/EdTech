@@ -2,6 +2,7 @@
 // Việc có ràng buộc vật lí (BENCH_AFTER) làm trước việc nó cần thì phải bị chặn kèm lời nhắc; sau đó làm nốt. Cuối cùng thử bước LÀM thí nghiệm.
 // Dùng: node tools/lab-probe/bench-free.js PHYS_LAB_HOOKE BIO_LAB_PLASMOLYSIS …
 const {chromium} = require('playwright');
+const PORT = process.env.PROBE_PORT || 3001; // cổng bản dev (mặc định 3001)
 const ids = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch();
@@ -18,7 +19,7 @@ const ids = process.argv.slice(2);
   let bad = 0;
   for (const id of ids) {
     errs.length = 0;
-    await p.goto(`http://localhost:3001/lab?bai=${id}`, {timeout: 180000});
+    await p.goto(`http://localhost:${PORT}/lab?bai=${id}`, {timeout: 180000});
     try { await p.waitForFunction(() => window.__bench && window.__bench.grip && window.__bench.setup.every((_, j) => window.__bench.grip(j)) && (window.__bench.setup.length || performance.now() > 15000), null, {timeout: 120000}); } catch { console.log(id, 'LOAD TIMEOUT'); bad++; continue; }
     await p.waitForTimeout(600);
     const n = await p.evaluate(() => window.__bench.setup.length);

@@ -189,6 +189,8 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       root.position.set(-0.3, 0, -0.8);
       root.scale.setScalar(1.4);
       let setObj: THREE.Object3D | null = null;
+      // chưa tải xong bộ dụng cụ thì chưa bày gì lên bàn: vòng đích, số hiện trên đồng hồ, vệt sáng của hiệu ứng không được lơ lửng trên mặt bàn trống
+      root.visible = false;
       k.scene.add(root);
       const movers: {obj: THREE.Object3D; base: THREE.Vector3; m: (typeof BENCH_MOVES)[string][number]}[] = [];
       /** mọi phần động theo số thứ tự (kể cả phần chạy tự do không gắn thanh trượt) để hiệu ứng chuyển động ghi đè */
@@ -254,9 +256,11 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             if (a && q && !done[i] && !partOffs.has(q.obj)) partOffs.set(q.obj, new THREE.Vector3(spot[i][0] - q.base.x, 0.06 - q.base.y, spot[i][2] - q.base.z));
           }
           setLoaded = true;
+          root.visible = true;
         })
         .catch(() => {
           setLoaded = true; // không tải được bộ dụng cụ: bước dùng phần động được bỏ qua thay vì kẹt
+          root.visible = true;
         });
 
       const slider = (key: string) => e.sliders.find((p) => p.key === key)!;
@@ -275,6 +279,13 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       // không còn thanh ray: mọi thông số không có bộ phận riêng đều là núm xoay hoặc đồng hồ hẹn giờ; `sliders` giữ cho các chỗ gọi bên dưới
       const sliders = handSliders(k, P, [], [-3.9, 1.4], setParam, () => '');
       const action = BENCH_ACTION[e.id] ?? 'Đo';
+      // mỗi lần đo nhớ thông số lúc đo: dụng cụ trong cảnh (kim, số hiện, mực nhiệt kế) chỉ đúng dòng vừa ghi chừng nào thông số chưa đổi
+      const sigOf = () => JSON.stringify([live.st.p, live.st.s]);
+      let rowSig = '';
+      const measure = () => {
+        rowSig = sigOf();
+        live.dispatch({type: 'measure'});
+      };
       // CHUẨN BỊ: các việc làm một lần trên dụng cụ (đặt, nối, treo, nhúng…), làm theo THỨ TỰ NÀO CŨNG ĐƯỢC như phòng thí nghiệm thật:
       // vật của mọi việc chưa làm bày sẵn trên bàn, chụm vào vật nào là làm việc đó (`stage` = việc đang làm). Chỉ việc mà về vật lí cần việc khác
       // xong trước (`BENCH_AFTER`) mới bị chặn, kèm lời giải thích. Đo khi chưa chuẩn bị xong thì không ra số đo và được nhắc việc còn thiếu.
@@ -366,7 +377,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       root.add(stream);
       const pools = new Map<number, THREE.Mesh>();
       /** dây điện / ống mềm: ống tròn võng từ cực cố định (`anchor`) tới đuôi phích; chỉ dựng lại hình khi hai đầu đổi chỗ */
-      const wires: {mesh: THREE.Mesh; obj: THREE.Object3D; anchor: [number, number, number]; h: number; r: number; key: string}[] = [];
+      const wires: {mesh: THREE.Mesh; obj: THREE.Object3D; anchor: [number, number, number]; h: number; r: number; key: string; step: number; taut: boolean}[] = [];
       const cableMats = new Map<string, THREE.MeshStandardMaterial>();
       const cableMat = (c: {color: string; opacity?: number}) => {
         const k2 = `${c.color}|${c.opacity ?? 1}`;
@@ -475,7 +486,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           const mesh = new THREE.Mesh(new THREE.BufferGeometry(), cableMat(c));
           mesh.castShadow = true;
           root.add(mesh);
-          wires.push({mesh, obj: sk.obj, anchor: a.src ?? [spot[stage][0], 0.05, spot[stage][2] + 0.55], h: bb.max.y - sk.obj.position.y, r: c.r, key: ''});
+          wires.push({mesh, obj: sk.obj, anchor: a.src ?? [spot[stage][0], 0.05, spot[stage][2] + 0.55], h: bb.max.y - sk.obj.position.y, r: c.r, key: '', step: stage, taut: e.id === 'STANDING_WAVE'});
         }
         Object.assign(A, {part: false, for: stage, obj: sk.obj, held: -1, prog: 0, tilt: 0.12, sq: 0, stir: newStir(), pump: newSqueeze(), lipH: Math.max(0.2, bb.max.y - sk.obj.position.y)});
       };
@@ -619,6 +630,27 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       // chỉ khi phát triển: chỗ cầm của vật bước hiện tại (hệ bộ dụng cụ) cho máy dò trình duyệt kéo thử từng bước chuẩn bị
       if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined')
         Object.assign((window as unknown as {__bench: object}).__bench, {grabPt: () => (A.obj && A.for === stage ? (A.part ? localCenter(A.obj) : A.obj.parent !== root ? nutAt.clone() : A.obj.position.clone().add(new THREE.Vector3(0, A.lipH * 0.45, 0))) : null)});
+      // máy dò (chỉ bản dev): coi như đã làm xong mọi việc chuẩn bị (vật về đúng chỗ) rồi đo một lần — để chụp ảnh giữa thí nghiệm
+      if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined')
+        Object.assign((window as unknown as {__bench: object}).__bench, {
+          finishAll: () => {
+            setup.forEach((st, i) => {
+              if (done[i]) return;
+              focus(i);
+              ensureProp();
+              const a = st.act;
+              if (A.for === i && A.obj && a) {
+                if (A.part) A.off.set(0, 0, 0);
+                else if (a.kind === 'place' || a.kind === 'connect') A.obj.position.set(...(a.rest ?? st.at));
+              }
+              done[i] = true;
+              armed[i] = null;
+              A.for = -1;
+            });
+            stage = setup.length;
+            measure();
+          },
+        });
       /** góc lệch còn lại của phần bị chỉnh bằng vặn ốc (thanh đòn chưa cân bằng) */
       let tiltNow = 0;
       /** chỗ ốc ĐANG HIỆN (hệ bộ dụng cụ), lấy sau khi thanh đã nghiêng xong khung trước: vòng con trỏ đầu khung đặt lại thanh về thẳng nên không đọc trực tiếp được */
@@ -666,6 +698,11 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         offApplied = true;
         // dây nối theo đuôi phích (cả phích đang cầm và phích đã nối xong)
         for (const w of wires) {
+          // sợi dây đàn hồi của bài sóng dừng: buộc xong thì dây căng thẳng do hiệu ứng của bài vẽ (rung thành bụng sóng), không còn sợi võng và phích cầm
+          if (w.taut && done[w.step]) {
+            w.mesh.visible = w.obj.visible = false;
+            continue;
+          }
           const tail: [number, number, number] = [w.obj.position.x, w.obj.position.y + w.h * 0.92, w.obj.position.z];
           const key = tail.map((x) => x.toFixed(3)).join();
           if (key === w.key) continue;
@@ -1202,6 +1239,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         last = now;
         elapsed += dt;
         P.step(1 - Math.exp(-dt * 28));
+        if (!setLoaded) return k.caption(`${e.lesson}\nĐang bày dụng cụ lên bàn…`);
         sliders.step(Object.fromEntries(e.sliders.map((p) => [p.key, unit(p.key)])));
         buttons.step(dt);
         grabs.step();
@@ -1287,7 +1325,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
                 } else if (levT >= 0.95 && !levLock) {
                   levLock = true;
                   doCount++;
-                  live.dispatch({type: 'measure'});
+                  measure();
                   if (note && inkRows < 4) {
                     const kept = new THREE.Line(inkGeo, inkMat);
                     kept.position.z = -0.1 * ++inkRows;
@@ -1318,7 +1356,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
               } else {
                 pullHeld = -1;
                 if (pullD >= 0.2) {
-                  if (e.columns.length) live.dispatch({type: 'measure'});
+                  if (e.columns.length) measure();
                   else pokes++;
                 }
                 pullFrom = pullD;
@@ -1342,11 +1380,11 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           if (holdT[n2] >= HOLD) {
             holdLock[n2] = true;
             holdT[n2] = 0;
-            if (e.columns.length) live.dispatch({type: 'measure'});
+            if (e.columns.length) measure();
             else pokes++;
           }
         });
-        fx?.(dt, {p: live.st.p, s: live.st.s, rows: live.st.rows.length + pokes * 1000, idle: !!pull && live.st.rows.length + pokes === 0}, elapsed);
+        fx?.(dt, {p: live.st.p, s: live.st.s, rows: live.st.rows.length + pokes * 1000, idle: !!pull && live.st.rows.length + pokes === 0, row: live.st.rows.length && rowSig === sigOf() ? live.st.rows[live.st.rows.length - 1] : undefined, on: knife ? setupDone() && levT >= 0.9 : undefined, ready: setupDone()}, elapsed);
         // vật đang được kéo: dịch theo tay; thả ra thì bật về nhanh (hiệu ứng của bài chạy từ đầu)
         if (pull) {
           const o = pullObj();

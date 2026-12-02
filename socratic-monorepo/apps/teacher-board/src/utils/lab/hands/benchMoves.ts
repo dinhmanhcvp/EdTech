@@ -36,7 +36,7 @@ export const BENCH_MOVES: Record<string, BenchMove[]> = {
   TRANSFORMER: [mv(9, 'U1', 'rz', 2.3, -2.3, 'núm chỉnh điện áp của bộ nguồn')],
   WAVE_INTERFERENCE: [mv(9, 'f', 'rz', 2.3, -2.3, 'núm tần số của cần rung')],
   SOUND_FREQUENCY: [mv(9, 'td', 'rz', 2.3, -2.3, 'núm thang thời gian của dao động kí')], // cổng quang thứ hai
-  FREE_FALL_G: [mv(1, 'h', 'y', 1.55, 0.45, 'cổng quang')], // cổng quang hạ thấp khi quãng rơi dài hơn
+  FREE_FALL_G: [mv(1, 'h', 'y', 1.55, 0.35, 'cổng quang')], // quãng rơi từ trụ thép (y = 1,95) tới cổng quang = 2 đơn vị cho mỗi mét (thước đứng: 0,1 = 5 cm)
   EMF_INTERNAL_R: [mv(1, 'R', 'x', 1.15, 2.3, 'con chạy biến trở')], // con chạy biến trở
   NEWTON2: [mv(1, 'F', 's', 0.6, 1.4, 'quả cân treo')], // quả cân treo
   FRICTION: [mv(1, 'm', 's', 0.6, 1.5, 'quả cân trên khối gỗ')], // quả cân đặt trên khối gỗ
@@ -44,9 +44,8 @@ export const BENCH_MOVES: Record<string, BenchMove[]> = {
   PENDULUM_G: [mv(1, 'l', 'sy', 0.6, 1.9), mv(2, 'l', 'y', 0.4, -0.9, 'quả nặng')], // dây dài 1,0 ở tỉ lệ 1
   BOYLE: [mv(1, 'V', 'y', 0.5, 1.3, 'pit-tông')], // pit-tông
   CHARLES: [mv(1, 'T', 'x', 0.5, 1.3, 'pit-tông')], // pit-tông bị khí nóng đẩy ra
-  EM_INDUCTION: [mv(1, 'v', 'x', 0.9, -0.2, 'nam châm')], // nam châm đưa vào lòng cuộn dây
   LEVER_MOMENT: [mv(1, 'd1', 'x', -0.4, -1.6, 'quả cân bên trái')], // quả cân trái: mỗi lỗ 10 cm
-  PROJECTILE_HORIZONTAL: [mv(1, 'h', 'y', 0.5, 1.5, 'bệ máng ném')], // bệ máng ném
+  PROJECTILE_HORIZONTAL: [mv(1, 'h', 'y', 0.44, 1.49, 'bệ máng ném')], // bệ máng ném: độ cao rơi của bi = 1,5 đơn vị cho mỗi mét
   ENZYME: [mv(9, 'pH', 'x', 0, 1.0, 'cần chọn pH dung dịch đệm'), mv(1, 'T', 'x', -1.1, -0.2, 'cần gạt nhiệt độ bể')],
   YOGURT: [mv(1, 'T', 'x', -0.14, 0.34, 'cần gạt nhiệt độ ủ')],
   SEED_RESPIRATION: [mv(1, 'T', 'x', -1.55, -0.45, 'cần gạt nhiệt độ bể')],
@@ -71,9 +70,10 @@ export interface BenchPull {
   what: string;
 }
 export const BENCH_PULL: Record<string, BenchPull> = {
-  SPEED: {n: 2, dir: [-1, 0, 0], max: 0.8, what: 'xe lăn: kéo lùi rồi thả cho xe lao qua hai cổng quang'},
+  SPEED: {n: 2, dir: [-1, 0, 0], max: 0.35, what: 'xe lăn: kéo lùi rồi thả cho xe lao qua hai cổng quang'},
   NEWTON2: {n: 2, dir: [-1, 0, 0], max: 0.8, what: 'xe lăn: kéo lùi rồi thả cho quả cân kéo xe đi'},
-  FREE_FALL_G: {n: 2, dir: [0, -1, 0], max: 0.45, what: 'trụ thép: kéo xuống khỏi nam châm rồi thả để rơi'},
+  SOUND_FREQUENCY: {n: 4, dir: [0, 1, 0], max: 0.5, what: 'búa cao su: nhấc lên rồi thả để gõ vào nhánh âm thoa'},
+  EM_INDUCTION: {n: 1, dir: [1, 0, 0], max: 0.5, what: 'nam châm: kéo ra xa rồi thả để đưa nam châm vào lòng cuộn dây rồi rút ra'},
   PROJECTILE_HORIZONTAL: {n: 2, dir: [-1, 0, 0], max: 0.5, what: 'viên bi: kéo lùi lên máng rồi thả cho bi lăn xuống'},
   FRICTION: {n: 2, dir: [1, 0, 0], max: 0.7, what: 'khối gỗ: kéo ra theo lực kế rồi thả'},
   // Sinh
@@ -83,7 +83,8 @@ export const BENCH_PULL: Record<string, BenchPull> = {
 };
 
 /** Bài điện / có nguồn: thao tác LÀM là đóng KHÓA DAO (lưỡi đồng quay mở → đóng). */
-export const BENCH_KNIFE = new Set(['OHM_LAW', 'EMF_INTERNAL_R', 'CAPACITOR_RC', 'TRANSFORMER', 'SPECIFIC_HEAT', 'WAVE_INTERFERENCE', 'STANDING_WAVE', 'SOUND_FREQUENCY']);
+/** Âm thoa được gõ bằng búa cao su (BENCH_PULL), không qua khóa điện; bài rơi tự do: gạt khóa để NGẮT nam châm điện cho trụ thép rơi từ đúng chỗ treo. */
+export const BENCH_KNIFE = new Set(['OHM_LAW', 'EMF_INTERNAL_R', 'CAPACITOR_RC', 'TRANSFORMER', 'SPECIFIC_HEAT', 'WAVE_INTERFERENCE', 'STANDING_WAVE', 'FREE_FALL_G']);
 /**
  * Bài mà phép đo là BẤM GIỜ: thao tác LÀM là bấm núm của chính đồng hồ bấm giây trong bộ dụng cụ (x, z của đồng hồ theo `bench_parts.py`; núm ở z − 0,19).
  * Bài còn lại (đọc số, đếm, quan sát, cân, đo) không có vật kéo được: cầm BÚT viết dọc dòng kẻ của SỔ THÍ NGHIỆM để ghi kết quả — như khi làm thật.

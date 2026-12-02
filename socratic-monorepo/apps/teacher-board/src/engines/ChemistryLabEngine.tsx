@@ -65,7 +65,8 @@ export const ChemistryLabEngine: React.FC<Props> = ({
         y: 235 + Math.random() * 18,
         size: 3 + Math.random() * 5,
         rotation: Math.random() * Math.PI,
-        color: i % 3 === 0 ? '#b45309' : (i % 3 === 1 ? '#d97706' : '#92400e'),
+        // mảnh kim loại (Mg, Zn…): xám bạc — trước đây tô nâu gỉ như oxit sắt
+        color: i % 3 === 0 ? '#9AA3AE' : (i % 3 === 1 ? '#C5CBD3' : '#7D8591'),
       });
     }
     crystalsRef.current = list;
@@ -466,10 +467,11 @@ export const ChemistryLabEngine: React.FC<Props> = ({
         // Liquid fill with dynamic temperature color
         const liquidTopY = bkrY + 45;
         const liquidH = bkrH - 45;
-        const rustFactor = Math.min(1, temperature / 75);
+        // dung dịch acid loãng và muối MgCl₂/ZnCl₂ đều KHÔNG MÀU: chỉ phớt xanh của nước trong cốc thủy tinh.
+        // (trước đây dung dịch ngả tím theo nhiệt độ — không có chất nào trong phản ứng kim loại + acid cho màu đó)
         const liqGrad = ctx.createLinearGradient(bkrX, liquidTopY, bkrX + bkrW, bkrY + bkrH);
-        liqGrad.addColorStop(0, `rgba(${Math.round(37 + rustFactor * 180)}, ${Math.round(99 - rustFactor * 60)}, 235, 0.35)`);
-        liqGrad.addColorStop(1, `rgba(${Math.round(30 + rustFactor * 190)}, ${Math.round(64 - rustFactor * 40)}, 175, 0.55)`);
+        liqGrad.addColorStop(0, 'rgba(186, 219, 240, 0.30)');
+        liqGrad.addColorStop(1, 'rgba(150, 196, 228, 0.48)');
 
         ctx.fillStyle = liqGrad;
         ctx.beginPath();
@@ -614,13 +616,13 @@ export const ChemistryLabEngine: React.FC<Props> = ({
         // Reactants & Products Labels
         ctx.fillStyle = '#18181B';
         ctx.font = 'bold 11px monospace';
-        ctx.fillText(formatCanvasMath('Chất tham gia (Fe + O₂)'), eLeft + 10, rLevel - 8);
-        ctx.fillText(formatCanvasMath('Sản phẩm (Fe₂O₃)'), eRight - 105, pLevel - 8);
+        ctx.fillText(formatCanvasMath('Chất tham gia (kim loại + acid)'), eLeft + 10, rLevel - 8);
+        ctx.fillText(formatCanvasMath('Sản phẩm (muối + H₂↑)'), eRight - 128, pLevel - 8);
 
         // Exothermic ΔH readout
         ctx.fillStyle = '#059669';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(formatCanvasMath('Tỏa nhiệt: ΔH = -824.2 kJ/mol'), eLeft + 30, LH - 12);
+        ctx.fillText(formatCanvasMath('Tỏa nhiệt (ΔH < 0); Mg + 2HCl: ΔH ≈ -467 kJ/mol'), eLeft + 30, LH - 12);
 
       // ==============================================================
       // 3. MODE C: ACID-BASE TITRATION & PH CURVE

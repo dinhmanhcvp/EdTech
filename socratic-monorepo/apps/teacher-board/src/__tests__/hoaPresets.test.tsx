@@ -96,7 +96,9 @@ describe('Hóa: dữ liệu và công thức lõi', () => {
   it('cân bằng, acid–base, amino acid, nhiệt độ sôi', () => {
     expect(logQ(0, 1, -2)).toBe(-2);
     expect(logQ(100, 1, -2)).toBeCloseTo(1, 6);
-    expect(weakAcidPH(4.76, -1)).toBeCloseTo(2.88, 10);
+    expect(weakAcidPH(4.76, -1)).toBeCloseTo(2.88, 2); // giải đúng cân bằng: 2,883 (gần đúng ½(pKa − lg C) cho 2,880)
+    // loãng hơn Ka thì acid yếu phân li gần hết: pH tiến về đường acid mạnh chứ không thấp hơn
+    expect(weakAcidPH(2, -4)).toBeGreaterThan(3.99);
     expect(bufferPH(4.76, 1)).toBe(4.76);
     expect(bufferPH(4.76, 10)).toBeCloseTo(5.76, 10);
     expect(isoelectric(2.34, 9.6)).toBeCloseTo(5.97, 10);

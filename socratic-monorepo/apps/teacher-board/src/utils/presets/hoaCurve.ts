@@ -1,4 +1,5 @@
 import type {P, PresetSpec} from './types';
+import {strongAcidH, weakAcidH} from './physKit';
 
 const f1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
 const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
@@ -16,9 +17,12 @@ export function energyProfile(x: number, Ea: number, dH: number): number {
 export const arrhenius = (EakJ: number, T: number) => 1e6 * Math.exp((-EakJ * 1000) / (R * T));
 /** log10 Q(t) tiến về log10 K theo hàm mũ: mô tả hệ chuyển dịch tới cân bằng. */
 export const logQ = (t: number, logK: number, logQ0: number, tau = 3) => logK + (logQ0 - logK) * Math.exp(-t / tau);
-/** pH của dung dịch acid yếu HA nồng độ C (mol/L), hằng số pKa (xấp xỉ ½(pKa − lg C), kẹp ≤ 7). */
-export const weakAcidPH = (pKa: number, logC: number) => Math.min(7, 0.5 * (pKa - logC));
-export const strongAcidPH = (logC: number) => -logC;
+/**
+ * pH của dung dịch acid yếu HA nồng độ C (mol/L), hằng số pKa: giải đúng cân bằng (kể cả H⁺ của nước).
+ * Công thức ½(pKa − lg C) chỉ là gần đúng khi C ≫ Ka; dùng nó ở vùng loãng thì đường acid yếu chui xuống dưới đường acid mạnh (vô lí).
+ */
+export const weakAcidPH = (pKa: number, logC: number) => -Math.log10(weakAcidH(Math.pow(10, -pKa), Math.pow(10, logC)));
+export const strongAcidPH = (logC: number) => -Math.log10(strongAcidH(Math.pow(10, logC)));
 export const bufferPH = (pKa: number, ratio: number) => pKa + Math.log10(ratio);
 /** Điện tích thực của amino acid không có nhóm R phân li, tại pH cho trước. */
 export const aminoCharge = (pH: number, pKa1: number, pKa2: number) => 1 / (1 + Math.pow(10, pH - pKa1)) - 1 / (1 + Math.pow(10, pKa2 - pH));
@@ -148,7 +152,7 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
       ],
       curves: [
         {id: 'strong', label: 'Acid mạnh (pH = −lg C)', color: '#E11D48', fn: (x) => strongAcidPH(x)},
-        {id: 'weak', label: 'Acid yếu: pH ≈ ½(pKa − lg C)', color: '#2563EB', fn: (x, p) => weakAcidPH(p.pKa, x)},
+        {id: 'weak', label: 'Acid yếu (≈ ½(pKa − lg C) khi C ≫ Ka)', color: '#2563EB', fn: (x, p) => weakAcidPH(p.pKa, x)},
         {id: 'buffer', label: 'Đệm: pH = pKa + lg([A⁻]/[HA])', color: '#16A34A', dashed: true, fn: (_x, p) => bufferPH(p.pKa, p.ratio)},
       ],
       readouts: [

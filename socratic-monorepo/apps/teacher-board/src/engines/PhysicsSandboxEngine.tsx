@@ -667,7 +667,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.stroke();
 
         // Vector scale
-        const vScale = 0.9;
+        // tự co tỉ lệ để vectơ dài nhất (U_L, U_C lúc cộng hưởng lớn gấp nhiều lần U) vẫn nằm trong khung
+        const vScale = Math.min(0.9, 100 / Math.max(U_L, U_C, U_R, U, 1));
         const uRx = leftCenterX + U_R * vScale;
         const uRy = leftCenterY;
         const uLx = leftCenterX;
@@ -781,7 +782,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         const pivotX = isOlympiad ? 145 : LW / 2;
         const pivotY = 40;
-        const pixelL = L * (isOlympiad ? 75 : 95);
+        // đúng tỉ lệ px/m cho tới khi dây chạm đáy khung; dây dài hơn thì thu nhỏ vừa khung (trước đây quả nặng chạy ra ngoài hình)
+        const pixelL = Math.min(L * (isOlympiad ? 75 : 95), LH - 110);
         const bobX = pivotX + pixelL * Math.sin(theta);
         const bobY = pivotY + pixelL * Math.cos(theta);
 
@@ -936,13 +938,27 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           const imgX = lensX + dPrime;
           const imgY = axisY - hPrime;
 
-          // Ray 1: Parallel to principal axis then passes through F'
-          glowPath(ctx, [[objX, axisY - h], [lensX, axisY - h], [imgX, imgY]], '#D97706');
+          // Ba tia đặc biệt. Tia ló là tia THẬT nên luôn đi tiếp về bên phải thấu kính (kéo dài tới mép hình);
+          // ảnh ảo (d < f) là giao của các đường KÉO DÀI NGƯỢC, vẽ đứt nét — trước đây tia ló bị vẽ quay ngược về phía vật.
+          const edgeX = LW - 14;
+          const through = (x0: number, y0: number, x1: number, y1: number): [number, number] => [edgeX, y0 + ((y1 - y0) * (edgeX - x0)) / (x1 - x0)];
+          const topY = axisY - h;
+          // 1: song song trục chính → qua tiêu điểm ảnh F'
+          glowPath(ctx, [[objX, topY], [lensX, topY], through(lensX, topY, lensX + f, axisY)], '#D97706');
+          // 2: qua quang tâm O → truyền thẳng
+          glowPath(ctx, [[objX, topY], [lensX, axisY], through(lensX, axisY, lensX + 1, axisY + h / d)], '#D9481C');
+          // 3: qua tiêu điểm vật F (hoặc có đường kéo dài qua F) → ló ra song song trục chính
+          if (Math.abs(d - f) > 12) {
+            const hitY = axisY - (h * f) / (f - d);
+            if (Math.abs(hitY - axisY) < 150) glowPath(ctx, [[objX, topY], [lensX, hitY], [edgeX, hitY]], '#0E7C66');
+            if (dPrime < 0 && Math.abs(hitY - axisY) < 150) glowPath(ctx, [[lensX, hitY], [imgX, hitY]], '#0E7C66', 1.2, [5, 4]);
+          }
+          if (dPrime < 0) {
+            glowPath(ctx, [[lensX, topY], [imgX, imgY]], '#D97706', 1.2, [5, 4]);
+            glowPath(ctx, [[objX, topY], [imgX, imgY]], '#D9481C', 1.2, [5, 4]);
+          }
 
-          // Ray 2: Passes through optical center O undeflected
-          glowPath(ctx, [[objX, axisY - h], [lensX, axisY], [imgX, imgY]], '#D9481C');
-
-          drawVector(ctx, imgX, axisY, imgX, imgY, '#E11D48', "A'B'");
+          drawVector(ctx, imgX, axisY, imgX, imgY, '#E11D48', "A'B'", dPrime < 0);
 
           hudCard(
             ctx,
@@ -989,29 +1005,42 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         angleArc(ctx, originX, originY, 46, -alpha, 0, '#D97706', `${((alpha * 180) / Math.PI).toFixed(0)}°`);
 
         const a = Math.max(0, g * (Math.sin(alpha) - mu * Math.cos(alpha)));
-        const sDist = (0.5 * a * Math.pow(t % 4, 2) * 16) % rampLen;
-        const blockX = topX - sDist * Math.cos(alpha);
-        const blockY = topY + sDist * Math.sin(alpha);
-
-        // Spring attached to the top of ramp
-        drawMetallicSpring(ctx, topX, topY, blockX, blockY, 8, 10);
+        // vật thả từ gần đỉnh dốc, trượt nhanh dần đều rồi thả lại (không còn lò xo: bài này không có lực đàn hồi nào)
+        const sMax = rampLen - 90;
+        const sDist = Math.min(sMax, 0.5 * a * Math.pow(t % 5, 2) * 22);
+        const blockX = topX - (sDist + 45) * Math.cos(alpha);
+        const blockY = topY + (sDist + 45) * Math.sin(alpha);
 
         ctx.save();
         ctx.translate(blockX, blockY);
         ctx.rotate(-alpha);
-
-        // Block with 3D shadow
         shadedBlock(ctx, -22, -26, 44, 26, '#2459C9', '#1D4ED8');
-
-        drawVector(ctx, 0, 0, 0, 50, '#E11D48', 'P');
-        drawVector(ctx, 0, 0, 0, -42, '#059669', 'N');
-        drawVector(ctx, 0, 0, 35, 0, '#D97706', 'F_ms');
         ctx.restore();
+
+        // Lực vẽ trong hệ màn hình, cùng một tỉ lệ (P dài 62 px): P thẳng đứng hướng xuống, N vuông góc mặt dốc, Fms dọc mặt dốc ngược chiều trượt.
+        // Vật đứng yên (tan α ≤ μ): ma sát nghỉ = P·sin α, đúng bằng thành phần kéo xuống dốc.
+        const ex = Math.cos(alpha);
+        const ey = -Math.sin(alpha); // lên dốc
+        const nx = -Math.sin(alpha);
+        const ny = -Math.cos(alpha); // pháp tuyến hướng ra khỏi mặt dốc
+        const cxB = blockX + nx * 13;
+        const cyB = blockY + ny * 13;
+        const kF = 62 / (m * g);
+        const Pn = m * g * Math.cos(alpha);
+        const Pt = m * g * Math.sin(alpha);
+        const Fms = a > 0 ? mu * Pn : Pt;
+        drawVector(ctx, cxB, cyB, cxB - ex * Pt * kF, cyB - ey * Pt * kF, '#94A3B8', 'P·sinα', true);
+        drawVector(ctx, cxB, cyB, cxB - nx * Pn * kF, cyB - ny * Pn * kF, '#94A3B8', 'P·cosα', true);
+        drawVector(ctx, cxB, cyB, cxB, cyB + m * g * kF, '#E11D48', 'P');
+        drawVector(ctx, cxB, cyB, cxB + nx * Pn * kF, cyB + ny * Pn * kF, '#059669', 'N');
+        if (Fms * kF > 3) drawVector(ctx, cxB, cyB, cxB + ex * Fms * kF, cyB + ey * Fms * kF, '#D97706', 'F_ms');
+
 
         hudCard(
           ctx,
           [
-            { text: formatCanvasMath(`Gia tốc trượt: a = ${a.toFixed(2)} m/s²`), bold: true, color: '#0F172A' },
+            { text: formatCanvasMath(a > 0 ? `Gia tốc trượt: a = ${a.toFixed(2)} m/s²` : `Vật đứng yên: tan α = ${Math.tan(alpha).toFixed(2)} ≤ μ`), bold: true, color: '#0F172A' },
+            { text: formatCanvasMath(`P = ${(m * g).toFixed(1)} N | N = ${Pn.toFixed(1)} N | F_ms = ${Fms.toFixed(1)} N (${a > 0 ? 'trượt' : 'nghỉ'})`), color: '#57534E' },
             { text: formatCanvasMath(`Góc nghiêng α: ${((alpha * 180) / Math.PI).toFixed(0)}° | μ = ${mu.toFixed(2)}`), color: '#57534E' },
           ],
           12,

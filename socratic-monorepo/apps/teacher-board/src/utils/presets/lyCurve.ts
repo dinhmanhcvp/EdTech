@@ -1,4 +1,5 @@
 import type {P, PresetSpec, TableCell} from './types';
+import {wavelengthToRgb} from '../physicsModels';
 
 const f1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
 const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
@@ -100,6 +101,7 @@ export const LY_CURVE_PRESETS: Record<string, PresetSpec> = {
         {key: 'D', label: 'Khoảng cách tới màn D', unit: 'm', min: 0.5, max: 3, step: 0.1, value: 2},
       ],
       curves: [{id: 'I', label: 'Cường độ I(y)', color: '#EA580C', fn: (y, p) => youngIntensity(y, p.lam, p.a, p.D)}],
+      strip: {label: 'hệ vân nhìn thấy trên màn (đúng màu của bước sóng λ)', color: (_y, p) => wavelengthToRgb(p.lam), level: (y, p) => youngIntensity(y, p.lam, p.a, p.D)},
       readouts: [
         {label: 'Khoảng vân i = λD/a', value: (p: P) => `${f2(fringeSpacing(p.lam, p.a, p.D))} mm`},
         {label: 'Vân sáng bậc 3 cách vân trung tâm', value: (p: P) => `${f2(3 * fringeSpacing(p.lam, p.a, p.D))} mm`},

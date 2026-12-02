@@ -465,7 +465,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
       // 1. PHYS_RIPPLE_TANK: 3D Wave Interference Studio (Giao thoa sóng)
       // ==============================================================
       if (currentMode === 'RIPPLE_TANK') {
-        const lambda = params.lambda ?? 24; // Wavelength in px
+        const lambda = params.lambda ?? 24; // bước sóng: 1 px trên hình = 1 mm trong khay sóng
         const freq = params.f ?? 2.5; // Frequency in Hz
         const sourceDist = params.d ?? 130; // Distance between sources
         const deltaPhi = params.deltaPhi ?? 0; // Phase diff in rad
@@ -613,8 +613,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         // Telemetry badges
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(formatCanvasMath(`Bước sóng λ: ${lambda}px | f: ${freq}Hz`), 16, LH - 18);
-        ctx.fillText(formatCanvasMath(`Khoảng cách 2 nguồn d: ${sourceDist}px (${(sourceDist / lambda).toFixed(1)}λ)`), 16, LH - 6);
+        ctx.fillText(formatCanvasMath(`Bước sóng λ: ${lambda} mm | f: ${freq} Hz | v = λf = ${((lambda * freq) / 10).toFixed(1)} cm/s`), 16, LH - 18);
+        ctx.fillText(formatCanvasMath(`Khoảng cách 2 nguồn d: ${sourceDist} mm (${(sourceDist / lambda).toFixed(1)}λ)`), 16, LH - 6);
 
       // ==============================================================
       // 2. PHYS_RLC_PHASOR: Fresnel Vector Phasor Studio (Điện xoay chiều)
@@ -781,9 +781,11 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         if (phaseTrailRef.current.length > 250) phaseTrailRef.current.shift();
 
         const pivotX = isOlympiad ? 145 : LW / 2;
-        const pivotY = 40;
+        // góc lệch đầu > 90°: quả nặng lên cao hơn điểm treo; chừa chỗ phía trên (up = phần dây vượt lên trên điểm treo, theo tỉ lệ dây)
+        const up = Math.max(0, -Math.cos(Math.min(Math.PI, Math.abs(params.theta0 ?? 0.5))));
         // đúng tỉ lệ px/m cho tới khi dây chạm đáy khung; dây dài hơn thì thu nhỏ vừa khung (trước đây quả nặng chạy ra ngoài hình)
-        const pixelL = Math.min(L * (isOlympiad ? 75 : 95), LH - 110);
+        const pixelL = Math.min(L * (isOlympiad ? 75 : 95), LH - 110, (LH - 90) / (1 + up));
+        const pivotY = 40 + pixelL * up;
         const bobX = pivotX + pixelL * Math.sin(theta);
         const bobY = pivotY + pixelL * Math.cos(theta);
 
@@ -963,7 +965,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           hudCard(
             ctx,
             [
-              { text: formatCanvasMath(`d' = ${dPrime.toFixed(1)}px (${dPrime > 0 ? 'Ảnh thật' : 'Ảnh ảo'})`), bold: true, color: dPrime > 0 ? '#047857' : '#6B4BC8' },
+              { text: formatCanvasMath(`d' = ${dPrime.toFixed(1)} mm (${dPrime > 0 ? 'Ảnh thật' : 'Ảnh ảo'})`), bold: true, color: dPrime > 0 ? '#047857' : '#6B4BC8' },
               { text: formatCanvasMath(`Độ phóng đại k = ${(-dPrime / d).toFixed(2)}`), color: '#57534E' },
             ],
             12,

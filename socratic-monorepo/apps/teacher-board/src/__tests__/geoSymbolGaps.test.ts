@@ -105,6 +105,53 @@ export const GAPS: SymbolCase[] = [
     alias: {'O₁': 'P', 'O₂': 'Q'},
     checks: ['eq PA PB', 'eq QA QB', 'x H PQ AB', 'perp PQ AB', 'mid H AB'],
   },
+  {
+    id: 'G11',
+    from: 'lớp 8: đường thẳng d qua trung điểm song song cạnh đáy (đường trung bình)',
+    forms: [
+      'ΔABC, M: tđ AB, d qua M ∥ BC, d ∩ AC = N',
+      'ΔABC; M: tđ AB; đường thẳng d qua M và song song với BC cắt AC tại N',
+      R`\triangle ABC, M \text{ là trung điểm } AB, d \text{ qua } M, d \parallel BC, d \cap AC = N`,
+      'tg abc, m la tđ ab, qua m kẻ d // bc, d cắt ac tại n',
+    ],
+    pts: 'ABCMN',
+    checks: ['mid M AB', 'par MN BC', 'mid N AC'],
+  },
+  {
+    id: 'G12',
+    from: 'lớp 7: hai đường thẳng d, d\' cho hình bình hành',
+    forms: ["ΔABC, qua A kẻ d ∥ BC, qua B kẻ d' ∥ AC, d ∩ d' = D", "ΔABC; d qua A, d ∥ BC; d' qua B, d' ∥ AC; D = d ∩ d'", R`\Delta ABC, d \ni A, \text{ qua } A \text{ kẻ } d \parallel BC, \text{ qua } B \text{ kẻ } d' \parallel AC, d \cap d' = D`],
+    pts: 'ABCD',
+    checks: ['par AD BC', 'par BD AC', 'para ACBD'],
+  },
+  {
+    id: 'G13',
+    from: 'lớp 7: tia Ax vuông góc AB, điểm trên tia cách A cho trước',
+    forms: ['ΔABC vuông tại A, Ax ⊥ AB (Ax, C cùng phía), D ∈ Ax: AD = AB', 'ΔABC vuông tại A; tia Ax ⊥ AB, Ax và C cùng phía; D ∈ tia Ax sao cho AD = AB', R`\triangle ABC, \widehat{A}=90^{\circ}, Ax \perp AB, D \in Ax, AD = AB`],
+    pts: 'ABCD',
+    checks: ['perp AB AC', 'perp AD AB', '~eq AD AB', 'col A C D'],
+  },
+  {
+    id: 'G14',
+    from: 'lớp 7: tia Ax song song BC khác phía, điểm E với AE = BC',
+    forms: ['ΔABC, tia Ax ∥ BC (Ax, C khác phía đối với AB), E ∈ Ax: AE = BC', 'ΔABC; Ax // BC, Ax và C khác phía đối với AB; E thuộc tia Ax, AE = BC'],
+    pts: 'ABCE',
+    checks: ['par AE BC', '~para ACBE'],
+  },
+  {
+    id: 'G15',
+    from: 'lớp 9: đường thẳng d là tiếp tuyến tại A cắt BC',
+    forms: ['ΔABC nt (O), d là tiếp tuyến tại A của (O), d ∩ BC = T', 'ΔABC nội tiếp (O); tiếp tuyến d của (O) tại A cắt BC tại T'],
+    pts: 'ABCOT',
+    checks: ['onc O A B C', 'perp AT OA', 'col B C T'],
+  },
+  {
+    id: 'G16',
+    from: 'lớp 9: hạ vuông góc xuống đường thẳng d qua đỉnh',
+    forms: ['ΔABC, d qua A, d ∥ BC; BM ⊥ d tại M, CN ⊥ d tại N', R`\triangle ABC, d \text{ qua } A, d \parallel BC, BM \perp d, CN \perp d (M, N \in d)`],
+    pts: 'ABCMN',
+    checks: ['par MN BC', 'foot M B AN', 'foot N C AM', 'rect BCNM'],
+  },
 ];
 
 describe('đề kí hiệu, các dạng còn thiếu: đủ điểm, đúng quan hệ, giữ khi kéo', () => {

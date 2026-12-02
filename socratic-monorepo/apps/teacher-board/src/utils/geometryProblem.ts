@@ -12,6 +12,7 @@ import {add, cross, dot, len, mul, norm, sub, type V3} from './solids';
 import {faceOnView, sliceSection, unfoldNet} from './netUnfold';
 import {expandLore, newLoreState, runCircleLore, type LoreApi} from './geoCircleLore';
 import {expandTangentLore} from './geoTangentLore';
+import {namedLines, newLineCtx, type LineCtx} from './geoLines';
 import {expandPhrasing} from './geoPhrasing';
 import {aliasSubscripts, expandSymbols, shownName, shownText} from './geoSymbols';
 
@@ -158,7 +159,7 @@ export function upperPointNames(t: string): string {
   });
 }
 
-export function normalizeProblem(raw: string): string {
+export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): string {
   let t = raw || '';
   // chỉ khôi phục dấu ở đoạn KHÔNG thuộc cụm từ khóa đã có dấu ("trung điểm" không được thành "trùng điểm")
   const restore = (x: string) => x.replace(NO_ACCENT_RE, (m) => NO_ACCENT.get(m.toLowerCase().replace(/\s+/g, ' ')) ?? m);
@@ -177,7 +178,8 @@ export function normalizeProblem(raw: string): string {
   t = t.replace(/(\d)\s*\^\s*\{?\s*(?:\\circ|°|0|o)\s*\}?/g, '$1°'); // 90^\circ, 90^0 (trước khi ^ bị coi là "góc")
   t = t.replace(/∉|\\notin/g, ' không thuộc ').replace(/≡|\\equiv/g, ' trùng ').replace(/∈|\\in(?![a-z])/g, ' thuộc ').replace(/∠|\\widehat|\\angle|\^/g, ' góc ');
   t = t.replace(/[△Δ∆]|\\triangle|\\Delta/g, ' tam giác ').replace(/[⇒⟹→⟶]/g, ';').replace(/\\circ|°/g, '°').replace(/(\d)\s*độ(?![\p{L}])/gu, '$1°');
-  t = upperPointNames(expandAbbrev(t));
+  // đường thẳng tên chữ thường (d, d') và tia Ax: thay bằng điểm phụ trước khi tên điểm gõ thường thành chữ hoa
+  t = upperPointNames(namedLines(expandAbbrev(t), lineCtx));
   t = t.replace(/góc\s*\{\s*((?:[A-Z]'?){1,3})\s*\}/g, 'góc $1 ');
   // góc vuông viết bằng ký hiệu: "Â = 90°", "∠A = 90°", "góc BAC = 90°", "A = 90°" → "vuông tại A"
   t = t.replace(/[ÂĈÊĜĤÎĴÔŜÛŴŶẐ]|[A-Z]̂/g, (m) => ` góc ${m.normalize('NFD')[0]} `);
@@ -1762,6 +1764,22 @@ function addExtras(m: Model, text0: string): void {
     }
     for (const c of clauses) {
       let r: RegExpExecArray | null;
+      // đường thẳng có tên (d, tia Ax) do namedLines viết lại: điểm phụ W trên đường qua A song song / vuông góc XY, hoặc tiếp tuyến tại A
+      if ((r = /đường phụ\s*([A-Z])\s*qua\s*([A-Z]'?)\s*(?:(song song|vuông góc)\s*([A-Z]'?)([A-Z]'?)|tiếp tuyến tâm\s*([A-Z]'?))(?:\s*(khác\s*)?phía\s*([A-Z]'?))?/u.exec(c))) {
+        const [w, a] = [r[1], r[2]];
+        if (has(w) || !has(a) || m.dim !== 2) continue;
+        const [x, y, rel] = r[6] ? [r[6], a, 'vuông góc'] : [r[4], r[5], r[3]];
+        if (!has(x) || !has(y)) continue;
+        const u = sub(P(y)!, P(x)!);
+        const v: V3 = rel === 'song song' ? u : [-u[1], u[0], 0];
+        const side = r[8] && has(r[8]) ? mul(sub(P(r[8])!, P(a)!), r[7] ? -1 : 1) : null;
+        // đường dài cỡ hình: |v| = |XY|; có điểm chỉ phía (cùng / khác phía) thì quay về phía đó
+        const sgn = side && dot(side, v) < 0 ? -1 : 1;
+        define(w, add(P(a)!, mul(v, 1.37 * sgn)), `đường qua ${a} ${rel} ${x}${y}`);
+        setDef(w, {k: 'off', p: a, a: x, b: y, r: rel === 'song song' ? 'par' : 'perp', s: 1.37 * sgn});
+        addAux(a, w);
+        continue;
+      }
       // phân giác NGOÀI tại đỉnh A của tam giác: vuông góc phân giác trong (chân trong ẩn tên). "phân giác ngoài AD": D trên đường thẳng cạnh đối;
       // "phân giác ngoài tại A cắt PQ tại D": giao với đường PQ bất kì; "phân giác ngoài tại A": chỉ kẻ đường qua A
       if ((r = /phân giác ngoài\s*(?:tại\s*)?([A-Z]'?)([A-Z]'?)?(?:\s*cắt\s*(?:([A-Z]'?)([A-Z]'?)|\(\s*([A-Z]'?)\s*(?:[;,][^()]*)?\))\s*tại\s*([A-Z]'?))?(?![A-Za-z'])/u.exec(c)) && has(r[1]) && m.dim === 2) {
@@ -2341,6 +2359,8 @@ function addExtras(m: Model, text0: string): void {
   }
 
 
+  for (const k of text.matchAll(/đường phụ\s*([A-Z])\s*qua\s*([A-Z]'?)/gu)) if (has(k[1]) && has(k[2]) && m.dim === 2) chainLine(k[2], k[1]);
+
   // điểm được định nghĩa ("X là …") nhưng không dựng được: báo rõ để người dùng sửa câu chữ (sau khi mọi bước dựng đã chạy)
   for (const c of clauses) {
     const def = /(?<![\p{L}'])([A-Z]'?)\s+là\s+/u.exec(c);
@@ -2874,6 +2894,26 @@ function drawNamedSegments(m: Model, text: string): void {
   }
 }
 
+/** Điểm phụ của đường có tên (d, tia Ax) thành điểm ẩn tên "#W" mang nhãn "d" / "x"; lời nhắn nhắc "AW" đổi về "d". */
+function hideLineHelpers(m: Model, ctx: LineCtx): void {
+  const ren = new Map(Object.keys(ctx.helpers).filter((w) => m.pts.has(w)).map((w) => [w, `#${w}`] as const));
+  if (!ren.size) return;
+  const rn = (n: string) => ren.get(n) ?? n;
+  m.pts = new Map([...m.pts].map(([k, v]) => [rn(k), v]));
+  m.order = m.order.map(rn);
+  m.ptPart = new Map([...m.ptPart].map(([k, v]) => [rn(k), v]));
+  m.marks = new Set([...m.marks].filter((n) => !ren.has(n)));
+  m.aux = m.aux.map(([a, b]) => [rn(a), rn(b)]);
+  m.edges = m.edges.map(([a, b]) => [rn(a), rn(b)]);
+  m.defs = new Map([...m.defs].map(([k, d]) => [rn(k), JSON.parse(JSON.stringify(d), (key, val) => (typeof val === 'string' && key !== 'k' && key !== 'f' && key !== 'r' && key !== 'mode' ? rn(val) : Array.isArray(val) ? val.map((x) => (typeof x === 'string' ? rn(x) : x)) : val)) as GeoDef]));
+  m.loose = m.loose?.map(rn);
+  for (const [w, h] of ren) m.merged.set(h, [...(m.merged.get(w) ?? []), ctx.helpers[w]]);
+  for (const w of ren.keys()) m.merged.delete(w);
+  const say = (x: string) => [...ctx.lines].reduce((s0, [n, L]) => s0.split(`${L.p}${L.w}`).join(n).split(`${L.w}${L.p}`).join(n).replace(new RegExp(`(?<![\\p{L}'])${L.w}(?![\\p{L}'])`, 'gu'), n), x);
+  m.notes = m.notes.map(say);
+  m.ignored = m.ignored.map(say);
+}
+
 export function buildScene(raw00: string): SceneBuild {
   // tên có chỉ số (A₁, A_1, A1) → chữ cái chưa dùng; hiển thị lại đúng tên ở hình và lời nhắn
   const {text: raw0, alias} = aliasSubscripts(raw00 || '');
@@ -2884,11 +2924,12 @@ export function buildScene(raw00: string): SceneBuild {
   if (moreProblems > 0) raw = raw.slice(heads[0].index, heads[1].index);
   const parts = splitParts(raw);
   const notes: string[] = [];
-  const base = normalizeProblem(parts[0]?.text ?? '');
+  const lineCtx = newLineCtx();
+  const base = normalizeProblem(parts[0]?.text ?? '', lineCtx);
   let m = buildFigure(base, notes);
   let figText = base;
   if (!m) {
-    figText = normalizeProblem(raw);
+    figText = normalizeProblem(raw, lineCtx);
     m = buildFigure(figText, notes);
   }
   // tọa độ cho sẵn: đặt các điểm đúng chỗ (hình không nhận ra nhưng có ≥ 2 điểm có tọa độ → vẽ các điểm đó)
@@ -2943,7 +2984,7 @@ export function buildScene(raw00: string): SceneBuild {
   parts.forEach((pt, i) => {
     if (i === 0) return;
     m!.cur = i;
-    addExtras(m!, normalizeProblem(pt.text));
+    addExtras(m!, normalizeProblem(pt.text, lineCtx));
     drawNamedSegments(m!, pt.text);
   });
   // điểm có tên trong PHẦN ĐỀ (giả thiết) mà không dựng được: nói rõ tên điểm và mệnh đề chứa nó, để giáo viên sửa câu chữ (hình vẫn vẽ phần đã hiểu)
@@ -2970,6 +3011,7 @@ export function buildScene(raw00: string): SceneBuild {
   }
   m.ignored = [...new Set(m.ignored)];
   m.notes = [...new Set(m.notes)];
+  hideLineHelpers(m, lineCtx);
   if (Object.keys(alias).length) {
     m.alias = alias;
     m.ignored = m.ignored.map((x) => shownText(x, alias));

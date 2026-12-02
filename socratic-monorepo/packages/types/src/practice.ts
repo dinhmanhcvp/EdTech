@@ -15,7 +15,7 @@ export const PracticeItemSchema = z.object({
 });
 
 export const PracticeOverviewSchema = z.object({
-  weak: z.array(z.object({kcId: z.string(), label: z.string(), mastery: z.number()})),
+  weak: z.array(z.object({kcId: z.string(), label: z.string(), mastery: z.number(), fresh: z.number().optional()})),
   due: z.number(), dueKcs: z.array(z.string()), current: z.array(PracticeItemSchema),
   recent: z.array(z.object({sessionId: z.string(), kcLabel: z.string(), at: z.number(), total: z.number(), firstTry: z.number()})),
   lessons: z.array(z.object({lessonId: z.string(), title: z.string(), grade: z.string(), chapter: z.string()})),

@@ -66,3 +66,10 @@ button {
     display: block;
   }
 }
+
+/* Vùng in hiện cả trên màn hình (phiếu mã học sinh): khi in chỉ vùng này ra giấy. */
+@media print {
+  body:has(.print-area) * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0; }
+}

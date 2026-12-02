@@ -168,3 +168,19 @@ describe('AssignDialog: đáp án cho học sinh', () => {
     expect(hub.assignMany.mock.calls[0][4]).toBe('no');
   });
 });
+
+describe('phản hồi sau khi đóng vai giáo viên', () => {
+  it('giao xong chép được lời nhắn gửi nhóm lớp (tên bài, link, mã)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, {clipboard: {writeText}});
+    hub.assignMany.mockResolvedValue({runs: [{consoleClassId: 'c1', className: '10A1', runId: 'r1', code: 'AB74SVV5', url: 'https://hs.example/a/AB74SVV5', phase: 'homework', dueAt: null, classHasStudents: true}]});
+    render(<AssignDialog assignmentId="a1" title="Phiếu ném ngang" classes={classes} onClose={() => {}} />);
+    fireEvent.click(screen.getByText('Chọn mọi lớp'));
+    fireEvent.click(screen.getByTestId('assign-submit'));
+    fireEvent.click(await screen.findByTestId('assign-copy'));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(writeText.mock.calls[0][0]).toContain('Lớp 10A1: bài "Phiếu ném ngang"');
+    expect(writeText.mock.calls[0][0]).toContain('https://hs.example/a/AB74SVV5');
+    expect(await screen.findByText('Đã chép')).toBeInTheDocument();
+  });
+});

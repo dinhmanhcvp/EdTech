@@ -1,16 +1,48 @@
 'use client';
 
 import React, {useCallback, useEffect, useState} from 'react';
-import {Copy, RefreshCw} from 'lucide-react';
+import {Copy, Printer, RefreshCw} from 'lucide-react';
+import QRCode from 'qrcode';
 import {HubError, hub, studentAppBase, studentLink, type HubStudent, type ParentReport} from '../lib/hub';
 
 /** Học sinh thật của một lớp (lưu ở hub): mã đăng nhập app học sinh và link phụ huynh. */
-export function StudentsPanel({consoleClassId}: {consoleClassId: string}) {
+/** Phiếu phát cho học sinh: mỗi em một ô cắt rời (tên, mã, mã QR mở app, cách vào). In cả lớp một lần. */
+export function CodeSlips({students, className, onClose}: {students: HubStudent[]; className?: string; onClose: () => void}) {
+  const url = `${studentAppBase() || ''}/?tab=MY_CLASS`;
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    QRCode.toDataURL(url, {margin: 1, width: 160}).then(setQr).catch(() => setQr(null));
+  }, [url]);
+  return (
+    <div data-testid="code-slips" className="fixed inset-0 z-50 overflow-auto bg-white p-4">
+      <div className="no-print mb-3 flex gap-2">
+        <button onClick={() => window.print()} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white"><Printer className="h-4 w-4" /> In / lưu PDF</button>
+        <button onClick={onClose} className="rounded-lg border border-rule px-3 py-1.5 text-sm">Đóng</button>
+        <span className="self-center text-xs text-stone-500">Mỗi ô một em, cắt theo đường kẻ. Mã là riêng của từng em, không cho bạn khác mượn.</span>
+      </div>
+      <div className="print-area grid grid-cols-2 gap-0 sm:grid-cols-3">
+        {students.map((st) => (
+          <div key={st.id} data-testid="code-slip" className="flex break-inside-avoid gap-2 border border-dashed border-stone-400 p-3 text-xs text-stone-800">
+            {qr && <img src={qr} alt="" className="h-20 w-20 shrink-0" />}
+            <div className="min-w-0">
+              <p className="font-semibold">{st.name}{className ? ` · ${className}` : ''}</p>
+              <p className="mt-1">Mã học sinh: <b className="font-mono text-base tracking-widest">{st.loginCode}</b></p>
+              <p className="mt-1 text-[11px] leading-snug">Quét mã QR (hoặc mở {url.replace(/^https?:\/\//, '')}), nhập mã ở trên, bấm “Vào lớp”. Bài thầy cô giao sẽ hiện ở “Lớp của em”.</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function StudentsPanel({consoleClassId, className}: {consoleClassId: string; className?: string}) {
   const [hubClassId, setHubClassId] = useState<string | null>(null);
   const [list, setList] = useState<HubStudent[] | null>(null);
   const [names, setNames] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [slips, setSlips] = useState(false);
 
   const load = useCallback(async (cid: string) => setList(await hub.students(cid)), []);
 
@@ -133,6 +165,12 @@ export function StudentsPanel({consoleClassId}: {consoleClassId: string}) {
           </tbody>
         </table>
       )}
+      {list && list.length > 0 && (
+        <button data-testid="print-codes" onClick={() => setSlips(true)} className="mt-2 flex items-center gap-1.5 rounded-lg border border-brand-300 px-2.5 py-1 text-xs font-semibold text-brand-700">
+          <Printer className="h-3.5 w-3.5" /> In phiếu mã cho cả lớp ({list.length} em)
+        </button>
+      )}
+      {slips && list && <CodeSlips students={list} className={className} onClose={() => setSlips(false)} />}
       <div className="mt-2 flex gap-2">
         <textarea data-testid="students-names" rows={2} value={names} onChange={(e) => setNames(e.target.value)} placeholder="Dán tên học sinh, mỗi dòng một em" className="flex-1 rounded-lg border border-[#DCD9D0] px-2 py-1 text-xs" />
         <button data-testid="students-add" onClick={add} disabled={!names.trim() || !hubClassId} className="self-start rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">

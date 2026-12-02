@@ -244,8 +244,9 @@ export function PracticePanel({autoKc, onDue}: {autoKc?: string | null; onDue?: 
                 <span className="h-1.5 w-24 overflow-hidden rounded-full bg-stone-200"><span className="block h-full rounded-full bg-hint" style={{width: `${Math.round(w.mastery * 100)}%`}} /></span>
                 Nắm được khoảng {Math.round(w.mastery * 100)}%
               </div>
+              {w.fresh === 0 && <p data-testid="practice-weak-held" className="mt-1 text-xs text-stone-600">Câu soạn sẵn của phần này đang nằm trong bài thầy cô giao: làm bài đó trước, hoặc nhờ AI soạn câu mới.</p>}
             </div>
-            <button disabled={busy} onClick={() => void start({kcId: w.kcId})} className="shrink-0 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Luyện 5 câu</button>
+            <button disabled={busy} onClick={() => void start({kcId: w.kcId})} className="shrink-0 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{w.fresh === 0 ? 'Nhờ AI soạn câu' : 'Luyện 5 câu'}</button>
           </div>
         ))}
       </section>

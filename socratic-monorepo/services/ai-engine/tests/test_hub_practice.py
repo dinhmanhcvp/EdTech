@@ -53,6 +53,7 @@ def test_luyen_phan_yeu_giu_kin_de_va_cham_dung_luc(client, no_ai, monkeypatch):
     client.post(f"/api/v1/hub/runs/{view['runId']}/answers", json={"questionId": "q1", "version": 1, "requestId": "a1", "choice": 3}, headers=s0)
     weak = client.get("/api/v1/hub/me/practice", headers=s0).json()["weak"]
     assert weak[0]["label"] == "Chuyển động ném ngang và ném xiên" and weak[0]["mastery"] == 0.23
+    assert weak[0]["fresh"] == 1  # 2 câu đang giao bị giữ kín, còn câu Đúng/Sai
 
     # đề kiểm tra của thầy cô (chưa giao) cũng giữ kín câu Đúng/Sai → kho hết câu mới, không có AI → báo
     exam = client.post("/api/v1/hub/library/compose", json={"title": "Đề", "subject": "PHYSICS", "kind": "exam", "questions": [tf]}, headers=h).json()["id"]

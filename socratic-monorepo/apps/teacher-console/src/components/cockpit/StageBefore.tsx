@@ -17,6 +17,45 @@ const eyebrow = 'text-xs font-semibold uppercase tracking-[.14em] text-mute';
 const greeting = (h: number) => (h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối');
 
 
+/**
+ * Giáo viên mới: ba bước để học sinh làm được bài đầu tiên. Tự ẩn khi đã có bài giao (hoặc thầy cô bấm ẩn).
+ * Đọc tổng quan bàn làm việc (học sinh, bài đã giao) để đánh dấu bước đã xong.
+ */
+function GettingStarted({hasClass}: {hasClass: boolean}) {
+  const [o, setO] = useState<{students: number; runs: number} | null>(null);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setHidden(localStorage.getItem('console_getting_started') === 'off');
+    } catch {
+      /* bỏ qua */
+    }
+    Promise.resolve().then(() => hub.desk()).then((d) => setO({students: d.totals.students, runs: d.classes.reduce((n, c) => n + c.runs, 0)})).catch(() => setO({students: 0, runs: 0}));
+  }, [hasClass]);
+  if (hidden || !o || o.runs > 0) return null;
+  const steps = [
+    {done: hasClass, text: 'Tạo lớp (tên, khối, môn)', href: '/classes'},
+    {done: o.students > 0, text: 'Thêm học sinh rồi in phiếu mã phát cho các em', href: '/classes'},
+    {done: false, text: 'Chọn câu trong kho, tạo phiếu và giao cho lớp (chép lời nhắn gửi nhóm lớp)', href: '/bank'},
+  ];
+  return (
+    <section data-testid="getting-started" className={`${card} lg:col-span-12`}>
+      <div className="flex items-center gap-2">
+        <p className={`${eyebrow} flex-1`}>Bắt đầu trong 10 phút</p>
+        <button onClick={() => { setHidden(true); try { localStorage.setItem('console_getting_started', 'off'); } catch { /* bỏ qua */ } }} className="text-xs text-mute underline">Ẩn</button>
+      </div>
+      <ol className="mt-2 flex flex-col gap-1.5">
+        {steps.map((st, i) => (
+          <li key={i} className="flex items-center gap-2 text-sm">
+            {st.done ? <Check className="h-4 w-4 text-emerald-600" /> : <Circle className="h-4 w-4 text-stone-300" />}
+            <Link href={st.href} className={st.done ? 'text-stone-500 line-through' : 'font-medium text-ink underline'}>{i + 1}. {st.text}</Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 /** Trạng thái 1, Trước giờ học: tóm tắt sáng từ số liệu học sau giờ, tiết kế tiếp và kịch bản của nó dạng playlist. */
 export function StageBefore() {
   const {classes, classId, periods, reload, setStage} = useConsole();
@@ -95,6 +134,7 @@ export function StageBefore() {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <GettingStarted hasClass={classes.length > 0} />
       <section data-testid="briefing" className={`${card} lg:col-span-8`}>
         <div className={eyebrow}>Tóm tắt sáng{cls ? ` · Lớp ${cls.name}` : ''}</div>
         <h2 className="mt-1 font-serif text-2xl font-medium">

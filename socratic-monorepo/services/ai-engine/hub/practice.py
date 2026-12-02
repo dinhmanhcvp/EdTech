@@ -140,6 +140,16 @@ def overview(student_id: str) -> Dict[str, Any]:
         mastery = {r["kc_id"]: r["p_known"] for r in conn.execute("SELECT kc_id, p_known FROM mastery WHERE student_id=?", (student_id,))}
     weak = sorted([{"kcId": kc, "label": labels[kc], "mastery": round(p, 2)} for kc, p in mastery.items() if p < WEAK and kc in labels],
                   key=lambda w: w["mastery"])[:6]
+    if weak:  # số câu kho còn luyện được ngay (không giữ kín, chưa luyện) — 0 thì app nói rõ thay vì để em bấm vào ngõ cụt
+        reserved = reserved_texts(st["classId"], st["teachers"])
+        flagged = library_review.flagged_ids()
+        practiced = {i["ref"] for i in _items(student_id) if i["ref"]}
+        lessons_all = [l for _, _, _, l in library._lessons()]
+        for w in weak:
+            kc = {"id": w["kcId"], "label": w["label"]}
+            w["fresh"] = sum(1 for l in lessons_all if _matches(kc, l["title"]) for q in library.bank(lesson_id=l["id"])
+                             if q["type"] in TYPES and q["id"] not in flagged and q["id"] not in practiced
+                             and library._fold(q["text"]).strip() not in reserved)
     now = clock.now()
     items = _items(student_id)
     due = [i for i in items if i["done"] and i["review_at"] is not None and i["review_at"] <= now]

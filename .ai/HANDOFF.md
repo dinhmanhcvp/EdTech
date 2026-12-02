@@ -2769,3 +2769,15 @@ Người dùng: "tiếp tục hoàn thiện student app". Đã đi luồng thậ
 - **Khác**: PWA (`app/manifest.ts`, `public/icon-192.png`, `icon-512.png`, mở thẳng Lớp của em); nhãn "Bài mẫu" ở tab Gia sư / Tự học / Vở ghi khi em đã vào lớp; kho bài tập console ghi chú học sinh luyện được câu kho chung (đề nên dùng "Tương tự").
 - **Kiểm tra**: pytest 651/651 (mới `test_hub_practice.py`, ca công bố đáp án ở `test_asg_submit.py`, `test_hub_desk.py`); vitest student-app + console 238/238 (mới `practice.test.tsx`); tsc sạch; `next build` student-app, console sạch. Playwright iPhone 13: tab Luyện tập → bài Newton (nằm trong đề đang giao) bị giữ kín → bài Động lượng → trả lời sai còn lượt; trang xem lại có "Luyện thêm", điểm 3,75 khi bỏ trống một câu; nhãn Bài mẫu ở Vở ghi.
 - **Giới hạn**: chưa có thông báo đẩy; câu luyện tập chỉ trắc nghiệm / Đúng-Sai / đáp số; nhãn kiến thức chỉ có khi thầy cô đã giao bài hoặc soạn giáo án có KC; luyện được câu kho chung mà giáo viên trường khác dùng làm đề.
+
+## Đóng vai giáo viên + học sinh, sửa theo phản hồi, gộp vào main (2026-12-02, tiếp)
+Người dùng: tự đóng vai giáo viên rồi học sinh, dùng thử, phản hồi, hoàn thiện, cuối cùng gộp vào main. Kịch bản Playwright (máy chủ thật, CSDL trống): Cô Lan tạo tài khoản → lớp 10A1 → 3 học sinh → kho bài tập → phiếu ném ngang → giao bài về nhà → bàn làm việc; Bình quét link bài trên iPhone → đăng nhập → làm sai → tab Luyện tập.
+- **Phản hồi và cách sửa**
+  1. Không có cách phát mã cho cả lớp → `StudentsPanel` thêm "In phiếu mã cho cả lớp" (`CodeSlips`: mỗi em một ô cắt rời, tên + lớp + mã + QR mở app + cách vào). CSS `.print-area` (`globals.css`, chỉ áp dụng khi trang có vùng in nên không ảnh hưởng bản in giáo án).
+  2. Giao xong chỉ có mã → `AssignDialog` thêm "Chép lời nhắn gửi lớp" (tên bài, hạn, link làm bài, mã) để dán vào nhóm Zalo.
+  3. Tạo lớp xong ô chọn lớp trên đầu vẫn "Chưa có lớp" → trang Lớp gọi `useConsole().reload()` sau mỗi lần tải danh sách.
+  4. Giáo viên mới không biết bắt đầu từ đâu → `StageBefore` thêm thẻ "Bắt đầu trong 10 phút" (3 bước, tự đánh dấu theo tổng quan bàn làm việc, ẩn khi đã giao bài hoặc bấm Ẩn).
+  5. Học sinh làm sai bài về nhà chỉ được bảo "đọc lại đề" → `AssignmentPage` có "Bí ở câu nào? Hỏi gia sư" (bài về nhà, không phải đề; gia sư chỉ gợi ý) và lời nhắc trong phản hồi.
+  6. Phần yếu trong Luyện tập là ngõ cụt khi mọi câu kho của phần đó đang trong bài được giao → `practice.overview` trả `fresh` cho mỗi phần; 0 thì app ghi rõ và nút thành "Nhờ AI soạn câu".
+- **Còn thấy, chưa sửa**: gia sư theo lượt giao hiện ô "Công thức đang được ẩn — em nhớ lại thầy cô đã viết gì" (văn của bài học từ bảng) cả với câu bài tập; link trên phiếu mã lấy `NEXT_PUBLIC_STUDENT_APP_URL` (chạy cục bộ là localhost:3002).
+- **Kiểm tra**: pytest 651/651; vitest console + student-app 242/242 (mới `codeSlips.test.tsx`, ca chép lời nhắn ở `desk.test.tsx`, ca gia sư bài về nhà ở `studentLoop.test.tsx`); tsc sạch; `next build` console + student-app sạch; đóng vai lại lần hai: phiếu mã, gia sư bài về nhà, nhãn "Nhờ AI soạn câu" đều đúng.

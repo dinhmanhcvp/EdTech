@@ -208,3 +208,21 @@ describe('Lớp của em: việc hôm nay', () => {
     expect(await screen.findByTestId('privacy-note')).toHaveTextContent('AI chỉ đọc ảnh vở');
   });
 });
+
+describe('phản hồi sau khi đóng vai học sinh', () => {
+  it('bài về nhà: sai thì gợi ý hỏi gia sư, mở được gia sư ngay trên trang', async () => {
+    api.byCode.mockResolvedValue({...RUN, mine: {q1: {status: 'graded', score: 0, attempt: 1, answer: '1', attemptsLeft: 1}}});
+    render(<AssignmentPage code="CODE1234" />);
+    const q1 = await screen.findByTestId('q-q1');
+    expect(within(q1).getByText(/hỏi gia sư ở cuối trang/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('hw-tutor-open'));
+    expect(screen.getByTestId('lesson-chat')).toHaveTextContent('run-1');
+  });
+
+  it('đề kiểm tra hay bài trên lớp: không có gia sư', async () => {
+    api.byCode.mockResolvedValue({...RUN, phase: 'in_class', dueAt: null});
+    render(<AssignmentPage code="CODE1234" />);
+    await screen.findByTestId('q-q1');
+    expect(screen.queryByTestId('hw-tutor-open')).toBeNull();
+  });
+});

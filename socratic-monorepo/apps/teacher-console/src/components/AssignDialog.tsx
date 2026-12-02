@@ -24,6 +24,18 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
   const [homework, setHomework] = useState(true);
   const [assessment, setAssessment] = useState<'tx' | 'gk' | 'ck' | 'none'>('tx');
   const [reveal, setReveal] = useState<'auto' | 'yes' | 'no'>('auto');
+  const [copied, setCopied] = useState<string | null>(null);
+  /** Lời nhắn dán vào nhóm Zalo / Messenger của lớp: tên bài, hạn, link làm bài, mã. */
+  const copyMessage = async (r: AssignedRun) => {
+    const due = r.dueAt ? `, hạn ${new Date(r.dueAt * 1000).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', weekday: 'long', day: 'numeric', month: 'numeric'})}` : '';
+    const text = `Lớp ${r.className}: bài "${title}"${due}. Các em làm tại ${r.url} (đăng nhập bằng mã học sinh). Mã bài: ${r.code}.`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(r.runId);
+    } catch {
+      window.prompt('Chép lời nhắn này gửi lớp:', text);
+    }
+  };
   const [due, setDue] = useState(toLocalInput(defaultDue()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +73,9 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
               <li key={r.runId} className="rounded-lg bg-stone-50 px-2 py-1">
                 <b>{r.className}</b>: <span className="font-mono">{r.code}</span>
                 {!r.classHasStudents && <span className="ml-1 text-xs text-amber-700">(lớp chưa có học sinh)</span>}
+                <button data-testid="assign-copy" onClick={() => void copyMessage(r)} className="ml-2 rounded border border-emerald-600 px-1.5 text-xs text-emerald-800">
+                  {copied === r.runId ? 'Đã chép' : 'Chép lời nhắn gửi lớp'}
+                </button>
               </li>
             ))}
           </ul>

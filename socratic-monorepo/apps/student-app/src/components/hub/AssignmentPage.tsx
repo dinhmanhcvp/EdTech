@@ -9,6 +9,7 @@ import {ASSESSMENT_LABEL, countdown, dueLabel} from '../../utils/hubFormat';
 import {PageViewer} from './PageViewer';
 import {QText} from './QText';
 import {ReviewView} from './ReviewView';
+import {LessonChat} from '../companion/LessonChat';
 
 type Mine = MyAnswer;
 type Body = {choice?: number; text?: string};
@@ -162,7 +163,7 @@ function Feedback({run, q, mine, queued}: {run: RunForStudent; q: QuestionPublic
   if (mine.score >= 1) return <p className="text-sm font-semibold text-mastery">Chính xác!</p>;
   if (mine.attemptsLeft === 0) return <p className="text-sm text-stone-700">Đã hết lượt thử. Đáp án và lời giải hiện khi thầy cô thu bài.</p>;
   if (typeof mine.attemptsLeft === 'number') {
-    return <p className="text-sm text-brand-700">{mine.score > 0 ? 'Đúng một phần.' : 'Chưa đúng.'} Em còn {mine.attemptsLeft} lần thử — đọc lại đề rồi làm lại.</p>;
+    return <p className="text-sm text-brand-700">{mine.score > 0 ? 'Đúng một phần.' : 'Chưa đúng.'} Em còn {mine.attemptsLeft} lần thử — đọc lại đề rồi làm lại{run.phase === 'homework' ? ', hoặc hỏi gia sư ở cuối trang' : ''}.</p>;
   }
   return null;
 }
@@ -298,6 +299,7 @@ export function AssignmentPage({code}: {code: string}) {
   const [queue, setQueue] = useState<PendingAnswer[]>([]);
   const [online, setOnline] = useState(true);
   const [showPages, setShowPages] = useState<boolean | null>(null);
+  const [tutor, setTutor] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const runRef = useRef<RunForStudent | null>(null);
   runRef.current = run;
@@ -483,6 +485,18 @@ export function AssignmentPage({code}: {code: string}) {
         <QuestionCard key={q.id} run={run} q={q} mine={run.mine[q.id]} queued={queue.find((p) => p.questionId === q.id)}
           onSend={send} onPhotoResult={(r, answer) => apply(q.id, r, answer)} onAuthLost={authLost} />
       ))}
+      {run.phase === 'homework' && !run.examMode && (
+        tutor ? (
+          <div data-testid="hw-tutor" className="flex flex-col gap-2 rounded-xl border border-mastery-bd bg-white p-3">
+            <button onClick={() => setTutor(false)} className="self-start text-sm text-stone-600">← Đóng gia sư</button>
+            <LessonChat source={{studentId: student.student.id, token: student.token, runId: run.runId}} />
+          </div>
+        ) : (
+          <button data-testid="hw-tutor-open" onClick={() => setTutor(true)} className="rounded-xl border border-mastery-bd bg-mastery-bg px-3 py-2 text-left text-sm text-stone-800">
+            <b>Bí ở câu nào?</b> Hỏi gia sư: gia sư gợi ý từng bước cho các câu em sai hoặc chưa làm, không cho đáp án.
+          </button>
+        )
+      )}
       {answered === questions.length && questions.length > 0 && (
         <div data-testid="all-done" className="rounded-xl border border-mastery-bd bg-mastery-bg px-3 py-2 text-sm text-stone-800">
           Em đã làm đủ {questions.length} câu.{run.examMode ? ' Kết quả hiện sau khi thầy cô thu bài.' : ''} <a href="/?tab=MY_CLASS" className="font-semibold underline">Về Lớp của em</a>

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {SPECIES} from '../../utils/lab/chem/species';
 import {SETTLE, isMetal, isPrecip, lookOf, type SolidLook} from '../../utils/lab/chem/looks';
 import type {Derived} from '../../utils/lab/chem/types';
+import {fillProfile, innerR, layerOrder, seatY, type VesselKind} from '../../utils/lab/chem/vessel';
 
 /**
  * Chất bên trong một ống nghiệm / cốc của bàn Hóa 3D, vẽ như thật:
@@ -11,7 +12,32 @@ import type {Derived} from '../../utils/lab/chem/types';
  * - bọt khí là bong bóng tròn trong suốt, to dần khi nổi, sủi từ bề mặt mẩu kim loại / đá vôi đang phản ứng;
  * - khí có màu (NO₂, Cl₂…) lấp khoảng trống trên dung dịch và bốc khói mờ ra miệng ống; hơi nước nóng thành làn hơi trắng;
  * - lớp gương bạc bám thành ống khi tráng bạc; vạch khum (meniscus) ở mặt thoáng.
+ * Chất lỏng và lớp lắng theo đúng lòng dụng cụ (đáy tròn của ống nghiệm, `utils/lab/chem/vessel.ts`); nhiều kết tủa cùng lúc thì mỗi chất một lớp,
+ * một kiểu hạt, một màu riêng. Khí trong cốc hở tản ra theo gió phòng (loãng nhanh, trôi ngang), trong ống hẹp thì đọng lại lâu hơn.
  */
+
+const fillCache = new Map<string, THREE.BufferGeometry>();
+/** khối chất lỏng / lớp lắng theo lòng dụng cụ từ y0 tới y1 (mặt trên khum `dip`); lưới dùng chung theo độ cao đã làm tròn */
+export function fillGeo(k: VesselKind, y0: number, y1: number, dip = 0): THREE.BufferGeometry {
+  const q = (v: number) => Math.round(v * 400) / 400;
+  const key = `${k}|${q(y0)}|${q(y1)}|${q(dip)}`;
+  let g = fillCache.get(key);
+  if (!g) {
+    g = new THREE.LatheGeometry(fillProfile(k, q(y0), q(y1), q(dip)).map(([r, y]) => new THREE.Vector2(r, y)), k === 'tube' ? 28 : 40);
+    if (fillCache.size > 1500) fillCache.clear();
+    fillCache.set(key, g);
+  }
+  return g;
+}
+/** một mẩu hóa chất rắn đúng hình (thìa / kẹp ở bàn Hóa cầm đúng mẩu sẽ thả vào ống) */
+export function pieceMesh(sp: string, size: number): THREE.Mesh {
+  const look = lookOf(sp);
+  const metal = isMetal(look);
+  const m = new THREE.Mesh(pieceGeo(look, 0), new THREE.MeshStandardMaterial({color: new THREE.Color(SPECIES[sp]?.color ?? '#D8D2C4').multiplyScalar(metal ? 0.7 : 1), metalness: metal ? 0.65 : 0, roughness: metal ? 0.42 : 0.8}));
+  m.scale.setScalar(size);
+  if (look === 'powder') m.scale.set(size, size * 0.6, size);
+  return m;
+}
 
 let dotTex: THREE.Texture | null = null;
 /** đốm mềm tròn (tâm đặc, mép mờ) cho khói / hơi: thay điểm vuông của PointsMaterial */
@@ -127,13 +153,22 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
   const tube = r < 0.3;
   const dot = softDot();
   // ---- lớp kết tủa ở đáy: thân trụ + mặt trên là vòm lổn nhổn (keo bông thì xốp, cao; hạt mịn thì phẳng, chặt)
-  const layerMat = new THREE.MeshStandardMaterial({color: '#E5E7EB', roughness: 1, transparent: true, opacity: 0.95});
-  const layer = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.93, r * 0.93, 1, 32), layerMat);
-  const cap = new THREE.Mesh(rough(new THREE.SphereGeometry(r * 0.93, 28, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0.08, 5), layerMat);
+  // nhiều kết tủa thì mỗi chất một lớp riêng (tối đa 3), xếp theo tốc độ lắng: vón cục / hạt nặng dưới, keo bông xốp trên
+  const kind: VesselKind = tube ? 'tube' : 'beaker';
+  const capGeo = rough(new THREE.SphereGeometry(1, 28, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0.08, 5);
+  const layers = Array.from({length: 3}, () => {
+    const lm = new THREE.MeshStandardMaterial({color: '#E5E7EB', roughness: 1, transparent: true, opacity: 0.95});
+    const mesh = new THREE.Mesh(fillGeo(kind, 0, 0.03), lm);
+    const top = new THREE.Mesh(capGeo, lm);
+    mesh.visible = top.visible = false;
+    return {mesh, top, mat: lm};
+  });
   // ---- bông / hạt kết tủa lơ lửng
-  const flocMat = new THREE.MeshStandardMaterial({color: '#E5E7EB', roughness: 1, transparent: true, opacity: 0.85, depthWrite: false});
+  // mỗi bông / hạt một màu (setColorAt) theo kết tủa của nó: hai kết tủa khác màu cùng lơ lửng thì thấy được cả hai
+  const flocMat = new THREE.MeshStandardMaterial({color: '#FFFFFF', roughness: 1, transparent: true, opacity: 0.8, depthWrite: false});
   const flocs = new THREE.InstancedMesh(rough(new THREE.IcosahedronGeometry(1, 0), 0.5, 13), flocMat, NF);
   flocs.frustumCulled = false;
+  for (let i = 0; i < NF; i++) flocs.setColorAt(i, new THREE.Color('#FFFFFF'));
   // ---- bọt khí: quả cầu trong suốt có ánh phản chiếu
   const bubMat = new THREE.MeshStandardMaterial({color: '#FFFFFF', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.5, depthWrite: false});
   const bubs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), bubMat, NB);
@@ -150,8 +185,12 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
     headGeo.setAttribute('color', new THREE.BufferAttribute(c, 4));
   }
   const head = new THREE.Mesh(headGeo, headMat);
-  const wispMat = new THREE.PointsMaterial({color: '#FFFFFF', size: tube ? 0.3 : 0.7, sizeAttenuation: true, map: dot, transparent: true, opacity: 0, depthWrite: false});
-  const wisp = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(NW * 3), 3)), wispMat);
+  // độ trong của từng làn khói theo quãng đã bay (màu đỉnh RGBA): đặc ở miệng, tan dần khi bay xa
+  const wispMat = new THREE.PointsMaterial({color: '#FFFFFF', size: tube ? 0.3 : 0.7, sizeAttenuation: true, map: dot, transparent: true, opacity: 0, depthWrite: false, vertexColors: true});
+  const wisp = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(NW * 3), 3)).setAttribute('color', new THREE.BufferAttribute(new Float32Array(NW * 4).fill(1), 4)),
+    wispMat,
+  );
   wisp.frustumCulled = false;
   // ---- lớp gương bạc bám thành ống (tráng bạc)
   const coatMat = new THREE.MeshStandardMaterial({color: '#E9ECEF', metalness: 1, roughness: 0.12, transparent: true, opacity: 0, side: THREE.DoubleSide});
@@ -161,7 +200,8 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
   const meniscus = new THREE.Mesh(new THREE.TorusGeometry(r * 0.92, tube ? 0.008 : 0.014, 6, 36).rotateX(Math.PI / 2), menMat);
   // ---- mẩu hóa chất rắn
   const pieces = new THREE.Group();
-  g.add(layer, cap, flocs, bubs, head, wisp, coat, meniscus, pieces);
+  for (const L of layers) g.add(L.mesh, L.top);
+  g.add(flocs, bubs, head, wisp, coat, meniscus, pieces);
 
   type Piece = {mesh: THREE.Mesh; sp: string; look: SolidLook; base: THREE.Vector3; size: number; spin: number};
   let piecesKey = '';
@@ -190,7 +230,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
         mesh.castShadow = false;
         // rải trên đáy, mỗi chất một góc; đống bột ở giữa
         const a = (si * 2.4 + i * (Math.PI * 2) / n) % (Math.PI * 2);
-        const rr = look === 'powder' || n === 1 ? 0 : r * 0.45 * (0.5 + 0.5 * rnd(i + si * 5));
+        const rr = look === 'powder' || n === 1 ? 0 : r * (tube ? 0.3 : 0.45) * (0.5 + 0.5 * rnd(i + si * 5));
         const base = new THREE.Vector3(Math.cos(a) * rr, 0, Math.sin(a) * rr);
         mesh.rotation.set(look === 'nail' ? 0.35 : rnd(i + 3) * 3, rnd(i + 5) * 6, look === 'nail' ? 0.25 : rnd(i + 9) * 3);
         pieces.add(mesh);
@@ -205,70 +245,91 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
   const S = new THREE.Vector3();
   const P = new THREE.Vector3();
   const E = new THREE.Euler();
-  let shown = 0; // chiều cao lớp lắng đang hiện
-  let cloudy = 0; // độ đục do kết tủa chưa lắng (0–1)
-  let lastPrecip = 0;
+  let shown = 0; // tổng chiều cao các lớp lắng đang hiện
+  /** từng kết tủa: chiều cao lớp đang hiện, độ đục do phần chưa lắng (0–1), lượng lần trước (kết tủa mới sinh thì đục lại) */
+  const pst = new Map<string, {h: number; cloudy: number; last: number}>();
+  const fcol = new THREE.Color();
+  let gasAge = 0; // cốc hở: khí đã thoát bao lâu (khí loãng dần theo gió phòng)
+  let gasSeen = 0;
 
   return {
     update(moles, d, lh, now, dt, liquidMat) {
       const t = now / 1000;
-      // ---- kết tủa: kiểu của chất nhiều nhất quyết định cách lắng; màu trộn theo lượng
+      // ---- kết tủa: mỗi chất một lớp lắng, một kiểu hạt (keo bông, vón cục, hạt mịn, keo lơ lửng) và màu riêng
+      const all = d.precipitates.filter((p) => isPrecip(lookOf(p.species)) && p.mol > 0);
+      const order = layerOrder(all);
       let pm = 0;
-      let main: SolidLook = 'fine';
-      let mainMol = 0;
+      let cloudW = 0;
       col.setRGB(0, 0, 0);
-      for (const p of d.precipitates) {
+      for (const p of all) {
         const look = lookOf(p.species);
-        if (!isPrecip(look)) continue;
+        const st = SETTLE[look as keyof typeof SETTLE] ?? SETTLE.fine;
+        let ps = pst.get(p.species);
+        if (!ps) pst.set(p.species, (ps = {h: 0, cloudy: 0, last: 0}));
+        if (p.mol > ps.last * 1.02 + 1e-9) ps.cloudy = Math.min(1, ps.cloudy + 0.8); // vừa sinh thêm: đục lại
+        ps.last = p.mol;
+        if (look === 'colloid') ps.cloudy = 1;
+        else ps.cloudy = Math.max(0, ps.cloudy - dt * 0.12 * st.speed);
+        const want = look === 'colloid' ? 0 : Math.min(lh > 0 ? lh * 0.7 : 0.3, (0.02 + Math.log10(1 + p.mol * 4e4) * 0.05) * st.bulk * (tube ? 1 : 0.6));
+        ps.h += (want * (1 - ps.cloudy * 0.8) - ps.h) * (1 - Math.exp(-dt * 0.8 * Math.max(0.2, st.speed)));
         pm += p.mol;
-        col.add(tmp.set(p.color).multiplyScalar(p.mol));
-        if (p.mol > mainMol) {
-          mainMol = p.mol;
-          main = look;
-        }
+        // màu đục của dung dịch: theo phần CHƯA lắng của từng kết tủa
+        const w = p.mol * ps.cloudy;
+        col.add(tmp.set(p.color).multiplyScalar(w));
+        cloudW += w;
       }
-      if (pm > 0) col.multiplyScalar(1 / pm);
-      const st = SETTLE[main as keyof typeof SETTLE] ?? SETTLE.fine;
-      const target = pm > 0 ? Math.min(lh > 0 ? lh * 0.7 : 0.3, (0.02 + Math.log10(1 + pm * 4e4) * 0.05) * st.bulk * (tube ? 1 : 0.6)) : 0;
-      // kết tủa mới sinh: cả dung dịch đục màu kết tủa, rồi trong dần khi lắng (keo lơ lửng thì đục mãi)
-      if (pm > lastPrecip * 1.02 + 1e-9) cloudy = Math.min(1, cloudy + 0.8);
-      lastPrecip = pm;
-      if (main === 'colloid') cloudy = pm > 0 ? 1 : 0;
-      else cloudy = Math.max(0, cloudy - dt * 0.12 * st.speed);
-      shown += ((main === 'colloid' ? 0 : target) * (1 - cloudy * 0.8) - shown) * (1 - Math.exp(-dt * 0.8 * st.speed));
-      layer.visible = cap.visible = shown > 0.003;
-      if (layer.visible) {
-        layerMat.color.copy(col);
-        layerMat.opacity = main === 'gel' ? 0.82 : 0.97;
-        layer.scale.y = shown;
-        layer.position.y = 0.02 + shown / 2;
-        cap.position.y = 0.02 + shown;
-        cap.scale.set(1, main === 'gel' ? Math.min(1, shown / (r * 0.6)) * 0.5 : main === 'curd' ? 0.25 : 0.06, 1);
-      }
-      if (pm > 0 && lh > 0.01) {
+      for (const sp of [...pst.keys()]) if (!all.some((p) => p.species === sp)) pst.delete(sp);
+      const cloudy = pm > 0 ? Math.min(1, cloudW / pm) : 0;
+      if (cloudW > 0) col.multiplyScalar(1 / cloudW);
+      // các lớp lắng chồng lên nhau theo lòng ống (đáy tròn): mỗi lớp là khối tròn xoay giữa hai độ cao, mặt trên lổn nhổn theo kiểu
+      shown = 0;
+      layers.forEach((L, li) => {
+        const o = order[li];
+        const h = o ? pst.get(o.species)?.h ?? 0 : 0;
+        L.mesh.visible = L.top.visible = !!o && h > 0.003;
+        if (!o || !L.mesh.visible) return;
+        const y0 = 0.02 + shown;
+        const y1 = y0 + h;
+        L.mesh.geometry = fillGeo(kind, y0, y1);
+        L.mat.color.set(all.find((p) => p.species === o.species)!.color);
+        L.mat.opacity = o.look === 'gel' ? 0.82 : 0.97;
+        const rr = innerR(kind, y1) * 0.97;
+        L.top.position.y = y1 - 0.002;
+        L.top.scale.set(rr, Math.max(0.002, o.look === 'gel' ? Math.min(rr * 0.5, h * 0.6) : o.look === 'curd' ? rr * 0.22 : rr * 0.05), rr);
+        shown += h;
+      });
+      if (pm > 0 && lh > 0.01 && cloudW > 0) {
         liquidMat.color.lerp(col, cloudy * 0.75);
         liquidMat.opacity = Math.max(liquidMat.opacity, Math.min(0.95, 0.35 + cloudy * 0.6));
       }
-      // bông / hạt lơ lửng: rơi chậm dần về lớp đáy; keo bông to và mờ, vón cục trắng đục, hạt mịn li ti, keo lơ lửng rung tại chỗ
-      const nf = pm > 0 && lh > 0.02 ? Math.round(NF * Math.max(main === 'colloid' ? 1 : 0, cloudy)) : 0;
-      flocMat.color.copy(col);
-      flocMat.opacity = main === 'gel' ? 0.5 : 0.85; // bông keo hydroxide trong mờ, vón cục bạc halide đục
-      const fs = r * (main === 'gel' ? 0.11 : main === 'curd' ? 0.09 : 0.03);
-      for (let i = 0; i < NF; i++) {
-        if (i >= nf) {
-          S.setScalar(0);
-          M.compose(P.set(0, -5, 0), Q, S);
-        } else {
-          const u = main === 'colloid' ? rnd(i * 3) : (t * 0.12 * st.speed + rnd(i)) % 1;
+      // bông / hạt lơ lửng: chia cho từng kết tủa theo lượng chưa lắng; rơi với tốc độ lắng riêng, keo lơ lửng rung tại chỗ
+      let fi = 0;
+      for (const p of all) {
+        const look = lookOf(p.species);
+        const st = SETTLE[look as keyof typeof SETTLE] ?? SETTLE.fine;
+        const ps = pst.get(p.species)!;
+        const share = Math.round(NF * (look === 'colloid' ? 1 : ps.cloudy) * (p.mol / pm));
+        const fs = r * (look === 'gel' ? 0.11 : look === 'curd' ? 0.09 : look === 'colloid' ? 0.02 : 0.03);
+        fcol.set(p.color);
+        for (let j = 0; j < share && fi < NF && lh > 0.02; j++, fi++) {
+          const i = fi;
+          const u = look === 'colloid' ? rnd(i * 3) : (t * 0.12 * Math.max(0.15, st.speed) + rnd(i)) % 1;
           const y = 0.02 + shown + (1 - u) * Math.max(0, lh - shown - 0.02);
-          const jit = main === 'colloid' ? 0.01 * Math.sin(t * 3 + i) : 0;
-          P.set(Math.sin(i * 5.3 + t * 0.3) * r * 0.7 + jit, y, Math.cos(i * 2.9 + t * 0.2) * r * 0.7);
+          const rad = innerR(kind, y) * 0.75;
+          const jit = look === 'colloid' ? 0.01 * Math.sin(t * 3 + i) : 0;
+          P.set(Math.sin(i * 5.3 + t * 0.3) * rad + jit, y, Math.cos(i * 2.9 + t * 0.2) * rad);
           Q.setFromEuler(E.set(i, t * 0.4 + i, 0));
           S.setScalar(fs * (0.6 + 0.8 * rnd(i + 7)));
           M.compose(P, Q, S);
+          flocs.setMatrixAt(i, M);
+          flocs.setColorAt(i, fcol);
         }
+      }
+      for (let i = fi; i < NF; i++) {
+        M.compose(P.set(0, -5, 0), Q.identity(), S.setScalar(0));
         flocs.setMatrixAt(i, M);
       }
+      if (flocs.instanceColor) flocs.instanceColor.needsUpdate = true;
       flocs.instanceMatrix.needsUpdate = true;
 
       // ---- mẩu hóa chất rắn: đổi danh sách khi có chất rắn mới / tan hết; nhỏ dần theo lượng còn lại
@@ -298,10 +359,11 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
           pc.mesh.rotation.y = run * 2;
         } else if (pc.look === 'ice' && lh > 0.02) {
           pc.mesh.position.set(pc.base.x, surface - sz * 0.35 + 0.006 * Math.sin(t + pc.spin), pc.base.z);
-        } else if (pc.look === 'nail' || pc.look === 'foil') {
-          pc.mesh.position.set(pc.base.x, floor + sz * 0.7, pc.base.z);
         } else {
-          pc.mesh.position.set(pc.base.x, floor + sz * (pc.look === 'powder' ? 0.15 : 0.35), pc.base.z);
+          // đáy tròn của ống nghiệm: mẩu nằm lệch tâm phải nằm cao hơn, chỗ lòng ống đủ rộng cho cả mẩu
+          const rho = Math.hypot(pc.base.x, pc.base.z) + sz * (pc.look === 'powder' ? 0.6 : 0.45);
+          const seat = Math.max(floor, seatY(kind, Math.min(rho, innerR(kind, 1) * 0.98)));
+          pc.mesh.position.set(pc.base.x, seat + sz * (pc.look === 'nail' || pc.look === 'foil' ? 0.7 : pc.look === 'powder' ? 0.15 : 0.35), pc.base.z);
         }
       }
 
@@ -317,9 +379,9 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
             b.t -= dt;
             if (b.t <= 0) {
               const src = srcs.length ? srcs[i % srcs.length].mesh.position : null;
-              b.x = (src ? src.x : Math.sin(i * 7.1) * r * 0.55) + (rnd(i + t) - 0.5) * r * 0.25;
-              b.z = (src ? src.z : Math.cos(i * 3.3) * r * 0.55) + (rnd(i * 2 + t) - 0.5) * r * 0.25;
-              b.y = src ? Math.min(lh - 0.01, src.y) : floor;
+              b.x = (src ? src.x : Math.sin(i * 7.1) * r * 0.45) + (rnd(i + t) - 0.5) * r * 0.25;
+              b.z = (src ? src.z : Math.cos(i * 3.3) * r * 0.45) + (rnd(i * 2 + t) - 0.5) * r * 0.25;
+              b.y = src ? Math.min(lh - 0.01, src.y) : Math.max(floor, seatY(kind, Math.hypot(b.x, b.z) + 0.01)) - 0.02;
               b.v = 0.25 + rnd(i + 1) * 0.3;
               b.s = 0.5 + rnd(i + 2) * 0.7;
               b.t = rnd(i + t) * 0.6 / Math.max(0.2, d.bubbles);
@@ -347,24 +409,39 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
         }
       }
       const top = 0.02 + Math.max(0, lh);
-      head.visible = !!gasColor && gasMol > 1e-7 && h - top > 0.02;
+      // cốc miệng rộng: khí thoát ra và bị gió phòng cuốn đi — chỉ còn lớp mỏng sát mặt chất lỏng, loãng dần nếu không sinh thêm;
+      // ống nghiệm miệng hẹp: khí nặng đọng lại đầy khoảng trống phía trên
+      if (gasMol > gasSeen * 1.05 + 1e-9) gasAge = 0;
+      else gasAge += dt;
+      gasSeen = gasMol;
+      const thin = tube ? 1 : Math.max(0.15, Math.exp(-gasAge / 6));
+      const space = h - top;
+      head.visible = !!gasColor && gasMol > 1e-7 && space > 0.02;
       if (head.visible) {
         headMat.color.set(gasColor!);
-        headMat.opacity = Math.min(0.32, 0.08 + gasMol * 2000);
-        head.scale.y = h - top;
-        head.position.y = top + (h - top) / 2;
+        headMat.opacity = Math.min(0.32, 0.08 + gasMol * 2000) * (tube ? 1 : 0.6 * thin);
+        const hh = tube ? space : Math.min(space, 0.06 + 0.14 * thin);
+        head.scale.y = hh;
+        head.position.y = top + hh / 2;
       }
       const hot = d.temp >= 85;
       const want = d.bubbles > 0.12 || hot || gasMol > 1e-7;
       const wp = wisp.geometry.attributes.position as THREE.BufferAttribute;
+      const wc = wisp.geometry.attributes.color as THREE.BufferAttribute;
+      const rise = tube ? 0.8 : 1.1;
       for (let q = 0; q < NW; q++) {
-        const u = (t / 2.4 + q / NW) % 1;
-        // làn khói bay lên, loe rộng và trôi nhẹ theo gió phòng
-        wp.setXYZ(q, Math.sin(q * 3.7 + t * 0.7) * r * (0.4 + 1.4 * u) + u * 0.15, want ? h - 0.02 + u * (tube ? 0.8 : 1.3) : -5, Math.cos(q * 2.1 + t * 0.5) * r * (0.4 + 1.4 * u));
+        const u = (t / (tube ? 2.4 : 1.8) + q / NW) % 1;
+        // ống hẹp: làn khói lên thẳng, loe nhẹ; cốc rộng: khí tràn ra cả miệng cốc, bị gió phòng đẩy ngang và xoáy, tan nhanh
+        const spread = tube ? r * (0.4 + 1.4 * u) : r * (0.5 + 0.9 * u) + u * u * 0.5;
+        const drift = tube ? u * 0.15 : u * 0.9 + 0.12 * Math.sin(t * 1.3 + q);
+        wp.setXYZ(q, Math.sin(q * 3.7 + t * 0.7) * spread + drift, want ? h - 0.02 + u * rise : -5, Math.cos(q * 2.1 + t * 0.5) * spread + (tube ? 0 : 0.25 * u * Math.sin(t * 0.9 + q * 1.7)));
+        wc.setW(q, Math.pow(1 - u, tube ? 1.2 : 2.2));
       }
       wp.needsUpdate = true;
+      wc.needsUpdate = true;
+      wispMat.size = tube ? 0.3 : 0.55 + 0.25 * (1 - thin);
       wispMat.color.set(gasColor ?? '#FFFFFF');
-      wispMat.opacity = gasColor ? Math.min(0.22, 0.06 + gasMol * 1500) : hot ? 0.16 : 0.08 * d.bubbles;
+      wispMat.opacity = gasColor ? Math.min(0.26, 0.08 + gasMol * 1500) * (tube ? 1 : 0.5 + 0.5 * thin) : hot ? 0.18 : 0.1 * d.bubbles;
 
       // ---- gương bạc: bám thành trong ống tới mức chất lỏng đã chạm
       const ag = moles['Ag-mirror'] ?? 0;
@@ -378,6 +455,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
       // ---- vạch khum ở mặt thoáng
       meniscus.visible = lh > 0.02;
       meniscus.position.y = 0.02 + lh;
+      meniscus.scale.setScalar(Math.max(0.05, innerR(kind, 0.02 + lh) / (r * 0.92)));
       menMat.color.copy(liquidMat.color).lerp(tmp.set('#FFFFFF'), 0.35);
       menMat.opacity = 0.25 + liquidMat.opacity * 0.4;
     },

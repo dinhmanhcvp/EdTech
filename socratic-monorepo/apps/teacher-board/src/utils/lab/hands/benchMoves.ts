@@ -2,7 +2,7 @@ import {BIO_BY_ID} from '../bio/experiments';
 import {PHYS_BY_ID} from '../phys/experiments';
 import type {PhysExperiment} from '../phys/types';
 import type {Manual} from './manual';
-import {isToggle} from './benchPick';
+import {PARAM_PICK, isToggle} from './benchPick';
 import {connect, place, press, pour, squeeze, stir, turn, type BenchAct} from './benchActs';
 
 /**
@@ -46,17 +46,14 @@ export const BENCH_MOVES: Record<string, BenchMove[]> = {
   CHARLES: [mv(1, 'T', 'x', 0.5, 1.3, 'pit-tông')], // pit-tông bị khí nóng đẩy ra
   LEVER_MOMENT: [mv(1, 'd1', 'x', -0.4, -1.6, 'quả cân bên trái')], // quả cân trái: mỗi lỗ 10 cm
   PROJECTILE_HORIZONTAL: [mv(1, 'h', 'y', 0.44, 1.49, 'bệ máng ném')], // bệ máng ném: độ cao rơi của bi = 1,5 đơn vị cho mỗi mét
-  ENZYME: [mv(9, 'pH', 'x', 0, 1.0, 'cần chọn pH dung dịch đệm'), mv(1, 'T', 'x', -1.1, -0.2, 'cần gạt nhiệt độ bể')],
+  ENZYME: [mv(1, 'T', 'x', -1.1, -0.2, 'cần gạt nhiệt độ bể')], // pH: chọn LỌ ĐỆM (benchPick.PARAM_PICK)
   YOGURT: [mv(1, 'T', 'x', -0.14, 0.34, 'cần gạt nhiệt độ ủ')],
   SEED_RESPIRATION: [mv(1, 'T', 'x', -1.55, -0.45, 'cần gạt nhiệt độ bể')],
   CELL_OBSERVE: [mv(1, 'focus', 'y', 0.44, 0.56, 'bàn kính')], // bàn kính
   TRANSPIRATION: [mv(1, 'L', 'x', 2.2, 0.6, 'đèn')], // đèn lại gần cây
   TREE_AGE: [mv(1, 'D', 's', 0.4, 1.5, 'lát cắt thân cây')], // lát cắt thân cây
-  VIRUS_SURVEY: [mv(9, 'n', 'x', 0, 1.0, 'cần số phiếu khảo sát')],
-  PIGMENT: [mv(9, 'ds', 'x', 0, 1.0, 'cần quãng chạy của dung môi')],
-  DNA_EXTRACT: [mv(9, 'mass', 'x', 0, 1.0, 'cần khối lượng mẫu')],
-  MODIFICATION: [mv(9, 'N', 'x', 0, 1.0, 'cần liều phân đạm')],
-  MINI_ECOSYSTEM: [mv(1, 'pl', 's', 0.2, 1.3, 'cây thủy sinh'), mv(9, 'fi', 'x', 0, 1.0, 'cần số cá thả vào bể')], // cây thủy sinh
+  // VIRUS_SURVEY (xấp phiếu), PIGMENT (giấy kẻ vạch đích), DNA_EXTRACT (mẩu mẫu lên đĩa cân), MODIFICATION (gói phân): vật thật, benchPick.PARAM_PICK
+  MINI_ECOSYSTEM: [mv(1, 'pl', 's', 0.2, 1.3, 'cây thủy sinh')], // số cá: thả từng con cá vào bể (benchPick.PARAM_PICK)
 };
 
 /**
@@ -457,6 +454,11 @@ export function benchManual(presetId: string): Manual | null {
       ...e.sliders.map((p) => {
         const g = grabOf(e.id, p.key);
         const range = `từ ${p.min} đến ${p.max}${p.unit ? ` ${p.unit}` : ''}`;
+        const pp = PARAM_PICK[e.id]?.[p.key];
+        if (pp)
+          return pp.mode === 'set'
+            ? `Chọn "${p.label}" bằng vật thật: trên bàn bày ${pp.values!.map(pp.name).join('; ')}; chụm cầm một vật đặt vào ${pp.where} là chọn, vật đang dùng tự về chỗ cũ.`
+            : `Chỉnh "${p.label}" bằng cách đếm vật thật: mỗi vật là một ${pp.one} chụm cầm từ đống trên bàn đặt vào ${pp.where} là cộng thêm, nhấc một vật ra là bớt đi; ${range}.`;
         return g
           ? `${g.what[0].toUpperCase()}${g.what.slice(1)}: chụm vào chính dụng cụ này rồi kéo để đổi "${p.label}" (${range}); vòng con trỏ chuyển cam khi chạm đúng.`
           : isTimeUnit(p.unit)

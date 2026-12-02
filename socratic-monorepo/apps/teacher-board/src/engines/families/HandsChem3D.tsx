@@ -8,7 +8,9 @@ import {SPECIES, SUBSTANCES} from '../../utils/lab/chem/species';
 import type {Action, Derived, LabState, Substance} from '../../utils/lab/chem/types';
 import {benchTop, handPointers, labRoom, type HandsInput} from './handsKit';
 import {solid} from './handsModels';
-import {vesselFx} from './chemFx3D';
+import {fillGeo, pieceMesh, vesselFx} from './chemFx3D';
+import {lookOf} from '../../utils/lab/chem/looks';
+import {labelUpTurn, pourBase, scoopKind} from '../../utils/lab/chem/vessel';
 import {tiltFor} from '../../utils/lab/hands/handTracker';
 import {MISHAPS, chemMishapOf, spillOf} from '../../utils/lab/hands/mishap';
 import {mishapFx, mishapSound} from './mishapFx';
@@ -89,6 +91,12 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
       const tmpCol = new THREE.Color();
       // máy dò (chỉ bản dev): đọc / ghi trạng thái bàn hóa học để dựng sẵn phản ứng khi kiểm tra hình ảnh
       if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__chem?: ChemLive}).__chem = live;
+      // máy dò (chỉ bản dev): toạ độ chai đang bày trên kệ và miệng các ống để kéo chuột thật (rót, xúc chất rắn) rồi chụp ảnh tư thế
+      const devPts = () => ({
+        ready,
+        bottles: bottles.filter((b) => b.g.visible).map((b) => ({id: b.s.id, kind: b.s.kind, p: [b.g.position.x, b.g.position.y + 0.3, b.g.position.z]})),
+        mouths: vessels.map((v) => [v.g.position.x, v.g.position.y + v.h, v.g.position.z]),
+      });
       // ---- dụng cụ thủy tinh
       const vessels = live.lab.vessels.map((v0, i) => {
         const beaker = v0.kind === 'beaker';
@@ -102,7 +110,8 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
         const base = new THREE.Mesh(new THREE.CircleGeometry(r, 36).rotateX(-Math.PI / 2), glassMat('#DDEBF7', 0.3));
         const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.015, 8, 36).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#E8E6F5', transparent: true, opacity: 0.6}));
         rim.position.y = h;
-        const liquid = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.93, r * 0.93, 1, 32), new THREE.MeshStandardMaterial({color: '#E0F2FE', transparent: true, opacity: 0.4, roughness: 0.2}));
+        // chất lỏng theo đúng lòng dụng cụ: đáy tròn của ống nghiệm, mặt khum (lưới đổi theo mức chất lỏng)
+        const liquid = new THREE.Mesh(fillGeo(beaker ? 'beaker' : 'tube', 0.02, 0.05, 0), new THREE.MeshStandardMaterial({color: '#E0F2FE', transparent: true, opacity: 0.4, roughness: 0.2, depthWrite: false}));
         const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 0.7, 0.025, 8, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#E3B341', depthTest: false, transparent: true}));
         ring.position.y = h + 0.08;
         ring.renderOrder = 3;
@@ -111,7 +120,7 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
         g.add(liquid, shell, base, rim, flash, ring);
         // chất bên trong (mẩu rắn, kết tủa, bọt, khí, gương bạc, vạch khum): chemFx3D.ts
         const fx = vesselFx(g, r, h);
-        return {g, h, r, shell, floor: base, rim, liquid, fx, flash, flashAt: -1e9, shownColor: new THREE.Color('#E0F2FE'), ring, tag: k.label(v0.id), what: k.label(''), card: k.card('#2E9B57'), rows: [] as Row[], activeAt: -1e9, logLen: 0, home: new THREE.Vector3(VX[i], 0.1, VZ), base: {x: VX[i], z: VZ}};
+        return {g, h, r, lh: 0, shell, floor: base, rim, liquid, fx, flash, flashAt: -1e9, shownColor: new THREE.Color('#E0F2FE'), ring, tag: k.label(v0.id), what: k.label(''), card: k.card('#2E9B57'), rows: [] as Row[], activeAt: -1e9, logLen: 0, home: new THREE.Vector3(VX[i], 0.1, VZ), base: {x: VX[i], z: VZ}};
       });
 
       // ---- đèn cồn
@@ -142,16 +151,17 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
         solid(b, new THREE.CylinderGeometry(0.135, 0.135, 0.3, 20), contentColor(s), {rough: 0.5, y: 0.2});
         solid(b, new THREE.CylinderGeometry(0.06, 0.07, 0.12, 12), '#8FB8D8', {y: 0.5, rough: 0.15});
         solid(b, new THREE.CylinderGeometry(0.075, 0.075, 0.06, 12), GROUP_COLOR[s.group] ?? '#666', {y: 0.58});
-        return {s, g: b, home: new THREE.Vector3(), tilt: 0};
+        return {s, g: b, home: new THREE.Vector3(), tilt: 0, stopper: null as THREE.Material | null};
       });
       const bottleTag = k.label('');
       // thẻ tính chất ngay trên chai khi trỏ vào / cầm; tính một lần cho mỗi chất
       const bottleCard = k.card('#E3B341');
       const bottleRows = new Map<string, Row[]>();
+      if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__chemPts?: () => unknown}).__chemPts = () => devPts();
       const place = () => {
         const inGroup = (b: (typeof bottles)[number]) => (live.group === LESSON_GROUP ? !!live.only?.includes(b.s.id) : b.s.group === live.group);
         const mine = bottles.filter(inGroup);
-        bottles.forEach((b) => (b.g.visible = inGroup(b)));
+        bottles.forEach((b) => (b.g.visible = ready && inGroup(b)));
         mine.forEach((b, i) => {
           const [x, z] = slot(i, mine.length);
           b.home.set(x, 0.1, z);
@@ -168,7 +178,18 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
         return {gname, m, pos: m.position};
       });
 
-      // ---- mặc dụng cụ dựng bằng Blender (tools/lab-models/chem_parts.py) lên các hình khối; tải lỗi thì giữ hình khối
+      // ---- mặc dụng cụ dựng bằng Blender (tools/lab-models/chem_parts.py) lên các hình khối; tải lỗi thì giữ hình khối.
+      // Chưa tải xong thì CHƯA BÀY gì lên bàn (không để học sinh thấy hình khối tạm vài giây rồi mới đổi sang dụng cụ thật)
+      let ready = false;
+      const benchItems: THREE.Object3D[] = [rackBox, binBox, lamp, ...vessels.map((v) => v.g), ...bottles.map((b) => b.g)];
+      benchItems.forEach((o) => (o.visible = false));
+      /** bày dụng cụ khi mô hình đã về; tải lỗi (`plain`) thì bày hình khối tạm thay cho mô hình */
+      const showBench = (plain: boolean) => {
+        ready = true;
+        for (const o of [lamp, ...vessels.map((v) => v.g)]) o.visible = true;
+        if (plain) rackBox.visible = binBox.visible = true;
+        place();
+      };
       loadModel('/models/chem-parts.glb')
         .then((lib) => {
           /** thủy tinh của mô hình dùng đúng vật liệu thủy tinh của cảnh (khúc xạ, lớp phủ bóng) */
@@ -210,17 +231,77 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
             labelBottle(sk, b.s.formula, b.s.label, GROUP_COLOR[b.s.group] ?? '#666');
             b.g.children.forEach((c) => (c.visible = false));
             b.g.add(sk.obj);
+            b.stopper = sk.mats.find((m) => m.name === 'cap') ?? null;
           });
+          showBench(false);
         })
-        .catch(() => undefined);
+        .catch(() => showBench(true));
 
       // ---- ống dẫn khí đang kéo
       const hose = k.line('#E8E6F5', 4, new Array(24 * 3).fill(0));
       hose.visible = false;
       k.scene.add(hose);
-      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 8), new THREE.MeshBasicMaterial({color: '#BFE3F5', transparent: true, opacity: 0.8}));
+      // dòng chất lỏng từ miệng chai xuống mặt chất lỏng trong ống: thon dần, trong suốt
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 1, 10, 1, true), new THREE.MeshStandardMaterial({color: '#BFE3F5', transparent: true, opacity: 0.55, roughness: 0.05, depthWrite: false}));
       stream.visible = false;
       k.scene.add(stream);
+      // ---- chất rắn KHÔNG rót như chất lỏng: lấy bằng THÌA (bột, tinh thể, viên) hoặc KẸP (mẩu kim loại, đinh, lá, sáp, nước đá) rồi nghiêng thìa / mở kẹp
+      // trên miệng ống: từng hạt / mẩu rơi xuống (hạt rơi tự do, rơi tới mặt chất lỏng hoặc đáy thì biến vào ống: phần đã cho do chemFx3D vẽ)
+      const steel = new THREE.MeshStandardMaterial({color: '#C9CED6', metalness: 0.85, roughness: 0.3});
+      const spatula = new THREE.Group();
+      {
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.012, 0.05), steel);
+        handle.position.x = 0.36;
+        const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.075, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1.4, 0.45, 1), steel);
+        bowl.material = steel.clone();
+        (bowl.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+        spatula.add(handle, bowl);
+      }
+      const heap = new THREE.Group(); // chất trên thìa / mẩu trong kẹp
+      spatula.add(heap);
+      const tongs = new THREE.Group();
+      for (const sz of [-1, 1]) {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.014, 0.022), steel);
+        arm.position.set(0.36, 0, sz * 0.03);
+        arm.rotation.y = sz * 0.05;
+        tongs.add(arm);
+      }
+      spatula.visible = tongs.visible = false;
+      k.scene.add(spatula, tongs);
+      let heapFor = '';
+      const NG = 60;
+      const grainGeo = new THREE.IcosahedronGeometry(1, 0);
+      const grainMat = new THREE.MeshStandardMaterial({color: '#FFFFFF', roughness: 0.8});
+      const grains = new THREE.InstancedMesh(grainGeo, grainMat, NG);
+      grains.frustumCulled = false;
+      k.scene.add(grains);
+      const gr = Array.from({length: NG}, () => ({p: new THREE.Vector3(0, -9, 0), v: new THREE.Vector3(), stop: -9, s: 0, on: false}));
+      let grainNext = 0;
+      const gM = new THREE.Matrix4();
+      const gQ = new THREE.Quaternion();
+      const gS = new THREE.Vector3();
+      const dropGrain = (at: THREE.Vector3, stop: number, size: number) => {
+        const q = gr[grainNext];
+        grainNext = (grainNext + 1) % NG;
+        q.p.copy(at).add(v3.set((Math.random() - 0.5) * 0.03, 0, (Math.random() - 0.5) * 0.03));
+        q.v.set((Math.random() - 0.5) * 0.15, -0.1, (Math.random() - 0.5) * 0.1);
+        q.stop = stop;
+        q.s = size * (0.6 + 0.8 * Math.random());
+        q.on = true;
+      };
+      const stepGrains = (dt: number) => {
+        for (let i = 0; i < NG; i++) {
+          const q = gr[i];
+          if (q.on) {
+            q.v.y -= 9.8 * 0.35 * dt;
+            q.p.addScaledVector(q.v, dt);
+            if (q.p.y <= q.stop) q.on = false;
+          }
+          gM.compose(q.on ? q.p : v3.set(0, -9, 0), gQ.setFromAxisAngle(v3.set(0.3, 1, 0.2).normalize(), i), gS.setScalar(q.on ? q.s : 0));
+          grains.setMatrixAt(i, gM);
+        }
+        grains.instanceMatrix.needsUpdate = true;
+      };
 
       type Hold = {kind: 'bottle'; i: number} | {kind: 'vessel'; i: number} | {kind: 'port'; i: number} | {kind: 'lamp'};
       const held: (Hold | null)[] = P.ptrs.map(() => null);
@@ -352,12 +433,59 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
           if (cur.kind === 'bottle') {
             const b = bottles[cur.i];
             const over = mouthAt(p.ndc.x, p.ndc.y);
-            const pourPos = over >= 0 ? new THREE.Vector3(vessels[over].g.position.x + 0.34 + vessels[over].r * 0.5, vessels[over].g.position.y + vessels[over].h + 0.2, vessels[over].g.position.z) : target;
-            b.g.position.lerp(pourPos, 1 - Math.exp(-dt * 16));
-            // tay thật: chai nghiêng theo cổ tay ở mọi nơi, chỉ đổ khi đang ở trên miệng ống; chuột: tự nghiêng khi tới miệng ống
+            const solidSub = b.s.kind === 'solid';
             const tl = tiltFor(p.roll, roll0, over >= 0);
-            b.tilt += (1.9 * tl - b.tilt) * (1 - Math.exp(-dt * 10));
-            b.g.rotation.z = b.tilt;
+            const ov = over >= 0 ? vessels[over] : null;
+            // điểm rót: ngay trên mép ống, lệch vào trong lòng ống một chút
+            const lip = ov ? v3.set(ov.g.position.x + ov.r * 0.55, ov.g.position.y + ov.h + 0.03, ov.g.position.z) : null;
+            const surfaceY = ov ? ov.g.position.y + 0.02 + Math.max(0, ov.lh) : 0;
+            if (solidSub) {
+              // chất rắn: chai về kệ, tay cầm THÌA (bột, tinh thể) / KẸP (mẩu) có sẵn một ít chất; tới miệng ống thì nghiêng thìa, hạt rơi xuống
+              const sp = Object.keys(b.s.species)[0];
+              const look = lookOf(sp);
+              const tool = scoopKind(look) === 'spatula' ? spatula : tongs;
+              (tool === spatula ? tongs : spatula).visible = false;
+              tool.visible = true;
+              if (heapFor !== b.s.id) {
+                heapFor = b.s.id;
+                heap.clear();
+                const m = pieceMesh(sp, look === 'powder' ? 0.07 : look === 'crystal' ? 0.03 : 0.06);
+                if (look === 'crystal' || look === 'pellet')
+                  for (let q = 0; q < 6; q++) {
+                    const c = pieceMesh(sp, look === 'pellet' ? 0.035 : 0.03);
+                    c.position.set(((q % 3) - 1) * 0.035, 0.01 + Math.floor(q / 3) * 0.02, (q % 2) * 0.03 - 0.015);
+                    heap.add(c);
+                  }
+                else heap.add(m);
+                if (tool === tongs) {
+                  tongs.remove(...tongs.children.filter((c) => c.userData.piece));
+                  const pc = pieceMesh(sp, 0.07);
+                  pc.userData.piece = true;
+                  tongs.add(pc);
+                }
+                grainMat.color.set(SPECIES[sp]?.color ?? contentColor(b.s));
+              }
+              heap.visible = tool === spatula;
+              const tipGoal = lip ? pos.set(lip.x - 0.04, lip.y + 0.06, lip.z) : target;
+              tool.position.lerp(tipGoal, 1 - Math.exp(-dt * 16));
+              // thìa nằm ngang khi mang đi, tới miệng ống thì xoay quanh cán cho chất trượt xuống; kẹp chúc mũi xuống rồi mở
+              const tip = ov ? Math.min(1, tl) : 0;
+              tool.rotation.set(tool === spatula ? -1.6 * tip : 0, 0, tool === tongs ? -0.6 - 0.5 * tip : -0.12, 'XYZ');
+              b.g.position.lerp(b.home, 1 - Math.exp(-dt * 10));
+              b.tilt += (0 - b.tilt) * (1 - Math.exp(-dt * 10));
+              b.g.rotation.set(0, 0, b.tilt);
+            } else {
+              spatula.visible = tongs.visible = false;
+              // tư thế rót thật: miệng chai tì trên mép ống, chai nghiêng về phía ống, NHÃN QUAY LÊN TRÊN (xoay chai quanh trục trước khi nghiêng)
+              b.tilt += (1.9 * tl - b.tilt) * (1 - Math.exp(-dt * 10));
+              const goal = lip ? (() => {
+                const pb = pourBase(lip, b.tilt, 0.73);
+                return pos.set(pb.x, pb.y, lip.z);
+              })() : target;
+              b.g.position.lerp(goal, 1 - Math.exp(-dt * 16));
+              b.g.rotation.set(0, lip ? labelUpTurn(b.tilt) : 0, b.tilt, 'ZYX');
+              if (b.stopper) b.stopper.visible = false; // nút chai đã mở
+            }
             // nghiêng chai acid / base giữa không trung (chưa ở trên miệng ống) quá 0,6 s thì đổ ra bàn
             const spillKind = b.s.group === 'Acid' ? 'acid' : b.s.group === 'Base' ? 'base' : null;
             if (spillKind && over < 0 && tl > 0.5) {
@@ -367,10 +495,18 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
                 raise(spillOf(spillKind), new THREE.Vector3(target.x, 0.06, target.z));
               }
             } else airFor = 0;
-            if (over >= 0 && b.tilt > 1.3) {
-              full = b.s.kind !== 'solid' && live.lab.vessels[over].liquidMl + live.amountOf(b.s.id) > live.lab.vessels[over].capacityMl;
+            const pouring = ov && (solidSub ? tl > 0.6 : b.tilt > 1.3);
+            if (ov && pouring) {
+              full = !solidSub && live.lab.vessels[over].liquidMl + live.amountOf(b.s.id) > live.lab.vessels[over].capacityMl;
               pourAcc += dt;
-              const every = (b.s.kind === 'solid' ? 0.7 : 0.3) / Math.max(0.5, tl); // nghiêng nhiều thì rót nhanh hơn
+              const every = (solidSub ? 0.7 : 0.3) / Math.max(0.5, tl); // nghiêng nhiều thì rót nhanh hơn
+              if (solidSub) {
+                // hạt / mẩu rơi khỏi thìa / kẹp xuống mặt chất lỏng (hoặc đáy ống)
+                const look = lookOf(Object.keys(b.s.species)[0]);
+                const tool = spatula.visible ? spatula : tongs;
+                const rate = look === 'powder' ? 40 : look === 'crystal' ? 22 : 0;
+                if (rate && Math.random() < rate * dt) dropGrain(pos.copy(tool.position).add(v3.set(0.0, -0.02, 0)), surfaceY, look === 'powder' ? 0.008 : 0.016);
+              }
               if (pourAcc >= every) {
                 pourAcc = 0;
                 const amt = live.amountOf(b.s.id);
@@ -378,16 +514,19 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
                 if (!full) {
                   live.dispatch({type: 'add', v: over, sub: b.s.id, amount: amt});
                   poured += amt;
+                  if (solidSub && !spatula.visible) dropGrain(pos.copy(tongs.position), surfaceY, 0.035); // kẹp thả một mẩu
                 }
               }
               if (full) info = `${live.lab.vessels[over].id} đã đầy: nhấc chai ra`;
-              else info = `Đang rót ${b.s.label} vào ${live.lab.vessels[over].id}: đã cho ${poured.toFixed(poured < 1 ? 2 : 1)} ${b.s.kind === 'solid' ? 'g' : 'mL'}`;
-              const v = vessels[over];
-              const top = v.g.position.y + v.h + 0.1;
-              stream.visible = true;
-              stream.material.color.set(contentColor(b.s));
-              stream.scale.set(1, top - 0.3, 1);
-              stream.position.set(v.g.position.x + 0.02, 0.3 + (top - 0.3) / 2, v.g.position.z);
+              else info = solidSub ? `Đang cho ${b.s.label} vào ${live.lab.vessels[over].id} bằng ${spatula.visible ? 'thìa' : 'kẹp'}: đã cho ${poured.toFixed(poured < 1 ? 2 : 1)} g` : `Đang rót ${b.s.label} vào ${live.lab.vessels[over].id}: đã cho ${poured.toFixed(poured < 1 ? 2 : 1)} mL`;
+              if (!solidSub && lip) {
+                // dòng chảy từ miệng chai thẳng xuống mặt chất lỏng trong ống
+                const len = Math.max(0.05, lip.y - surfaceY);
+                stream.visible = true;
+                (stream.material as THREE.MeshStandardMaterial).color.set(contentColor(b.s));
+                stream.scale.set(1, len, 1);
+                stream.position.set(lip.x - 0.02, lip.y - len / 2, lip.z);
+              } else stream.visible = false;
             } else stream.visible = false;
           } else if (cur.kind === 'vessel') {
             const v = vessels[cur.i];
@@ -422,8 +561,14 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
           if (holding((h) => h.kind === 'bottle' && h.i === i)) return;
           b.g.position.lerp(b.home, 1 - Math.exp(-dt * 10));
           b.tilt += (0 - b.tilt) * (1 - Math.exp(-dt * 10));
-          b.g.rotation.z = b.tilt;
+          b.g.rotation.set(0, labelUpTurn(b.tilt), b.tilt, 'ZYX');
+          if (b.stopper && b.tilt < 0.05) b.stopper.visible = true;
         });
+        if (!holding((h) => h.kind === 'bottle')) {
+          spatula.visible = tongs.visible = false;
+          heapFor = '';
+        }
+        stepGrains(dt);
         if (!holding((h) => h.kind === 'bottle')) stream.visible = false;
         if (!holding((h) => h.kind === 'port')) hose.visible = false;
         if (!holding((h) => h.kind === 'lamp')) {
@@ -441,9 +586,10 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
           if (!holding((h) => h.kind === 'vessel' && h.i === i)) vs.g.position.lerp(vs.home, 1 - Math.exp(-dt * 10));
           const frac = Math.min(1, v.liquidMl / (v.kind === 'beaker' ? 150 : v.capacityMl));
           const lh = Math.max(0.001, frac * (vs.h - 0.1));
+          vs.lh = lh;
           vs.liquid.visible = v.liquidMl > 0.01;
-          vs.liquid.scale.y = lh;
-          vs.liquid.position.y = 0.02 + lh / 2;
+          // khối chất lỏng theo đáy tròn của ống / đáy cốc, mặt khum lõm ở giữa (nước làm ướt thủy tinh)
+          vs.liquid.geometry = fillGeo(v.kind === 'beaker' ? 'beaker' : 'tube', 0.02, 0.02 + lh, vs.r < 0.3 ? 0.025 : 0.02);
           const m = vs.liquid.material as THREE.MeshStandardMaterial;
           // màu dung dịch đổi DẦN (hiện tượng đổi màu nhìn thấy được thay vì nhảy tức thì)
           // dung dịch không màu (nước, acid loãng…) gần như trong suốt, chỉ ánh nhẹ; có màu thì đậm theo nồng độ
@@ -478,6 +624,7 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
         lampTag(nearPt(pos.copy(lamp.position).setY(lamp.position.y + 0.3), 0.18) ? pos.copy(lamp.position).setY(0.95) : null);
         tabs.forEach((t) => t.m.scale.set(1, t.gname === live.group ? 2.2 : 1, 1));
         const seenTexts = (live.lab.vessels[live.active]?.log ?? []).filter((t) => !t.startsWith('cho ')).slice(-3);
+        if (!ready) return void k.caption('Đang bày dụng cụ lên bàn…');
         k.caption(info || (seenTexts.length ? `${live.lab.vessels[live.active].id} · hiện tượng quan sát được\n${seenTexts.join('\n')}` : `Nhóm ${live.group}: chụm vào chai, kéo tới ống rồi giữ để rót`));
         info = '';
       };

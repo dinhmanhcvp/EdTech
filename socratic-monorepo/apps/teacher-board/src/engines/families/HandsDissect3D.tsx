@@ -70,6 +70,7 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
       let ready = false;
       const surfaceObjs: THREE.Object3D[] = [];
       const tools = new Map<ToolId, THREE.Object3D>();
+      const toolTags = new Map<ToolId, ReturnType<typeof k.label>>();
       const toolMats = new Map<ToolId, Mats>();
       const organs = new Map<string, {obj: THREE.Object3D; mats: Mats; tag: ReturnType<typeof k.label>; scale0: THREE.Vector3}>();
       const flaps = new Map<string, {obj: THREE.Object3D; f: Flap; pos0: THREE.Vector3; q0: THREE.Quaternion; mats: Mats; shown: number; grip: THREE.Vector3; dir: THREE.Vector2; len: number}>();
@@ -120,8 +121,8 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
             if (!o) continue;
             if (t === 'dropper') glassify(o, 0.25);
             o.position.set(TRAY_X, 0.04, SLOT[t]);
-            // tên dụng cụ ngay trên khăn, cạnh chỗ để
-            k.label(TOOL_NAME[t], '#F3EFE6', true, 12)(new THREE.Vector3(TRAY_X + 0.62, 0.03, SLOT[t] + 0.34));
+            // tên dụng cụ trên khăn, ngay dưới chỗ để của chính nó (giữa hai đường may, không lấn sang dụng cụ kế bên); đang cầm thì ẩn
+            toolTags.set(t, k.label(TOOL_NAME[t], '#F3EFE6', true, 11));
             tools.set(t, o);
             toolMats.set(t, matsOf(o));
           }
@@ -436,6 +437,7 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
             o.position.set(TRAY_X, 0.04, SLOT[t]);
             o.quaternion.identity();
           }
+          toolTags.get(t)?.(held ? null : w3.set(TRAY_X + 0.5, 0.03, SLOT[t] + 0.24));
           mats.forEach((m) => m.emissive?.set(held ? '#5A2A10' : '#000000'));
         }
 
@@ -490,10 +492,11 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
             placed.add(key);
             const [x, z] = s.targets[j];
             const o = pinProto.clone(true);
-            // kim cắm chếch ra phía ngoài mẫu như khi ghim thật; to hơn kim trên khay để nhìn rõ thân kim
+            // kim cắm chếch ra phía ngoài mẫu như khi ghim thật: thân dài hơn kim trên khay một chút (phần cắm ngập trong sáp),
+            // đầu kim giữ đúng cỡ thật (trước phóng ×2,4 theo hai trục ngang nên đầu kim thành đĩa đỏ to hơn cả chân ếch)
             o.rotation.set(0, Math.atan2(-z, x - 0.3), Math.PI / 2 - 0.4, 'YXZ');
-            o.scale.set(1, 2.4, 2.4);
-            o.position.set(x, surfaceY(x, z) - 0.08, z);
+            o.scale.set(1.7, 1.15, 1.15);
+            o.position.set(x, surfaceY(x, z) - 0.12, z);
             k.scene.add(o);
           }
         });

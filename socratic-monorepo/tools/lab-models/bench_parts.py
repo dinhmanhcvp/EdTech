@@ -668,12 +668,10 @@ def phys():
 
 
 # ================================================================== SINH HỌC
-# cần trượt trên ray: mỗi thanh trượt còn lại của bài Sinh là MỘT cần gạt thật nằm trước dụng cụ (id: x đầu ray, z, dài, màu tay cầm)
-LEVERS = {
-    # thông số THỜI GIAN (ngâm, ủ, chiếu sáng, số ngày) không còn cần gạt: cảnh đặt đồng hồ hẹn giờ thật trên bàn
-    'ENZYME': (-0.8, 0.92, 1.0), 'VIRUS_SURVEY': (-1.5, 0.9, 1.0), 'PIGMENT': (-0.5, 0.9, 1.0), 'DNA_EXTRACT': (-1.2, 0.9, 1.0),
-    'MODIFICATION': (-1.0, 0.9, 1.0), 'MINI_ECOSYSTEM': (-1.6, 0.85, 1.0),
-}
+# cần trượt trên ray: KHÔNG CÒN bài Sinh nào dùng (2026-12-02). Thông số thời gian là đồng hồ hẹn giờ; 6 thông số còn lại (pH ENZYME, số phiếu
+# VIRUS_SURVEY, vạch dung môi PIGMENT, khối lượng mẫu DNA_EXTRACT, liều phân MODIFICATION, số cá MINI_ECOSYSTEM) chỉnh bằng vật thật
+# trong `bench-props.glb` (benchPick.PARAM_PICK). Giữ khung để thêm lại nếu cần: id → (x đầu ray, z, dài).
+LEVERS = {}
 LEVER2 = {}
 _PART = part
 

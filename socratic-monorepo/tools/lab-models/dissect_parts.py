@@ -226,7 +226,7 @@ tag('FROG', *[o for o in bpy.data.objects if o.name.startswith('FROG_')])
 # ================================================================== 2. TIM LỢN (mặt trước hướng lên, đáy tim về −x, mỏm về +x)
 Z0 = 0.4
 MYO = tissue('myocard', '#FFFFFF', rough=0.32, coat=0.55, vcol=True)
-CHAM = tissue('chamber', '#5E1A20', rough=0.5)
+CHAM = tissue('chamber', '#6A1E26', rough=0.35)
 SECT = tissue('section', '#FFFFFF', rough=0.5, coat=0.2, vcol=True)
 outer = blob('PIG_body', [('E', (-0.15, 0.5, Z0), (0.85, 0.48, 0.72)), ('E', (0.55, 0.42, Z0 - 0.05), (0.6, 0.38, 0.5)), ('E', (1.12, 0.3, Z0 - 0.1), (0.32, 0.2, 0.22)),
                           ('E', (-0.95, 0.52, Z0 + 0.42), (0.38, 0.38, 0.36)), ('E', (-1.0, 0.5, Z0 - 0.38), (0.35, 0.34, 0.34)),
@@ -234,8 +234,11 @@ outer = blob('PIG_body', [('E', (-0.15, 0.5, Z0), (0.85, 0.48, 0.72)), ('E', (0.
                           ('E', (-0.62, 0.86, Z0 + 0.72), (0.3, 0.07, 0.17)), ('E', (-0.7, 0.82, Z0 - 0.3), (0.26, 0.07, 0.15))], MYO, res=0.022)
 roughen(outer, 0.014, 0.12)
 boolean(outer, half(y=0.02, above=False), 'DIFFERENCE')
-CAVS = {'ra': ((-0.95, 0.52, Z0 + 0.45), (0.28, 0.28, 0.25)), 'la': ((-1.0, 0.5, Z0 - 0.4), (0.25, 0.25, 0.24)),
-        'rv': ((-0.2, 0.52, Z0 + 0.38), (0.68, 0.26, 0.24)), 'lv': ((0.0, 0.52, Z0 - 0.2), (0.85, 0.24, 0.2))}
+# khoang tim theo mặt cắt đứng ngang (soi ảnh mẫu thật): tâm thất trái hình nón dài tới gần mỏm, thành dày; tâm thất phải hình lưỡi liềm ôm vách,
+# ngắn hơn, thành mỏng (~1/3 thất trái); hai tâm nhĩ tròn, thành mỏng; vách liên thất dày. Mỗi khoang là các khối metaball ('E' elip, 'C' con nhộng).
+CAVS = {'ra': [('E', (-0.93, 0.52, Z0 + 0.47), (0.25, 0.26, 0.23))], 'la': [('E', (-1.0, 0.5, Z0 - 0.42), (0.24, 0.25, 0.22))],
+        'rv': [('C', (-0.62, 0.52, Z0 + 0.44), (0.1, 0.5, Z0 + 0.47), 0.16), ('C', (0.1, 0.5, Z0 + 0.47), (0.42, 0.45, Z0 + 0.33), 0.09)],
+        'lv': [('E', (-0.3, 0.52, Z0 - 0.26), (0.32, 0.23, 0.19)), ('C', (-0.15, 0.52, Z0 - 0.26), (0.68, 0.47, Z0 - 0.18), 0.12)]}
 SECY = 0.52
 LADZ = lambda x: Z0 + 0.12 - x * 0.05  # noqa: E731  rãnh liên thất trước
 COR = [(x / 10, LADZ(x / 10)) for x in range(-8, 12)]
@@ -260,9 +263,9 @@ def section_fn(p, n):
 
 
 flapP = dup(outer, 'flapP')
-for c, s in CAVS.values():
-    boolean(outer, ell('k', c, s, None), 'DIFFERENCE', CHAM)
-    boolean(flapP, ell('k', c, s, None), 'DIFFERENCE', CHAM)
+for el in CAVS.values():
+    boolean(outer, blob('k', el, None, res=0.018), 'DIFFERENCE', CHAM)
+    boolean(flapP, blob('k', el, None, res=0.018), 'DIFFERENCE', CHAM)
 boolean(outer, half(y=SECY), 'DIFFERENCE', SECT)
 boolean(flapP, half(y=SECY), 'INTERSECT', SECT)
 for o in (outer, flapP):
@@ -272,19 +275,22 @@ piece('PIG_f_front', [flapP], (0.0, SECY, Z0 - 0.78))
 import random  # noqa: E402
 
 rng = random.Random(4)
-for k, (c, s) in CAVS.items():
-    parts = [ell('PIG_o_' + k, c, (s[0] * 0.97, s[1] * 0.97, s[2] * 0.97), CHAM)]
+for k, el in CAVS.items():
+    # lòng khoang: cùng hình khoang, co vào một chút (ánh nội mạc), mỗi khoang một nút để chỉ tên
+    shrink = [(e[0], e[1], tuple(v * 0.97 for v in e[2])) if e[0] == 'E' else (e[0], e[1], e[2], e[3] * 0.94) for e in el]
+    parts = [blob('PIG_o_' + k, shrink, CHAM, res=0.016)]
     if k in ('rv', 'lv'):
-        # bè cơ (trabeculae): các gờ cơ nổi trên đáy tâm thất
-        for _ in range(16):
+        # bè cơ (trabeculae): các gờ cơ nổi trên đáy và thành tâm thất, dọc trục khoang
+        c, s = (el[0][1], el[0][2]) if el[0][0] == 'E' else (el[0][1], (0.45, 0.2, 0.15))
+        for _ in range(18):
             a = rng.uniform(0, 2 * math.pi)
             u = rng.uniform(-0.8, 0.8)
             q = (c[0] + s[0] * 0.9 * u, c[1] - s[1] * 0.85 * math.sqrt(max(0.0, 1 - u * u)) * abs(math.sin(a)) - 0.01, c[2] + s[2] * 0.85 * math.cos(a) * math.sqrt(max(0.0, 1 - u * u)))
-            parts.append(blob('tb', [('C', q, (q[0] + rng.uniform(-0.18, 0.18), q[1] + 0.01, q[2] + rng.uniform(-0.05, 0.05)), 0.022)], CHAM, res=0.012))
+            parts.append(blob('tb', [('C', q, (q[0] + rng.uniform(0.08, 0.22), q[1] + 0.01, q[2] + rng.uniform(-0.04, 0.04)), 0.02)], CHAM, res=0.012))
     o = join('PIG_o_' + k, parts)
     boolean(o, half(y=SECY - 0.012), 'DIFFERENCE')
-    piece('PIG_o_' + k, [colored(o, mottled('#5C161E', 0.2, 10), rough=0.4, coat=0.6)])
-piece('PIG_o_septum', [colored(ell('sp', (-0.05, SECY + 0.004, Z0 + 0.07), (0.62, 0.006, 0.055), CHAM), lambda p, n: tint('#B04E56', 1 + 0.12 * fbm(p, 14)))])
+    piece('PIG_o_' + k, [colored(o, mottled('#6A1C25', 0.25, 10), rough=0.3, coat=0.75)])
+piece('PIG_o_septum', [colored(ell('sp', (-0.08, SECY + 0.004, Z0 + 0.1), (0.5, 0.006, 0.1), CHAM), lambda p, n: tint('#B04E56', 1 + 0.12 * fbm(p, 14)))])
 VALVE = tissue('valve', '#EADCC2', rough=0.5, coat=0.4)
 PAP = tissue('pap', '#7A2228', rough=0.45, coat=0.5)
 
@@ -348,10 +354,14 @@ KG = ((-0.82, 0.40, 0.02), (0.22, 0.24, 0.3))
 KB = ((0.25, 0.42, 0.06), (0.72, 0.3, 0.3))
 boolean(fish, ell('k', *KG, None), 'DIFFERENCE', CAV)
 boolean(fish, ell('k', *KB, None), 'DIFFERENCE', CAV)
-boolean(gillcap, ell('k', *KG, None), 'INTERSECT', MUSC)
-boolean(gillcap, half(y=0.34), 'INTERSECT', MUSC)
-boolean(wall, ell('k', *KB, None), 'INTERSECT', MUSC)
-boolean(wall, half(y=0.30), 'INTERSECT', MUSC)
+# nắp mang là tấm xương MỎNG (mặt trong trắng hồng ánh bạc), không phải khối thịt: chỉ lấy chỏm vòm trên mặt cắt y = 0,43
+OPERC = tissue('operc', '#D9C6B6', rough=0.3, coat=0.7)
+# thịt cá chép trắng hồng (không đỏ sẫm như cơ ếch)
+FMUSC = tissue('fishmuscle', '#FFFFFF', rough=0.5, coat=0.3, vcol=True)
+boolean(gillcap, ell('k', *KG, None), 'INTERSECT', OPERC)
+boolean(gillcap, half(y=0.43), 'INTERSECT', OPERC)
+boolean(wall, ell('k', *KB, None), 'INTERSECT', FMUSC)
+boolean(wall, half(y=0.30), 'INTERSECT', FMUSC)
 LAT = lambda x: 0.02 + 0.04 * math.sin((x + 0.6) * 1.6)  # noqa: E731  đường bên
 
 
@@ -381,8 +391,14 @@ def fin_fn(p, n):
     return blend('#9C6A3E', '#D9B48A', 0.5 + 0.5 * math.sin(a * 60)) if True else None
 
 
+def fish_muscle(p, n):
+    # thớ cơ cá: các múi xếp theo thân, trắng hồng
+    s = 0.5 + 0.5 * math.sin(p[0] * 38 + abs(p[2]) * 18 + fbm(p, 6) * 2)
+    return tint('#E2B2A2', 0.9 + 0.12 * s + 0.05 * fbm(p, 14))
+
+
 for o in (fish, gillcap, wall):
-    paintm(o, {FISHM: fish_skin, MUSC: muscle_fn})
+    paintm(o, {FISHM: fish_skin, MUSC: muscle_fn, FMUSC: fish_muscle})
 ey = surf(fish, -1.2, -0.08)
 EYE = tissue('eyegold', '#C9A13A', rough=0.2, coat=1.0)
 eye = [ell('eye', (-1.2, ey - 0.02, -0.08), (0.1, 0.06, 0.1), EYE, seg=32), ell('pupil', (-1.2, ey + 0.03, -0.08), (0.055, 0.03, 0.055), tissue('pupil', '#050506', rough=0.05, coat=1.0), seg=24),

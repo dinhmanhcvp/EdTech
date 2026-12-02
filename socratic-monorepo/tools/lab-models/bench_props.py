@@ -187,6 +187,26 @@ for sz in (-1, 1):
     gh += [tube('lg', [T(-0.06, 0.07, sz * 0.03), T(-0.14, 0.17, sz * 0.07), T(-0.22, 0.02, sz * 0.09)], 0.012, GRASSH), tube('lm', [T(0.04, 0.06, sz * 0.03), T(0.08, 0.02, sz * 0.08)], 0.008, GRASSH)]
 prop('grasshopper', gh)
 
+# ---- vật thay cho cần gạt chọn số (benchPick.PARAM_PICK): mỗi phương án / mỗi đơn vị là một vật thật cầm đặt vào chỗ dùng
+# cá cảnh nhỏ (đặt từng con vào bể: số cá = số con đã thả), thân tô `tint`, vây đuôi, mắt
+FISHM = mat('fishfin', hexc('#E8A03A'), rough=0.4, alpha=0.85)
+fi = [ell('body', (0, 0.05, 0), (0.09, 0.04, 0.025), TINT, seg=16), ell('eye', (0.06, 0.06, 0.018), (0.008, 0.008, 0.006), INKP, seg=8), ell('eye2', (0.06, 0.06, -0.018), (0.008, 0.008, 0.006), INKP, seg=8)]
+fi.append(ell('tail', (-0.11, 0.05, 0), (0.035, 0.035, 0.006), FISHM, seg=12))
+fi.append(ell('fin', (0.0, 0.09, 0), (0.035, 0.018, 0.005), FISHM, seg=10))
+prop('fish', fi)
+# mẩu mẫu thực vật 5 g (gan gà / chuối / hành) trên đĩa cân nhỏ: đặt từng mẩu lên đĩa cân, cân hiện tổng khối lượng
+SAMPLEM = mat('samplep', hexc('#E8D9A8'), rough=0.7)
+prop('sample', [C(0.12, 0.012, 0, 0.006, 0, mat('weighboat', hexc('#E6E9EE'), rough=0.4), seg=24, r2=0.1), ell('chunk', (0, 0.045, 0), (0.08, 0.035, 0.06), TINT, seg=14), ell('chunk2', (0.03, 0.07, 0.01), (0.04, 0.022, 0.035), SAMPLEM, seg=10)])
+# gói phân đạm (urê) giấy kraft gấp miệng, nhãn dải màu: mỗi gói = một liều 25 kg/ha cho cả hàng chậu
+KRAFT = mat('kraft', hexc('#C9A06A'), rough=0.9)
+prop('packet', [B(0.16, 0.2, 0.08, 0, 0.1, 0, KRAFT, 0.012), B(0.162, 0.03, 0.082, 0, 0.21, 0, KRAFT, 0.004), B(0.164, 0.05, 0.084, 0, 0.1, 0, TINT, 0.004)])
+# xấp phiếu khảo sát có dây chun: dày theo số phiếu (cảnh co giãn dọc theo phương án), dải tiêu đề tô `tint`
+st = [B(0.3, 0.012, 0.4, 0.003 * ((i * 7) % 3 - 1), 0.006 + 0.012 * i, 0.002 * ((i * 5) % 3 - 1), PAPERM, 0.002) for i in range(6)]
+st += [B(0.3, 0.004, 0.07, 0, 0.074, -0.16, TINT, 0.001), B(0.012, 0.08, 0.41, 0.08, 0.04, 0, mat('rubberband', hexc('#C4261A'), rough=0.6), 0.004)]
+prop('stack', st)
+# dải giấy sắc kí: giấy trắng dài, chấm dịch chiết xanh lục ở vạch xuất phát, vạch chì đích của dung môi tô `tint` (cảnh đặt độ cao vạch)
+prop('strip', [B(0.08, 0.008, 0.62, 0, 0.004, 0, PAPERM, 0.001), ell('spot', (0, 0.01, 0.24), (0.018, 0.004, 0.018), LEAFG, seg=10), B(0.082, 0.01, 0.008, 0, 0.005, 0.27, INKP, 0), B(0.082, 0.011, 0.012, 0, 0.005, -0.1, TINT, 0)])
+
 # vòng bít huyết áp: băng vải đen quấn tròn, gốc ở GIỮA, trục dọc theo +x (quấn quanh cánh tay nằm ngang), miếng dán gai ở mép, ống dẫn ra ngoài
 CUFFM = mat('cuffblack', hexc('#1B1C20'), rough=0.85)
 cuff = [lathe('cuff', [(0.17, -0.25), (0.2, -0.25), (0.2, 0.25), (0.17, 0.25)], T(0, 0, 0), CUFFM, rot=(0, R90, 0), steps=40), B(0.4, 0.06, 0.1, 0, 0.19, 0.0, mat('velcro', hexc('#5A5D66'), rough=0.95), 0.01)]

@@ -798,6 +798,14 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Viết:** `hệ cơ` · `cơ bắp` · `cơ nhị đầu` · `cơ tam đầu` · `sự co cơ` · `cơ đối kháng`
 - **Chỉnh:** 18 nhóm cơ lớn trên nền bộ xương; bật tắt nhóm (đầu – cổ – thân, tay, chân, bộ xương); hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; nút Đố.
 
+### BIO_CIRCULATION_BODY — Hệ tuần hoàn toàn thân 3D: động mạch, tĩnh mạch
+- **Viết:** `hệ tuần hoàn` · `hệ mạch` · `mạch máu` · `động mạch và tĩnh mạch` · `van tĩnh mạch`
+- **Chỉnh:** nút Hiện / Ẩn dòng máu (hạt đỏ đi từ tim, hạt xanh về tim); chạm từng nhóm mạch; nhóm vỏ và xương mờ; hướng nhìn; nút Đố.
+
+### BIO_NERVOUS_BODY — Hệ thần kinh toàn thân 3D
+- **Viết:** `hệ thần kinh` · `dây thần kinh` · `thần kinh ngoại biên` · `dây thần kinh tọa` · `đám rối thần kinh`
+- **Chỉnh:** nút Hiện / Ẩn xung thần kinh (xanh hướng tâm, cam li tâm); chạm não, tủy sống và 13 dây / đám rối thần kinh; hướng nhìn; nút Đố.
+
 ### BIO_BRAIN — Não người 3D
 - **Viết:** `não` · `não bộ` · `đại não` · `tiểu não` · `bán cầu não` · `thùy trán` · `hệ thần kinh trung ương`
 - **Chỉnh:** nút **Nguyên vẹn / Bổ dọc** (bổ dọc lộ thể chai, đồi thị, vùng dưới đồi, tuyến yên, tuyến tùng); hướng nhìn Trái / Trước / Phải / Sau / Trên; thanh Tách rời; chạm bốn thùy, tiểu não, não giữa, cầu não, hành não, tủy sống; nút Đố.

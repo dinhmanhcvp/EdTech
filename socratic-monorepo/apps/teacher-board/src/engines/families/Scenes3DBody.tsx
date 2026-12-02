@@ -3,6 +3,8 @@ import type {AtlasSpec} from '../../utils/presets/types';
 import {BODY_PRESETS} from '../../utils/presets/body';
 import {loadModel} from './labParts';
 import type {Kit, SceneDef} from './Stage3D';
+import {swarm} from './Scenes3DMore';
+import {polyAt, type V3} from '../../utils/presets/scene3dExtra';
 
 /**
  * Cảnh dùng chung của TẬP BẢN ĐỒ GIẢI PHẪU 3D (bộ xương, não, hệ cơ, cơ thể người…): mô hình Blender `tools/lab-models/body_*.py`,
@@ -88,8 +90,37 @@ export function bodyScene(spec: AtlasSpec): SceneDef {
           });
         })
         .catch(() => k.caption('Không tải được mô hình 3D — chuyển sang bản 2D'));
+      // hạt chạy dọc đường đi: một đàn hạt cho mỗi màu
+      const DOTS = 14;
+      const flows = (spec.flows ?? []).map((f) => ({pts: f.pts as V3[], color: f.color, len: f.pts.reduce((a, q, i) => (i ? a + Math.hypot(q[0] - f.pts[i - 1][0], q[1] - f.pts[i - 1][1], q[2] - f.pts[i - 1][2]) : 0), 0)}));
+      const herds = new Map<string, ReturnType<typeof swarm>>();
+      for (const f of flows) {
+        if (herds.has(f.color)) continue;
+        const n = flows.filter((g) => g.color === f.color).length * DOTS;
+        const sw = swarm(n, 0.028, f.color, {roughness: 0.25, emissive: f.color, emissiveIntensity: 0.7});
+        sw.renderOrder = 6;
+        k.scene.add(sw);
+        herds.set(f.color, sw);
+      }
       const v = new THREE.Vector3();
       return ({p, s}) => {
+        if (flows.length) {
+          const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+          const used = new Map<string, number>();
+          if (s.flow !== '0')
+            for (const f of flows) {
+              const sw = herds.get(f.color)!;
+              let n = used.get(f.color) ?? 0;
+              // cùng tốc độ thật trên mọi đường (đơn vị mô hình / giây), đường dài thì nhiều hạt hơn không cần: giữ DOTS hạt cách đều
+              for (let i = 0; i < DOTS; i++) {
+                const u = (now * (0.55 / Math.max(0.5, f.len)) + i / DOTS) % 1;
+                const [x, y, z] = polyAt(f.pts, u);
+                sw.at(n++, x, y, z);
+              }
+              used.set(f.color, n);
+            }
+          herds.forEach((sw, c) => sw.flush(used.get(c) ?? 0));
+        }
         const hide = new Set((s.hide ?? '').split(',').filter(Boolean));
         const mode = spec.modes?.find((m) => m.id === s.mode);
         const ex = (p.explode ?? 0) * 0.55;

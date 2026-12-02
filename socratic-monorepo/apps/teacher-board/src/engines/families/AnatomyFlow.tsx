@@ -6,7 +6,7 @@ import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL} from './SceneLab';
 
 /** Sơ đồ có bản 3D thật (chạm chọn bộ phận); bản SVG luôn còn làm dự phòng. */
-export const ANATOMY_3D = new Set(['BIO_HEART_CIRCULATION', 'BIO_EUKARYOTE_CELL', 'BIO_FLOWER_STRUCTURE', 'BIO_DIGESTIVE_SYSTEM', 'BIO_RESPIRATORY_SYSTEM', 'BIO_EAR_HEARING', 'BIO_NEPHRON', 'BIO_SENSE_ORGANS', 'BIO_SKELETON', 'BIO_BRAIN', 'BIO_HUMAN_BODY', 'BIO_MUSCLES']);
+export const ANATOMY_3D = new Set(['BIO_HEART_CIRCULATION', 'BIO_EUKARYOTE_CELL', 'BIO_FLOWER_STRUCTURE', 'BIO_DIGESTIVE_SYSTEM', 'BIO_RESPIRATORY_SYSTEM', 'BIO_EAR_HEARING', 'BIO_NEPHRON', 'BIO_SENSE_ORGANS', 'BIO_SKELETON', 'BIO_BRAIN', 'BIO_HUMAN_BODY', 'BIO_MUSCLES', 'BIO_CIRCULATION_BODY', 'BIO_NERVOUS_BODY']);
 const Organ3D = React.lazy(() => import('./Organ3D'));
 
 /** Hình giải phẫu/sơ đồ phân lớp: chạm bộ phận xem chú giải, "đi theo" lần lượt, hạt chuyển động dọc đường chảy. */
@@ -203,9 +203,9 @@ export const AnatomyFlow: React.FC<{id: string; data: AnatomyData}> = ({id, data
               <button data-testid="anatomy-tour-next" onClick={nextTour} className="inline-flex items-center justify-center min-h-[44px] rounded-[10px] border border-[#1D1B16]/25 bg-white px-3.5 text-xs font-medium text-[#1D1B16] disabled:opacity-40">Bộ phận tiếp</button>
             </>
           )}
-          {data.flow && (
+          {(data.flow || atlas?.flows) && (
             <button data-testid="anatomy-flow-toggle" onClick={() => setFlowOn((v) => !v)} className="inline-flex items-center justify-center min-h-[44px] rounded-[10px] border border-[#1D1B16]/25 bg-white px-3.5 text-xs font-medium text-[#1D1B16] disabled:opacity-40">
-              {flowOn ? 'Ẩn' : 'Hiện'} đường chảy
+              {flowOn ? 'Ẩn' : 'Hiện'} {atlas?.flowLabel ?? 'đường chảy'}
             </button>
           )}
         </div>

@@ -1,7 +1,9 @@
 import type {PresetSpec} from './types';
-import {BRAIN_GROUPS, MUSCLE_GROUPS, ORGAN_GROUPS, SKELETON_GROUPS, atlasData, type Outline} from './bodyAtlas';
+import {BRAIN_GROUPS, MUSCLE_GROUPS, NERVE_GROUPS, ORGAN_GROUPS, SKELETON_GROUPS, VESSEL_GROUPS, atlasData, type Outline} from './bodyAtlas';
 import brainOutline from '../../data/body/brain.json';
 import musclesOutline from '../../data/body/muscles.json';
+import nervesOutline from '../../data/body/nerves.json';
+import vesselsOutline from '../../data/body/vessels.json';
 import organsOutline from '../../data/body/organs.json';
 import skeletonOutline from '../../data/body/skeleton.json';
 
@@ -82,6 +84,38 @@ export const BODY_PRESETS: Record<string, PresetSpec> = {
       {model: '/models/body-muscles.glb', prefix: 'ms', dist: 12.5, target: [0, 3.5, 0], tall: true, views: VIEWS, hint: 'Rê để xem tên, chạm để chọn một cơ; nhìn từ phía Sau để thấy cơ thang, cơ lưng rộng, cơ mông, cơ bụng chân'},
       {viewBox: [360, 460], scale: 60, ox: 180, oy: 440},
       {tour: ['deltoid', 'biceps', 'triceps', 'pectoralis', 'rectus', 'quadriceps', 'hamstrings', 'gastrocnemius', 'achilles'], note: 'Cơ thể người có khoảng 600 cơ vân; mô hình chỉ dựng 18 nhóm cơ lớn ở lớp nông, hình dạng giản lược. Cơ chỉ KÉO (co ngắn lại) nên luôn làm việc theo cặp đối kháng: gập – duỗi, khép – dang.'},
+    ),
+  },
+  BIO_CIRCULATION_BODY: {
+    family: 'ANATOMY_FLOW',
+    engine: 'BIOLOGY',
+    title: 'Hệ tuần hoàn toàn thân 3D: động mạch, tĩnh mạch',
+    question:
+      'Trước khi xem: em đoán máu từ tim xuống bàn chân rồi quay về tim đi qua những mạch nào? Sau khi xem: chạm động mạch phổi và tĩnh mạch phổi rồi đọc màu máu của chúng — định nghĩa "động mạch là mạch chứa máu đỏ tươi" sai ở đâu? Bạn em nói "máu ở chân về tim được là nhờ tim hút lên" — những gì trên mô hình (van, cơ bắp chân) cho thấy còn lí do khác?',
+    keywords: /he tuan hoan(?! (?:kin|kep|mau o tim))|he mach|mach mau(?: toan than| co the)?|dong mach (?:va|chu|canh|dui|quay|chi)|tinh mach (?:va|chu|canh|hien|chi)|cac mach mau|tuan hoan (?:lon|nho) va|van tinh mach/,
+    examples: ['hệ tuần hoàn', 'hệ mạch', 'mạch máu', 'động mạch và tĩnh mạch', 'van tĩnh mạch'],
+    data: atlasData(
+      vesselsOutline as unknown as Outline,
+      VESSEL_GROUPS,
+      {model: '/models/body-vessels.glb', prefix: 'vs', dist: 12.5, target: [0, 3.7, 0], tall: true, ghost: ['frame'], views: VIEWS, flows: (vesselsOutline as unknown as {_flows: {pts: number[][]; color: string}[]})._flows, flowLabel: 'dòng máu', hint: 'Hạt đỏ là máu giàu O₂ đi từ tim, hạt xanh là máu nghèo O₂ về tim; rê để xem tên, chạm để chọn một mạch'},
+      {viewBox: [360, 460], scale: 60, ox: 180, oy: 440},
+      {tour: ['heart', 'aorta', 'carotid', 'arm_arteries', 'leg_arteries', 'leg_veins', 'vena_cava', 'pulmonary', 'pulm_veins'], note: 'Mạch vẽ theo đường đi của các mạch lớn, làm mốc theo xương; thực tế còn hàng trăm nhánh nhỏ và khoảng 10 tỉ mao mạch (không vẽ). Tổng chiều dài mạch máu trong cơ thể người lớn khoảng 100 000 km.'},
+    ),
+  },
+  BIO_NERVOUS_BODY: {
+    family: 'ANATOMY_FLOW',
+    engine: 'BIOLOGY',
+    title: 'Hệ thần kinh toàn thân 3D',
+    question:
+      'Trước khi xem: khi em giẫm phải gai và rụt chân lại, xung thần kinh đi qua những đâu? Sau khi xem: bật "xung thần kinh", lần theo hạt xanh (hướng tâm) và hạt cam (li tâm) — phản xạ rụt chân có cần đi lên tới não không? Bạn em nói "dây thần kinh hông chỉ dẫn cảm giác" — vì sao điều này sai, nhìn chỗ nó tách ra những nhánh nào?',
+    keywords: /he than kinh(?! trung uong)|than kinh ngoai bien|day than kinh|day than kinh (?:hong|toa|tuy|giua|quay|tru)|dam roi than kinh|xung than kinh (?:di|truyen)|he than kinh nguoi|than kinh toa/,
+    examples: ['hệ thần kinh', 'dây thần kinh', 'thần kinh ngoại biên', 'dây thần kinh tọa', 'đám rối thần kinh'],
+    data: atlasData(
+      nervesOutline as unknown as Outline,
+      NERVE_GROUPS,
+      {model: '/models/body-nerves.glb', prefix: 'nv', dist: 12.5, target: [0, 3.7, 0], tall: true, ghost: ['frame'], views: VIEWS, flows: (nervesOutline as unknown as {_flows: {pts: number[][]; color: string}[]})._flows, flowLabel: 'xung thần kinh', hint: 'Hạt xanh: xung cảm giác đi về tủy, não (hướng tâm); hạt cam: xung vận động đi ra cơ (li tâm); chạm để chọn một dây thần kinh'},
+      {viewBox: [360, 460], scale: 60, ox: 180, oy: 440},
+      {tour: ['brain', 'spinal_cord', 'brachial_plexus', 'median_n', 'intercostal', 'sciatic_n', 'tibial_n'], note: 'Hệ thần kinh gồm bộ phận trung ương (não, tủy sống) và ngoại biên (12 đôi dây thần kinh não, 31 đôi dây thần kinh tủy, hạch thần kinh). Mô hình chỉ vẽ các dây lớn; dây thần kinh tủy là dây pha, vừa dẫn cảm giác vừa dẫn vận động.'},
     ),
   },
 };

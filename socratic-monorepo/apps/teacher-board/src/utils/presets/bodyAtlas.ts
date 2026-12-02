@@ -229,3 +229,73 @@ export const MUSCLE_GROUPS: AtlasGroup[] = [
     ],
   },
 ];
+
+const BASE: AtlasGroup = {id: 'frame', label: 'Vỏ cơ thể và bộ xương (mờ)', fill: '#F3E3D3', stroke: '#C9A98C', rows: [['skin', 'Cơ thể', 'Hình dáng cơ thể (trong mờ) để định vị mạch máu và dây thần kinh bên trong.'], ['bones', 'Bộ xương', 'Bộ xương làm mốc: mạch máu và dây thần kinh lớn thường chạy dọc theo xương, trong rãnh giữa các cơ.']]};
+const ART = {fill: '#E58B86', stroke: '#9B2E2E'};
+const VEIN = {fill: '#8FA8E0', stroke: '#2E4C9B'};
+export const VESSEL_GROUPS: AtlasGroup[] = [
+  BASE,
+  {
+    id: 'heart', label: 'Tim và mạch phổi', ...ART,
+    rows: [
+      ['heart', 'Tim', 'Cái bơm của hệ tuần hoàn, bóp khoảng 70 lần mỗi phút lúc nghỉ. Nửa trái bơm máu đỏ tươi vào động mạch chủ (vòng tuần hoàn lớn), nửa phải bơm máu đỏ thẫm lên phổi (vòng tuần hoàn nhỏ).', [['Nhịp lúc nghỉ', '60–80 lần/phút'], ['Mỗi lần bóp', '≈ 70 mL mỗi tâm thất']]],
+      ['pulmonary', 'Động mạch phổi', 'Từ tâm thất phải chia hai nhánh lên hai lá phổi. Là động mạch DUY NHẤT mang máu nghèo oxygen (đỏ thẫm) — động mạch là mạch đi TỪ tim, không phải mạch chứa máu đỏ tươi.', [['Máu', 'Nghèo O₂'], ['Thuộc', 'Vòng tuần hoàn nhỏ']]],
+      ['pulm_veins', 'Tĩnh mạch phổi', 'Bốn tĩnh mạch đưa máu đã nhận oxygen ở phổi về tâm nhĩ trái: tĩnh mạch duy nhất mang máu đỏ tươi.', [['Máu', 'Giàu O₂'], ['Đổ về', 'Tâm nhĩ trái']]],
+    ],
+  },
+  {
+    id: 'arteries', label: 'Động mạch (máu đi từ tim)', ...ART,
+    rows: [
+      ['aorta', 'Động mạch chủ', 'Động mạch lớn nhất (≈ 2,5 cm): đi lên, uốn thành cung, chạy dọc trước cột sống xuống bụng rồi chia hai động mạch chậu. Thành dày, đàn hồi, chịu huyết áp cao nhất.', [['Huyết áp', '≈ 120/80 mmHg'], ['Vận tốc máu', '≈ 0,3–0,5 m/s']]],
+      ['carotid', 'Động mạch cảnh', 'Hai động mạch ở cổ đưa máu lên não và mặt. Bắt mạch cảnh ở bên cổ, cạnh khí quản.', [['Nuôi', 'Não, mặt']]],
+      ['arm_arteries', 'Động mạch chi trên', 'Động mạch dưới đòn → nách → cánh tay; ở khuỷu chia động mạch quay (phía ngón cái, chỗ bắt mạch cổ tay) và động mạch trụ. Đo huyết áp bằng vòng bít quấn quanh động mạch cánh tay.', [['Bắt mạch', 'Động mạch quay ở cổ tay']]],
+      ['renal', 'Động mạch thận', 'Hai nhánh ngắn từ động mạch chủ bụng vào thận: mỗi phút khoảng 1/5 lượng máu tim bơm đi qua thận để được lọc.', [['Lưu lượng', '≈ 1,2 lít/phút']]],
+      ['leg_arteries', 'Động mạch chi dưới', 'Động mạch chậu → đùi (bắt mạch ở bẹn) → khoeo (sau gối) → chày trước và chày sau xuống bàn chân.', [['Bắt mạch', 'Bẹn, khoeo, mu bàn chân']]],
+    ],
+  },
+  {
+    id: 'veins', label: 'Tĩnh mạch (máu về tim)', ...VEIN,
+    rows: [
+      ['vena_cava', 'Tĩnh mạch chủ', 'Tĩnh mạch chủ trên nhận máu từ đầu, cổ, tay; tĩnh mạch chủ dưới nhận máu từ bụng, chân; cả hai đổ vào tâm nhĩ phải. Huyết áp ở đây gần bằng 0.', [['Đổ về', 'Tâm nhĩ phải'], ['Huyết áp', 'Gần 0 mmHg']]],
+      ['jugular', 'Tĩnh mạch cảnh', 'Đưa máu từ não và mặt về tĩnh mạch chủ trên.', [['Nhận máu từ', 'Não, mặt']]],
+      ['arm_veins', 'Tĩnh mạch chi trên', 'Chạy kèm động mạch cùng tên. Tĩnh mạch nông ở khuỷu tay là chỗ thường lấy máu xét nghiệm.', [['Lấy máu', 'Tĩnh mạch khuỷu']]],
+      ['leg_veins', 'Tĩnh mạch chi dưới', 'Tĩnh mạch sâu chạy kèm động mạch. Trong lòng có VAN một chiều; cơ bắp chân co ép tĩnh mạch đẩy máu ngược trọng lực về tim ("bơm cơ").', [['Có', 'Van một chiều'], ['Đẩy máu về nhờ', 'Co cơ, van, hít thở']]],
+      ['saphenous', 'Tĩnh mạch hiển lớn', 'Tĩnh mạch nông dài nhất cơ thể, từ mắt cá trong lên bẹn. Van hỏng làm tĩnh mạch giãn ngoằn ngoèo (giãn tĩnh mạch chân).', [['Dài', 'Dài nhất cơ thể']]],
+    ],
+  },
+  {id: 'organs', label: 'Cơ quan', fill: '#C26A5E', stroke: '#7A2E25', rows: [['kidney', 'Thận', 'Lọc máu tạo nước tiểu; nhận máu qua động mạch thận.', [['Lọc', '≈ 180 lít dịch/ngày']]]]},
+];
+const NERVE = {fill: '#F2D06B', stroke: '#9B7412'};
+export const NERVE_GROUPS: AtlasGroup[] = [
+  BASE,
+  {
+    id: 'cns', label: 'Thần kinh trung ương', fill: '#E3B8AA', stroke: '#8E5F58',
+    rows: [
+      ['brain', 'Não', 'Trung ương xử lí thông tin, điều khiển hoạt động có ý thức. Viết "não" để mở mô hình não chi tiết.', [['Nơ-ron', '≈ 86 tỉ']]],
+      ['cerebellum', 'Tiểu não', 'Nằm sau thân não, dưới thùy chẩm: phối hợp cử động và giữ thăng bằng.', [['Vị trí', 'Sau thân não']]],
+      ['spinal_cord', 'Tủy sống', 'Nằm trong ống xương sống, từ hành não tới ngang đốt thắt lưng I–II (dưới đó là "đuôi ngựa"). Trung khu của phản xạ không điều kiện, đường dẫn truyền lên não và xuống cơ.', [['Dài', '≈ 45 cm'], ['Dây thần kinh tủy', '31 đôi']]],
+    ],
+  },
+  {
+    id: 'pns_up', label: 'Dây thần kinh: đầu, thân, tay', ...NERVE,
+    rows: [
+      ['cranial', 'Dây thần kinh thị giác', 'Một trong 12 đôi dây thần kinh não: đưa xung từ võng mạc về não. Mắt nối trực tiếp với não qua dây này.', [['Số đôi dây thần kinh não', '12']]],
+      ['vagus', 'Dây thần kinh lang thang (X)', 'Dây thần kinh não dài nhất, đi xuống ngực và bụng; thuộc hệ đối giao cảm: làm tim đập chậm, tăng tiêu hóa.', [['Hệ', 'Đối giao cảm']]],
+      ['brachial_plexus', 'Đám rối thần kinh cánh tay', 'Các rễ thần kinh tủy cổ C5–T1 đan nhau ở nách rồi chia thành các dây thần kinh của tay.', [['Rễ', 'C5–T1']]],
+      ['radial_n', 'Dây thần kinh quay', 'Vòng sau xương cánh tay rồi xuống cẳng tay: điều khiển cơ duỗi khuỷu, cổ tay, ngón tay.', [['Điều khiển', 'Duỗi tay']]],
+      ['median_n', 'Dây thần kinh giữa', 'Chạy giữa cánh tay và cẳng tay, qua ống cổ tay: điều khiển phần lớn cơ gập ngón, cảm giác ngón cái – trỏ – giữa.', [['Bệnh hay gặp', 'Hội chứng ống cổ tay']]],
+      ['ulnar_n', 'Dây thần kinh trụ', 'Đi sau mỏm trên lồi cầu trong ở khuỷu ("chỗ tê tê" khi va khuỷu tay) xuống ngón út.', [['Chi phối cảm giác', 'Ngón út, nửa ngón nhẫn']]],
+      ['intercostal', 'Dây thần kinh gian sườn', '11 đôi chạy dọc bờ dưới xương sườn: điều khiển cơ liên sườn khi thở và cảm giác thành ngực.', [['Số đôi', '11']]],
+    ],
+  },
+  {
+    id: 'pns_low', label: 'Dây thần kinh chân', ...NERVE,
+    rows: [
+      ['lumbar_plexus', 'Đám rối thắt lưng', 'Rễ thần kinh tủy thắt lưng đan nhau, chia ra dây thần kinh đùi.', [['Rễ', 'L1–L4']]],
+      ['femoral_n', 'Dây thần kinh đùi', 'Mặt trước đùi: điều khiển cơ tứ đầu đùi, là đường ly tâm của phản xạ đầu gối.', [['Liên quan', 'Phản xạ đầu gối']]],
+      ['sciatic_n', 'Dây thần kinh hông (tọa)', 'Dây thần kinh to và dài nhất cơ thể (to cỡ ngón tay), từ mông xuống mặt sau đùi; trên khoeo chia hai nhánh chày và mác. Đau dây thần kinh tọa lan từ mông xuống chân.', [['Đường kính', '≈ 1–2 cm'], ['Đặc điểm', 'Dài nhất cơ thể']]],
+      ['tibial_n', 'Dây thần kinh chày', 'Nhánh của dây hông xuống mặt sau cẳng chân và gan bàn chân: điều khiển cơ bụng chân (kiễng gót).', [['Điều khiển', 'Cơ bụng chân']]],
+      ['peroneal_n', 'Dây thần kinh mác', 'Vòng quanh cổ xương mác (dễ bị chèn khi ngồi vắt chân lâu) xuống mặt trước cẳng chân và mu bàn chân: nâng mũi bàn chân.', [['Điều khiển', 'Nâng mũi bàn chân']]],
+    ],
+  },
+];

@@ -84,6 +84,9 @@ export interface AtlasSpec {
   tone?: number;
   /** chọn một bộ phận thì các bộ phận khác trong mờ (cơ quan nằm lồng trong nhau) */
   xray?: boolean;
+  /** hạt chạy dọc đường đi (dòng máu, xung thần kinh): toạ độ three.js của mô hình, màu từng dòng; `flowLabel` cho nút bật tắt */
+  flows?: {pts: number[][]; color: string}[];
+  flowLabel?: string;
   hint: string;
 }
 

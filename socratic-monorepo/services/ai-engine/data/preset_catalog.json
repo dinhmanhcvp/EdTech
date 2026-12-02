@@ -973,6 +973,20 @@
   "question": "Trước khi xem: khi em gập khuỷu tay, cơ nào co và cơ nào dãn? Sau khi xem: chạm cơ nhị đầu rồi cơ tam đầu, nhìn chỗ hai cơ bám vào xương: vì sao một cơ không thể tự làm cả hai việc gập và duỗi? Bạn em nói \"cơ đẩy xương đi\" — cấu tạo cơ và gân trên mô hình cho thấy cơ chỉ làm được gì?"
  },
  {
+  "id": "BIO_CIRCULATION_BODY",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Hệ tuần hoàn toàn thân 3D: động mạch, tĩnh mạch",
+  "question": "Trước khi xem: em đoán máu từ tim xuống bàn chân rồi quay về tim đi qua những mạch nào? Sau khi xem: chạm động mạch phổi và tĩnh mạch phổi rồi đọc màu máu của chúng — định nghĩa \"động mạch là mạch chứa máu đỏ tươi\" sai ở đâu? Bạn em nói \"máu ở chân về tim được là nhờ tim hút lên\" — những gì trên mô hình (van, cơ bắp chân) cho thấy còn lí do khác?"
+ },
+ {
+  "id": "BIO_NERVOUS_BODY",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Hệ thần kinh toàn thân 3D",
+  "question": "Trước khi xem: khi em giẫm phải gai và rụt chân lại, xung thần kinh đi qua những đâu? Sau khi xem: bật \"xung thần kinh\", lần theo hạt xanh (hướng tâm) và hạt cam (li tâm) — phản xạ rụt chân có cần đi lên tới não không? Bạn em nói \"dây thần kinh hông chỉ dẫn cảm giác\" — vì sao điều này sai, nhìn chỗ nó tách ra những nhánh nào?"
+ },
+ {
   "id": "PHYS_EM_WAVE_3D",
   "engine": "PHYSICS",
   "family": "SCENE_LAB",

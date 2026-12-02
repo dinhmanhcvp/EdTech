@@ -5,7 +5,7 @@ import {fireEvent, render, screen, waitFor, within} from '@testing-library/react
 
 const api = vi.hoisted(() => ({
   login: vi.fn(), byCode: vi.fn(), answer: vi.fn(), uploadPhoto: vi.fn(), confirm: vi.fn(), myAssignments: vi.fn(), myResources: vi.fn(),
-  myPeriods: vi.fn(), pageUrl: vi.fn(), submissionUrl: vi.fn(), mySubmission: vi.fn(), parentReport: vi.fn(),
+  myPeriods: vi.fn(), pageUrl: vi.fn(), submissionUrl: vi.fn(), mySubmission: vi.fn(), parentReport: vi.fn(), review: vi.fn(), example: vi.fn(),
 }));
 vi.mock('../utils/hubApi', async () => ({...(await vi.importActual<typeof import('../utils/hubApi')>('../utils/hubApi')), hubApi: api}));
 vi.mock('../components/companion/LessonChat', () => ({LessonChat: ({source}: {source?: {runId: string}}) => <div data-testid="lesson-chat">{source?.runId}</div>}));
@@ -98,11 +98,12 @@ describe('AssignmentPage', () => {
     expect(await screen.findByTestId('login-code')).toBeInTheDocument();
   });
 
-  it('explains when the run is closed or for another class', async () => {
+  it('explains when the run is for another class', async () => {
     saveStudent({token: 'tok', student: {id: 's-1', name: 'Lan', classId: 'cc', className: '10A3'}});
-    api.byCode.mockRejectedValue(new HubApiError('Đã hết hạn nhận bài.', 410));
+    api.byCode.mockRejectedValue(new HubApiError('Bài này không dành cho lớp của em.', 403));
     render(<AssignmentPage code="ABCD2345" />);
-    expect(await screen.findByText('Đã hết hạn nhận bài.')).toBeInTheDocument();
+    expect(await screen.findByText('Bài này không dành cho lớp của em.')).toBeInTheDocument();
+    expect(api.review).not.toHaveBeenCalled();
   });
 });
 
@@ -117,7 +118,7 @@ describe('HubHome', () => {
       questions: [], corrections: [], classExamples: [], lessonAvailable: true}]}]);
     render(<HubHome />);
     expect(await screen.findByText('Phương trình')).toBeInTheDocument();
-    expect(screen.getByText('7.5/10')).toBeInTheDocument();
+    expect(screen.getByText('7,5/10')).toBeInTheDocument();
     expect(screen.getByRole('link', {name: /Làm tiếp/})).toHaveAttribute('href', '/a/ABCD2345');
     fireEvent.click(screen.getByTestId('htab-periods'));
     fireEvent.click(await screen.findByText('Học lại với gia sư'));

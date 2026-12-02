@@ -46,6 +46,16 @@ def _check_hub_student(student_id: str, authorization: Optional[str]) -> None:
         raise HTTPException(403, "student_subject_mismatch")
 
 
+def _hub_ai_allowed(student_id: str) -> bool:
+    """Học sinh của hub: AI chỉ đọc tin nhắn gia sư của em khi lớp đã được phép (hub/privacy.py)."""
+    from hub import privacy
+    from hub.db import connect as hub_connect
+
+    with hub_connect() as conn:
+        row = conn.execute("SELECT class_id FROM students WHERE id=?", (student_id,)).fetchone()
+    return bool(row) and privacy.ai_allowed(row["class_id"])
+
+
 def _sse(event: str, data: Dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -73,6 +83,8 @@ def get_lesson(student_id: str, class_id: str = "12A1", session_id: Optional[str
             raise HTTPException(404, "not_found")
         if run["phase"] == "in_class":  # đang làm bài trong tiết: gia sư không được thành nơi dò đáp án
             raise HTTPException(409, "run_in_class")
+        if asg_submissions.hidden(run):  # đề kiểm tra chưa thu bài: gia sư không được giúp làm bài kiểm tra
+            raise HTTPException(409, "run_is_exam")
         # bài về nhà còn hạn: gia sư vẫn gợi ý nhưng không xác nhận đúng/sai (đáp án vẫn giữ để lọc lộ đáp án)
         plan["verify"] = run["phase"] == "closed"
     elif session_id:
@@ -188,7 +200,12 @@ def lesson_turn(student_id: str, req: TurnRequest, authorization: Optional[str] 
         leak_keys = [] if scene_solved else [keys[qid] for qid in lock_question_ids(scene) if qid in keys]
         if expected is not None and question["id"] not in solved:
             leak_keys.append(answer_text(expected))
-        text, source = lesson_llm.generate_reply(ctx, leak_keys)
+        if hub_session and not _hub_ai_allowed(student_id):
+            # lớp chưa cho phép AI đọc bài làm của học sinh (trang Quyền riêng tư): tin nhắn của em không rời máy chủ, gia sư
+            # dùng câu gợi mở soạn sẵn theo trạng thái chấm (máy chấm đáp số vẫn chạy cục bộ)
+            text, source = lesson_llm.fallback_reply(ctx), "FALLBACK"
+        else:
+            text, source = lesson_llm.generate_reply(ctx, leak_keys)
     result = {**result, "tutor_text": text, "source": source}
     with store._LOCK, store._connect() as conn:
         ls.update_turn_result(conn, student_id, req.request_id, result)

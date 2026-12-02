@@ -85,7 +85,12 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
             </select>
             <input data-testid="assign-due" type="datetime-local" disabled={!homework} value={due} onChange={(e) => setDue(e.target.value)} className="rounded-lg border border-[#DCD9D0] px-2 py-1 disabled:opacity-40" />
           </div>
-          {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-700">{error}</p>}
+          <p data-testid="assign-feedback-note" className="text-xs text-stone-500">
+            {assessment === 'gk' || assessment === 'ck'
+              ? 'Kiểm tra giữa kỳ / cuối kỳ: học sinh không biết đúng sai tới khi thu bài, được đổi câu trả lời tới lúc đó, gia sư AI không hỗ trợ.'
+              : 'Phiếu bài tập: học sinh biết đúng sai ngay, trắc nghiệm và Đúng/Sai được thử 2 lần, trả lời ngắn 3 lần. Tài nguyên loại "Đề kiểm tra" luôn ẩn kết quả tới khi thu bài.'}
+          </p>
+          {error &&<p role="alert" className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-700">{error}</p>}
           <button data-testid="assign-submit" disabled={busy || !picked.length || (homework && !fromLocalInput(due))} onClick={() => void submit()} className="self-start rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
             {busy ? 'Đang giao…' : `Giao cho ${picked.length || ''} lớp`}
           </button>

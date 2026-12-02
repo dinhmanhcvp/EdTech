@@ -31,9 +31,12 @@ def class_question_total(class_id: str) -> int:
     return sum(len(_questions(r)) for r in class_runs(class_id))
 
 
-def score10(qs: List[Dict[str, Any]], latest: Dict[str, Dict[str, Any]]) -> Optional[float]:
-    """Điểm thang 10 trên các câu đã có điểm (câu đang chờ giáo viên chưa tính)."""
+def score10(qs: List[Dict[str, Any]], latest: Dict[str, Dict[str, Any]], closed: bool = False) -> Optional[float]:
+    """Điểm thang 10 trên các câu đã có điểm (câu đang chờ giáo viên chưa tính). Đã thu bài (`closed`) và em có nộp ít nhất
+    một câu: câu bỏ trống tính 0. Không nộp câu nào thì để trống (vắng / kiểm tra bù do thầy cô quyết)."""
     scored = [(latest[q["id"]]["score"], q.get("points", 1)) for q in qs if q["id"] in latest and latest[q["id"]]["score"] is not None]
+    if closed and latest:
+        scored += [(0.0, q.get("points", 1)) for q in qs if q["id"] not in latest]
     if not scored:
         return None
     return round(sum(s * p for s, p in scored) / sum(p for _, p in scored) * 10, 2)
@@ -51,17 +54,64 @@ def my_assignments(student_id: str) -> List[Dict[str, Any]]:
         latest = _latest_for(run["id"], student_id)
         tags = submissions.labels(run["id"])
         everyone = submissions._latest(run["id"])
+        hide = submissions.hidden(run)  # đề kiểm tra chưa thu bài: em chỉ biết đã làm câu nào, chưa biết điểm
         out.append({
             "runId": run["id"], "code": run["code"], "title": a["title"], "kind": a["kind"], "phase": run["phase"], "dueAt": run["dueAt"],
-            "score10": score10(a["body"]["questions"], latest),
+            "openedAt": run["openedAt"], "closedAt": run["closedAt"], "assessment": run.get("assessment", "tx"),
+            "examMode": submissions.exam_mode(run), "hidden": hide,
+            "score10": None if hide else score10(a["body"]["questions"], latest, run["phase"] == "closed"),
             "questions": [{"questionId": q["id"], "label": q["label"], "status": latest.get(q["id"], {}).get("status"),
-                           "score": latest.get(q["id"], {}).get("score")} for q in a["body"]["questions"]],
+                           "score": None if hide else latest.get(q["id"], {}).get("score")} for q in a["body"]["questions"]],
             "corrections": [{"submissionId": s["id"], "questionId": s["question_id"]} for s in everyone
                             if s["student_id"] == student_id and s["correction"]],
             "classExamples": [{"submissionId": s["id"], "questionId": s["question_id"], "label": tags.get(s["student_id"], "")}
                               for s in everyone if s["student_id"] != student_id and s["correction"]],
         })
     return out
+
+
+def my_review(student_id: str, run: Dict[str, Any]) -> Dict[str, Any]:
+    """Bài của em theo từng câu. Đáp án, biểu điểm, lời chấm đầy đủ và tỉ lệ đúng của lớp CHỈ khi lượt giao đã đóng
+    (đề kiểm tra chưa thu bài: không có điểm). Tỉ lệ lớp chỉ hiện khi đủ 3 bài đã chấm, để không đoán ra kết quả của bạn."""
+    a = store.get(run["assignmentId"])
+    closed = run["phase"] == "closed"
+    hide = submissions.hidden(run)
+    latest = _latest_for(run["id"], student_id)
+    everyone = submissions._latest(run["id"]) if closed else []
+    items = []
+    for q in a["body"]["questions"]:
+        sub = latest.get(q["id"])
+        try:
+            qv = submissions.question_of(run, sub["version"], q["id"]) if sub else q  # đáp án của đúng phiên bản đề em đã làm
+        except (KeyError, ValueError):
+            qv = q
+        item: Dict[str, Any] = {"id": q["id"], "label": q["label"], "type": q["type"], "text": q["text"], "options": q.get("options"),
+                                "points": q.get("points", 1), "level": q.get("level"), "kcs": [k["label"] for k in q.get("kcs") or []],
+                                "mine": None}
+        if sub:
+            item["mine"] = {"submissionId": sub["id"], "answer": sub["answer"], "status": sub["status"], "attempt": sub["attempt"],
+                            "score": None if hide else sub["score"], "mode": sub["mode"], "confirmed": sub["confirmed"],
+                            "hasPhoto": bool(sub["photo_path"]), "grade": submissions.student_grade(sub["grade"], run),
+                            "corrected": bool(sub["correction"])}
+        if closed:
+            if qv["type"] != "open" and qv.get("answer") is not None:
+                item["key"] = qv["answer"]
+            if qv.get("rubric"):
+                item["rubric"] = qv["rubric"]
+            scored = [x for x in everyone if x["question_id"] == q["id"] and x["score"] is not None]
+            item["classCorrectRate"] = round(sum(1 for x in scored if x["score"] >= 0.5) / len(scored), 2) if len(scored) >= 3 else None
+        items.append(item)
+    wrong = [q for q in a["body"]["questions"] if q["type"] != "open"
+             and not (q["id"] in latest and latest[q["id"]]["status"] in CERTAIN and (latest[q["id"]]["score"] or 0) >= 0.5)]
+    return {"runId": run["id"], "code": run["code"], "title": a["title"], "kind": a["kind"], "subject": a["subject"], "phase": run["phase"],
+            "dueAt": run["dueAt"], "closedAt": run["closedAt"], "assessment": run.get("assessment", "tx"),
+            "examMode": submissions.exam_mode(run), "hidden": hide, "closed": closed,
+            "score10": None if hide else score10(a["body"]["questions"], latest, closed),
+            "answered": len(latest), "total": len(a["body"]["questions"]),
+            "pending": sum(1 for x in latest.values() if x["status"] == "pending_teacher"),
+            # gia sư học lại: không trong giờ làm bài trên lớp, không với đề chưa thu bài, chỉ khi còn câu sai / chưa làm
+            "lessonAvailable": run["phase"] != "in_class" and not hide and bool(wrong),
+            "questions": items}
 
 
 def is_class_example(student_id: str, submission_id: str) -> bool:
@@ -105,7 +155,7 @@ def run_metrics(run: Dict[str, Any]) -> Dict[str, Any]:
     per_student = []
     for st in students:
         mine = {qid: s for (sid, qid), s in latest.items() if sid == st["id"]}
-        per_student.append({"studentId": st["id"], "name": st["name"], "score10": score10(qs, mine),
+        per_student.append({"studentId": st["id"], "name": st["name"], "score10": score10(qs, mine, run["phase"] == "closed"),
                             "pending": sum(1 for s in mine.values() if s["status"] == "pending_teacher"), "done": len(mine)})
     return {"runId": run["id"], "questions": questions, "students": per_student}
 

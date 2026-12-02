@@ -41,7 +41,10 @@ def test_hoc_sinh_lam_dung_sai_va_de_word_co_bang_dac_ta(client):
     run = client.post("/api/v1/hub/desk/assign", json={"assignmentId": aid, "classIds": [cid]}, headers=h).json()["runs"][0]
     st = students[0]
     ans = client.post(f"/api/v1/hub/runs/{run['runId']}/answers", json={"questionId": "q2", "version": 1, "requestId": "t1", "text": "1000"}, headers=st["headers"])
-    assert ans.status_code == 200 and ans.json()["status"] == "graded" and ans.json()["score"] == 0.5  # 3/4 ý đúng
+    # đề kiểm tra: học sinh chưa biết điểm tới khi thu bài; thầy cô thấy ngay 0,5 (3/4 ý đúng)
+    assert ans.status_code == 200 and ans.json()["status"] == "graded" and ans.json()["score"] is None and ans.json()["hidden"] is True
+    grid = client.get(f"/api/v1/hub/runs/{run['runId']}/submissions", headers=h).json()["submissions"]
+    assert [g["score"] for g in grid if g["questionId"] == "q2"] == [0.5]
     bad = client.post(f"/api/v1/hub/runs/{run['runId']}/answers", json={"questionId": "q2", "version": 1, "requestId": "t2", "text": "10"}, headers=st["headers"])
     assert bad.status_code == 422
     # đề Word: ba phần, đáp án Đ/S, quy tắc chấm, bảng đặc tả

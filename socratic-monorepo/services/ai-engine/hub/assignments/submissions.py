@@ -18,6 +18,64 @@ class RequestConflict(Exception):
     pass
 
 
+class Locked(Exception):
+    """Không nhận thêm câu trả lời cho câu này: hết lượt thử (`no_attempts_left`) hoặc câu đã đúng (`already_correct`)."""
+
+
+# Phiếu bài tập: biết đúng/sai ngay và được làm lại, nhưng có giới hạn để không dò hết đáp án (trắc nghiệm 4 lựa chọn, Đúng/Sai).
+# Ảnh vở không giới hạn: thầy cô chấm bản mới nhất.
+EXERCISE_ATTEMPTS = {"choice": 2, "truefalse": 2, "short": 3}
+
+
+def exam_mode(run: Dict[str, Any]) -> bool:
+    """Đề kiểm tra (tài nguyên loại `exam`) hoặc lượt giao tính điểm giữa kỳ / cuối kỳ (Thông tư 22): học sinh không biết đúng/sai
+    cho tới khi thu bài và được đổi câu trả lời tới lúc đó (không có phản hồi thì đổi cũng không dò được đáp án)."""
+    if run.get("assessment") in ("gk", "ck"):
+        return True
+    try:
+        return store.get(run["assignmentId"])["kind"] == "exam"
+    except KeyError:
+        return False
+
+
+def hidden(run: Dict[str, Any]) -> bool:
+    """Kết quả của em đang bị ẩn (đề kiểm tra chưa thu bài)."""
+    return run["phase"] != "closed" and exam_mode(run)
+
+
+def attempts_left(run: Dict[str, Any], qtype: Optional[str], used: int, last_score: Optional[float]) -> Optional[int]:
+    """Số lần còn được trả lời câu này; None = không giới hạn (đề kiểm tra, ảnh vở)."""
+    if exam_mode(run):
+        return None
+    if last_score is not None and last_score >= 1:
+        return 0
+    limit = EXERCISE_ATTEMPTS.get(qtype or "")
+    return None if limit is None else max(0, limit - used)
+
+
+def student_grade(grade: Optional[Dict[str, Any]], run: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Lời chấm AI được sinh khi biết đáp án (sửa, dòng đúng, tóm tắt): học sinh chỉ thấy đủ khi lượt giao đã hết hạn.
+    Khi còn mở chỉ thấy vị trí bước sai đầu tiên và trạng thái từng bước — đủ để tự sửa mà không lộ đáp án.
+    Đề kiểm tra chưa thu bài: không thấy gì."""
+    if not grade:
+        return grade
+    if run["phase"] == "closed":
+        return grade
+    if hidden(run):
+        return None
+    return {"status": grade.get("status"), "first_error": grade.get("first_error"),
+            "steps": [{"index": st.get("index"), "status": st.get("status")} for st in grade.get("steps") or []]}
+
+
+def student_view(sub: Dict[str, Any], run: Dict[str, Any], qtype: Optional[str] = None) -> Dict[str, Any]:
+    """Kết quả trả cho học sinh: đề kiểm tra chưa thu bài thì không có điểm (`hidden`)."""
+    out = view(sub)
+    if hidden(run):
+        out.update(score=None, hidden=True)
+    out["attemptsLeft"] = attempts_left(run, qtype, sub["attempt"], sub["score"])
+    return out
+
+
 class _Duplicate(Exception):
     """Hai yêu cầu cùng requestId cùng qua bước kiểm tra (vd điện thoại gửi lại khi OCR còn đang chạy): giữ bản đã ghi."""
 
@@ -63,11 +121,19 @@ def _by_request(student_id: str, request_id: str) -> Optional[Dict[str, Any]]:
 
 
 def insert(run: Dict[str, Any], student_id: str, question_id: str, version: int, request_id: str, fingerprint: str, mode: str,
-           status: str, score: Optional[float], **fields: Any) -> Dict[str, Any]:
+           status: str, score: Optional[float], max_attempts: Optional[int] = None, lock_when_correct: bool = False,
+           **fields: Any) -> Dict[str, Any]:
     sid, now = new_id("sub"), clock.now()
     with LOCK, connect() as conn:
-        attempt = 1 + conn.execute("SELECT COUNT(*) FROM submissions WHERE run_id=? AND student_id=? AND question_id=? AND status != 'draft'",
-                                   (run["id"], student_id, question_id)).fetchone()[0]
+        prev = conn.execute("SELECT score FROM submissions WHERE run_id=? AND student_id=? AND question_id=? AND status != 'draft' "
+                            "ORDER BY created_at", (run["id"], student_id, question_id)).fetchall()
+        dup = conn.execute("SELECT * FROM submissions WHERE student_id=? AND request_id=?", (student_id, request_id)).fetchone()
+        if dup is None:  # gửi lại đúng yêu cầu cũ thì trả kết quả cũ, không tính là hết lượt
+            if lock_when_correct and prev and prev[-1]["score"] is not None and prev[-1]["score"] >= 1:
+                raise Locked("already_correct")
+            if max_attempts is not None and len(prev) >= max_attempts:
+                raise Locked("no_attempts_left")
+        attempt = 1 + len(prev)
         try:
             conn.execute("INSERT INTO submissions (id, run_id, student_id, question_id, version, attempt, request_id, fingerprint, mode, answer, "
                          "photo_path, ocr, confirmed, grade, status, score, phase, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -151,8 +217,10 @@ def answer(run: Dict[str, Any], student_id: str, question_id: str, version: int,
     fingerprint = json.dumps([run["id"], question_id, version, choice, text], ensure_ascii=False)
     existing = _by_request(student_id, request_id)
     if existing:
-        return view(_replay(existing, fingerprint))
+        replayed = _replay(existing, fingerprint)
+        return student_view(replayed, run, question_of(run, replayed["version"], question_id)["type"])
     q = question_of(run, version, question_id)
+    exam = exam_mode(run)
     if q["type"] == "choice" and choice is not None:
         correct: Optional[bool] = grader.grade_choice(choice, q["answer"])
         given = str(choice)
@@ -170,19 +238,29 @@ def answer(run: Dict[str, Any], student_id: str, question_id: str, version: int,
     score = None if correct is None else (float(correct) if q["type"] == "truefalse" else (1.0 if correct else 0.0))
     try:
         sub = insert(run, student_id, question_id, version, request_id, fingerprint, "choice" if q["type"] in ("choice", "truefalse") else "typed",
-                     status, score, answer=given)
+                     status, score, max_attempts=None if exam else EXERCISE_ATTEMPTS.get(q["type"]), lock_when_correct=not exam, answer=given)
     except _Duplicate as dup:
-        return view(_replay(dup.existing, fingerprint))
+        return student_view(_replay(dup.existing, fingerprint), run, q["type"])
     finish(sub, run)
-    return view(sub)
+    return student_view(sub, run, q["type"])
 
 
 def mine(run: Dict[str, Any], student_id: str) -> Dict[str, Dict[str, Any]]:
-    """Kết quả hiện tại (lần nộp gần nhất, không tính ảnh nháp) của học sinh theo câu."""
+    """Kết quả hiện tại (lần nộp gần nhất, không tính ảnh nháp) của học sinh theo câu, kèm câu trả lời của chính em và số lần còn được
+    trả lời. Đề kiểm tra chưa thu bài: không có điểm (`hidden`)."""
     with connect() as conn:
-        rows = conn.execute("SELECT question_id, status, score, attempt FROM submissions WHERE run_id=? AND student_id=? AND status != 'draft' "
-                            "ORDER BY created_at", (run["id"], student_id)).fetchall()
-    return {r["question_id"]: {"status": r["status"], "score": r["score"], "attempt": r["attempt"]} for r in rows}
+        rows = conn.execute("SELECT question_id, status, score, attempt, answer FROM submissions WHERE run_id=? AND student_id=? "
+                            "AND status != 'draft' ORDER BY created_at", (run["id"], student_id)).fetchall()
+    types = {q["id"]: q["type"] for q in store.get(run["assignmentId"])["body"]["questions"]}
+    hide = hidden(run)
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        item = {"status": r["status"], "score": None if hide else r["score"], "attempt": r["attempt"], "answer": r["answer"],
+                "attemptsLeft": attempts_left(run, types.get(r["question_id"]), r["attempt"], r["score"])}
+        if hide:
+            item["hidden"] = True
+        out[r["question_id"]] = item
+    return out
 
 
 # ------------------------------------------------------------------ ảnh vở: đọc → học sinh xác nhận → chấm
@@ -252,7 +330,7 @@ def confirm(run: Dict[str, Any], photo_id: str, student_id: str, lines: List[str
     if sub["student_id"] != student_id or sub["run_id"] != run["id"] or sub["mode"] != "photo":
         raise KeyError(photo_id)
     if sub["status"] != "draft":
-        return {"photoId": photo_id, **view(sub)}
+        return {"photoId": photo_id, **student_view(sub, run)}
     uncertain = (sub["ocr"] or {}).get("uncertain") or []
     if not photo_only and set(resolved) != set(range(len(uncertain))):
         raise ValueError("uncertain_unresolved")
@@ -268,7 +346,7 @@ def confirm(run: Dict[str, Any], photo_id: str, student_id: str, lines: List[str
     finish(sub, run)
     if clean:
         jobs.spawn(lambda: _grade_job(photo_id, run))
-    return {"photoId": photo_id, **view(sub)}
+    return {"photoId": photo_id, **student_view(sub, run)}
 
 
 # ------------------------------------------------------------------ giáo viên chụp vở học sinh → OCR → AI chấm từng bước → duyệt

@@ -69,11 +69,27 @@ export const RunSchema = z.object({
   openedAt: z.number(), closedAt: z.number().nullable(), dueAt: z.number().nullable(), phase: RunPhaseSchema,
 });
 
+/** Loại đánh giá của lượt giao theo Thông tư 22: thường xuyên / giữa kỳ / cuối kỳ / không tính điểm. */
+export const AssessmentSchema = z.enum(['tx', 'gk', 'ck', 'none']);
+
+/**
+ * Kết quả hiện tại của em cho một câu. `answer` = câu trả lời của chính em (trắc nghiệm: chỉ số lựa chọn; Đúng/Sai: "1010"; ảnh vở:
+ * dòng cuối). `attemptsLeft` = số lần còn được trả lời (null = không giới hạn). `hidden` = đề kiểm tra chưa thu bài: chưa có điểm.
+ */
+export const MyAnswerSchema = z.object({
+  status: SubmissionStatusSchema, score: z.number().nullable(), attempt: z.number(),
+  answer: z.string().nullable().optional(), attemptsLeft: z.number().nullable().optional(), hidden: z.boolean().optional(),
+});
+
 export const RunForStudentSchema = z.object({
   runId: z.string(), phase: RunPhaseSchema, dueAt: z.number().nullable(),
   id: z.string(), version: z.number(), title: z.string(), subject: SubjectSchema, kind: ResourceKindSchema,
   pages: z.array(PageInfoSchema), body: AssignmentBodyPublicSchema,
-  mine: z.record(z.string(), z.object({status: SubmissionStatusSchema, score: z.number().nullable(), attempt: z.number()})),
+  /** đề kiểm tra (loại `exam` hoặc lượt giao giữa kỳ / cuối kỳ): không báo đúng/sai tới khi thu bài, được đổi câu trả lời */
+  examMode: z.boolean().optional(), assessment: AssessmentSchema.optional(),
+  /** phiếu bài tập: số lần được trả lời mỗi loại câu (`{choice: 2, truefalse: 2, short: 3}`); đề kiểm tra: `{}` */
+  attemptLimits: z.record(z.string(), z.number()).optional(),
+  mine: z.record(z.string(), MyAnswerSchema),
 });
 
 export const OcrLineSchema = z.object({
@@ -82,10 +98,13 @@ export const OcrLineSchema = z.object({
 export const OcrResultSchema = z.object({
   photoId: z.string(), lines: z.array(OcrLineSchema),
   uncertain: z.array(z.object({line: z.number(), token: z.string(), alternatives: z.array(z.string()), x: z.number().optional(), y: z.number().optional()})),
+  /** lớp chưa cho phép AI đọc bài làm (trang Quyền riêng tư của giáo viên): ảnh không được gửi đi đọc, `lines` rỗng */
+  aiDisabled: z.boolean().optional(),
 });
 
 export const SubmissionResultSchema = z.object({
   submissionId: z.string(), status: SubmissionStatusSchema, score: z.number().nullable(), attempt: z.number(), photoId: z.string().optional(),
+  attemptsLeft: z.number().nullable().optional(), hidden: z.boolean().optional(),
 });
 
 /** Bài nộp trên bảng: ẩn danh tuyệt đối (không id hay tên học sinh). */
@@ -106,6 +125,9 @@ export const RunMetricsSchema = z.object({
 
 export const MyAssignmentSchema = z.object({
   runId: z.string(), code: z.string(), title: z.string(), kind: ResourceKindSchema, phase: RunPhaseSchema, dueAt: z.number().nullable(),
+  openedAt: z.number().optional(), closedAt: z.number().nullable().optional(), assessment: AssessmentSchema.optional(),
+  /** đề kiểm tra; `hidden` = chưa thu bài nên điểm từng câu và `score10` là null */
+  examMode: z.boolean().optional(), hidden: z.boolean().optional(),
   score10: z.number().nullable(),
   questions: z.array(z.object({questionId: z.string(), label: z.string(), status: SubmissionStatusSchema.nullable(), score: z.number().nullable()})),
   corrections: z.array(z.object({submissionId: z.string(), questionId: z.string()})),
@@ -165,6 +187,27 @@ export const TeacherGridRowSchema = z.object({
   answer: z.string().nullable(), confirmed: z.array(z.string()).nullable(), ocr: z.unknown(), grade: z.unknown(), hasPhoto: z.boolean(),
 });
 
+/**
+ * Xem lại một bài được giao (GET /hub/me/review/{code}), cả khi đã hết hạn. `key`, `rubric`, `classCorrectRate` và lời chấm đầy đủ
+ * CHỈ có khi `closed`; đề kiểm tra chưa thu bài (`hidden`) thì không có điểm. `classCorrectRate` null khi lớp có dưới 3 bài đã chấm.
+ */
+export const RunReviewSchema = z.object({
+  runId: z.string(), code: z.string(), title: z.string(), kind: ResourceKindSchema, subject: SubjectSchema, phase: RunPhaseSchema,
+  dueAt: z.number().nullable(), closedAt: z.number().nullable(), assessment: AssessmentSchema, examMode: z.boolean(), hidden: z.boolean(),
+  closed: z.boolean(), score10: z.number().nullable(), answered: z.number(), total: z.number(), pending: z.number(), lessonAvailable: z.boolean(),
+  questions: z.array(z.object({
+    id: z.string(), label: z.string(), type: QuestionTypeSchema, text: z.string(), options: z.array(z.string()).nullable().optional(),
+    points: z.number(), level: z.enum(['nb', 'th', 'vd']).nullable().optional(), kcs: z.array(z.string()),
+    mine: z.object({
+      submissionId: z.string(), answer: z.string().nullable(), status: SubmissionStatusSchema, attempt: z.number(), score: z.number().nullable(),
+      mode: z.enum(['choice', 'typed', 'photo']), confirmed: z.array(z.string()).nullable(), hasPhoto: z.boolean(),
+      grade: z.record(z.string(), z.unknown()).nullable(), corrected: z.boolean(),
+    }).nullable(),
+    key: z.string().optional(), rubric: z.array(z.object({step: z.string(), points: z.number()})).optional(),
+    classCorrectRate: z.number().nullable().optional(),
+  })),
+});
+
 /** Bài chữa mẫu / bài của em xem trên app học sinh. */
 export const StudentSubmissionViewSchema = BoardSubmissionSchema.extend({photo: z.string().nullable()});
 
@@ -186,6 +229,9 @@ export type RunPhase = z.infer<typeof RunPhaseSchema>;
 export type SubmissionStatus = z.infer<typeof SubmissionStatusSchema>;
 export type Run = z.infer<typeof RunSchema>;
 export type RunForStudent = z.infer<typeof RunForStudentSchema>;
+export type MyAnswer = z.infer<typeof MyAnswerSchema>;
+export type RunReview = z.infer<typeof RunReviewSchema>;
+export type Assessment = z.infer<typeof AssessmentSchema>;
 export type OcrResult = z.infer<typeof OcrResultSchema>;
 export type SubmissionResult = z.infer<typeof SubmissionResultSchema>;
 export type BoardSubmission = z.infer<typeof BoardSubmissionSchema>;

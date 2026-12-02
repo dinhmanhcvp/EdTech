@@ -10,18 +10,20 @@ import { HubHome } from '../components/hub/HubHome';
 import { SgkLibrary } from '../components/sgk/SgkLibrary';
 import { BarChart3, BookOpen, HeartHandshake, Compass, FileText, Sparkles, School } from 'lucide-react';
 import { apiBase } from '../utils/apiBase';
+import { loadStudent } from '../utils/hubApi';
 
 type TabId = 'MY_CLASS' | 'SGK' | 'COMPANION' | 'AFTER_SCHOOL_TUTOR' | 'SMARTNOTES' | 'HEATMAP' | 'PARENTPULSE';
 
 // Thanh trên chỉ giữ các khu của học sinh; "Phân tích lớp" (giáo viên) và "Báo cáo phụ huynh" vẫn mở được bằng ?tab=HEATMAP / ?tab=PARENTPULSE
-const TABS: { id: TabId; testId: string; label: string; Icon: React.ComponentType<{ className?: string }>; hidden?: boolean }[] = [
-  { id: 'MY_CLASS', testId: 'tab-my-class', label: 'Lớp của em', Icon: School },
-  { id: 'SGK', testId: 'tab-sgk', label: 'Học theo SGK', Icon: BookOpen },
-  { id: 'COMPANION', testId: 'tab-socratic-companion', label: 'Gia sư', Icon: Compass },
-  { id: 'AFTER_SCHOOL_TUTOR', testId: 'tab-after-school-tutor', label: 'Tự học', Icon: Sparkles },
-  { id: 'SMARTNOTES', testId: 'tab-smart-notes', label: 'Vở ghi', Icon: FileText },
-  { id: 'HEATMAP', testId: 'tab-teacher-heatmap', label: 'Phân tích lớp', Icon: BarChart3, hidden: true },
-  { id: 'PARENTPULSE', testId: 'tab-parent-pulse', label: 'Báo cáo phụ huynh', Icon: HeartHandshake, hidden: true },
+// `short`: nhãn ở thanh tab dưới trên điện thoại (5 ô vừa màn 360 px)
+const TABS: { id: TabId; testId: string; label: string; short: string; Icon: React.ComponentType<{ className?: string }>; hidden?: boolean }[] = [
+  { id: 'MY_CLASS', testId: 'tab-my-class', label: 'Lớp của em', short: 'Lớp em', Icon: School },
+  { id: 'SGK', testId: 'tab-sgk', label: 'Học theo SGK', short: 'SGK', Icon: BookOpen },
+  { id: 'COMPANION', testId: 'tab-socratic-companion', label: 'Gia sư', short: 'Gia sư', Icon: Compass },
+  { id: 'AFTER_SCHOOL_TUTOR', testId: 'tab-after-school-tutor', label: 'Tự học', short: 'Tự học', Icon: Sparkles },
+  { id: 'SMARTNOTES', testId: 'tab-smart-notes', label: 'Vở ghi', short: 'Vở ghi', Icon: FileText },
+  { id: 'HEATMAP', testId: 'tab-teacher-heatmap', label: 'Phân tích lớp', short: 'Lớp', Icon: BarChart3, hidden: true },
+  { id: 'PARENTPULSE', testId: 'tab-parent-pulse', label: 'Báo cáo phụ huynh', short: 'Phụ huynh', Icon: HeartHandshake, hidden: true },
 ];
 
 export default function StudentAppPage() {
@@ -52,6 +54,8 @@ export default function StudentAppPage() {
     const problem = params.get('problem');
     setProblemParam(problem);
     if (problem && !tabParam) setActiveTab('COMPANION');
+    // em đã đăng nhập mã học sinh: mở thẳng "Lớp của em" (bài cần làm, kết quả mới) thay vì thư viện SGK
+    else if (!tabParam && loadStudent()) setActiveTab('MY_CLASS');
     setDemo(params.get('demo') === '1');
   }, []);
 
@@ -102,7 +106,7 @@ export default function StudentAppPage() {
       <header className="border-b border-rule bg-paper/90 backdrop-blur-md sticky top-0 z-50">
         <div className="mx-auto max-w-[1500px] px-3 sm:px-4 flex items-center gap-3 sm:gap-5">
           <span className="font-serif text-lg font-semibold tracking-[.18em] text-brand-600 py-2.5">AXIOMA</span>
-          <nav aria-label="Các khu học" className="flex-1 flex gap-0.5 overflow-x-auto self-stretch">
+          <nav aria-label="Các khu học" className="hidden sm:flex flex-1 gap-0.5 overflow-x-auto self-stretch">
             {TABS.filter((t) => !t.hidden || t.id === activeTab).map(({ id, testId, label, Icon }) => (
               <button
                 key={id}
@@ -116,6 +120,7 @@ export default function StudentAppPage() {
               </button>
             ))}
           </nav>
+          <span className="flex-1 sm:hidden" />
           <span data-testid="header-eureka" title="Hạt Eureka đã nhận" className="shrink-0 font-mono text-xs text-hint-fg flex items-center gap-1">
             <Sparkles className="w-3 h-3" />
             {totalEureka}
@@ -123,7 +128,25 @@ export default function StudentAppPage() {
         </div>
       </header>
 
-      <div className="flex-1 w-full dot-canvas">
+      {/* Điện thoại: thanh tab dưới, ngón cái với tới (nút trên cùng của trang vẫn là thanh tiêu đề) */}
+      <nav aria-label="Các khu học (điện thoại)" className="sm:hidden fixed bottom-0 inset-x-0 z-50 border-t border-rule bg-paper/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-5">
+          {TABS.filter((t) => !t.hidden).map(({ id, testId, short, Icon }) => (
+            <button
+              key={id}
+              data-testid={`m${testId}`}
+              aria-current={activeTab === id ? 'page' : undefined}
+              onClick={() => setActiveTab(id)}
+              className="flex flex-col items-center gap-0.5 py-2 text-xs text-mute aria-[current=page]:text-ink aria-[current=page]:font-semibold"
+            >
+              <Icon className="w-5 h-5" />
+              <span>{short}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <div className="flex-1 w-full dot-canvas pb-20 sm:pb-0">
         <div className="mx-auto max-w-[1500px] p-3 sm:p-5 flex flex-col items-center">
           {(activeTab === 'COMPANION' || activeTab === 'AFTER_SCHOOL_TUTOR') && (
             <div className="w-full flex justify-end mb-2">

@@ -509,7 +509,8 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
       const b2 = names[(i + 2) % 3];
       const base = L(b1, b2) ?? 1.6;
       const eq = L(apex, b1) ?? L(apex, b2);
-      const h = eq !== undefined && eq > base / 2 ? Math.sqrt(eq * eq - (base * base) / 4) : base * 0.85;
+      // không cho số đo: cao 1,15 × đáy (góc ở đỉnh ≈ 47°). Trước đây 0,85 × đáy cho tam giác gần như ĐỀU, học sinh dễ hiểu nhầm cân là đều
+      const h = eq !== undefined && eq > base / 2 ? Math.sqrt(eq * eq - (base * base) / 4) : base * 1.15;
       out[b1] = [-base / 2, 0];
       out[b2] = [base / 2, 0];
       out[apex] = [0, h];

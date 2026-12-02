@@ -199,5 +199,24 @@ export function expandSymbols(t0: string): string {
 
   // ---- dấu phẩy ngăn mệnh đề
   t = commasToClauses(t);
+  t = attachDanglingCircle(t);
   return t;
+}
+
+/**
+ * Mệnh đề "nội tiếp / ngoại tiếp (O)" KHÔNG có chủ ngữ ("ΔABC cân, AH ⊥ BC, nội tiếp (O)") nói về đa giác gần nhất phía trước;
+ * trước đây nó dính vào mệnh đề liền trước ("AH vuông góc BC, nội tiếp (O)") nên đường tròn (O) bị bỏ lặng lẽ.
+ * Viết lại thành mệnh đề đầy đủ: "; tam giác ABC nội tiếp đường tròn (O)".
+ */
+export function attachDanglingCircle(t: string): string {
+  const POLY = /(tam giác|tứ giác|hình vuông|hình chữ nhật|hình thang(?: cân| vuông)?|hình thoi|hình bình hành|ngũ giác|lục giác)\s+((?:[A-Z]'?){3,6})(?![A-Za-z'])/gu;
+  return t.replace(re(`([,;]\\s*|\\s+và\\s+)(nội tiếp|ngoại tiếp)\\s*(?:đường tròn\\s*)?(?:tâm\\s*(${PT})(?![\\p{L}'])|(${CIRC}))`), (m, sep: string, kind: string, ctr: string | undefined, circ: string | undefined, at: number) => {
+    // đã có chủ ngữ là đa giác ngay trước (vd. "tam giác ABC nội tiếp (O)") thì không đụng
+    const before = t.slice(0, at);
+    if (/(?:tam giác|tứ giác|hình \p{L}+(?: \p{L}+)?)\s+(?:[A-Z]'?){3,6}\s*$/u.test(before)) return m;
+    let last: RegExpExecArray | null = null;
+    for (const x of before.matchAll(POLY)) last = x as RegExpExecArray;
+    if (!last) return m;
+    return `; ${last[1]} ${last[2]} ${kind} đường tròn ${circ ?? `(${ctr})`}`;
+  });
 }

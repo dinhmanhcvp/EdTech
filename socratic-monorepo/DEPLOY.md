@@ -71,7 +71,10 @@ Tối ưu tải cho phòng thực hành `/lab` (3D):
    | `CORS_ORIGINS` | để trống lúc đầu | Điền sau bước 4 (ba địa chỉ Vercel) |
    | `STUDENT_CONTEXT_SECRET` | Render tự sinh | **Bắt buộc**: thiếu thì mọi `/api/v1/hub/*` (giáo án, kho, chấm bài, app học sinh) trả 503 `hub_secret_not_configured` |
    | `STUDENT_APP_URL` | địa chỉ app học sinh (bước 3) | Đường dẫn/QR giao bài `…/a/<mã>`; điền sau khi có địa chỉ Vercel |
-   | `ADMIN_TOKEN` | Render tự sinh | Chỉ cần khi muốn ghi khóa AI qua API (xem mục 6) |
+   | `ADMIN_TOKEN` | Render tự sinh | Ghi khóa AI qua API (mục 6) và xem báo cáo thử nghiệm của mọi giáo viên (`GET /api/v1/hub/pilot/report/all`, tiêu đề `X-Admin-Token`) |
+   | `AI_STUDENT_DATA_DEFAULT` | để trống (= tắt) | AI đọc ảnh vở / chấm từng bước mặc định **TẮT** ở production; giáo viên bật cho từng lớp ở trang **Quyền riêng tư** sau khi có đồng ý của phụ huynh / nhà trường. `on` = bật sẵn mọi lớp (chỉ dùng khi trường đã có văn bản đồng ý chung) |
+   | `AI_BATCH_APPROVE` / `AI_EVAL_RESULT` | để trống (= khóa) | Nút "duyệt hàng loạt theo gợi ý AI" bị khóa cho tới khi AI chấm đạt ngưỡng trên ≥ 200 bài thật (`python tools_library/ai_eval.py`). Đạt thì trỏ `AI_EVAL_RESULT` tới tệp kết quả, hoặc `AI_BATCH_APPROVE=on` để tự chịu trách nhiệm |
+   | `PILOT_MODE` | để trống (= bật) | Đo thời gian việc + nút Góp ý cho đợt thử với giáo viên; `off` để tắt |
 
    Đã đặt sẵn trong `render.yaml`: `APP_ENV=production`, `CORS_ORIGIN_REGEX` (cho mọi `*.vercel.app`), `RATE_LIMIT_PER_MIN=90`, `PYTHON_VERSION=3.12.8`.
 3. Chờ build (vài phút) tới **Live**. Mở `https://<tên>.onrender.com/health` phải thấy `"status":"healthy"`, `"deploy": {"hub_secret_ok": true, …}` và `"gemini_configured":true` nếu đã nhập khóa. **Ghi lại địa chỉ này** (không có `/` cuối).

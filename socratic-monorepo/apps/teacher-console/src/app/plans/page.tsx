@@ -31,8 +31,16 @@ function Plans() {
   }, []);
   useEffect(() => {
     // mở thẳng một giáo án từ trang soạn tiết / tổng quan: /plans?id=<mã>
-    const id = new URLSearchParams(window.location.search).get('id');
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
     if (id) setCurrent(id);
+    // mở giáo án mẫu từ Thư viện học liệu: /plans?template=<mã mẫu> → trình soạn với bản sao chưa lưu
+    const template = params.get('template');
+    if (!id && template)
+      hub
+        .planTemplate(template)
+        .then((body) => (setSeed((s) => ({body, origin: 'template', n: s.n + 1})), setStarting(false), setCurrent(null)))
+        .catch((e) => setError(e instanceof HubError ? e.message : 'Không mở được giáo án mẫu.'));
     void load();
     api.simCatalog().then(setCatalog).catch(() => setCatalog([]));
     api.classes().then(setClasses).catch(() => setClasses([]));

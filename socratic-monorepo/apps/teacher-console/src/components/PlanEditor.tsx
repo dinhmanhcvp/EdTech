@@ -1,11 +1,12 @@
 'use client';
 
 import React, {useEffect, useMemo, useState} from 'react';
-import {ArrowDown, ArrowUp, Copy, Plus, Printer, Save, Sparkles, Trash2, X} from 'lucide-react';
+import {ArrowDown, ArrowUp, Copy, Plus, Presentation, Printer, Save, Sparkles, Trash2, X} from 'lucide-react';
 import {HubError, hub, type AssistWant, type PlanBody, type PlanItem, type PlanSection, type SectionMetrics, type Subject, type Suggestion} from '../lib/hub';
 import type {ClassInfo, SimEntry} from '../lib/types';
 import {Formula} from './Formula';
 import {PlanPrint} from './PlanPrint';
+import {PlanSlides} from './PlanSlides';
 
 const SUBJECTS: [Subject, string][] = [['MATH', 'Toán'], ['PHYSICS', 'Vật lí'], ['CHEMISTRY', 'Hóa học'], ['BIOLOGY', 'Sinh học']];
 const ITEM_LABEL: Record<PlanItem['type'], string> = {formula: 'Công thức', problem: 'Bài tập', sim: 'Mô phỏng', poll: 'Câu hỏi nhanh'};
@@ -165,6 +166,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
   const [saved, setSaved] = useState<{id: string; version: number; json: string} | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [slides, setSlides] = useState(false);
   const [classId, setClassId] = useState('');
   const [hubClassId, setHubClassId] = useState<string | null>(null);
   const [ai, setAi] = useState<Record<string, {loading?: boolean; list?: Suggestion[]; note?: string; metrics?: SectionMetrics | null; grounded?: boolean}>>({});
@@ -313,6 +315,9 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
             </>
           )}
         </span>
+        <button type="button" data-testid="plan-slides-btn" disabled={!saved || dirty} onClick={() => setSlides(true)} className={tool} title={!saved || dirty ? 'Lưu trước khi làm slide' : 'Dựng slide trình chiếu 16:9 từ giáo án (lưu vào Kho tài nguyên, mở được trên bảng)'}>
+          <Presentation className="h-3.5 w-3.5" /> Làm slide
+        </button>
         <button type="button" data-testid="plan-print-btn" onClick={() => window.print()} className={tool} title="In hoặc lưu PDF để nộp tổ chuyên môn (có đáp án và ghi chú)">
           <Printer className="h-3.5 w-3.5" /> In giáo án
         </button>
@@ -332,6 +337,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
             </button>
           ))}
       </div>
+      {slides && saved && <PlanSlides planId={saved.id} onClose={() => setSlides(false)} />}
       {origin && !saved && (
         <p data-testid="plan-origin" role="status" className={`rounded-lg px-3 py-2 text-sm ${origin === 'ai' ? 'bg-violet-50 text-violet-900' : 'bg-brand-50 text-brand-800'}`}>
           {origin === 'ai'

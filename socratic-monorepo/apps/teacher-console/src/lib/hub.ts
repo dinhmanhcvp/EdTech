@@ -25,6 +25,13 @@ const MESSAGES: Record<string, string> = {
   section_full: 'Phần này đã đủ 12 mục, không thêm được.',
   section_too_large: 'Phần này quá dài để gửi cho AI.',
   duplicate_ids: 'Giáo án có mục trùng mã. Tải lại trang rồi thử lại.',
+  questions_required: 'Chưa chọn câu nào.',
+  too_many_questions: 'Tối đa 40 câu cho một phiếu.',
+  wrong_mode: 'Câu trắc nghiệm không chấm bằng ảnh vở.',
+  lines_required: 'Chưa có dòng bài làm nào để chấm.',
+  too_large: 'Ảnh quá lớn (tối đa 10 MB).',
+  photo_required: 'Chưa chọn ảnh.',
+  assignment_has_no_questions: 'Bài này chưa duyệt câu hỏi. Mở bài trong Kho tài nguyên để soạn câu trước.',
 };
 
 function message(detail: unknown, status: number): string {
@@ -102,8 +109,25 @@ export interface PeriodSummary {periodId: string; runs: PeriodRun[]; resources: 
 export interface GridRow {
   submissionId: string; studentId: string; name: string; questionId: string; mode: 'choice' | 'typed' | 'photo';
   status: 'graded' | 'pending_teacher' | 'teacher_confirmed'; score: number | null; attempt: number; phase: 'in_class' | 'homework';
-  answer: string | null; confirmed: string[] | null; ocr: unknown; grade: {summary?: string; first_error?: number | null} | null; hasPhoto: boolean;
+  answer: string | null; confirmed: string[] | null; ocr: unknown; grade: StepGrade | null; hasPhoto: boolean; byTeacher?: boolean;
 }
+/** Kết quả AI chấm từng bước (routers/grade_steps.py `merge`). `source = machine` là bước máy đã kiểm chứng (AI không lật lại). */
+export interface GradeStep {index: number; latex: string; status: 'ok' | 'error' | 'carry' | 'warn' | 'unchecked'; kind?: string; title?: string; explain?: string; fix?: string; corrected?: string; source?: 'machine' | 'ai' | 'none'}
+export interface StepGrade {status?: 'GRADED' | 'OFFLINE'; summary?: string; first_error?: number | null; final_correct?: boolean | null; steps?: GradeStep[]}
+
+/** Kho học liệu soạn sẵn (`data/library.json` của máy chủ). */
+export type Level = 'nb' | 'th' | 'vd';
+export interface BankQuestion {
+  id: string; type: QuestionType; text: string; options?: string[]; answer?: string; level?: Level;
+  bookId?: string; subject?: Subject; grade?: string; chapter?: string; lessonId?: string; lessonTitle?: string; kcLabel?: string;
+  /** câu do AI soạn trong phiên này (chưa ai duyệt) */
+  ai?: boolean;
+}
+export interface LibraryLessonRef {id: string; title: string; questionCount: number; sims: string[]; templates: string[]}
+export interface LibraryBookRef {id: string; subject: Subject; grade: string; title: string; series: string; chapters: {title: string; lessons: LibraryLessonRef[]}[]}
+export interface LibraryLesson {id: string; title: string; summary: string[]; formulas: {latex: string; caption?: string}[]; mistakes: string[]; sims: string[]; templates: string[]; questions: BankQuestion[]}
+export interface LibraryBook extends Omit<LibraryBookRef, 'chapters'> {chapters: {title: string; lessons: LibraryLesson[]}[]}
+export interface Slide {kind: 'title' | 'content' | 'problem' | 'poll' | 'end'; title: string; subtitle?: string; bullets?: string[]; text?: string; options?: string[]; formulas?: {latex: string; caption?: string}[]}
 export interface HubStudent {id: string; name: string; loginCode: string; parentToken: string | null}
 export interface ClassRun {runId: string; assignmentId: string; classId: string; periodId: string | null; openedAt: number; closedAt: number | null; dueAt: number | null; phase: 'in_class' | 'homework' | 'closed'}
 
@@ -241,6 +265,8 @@ export const hub = {
   quickKey: (text: string) => hubFetch<{questions: Question[]}>('POST', '/assignments/quick-key', {text}).then((r) => r.questions),
   save: (id: string, body: NonNullable<Resource['body']>, baseVersion: number) => hubFetch<{id: string; version: number}>('PUT', `/assignments/${id}`, {body, baseVersion}),
 
+  /** Giao bài cho lớp ngoài giờ (không qua bảng): học sinh làm qua mã/QR, hoặc giáo viên thu vở rồi chụp chấm. */
+  openRun: (assignmentId: string, hubClassId: string) => hubFetch<{runId: string; code: string; url: string; classHasStudents: boolean}>('POST', '/runs', {assignmentId, classId: hubClassId}),
   classRuns: (hubClassId: string) => hubFetch<{runs: ClassRun[]}>('GET', `/runs?classId=${encodeURIComponent(hubClassId)}`).then((r) => r.runs),
   periodSummary: (periodId: string) => hubFetch<PeriodSummary>('GET', `/console/periods/${periodId}/summary`),
   runSubmissions: (runId: string) => hubFetch<{submissions: GridRow[]}>('GET', `/runs/${runId}/submissions`).then((r) => r.submissions),
@@ -249,6 +275,29 @@ export const hub = {
   closeRun: (runId: string) => hubFetch<unknown>('POST', `/runs/${runId}/close`),
   setDue: (runId: string, dueAt: number) => hubFetch<unknown>('PUT', `/runs/${runId}`, {dueAt}),
   submissionBlobUrl: (submissionId: string) => blob(`/files/submission/${submissionId}`),
+  /** Giáo viên chụp vở của một học sinh cho một câu → OCR → hàng chờ duyệt; AI chấm từng bước chạy nền (báo qua submission_update). */
+  teacherPhoto: (runId: string, studentId: string, questionId: string, photo: File) => {
+    const form = new FormData();
+    form.set('studentId', studentId);
+    form.set('questionId', questionId);
+    form.set('photo', photo);
+    return hubFetch<{submissionId: string; status: string; lines: string[]; ocr: boolean}>('POST', `/runs/${runId}/teacher-photos`, form);
+  },
+  regrade: (submissionId: string, lines: string[]) => hubFetch<{submissionId: string; lines: string[]}>('POST', `/submissions/${submissionId}/regrade`, {lines}),
+  reviewLines: (submissionId: string, score: number, lines?: string[]) => hubFetch<{status: string}>('POST', `/submissions/${submissionId}/review`, {score, ...(lines ? {lines} : {})}),
+  runMetrics: (runId: string) => hubFetch<RunMetrics>('GET', `/runs/${runId}/metrics`),
+
+  library: () => hubFetch<{note: string; books: LibraryBookRef[]; mySubjects: Subject[]}>('GET', '/library'),
+  libraryBook: (id: string) => hubFetch<LibraryBook>('GET', `/library/books/${id}`),
+  bank: (f: {subject?: string; grade?: string; level?: string; q?: string; lessonId?: string}) => {
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+    return hubFetch<{questions: BankQuestion[]}>('GET', `/library/bank${qs ? `?${qs}` : ''}`).then((r) => r.questions);
+  },
+  compose: (req: {title: string; subject: Subject; kind: 'exercise' | 'exam'; questions: BankQuestion[]; showLevel: boolean}) =>
+    hubFetch<{id: string; pages: number; questions: number}>('POST', '/library/compose', req),
+  generate: (req: {subject: Subject; grade: string; topic: string; count: number; level: '' | Level; kinds?: QuestionType[]; seed?: string}) =>
+    hubFetch<{questions: BankQuestion[]; source: string; note?: string}>('POST', '/library/generate', req),
+  planSlides: (planId: string, ai: boolean, grade = '') => hubFetch<{id: string; pages: number; slides: Slide[]; source: string; note?: string}>('POST', `/plans/${planId}/slides`, {ai, grade}),
   /** Luồng sự kiện giáo viên (submission_update, metric_delta…): fetch có header, tự nối lại; trả hàm hủy. */
   streamTeacher: (onEvent: (e: {type: string; [k: string]: unknown}) => void) => stream('/stream/teacher', onEvent),
 

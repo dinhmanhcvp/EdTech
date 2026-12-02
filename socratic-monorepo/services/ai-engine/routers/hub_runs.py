@@ -269,6 +269,39 @@ def teacher_review(submission_id: str, req: ReviewRequest, claims: dict = Depend
     return _submission_errors(lambda: submissions.review(run, submission_id, req.score, req.lines))
 
 
+@router.post("/runs/{run_id}/teacher-photos")
+async def teacher_photo(run_id: str, request: Request, claims: dict = Depends(teacher)):
+    """Giáo viên chụp vở của học sinh (multipart `photo`, `studentId`, `questionId`) → OCR → hàng chờ duyệt + AI chấm từng bước."""
+    run = _teacher_run(claims, run_id)
+    form = await request.form()
+    photo = form.get("photo")
+    if not hasattr(photo, "read"):
+        raise HTTPException(status_code=422, detail="photo_required")
+    data = await photo.read()
+    sid, qid = str(form.get("studentId") or ""), str(form.get("questionId") or "")
+    if not sid or not qid:
+        raise HTTPException(status_code=422, detail="student_and_question_required")
+
+    def run_it():
+        try:
+            return submissions.teacher_photo(run, sid, qid, data)
+        except PermissionError:
+            raise HTTPException(status_code=404, detail="not_found")  # học sinh không thuộc lớp của lượt giao
+
+    return await run_in_threadpool(_submission_errors, run_it)
+
+
+class RegradeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lines: List[str] = Field(min_length=1, max_length=60)
+
+
+@router.post("/submissions/{submission_id}/regrade")
+def teacher_regrade(submission_id: str, req: RegradeRequest, claims: dict = Depends(teacher)):
+    _, run = _teacher_submission(claims, submission_id)
+    return _submission_errors(lambda: submissions.regrade(run, submission_id, req.lines))
+
+
 @router.post("/runs/{run_id}/show")
 def teacher_show(run_id: str, req: ShowRequest, claims: dict = Depends(teacher)):
     run = _teacher_run(claims, run_id)

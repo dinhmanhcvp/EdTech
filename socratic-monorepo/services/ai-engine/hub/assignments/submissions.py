@@ -248,6 +248,55 @@ def confirm(run: Dict[str, Any], photo_id: str, student_id: str, lines: List[str
     return {"photoId": photo_id, **view(sub)}
 
 
+# ------------------------------------------------------------------ giáo viên chụp vở học sinh → OCR → AI chấm từng bước → duyệt
+MAX_TEACHER_PHOTO_BYTES = 10 * 1024 * 1024  # ảnh máy điện thoại giáo viên chưa nén
+
+
+def _line_text(ln: Dict[str, Any]) -> str:
+    return str(ln.get("latex") or ln.get("text") or "").strip()[:600]
+
+
+def teacher_photo(run: Dict[str, Any], student_id: str, question_id: str, data: bytes) -> Dict[str, Any]:
+    """Giáo viên chụp bài trong vở của một học sinh cho một câu (cả khi lượt giao đã đóng: vở thu sau giờ).
+    Bài vào hàng chờ duyệt ngay (`pending_teacher`) với các dòng OCR; AI chấm từng bước chạy nền rồi báo `submission_update`."""
+    from hub.assignments import files, jobs, ocr, pages, runs
+
+    runs.check_student(run, student_id)
+    version = store.get(run["assignmentId"])["version"]
+    q = question_of(run, version, question_id)
+    if q["type"] == "choice":
+        raise ValueError("wrong_mode")
+    if len(data) > MAX_TEACHER_PHOTO_BYTES:
+        raise ValueError("too_large")
+    jpeg = pages.shrink_photo(data)
+    read = ocr.recognize_image(jpeg) or {"lines": [], "uncertain": []}
+    lines = [t for t in (_line_text(ln) for ln in read.get("lines") or []) if t][:MAX_LINES]
+    request_id = f"teacher:{new_id('tp')}"
+    sub = insert(run, student_id, question_id, version, request_id, json.dumps([run["id"], question_id, version, "teacher-photo"]), "photo",
+                 "pending_teacher", None, ocr={**read, "by": "teacher"}, confirmed=lines, answer=lines[-1][:200] if lines else None)
+    sub = update(sub["id"], photo_path=files.save_photo(sub["id"], jpeg))
+    notify(sub, run)
+    if lines:
+        jobs.spawn(lambda: _grade_job(sub["id"], run))
+    return {**view(sub), "lines": lines, "uncertain": read.get("uncertain") or [], "ocr": bool(read.get("lines"))}
+
+
+def regrade(run: Dict[str, Any], submission_id: str, lines: List[str]) -> Dict[str, Any]:
+    """Giáo viên sửa các dòng OCR rồi cho AI chấm lại từng bước (bài chưa duyệt hoặc đã duyệt đều được; điểm giữ nguyên)."""
+    from hub.assignments import jobs
+
+    sub = get(submission_id)
+    if sub["run_id"] != run["id"] or sub["status"] == "draft":
+        raise KeyError(submission_id)
+    clean = [l.strip()[:600] for l in lines if l and l.strip()][:MAX_LINES]
+    if not clean:
+        raise ValueError("lines_required")
+    sub = update(submission_id, confirmed=clean, grade=None, answer=clean[-1][:200])
+    notify(sub, run)
+    jobs.spawn(lambda: _grade_job(submission_id, run))
+    return {**view(sub), "lines": clean}
+
+
 # ------------------------------------------------------------------ giáo viên duyệt, bảng chọn bài ẩn danh, chiếu, chữa
 MAX_CORRECTION_STROKES = 200
 
@@ -308,7 +357,8 @@ def teacher_list(run_id: str) -> List[Dict[str, Any]]:
         names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM students")}
     return [{"submissionId": s["id"], "studentId": s["student_id"], "name": names.get(s["student_id"], ""), "questionId": s["question_id"],
              "mode": s["mode"], "status": s["status"], "score": s["score"], "attempt": s["attempt"], "phase": s["phase"],
-             "answer": s["answer"], "confirmed": s["confirmed"], "ocr": s["ocr"], "grade": s["grade"], "hasPhoto": bool(s["photo_path"])}
+             "answer": s["answer"], "confirmed": s["confirmed"], "ocr": s["ocr"], "grade": s["grade"], "hasPhoto": bool(s["photo_path"]),
+             "byTeacher": (s["ocr"] or {}).get("by") == "teacher"}
             for s in _latest(run_id)]
 
 

@@ -4,7 +4,8 @@ import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {BENCH_ACTION, BENCH_AFTER, BENCH_KNIFE, BENCH_MOVES, BENCH_WATCH, BENCH_PICK, BENCH_PULL, BENCH_SETUP, dragT, grabOf, isTimeUnit, type BenchMove} from '../../utils/lab/hands/benchMoves';
 import {AUTO_FLAG, PARAM_PICK, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLayout} from '../../utils/lab/hands/benchPick';
-import {OVER_R, wirePath, dropped, newSqueeze, newStir, pourStep, pourTilt, squash, squeezeStep, stirProgress, stirStep} from '../../utils/lab/hands/benchActs';
+import {addTriangles, newGrid, routeWire, sealGrid, wireHits, type WireGrid} from '../../utils/lab/hands/wireRoute';
+import {OVER_R, dropped, newSqueeze, newStir, pourStep, pourTilt, squash, squeezeStep, stirProgress, stirStep} from '../../utils/lab/hands/benchActs';
 import {BENCH_FX, FX_PARTS} from './benchMotion';
 import {BIO_FX, BIO_FX_PARTS} from './benchMotionBio';
 import {benchTop, handPointers, handSliders, labRoom, type HandsInput} from './handsKit';
@@ -257,12 +258,45 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           }
           setLoaded = true;
           root.visible = true;
+          wireGrid = buildWireGrid();
         })
         .catch(() => {
           setLoaded = true; // không tải được bộ dụng cụ: bước dùng phần động được bỏ qua thay vì kẹt
           root.visible = true;
         });
 
+      /**
+       * lưới vật cản cho dây nối (wireRoute): mọi tam giác của bộ dụng cụ và các phần động không phải vật cầm đặt ở bước chuẩn bị, đổi sang hệ bộ dụng cụ.
+       * Dây vắt qua vật thấp, vòng quanh vật cao, không xuyên đế khóa, thân đồng hồ hay biến trở.
+       */
+      let wireGrid: WireGrid | null = null;
+      const WIRE_BOUNDS = [-5.2, -3, 5.2, 3];
+      const buildWireGrid = (): WireGrid | null => {
+        if (!setObj || !setup.some((st) => st.act?.kind === 'connect')) return null;
+        root.updateMatrixWorld(true);
+        const g = newGrid(WIRE_BOUNDS[0], WIRE_BOUNDS[1], WIRE_BOUNDS[2], WIRE_BOUNDS[3], 0.05);
+        const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+        const m = new THREE.Matrix4();
+        const v = new THREE.Vector3();
+        const held = new Set(setup.map((st) => st.act?.part).filter((n) => n !== undefined));
+        const objs = [setObj, ...[...byN.entries()].filter(([n]) => !held.has(n)).map(([, q]) => q.obj)];
+        for (const o of objs)
+          o.traverse((c) => {
+            const mesh = c as THREE.Mesh;
+            const pos = mesh.isMesh ? (mesh.geometry.getAttribute('position') as THREE.BufferAttribute | undefined) : undefined;
+            if (!pos) return;
+            m.multiplyMatrices(inv, mesh.matrixWorld);
+            const arr = new Float32Array(pos.count * 3);
+            for (let i = 0; i < pos.count; i++) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(m);
+              arr[i * 3] = v.x;
+              arr[i * 3 + 1] = v.y;
+              arr[i * 3 + 2] = v.z;
+            }
+            addTriangles(g, arr, mesh.geometry.index ? mesh.geometry.index.array : null);
+          });
+        return sealGrid(g);
+      };
       const slider = (key: string) => e.sliders.find((p) => p.key === key)!;
       const unit = (key: string) => {
         const p = slider(key);
@@ -370,7 +404,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const partAnims: {off: THREE.Vector3; from: THREE.Vector3; to: THREE.Vector3; t: number}[] = [];
       const partTo = (off: THREE.Vector3, to: THREE.Vector3) => partAnims.push({off, from: off.clone(), to: to.clone(), t: 0});
       const localCenter = (o: THREE.Object3D) => root.worldToLocal(new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()));
-      if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__bench?: unknown}).__bench = {A, partOffs, byN, stageOf: () => stage, setup, cam: k.camera, root};
+      if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__bench?: unknown}).__bench = {A, partOffs, byN, stageOf: () => stage, setup, cam: k.camera, root, wireHits: () => wires.map((w) => (wireGrid && w.pts.length ? wireHits(wireGrid, w.pts, w.r, 0.09, levBox ? [levBox] : []) : -1))};
       const anims: {obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; ry: number; t: number}[] = [];
       const actTag = k.label('', '#D9481C');
       const streamMat = new THREE.MeshStandardMaterial({color: '#9CD0F0', transparent: true, opacity: 0.85, roughness: 0.1});
@@ -379,7 +413,9 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       root.add(stream);
       const pools = new Map<number, THREE.Mesh>();
       /** dây điện / ống mềm: ống tròn võng từ cực cố định (`anchor`) tới đuôi phích; chỉ dựng lại hình khi hai đầu đổi chỗ */
-      const wires: {mesh: THREE.Mesh; obj: THREE.Object3D; anchor: [number, number, number]; h: number; r: number; key: string; step: number; taut: boolean}[] = [];
+      const wires: {mesh: THREE.Mesh; obj: THREE.Object3D; anchor: [number, number, number]; h: number; r: number; key: string; step: number; taut: boolean; pts: [number, number, number][]}[] = [];
+      let levBox: number[] | null = null;
+      let levBoxKey = '';
       const cableMats = new Map<string, THREE.MeshStandardMaterial>();
       const cableMat = (c: {color: string; opacity?: number}) => {
         const k2 = `${c.color}|${c.opacity ?? 1}`;
@@ -488,7 +524,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           const mesh = new THREE.Mesh(new THREE.BufferGeometry(), cableMat(c));
           mesh.castShadow = true;
           root.add(mesh);
-          wires.push({mesh, obj: sk.obj, anchor: a.src ?? [spot[stage][0], 0.05, spot[stage][2] + 0.55], h: bb.max.y - sk.obj.position.y, r: c.r, key: '', step: stage, taut: e.id === 'STANDING_WAVE'});
+          wires.push({mesh, obj: sk.obj, anchor: a.src ?? [spot[stage][0], 0.05, spot[stage][2] + 0.55], h: bb.max.y - sk.obj.position.y, r: c.r, key: '', step: stage, taut: e.id === 'STANDING_WAVE', pts: []});
         }
         Object.assign(A, {part: false, for: stage, obj: sk.obj, held: -1, prog: 0, tilt: 0.12, sq: 0, stir: newStir(), pump: newSqueeze(), lipH: Math.max(0.2, bb.max.y - sk.obj.position.y)});
       };
@@ -706,12 +742,14 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             continue;
           }
           const tail: [number, number, number] = [w.obj.position.x, w.obj.position.y + w.h * 0.92, w.obj.position.z];
-          const key = tail.map((x) => x.toFixed(3)).join();
+          const key = `${tail.map((x) => x.toFixed(3)).join()}|${wireGrid ? 1 : 0}|${levBoxKey}`;
           if (key === w.key) continue;
           w.key = key;
-          const curve = new THREE.CatmullRomCurve3(wirePath(w.anchor, tail, 16).map((q) => new THREE.Vector3(...q)));
+          // dây vắt qua vật thấp / vòng quanh vật cao, không xuyên dụng cụ (cả khóa dao, sổ ghi đặt sau); phích đang cầm không tính là vật cản
+          w.pts = routeWire(w.anchor, tail, wireGrid, {r: w.r, extra: levBox ? [levBox] : [], bounds: WIRE_BOUNDS});
+          const curve = new THREE.CatmullRomCurve3(w.pts.map((q) => new THREE.Vector3(...q)));
           w.mesh.geometry.dispose();
-          w.mesh.geometry = new THREE.TubeGeometry(curve, 40, w.r, 8, false);
+          w.mesh.geometry = new THREE.TubeGeometry(curve, 56, w.r, 8, false);
         }
         const a = curAct();
         const o = A.obj;
@@ -1332,6 +1370,12 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           circ(st.at[0], st.at[2], 0.3);
         });
         pickItems.forEach((it) => circ(it.slot.x, it.slot.z, 0.3));
+        // dây nối đang nằm trên bàn (từ cực tới phích ở mép bàn) và đường dây sau khi nối: khóa / sổ không đặt đè lên dây
+        for (const w of wires) for (const q of w.pts) circ(q[0], q[2], 0.1);
+        setup.forEach((st) => {
+          const s0 = st.act?.kind === 'connect' ? st.act.src : undefined;
+          if (s0) for (let t = 0; t <= 1; t += 0.1) circ(s0[0] + (st.at[0] - s0[0]) * t, s0[2] + (st.at[2] - s0[2]) * t, 0.1);
+        });
         paramItems.forEach((it) => circ(it.slot.x, it.slot.z, 0.28));
         paramSpecs.forEach(({pp}) => circ(pp.at[0], pp.at[2], 0.3));
         if (pickItems.length) obs.push([-3.1, TRAY_Z - 0.25, 3.1, TRAY_Z + 0.25]);
@@ -1372,6 +1416,15 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             }
           }
         lev.position.copy(levPos.set(best[0], 0, best[1]));
+        // hộp đế khóa dao / sổ trong hệ bộ dụng cụ: dây nối vòng quanh / vắt qua, không xuyên
+        lev.updateMatrixWorld(true);
+        const lb = new THREE.Box3().setFromObject(lev);
+        if (!lb.isEmpty()) {
+          const u = root.worldToLocal(lb.min.clone());
+          const v = root.worldToLocal(lb.max.clone());
+          levBox = [Math.min(u.x, v.x), Math.min(u.y, v.y), Math.min(u.z, v.z), Math.max(u.x, v.x), Math.min(Math.max(u.y, v.y), 0.25), Math.max(u.z, v.z)];
+          levBoxKey = levBox.map((q) => q.toFixed(2)).join();
+        }
       };
       const levHandleWorld = (out: THREE.Vector3) => levHandle.getWorldPosition(out);
       const levNear = (nx: number, ny: number, reach: number) => {

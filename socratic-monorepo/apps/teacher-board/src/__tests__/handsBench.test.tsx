@@ -103,7 +103,10 @@ describe('/lab: bài thực hành SGK là thí nghiệm 3D điều khiển bằn
     const t = benchManual('PHYS_LAB_BOYLE')!.tools!.join(' ');
     expect(t).toContain('Pit-tông: chụm vào chính dụng cụ');
     expect(benchManual('PHYS_LAB_OHM_LAW')!.tools!.join(' ')).toContain('Núm chỉnh điện áp của bộ nguồn: chụm vào chính dụng cụ');
-    expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).toContain('Núm vặn "Khối lượng xe');
+    // khối lượng xe: chồng từng quả gia trọng 100 g lên xe (không còn núm); nhiệt độ phòng vẫn là núm
+    expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).toContain('quả gia trọng 100 g');
+    expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).not.toContain('Núm vặn');
+    expect(benchManual('PHYS_LAB_SOUND_SPEED')!.tools!.join(' ')).toContain('Núm vặn "Nhiệt độ phòng');
     // thông số thời gian chỉnh bằng đồng hồ hẹn giờ, không còn con trượt
     expect(benchManual('PHYS_LAB_CAPACITOR_RC')!.tools!.join(' ')).toContain('Đồng hồ hẹn giờ "Thời gian nạp t"');
   });

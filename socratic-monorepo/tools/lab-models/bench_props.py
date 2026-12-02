@@ -213,6 +213,24 @@ cuff = [lathe('cuff', [(0.17, -0.25), (0.2, -0.25), (0.2, 0.25), (0.17, 0.25)], 
 cuff.append(tube('hose', [T(0.0, 0.2, 0.0), T(0.05, 0.3, 0.12), T(0.2, 0.1, 0.4)], 0.02, CUFFM))
 prop('cuff', cuff)
 
+# CÂN ĐIỆN TỬ (bài tách DNA: cân khối lượng mẫu): thân nhựa trắng bo góc, dải phím xám đậm phía trước có màn LCD xanh xám (cảnh vẽ số tổng
+# khối lượng lên đúng ô LCD: tâm (−0,09; 0,108; 0,2), rộng 0,2 × sâu 0,07, nằm ngang), hai phím ON/TARE, đĩa cân thép tròn trên trụ, khay cân
+# (thuyền cân) nhựa trắng vuông 0,34 trên đĩa (rộng hơn đĩa như khay cân thật). Gốc ở GIỮA ĐÁY; tâm đĩa ở (0; −0,06), mặt trong khay cao 0,156 (đặt mẫu lên đây).
+BALW = mat('balbody', hexc('#F1F1EC'), rough=0.35)
+BALK = mat('balkeys', hexc('#3A3D44'), rough=0.5)
+LCDM = mat('lcd', hexc('#B4C49C'), rough=0.3)
+PANM = mat('pansteel', (0.82, 0.83, 0.85), metallic=1, rough=0.22)
+BOATM = mat('boat', hexc('#F7F7F4'), rough=0.45)
+bal = [B(0.56, 0.1, 0.62, 0, 0.05, 0, BALW, 0.03), B(0.52, 0.006, 0.13, 0, 0.102, 0.2, BALK, 0.004), B(0.21, 0.004, 0.075, -0.09, 0.106, 0.2, LCDM, 0.002)]
+bal += [C(0.022, 0.012, 0.1, 0.108, 0.2, mat('keyg', hexc('#2E8C4A'), rough=0.5)), C(0.022, 0.012, 0.18, 0.108, 0.2, mat('keyr', hexc('#C4261A'), rough=0.5))]
+bal += [C(0.03, 0.03, 0, 0.115, -0.06, PANM), C(0.19, 0.012, 0, 0.136, -0.06, PANM, seg=40)]
+bal += [B(0.34, 0.004, 0.34, 0, 0.144, -0.06, BOATM, 0.002)] + [B(0.34, 0.024, 0.006, 0, 0.156, -0.06 + sz * 0.167, BOATM, 0.002) for sz in (-1, 1)] + [B(0.006, 0.024, 0.34, sx * 0.167, 0.156, -0.06, BOATM, 0.002) for sx in (-1, 1)]
+bal += [C(0.03, 0.012, sx * 0.22, 0.006, sz * 0.24, RUB) for sx in (-1, 1) for sz in (-1, 1)]
+prop('balance', bal)
+# quả gia trọng có rãnh 100 g bằng đồng thau (đặt chồng lên xe lăn): đĩa dày có rãnh xẻ tới tâm; gốc ở giữa đáy, cao 0,045
+BRASSP = mat('brassp', hexc('#C9A043'), metallic=0.9, rough=0.3)
+prop('weight', [LA([(0.012, 0), (0.07, 0), (0.072, 0.004), (0.072, 0.041), (0.07, 0.045), (0.012, 0.045)], BRASSP), B(0.075, 0.046, 0.022, 0.04, 0.0225, 0, mat('slot', hexc('#2A2418'), rough=0.8), 0)])
+
 # xếp thẳng hàng để xem thử (không ảnh hưởng GLB: lưới đã xuất cùng gốc)
 export_glb('bench-props.glb')
 if PREVIEW:

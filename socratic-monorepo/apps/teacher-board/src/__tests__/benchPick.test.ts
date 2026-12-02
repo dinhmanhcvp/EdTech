@@ -1,3 +1,4 @@
+import {PHYS_BY_ID} from '../utils/lab/phys/experiments';
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {describe, expect, it} from 'vitest';
@@ -89,7 +90,8 @@ describe('chọn phương án bằng cách cầm vật thật', () => {
     for (const id of ['ENZYME', 'VIRUS_SURVEY', 'PIGMENT', 'DNA_EXTRACT', 'MODIFICATION', 'MINI_ECOSYSTEM']) expect(Object.keys(PARAM_PICK[id] ?? {}).length, id).toBe(1);
     for (const [id, m] of Object.entries(PARAM_PICK))
       for (const [key, pp] of Object.entries(m)) {
-        const sl = bio[id].sliders.find((x) => x.key === key)!;
+        // thông số của bài Sinh hoặc (gia trọng trên xe) bài Lí
+        const sl = (bio[id] ?? PHYS_BY_ID[id]).sliders.find((x) => x.key === key)!;
         expect(sl, `${id}.${key}`).toBeTruthy();
         expect(g.has(`Prop_${pp.prop}`), pp.prop).toBe(true);
         // vật nằm trong bàn; chỗ dùng không trùng chỗ bày
@@ -98,11 +100,12 @@ describe('chọn phương án bằng cách cầm vật thật', () => {
         if (pp.mode === 'set') for (const v of pp.values!) expect(v >= sl.min && v <= sl.max, `${id}.${key}=${v}`).toBe(true);
         else {
           // đủ vật để đạt giá trị lớn nhất; giá trị luôn trong [min, max] của thông số
-          expect((pp.n ?? 0) * pp.unit!, `${id}.${key}`).toBeGreaterThanOrEqual(sl.max);
+          expect((pp.base ?? 0) + (pp.n ?? 0) * pp.unit!, `${id}.${key}`).toBeGreaterThanOrEqual(sl.max - 1e-9);
           expect(countValue(pp, 0, sl.min, sl.max)).toBe(sl.min);
           expect(countValue(pp, pp.n!, sl.min, sl.max)).toBe(sl.max);
           expect(countOf(pp, countValue(pp, 3, sl.min, sl.max))).toBe(3);
-          // vật đặt ở chỗ dùng không chồng lên nhau
+          // vật đặt ở chỗ dùng không chồng lên nhau (trừ gia trọng có rãnh: cố ý chồng thẳng đứng)
+          if (pp.stack) continue;
           const spots = Array.from({length: pp.n!}, (_, i) => countSpot(pp, i));
           for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(Math.hypot(spots[i][0] - spots[j][0], spots[i][2] - spots[j][2]), `${id} ${i}-${j}`).toBeGreaterThan(0.08);
         }

@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useEffect, useMemo, useState} from 'react';
+import {startTask} from '../lib/pilot';
 import {ArrowDown, ArrowUp, Copy, Plus, Presentation, Printer, Save, Sparkles, Trash2, X} from 'lucide-react';
 import {HubError, hub, type AssistWant, type PlanBody, type PlanItem, type PlanSection, type SectionMetrics, type Subject, type Suggestion} from '../lib/hub';
 import type {ClassInfo, SimEntry} from '../lib/types';
@@ -167,6 +168,11 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [slides, setSlides] = useState(false);
+  // đo thời gian soạn một giáo án mới (mở trình soạn → lưu lần đầu)
+  const pilotEnd = React.useRef<ReturnType<typeof startTask> | null>(null);
+  useEffect(() => {
+    if (!planId) pilotEnd.current = startTask('plan_create');
+  }, [planId]);
   const [classId, setClassId] = useState('');
   const [hubClassId, setHubClassId] = useState<string | null>(null);
   const [ai, setAi] = useState<Record<string, {loading?: boolean; list?: Suggestion[]; note?: string; metrics?: SectionMetrics | null; grounded?: boolean}>>({});
@@ -228,6 +234,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
     try {
       const b = clean(body);
       const r = saved ? await hub.savePlan(saved.id, b, saved.version) : await hub.createPlan(b);
+      if (!saved) pilotEnd.current?.(true, {sections: b.sections.length, items: b.sections.reduce((n, x) => n + x.items.length, 0)});
       setBody(r.body);
       setSaved({id: r.id, version: r.version, json: JSON.stringify(r.body)});
       if (!saved) onSaved(r.id);

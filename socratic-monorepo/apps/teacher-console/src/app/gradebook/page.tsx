@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useEffect, useState} from 'react';
+import {track} from '../../lib/pilot';
 import {Download} from 'lucide-react';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
 import {HubError, hub, type Gradebook} from '../../lib/hub';
@@ -49,7 +50,7 @@ function Book() {
         <select data-testid="gradebook-class" value={classId} onChange={(e) => setClassId(e.target.value)} className="rounded-lg border border-rule bg-white px-2.5 py-1.5 text-sm">
           {classes.map((c) => <option key={c.id} value={c.id}>Lớp {c.name}</option>)}
         </select>
-        <button data-testid="gradebook-csv" disabled={!gb} onClick={() => gb && download(fileName('So-diem', gb.className), gradebookCsv(gb))} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">
+        <button data-testid="gradebook-csv" disabled={!gb} onClick={() => gb && (download(fileName('So-diem', gb.className), gradebookCsv(gb)), track('gradebook_export', 0, true, {students: gb.students.length}))} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">
           <Download className="h-4 w-4" /> Xuất Excel (CSV)
         </button>
         {classes.length > 1 && (

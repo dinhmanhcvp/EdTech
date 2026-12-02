@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {track} from '../lib/pilot';
 import {Camera, ChevronRight, RefreshCw, Sparkles} from 'lucide-react';
 import {HubError, hub, type GridRow, type Question, type RunMetrics} from '../lib/hub';
 import {suggestScore} from '../lib/bank';
@@ -89,6 +90,10 @@ export function NotebookGrader({runId, assignmentId}: {runId: string; assignment
   const state = cellState(row);
   const lines = useMemo(() => row?.confirmed ?? (row?.answer ? [row.answer] : []), [row]);
   const linesKey = lines.join('\n');
+  const openedAt = React.useRef(Date.now());
+  useEffect(() => {
+    openedAt.current = Date.now();
+  }, [sid, qid]);
   // chỉ nạp lại ô sửa khi nội dung máy chủ đổi (không xóa chữ giáo viên đang gõ mỗi lần danh sách tải lại)
   useEffect(() => setDraft(linesKey), [linesKey, row?.submissionId]);
 
@@ -196,7 +201,7 @@ export function NotebookGrader({runId, assignmentId}: {runId: string; assignment
                   <span className="text-xs text-stone-600">Điểm:</span>
                   {SCORES.map(([v, label]) => (
                     <button key={v} data-testid={`grader-score-${v}`} disabled={!!busy}
-                      onClick={() => void act('review', () => hub.reviewLines(row.submissionId, v, draftLines.join('\n') !== linesKey ? draftLines : undefined), nextStudent)}
+                      onClick={() => void act('review', async () => (await hub.reviewLines(row.submissionId, v, draftLines.join('\n') !== linesKey ? draftLines : undefined), track('grade_one', Date.now() - openedAt.current, true, {edited: draftLines.join('\n') !== linesKey, ai: suggested === v})), nextStudent)}
                       className={`rounded-lg border px-2.5 py-1 text-xs font-semibold disabled:opacity-40 ${row.status !== 'pending_teacher' && row.score === v ? 'border-emerald-600 bg-emerald-600 text-white' : suggested === v ? 'border-violet-500 bg-violet-50 text-violet-900' : 'border-rule bg-white text-stone-700 hover:bg-stone-50'}`}
                       title={suggested === v ? 'AI gợi ý mức này' : undefined}>
                       {label}

@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useEffect, useState} from 'react';
+import {startTask} from '../lib/pilot';
 import Link from 'next/link';
 import {Presentation, X} from 'lucide-react';
 import {HubError, hub, type Slide} from '../lib/hub';
@@ -33,11 +34,13 @@ export function PlanSlides({planId, onClose}: {planId: string; onClose: () => vo
   const [error, setError] = useState<string | null>(null);
 
   const make = async () => {
+    const end = startTask('slides_make');
     setBusy(true);
     setError(null);
     try {
       const r = await hub.planSlides(planId, useAi, grade);
       setOut({id: r.id, slides: r.slides, note: r.note});
+      end(true, {slides: r.slides.length, ai: useAi});
     } catch (e) {
       setError(e instanceof HubError ? e.message : 'Không tạo được slide.');
     } finally {

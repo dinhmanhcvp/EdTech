@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {track} from '../lib/pilot';
 import {CheckCheck, Keyboard} from 'lucide-react';
 import {HubError, hub, type QueueItem} from '../lib/hub';
 import {suggestScore} from '../lib/bank';
@@ -57,6 +58,10 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
   const list = useMemo(() => items ?? [], [items]);
   const idx = Math.max(0, list.findIndex((x) => x.submissionId === cur));
   const item = list[idx];
+  const shownAt = React.useRef(Date.now());
+  useEffect(() => {
+    shownAt.current = Date.now();
+  }, [item?.submissionId]);
   const acceptable = useMemo(() => aiAcceptable(list), [list]);
 
   const review = useCallback(
@@ -66,6 +71,7 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
       setError(null);
       try {
         await hub.review(item.submissionId, score);
+        track('review_one', Date.now() - shownAt.current, true, {photo: item.hasPhoto, ai: suggestScore(item.grade) === score});
         const next = list[idx + 1] ?? list[idx - 1];
         setItems(list.filter((x) => x.submissionId !== item.submissionId));
         setCur(next?.submissionId ?? '');

@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useState} from 'react';
+import {startTask} from '../lib/pilot';
 import {Send, X} from 'lucide-react';
 import {HubError, hub, type AssignedRun} from '../lib/hub';
 import {fromLocalInput, toLocalInput} from '../lib/periods';
@@ -25,6 +26,7 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<AssignedRun[] | null>(null);
+  const timer = React.useRef(startTask('assign_many'));
 
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const submit = async () => {
@@ -33,6 +35,7 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
     try {
       const r = await hub.assignMany(assignmentId, picked, homework ? fromLocalInput(due) : null);
       setDone(r.runs);
+      timer.current(true, {classes: r.runs.length, homework});
       onDone?.(r.runs);
     } catch (e) {
       setError(e instanceof HubError ? e.message : 'Không giao được bài.');

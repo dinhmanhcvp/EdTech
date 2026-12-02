@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useEffect, useMemo, useState} from 'react';
+import {startTask} from '../../lib/pilot';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {CheckCircle2, Circle, MonitorSmartphone, Plus} from 'lucide-react';
@@ -27,11 +28,13 @@ function Pair() {
   const list = useMemo(() => teachable(periods), [periods]);
   const className = (id: string | null) => classes.find((c) => c.id === id)?.name;
 
+  const pairTimer = React.useRef(startTask('pair_board'));
   const claim = async (periodId: string) => {
     setBusy(periodId);
     setError(null);
     try {
       await api.claimBoard(code, periodId);
+      pairTimer.current(true);
       reload();
       router.push(`/periods/${periodId}`);
     } catch (e) {

@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useEffect, useMemo, useState} from 'react';
+import {startTask} from '../../lib/pilot';
 import Link from 'next/link';
 import {ArrowDown, ArrowUp, Dices, FileText, Plus, Sparkles, Trash2, X} from 'lucide-react';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
@@ -37,6 +38,7 @@ function QuestionCard({q, n, actions}: {q: BankQuestion; n?: number; actions: Re
 
 function Bank() {
   const {classes, periods, reload} = useConsole();
+  const composeTimer = React.useRef(startTask('compose_sheet')); // từ lúc mở trang (hoặc phiếu trước) tới khi tạo xong phiếu
   const [assigning, setAssigning] = useState(false);
   const [books, setBooks] = useState<LibraryBookRef[]>([]);
   const [filter, setFilter] = useState<{subject: Subject; grade: string; level: string; q: string; lessonId: string}>({subject: 'MATH', grade: '', level: '', q: '', lessonId: ''});
@@ -109,6 +111,8 @@ function Bank() {
       const title = form.title.trim() || `${form.kind === 'exam' ? 'Đề' : 'Phiếu bài tập'} ${SUBJECT_LABEL[cartSubject]}${lessonTitle ? `: ${lessonTitle}` : ''}`.slice(0, 160);
       setAssigning(false);
       setMade(await hub.compose({title, subject: cartSubject, kind: form.kind, questions: cart, showLevel: form.showLevel}));
+      composeTimer.current(true, {questions: cart.length, ai: cart.filter((q) => q.ai).length});
+      composeTimer.current = startTask('compose_sheet');
     } catch (e) {
       setError(e instanceof HubError ? e.message : 'Không tạo được phiếu.');
     } finally {

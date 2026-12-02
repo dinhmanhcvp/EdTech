@@ -1,6 +1,8 @@
 'use client';
 
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
+import {hubFetch} from '../lib/hub';
+import {FeedbackButton} from './FeedbackButton';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {BookMarked, BookOpen, CalendarDays, Camera, LayoutGrid, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, Library, ListChecks, LogOut, MonitorSmartphone, ShieldCheck} from 'lucide-react';
@@ -75,6 +77,7 @@ export function Shell({children}: {children: React.ReactNode}) {
   const [periods, setPeriods] = useState<Period[]>([]);
   const [classId, setClassIdState] = useState('');
   const [stage, setStageState] = useState<Stage>('before');
+  const [pilot, setPilot] = useState(false);
 
   const reload = useCallback(() => {
     // lỗi ở đây không chặn việc làm việc: từng trang tự báo lỗi riêng
@@ -100,6 +103,8 @@ export function Shell({children}: {children: React.ReactNode}) {
         if (isStage(saved)) setStageState(saved);
         setClassIdState(read('console_class'));
         reload();
+        // đợt thử nghiệm: hiện nút Góp ý và đo thời gian việc (PILOT_MODE trên máy chủ)
+        hubFetch<{enabled: boolean}>('GET', '/pilot/status').then((r) => alive && setPilot(!!r?.enabled)).catch(() => {});
       })
       .catch((e) => {
         if (!alive) return;
@@ -231,6 +236,7 @@ export function Shell({children}: {children: React.ReactNode}) {
               </div>
             </aside>
             <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+            {pilot && <FeedbackButton />}
           </div>
         </div>
       </ConsoleCtx.Provider>

@@ -196,6 +196,32 @@ export const GAPS: SymbolCase[] = [
     pts: 'ABCOM',
     checks: ['ang ABC 60', 'mid M BC', 'onc O A B C', 'perp OM BC'],
   },
+  {
+    id: 'G22',
+    from: 'lớp 12: chóp có mặt bên đều nằm trong mặt phẳng vuông góc đáy (tự kẻ đường cao SH)',
+    forms: [
+      'S.ABCD, ABCD: hv cạnh a, (SAB) ⊥ (ABCD), ΔSAB đều',
+      'S.ABCD đáy hv cạnh a, mặt bên SAB là tam giác đều và nằm trong mặt phẳng vuông góc với đáy',
+      R`S.ABCD, ABCD \text{ là hình vuông cạnh } a, \left( SAB \right) \perp \left( ABCD \right), \triangle SAB \text{ đều}`,
+      's.abcd, đáy abcd là hv cạnh a, (sab) vuông góc (abcd), tam giác sab đều',
+    ],
+    pts: 'ABCDSH',
+    checks: ['sq ABCD', 'pperp SH ABC', 'mid H AB', '~eq SA SB AB'],
+  },
+  {
+    id: 'G23',
+    from: 'lớp 12: mặt bên vuông cân ⊥ đáy, tên chân đường cao do đề đặt',
+    forms: ['S.ABCD, ABCD: hv, ΔSAD vuông cân tại S, (SAD) ⊥ (ABCD), H: tđ AD, M: tđ SC', 'S.ABCD có đáy là hình vuông, tam giác SAD vuông cân tại S và nằm trong mặt phẳng vuông góc với đáy; H, M lần lượt là trung điểm AD, SC'],
+    pts: 'ABCDSHM',
+    checks: ['pperp SH ABC', 'mid H AD', '~perp SA SD', 'mid M SC'],
+  },
+  {
+    id: 'G24',
+    from: 'lớp 12: hình chiếu của đỉnh là trung điểm cạnh đáy',
+    forms: ['S.ABC, ΔABC đều cạnh a, hình chiếu của S lên (ABC) là trung điểm của AB, SC = a', 'S.ABC; ABC đều cạnh a; hình chiếu vuông góc của S trên (ABC) là trung điểm AB'],
+    pts: 'ABCSH',
+    checks: ['pperp SH ABC', 'mid H AB', 'eq AB BC CA'],
+  },
 ];
 
 describe('góc cho trước trên đường tròn giữ khi kéo', () => {

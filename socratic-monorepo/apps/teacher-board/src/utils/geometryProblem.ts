@@ -1176,6 +1176,22 @@ function buildFigure(text: string, notes: string[]): Model | null {
     m.faces.push(base, ...cycle(base).map(([p, q]) => [apex, p, q]));
     lift(m, base, apex);
     if (regularTetra) m.defs.set(apex, {...(m.defs.get(apex) as Extract<GeoDef, {k: 'aff'}>), lock: true}); // tứ diện đều: chiều cao theo cạnh
+    // mặt bên ⊥ đáy / hình chiếu của đỉnh là trung điểm…: kẻ luôn đường cao SH (H chưa có trong đề thì đặt tên H, có rồi thì chữ khác chưa dùng)
+    if (!hit && !footName && (sideFoot || (proj && proj[1] === apex)) && !base.some((n) => near(c3[n], foot))) {
+      // tên đề đã đặt cho đúng điểm ấy ("H: tđ AB", "hình chiếu của S … là H")
+      const byDef = [...new Set(text.match(/(?<![\p{L}'])[A-Z](?![\p{L}'])/gu) ?? [])].find((c) => c !== apex && !base.includes(c) && near(pointByDefinition(expandRespectively(text), c, base, c3) ?? [NaN, NaN, NaN], foot));
+      const named = byDef ?? (proj?.[4] && proj[1] === apex && !base.includes(proj[4]) ? proj[4] : null);
+      const hn = named ?? [...'HKIJ'].find((c) => !new RegExp(`(?<![\\p{L}])${c}(?![\\p{L}])|(?<![\\p{L}'])(?:[A-Z]'?)*${c}(?:[A-Z]'?)*(?![\\p{L}'])`, 'u').test(text));
+      if (hn) {
+        put(m, hn, foot);
+        m.marks.add(hn);
+        m.defs.set(hn, {k: 'fpl', p: apex, a: base[0], b: base[1], c: base[2]});
+        m.aux.push([apex, hn]);
+        m.auxPart.push(0);
+        // chân đường cao nằm trên cạnh đáy (mặt bên ⊥ đáy): nối hai đầu cạnh đó qua H là cạnh có sẵn; nằm trong đáy thì không cần thêm
+        notes.push(`đường cao ${apex}${hn}`);
+      }
+    }
     return m;
   }
 

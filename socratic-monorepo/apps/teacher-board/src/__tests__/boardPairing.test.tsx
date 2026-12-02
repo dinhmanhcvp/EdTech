@@ -61,6 +61,7 @@ afterEach(() => {
 const pairVia = async (code = 'ABC234') => {
   fireEvent.click(screen.getByTestId('pair-open'));
   if (screen.queryByTestId('pair-switch')) fireEvent.click(screen.getByTestId('pair-switch')); // đang ghép: chuyển sang tiết khác
+  if (screen.queryByTestId('pair-type-code')) fireEvent.click(screen.getByTestId('pair-type-code')); // mặc định bảng hiện QR chờ: chọn nhập mã
   fireEvent.change(screen.getByTestId('pair-code-input'), {target: {value: code}});
   await act(async () => {
     fireEvent.click(screen.getByTestId('pair-submit'));
@@ -123,7 +124,7 @@ describe('Bảng chung ghép với tiết (tích hợp)', () => {
     expect(screen.getByTestId('lesson-library-open')).toBeInTheDocument();
     await pairVia();
     await waitFor(() => expect(screen.getByTestId('pair-open').textContent).toContain('Cô Lan · Hàm số bậc hai'));
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({code: 'ABC234', previous_board_token: ''});
+    expect(JSON.parse(fetchMock.mock.calls.find((c) => String(c[0]).endsWith('/board/pair'))![1].body)).toEqual({code: 'ABC234', previous_board_token: ''});
     expect(lastWs().url).toContain('/ws/rooms/ROOM77');
     expect(lastWs().url).toContain('role=teacher');
     expect(lastWs().url).toContain('token=RT1');

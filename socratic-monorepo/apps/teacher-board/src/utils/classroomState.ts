@@ -40,6 +40,16 @@ export interface SyncEvent {
   nonce: number;
 }
 
+/** Lệnh điều khiển bảng từ điện thoại (trang quản lý) — máy chủ đã lọc theo danh sách lệnh biết trước. */
+export interface RemoteCommand {
+  cmd: 'page_next' | 'page_prev' | 'page_go' | 'open_resource' | 'resource_page' | 'close_resource' | 'open_sim' | 'close_sim' | 'build_plan' | 'place_item';
+  id?: string;
+  sectionId?: string;
+  itemId?: string;
+  page?: number;
+  nonce: number;
+}
+
 export interface ClassroomState {
   status: 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed' | 'error';
   role: 'teacher' | 'student' | null;
@@ -61,6 +71,8 @@ export interface ClassroomState {
   mySubmitRev: number;
   /** bảng ghép với tiết học: bài vừa được giáo viên chọn chiếu (đổi `nonce` = có bài mới) */
   shown: ShownSubmission | null;
+  /** bảng ghép với tiết: lệnh điều khiển mới nhất từ điện thoại của giáo viên (đổi `nonce` = có lệnh mới) */
+  remote: RemoteCommand | null;
   studentCount: number;
   teacherOnline: boolean;
   lastSync: SyncEvent | null;
@@ -84,6 +96,7 @@ export const initialClassroom: ClassroomState = {
   submissions: [],
   mySubmitRev: 0,
   shown: null,
+  remote: null,
   studentCount: 0,
   teacherOnline: false,
   lastSync: null,
@@ -152,6 +165,8 @@ export function classroomReducer(s: ClassroomState, m: ServerMsg): ClassroomStat
     }
     case 'SHOW_SUBMISSION':
       return {...s, shown: {studentId: String(m.studentId), rev: Number(m.rev) || 1, label: String(m.label || 'Bài làm').slice(0, 30), strokes: Array.isArray(m.strokes) ? m.strokes : [], nonce: (s.shown?.nonce ?? 0) + 1}};
+    case 'REMOTE':
+      return {...s, remote: {cmd: m.cmd, ...(m.id ? {id: String(m.id)} : {}), ...(m.sectionId ? {sectionId: String(m.sectionId)} : {}), ...(m.itemId ? {itemId: String(m.itemId)} : {}), ...(typeof m.page === 'number' ? {page: m.page} : {}), nonce: (s.remote?.nonce ?? 0) + 1}};
     case 'SUBMIT_ACK':
       return {...s, mySubmitRev: m.rev ?? s.mySubmitRev, error: null};
     case 'TEACHER_STATUS':

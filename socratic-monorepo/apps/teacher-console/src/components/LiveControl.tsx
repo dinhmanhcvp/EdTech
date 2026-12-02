@@ -74,7 +74,7 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
               <div data-testid="pair-code" className="font-mono text-4xl font-bold tracking-[0.3em] text-stone-900">
                 {pairCode}
               </div>
-              <p className="text-xs text-stone-500">Trên bảng chiếu, mở mục “Ghép tiết” và nhập mã này. Mã dùng một lần, hết hạn sau 10 phút.</p>
+              <p className="text-xs text-stone-500">Cách nhanh nhất: bảng đang hiện mã chờ + QR thì quét QR bằng điện thoại (hoặc nhập mã trên bảng ở "Điều khiển bảng"). Hoặc trên bảng chọn "Nhập mã" và gõ mã này (dùng một lần, hết hạn sau 10 phút).</p>
             </>
           ) : (
             <p className="text-xs text-stone-500">{live.boardOnline ? 'Bảng đang ghép với tiết này.' : 'Bảng chưa ghép hoặc cần ghép lại (ví dụ sau khi làm mới trang bảng).'}</p>

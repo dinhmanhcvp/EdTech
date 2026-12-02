@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {Pencil, Send, Trash2, Upload} from 'lucide-react';
 import {useConsole} from './Shell';
 import {AssignDialog} from './AssignDialog';
+import {AttachToPeriod} from './AttachToPeriod';
 import {HubError, hub, type ResourceItem, type ResourceKind} from '../lib/hub';
 import {BookShelf, SUBJECT_HUE, SUBJECT_LABEL, type Book} from './BookShelf';
 
@@ -13,7 +14,7 @@ const SUBJECTS: [string, string][] = [['MATH', 'Toán'], ['PHYSICS', 'Vật lí'
 
 /** Kho tài nguyên của giáo viên (đỉnh 1): slide, bài tập, đề — mở được trên bảng. */
 export function ResourceList() {
-  const {classes} = useConsole();
+  const {classes, periods, reload: reloadConsole} = useConsole();
   const [assignId, setAssignId] = useState<string | null>(null);
   const [items, setItems] = useState<ResourceItem[] | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -123,6 +124,7 @@ export function ResourceList() {
                 <Send className="h-3.5 w-3.5" /> Giao cho lớp
               </button>
             )}
+            <AttachToPeriod key={b.id} resourceId={b.id} periods={periods} classes={classes} onAttached={reloadConsole} />
             {confirmDel === b.id ? (
               <span className="flex items-center gap-1 text-xs">
                 Xóa?

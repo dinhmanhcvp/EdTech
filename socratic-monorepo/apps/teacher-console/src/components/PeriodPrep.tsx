@@ -190,6 +190,11 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
               Bắt đầu tiết
             </button>
           )}
+          {onStart && (
+            <a href="/pair" data-testid="prep-pair" className="text-xs text-brand-700 underline" title="Bảng ở lớp đang hiện mã chờ + QR: quét bằng điện thoại để nhận bảng cho tiết này">
+              Bảng đang hiện QR? Nhận bảng
+            </a>
+          )}
           {saved && (
             <span data-testid="prep-saved" role="status" className="text-xs text-emerald-700">
               Đã lưu.

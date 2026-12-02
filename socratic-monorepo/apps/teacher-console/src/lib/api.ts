@@ -119,6 +119,8 @@ export const api = {
   endPeriod: (id: string) => call<Period>('POST', `/api/v1/console/periods/${id}/end`),
   live: (id: string) => call<{roomId: string; token: string}>('GET', `/api/v1/console/periods/${id}/live`),
   record: (id: string) => call<PeriodRecord>('GET', `/api/v1/console/periods/${id}/record`),
+  /** Điện thoại nhận bảng đang hiện mã chờ (QR) cho một tiết: tiết tự bắt đầu, bảng tự nạp chuẩn bị. */
+  claimBoard: (code: string, periodId: string) => call<{ok: boolean; roomId: string; period: Period}>('POST', '/api/v1/console/board-claim', {code, period_id: periodId}),
   simCatalog: () => call<{sims: SimEntry[]}>('GET', '/api/v1/console/sim-catalog').then((r) => r.sims),
 };
 

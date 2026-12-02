@@ -16,6 +16,10 @@ interface Props {
   onInsertPage: (ref: PageRef, ink: InkStroke[]) => void;
   /** kích thước vùng xem (mặc định: cửa sổ) — truyền khi kiểm thử */
   size?: Size;
+  /** điện thoại giáo viên chuyển trang (đổi `nonce` = lệnh mới; `page` ngoài phạm vi được kẹp lại) */
+  remotePage?: {page: number; nonce: number} | null;
+  /** báo trang đang xem (bảng gửi cho điện thoại) */
+  onPageChange?: (page: number, pages: number) => void;
 }
 
 const PEN_COLOR = '#e11d48';
@@ -23,7 +27,7 @@ const SAVE_DELAY_MS = 1000;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /** Trình xem tài nguyên toàn màn hình trên bảng: slide, bài tập, đề. */
-export function ResourceViewer({resourceId, onClose, onInsertPage, size}: Props) {
+export function ResourceViewer({resourceId, onClose, onInsertPage, size, remotePage, onPageChange}: Props) {
   const stageSize = size ?? {w: typeof window !== 'undefined' ? window.innerWidth : 1600, h: typeof window !== 'undefined' ? window.innerHeight - 56 : 900};
   const [res, setRes] = useState<ResourceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +85,15 @@ export function ResourceViewer({resourceId, onClose, onInsertPage, size}: Props)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [res, pageIdx]);
 
+  useEffect(() => {
+    if (!remotePage || !res?.pages.length) return;
+    setPageIdx(Math.min(res.pages.length - 1, Math.max(0, remotePage.page)));
+  }, [remotePage?.nonce, res]); // eslint-disable-line react-hooks/exhaustive-deps
+  const report = useRef(onPageChange);
+  report.current = onPageChange;
+  useEffect(() => {
+    if (res) report.current?.(pageIdx, res.pages.length);
+  }, [pageIdx, res]);
   const go = useCallback((d: number) => res && setPageIdx((i) => Math.min(res.pages.length - 1, Math.max(0, i + d))), [res]);
 
   useEffect(() => {

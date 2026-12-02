@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {ArrowDown, ArrowUp, Dices, FileText, Plus, Sparkles, Trash2, X} from 'lucide-react';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
 import {AssignDialog} from '../../components/AssignDialog';
+import {AttachToPeriod} from '../../components/AttachToPeriod';
 import {SUBJECT_LABEL} from '../../components/BookShelf';
 import {MathText} from '../../components/MathText';
 import {HubError, hub, type BankQuestion, type Level, type LibraryBookRef, type Subject} from '../../lib/hub';
@@ -35,7 +36,7 @@ function QuestionCard({q, n, actions}: {q: BankQuestion; n?: number; actions: Re
 }
 
 function Bank() {
-  const {classes} = useConsole();
+  const {classes, periods, reload} = useConsole();
   const [assigning, setAssigning] = useState(false);
   const [books, setBooks] = useState<LibraryBookRef[]>([]);
   const [filter, setFilter] = useState<{subject: Subject; grade: string; level: string; q: string; lessonId: string}>({subject: 'MATH', grade: '', level: '', q: '', lessonId: ''});
@@ -236,6 +237,7 @@ function Bank() {
             <div data-testid="compose-done" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
               Đã tạo {made.questions} câu, {made.pages} trang trong Kho tài nguyên. <Link href={`/resources/${made.id}`} className="font-semibold underline">Xem trang & sửa câu</Link>
               <p className="mt-1">Để chiếu lên bảng: gắn vào tiết ở trang soạn tiết.</p>
+              <AttachToPeriod resourceId={made.id} periods={periods} classes={classes} onAttached={reload} />
               <button data-testid="compose-assign" onClick={() => setAssigning(true)} className="mt-1 rounded-lg bg-emerald-700 px-2.5 py-1 font-semibold text-white">Giao cho các lớp…</button>
             </div>
           )}

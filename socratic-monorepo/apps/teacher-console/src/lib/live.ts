@@ -14,16 +14,20 @@ export interface LiveState {
   poll: PollView | null;
   result: PollResult | null;
   boardOnline: boolean;
+  /** bảng báo trang đang mở, tài liệu đang chiếu, mô phỏng đang mở (để điều khiển từ điện thoại) */
+  board: BoardState | null;
   error: string | null;
 }
+export interface BoardState {page: number; pages: number; viewer?: {id: string; page: number; pages: number}; sim?: string}
 
-export const initialLive: LiveState = {status: 'connecting', roster: [], studentCount: 0, control: null, collect: null, submissions: [], poll: null, result: null, boardOnline: false, error: null};
+export const initialLive: LiveState = {status: 'connecting', roster: [], studentCount: 0, control: null, collect: null, submissions: [], poll: null, result: null, boardOnline: false, board: null, error: null};
 
 export const ERROR_TEXT: Record<string, string> = {
   bad_poll: 'Câu hỏi cần nội dung và ít nhất 2 lựa chọn.',
   unknown_student: 'Học sinh này đã rời phòng.',
   unknown_submission: 'Bài này không còn trong đợt thu.',
   use_console: 'Hãy kết thúc tiết bằng nút trên trang quản lý.',
+  bad_remote: 'Bảng không nhận lệnh này.',
 };
 
 type Msg = {type: string; [k: string]: any};
@@ -61,7 +65,9 @@ export function liveReducer(s: LiveState, m: Msg): LiveState {
     case 'POLL_RESULT':
       return {...s, result: {counts: m.counts, percents: m.percents, total: m.total, students: m.students ?? 0, final: !!m.final}};
     case 'TEACHER_STATUS':
-      return {...s, boardOnline: !!m.online};
+      return {...s, boardOnline: !!m.online, board: m.online ? s.board : null};
+    case 'BOARD_STATE':
+      return {...s, board: {page: Number(m.page) || 0, pages: Number(m.pages) || 0, ...(m.viewer?.id ? {viewer: {id: String(m.viewer.id), page: Number(m.viewer.page) || 0, pages: Number(m.viewer.pages) || 0}} : {}), ...(m.sim ? {sim: String(m.sim)} : {})}};
     case 'CLOSED':
       return {...s, status: 'closed'};
     case 'ERROR':

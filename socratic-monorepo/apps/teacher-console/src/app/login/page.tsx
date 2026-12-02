@@ -30,7 +30,9 @@ export default function LoginPage() {
     try {
       const r = mode === 'login' ? await api.login(username, password) : await api.register(username, password, displayName, invite);
       setToken(r.token);
-      router.replace('/');
+      // chỉ nhận đường dẫn nội bộ (bắt đầu bằng một dấu "/"), tránh chuyển hướng ra trang lạ
+      const next = new URLSearchParams(window.location.search).get('next') || '';
+      router.replace(/^\/(?!\/)/.test(next) ? next : '/');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Không đăng nhập được.');
     } finally {

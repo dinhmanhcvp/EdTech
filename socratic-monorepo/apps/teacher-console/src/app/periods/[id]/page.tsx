@@ -12,6 +12,7 @@ import {periodInput} from '../../../lib/periods';
 import {ErrorNote, Shell} from '../../../components/Shell';
 import {PeriodPrep} from '../../../components/PeriodPrep';
 import {LiveControl} from '../../../components/LiveControl';
+import {BoardRemote} from '../../../components/BoardRemote';
 import {Thumb} from '../../../components/Thumb';
 import {AssignmentLive} from '../../../components/AssignmentLive';
 
@@ -240,6 +241,7 @@ function PeriodPage({id}: {id: string}) {
               </p>
             ) : null}
           </details>
+          {creds && <BoardRemote period={period} live={live} send={send} onClaimed={() => setPairCode(null)} />}
           {creds ? (
             <LiveControl roomId={creds.roomId} live={live} send={send} prompts={period.prompts} pairCode={pairCode} onRepair={() => void start()} onEnd={() => void end()} planPolls={planPolls} />
           ) : (

@@ -3,7 +3,7 @@
 import React, {createContext, useCallback, useContext, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
-import {BookMarked, BookOpen, CalendarDays, Camera, LayoutGrid, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, Library, ListChecks, LogOut} from 'lucide-react';
+import {BookMarked, BookOpen, CalendarDays, Camera, LayoutGrid, ClipboardList, FlaskConical, FolderOpen, GraduationCap, LayoutDashboard, Library, ListChecks, LogOut, MonitorSmartphone} from 'lucide-react';
 import {api, clearToken, getToken} from '../lib/api';
 import {byTeachingOrder, scheduleLabel} from '../lib/periods';
 import type {ClassInfo, Period, Teacher} from '../lib/types';
@@ -34,6 +34,7 @@ export const useConsole = () => useContext(ConsoleCtx);
 const NAV = [
   {href: '/', label: 'Tổng quan', icon: LayoutDashboard, group: 'Làm việc'},
   {href: '/desk', label: 'Mọi lớp của tôi', icon: LayoutGrid, group: 'Làm việc'},
+  {href: '/pair', label: 'Nhận bảng', icon: MonitorSmartphone, group: 'Làm việc'},
   {href: '/classes', label: 'Lớp & học sinh', icon: GraduationCap, group: 'Lớp'},
   {href: '/periods', label: 'Hồ sơ tiết học', icon: CalendarDays, group: 'Lớp'},
   {href: '/grading', label: 'Chấm bài', icon: Camera, group: 'Lớp'},
@@ -82,8 +83,10 @@ export function Shell({children}: {children: React.ReactNode}) {
 
   useEffect(() => {
     let alive = true;
+    // quay lại đúng trang sau khi đăng nhập (vd quét QR trên bảng: /pair?b=<mã>)
+    const back = () => `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     if (!getToken()) {
-      router.replace('/login');
+      router.replace(back());
       return;
     }
     api
@@ -101,7 +104,7 @@ export function Shell({children}: {children: React.ReactNode}) {
         if (!alive) return;
         if (e?.status === 401) {
           clearToken();
-          router.replace('/login');
+          router.replace(back());
         } else setChecked(true);
       });
     return () => {

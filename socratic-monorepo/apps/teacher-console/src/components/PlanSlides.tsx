@@ -4,6 +4,8 @@ import React, {useEffect, useState} from 'react';
 import Link from 'next/link';
 import {Presentation, X} from 'lucide-react';
 import {HubError, hub, type Slide} from '../lib/hub';
+import {useConsole} from './Shell';
+import {AttachToPeriod} from './AttachToPeriod';
 
 function SlideThumb({id, page, title}: {id: string; page: number; title: string}) {
   const [src, setSrc] = useState<string | null>(null);
@@ -23,6 +25,7 @@ function SlideThumb({id, page, title}: {id: string; page: number; title: string}
  * mỗi bài tập / câu hỏi nhanh một slide (không có đáp án). Gắn vào tiết để mở trên bảng, phóng to và viết đè như slide tải lên.
  */
 export function PlanSlides({planId, onClose}: {planId: string; onClose: () => void}) {
+  const {periods, classes, reload} = useConsole();
   const [useAi, setUseAi] = useState(true);
   const [grade, setGrade] = useState('');
   const [busy, setBusy] = useState(false);
@@ -66,6 +69,7 @@ export function PlanSlides({planId, onClose}: {planId: string; onClose: () => vo
           <p data-testid="plan-slides-done" className="text-xs text-stone-700">
             Đã lưu {out.slides.length} slide vào Kho tài nguyên. <Link href={`/resources/${out.id}`} className="font-semibold text-brand-700 underline">Mở slide</Link> · gắn vào tiết ở trang soạn tiết để chiếu trên bảng.
           </p>
+          <AttachToPeriod resourceId={out.id} periods={periods} classes={classes} onAttached={reload} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             {out.slides.map((s, i) => <SlideThumb key={i} id={out.id} page={i} title={s.title} />)}
           </div>

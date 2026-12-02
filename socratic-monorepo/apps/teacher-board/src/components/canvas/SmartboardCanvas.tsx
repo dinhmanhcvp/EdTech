@@ -57,7 +57,7 @@ import { firstImage, fitOnBoard, loadImageFile } from '../../utils/imageIntake';
 import { ERASER_SIZES, eraseInZone, rectOf, zoneAt, type EraserKind } from '../../utils/eraser';
 import { createBoardImageLoader } from '../../utils/boardImages';
 import type { InkStroke } from '../../utils/hubBoard';
-import { SessionError, hasPrep, lessonContext, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardSession, type PairResult } from '../../utils/boardSession';
+import { SessionError, hasPrep, lessonContext, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardSession, type PairResult, type PrepPlanItem } from '../../utils/boardSession';
 import { coverCount, coverLines, hiddenCovers, hideAllCovers, makeCovers, revealNext, setCoverHidden } from '../../utils/answerCover';
 import { useBoardJournal } from '../../hooks/useBoardJournal';
 import { findAmbiguousTokens } from '../../utils/ocrConfusions';
@@ -557,6 +557,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [pages, setPages] = useState<Stroke[][]>([[]]);
   // tài nguyên (slide/bài tập/đề) mở trên bảng; ảnh trang đưa lên bảng vẽ lại khi tải xong
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [viewerState, setViewerState] = useState<{page: number; pages: number} | null>(null);
+  const [remotePage, setRemotePage] = useState<{page: number; nonce: number} | null>(null);
+  // bảng đặt ở lớp: /?cho-ghep=1 bật chế độ chờ ghép (nhớ trên máy bảng); chưa ghép thì luôn hiện QR để giáo viên quét
+  const [kiosk, setKiosk] = useState(false);
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('cho-ghep');
+      if (q === '1') window.localStorage.setItem('board_kiosk', '1');
+      if (q === '0') window.localStorage.removeItem('board_kiosk');
+      setKiosk(window.localStorage.getItem('board_kiosk') === '1');
+    } catch {
+      setKiosk(new URLSearchParams(window.location.search).get('cho-ghep') === '1');
+    }
+  }, []);
   const [imageTick, setImageTick] = useState(0);
   const boardImage = useMemo(() => createBoardImageLoader(() => setImageTick((t) => t + 1)), []);
   const [pageIdx, setPageIdx] = useState(0);
@@ -2349,6 +2363,84 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setStrokes(n[to] ?? []);
     resetPageState();
   };
+  // ------------------------------------------------------------ điều khiển từ điện thoại giáo viên (trang quản lý)
+  const placePlanItem = (item: PrepPlanItem) => {
+    const add = itemStrokes(item, pageContentBottom(strokes));
+    if (!add.length) return;
+    saveToUndo();
+    setStrokes((prev) => [...prev, ...add]);
+    flashInfo('Đã đưa lên bảng. Kéo ⠿ để đổi chỗ.', 3000);
+  };
+  const buildPlanPages = () => {
+    const plan = session?.prep?.plan?.body;
+    if (!plan) return;
+    const built = planToPages(plan);
+    const cur = withCurrentPage();
+    // bảng còn trắng thì thay luôn, đã có nội dung thì nối vào sau
+    const next = pageHasContent(cur) ? [...cur, ...built] : built;
+    const at = pageHasContent(cur) ? cur.length : 0;
+    setPages(next);
+    setPageIdx(at);
+    setStrokes(next[at]);
+    resetPageState();
+    flashInfo(`Đã dựng ${built.length} trang bảng từ giáo án.`, 4000);
+  };
+  const openPrepSim = (id: string) => {
+    if (isPreset(id)) setActiveBlueprint(makePresetBlueprint(id));
+    else flashError('Bảng này chưa có mô phỏng đó; hãy cập nhật bảng.');
+  };
+  useEffect(() => {
+    const r = room.state.remote;
+    if (!r || !session) return;
+    const viewerNext = (d: number) => setRemotePage({page: (viewerState?.page ?? 0) + d, nonce: r.nonce});
+    switch (r.cmd) {
+      case 'page_next':
+        if (viewerId) viewerNext(1);
+        else if (pageIdx + 1 < pages.length) goPage(pageIdx + 1);
+        else addPage();
+        break;
+      case 'page_prev':
+        if (viewerId) viewerNext(-1);
+        else goPage(pageIdx - 1);
+        break;
+      case 'page_go':
+        if (typeof r.page === 'number') goPage(Math.min(pages.length - 1, r.page));
+        break;
+      case 'open_resource':
+        if (r.id) (setViewerState(null), setViewerId(r.id));
+        break;
+      case 'resource_page':
+        if (typeof r.page === 'number') setRemotePage({page: r.page, nonce: r.nonce});
+        break;
+      case 'close_resource':
+        setViewerId(null);
+        setViewerState(null);
+        break;
+      case 'open_sim':
+        if (r.id) openPrepSim(r.id);
+        break;
+      case 'close_sim':
+        setActiveBlueprint(null);
+        break;
+      case 'build_plan':
+        buildPlanPages();
+        break;
+      case 'place_item': {
+        const item = session.prep?.plan?.body.sections.find((x) => x.id === r.sectionId)?.items.find((x) => x.id === r.itemId);
+        if (item) placePlanItem(item);
+        break;
+      }
+    }
+  }, [room.state.remote?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  // bảng báo trạng thái cho điện thoại: trang bảng, tài liệu đang chiếu (trang), mô phỏng đang mở
+  useEffect(() => {
+    if (!session || room.state.status !== 'open') return;
+    room.send({
+      type: 'BOARD_STATE', page: pageIdx, pages: pages.length,
+      ...(viewerId ? {viewer: {id: viewerId, page: viewerState?.page ?? 0, pages: viewerState?.pages ?? 0}} : {}),
+      ...(activeBlueprint?.templateId ? {sim: activeBlueprint.templateId} : {}),
+    });
+  }, [session, room.state.status, pageIdx, pages.length, viewerId, viewerState, activeBlueprint]); // eslint-disable-line react-hooks/exhaustive-deps
   const addPage = () => {
     const n = withCurrentPage();
     n.splice(pageIdx + 1, 0, []);
@@ -3706,41 +3798,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
           <MicroLessonPanel getJournal={journal.snapshot} />
           <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
-          <PairPanel session={session} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} />
+          <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} />
           <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} />
           <ResourcePanel paired={!!session} onOpen={setViewerId} />
           {hasPrep(session?.prep) && (
             <PrepPanel
               prep={session.prep}
               onOpenResource={setViewerId}
-              onOpenSim={(id) => {
-                if (isPreset(id)) setActiveBlueprint(makePresetBlueprint(id));
-                else flashError('Bảng này chưa có mô phỏng đó; hãy cập nhật bảng.');
-              }}
-              onPlaceItem={(item) => {
-                const add = itemStrokes(item, pageContentBottom(strokes));
-                if (!add.length) return;
-                saveToUndo();
-                setStrokes((prev) => [...prev, ...add]);
-                flashInfo('Đã đưa lên bảng. Kéo ⠿ để đổi chỗ.', 3000);
-              }}
-              onBuildPages={() => {
-                const plan = session.prep?.plan?.body;
-                if (!plan) return;
-                const built = planToPages(plan);
-                const cur = withCurrentPage();
-                // bảng còn trắng thì thay luôn, đã có nội dung thì nối vào sau
-                const next = pageHasContent(cur) ? [...cur, ...built] : built;
-                const at = pageHasContent(cur) ? cur.length : 0;
-                setPages(next);
-                setPageIdx(at);
-                setStrokes(next[at]);
-                resetPageState();
-                flashInfo(`Đã dựng ${built.length} trang bảng từ giáo án.`, 4000);
-              }}
+              onOpenSim={openPrepSim}
+              onPlaceItem={placePlanItem}
+              onBuildPages={buildPlanPages}
             />
           )}
-          {viewerId && <ResourceViewer resourceId={viewerId} onClose={() => setViewerId(null)} onInsertPage={insertResourcePage} />}
+          {viewerId && <ResourceViewer resourceId={viewerId} onClose={() => (setViewerId(null), setViewerState(null))} onInsertPage={insertResourcePage} remotePage={remotePage} onPageChange={(page, n) => setViewerState({page, pages: n})} />}
           {coverCount(strokes) > 0 && (
             <div data-testid="cover-bar" className="absolute left-1/2 -translate-x-1/2 bottom-3 z-30 pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/95 px-2 py-1 shadow-md">
               <button

@@ -190,3 +190,44 @@ export function lessonContext(s: BoardSession | null): {title: string; goals?: s
     ...(c ? {class: {name: c.name, ...(c.grade ? {grade: c.grade} : {}), ...(c.subject ? {subject: c.subject} : {}), ...(c.size ? {size: c.size} : {}), ...(c.notes ? {notes: c.notes.slice(0, 600)} : {})}} : {}),
   };
 }
+
+/** Bảng chưa ghép xin mã chờ để hiện QR / mã: giáo viên quét bằng điện thoại và chọn tiết, không phải gõ gì trên bảng. */
+export interface Hello {helloId: string; secret: string; code: string; expiresIn: number}
+
+export async function boardHello(previous: string | null, fetchImpl: typeof fetch = fetch): Promise<Hello> {
+  let res: Response;
+  try {
+    res = await fetchImpl(`${apiBase()}/api/v1/board/hello`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({previous_board_token: previous ?? ''})});
+  } catch {
+    throw new SessionError('Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ máy chủ trong "Kết nối AI".');
+  }
+  if (!res.ok) throw fail(res, `Máy chủ trả lỗi ${res.status}.`, await detailOf(res));
+  const d = await res.json();
+  if (!d?.helloId || !d?.secret || !d?.code) throw new SessionError('Máy chủ trả về dữ liệu không đọc được.');
+  return {helloId: String(d.helloId), secret: String(d.secret), code: String(d.code), expiresIn: Number(d.expiresIn) || 600};
+}
+
+/** 'waiting' = chưa ai nhận; 'expired' = xin mã mới; 'error' = mạng chập chờn (thử lại); PairResult = đã ghép. */
+export async function pollHello(h: Hello, fetchImpl: typeof fetch = fetch): Promise<PairResult | 'waiting' | 'expired' | 'error'> {
+  try {
+    const res = await fetchImpl(`${apiBase()}/api/v1/board/hello/${encodeURIComponent(h.helloId)}`, {headers: {'X-Hello-Secret': h.secret}});
+    if (res.status === 404 || res.status === 410) return 'expired';
+    if (!res.ok) return 'error';
+    const d = await res.json();
+    return d?.status === 'paired' ? toPairResult(d) : 'waiting';
+  } catch {
+    return 'error';
+  }
+}
+
+/** Địa chỉ trang quản lý để mã QR trên bảng mở thẳng trang nhận bảng trên điện thoại giáo viên. */
+export function consoleBase(): string {
+  const env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_CONSOLE_URL || '' : '';
+  if (env) return env.replace(/\/+$/, '');
+  if (typeof window === 'undefined') return '';
+  const {protocol, hostname} = window.location;
+  // chạy cục bộ / mạng LAN: trang quản lý ở cổng 3003 cùng máy
+  return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname) ? `${protocol}//${hostname}:3003` : `${protocol}//${hostname.replace(/^board\./, 'console.')}`;
+}
+
+export const claimUrl = (code: string, base = consoleBase()) => `${base}/pair?b=${encodeURIComponent(code)}`;

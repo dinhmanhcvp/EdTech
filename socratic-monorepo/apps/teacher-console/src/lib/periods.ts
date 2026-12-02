@@ -57,3 +57,19 @@ export function fromLocalInput(v: string): number | null {
   const ms = v ? new Date(v).getTime() : NaN;
   return Number.isFinite(ms) ? Math.round(ms / 1000) : null;
 }
+
+/** Kiểm tra "sẵn sàng lên lớp" của một tiết đã soạn: thiếu gì thì giáo viên biết trước khi tới trường (chỉ cần điện thoại). */
+export function readiness(p: Period): {key: string; ok: boolean; text: string}[] {
+  const content = (p.resource_ids?.length ?? 0) + (p.sims?.length ?? 0) + (p.lesson_id ? 1 : 0) + (p.plan_id ? 1 : 0);
+  return [
+    {key: 'class', ok: !!p.class_id, text: p.class_id ? 'Đã chọn lớp' : 'Chưa chọn lớp (học sinh không vào được bài tập của lớp)'},
+    {key: 'plan', ok: !!p.plan_id, text: p.plan_id ? 'Có giáo án: bảng tự dựng trang khi ghép' : 'Chưa gắn giáo án'},
+    {key: 'content', ok: content > 0, text: content > 0 ? `Có ${content} nội dung để mở trên bảng` : 'Chưa có slide, bài tập hay mô phỏng nào để mở trên bảng'},
+    {key: 'time', ok: !!p.scheduled_at, text: p.scheduled_at ? `Giờ dạy: ${scheduleLabel(p.scheduled_at)}` : 'Chưa hẹn giờ dạy'},
+  ];
+}
+
+/** Tiết nên dạy lúc này: đang dạy trước, rồi tiết đã soạn theo giờ (hôm nay trước). */
+export function teachable(periods: Period[]): Period[] {
+  return periods.filter((p) => p.status === 'live' || p.status === 'planned').sort((a, b) => Number(b.status === 'live') - Number(a.status === 'live') || byTeachingOrder(a, b));
+}

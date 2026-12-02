@@ -13,7 +13,7 @@ import {faceOnView, sliceSection, unfoldNet} from './netUnfold';
 import {expandLore, newLoreState, runCircleLore, type LoreApi} from './geoCircleLore';
 import {expandTangentLore} from './geoTangentLore';
 import {expandPhrasing} from './geoPhrasing';
-import {expandSymbols} from './geoSymbols';
+import {aliasSubscripts, expandSymbols, shownName, shownText} from './geoSymbols';
 
 export interface DrawnFigure {
   title: string;
@@ -719,6 +719,8 @@ interface Model {
   title: string;
   notes: string[];
   ignored: string[];
+  /** tên có chỉ số: chữ thay → tên hiển thị ("Z" → "A₁") */
+  alias?: Record<string, string>;
 }
 
 const near = (a: V3, b: V3) => len(sub(a, b)) < 1e-6;
@@ -2434,6 +2436,8 @@ export interface GeoScene {
   slice?: number;
   /** ẩn hẳn nét khuất (mặc định vẽ nét đứt theo chuẩn SGK) */
   hideHidden?: boolean;
+  /** tên có chỉ số (A₁, O₂): chữ thay dùng bên trong → tên hiển thị */
+  alias?: Record<string, string>;
 }
 
 const toScene = (m: Model, parts: GeoScene['parts']): GeoScene => ({
@@ -2457,6 +2461,7 @@ const toScene = (m: Model, parts: GeoScene['parts']): GeoScene => ({
   sections: m.sections.map((x) => ({plane: [...x.plane], part: x.part})),
   defs: Object.fromEntries(m.defs),
   ...(m.loose?.length ? {loose: [...m.loose]} : {}),
+  ...(m.alias && Object.keys(m.alias).length ? {alias: {...m.alias}} : {}),
 });
 
 export const modelFromScene = (sc: GeoScene): Model => ({
@@ -2477,6 +2482,7 @@ export const modelFromScene = (sc: GeoScene): Model => ({
   sections: (sc.sections ?? []).map((x) => ({plane: [...x.plane], part: x.part})),
   defs: new Map(Object.entries(sc.defs ?? {})),
   loose: [...(sc.loose ?? [])],
+  ...(sc.alias ? {alias: {...sc.alias}} : {}),
   view: sc.view,
   dim: sc.dim,
   title: sc.title,
@@ -2561,7 +2567,7 @@ function renderNet(sc: GeoScene, t: number): DrawnFigure | null {
     f.pts.forEach((p, j) => {
       const q = proj(p);
       verts.push({x: q.x, y: q.y});
-      labels.push(f.names[j].startsWith('#') ? '' : f.names[j]);
+      labels.push(f.names[j].startsWith('#') ? '' : shownName(f.names[j], sc.alias));
     });
     for (let j = 0; j < f.pts.length; j++) edges.push({a: first + j, b: first + ((j + 1) % f.pts.length), hidden: false, aux: false});
     faces.push({poly: f.pts.map((_, j) => first + j), color: FACE_COLORS[i % FACE_COLORS.length], visible: rotYP(f.normal, yaw, pitch)[2] > -0.05});
@@ -2635,7 +2641,7 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
     if (sc.hiddenLabels?.includes(n)) return '';
     if (n.startsWith('#') && !m.merged.has(n)) return '';
     const extra = (m.merged.get(n) ?? []).filter((al) => partShown(sc, m.mergedPart.get(al) ?? 0, upTo));
-    return [n.startsWith('#') ? '' : n, ...extra].filter(Boolean).join('≡');
+    return [n.startsWith('#') ? '' : n, ...extra].filter(Boolean).map((x) => shownName(x, sc.alias)).join('≡');
   });
   // mặt phẳng cắt ngang kéo được: thiết diện song song đáy
   const polysOut = m.polys.map((p, i) => ({p, part: m.polyPart[i] ?? 0})).filter(({p, part}) => partShown(sc, part, upTo) && p.every((n) => idx.has(n))).map(({p}) => p.map((n) => idx.get(n)!));
@@ -2868,7 +2874,9 @@ function drawNamedSegments(m: Model, text: string): void {
   }
 }
 
-export function buildScene(raw0: string): SceneBuild {
+export function buildScene(raw00: string): SceneBuild {
+  // tên có chỉ số (A₁, A_1, A1) → chữ cái chưa dùng; hiển thị lại đúng tên ở hình và lời nhắn
+  const {text: raw0, alias} = aliasSubscripts(raw00 || '');
   let raw = cleanHandwritten(raw0);
   // dán nhiều bài một lúc ("Bài 1 … Bài 2 …"): vẽ bài đầu, báo rõ số bài còn lại (nếu trộn lại sẽ ra hình sai)
   const heads = [...raw.matchAll(/(?:^|\n)\s*(?:Bài|Câu)\s*\d+\s*[.:)(]/giu)];
@@ -2962,6 +2970,11 @@ export function buildScene(raw0: string): SceneBuild {
   }
   m.ignored = [...new Set(m.ignored)];
   m.notes = [...new Set(m.notes)];
+  if (Object.keys(alias).length) {
+    m.alias = alias;
+    m.ignored = m.ignored.map((x) => shownText(x, alias));
+    m.notes = m.notes.map((x) => shownText(x, alias));
+  }
   return {scene: toScene(m, parts.length ? parts : [{label: 'Đề', text: raw}]), notes: m.notes, ignored: m.ignored};
 }
 
@@ -2973,7 +2986,11 @@ export function appendPart(sc: GeoScene, text: string, label?: string): GeoScene
   const before = m.order.length + m.aux.length + m.polys.length + m.merged.size + m.circles.length + m.sections.length;
   m.notes = [];
   m.ignored = [];
-  addExtras(m, normalizeProblem(text));
+  // tên có chỉ số đã gặp ở đề: dùng lại đúng chữ thay
+  const rev = Object.entries(sc.alias ?? {});
+  const uni = text.replace(/([A-Z])(?:_\s*\{?\s*(\d)\s*\}?|(\d)(?!\d))/g, (_w, l: string, d1?: string, d2?: string) => `${l}${'₀₁₂₃₄₅₆₇₈₉'[+(d1 ?? d2 ?? 0)]}`);
+  const text2 = rev.length ? rev.reduce((t, [a, shown]) => t.split(shown).join(a), uni) : text;
+  addExtras(m, normalizeProblem(text2));
   const changed = m.order.length + m.aux.length + m.polys.length + m.merged.size + m.circles.length + m.sections.length > before;
   const next = toScene(m, [...sc.parts, {label: label ?? `+${n}`, text}]);
   if (!changed && m.ignored.length === 0) next.ignored = [...sc.ignored, `Chưa hiểu yêu cầu: ${text.trim().slice(0, 60)}`];

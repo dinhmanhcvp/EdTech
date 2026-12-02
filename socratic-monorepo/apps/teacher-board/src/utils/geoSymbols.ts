@@ -236,3 +236,52 @@ export function expandSymbols(t0: string): string {
   t = commasToClauses(t);
   return t;
 }
+
+const SUB_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
+/** chữ cái dùng làm tên thay cho tên có chỉ số (ưu tiên chữ ít gặp trong đề); R để dành cho bán kính */
+const ALIAS_POOL = 'ZYXWUTQPLKJGFVEDNMIH';
+
+/**
+ * Tên điểm có CHỈ SỐ (A₁, A_1, A_{1}, A1 như chữ viết tay đọc ra, (O₁), (O_1; R_1)): bộ dựng chỉ hiểu tên một chữ cái (có thể kèm '),
+ * nên mỗi tên có chỉ số được thay bằng một chữ cái hoa CHƯA xuất hiện trong đề; `alias` giữ chữ thay → tên hiển thị ("Z" → "A₁").
+ * Chữ R kèm số (R₁, R2) là bán kính, giữ nguyên dạng chữ "R1".
+ */
+export function aliasSubscripts(raw: string): {text: string; alias: Record<string, string>} {
+  // trước tên: không phải chữ thường (một từ) hay dấu \ (lệnh LaTeX); "AA1", "B1C1" là các tên viết liền
+  const TOK = /(?<![\p{Ll}\\])([A-Z])(?:_\s*\{\s*(\d{1,2})\s*\}|_(\d)|([₀-₉]{1,2})|(\d)(?!\d|[.,]\d|\s*(?:cm|dm|mm|m|°|độ)(?![\p{L}])))/gu;
+  const found = new Map<string, string>(); // khóa "A1" → tên hiển thị "A₁"
+  const all = [...raw.matchAll(TOK)];
+  const key = (m: RegExpMatchArray) => `${m[1]}${m[2] ?? m[3] ?? m[5] ?? [...(m[4] ?? '')].map((c) => String(SUB_DIGITS.indexOf(c))).join('')}`;
+  const keys = new Set(all.map(key));
+  // số viết liền không có kí hiệu chỉ số ("B2") có thể là bình phương đọc sai ("AB2 = BH.BC"): chỉ nhận chỉ số 1, hoặc khi đề có cả X1
+  const plainOk = (m: RegExpMatchArray) => !m[5] || m[5] === '1' || keys.has(`${m[1]}1`);
+  for (const m of all) {
+    if (m[1] === 'R' || !plainOk(m)) continue;
+    const k = key(m);
+    found.set(k, `${m[1]}${[...k.slice(1)].map((c) => SUB_DIGITS[+c]).join('')}`);
+  }
+  if (!found.size) return {text: raw, alias: {}};
+  const used = new Set(raw.replace(TOK, ' ').match(/[A-Z]/g) ?? []);
+  const free = [...ALIAS_POOL].filter((c) => !used.has(c));
+  const key2alias = new Map<string, string>();
+  const alias: Record<string, string> = {};
+  for (const [k, shown] of found) {
+    const a = free.shift();
+    if (!a) break;
+    key2alias.set(k, a);
+    alias[a] = shown;
+  }
+  const text = raw.replace(TOK, (w: string, L: string, a?: string, b?: string, u?: string, c?: string) => {
+    const d = a ?? b ?? c ?? [...(u ?? '')].map((ch) => String(SUB_DIGITS.indexOf(ch))).join('');
+    if (L === 'R') return `R${d}`;
+    return key2alias.get(`${L}${d}`) ?? w;
+  });
+  return {text, alias};
+}
+
+/** Tên hiển thị của một tên điểm trong bộ dựng (đổi chữ thay về tên có chỉ số, giữ dấu phẩy trên). */
+export const shownName = (n: string, alias?: Record<string, string>): string => (alias && alias[n[0]] ? alias[n[0]] + n.slice(1) : n);
+
+/** Đổi mọi tên điểm (chữ thay) trong một câu nhắn về tên hiển thị. */
+export const shownText = (s: string, alias?: Record<string, string>): string =>
+  alias && Object.keys(alias).length ? s.replace(/(?<![\p{L}])([A-Z]'?(?:[A-Z]'?)*)(?![\p{L}])/gu, (w) => w.replace(/[A-Z]/g, (c) => alias[c] ?? c)) : s;

@@ -73,6 +73,38 @@ export const GAPS: SymbolCase[] = [
     pts: 'ABCG',
     checks: ['eq AB BC CA', 'cen G ABC'],
   },
+  {
+    id: 'G08',
+    from: 'tên có chỉ số: tam giác trung điểm A₁B₁C₁',
+    forms: [
+      'ΔABC, A₁, B₁, C₁: tđ BC, CA, AB; AA₁ ∩ BB₁ = G',
+      R`\triangle ABC, A_1, B_1, C_1 \text{ lần lượt là trung điểm } BC, CA, AB, AA_{1} \cap BB_{1} = G`,
+      'tg ABC, A1, B1, C1 lần lượt là tđ BC, CA, AB, AA1 cắt BB1 tại G',
+    ],
+    pts: 'ABCPQTG',
+    alias: {'A₁': 'P', 'B₁': 'Q', 'C₁': 'T'},
+    checks: ['mid P BC', 'mid Q CA', 'mid T AB', 'cen G ABC', 'par PQ AB'],
+  },
+  {
+    id: 'G09',
+    from: 'tên có chỉ số: chân ba đường cao A₁, B₁, C₁ (tam giác orthic)',
+    forms: [
+      'ΔABC nhọn, AA₁ ⊥ BC, BB₁ ⊥ CA, CC₁ ⊥ AB, H: trực tâm',
+      R`\triangle ABC \text{ nhọn}, AA_1 \perp BC, BB_1 \perp CA, CC_1 \perp AB, H \text{ là trực tâm}`,
+      'ΔABC nhọn; đcao AA1, BB1, CC1 cắt nhau tại H',
+    ],
+    pts: 'ABCPQTH',
+    alias: {'A₁': 'P', 'B₁': 'Q', 'C₁': 'T'},
+    checks: ['foot P A BC', 'foot Q B CA', 'foot T C AB', 'orth H ABC', 'col A H P'],
+  },
+  {
+    id: 'G10',
+    from: 'tên có chỉ số: hai đường tròn (O₁), (O₂) cắt nhau',
+    forms: ['(O₁) ∩ (O₂) = {A; B}, O₁O₂ ∩ AB = H', R`\left( O_1 \right) \cap \left( O_2 \right) = \{A; B\}, O_1O_2 \cap AB = H`, '(O1) và (O2) cắt nhau tại A, B; O1O2 cắt AB tại H'],
+    pts: 'PQABH',
+    alias: {'O₁': 'P', 'O₂': 'Q'},
+    checks: ['eq PA PB', 'eq QA QB', 'x H PQ AB', 'perp PQ AB', 'mid H AB'],
+  },
 ];
 
 describe('đề kí hiệu, các dạng còn thiếu: đủ điểm, đúng quan hệ, giữ khi kéo', () => {

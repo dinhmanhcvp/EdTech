@@ -1,4 +1,4 @@
-import {buildScene, parseRichestGeometry, type GeoScene} from '../utils/geometryProblem';
+import {buildScene, parseRichestGeometry, renderScene, type GeoScene} from '../utils/geometryProblem';
 import {dragTarget3, freePoints, moveFreePoint, setPointT} from '../utils/geoTools';
 
 /**
@@ -245,13 +245,39 @@ export interface SymbolCase {
   checks: string[];
   /** không kiểm kéo (hình đặt theo tọa độ, khối tròn xoay…) */
   noDrag?: boolean;
+  /** tên có chỉ số → chữ cái dùng trong `pts`/`checks` của ca kiểm ({"A₁": "P"}): hình phải HIỆN đúng tên "A₁" */
+  alias?: Record<string, string>;
+}
+
+/** Đổi tên điểm bên trong (chữ thay của tên có chỉ số) sang chữ của ca kiểm; trả lỗi nếu hình không hiện tên có chỉ số. */
+function renameAliases(s: GeoScene, want: Record<string, string>): {s: GeoScene; errs: string[]} {
+  const inner = Object.entries(s.alias ?? {}); // chữ thay → tên hiển thị
+  const map: Record<string, string> = {};
+  const errs: string[] = [];
+  for (const [shown, test] of Object.entries(want)) {
+    const hit = inner.find(([, v]) => v === shown);
+    if (!hit) errs.push(`không có tên ${shown} (alias: ${JSON.stringify(s.alias ?? {})})`);
+    else map[hit[0]] = test;
+  }
+  const labels = renderScene(s).labels.join(' ');
+  for (const shown of Object.keys(want)) if (!labels.includes(shown)) errs.push(`hình không hiện tên ${shown}: ${labels}`);
+  const json = JSON.stringify(s).replace(/"([A-Z])('?)"/g, (w, c: string, pr: string) => (map[c] ? `"${map[c]}${pr}"` : w));
+  const t = JSON.parse(json) as GeoScene;
+  delete t.alias;
+  return {s: t, errs};
 }
 
 /** Kiểm một cách viết của một đề; trả danh sách lỗi (rỗng = đạt). */
 export function judge(c: SymbolCase, form: string, withDrag = true): string[] {
   const errs: string[] = [];
-  const s = draw(form);
-  if (!s) return ['không dựng được hình'];
+  const s0 = draw(form);
+  if (!s0) return ['không dựng được hình'];
+  let s = s0;
+  if (c.alias) {
+    const r = renameAliases(s0, c.alias);
+    s = r.s;
+    errs.push(...r.errs);
+  }
   const want = names(c.pts).sort();
   const got = shownNames(s);
   const missing = want.filter((n) => !got.includes(n));

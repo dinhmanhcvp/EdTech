@@ -4,6 +4,7 @@ import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {BENCH_ACTION, BENCH_AFTER, BENCH_KNIFE, BENCH_MOVES, BENCH_WATCH, BENCH_PICK, BENCH_PULL, BENCH_SETUP, dragT, grabOf, isTimeUnit, type BenchMove} from '../../utils/lab/hands/benchMoves';
 import {AUTO_FLAG, PARAM_PICK, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLayout} from '../../utils/lab/hands/benchPick';
+import {BENCH_POLAR, angleParam, armFromPointer, fitAngles, initAngles, polarOf} from '../../utils/lab/hands/forceBoard';
 import {addTriangles, newGrid, routeWire, sealGrid, wireHits, type WireGrid} from '../../utils/lab/hands/wireRoute';
 import {OVER_R, dropped, newSqueeze, newStir, pourStep, pourTilt, squash, squeezeStep, stirProgress, stirStep} from '../../utils/lab/hands/benchActs';
 import {BENCH_FX, FX_EDGE, FX_PARTS} from './benchMotion';
@@ -309,7 +310,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const timed = e.sliders.filter((p) => !grabOf(e.id, p.key) && isTimeUnit(p.unit));
       // thông số chỉnh bằng VẬT THẬT (lọ đệm pH, xấp phiếu, dải giấy kẻ vạch, mẩu mẫu lên đĩa cân, gói phân, từng con cá): benchPick.PARAM_PICK
       const paramSpecs = e.sliders.filter((p) => PARAM_PICK[e.id]?.[p.key]).map((p) => ({p, pp: PARAM_PICK[e.id][p.key]}));
-      const railed = e.sliders.filter((p) => !grabOf(e.id, p.key) && !isTimeUnit(p.unit) && !PARAM_PICK[e.id]?.[p.key]);
+      const railed = e.sliders.filter((p) => !grabOf(e.id, p.key) && !isTimeUnit(p.unit) && !PARAM_PICK[e.id]?.[p.key] && !polarOf(e.id, p.key));
       const setParam = (key: string, t: number) => {
         const p = slider(key);
         const value = Math.min(p.max, Math.max(p.min, Math.round((p.min + (p.max - p.min) * t) / p.step) * p.step));
@@ -1151,6 +1152,82 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           } else r.pile(null);
         });
       };
+      // ---- KÉO LỰC KẾ trên bảng từ (forceBoard.BENCH_POLAR): chụm vào lực kế đỏ / xanh rồi kéo trên mặt bảng — hướng kéo là phương lực,
+      // kéo xa thì lò xo dãn, số chỉ lớn; góc giữa hai lực và hai độ lớn ghi vào thông số F1, F2, a. Lực kế thứ ba tự cân bằng (benchMotion).
+      const polar = BENCH_POLAR[e.id];
+      const polarHeld: number[] = P.ptrs.map(() => -1);
+      const polarPlane = new THREE.Plane();
+      const polarQ = new THREE.Vector3();
+      const polarW = new THREE.Vector3();
+      const polarTag = k.label('', '#D9481C');
+      /** chốt ghim ở đầu ngoài lực kế i (thế giới): chỗ chụm để kéo */
+      const polarPin = (i: number, out: THREE.Vector3) => {
+        const arm = polar!.arms[i];
+        const th = (root.userData.fcT as [number, number] | undefined)?.[i] ?? initAngles(live.st.p[polar!.angle])[i];
+        const r = polar!.pin + polar!.k * live.st.p[arm.F] - 0.12;
+        root.updateMatrixWorld();
+        return root.localToWorld(out.set(polar!.centre[0] + Math.cos(th) * r, polar!.centre[1] + Math.sin(th) * r, polar!.centre[2]));
+      };
+      const polarReady = () => !!polar && !!byN.get(polar.arms[0].n)?.obj.visible;
+      const polarAt = (nx: number, ny: number, reach: number): number => {
+        if (!polarReady()) return -1;
+        let best = -1;
+        let bd = reach;
+        for (let i = 0; i < 2; i++) {
+          const d = P.distAt(nx, ny, polarPin(i, polarW));
+          if (d < bd) {
+            bd = d;
+            best = i;
+          }
+        }
+        return best;
+      };
+      const polarInput = (ptr: (typeof P.ptrs)[number], n: number): boolean => {
+        if (!polar) return false;
+        const {x, y} = ptr.ndc;
+        if (polarHeld[n] < 0) {
+          if (!ptr.pressed || !ptr.active) return false;
+          polarHeld[n] = polarAt(x, y, Math.max(0.1, ptr.reach));
+          if (polarHeld[n] < 0) return false;
+        }
+        if (!ptr.active || !ptr.down) {
+          polarHeld[n] = -1;
+          return true;
+        }
+        const i = polarHeld[n];
+        ptr.hot = true;
+        root.updateMatrixWorld();
+        polarPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 0, 1), root.localToWorld(polarW.set(...polar.centre)));
+        pokeRay.setFromCamera(pokeV.set(x, y), k.camera);
+        const q = pokeRay.ray.intersectPlane(polarPlane, polarQ);
+        if (!q) return true;
+        root.worldToLocal(q);
+        const arm = polar.arms[i];
+        const pF = slider(arm.F);
+        const pA = slider(polar.angle);
+        // tay ở chốt (cách đầu ngoài 0,12): bù lại để lực kế không nhảy khi vừa chụm
+        const dx = q.x - polar.centre[0];
+        const dy = q.y - polar.centre[1];
+        const rr = Math.hypot(dx, dy) || 1;
+        const hit = armFromPointer(polar, polar.centre[0] + (dx / rr) * (rr + 0.12), polar.centre[1] + (dy / rr) * (rr + 0.12), pF.min, pF.max, pF.step);
+        const t = [...((root.userData.fcT as [number, number] | undefined) ?? initAngles(live.st.p[polar.angle]))] as [number, number];
+        t[i] = hit.theta;
+        const a = angleParam(t[0], t[1], pA.min, pA.max, pA.step);
+        // góc bị làm tròn / kẹp (0–150°): lực kế đang kéo giữ đúng hướng tay, lực kế kia KHÔNG quay theo — chỉ lực kế đang kéo dừng ở mốc gần nhất
+        const fixed = fitAngles([t[0], t[1]], a, (1 - i) as 0 | 1);
+        root.userData.fcT = fixed;
+        if (hit.F !== live.st.p[arm.F]) live.dispatch({type: 'set', key: arm.F, value: hit.F});
+        if (a !== live.st.p[polar.angle]) live.dispatch({type: 'set', key: polar.angle, value: a});
+        return true;
+      };
+      const framePolar = () => {
+        if (!polar || !polarReady()) return polarTag(null);
+        const busy = polarHeld.findIndex((h) => h >= 0);
+        const hov = busy >= 0 ? polarHeld[busy] : P.ptrs.map((q) => (q.active ? polarAt(q.ndc.x, q.ndc.y, 0.12) : -1)).find((h) => h >= 0) ?? -1;
+        if (hov < 0) return polarTag(null);
+        const arm = polar.arms[hov];
+        polarTag(polarPin(hov, polarW).add(new THREE.Vector3(0, 0.3, 0)), undefined, `Kéo ${arm.what}: ${fmt(live.st.p[arm.F], 1)} N · góc giữa hai lực ${fmt(live.st.p[polar.angle], 0)}°`);
+      };
       const buttons = pads(k, P, []);
       // bộ phận chỉ có sau khi mô hình tải xong nên danh sách lấy theo từng khung hình
       const unitText = (key: string) => `${fmt(live.st.p[key], 3)}${slider(key).unit ? ` ${slider(key).unit}` : ''}`;
@@ -1453,7 +1530,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const holdLock: boolean[] = P.ptrs.map(() => false);
       let holdShow = 0;
       const doBox = new THREE.Box3();
-      P.grabWhen((nx, ny) => sliders.grab(nx, ny) || buttons.grab(nx, ny) || grabs.grab(nx, ny) || timerGrabs.grab(nx, ny) || nearMark(nx, ny, 0.1) || actNear(nx, ny, 0.12) || !!pickAt(nx, ny, 0.12) || !!paramAt(nx, ny, 0.12) || pickRingAt(nx, ny, 0.1) >= 0 || levNear(nx, ny, 0.1) || (setupDone() && (pull ? pullNear(nx, ny, 0.09) : levOn ? false : onMover(nx, ny))));
+      P.grabWhen((nx, ny) => sliders.grab(nx, ny) || buttons.grab(nx, ny) || grabs.grab(nx, ny) || timerGrabs.grab(nx, ny) || nearMark(nx, ny, 0.1) || actNear(nx, ny, 0.12) || !!pickAt(nx, ny, 0.12) || !!paramAt(nx, ny, 0.12) || pickRingAt(nx, ny, 0.1) >= 0 || levNear(nx, ny, 0.1) || polarAt(nx, ny, 0.12) >= 0 || (setupDone() && (pull ? pullNear(nx, ny, 0.09) : levOn ? false : onMover(nx, ny))));
 
       // chuyển động của bài: dụng cụ chạy theo quy luật vật lí của bài (benchMotion.ts)
       const fx = (BENCH_FX[e.id] ?? BIO_FX[e.id])?.({
@@ -1540,6 +1617,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
               return;
             }
           }
+          if (polar && polarInput(ptr, P.ptrs.indexOf(ptr))) return;
           if (pickItems.length && pickInput(ptr, P.ptrs.indexOf(ptr))) return;
           if (paramItems.length && paramInput(ptr, P.ptrs.indexOf(ptr))) return;
           // thiếu mô hình vật chọn: chạm vòng vàng để đổi phương án kế tiếp (dự phòng)
@@ -1668,6 +1746,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         // nhãn vàng trên dụng cụ có lựa chọn: ghi lựa chọn hiện tại
         framePick(dt);
         frameParam(dt);
+        framePolar();
         // nhãn xanh trên dụng cụ cần chạm: nói rõ thao tác của bài
         flash = Math.max(0, flash - dt);
         // vòng cam: chỗ đặt của MỌI việc chưa làm và làm được ngay; việc đang làm nhấp nháy và có nhãn

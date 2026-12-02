@@ -487,18 +487,30 @@ def phys():
     part('Mov_FREE_FALL_G_2', [S(0.05, 0, 1.95, -0.2, STEEL)], pivot=(0, 1.95, -0.2))
     part('Mov_FREE_FALL_G_1', [B(0.5, 0.06, 0.06, 0, 0, -0.2, INK, 0.008), B(0.06, 0.06, 0.3, -0.22, 0, -0.08, INK, 0.008), B(0.06, 0.06, 0.3, 0.22, 0, -0.08, INK, 0.008), S(0.02, 0.19, 0, 0.05, LED), C(0.02, 0.5, -0.4, 0, -0.2, CHROME, 'x')], pivot=(0, 0, 0))
 
-    # FORCE_COMPOSITION: bảng từ, ba lực kế móc vào vòng nhẫn (phần động 1: học sinh móc vào chốt giữa bảng), thước đo góc (phần động 2)
-    o = [B(2.6, 1.8, 0.06, 0, 1.0, -0.4, WHITE, 0.01), B(0.1, 0.1, 0.6, -1.1, 0.05, -0.3, IRON, 0.01), B(0.1, 0.1, 0.6, 1.1, 0.05, -0.3, IRON, 0.01)]
-    ring = LA([(0.05, 0), (0.07, 0), (0.07, 0.02), (0.05, 0.02)], 0, 1.0, -0.34, CHROME)
+    # FORCE_COMPOSITION: bảng từ, vòng nhẫn (phần động 1: học sinh móc vào chốt giữa bảng), ba lực kế RỜI (phần động 3, 4, 5: đỏ F₁, xanh F₂, lục đo
+    # hợp lực), thước đo góc (phần động 2). Mỗi lực kế dựng dọc +x tính từ tâm vòng nhẫn (gốc của nút): vỏ từ 0,25 tới 0,62, thang chia trắng có vạch
+    # 0–10 N (vạch F ở x = 0,58 − 0,03·F: kim gắn với móc đứng yên ở x = 0,58, vỏ trượt ra 0,03 cho mỗi niutơn), khuyên và chốt ghim ở đầu ngoài (0,66).
+    # Cảnh (benchMotion + utils/lab/hands/forceBoard.ts) quay lực kế theo phương kéo, dời vỏ theo độ dãn, vẽ dây từ vòng nhẫn tới móc.
+    FC = (0, 1.2, -0.34)
+    o = [B(2.6, 2.0, 0.06, 0, 1.1, -0.4, WHITE, 0.01), B(0.1, 0.1, 0.6, -1.1, 0.05, -0.3, IRON, 0.01), B(0.1, 0.1, 0.6, 1.1, 0.05, -0.3, IRON, 0.01)]
+    o += [C(0.012, 0.03, FC[0], FC[1], -0.355, IRON, 'z')]  # chốt giữa bảng giữ vòng nhẫn khi chưa kéo
+    ring = LA([(0.05, 0), (0.07, 0), (0.07, 0.02), (0.05, 0.02)], FC[0], FC[1], FC[2], CHROME)
     ring.rotation_euler = (R90, 0, 0)
-    dyn = [ring]
-    for a, m in ((2.5, RED), (0.7, BLUE), (-1.57, GREENM)):
-        cx, cy = 0.55 * math.cos(a), 1.0 + 0.55 * math.sin(a)
-        dyn += [B(0.5, 0.09, 0.04, cx, cy, -0.34, m, 0.01, rz=a), TB([(0.07 * math.cos(a), 1.0 + 0.07 * math.sin(a), -0.34), (0.3 * math.cos(a), 1.0 + 0.3 * math.sin(a), -0.34)], 0.006, INK, False)]
-        o += [C(0.05, 0.05, 0.85 * math.cos(a), 1.0 + 0.85 * math.sin(a), -0.35, IRON, 'z')]
     part('Set_FORCE_COMPOSITION', o)
-    part('Mov_FORCE_COMPOSITION_1', dyn, pivot=(0, 1.0, -0.34))
-    part('Mov_FORCE_COMPOSITION_2', [C(0.4, 0.008, 0, 1.0, -0.365, mat('prot', hexc('#E3B341'), rough=0.3, alpha=0.5), 'z', seg=40)], pivot=(0, 0.6, -0.365))
+    part('Mov_FORCE_COMPOSITION_1', [ring], pivot=FC)
+    for n, m in ((3, RED), (4, BLUE), (5, GREENM)):
+        x0, y0, z0 = FC
+        bal = [B(0.37, 0.07, 0.04, x0 + 0.435, y0, z0, m, 0.012), B(0.3, 0.036, 0.004, x0 + 0.43, y0, z0 + 0.022, WHITE, 0.001)]
+        for f in range(0, 11):
+            x = x0 + 0.58 - 0.03 * f
+            bal.append(B(0.003, 0.03 if f % 5 == 0 else 0.018, 0.002, x, y0 + (0.003 if f % 5 == 0 else 0.009), z0 + 0.025, INK, 0))
+        for f in (0, 5, 10):
+            bal.append(TX(str(f), 0.022, x0 + 0.58 - 0.03 * f, y0 - 0.006, z0 + 0.025, INK, depth=0))
+        loop = LA([(0.022, 0), (0.03, 0), (0.03, 0.008), (0.022, 0.008)], x0 + 0.66, y0, z0, CHROME)
+        loop.rotation_euler = (R90, 0, 0)
+        bal += [loop, C(0.012, 0.06, x0 + 0.66, y0, z0 - 0.02, IRON, 'z')]
+        part('Mov_FORCE_COMPOSITION_%d' % n, bal, pivot=FC)
+    part('Mov_FORCE_COMPOSITION_2', [C(0.4, 0.008, 0, 1.2, -0.365, mat('prot', hexc('#E3B341'), rough=0.3, alpha=0.5), 'z', seg=40)], pivot=(0, 0.8, -0.365))
 
     # SOUND_FREQUENCY: âm thoa trên hộp cộng hưởng, micro, dao động kí
     o = [B(0.9, 0.3, 0.4, -1.8, 0.15, 0, WOOD, 0.01), C(0.02, 0.25, -1.8, 0.42, 0, CHROME), B(0.17, 0.04, 0.04, -1.8, 0.55, 0, CHROME, 0.006)]

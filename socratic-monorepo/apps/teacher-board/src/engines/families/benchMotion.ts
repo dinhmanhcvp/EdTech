@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type {PhysExperiment} from '../../utils/lab/phys/types';
+import {BENCH_POLAR, equilibrant, fitAngles, initAngles} from '../../utils/lab/hands/forceBoard';
 
 /**
  * Chuyển động của các bài thực hành SGK (Vật lí) trong /lab: dụng cụ CHẠY đúng như thí nghiệm thật —
@@ -43,6 +44,7 @@ export const FX_PARTS: Record<string, number[]> = {
   SPEED: [2],
   FREE_FALL_G: [2],
   NEWTON2: [2],
+  FORCE_COMPOSITION: [3, 4, 5],
   FRICTION: [2, 3],
   LEVER_MOMENT: [2, 3],
   PROJECTILE_HORIZONTAL: [2],
@@ -430,36 +432,79 @@ export const BENCH_FX: Record<string, FxBuild> = {
     };
   },
 
-  // ba lực đồng quy: F₁, F₂ và hợp lực vẽ bằng bút lên bảng theo quy tắc hình bình hành (nét phẳng, không phát sáng)
+  // ba lực đồng quy trên bảng từ: hai lực kế học sinh kéo (đỏ F₁, xanh F₂) theo đúng phương đã kéo, lực kế lục cân bằng chúng (phương ngược hợp lực,
+  // chỉ đúng độ lớn hợp lực). Mỗi lực kế: vỏ trượt ra theo độ dãn lò xo, kim ở móc đứng yên chỉ số trên thang; dây mảnh từ vòng nhẫn tới móc.
+  // F₁, F₂ và hợp lực vẽ bằng bút lên bảng theo quy tắc hình bình hành (nét phẳng, không phát sáng). Hướng hai lực: `root.userData.fcT` (forceBoard).
   FORCE_COMPOSITION: (c) => {
+    const B = BENCH_POLAR.FORCE_COMPOSITION;
+    const [cx, cy, cz] = B.centre;
     const grp = new THREE.Group();
-    grp.position.set(0, 1.0, -0.366);
+    grp.position.set(cx, cy, -0.366);
     c.root.add(grp);
     const ink = (color: string) => new THREE.MeshBasicMaterial({color});
+    const S = 0.09; // thang vẽ: 1 N = 0,09 đơn vị trên bảng
     const mk = (color: string) => {
-      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 1).translate(0, 0.5, 0), ink(color));
-      const hd = new THREE.Mesh(new THREE.CircleGeometry(0.06, 3).rotateZ(Math.PI / 2), ink(color));
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.018, 1).translate(0, 0.5, 0), ink(color));
+      const hd = new THREE.Mesh(new THREE.CircleGeometry(0.045, 3).rotateZ(Math.PI / 2), ink(color));
       const g = new THREE.Group();
       g.add(sh, hd);
       grp.add(g);
       return (vx: number, vy: number) => {
-        const len = Math.hypot(vx, vy) * 0.18;
+        const len = Math.hypot(vx, vy) * S;
         g.rotation.z = Math.atan2(vy, vx) - Math.PI / 2;
-        sh.scale.y = Math.max(0.01, len - 0.06);
-        hd.position.y = len - 0.05;
+        sh.scale.y = Math.max(0.01, len - 0.04);
+        hd.position.y = len - 0.035;
       };
     };
     const a1 = mk('#B3261E');
     const a2 = mk('#1F4FA8');
     const aR = mk('#1F7A4D');
-    const par = new THREE.InstancedMesh(new THREE.CircleGeometry(0.009, 8), ink('#55524B'), 24);
+    const par = new THREE.InstancedMesh(new THREE.CircleGeometry(0.007, 8), ink('#55524B'), 24);
     par.frustumCulled = false;
     grp.add(par);
     const m4 = new THREE.Matrix4();
+    // dây (vòng nhẫn → móc), đoạn thanh thép của móc lộ ra ngoài vỏ, kim đỏ của lực kế: quay theo phương lực quanh tâm vòng nhẫn
+    const steel = new THREE.MeshStandardMaterial({color: '#C9CCD2', metalness: 0.8, roughness: 0.3});
+    const cord = new THREE.MeshStandardMaterial({color: '#2A2724', roughness: 0.8});
+    const tip = new THREE.MeshBasicMaterial({color: '#D01F1F'});
+    const arms = [0, 1, 2].map(() => {
+      const g = new THREE.Group();
+      g.position.set(cx, cy, cz);
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6).rotateZ(Math.PI / 2).translate(0.5, 0, 0), cord);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 8).rotateZ(Math.PI / 2).translate(0.5, 0, 0), steel);
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.04, 0.003), tip);
+      needle.position.set(0.58, 0.006, 0.027);
+      g.add(str, rod, needle);
+      g.visible = false;
+      c.root.add(g);
+      return {g, str, rod};
+    });
     return (_dt, L) => {
-      const a = (L.p.a * Math.PI) / 180;
-      const t1 = Math.PI / 2 + a / 2;
-      const t2 = Math.PI / 2 - a / 2;
+      const ring = c.part(1);
+      const ud = c.root.userData as {fcT?: [number, number]};
+      ud.fcT = fitAngles(ud.fcT ?? initAngles(L.p.a), L.p.a);
+      const [t1, t2] = ud.fcT;
+      const eq = equilibrant(L.p.F1, t1, L.p.F2, t2);
+      const set: [number, number][] = [[t1, L.p.F1], [t2, L.p.F2], [eq.theta, eq.F]];
+      // vòng nhẫn chưa móc lên bảng: ba lực kế còn trong hộp (chưa hiện), chưa có hình vẽ
+      [B.arms[0].n, B.arms[1].n, B.third].forEach((n, i) => {
+        const o = c.part(n);
+        const [th, F] = set[i];
+        const ext = B.k * F;
+        arms[i].g.visible = !!ring;
+        if (o) {
+          o.visible = !!ring;
+          o.rotation.z = th;
+          o.position.x += Math.cos(th) * ext;
+          o.position.y += Math.sin(th) * ext;
+        }
+        arms[i].g.rotation.z = th;
+        arms[i].str.position.x = 0.07;
+        arms[i].str.scale.x = 0.15;
+        arms[i].rod.position.x = 0.22;
+        arms[i].rod.scale.x = Math.max(0.01, 0.03 + ext + 0.02);
+      });
+      grp.visible = !!ring;
       const f1: [number, number] = [L.p.F1 * Math.cos(t1), L.p.F1 * Math.sin(t1)];
       const f2: [number, number] = [L.p.F2 * Math.cos(t2), L.p.F2 * Math.sin(t2)];
       a1(...f1);
@@ -469,7 +514,7 @@ export const BENCH_FX: Record<string, FxBuild> = {
       for (let i = 0; i < 24; i++) {
         const u = (i % 12) / 11;
         const [p, q] = i < 12 ? [f1, f2] : [f2, f1];
-        par.setMatrixAt(i, m4.makeTranslation((p[0] + q[0] * u) * 0.18, (p[1] + q[1] * u) * 0.18, 0.001));
+        par.setMatrixAt(i, m4.makeTranslation((p[0] + q[0] * u) * S, (p[1] + q[1] * u) * S, 0.001));
       }
       par.instanceMatrix.needsUpdate = true;
     };

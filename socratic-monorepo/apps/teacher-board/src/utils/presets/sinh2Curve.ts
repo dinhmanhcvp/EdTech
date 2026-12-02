@@ -34,8 +34,24 @@ export const phaseOfGrowth = (t: number, lag: number, gen: number, logK: number,
   return t <= tDeath ? 'cân bằng' : 'suy vong';
 };
 
-/** Năng suất tương đối (%) theo liều phân bón: thiếu (hàm bão hòa) rồi độc (giảm). */
-export const yieldResponse = (dose: number, km: number, kt: number) => (100 * (dose / (dose + km)) * Math.exp(-((dose / kt) ** 2))) / 0.65;
+/** Năng suất thô theo liều: thiếu (hàm bão hòa Michaelis) nhân độc (giảm Gauss). */
+const yieldRaw = (dose: number, km: number, kt: number) => (dose / (dose + km)) * Math.exp(-((dose / kt) ** 2));
+/** Liều cho năng suất cao nhất: nghiệm của 2d²(d + km) = km·kt² (đạo hàm ln năng suất bằng 0), tìm bằng chia đôi. */
+export function bestDose(km: number, kt: number): number {
+  let lo = 0;
+  let hi = kt * 2;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (2 * m * m * (m + km) < km * kt * kt) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+}
+/**
+ * Năng suất tương đối (%) theo liều phân bón, 100 % = năng suất cao nhất của chính cây đó (trước: chia hằng số 0,65 nên
+ * cây nhu cầu thấp vượt 130 % và bị cắt khỏi khung, cây nhu cầu cao không bao giờ tới 100 %).
+ */
+export const yieldResponse = (dose: number, km: number, kt: number) => (100 * yieldRaw(dose, km, kt)) / yieldRaw(bestDose(km, kt), km, kt);
 /** Cường độ hô hấp tương đối theo nhiệt độ và độ ẩm của hạt. */
 export const respiration = (T: number, q10: number, water: number) => 100 * water * Math.pow(q10, (T - 20) / 10) / (1 + Math.exp((T - 42) / 2));
 /** Phản xạ có điều kiện: học (tăng tiệm cận), rồi tắt dần khi bỏ củng cố từ lần thử ext. */
@@ -155,12 +171,8 @@ export const SINH2_CURVE_PRESETS: Record<string, PresetSpec> = {
         {id: 'ref', label: 'Cây khác (nhu cầu thấp)', color: '#A8A29E', dashed: true, fn: (x) => yieldResponse(x, 10, 120)},
       ],
       readouts: [
-        {label: 'Liều tối ưu (năng suất cao nhất)', value: (p: P) => {
-          let best = 0;
-          let bx = 0;
-          for (let x = 0; x <= 300; x += 1) if (yieldResponse(x, p.km, p.kt) > best) [best, bx] = [yieldResponse(x, p.km, p.kt), x];
-          return `${f1(bx)} kg/ha (đạt ${f1(best)} %)`;
-        }},
+        {label: 'Liều tối ưu (năng suất cao nhất)', value: (p: P) => `${f1(bestDose(p.km, p.kt))} kg/ha`},
+        {label: 'Bón gấp đôi liều tối ưu còn', value: (p: P) => `${f1(yieldResponse(2 * bestDose(p.km, p.kt), p.km, p.kt))} % năng suất`},
         {label: 'Vùng', value: () => 'thiếu: năng suất tăng nhanh theo liều; đủ: gần cực đại; thừa: độc, năng suất giảm, gây ô nhiễm'},
       ],
       note: 'Nguyên tố đại lượng (N, P, K, Ca, Mg, S) cần nhiều; vi lượng (Fe, Mn, B, Zn, Cu, Mo) cần rất ít nhưng không thể thiếu. Bón đúng loại, đúng lượng, đúng lúc.',

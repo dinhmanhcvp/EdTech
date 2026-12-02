@@ -34,11 +34,23 @@ async def desk_queue(classId: Optional[str] = None, claims: dict = Depends(teach
 class BatchReview(BaseModel):
     model_config = ConfigDict(extra="forbid")
     items: List[Dict[str, Any]] = Field(min_length=1, max_length=desk.MAX_BATCH)
+    source: str = Field(default="teacher", pattern="^(teacher|ai)$")
 
 
 @router.post("/review-batch")
 async def desk_review_batch(req: BatchReview, claims: dict = Depends(teacher)):
-    return await run_in_threadpool(desk.review_batch, claims, req.items)
+    try:
+        return await run_in_threadpool(desk.review_batch, claims, req.items, req.source)
+    except desk.BatchLocked:
+        raise HTTPException(status_code=403, detail="batch_ai_locked")
+
+
+@router.get("/ai-status")
+def desk_ai_status(claims: dict = Depends(teacher)):
+    """AI chấm bài đã được đo trên bài thật chưa, có mở duyệt hàng loạt chưa (hub/ai_gate)."""
+    from hub import ai_gate
+
+    return ai_gate.status()
 
 
 class AssignMany(BaseModel):

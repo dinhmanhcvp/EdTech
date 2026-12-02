@@ -36,6 +36,11 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // cổng an toàn: duyệt hàng loạt theo AI chỉ mở khi AI đã được đo trên bài thật và đạt ngưỡng (máy chủ quyết định)
+  const [gate, setGate] = useState<{open: boolean; n: number} | null>(null);
+  useEffect(() => {
+    hub.aiStatus().then((s) => setGate({open: s.batchApprove, n: s.thresholds.n})).catch(() => setGate({open: false, n: 200}));
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -103,7 +108,7 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
     setBusy(true);
     setError(null);
     try {
-      const r = await hub.reviewBatch(acceptable);
+      const r = await hub.reviewBatch(acceptable, 'ai');
       setMsg(`Đã duyệt ${r.done.length} bài theo gợi ý AI${r.failed.length ? `, ${r.failed.length} bài không duyệt được (đã có người duyệt hoặc đã đổi)` : ''}.`);
       setConfirmAll(false);
       await load();
@@ -124,7 +129,12 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
         </select>
         <span data-testid="inbox-count" className="text-sm text-stone-600">{items === null ? 'Đang tải…' : `${list.length} bài chờ duyệt`}</span>
         <span className="hidden items-center gap-1 text-xs text-stone-500 md:flex"><Keyboard className="h-3.5 w-3.5" /> 1–5 chọn điểm · A nhận gợi ý AI · J/K chuyển bài</span>
-        {acceptable.length > 0 && !confirmAll && (
+        {acceptable.length > 0 && gate && !gate.open && (
+          <span data-testid="inbox-batch-locked" className="ml-auto max-w-sm text-right text-[12px] text-stone-500" title="Xem docs/pilot/KICH_BAN_THU_NGHIEM.md mục 4">
+            Duyệt hàng loạt theo AI đang khóa: AI chưa được đo trên ≥ {gate.n} bài vở thật của trường. Thầy cô vẫn nhận gợi ý từng bài (phím A) sau khi xem.
+          </span>
+        )}
+        {acceptable.length > 0 && gate?.open && !confirmAll && (
           <button data-testid="inbox-accept-all" onClick={() => setConfirmAll(true)} className="ml-auto flex items-center gap-1.5 rounded-lg border border-violet-300 px-3 py-1.5 text-sm font-semibold text-violet-800 hover:bg-violet-50">
             <CheckCheck className="h-4 w-4" /> Duyệt theo gợi ý AI ({acceptable.length})
           </button>

@@ -105,6 +105,7 @@ def test_tong_quan_hop_cham_gop_va_duyet_hang_loat(client, desk_env):
     r = client.post("/api/v1/hub/desk/review-batch", json={"items": [{"submissionId": x["submissionId"], "score": 1} for x in q] + [{"submissionId": "x", "score": 2}]}, headers=h).json()
     assert len(r["done"]) == 2 and r["failed"][0]["submissionId"] == "x"
     assert client.get("/api/v1/hub/desk/review-queue", headers=h).json()["items"] == []
+    # lô "theo AI": khóa khi chưa đo; mở rồi thì chỉ nhận đúng điểm AI gợi ý
     again = client.post("/api/v1/hub/desk/review-batch", json={"items": [{"submissionId": q[0]["submissionId"], "score": 0}]}, headers=h).json()
     assert again["failed"][0]["reason"] == "not_pending"  # không ghi đè bài đã duyệt
 
@@ -139,3 +140,16 @@ def test_so_diem_va_phieu_luyen_lo_hong(client, desk_env, monkeypatch):
     assert client.post("/api/v1/hub/desk/assign", json={"assignmentId": aid, "classIds": [desk_env["a"][0]]}, headers=h).status_code == 200
     other = console_login(client, "thaybinh")
     assert client.post(f"/api/v1/hub/desk/classes/{desk_env['a'][0]}/practice", json={}, headers=other).status_code == 404
+
+
+def test_lo_theo_ai_chi_nhan_dung_diem_goi_y(client, desk_env, monkeypatch):
+    h = desk_env["h"]
+    _assign_and_work(client, desk_env)
+    q = client.get("/api/v1/hub/desk/review-queue", headers=h).json()["items"]
+    items = [{"submissionId": x["submissionId"], "score": 1} for x in q]
+    assert client.post("/api/v1/hub/desk/review-batch", json={"items": items, "source": "ai"}, headers=h).status_code == 403
+    monkeypatch.setenv("AI_BATCH_APPROVE", "on")
+    bad = client.post("/api/v1/hub/desk/review-batch", json={"items": [{"submissionId": q[0]["submissionId"], "score": 0.25}], "source": "ai"}, headers=h).json()
+    assert bad["failed"][0]["reason"] == "not_ai_suggestion"
+    ok = client.post("/api/v1/hub/desk/review-batch", json={"items": items, "source": "ai"}, headers=h).json()
+    assert len(ok["done"]) == 2

@@ -33,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   photo_required: 'Chưa chọn ảnh.',
   notice_not_acked: 'Hãy đọc và xác nhận thông báo xử lý dữ liệu trước khi bật AI cho lớp.',
   consent_note_required: 'Ghi căn cứ đồng ý (ví dụ: phiếu đồng ý của phụ huynh ngày…) trước khi bật AI.',
+  batch_ai_locked: 'Duyệt hàng loạt theo AI đang khóa cho tới khi AI được đo đạt ngưỡng trên bài thật.',
   due_in_past: 'Hạn nộp phải ở sau thời điểm hiện tại.',
   assignment_has_no_questions: 'Bài này chưa duyệt câu hỏi. Mở bài trong Kho tài nguyên để soạn câu trước.',
 };
@@ -310,7 +311,9 @@ export const hub = {
 
   desk: () => hubFetch<DeskOverview>('GET', '/desk/overview'),
   reviewQueue: (consoleClassId?: string) => hubFetch<{items: QueueItem[]}>('GET', `/desk/review-queue${consoleClassId ? `?classId=${encodeURIComponent(consoleClassId)}` : ''}`).then((r) => r.items),
-  reviewBatch: (items: {submissionId: string; score: number}[]) => hubFetch<{done: string[]; failed: {submissionId: string; reason: string}[]}>('POST', '/desk/review-batch', {items}),
+  reviewBatch: (items: {submissionId: string; score: number}[], source: 'teacher' | 'ai' = 'teacher') => hubFetch<{done: string[]; failed: {submissionId: string; reason: string}[]}>('POST', '/desk/review-batch', {items, source}),
+  /** AI chấm bài đã được đo trên bài thật và đạt ngưỡng chưa (mở "duyệt hàng loạt theo AI"). */
+  aiStatus: () => hubFetch<{batchApprove: boolean; thresholds: {n: number; exact: number; within_quarter: number; qwk: number}; evaluation: {metrics: Record<string, number>; passed: boolean} | null}>('GET', '/desk/ai-status'),
   /** Giao một bài cho nhiều lớp; có `dueAt` (giây) → bài về nhà tới hạn. */
   assignMany: (assignmentId: string, classIds: string[], dueAt?: number | null) => hubFetch<{runs: AssignedRun[]}>('POST', '/desk/assign', {assignmentId, classIds, ...(dueAt ? {dueAt} : {})}),
   gradebook: (consoleClassId: string) => hubFetch<Gradebook>('GET', `/desk/classes/${consoleClassId}/gradebook`),

@@ -5,7 +5,7 @@ import {fireEvent, render, screen, waitFor, within} from '@testing-library/react
 
 const hub = vi.hoisted(() => ({
   reviewQueue: vi.fn(), reviewBatch: vi.fn(), review: vi.fn(), streamTeacher: vi.fn(), submissionBlobUrl: vi.fn(),
-  assignMany: vi.fn(), practice: vi.fn(), compose: vi.fn(),
+  assignMany: vi.fn(), practice: vi.fn(), compose: vi.fn(), aiStatus: vi.fn(),
 }));
 vi.mock('../lib/hub', async () => ({...(await vi.importActual<typeof import('../lib/hub')>('../lib/hub')), hub}));
 
@@ -67,6 +67,15 @@ describe('ReviewInbox', () => {
     vi.clearAllMocks();
     hub.streamTeacher.mockReturnValue(() => {});
     hub.review.mockResolvedValue({status: 'teacher_confirmed'});
+    hub.aiStatus.mockResolvedValue({batchApprove: true, thresholds: {n: 200, exact: 0.7, within_quarter: 0.9, qwk: 0.75}, evaluation: null});
+  });
+
+  it('chưa đo chất lượng AI: không có nút duyệt hàng loạt, nói rõ lý do', async () => {
+    hub.aiStatus.mockResolvedValue({batchApprove: false, thresholds: {n: 200, exact: 0.7, within_quarter: 0.9, qwk: 0.75}, evaluation: null});
+    hub.reviewQueue.mockResolvedValue([item('a')]);
+    render(<ReviewInbox classes={classes} />);
+    expect(await screen.findByTestId('inbox-batch-locked')).toHaveTextContent('200 bài');
+    expect(screen.queryByTestId('inbox-accept-all')).not.toBeInTheDocument();
   });
 
   it('phím tắt: 3 = nửa điểm, tự sang bài kế; A nhận gợi ý AI', async () => {
@@ -89,7 +98,7 @@ describe('ReviewInbox', () => {
     fireEvent.click(await screen.findByTestId('inbox-accept-all'));
     expect(within(screen.getByTestId('inbox-confirm')).getByText(/HS a/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('inbox-confirm-yes'));
-    await waitFor(() => expect(hub.reviewBatch).toHaveBeenCalledWith([{submissionId: 'a', score: 1}]));
+    await waitFor(() => expect(hub.reviewBatch).toHaveBeenCalledWith([{submissionId: 'a', score: 1}], 'ai'));
     expect(await screen.findByText(/Đã duyệt 1 bài theo gợi ý AI/)).toBeInTheDocument();
     expect(screen.queryByTestId('inbox-accept-all')).not.toBeInTheDocument();
   });

@@ -121,8 +121,17 @@ def review_queue(claims: Dict[str, Any], console_class_id: Optional[str] = None)
     return sorted(out, key=lambda x: x["createdAt"])
 
 
-def review_batch(claims: Dict[str, Any], items: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Duyệt nhiều bài một lần; bài không thuộc giáo viên / đã duyệt / lỗi được trả về `failed` (không làm hỏng cả lô)."""
+class BatchLocked(Exception):
+    pass
+
+
+def review_batch(claims: Dict[str, Any], items: List[Dict[str, Any]], source: str = "teacher") -> Dict[str, Any]:
+    """Duyệt nhiều bài một lần; bài không thuộc giáo viên / đã duyệt / lỗi được trả về `failed` (không làm hỏng cả lô).
+    `source = "ai"` (nhận điểm AI gợi ý hàng loạt) chỉ được khi AI đã đo đạt ngưỡng (hub/ai_gate); điểm phải đúng điểm AI gợi ý."""
+    from hub import ai_gate
+
+    if source == "ai" and not ai_gate.batch_allowed():
+        raise BatchLocked()
     done, failed = [], []
     for it in items[:MAX_BATCH]:
         sid = str(it.get("submissionId") or "")
@@ -134,6 +143,8 @@ def review_batch(claims: Dict[str, Any], items: List[Dict[str, Any]]) -> Dict[st
             run = runs.owned(claims["subject"], sub["run_id"])
             if sub["status"] != "pending_teacher":
                 raise ValueError("not_pending")
+            if source == "ai" and ai_gate.suggest_score(sub["grade"]) != score:
+                raise ValueError("not_ai_suggestion")  # lô "theo AI" không được lén chèn điểm khác
             submissions.review(run, sid, score)
             done.append(sid)
         except (KeyError, ValueError, TypeError) as exc:

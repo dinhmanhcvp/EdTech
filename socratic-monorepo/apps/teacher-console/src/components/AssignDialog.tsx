@@ -23,6 +23,7 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
   const [picked, setPicked] = useState<string[]>([]);
   const [homework, setHomework] = useState(true);
   const [assessment, setAssessment] = useState<'tx' | 'gk' | 'ck' | 'none'>('tx');
+  const [reveal, setReveal] = useState<'auto' | 'yes' | 'no'>('auto');
   const [due, setDue] = useState(toLocalInput(defaultDue()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
     setBusy(true);
     setError(null);
     try {
-      const r = await hub.assignMany(assignmentId, picked, homework ? fromLocalInput(due) : null, assessment);
+      const r = await hub.assignMany(assignmentId, picked, homework ? fromLocalInput(due) : null, assessment, reveal);
       setDone(r.runs);
       timer.current(true, {classes: r.runs.length, homework});
       onDone?.(r.runs);
@@ -85,6 +86,14 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
             </select>
             <input data-testid="assign-due" type="datetime-local" disabled={!homework} value={due} onChange={(e) => setDue(e.target.value)} className="rounded-lg border border-[#DCD9D0] px-2 py-1 disabled:opacity-40" />
           </div>
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            Học sinh xem đáp án sau khi thu bài:
+            <select data-testid="assign-reveal" value={reveal} onChange={(e) => setReveal(e.target.value as typeof reveal)} className="rounded-lg border border-[#DCD9D0] px-2 py-1">
+              <option value="auto">Tự động (phiếu: có; đề, giữa kỳ, cuối kỳ: chờ thầy cô công bố)</option>
+              <option value="yes">Có, ngay khi thu bài</option>
+              <option value="no">Chờ thầy cô công bố (còn giao cho lớp khác)</option>
+            </select>
+          </label>
           <p data-testid="assign-feedback-note" className="text-xs text-stone-500">
             {assessment === 'gk' || assessment === 'ck'
               ? 'Kiểm tra giữa kỳ / cuối kỳ: học sinh không biết đúng sai tới khi thu bài, được đổi câu trả lời tới lúc đó, gia sư AI không hỗ trợ.'

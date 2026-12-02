@@ -194,10 +194,10 @@ export const TeacherGridRowSchema = z.object({
 export const RunReviewSchema = z.object({
   runId: z.string(), code: z.string(), title: z.string(), kind: ResourceKindSchema, subject: SubjectSchema, phase: RunPhaseSchema,
   dueAt: z.number().nullable(), closedAt: z.number().nullable(), assessment: AssessmentSchema, examMode: z.boolean(), hidden: z.boolean(),
-  closed: z.boolean(), score10: z.number().nullable(), answered: z.number(), total: z.number(), pending: z.number(), lessonAvailable: z.boolean(),
+  closed: z.boolean(), keyRevealed: z.boolean().optional(), score10: z.number().nullable(), answered: z.number(), total: z.number(), pending: z.number(), lessonAvailable: z.boolean(),
   questions: z.array(z.object({
     id: z.string(), label: z.string(), type: QuestionTypeSchema, text: z.string(), options: z.array(z.string()).nullable().optional(),
-    points: z.number(), level: z.enum(['nb', 'th', 'vd']).nullable().optional(), kcs: z.array(z.string()),
+    points: z.number(), level: z.enum(['nb', 'th', 'vd']).nullable().optional(), kcs: z.array(z.string()), kcIds: z.array(z.string()).optional(),
     mine: z.object({
       submissionId: z.string(), answer: z.string().nullable(), status: SubmissionStatusSchema, attempt: z.number(), score: z.number().nullable(),
       mode: z.enum(['choice', 'typed', 'photo']), confirmed: z.array(z.string()).nullable(), hasPhoto: z.boolean(),

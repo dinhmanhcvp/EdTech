@@ -128,6 +128,17 @@ function ReviewQuestion({q, review, onPhoto}: {q: Q; review: RunReview; onPhoto:
   );
 }
 
+/** Kiến thức của các câu em làm sai / chưa làm (không phải đề chưa thu bài): mỗi kiến thức một nút "Luyện thêm". */
+function practiceKcs(review: RunReview): {id: string; label: string}[] {
+  if (review.hidden) return [];
+  const out = new Map<string, string>();
+  review.questions.forEach((q) => {
+    const wrong = !q.mine || (q.mine.score !== null && q.mine.score < 1);
+    if (wrong && q.type !== 'open') (q.kcIds ?? []).forEach((id, i) => out.set(id, q.kcs[i] ?? id));
+  });
+  return [...out].slice(0, 3).map(([id, label]) => ({id, label}));
+}
+
 /**
  * Xem lại một bài được giao: điểm, câu trả lời của em; khi đã thu bài thì thêm đáp án, lời chấm từng bước, biểu điểm, tỉ lệ cả lớp,
  * và "Học lại câu sai với gia sư" (gia sư Socratic không đưa đáp án, chỉ gợi mở).
@@ -153,10 +164,19 @@ export function ReviewView({review, student}: {review: RunReview; student: HubSt
           </span>
         </div>
         <p className="text-sm text-mute">
-          {review.closed ? 'Đã thu bài. Đáp án và lời giải ở từng câu bên dưới.'
+          {review.closed ? (review.keyRevealed === false ? 'Đã thu bài. Thầy cô chưa công bố đáp án; em xem được câu nào đúng, câu nào sai.' : 'Đã thu bài. Đáp án và lời giải ở từng câu bên dưới.')
             : review.phase === 'homework' && review.dueAt ? `Bài về nhà, hạn ${dueLabel(review.dueAt)} (${countdown(review.dueAt).text}). Đáp án hiện sau hạn nộp.`
             : 'Đang làm trên lớp. Đáp án hiện sau khi thầy cô thu bài.'}
         </p>
+        {practiceKcs(review).length > 0 && (
+          <div data-testid="review-practice" className="mt-1 flex flex-wrap gap-2">
+            {practiceKcs(review).map((k) => (
+              <a key={k.id} href={`/?tab=MY_CLASS&practice=${encodeURIComponent(k.id)}`} className="rounded-lg border border-ink px-3 py-1.5 text-sm font-semibold text-ink">
+                Luyện thêm: {k.label}
+              </a>
+            ))}
+          </div>
+        )}
         {review.lessonAvailable && !tutor && (
           <button data-testid="review-tutor" onClick={() => setTutor(true)} className="mt-1 flex items-center justify-center gap-2 self-start rounded-lg bg-mastery px-3 py-2 text-sm font-semibold text-white">
             <GraduationCap className="h-4 w-4" /> Học lại câu sai với gia sư

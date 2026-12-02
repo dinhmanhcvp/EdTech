@@ -53,13 +53,22 @@ def attempts_left(run: Dict[str, Any], qtype: Optional[str], used: int, last_sco
     return None if limit is None else max(0, limit - used)
 
 
+def reveal_key(run: Dict[str, Any]) -> bool:
+    """Học sinh được xem đáp án, biểu điểm, lời giải: lượt giao đã đóng VÀ (thầy cô công bố, hoặc mặc định với phiếu bài tập).
+    Đề kiểm tra / giữa kỳ / cuối kỳ mặc định giữ kín tới khi thầy cô công bố (thường còn giao cùng đề cho lớp khác)."""
+    if run["phase"] != "closed":
+        return False
+    choice = run.get("reveal", "auto")
+    return choice == "yes" or (choice == "auto" and not exam_mode(run))
+
+
 def student_grade(grade: Optional[Dict[str, Any]], run: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Lời chấm AI được sinh khi biết đáp án (sửa, dòng đúng, tóm tắt): học sinh chỉ thấy đủ khi lượt giao đã hết hạn.
-    Khi còn mở chỉ thấy vị trí bước sai đầu tiên và trạng thái từng bước — đủ để tự sửa mà không lộ đáp án.
+    """Lời chấm AI được sinh khi biết đáp án (sửa, dòng đúng, tóm tắt): học sinh chỉ thấy đủ khi đáp án được công bố
+    (`reveal_key`). Còn lại chỉ thấy vị trí bước sai đầu tiên và trạng thái từng bước — đủ để tự sửa mà không lộ đáp án.
     Đề kiểm tra chưa thu bài: không thấy gì."""
     if not grade:
         return grade
-    if run["phase"] == "closed":
+    if reveal_key(run):
         return grade
     if hidden(run):
         return None

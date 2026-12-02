@@ -224,3 +224,38 @@ def test_closed_run_counts_blank_questions_as_zero_in_gradebook(client, asg_env,
     # học sinh lớp khác không xem được
     other = client.post("/api/v1/hub/auth/student", json={"loginCode": "KHONGCO"}).status_code
     assert other == 401
+
+
+def test_teacher_decides_when_students_see_the_key(client, asg_env, monkeypatch):
+    """Đề kiểm tra mặc định giữ kín đáp án sau khi thu bài (còn giao cho lớp khác); thầy cô công bố thì học sinh mới thấy.
+    Phiếu bài tập mặc định hiện, nhưng thầy cô giữ kín được."""
+    import time
+    from hub import clock
+    exam = copy.deepcopy(ASG_SAMPLE)
+    exam["kind"] = "exam"
+    client.put(f"/api/v1/hub/assignments/{asg_env['aid']}", json={"body": exam, "baseVersion": 1}, headers=asg_env["h"])
+    run = open_board_run(client, asg_env)
+    s0 = asg_env["students"][0]["headers"]
+    _answer(client, asg_env, run, questionId="q1", choice=0, version=2)
+    client.post(f"/api/v1/hub/board/runs/{run['runId']}/close", headers=asg_env["board"])
+    base = time.time()
+    monkeypatch.setattr(clock, "now", lambda: base + 259201)
+    rv = client.get(f"/api/v1/hub/me/review/{run['code']}", headers=s0).json()
+    assert rv["closed"] and not rv["hidden"] and rv["keyRevealed"] is False
+    assert "key" not in rv["questions"][0] and rv["questions"][0]["mine"]["score"] == 0  # biết mình sai, chưa biết đáp án
+    # gia sư học lại: chỉ gợi ý, không xác nhận đúng sai khi đáp án chưa công bố
+    sid = asg_env["students"][0]["id"]
+    lesson = client.get(f"/api/v1/student/lesson/{sid}?run_id={run['runId']}", headers=s0)
+    assert lesson.status_code == 200
+    # học sinh không tự công bố được; giáo viên khác không đổi được
+    assert client.put(f"/api/v1/hub/desk/runs/{run['runId']}/reveal", json={"reveal": "yes"}, headers=s0).status_code in (401, 403)
+    from conftest import console_login
+    assert client.put(f"/api/v1/hub/desk/runs/{run['runId']}/reveal", json={"reveal": "yes"}, headers=console_login(client, "thaybinh")).status_code == 404
+    r = client.put(f"/api/v1/hub/desk/runs/{run['runId']}/reveal", json={"reveal": "yes"}, headers=asg_env["h"])
+    assert r.status_code == 200 and r.json()["reveal"] == "yes"
+    rv = client.get(f"/api/v1/hub/me/review/{run['code']}", headers=s0).json()
+    assert rv["keyRevealed"] is True and rv["questions"][0]["key"] == "1"
+    assert client.put(f"/api/v1/hub/desk/runs/{run['runId']}/reveal", json={"reveal": "maybe"}, headers=asg_env["h"]).status_code == 422
+    # phiếu bài tập giữ kín theo ý thầy cô
+    client.put(f"/api/v1/hub/desk/runs/{run['runId']}/reveal", json={"reveal": "no"}, headers=asg_env["h"])
+    assert "key" not in client.get(f"/api/v1/hub/me/review/{run['code']}", headers=s0).json()["questions"][0]

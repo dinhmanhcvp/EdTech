@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS audit_log (id TEXT PRIMARY KEY, teacher_id TEXT NOT N
 CREATE TABLE IF NOT EXISTS pilot_events (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, task TEXT NOT NULL, ms INTEGER NOT NULL, ok INTEGER NOT NULL, meta TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS pilot_feedback (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, page TEXT NOT NULL, rating INTEGER, text TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS library_reviews (item_id TEXT NOT NULL, teacher_id TEXT NOT NULL, fingerprint TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (item_id, teacher_id));
+CREATE TABLE IF NOT EXISTS practice_items (id TEXT PRIMARY KEY, student_id TEXT NOT NULL, session_id TEXT NOT NULL, kc_id TEXT NOT NULL, kc_label TEXT NOT NULL, source TEXT NOT NULL, ref TEXT, question TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, score REAL, done INTEGER NOT NULL DEFAULT 0, first_score REAL, box INTEGER NOT NULL DEFAULT 0, review_at REAL, round INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, answered_at REAL);
+CREATE INDEX IF NOT EXISTS idx_practice_student ON practice_items (student_id, created_at);
 CREATE TABLE IF NOT EXISTS notebook_entries (student_id TEXT NOT NULL, item_key TEXT NOT NULL, prediction TEXT NOT NULL, result TEXT NOT NULL, done INTEGER NOT NULL, updated_at REAL NOT NULL, PRIMARY KEY (student_id, item_key));
 """
 
@@ -72,6 +74,10 @@ def connect() -> sqlite3.Connection:
             # Thông tư 22: loại đánh giá của lượt giao (tx/gk/ck/none) và mã học sinh trên sổ điểm điện tử của trường
             if "assessment" not in {r[1] for r in conn.execute("PRAGMA table_info(assignment_runs)")}:
                 conn.execute("ALTER TABLE assignment_runs ADD COLUMN assessment TEXT NOT NULL DEFAULT 'tx'")
+                conn.commit()
+            # học sinh xem đáp án sau khi thu bài: auto (phiếu: có; đề / giữa kỳ / cuối kỳ: chờ thầy cô công bố) | yes | no
+            if "reveal" not in {r[1] for r in conn.execute("PRAGMA table_info(assignment_runs)")}:
+                conn.execute("ALTER TABLE assignment_runs ADD COLUMN reveal TEXT NOT NULL DEFAULT 'auto'")
                 conn.commit()
             if "code" not in {r[1] for r in conn.execute("PRAGMA table_info(students)")}:
                 conn.execute("ALTER TABLE students ADD COLUMN code TEXT NOT NULL DEFAULT ''")

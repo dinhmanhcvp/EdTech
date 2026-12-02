@@ -160,9 +160,11 @@ export interface QueueItem {
 }
 /** Thông tư 22: tx = thường xuyên, gk = giữa kỳ, ck = cuối kỳ, none = không tính vào sổ điểm. */
 export type Assessment = 'tx' | 'gk' | 'ck' | 'none';
+/** Khi nào học sinh xem đáp án của lượt giao (sau khi thu bài). */
+export type Reveal = 'auto' | 'yes' | 'no';
 export interface Gradebook {
   consoleClassId: string; className: string;
-  runs: {runId: string; title: string; kind: ResourceKind; openedAt: number; phase: ClassRun['phase']; pending: number; assessment: Assessment}[];
+  runs: {runId: string; title: string; kind: ResourceKind; openedAt: number; phase: ClassRun['phase']; pending: number; assessment: Assessment; reveal?: Reveal; keyRevealed?: boolean}[];
   students: {studentId: string; name: string; code: string; scores: Record<string, number | null>; average: number | null; missing: number; tt22: {tx: number[]; gk: number | null; ck: number | null; tbm: number | null; notes: string[]}}[];
   tt22: {txRuns: string[]; gkRun: string | null; ckRun: string | null; minTx: number; periodsPerYear: number};
 }
@@ -362,7 +364,10 @@ export const hub = {
   /** AI chấm bài đã được đo trên bài thật và đạt ngưỡng chưa (mở "duyệt hàng loạt theo AI"). */
   aiStatus: () => hubFetch<{batchApprove: boolean; thresholds: {n: number; exact: number; within_quarter: number; qwk: number}; evaluation: {metrics: Record<string, number>; passed: boolean} | null}>('GET', '/desk/ai-status'),
   /** Giao một bài cho nhiều lớp; có `dueAt` (giây) → bài về nhà tới hạn. */
-  assignMany: (assignmentId: string, classIds: string[], dueAt?: number | null, assessment: Assessment = 'tx') => hubFetch<{runs: AssignedRun[]}>('POST', '/desk/assign', {assignmentId, classIds, assessment, ...(dueAt ? {dueAt} : {})}),
+  assignMany: (assignmentId: string, classIds: string[], dueAt?: number | null, assessment: Assessment = 'tx', reveal: Reveal = 'auto') =>
+    hubFetch<{runs: AssignedRun[]}>('POST', '/desk/assign', {assignmentId, classIds, assessment, reveal, ...(dueAt ? {dueAt} : {})}),
+  /** Học sinh xem đáp án / lời giải sau khi thu bài: auto (phiếu có, đề chờ công bố) | yes | no. */
+  setReveal: (runId: string, reveal: Reveal) => hubFetch<unknown>('PUT', `/desk/runs/${runId}/reveal`, {reveal}),
   gradebook: (consoleClassId: string, periodsPerYear = 105) => hubFetch<Gradebook>('GET', `/desk/classes/${consoleClassId}/gradebook?periodsPerYear=${periodsPerYear}`),
   setAssessment: (runId: string, assessment: Assessment) => hubFetch<unknown>('PUT', `/desk/runs/${runId}/assessment`, {assessment}),
   setStudentCode: (studentId: string, code: string) => hubFetch<{ok: boolean}>('PUT', `/desk/students/${studentId}/code`, {code}),

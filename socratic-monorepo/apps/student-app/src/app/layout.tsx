@@ -8,6 +8,8 @@ const WARM = BACKEND && `fetch(${JSON.stringify(`${BACKEND}/ping`)},{mode:'no-co
 export const metadata: Metadata = {
   title: 'AXIOMA · Học sinh',
   description: 'Làm bài thầy cô giao, xem lại bài đã chấm, học lại với gia sư Socratic và học theo sách giáo khoa.',
+  icons: {icon: '/icon-192.png', apple: '/icon-192.png'},
+  appleWebApp: {capable: true, title: 'AXIOMA', statusBarStyle: 'default'},
 };
 
 export const viewport: Viewport = {width: 'device-width', initialScale: 1, themeColor: '#FAF7F0'};

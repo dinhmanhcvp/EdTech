@@ -130,6 +130,9 @@ function Bank() {
       <p className="text-sm text-stone-600">
         Chọn câu từ kho soạn sẵn theo bài (có đáp án, máy chấm được), bốc đề theo ma trận mức độ, hoặc nhờ AI soạn thêm câu mới / câu tương tự. Giỏ đề thành phiếu bài tập hoặc đề kiểm tra có trang in sẵn: mở trên bảng để chữa, giao cho lớp bằng mã QR, chụp vở để AI chấm từng bước.
       </p>
+      <p data-testid="bank-practice-note" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        Học sinh tự luyện được các câu kho chung (trừ câu trong đề kiểm tra của thầy cô và trong bài đang giao). Đề kiểm tra nên dùng nút "Tương tự" để AI đổi số liệu, tránh trùng câu học sinh đã luyện.
+      </p>
       <ErrorNote error={error} />
       {info && <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">{info}</p>}
       <div className="grid gap-4 xl:grid-cols-[1fr_24rem]">

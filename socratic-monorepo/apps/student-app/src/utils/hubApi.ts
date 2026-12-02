@@ -4,6 +4,7 @@
  */
 import type {MyAssignment, MyResource, OcrResult, PeriodPackage, RunForStudent, RunReview, StudentSubmissionView, SubmissionResult} from '@socratic/types/src/assignments';
 import type {ParentView} from '@socratic/types/src/hub';
+import type {PracticeItem, PracticeOverview, PracticeSession} from '@socratic/types/src/practice';
 
 const KEY = 'hub_student';
 
@@ -35,6 +36,9 @@ const MESSAGES: Record<string, string> = {
   run_is_exam: 'Đề kiểm tra chưa thu bài nên gia sư chưa hỗ trợ.',
   run_in_class: 'Đang làm bài trên lớp, gia sư mở sau giờ học.',
   photo_required: 'Chưa có ảnh.',
+  no_topic: 'Chưa có phần nào cần luyện thêm. Em chọn một bài bên dưới để luyện nhé.',
+  done: 'Câu này đã xong.',
+  not_gradable: 'Máy chưa hiểu cách em viết. Em ghi đáp số dạng số, ví dụ 19,6 hoặc 19,6 m/s.',
 };
 
 export function loadStudent(): HubStudent | null {
@@ -125,6 +129,11 @@ export const hubApi = {
   mySubmission: (id: string) => hubFetch<StudentSubmissionView>('GET', `/me/submissions/${id}`),
   /** Xem lại bài (cả khi đã hết hạn): đáp án và lời chấm đầy đủ chỉ có sau khi thu bài. */
   review: (code: string) => hubFetch<RunReview>('GET', `/me/review/${encodeURIComponent(code)}`),
+  /** Tự luyện theo điểm yếu: gợi ý, bắt đầu một lượt, ôn lại câu đến hạn, trả lời (đáp án chỉ có khi câu đã xong). */
+  practice: () => hubFetch<PracticeOverview>('GET', '/me/practice'),
+  practiceStart: (body: {kcId?: string; lessonId?: string; count?: number}) => hubFetch<PracticeSession>('POST', '/me/practice/start', body),
+  practiceReview: () => hubFetch<{questions: PracticeItem[]}>('POST', '/me/practice/review', {}),
+  practiceAnswer: (itemId: string, body: {choice?: number; text?: string}) => hubFetch<PracticeItem>('POST', `/me/practice/items/${encodeURIComponent(itemId)}/answer`, body),
   example: (id: string) => hubFetch<StudentSubmissionView>('GET', `/me/examples/${id}`),
   pageUrl: (assignmentId: string, page: number) => blobUrl(`/files/page/${assignmentId}/${page}`),
   submissionUrl: (submissionId: string) => blobUrl(`/files/submission/${submissionId}`),

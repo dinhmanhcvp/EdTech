@@ -4,7 +4,7 @@ import React, {useEffect, useState} from 'react';
 import {track} from '../../lib/pilot';
 import {Download} from 'lucide-react';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
-import {HubError, hub, type Assessment, type Gradebook} from '../../lib/hub';
+import {HubError, hub, type Assessment, type Reveal, type Gradebook} from '../../lib/hub';
 import {download, fileName, gradebookCsv, gradebookTT22Csv} from '../../lib/desk';
 
 const fmt = (v: number | null | undefined) => (v === null || v === undefined ? '' : v.toFixed(1).replace('.', ','));
@@ -33,6 +33,14 @@ function Book() {
     };
   }, [classId, ppy, reload]);
 
+  const setRevealOf = async (runId: string, v: Reveal) => {
+    try {
+      await hub.setReveal(runId, v);
+      setReload((n) => n + 1);
+    } catch (e) {
+      setError(e instanceof HubError ? e.message : 'Không đổi được.');
+    }
+  };
   const setKind = async (runId: string, a: Assessment) => {
     try {
       await hub.setAssessment(runId, a);
@@ -121,6 +129,10 @@ function Book() {
                     <select data-testid="run-assessment" aria-label="Loại đánh giá" value={r.assessment} onChange={(e) => void setKind(r.runId, e.target.value as Assessment)} className="mt-0.5 rounded border border-rule px-1 text-xs">
                       <option value="tx">Thường xuyên</option><option value="gk">Giữa kỳ</option><option value="ck">Cuối kỳ</option><option value="none">Không tính</option>
                     </select>
+                    <select data-testid="run-reveal" aria-label="Học sinh xem đáp án" value={r.reveal ?? 'auto'} onChange={(e) => void setRevealOf(r.runId, e.target.value as Reveal)} className="mt-0.5 block w-full rounded border border-rule px-1 text-xs">
+                      <option value="auto">Đáp án: tự động</option><option value="yes">Đáp án: công bố</option><option value="no">Đáp án: giữ kín</option>
+                    </select>
+                    {r.phase === 'closed' && <span className={`block text-xs ${r.keyRevealed ? 'text-emerald-700' : 'text-stone-500'}`}>{r.keyRevealed ? 'HS đang xem đáp án' : 'HS chưa xem đáp án'}</span>}
                     {r.pending > 0 && <span className="block text-xs text-amber-700">{r.pending} chờ duyệt</span>}
                   </th>
                 ))}

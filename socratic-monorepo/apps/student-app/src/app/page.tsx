@@ -34,6 +34,7 @@ export default function StudentAppPage() {
   // thanh "Demo Director" (nút thao tác nhanh để quay video) chỉ hiện khi mở bằng ?demo=1
   const [demo, setDemo] = useState(false);
   const [curriculumLevel, setCurriculumLevel] = useState<'THPT_STANDARD' | 'OLYMPIAD_ADVANCED'>('THPT_STANDARD');
+  const [inClass, setInClass] = useState(false);
 
   const defaultStudents: StudentMastery[] = [
     { name: 'Nguyễn Văn An', mathWave: 'green', physicsProjectile: 'green', chemRedox: 'red', bioStomata: 'amber', gritScore: 88 },
@@ -56,6 +57,7 @@ export default function StudentAppPage() {
     if (problem && !tabParam) setActiveTab('COMPANION');
     // em đã đăng nhập mã học sinh: mở thẳng "Lớp của em" (bài cần làm, kết quả mới) thay vì thư viện SGK
     else if (!tabParam && loadStudent()) setActiveTab('MY_CLASS');
+    setInClass(!!loadStudent());
     setDemo(params.get('demo') === '1');
   }, []);
 
@@ -148,6 +150,12 @@ export default function StudentAppPage() {
 
       <div className="flex-1 w-full dot-canvas pb-20 sm:pb-0">
         <div className="mx-auto max-w-[1500px] p-3 sm:p-5 flex flex-col items-center">
+          {inClass && (activeTab === 'COMPANION' || activeTab === 'AFTER_SCHOOL_TUTOR' || activeTab === 'SMARTNOTES') && (
+            <p data-testid="sample-note" className="w-full max-w-3xl mb-2 rounded-lg border border-rule bg-white px-3 py-2 text-sm text-stone-700">
+              <b>Bài mẫu</b> để em tự khám phá, không phải bài thầy cô giao và không tính điểm. Bài cần làm và phần luyện theo chỗ em còn yếu ở{' '}
+              <button onClick={() => setActiveTab('MY_CLASS')} className="font-semibold underline">Lớp của em</button>.
+            </p>
+          )}
           {(activeTab === 'COMPANION' || activeTab === 'AFTER_SCHOOL_TUTOR') && (
             <div className="w-full flex justify-end mb-2">
               <div className="flex items-center bg-sunk p-0.5 rounded-lg border border-rule" data-testid="student-curriculum-toggle">

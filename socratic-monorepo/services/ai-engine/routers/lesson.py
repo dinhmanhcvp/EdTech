@@ -86,7 +86,7 @@ def get_lesson(student_id: str, class_id: str = "12A1", session_id: Optional[str
         if asg_submissions.hidden(run):  # đề kiểm tra chưa thu bài: gia sư không được giúp làm bài kiểm tra
             raise HTTPException(409, "run_is_exam")
         # bài về nhà còn hạn: gia sư vẫn gợi ý nhưng không xác nhận đúng/sai (đáp án vẫn giữ để lọc lộ đáp án)
-        plan["verify"] = run["phase"] == "closed"
+        plan["verify"] = asg_submissions.reveal_key(run)  # đáp án chưa công bố (đề còn dùng cho lớp khác): chỉ gợi ý
     elif session_id:
         _check_hub_student(student_id, authorization)
         try:

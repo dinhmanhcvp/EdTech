@@ -128,8 +128,9 @@ describe('AssignDialog', () => {
     fireEvent.click(screen.getByText('Chọn mọi lớp'));
     fireEvent.click(screen.getByTestId('assign-submit'));
     await waitFor(() => expect(hub.assignMany).toHaveBeenCalled());
-    const [aid, ids, due, assessment] = hub.assignMany.mock.calls[0];
+    const [aid, ids, due, assessment, reveal] = hub.assignMany.mock.calls[0];
     expect(assessment).toBe('tx');
+    expect(reveal).toBe('auto');
     expect(aid).toBe('a1');
     expect(ids).toEqual(['c1', 'c2']);
     expect(due).toBeGreaterThan(Date.now() / 1000);
@@ -152,5 +153,18 @@ describe('PracticePanel', () => {
     expect(hub.compose.mock.calls[0][0].questions.map((q: {id: string}) => q.id)).toEqual(['q1']);
     expect(hub.assignMany.mock.calls[0][1]).toEqual(['c1']);
     expect(await screen.findByTestId('practice-done')).toHaveTextContent('XYZ789');
+  });
+});
+
+
+describe('AssignDialog: đáp án cho học sinh', () => {
+  it('chọn "chờ thầy cô công bố" thì gửi reveal = no', async () => {
+    hub.assignMany.mockResolvedValue({runs: [{consoleClassId: 'c1', className: '10A1', runId: 'r1', code: 'AAA111', url: '', phase: 'in_class', dueAt: null, classHasStudents: true}]});
+    render(<AssignDialog assignmentId="a1" title="Đề" classes={classes} onClose={() => {}} />);
+    fireEvent.click(screen.getByText('Chọn mọi lớp'));
+    fireEvent.change(screen.getByTestId('assign-reveal'), {target: {value: 'no'}});
+    fireEvent.click(screen.getByTestId('assign-submit'));
+    await waitFor(() => expect(hub.assignMany).toHaveBeenCalled());
+    expect(hub.assignMany.mock.calls[0][4]).toBe('no');
   });
 });

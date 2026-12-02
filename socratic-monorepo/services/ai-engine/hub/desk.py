@@ -154,7 +154,7 @@ def review_batch(claims: Dict[str, Any], items: List[Dict[str, Any]], source: st
 
 # ------------------------------------------------------------------ giao một bài cho nhiều lớp
 def assign_many(claims: Dict[str, Any], assignment_id: str, console_class_ids: List[str], due_at: Optional[float] = None,
-                assessment: str = "tx") -> Dict[str, Any]:
+                assessment: str = "tx", reveal: str = "auto") -> Dict[str, Any]:
     """Mỗi lớp một lượt giao (mã riêng). Có `due_at` → bài về nhà có hạn (học sinh nộp tới hạn), không có → đang nhận bài trên lớp."""
     teacher = claims["subject"]
     a = store.owned(teacher, assignment_id)
@@ -170,6 +170,7 @@ def assign_many(claims: Dict[str, Any], assignment_id: str, console_class_ids: L
     for cid in dict.fromkeys(console_class_ids):
         r = runs.open_run(teacher, assignment_id, mine[cid]["hubClassId"])
         runs.set_assessment(r["runId"], assessment)
+        runs.set_reveal(r["runId"], reveal)
         if due_at is not None:
             runs.set_due(r["runId"], due_at)
             runs.close(r["runId"])  # hạn đã đặt nên lượt giao thành "bài về nhà" tới hạn
@@ -211,7 +212,8 @@ def gradebook(claims: Dict[str, Any], console_class_id: str, periods_per_year: i
         rm = asg_metrics.run_metrics(r)
         a = store.get(r["assignmentId"])
         cols.append({"runId": r["id"], "title": a["title"], "kind": a["kind"], "openedAt": r["openedAt"], "phase": r["phase"],
-                     "assessment": r.get("assessment", "tx"), "pending": sum(q["pending"] for q in rm["questions"])})
+                     "assessment": r.get("assessment", "tx"), "pending": sum(q["pending"] for q in rm["questions"]),
+                     "reveal": r.get("reveal", "auto"), "keyRevealed": submissions.reveal_key(r)})
         for s in rm["students"]:
             if s["studentId"] in scores:
                 scores[s["studentId"]][r["id"]] = round1(s["score10"])

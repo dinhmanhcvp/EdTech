@@ -7,9 +7,10 @@ import {HubApiError, hubApi, loadStudent, saveStudent, type HubStudent} from '..
 import {ASSESSMENT_LABEL, countdown, dueLabel, fmtScore} from '../../utils/hubFormat';
 import {LoginForm, PrivacyNote, StatusBadge} from './AssignmentPage';
 import {PageViewer} from './PageViewer';
+import {PracticePanel} from './PracticePanel';
 import {SubmissionModal} from './SubmissionModal';
 
-type Tab = 'assignments' | 'resources' | 'periods';
+type Tab = 'assignments' | 'practice' | 'resources' | 'periods';
 type Run = MyAssignment & {lessonAvailable?: boolean};
 const PHASE: Record<string, string> = {in_class: 'Đang làm trên lớp', homework: 'Bài về nhà', closed: 'Đã thu bài'};
 const SEEN = 'hub_seen';
@@ -70,7 +71,7 @@ function RunCard({a, now, isNew, onOpen, onLesson}: {a: Run; now: number; isNew?
 const urgency = (a: Run) => (a.phase === 'in_class' ? 0 : a.dueAt ?? Number.MAX_SAFE_INTEGER);
 
 /** Tab "Bài tập": việc hôm nay của em — cần làm (theo hạn), đã làm xong đang chờ thu bài, kết quả (có nhãn Mới). */
-function Today({assignments, now, onOpen}: {assignments: Run[]; now: number; onOpen: (id: string, example: boolean) => void}) {
+function Today({assignments, now, due, onOpen, onPractice}: {assignments: Run[]; now: number; due: number; onOpen: (id: string, example: boolean) => void; onPractice: () => void}) {
   const [seen, setSeen] = useState<Record<string, string>>({});
   useEffect(() => setSeen(loadSeen()), []);
   const open = assignments.filter((a) => a.phase !== 'closed');
@@ -85,13 +86,21 @@ function Today({assignments, now, onOpen}: {assignments: Run[]; now: number; onO
       {list.map((a) => <RunCard key={a.runId} a={a} now={now} isNew={newOf?.(a)} onOpen={onOpen} />)}
     </section>
   );
-  if (!assignments.length) return <p className="text-sm text-stone-500">Chưa có bài nào được giao. Khi thầy cô giao bài, bài sẽ hiện ở đây.</p>;
+  const reviewNote = due > 0 && (
+    <button data-testid="today-review" onClick={onPractice} className="flex items-center gap-2 rounded-xl border border-hint-bd bg-hint-bg px-3 py-2 text-left text-sm text-stone-800">
+      <span className="flex-1">Hôm nay có <b>{due} câu</b> cần ôn lại để nhớ lâu.</span><span className="font-semibold underline">Ôn ngay</span>
+    </button>
+  );
+  if (!assignments.length) {
+    return <div className="flex flex-col gap-3">{reviewNote}<p className="text-sm text-stone-500">Chưa có bài nào được giao. Khi thầy cô giao bài, bài sẽ hiện ở đây.</p></div>;
+  }
   return (
     <div className="flex flex-col gap-4">
       <p data-testid="today-summary" className="rounded-xl bg-white px-3 py-2 text-sm text-stone-700 shadow-card">
         {todo.length ? `Em có ${todo.length} bài cần làm${soon ? `, ${soon} bài hết hạn trong hôm nay` : ''}.` : 'Em đã làm hết bài được giao.'}
         {fresh ? ` ${fresh} bài có kết quả mới.` : ''}
       </p>
+      {reviewNote}
       {section('Cần làm', todo, 'today-todo')}
       {section('Đã làm xong, chờ thu bài', waiting, 'today-waiting')}
       {section('Kết quả', results, 'today-results', (a) => seen[a.runId] !== signature(a))}
@@ -149,10 +158,18 @@ export function HubHome() {
   const [opened, setOpened] = useState<{id: string; example: boolean} | null>(null);
   const [lessonRun, setLessonRun] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [due, setDue] = useState(0);
+  const [autoKc, setAutoKc] = useState<string | null>(null);
 
   useEffect(() => {
     setStudent(loadStudent());
     setReady(true);
+    // "/?tab=MY_CLASS&practice=<mã kiến thức>" (nút "Luyện thêm" ở trang xem lại bài): mở thẳng một lượt luyện
+    const kc = new URLSearchParams(window.location.search).get('practice');
+    if (kc) {
+      setTab('practice');
+      setAutoKc(kc);
+    }
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
@@ -166,6 +183,8 @@ export function HubHome() {
     hubApi.myAssignments().then(setAssignments).catch(fail);
     hubApi.myResources().then(setResources).catch(fail);
     hubApi.myPeriods().then(setPeriods).catch(fail);
+    // số câu đến hạn ôn cho nút tab (máy chủ cũ chưa có luyện tập thì bỏ qua)
+    Promise.resolve(hubApi.practice?.()).then((o) => o && setDue(o.due)).catch(() => undefined);
   }, [student]);
 
   const todoCount = useMemo(() => (assignments ?? []).filter((a) => a.phase !== 'closed' && a.questions.some((q) => !q.status)).length, [assignments]);
@@ -193,13 +212,15 @@ export function HubHome() {
         <span className="text-sm font-semibold text-stone-800">{student.student.name} · {student.student.className}</span>
         <button onClick={() => { saveStudent(null); setStudent(null); }} className="ml-auto text-sm text-stone-500 underline">Đổi học sinh</button>
       </div>
-      <div className="flex gap-1 self-start rounded-lg bg-stone-100 p-1">
+      <div className="flex max-w-full gap-1 self-start overflow-x-auto rounded-lg bg-stone-100 p-1">
         {tabBtn('assignments', 'Bài tập', todoCount)}
-        {tabBtn('resources', 'Tài liệu của tiết')}
+        {tabBtn('practice', 'Luyện tập', due)}
+        {tabBtn('resources', 'Tài liệu')}
         {tabBtn('periods', 'Tiết học')}
       </div>
       {error && <p role="alert" className="text-sm text-brand-700">{error}</p>}
-      {tab === 'assignments' && (assignments === null ? empty('Đang tải…') : <Today assignments={assignments} now={now} onOpen={(id, example) => setOpened({id, example})} />)}
+      {tab === 'assignments' && (assignments === null ? empty('Đang tải…') : <Today assignments={assignments} now={now} due={due} onOpen={(id, example) => setOpened({id, example})} onPractice={() => setTab('practice')} />)}
+      {tab === 'practice' && <PracticePanel autoKc={autoKc} onDue={setDue} />}
       {tab === 'resources' && (viewing ? (
         <div className="flex flex-col gap-2">
           <button onClick={() => setViewing(null)} className="self-start text-sm text-stone-600">← Danh sách tài liệu</button>

@@ -75,6 +75,7 @@ def my_review(student_id: str, run: Dict[str, Any]) -> Dict[str, Any]:
     (đề kiểm tra chưa thu bài: không có điểm). Tỉ lệ lớp chỉ hiện khi đủ 3 bài đã chấm, để không đoán ra kết quả của bạn."""
     a = store.get(run["assignmentId"])
     closed = run["phase"] == "closed"
+    revealed = submissions.reveal_key(run)
     hide = submissions.hidden(run)
     latest = _latest_for(run["id"], student_id)
     everyone = submissions._latest(run["id"]) if closed else []
@@ -87,17 +88,19 @@ def my_review(student_id: str, run: Dict[str, Any]) -> Dict[str, Any]:
             qv = q
         item: Dict[str, Any] = {"id": q["id"], "label": q["label"], "type": q["type"], "text": q["text"], "options": q.get("options"),
                                 "points": q.get("points", 1), "level": q.get("level"), "kcs": [k["label"] for k in q.get("kcs") or []],
+                                "kcIds": [k["id"] for k in q.get("kcs") or []],
                                 "mine": None}
         if sub:
             item["mine"] = {"submissionId": sub["id"], "answer": sub["answer"], "status": sub["status"], "attempt": sub["attempt"],
                             "score": None if hide else sub["score"], "mode": sub["mode"], "confirmed": sub["confirmed"],
                             "hasPhoto": bool(sub["photo_path"]), "grade": submissions.student_grade(sub["grade"], run),
                             "corrected": bool(sub["correction"])}
-        if closed:
+        if revealed:
             if qv["type"] != "open" and qv.get("answer") is not None:
                 item["key"] = qv["answer"]
             if qv.get("rubric"):
                 item["rubric"] = qv["rubric"]
+        if closed:
             scored = [x for x in everyone if x["question_id"] == q["id"] and x["score"] is not None]
             item["classCorrectRate"] = round(sum(1 for x in scored if x["score"] >= 0.5) / len(scored), 2) if len(scored) >= 3 else None
         items.append(item)
@@ -105,7 +108,7 @@ def my_review(student_id: str, run: Dict[str, Any]) -> Dict[str, Any]:
              and not (q["id"] in latest and latest[q["id"]]["status"] in CERTAIN and (latest[q["id"]]["score"] or 0) >= 0.5)]
     return {"runId": run["id"], "code": run["code"], "title": a["title"], "kind": a["kind"], "subject": a["subject"], "phase": run["phase"],
             "dueAt": run["dueAt"], "closedAt": run["closedAt"], "assessment": run.get("assessment", "tx"),
-            "examMode": submissions.exam_mode(run), "hidden": hide, "closed": closed,
+            "examMode": submissions.exam_mode(run), "hidden": hide, "closed": closed, "keyRevealed": revealed,
             "score10": None if hide else score10(a["body"]["questions"], latest, closed),
             "answered": len(latest), "total": len(a["body"]["questions"]),
             "pending": sum(1 for x in latest.values() if x["status"] == "pending_teacher"),

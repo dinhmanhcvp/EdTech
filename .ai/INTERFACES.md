@@ -187,3 +187,9 @@ Mọi route cần phiên giáo viên trừ khi ghi khác; tài nguyên của gi�
 - `OcrResult` thêm `aiDisabled?` (lớp chưa cho phép AI đọc bài: `lines` rỗng). Chấm đáp số nhận đơn vị trong danh sách trắng và tiền tố "đại lượng =" (`grader._drop_unit`, `_NAMED`).
 - Gia sư Socratic (`routers/lesson.py`): lượt của học sinh hub thuộc lớp `privacy.ai_allowed == False` không gọi LLM (`source: "FALLBACK"`).
 - App học sinh lưu trên máy: `localStorage['hub_outbox']` (câu trả lời chưa gửi, `PendingAnswer`), `hub_draft:<runId>:<questionId>` (nháp), `hub_seen` (bài đã xem kết quả). `/?tab=MY_CLASS` mở thẳng Lớp của em.
+
+## Luyện tập của học sinh + công bố đáp án (2026-12-02)
+- `GET /api/v1/hub/me/practice` (phiên học sinh) → `PracticeOverview` (`packages/types/src/practice.ts`): `{weak: [{kcId, label, mastery}], due, dueKcs, current: PracticeItem[], recent, lessons: [{lessonId, title, grade, chapter}], subject, grade}`.
+- `POST /me/practice/start {kcId?, lessonId?, count 1–10}` → `{sessionId|null, kcId, kcLabel, note|null, questions: PracticeItem[]}` (không đối số: phần yếu nhất; không có → 422 `no_topic`; bài lạ 404). `POST /me/practice/review` → `{questions}` (mở vòng ôn câu đến hạn). `POST /me/practice/items/{itemId}/answer {choice?|text?}` → `PracticeItem + {correct, reviewInDays}`; câu đã xong 409 `done`; 422 `not_gradable` / `wrong_mode`; câu người khác 404.
+- `PracticeItem`: `{itemId, type: choice|truefalse|short, text, options?, level?, kcLabel, source: bank|ai, attempts, score, done, round, attemptsLeft, key? (chỉ khi done)}`.
+- Công bố đáp án: `assignment_runs.reveal` (`auto` | `yes` | `no`), `run_view` có `reveal`; `POST /desk/assign` nhận `reveal`; `PUT /desk/runs/{runId}/reveal {reveal}`; sổ điểm mỗi cột có `reveal`, `keyRevealed`. `GET /me/review/{code}` thêm `keyRevealed`, mỗi câu thêm `kcIds`; `key`/`rubric`/lời chấm đầy đủ chỉ khi `keyRevealed`.

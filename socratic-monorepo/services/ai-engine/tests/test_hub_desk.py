@@ -160,3 +160,13 @@ def test_lo_theo_ai_chi_nhan_dung_diem_goi_y(client, desk_env, monkeypatch):
     assert bad["failed"][0]["reason"] == "not_ai_suggestion"
     ok = client.post("/api/v1/hub/desk/review-batch", json={"items": items, "source": "ai"}, headers=h).json()
     assert len(ok["done"]) == 2
+
+
+def test_giao_bai_chon_khi_nao_hoc_sinh_xem_dap_an(client, desk_env):
+    h = desk_env["h"]
+    r = client.post("/api/v1/hub/desk/assign", json={"assignmentId": desk_env["aid"], "classIds": [desk_env["a"][0]], "reveal": "no"}, headers=h).json()
+    assert r["runs"][0]["reveal"] == "no"
+    assert client.post("/api/v1/hub/desk/assign", json={"assignmentId": desk_env["aid"], "classIds": [desk_env["a"][0]], "reveal": "x"}, headers=h).status_code == 422
+    gb = client.get(f"/api/v1/hub/desk/classes/{desk_env['a'][0]}/gradebook", headers=h).json()
+    col = next(c for c in gb["runs"] if c["runId"] == r["runs"][0]["runId"])
+    assert col["reveal"] == "no" and col["keyRevealed"] is False

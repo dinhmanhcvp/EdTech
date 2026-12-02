@@ -59,7 +59,8 @@ def _row(r) -> Dict[str, Any]:
     run = {"id": r["id"], "code": r["code"], "assignmentId": r["assignment_id"], "version": r["version"], "teacherId": r["teacher_id"],
            "classId": r["class_id"], "periodId": r["period_id"], "consoleTeacherId": r["console_teacher_id"], "openedAt": r["opened_at"],
            "closedAt": r["closed_at"], "dueAt": r["due_at"], "status": r["status"],
-           "assessment": r["assessment"] if "assessment" in r.keys() else "tx"}
+           "assessment": r["assessment"] if "assessment" in r.keys() else "tx",
+           "reveal": r["reveal"] if "reveal" in r.keys() else "auto"}
     run["phase"] = phase(run)
     return run
 
@@ -136,7 +137,7 @@ def run_view(run: Dict[str, Any]) -> Dict[str, Any]:
     """Thông tin lượt giao cho giáo viên / bảng."""
     return {"runId": run["id"], "code": run["code"], "url": student_url(run["code"]), "assignmentId": run["assignmentId"],
             "classId": run["classId"], "periodId": run["periodId"], "openedAt": run["openedAt"], "closedAt": run["closedAt"],
-            "dueAt": run["dueAt"], "phase": run["phase"], "assessment": run.get("assessment", "tx")}
+            "dueAt": run["dueAt"], "phase": run["phase"], "assessment": run.get("assessment", "tx"), "reveal": run.get("reveal", "auto")}
 
 
 ASSESSMENTS = ("tx", "gk", "ck", "none")
@@ -148,4 +149,17 @@ def set_assessment(run_id: str, kind: str) -> Dict[str, Any]:
         raise ValueError("bad_assessment")
     with LOCK, connect() as conn:
         conn.execute("UPDATE assignment_runs SET assessment=? WHERE id=?", (kind, run_id))
+    return get(run_id)
+
+
+REVEALS = ("auto", "yes", "no")
+
+
+def set_reveal(run_id: str, value: str) -> Dict[str, Any]:
+    """Khi nào học sinh xem đáp án / lời giải: auto (phiếu bài tập ngay khi thu bài; đề, giữa kỳ, cuối kỳ thì không),
+    yes (công bố), no (giữ kín, ví dụ còn giao cùng đề cho lớp khác)."""
+    if value not in REVEALS:
+        raise ValueError("bad_reveal")
+    with LOCK, connect() as conn:
+        conn.execute("UPDATE assignment_runs SET reveal=? WHERE id=?", (value, run_id))
     return get(run_id)

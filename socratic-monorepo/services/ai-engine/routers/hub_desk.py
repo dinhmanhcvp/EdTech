@@ -59,12 +59,13 @@ class AssignMany(BaseModel):
     classIds: List[str] = Field(min_length=1, max_length=40)
     dueAt: Optional[float] = None
     assessment: str = Field(default="tx", pattern="^(tx|gk|ck|none)$")
+    reveal: str = Field(default="auto", pattern="^(auto|yes|no)$")
 
 
 @router.post("/assign")
 def desk_assign(req: AssignMany, claims: dict = Depends(teacher)):
     try:
-        return desk.assign_many(claims, req.assignmentId, req.classIds, req.dueAt, req.assessment)
+        return desk.assign_many(claims, req.assignmentId, req.classIds, req.dueAt, req.assessment, req.reveal)
     except KeyError:
         raise _nf()
     except ValueError as exc:
@@ -94,6 +95,23 @@ def desk_run_assessment(run_id: str, req: Assessment, claims: dict = Depends(tea
     except KeyError:
         raise _nf()
     return runs.run_view(runs.set_assessment(run_id, req.assessment))
+
+
+class Reveal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reveal: str = Field(pattern="^(auto|yes|no)$")
+
+
+@router.put("/runs/{run_id}/reveal")
+def desk_run_reveal(run_id: str, req: Reveal, claims: dict = Depends(teacher)):
+    """Công bố / giữ kín đáp án của một lượt giao với học sinh (sau khi thu bài)."""
+    from hub.assignments import runs
+
+    try:
+        runs.owned(claims["subject"], run_id)
+    except KeyError:
+        raise _nf()
+    return runs.run_view(runs.set_reveal(run_id, req.reveal))
 
 
 class StudentCode(BaseModel):

@@ -58,12 +58,13 @@ class AssignMany(BaseModel):
     assignmentId: str = Field(min_length=1, max_length=40)
     classIds: List[str] = Field(min_length=1, max_length=40)
     dueAt: Optional[float] = None
+    assessment: str = Field(default="tx", pattern="^(tx|gk|ck|none)$")
 
 
 @router.post("/assign")
 def desk_assign(req: AssignMany, claims: dict = Depends(teacher)):
     try:
-        return desk.assign_many(claims, req.assignmentId, req.classIds, req.dueAt)
+        return desk.assign_many(claims, req.assignmentId, req.classIds, req.dueAt, req.assessment)
     except KeyError:
         raise _nf()
     except ValueError as exc:
@@ -71,11 +72,42 @@ def desk_assign(req: AssignMany, claims: dict = Depends(teacher)):
 
 
 @router.get("/classes/{class_id}/gradebook")
-async def desk_gradebook(class_id: str, claims: dict = Depends(teacher)):
+async def desk_gradebook(class_id: str, periodsPerYear: int = 105, claims: dict = Depends(teacher)):
     try:
-        return await run_in_threadpool(desk.gradebook, claims, class_id)
+        return await run_in_threadpool(desk.gradebook, claims, class_id, max(1, min(periodsPerYear, 400)))
     except KeyError:
         raise _nf()
+
+
+class Assessment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    assessment: str = Field(pattern="^(tx|gk|ck|none)$")
+
+
+@router.put("/runs/{run_id}/assessment")
+def desk_run_assessment(run_id: str, req: Assessment, claims: dict = Depends(teacher)):
+    """Gắn lượt giao vào cột sổ điểm: thường xuyên / giữa kỳ / cuối kỳ / không tính."""
+    from hub.assignments import runs
+
+    try:
+        runs.owned(claims["subject"], run_id)
+    except KeyError:
+        raise _nf()
+    return runs.run_view(runs.set_assessment(run_id, req.assessment))
+
+
+class StudentCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(default="", max_length=40)
+
+
+@router.put("/students/{student_id}/code")
+def desk_student_code(student_id: str, req: StudentCode, claims: dict = Depends(teacher)):
+    try:
+        desk.set_student_code(claims, student_id, req.code)
+    except KeyError:
+        raise _nf()
+    return {"ok": True}
 
 
 class PracticeRequest(BaseModel):

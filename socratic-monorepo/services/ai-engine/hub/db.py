@@ -68,6 +68,13 @@ def connect() -> sqlite3.Connection:
             if "archived" not in {r[1] for r in conn.execute("PRAGMA table_info(teaching_plans)")}:
                 conn.execute("ALTER TABLE teaching_plans ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
                 conn.commit()
+            # Thông tư 22: loại đánh giá của lượt giao (tx/gk/ck/none) và mã học sinh trên sổ điểm điện tử của trường
+            if "assessment" not in {r[1] for r in conn.execute("PRAGMA table_info(assignment_runs)")}:
+                conn.execute("ALTER TABLE assignment_runs ADD COLUMN assessment TEXT NOT NULL DEFAULT 'tx'")
+                conn.commit()
+            if "code" not in {r[1] for r in conn.execute("PRAGMA table_info(students)")}:
+                conn.execute("ALTER TABLE students ADD COLUMN code TEXT NOT NULL DEFAULT ''")
+                conn.commit()
             _READY.add(str(path))
     return conn
 

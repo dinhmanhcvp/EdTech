@@ -15,6 +15,17 @@ export function gradebookCsv(gb: Gradebook): string {
   return '﻿' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
 }
 
+/**
+ * Sổ điểm theo cột Thông tư 22: STT, Mã học sinh, Họ và tên, ĐĐGtx1…n, ĐĐGgk, ĐĐGck, ĐTBmhk, Ghi chú. Dán vào mẫu nhập của sổ điểm
+ * điện tử (vnEdu, SMAS…) theo mã học sinh; tên cột của từng hệ thống có thể khác, thứ tự cột giữ như sổ điểm giấy.
+ */
+export function gradebookTT22Csv(gb: Gradebook): string {
+  const n = Math.max(gb.tt22.minTx, ...gb.students.map((s) => s.tt22.tx.length), 1);
+  const head = ['STT', 'Mã học sinh', 'Họ và tên', ...Array.from({length: n}, (_, i) => `ĐĐGtx${i + 1}`), 'ĐĐGgk', 'ĐĐGck', 'ĐTBmhk', 'Ghi chú'];
+  const rows = gb.students.map((s, i) => [String(i + 1), s.code, s.name, ...Array.from({length: n}, (_, k) => num(s.tt22.tx[k])), num(s.tt22.gk), num(s.tt22.ck), num(s.tt22.tbm), s.tt22.notes.join('; ')]);
+  return '\uFEFF' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+}
+
 /** Tải một tệp văn bản về máy (sổ điểm…). */
 export function download(name: string, text: string | Blob, type = 'text/csv;charset=utf-8'): void {
   const url = URL.createObjectURL(typeof text === 'string' ? new Blob([text], {type}) : text);

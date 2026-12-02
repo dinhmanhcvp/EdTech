@@ -9,7 +9,7 @@ const hub = vi.hoisted(() => ({
 }));
 vi.mock('../lib/hub', async () => ({...(await vi.importActual<typeof import('../lib/hub')>('../lib/hub')), hub}));
 
-import {aiAcceptable, fileName, gradebookCsv, todos} from '../lib/desk';
+import {aiAcceptable, fileName, gradebookCsv, gradebookTT22Csv, todos} from '../lib/desk';
 import {ReviewInbox} from '../components/ReviewInbox';
 import {AssignDialog, defaultDue} from '../components/AssignDialog';
 import {PracticePanel} from '../components/PracticePanel';
@@ -29,14 +29,19 @@ const item = (id: string, over: Partial<QueueItem> = {}): QueueItem => ({
 
 describe('bàn làm việc: logic thuần', () => {
   it('sổ điểm → CSV cho Excel tiếng Việt (BOM, dấu ;, phẩy thập phân, ô trống khi chưa có điểm)', () => {
-    const gb: Gradebook = {consoleClassId: 'c1', className: '10A1', runs: [{runId: 'r1', title: 'Phiếu 1; ném ngang', kind: 'exercise', openedAt: 1, phase: 'closed', pending: 0}],
-      students: [{studentId: 's1', name: 'An', scores: {r1: 7.5}, average: 7.5, missing: 0}, {studentId: 's2', name: 'Bình', scores: {r1: null}, average: null, missing: 1}]};
+    const gb: Gradebook = {consoleClassId: 'c1', className: '10A1', runs: [{runId: 'r1', title: 'Phiếu 1; ném ngang', kind: 'exercise', openedAt: 1, phase: 'closed', pending: 0, assessment: 'tx'}], tt22: {txRuns: ['r1'], gkRun: null, ckRun: null, minTx: 2, periodsPerYear: 35},
+      students: [{studentId: 's1', name: 'An', code: 'HS01', scores: {r1: 7.5}, average: 7.5, missing: 0, tt22: {tx: [7.5, 8], gk: 6.5, ck: 7, tbm: 7.1, notes: []}},
+      {studentId: 's2', name: 'Bình', code: '', scores: {r1: null}, average: null, missing: 1, tt22: {tx: [], gk: null, ck: null, tbm: null, notes: ['Thiếu ĐĐGgk']}}]};
     const csv = gradebookCsv(gb);
     expect(csv.startsWith('﻿')).toBe(true);
     expect(csv).toContain('STT;Họ và tên;"Phiếu 1; ném ngang";Điểm trung bình;Số bài chưa có điểm');
     expect(csv).toContain('1;An;7,5;7,5;0');
     expect(csv).toContain('2;Bình;;;1');
     expect(fileName('So-diem', 'Lớp 10A1', new Date(2026, 11, 2))).toBe('So-diem-Lop-10A1-2026-12-02.csv');
+    const tt = gradebookTT22Csv(gb);
+    expect(tt).toContain('STT;Mã học sinh;Họ và tên;ĐĐGtx1;ĐĐGtx2;ĐĐGgk;ĐĐGck;ĐTBmhk;Ghi chú');
+    expect(tt).toContain('1;HS01;An;7,5;8;6,5;7;7,1;');
+    expect(tt).toContain('2;;Bình;;;;;;Thiếu ĐĐGgk');
   });
 
   it('chỉ bài AI đã chấm mới duyệt hàng loạt được', () => {
@@ -123,7 +128,8 @@ describe('AssignDialog', () => {
     fireEvent.click(screen.getByText('Chọn mọi lớp'));
     fireEvent.click(screen.getByTestId('assign-submit'));
     await waitFor(() => expect(hub.assignMany).toHaveBeenCalled());
-    const [aid, ids, due] = hub.assignMany.mock.calls[0];
+    const [aid, ids, due, assessment] = hub.assignMany.mock.calls[0];
+    expect(assessment).toBe('tx');
     expect(aid).toBe('a1');
     expect(ids).toEqual(['c1', 'c2']);
     expect(due).toBeGreaterThan(Date.now() / 1000);

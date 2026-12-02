@@ -42,7 +42,8 @@ def open_run(teacher_id: str, assignment_id: str, class_id: str, period_id: Opti
                 has = conn.execute("SELECT 1 FROM students WHERE class_id=? LIMIT 1", (class_id,)).fetchone() is not None
                 return {"runId": run_id, "code": code, "url": student_url(code), "classHasStudents": has}
         code = _code(conn)
-        conn.execute("INSERT INTO assignment_runs VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL,'open')",
+        conn.execute("INSERT INTO assignment_runs (id, code, assignment_id, version, teacher_id, class_id, period_id, console_teacher_id, opened_at, closed_at, due_at, status) "
+                     "VALUES (?,?,?,?,?,?,?,?,?,NULL,NULL,'open')",
                      (run_id, code, assignment_id, a["version"], teacher_id, class_id, period_id, console_teacher_id, clock.now()))
         has_students = conn.execute("SELECT 1 FROM students WHERE class_id=? LIMIT 1", (class_id,)).fetchone() is not None
     return {"runId": run_id, "code": code, "url": student_url(code), "classHasStudents": has_students}
@@ -57,7 +58,8 @@ def phase(run: Dict[str, Any]) -> str:
 def _row(r) -> Dict[str, Any]:
     run = {"id": r["id"], "code": r["code"], "assignmentId": r["assignment_id"], "version": r["version"], "teacherId": r["teacher_id"],
            "classId": r["class_id"], "periodId": r["period_id"], "consoleTeacherId": r["console_teacher_id"], "openedAt": r["opened_at"],
-           "closedAt": r["closed_at"], "dueAt": r["due_at"], "status": r["status"]}
+           "closedAt": r["closed_at"], "dueAt": r["due_at"], "status": r["status"],
+           "assessment": r["assessment"] if "assessment" in r.keys() else "tx"}
     run["phase"] = phase(run)
     return run
 
@@ -134,4 +136,16 @@ def run_view(run: Dict[str, Any]) -> Dict[str, Any]:
     """Thông tin lượt giao cho giáo viên / bảng."""
     return {"runId": run["id"], "code": run["code"], "url": student_url(run["code"]), "assignmentId": run["assignmentId"],
             "classId": run["classId"], "periodId": run["periodId"], "openedAt": run["openedAt"], "closedAt": run["closedAt"],
-            "dueAt": run["dueAt"], "phase": run["phase"]}
+            "dueAt": run["dueAt"], "phase": run["phase"], "assessment": run.get("assessment", "tx")}
+
+
+ASSESSMENTS = ("tx", "gk", "ck", "none")
+
+
+def set_assessment(run_id: str, kind: str) -> Dict[str, Any]:
+    """Thông tư 22: tx = đánh giá thường xuyên, gk = giữa kỳ, ck = cuối kỳ, none = không tính vào sổ điểm (luyện tập)."""
+    if kind not in ASSESSMENTS:
+        raise ValueError("bad_assessment")
+    with LOCK, connect() as conn:
+        conn.execute("UPDATE assignment_runs SET assessment=? WHERE id=?", (kind, run_id))
+    return get(run_id)

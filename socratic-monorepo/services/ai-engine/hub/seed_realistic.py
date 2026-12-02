@@ -72,7 +72,7 @@ def main() -> int:
                 while not code or code in used:
                     code = f"{class_name}{n:02d}{secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ')}".upper()
                 used.add(code)
-                conn.execute("INSERT INTO students VALUES (?,?,?,?)", (sid, class_id + "-lan", name, code))
+                conn.execute("INSERT INTO students (id, class_id, name, login_code) VALUES (?,?,?,?)", (sid, class_id + "-lan", name, code))
                 conn.execute("INSERT INTO parent_links VALUES (?,?,NULL)", (secrets.token_urlsafe(32), sid))
                 roster.append((sid, class_id + "-lan", subject, name))
         plans = {

@@ -22,6 +22,7 @@ export function defaultDue(days = 3, now = new Date()): number {
 export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {assignmentId: string; title: string; classes: ClassInfo[]; onClose: () => void; onDone?: (runs: AssignedRun[]) => void}) {
   const [picked, setPicked] = useState<string[]>([]);
   const [homework, setHomework] = useState(true);
+  const [assessment, setAssessment] = useState<'tx' | 'gk' | 'ck' | 'none'>('tx');
   const [due, setDue] = useState(toLocalInput(defaultDue()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +34,7 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
     setBusy(true);
     setError(null);
     try {
-      const r = await hub.assignMany(assignmentId, picked, homework ? fromLocalInput(due) : null);
+      const r = await hub.assignMany(assignmentId, picked, homework ? fromLocalInput(due) : null, assessment);
       setDone(r.runs);
       timer.current(true, {classes: r.runs.length, homework});
       onDone?.(r.runs);
@@ -79,6 +80,9 @@ export function AssignDialog({assignmentId, title, classes, onClose, onDone}: {a
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label className="flex items-center gap-1"><input type="radio" checked={!homework} onChange={() => setHomework(false)} /> Làm ngay trên lớp</label>
             <label className="flex items-center gap-1"><input data-testid="assign-homework" type="radio" checked={homework} onChange={() => setHomework(true)} /> Bài về nhà, hạn</label>
+            <select data-testid="assign-assessment" aria-label="Tính vào sổ điểm" value={assessment} onChange={(e) => setAssessment(e.target.value as typeof assessment)} className="rounded-lg border border-[#DCD9D0] px-2 py-1">
+              <option value="tx">Sổ điểm: thường xuyên</option><option value="gk">Sổ điểm: giữa kỳ</option><option value="ck">Sổ điểm: cuối kỳ</option><option value="none">Không tính điểm (luyện tập)</option>
+            </select>
             <input data-testid="assign-due" type="datetime-local" disabled={!homework} value={due} onChange={(e) => setDue(e.target.value)} className="rounded-lg border border-[#DCD9D0] px-2 py-1 disabled:opacity-40" />
           </div>
           {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs text-rose-700">{error}</p>}

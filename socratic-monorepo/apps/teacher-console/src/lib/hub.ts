@@ -153,7 +153,14 @@ export interface QueueItem {
   key?: string | null; rubric?: RubricItem[] | null; points?: number; studentId: string; studentName: string; mode: GridRow['mode']; answer: string | null; confirmed: string[] | null; grade: StepGrade | null;
   hasPhoto: boolean; byTeacher: boolean; createdAt: number;
 }
-export interface Gradebook {consoleClassId: string; className: string; runs: {runId: string; title: string; kind: ResourceKind; openedAt: number; phase: ClassRun['phase']; pending: number}[]; students: {studentId: string; name: string; scores: Record<string, number | null>; average: number | null; missing: number}[]}
+/** Thông tư 22: tx = thường xuyên, gk = giữa kỳ, ck = cuối kỳ, none = không tính vào sổ điểm. */
+export type Assessment = 'tx' | 'gk' | 'ck' | 'none';
+export interface Gradebook {
+  consoleClassId: string; className: string;
+  runs: {runId: string; title: string; kind: ResourceKind; openedAt: number; phase: ClassRun['phase']; pending: number; assessment: Assessment}[];
+  students: {studentId: string; name: string; code: string; scores: Record<string, number | null>; average: number | null; missing: number; tt22: {tx: number[]; gk: number | null; ck: number | null; tbm: number | null; notes: string[]}}[];
+  tt22: {txRuns: string[]; gkRun: string | null; ckRun: string | null; minTx: number; periodsPerYear: number};
+}
 export interface Practice {className: string; subject: Subject | null; weakKcs: DeskClass['weakKcs']; chosen: {id: string; label: string}[]; questions: BankQuestion[]; unmatched: string[]; aiUsed?: boolean}
 export interface AssignedRun {consoleClassId: string; className: string; runId: string; code: string; url: string; phase: ClassRun['phase']; dueAt: number | null; classHasStudents: boolean}
 
@@ -350,8 +357,10 @@ export const hub = {
   /** AI chấm bài đã được đo trên bài thật và đạt ngưỡng chưa (mở "duyệt hàng loạt theo AI"). */
   aiStatus: () => hubFetch<{batchApprove: boolean; thresholds: {n: number; exact: number; within_quarter: number; qwk: number}; evaluation: {metrics: Record<string, number>; passed: boolean} | null}>('GET', '/desk/ai-status'),
   /** Giao một bài cho nhiều lớp; có `dueAt` (giây) → bài về nhà tới hạn. */
-  assignMany: (assignmentId: string, classIds: string[], dueAt?: number | null) => hubFetch<{runs: AssignedRun[]}>('POST', '/desk/assign', {assignmentId, classIds, ...(dueAt ? {dueAt} : {})}),
-  gradebook: (consoleClassId: string) => hubFetch<Gradebook>('GET', `/desk/classes/${consoleClassId}/gradebook`),
+  assignMany: (assignmentId: string, classIds: string[], dueAt?: number | null, assessment: Assessment = 'tx') => hubFetch<{runs: AssignedRun[]}>('POST', '/desk/assign', {assignmentId, classIds, assessment, ...(dueAt ? {dueAt} : {})}),
+  gradebook: (consoleClassId: string, periodsPerYear = 105) => hubFetch<Gradebook>('GET', `/desk/classes/${consoleClassId}/gradebook?periodsPerYear=${periodsPerYear}`),
+  setAssessment: (runId: string, assessment: Assessment) => hubFetch<unknown>('PUT', `/desk/runs/${runId}/assessment`, {assessment}),
+  setStudentCode: (studentId: string, code: string) => hubFetch<{ok: boolean}>('PUT', `/desk/students/${studentId}/code`, {code}),
   practice: (consoleClassId: string, kcIds: string[] = []) => hubFetch<Practice>('POST', `/desk/classes/${consoleClassId}/practice`, {kcIds}),
 
   privacyNotice: () => hubFetch<{version: string; title: string; items: string[]; retentionDays: number; acked: boolean}>('GET', '/privacy/notice'),

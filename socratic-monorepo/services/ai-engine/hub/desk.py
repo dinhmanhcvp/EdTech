@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from hub import library, metrics, roster
 from hub.assignments import bridge, metrics as asg_metrics, runs, store, submissions
-from hub.db import connect
+from hub.db import LOCK, connect
 from store.console_db import db as console_db
 
 MAX_BATCH = 100
@@ -153,7 +153,8 @@ def review_batch(claims: Dict[str, Any], items: List[Dict[str, Any]], source: st
 
 
 # ------------------------------------------------------------------ giao một bài cho nhiều lớp
-def assign_many(claims: Dict[str, Any], assignment_id: str, console_class_ids: List[str], due_at: Optional[float] = None) -> Dict[str, Any]:
+def assign_many(claims: Dict[str, Any], assignment_id: str, console_class_ids: List[str], due_at: Optional[float] = None,
+                assessment: str = "tx") -> Dict[str, Any]:
     """Mỗi lớp một lượt giao (mã riêng). Có `due_at` → bài về nhà có hạn (học sinh nộp tới hạn), không có → đang nhận bài trên lớp."""
     teacher = claims["subject"]
     a = store.owned(teacher, assignment_id)
@@ -168,6 +169,7 @@ def assign_many(claims: Dict[str, Any], assignment_id: str, console_class_ids: L
     out = []
     for cid in dict.fromkeys(console_class_ids):
         r = runs.open_run(teacher, assignment_id, mine[cid]["hubClassId"])
+        runs.set_assessment(r["runId"], assessment)
         if due_at is not None:
             runs.set_due(r["runId"], due_at)
             runs.close(r["runId"])  # hạn đã đặt nên lượt giao thành "bài về nhà" tới hạn
@@ -176,26 +178,70 @@ def assign_many(claims: Dict[str, Any], assignment_id: str, console_class_ids: L
     return {"runs": out}
 
 
-# ------------------------------------------------------------------ sổ điểm
-def gradebook(claims: Dict[str, Any], console_class_id: str) -> Dict[str, Any]:
+# ------------------------------------------------------------------ sổ điểm (Thông tư 22/2021/TT-BGDĐT)
+def round1(x: Optional[float]) -> Optional[float]:
+    """Làm tròn một chữ số thập phân, nửa lên (0,25 → 0,3) như sổ điểm, không theo kiểu "làm tròn chẵn" của Python."""
+    if x is None:
+        return None
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return float(Decimal(str(x)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def tt22_average(tx: List[float], gk: Optional[float], ck: Optional[float]) -> Optional[float]:
+    """ĐTBmhk = (Tổng ĐĐGtx + 2 × ĐĐGgk + 3 × ĐĐGck) / (Số ĐĐGtx + 5). Thiếu giữa kỳ hoặc cuối kỳ → chưa tính."""
+    if gk is None or ck is None:
+        return None
+    return round1((sum(tx) + 2 * gk + 3 * ck) / (len(tx) + 5))
+
+
+def min_tx(periods_per_year: int) -> int:
+    """Số lần ĐĐGtx tối thiểu mỗi học kỳ theo số tiết/năm của môn: ≤ 35 → 2; > 35 đến 70 → 3; > 70 → 4."""
+    return 2 if periods_per_year <= 35 else 3 if periods_per_year <= 70 else 4
+
+
+def gradebook(claims: Dict[str, Any], console_class_id: str, periods_per_year: int = 105) -> Dict[str, Any]:
     c = _class(claims, console_class_id)
     class_runs = list(reversed(runs.list_for_class(claims["subject"], c["hubClassId"])))  # cũ → mới, như sổ điểm giấy
+    with connect() as conn:
+        codes = {r["id"]: r["code"] for r in conn.execute("SELECT id, code FROM students WHERE class_id=?", (c["hubClassId"],))}
     students = roster.list_students(c["hubClassId"])
     cols, scores = [], {s["id"]: {} for s in students}
     for r in class_runs:
         rm = asg_metrics.run_metrics(r)
         a = store.get(r["assignmentId"])
         cols.append({"runId": r["id"], "title": a["title"], "kind": a["kind"], "openedAt": r["openedAt"], "phase": r["phase"],
-                     "pending": sum(q["pending"] for q in rm["questions"])})
+                     "assessment": r.get("assessment", "tx"), "pending": sum(q["pending"] for q in rm["questions"])})
         for s in rm["students"]:
             if s["studentId"] in scores:
-                scores[s["studentId"]][r["id"]] = s["score10"]
+                scores[s["studentId"]][r["id"]] = round1(s["score10"])
+    tx_cols = [col["runId"] for col in cols if col["assessment"] == "tx"]
+    gk_col = next((col["runId"] for col in reversed(cols) if col["assessment"] == "gk"), None)  # nhiều bài giữa kỳ: lấy bài mới nhất
+    ck_col = next((col["runId"] for col in reversed(cols) if col["assessment"] == "ck"), None)
+    need = min_tx(periods_per_year)
     rows = []
     for s in students:
-        vals = [v for v in scores[s["id"]].values() if v is not None]
-        rows.append({"studentId": s["id"], "name": s["name"], "scores": scores[s["id"]],
-                     "average": round(sum(vals) / len(vals), 2) if vals else None, "missing": sum(1 for col in cols if scores[s["id"]].get(col["runId"]) is None)})
-    return {"consoleClassId": c["id"], "className": c["name"], "runs": cols, "students": rows}
+        mine = scores[s["id"]]
+        vals = [v for v in mine.values() if v is not None]
+        tx = [mine[r] for r in tx_cols if mine.get(r) is not None]
+        gk, ck = (mine.get(gk_col) if gk_col else None), (mine.get(ck_col) if ck_col else None)
+        missing = [m for m, ok in (("Thiếu ĐĐGgk", gk is not None), ("Thiếu ĐĐGck", ck is not None),
+                                    (f"Mới {len(tx)}/{need} ĐĐGtx", len(tx) >= need)) if not ok]
+        rows.append({"studentId": s["id"], "name": s["name"], "code": codes.get(s["id"], ""), "scores": mine,
+                     "average": round(sum(vals) / len(vals), 2) if vals else None,
+                     "missing": sum(1 for col in cols if mine.get(col["runId"]) is None),
+                     "tt22": {"tx": tx, "gk": gk, "ck": ck, "tbm": tt22_average(tx, gk, ck), "notes": missing}})
+    return {"consoleClassId": c["id"], "className": c["name"], "runs": cols, "students": rows,
+            "tt22": {"txRuns": tx_cols, "gkRun": gk_col, "ckRun": ck_col, "minTx": need, "periodsPerYear": periods_per_year}}
+
+
+def set_student_code(claims: Dict[str, Any], student_id: str, code: str) -> None:
+    """Mã học sinh trên sổ điểm điện tử của trường (vnEdu, SMAS…), để ghép đúng dòng khi nhập điểm."""
+    cls, owner = roster.student_owner(student_id)
+    if owner != claims["subject"]:
+        raise KeyError(student_id)
+    with LOCK, connect() as conn:
+        conn.execute("UPDATE students SET code=? WHERE id=?", (code.strip()[:40], student_id))
 
 
 # ------------------------------------------------------------------ phiếu luyện tập theo lỗ hổng

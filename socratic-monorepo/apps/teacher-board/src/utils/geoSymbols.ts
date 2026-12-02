@@ -81,6 +81,16 @@ export function commasToClauses(t: string): string {
           if (list >= 0 && !chunks.slice(list + 1, i).every((c) => NAMES_ONLY.test(c))) list = -1;
           while (list >= 0 && list < i && kindOf(chunks[list]) !== kindOf(right)) list = list + 1 < i ? list + 1 : -1;
           const subjectList = list >= 0;
+          // "…tại A, M: tđ BC": vai trò sau dấu hai chấm có MỘT đối tượng thì chủ ngữ chỉ có một tên (A là đuôi mệnh đề trước)
+          let objs = 1;
+          while (i + objs < chunks.length && NAMES_ONLY.test(chunks[i + objs].replace(/[;.\s]+$/u, ''))) objs++;
+          objs += (right.match(/\svà\s/gu) ?? []).length;
+          const roleWithObject = re(`[:：]\\s*(?:là\\s*)?(?:${POINT_ROLE})\\s*(?:của\\s*)?(?:cạnh\\s*|đoạn(?: thẳng)?\\s*|tam giác\\s*)?(?:${PT}){2,3}${E}`, 'u').test(right);
+          if (subjectList && head[1] === ':' && roleWithObject && objs === 1 && i > list) {
+            sep[i] = ';';
+            list = -1;
+            continue;
+          }
           if (subjectList && list > 0 && NAMES_ONLY.test(chunks[list])) {
             // danh sách đứng sau một mệnh đề khác. Mệnh đề ấy kết thúc bằng tên cùng loại ("… tại F, E, M là tđ BC") thì các tên đầu có thể là
             // phần đuôi của nó: chủ ngữ chỉ gồm số tên bằng số đối tượng của vị ngữ ("M, N là tđ AB, AC" có hai)
@@ -107,8 +117,33 @@ export function commasToClauses(t: string): string {
     .join('');
 }
 
-export function expandSymbols(t0: string): string {
+/**
+ * Phân giác NGOÀI viết đủ kiểu → hai dạng mà bộ dựng hiểu: "phân giác ngoài AD" (D trên đường thẳng cạnh đối) và
+ * "phân giác ngoài tại A cắt PQ tại D" / "phân giác ngoài tại A" (chỉ kẻ đường). Phải chạy trước các luật phân giác TRONG
+ * (nếu không "AD là phân giác ngoài" bị đọc thành phân giác trong AD).
+ */
+export function externalBisectors(t0: string): string {
+  const ANG = `(?:(?:của|tại|ở)\\s*)?(?:góc\\s*|đỉnh\\s*)?(?:${PT}(${PT})${PT}|(${PT}))(?![\\p{L}A-Z'])`;
+  const TRI = `(?:\\s*(?:của\\s*)?(?:tam giác\\s*)?(?:${PT}){3}(?![\\p{L}A-Z']))?`;
+  const PG = `(?:(?:đường|tia)\\s*)?phân giác\\s*ngoài`;
   let t = t0;
+  // "D = pg ngoài góc A ∩ BC", "pg ngoài ∠BAC ∩ BC = D"
+  t = t.replace(re(`${B}(${PT})\\s*=\\s*${PG}\\s*${ANG}${TRI}\\s*giao\\s*(${SEG})${E}`), (_w, d: string, v1?: string, v2?: string, pq?: string) => `phân giác ngoài tại ${v1 ?? v2} cắt ${pq} tại ${d}`);
+  t = t.replace(re(`${PG}\\s*${ANG}${TRI}\\s*giao\\s*(${SEG})\\s*(?:=|tại)\\s*(${PT})${E}`), (_w, v1?: string, v2?: string, pq?: string, d?: string) => `phân giác ngoài tại ${v1 ?? v2} cắt ${pq} tại ${d}`);
+  // "phân giác ngoài (của) góc A (của ΔABC) cắt (đường thẳng) BC tại D", "… cắt (O) tại F"
+  t = t.replace(re(`${PG}\\s*${ANG}${TRI}\\s*,?\\s*cắt\\s*(?:đường thẳng\\s*|cạnh\\s*|tia\\s*|đoạn(?: thẳng)?\\s*|đường tròn\\s*)?(${SEG}|${CIRC})\\s*(?:tại|ở)\\s*(?:điểm\\s*)?(${PT})${E}`), (_w, v1?: string, v2?: string, pq?: string, d?: string) => `phân giác ngoài tại ${v1 ?? v2} cắt ${pq} tại ${d}`);
+  // "AD: phân giác ngoài", "AD là (đường) phân giác ngoài (của góc A / góc BAC)"
+  t = t.replace(re(`${B}(${PT})(${PT})\\s*(?:[:：]|là)\\s*(?:một\\s*)?${PG}(?:\\s*${ANG})?${TRI}`), (w, a: string, d: string, v1?: string, v2?: string) => ((v1 ?? v2 ?? a) === a ? `phân giác ngoài ${a}${d}` : w));
+  // "D là chân (đường) phân giác ngoài (kẻ từ / của) góc A"
+  t = t.replace(re(`${B}(${PT})\\s*(?:[:：]|là)\\s*chân\\s*(?:của\\s*)?${PG}\\s*(?:kẻ từ\\s*|xuất phát từ\\s*|từ\\s*)?${ANG}${TRI}`), (_w, d: string, v1?: string, v2?: string) => `phân giác ngoài ${v1 ?? v2}${d}`);
+  // "phân giác AD ngoài" (vai trò viết sau tên), "pg ngoài AD" giữ nguyên; "phân giác ngoài góc A" (chỉ kẻ đường)
+  t = t.replace(re(`phân giác\\s*(${SEG})\\s*ngoài${E}`), 'phân giác ngoài $1');
+  t = t.replace(re(`${PG}\\s*${ANG}${TRI}`), (_w, v1?: string, v2?: string) => `phân giác ngoài tại ${v1 ?? v2}`);
+  return t;
+}
+
+export function expandSymbols(t0: string): string {
+  let t = externalBisectors(t0);
   // ---- tập hợp: "= {H}", "{A; B}", "\{H\}"
   t = t.replace(/\\([{}])/g, '$1');
   t = t.replace(re(`\\{\\s*(${PT})\\s*\\}`), '$1').replace(re(`\\{\\s*(${PT})\\s*[;,]\\s*(${PT})\\s*\\}`), '$1, $2');

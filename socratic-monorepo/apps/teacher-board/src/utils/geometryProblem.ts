@@ -53,7 +53,7 @@ const KEYWORDS = [
   'đều', 'tâm', 'thuộc', 'giao', 'trùng', 'là', 'tại', 'cắt', 'bằng', 'góc', 'giữa', 'qua', 'kẻ', 'nối', 'đoạn', 'lên', 'trên', 'với', 'của', 'và', 'đứng',
   'tính', 'cho', 'gọi', 'chân', 'đường tròn', 'đường kính', 'ngoại tiếp', 'nội tiếp', 'trực tâm', 'trung tuyến', 'phân giác', 'lần lượt', 'sao cho', 'hình nón', 'hình trụ', 'hình cầu', 'khối nón', 'khối trụ', 'khối cầu', 'mặt cầu', 'bán kính', 'đường sinh',
 ];
-KEYWORDS.push('đường trung bình', 'trung trực'); // "trung trực" không có trong danh sách thì bị khôi phục dấu thành "trùng trực"
+KEYWORDS.push('đường trung bình', 'trung trực', 'ngoài'); // "trung trực" không có trong danh sách thì bị khôi phục dấu thành "trùng trực"
 const KW_RE = new RegExp(`(?<!\\p{L})(?:${KEYWORDS.map((k) => k.replace(/ /g, '\\s+')).join('|')})(?!\\p{L})`, 'giu');
 
 const stripAccent = (w: string) => w.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
@@ -84,7 +84,7 @@ export function expandAbbrev(t0: string): string {
     t = t.replace(new RegExp(`(?<![\\p{L}])${ab}\\s*(?=[A-Za-z]{4}(?![\\p{L}]))`, 'gu'), `${full} `);
     t = t.replace(new RegExp(`(?<=(?:đáy|là|:)\\s*)${ab}(?![\\p{L}])`, 'gu'), full); // "đáy là hv cạnh a"
   }
-  t = t.replace(/(?<![\p{L}])tg\s*(?=[A-Za-z]{3}(?![\p{L}]))/giu, 'tam giác ');
+  t = t.replace(/(?<![\p{L}])tg\s*(?=(?:(?:đều|vuông cân|vuông|cân|nhọn|tù|vuong can|vuong|can|deu|nhon)\s+)?[A-Za-z]{3}(?![\p{L}]))/giu, 'tam giác ');
   // "kẻ 2 tiếp tuyến", "3 đường cao"
   t = t.replace(/(?<![\d.,])([23])\s+(?=tiếp tuyến|đường cao|đường trung tuyến|trung tuyến|đường phân giác|phân giác|đường chéo)/gu, (_m, d: string) => (d === '2' ? 'hai ' : 'ba '));
   return t;
@@ -171,6 +171,8 @@ export function normalizeProblem(raw: string): string {
   t = fixed + restore(t.slice(last));
   t = t.replace(/[’′`´]/g, "'");
   t = t.replace(/\\sqrt\s*\{([^}]*)\}/g, '√($1)').replace(/\\frac\s*\{([^}]*)\}\s*\{([^}]*)\}/g, '(($1)/($2))');
+  // "ΔABC ⊥ cân tại A" = vuông cân; "▱ABCD" = hình bình hành
+  t = t.replace(/(?:⊥|⟂|┴|\\perp|\\bot)\s*(?=cân(?![\p{L}]))/gu, ' vuông ').replace(/[▱⏥]\s*/g, ' hình bình hành ');
   t = t.replace(/⊥|⟂|┴|\\perp|\\bot/g, ' vuông góc ').replace(/∥|\\parallel|\/\//g, ' song song ').replace(/∩|\\cap/g, ' giao ');
   t = t.replace(/(\d)\s*\^\s*\{?\s*(?:\\circ|°|0|o)\s*\}?/g, '$1°'); // 90^\circ, 90^0 (trước khi ^ bị coi là "góc")
   t = t.replace(/∉|\\notin/g, ' không thuộc ').replace(/≡|\\equiv/g, ' trùng ').replace(/∈|\\in(?![a-z])/g, ' thuộc ').replace(/∠|\\widehat|\\angle|\^/g, ' góc ');
@@ -1758,6 +1760,72 @@ function addExtras(m: Model, text0: string): void {
     }
     for (const c of clauses) {
       let r: RegExpExecArray | null;
+      // phân giác NGOÀI tại đỉnh A của tam giác: vuông góc phân giác trong (chân trong ẩn tên). "phân giác ngoài AD": D trên đường thẳng cạnh đối;
+      // "phân giác ngoài tại A cắt PQ tại D": giao với đường PQ bất kì; "phân giác ngoài tại A": chỉ kẻ đường qua A
+      if ((r = /phân giác ngoài\s*(?:tại\s*)?([A-Z]'?)([A-Z]'?)?(?:\s*cắt\s*(?:([A-Z]'?)([A-Z]'?)|\(\s*([A-Z]'?)\s*(?:[;,][^()]*)?\))\s*tại\s*([A-Z]'?))?(?![A-Za-z'])/u.exec(c)) && has(r[1]) && m.dim === 2) {
+        const v = r[1];
+        const tri = polyFor(c.replace(r[0], ''));
+        const t3 = tri && tri.length === 3 && tri.includes(v) ? tri : basePoly()?.length === 3 && basePoly()!.includes(v) ? basePoly()! : null;
+        const d = r[2] ?? r[6];
+        if (!t3) {
+          if (pass === 3) m.ignored.push(`phân giác ngoài tại ${v}: chưa xác định được tam giác (ghi rõ "tam giác ABC")`);
+          continue;
+        }
+        const [b, cc] = t3.filter((n) => n !== v);
+        const [p, q] = r[3] ? [r[3], r[4]] : [b, cc]; // r[5]: tâm đường tròn
+        if (!has(p) || !has(q)) continue;
+        const bi = `#bi${v}`; // chân phân giác trong (ẩn tên)
+        const ex = `#be${v}`; // điểm thứ hai trên phân giác ngoài
+        if (!has(bi)) {
+          const [ab, ac] = [len(sub(P(v)!, P(b)!)), len(sub(P(v)!, P(cc)!))];
+          m.pts.set(bi, add(P(b)!, mul(sub(P(cc)!, P(b)!), ab / (ab + ac))));
+          m.defs.set(bi, {k: 'calc', f: 'bis', n: [v, b, cc]});
+          const u = sub(P(bi)!, P(v)!);
+          m.pts.set(ex, add(P(v)!, [-u[1], u[0], 0]));
+          m.defs.set(ex, {k: 'off', p: v, a: v, b: bi, r: 'perp', s: 1});
+        }
+        if (d && !has(d) && r[5]) {
+          // giao thứ hai với đường tròn tâm r[5] (đường tròn đi qua đỉnh v: ngoại tiếp)
+          const q0 = m.circles.find((k) => k.kind !== 'sphere' && has(r![5]) && near(k.center, P(r![5])!));
+          const A0 = P(v)!;
+          const dir = sub(P(ex)!, A0);
+          if (!q0 || Math.abs(len(sub(A0, q0.center)) - q0.r) > 1e-6) {
+            if (pass === 3) m.ignored.push(`phân giác ngoài tại ${v} cắt (${r[5]}): ${v} không nằm trên đường tròn (${r[5]})`);
+            continue;
+          }
+          const tt = (-2 * dot(sub(A0, q0.center), dir)) / dot(dir, dir);
+          define(d, add(A0, mul(dir, tt)), `${d} là giao của phân giác ngoài tại ${v} với đường tròn (${r[5]})`);
+          setDef(d, {k: 'lcx', o: r[5], q: v, a: v, b: ex, ex: v});
+          addAux(v, d);
+        } else if (d && !has(d)) {
+          const X = lineIntersect(P(v)!, P(ex)!, P(p)!, P(q)!);
+          if (!X) {
+            if (pass === 3) m.ignored.push(`phân giác ngoài tại ${v} song song ${p}${q} (tam giác cân tại ${v}), không có giao điểm`);
+            continue;
+          }
+          define(d, X, `${d} là giao của phân giác ngoài tại ${v} với ${p}${q}`);
+          setDef(d, {k: 'inter', a: v, b: ex, c: p, d: q});
+          addAux(v, d);
+          chainLine(p, q);
+        } else if (!d) {
+          // chỉ kẻ đường: hai đầu ẩn tên đối xứng qua A, dài cỡ cạnh tam giác
+          const [e1, e2] = [`#ea${v}`, `#eb${v}`];
+          if (!has(e1)) {
+            const sc0 = (len(sub(P(v)!, P(b)!)) + len(sub(P(v)!, P(cc)!))) / 2 / Math.max(1e-9, len(sub(P(ex)!, P(v)!)));
+            for (const [nm, s] of [[e1, 0.6 * sc0], [e2, -0.6 * sc0]] as [string, number][]) {
+              const u = sub(P(bi)!, P(v)!);
+              m.pts.set(nm, add(P(v)!, mul([-u[1], u[0], 0], s)));
+              m.order.push(nm);
+              m.ptPart.set(nm, m.cur);
+              m.defs.set(nm, {k: 'off', p: v, a: v, b: bi, r: 'perp', s});
+            }
+            m.notes.push(`phân giác ngoài tại ${v}`);
+          }
+          addAux(e1, v);
+          addAux(v, e2);
+        }
+        continue;
+      }
       // hình bình hành PAQB khi biết ba đỉnh: đỉnh còn lại = tổng hai đỉnh kề − đỉnh đối
       if ((r = /hình (?:bình hành|vuông|chữ nhật|thoi)\s*([A-Z]'?)([A-Z]'?)([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/.exec(c)) && m.dim === 2) {
         const v = [r[1], r[2], r[3], r[4]];
@@ -1805,7 +1873,7 @@ function addExtras(m: Model, text0: string): void {
         }
       }
       // điểm thuộc cạnh
-      if ((r = /([A-Z]'?)\s*thuộc\s*(?:cạnh\s*|đoạn(?: thẳng)?\s*|dây(?: cung)?\s*)?([A-Z]'?[A-Z]'?)/.exec(c)) && !has(r[1]) && !new RegExp(`[A-Z]'?${r[1]}\\s*vuông góc`).test(c) && !(constrained.has(r[1]) && !(lastRound && pass === 3)) && !new RegExp(`(?:đường cao|phân giác|trung tuyến)(?:\\s*trong)?\\s*[A-Z]'?${r[1]}`).test(text)) {
+      if ((r = /([A-Z]'?)\s*thuộc\s*(?:cạnh\s*|đoạn(?: thẳng)?\s*|dây(?: cung)?\s*)?([A-Z]'?[A-Z]'?)/.exec(c)) && !has(r[1]) && !new RegExp(`[A-Z]'?${r[1]}\\s*vuông góc`).test(c) && !(constrained.has(r[1]) && !(lastRound && pass === 3)) && !new RegExp(`(?:đường cao|phân giác|trung tuyến)(?:\\s*(?:trong|ngoài))?\\s*[A-Z]'?${r[1]}`).test(text)) {
         const s = segOf(r[2]);
         // "N thuộc CD sao cho góc MAN = 45°": N = giao của CD với tia AM quay 45° (công thức quay + giao nên kéo M thì góc vẫn đúng)
         const ag = s && m.dim === 2 ? new RegExp(`góc\\s*(?:${r[1]}([A-Z]'?)([A-Z]'?)|([A-Z]'?)([A-Z]'?)${r[1]})\\s*=\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:°|độ|o\\b)?`, 'u').exec(c) : null;

@@ -145,6 +145,19 @@ export function check(s: GeoScene, spec: string): string {
       const ds = [a + b, b + c, c + a].map((e) => distToLine(P(args[0]), e));
       return (ds[0] < 1e-4 * scale ? `${spec}: bán kính 0` : '') || bad((ds[0] - ds[1]) / scale) || bad((ds[1] - ds[2]) / scale);
     }
+    case 'exbis': {
+      // "exbis D A BC": D trên đường thẳng BC và AD là phân giác NGOÀI góc A (AD tạo với AB và với tia đối của AC hai góc bằng nhau)
+      const [b, c] = names(args[2]);
+      const ad = sub(P(args[0]), P(args[1]));
+      // thêm "dir" ở cuối: chỉ kiểm hướng (D không nằm trên BC, vd. giao với đường tròn)
+      return degen(args[1] + args[0]) || (args[3] === 'dir' ? '' : bad(distToLine(P(args[0]), args[2]) / scale)) || bad(cosOf(ad, sub(P(b), P(args[1]))) + cosOf(ad, sub(P(c), P(args[1])))) || (Math.abs(cosOf(ad, sub(P(b), P(args[1])))) > 1 - 1e-9 ? `${spec}: suy biến` : '');
+    }
+    case 'bis': {
+      // "bis D A BC": AD là phân giác TRONG góc BAC (D bất kì trên tia phân giác)
+      const [b, c] = names(args[2]);
+      const ad = sub(P(args[0]), P(args[1]));
+      return degen(args[1] + args[0]) || bad(cosOf(ad, sub(P(b), P(args[1]))) - cosOf(ad, sub(P(c), P(args[1])))) || (cosOf(ad, sub(P(b), P(args[1]))) > 0 ? '' : `${spec}: phân giác ngoài`);
+    }
     case 'refl': {
       // "refl K H BC": K đối xứng H qua đường thẳng BC
       const m0 = mid(P(args[0]), P(args[1]));
@@ -200,7 +213,7 @@ export function check(s: GeoScene, spec: string): string {
 }
 
 /** Quan hệ của hình phải GIỮ khi kéo điểm (số đo cụ thể — độ dài, góc, thứ tự cạnh — không bắt giữ). */
-const SURVIVES = new Set(['perp', 'par', 'mid', 'on', 'col', 'x', 'onc', 'cyc', 'tan', 'foot', 'cen', 'orth', 'inc', 'refl', 'para', 'pperp', 'ppar', 'inpl', 'fpl']);
+const SURVIVES = new Set(['exbis', 'bis', 'perp', 'par', 'mid', 'on', 'col', 'x', 'onc', 'cyc', 'tan', 'foot', 'cen', 'orth', 'inc', 'refl', 'para', 'pperp', 'ppar', 'inpl', 'fpl']);
 /** "~" đứng đầu: quan hệ suy ra từ SỐ ĐO của đề (vd. AD = 2BC) nên chỉ kiểm trên hình vừa dựng, không kiểm khi kéo. */
 export const survives = (spec: string) => !spec.trim().startsWith('~') && SURVIVES.has(spec.trim().split(/\s+/)[0]);
 

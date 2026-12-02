@@ -1,0 +1,892 @@
+{
+ "templates": [
+  {
+   "id": "phys10-nem-ngang",
+   "grade": "10",
+   "body": {
+    "title": "Chuyển động ném ngang",
+    "subject": "PHYSICS",
+    "boardContext": "Lớp đã học rơi tự do và chuyển động thẳng đều. Nhấn mạnh: hai chuyển động thành phần độc lập nhau.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Dự đoán được thời gian rơi của vật ném ngang so với vật thả rơi.",
+      "minutes": 5,
+      "note": "Cho lớp bình chọn trước, sau đó mới mở thí nghiệm để đối chiếu.",
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Hai viên bi ở cùng độ cao: một viên thả rơi, một viên ném ngang. Viên nào chạm đất trước?",
+        "options": [
+         "Viên thả rơi",
+         "Viên ném ngang",
+         "Cùng lúc"
+        ],
+        "correct": 2
+       },
+       {
+        "id": "i-2",
+        "type": "sim",
+        "templateId": "PHYS_LAB_PROJECTILE_HORIZONTAL",
+        "params": {}
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Viết được phương trình chuyển động theo hai trục, công thức thời gian rơi và tầm xa.",
+      "minutes": 20,
+      "note": "Lỗi hay gặp: học sinh cho rằng ném mạnh hơn thì rơi lâu hơn.",
+      "kcs": [
+       {
+        "id": "nem-ngang",
+        "label": "Chuyển động ném ngang"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-3",
+        "type": "formula",
+        "latex": "x = v_0 t",
+        "caption": "theo phương ngang: chuyển động thẳng đều"
+       },
+       {
+        "id": "i-4",
+        "type": "formula",
+        "latex": "y = \\frac{1}{2} g t^2",
+        "caption": "theo phương thẳng đứng: rơi tự do"
+       },
+       {
+        "id": "i-5",
+        "type": "formula",
+        "latex": "t = \\sqrt{\\frac{2h}{g}}",
+        "caption": "thời gian rơi chỉ phụ thuộc độ cao"
+       },
+       {
+        "id": "i-6",
+        "type": "formula",
+        "latex": "L = v_0\\sqrt{\\frac{2h}{g}}",
+        "caption": "tầm xa"
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Luyện tập",
+      "objective": "Tính được thời gian rơi và tầm xa của vật ném ngang.",
+      "minutes": 15,
+      "kcs": [
+       {
+        "id": "nem-ngang",
+        "label": "Chuyển động ném ngang"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-7",
+        "type": "problem",
+        "text": "Một vật được ném ngang từ độ cao 20 m với vận tốc đầu 10 m/s. Lấy g = 10 m/s². Tính thời gian rơi của vật (giây).",
+        "answer": "t = 2"
+       },
+       {
+        "id": "i-8",
+        "type": "problem",
+        "text": "Với vật ở bài trên, tính tầm xa của vật (mét).",
+        "answer": "L = 20"
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Vận dụng",
+      "objective": "Vận dụng công thức tầm xa vào tình huống thực tế.",
+      "minutes": 5,
+      "kcs": [
+       {
+        "id": "nem-ngang",
+        "label": "Chuyển động ném ngang"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-9",
+        "type": "problem",
+        "text": "Một máy bay bay ngang ở độ cao 500 m với tốc độ 100 m/s thả một gói hàng cứu trợ. Lấy g = 10 m/s². Phải thả gói hàng khi còn cách mục tiêu bao nhiêu mét theo phương ngang?",
+        "answer": "L = 1000"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "phys10-newton-2",
+   "grade": "10",
+   "body": {
+    "title": "Định luật II Newton",
+    "subject": "PHYSICS",
+    "boardContext": "Lớp đã học định luật I Newton và khái niệm gia tốc.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Nêu được dự đoán về quan hệ giữa lực, khối lượng và gia tốc.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Đẩy cùng một lực vào hai xe, xe nào thu được gia tốc lớn hơn?",
+        "options": [
+         "Xe có khối lượng nhỏ hơn",
+         "Xe có khối lượng lớn hơn",
+         "Hai xe như nhau"
+        ],
+        "correct": 0
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Phát biểu và viết được biểu thức định luật II Newton.",
+      "minutes": 20,
+      "note": "Làm thí nghiệm hai lượt: giữ khối lượng đổi lực, rồi giữ lực đổi khối lượng.",
+      "kcs": [
+       {
+        "id": "dinh-luat-ii-newton",
+        "label": "Định luật II Newton"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-2",
+        "type": "sim",
+        "templateId": "PHYS_LAB_NEWTON2",
+        "params": {}
+       },
+       {
+        "id": "i-3",
+        "type": "formula",
+        "latex": "\\vec{a} = \\frac{\\vec{F}}{m}",
+        "caption": "gia tốc cùng hướng với lực, tỉ lệ thuận với lực, tỉ lệ nghịch với khối lượng"
+       },
+       {
+        "id": "i-4",
+        "type": "formula",
+        "latex": "F = ma",
+        "caption": "1 N = 1 kg·m/s²"
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Luyện tập",
+      "objective": "Tính được gia tốc hoặc lực từ biểu thức định luật.",
+      "minutes": 15,
+      "kcs": [
+       {
+        "id": "dinh-luat-ii-newton",
+        "label": "Định luật II Newton"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-5",
+        "type": "problem",
+        "text": "Một vật khối lượng 2 kg chịu tác dụng của hợp lực 6 N. Tính gia tốc của vật (m/s²).",
+        "answer": "a = 3"
+       },
+       {
+        "id": "i-6",
+        "type": "problem",
+        "text": "Một ô tô khối lượng 1000 kg tăng tốc đều từ trạng thái nghỉ lên 20 m/s trong 10 s. Tính độ lớn hợp lực tác dụng lên ô tô (N).",
+        "answer": "F = 2000"
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Vận dụng",
+      "objective": "Giải thích được hiện tượng thực tế bằng định luật II Newton.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-7",
+        "type": "problem",
+        "text": "Vì sao xe tải chở nặng cần quãng đường dài hơn để tăng tốc tới cùng một tốc độ so với khi xe không chở hàng (cùng lực kéo của động cơ)?"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "phys11-con-lac-don",
+   "grade": "11",
+   "body": {
+    "title": "Con lắc đơn và phép đo gia tốc rơi tự do",
+    "subject": "PHYSICS",
+    "boardContext": "Lớp đã học dao động điều hòa. Chỉ xét dao động với biên độ góc nhỏ.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Dự đoán được chu kì con lắc đơn phụ thuộc vào đại lượng nào.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Thay quả nặng của con lắc đơn bằng quả nặng hơn (giữ nguyên chiều dài dây), chu kì dao động nhỏ sẽ:",
+        "options": [
+         "Tăng",
+         "Giảm",
+         "Không đổi"
+        ],
+        "correct": 2
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Viết được công thức chu kì của con lắc đơn dao động nhỏ.",
+      "minutes": 15,
+      "kcs": [
+       {
+        "id": "con-lac-don",
+        "label": "Con lắc đơn"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-2",
+        "type": "formula",
+        "latex": "T = 2\\pi\\sqrt{\\frac{l}{g}}",
+        "caption": "chu kì không phụ thuộc khối lượng quả nặng"
+       },
+       {
+        "id": "i-3",
+        "type": "formula",
+        "latex": "g = \\frac{4\\pi^2 l}{T^2}",
+        "caption": "dùng để đo gia tốc rơi tự do"
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Thực hành đo g",
+      "objective": "Đo được chu kì và tính gia tốc rơi tự do từ số liệu.",
+      "minutes": 15,
+      "note": "Nhắc đo thời gian 10 dao động rồi chia 10 để giảm sai số.",
+      "kcs": [
+       {
+        "id": "con-lac-don",
+        "label": "Con lắc đơn"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-4",
+        "type": "sim",
+        "templateId": "PHYS_LAB_PENDULUM_G",
+        "params": {}
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Luyện tập",
+      "objective": "Vận dụng công thức chu kì để tính toán.",
+      "minutes": 10,
+      "kcs": [
+       {
+        "id": "con-lac-don",
+        "label": "Con lắc đơn"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-5",
+        "type": "problem",
+        "text": "Một con lắc đơn dài 1 m dao động nhỏ tại nơi có g = π² m/s². Tính chu kì dao động (giây).",
+        "answer": "T = 2"
+       },
+       {
+        "id": "i-6",
+        "type": "problem",
+        "text": "Tăng chiều dài dây treo lên 4 lần thì chu kì dao động nhỏ của con lắc đơn tăng lên mấy lần?",
+        "answer": "2"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "math10-ham-so-bac-hai",
+   "grade": "10",
+   "body": {
+    "title": "Hàm số bậc hai",
+    "subject": "MATH",
+    "boardContext": "Lớp đã học hàm số bậc nhất và khái niệm đồ thị hàm số.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Nhận ra hình dạng parabol qua hệ số a.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Đồ thị hàm số y = ax² + bx + c với a < 0 có bề lõm quay về phía nào?",
+        "options": [
+         "Quay lên trên",
+         "Quay xuống dưới",
+         "Không xác định được"
+        ],
+        "correct": 1
+       },
+       {
+        "id": "i-2",
+        "type": "sim",
+        "templateId": "MATH_QUADRATIC",
+        "params": {}
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Xác định được đỉnh, trục đối xứng và chiều biến thiên của hàm số bậc hai.",
+      "minutes": 20,
+      "note": "Cho học sinh kéo hệ số a, b, c trong mô phỏng để tự thấy đỉnh dịch chuyển.",
+      "kcs": [
+       {
+        "id": "ham-so-bac-hai",
+        "label": "Hàm số bậc hai"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-3",
+        "type": "formula",
+        "latex": "y = ax^2 + bx + c \\quad (a \\neq 0)"
+       },
+       {
+        "id": "i-4",
+        "type": "formula",
+        "latex": "x_I = -\\frac{b}{2a}, \\quad y_I = -\\frac{\\Delta}{4a}",
+        "caption": "tọa độ đỉnh I của parabol"
+       },
+       {
+        "id": "i-5",
+        "type": "formula",
+        "latex": "x = -\\frac{b}{2a}",
+        "caption": "trục đối xứng"
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Luyện tập",
+      "objective": "Tìm được đỉnh và giá trị nhỏ nhất/lớn nhất của hàm số bậc hai.",
+      "minutes": 15,
+      "kcs": [
+       {
+        "id": "ham-so-bac-hai",
+        "label": "Hàm số bậc hai"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-6",
+        "type": "problem",
+        "text": "Cho hàm số y = x² − 4x + 3. Tìm hoành độ đỉnh của parabol.",
+        "answer": "x = 2"
+       },
+       {
+        "id": "i-7",
+        "type": "problem",
+        "text": "Tìm giá trị nhỏ nhất của hàm số y = x² − 4x + 3.",
+        "answer": "y = -1"
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Vận dụng",
+      "objective": "Mô hình hóa được bài toán thực tế bằng hàm số bậc hai.",
+      "minutes": 5,
+      "kcs": [
+       {
+        "id": "ham-so-bac-hai",
+        "label": "Hàm số bậc hai"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-8",
+        "type": "problem",
+        "text": "Một quả bóng được đá lên, độ cao (mét) sau t giây là h = −5t² + 20t. Quả bóng đạt độ cao lớn nhất bằng bao nhiêu mét?",
+        "answer": "h = 20"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "math11-cap-so-cong",
+   "grade": "11",
+   "body": {
+    "title": "Cấp số cộng",
+    "subject": "MATH",
+    "boardContext": "Lớp đã học khái niệm dãy số.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Nhận ra quy luật cộng thêm một số không đổi.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Dãy số 3; 7; 11; 15; … có công sai bằng bao nhiêu?",
+        "options": [
+         "3",
+         "4",
+         "7"
+        ],
+        "correct": 1
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Viết được công thức số hạng tổng quát và tổng n số hạng đầu của cấp số cộng.",
+      "minutes": 20,
+      "kcs": [
+       {
+        "id": "cap-so-cong",
+        "label": "Cấp số cộng"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-2",
+        "type": "formula",
+        "latex": "u_{n+1} = u_n + d",
+        "caption": "định nghĩa, d là công sai"
+       },
+       {
+        "id": "i-3",
+        "type": "formula",
+        "latex": "u_n = u_1 + (n-1)d",
+        "caption": "số hạng tổng quát"
+       },
+       {
+        "id": "i-4",
+        "type": "formula",
+        "latex": "S_n = \\frac{n(u_1 + u_n)}{2}",
+        "caption": "tổng n số hạng đầu"
+       },
+       {
+        "id": "i-5",
+        "type": "sim",
+        "templateId": "MATH_SEQUENCE_LAB",
+        "params": {}
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Luyện tập",
+      "objective": "Tính được số hạng và tổng của cấp số cộng.",
+      "minutes": 15,
+      "note": "Lỗi hay gặp: dùng n·d thay cho (n − 1)·d.",
+      "kcs": [
+       {
+        "id": "cap-so-cong",
+        "label": "Cấp số cộng"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-6",
+        "type": "problem",
+        "text": "Cho cấp số cộng có u₁ = 2, công sai d = 3. Tính số hạng thứ 10.",
+        "answer": "29"
+       },
+       {
+        "id": "i-7",
+        "type": "problem",
+        "text": "Với cấp số cộng trên, tính tổng 10 số hạng đầu.",
+        "answer": "155"
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Vận dụng",
+      "objective": "Vận dụng cấp số cộng vào bài toán thực tế.",
+      "minutes": 5,
+      "kcs": [
+       {
+        "id": "cap-so-cong",
+        "label": "Cấp số cộng"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-8",
+        "type": "problem",
+        "text": "Một rạp hát có 20 hàng ghế, hàng đầu có 15 ghế, mỗi hàng sau nhiều hơn hàng trước 2 ghế. Rạp có tất cả bao nhiêu ghế?",
+        "answer": "680"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "chem10-toc-do-phan-ung",
+   "grade": "10",
+   "body": {
+    "title": "Tốc độ phản ứng hóa học",
+    "subject": "CHEMISTRY",
+    "boardContext": "Lớp đã học phản ứng hóa học và nồng độ mol.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Nêu được ví dụ phản ứng xảy ra nhanh, chậm trong đời sống.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Nghiền nhỏ đá vôi trước khi cho vào dung dịch HCl thì tốc độ phản ứng sẽ:",
+        "options": [
+         "Tăng",
+         "Giảm",
+         "Không đổi"
+        ],
+        "correct": 0
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Viết được biểu thức tốc độ trung bình và nêu được các yếu tố ảnh hưởng.",
+      "minutes": 20,
+      "note": "Mỗi yếu tố làm một thí nghiệm ảo, cho học sinh dự đoán trước.",
+      "kcs": [
+       {
+        "id": "toc-do-phan-ung",
+        "label": "Tốc độ phản ứng"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-2",
+        "type": "formula",
+        "latex": "\\bar{v} = -\\frac{\\Delta C_{\\text{chất đầu}}}{\\Delta t}",
+        "caption": "tốc độ trung bình tính theo chất phản ứng (hệ số 1)"
+       },
+       {
+        "id": "i-3",
+        "type": "sim",
+        "templateId": "CHEM_LAB_RATE_CONC",
+        "params": {}
+       },
+       {
+        "id": "i-4",
+        "type": "sim",
+        "templateId": "CHEM_LAB_RATE_TEMP",
+        "params": {}
+       },
+       {
+        "id": "i-5",
+        "type": "formula",
+        "latex": "\\frac{v_2}{v_1} = \\gamma^{\\frac{T_2 - T_1}{10}}",
+        "caption": "hệ số nhiệt độ Van't Hoff, γ từ 2 đến 4"
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Luyện tập",
+      "objective": "Tính được tốc độ trung bình và sự thay đổi tốc độ theo nhiệt độ.",
+      "minutes": 15,
+      "kcs": [
+       {
+        "id": "toc-do-phan-ung",
+        "label": "Tốc độ phản ứng"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-6",
+        "type": "problem",
+        "text": "Nồng độ một chất phản ứng (hệ số 1) giảm từ 0,8 mol/L xuống 0,6 mol/L trong 20 giây. Tính tốc độ trung bình của phản ứng theo mol/(L·s).",
+        "answer": "v = 0.01"
+       },
+       {
+        "id": "i-7",
+        "type": "problem",
+        "text": "Một phản ứng có hệ số nhiệt độ γ = 2. Khi tăng nhiệt độ thêm 30 °C, tốc độ phản ứng tăng lên bao nhiêu lần?",
+        "answer": "8"
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Vận dụng",
+      "objective": "Giải thích được cách bảo quản thực phẩm bằng kiến thức tốc độ phản ứng.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-8",
+        "type": "problem",
+        "text": "Vì sao thực phẩm để trong tủ lạnh lâu hỏng hơn để ở nhiệt độ phòng?"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "chem11-can-bang-hoa-hoc",
+   "grade": "11",
+   "body": {
+    "title": "Cân bằng hóa học",
+    "subject": "CHEMISTRY",
+    "boardContext": "Lớp đã học tốc độ phản ứng. Phân biệt rõ: cân bằng là trạng thái động.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Nhận biết được phản ứng thuận nghịch.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Ở trạng thái cân bằng hóa học, phản ứng thuận và phản ứng nghịch:",
+        "options": [
+         "Đều dừng lại",
+         "Vẫn xảy ra với tốc độ bằng nhau",
+         "Chỉ còn phản ứng thuận"
+        ],
+        "correct": 1
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Viết được biểu thức hằng số cân bằng và phát biểu nguyên lí Le Chatelier.",
+      "minutes": 20,
+      "kcs": [
+       {
+        "id": "can-bang-hoa-hoc",
+        "label": "Cân bằng hóa học"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-2",
+        "type": "formula",
+        "latex": "aA + bB \\rightleftharpoons cC + dD"
+       },
+       {
+        "id": "i-3",
+        "type": "formula",
+        "latex": "K_C = \\frac{[C]^c [D]^d}{[A]^a [B]^b}",
+        "caption": "nồng độ ở trạng thái cân bằng; chất rắn không có mặt trong biểu thức"
+       },
+       {
+        "id": "i-4",
+        "type": "sim",
+        "templateId": "CHEM_EQUILIBRIUM_GENERAL",
+        "params": {}
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Luyện tập",
+      "objective": "Tính được hằng số cân bằng và dự đoán được chiều chuyển dịch.",
+      "minutes": 15,
+      "note": "Lỗi hay gặp: quên lũy thừa theo hệ số tỉ lượng.",
+      "kcs": [
+       {
+        "id": "can-bang-hoa-hoc",
+        "label": "Cân bằng hóa học"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-5",
+        "type": "problem",
+        "text": "Cho cân bằng N₂O₄(g) ⇌ 2NO₂(g). Ở trạng thái cân bằng, [NO₂] = 0,2 M và [N₂O₄] = 0,1 M. Tính hằng số cân bằng K_C.",
+        "answer": "0.4"
+       },
+       {
+        "id": "i-6",
+        "type": "poll",
+        "question": "Với phản ứng thuận tỏa nhiệt, khi tăng nhiệt độ thì cân bằng chuyển dịch theo chiều nào?",
+        "options": [
+         "Chiều thuận",
+         "Chiều nghịch",
+         "Không chuyển dịch"
+        ],
+        "correct": 1
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Vận dụng",
+      "objective": "Vận dụng nguyên lí Le Chatelier vào sản xuất.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-7",
+        "type": "problem",
+        "text": "Trong tổng hợp ammonia N₂ + 3H₂ ⇌ 2NH₃ (tỏa nhiệt), vì sao người ta dùng áp suất cao?"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "bio10-enzyme",
+   "grade": "10",
+   "body": {
+    "title": "Enzyme và các yếu tố ảnh hưởng đến hoạt tính enzyme",
+    "subject": "BIOLOGY",
+    "boardContext": "Lớp đã học protein và cấu trúc bậc không gian của protein.",
+    "sections": [
+     {
+      "id": "s-1",
+      "title": "Khởi động",
+      "objective": "Nêu được vai trò xúc tác của enzyme qua ví dụ tiêu hóa tinh bột.",
+      "minutes": 5,
+      "kcs": [],
+      "items": [
+       {
+        "id": "i-1",
+        "type": "poll",
+        "question": "Nhai kĩ cơm một lúc thấy có vị ngọt. Chất nào trong nước bọt gây ra hiện tượng này?",
+        "options": [
+         "Enzyme amylase",
+         "Hormone insulin",
+         "Acid HCl"
+        ],
+        "correct": 0
+       }
+      ]
+     },
+     {
+      "id": "s-2",
+      "title": "Hình thành kiến thức",
+      "objective": "Trình bày được cơ chế tác động của enzyme và tính đặc hiệu.",
+      "minutes": 15,
+      "kcs": [
+       {
+        "id": "enzyme",
+        "label": "Enzyme"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-2",
+        "type": "formula",
+        "latex": "E + S \\rightleftharpoons ES \\rightarrow E + P",
+        "caption": "enzyme (E) liên kết cơ chất (S) tại trung tâm hoạt động, tạo sản phẩm (P)"
+       }
+      ]
+     },
+     {
+      "id": "s-3",
+      "title": "Thực hành",
+      "objective": "Khảo sát được ảnh hưởng của nhiệt độ và pH đến hoạt tính enzyme.",
+      "minutes": 15,
+      "note": "Yêu cầu học sinh ghi dự đoán trước khi chạy từng ống nghiệm.",
+      "kcs": [
+       {
+        "id": "enzyme",
+        "label": "Enzyme"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-3",
+        "type": "sim",
+        "templateId": "BIO_LAB_ENZYME",
+        "params": {}
+       },
+       {
+        "id": "i-4",
+        "type": "sim",
+        "templateId": "BIO_ENZYME_ACTIVITY",
+        "params": {}
+       }
+      ]
+     },
+     {
+      "id": "s-4",
+      "title": "Luyện tập và vận dụng",
+      "objective": "Giải thích được hiện tượng thực tế liên quan đến hoạt tính enzyme.",
+      "minutes": 10,
+      "kcs": [
+       {
+        "id": "enzyme",
+        "label": "Enzyme"
+       }
+      ],
+      "items": [
+       {
+        "id": "i-5",
+        "type": "poll",
+        "question": "Đun sôi dung dịch amylase rồi để nguội về 37 °C. Hoạt tính của enzyme sẽ:",
+        "options": [
+         "Phục hồi hoàn toàn",
+         "Mất vì enzyme đã biến tính",
+         "Tăng lên"
+        ],
+        "correct": 1
+       },
+       {
+        "id": "i-6",
+        "type": "problem",
+        "text": "Vì sao khi sốt cao kéo dài, nhiều hoạt động trao đổi chất trong cơ thể bị rối loạn?"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

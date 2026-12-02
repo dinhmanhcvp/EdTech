@@ -23,6 +23,7 @@ const MESSAGES: Record<string, string> = {
   period_has_no_class: 'Tiết này chưa chọn lớp.',
   answer_not_gradable: 'Có đáp án máy không đọc được. Viết đáp số dạng "x = 2" hoặc "12".',
   section_full: 'Phần này đã đủ 12 mục, không thêm được.',
+  section_too_large: 'Phần này quá dài để gửi cho AI.',
   duplicate_ids: 'Giáo án có mục trùng mã. Tải lại trang rồi thử lại.',
 };
 
@@ -127,6 +128,8 @@ export type PlanItem =
 /** `minutes`: thời lượng dự kiến (tới cả bảng); `note`: ghi chú riêng của giáo viên (không rời portal). */
 export interface PlanSection {id: string; title: string; objective: string; minutes?: number; note?: string; kcs: {id: string; label: string}[]; items: PlanItem[]}
 export interface PlanBody {title: string; subject: Subject; boardContext: string; sections: PlanSection[]}
+export interface PlanTemplate {id: string; title: string; subject: Subject; grade: string; minutes: number; sections: number}
+export type AssistWant = 'problem' | 'poll' | 'formula' | 'objective';
 export interface PlanListItem {id: string; title: string; subject: Subject; currentVersion: number}
 export interface SectionMetrics {sectionId: string; attemptedRate: number; firstTryRate: number | null; avgHints: number; weakestKc: string | null; needsSupport: string[]; wrongAnswers: {answer: string; count: number}[]}
 export interface Suggestion {id: string; type: 'add_example' | 'add_question' | 'reorder' | 'add_note'; rationale: string; item?: PlanItem; order?: string[]; note?: string}
@@ -209,6 +212,14 @@ export const hub = {
   plan: (id: string) => hubFetch<{id: string; version: number; body: PlanBody}>('GET', `/plans/${id}`),
   createPlan: (body: PlanBody) => hubFetch<{id: string; version: number; body: PlanBody}>('POST', '/plans', {body}),
   savePlan: (id: string, body: PlanBody, baseVersion: number) => hubFetch<{id: string; version: number; body: PlanBody}>('PUT', `/plans/${id}`, {body, baseVersion}),
+  /** Thư viện giáo án mẫu soạn sẵn; `planTemplate` trả bản sao (mã mới) để giáo viên sửa rồi lưu thành giáo án của mình. */
+  planTemplates: () => hubFetch<{templates: PlanTemplate[]}>('GET', '/plans/templates').then((r) => r.templates),
+  planTemplate: (id: string) => hubFetch<{body: PlanBody}>('GET', `/plans/templates/${id}`).then((r) => r.body),
+  /** AI soạn nháp cả giáo án (không lưu); `body = null` kèm `note` khi AI chưa sẵn sàng hoặc trả nội dung hỏng. */
+  draftPlan: (req: {title: string; subject: Subject; grade: string; minutes: number; request: string}) => hubFetch<{body: PlanBody | null; source: string; note?: string}>('POST', '/plans/draft', req),
+  /** AI gợi ý thêm cho một phần đang soạn (chưa cần lưu). */
+  assistSection: (req: {want: AssistWant; title: string; subject: Subject; section: PlanSection; grade?: string; request?: string}) =>
+    hubFetch<{items: PlanItem[]; objective?: string; source: string; note?: string}>('POST', '/plans/assist', req),
   deletePlan: (id: string) => hubFetch<{ok: boolean}>('DELETE', `/plans/${id}`),
   sectionMetrics: (planId: string, sectionId: string, hubClassId: string) => hubFetch<SectionMetrics>('GET', `/plans/${planId}/sections/${sectionId}/metrics?classId=${encodeURIComponent(hubClassId)}`),
   suggest: (planId: string, sectionId: string, hubClassId: string) => hubFetch<{suggestions: Suggestion[]; source: string; note?: string; grounded?: boolean}>('POST', `/plans/${planId}/sections/${sectionId}/suggestions`, {classId: hubClassId}),

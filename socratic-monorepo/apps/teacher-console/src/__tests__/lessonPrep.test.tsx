@@ -6,7 +6,7 @@ import {fireEvent, render, screen, waitFor, within} from '@testing-library/react
 vi.mock('next/navigation', () => ({useRouter: () => ({replace: vi.fn(), push: vi.fn()}), usePathname: () => '/plans'}));
 vi.mock('next/link', () => ({default: ({href, children, ...rest}: any) => <a href={href} {...rest}>{children}</a>}));
 
-const hub = vi.hoisted(() => ({linkClass: vi.fn(), plan: vi.fn(), createPlan: vi.fn(), savePlan: vi.fn(), deletePlan: vi.fn(), sectionMetrics: vi.fn(), suggest: vi.fn(), applySuggestion: vi.fn()}));
+const hub = vi.hoisted(() => ({linkClass: vi.fn(), plan: vi.fn(), createPlan: vi.fn(), savePlan: vi.fn(), deletePlan: vi.fn(), planTemplates: vi.fn(), planTemplate: vi.fn(), draftPlan: vi.fn(), assistSection: vi.fn(), sectionMetrics: vi.fn(), suggest: vi.fn(), applySuggestion: vi.fn()}));
 vi.mock('../lib/hub', async () => ({...(await vi.importActual<typeof import('../lib/hub')>('../lib/hub')), hub}));
 
 import {setToken} from '../lib/api';
@@ -17,6 +17,7 @@ import type {Period} from '../lib/types';
 import {LiveControl} from '../components/LiveControl';
 import {PeriodPrep} from '../components/PeriodPrep';
 import {PlanEditor, blankPlan, copyPlan, planTouched} from '../components/PlanEditor';
+import {PlanStart} from '../components/PlanStart';
 
 const period = (over: Partial<Period> = {}): Period => ({id: 'p1', class_id: null, lesson_id: null, title: 'Tiết 1', goals: '', notes: '', prompts: [], status: 'planned', room_id: null, created_at: 1, started_at: null, ended_at: null, has_snapshot: false, submission_count: 0, ...over});
 const PLAN: PlanBody = {
@@ -166,5 +167,93 @@ describe('đang dạy: câu hỏi nhanh soạn sẵn trong giáo án', () => {
     expect(screen.getByTestId('plan-poll')).toBeDisabled();
     view.rerender(<LiveControl roomId="R1" live={live()} send={vi.fn()} prompts={[]} pairCode={null} onRepair={() => {}} onEnd={() => {}} />);
     expect(screen.queryByTestId('plan-polls')).toBeNull();
+  });
+});
+
+describe('bắt đầu giáo án: AI soạn nháp, thư viện mẫu, trang trắng', () => {
+  const TEMPLATES = [{id: 't1', title: 'Chuyển động ném ngang', subject: 'PHYSICS' as const, grade: '10', minutes: 45, sections: 4}, {id: 't2', title: 'Cấp số cộng', subject: 'MATH' as const, grade: '11', minutes: 45, sections: 4}];
+
+  it('AI soạn nháp: gửi tên bài, môn, lớp, thời lượng, yêu cầu; có bản nháp thì mở trình soạn', async () => {
+    hub.planTemplates.mockResolvedValue(TEMPLATES);
+    hub.draftPlan.mockResolvedValue({body: PLAN, source: 'gemini'});
+    const onStart = vi.fn();
+    render(<PlanStart onStart={onStart} />);
+    expect(screen.getByTestId('draft-submit')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('draft-title'), {target: {value: '  Chuyển động ném  '}});
+    fireEvent.change(screen.getByTestId('draft-subject'), {target: {value: 'PHYSICS'}});
+    fireEvent.change(screen.getByTestId('draft-request'), {target: {value: 'lớp yếu vectơ'}});
+    fireEvent.submit(screen.getByTestId('draft-form'));
+    await waitFor(() => expect(onStart).toHaveBeenCalledWith(PLAN, 'ai'));
+    expect(hub.draftPlan).toHaveBeenCalledWith({title: 'Chuyển động ném', subject: 'PHYSICS', grade: '10', minutes: 45, request: 'lớp yếu vectơ'});
+  });
+
+  it('AI chưa sẵn sàng: nói rõ, không mở bản nháp rỗng; vẫn dùng được mẫu và trang trắng', async () => {
+    hub.planTemplates.mockResolvedValue(TEMPLATES);
+    hub.draftPlan.mockResolvedValue({body: null, source: 'offline', note: 'AI chưa sẵn sàng.'});
+    hub.planTemplate.mockResolvedValue(PLAN);
+    const onStart = vi.fn();
+    render(<PlanStart onStart={onStart} />);
+    fireEvent.change(screen.getByTestId('draft-title'), {target: {value: 'Bài 1'}});
+    fireEvent.submit(screen.getByTestId('draft-form'));
+    expect(await screen.findByTestId('draft-note')).toHaveTextContent('AI chưa sẵn sàng.');
+    expect(onStart).not.toHaveBeenCalled();
+
+    expect(await screen.findAllByTestId('template-item')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', {name: 'Toán'}));
+    expect(screen.getAllByTestId('template-item')).toHaveLength(1);
+    expect(screen.getByTestId('template-item')).toHaveTextContent('Cấp số cộng');
+    expect(screen.getByTestId('template-item')).toHaveTextContent('Toán 11 · 4 phần · 45 phút');
+    fireEvent.click(screen.getByTestId('template-use'));
+    await waitFor(() => expect(onStart).toHaveBeenCalledWith(PLAN, 'template'));
+    expect(hub.planTemplate).toHaveBeenCalledWith('t2');
+    fireEvent.click(screen.getByTestId('start-blank'));
+    expect(onStart).toHaveBeenLastCalledWith(null, null);
+  });
+
+  it('bản nháp AI mở trong trình soạn chưa lưu, có lời nhắc kiểm tra; lưu tạo giáo án mới', async () => {
+    hub.createPlan.mockImplementation(async (body: PlanBody) => ({id: 'pl9', version: 1, body}));
+    const onSaved = vi.fn();
+    render(<PlanEditor planId={null} initial={PLAN} origin="ai" catalog={[]} classes={[]} onSaved={onSaved} />);
+    expect(screen.getByTestId('plan-origin')).toHaveTextContent('Bản nháp do AI soạn, chưa lưu');
+    expect(screen.getByTestId('plan-title')).toHaveValue('Bài 12');
+    expect(screen.getAllByTestId('plan-section')).toHaveLength(2);
+    fireEvent.click(screen.getByTestId('plan-save'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('pl9'));
+    expect((hub.createPlan.mock.calls[0][0] as PlanBody).sections[1].items).toHaveLength(2);
+    expect(screen.queryByTestId('plan-origin')).toBeNull();
+  });
+});
+
+describe('AI soạn giúp từng phần (không cần lưu trước)', () => {
+  it('xin bài tập: đề xuất hiện ra, bấm Thêm mới vào phần; xin mục tiêu: bấm Dùng mới ghi', async () => {
+    hub.assistSection.mockResolvedValueOnce({items: [{id: 'n1', type: 'problem', text: 'Tính thời gian rơi', answer: 't = 2'}, {id: 'n2', type: 'problem', text: 'Tính tầm xa'}], source: 'gemini'});
+    render(<PlanEditor planId={null} initial={PLAN} origin="template" catalog={[]} classes={[]} onSaved={() => {}} />);
+    const second = screen.getAllByTestId('plan-section')[1];
+    fireEvent.click(within(second).getByTestId('ai-help-problem'));
+    const offers = await within(second).findAllByTestId('ai-help-item');
+    expect(offers).toHaveLength(2);
+    expect(offers[0]).toHaveTextContent('Tính thời gian rơi (đáp số: t = 2)');
+    expect(hub.assistSection).toHaveBeenCalledWith({want: 'problem', title: 'Bài 12', subject: 'PHYSICS', section: PLAN.sections[1]});
+    expect(within(second).getAllByTestId('plan-item')).toHaveLength(2);
+    fireEvent.click(within(offers[0]).getByTestId('ai-help-add'));
+    expect(within(second).getAllByTestId('plan-item')).toHaveLength(3);
+    expect(within(second).getAllByTestId('ai-help-item')).toHaveLength(1);
+
+    hub.assistSection.mockResolvedValueOnce({items: [], objective: 'Tính được tầm xa của vật ném ngang.', source: 'gemini'});
+    fireEvent.click(within(second).getByTestId('ai-help-objective'));
+    expect(await within(second).findByTestId('ai-help-objective-offer')).toHaveTextContent('Tính được tầm xa');
+    expect(within(second).getByPlaceholderText(/Mục tiêu của phần này/)).toHaveValue('');
+    fireEvent.click(within(second).getByTestId('ai-help-use-objective'));
+    expect(within(second).getByPlaceholderText(/Mục tiêu của phần này/)).toHaveValue('Tính được tầm xa của vật ném ngang.');
+  });
+
+  it('AI chưa sẵn sàng hoặc lỗi mạng: báo ngay tại phần đó, không thêm gì', async () => {
+    hub.assistSection.mockResolvedValueOnce({items: [], source: 'offline', note: 'AI chưa sẵn sàng.'});
+    render(<PlanEditor planId={null} initial={PLAN} catalog={[]} classes={[]} onSaved={() => {}} />);
+    const first = screen.getAllByTestId('plan-section')[0];
+    fireEvent.click(within(first).getByTestId('ai-help-poll'));
+    expect(await within(first).findByTestId('ai-help-note')).toHaveTextContent('AI chưa sẵn sàng.');
+    expect(within(first).queryByTestId('ai-help-item')).toBeNull();
+    expect(within(first).getAllByTestId('plan-item')).toHaveLength(1);
   });
 });

@@ -2,7 +2,7 @@
 
 import React, {useEffect, useMemo, useState} from 'react';
 import {ArrowDown, ArrowUp, Copy, Plus, Printer, Save, Sparkles, Trash2, X} from 'lucide-react';
-import {HubError, hub, type PlanBody, type PlanItem, type PlanSection, type SectionMetrics, type Subject, type Suggestion} from '../lib/hub';
+import {HubError, hub, type AssistWant, type PlanBody, type PlanItem, type PlanSection, type SectionMetrics, type Subject, type Suggestion} from '../lib/hub';
 import type {ClassInfo, SimEntry} from '../lib/types';
 import {Formula} from './Formula';
 import {PlanPrint} from './PlanPrint';
@@ -154,10 +154,14 @@ interface EditorProps {
   onDeleted?: () => void;
   /** sau khi nhân bản: mở bản sao */
   onDuplicated?: (id: string) => void;
+  /** giáo án mới mở sẵn nội dung (bản nháp AI hoặc giáo án mẫu), chưa lưu */
+  initial?: PlanBody;
+  origin?: 'ai' | 'template';
 }
 
-export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDuplicated}: EditorProps) {
-  const [body, setBody] = useState<PlanBody | null>(planId ? null : blankPlan());
+export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDuplicated, initial, origin}: EditorProps) {
+  const [body, setBody] = useState<PlanBody | null>(planId ? null : initial ?? blankPlan());
+  const [help, setHelp] = useState<Record<string, {loading?: AssistWant; items?: PlanItem[]; objective?: string; note?: string}>>({});
   const [saved, setSaved] = useState<{id: string; version: number; json: string} | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -169,7 +173,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
     setError(null);
     setAi({});
     if (!planId) {
-      setBody(blankPlan());
+      setBody(initial ?? blankPlan());
       setSaved(null);
       return;
     }
@@ -182,7 +186,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
     return () => {
       alive = false;
     };
-  }, [planId]);
+  }, [planId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setHubClassId(null);
@@ -240,6 +244,17 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
       hub.suggest(saved.id, s.id, hubClassId).catch((e) => ({suggestions: [] as Suggestion[], source: 'error', note: e instanceof HubError ? e.message : 'Không gọi được AI.'})),
     ]);
     setAi((a) => ({...a, [s.id]: {list: sg.suggestions, note: sg.suggestions.length ? undefined : sg.note ?? 'AI không có gợi ý nào cho phần này.', metrics, grounded: 'grounded' in sg ? sg.grounded !== false : true}}));
+  };
+
+  /** AI gợi ý thêm cho phần đang soạn (chưa cần lưu): kết quả hiện thành đề xuất, giáo viên bấm thêm từng mục. */
+  const askHelp = async (s: PlanSection, want: AssistWant) => {
+    setHelp((h) => ({...h, [s.id]: {loading: want}}));
+    try {
+      const r = await hub.assistSection({want, title: body.title.trim() || s.title, subject: body.subject, section: s});
+      setHelp((h) => ({...h, [s.id]: {items: r.items, objective: r.objective, note: r.items.length || r.objective ? undefined : r.note ?? 'AI không có gợi ý nào.'}}));
+    } catch (e) {
+      setHelp((h) => ({...h, [s.id]: {note: e instanceof HubError ? e.message : 'Không gọi được AI.'}}));
+    }
   };
 
   const apply = async (sectionId: string, sg: Suggestion) => {
@@ -317,6 +332,13 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
             </button>
           ))}
       </div>
+      {origin && !saved && (
+        <p data-testid="plan-origin" role="status" className={`rounded-lg px-3 py-2 text-sm ${origin === 'ai' ? 'bg-violet-50 text-violet-900' : 'bg-brand-50 text-brand-800'}`}>
+          {origin === 'ai'
+            ? 'Bản nháp do AI soạn, chưa lưu. Hãy đọc kĩ nội dung, kiểm tra số liệu và đáp số của từng bài rồi mới bấm “Tạo giáo án”.'
+            : 'Giáo án mẫu, chưa lưu. Sửa cho hợp với lớp của bạn rồi bấm “Tạo giáo án”.'}
+        </p>
+      )}
       <div className="grid gap-2 rounded-2xl border border-rule bg-white shadow-card p-3 sm:grid-cols-[1fr_10rem]">
         <input data-testid="plan-title" className={f} value={body.title} onChange={(e) => setBody({...body, title: e.target.value})} placeholder="Tên giáo án, ví dụ: Bài 12. Chuyển động ném" maxLength={160} />
         <select data-testid="plan-subject" className={f} value={body.subject} onChange={(e) => setBody({...body, subject: e.target.value as Subject})}>
@@ -327,6 +349,7 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
 
       {body.sections.map((s, i) => {
         const st = ai[s.id];
+        const hp = help[s.id];
         return (
           <section key={s.id} data-testid="plan-section" className="flex flex-col gap-2 rounded-2xl border border-rule bg-white shadow-card p-3">
             <div className="flex items-center gap-2">
@@ -394,9 +417,36 @@ export function PlanEditor({planId, catalog, classes, onSaved, onDeleted, onDupl
               </div>
             )}
 
+            <div data-testid="ai-help" className="flex flex-col gap-1.5 rounded-lg border border-dashed border-violet-200 bg-violet-50/40 p-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="flex items-center gap-1 font-semibold text-violet-800"><Sparkles className="h-3.5 w-3.5" /> AI soạn giúp:</span>
+                {([['problem', '+ Bài tập'], ['poll', '+ Câu hỏi nhanh'], ['formula', '+ Công thức'], ['objective', 'Viết mục tiêu']] as [AssistWant, string][]).map(([want, text]) => (
+                  <button key={want} type="button" data-testid={`ai-help-${want}`} disabled={!!hp?.loading} onClick={() => void askHelp(s, want)} className="rounded-full border border-violet-300 bg-white px-2.5 py-0.5 text-violet-800 hover:bg-violet-50 disabled:opacity-40">
+                    {hp?.loading === want ? 'AI đang soạn…' : text}
+                  </button>
+                ))}
+              </div>
+              {hp?.note && <span data-testid="ai-help-note" className="text-stone-600">{hp.note}</span>}
+              {hp?.objective && (
+                <div data-testid="ai-help-objective-offer" className="flex items-start gap-2 rounded-lg bg-white p-2">
+                  <div className="min-w-0 flex-1"><b>Mục tiêu:</b> {hp.objective}</div>
+                  <button type="button" data-testid="ai-help-use-objective" onClick={() => (setSection(i, {...s, objective: hp.objective ?? s.objective}), setHelp((h) => ({...h, [s.id]: {...h[s.id], objective: undefined}})))} className="rounded-lg border border-violet-300 px-2 py-0.5 text-violet-800 hover:bg-violet-50">Dùng</button>
+                </div>
+              )}
+              {hp?.items?.map((it) => (
+                <div key={it.id} data-testid="ai-help-item" className="flex items-start gap-2 rounded-lg bg-white p-2">
+                  <div className="min-w-0 flex-1 overflow-x-auto">
+                    <b>{ITEM_LABEL[it.type]}:</b> {it.type === 'formula' ? <Formula latex={it.latex} /> : describe({id: '', type: 'add_example', rationale: '', item: it}, catalog)}
+                  </div>
+                  <button type="button" data-testid="ai-help-add" disabled={s.items.length >= MAX_ITEMS} onClick={() => (setSection(i, {...s, items: [...s.items, it]}), setHelp((h) => ({...h, [s.id]: {...h[s.id], items: h[s.id]?.items?.filter((x) => x.id !== it.id)}})))} className="rounded-lg border border-violet-300 px-2 py-0.5 text-violet-800 hover:bg-violet-50 disabled:opacity-40">Thêm</button>
+                </div>
+              ))}
+              {(hp?.items?.length || hp?.objective) ? <span className="text-stone-500">Gợi ý của AI: kiểm tra lại số liệu và đáp số trước khi dùng.</span> : null}
+            </div>
+
             <div className="flex flex-col gap-1 rounded-lg border border-dashed border-violet-200 bg-violet-50/40 p-2 text-xs">
               <button type="button" data-testid="ai-suggest" disabled={!saved || dirty || !hubClassId || st?.loading} onClick={() => void askAi(s)} className="flex items-center gap-1 self-start rounded-lg bg-violet-600 px-2.5 py-1 font-semibold text-white disabled:opacity-40">
-                <Sparkles className="h-3.5 w-3.5" /> {st?.loading ? 'AI đang xem kết quả lớp…' : 'AI gợi ý sửa phần này'}
+                <Sparkles className="h-3.5 w-3.5" /> {st?.loading ? 'AI đang xem kết quả lớp…' : 'AI gợi ý sửa theo kết quả học của lớp'}
               </button>
               {(!saved || dirty) && <span className="text-stone-500">Lưu giáo án trước khi nhờ AI gợi ý.</span>}
               {saved && !dirty && !hubClassId && <span className="text-stone-500">Chọn lớp ở trên để AI đọc kết quả học của lớp đó.</span>}

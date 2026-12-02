@@ -1,8 +1,7 @@
-import type {P, PresetSpec, ProcessItem, S, TableCell} from './types';
+import type {P, PresetSpec, S, TableCell} from './types';
 import {AA_CLASS, AA_FULL, AA_NAME, CODONS} from './sinhData';
+import {developmentItems, metabolismItems, nitrogenItems, originItems} from './sinhProcessArt';
 
-const box = (id: string, x: number, y: number, w: number, h: number, fill: string, label: string, from: number, frames?: ProcessItem['frames']): ProcessItem => ({id, kind: 'rect', w, h, fill, stroke: '#44403C', label, frames: frames ?? [{at: from, x, y}]});
-const txt = (id: string, label: string, frames: ProcessItem['frames'], fill = '#1C1917'): ProcessItem => ({id, kind: 'text', fill, label, frames});
 
 // ------------------------------------------------------------------ lai và di truyền (xuất để kiểm thử)
 /** Tần số kiểu hình sau phép lai phân tích dị hợp tử đều AB/ab × ab/ab: liên kết hoàn toàn khi f = 0, hoán vị gene tần số f. */
@@ -74,16 +73,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
         {title: 'Lên men lactic', body: 'Pyruvate + NADH → lactate + NAD⁺ (vi khuẩn lactic, tế bào cơ khi thiếu O₂). Làm sữa chua, muối chua.'},
         {title: 'Lên men rượu', body: 'Pyruvate → acetaldehyde + CO₂, rồi acetaldehyde + NADH → ethanol + NAD⁺ (nấm men). Làm rượu, bia, bột nở bánh mì.'},
       ],
-      items: [
-        box('glu', 40, 100, 100, 60, '#FDE68A', 'Glucose (6C)', 0, [{at: 0, x: 40, y: 100}, {at: 1, x: 40, y: 100, o: 0.25}]),
-        txt('atp', '2 ATP dùng · 4 ATP tạo', [{at: 1, x: 90, y: 60}], '#B45309'),
-        box('pyr1', 210, 70, 100, 44, '#BBF7D0', 'Pyruvate', 1),
-        box('pyr2', 210, 130, 100, 44, '#BBF7D0', 'Pyruvate', 1),
-        txt('nadh', '2 NADH', [{at: 1, x: 260, y: 200}, {at: 2, x: 260, y: 200, label: 'NADH → NAD⁺'}], '#6D28D9'),
-        box('lac', 420, 70, 150, 44, '#FBCFE8', 'Lactate (lactic)', 3),
-        box('eth', 420, 160, 150, 44, '#DDD6FE', 'Ethanol + CO₂ (rượu)', 4),
-        txt('net', 'thu thuần 2 ATP', [{at: 2, x: 480, y: 250}], '#166534'),
-      ],
+      items: metabolismItems(),
       note: 'Hiệu suất năng lượng: lên men thu 2 ATP/glucose, hô hấp hiếu khí thu khoảng 30–32 ATP/glucose. Lên men không cần O₂ và diễn ra ở tế bào chất.',
     },
   },
@@ -103,16 +93,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
         {title: 'Nhộng', body: 'Ngừng ăn, cơ thể cải tổ hoàn toàn bên trong kén. Ở biến thái không hoàn toàn (châu chấu, gián) không có giai đoạn nhộng.'},
         {title: 'Con trưởng thành', body: 'Khi JH giảm và ecdysone tăng, nhộng hóa thành bướm có cánh, sinh sản.'},
       ],
-      items: [
-        box('egg', 40, 100, 100, 60, '#FEF9C3', 'Trứng', 0),
-        txt('a1', '→', [{at: 1, x: 160, y: 130}]),
-        box('larva', 180, 90, 120, 80, '#BEF264', 'Ấu trùng (sâu)', 1),
-        txt('a2', '→', [{at: 2, x: 320, y: 130}]),
-        box('pupa', 340, 100, 100, 60, '#D6D3D1', 'Nhộng', 2),
-        txt('a3', '→', [{at: 3, x: 460, y: 130}]),
-        box('adult', 480, 90, 120, 80, '#F9A8D4', 'Con trưởng thành', 3),
-        txt('hormone', 'JH cao → ấu trùng', [{at: 1, x: 240, y: 220, label: 'JH cao, ecdysone → lột xác'}, {at: 2, x: 390, y: 220, label: 'JH giảm → nhộng'}, {at: 3, x: 540, y: 220, label: 'JH rất thấp → trưởng thành'}], '#9A3412'),
-      ],
+      items: developmentItems(),
       note: 'Biến thái không hoàn toàn: trứng → ấu trùng giống con trưởng thành nhưng nhỏ hơn → trưởng thành, ấu trùng lột xác dần dần. Ứng dụng: dùng hormone điều khiển nuôi tằm, diệt côn trùng gây hại.',
     },
   },
@@ -133,15 +114,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
         {title: 'Tế bào nhân sơ đầu tiên', body: 'Khoảng 3,5 tỉ năm trước; tế bào quang hợp làm tăng O₂ trong khí quyển, mở đường cho sinh vật hiếu khí.'},
         {title: 'Nội cộng sinh', body: 'Tế bào nhân sơ lớn nuốt vi khuẩn hiếu khí (thành ti thể) và vi khuẩn lam (thành lục lạp), sống cộng sinh lâu dài tạo tế bào nhân thực (khoảng 2 tỉ năm trước).'},
       ],
-      items: [
-        box('atm', 30, 40, 160, 70, '#E0F2FE', 'CH₄ NH₃ H₂ H₂O', 0, [{at: 0, x: 30, y: 40}, {at: 2, x: 30, y: 40, o: 0.3}]),
-        box('spark', 230, 40, 150, 70, '#FEF08A', 'tia lửa điện', 1),
-        box('aa', 420, 40, 170, 70, '#BBF7D0', 'amino acid, đường, base', 1),
-        box('poly', 130, 150, 190, 70, '#FDBA74', 'protein, RNA', 2),
-        box('proto', 350, 150, 200, 70, '#FBCFE8', 'tế bào sơ khai (màng lipid)', 2),
-        txt('cyan', 'quang hợp → O₂', [{at: 3, x: 320, y: 255}], '#166534'),
-        txt('endo', 'nội cộng sinh → ti thể, lục lạp', [{at: 4, x: 320, y: 255}], '#9A3412'),
-      ],
+      items: originItems(),
       note: 'Bằng chứng nội cộng sinh: ti thể và lục lạp có màng kép, DNA vòng riêng, ribosome 70S giống vi khuẩn và tự nhân đôi. Loài người (Homo sapiens) xuất hiện cách đây khoảng 300 000 năm.',
     },
   },
@@ -162,15 +135,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
         {title: 'Amon hóa', body: 'Xác sinh vật và chất thải bị vi sinh vật phân giải, giải phóng NH₄⁺ trở lại đất.'},
         {title: 'Phản nitrate hóa', body: 'Vi khuẩn kị khí chuyển NO₃⁻ thành N₂ trả về khí quyển, khép kín chu trình.'},
       ],
-      items: [
-        box('atm', 220, 20, 200, 50, '#E0F2FE', 'N₂ khí quyển', 0),
-        box('fix', 40, 120, 160, 50, '#FDE68A', 'Cố định đạm → NH₄⁺', 1),
-        box('nit', 240, 120, 160, 50, '#BBF7D0', 'Nitrate hóa → NO₃⁻', 2),
-        box('plant', 440, 120, 160, 50, '#86EFAC', 'Thực vật, động vật', 2),
-        box('amm', 240, 210, 160, 50, '#FDBA74', 'Amon hóa (xác, chất thải)', 3),
-        box('den', 440, 210, 160, 50, '#FCA5A5', 'Phản nitrate hóa → N₂', 4),
-        txt('dien', 'Diễn thế → quần xã đỉnh cực', [{at: 4, x: 320, y: 290}], '#9A3412'),
-      ],
+      items: nitrogenItems(),
       note: 'Diễn thế nguyên sinh: từ môi trường trống (đá trần) → địa y → rêu → cỏ → cây bụi → rừng (quần xã đỉnh cực). Phú dưỡng do dư N, P làm tảo nở hoa, thiếu O₂ khi tảo chết và bị phân hủy.',
     },
   },

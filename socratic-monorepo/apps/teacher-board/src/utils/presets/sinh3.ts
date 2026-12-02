@@ -1,8 +1,8 @@
 import type {PresetSpec, ProcessItem, Shape} from './types';
-import {C, box, dot, f1, seeded, txt} from './sceneKit';
+import {C, box, dot, f1, flame, seeded, shadeHex, txt} from './sceneKit';
+import {DAD, MOM, cell, chromatidItem, shapeItem, labelItem, sis, spindle, synapse} from './bioKit';
 
 const rect = (id: string, x: number, y: number, w: number, h: number, fill: string, label: string, from: number, frames?: ProcessItem['frames']): ProcessItem => ({id, kind: 'rect', w, h, fill, stroke: '#44403C', label, frames: frames ?? [{at: from, x, y}]});
-const chr = (id: string, fill: string, frames: ProcessItem['frames']): ProcessItem => ({id, kind: 'rect', w: 14, h: 56, fill, stroke: '#1F2937', frames});
 
 /** Ước lượng kích thước quần thể bằng phương pháp đánh dấu – bắt lại (Lincoln–Petersen). */
 export const lincolnPetersen = (M: number, n: number, m: number) => (m > 0 ? (M * n) / m : Infinity);
@@ -11,6 +11,125 @@ export const PYRAMIDS: Record<string, {label: string; widths: [number, number, n
   stable: {label: 'Dạng ổn định', widths: [170, 170, 120], trend: 'ba nhóm tuổi gần bằng nhau: quần thể giữ ổn định'},
   decline: {label: 'Dạng suy giảm (đáy hẹp)', widths: [90, 150, 190], trend: 'nhóm trước sinh sản ít: quần thể suy giảm'},
 };
+
+/**
+ * Giảm phân, một cặp NST tương đồng (đỏ nguồn mẹ, xanh nguồn bố), mỗi chromatid một vật: ra, rb (chị em đỏ), ba, bb (chị em xanh).
+ * Trao đổi chéo giữa hai chromatid KHÔNG chị em rb – ba: từ kì đầu I đầu vai dài của rb mang màu xanh, của ba mang màu đỏ.
+ */
+function meiosisItems(): ProcessItem[] {
+  const PQ: [number, number] = [20, 33];
+  const X1 = {color: DAD, from: 9};
+  const X2 = {color: MOM, from: 9};
+  const g = [80, 240, 400, 560];
+  const chrom = (id: string, color: string, side: -1 | 1, inter: [number, number, number], pro: number, meta: number, half: number, gamete: number, cross?: {color: string; from: number}): ProcessItem => {
+    const [ix, iy] = sis(inter[0], inter[1], inter[2], side, 3.2);
+    const first = side < 0;
+    return chromatidItem(id, color, PQ, side, [
+      [inter[0], inter[1], inter[2], 'thin', first ? 1 : 0],
+      [ix, iy, inter[2], 'thin'],
+      [pro + side * 4.3, 150, 0, 'pair', 1, cross],
+      [meta + side * 4.3, 150, 0, 'pair', 1, cross],
+      [half + side * 4.3, 150, 0, 'pair', 1, cross],
+      [gamete, 152, 0, 'one', 1, cross],
+    ]);
+  };
+  const cellOf = (rx: number, ry: number, nucleus?: 'whole' | 'broken', nr = 0.5) => cell({rx, ry, organelles: true, nucleus: nucleus ? {rx: rx * nr, ry: ry * nr, broken: nucleus === 'broken'} : undefined});
+  const kin: [number, number][] = [[-21, 0], [21, 0]];
+  return [
+    shapeItem('cell', [], [
+      {at: 0, x: 320, y: 150, shapes: cellOf(150, 106, 'whole')},
+      {at: 2, x: 320, y: 150, shapes: cellOf(150, 106, 'broken')},
+      {at: 3, x: 320, y: 150, shapes: cellOf(150, 106)},
+      {at: 4, x: 320, y: 150, o: 0, shapes: cellOf(150, 106)},
+    ]),
+    shapeItem('cellL', cellOf(118, 100, 'whole', 0.42), [{at: 4, x: 196, y: 150}, {at: 5, x: 196, y: 150, o: 0}]),
+    shapeItem('cellR', cellOf(118, 100, 'whole', 0.42), [{at: 4, x: 444, y: 150}, {at: 5, x: 444, y: 150, o: 0}]),
+    ...g.map((x, i) => shapeItem(`g${i}`, cellOf(72, 74, 'whole', 0.58), [{at: 5, x, y: 150}])),
+    shapeItem('spindle', [], [
+      {at: 3, x: 320, y: 150, shapes: spindle(126, 66, kin, false)},
+      {at: 4, x: 320, y: 150, o: 0, shapes: spindle(126, 66)},
+    ]),
+    chrom('ra', MOM, -1, [292, 146, 24], 310, 299, 196, g[0]),
+    chrom('rb', MOM, 1, [292, 146, 24], 310, 299, 196, g[1], X1),
+    chrom('ba', DAD, -1, [348, 156, -30], 330, 341, 444, g[2], X2),
+    chrom('bb', DAD, 1, [348, 156, -30], 330, 341, 444, g[3]),
+    labelItem('title', 'tế bào mẹ 2n (vẽ một cặp NST tương đồng)', [{at: 0, x: 320, y: 26}, {at: 1, x: 320, y: 26, label: 'nhân đôi: mỗi NST thành NST kép (2 chromatid chị em)'}, {at: 2, x: 320, y: 26, label: 'kì đầu I: cặp tương đồng tiếp hợp, trao đổi chéo'}, {at: 3, x: 320, y: 26, label: 'kì giữa I: cặp NST kép tương đồng xếp hai hàng ở xích đạo'}, {at: 4, x: 320, y: 26, label: 'giảm phân I xong: 2 tế bào, mỗi tế bào n NST KÉP'}, {at: 5, x: 320, y: 26, label: 'giảm phân II: 4 tế bào n NST đơn, tổ hợp gene khác nhau'}], '#5B4A1E', {size: 13}),
+    shapeItem('lab-chiasma', [{t: 'line', x1: 4, y1: 14, x2: 62, y2: 44, stroke: '#78716C', w: 1, dash: '3 3'}, {t: 'text', x: 66, y: 50, s: 'đoạn trao đổi chéo', size: 11, anchor: 'start', fill: '#44403C'}], [{at: 2, x: 320, y: 166}, {at: 3, x: 320, y: 166, o: 0}]),
+  ];
+}
+
+/**
+ * Cung phản xạ tủy (rụt tay khi chạm vật nóng), lát cắt ngang tủy sống mặt lưng hướng lên: thụ thể ở da → nơ-ron cảm giác (thân ở hạch rễ sau) →
+ * nơ-ron trung gian trong chất xám → nơ-ron vận động (thân ở sừng trước, sợi trục ra rễ trước) → cơ.
+ */
+function reflexItems(): ProcessItem[] {
+  const SENS = '#2F7FC1';
+  const MOT = '#C2410C';
+  const INTER = '#7C3AED';
+  /** sợi trục có bao myelin: đoạn myelin nhạt ngắt quãng (eo Ranvier) phủ lên dây trục màu */
+  const fibre = (d: string, color: string, myelin = true): Shape[] => [
+    ...(myelin ? [{t: 'path', d, stroke: '#EADCB8', w: 8, dash: '15 4'} as Shape] : []),
+    {t: 'path', d, stroke: color, w: 2.4},
+  ];
+  const arrowAt = (x: number, y: number, ang: number, color: string): Shape => {
+    const c = Math.cos(ang);
+    const s = Math.sin(ang);
+    return {t: 'poly', pts: [[x + c * 7, y + s * 7], [x - c * 4 - s * 5, y - s * 4 + c * 5], [x - c * 4 + s * 5, y - s * 4 - c * 5]], fill: color, close: true};
+  };
+  const soma = (x: number, y: number, r: number, color: string, dendrites = 0): Shape[] => [
+    ...Array.from({length: dendrites}, (_, i) => {
+      const a = -Math.PI * 0.9 + (i * Math.PI * 1.1) / Math.max(1, dendrites - 1);
+      return {t: 'path', d: `M${x} ${y} q${Math.cos(a) * 10} ${Math.sin(a) * 10 - 4} ${Math.cos(a) * 20} ${Math.sin(a) * 20}`, stroke: color, w: 1.8} as Shape;
+    }),
+    {t: 'circle', cx: x, cy: y, r, fill: color, grad: [shadeHex(color, 0.55), color, shadeHex(color, -0.2)], gdir: 'r', stroke: shadeHex(color, -0.4), w: 1},
+    {t: 'circle', cx: x, cy: y, r: r * 0.38, fill: shadeHex(color, -0.35), o: 0.8},
+  ];
+  // tủy sống: chất trắng (bầu dục), chất xám hình cánh bướm, ống tủy; rễ sau có hạch, rễ trước
+  const cord: Shape[] = [
+    {t: 'path', d: 'M262 104 C262 66 296 50 330 50 C364 50 398 66 398 104 C398 142 364 160 330 160 C296 160 262 142 262 104 Z', fill: '#F4EEE2', grad: ['#FFFDF7', '#EDE4D2'], gdir: 'r', stroke: '#B8A88A', w: 2},
+    {t: 'path', d: 'M330 96 C322 86 312 66 302 64 C294 64 300 84 310 98 C300 108 286 122 292 136 C300 148 320 132 330 118 C340 132 360 148 368 136 C374 122 360 108 350 98 C360 84 366 64 358 64 C348 66 338 86 330 96 Z', fill: '#CDBFB0', grad: ['#D8CBBE', '#B9A898'], gdir: 'r', stroke: '#9A8775', w: 1.2},
+    {t: 'circle', cx: 330, cy: 104, r: 3, fill: '#FBF9F4', stroke: '#9A8775', w: 0.8, o: 1},
+    {t: 'path', d: 'M282 66 C270 58 254 52 238 50', stroke: '#C9B48A', w: 12},
+    {t: 'path', d: 'M300 146 C318 168 340 180 380 186', stroke: '#C9B48A', w: 12},
+    {t: 'text', x: 372, y: 40, s: 'tủy sống (cắt ngang)', size: 11, fill: '#6B5B45'},
+    {t: 'text', x: 366, y: 62, s: 'sừng sau', size: 9.5, fill: '#6B5B45', anchor: 'start'},
+    {t: 'text', x: 372, y: 152, s: 'sừng trước', size: 9.5, fill: '#6B5B45', anchor: 'start'},
+  ];
+  const skin: Shape[] = [
+    {t: 'rect', x: 18, y: 176, w: 130, h: 10, fill: '#E9B79A', grad: ['#F3CDB6', '#D99D7E']},
+    {t: 'rect', x: 18, y: 186, w: 130, h: 40, fill: '#F6D8C4', grad: ['#F6D8C4', '#EFC3A8']},
+    {t: 'path', d: 'M64 216 C66 204 70 196 72 184 M72 184 l-6 -6 M72 184 l5 -7 M72 184 l1 -9', stroke: SENS, w: 1.6},
+    {t: 'text', x: 18, y: 240, s: 'da: thụ thể (đầu mút sợi cảm giác)', size: 10.5, fill: '#7A4B32', anchor: 'start'},
+  ];
+  const muscle = (k: number): Shape[] => {
+    const cx = 566;
+    const cy = 196;
+    const L = 56 * k;
+    const H = 22 / Math.sqrt(k);
+    const out: Shape[] = [
+      {t: 'line', x1: cx - L - 18, y1: cy, x2: cx - L, y2: cy, stroke: '#E7E1D3', w: 5},
+      {t: 'line', x1: cx + L, y1: cy, x2: cx + L + 18, y2: cy, stroke: '#E7E1D3', w: 5},
+      {t: 'path', d: `M${cx - L} ${cy} C${cx - L * 0.5} ${cy - H} ${cx + L * 0.5} ${cy - H} ${cx + L} ${cy} C${cx + L * 0.5} ${cy + H} ${cx - L * 0.5} ${cy + H} ${cx - L} ${cy} Z`, fill: '#C8504A', grad: ['#E07E74', '#B23B35', '#8E2A26'], gdir: 'v', stroke: '#7A2320', w: 1.2},
+    ];
+    for (let i = -3; i <= 3; i++) out.push({t: 'path', d: `M${cx - L * 0.8} ${cy + i * H * 0.2} Q${cx} ${cy + i * H * 0.26} ${cx + L * 0.8} ${cy + i * H * 0.2}`, stroke: '#7A2320', w: 0.7, o: 0.5});
+    out.push({t: 'text', x: cx, y: cy + H + 16, s: k < 1 ? 'cơ CO → rụt tay' : 'cơ (cơ quan đáp ứng)', size: 11, fill: '#7A2320', bold: k < 1});
+    return out;
+  };
+  const sensD = 'M72 184 C78 120 150 52 236 50 C258 50 276 62 300 80 C306 86 312 92 318 98';
+  const motD = 'M352 132 C360 160 380 186 420 190 C460 194 490 196 510 196';
+  return [
+    shapeItem('cord', cord, [{at: 0, x: 0, y: 0, o: 0.45}, {at: 2, x: 0, y: 0}]),
+    shapeItem('r', [...skin, ...flame(72, 168, 26, '#F59E0B')], [{at: 0, x: 0, y: 0}, {at: 1, x: 0, y: 0, shapes: skin}]),
+    shapeItem('e', muscle(1), [{at: 0, x: 0, y: 0, o: 0.45}, {at: 3, x: 0, y: 0}, {at: 4, x: 0, y: 0, shapes: muscle(0.78)}]),
+    shapeItem('s', [...fibre(sensD, SENS), ...soma(236, 50, 8, SENS), arrowAt(150, 70, -0.45, SENS), {t: 'text', x: 112, y: 150, s: 'nơ-ron cảm giác (hướng tâm)', size: 11, fill: SENS, bold: true, anchor: 'start'}, {t: 'text', x: 236, y: 30, s: 'thân ở hạch rễ sau', size: 10, fill: SENS}], [{at: 1, x: 0, y: 0}]),
+    shapeItem('c', [...fibre('M318 98 C324 108 334 118 344 128', INTER, false), ...soma(330, 110, 4.5, INTER, 3), {t: 'circle', cx: 318, cy: 98, r: 3.2, fill: '#F59E0B', o: 1}, {t: 'circle', cx: 345, cy: 129, r: 3.2, fill: '#F59E0B', o: 1}], [{at: 2, x: 0, y: 0}], {label: 'nơ-ron trung gian', lx: 404, ly: 104, fill: INTER, anchor: 'start', size: 11}),
+    shapeItem('m', [...fibre(motD, MOT), ...soma(352, 132, 7.5, MOT, 4), arrowAt(450, 193, 0.08, MOT), ...[-6, 0, 6].map((d) => ({t: 'circle', cx: 514, cy: 196 + d, r: 2.6, fill: MOT, o: 1}) as Shape), {t: 'text', x: 444, y: 222, s: 'nơ-ron vận động (li tâm, ra rễ trước)', size: 11, fill: MOT, bold: true}], [{at: 3, x: 0, y: 0}]),
+    shapeItem('syn', [{t: 'circle', cx: 0, cy: 0, r: 88, fill: '#FFFFFF', o: 0.94}, ...synapse(1), {t: 'circle', cx: 0, cy: 0, r: 88, stroke: '#2B2823', w: 3}], [{at: 2, x: 556, y: 66, scale: 0.6}, {at: 3, x: 556, y: 66, o: 0, scale: 0.6}]),
+    shapeItem('syn-lead', [{t: 'line', x1: 318, y1: 98, x2: 503, y2: 76, stroke: '#78716C', w: 1, dash: '3 3'}, {t: 'text', x: 556, y: 136, s: 'synapse: acetylcholine qua khe', size: 10.5, fill: '#44403C'}, {t: 'text', x: 556, y: 150, s: 'gắn thụ thể màng sau', size: 10.5, fill: '#44403C'}], [{at: 2, x: 0, y: 0}, {at: 3, x: 0, y: 0, o: 0}]),
+    shapeItem('impulse', [{t: 'circle', cx: 0, cy: 0, r: 11, fill: '#EF4444', o: 0.25}, {t: 'circle', cx: 0, cy: 0, r: 6, fill: '#EF4444', stroke: '#FFFFFF', w: 1.5}], [{at: 0, x: 72, y: 186}, {at: 1, x: 236, y: 50}, {at: 2, x: 330, y: 110}, {at: 3, x: 430, y: 191}, {at: 4, x: 520, y: 196}]),
+    labelItem('cap', 'thụ thể biến kích thích nóng thành xung thần kinh', [{at: 0, x: 330, y: 254}, {at: 1, x: 330, y: 254, label: 'xung theo sợi cảm giác về tủy sống'}, {at: 2, x: 330, y: 254, label: 'qua synapse ở chất xám (chỉ một chiều)'}, {at: 3, x: 330, y: 254, label: 'xung theo sợi vận động ra cơ'}, {at: 4, x: 330, y: 254, label: 'phản xạ hoàn tất trước khi não nhận biết'}], '#9A3412', {size: 12}),
+  ];
+}
 
 export const SINH3_PRESETS: Record<string, PresetSpec> = {
   BIO_MEIOSIS: {
@@ -30,18 +149,7 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
         {title: 'Kì sau I', body: 'Hai NST kép trong cặp tương đồng phân li về hai cực (chromatid chị em vẫn dính nhau): tạo hai tế bào có n NST kép.'},
         {title: 'Giảm phân II', body: 'Các chromatid chị em tách nhau: tạo 4 tế bào con, mỗi tế bào n NST đơn, khác nhau về tổ hợp gene.'},
       ],
-      items: [
-        {id: 'cell', kind: 'pill', w: 280, h: 200, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 0, x: 180, y: 50}, {at: 4, x: 180, y: 50, o: 0}]},
-        {id: 'cellL', kind: 'pill', w: 170, h: 190, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 4, x: 100, y: 55}, {at: 5, x: 100, y: 55, o: 0}]},
-        {id: 'cellR', kind: 'pill', w: 170, h: 190, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 4, x: 370, y: 55}, {at: 5, x: 370, y: 55, o: 0}]},
-        ...[40, 160, 330, 450].map((x, i): ProcessItem => ({id: `g${i}`, kind: 'pill', w: 110, h: 150, fill: '#FEF9C3', stroke: '#A16207', label: '', frames: [{at: 5, x, y: 75}]})),
-        chr('ra', '#EF4444', [{at: 0, x: 280, y: 100}, {at: 1, x: 280, y: 100}, {at: 2, x: 290, y: 100}, {at: 3, x: 280, y: 100}, {at: 4, x: 160, y: 100}, {at: 5, x: 80, y: 110}]),
-        chr('rb', '#EF4444', [{at: 0, x: 280, y: 100, o: 0}, {at: 1, x: 296, y: 100}, {at: 2, x: 306, y: 100}, {at: 3, x: 296, y: 100}, {at: 4, x: 176, y: 100}, {at: 5, x: 192, y: 110}]),
-        chr('ba', '#3B82F6', [{at: 0, x: 340, y: 160}, {at: 1, x: 340, y: 160}, {at: 2, x: 324, y: 100}, {at: 3, x: 330, y: 190}, {at: 4, x: 440, y: 100}, {at: 5, x: 365, y: 110}]),
-        chr('bb', '#3B82F6', [{at: 0, x: 340, y: 160, o: 0}, {at: 1, x: 356, y: 160}, {at: 2, x: 340, y: 100}, {at: 3, x: 346, y: 190}, {at: 4, x: 456, y: 100}, {at: 5, x: 485, y: 110}]),
-        {id: 'x1', kind: 'rect', w: 14, h: 18, fill: '#3B82F6', stroke: '#1F2937', label: '', frames: [{at: 2, x: 306, y: 118}, {at: 3, x: 296, y: 118}, {at: 4, x: 176, y: 118}, {at: 5, x: 192, y: 128}]},
-        {id: 'x2', kind: 'rect', w: 14, h: 18, fill: '#EF4444', stroke: '#1F2937', label: '', frames: [{at: 2, x: 324, y: 118}, {at: 3, x: 330, y: 208}, {at: 4, x: 440, y: 118}, {at: 5, x: 365, y: 128}]},
-      ],
+      items: meiosisItems(),
       note: 'Giảm phân gồm hai lần phân bào liên tiếp nhưng chỉ một lần nhân đôi NST. Đa dạng giao tử tạo bởi trao đổi chéo và sự phân li độc lập, tổ hợp tự do của các cặp NST.',
     },
   },
@@ -62,15 +170,7 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
         {title: 'Nơ-ron vận động (li tâm)', body: 'Xung truyền theo sợi vận động đến cơ quan đáp ứng.'},
         {title: 'Cơ quan đáp ứng', body: 'Cơ co, rụt tay lại: phản xạ hoàn tất trong chưa đầy một phần giây, thường trước khi não nhận biết.'},
       ],
-      items: [
-        rect('r', 20, 100, 100, 60, '#FDE68A', 'Thụ thể (da)', 0),
-        rect('s', 150, 100, 110, 60, '#BAE6FD', 'Nơ-ron cảm giác', 1),
-        rect('c', 290, 100, 110, 60, '#BBF7D0', 'Tủy sống (synapse)', 2),
-        rect('m', 430, 100, 90, 60, '#DDD6FE', 'Nơ-ron vận động', 3),
-        rect('e', 540, 100, 80, 60, '#FBCFE8', 'Cơ co', 4),
-        {id: 'impulse', kind: 'circle', r: 9, fill: '#EF4444', frames: [{at: 0, x: 70, y: 200}, {at: 1, x: 205, y: 200}, {at: 2, x: 345, y: 200}, {at: 3, x: 475, y: 200}, {at: 4, x: 580, y: 200}]},
-        {id: 'cap', kind: 'text', fill: '#9A3412', label: 'xung thần kinh', frames: [{at: 0, x: 130, y: 232}, {at: 2, x: 345, y: 232, label: 'acetylcholine qua khe synapse'}, {at: 4, x: 500, y: 232, label: 'phản xạ hoàn tất'}]},
-      ],
+      items: reflexItems(),
       note: 'Cung phản xạ gồm 5 thành phần: thụ thể, đường dẫn truyền vào, trung ương, đường dẫn truyền ra, cơ quan đáp ứng. Synapse điện hiếm hơn; synapse hóa học là loại phổ biến ở người.',
     },
   },

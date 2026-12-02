@@ -368,7 +368,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
     y2: number,
     color: string,
     label: string,
-    dashed: boolean = false
+    dashed: boolean = false,
+    taken?: {x: number; y: number; w: number; h: number}[]
   ) => {
     const headLen = 9;
     const angle = Math.atan2(y2 - y1, x2 - x1);
@@ -393,7 +394,29 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
     // Laser pill label
     ctx.font = 'bold 10px monospace';
-    ctx.fillText(formatCanvasMath(label), x2 + 5, y2 - 4);
+    const text = formatCanvasMath(label);
+    if (!taken) {
+      ctx.fillText(text, x2 + 5, y2 - 4);
+    } else {
+      // tránh chồng nhãn: thử các chỗ quanh đầu vectơ (ra ngoài theo hướng vectơ trước), lấy chỗ đầu tiên không đè nhãn đã đặt
+      const w = ctx.measureText(text).width;
+      const h = 11;
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      const cands: [number, number][] = [
+        [x2 + ux * 8 + (ux < -0.3 ? -w : 0), y2 + uy * 8 + (uy > 0.3 ? h : -3)],
+        [x2 + 6, y2 - 6],
+        [x2 + 6, y2 + 14],
+        [x2 - w - 6, y2 - 6],
+        [x2 - w - 6, y2 + 14],
+        [x2 + 6, y2 + 28],
+        [x2 + 6, y2 - 20],
+      ];
+      const hit = (bx: number, by: number) => taken.some((r) => bx < r.x + r.w && bx + w > r.x && by - h < r.y && by > r.y - r.h);
+      const [lx, ly] = cands.find(([bx, by]) => !hit(bx, by)) ?? cands[0];
+      ctx.fillText(text, lx, ly);
+      taken.push({x: lx, y: ly, w, h});
+    }
     ctx.restore();
   };
 
@@ -679,10 +702,12 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const uTotalY = leftCenterY - U_LC * vScale;
 
         // Draw rotating vectors with 3D arcs
-        drawVector(ctx, leftCenterX, leftCenterY, uRx, uRy, '#059669', `U_R (${U_R.toFixed(0)}V)`);
-        drawVector(ctx, leftCenterX, leftCenterY, uLx, uLy, '#2459C9', `U_L (${U_L.toFixed(0)}V)`);
-        drawVector(ctx, leftCenterX, leftCenterY, uCx, uCy, '#D97706', `U_C (${U_C.toFixed(0)}V)`);
-        drawVector(ctx, leftCenterX, leftCenterY, uTotalX, uTotalY, '#E11D48', `U (${U.toFixed(0)}V)`);
+        // nhãn đặt tránh nhau: lúc cộng hưởng U trùng U_R (cùng đầu mút) và φ = 0 nằm sát gốc
+        const taken: {x: number; y: number; w: number; h: number}[] = [];
+        drawVector(ctx, leftCenterX, leftCenterY, uLx, uLy, '#2459C9', `U_L (${U_L.toFixed(0)}V)`, false, taken);
+        drawVector(ctx, leftCenterX, leftCenterY, uCx, uCy, '#D97706', `U_C (${U_C.toFixed(0)}V)`, false, taken);
+        drawVector(ctx, leftCenterX, leftCenterY, uTotalX, uTotalY, '#E11D48', `U (${U.toFixed(0)}V)`, false, taken);
+        drawVector(ctx, leftCenterX, leftCenterY, uRx, uRy, '#059669', `U_R (${U_R.toFixed(0)}V)`, false, taken);
 
         // Phase angle arc φ
         ctx.save();
@@ -695,7 +720,13 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         ctx.fillStyle = '#E11D48';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(formatCanvasMath(`φ: ${((phi * 180) / Math.PI).toFixed(1)}°`), leftCenterX + 38, leftCenterY - 6);
+        // φ ghi ở góc dưới trái của giản đồ (không đè nhãn vectơ); cộng hưởng thì ghi rõ φ = 0
+        const phiDeg = (phi * 180) / Math.PI;
+        const phiText = formatCanvasMath(Math.abs(phiDeg) < 0.5 ? 'φ = 0° (u cùng pha i)' : `φ = ${phiDeg.toFixed(1)}°`);
+        const pw = ctx.measureText(phiText).width;
+        const spots: [number, number][] = [[leftCenterX - 128, leftCenterY + 104], [leftCenterX - 128, leftCenterY - 96], [leftCenterX - 128, leftCenterY + 20]];
+        const free = spots.find(([px, py]) => !taken.some((r) => px < r.x + r.w && px + pw > r.x && py - 11 < r.y && py > r.y - r.h)) ?? spots[0];
+        ctx.fillText(phiText, free[0], free[1]);
 
         // Right Panel: Resonance Curve I(omega)
         const plotLeft = 330;

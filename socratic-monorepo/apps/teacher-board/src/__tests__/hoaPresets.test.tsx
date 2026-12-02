@@ -57,7 +57,7 @@ describe('Hóa: dữ liệu và công thức lõi', () => {
   });
 
   it('ống nghiệm ảo: kết tủa, tan trong kiềm dư, khí', () => {
-    expect(testTubeResult('Cu', 'naoh', false).precip).toBe('#2563EB');
+    expect(testTubeResult('Cu', 'naoh', false).precip).toBe('#4F8FD8'); // Cu(OH)₂ xanh lam nhạt, cùng màu với /lab
     expect(testTubeResult('Al', 'naoh', false).precip).toBeTruthy();
     expect(testTubeResult('Al', 'naoh', true).precip).toBeUndefined();
     expect(testTubeResult('Mg', 'naoh', true).precip).toBeTruthy();

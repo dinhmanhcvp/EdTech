@@ -420,3 +420,94 @@ export function resistor(cx: number, cy: number, len: number, color: string, lab
   if (label) out.push(vertical ? {t: 'text', x: cx + th / 2 + 6, y: cy + 4, s: label, size: 12, bold: true, anchor: 'start'} : {t: 'text', x: cx, y: cy - th / 2 - 6, s: label, size: 12, bold: true});
   return out;
 }
+
+// ================================================================== dụng cụ thí nghiệm Hóa dùng chung (2D)
+/** Thân thủy tinh trong mờ của ống nghiệm (tô trước chất lỏng cho kính có sắc xanh nhạt). */
+export function tubeGlass(cx: number, top: number, h: number, w = 30): Shape {
+  const x0 = cx - w / 2;
+  return {t: 'path', d: `M${x0} ${top} V${top + h - w / 2} A${w / 2} ${w / 2} 0 0 0 ${x0 + w} ${top + h - w / 2} V${top} Z`, fill: '#EAF3FB', o: 0.45};
+}
+/**
+ * Ống nghiệm đầy đủ: kính trong mờ + chất lỏng + kết tủa dạng hạt (không phải mảng phẳng) + bọt khí + vành miệng dày.
+ * `precipKind`: 'floc' (keo bông hydroxide), 'curd' (vón cục bạc halide), 'fine' (hạt mịn BaSO₄).
+ */
+export function tubeFull(cx: number, top: number, h: number, liquid?: string, level = 0.6, o: {precip?: string; precipKind?: 'floc' | 'curd' | 'fine'; bubbles?: number; t?: number; w?: number; cloudy?: number} = {}): Shape[] {
+  const w = o.w ?? 30;
+  const out: Shape[] = [tubeGlass(cx, top, h, w)];
+  // chất lỏng, mặt khum và bọt khí của testTube (bỏ thành ống mảnh, vẽ lại bên dưới)
+  out.push(...testTube(cx, top, h, liquid, level, {bubbles: o.bubbles, t: o.t, w}).slice(0, -2));
+  const bot = top + h;
+  if (o.precip) {
+    const ly = bot - (h - 4) * Math.min(1, level);
+    if ((o.cloudy ?? 0.3) > 0) out.push({t: 'path', d: `M${cx - w / 2 + 1.5} ${ly} V${bot - w / 2} A${w / 2 - 1.5} ${w / 2 - 1.5} 0 0 0 ${cx + w / 2 - 1.5} ${bot - w / 2} V${ly} Z`, fill: o.precip, o: o.cloudy ?? 0.3});
+    const kind = o.precipKind ?? 'floc';
+    const depth = kind === 'fine' ? w * 0.42 : w * 0.66;
+    const top2 = bot - depth;
+    const bumps = Array.from({length: 7}, (_, i) => {
+      const x = cx - w / 2 + 3 + ((w - 6) * i) / 6;
+      const y = top2 + (kind === 'fine' ? 0.5 : 2.5) * Math.sin(i * 2.3) - (kind === 'floc' ? 2 : 0);
+      return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    }).join(' ');
+    out.push({t: 'path', d: `${bumps} L${cx + w / 2 - 3} ${bot - w / 2} A${w / 2 - 3} ${w / 2 - 3} 0 0 1 ${cx - w / 2 + 3} ${bot - w / 2} Z`, fill: o.precip, grad: [shadeHex(o.precip, 0.25), o.precip, shadeHex(o.precip, -0.18)], gdir: 'v', stroke: shadeHex(o.precip, -0.3), w: 0.6});
+    const n = kind === 'fine' ? 0 : 14;
+    for (let i = 0; i < n; i++) {
+      const x = cx - w / 2 + 5 + ((i * 7.3) % (w - 10));
+      const y = top2 - 3 - ((i * 13.7) % (kind === 'floc' ? 22 : 10));
+      out.push({t: 'circle', cx: x, cy: y, r: kind === 'curd' ? 1.8 : 1.3, fill: o.precip, stroke: shadeHex(o.precip, -0.3), w: 0.4, o: 0.9});
+    }
+  }
+  const x0 = cx - w / 2;
+  const x1 = cx + w / 2;
+  out.push(
+    {t: 'path', d: `M${x0} ${top} V${bot - w / 2} A${w / 2} ${w / 2} 0 0 0 ${x1} ${bot - w / 2} V${top}`, stroke: '#6E8FB0', w: 2},
+    {t: 'rect', x: x0 - 3.5, y: top - 2, w: w + 7, h: 4, rx: 2, fill: '#DCE8F3', stroke: '#6E8FB0', sw: 1.2},
+    {t: 'path', d: `M${x0 + 4.5} ${top + 8} V${bot - w / 2 - 4}`, stroke: '#FFFFFF', w: 2.2, o: 0.75},
+  );
+  return out;
+}
+/** Giá ống nghiệm bằng gỗ từ x1 tới x2: thanh trên có lỗ, hai cột, đế; mặt trên ở `y` (ống cắm qua lỗ tại các hoành độ `holes`). */
+export function tubeRack(x1: number, x2: number, y: number, holes: number[] = []): Shape[] {
+  const out: Shape[] = [
+    ...groundShadow((x1 + x2) / 2, y + 74, (x2 - x1) / 2, 5),
+    {t: 'rect', x: x1, y: y + 64, w: x2 - x1, h: 10, rx: 2, fill: WOOD, grad: [shadeHex(WOOD, 0.3), shadeHex(WOOD, -0.25)]},
+    {t: 'rect', x: x1 + 4, y, w: 8, h: 66, fill: shadeHex(WOOD, -0.1)},
+    {t: 'rect', x: x2 - 12, y, w: 8, h: 66, fill: shadeHex(WOOD, -0.1)},
+    {t: 'rect', x: x1, y, w: x2 - x1, h: 11, rx: 2, fill: WOOD, grad: [shadeHex(WOOD, 0.35), WOOD, shadeHex(WOOD, -0.3)], stroke: shadeHex(WOOD, -0.45), sw: 0.8},
+  ];
+  for (const hx of holes) out.push({t: 'path', d: `M${hx - 19} ${y + 3} a19 3.2 0 1 0 38 0 a19 3.2 0 1 0 -38 0`, fill: shadeHex(WOOD, -0.5), o: 0.55});
+  return out;
+}
+/** Ống nhỏ giọt: bầu cao su đỏ, thân thủy tinh chứa `liquid`; `drop` (0–1) = vị trí giọt đang rơi dưới đầu ống. Đầu ống tại (cx, tip). */
+export function dropper(cx: number, tip: number, liquid = '#E0F2FE', drop?: number): Shape[] {
+  const out: Shape[] = [
+    {t: 'path', d: `M${cx - 4} ${tip - 64} V${tip - 6} L${cx - 1.5} ${tip} H${cx + 1.5} L${cx + 4} ${tip - 6} V${tip - 64} Z`, fill: '#EAF3FB', stroke: '#6E8FB0', w: 1.2},
+    {t: 'rect', x: cx - 3, y: tip - 40, w: 6, h: 32, fill: liquid, o: 0.85},
+    {t: 'path', d: `M${cx - 7} ${tip - 64} C${cx - 9} ${tip - 84} ${cx - 6} ${tip - 96} ${cx} ${tip - 96} C${cx + 6} ${tip - 96} ${cx + 9} ${tip - 84} ${cx + 7} ${tip - 64} Z`, fill: '#B91C1C', grad: ['#E14B4B', '#9F1A1A'], gdir: 'h'},
+  ];
+  if (drop !== undefined) out.push({t: 'path', d: `M${cx} ${tip + 4 + drop * 40} q3 5 0 7 q-3 -2 0 -7 Z`, fill: liquid, stroke: '#6E8FB0', w: 0.6});
+  return out;
+}
+/**
+ * Đèn Bunsen: đế gang, ống đốt thép có vòng điều chỉnh không khí bằng đồng thau, ống dẫn khí cao su.
+ * Ngọn lửa không sáng (nón trong xanh lam, áo ngoài tím nhạt gần trong suốt) hoặc áo ngoài màu `tint` (thử màu ngọn lửa).
+ * (cx, base) = đáy đế; miệng ống đốt ở `bunsenTop(base)`.
+ */
+export function bunsen(cx: number, base: number, t = 0, tint?: string, flameH = 120): Shape[] {
+  const mouth = bunsenTop(base);
+  const out: Shape[] = [
+    ...groundShadow(cx, base + 2, 44, 5),
+    {t: 'path', d: `M${cx + 22} ${base - 8} C${cx + 60} ${base - 8} ${cx + 70} ${base + 4} ${cx + 110} ${base + 2}`, stroke: '#C2410C', w: 7},
+    {t: 'path', d: `M${cx - 40} ${base} Q${cx - 38} ${base - 12} ${cx - 22} ${base - 14} H${cx + 22} Q${cx + 38} ${base - 12} ${cx + 40} ${base} Z`, fill: '#3F3F46', grad: ['#71717A', '#27272A']},
+    {t: 'rect', x: cx - 8, y: mouth, w: 16, h: 84, fill: STEEL, grad: cylH(STEEL), gdir: 'h', stroke: '#4B5563', sw: 0.8},
+    {t: 'rect', x: cx - 10, y: base - 34, w: 20, h: 12, rx: 2, fill: BRASS, grad: cylH(BRASS), gdir: 'h', stroke: '#7A5A10', sw: 0.8},
+    {t: 'rect', x: cx - 4, y: base - 31, w: 8, h: 6, rx: 1, fill: '#1F1A17'},
+  ];
+  const sw = Math.sin(t * 7) * 2;
+  const H = flameH;
+  const tongue = (k: number, w: number, dx: number) => `M${cx - 7 * k} ${mouth} C${cx - w} ${mouth - H * 0.35 * k} ${cx - w * 0.35 + dx} ${mouth - H * 0.75 * k} ${cx + dx} ${mouth - H * k} C${cx + w * 0.35 + dx} ${mouth - H * 0.75 * k} ${cx + w} ${mouth - H * 0.35 * k} ${cx + 7 * k} ${mouth} Z`;
+  if (tint) out.push({t: 'path', d: tongue(1.06, 30, sw * 1.6), fill: tint, o: 0.35}, {t: 'path', d: tongue(1, 24, sw), fill: tint, grad: [shadeHex(tint, 0.6), tint, shadeHex(tint, -0.1)], gdir: 'v', o: 0.92});
+  else out.push({t: 'path', d: tongue(1, 22, sw), fill: '#A5B4FC', o: 0.35});
+  out.push({t: 'path', d: tongue(0.32, 9, sw * 0.3), fill: '#3B5BDB', o: 0.85}, {t: 'path', d: tongue(0.22, 6, 0), fill: '#BFD3FF', o: 0.8});
+  return out;
+}
+export const bunsenTop = (base: number) => base - 96;

@@ -453,7 +453,9 @@ export const MORE_SCENES: Record<string, SceneDef> = {
   },
 
   CHEM_LIPID_SOAP: {
-    dist: 6.5,
+    // khung phải chứa cả micelle (bán kính ~2) lẫn phân tử xà phòng tự do quanh nó (≤ 3,2): trước 6,5 làm tràn khung
+    dist: 9.6,
+    noGrid: true, // giọt dầu lơ lửng trong nước: không có sàn
     target: [0, 0, 0],
     orbit: () => [20, 18],
     setup: (k) => {
@@ -461,7 +463,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const heads = swarm(24, 0.14, '#3D7BE0', {roughness: 0.25});
       const free = swarm(18, 0.1, '#3D7BE0', {roughness: 0.25});
       const ca = swarm(6, 0.14, '#9CA3AF', {metalness: 0.3});
-      const tails = k.line('#26231E', 2.6, zeros(24 * 6), true);
+      const ZZ = 6; // đuôi hydrocarbon zic-zắc 6 đoạn (mạch C–C), không phải que thẳng
+      const tails = k.line('#26231E', 2.4, zeros(24 * ZZ * 6), true);
       const tailsF = k.line('#26231E', 2.2, zeros(18 * 6), true);
       group(k, oil, heads, free, ca, tails, tailsF);
       k.label('dầu mỡ', '#B45309', true)(V(0, 0, 0));
@@ -469,7 +472,7 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const spots = Array.from({length: 18}, () => {
         const th = rng() * 2 * Math.PI;
         const ph = Math.acos(2 * rng() - 1);
-        const R = 2.4 + rng() * 1.1;
+        const R = 2.5 + rng() * 0.7;
         return {x: R * Math.sin(ph) * Math.cos(th), y: R * Math.cos(ph), z: R * Math.sin(ph) * Math.sin(th), a: rng() * 6.28, b: rng() * 6.28};
       });
       const unit = (i: number, n: number) => {
@@ -487,10 +490,19 @@ export const MORE_SCENES: Record<string, SceneDef> = {
           const u = unit(i, 24);
           const h = u.clone().multiplyScalar(1.85);
           heads.at(i, h.x, h.y, h.z);
-          tl.push(...u.clone().multiplyScalar(0.95).toArray(), ...u.clone().multiplyScalar(1.75).toArray());
+          // pháp tuyến phụ để bẻ zic-zắc vuông góc với hướng đuôi
+          const side = V(0, 1, 0).cross(u);
+          if (side.lengthSq() < 1e-3) side.set(1, 0, 0);
+          side.normalize().multiplyScalar(0.05);
+          let prev = u.clone().multiplyScalar(0.6);
+          for (let j = 1; j <= ZZ; j++) {
+            const q = u.clone().multiplyScalar(0.6 + (1.14 * j) / ZZ).addScaledVector(side, j === ZZ ? 0 : j % 2 ? 1 : -1);
+            tl.push(...prev.toArray(), ...q.toArray());
+            prev = q;
+          }
         }
         heads.flush(ringN);
-        setLine(tails, [...tl, ...zeros(24 * 6 - tl.length)]);
+        setLine(tails, [...tl, ...zeros(24 * ZZ * 6 - tl.length)]);
         const nf = Math.min(18, Math.round(eff / 8));
         const fl: number[] = [];
         for (let i = 0; i < 18; i++) {

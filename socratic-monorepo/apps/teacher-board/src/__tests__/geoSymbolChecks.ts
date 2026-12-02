@@ -1,4 +1,4 @@
-import {buildScene, parseRichestGeometry, type GeoScene} from '../utils/geometryProblem';
+import {buildScene, parseRichestGeometry, renderScene, type GeoScene} from '../utils/geometryProblem';
 import {dragTarget3, freePoints, moveFreePoint, setPointT} from '../utils/geoTools';
 
 /**
@@ -145,6 +145,19 @@ export function check(s: GeoScene, spec: string): string {
       const ds = [a + b, b + c, c + a].map((e) => distToLine(P(args[0]), e));
       return (ds[0] < 1e-4 * scale ? `${spec}: bán kính 0` : '') || bad((ds[0] - ds[1]) / scale) || bad((ds[1] - ds[2]) / scale);
     }
+    case 'exbis': {
+      // "exbis D A BC": D trên đường thẳng BC và AD là phân giác NGOÀI góc A (AD tạo với AB và với tia đối của AC hai góc bằng nhau)
+      const [b, c] = names(args[2]);
+      const ad = sub(P(args[0]), P(args[1]));
+      // thêm "dir" ở cuối: chỉ kiểm hướng (D không nằm trên BC, vd. giao với đường tròn)
+      return degen(args[1] + args[0]) || (args[3] === 'dir' ? '' : bad(distToLine(P(args[0]), args[2]) / scale)) || bad(cosOf(ad, sub(P(b), P(args[1]))) + cosOf(ad, sub(P(c), P(args[1])))) || (Math.abs(cosOf(ad, sub(P(b), P(args[1])))) > 1 - 1e-9 ? `${spec}: suy biến` : '');
+    }
+    case 'bis': {
+      // "bis D A BC": AD là phân giác TRONG góc BAC (D bất kì trên tia phân giác)
+      const [b, c] = names(args[2]);
+      const ad = sub(P(args[0]), P(args[1]));
+      return degen(args[1] + args[0]) || bad(cosOf(ad, sub(P(b), P(args[1]))) - cosOf(ad, sub(P(c), P(args[1])))) || (cosOf(ad, sub(P(b), P(args[1]))) > 0 ? '' : `${spec}: phân giác ngoài`);
+    }
     case 'refl': {
       // "refl K H BC": K đối xứng H qua đường thẳng BC
       const m0 = mid(P(args[0]), P(args[1]));
@@ -200,7 +213,7 @@ export function check(s: GeoScene, spec: string): string {
 }
 
 /** Quan hệ của hình phải GIỮ khi kéo điểm (số đo cụ thể — độ dài, góc, thứ tự cạnh — không bắt giữ). */
-const SURVIVES = new Set(['perp', 'par', 'mid', 'on', 'col', 'x', 'onc', 'cyc', 'tan', 'foot', 'cen', 'orth', 'inc', 'refl', 'para', 'pperp', 'ppar', 'inpl', 'fpl']);
+const SURVIVES = new Set(['exbis', 'bis', 'perp', 'par', 'mid', 'on', 'col', 'x', 'onc', 'cyc', 'tan', 'foot', 'cen', 'orth', 'inc', 'refl', 'para', 'pperp', 'ppar', 'inpl', 'fpl']);
 /** "~" đứng đầu: quan hệ suy ra từ SỐ ĐO của đề (vd. AD = 2BC) nên chỉ kiểm trên hình vừa dựng, không kiểm khi kéo. */
 export const survives = (spec: string) => !spec.trim().startsWith('~') && SURVIVES.has(spec.trim().split(/\s+/)[0]);
 
@@ -232,13 +245,39 @@ export interface SymbolCase {
   checks: string[];
   /** không kiểm kéo (hình đặt theo tọa độ, khối tròn xoay…) */
   noDrag?: boolean;
+  /** tên có chỉ số → chữ cái dùng trong `pts`/`checks` của ca kiểm ({"A₁": "P"}): hình phải HIỆN đúng tên "A₁" */
+  alias?: Record<string, string>;
+}
+
+/** Đổi tên điểm bên trong (chữ thay của tên có chỉ số) sang chữ của ca kiểm; trả lỗi nếu hình không hiện tên có chỉ số. */
+function renameAliases(s: GeoScene, want: Record<string, string>): {s: GeoScene; errs: string[]} {
+  const inner = Object.entries(s.alias ?? {}); // chữ thay → tên hiển thị
+  const map: Record<string, string> = {};
+  const errs: string[] = [];
+  for (const [shown, test] of Object.entries(want)) {
+    const hit = inner.find(([, v]) => v === shown);
+    if (!hit) errs.push(`không có tên ${shown} (alias: ${JSON.stringify(s.alias ?? {})})`);
+    else map[hit[0]] = test;
+  }
+  const labels = renderScene(s).labels.join(' ');
+  for (const shown of Object.keys(want)) if (!labels.includes(shown)) errs.push(`hình không hiện tên ${shown}: ${labels}`);
+  const json = JSON.stringify(s).replace(/"([A-Z])('?)"/g, (w, c: string, pr: string) => (map[c] ? `"${map[c]}${pr}"` : w));
+  const t = JSON.parse(json) as GeoScene;
+  delete t.alias;
+  return {s: t, errs};
 }
 
 /** Kiểm một cách viết của một đề; trả danh sách lỗi (rỗng = đạt). */
 export function judge(c: SymbolCase, form: string, withDrag = true): string[] {
   const errs: string[] = [];
-  const s = draw(form);
-  if (!s) return ['không dựng được hình'];
+  const s0 = draw(form);
+  if (!s0) return ['không dựng được hình'];
+  let s = s0;
+  if (c.alias) {
+    const r = renameAliases(s0, c.alias);
+    s = r.s;
+    errs.push(...r.errs);
+  }
   const want = names(c.pts).sort();
   const got = shownNames(s);
   const missing = want.filter((n) => !got.includes(n));

@@ -52,7 +52,7 @@ export function expandLore(t0: string): string {
   t = t.replace(/(?:[Kk]ẻ\s*|[Vv]ẽ\s*)?([A-Z]'?)([A-Z]'?)\s*là\s*(?:một\s*)?tiếp tuyến\s*của/gu, 'kẻ tiếp tuyến $1$2 với');
   t = t.replace(/(?:[Vv]ẽ\s*)?(?:tia\s*)?([A-Z]'?)x\s*là\s*(?:một\s*)?tiếp tuyến\s*(?:của\s*(?:nửa\s*)?(?:đường tròn\s*)?(?:\(\s*[A-Z]'?\s*[^)]*\)\s*)?)?(?:tại\s*\1)?\s*,?\s*\1x\s*cắt\s*(?:đường thẳng\s*|tia\s*|đoạn thẳng\s*)?([A-Z]'?[A-Z]'?)\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?)(?![A-Za-z'])/gu, '$3 là giao tiếp tuyến tại $1 với $2');
   t = t.replace(/([A-Z]'?)([A-Z]'?)\s*(?:,|và)\s*\1([A-Z]'?)\s*là\s*(?:hai\s*)?tiếp tuyến\s*(?:cắt nhau\s*(?:tại|ở)\s*\1)?/gu, 'tiếp tuyến $1$2, $1$3');
-  t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?)([A-Z]'?)\s*là\s*(?:một\s*)?tiếp tuyến(?!\s*(?:của|tại|với))/gu, 'kẻ tiếp tuyến $1$2 với đường tròn');
+  t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?)([A-Z]'?)\s*là\s*(?:một\s*)?tiếp tuyến(?!\s*(?:của|tại|với|chung))/gu, 'kẻ tiếp tuyến $1$2 với đường tròn');
   // chân đường vuông góc / hình chiếu (một hoặc hai điểm)
   t = t.replace(/((?:[A-Z]'?\s*(?:,|và)\s*)+[A-Z]'?)\s*(?:lần lượt\s*)?là\s*(?:các\s*)?(?:chân|hình chiếu)\s*(?:vuông góc\s*)?(?:của\s*)?(?:các\s*)?(?:đường vuông góc\s*)?(?:kẻ\s*)?(?:từ\s*)?(?:điểm\s*)?([A-Z]'?)\s*(?:đến|lên|trên|xuống)\s*(?:các\s*)?(?:đường thẳng\s*)?((?:[A-Z]'?[A-Z]'?\s*(?:,|và)\s*(?:đường thẳng\s*)?)+[A-Z]'?[A-Z]'?)/gu, (m0, ns: string, from: string, ls: string) => {
     const a = ns.match(/[A-Z]'?/g) ?? [];

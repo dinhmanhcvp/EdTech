@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS privacy_acks (teacher_id TEXT PRIMARY KEY, version TE
 CREATE TABLE IF NOT EXISTS audit_log (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS pilot_events (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, task TEXT NOT NULL, ms INTEGER NOT NULL, ok INTEGER NOT NULL, meta TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS pilot_feedback (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, page TEXT NOT NULL, rating INTEGER, text TEXT NOT NULL, at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS library_reviews (item_id TEXT NOT NULL, teacher_id TEXT NOT NULL, fingerprint TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (item_id, teacher_id));
 CREATE TABLE IF NOT EXISTS notebook_entries (student_id TEXT NOT NULL, item_key TEXT NOT NULL, prediction TEXT NOT NULL, result TEXT NOT NULL, done INTEGER NOT NULL, updated_at REAL NOT NULL, PRIMARY KEY (student_id, item_key));
 """
 

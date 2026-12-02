@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 from typing import Any, Dict, List, Optional
 
-from hub import library, metrics, roster
+from hub import library, library_review, metrics, roster
 from hub.assignments import bridge, metrics as asg_metrics, runs, store, submissions
 from hub.db import LOCK, connect
 from store.console_db import db as console_db
@@ -271,6 +271,8 @@ def practice(claims: Dict[str, Any], console_class_id: str, kc_ids: Optional[Lis
     subject = library.subject_of(c.get("subject") or "")
     grade = (c.get("grade") or "").strip()
     pool = library.bank(subject=subject, grade=grade or None) or library.bank(subject=subject)
+    bad = library_review.flagged_ids()  # câu bị nhiều giáo viên báo sai: không tự bốc
+    pool = [q for q in pool if q["id"] not in bad]
     done = _done_texts(claims["subject"], c["hubClassId"])
     picked, unmatched, seen, ai_used = [], [], set(), False
     order = {"th": 0, "vd": 1, "nb": 2}

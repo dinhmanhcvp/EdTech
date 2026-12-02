@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "note": "Tóm tắt kiến thức do nhóm soạn theo chương trình GDPT 2018, không chép nguyên văn sách giáo khoa.",
  "books": [
   {
@@ -64,6 +64,19 @@
          "answer": "16",
          "level": "th",
          "id": "math10-tap-hop-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho A = [1; 5) và B = (3; 7].",
+         "options": [
+          "3 ∈ A ∩ B",
+          "A ∪ B = [1; 7]",
+          "A \\ B = [1; 3]",
+          "5 ∈ A"
+         ],
+         "answer": "0110",
+         "level": "th",
+         "id": "math10-tap-hop-q4"
         }
        ]
       }
@@ -226,6 +239,19 @@
          "answer": "6",
          "level": "th",
          "id": "math10-vecto-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Trong mặt phẳng tọa độ cho a = (2; 3), b = (4; −1).",
+         "options": [
+          "a + b = (6; 2)",
+          "a · b = 5",
+          "|a| = 13",
+          "a vuông góc với b"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "math10-vecto-q4"
         }
        ]
       }
@@ -287,6 +313,40 @@
          "answer": "0",
          "level": "nb",
          "id": "math10-ham-bac-hai-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho hàm số y = x² − 4x + 3.",
+         "options": [
+          "Đỉnh của parabol là I(2; −1)",
+          "Đồ thị cắt trục Oy tại điểm (0; 3)",
+          "Hàm số đồng biến trên khoảng (−∞; 2)",
+          "Phương trình y = 0 có hai nghiệm 1 và 3"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math10-ham-bac-hai-q4"
+        },
+        {
+         "type": "essay",
+         "text": "Tìm giá trị nhỏ nhất của hàm số y = x² − 6x + 5.",
+         "answer": "y = -4",
+         "level": "vd",
+         "rubric": [
+          {
+           "step": "Nêu a = 1 > 0 nên hàm số đạt giá trị nhỏ nhất tại đỉnh",
+           "points": 0.25
+          },
+          {
+           "step": "Tính hoành độ đỉnh x = 3",
+           "points": 0.25
+          },
+          {
+           "step": "Tính được giá trị nhỏ nhất y = −4",
+           "points": 0.5
+          }
+         ],
+         "id": "math10-ham-bac-hai-q5"
         }
        ]
       }
@@ -424,6 +484,19 @@
          "answer": "7/8",
          "level": "vd",
          "id": "math10-xac-suat-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Gieo một con xúc xắc cân đối một lần.",
+         "options": [
+          "Không gian mẫu có 6 phần tử",
+          "Xác suất ra mặt chẵn là 1/2",
+          "Xác suất ra mặt có số chấm lớn hơn 4 là 1/2",
+          "Xác suất ra mặt 7 chấm bằng 0"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math10-xac-suat-q3"
         }
        ]
       }
@@ -602,6 +675,19 @@
          "answer": "162",
          "level": "th",
          "id": "math11-cap-so-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho cấp số cộng có u₁ = 3, công sai d = 4.",
+         "options": [
+          "u₂ = 7",
+          "u₁₀ = 39",
+          "Tổng 5 số hạng đầu S₅ = 55",
+          "Dãy số này là dãy giảm"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "math11-cap-so-q4"
         }
        ]
       }
@@ -701,6 +787,19 @@
          "answer": "6",
          "level": "nb",
          "id": "math11-dao-ham-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho hàm số f(x) = x³ − 3x.",
+         "options": [
+          "f'(x) = 3x² − 3",
+          "f'(1) = 0",
+          "Hàm số đồng biến trên khoảng (−1; 1)",
+          "Tiếp tuyến tại điểm có hoành độ 0 có hệ số góc −3"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math11-dao-ham-q4"
         }
        ]
       }
@@ -754,6 +853,19 @@
          "answer": "x = 9",
          "level": "th",
          "id": "math11-mu-log-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các khẳng định về lũy thừa và lôgarit (a, b > 0).",
+         "options": [
+          "log₂ 8 = 3",
+          "log(ab) = log a · log b",
+          "2ˣ = 16 khi và chỉ khi x = 4",
+          "log₂(x − 1) xác định khi x > 1"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "math11-mu-log-q4"
         }
        ]
       }
@@ -921,6 +1033,19 @@
          "answer": "2",
          "level": "th",
          "id": "math12-tich-phan-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các kết quả tích phân, nguyên hàm sau.",
+         "options": [
+          "Tích phân của 2x từ 0 đến 1 bằng 1",
+          "Một nguyên hàm của cos x là sin x",
+          "Tích phân của 3 từ 0 đến 2 bằng 3",
+          "Tích phân của sin x từ 0 đến π bằng 2"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math12-tich-phan-q4"
         }
        ]
       }
@@ -968,6 +1093,19 @@
          "answer": "2",
          "level": "th",
          "id": "math12-oxyz-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Trong không gian Oxyz cho A(1; 2; 3), B(3; 0; 1).",
+         "options": [
+          "Vectơ AB = (2; −2; −2)",
+          "Trung điểm của AB là (2; 1; 2)",
+          "Độ dài AB = 2√3",
+          "Điểm A thuộc mặt phẳng x + y + z = 5"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "math12-oxyz-q3"
         }
        ]
       }
@@ -1118,6 +1256,19 @@
          "answer": "4",
          "level": "th",
          "id": "phys10-roi-tu-do-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Thả rơi tự do một vật từ độ cao 20 m, lấy g = 10 m/s², bỏ qua sức cản không khí.",
+         "options": [
+          "Thời gian rơi là 2 s",
+          "Vận tốc khi chạm đất là 20 m/s",
+          "Quãng đường vật rơi trong giây đầu tiên là 10 m",
+          "Vật nặng hơn sẽ rơi nhanh hơn"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "phys10-roi-tu-do-q3"
         }
        ]
       },
@@ -1163,6 +1314,40 @@
          "answer": "30",
          "level": "vd",
          "id": "phys10-nem-ngang-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một vật được ném ngang từ độ cao 20 m với vận tốc đầu 15 m/s, lấy g = 10 m/s².",
+         "options": [
+          "Thời gian rơi là 2 s",
+          "Tầm xa là 20 m",
+          "Thời gian rơi phụ thuộc vận tốc đầu",
+          "Quỹ đạo là một nhánh parabol"
+         ],
+         "answer": "1001",
+         "level": "th",
+         "id": "phys10-nem-ngang-q3"
+        },
+        {
+         "type": "essay",
+         "text": "Một vật được ném ngang từ độ cao 45 m với vận tốc đầu 10 m/s, lấy g = 10 m/s². Tính tầm xa của vật (m).",
+         "answer": "L = 30",
+         "level": "vd",
+         "rubric": [
+          {
+           "step": "Viết đúng công thức thời gian rơi t = √(2h/g)",
+           "points": 0.25
+          },
+          {
+           "step": "Tính được t = 3 s",
+           "points": 0.25
+          },
+          {
+           "step": "Tính được tầm xa L = v₀t = 30 m",
+           "points": 0.5
+          }
+         ],
+         "id": "phys10-nem-ngang-q4"
         }
        ]
       }
@@ -1219,6 +1404,19 @@
          "answer": "3",
          "level": "vd",
          "id": "phys10-newton-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một vật khối lượng 2 kg đứng yên trên sàn nằm ngang nhẵn, chịu lực kéo ngang 10 N; lấy g = 10 m/s².",
+         "options": [
+          "Gia tốc của vật là 5 m/s²",
+          "Sau 2 s vận tốc của vật là 10 m/s",
+          "Phản lực của sàn tác dụng lên vật là 20 N",
+          "Lực và phản lực là hai lực cân bằng"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "phys10-newton-q4"
         }
        ]
       },
@@ -1316,6 +1514,19 @@
          "answer": "10",
          "level": "vd",
          "id": "phys10-nang-luong-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Thả rơi một vật 1 kg từ độ cao 5 m so với mặt đất, lấy g = 10 m/s², bỏ qua sức cản, gốc thế năng ở mặt đất.",
+         "options": [
+          "Thế năng ban đầu của vật là 50 J",
+          "Cơ năng của vật được bảo toàn",
+          "Vận tốc khi chạm đất là 10 m/s",
+          "Động năng của vật ở độ cao 2,5 m là 50 J"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "phys10-nang-luong-q4"
         }
        ]
       }
@@ -1363,6 +1574,19 @@
          "answer": "2",
          "level": "vd",
          "id": "phys10-dong-luong-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các phát biểu về động lượng.",
+         "options": [
+          "Động lượng là đại lượng vô hướng",
+          "Động lượng được tính bằng p = mv",
+          "Xe 2 kg chạy với tốc độ 3 m/s có động lượng 6 kg·m/s",
+          "Trong va chạm mềm, động năng của hệ được bảo toàn"
+         ],
+         "answer": "0110",
+         "level": "th",
+         "id": "phys10-dong-luong-q3"
         }
        ]
       }
@@ -1484,6 +1708,19 @@
          "answer": "0",
          "level": "nb",
          "id": "phys11-dao-dong-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Con lắc lò xo gồm vật m = 0,1 kg và lò xo k = 10 N/m dao động điều hòa.",
+         "options": [
+          "Tần số góc là 10 rad/s",
+          "Chu kì xấp xỉ 0,63 s",
+          "Tăng khối lượng vật lên 4 lần thì chu kì tăng 4 lần",
+          "Cơ năng tỉ lệ với bình phương biên độ"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "phys11-dao-dong-q4"
         }
        ]
       }
@@ -1679,6 +1916,19 @@
          "answer": "0.5",
          "level": "vd",
          "id": "phys11-dong-dien-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Nguồn điện E = 12 V, điện trở trong r = 1 Ω nối với điện trở ngoài R = 5 Ω.",
+         "options": [
+          "Cường độ dòng điện là 2 A",
+          "Hiệu điện thế hai đầu R là 10 V",
+          "Công suất tiêu thụ trên R là 20 W",
+          "Khi đoản mạch, cường độ dòng điện là 6 A"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "phys11-dong-dien-q4"
         }
        ]
       }
@@ -1788,6 +2038,19 @@
          "answer": "3",
          "level": "th",
          "id": "phys12-khi-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét một lượng khí lí tưởng.",
+         "options": [
+          "Trong quá trình đẳng nhiệt, pV không đổi",
+          "27 °C ứng với 300 K",
+          "Nung đẳng tích từ 300 K lên 600 K thì áp suất giảm một nửa",
+          "Phương trình pV = nRT dùng nhiệt độ theo kelvin"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "phys12-khi-q3"
         }
        ]
       }
@@ -1904,6 +2167,19 @@
          "answer": "0",
          "level": "nb",
          "id": "phys12-hat-nhan-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét hạt nhân ²³⁵₉₂U và hiện tượng phóng xạ.",
+         "options": [
+          "Hạt nhân có 92 proton",
+          "Hạt nhân có 235 neutron",
+          "Sau 2 chu kì bán rã, lượng chất phóng xạ còn lại 1/4",
+          "Tia α là dòng hạt nhân heli"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "phys12-hat-nhan-q4"
         }
        ]
       }
@@ -1974,6 +2250,19 @@
          "answer": "0",
          "level": "nb",
          "id": "chem10-nguyen-tu-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Nguyên tử sodium có Z = 11, số khối A = 23.",
+         "options": [
+          "Nguyên tử có 11 electron",
+          "Hạt nhân có 12 neutron",
+          "Cấu hình electron là 1s²2s²2p⁶3s¹",
+          "Sodium thuộc nhóm IIA"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "chem10-nguyen-tu-q4"
         }
        ]
       }
@@ -2123,6 +2412,19 @@
          "answer": "0",
          "level": "th",
          "id": "chem10-oxi-hoa-khu-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét phản ứng Fe + CuSO₄ → FeSO₄ + Cu.",
+         "options": [
+          "Fe là chất khử",
+          "Số oxi hóa của Cu giảm từ +2 về 0",
+          "Ion Cu²⁺ là chất bị oxi hóa",
+          "Mỗi nguyên tử Fe nhường 2 electron"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "chem10-oxi-hoa-khu-q4"
         }
        ]
       }
@@ -2218,6 +2520,19 @@
          "answer": "8",
          "level": "vd",
          "id": "chem10-toc-do-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các yếu tố ảnh hưởng đến tốc độ phản ứng.",
+         "options": [
+          "Tăng nhiệt độ thường làm tăng tốc độ phản ứng",
+          "Chất xúc tác bị tiêu hao sau phản ứng",
+          "Tán nhỏ chất rắn làm tăng tốc độ phản ứng",
+          "Với γ = 2, tăng nhiệt độ thêm 20 °C thì tốc độ tăng 4 lần"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "chem10-toc-do-q3"
         }
        ]
       }
@@ -2344,6 +2659,19 @@
          "answer": "0",
          "level": "th",
          "id": "chem11-can-bang-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét cân bằng hóa học và pH của dung dịch.",
+         "options": [
+          "Dung dịch có [H⁺] = 10⁻³ M thì pH = 3",
+          "Dung dịch có pH = 11 có môi trường acid",
+          "Hằng số cân bằng K_C phụ thuộc nhiệt độ",
+          "Thêm chất xúc tác làm cân bằng chuyển dịch theo chiều thuận"
+         ],
+         "answer": "1010",
+         "level": "th",
+         "id": "chem11-can-bang-q4"
         }
        ]
       }
@@ -2447,6 +2775,19 @@
          "answer": "0",
          "level": "nb",
          "id": "chem11-hydrocarbon-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các hydrocarbon.",
+         "options": [
+          "CH₄ là một alkane",
+          "C₂H₄ làm mất màu nước bromine",
+          "Công thức chung của alkyne là CₙH₂ₙ",
+          "Phân tử C₄H₁₀ có 10 nguyên tử hydrogen"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "chem11-hydrocarbon-q3"
         }
        ]
       }
@@ -2648,6 +2989,19 @@
          "answer": "3.2",
          "level": "vd",
          "id": "chem12-dien-hoa-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét pin điện hóa Zn – Cu ở điều kiện chuẩn (E°Zn²⁺/Zn = −0,76 V; E°Cu²⁺/Cu = +0,34 V).",
+         "options": [
+          "Zn là anode (cực âm)",
+          "Ở mạch ngoài, electron đi từ Cu sang Zn",
+          "Sức điện động chuẩn của pin là 1,10 V",
+          "Khối lượng thanh Zn giảm dần khi pin hoạt động"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "chem12-dien-hoa-q3"
         }
        ]
       }
@@ -2811,6 +3165,19 @@
          "answer": "0",
          "level": "nb",
          "id": "bio10-te-bao-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét cấu trúc tế bào.",
+         "options": [
+          "Vi khuẩn là tế bào nhân sơ",
+          "Ribosome là nơi tổng hợp protein",
+          "Tế bào nhân sơ có ti thể",
+          "Lục lạp có ở tế bào động vật"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "bio10-te-bao-q3"
         }
        ]
       }
@@ -2911,6 +3278,19 @@
          "answer": "4",
          "level": "th",
          "id": "bio10-phan-bao-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Ruồi giấm có bộ nhiễm sắc thể 2n = 8.",
+         "options": [
+          "Một tế bào nguyên phân một lần tạo 2 tế bào con có 2n = 8",
+          "Giao tử bình thường có n = 4",
+          "Một tế bào nguyên phân 3 lần liên tiếp tạo 6 tế bào con",
+          "Trao đổi chéo xảy ra ở kì đầu giảm phân I"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio10-phan-bao-q3"
         }
        ]
       }
@@ -3061,6 +3441,19 @@
          "answer": "0",
          "level": "nb",
          "id": "bio11-quang-hop-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét quá trình quang hợp ở thực vật.",
+         "options": [
+          "O₂ giải phóng có nguồn gốc từ H₂O",
+          "Pha tối diễn ra ở chất nền lục lạp",
+          "Pha sáng không cần ánh sáng",
+          "Diệp lục hấp thụ mạnh nhất ánh sáng xanh lục"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "bio11-quang-hop-q3"
         }
        ]
       }
@@ -3246,6 +3639,19 @@
          "answer": "8",
          "level": "nb",
          "id": "bio12-adn-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một gen có A = 600 nucleotide và G = 900 nucleotide.",
+         "options": [
+          "Tổng số nucleotide của gen là 3000",
+          "Số liên kết hydrogen của gen là 3900",
+          "Số nucleotide loại T là 900",
+          "Chiều dài của gen là 5100 Å"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio12-adn-q4"
         }
        ]
       }
@@ -3331,6 +3737,19 @@
          "answer": "8",
          "level": "th",
          "id": "bio12-mendel-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Phép lai Aa × Aa, tính trạng trội hoàn toàn.",
+         "options": [
+          "Tỉ lệ kiểu gen ở đời con là 1 : 2 : 1",
+          "Tỉ lệ kiểu hình ở đời con là 3 : 1",
+          "Tỉ lệ cá thể aa là 1/2",
+          "Cơ thể AaBb giảm phân bình thường tạo 4 loại giao tử"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio12-mendel-q4"
         }
        ]
       }
@@ -3374,6 +3793,19 @@
          "answer": "0.4",
          "level": "vd",
          "id": "bio12-quan-the-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một quần thể ở trạng thái cân bằng di truyền có tần số allele A là 0,6.",
+         "options": [
+          "Tần số allele a là 0,4",
+          "Tỉ lệ kiểu gen AA là 0,36",
+          "Tỉ lệ kiểu gen Aa là 0,24",
+          "Tỉ lệ kiểu gen aa là 0,16"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio12-quan-the-q3"
         }
        ]
       }

@@ -30,6 +30,7 @@ export function rng(seed: number): () => number {
 
 /**
  * Bốc câu theo ma trận {nb, th, vd} từ kho (đã lọc theo môn/lớp/bài), không trùng câu đang có trong giỏ.
+ * Câu bị nhiều giáo viên báo sai (`review.flagged`) không được bốc tự động.
  * Thiếu câu ở một mức thì lấy hết câu của mức đó và báo `short` để giáo viên biết (không bù bằng mức khác).
  */
 export function pickMatrix(pool: BankQuestion[], counts: Record<Level, number>, seed: number, exclude: string[] = []): {picked: BankQuestion[]; short: Partial<Record<Level, number>>} {
@@ -39,7 +40,7 @@ export function pickMatrix(pool: BankQuestion[], counts: Record<Level, number>, 
   const short: Partial<Record<Level, number>> = {};
   (Object.keys(counts) as Level[]).forEach((lv) => {
     const want = Math.max(0, Math.floor(counts[lv] || 0));
-    const cands = pool.filter((q) => (q.level ?? 'th') === lv && !taken.has(q.id));
+    const cands = pool.filter((q) => (q.level ?? 'th') === lv && !taken.has(q.id) && !q.review?.flagged); // câu bị nhiều GV báo sai: không tự bốc
     for (let i = cands.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
       [cands[i], cands[j]] = [cands[j], cands[i]];

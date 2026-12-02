@@ -9,6 +9,7 @@ import {AssignDialog} from '../../components/AssignDialog';
 import {AttachToPeriod} from '../../components/AttachToPeriod';
 import {SUBJECT_LABEL} from '../../components/BookShelf';
 import {MathText} from '../../components/MathText';
+import {ReviewControl} from '../../components/ContentReview';
 import {HubError, hub, type BankQuestion, type Level, type LibraryBookRef, type Subject} from '../../lib/hub';
 import {LEVEL_LABEL, TYPE_LABEL, addToCart, levelCounts, loadCart, moveInCart, pickMatrix, saveCart, specPreview} from '../../lib/bank';
 import {download} from '../../lib/desk';
@@ -17,9 +18,9 @@ const SUBJECTS: Subject[] = ['MATH', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY'];
 const LEVELS: Level[] = ['nb', 'th', 'vd'];
 const field = 'rounded-lg border border-[#DCD9D0] bg-white px-2.5 py-1.5 text-sm';
 
-function QuestionCard({q, n, actions}: {q: BankQuestion; n?: number; actions: React.ReactNode}) {
+function QuestionCard({q, n, actions, onReview}: {q: BankQuestion; n?: number; actions: React.ReactNode; onReview?: (r: NonNullable<BankQuestion['review']>) => void}) {
   return (
-    <li data-testid="bank-question" className={`flex gap-3 rounded-xl border bg-white p-3 text-sm ${q.ai ? 'border-violet-200' : 'border-rule'}`}>
+    <li data-testid="bank-question" className={`flex gap-3 rounded-xl border bg-white p-3 text-sm ${q.ai ? 'border-violet-200' : q.review?.flagged ? 'border-rose-300' : 'border-rule'}`}>
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex flex-wrap gap-1.5 text-xs text-stone-500">
           {n !== undefined && <b className="text-stone-700">Câu {n}</b>}
@@ -31,6 +32,7 @@ function QuestionCard({q, n, actions}: {q: BankQuestion; n?: number; actions: Re
         <p className="text-stone-900"><MathText text={q.text} /></p>
         {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={q.type === 'choice' && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{q.type === 'truefalse' ? `${String.fromCharCode(97 + k)}) ` : `${String.fromCharCode(65 + k)}. `}<MathText text={o} />{q.type === 'truefalse' && q.answer ? <b className="ml-1 text-emerald-700">{q.answer[k] === '1' ? '(Đ)' : '(S)'}</b> : null}</li>)}</ol>}
         {q.answer && q.type !== 'choice' && q.type !== 'truefalse' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
+        {!q.ai && q.review && <div className="mt-2"><ReviewControl itemId={q.id} review={q.review} onChange={onReview} /></div>}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">{actions}</div>
     </li>
@@ -201,7 +203,7 @@ function Bank() {
             {pool === null && <li className="text-sm text-stone-500">Đang tải…</li>}
             {pool?.length === 0 && <li className="text-sm text-stone-500">Không có câu nào khớp bộ lọc.</li>}
             {pool?.map((q) => (
-              <QuestionCard key={q.id} q={q} actions={
+              <QuestionCard key={q.id} q={q} onReview={(r) => setPool((p) => p?.map((x) => (x.id === q.id ? {...x, review: r} : x)) ?? p)} actions={
                 <>
                   <button data-testid="bank-add" disabled={inCart.has(q.id)} onClick={() => add(q)} className="flex items-center gap-1 rounded-lg border border-brand-300 px-2 py-1 text-xs text-brand-700 disabled:opacity-40"><Plus className="h-3.5 w-3.5" /> {inCart.has(q.id) ? 'Đã chọn' : 'Thêm'}</button>
                   <button data-testid="bank-similar" disabled={ai.busy} onClick={() => void runAi(q)} title="AI soạn 3 câu cùng dạng, khác số liệu" className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-violet-700 hover:bg-violet-50 disabled:opacity-40"><Sparkles className="h-3.5 w-3.5" /> Tương tự</button>

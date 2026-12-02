@@ -131,15 +131,20 @@ export interface StepGrade {
 
 /** Kho học liệu soạn sẵn (`data/library.json` của máy chủ). */
 export type Level = 'nb' | 'th' | 'vd';
+/** Trạng thái giáo viên duyệt một câu / bài của kho (chỉ tính phiếu khớp nội dung hiện tại). */
+export interface ReviewInfo {ok: number; error: number; mine: 'ok' | 'error' | null; flagged: boolean}
+export interface ReviewReport {id: string; kind: 'question' | 'lesson'; lessonId: string; lessonTitle: string; bookId: string; text: string; ok: number; error: number; notes: string[]; lastAt: number; flagged: boolean; fixed: boolean}
 export interface BankQuestion {
   id: string; type: QuestionType; text: string; options?: string[]; answer?: string; level?: Level;
   bookId?: string; subject?: Subject; grade?: string; chapter?: string; lessonId?: string; lessonTitle?: string; kcLabel?: string;
   /** câu do AI soạn trong phiên này (chưa ai duyệt) */
   ai?: boolean;
+  rubric?: RubricItem[];
+  review?: ReviewInfo;
 }
 export interface LibraryLessonRef {id: string; title: string; questionCount: number; sims: string[]; templates: string[]}
 export interface LibraryBookRef {id: string; subject: Subject; grade: string; title: string; series: string; chapters: {title: string; lessons: LibraryLessonRef[]}[]}
-export interface LibraryLesson {id: string; title: string; summary: string[]; formulas: {latex: string; caption?: string}[]; mistakes: string[]; sims: string[]; templates: string[]; questions: BankQuestion[]}
+export interface LibraryLesson {id: string; title: string; summary: string[]; formulas: {latex: string; caption?: string}[]; mistakes: string[]; sims: string[]; templates: string[]; questions: BankQuestion[]; review?: ReviewInfo}
 export interface LibraryBook extends Omit<LibraryBookRef, 'chapters'> {chapters: {title: string; lessons: LibraryLesson[]}[]}
 /** Bàn làm việc giáo viên nhiều lớp (`/api/v1/hub/desk/*`). */
 export interface DeskClass {
@@ -378,6 +383,9 @@ export const hub = {
     const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
     return hubFetch<{questions: BankQuestion[]}>('GET', `/library/bank${qs ? `?${qs}` : ''}`).then((r) => r.questions);
   },
+  reviewItem: (id: string, verdict: 'ok' | 'error' | null, note = '') => hubFetch<ReviewInfo>('POST', `/library/items/${encodeURIComponent(id)}/review`, {verdict, note}),
+  libraryReviews: (all = false) =>
+    hubFetch<{reports: ReviewReport[]; coverage: {questions: number; checked: number; flagged: number; mine: number}; flagAfter: number}>('GET', `/library/reviews${all ? '?all=true' : ''}`),
   compose: (req: {title: string; subject: Subject; kind: 'exercise' | 'exam'; questions: BankQuestion[]; showLevel: boolean}) =>
     hubFetch<{id: string; pages: number; questions: number}>('POST', '/library/compose', req),
   generate: (req: {subject: Subject; grade: string; topic: string; count: number; level: '' | Level; kinds?: QuestionType[]; seed?: string}) =>

@@ -642,6 +642,56 @@ bio12 = [
           S("Một ô 2 m × 5 m đếm được 40 cây. Mật độ là bao nhiêu cây/m²?", "4", "nb")])),
 ]
 
+def T(text, statements, answer, level="th"):
+    """Câu Đúng/Sai 4 ý (định dạng đề mới): answer "1010" = Đúng/Sai theo thứ tự mệnh đề."""
+    assert len(statements) == len(answer) == 4 and set(answer) <= {"0", "1"}
+    return {"type": "truefalse", "text": text, "options": list(statements), "answer": answer, "level": level}
+
+
+def R(text, answer, rubric, level="vd"):
+    """Câu tự luận kèm biểu điểm (tổng 1 điểm)."""
+    assert abs(sum(p for _, p in rubric) - 1) < 1e-9
+    return {"type": "essay", "text": text, "answer": answer, "level": level, "rubric": [{"step": a, "points": p} for a, p in rubric]}
+
+
+# Câu bổ sung theo bài: mỗi mệnh đề Đúng/Sai đã được kiểm lại bằng tay (đáp số tính sẵn ghi trong chú thích).
+EXTRA = {
+    "math10-tap-hop": [T("Cho A = [1; 5) và B = (3; 7].", ["3 ∈ A ∩ B", "A ∪ B = [1; 7]", "A \\ B = [1; 3]", "5 ∈ A"], "0110")],
+    "math10-ham-bac-hai": [T("Cho hàm số y = x² − 4x + 3.", ["Đỉnh của parabol là I(2; −1)", "Đồ thị cắt trục Oy tại điểm (0; 3)", "Hàm số đồng biến trên khoảng (−∞; 2)", "Phương trình y = 0 có hai nghiệm 1 và 3"], "1101"),
+                           R("Tìm giá trị nhỏ nhất của hàm số y = x² − 6x + 5.", "y = -4", [("Nêu a = 1 > 0 nên hàm số đạt giá trị nhỏ nhất tại đỉnh", 0.25), ("Tính hoành độ đỉnh x = 3", 0.25), ("Tính được giá trị nhỏ nhất y = −4", 0.5)])],
+    "math10-vecto": [T("Trong mặt phẳng tọa độ cho a = (2; 3), b = (4; −1).", ["a + b = (6; 2)", "a · b = 5", "|a| = 13", "a vuông góc với b"], "1100")],
+    "math10-xac-suat": [T("Gieo một con xúc xắc cân đối một lần.", ["Không gian mẫu có 6 phần tử", "Xác suất ra mặt chẵn là 1/2", "Xác suất ra mặt có số chấm lớn hơn 4 là 1/2", "Xác suất ra mặt 7 chấm bằng 0"], "1101")],
+    "math11-cap-so": [T("Cho cấp số cộng có u₁ = 3, công sai d = 4.", ["u₂ = 7", "u₁₀ = 39", "Tổng 5 số hạng đầu S₅ = 55", "Dãy số này là dãy giảm"], "1110")],
+    "math11-dao-ham": [T("Cho hàm số f(x) = x³ − 3x.", ["f'(x) = 3x² − 3", "f'(1) = 0", "Hàm số đồng biến trên khoảng (−1; 1)", "Tiếp tuyến tại điểm có hoành độ 0 có hệ số góc −3"], "1101")],
+    "math11-mu-log": [T("Xét các khẳng định về lũy thừa và lôgarit (a, b > 0).", ["log₂ 8 = 3", "log(ab) = log a · log b", "2ˣ = 16 khi và chỉ khi x = 4", "log₂(x − 1) xác định khi x > 1"], "1011")],
+    "math12-tich-phan": [T("Xét các kết quả tích phân, nguyên hàm sau.", ["Tích phân của 2x từ 0 đến 1 bằng 1", "Một nguyên hàm của cos x là sin x", "Tích phân của 3 từ 0 đến 2 bằng 3", "Tích phân của sin x từ 0 đến π bằng 2"], "1101")],
+    "math12-oxyz": [T("Trong không gian Oxyz cho A(1; 2; 3), B(3; 0; 1).", ["Vectơ AB = (2; −2; −2)", "Trung điểm của AB là (2; 1; 2)", "Độ dài AB = 2√3", "Điểm A thuộc mặt phẳng x + y + z = 5"], "1110")],
+    "phys10-roi-tu-do": [T("Thả rơi tự do một vật từ độ cao 20 m, lấy g = 10 m/s², bỏ qua sức cản không khí.", ["Thời gian rơi là 2 s", "Vận tốc khi chạm đất là 20 m/s", "Quãng đường vật rơi trong giây đầu tiên là 10 m", "Vật nặng hơn sẽ rơi nhanh hơn"], "1100")],
+    "phys10-nem-ngang": [T("Một vật được ném ngang từ độ cao 20 m với vận tốc đầu 15 m/s, lấy g = 10 m/s².", ["Thời gian rơi là 2 s", "Tầm xa là 20 m", "Thời gian rơi phụ thuộc vận tốc đầu", "Quỹ đạo là một nhánh parabol"], "1001"),
+                         R("Một vật được ném ngang từ độ cao 45 m với vận tốc đầu 10 m/s, lấy g = 10 m/s². Tính tầm xa của vật (m).", "L = 30",
+                           [("Viết đúng công thức thời gian rơi t = √(2h/g)", 0.25), ("Tính được t = 3 s", 0.25), ("Tính được tầm xa L = v₀t = 30 m", 0.5)])],
+    "phys10-newton": [T("Một vật khối lượng 2 kg đứng yên trên sàn nằm ngang nhẵn, chịu lực kéo ngang 10 N; lấy g = 10 m/s².", ["Gia tốc của vật là 5 m/s²", "Sau 2 s vận tốc của vật là 10 m/s", "Phản lực của sàn tác dụng lên vật là 20 N", "Lực và phản lực là hai lực cân bằng"], "1110")],
+    "phys10-nang-luong": [T("Thả rơi một vật 1 kg từ độ cao 5 m so với mặt đất, lấy g = 10 m/s², bỏ qua sức cản, gốc thế năng ở mặt đất.", ["Thế năng ban đầu của vật là 50 J", "Cơ năng của vật được bảo toàn", "Vận tốc khi chạm đất là 10 m/s", "Động năng của vật ở độ cao 2,5 m là 50 J"], "1110")],
+    "phys10-dong-luong": [T("Xét các phát biểu về động lượng.", ["Động lượng là đại lượng vô hướng", "Động lượng được tính bằng p = mv", "Xe 2 kg chạy với tốc độ 3 m/s có động lượng 6 kg·m/s", "Trong va chạm mềm, động năng của hệ được bảo toàn"], "0110")],
+    "phys11-dao-dong": [T("Con lắc lò xo gồm vật m = 0,1 kg và lò xo k = 10 N/m dao động điều hòa.", ["Tần số góc là 10 rad/s", "Chu kì xấp xỉ 0,63 s", "Tăng khối lượng vật lên 4 lần thì chu kì tăng 4 lần", "Cơ năng tỉ lệ với bình phương biên độ"], "1101")],
+    "phys11-dong-dien": [T("Nguồn điện E = 12 V, điện trở trong r = 1 Ω nối với điện trở ngoài R = 5 Ω.", ["Cường độ dòng điện là 2 A", "Hiệu điện thế hai đầu R là 10 V", "Công suất tiêu thụ trên R là 20 W", "Khi đoản mạch, cường độ dòng điện là 6 A"], "1110")],
+    "phys12-khi": [T("Xét một lượng khí lí tưởng.", ["Trong quá trình đẳng nhiệt, pV không đổi", "27 °C ứng với 300 K", "Nung đẳng tích từ 300 K lên 600 K thì áp suất giảm một nửa", "Phương trình pV = nRT dùng nhiệt độ theo kelvin"], "1101")],
+    "phys12-hat-nhan": [T("Xét hạt nhân ²³⁵₉₂U và hiện tượng phóng xạ.", ["Hạt nhân có 92 proton", "Hạt nhân có 235 neutron", "Sau 2 chu kì bán rã, lượng chất phóng xạ còn lại 1/4", "Tia α là dòng hạt nhân heli"], "1011")],
+    "chem10-nguyen-tu": [T("Nguyên tử sodium có Z = 11, số khối A = 23.", ["Nguyên tử có 11 electron", "Hạt nhân có 12 neutron", "Cấu hình electron là 1s²2s²2p⁶3s¹", "Sodium thuộc nhóm IIA"], "1110")],
+    "chem10-oxi-hoa-khu": [T("Xét phản ứng Fe + CuSO₄ → FeSO₄ + Cu.", ["Fe là chất khử", "Số oxi hóa của Cu giảm từ +2 về 0", "Ion Cu²⁺ là chất bị oxi hóa", "Mỗi nguyên tử Fe nhường 2 electron"], "1101")],
+    "chem10-toc-do": [T("Xét các yếu tố ảnh hưởng đến tốc độ phản ứng.", ["Tăng nhiệt độ thường làm tăng tốc độ phản ứng", "Chất xúc tác bị tiêu hao sau phản ứng", "Tán nhỏ chất rắn làm tăng tốc độ phản ứng", "Với γ = 2, tăng nhiệt độ thêm 20 °C thì tốc độ tăng 4 lần"], "1011")],
+    "chem11-can-bang": [T("Xét cân bằng hóa học và pH của dung dịch.", ["Dung dịch có [H⁺] = 10⁻³ M thì pH = 3", "Dung dịch có pH = 11 có môi trường acid", "Hằng số cân bằng K_C phụ thuộc nhiệt độ", "Thêm chất xúc tác làm cân bằng chuyển dịch theo chiều thuận"], "1010")],
+    "chem11-hydrocarbon": [T("Xét các hydrocarbon.", ["CH₄ là một alkane", "C₂H₄ làm mất màu nước bromine", "Công thức chung của alkyne là CₙH₂ₙ", "Phân tử C₄H₁₀ có 10 nguyên tử hydrogen"], "1101")],
+    "chem12-dien-hoa": [T("Xét pin điện hóa Zn – Cu ở điều kiện chuẩn (E°Zn²⁺/Zn = −0,76 V; E°Cu²⁺/Cu = +0,34 V).", ["Zn là anode (cực âm)", "Ở mạch ngoài, electron đi từ Cu sang Zn", "Sức điện động chuẩn của pin là 1,10 V", "Khối lượng thanh Zn giảm dần khi pin hoạt động"], "1011")],
+    "bio10-te-bao": [T("Xét cấu trúc tế bào.", ["Vi khuẩn là tế bào nhân sơ", "Ribosome là nơi tổng hợp protein", "Tế bào nhân sơ có ti thể", "Lục lạp có ở tế bào động vật"], "1100")],
+    "bio10-phan-bao": [T("Ruồi giấm có bộ nhiễm sắc thể 2n = 8.", ["Một tế bào nguyên phân một lần tạo 2 tế bào con có 2n = 8", "Giao tử bình thường có n = 4", "Một tế bào nguyên phân 3 lần liên tiếp tạo 6 tế bào con", "Trao đổi chéo xảy ra ở kì đầu giảm phân I"], "1101")],
+    "bio11-quang-hop": [T("Xét quá trình quang hợp ở thực vật.", ["O₂ giải phóng có nguồn gốc từ H₂O", "Pha tối diễn ra ở chất nền lục lạp", "Pha sáng không cần ánh sáng", "Diệp lục hấp thụ mạnh nhất ánh sáng xanh lục"], "1100")],
+    "bio12-adn": [T("Một gen có A = 600 nucleotide và G = 900 nucleotide.", ["Tổng số nucleotide của gen là 3000", "Số liên kết hydrogen của gen là 3900", "Số nucleotide loại T là 900", "Chiều dài của gen là 5100 Å"], "1101")],
+    "bio12-mendel": [T("Phép lai Aa × Aa, tính trạng trội hoàn toàn.", ["Tỉ lệ kiểu gen ở đời con là 1 : 2 : 1", "Tỉ lệ kiểu hình ở đời con là 3 : 1", "Tỉ lệ cá thể aa là 1/2", "Cơ thể AaBb giảm phân bình thường tạo 4 loại giao tử"], "1101")],
+    "bio12-quan-the": [T("Một quần thể ở trạng thái cân bằng di truyền có tần số allele A là 0,6.", ["Tần số allele a là 0,4", "Tỉ lệ kiểu gen AA là 0,36", "Tỉ lệ kiểu gen Aa là 0,24", "Tỉ lệ kiểu gen aa là 0,16"], "1101")],
+}
+
+
 BOOKS = [
     ("math", "MATH", "Toán", [("10", math10), ("11", math11), ("12", math12)]),
     ("phys", "PHYSICS", "Vật lí", [("10", phys10), ("11", phys11), ("12", phys12)]),
@@ -661,11 +711,13 @@ def build():
                     missing = [s for s in lesson["sims"] if s not in catalog]
                     assert not missing, (lesson["id"], missing)
                     assert all(t in templates for t in lesson["templates"]), lesson["id"]
+                    lesson["questions"].extend(EXTRA.pop(lesson["id"], []))
                     for n, qq in enumerate(lesson["questions"], 1):
                         qq["id"] = f"{lesson['id']}-q{n}"
             books.append({"id": f"{key}{grade}", "subject": subject, "grade": grade, "title": f"{label} {grade}",
                           "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)", "chapters": chapters})
-    data = {"version": 1, "note": "Tóm tắt kiến thức do nhóm soạn theo chương trình GDPT 2018, không chép nguyên văn sách giáo khoa.",
+    assert not EXTRA, f"bài không tồn tại: {list(EXTRA)}"
+    data = {"version": 2, "note": "Tóm tắt kiến thức do nhóm soạn theo chương trình GDPT 2018, không chép nguyên văn sách giáo khoa.",
             "books": books}
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     n_l = sum(len(c["lessons"]) for b in books for c in b["chapters"])

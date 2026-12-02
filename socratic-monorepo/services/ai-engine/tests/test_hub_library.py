@@ -254,3 +254,50 @@ def test_cong_thuc_xen_giua_cau_thanh_chu_doc_duoc():
     assert plain("Không có công thức") == "Không có công thức"
     assert normalize_tex(r"\frac{v_2}{v_1} = \gamma^{\frac{t_2 - t_1}{10}}") == r"\dfrac{v_2}{v_1} = \gamma^{(t_2 - t_1)/10}"
     assert normalize_tex(r"S = \frac12 ab") == r"S = \dfrac{1}{2} ab"
+
+
+# ------------------------------------------------------------------ P10: giáo viên duyệt nội dung kho
+def test_giao_vien_duyet_va_bao_sai_cau_trong_kho(client, monkeypatch):
+    from hub import library_review
+
+    a, b, c = (console_login(client, u) for u in ("cohanh", "thaybinh", "cothu"))
+    qid = "phys10-nem-ngang-q3"
+    assert client.post(f"/api/v1/hub/library/items/{qid}/review", json={"verdict": "error"}, headers=a).status_code == 422  # báo sai phải ghi chú
+    assert client.post("/api/v1/hub/library/items/khong-co/review", json={"verdict": "ok"}, headers=a).status_code == 404
+    assert client.post(f"/api/v1/hub/library/items/{qid}/review", json={"verdict": "ok"}).status_code == 401
+    r = client.post(f"/api/v1/hub/library/items/{qid}/review", json={"verdict": "error", "note": "Ý b sai đơn vị"}, headers=a).json()
+    assert r == {"ok": 0, "error": 1, "mine": "error", "flagged": False}
+    client.post(f"/api/v1/hub/library/items/{qid}/review", json={"verdict": "error", "note": "Tầm xa tính lại"}, headers=b)
+    bank = client.get("/api/v1/hub/library/bank", params={"lessonId": "phys10-nem-ngang"}, headers=c).json()["questions"]
+    q = next(x for x in bank if x["id"] == qid)
+    assert q["review"] == {"ok": 0, "error": 2, "mine": None, "flagged": True}
+    assert qid in library_review.flagged_ids()
+    # danh sách báo lỗi không lộ ai báo
+    rep = client.get("/api/v1/hub/library/reviews", headers=c).json()
+    item = next(x for x in rep["reports"] if x["id"] == qid)
+    assert item["flagged"] and sorted(item["notes"]) == ["Tầm xa tính lại", "Ý b sai đơn vị"] and "teacher" not in json.dumps(item)
+    assert rep["coverage"]["flagged"] == 1 and rep["coverage"]["questions"] >= 180
+    # giáo viên khác xác nhận đúng + một người rút báo sai → hết cờ
+    client.post(f"/api/v1/hub/library/items/{qid}/review", json={"verdict": "ok"}, headers=c)
+    assert client.post(f"/api/v1/hub/library/items/{qid}/review", json={"verdict": None}, headers=b).json()["flagged"] is False
+    # sách cũng mang trạng thái duyệt của bài và câu
+    book = client.get("/api/v1/hub/library/books/phys10", headers=c).json()
+    lesson = next(l for ch in book["chapters"] for l in ch["lessons"] if l["id"] == "phys10-nem-ngang")
+    assert lesson["review"]["error"] == 0 and next(x for x in lesson["questions"] if x["id"] == qid)["review"]["mine"] == "ok"
+    # nhóm nội dung sửa câu → phiếu cũ không tính nữa, báo cáo ghi "đã sửa"
+    original = library_review._items
+    def edited():
+        items = original()
+        items[qid] = {**items[qid], "content": {**items[qid]["content"], "text": "đã sửa"}}
+        return items
+    monkeypatch.setattr(library_review, "_items", edited)
+    assert library_review.stats([qid])[qid] == {"ok": 0, "error": 0, "mine": None, "flagged": False}
+    assert next(x for x in library_review.reports(only_open=False) if x["id"] == qid)["fixed"] is True
+
+
+def test_cau_dung_sai_va_tu_luan_co_bieu_diem_trong_kho():
+    tf = [q for _, _, q in _all_questions() if q["type"] == "truefalse"]
+    essays = [q for _, _, q in _all_questions() if q.get("rubric")]
+    assert len(tf) >= 30 and essays
+    assert all(len(q["options"]) == 4 and len(q["answer"]) == 4 for q in tf)
+    assert all(abs(sum(r["points"] for r in q["rubric"]) - 1) < 1e-9 for q in essays)

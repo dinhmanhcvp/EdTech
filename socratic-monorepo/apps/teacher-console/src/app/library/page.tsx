@@ -8,6 +8,7 @@ import {BookShelf, SUBJECT_LABEL} from '../../components/BookShelf';
 import {shelfBooks} from '../../lib/library';
 import {Formula} from '../../components/Formula';
 import {MathText} from '../../components/MathText';
+import {ReviewControl, ReviewReports} from '../../components/ContentReview';
 import {api} from '../../lib/api';
 import {HubError, hub, type LibraryBook, type LibraryBookRef, type LibraryLesson, type Subject} from '../../lib/hub';
 import {LEVEL_LABEL, TYPE_LABEL, addToCart, loadCart, saveCart} from '../../lib/bank';
@@ -19,7 +20,10 @@ function LessonView({lesson, sims, onAdd}: {lesson: LibraryLesson; sims: Record<
   const [answers, setAnswers] = useState(false);
   return (
     <article data-testid="library-lesson" className="flex flex-col gap-4">
-      <h2 className="font-serif text-xl text-stone-900">{lesson.title}</h2>
+      <div className="flex flex-wrap items-start gap-2">
+        <h2 className="flex-1 font-serif text-xl text-stone-900">{lesson.title}</h2>
+        {lesson.review && <div title="Duyệt phần kiến thức, công thức, lỗi hay gặp của bài"><ReviewControl itemId={lesson.id} review={lesson.review} /></div>}
+      </div>
       <section>
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-stone-500">Kiến thức trọng tâm</h3>
         <ul className="list-disc space-y-1 pl-5 text-sm text-stone-800">{lesson.summary.map((s, i) => <li key={i}>{s}</li>)}</ul>
@@ -69,15 +73,17 @@ function LessonView({lesson, sims, onAdd}: {lesson: LibraryLesson; sims: Record<
         </div>
         <ol className="flex flex-col gap-2">
           {lesson.questions.map((q, i) => (
-            <li key={q.id} className="rounded-xl border border-rule bg-white p-3 text-sm">
+            <li key={q.id} data-testid="library-question" className={`rounded-xl border bg-white p-3 text-sm ${q.review?.flagged ? 'border-rose-300' : 'border-rule'}`}>
               <div className="mb-1 flex flex-wrap gap-1.5 text-xs text-stone-500">
                 <b className="text-stone-700">Câu {i + 1}</b>
                 <span>{TYPE_LABEL[q.type]}</span>
                 {q.level && <span className="rounded bg-stone-100 px-1.5">{LEVEL_LABEL[q.level]}</span>}
               </div>
               <p className="text-stone-900"><MathText text={q.text} /></p>
-              {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={answers && q.type === 'choice' && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{q.type === 'truefalse' ? `${String.fromCharCode(97 + k)}) ` : `${String.fromCharCode(65 + k)}. `}<MathText text={o} />{q.type === 'truefalse' && q.answer ? <b className="ml-1 text-emerald-700">{q.answer[k] === '1' ? '(Đ)' : '(S)'}</b> : null}</li>)}</ol>}
+              {q.options && <ol className="mt-1 grid gap-x-4 text-stone-700 sm:grid-cols-2">{q.options.map((o, k) => <li key={k} className={answers && q.type === 'choice' && String(k) === q.answer ? 'font-semibold text-emerald-700' : ''}>{q.type === 'truefalse' ? `${String.fromCharCode(97 + k)}) ` : `${String.fromCharCode(65 + k)}. `}<MathText text={o} />{answers && q.type === 'truefalse' && q.answer ? <b className="ml-1 text-emerald-700">{q.answer[k] === '1' ? '(Đ)' : '(S)'}</b> : null}</li>)}</ol>}
               {answers && q.answer && q.type !== 'choice' && q.type !== 'truefalse' && <p className="mt-1 text-xs text-emerald-700">Đáp án: <span className="font-mono">{q.answer}</span></p>}
+              {answers && q.rubric?.length ? <ul className="mt-1 text-xs text-stone-600">{q.rubric.map((r, k) => <li key={k}>• {r.step} <b>({String(r.points).replace('.', ',')} đ)</b></li>)}</ul> : null}
+              {q.review && <div className="mt-2"><ReviewControl itemId={q.id} review={q.review} /></div>}
             </li>
           ))}
         </ol>
@@ -153,9 +159,10 @@ function Library() {
   const lesson = open?.chapters.flatMap((c) => c.lessons).find((l) => l.id === lessonId) ?? null;
   const addToBasket = (ids: string[]) => {
     if (!open || !lesson) return;
-    const items = lesson.questions.filter((q) => ids.includes(q.id)).map((q) => ({...q, subject: open.subject, grade: open.grade, bookId: open.id, lessonId: lesson.id, lessonTitle: lesson.title}));
+    const items = lesson.questions.filter((q) => ids.includes(q.id) && !q.review?.flagged).map((q) => ({...q, subject: open.subject, grade: open.grade, bookId: open.id, lessonId: lesson.id, lessonTitle: lesson.title}));
     saveCart(addToCart(loadCart(), items));
-    setToast(`Đã đưa ${items.length} câu vào giỏ đề.`);
+    const skipped = ids.length - items.length;
+    setToast(`Đã đưa ${items.length} câu vào giỏ đề.${skipped ? ` Bỏ qua ${skipped} câu đang bị giáo viên báo sai.` : ''}`);
   };
 
   return (
@@ -171,6 +178,7 @@ function Library() {
         {mine.length > 0 && <> Môn thầy cô đang dạy ({mine.map((s) => SUBJECT_LABEL[s]).join(', ')}) xếp đầu kệ.</>}
       </p>
       <ErrorNote error={error} />
+      <div className="no-print"><ReviewReports onOpen={(bookId, lid) => void openBook(bookId).then(() => setLessonId(lid))} /></div>
       {toast && <p role="status" className="no-print rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{toast} <Link href="/bank" className="font-semibold underline">Mở giỏ đề</Link></p>}
       <div className="no-print">
         <BookShelf

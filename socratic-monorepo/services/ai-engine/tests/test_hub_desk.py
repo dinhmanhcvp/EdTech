@@ -32,7 +32,7 @@ def desk_env(client, monkeypatch):
     h = console_login(client)
     a_cid, a_hub, a_students = _class(client, h, "10A1", ("An", "Bình"))
     b_cid, b_hub, b_students = _class(client, h, "10A2", ("Chi",))
-    bank = client.get("/api/v1/hub/library/bank?lessonId=phys10-nem-ngang", headers=h).json()["questions"]  # 1 trắc nghiệm + 1 trả lời ngắn
+    bank = client.get("/api/v1/hub/library/bank?lessonId=phys10-nem-ngang", headers=h).json()["questions"][:2]  # 1 trắc nghiệm + 1 trả lời ngắn
     essay = {"type": "essay", "text": "Tính tầm xa khi ném ngang từ 20 m với 15 m/s (g = 10).", "answer": "L = 30", "kcLabel": "Chuyển động ném ngang và ném xiên"}
     aid = client.post("/api/v1/hub/library/compose", json={"title": "Phiếu ném ngang", "subject": "PHYSICS", "questions": bank + [essay]}, headers=h).json()["id"]
     return {"h": h, "a": (a_cid, a_hub, a_students), "b": (b_cid, b_hub, b_students), "aid": aid}
@@ -123,8 +123,15 @@ def test_so_diem_va_phieu_luyen_lo_hong(client, desk_env, monkeypatch):
     import routers.board_qa as qa
     monkeypatch.setattr(qa, "_llm_json", lambda *a, **k: None)  # không có AI
     p = client.post(f"/api/v1/hub/desk/classes/{desk_env['a'][0]}/practice", json={}, headers=h).json()
-    # bài "ném ngang" trong kho chỉ có 2 câu và lớp đã làm cả hai → không lặp lại câu cũ, báo thiếu
-    assert p["subject"] == "PHYSICS" and p["chosen"] and p["questions"] == [] and p["unmatched"] == [p["chosen"][0]["label"]]
+    # lớp đã làm 2 câu đầu của bài "ném ngang" → chỉ bốc 2 câu còn lại (Đúng/Sai, tự luận có biểu điểm), không lặp câu cũ
+    assert p["subject"] == "PHYSICS" and p["chosen"] and [q["type"] for q in p["questions"]] == ["truefalse", "essay"] and p["unmatched"] == []
+    # hai giáo viên báo sai cả hai câu → không tự bốc nữa; kho hết câu mới → báo thiếu
+    for user in ("gv-bao-1", "gv-bao-2"):
+        hh = console_login(client, user)
+        for q in p["questions"]:
+            client.post(f"/api/v1/hub/library/items/{q['id']}/review", json={"verdict": "error", "note": "đáp án chưa đúng"}, headers=hh)
+    p = client.post(f"/api/v1/hub/desk/classes/{desk_env['a'][0]}/practice", json={}, headers=h).json()
+    assert p["questions"] == [] and p["unmatched"] == [p["chosen"][0]["label"]]
     # có AI → soạn câu tương tự (câu mẫu là câu của bài trong kho)
     seen = {}
 

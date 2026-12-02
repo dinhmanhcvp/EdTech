@@ -215,46 +215,49 @@ part(PRE, 'metatarsals', [o for c in mt for o in both(c)], bone)
 part(PRE, 'phalanges_foot', [o for c in ph for o in both(c)], bone)
 
 # ------------------------------------------------------------------ sọ: dựng liền rồi tách theo đường khớp
-sk_el = [('E', (0, 6.62, -0.05), (0.295, 0.325, 0.37)), ('E', (0, 6.47, 0.19), (0.225, 0.21, 0.17)), ('E', (0, 6.275, 0.235), (0.155, 0.09, 0.125)), ('C', (0, 6.54, 0.345), (0, 6.47, 0.385), 0.028)]
+# tỉ lệ sọ người: vòm sọ cao, mặt hẹp và thấp hơn vòm; hốc mắt sâu tròn, lỗ mũi hình quả lê, cung gò má mảnh
+sk_el = [('E', (0, 6.68, -0.07), (0.265, 0.285, 0.345)), ('E', (0, 6.64, 0.08), (0.23, 0.24, 0.2)), ('E', (0, 6.37, 0.2), (0.205, 0.16, 0.14)), ('E', (0, 6.235, 0.21), (0.125, 0.07, 0.1))]
 for sx in (-1, 1):
-    sk_el += [('C', (sx * 0.245, 6.385, 0.22), (sx * 0.292, 6.37, 0.0), 0.034), ('E', (sx * 0.20, 6.375, 0.27), (0.07, 0.06, 0.06)), ('E', (sx * 0.245, 6.275, -0.10), (0.05, 0.075, 0.055)), ('E', (sx * 0.125, 6.585, 0.33), (0.085, 0.02, 0.03))]
-skull = mb('skull', sk_el, res=0.02)
+    sk_el += [('E', (sx * 0.17, 6.39, 0.26), (0.055, 0.045, 0.045)), ('C', (sx * 0.2, 6.37, 0.2), (sx * 0.255, 6.36, 0.0), 0.018), ('E', (sx * 0.235, 6.28, -0.07), (0.03, 0.045, 0.035)),
+              ('C', (sx * 0.04, 6.545, 0.33), (sx * 0.2, 6.55, 0.27), 0.02)]
+skull = mb('skull', sk_el, res=0.016)
 for sx in (-1, 1):
-    boolean(skull, ell('orbit', (sx * 0.125, 6.485, 0.31), (0.084, 0.074, 0.16), None, seg=28), 'DIFFERENCE')
-boolean(skull, ell('nose', (0, 6.375, 0.40), (0.04, 0.07, 0.13), None, seg=24), 'DIFFERENCE')
-boolean(skull, ell('nose2', (0, 6.335, 0.40), (0.06, 0.04, 0.13), None, seg=24), 'DIFFERENCE')
-# hố thái dương nông sau gò má và khoang giữa cung gò má với sọ
+    boolean(skull, ell('orbit', (sx * 0.105, 6.465, 0.31), (0.076, 0.07, 0.2), None, seg=28), 'DIFFERENCE')
+boolean(skull, ell('nose', (0, 6.36, 0.37), (0.035, 0.055, 0.12), None, seg=24), 'DIFFERENCE')
+boolean(skull, ell('nose2', (0, 6.325, 0.37), (0.05, 0.03, 0.12), None, seg=24), 'DIFFERENCE')
 for sx in (-1, 1):
-    boolean(skull, ell('fossa', (sx * 0.265, 6.33, 0.10), (0.022, 0.05, 0.085), None, seg=20), 'DIFFERENCE')
+    # hố thái dương sau gò má, khoang dưới cung gò má
+    boolean(skull, ell('fossa', (sx * 0.215, 6.36, 0.09), (0.03, 0.045, 0.085), None, seg=20), 'DIFFERENCE')
 
 
 def skull_region(p):
     x, y, z = abs(p[0]), p[1], p[2]
-    if x < 0.05 and 6.43 < y < 6.56 and z > 0.30:
+    if x < 0.036 and 6.415 < y < 6.53 and z > 0.29:
         return 'nasal'
-    if y < 6.36 and z > 0.07 and x < 0.215:
+    if y < 6.43 and z > 0.1 and x < 0.15:
         return 'maxilla'
-    if x > 0.13 and 6.30 < y < 6.455 and z > 0.02:
+    if x > 0.12 and 6.32 < y < 6.45 and z > 0.04:
         return 'zygomatic'
-    # đường khớp lambda: từ đỉnh sau (z −0,33; y 6,80) xuống mỏm chũm (z −0,13; y 6,30)
-    if (z + 0.33) * (6.30 - 6.80) - (y - 6.80) * (-0.13 + 0.33) > 0 and z < -0.10:
+    # đường khớp lambda: từ đỉnh sau (z −0,33; y 6,82) xuống mỏm chũm (z −0,12; y 6,30)
+    if (z + 0.33) * (6.30 - 6.82) - (y - 6.82) * (-0.12 + 0.33) > 0 and z < -0.10:
         return 'occipital'
-    if z > 0.06 + 0.10 * (6.92 - y) and y > 6.44:
+    # đường khớp vành: vắt ngang đỉnh đầu hơi lệch ra trước
+    if z > 0.05 + 0.12 * (6.96 - y) and y > 6.45:
         return 'frontal'
-    if x > 0.20 and 6.40 < y < 6.56 and 0.04 < z < 0.16:
+    if x > 0.19 and 6.42 < y < 6.56 and 0.02 < z < 0.15:
         return 'sphenoid'
-    if x > 0.15 and y < 6.50 + 0.25 * (z + 0.1):
+    if x > 0.15 and y < 6.52 + 0.25 * (z + 0.1):
         return 'temporal'
     return 'parietal'
 
 
-pieces = split_by(skull, skull_region, shrink=0.992)
+pieces = split_by(skull, skull_region, shrink=0.996)
 def skull_bone(p, n):
     """xương sọ: trong hốc mắt và hốc mũi tô sẫm để đọc ra là hốc"""
     c = bone(p, n)
     x, y, z = abs(p[0]), p[1], p[2]
-    eye = ((x - 0.125) / 0.08) ** 2 + ((y - 6.485) / 0.07) ** 2
-    nose = (x / 0.05) ** 2 + ((y - 6.355) / 0.075) ** 2
+    eye = ((x - 0.105) / 0.076) ** 2 + ((y - 6.465) / 0.07) ** 2
+    nose = (x / 0.045) ** 2 + ((y - 6.345) / 0.06) ** 2
     if z > 0.1 and (eye < 1 or nose < 1) and z < 0.30 - 0.0 + 0.06 * (1 - min(eye, nose)):
         return blend(c, '#3B3027', 0.82)
     return c
@@ -264,16 +267,18 @@ for name, o in pieces.items():
     solidify(o, 0.02)
     part(PRE, name, o, skull_bone, budget=4500)
 
-mand = [('E', (0, 6.06, 0.295), (0.07, 0.05, 0.04))]
+mand = [('E', (0, 6.04, 0.265), (0.06, 0.04, 0.035))]
 for sx in (-1, 1):
-    mand += [('C', (0, 6.07, 0.285), (sx * 0.14, 6.075, 0.20), 0.033), ('C', (sx * 0.14, 6.075, 0.20), (sx * 0.232, 6.13, 0.02), 0.034), ('C', (sx * 0.232, 6.15, 0.02), (sx * 0.25, 6.355, -0.025), 0.034), ('C', (sx * 0.235, 6.22, 0.03), (sx * 0.225, 6.335, 0.075), 0.022)]
-part(PRE, 'mandible', mb('mandible', mand, res=0.016), bone)
+    mand += [('C', (0, 6.05, 0.255), (sx * 0.13, 6.06, 0.18), 0.026), ('C', (sx * 0.13, 6.06, 0.18), (sx * 0.205, 6.09, 0.0), 0.026), ('C', (sx * 0.205, 6.09, 0.0), (sx * 0.225, 6.3, -0.04), 0.027),
+             ('E', (sx * 0.225, 6.31, -0.04), (0.03, 0.02, 0.022)), ('C', (sx * 0.208, 6.15, 0.02), (sx * 0.2, 6.3, 0.07), 0.015)]
+part(PRE, 'mandible', mb('mandible', mand, res=0.012), bone)
 teeth = []
-for row, (yy, rz, rx, h) in enumerate(((6.168, 0.135, 0.125, 0.027), (6.118, 0.128, 0.118, 0.025))):
-    for k in range(14):
-        ang = math.radians(-78 + 12 * k)
-        big = abs(k - 6.5) > 3.6
-        teeth.append(ell('t', (rx * math.sin(ang), yy, 0.175 + rz * math.cos(ang) * 1.0), (0.021 if big else 0.016, h * (0.8 if big else 1.0), 0.022 if big else 0.014), None, seg=10))
+for yy in (6.158, 6.112):
+    for k in range(16):
+        ang = math.radians(-80 + 160 * k / 15)
+        f = abs(k - 7.5) / 7.5  # 0 răng cửa … 1 răng hàm
+        w = 0.013 + 0.009 * f
+        teeth.append(ell('t', (0.105 * math.sin(ang), yy, 0.16 + 0.125 * math.cos(ang)), (w * 0.85, 0.021 - 0.004 * f, 0.007 + 0.013 * f), None, seg=12))
 part(PRE, 'teeth', teeth, ENAMEL, rough=0.25, coat=0.5)
 
 stats()

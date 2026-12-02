@@ -126,7 +126,7 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
           fill={tone(sh.fill, night) ?? ink}
           textAnchor={sh.anchor ?? 'middle'}
           fontWeight={sh.bold ? 600 : 400}
-          stroke={white ? '#1D1B16' : night ? '#080B24' : '#FBF9F4'}
+          stroke={sh.halo === false ? 'none' : white ? '#1D1B16' : night ? '#080B24' : '#FBF9F4'}
           strokeOpacity={white ? 0.35 : 1}
           strokeWidth={white ? 1.6 : 3}
           strokeLinejoin="round"

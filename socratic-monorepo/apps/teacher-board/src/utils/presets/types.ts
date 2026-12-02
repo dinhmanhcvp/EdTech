@@ -180,7 +180,8 @@ export type Shape =
   | ({t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; sw?: number; rx?: number; o?: number} & Paint)
   | ({t: 'poly'; pts: [number, number][]; fill?: string; stroke?: string; w?: number; close?: boolean; dash?: string; o?: number} & Paint)
   | ({t: 'path'; d: string; fill?: string; stroke?: string; w?: number; dash?: string; o?: number} & Paint)
-  | {t: 'text'; x: number; y: number; s: string; size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number};
+  /** `halo: false`: bỏ viền sáng quanh chữ (chữ trên màn hình tối của dụng cụ, vd. số đọc trên dao động kí) */
+  | {t: 'text'; x: number; y: number; s: string; size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; halo?: boolean};
 
 export interface SceneData extends Controls {
   viewBox: [number, number];

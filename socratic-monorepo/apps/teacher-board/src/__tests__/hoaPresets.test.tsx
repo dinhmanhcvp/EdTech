@@ -6,7 +6,7 @@ import {makePresetBlueprint} from '../utils/presets';
 import {ELEMENTS, configString, configuration, periodicPosition, unpaired, valenceElectrons} from '../utils/presets/hoaData';
 import {MOLECULES, bondEN, bondKind, halogenResult, irTransmittance, testTubeResult, SPECTRA} from '../utils/presets/hoaScene1';
 import {CELLS, POLYMERS, anodeLitres, molElectrons, polymerMass, productMass, waterReleased} from '../utils/presets/hoaScene2';
-import {aminoCharge, arrhenius, bufferPH, boilingPoint, energyProfile, isoelectric, logQ, weakAcidPH} from '../utils/presets/hoaCurve';
+import {aminoCharge, arrhenius, bufferPH, boilingPoint, eaEff, energyProfile, isoelectric, logQ, weakAcidPH} from '../utils/presets/hoaCurve';
 import {SERIES, cellEmf} from '../utils/presets/hoaTable';
 
 afterEach(cleanup);
@@ -89,6 +89,13 @@ describe('Hóa: dữ liệu và công thức lõi', () => {
     expect(energyProfile(1, 120, -90)).toBeCloseTo(-90, 10);
     expect(energyProfile(0.5, 120, -90)).toBeCloseTo(120, 10);
     expect(energyProfile(0.5, 100, 60)).toBeCloseTo(100, 10);
+    // đỉnh rào đúng bằng Ea (không vượt) với mọi ΔH; phản ứng thu nhiệt có Ea < ΔH thì đỉnh nâng lên trên sản phẩm
+    for (const [Ea, dH] of [[120, -90], [40, -150], [250, 150], [60, 40]]) {
+      const top = Math.max(...Array.from({length: 1001}, (_, i) => energyProfile(i / 1000, Ea, dH)));
+      expect(top).toBeCloseTo(Ea, 6);
+    }
+    expect(eaEff(20, 150)).toBe(155);
+    expect(Math.max(...Array.from({length: 1001}, (_, i) => energyProfile(i / 1000, 20, 150)))).toBeCloseTo(155, 6);
     expect(arrhenius(50, 310) / arrhenius(50, 300)).toBeCloseTo(1.91, 1);
     expect(arrhenius(30, 300)).toBeGreaterThan(arrhenius(50, 300));
   });

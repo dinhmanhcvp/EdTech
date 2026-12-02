@@ -59,6 +59,13 @@ const KEYWORDS = [
   'tính', 'cho', 'gọi', 'chân', 'đường tròn', 'đường kính', 'ngoại tiếp', 'nội tiếp', 'trực tâm', 'trung tuyến', 'phân giác', 'lần lượt', 'sao cho', 'hình nón', 'hình trụ', 'hình cầu', 'khối nón', 'khối trụ', 'khối cầu', 'mặt cầu', 'bán kính', 'đường sinh',
 ];
 KEYWORDS.push('đường trung bình', 'trung trực', 'ngoài'); // "trung trực" không có trong danh sách thì bị khôi phục dấu thành "trùng trực"
+// đề GÕ KHÔNG DẤU (bộ gõ tiếng Việt tắt): các cụm hay gặp của đề hình THCS/THPT. Không đưa từ 2 chữ dễ trùng tên đoạn (ve, co → VE, CO): so khớp không phân biệt hoa thường
+KEYWORDS.push(
+  'tiếp tuyến', 'tiếp điểm', 'tiếp xúc', 'cát tuyến', 'dây cung', 'dây', 'cung lớn', 'cung nhỏ', 'cung', 'nửa đường tròn', 'điểm chính giữa', 'điểm', 'đối xứng', 'tia đối',
+  'nằm ngoài', 'nằm trong', 'nằm giữa', 'nằm trên', 'khác', 'lấy', 'dựng', 'cố định', 'di động', 'không đi qua', 'đi qua', 'các', 'hai', 'nhọn', 'nửa', 'lớn', 'nhỏ',
+  'tương ứng', 'theo thứ tự', 'hình chiếu vuông góc', 'đường trung tuyến', 'đường phân giác', 'tia phân giác', 'đường trung trực', 'điểm thứ hai', 'tứ giác', 'đỉnh', 'chứng minh',
+  'bất kì', 'bất kỳ', 'tùy ý', 'một', 'thứ hai', 'điểm thứ hai là', 'trùng với', 'ba góc nhọn', 'góc nhọn', 'góc vuông', 'góc tù', 'tam giác đều', 'hình chiếu của', 'giao điểm của', 'đường vuông góc', 'trên tia', 'trên cạnh', 'trên đoạn', 'đoạn thẳng',
+);
 const KW_RE = new RegExp(`(?<!\\p{L})(?:${KEYWORDS.map((k) => k.replace(/ /g, '\\s+')).join('|')})(?!\\p{L})`, 'giu');
 
 const stripAccent = (w: string) => w.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
@@ -69,17 +76,20 @@ const NO_ACCENT_RE = new RegExp(`(?<!\\p{L})(?:${[...NO_ACCENT.keys()].sort((a, 
 /** Viết tắt hay gặp khi tóm tắt đề (gõ nhanh, chữ viết tay): tđ, pg, đcao, nt, ngt, đtnt, đtngt, đk, bk, tt, tg, hbh, hcn, hv, ht… */
 export function expandAbbrev(t0: string): string {
   const W = (s: string) => new RegExp(`(?<![\\p{L}\\d])(?:${s})(?![\\p{L}])`, 'gu'); // chữ thường: chữ hoa (BK, TT, NT) là tên điểm
-  const hasCircle = /\(\s*[A-Za-z]'?\s*[;,)]|đường tròn/u.test(t0);
+  // "đtr", "đg tròn", "nửa đtr tâm O" cũng là có đường tròn (trước: "kẻ các tt Ax, By với nửa đtr" thành trung tuyến)
+  const hasCircle = /\(\s*[A-Za-z]'?\s*[;,)]|đường tròn|đtr|đg\s?tròn|đ[.\/]\s?tròn|tiếp điểm|tâm\s+[A-Z](?![\p{L}])/u.test(t0);
   let t = t0;
   // đường tròn, đối xứng, mặt phẳng, chứng minh; tên hình không gian viết hoa (LT, HLP, HHCN) và "h.thoi", "h.vuông"…
-  t = t.replace(W('đtr|đ\\.\\s?tròn|đg\\s?tròn|đ\\/tròn'), 'đường tròn').replace(W('đx'), 'đối xứng').replace(/(?<![\p{L}\d])mp(?=\s*\()/gu, 'mặt phẳng');
+  t = t.replace(W('đtr|đ\\.\\s?tròn|đg\\s?tròn|đ\\/tròn|dtr|dg\\s?tron|duong\\s?tron'), 'đường tròn').replace(W('đx'), 'đối xứng').replace(/(?<![\p{L}\d])mp(?=\s*\()/gu, 'mặt phẳng');
   t = t.replace(/(?<=^|[.;,\n]\s*)(?:cmr|CMR|c\/m|C\/m|C\/M|cm|CM)\s*[:：]\s*|(?<=^|[.;,\n]\s*)(?:cmr|CMR|c\/m|C\/m|C\/M)\s+/gu, 'chứng minh ');
   t = t.replace(/(?<![\p{L}])[Hh]\s*\.\s*(?=(?:thoi|vuông|thang|bình hành|chữ nhật|hộp|chóp|lập phương|trụ|nón|cầu)(?![\p{L}]))/gu, 'hình ').replace(/(?<![\p{L}])hthoi(?![\p{L}])/gu, 'hình thoi');
   t = t.replace(/(?<![\p{L}A-Z'])HHCN(?=\s*(?:[A-Z]'?){4}\s*\.)/gu, 'hình hộp chữ nhật ').replace(/(?<![\p{L}A-Z'])HLP(?=\s*(?:[A-Z]'?){4}\s*\.)/gu, 'hình lập phương ').replace(/(?<![\p{L}A-Z'])(?:LT|lt)(?=\s*(?:đứng|đều|xiên|tam giác|tứ giác)?\s*(?:[A-Z]'?|[a-z]'?){3,4}\s*\.)/gu, 'lăng trụ ');
   // "AB vg CD", "AB ss CD" (viết tay nhanh)
   t = t.replace(/(?<=[A-Za-z'\d)]\s+)vg(?:\s*góc)?(?=\s+(?:với\s+)?[A-Za-z(])/gu, 'vuông góc').replace(/(?<=[A-Za-z'\d)]\s+)ss(?=\s+(?:với\s+)?[A-Za-z(])/gu, 'song song');
   t = t.replace(W('sđ|số đo'), 'số đo').replace(W('tx'), 'tiếp xúc').replace(W('đtnt'), 'đường tròn nội tiếp').replace(W('đtngt'), 'đường tròn ngoại tiếp');
-  t = t.replace(W('tđ'), 'trung điểm').replace(W('pg'), 'phân giác').replace(W('đ\\.?\\s?cao|đg cao'), 'đường cao').replace(W('đk'), 'đường kính').replace(W('bk'), 'bán kính');
+  t = t.replace(W('tđ'), 'trung điểm').replace(W('pg'), 'phân giác').replace(W('đ\\.?\\s?cao|đg cao|dcao|dg cao'), 'đường cao').replace(W('đk'), 'đường kính').replace(W('bk'), 'bán kính');
+  // viết tắt gõ KHÔNG DẤU: "td" (trung điểm), "dk" (đường kính) chỉ khi đứng sau dấu hai chấm / "là" / "kẻ" hoặc trước tên đoạn, để không nuốt tên đoạn TD, DK
+  t = t.replace(/(?<=(?::|\blà|\bkẻ|\bvẽ|\bcó)\s*)td(?=\s+[A-Za-z]'?[A-Za-z]'?(?![\p{L}]))/gu, 'trung điểm').replace(/(?<=(?::|\blà|\bkẻ|\bvẽ|\bcó|đường tròn\s*(?:\([^()]*\)|tâm\s*[A-Za-z])?)\s*)dk(?=\s+[A-Za-z]'?[A-Za-z]'?(?![\p{L}]))/gu, 'đường kính');
   t = t.replace(W('ttuyến'), hasCircle ? 'tiếp tuyến' : 'trung tuyến').replace(W('tt'), hasCircle ? 'tiếp tuyến' : 'trung tuyến');
   // "nt (O)", "tứ giác ABCD nt", "ngt (O)"
   t = t.replace(/(?<![\p{L}])ngt(?=\s*(?:$|[,.;(△Δ∆]|đường tròn|tam giác|tứ giác|\\triangle|\\Delta))/gu, 'ngoại tiếp').replace(/(?<![\p{L}])nt(?=\s*(?:$|[,.;(△Δ∆]|đường tròn|tam giác|tứ giác|\\triangle|\\Delta))/gu, 'nội tiếp');
@@ -118,7 +128,9 @@ export function upperPointNames(t: string): string {
     new RegExp(FIG.source, 'u').test(t) ||
     /(?<![\p{L}])[a-z]\.[a-z]{3,4}(?![\p{L}])/u.test(t) ||
     /(?<![\p{L}])[a-z]{3,4}\.(?:[a-z]'){3,4}/u.test(t) ||
-    /\(\s*[a-z]\s*[;)]/.test(t);
+    /\(\s*[a-z]\s*[;)]/.test(t) ||
+    // đề toàn chữ thường bắt đầu bằng đường tròn: "nửa đường tròn tâm o đường kính ab"
+    /(?<![\p{L}])(?:tâm|đường kính)\s+[a-z]{1,2}(?![\p{L}'])/u.test(t);
   if (!lowerFigure) return t;
   const TOKEN = /(?<![\p{L}'√\\])((?:[a-z]'?){1,8})(?![\p{L}])/gu;
   /** đứng liền sau chữ số ("2a", "3cm", "AM = 2ma'"): chỉ là tên đoạn khi có dấu phẩy trên hoặc là hai điểm đã biết */
@@ -166,6 +178,10 @@ export function upperPointNames(t: string): string {
 export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): string {
   let t = raw || '';
   // chỉ khôi phục dấu ở đoạn KHÔNG thuộc cụm từ khóa đã có dấu ("trung điểm" không được thành "trùng điểm")
+  // "tu a ke hai tiep tuyen" = "từ A kẻ…" (không đưa "tu" vào danh sách chung: "tam giac abc tu" là tam giác tù)
+  t = t.replace(/(?<![\p{L}])tu(?=\s+(?:diem\s+)?[A-Za-z]'?\s+(?:ke|ve|dung)(?![\p{L}]))/giu, 'từ');
+  // "co" chữ THƯỜNG đứng trước một từ ("co duong kinh", "co ba goc nhon", "co truc tam") = "có"; "CO" hoa là tên đoạn
+  t = t.replace(/(?<![\p{L}])co(?=\s+[a-zđ]{3,})/gu, 'có');
   const restore = (x: string) => x.replace(NO_ACCENT_RE, (m) => NO_ACCENT.get(m.toLowerCase().replace(/\s+/g, ' ')) ?? m);
   let fixed = '';
   let last = 0;

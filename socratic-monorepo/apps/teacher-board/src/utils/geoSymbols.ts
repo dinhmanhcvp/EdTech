@@ -153,6 +153,8 @@ export function expandSymbols(t0: string): string {
   t = t.replace(/(^|[\n;])\s*(?:[•●▪◦‣·*+]|[-–—](?=\s))\s*/gu, '$1');
   t = t.replace(/(^|[\n;])\s*\(\s*\d\s*\)\s*/gu, '$1');
   t = commasToClauses(t);
+  // "M, N lần lượt : tđ AB, CD" (dấu hai chấm thay "là")
+  t = t.replace(/lần lượt\s*:\s*/gu, 'lần lượt là ');
 
   // ---- "khác": "(C ≠ A, B)", "(M, N ≠ H)", "(E khác D)" là lời dặn, không dựng gì; "M không thuộc (O)" khi kẻ tiếp tuyến/cát tuyến từ M = M nằm ngoài
   t = t.replace(re(`\\(\\s*(?:${PT}\\s*(?:,|và)\\s*)*${PT}\\s*(?:≠|khác)\\s*(?:${PT}\\s*(?:,|và)\\s*)*${PT}\\s*\\)`), ' ');

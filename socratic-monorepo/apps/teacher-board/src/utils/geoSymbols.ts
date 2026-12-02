@@ -75,7 +75,9 @@ export function commasToClauses(t: string): string {
         const head = re(`^\\s*(?:(?:${PT}){1,5})(?:\\s*và\\s*(?:${PT}){1,5})*\\s*(${LIST_PRED}|${RELATION})?`, 'u').exec(right);
         const namesOnly = NAMES_ONLY.test(right);
         let boundary = false;
-        if (re(`^\\s*(?:${CIRC}|${PLANE}\\s*(?:giao|vuông góc|song song|cắt))`, 'u').test(right)) boundary = true;
+        // "(O), (O') tiếp xúc / cắt nhau": hai đường tròn là chủ ngữ chung, không tách
+        const pairCircles = re(`^\\s*(?:hai\\s*đường tròn\\s*)?${CIRC}\\s*$`, 'u').test(chunks[i - 1]) && re(`^\\s*${CIRC}\\s*(?:tiếp xúc|cắt nhau)`, 'u').test(right);
+        if (!pairCircles && re(`^\\s*(?:${CIRC}|${PLANE}\\s*(?:giao|vuông góc|song song|cắt))`, 'u').test(right)) boundary = true;
         else if (head?.[1] && re(`^(?:${LIST_PRED})$`, 'u').test(head[1])) {
           // vị ngữ của cả danh sách: dãy mảnh chỉ gồm tên CÙNG LOẠI (điểm với điểm, đoạn với đoạn) đứng ngay trước nó, tính từ `list`
           if (list >= 0 && !chunks.slice(list + 1, i).every((c) => NAMES_ONLY.test(c))) list = -1;

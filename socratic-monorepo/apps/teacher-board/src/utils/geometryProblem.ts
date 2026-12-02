@@ -77,7 +77,7 @@ export function expandAbbrev(t0: string): string {
   t = t.replace(/(?<![\p{L}A-Z'])HHCN(?=\s*(?:[A-Z]'?){4}\s*\.)/gu, 'hình hộp chữ nhật ').replace(/(?<![\p{L}A-Z'])HLP(?=\s*(?:[A-Z]'?){4}\s*\.)/gu, 'hình lập phương ').replace(/(?<![\p{L}A-Z'])(?:LT|lt)(?=\s*(?:đứng|đều|xiên|tam giác|tứ giác)?\s*(?:[A-Z]'?|[a-z]'?){3,4}\s*\.)/gu, 'lăng trụ ');
   // "AB vg CD", "AB ss CD" (viết tay nhanh)
   t = t.replace(/(?<=[A-Za-z'\d)]\s+)vg(?:\s*góc)?(?=\s+(?:với\s+)?[A-Za-z(])/gu, 'vuông góc').replace(/(?<=[A-Za-z'\d)]\s+)ss(?=\s+(?:với\s+)?[A-Za-z(])/gu, 'song song');
-  t = t.replace(W('đtnt'), 'đường tròn nội tiếp').replace(W('đtngt'), 'đường tròn ngoại tiếp');
+  t = t.replace(W('tx'), 'tiếp xúc').replace(W('đtnt'), 'đường tròn nội tiếp').replace(W('đtngt'), 'đường tròn ngoại tiếp');
   t = t.replace(W('tđ'), 'trung điểm').replace(W('pg'), 'phân giác').replace(W('đ\\.?\\s?cao|đg cao'), 'đường cao').replace(W('đk'), 'đường kính').replace(W('bk'), 'bán kính');
   t = t.replace(W('ttuyến'), hasCircle ? 'tiếp tuyến' : 'trung tuyến').replace(W('tt'), hasCircle ? 'tiếp tuyến' : 'trung tuyến');
   // "nt (O)", "tứ giác ABCD nt", "ngt (O)"
@@ -655,7 +655,9 @@ export type GeoDef =
   /** điểm trên đường tròn tâm o đi qua q, ở góc `ang` (radian, đo từ trục Ox) — kéo được trượt trên đường tròn */
   | {k: 'onc'; o: string; q: string; ang: number}
   /** giao điểm của hai đường tròn (o1, |o1q1|) và (o2, |o2q2|) (q rỗng thì bán kính r cố định); w = ±1: bên trái / phải của hướng o1→o2 */
-  | {k: 'ccx'; o1: string; q1: string; r1?: number; o2: string; q2: string; r2?: number; w: 1 | -1};
+  | {k: 'ccx'; o1: string; q1: string; r1?: number; o2: string; q2: string; r2?: number; w: 1 | -1}
+  /** tiếp điểm của tiếp tuyến chung hai đường tròn (o1 qua q1), (o2 qua q2): ngoài / trong (inner), w = ±1 phía, s = 1 trên (o1), 2 trên (o2) */
+  | {k: 'ctan'; o1: string; q1: string; o2: string; q2: string; w: 1 | -1; s: 1 | 2; inner?: true};
 
 /** Công thức `aff` của điểm P theo mặt (o, a, b): để P đi theo khi kéo các đỉnh đáy. */
 const SOLID_DEFS = new Set<GeoDef['k']>(['seg', 'foot', 'inter', 'calc', 'trans', 'refp', 'dil', 'aff', 'fpl', 'lpl', 'pp']);
@@ -1624,6 +1626,59 @@ function addExtras(m: Model, text0: string): void {
               setDef(name, {k: 'ccx', o1: r[1], q1: '', r1: c1.r, o2: r[3], q2: '', r2, w});
             }
           }
+        }
+      }
+      // "(O) và (O') tiếp xúc ngoài / trong tại A": A là điểm trượt trên (O); O' nằm trên đường OA (vị tự tâm A) nên kéo A, O vẫn tiếp xúc
+      if ((r = /(?:hai\s*đường tròn\s*)?(?:đường tròn\s*)?\(\s*([A-Z]'?)\s*(?:[;,]\s*([^()]*))?\)\s*(?:và|,)?\s*(?:đường tròn\s*)?(?:\(\s*([A-Z]'?)\s*(?:[;,]\s*([^()]*))?\)\s*)?tiếp xúc\s*(ngoài|trong)?\s*(?:nhau\s*)?(?:với\s*(?:đường tròn\s*)?\(\s*([A-Z]'?)\s*(?:[;,]\s*([^()]*))?\)\s*)?(ngoài|trong)?\s*(?:nhau\s*)?(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?)(?![A-Za-z'])/u.exec(c)) && has(r[1]) && (r[3] || r[6]) && !has(r[9])) {
+        const o2 = (r[3] ?? r[6])!;
+        const kind = r[5] ?? r[8] ?? 'ngoài';
+        const c1 = m.circles.find((q) => q.kind !== 'sphere' && near(q.center, P(r![1])!));
+        if (c1 && !has(o2)) {
+          const raw2 = r[4] ?? r[7];
+          const [n1, n2] = [r[2] ? evalLength(r[2].replace(/\s*(?:cm|dm|mm|m)\s*$/, '')) : null, raw2 ? evalLength(raw2.replace(/\s*(?:cm|dm|mm|m)\s*$/, '')) : null];
+          const k = n1 && n2 && n1 !== n2 ? n2 / n1 : 0.55;
+          const O1 = P(r[1])!;
+          const ang = Math.PI * 0.12;
+          const dir: V3 = [Math.cos(ang), Math.sin(ang), 0];
+          const a = r[9];
+          // O' kéo được; A = giao của tia OO' với (O); (O') đi qua A nên luôn tiếp xúc (ngoài: OO' = R + r', trong: O' bên trong (O))
+          define(o2, add(O1, mul(dir, c1.r * (kind === 'trong' ? 1 - k : 1 + k))), `${o2} là tâm đường tròn tiếp xúc ${kind}`);
+          if (has(o2)) {
+            m.loose = [...(m.loose ?? []), o2];
+            define(a, add(O1, mul(dir, c1.r)), `${a} là tiếp điểm của (${r[1]}) và (${o2})`);
+            setDef(a, {k: 'rad', o: r[1], q: '', r: c1.r, mode: 'to', a: o2, b: '', f: 1});
+            addCircle(P(o2)!, [0, 0, 1], c1.r * k, `đường tròn (${o2})`, {f: 'cp', n: [o2, a]});
+            addAux(r[1], o2);
+            if (kind === 'trong') addAux(r[1], a);
+          }
+        }
+      }
+      // "BC là tiếp tuyến chung ngoài / trong (B ∈ (O), C ∈ (O'))": hai tiếp điểm theo công thức
+      if ((r = /([A-Z]'?)([A-Z]'?)\s*là\s*(?:một\s*)?tiếp tuyến chung\s*(ngoài|trong)?/u.exec(c) ?? /[Tt]iếp tuyến chung\s*(?:ngoài|trong)?\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/u.exec(c)) && !has(r[1]) && !has(r[2])) {
+        const inner = /chung\s*trong/u.test(c);
+        const cs = m.circles.filter((q) => q.kind !== 'sphere' && centerName(q));
+        if (cs.length >= 2) {
+          const [k1, k2] = [cs[0], cs[1]];
+          const [o1, o2] = [centerName(k1)!, centerName(k2)!];
+          const q1 = m.order.find((n) => !n.startsWith('#') && n !== o1 && Math.abs(len(sub(P(n)!, k1.center)) - k1.r) < 1e-6);
+          const q2 = m.order.find((n) => !n.startsWith('#') && n !== o2 && Math.abs(len(sub(P(n)!, k2.center)) - k2.r) < 1e-6);
+          if (q1 && q2) {
+            const ok = [r[1], r[2]].map((nm, i) => {
+              const d: GeoDef = {k: 'ctan', o1, q1, o2, q2, w: 1, s: (i + 1) as 1 | 2, ...(inner ? {inner: true as const} : {})};
+              const [O1, O2] = [P(o1)!, P(o2)!];
+              const [r1, r2] = [k1.r, k2.r];
+              const dd = len(sub(O2, O1));
+              const cc = (inner ? r1 + r2 : r1 - r2) / dd;
+              if (Math.abs(cc) > 1) return false;
+              const u = mul(sub(O2, O1), 1 / dd);
+              const sn = Math.sqrt(1 - cc * cc);
+              const n: V3 = [u[0] * cc - u[1] * sn, u[1] * cc + u[0] * sn, 0];
+              define(nm, i === 0 ? add(O1, mul(n, r1)) : add(O2, mul(n, inner ? -r2 : r2)), `${nm} là tiếp điểm của tiếp tuyến chung`);
+              setDef(nm, d);
+              return has(nm);
+            });
+            if (ok.every(Boolean)) addAux(r[1], r[2]);
+          } else if (final) m.ignored.push(`tiếp tuyến chung ${r[1]}${r[2]}: cần hai đường tròn có tâm đặt tên`);
         }
       }
       // "D thuộc cung nhỏ AB": điểm trên cung của đường tròn đi qua A, B (nhỏ: cung ngắn; lớn: cung dài)

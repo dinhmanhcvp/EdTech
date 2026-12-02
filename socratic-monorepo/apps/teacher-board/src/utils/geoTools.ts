@@ -411,6 +411,19 @@ function calcDef(d: GeoDef, pts: Record<string, V3>): V3 | null {
     const r = len(sub(Q, O));
     return [O[0] + r * Math.cos(d.ang), O[1] + r * Math.sin(d.ang), O[2]] as V3;
   }
+  if (d.k === 'ctan') {
+    // tiếp điểm của tiếp tuyến chung: ngoài (n·(O2 − O1) = r1 − r2) hoặc trong (= r1 + r2); w chọn phía, s: 1 trên (O1), 2 trên (O2)
+    const [A, B, Q1, Q2] = [g(d.o1), g(d.o2), g(d.q1), g(d.q2)];
+    if (!A || !B || !Q1 || !Q2) return null;
+    const [r1, r2] = [len(sub(Q1, A)), len(sub(Q2, B))];
+    const dd = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const c = (d.inner ? r1 + r2 : r1 - r2) / dd;
+    if (dd < 1e-12 || Math.abs(c) > 1) return null;
+    const [ux, uy] = [(B[0] - A[0]) / dd, (B[1] - A[1]) / dd];
+    const sn = Math.sqrt(1 - c * c) * d.w;
+    const n: V3 = [ux * c - uy * sn, uy * c + ux * sn, 0];
+    return d.s === 1 ? (add(A, mul(n, r1)) as V3) : (add(B, mul(n, d.inner ? -r2 : r2)) as V3);
+  }
   if (d.k === 'ccx') {
     const [A, B] = [g(d.o1), g(d.o2)];
     if (!A || !B) return null;
@@ -482,7 +495,7 @@ function calcDef(d: GeoDef, pts: Record<string, V3>): V3 | null {
 
 /** Các điểm mà công thức `d` dựa vào. */
 export const defDeps = (d: GeoDef): string[] =>
-  d.k === 'seg' ? [d.a, d.b] : d.k === 'vec' ? [d.p] : d.k === 'foot' || d.k === 'refl' || d.k === 'off' || d.k === 'trans' ? [d.p, d.a, d.b] : d.k === 'inter' ? [d.a, d.b, d.c, d.d] : d.k === 'll' ? [d.p, d.a, d.b, d.q, d.c, d.d] : d.k === 'rad' ? [d.o, ...(d.q ? [d.q] : []), d.a, ...(d.b ? [d.b] : [])] : d.k === 'chd' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcint' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcx' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b, ...(d.ex ? [d.ex.replace('~', '')] : [])] : d.k === 'bisx' ? [d.v, d.a, d.c, d.p, d.q] : d.k === 'tt' ? [d.o, d.t, d.u] : d.k === 'tanpt' ? [d.o, d.t, ...(d.q ? [d.q] : [])] : d.k === 'pdist' ? [d.a, d.c, d.r, d.s] : d.k === 'tanx' ? [d.o, d.t, d.c, d.d] : d.k === 'refp' || d.k === 'rot' || d.k === 'dil' ? [d.p, d.o] : d.k === 'tan' ? [d.p, d.o, ...(d.q ? [d.q] : [])] : d.k === 'aff' ? [d.o, d.a, d.b] : d.k === 'fpl' ? [d.p, d.a, d.b, d.c] : d.k === 'lpl' ? [d.a, d.b, d.c, d.d, d.e] : d.k === 'pp' ? [...d.a, ...d.b] : d.k === 'onc' ? [d.o, d.q] : d.k === 'ccx' ? [d.o1, d.o2, ...(d.q1 ? [d.q1] : []), ...(d.q2 ? [d.q2] : [])] : d.n;
+  d.k === 'seg' ? [d.a, d.b] : d.k === 'vec' ? [d.p] : d.k === 'foot' || d.k === 'refl' || d.k === 'off' || d.k === 'trans' ? [d.p, d.a, d.b] : d.k === 'inter' ? [d.a, d.b, d.c, d.d] : d.k === 'll' ? [d.p, d.a, d.b, d.q, d.c, d.d] : d.k === 'rad' ? [d.o, ...(d.q ? [d.q] : []), d.a, ...(d.b ? [d.b] : [])] : d.k === 'chd' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcint' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcx' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b, ...(d.ex ? [d.ex.replace('~', '')] : [])] : d.k === 'bisx' ? [d.v, d.a, d.c, d.p, d.q] : d.k === 'tt' ? [d.o, d.t, d.u] : d.k === 'tanpt' ? [d.o, d.t, ...(d.q ? [d.q] : [])] : d.k === 'pdist' ? [d.a, d.c, d.r, d.s] : d.k === 'tanx' ? [d.o, d.t, d.c, d.d] : d.k === 'refp' || d.k === 'rot' || d.k === 'dil' ? [d.p, d.o] : d.k === 'tan' ? [d.p, d.o, ...(d.q ? [d.q] : [])] : d.k === 'aff' ? [d.o, d.a, d.b] : d.k === 'fpl' ? [d.p, d.a, d.b, d.c] : d.k === 'lpl' ? [d.a, d.b, d.c, d.d, d.e] : d.k === 'pp' ? [...d.a, ...d.b] : d.k === 'onc' ? [d.o, d.q] : d.k === 'ccx' ? [d.o1, d.o2, ...(d.q1 ? [d.q1] : []), ...(d.q2 ? [d.q2] : [])] : d.k === 'ctan' ? [d.o1, d.q1, d.o2, d.q2] : d.n;
 
 /** Tính lại mọi điểm xác định theo điểm khác (điểm trên cạnh, chân đường vuông góc, trọng tâm, giao điểm…) và đường tròn gắn với chúng, theo thứ tự tạo ra. */
 export function applyDefs(sc: GeoScene): GeoScene {

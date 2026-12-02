@@ -151,6 +151,14 @@ export function namedLines(t0: string, ctx: LineCtx): string {
 
 /** Đường không tên làm BỔ NGỮ: "XY cắt đường thẳng qua P ∥ UV tại E" → "P kẻ song song UV cắt XY tại E" (dạng bộ đường tròn đã hiểu). */
 function objectLines(t: string): string {
+  // "tiếp tuyến chung ngoài BC (B ∈ (O), C ∈ (O'))": tiếp điểm do tiếp tuyến chung xác định, lời trong ngoặc bỏ đi
+  t = t.replace(/([Tt]iếp tuyến chung\s*(?:ngoài|trong)?(?:\s*[A-Z]'?[A-Z]'?)?)\s*\((?:[^()]|\([^()]*\))*\)/gu, '$1');
+  // … hoặc viết thành mệnh đề riêng ngay sau: "tiếp tuyến chung ngoài BC, B ∈ (O), C ∈ (O')"
+  for (const k of [...t.matchAll(/(?:[Tt]iếp tuyến chung\s*(?:ngoài|trong)?\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])|(?<![A-Za-z'])([A-Z]'?)([A-Z]'?)\s*là\s*(?:một\s*)?[Tt]iếp tuyến chung)/gu)]) {
+    for (const p of [k[1] ?? k[3], k[2] ?? k[4]]) t = t.replace(new RegExp(`[,;.]\\s*${p}\\s*thuộc\\s*(?:đường tròn\\s*)?\\(\\s*[A-Z]'?\\s*(?:[;,][^()]*)?\\)(?=\\s*(?:[,;.\\n]|$))`, 'u'), '');
+  }
+  // "tiếp tuyến chung (trong) tại A" của hai đường tròn tiếp xúc = tiếp tuyến tại A của một trong hai
+  t = t.replace(/([Tt])iếp tuyến chung\s*(?:trong\s*)?tại/gu, "$1iếp tuyến tại");
   // "D ∈ tia AW; AD = AB" (đẳng thức nói về chính điểm ấy viết thành mệnh đề riêng) → "D thuộc tia AW sao cho AD = AB"
   t = t.replace(new RegExp(`(?<![\\p{L}'])(${P})\\s*thuộc\\s*((?:tia\\s*)?${SEG})\\s*[;,]\\s*((?:\\1${P}|${P}\\1)\\s*=\\s*[^;,.\\n]+)`, 'gu'), '$1 thuộc $2 sao cho $3');
   return t.replace(

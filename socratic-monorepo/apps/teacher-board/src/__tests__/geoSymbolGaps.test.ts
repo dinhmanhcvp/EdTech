@@ -152,6 +152,25 @@ export const GAPS: SymbolCase[] = [
     pts: 'ABCMN',
     checks: ['par MN BC', 'foot M B AN', 'foot N C AM', 'rect BCNM'],
   },
+  {
+    id: 'G17',
+    from: 'lớp 9: hai đường tròn tiếp xúc ngoài, tiếp tuyến chung ngoài và tiếp tuyến chung tại tiếp điểm',
+    forms: [
+      "(O; 3cm) và (O'; 1cm) tiếp xúc ngoài tại A. Tiếp tuyến chung ngoài BC, B ∈ (O), C ∈ (O'). Tiếp tuyến chung tại A cắt BC tại M",
+      "(O; R), (O'; r) tx ngoài tại A, BC: tt chung ngoài (B ∈ (O), C ∈ (O')), tt chung tại A ∩ BC = M",
+      R`\left( O \right), \left( O' \right) \text{ tiếp xúc ngoài tại } A, BC \text{ là tiếp tuyến chung ngoài}, \text{tiếp tuyến chung tại } A \text{ cắt } BC \text{ tại } M`,
+      "hai đường tròn (O) và (O') tiếp xúc ngoài tại A, kẻ tiếp tuyến chung ngoài BC, tiếp tuyến chung tại A cắt BC tại M",
+    ],
+    pts: "OO'ABCM",
+    checks: ["col O A O'", 'onc O A B', "onc O' A C", 'tan CB O', "tan BC O'", 'eq MA MB MC', "perp MA OO'", 'ang BAC 90'],
+  },
+  {
+    id: 'G18',
+    from: 'lớp 9: hai đường tròn tiếp xúc trong',
+    forms: ["(O) tiếp xúc trong với (O') tại A", "(O), (O') tx trong tại A", R`\left( O \right) \text{ và } \left( O' \right) \text{ tiếp xúc trong tại } A`],
+    pts: "OO'A",
+    checks: ["col O A O'", 'onc O A', "onc O' A", "lt O'A OA"],
+  },
 ];
 
 describe('đề kí hiệu, các dạng còn thiếu: đủ điểm, đúng quan hệ, giữ khi kéo', () => {

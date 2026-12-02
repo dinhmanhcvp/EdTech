@@ -63,7 +63,7 @@ KEYWORDS.push('đường trung bình', 'trung trực', 'ngoài'); // "trung tr�
 KEYWORDS.push(
   'tiếp tuyến', 'tiếp điểm', 'tiếp xúc', 'cát tuyến', 'dây cung', 'dây', 'cung lớn', 'cung nhỏ', 'cung', 'nửa đường tròn', 'điểm chính giữa', 'điểm', 'đối xứng', 'tia đối',
   'nằm ngoài', 'nằm trong', 'nằm giữa', 'nằm trên', 'khác', 'lấy', 'dựng', 'cố định', 'di động', 'không đi qua', 'đi qua', 'các', 'hai', 'nhọn', 'nửa', 'lớn', 'nhỏ',
-  'tương ứng', 'theo thứ tự', 'hình chiếu vuông góc', 'đường trung tuyến', 'đường phân giác', 'tia phân giác', 'đường trung trực', 'điểm thứ hai', 'tứ giác', 'đỉnh', 'chứng minh',
+  'tương ứng', 'theo thứ tự', 'trên tia đối', 'tia đối của tia', 'hình chiếu vuông góc', 'đường trung tuyến', 'đường phân giác', 'tia phân giác', 'đường trung trực', 'điểm thứ hai', 'tứ giác', 'đỉnh', 'chứng minh',
   'bất kì', 'bất kỳ', 'tùy ý', 'một', 'thứ hai', 'điểm thứ hai là', 'trùng với', 'ba góc nhọn', 'góc nhọn', 'góc vuông', 'góc tù', 'tam giác đều', 'hình chiếu của', 'giao điểm của', 'đường vuông góc', 'trên tia', 'trên cạnh', 'trên đoạn', 'đoạn thẳng',
 );
 const KW_RE = new RegExp(`(?<!\\p{L})(?:${KEYWORDS.map((k) => k.replace(/ /g, '\\s+')).join('|')})(?!\\p{L})`, 'giu');
@@ -180,8 +180,12 @@ export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): 
   // chỉ khôi phục dấu ở đoạn KHÔNG thuộc cụm từ khóa đã có dấu ("trung điểm" không được thành "trùng điểm")
   // "tu a ke hai tiep tuyen" = "từ A kẻ…" (không đưa "tu" vào danh sách chung: "tam giac abc tu" là tam giác tù)
   t = t.replace(/(?<![\p{L}])tu(?=\s+(?:diem\s+)?[A-Za-z]'?\s+(?:ke|ve|dung)(?![\p{L}]))/giu, 'từ');
+  // "di qua": "qua" là từ khóa không dấu sẵn nên cắt đôi cụm, khôi phục trước
+  t = t.replace(/(?<![\p{L}])(khong\s+)?di\s+qua(?![\p{L}])/giu, (_m, k: string | undefined) => (k ? 'không đi qua' : 'đi qua'));
   // "co" chữ THƯỜNG đứng trước một từ ("co duong kinh", "co ba goc nhon", "co truc tam") = "có"; "CO" hoa là tên đoạn
-  t = t.replace(/(?<![\p{L}])co(?=\s+[a-zđ]{3,})/gu, 'có');
+  t = t.replace(/(?<![\p{L}])(?<!(?:kinh|kính|tia|doan|đoạn|day|dây|canh|cạnh|thang|thẳng)\s+)co(?=\s+[a-zđ]{3,})/gu, 'có');
+  // "cat ab o e", "tai a o d": "ở" (o đứng giữa hai tên điểm sau "tại / cắt / tia")
+  t = t.replace(/(?<=(?:tai|tại|cat|cắt|tia)\s+[a-z]{1,2})\s+o\s+(?=(?:diem\s+)?[a-z]'?(?![\p{L}]))/gu, ' ở ');
   const restore = (x: string) => x.replace(NO_ACCENT_RE, (m) => NO_ACCENT.get(m.toLowerCase().replace(/\s+/g, ' ')) ?? m);
   let fixed = '';
   let last = 0;

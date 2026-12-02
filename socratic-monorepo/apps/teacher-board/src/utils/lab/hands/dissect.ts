@@ -275,7 +275,8 @@ export const DISSECTIONS: DissectSpec[] = [
       tricuspid: {name: 'Van ba lá', fn: 'Van nhĩ–thất phải: dây chằng nối cơ nhú giữ van không bị lật lên tâm nhĩ khi tâm thất co.'},
       mitral: {name: 'Van hai lá', fn: 'Van nhĩ–thất trái: chỉ cho máu đi một chiều từ tâm nhĩ xuống tâm thất.'},
     },
-    flaps: {front: {label: 'nửa trước của tim', axis: [1, 0, 0], angle: -Math.PI, move: [0, 0, 0.55]}},
+    // lật như mở sách quanh mép trái của tim: nửa trước nằm ngửa NGAY CẠNH nửa sau (trước dời 0,55 nên hai nửa chồng lên nhau)
+    flaps: {front: {label: 'nửa trước của tim', axis: [1, 0, 0], angle: -Math.PI, move: [0, 0, 0.06]}},
     steps: [
       {kind: 'name', organs: ['aorta', 'pa', 'vc', 'coronary'], do: 'Quan sát mặt ngoài: chỉ các mạch máu lớn và động mạch vành', why: 'Động mạch có thành dày và chắc, tĩnh mạch thành mỏng, xẹp; rãnh có động mạch vành cho biết mặt trước của tim.', see: 'Bốn thẻ tên hiện trên mạch máu, có dấu ✓.'},
       {kind: 'cut', tool: 'scalpel', do: 'Dùng dao mổ rạch theo vạch chấm quanh mép tim', why: 'Mặt cắt đứng ngang (song song mặt trước) đi qua cả bốn ngăn nên thấy cùng lúc hai nhĩ, hai thất và các van.', see: 'Đường rạch đỏ chạy quanh mép tim từ đáy, qua mỏm tim.', path: [[-1.22, -0.12], [-1.28, 0.45], [-1.12, 1.02], [-0.5, 1.06], [0.3, 0.98], [0.92, 0.66], [1.22, 0.36], [1.24, 0.08]]},

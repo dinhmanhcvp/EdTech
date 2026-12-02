@@ -332,7 +332,7 @@ const SEQ = 'ATGCGTACCTGAAGCTTGCATGGCTA';
  * Mạch đơn DNA nằm ngang dài `len` (gốc ở đầu trái, trên trục y = 0): khung đường – phosphate (nét đậm có hạt phosphate) và
  * các base nhô về phía `side` (+1 xuống, −1 lên) dài `stub`. `ends` ghi 5′ / 3′ ở đầu trái / phải. `arrow` thêm mũi tên ở đầu 3′ (chiều kéo dài).
  */
-export function strand(len: number, color: string, o: {side?: 1 | -1; stub?: number; ends?: ['5′' | '3′', '5′' | '3′']; arrow?: 'L' | 'R'; offset?: number; dense?: number; w?: number; rna?: boolean} = {}): Shape[] {
+export function strand(len: number, color: string, o: {side?: 1 | -1; stub?: number; ends?: [string, string]; arrow?: 'L' | 'R'; offset?: number; dense?: number; w?: number; rna?: boolean} = {}): Shape[] {
   const side = o.side ?? 1;
   const stub = o.stub ?? 6;
   const step = o.dense ?? 9;
@@ -350,7 +350,9 @@ export function strand(len: number, color: string, o: {side?: 1 | -1; stub?: num
   }
   if (o.ends) {
     const dy = -side * 8;
-    out.push({t: 'text', x: -4, y: dy + 4, s: o.ends[0], size: 11, anchor: 'end', fill: shadeHex(color, -0.35), bold: true}, {t: 'text', x: len + (o.arrow === 'R' ? 12 : 4), y: dy + 4, s: o.ends[1], size: 11, anchor: 'start', fill: shadeHex(color, -0.35), bold: true});
+    const ink = shadeHex(color, -0.35);
+    if (o.ends[0]) out.push({t: 'text', x: o.arrow === 'L' ? -12 : -4, y: dy + 4, s: o.ends[0], size: 11, anchor: 'end', fill: ink, bold: true});
+    if (o.ends[1]) out.push({t: 'text', x: len + (o.arrow === 'R' ? 12 : 4), y: dy + 4, s: o.ends[1], size: 11, anchor: 'start', fill: ink, bold: true});
   }
   return out;
 }

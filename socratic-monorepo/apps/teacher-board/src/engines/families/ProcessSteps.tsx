@@ -78,8 +78,8 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
           const fill = f?.fill ?? it.fill;
           const w = it.w ?? 0;
           const h = it.h ?? 0;
-          const rot = f?.rot ?? it.frames[0]?.rot ?? 0;
-          const sc = f?.scale ?? it.frames[0]?.scale ?? 1;
+          const rot = (f ?? it.frames[0])?.rot ?? 0;
+          const sc = (f ?? it.frames[0])?.scale ?? 1;
           const shapes = f?.shapes ?? it.shapes;
           const anchor = it.anchor ?? (it.kind === 'text' ? 'start' : 'middle');
           return (

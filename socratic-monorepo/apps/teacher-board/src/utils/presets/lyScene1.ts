@@ -785,7 +785,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Tốc độ truyền sóng v = λf', value: (p) => `${f2(p.lam * p.f)} m/s`},
         {label: 'Chu kì T = 1/f', value: (p) => `${f2(1 / p.f)} s`},
-        {label: 'Sóng dừng (dây 10 m, hai đầu cố định): khoảng cách hai nút', value: (p) => `${f2(standingMode(10, p.lam).lam / 2)} m (${standingMode(10, p.lam).n} bụng)`},
+        {label: 'Sóng dừng: khoảng cách hai nút', value: (p) => `${f2(standingMode(10, p.lam).lam / 2)} m (${standingMode(10, p.lam).n} bụng)`},
       ],
       note: 'Sóng truyền năng lượng và pha dao động, các phần tử chỉ dao động quanh vị trí cân bằng. Sóng dừng: hai nút (chấm đỏ) cách nhau λ/2.',
     },

@@ -412,6 +412,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     // chỉ khi phát triển: máy đo hiệu năng đọc số lệnh vẽ / tam giác (`renderer.info`) của cảnh đang mở
     if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__stage?: unknown}).__stage = {renderer, scene, camera, controls, post: !!post};
 
+    let drawn = false; // đã vẽ ít nhất một khung (cảnh đã cập nhật lần đầu)
     const resize = () => {
       const w = el.clientWidth || 560;
       const h = el.clientHeight || 340;
@@ -427,6 +428,11 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       // phòng thực hành phủ kín màn hình: màn hình hẹp hơn tỉ lệ thiết kế thì mở rộng góc nhìn để vẫn thấy trọn bề ngang bàn
       if (def.room) camera.fov = (360 / Math.PI) * Math.atan(Math.tan(Math.PI / 8) * Math.max(1, 1.647 / camera.aspect));
       camera.updateProjectionMatrix();
+      // setSize xoá trắng bộ đệm vẽ; ResizeObserver chạy SAU khung rAF và TRƯỚC khi trình duyệt vẽ màn hình → vẽ lại ngay, không để lọt một khung trắng
+      if (drawn) {
+        if (post) post.render();
+        else renderer.render(scene, camera);
+      }
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(el);
@@ -604,6 +610,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       scene.updateMatrixWorld();
       if (post) post.render();
       else renderer.render(scene, camera);
+      drawn = true;
       placeLabels();
     };
     frame();

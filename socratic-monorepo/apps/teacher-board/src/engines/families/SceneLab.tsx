@@ -15,6 +15,8 @@ import {Slider} from '../StemModelEngines';
 
 const INK = '#2B2823';
 const fmt = (v: number) => v.toLocaleString('vi-VN', {maximumSignificantDigits: 4});
+/** thời gian luôn hai chữ số thập phân: độ rộng ô số không đổi khi chạy (0,8796 → 0,88) */
+const fmtT = (v: number) => v.toLocaleString('vi-VN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
 /** Màu mực mặc định và nét chữ trên nền tối: ánh sáng lạnh thay cho mực. */
 const NIGHT_MAP: Record<string, string> = {'#2B2823': '#E8E6F5', '#44403C': '#E8E6F5', '#A39E93': '#8F8CB0', '#A8A29E': '#8F8CB0', '#E6E2D8': '#2C2F63', '#E7E5E4': '#2C2F63', '#1D1B16': '#05071A'};
@@ -287,7 +289,8 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   const [vw, vh] = data.viewBox;
 
   return (
-    <div className="p-4 flex flex-wrap items-start gap-3" data-testid="scene-lab" data-preset={id}>
+    // bề rộng cố định theo khung (không co theo nội dung): số đọc đổi độ dài khi chạy làm cả khối co giãn từng nhịp, khung 3D đổi cỡ liên tục (bị xoá trắng)
+    <div className="p-4 w-full max-w-[1120px] flex flex-wrap items-start gap-3" data-testid="scene-lab" data-preset={id}>
       <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       {View3D && (
         <div className="flex gap-1 self-end" data-testid="scene-view-toggle">
@@ -344,7 +347,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
               {playing ? 'Dừng' : 'Chạy'}
             </button>
             <div className="flex-1 min-w-0">
-              <Slider testid="scene-time" label={tm.label ?? 'Thời gian'} value={t} min={0} max={tm.max} step={0.05} onChange={(v) => { setPlaying(false); setLap(0); setT(v); }} fmt={(v) => `${fmt(v)}${tm.unit ? ` ${tm.unit}` : ''}`} />
+              <Slider testid="scene-time" label={tm.label ?? 'Thời gian'} value={t} min={0} max={tm.max} step={0.05} onChange={(v) => { setPlaying(false); setLap(0); setT(v); }} fmt={(v) => `${fmtT(v)}${tm.unit ? ` ${tm.unit}` : ''}`} />
             </div>
           </div>
         )}

@@ -622,7 +622,7 @@ export const ChemistryLabEngine: React.FC<Props> = ({
         // Exothermic ΔH readout
         ctx.fillStyle = '#059669';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(formatCanvasMath('Tỏa nhiệt (ΔH < 0); Mg + 2HCl: ΔH ≈ -467 kJ/mol'), eLeft + 30, LH - 12);
+        ctx.fillText(formatCanvasMath('Tỏa nhiệt: ΔH < 0'), eLeft + 30, LH - 12);
 
       // ==============================================================
       // 3. MODE C: ACID-BASE TITRATION & PH CURVE

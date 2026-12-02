@@ -171,7 +171,43 @@ export const GAPS: SymbolCase[] = [
     pts: "OO'A",
     checks: ["col O A O'", 'onc O A', "onc O' A", "lt O'A OA"],
   },
+  {
+    id: 'G19',
+    from: 'lớp 9: góc nội tiếp cho trước trên nửa đường tròn',
+    forms: [
+      '(O) đk AB, C ∈ (O): ∠CAB = 30°, CH ⊥ AB',
+      R`\left( O \right) \text{ đường kính } AB, C \in \left( O \right), \widehat{CAB} = 30^{\circ}, CH \perp AB`,
+      '(o) đk ab, c thuộc (o) sao cho góc cab = 30 độ, ch vuông góc ab',
+    ],
+    pts: 'ABCOH',
+    checks: ['ang CAB 30', 'ang ACB 90', 'foot H C AB', 'onc O A B C'],
+  },
+  {
+    id: 'G20',
+    from: 'lớp 9: số đo cung / góc ở tâm cho trước',
+    forms: ['(O; R), dây AB, sđ cung AB = 60°', '(O; R), A, B ∈ (O), ∠AOB = 60°', R`\left( O;R \right), \text{ dây } AB, \text{ số đo cung } AB = 60^{\circ}`],
+    pts: 'ABO',
+    checks: ['ang AOB 60', 'eq AB OA'],
+  },
+  {
+    id: 'G21',
+    from: 'lớp 9: góc nội tiếp cho trước, trung điểm dây',
+    forms: ['(O; R) đk AB, C ∈ (O), góc ABC = 60°, M: tđ BC', '(O) đường kính AB; C thuộc (O); ∠ABC = 60°; M là trung điểm BC; OM ⊥ BC'],
+    pts: 'ABCOM',
+    checks: ['ang ABC 60', 'mid M BC', 'onc O A B C', 'perp OM BC'],
+  },
 ];
+
+describe('góc cho trước trên đường tròn giữ khi kéo', () => {
+  it('kéo tâm / đầu đường kính: góc nội tiếp 30° và góc ở tâm 60° không đổi', async () => {
+    const {draw, dragged, check} = await import('./geoSymbolChecks');
+    for (const [t, k] of [['(O) đk AB, C ∈ (O): ∠CAB = 30°', 'ang CAB 30'], ['(O; R), A, B ∈ (O), ∠AOB = 60°', 'ang AOB 60']] as const) {
+      const s = draw(t)!;
+      expect(check(s, k)).toBe('');
+      for (const {who, t: d} of dragged(s)) expect(check(d, k), who).toBe('');
+    }
+  });
+});
 
 describe('đề kí hiệu, các dạng còn thiếu: đủ điểm, đúng quan hệ, giữ khi kéo', () => {
   for (const c of GAPS) {

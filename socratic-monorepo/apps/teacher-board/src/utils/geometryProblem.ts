@@ -13,6 +13,7 @@ import {faceOnView, sliceSection, unfoldNet} from './netUnfold';
 import {expandLore, newLoreState, runCircleLore, type LoreApi} from './geoCircleLore';
 import {expandTangentLore} from './geoTangentLore';
 import {namedLines, newLineCtx, type LineCtx} from './geoLines';
+import {applyDefs} from './geoTools';
 import {expandPhrasing} from './geoPhrasing';
 import {figureMarks, type FigureDecor} from './geoMarks';
 import {aliasSubscripts, expandSymbols, shownName, shownText} from './geoSymbols';
@@ -77,7 +78,7 @@ export function expandAbbrev(t0: string): string {
   t = t.replace(/(?<![\p{L}A-Z'])HHCN(?=\s*(?:[A-Z]'?){4}\s*\.)/gu, 'hình hộp chữ nhật ').replace(/(?<![\p{L}A-Z'])HLP(?=\s*(?:[A-Z]'?){4}\s*\.)/gu, 'hình lập phương ').replace(/(?<![\p{L}A-Z'])(?:LT|lt)(?=\s*(?:đứng|đều|xiên|tam giác|tứ giác)?\s*(?:[A-Z]'?|[a-z]'?){3,4}\s*\.)/gu, 'lăng trụ ');
   // "AB vg CD", "AB ss CD" (viết tay nhanh)
   t = t.replace(/(?<=[A-Za-z'\d)]\s+)vg(?:\s*góc)?(?=\s+(?:với\s+)?[A-Za-z(])/gu, 'vuông góc').replace(/(?<=[A-Za-z'\d)]\s+)ss(?=\s+(?:với\s+)?[A-Za-z(])/gu, 'song song');
-  t = t.replace(W('tx'), 'tiếp xúc').replace(W('đtnt'), 'đường tròn nội tiếp').replace(W('đtngt'), 'đường tròn ngoại tiếp');
+  t = t.replace(W('sđ|số đo'), 'số đo').replace(W('tx'), 'tiếp xúc').replace(W('đtnt'), 'đường tròn nội tiếp').replace(W('đtngt'), 'đường tròn ngoại tiếp');
   t = t.replace(W('tđ'), 'trung điểm').replace(W('pg'), 'phân giác').replace(W('đ\\.?\\s?cao|đg cao'), 'đường cao').replace(W('đk'), 'đường kính').replace(W('bk'), 'bán kính');
   t = t.replace(W('ttuyến'), hasCircle ? 'tiếp tuyến' : 'trung tuyến').replace(W('tt'), hasCircle ? 'tiếp tuyến' : 'trung tuyến');
   // "nt (O)", "tứ giác ABCD nt", "ngt (O)"
@@ -2958,6 +2959,73 @@ function drawNamedSegments(m: Model, text: string): void {
   }
 }
 
+/**
+ * GÓC / CUNG CHO TRƯỚC trên đường tròn ("C ∈ (O): ∠CAB = 30°", "∠AOB = 120°", "sđ cung AB = 60°"): điểm đặt tự do trên đường tròn được đặt lại
+ * bằng phép quay quanh tâm (góc ở tâm = d, góc nội tiếp = d chắn cung 2d) và giữ công thức đó khi kéo. Trả true nếu có điểm được đặt lại.
+ */
+function fixGivenAngles(m: Model, text: string): boolean {
+  if (m.dim !== 2) return false;
+  const gt = text.split(/chứng minh|cmr|c\/m|(?:^|[\s;.])(?:tính|tìm)\s/iu)[0];
+  const P = (n: string) => m.pts.get(n);
+  const free = (n: string) => !n.startsWith('#') && (!m.defs.has(n) || m.defs.get(n)!.k === 'onc' || (m.loose ?? []).includes(n)) && !m.edges.some((e) => e.includes(n));
+  const angAt = (x: string, y: string, z: string) => {
+    const [u, v] = [sub(P(x)!, P(y)!), sub(P(z)!, P(y)!)];
+    return (Math.acos(Math.max(-1, Math.min(1, dot(u, v) / (len(u) * len(v))))) * 180) / Math.PI;
+  };
+  const rotAround = (p: V3, o: V3, deg: number): V3 => {
+    const t = (deg * Math.PI) / 180;
+    const [x, y] = [p[0] - o[0], p[1] - o[1]];
+    return [o[0] + x * Math.cos(t) - y * Math.sin(t), o[1] + x * Math.sin(t) + y * Math.cos(t), p[2]];
+  };
+  let changed = false;
+  const conds = [
+    ...[...gt.matchAll(/góc\s*([A-Z]'?)([A-Z]'?)([A-Z]'?)\s*(?:=|bằng)\s*(\d+(?:[.,]\d+)?)\s*°/gu)].map((k) => ({x: k[1], y: k[2], z: k[3], d: parseFloat(k[4].replace(',', '.')), arc: false})),
+    ...[...gt.matchAll(/(?:số đo\s*)?cung\s*(?:nhỏ\s*)?([A-Z]'?)([A-Z]'?)\s*(?:=|bằng)\s*(\d+(?:[.,]\d+)?)\s*°/gu)].map((k) => ({x: k[1], y: '', z: k[2], d: parseFloat(k[3].replace(',', '.')), arc: true})),
+  ];
+  for (const c of conds) {
+    if (!(c.d > 0 && c.d < 180) || ![c.x, c.z, ...(c.y ? [c.y] : [])].every((n) => P(n))) continue;
+    for (const circ of m.circles) {
+      if (circ.kind === 'sphere') continue;
+      const O = m.order.find((n) => !n.startsWith('#') && near(P(n)!, circ.center));
+      if (!O) continue;
+      const on = (n: string) => Math.abs(len(sub(P(n)!, circ.center)) - circ.r) < 1e-6;
+      const central = c.arc || c.y === O;
+      if (!on(c.x) || !on(c.z) || (!central && !on(c.y))) continue;
+      const vertex = central ? O : c.y;
+      if (Math.abs(angAt(c.x, vertex, c.z) - c.d) < 1e-6) break;
+      // điểm được đặt lại: điểm tự do, ưu tiên điểm có sau
+      const cand = [c.z, c.x].filter(free).sort((a, b) => m.order.indexOf(b) - m.order.indexOf(a));
+      const mv = cand[0];
+      if (!mv) break;
+      const other = mv === c.x ? c.z : c.x;
+      const turn = central ? c.d : 2 * c.d;
+      const opts = [turn, -turn]
+        .map((deg) => ({deg, p: rotAround(P(other)!, P(O)!, deg)}))
+        .filter(({p}) => {
+          const keep = P(mv)!;
+          m.pts.set(mv, p);
+          const ok = Math.abs(angAt(c.x, vertex, c.z) - c.d) < 1e-6;
+          m.pts.set(mv, keep);
+          return ok;
+        })
+        .sort((a, b) => len(sub(a.p, P(mv)!)) - len(sub(b.p, P(mv)!)));
+      if (!opts.length) break;
+      m.pts.set(mv, opts[0].p);
+      // công thức quay đặt ngay sau công thức của các điểm nó dựa vào (để điểm dựng sau tính lại đúng thứ tự)
+      const d: GeoDef = {k: 'rot', p: other, o: O, deg: opts[0].deg};
+      const rest = [...m.defs].filter(([n]) => n !== mv);
+      const after = Math.max(-1, ...[other, O].map((n) => rest.findIndex(([k]) => k === n)));
+      rest.splice(after + 1, 0, [mv, d]);
+      m.defs = new Map(rest);
+      m.loose = (m.loose ?? []).filter((n) => n !== mv);
+      m.notes.push(`${mv} đặt theo ${c.arc ? `cung ${c.x}${c.z}` : `góc ${c.x}${c.y}${c.z}`} = ${c.d}°`);
+      changed = true;
+      break;
+    }
+  }
+  return changed;
+}
+
 /** Điểm phụ của đường có tên (d, tia Ax) thành điểm ẩn tên "#W" mang nhãn "d" / "x"; lời nhắn nhắc "AW" đổi về "d". */
 function hideLineHelpers(m: Model, ctx: LineCtx): void {
   const ren = new Map(Object.keys(ctx.helpers).filter((w) => m.pts.has(w)).map((w) => [w, `#${w}`] as const));
@@ -3075,13 +3143,16 @@ export function buildScene(raw00: string): SceneBuild {
   }
   m.ignored = [...new Set(m.ignored)];
   m.notes = [...new Set(m.notes)];
+  const angleFixed = fixGivenAngles(m, figText);
   hideLineHelpers(m, lineCtx);
   if (Object.keys(alias).length) {
     m.alias = alias;
     m.ignored = m.ignored.map((x) => shownText(x, alias));
     m.notes = m.notes.map((x) => shownText(x, alias));
   }
-  return {scene: toScene(m, parts.length ? parts : [{label: 'Đề', text: raw}]), notes: m.notes, ignored: m.ignored};
+  const sc0 = toScene(m, parts.length ? parts : [{label: 'Đề', text: raw}]);
+  // điểm vừa đặt lại theo góc cho trước: tính lại các điểm dựng sau dựa trên nó
+  return {scene: angleFixed ? applyDefs(sc0) : sc0, notes: m.notes, ignored: m.ignored};
 }
 
 /** Thêm một phần/yêu cầu mới vào cảnh đang có (phần cũ giữ nguyên). Trả cảnh mới. */

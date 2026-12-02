@@ -7,6 +7,7 @@ import {HubError, hub, type GridRow, type Question, type RunMetrics} from '../li
 import {suggestScore} from '../lib/bank';
 import {StepGradeView} from './StepGradeView';
 import {MathText} from './MathText';
+import {RubricCheck} from './RubricCheck';
 
 const SCORES: [number, string][] = [[0, '0'], [0.25, '¼'], [0.5, '½'], [0.75, '¾'], [1, 'Đủ điểm']];
 
@@ -197,6 +198,9 @@ export function NotebookGrader({runId, assignmentId}: {runId: string; assignment
               </div>
               <div className="flex flex-col gap-2">
                 <StepGradeView grade={row.grade} lines={lines} pending={state === 'grading'} />
+                {question?.rubric?.length ? (
+                  <RubricCheck rubric={question.rubric} grade={row.grade} busy={!!busy} onReview={(score) => void act('review', async () => (await hub.reviewLines(row.submissionId, score, draftLines.join('\n') !== linesKey ? draftLines : undefined), track('grade_one', Date.now() - openedAt.current, true, {rubric: true})), nextStudent)} />
+                ) : null}
                 <div className="mt-1 flex flex-wrap items-center gap-1.5 border-t border-rule pt-2">
                   <span className="text-xs text-stone-600">Điểm:</span>
                   {SCORES.map(([v, label]) => (

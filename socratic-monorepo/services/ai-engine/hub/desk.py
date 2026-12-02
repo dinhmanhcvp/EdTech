@@ -115,7 +115,7 @@ def review_queue(claims: Dict[str, Any], console_class_id: Optional[str] = None)
             q = submissions.question_of(run, s["version"], s["question_id"])
             out.append({"submissionId": s["id"], "runId": run["id"], "hubClassId": run["classId"], "className": names.get(run["classId"], ""),
                         "title": a["title"], "questionId": q["id"], "label": q["label"], "questionText": q["text"], "type": q["type"],
-                        "key": q.get("answer"), "studentId": s["student_id"], "studentName": students.get(s["student_id"], ""),
+                        "key": q.get("answer"), "rubric": q.get("rubric"), "points": q.get("points", 1), "studentId": s["student_id"], "studentName": students.get(s["student_id"], ""),
                         "mode": s["mode"], "answer": s["answer"], "confirmed": s["confirmed"], "grade": s["grade"],
                         "hasPhoto": bool(s["photo_path"]), "byTeacher": (s["ocr"] or {}).get("by") == "teacher", "createdAt": s["created_at"]})
     return sorted(out, key=lambda x: x["createdAt"])

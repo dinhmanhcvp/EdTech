@@ -6,6 +6,9 @@ import {HubError, hub, type Question, type QuestionType, type Resource} from '..
 import {KIND_LABEL} from './ResourceList';
 
 const TYPE_LABEL: Record<QuestionType, string> = {choice: 'Trắc nghiệm', truefalse: 'Đúng/Sai nhiều ý', short: 'Trả lời ngắn (đáp số)', essay: 'Tự luận có đáp số', open: 'Tự luận không đáp án'};
+/** "Viết công thức | 0,25" mỗi dòng → biểu điểm; dòng thiếu điểm bị bỏ. */
+export const parseRubric = (text: string) =>
+  text.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2 && p[0].trim()).map((p) => ({step: p[0].trim().slice(0, 300), points: Number(p[p.length - 1].trim().replace(',', '.'))})).filter((r) => r.points > 0 && r.points <= 10);
 const tfMarks = (answer?: string) => (answer ?? '').split('').map((c) => (c === '1' ? 'Đ' : 'S')).join('');
 const tfAnswer = (marks: string) => marks.toUpperCase().replace(/[^ĐDS]/g, '').split('').map((c) => (c === 'S' ? '0' : '1')).join('');
 
@@ -31,6 +34,7 @@ function PageThumb({id, page}: {id: string; page: number}) {
 export function ResourceEditor({id}: {id: string}) {
   const [res, setRes] = useState<Resource | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [rubricText, setRubricText] = useState<Record<string, string>>({}); // giữ chữ đang gõ (dòng chưa đủ "ý | điểm")
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quick, setQuick] = useState('');
@@ -84,6 +88,7 @@ export function ResourceEditor({id}: {id: string}) {
       if (q.box) out.box = q.box;
       if (q.type === 'choice' || q.type === 'truefalse') out.options = (q.options || []).filter((o) => o.trim());
       if (q.level) out.level = q.level;
+      if ((q.type === 'essay' || q.type === 'open') && q.rubric?.length) out.rubric = q.rubric;
       if (q.type !== 'open' && q.answer) out.answer = q.answer;
       return out;
     });
@@ -150,6 +155,14 @@ export function ResourceEditor({id}: {id: string}) {
                       <input className={`${f} w-28`} placeholder="x = 2" value={q.answer ?? ''} onChange={(e) => set(i, {answer: e.target.value})} />
                     ) : (
                       <span className="text-stone-400">GV chấm</span>
+                    )}
+                    {(q.type === 'essay' || q.type === 'open') && (
+                      <textarea data-testid="rubric-input" className={`${f} mt-1 w-44`} rows={3} placeholder={'Biểu điểm, mỗi dòng: ý | điểm\nViết công thức | 0,25'}
+                        value={rubricText[q.id] ?? (q.rubric || []).map((r) => `${r.step} | ${String(r.points).replace('.', ',')}`).join('\n')}
+                        onChange={(e) => {
+                          setRubricText((t) => ({...t, [q.id]: e.target.value}));
+                          set(i, {rubric: parseRubric(e.target.value)});
+                        }} />
                     )}
                   </td>
                   <td>

@@ -9,6 +9,7 @@ import {aiAcceptable} from '../lib/desk';
 import type {ClassInfo} from '../lib/types';
 import {MathText} from './MathText';
 import {StepGradeView} from './StepGradeView';
+import {RubricCheck} from './RubricCheck';
 
 const SCORES = [0, 0.25, 0.5, 0.75, 1];
 const LABEL = ['0', '¼', '½', '¾', 'Đủ'];
@@ -188,7 +189,10 @@ export function ReviewInbox({classes}: {classes: ClassInfo[]}) {
                 {item.hasPhoto && <Photo id={item.submissionId} />}
                 {!item.hasPhoto && item.answer && <p className="rounded-lg bg-stone-50 px-3 py-2 font-mono text-sm">{item.answer}</p>}
               </div>
-              <StepGradeView grade={item.grade} lines={item.confirmed ?? []} pending={!!item.confirmed?.length && !item.grade} />
+              <div className="flex flex-col gap-2">
+                <StepGradeView grade={item.grade} lines={item.confirmed ?? []} pending={!!item.confirmed?.length && !item.grade} />
+                {item.rubric?.length ? <RubricCheck rubric={item.rubric} grade={item.grade} busy={busy} onReview={(score) => void review(score)} /> : null}
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 border-t border-rule pt-2">
               {SCORES.map((v, i) => (

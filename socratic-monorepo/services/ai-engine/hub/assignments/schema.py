@@ -16,6 +16,12 @@ QuestionType = Literal["choice", "truefalse", "short", "essay", "open"]
 Level = Literal["nb", "th", "vd"]
 
 
+class RubricItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    step: str = Field(min_length=1, max_length=300)
+    points: float = Field(gt=0, le=10)
+
+
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=ID)
@@ -30,9 +36,15 @@ class Question(BaseModel):
     points: float = Field(default=1, gt=0, le=100)
     # mức độ nhận thức (bảng đặc tả): nhận biết / thông hiểu / vận dụng
     level: Optional[Level] = None
+    # biểu điểm (câu tự luận): các ý chấm và điểm từng ý; tổng = điểm của câu. Chỉ giáo viên (không tới bảng / học sinh)
+    rubric: Optional[List[RubricItem]] = Field(default=None, max_length=10)
 
     @model_validator(mode="after")
     def _answer_rules(self):
+        if self.rubric:
+            if self.type not in ("essay", "open"):
+                raise ValueError("rubric_only_for_essay")
+            self.points = round(sum(r.points for r in self.rubric), 4)  # điểm câu = tổng biểu điểm
         if self.type == "open":
             if self.answer is not None:
                 raise ValueError("open_has_no_answer")
@@ -84,6 +96,7 @@ def public_body(body: Dict[str, Any]) -> Dict[str, Any]:
     out = copy.deepcopy(body)
     for q in out.get("questions", []):
         q.pop("answer", None)
+        q.pop("rubric", None)
     return out
 
 

@@ -35,6 +35,7 @@ const MESSAGES: Record<string, string> = {
   consent_note_required: 'Ghi căn cứ đồng ý (ví dụ: phiếu đồng ý của phụ huynh ngày…) trước khi bật AI.',
   batch_ai_locked: 'Duyệt hàng loạt theo AI đang khóa cho tới khi AI được đo đạt ngưỡng trên bài thật.',
   truefalse_answer_invalid: 'Câu Đúng/Sai: đáp án phải có đủ Đ/S cho từng ý.',
+  rubric_only_for_essay: 'Biểu điểm chỉ dùng cho câu tự luận.',
   due_in_past: 'Hạn nộp phải ở sau thời điểm hiện tại.',
   assignment_has_no_questions: 'Bài này chưa duyệt câu hỏi. Mở bài trong Kho tài nguyên để soạn câu trước.',
 };
@@ -98,6 +99,8 @@ export interface Question {
   kcs: {id: string; label: string}[];
   points?: number;
   level?: 'nb' | 'th' | 'vd';
+  /** biểu điểm câu tự luận (chỉ giáo viên) */
+  rubric?: RubricItem[];
 }
 export interface ResourceItem {id: string; title: string; subject: string; kind: ResourceKind; source: string; currentVersion: number; pageCount: number; updatedAt: number}
 export interface Resource {
@@ -119,7 +122,12 @@ export interface GridRow {
 }
 /** Kết quả AI chấm từng bước (routers/grade_steps.py `merge`). `source = machine` là bước máy đã kiểm chứng (AI không lật lại). */
 export interface GradeStep {index: number; latex: string; status: 'ok' | 'error' | 'carry' | 'warn' | 'unchecked'; kind?: string; title?: string; explain?: string; fix?: string; corrected?: string; source?: 'machine' | 'ai' | 'none'}
-export interface StepGrade {status?: 'GRADED' | 'OFFLINE'; summary?: string; first_error?: number | null; final_correct?: boolean | null; steps?: GradeStep[]}
+export interface RubricItem {step: string; points: number}
+export interface StepGrade {
+  status?: 'GRADED' | 'OFFLINE' | 'DISABLED'; summary?: string; first_error?: number | null; final_correct?: boolean | null; steps?: GradeStep[];
+  /** chấm theo biểu điểm: AI đánh dấu từng ý; rubric_score = tổng ý đạt / tổng điểm câu */
+  rubric?: (RubricItem & {met: boolean | null; note?: string})[]; rubric_score?: number;
+}
 
 /** Kho học liệu soạn sẵn (`data/library.json` của máy chủ). */
 export type Level = 'nb' | 'th' | 'vd';
@@ -142,7 +150,7 @@ export interface DeskClass {
 export interface DeskOverview {classes: DeskClass[]; totals: {classes: number; students: number; pending: number; needsSupport: number}}
 export interface QueueItem {
   submissionId: string; runId: string; hubClassId: string; className: string; title: string; questionId: string; label: string; questionText: string; type: QuestionType;
-  key?: string | null; studentId: string; studentName: string; mode: GridRow['mode']; answer: string | null; confirmed: string[] | null; grade: StepGrade | null;
+  key?: string | null; rubric?: RubricItem[] | null; points?: number; studentId: string; studentName: string; mode: GridRow['mode']; answer: string | null; confirmed: string[] | null; grade: StepGrade | null;
   hasPhoto: boolean; byTeacher: boolean; createdAt: number;
 }
 export interface Gradebook {consoleClassId: string; className: string; runs: {runId: string; title: string; kind: ResourceKind; openedAt: number; phase: ClassRun['phase']; pending: number}[]; students: {studentId: string; name: string; scores: Record<string, number | null>; average: number | null; missing: number}[]}

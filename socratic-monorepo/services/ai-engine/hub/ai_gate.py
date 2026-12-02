@@ -18,8 +18,8 @@ def suggest_score(grade: Optional[Dict[str, Any]]) -> Optional[float]:
     steps = (grade or {}).get("steps") or []
     if not grade or not steps or grade.get("status") != "GRADED":
         return None
-    if isinstance(grade.get("rubric_score"), (int, float)):  # chấm theo biểu điểm (P7) thì dùng điểm biểu điểm
-        return round(max(0.0, min(1.0, float(grade["rubric_score"]))) * 4) / 4
+    if isinstance(grade.get("rubric_score"), (int, float)):  # có biểu điểm: điểm = tổng ý đạt / tổng điểm (giải trình được từng ý)
+        return round(max(0.0, min(1.0, float(grade["rubric_score"]))), 4)
     first = grade.get("first_error")
     if first is None:
         return 0.5 if grade.get("final_correct") is False else 1.0

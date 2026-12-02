@@ -94,6 +94,7 @@ export function saveCart(cart: BankQuestion[]): void {
 export function suggestScore(g: StepGrade | null | undefined): number | null {
   const steps = g?.steps ?? [];
   if (!g || !steps.length || g.status !== 'GRADED') return null;
+  if (typeof g.rubric_score === 'number') return Math.round(Math.max(0, Math.min(1, g.rubric_score)) * 10000) / 10000; // theo biểu điểm: giải trình được từng ý
   const first = g.first_error ?? null;
   if (first === null) return g.final_correct === false ? 0.5 : 1;
   const ratio = first / steps.length;

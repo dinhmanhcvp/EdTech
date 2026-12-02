@@ -144,6 +144,7 @@ QUY TẮC:
   một con số), "open" (tự luận không có đáp số, KHÔNG có "answer").
 - Số liệu phải cho đáp số gọn và ĐÚNG; tự kiểm tra lại phép tính. Không chắc đáp số thì dùng loại "open".
 - "level": "nb" (nhận biết), "th" (thông hiểu) hoặc "vd" (vận dụng).
+- Câu "essay" kèm "rubric": các ý chấm theo bước lời giải, mỗi ý {"step":"...","points":0.25|0.5|...}, tổng 1 điểm.
 - Có câu mẫu thì soạn câu TƯƠNG TỰ (cùng dạng, khác số liệu/ngữ cảnh), không chép lại.
 TRẢ VỀ DUY NHẤT một JSON: {"questions":[{"type":"short","text":"...","answer":"12","level":"th"}, ...]}"""
 
@@ -164,6 +165,11 @@ def clean_generated(raw: Any) -> Optional[Dict[str, Any]]:
         q["options"] = opts
     if raw["type"] != "open":
         q["answer"] = str(raw.get("answer") if raw.get("answer") is not None else "").strip()[:200]
+    if raw["type"] in ("essay", "open") and isinstance(raw.get("rubric"), list):
+        rub = [{"step": str(r.get("step")).strip()[:300], "points": float(r.get("points"))} for r in raw["rubric"][:10]
+               if isinstance(r, dict) and str(r.get("step") or "").strip() and isinstance(r.get("points"), (int, float)) and 0 < r.get("points") <= 10]
+        if rub:
+            q["rubric"] = rub
     for attempt in (q, {"type": "open", "text": text}):
         try:
             Question.model_validate({**attempt, "id": "q1", "label": "Câu 1"})

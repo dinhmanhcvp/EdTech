@@ -91,5 +91,6 @@ def grade_lines(question: Dict[str, Any], lines: List[str], subject: str) -> Dic
     from routers.grade_steps import grade_lines as run
 
     req = GradeStepsRequest(lines=[GradeLine(latex=l[:600], text=l[:600]) for l in lines], subject=subject,
-                            problem=question.get("text", "")[:2000], expected_answer=(question.get("answer") or "")[:300])
+                            problem=question.get("text", "")[:2000], expected_answer=(question.get("answer") or "")[:300],
+                            rubric=question.get("rubric") or [])
     return run(req)

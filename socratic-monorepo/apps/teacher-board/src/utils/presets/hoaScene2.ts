@@ -1,5 +1,6 @@
 import type {PresetSpec, Shape} from './types';
 import {C, box, dot, f1, f2, f3, ln, poly, rad, seeded, txt} from './sceneKit';
+import {electrolysisCell} from './hoaApparatus';
 
 // ------------------------------------------------------------------ hợp chất hữu cơ
 export interface Organic {
@@ -49,6 +50,8 @@ export const CELLS: Record<string, Cell> = {
 export const molElectrons = (I: number, tMin: number) => (I * tMin * 60) / FARADAY;
 export const productMass = (cell: Cell, I: number, tMin: number) => molElectrons(I, tMin) * cell.cMol * cell.cM;
 export const anodeLitres = (cell: Cell, I: number, tMin: number) => molElectrons(I, tMin) * cell.aMol * 24.79;
+/** Phần Cu²⁺ đã bị khử trong 0,5 L CuSO₄ 0,5 M (0,25 mol): 0 → dung dịch xanh như đầu, 1 → hết màu. */
+export const cuFade = (I: number, tMin: number) => Math.min(1, (molElectrons(I, tMin) / 2) / 0.25);
 
 // ------------------------------------------------------------------ polymer
 export interface PolymerSpec {
@@ -250,18 +253,11 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
       draw: (p, t, s) => {
         const cell = CELLS[s.cell];
         const m = productMass(cell, p.I, p.tm);
-        const out: Shape[] = [box(150, 90, 260, 170, 'rgba(147,197,253,0.35)', C.ink), box(200, 40, 12, 170, '#57534E'), box(350, 40, 12, 170, '#57534E')];
-        out.push(txt(206, 30, 'catot (−)', {size: 12, fill: C.blue, bold: true}), txt(356, 30, 'anot (+)', {size: 12, fill: C.red, bold: true}));
-        out.push(ln(206, 40, 206, 14, {stroke: C.ink}), ln(356, 40, 356, 14, {stroke: C.ink}), box(250, 4, 60, 22, '#F5F5F4', C.ink), txt(280, 20, '—|+', {size: 12}));
-        const dep = Math.min(40, Math.log10(m * 100 + 1) * 14);
-        if (s.cell !== 'nacl') out.push(box(194, 210 - dep, 8, dep, s.cell === 'cuso4' ? '#B45309' : '#D4D4D8'));
-        else for (let i = 0; i < 5; i++) out.push({t: 'circle', cx: 200 + ((i * 5) % 14) - 4, cy: 200 - (((t * 30 + i * 28) % 110) | 0), r: 3, stroke: '#fff', w: 1.4});
-        for (let i = 0; i < 5; i++) out.push({t: 'circle', cx: 356 + ((i * 7) % 18) - 9, cy: 200 - (((t * 34 + i * 25) % 110) | 0), r: 3.2, stroke: '#fff', w: 1.4});
-        for (let i = 0; i < 6; i++) {
-          const f = (((t / 4 + i / 6) % 1) + 1) % 1;
-          out.push(dot(360 - 140 * f, 120 + (i % 3) * 30, 4.5, C.red), dot(205 + 140 * f, 135 + (i % 3) * 30, 4.5, C.blue));
-        }
-        out.push(txt(206, 285, cell.cName, {size: 13, bold: true, fill: C.blue}), txt(356, 285, cell.aName, {size: 13, bold: true, fill: C.red}));
+        // lớp kim loại bám dày theo khối lượng (thang log cho khỏi tràn), dung dịch CuSO₄ nhạt dần theo phần Cu²⁺ đã bị khử (0,5 L × 0,5 M = 0,25 mol)
+        const dep = Math.min(30, Math.log10(m * 100 + 1) * 10);
+        const fade = s.cell === 'cuso4' ? cuFade(p.I, p.tm) : 0;
+        const out: Shape[] = electrolysisCell(s.cell, t, dep, fade);
+        out.push(txt(206, 310, cell.cName, {size: 13, bold: true, fill: C.blue}), txt(356, 310, cell.aName, {size: 13, bold: true, fill: C.red}));
         return out;
       },
       readouts: [

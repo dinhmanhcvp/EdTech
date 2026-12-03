@@ -1164,7 +1164,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               onPointerMove={onGripPointerMove}
               onPointerUp={onGripPointerUp}
               onPointerCancel={onGripPointerUp}
-              title="Kéo để di chuyển mô phỏng (hoặc chạm kéo bất cứ đâu trên hình)"
+              title="Giữ chấm này rồi kéo để dời mô phỏng (kéo trên hình là xoay/dịch hình bên trong)"
               className="grid grid-cols-3 gap-[3px] px-2 py-1.5 rounded-full hover:bg-stone-100 cursor-grab active:cursor-grabbing touch-none"
             >
               {Array.from({ length: 6 }).map((_, idx) => (

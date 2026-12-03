@@ -278,9 +278,9 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
       {/* Bảng nhỏ: thêm */}
       <div data-testid="more-popover" className={`${popCls('more')} right-0 flex-col gap-2 w-[min(420px,calc(100vw-110px))]`}>
         <div className="grid grid-cols-6 gap-1">
-          <button data-testid="btn-split-view-toggle" onClick={p.onToggleSplit} className={`${base} ${p.isSplitView ? on : idle}`} title="Ghim mô phỏng sang nửa bảng">
+          <button data-testid="btn-split-view-toggle" onClick={p.onToggleSplit} className={`${base} ${p.isSplitView ? on : idle}`} title={p.isSplitView ? 'Đang ghim mô phỏng ở nửa bảng phải — chạm để cho nổi lại trên bảng' : 'Ghim mô phỏng sang nửa bảng phải (viết bên trái, mô phỏng bên phải)'}>
             <Columns className="w-5 h-5" />
-            {p.isSplitView ? 'Nửa bảng' : 'Toàn bảng'}
+            Nửa bảng
           </button>
           <button data-testid="btn-pack-smart-notes" onClick={p.onOpenQr} className={`${base} ${idle}`} title="Đóng gói Smart Notes & QR">
             <QrCode className="w-5 h-5" />

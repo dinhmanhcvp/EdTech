@@ -1296,9 +1296,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   }, [strokes, currentStroke, selectedStrokes, lassoLoop, tool, strokeColor, strokeWidth, gridPattern, shapeStart, shapeCurrent, selectedShape, showWatermarkGuide, selectedRecordSlot, renderBase, eraserHover, eraserKind, eraserR, eraserArea, bufQ]);
 
+  // boardH đổi (ghim mô phỏng sang nửa bảng → khung hẹp lại → trang cao hơn) làm đổi thuộc tính height của canvas = xóa trắng
+  // canvas; phải vẽ lại ngay, không thì bảng trắng tới nét kế tiếp
   useEffect(() => {
     redraw();
-  }, [redraw, activeBlueprint]);
+  }, [redraw, activeBlueprint, boardH]);
 
   // Giáo viên bật/đổi mô phỏng → học sinh trong phòng thấy ngay
   useEffect(() => {
@@ -3882,12 +3884,21 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           onPointerCancelCapture={gestureUp}
           data-testid="board-wrap"
           data-zoom={view.k.toFixed(3)}
+          onScroll={(e) => {
+            // khung bảng tự lo dịch/phóng bằng transform; trình duyệt tự cuộn khung overflow-hidden (focus nút trong mô phỏng,
+            // scrollIntoView…) làm lệch toàn bộ nét so với bút → luôn kéo về 0
+            const t = e.currentTarget;
+            if (t.scrollTop || t.scrollLeft) {
+              t.scrollTop = 0;
+              t.scrollLeft = 0;
+            }
+          }}
           style={{ height: '100dvh' }} /* bảng phủ kín màn hình (không khóa 16:9): giấy cao theo tỉ lệ khung, dài hơn thì cuộn */
           className={`relative overflow-hidden bg-[#EDEBE5] ${
             (activeBlueprint && displayMode === 'DOCK') || isCompilingShimmer
               ? isSplitView
                 ? 'w-full lg:w-1/2'
-                : 'w-full lg:w-[52%]'
+                : 'w-full lg:w-[62%]' /* "Bảng rộng": bảng 62%, mô phỏng 38% */
               : 'w-full'
           }`}
         >
@@ -4339,16 +4350,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <div
             data-testid="ai-semantic-compiling-shimmer"
             className={`flex flex-col rounded-2xl border border-blue-200 bg-white shadow-xl animate-in fade-in transition-all duration-150 max-h-[calc(100vh-140px)] overflow-y-auto ${
-              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[48%]'
+              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[38%]'
             }`}
           >
             <div className="sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 bg-blue-50/95 backdrop-blur-sm border-b border-blue-100">
               <span className="text-xs font-mono font-semibold text-blue-800 flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-blue-600 animate-ping" />
-                <span>AI Semantic Compiling (450ms)...</span>
+                <span>Đang dựng mô phỏng…</span>
               </span>
               <span className="text-[10px] font-mono text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-md font-semibold">
-                60FPS Studio Dock
+                Nửa bảng phải
               </span>
             </div>
             <div className="p-6 flex flex-col gap-4 bg-[#FCFBF9]">
@@ -4358,10 +4369,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-stone-900 font-sans">
-                    Biên dịch Nét viết sang Mô hình 60FPS
+                    Biến nét viết thành mô phỏng
                   </div>
                   <div className="text-[11px] font-mono text-stone-500 mt-0.5">
-                    {compilingScene?.title || 'Đang trích xuất cấu trúc và giải tích...'}
+                    {compilingScene?.title || 'Đang đọc công thức và dựng hình…'}
                   </div>
                 </div>
               </div>
@@ -4374,11 +4385,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               {/* Shimmer Placeholder Metrics */}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <div className="p-3 bg-white rounded-xl border border-[#E6E4DD] flex flex-col gap-1">
-                  <span className="text-[10px] font-mono uppercase text-stone-400">Động học / Không gian</span>
+                  <span className="text-[10px] font-mono uppercase text-stone-400">Hình / chuyển động</span>
                   <div className="h-4 bg-stone-100 rounded animate-pulse w-3/4" />
                 </div>
                 <div className="p-3 bg-white rounded-xl border border-[#E6E4DD] flex flex-col gap-1">
-                  <span className="text-[10px] font-mono uppercase text-stone-400">Giải tích / KaTeX</span>
+                  <span className="text-[10px] font-mono uppercase text-stone-400">Công thức</span>
                   <div className="h-4 bg-stone-100 rounded animate-pulse w-2/3" />
                 </div>
               </div>
@@ -4387,15 +4398,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               <div className="flex flex-wrap gap-2 pt-2 border-t border-[#E6E4DD]">
                 <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono text-stone-700 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  KaTeX Tokenized
+                  Đã đọc công thức
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono text-stone-700 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                  Dual-View Ready
+                  Sẵn sàng hai bên
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono text-stone-700 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  Socratic Cue Armed
+                  Có câu hỏi gợi mở
                 </span>
               </div>
             </div>
@@ -4406,15 +4417,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         {activeBlueprint && !isCompilingShimmer && displayMode === 'DOCK' && (
           <div
             data-testid="active-simulation-modal"
-            className={`flex flex-col rounded-2xl border border-[#E6E4DD] bg-white shadow-xl animate-in fade-in transition-all duration-200 max-h-[calc(100vh-140px)] overflow-y-auto ${
-              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[48%]'
+            /* nằm dưới thanh Menu + dòng trạng thái góc phải (cao ~85px) để nút Nổi trên bảng / Đóng không bị che */
+            className={`flex flex-col rounded-2xl border border-[#E6E4DD] bg-white shadow-xl animate-in fade-in transition-all duration-200 lg:mt-[92px] max-h-[calc(100vh-190px)] overflow-y-auto ${
+              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[38%]'
             }`}
           >
             {/* Header bar with dedicated Close / Hide Visualize Button */}
             <div className="sticky top-0 z-30 flex items-center justify-between px-4 py-2 bg-[#FCFBF9]/95 backdrop-blur-sm border-b border-[#E6E4DD]">
               <span className="text-xs font-mono font-medium text-stone-700 flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                <span>Mô phỏng trực quan ({isSplitView ? 'Nửa bảng phải' : 'Bên cạnh'})</span>
+                <span>Mô phỏng · {isSplitView ? 'nửa bảng phải' : 'cột phải (bảng rộng)'}</span>
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -4424,15 +4436,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   className="px-2 py-0.5 rounded-md bg-white hover:bg-cyan-50 border border-cyan-300 text-cyan-800 text-xs font-mono shadow-xs transition cursor-pointer flex items-center gap-1"
                   title="Chuyển sang chế độ nổi trực tiếp trên bảng (Hologram không nền)"
                 >
-                  🪄 Nổi trên bảng
+                  Nổi trên bảng
                 </button>
                 <button
                   type="button"
+                  data-testid="dock-ratio-btn"
                   onClick={() => setIsSplitView(!isSplitView)}
-                  className="px-2 py-0.5 rounded-md bg-white hover:bg-stone-50 border border-[#DCD9D0] text-stone-700 text-xs font-mono shadow-xs transition cursor-pointer"
-                  title="Chuyển đổi tỷ lệ nửa bảng"
+                  className="px-2 py-0.5 rounded-md bg-white hover:bg-stone-50 border border-[#DCD9D0] text-stone-700 text-xs shadow-xs transition cursor-pointer"
+                  title={isSplitView ? 'Cho bảng rộng hơn (bảng 62% · mô phỏng 38%) để có chỗ viết' : 'Chia đôi bảng 50:50'}
                 >
-                  {isSplitView ? '50:50' : 'Tự do'}
+                  {isSplitView ? 'Bảng rộng hơn' : 'Chia đôi 50:50'}
                 </button>
                 <button
                   data-testid="close-visualize-btn"
@@ -4498,8 +4511,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         eraserR={eraserR}
         onEraserR={setEraserR}
         onExport={handleExportBoard}
-        isSplitView={isSplitView}
-        onToggleSplit={() => setIsSplitView((v) => !v)}
+        isSplitView={!!activeBlueprint && displayMode === 'DOCK'}
+        onToggleSplit={() => {
+          if (!activeBlueprint) {
+            flashInfo('Chưa có mô phỏng trên bảng — khoanh công thức/đề rồi chạm AI → Trực quan, sau đó mới ghim sang nửa bảng.', 4500);
+            return;
+          }
+          setDisplayMode((m) => (m === 'DOCK' ? 'HOLOGRAM' : 'DOCK'));
+        }}
         onInsertFrame={(id: FrameId) => {
           saveToUndo();
           setStrokes((prev) => [...prev, ...buildFrame(id)]);

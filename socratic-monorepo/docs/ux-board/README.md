@@ -476,3 +476,38 @@ hai lần, cuộn xuống cuối, chèn thêm ảnh đề thứ hai; thử chọ
 - Kéo góc để đổi cỡ trực tiếp thay cho −/+; khoá ảnh làm nền để viết thoải mái không lỡ tay dời.
 - Chụp ảnh từ điện thoại đã ghép (console) đẩy thẳng lên bảng: chụp vở học sinh đưa lên chữa.
 - Xuất PDF nhiều trang (mọi trang bảng) và nút "Gửi cho lớp" đẩy ảnh vào Smart Notes / QR cuối tiết.
+
+## B17. Mô phỏng + nửa bảng
+
+**Kịch bản**: viết "y=x+1", khoanh, AI → Trực quan (đồ thị nổi trên bảng); kéo mô phỏng sang trái; Thêm → "Nửa bảng"; ghim sang
+nửa bảng phải; viết "x=2" bên trái trong khi mô phỏng ở bên phải; đổi tỉ lệ; cho nổi lại trên bảng; phóng mô phỏng 120%.
+
+**Quan sát**
+1. Kéo ở mép trên mô phỏng không dời được (đó là ô nhập hàm); chỉ dời bằng sáu chấm nhỏ ở thanh dưới, trong khi chú thích hứa
+   "chạm kéo bất cứ đâu trên hình".
+2. Thêm → "Toàn bảng/Nửa bảng" khi mô phỏng đang nổi: không có gì xảy ra (chỉ đổi một biến tỉ lệ dùng ở chế độ ghim); nhãn lại ghi
+   trạng thái ngược ("Toàn bảng" khi đang bật), và nút sáng sẵn dù chưa có mô phỏng.
+3. Ghim sang nửa bảng: thanh đầu của khung mô phỏng (Nổi trên bảng / tỉ lệ / Đóng) nằm DƯỚI thanh Menu + dòng trạng thái góc phải —
+   không bấm được; giáo viên bị kẹt ở chế độ ghim.
+4. Vừa ghim xong, nửa bảng trái TRẮNG TRƠN: nét "y=x+1" biến mất cho tới khi viết nét kế tiếp (khung hẹp lại → trang cao hơn → canvas
+   bị xóa mà không vẽ lại).
+5. Nút tỉ lệ "50:50 / Tự do" chỉ đổi 50% ↔ 52% — không nhận ra khác biệt.
+6. Bấm nút trong mô phỏng làm trình duyệt tự cuộn khung bảng (overflow-hidden) 591px → mọi nét lệch khỏi chỗ bút, mô phỏng trôi lên.
+7. Thẻ "đang dựng" đầy chữ kỹ thuật: "AI Semantic Compiling (450ms)", "60FPS Studio Dock", "KaTeX Tokenized", "Socratic Cue Armed".
+8. Khi ghim có hai nút "Đóng" (khung và bên trong mô phỏng) — để đề xuất gộp.
+
+**Đã sửa**
+- Nút "Nửa bảng" (Thêm) = ghim/thả thật: có mô phỏng thì chuyển nổi ↔ nửa bảng, sáng khi đang ghim; chưa có mô phỏng thì hướng dẫn
+  "khoanh công thức/đề rồi chạm AI → Trực quan".
+- Khung ghim lùi xuống dưới thanh góc phải (không còn bị che).
+- Vẽ lại canvas khi chiều cao trang đổi → ghim/thả không làm mất nét.
+- Tỉ lệ có ý nghĩa: "Chia đôi 50:50" ↔ "Bảng rộng hơn" (bảng 62% · mô phỏng 38%); nhãn đầu khung "Mô phỏng · nửa bảng phải / cột phải".
+- Khung bảng luôn kéo về cuộn 0 nếu trình duyệt tự cuộn.
+- Thẻ đang dựng nói tiếng Việt: "Đang dựng mô phỏng…", "Đã đọc công thức", "Có câu hỏi gợi mở"…
+- Chú thích sáu chấm nói đúng cách dời.
+
+**Đề xuất phát triển**
+- Dời mô phỏng bằng cách kéo viền khung (cả bốn cạnh), không chỉ sáu chấm.
+- Gộp hai nút Đóng; thêm "Thu nhỏ thành biểu tượng" để tạm cất mô phỏng mà không mất thông số.
+- Kéo vạch chia giữa bảng và mô phỏng để chọn tỉ lệ tự do.
+- Chụp trạng thái mô phỏng (thông số + hình) dán thành ảnh lên bảng để học sinh chép.

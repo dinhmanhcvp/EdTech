@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useEffect, useRef, useState} from 'react';
+import {MathText} from '../ui/MathText';
 import {Eraser, Send, Undo2} from 'lucide-react';
 import {PAD_H, PAD_W, prepareSubmission, type InkStroke, type Pt} from '../../utils/submissionInk';
 
@@ -99,7 +100,7 @@ export const SubmitPad: React.FC<Props> = ({prompt, open, submittedRev, onSubmit
       <div className="text-[11px] font-mono uppercase tracking-wider text-emerald-700">Nộp bài làm</div>
       {prompt && (
         <p data-testid="submit-prompt" className="text-base font-semibold text-stone-900">
-          {prompt}
+          <MathText text={prompt} />
         </p>
       )}
       <div className="relative w-full overflow-hidden rounded-xl border border-[#DCD9D0] bg-[#FCFBF9]" style={{aspectRatio: `${PAD_W} / ${PAD_H}`}}>

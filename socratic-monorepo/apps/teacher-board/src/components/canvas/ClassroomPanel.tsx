@@ -5,6 +5,7 @@ import React, {useEffect, useState} from 'react';
 const QRCode = {toDataURL: async (text: string, options?: import('qrcode').QRCodeToDataURLOptions): Promise<string> => (await import('qrcode')).default.toDataURL(text, options)};
 import {X, Users, Copy, Check, Hand, BarChart3, Power, Loader2, Wifi, WifiOff} from 'lucide-react';
 import type {ClassroomApi} from '../../hooks/useClassroom';
+import {MathText} from '../ui/MathText';
 import {SubmissionsSection} from '../classroom/SubmissionsSection';
 import type {Submission} from '../../utils/submissionInk';
 
@@ -174,7 +175,7 @@ export const ClassroomPanel: React.FC<{room: ClassroomApi; templateId?: string |
                 </h3>
                 {poll?.open || result ? (
                   <>
-                    <p className="text-sm text-stone-900 font-medium">{poll?.question}</p>
+                    <p className="text-sm text-stone-900 font-medium"><MathText text={poll?.question ?? ''} /></p>
                     {poll?.open && !showLive ? (
                       <div data-testid="classroom-results-hidden" className="rounded-lg border border-dashed border-[#DCD9D0] bg-white px-3 py-3 text-xs text-stone-600 flex items-center gap-2">
                         <span>Kết quả đang ẩn để học sinh tự suy nghĩ (màn hình này đang chiếu cho cả lớp).</span>
@@ -188,7 +189,7 @@ export const ClassroomPanel: React.FC<{room: ClassroomApi; templateId?: string |
                           <div key={o} className="relative h-8 rounded-lg bg-white border border-[#E6E4DD] overflow-hidden">
                             <div className="absolute inset-y-0 left-0 bg-blue-200/70 transition-all duration-300" style={{width: `${pct}%`}} />
                             <div className="relative h-full flex items-center justify-between px-3 text-xs">
-                              <span className="font-medium text-stone-800">{o}</span>
+                              <span className="font-medium text-stone-800"><MathText text={o} /></span>
                               <span className="font-mono text-stone-700">{result?.counts[o] ?? 0} · {pct}%</span>
                             </div>
                           </div>

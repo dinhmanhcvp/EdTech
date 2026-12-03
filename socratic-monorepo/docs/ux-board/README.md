@@ -816,3 +816,32 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 1. Một thẻ nhỏ "Lớp đang yếu" ngay trên bảng khi đã ghép tiết: 2–3 kiến thức yếu nhất của lớp lấy từ `/desk`. Bấm vào đưa một bài luyện đúng chỗ đó lên bảng (nối với Sinh đề ở B24).
 2. Sau mỗi bình chọn hoặc thu bài trên bảng, ghi kết quả vào phân tích lớp (theo `kcIds` của mục giáo án). Phân tích sẽ có dữ liệu ngay trong tiết, không chỉ từ bài về nhà.
 3. Gỡ hẳn `TeacherHeatmap` và dữ liệu mẫu khỏi ứng dụng học sinh, hoặc chuyển sang trang giới thiệu (/pitch), vì học sinh không cần màn hình phân tích lớp.
+
+## B28. Học sinh vào lớp trên điện thoại (/join)
+
+**Kịch bản.** Giáo viên mở "Lớp học" trên bảng (1920×1080), tạo phòng, đọc mã. Học sinh dùng iPhone 13 mở `/join/<mã>`, nhập tên "Lan", vào lớp. Giáo viên gửi câu hỏi có công thức ("Nghiệm của $x^2-5x+6=0$ là?", đáp án `$x=2;\ x=3$`…). Học sinh chọn, giáo viên công bố. Giáo viên mở thu bài "Giải $x^2-5x+6=0$". Học sinh viết một nét, nộp. Giáo viên đóng thu bài, rồi kết thúc lớp.
+
+**Quan sát.**
+- Luồng chạy trọn vẹn: sĩ số 1, bình chọn 100%, "1/1 đã nộp", "Lớp học đã kết thúc".
+- Thẻ "Chờ giáo viên bật mô phỏng trên bảng…" luôn chiếm nửa màn hình đầu, kể cả khi đang có câu hỏi hay đang thu bài. Câu hỏi bị đẩy xuống giữa màn hình. Khi đang thu bài, thứ tự là khung viết, thẻ chờ, rồi kết quả cũ.
+- Vừa vào lớp mà không có mô phỏng, học sinh chỉ thấy lời chờ "mô phỏng" và không biết sẽ có câu hỏi hay bài nộp.
+- Công thức hiện thô (`$x^2-5x+6=0$`, `$x=2;\ x=3$`) ở cả đề, câu hỏi, đáp án, kết quả, trên điện thoại lẫn bảng giáo viên. Dòng xác nhận lặp lại đáp án thô "Bạn đã chọn "$x=2;\ x=3$"".
+
+**Đã sửa.**
+- Thứ tự theo việc cần làm:
+  1. Câu hỏi đang mở
+  2. Thu bài đang mở
+  3. Mô phỏng
+  4. Thu bài đã đóng
+  5. Kết quả bình chọn
+- Thẻ chờ chỉ hiện khi chưa có gì. Lời chào theo tên: "Chào Lan, bạn đã vào lớp. Câu hỏi, bài cần nộp hoặc mô phỏng của giáo viên sẽ hiện ngay tại đây."
+- `MathText` cho câu hỏi, đáp án, kết quả (/join), đề thu bài (SubmitPad), và câu hỏi, kết quả, đề trên bảng giáo viên (ClassroomPanel, SubmissionsSection).
+- Xác nhận bình chọn là "✓ Đã gửi lựa chọn (ô màu xanh)…", không nhắc lại đáp án thô.
+- Kiểm thử: `uxJoin.test.tsx`.
+
+**Đề xuất phát triển.**
+- Rung nhẹ hoặc chuông khi có câu hỏi hay thu bài mới (Vibration API), vì học sinh hay để điện thoại úp.
+- Đếm ngược do giáo viên đặt cho câu hỏi. Hiện "Còn 20 giây" trên điện thoại và bảng.
+- Cho học sinh chụp ảnh vở để nộp bên cạnh viết tay (đã có OCR ở console).
+- Nhớ phòng: tải lại trang thì tự vào lại với tên đã lưu, không phải bấm "Vào lớp" lần nữa.
+- Chế độ "giơ tay"/"em chưa hiểu" một chạm, gom thành con số ẩn danh trên bảng.

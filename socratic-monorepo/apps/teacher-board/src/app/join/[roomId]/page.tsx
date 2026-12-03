@@ -6,6 +6,7 @@ import {SimulationWidget} from '../../../components/canvas/SimulationWidget';
 import {useClassroom} from '../../../hooks/useClassroom';
 import {inControl} from '../../../utils/classroomState';
 import {SubmitPad} from '../../../components/classroom/SubmitPad';
+import {MathText} from '../../../components/ui/MathText';
 
 /** Màn hình học sinh: vào bằng mã/QR, xem mô phỏng của giáo viên, bình chọn, và điều khiển khi được giao quyền. */
 export default function JoinPage({params}: {params: {roomId: string}}) {
@@ -86,6 +87,56 @@ export default function JoinPage({params}: {params: {roomId: string}}) {
     );
   }
 
+  const pollEl = poll && (
+    <div className="rounded-2xl bg-white border border-[#E6E4DD] shadow-sm p-4 flex flex-col gap-2.5" data-testid="join-poll">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-blue-700">Câu hỏi dự đoán</div>
+            <MathText text={poll.question} className="block text-base font-semibold text-stone-900" />
+            {poll.open ? (
+              <div className="grid gap-2">
+                {poll.options.map((o) => (
+                  <button
+                    key={o}
+                    data-testid={`join-vote-${o}`}
+                    onClick={() => room.send({type: 'VOTE', choice: o})}
+                    className={`py-3 rounded-xl border text-base font-medium transition ${state.myVote === o ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-800 border-[#DCD9D0] hover:bg-stone-50 active:scale-[0.99]'}`}
+                  >
+                    <MathText text={o} />
+                  </button>
+                ))}
+                <p data-testid="join-vote-note" className={`text-xs ${state.myVote ? 'text-blue-700' : 'text-stone-500'}`}>{state.myVote ? '✓ Đã gửi lựa chọn (ô màu xanh). Có thể đổi ý trước khi giáo viên công bố.' : 'Chạm một đáp án để gửi.'}</p>
+              </div>
+            ) : result ? (
+              <div className="grid gap-1.5" data-testid="join-result">
+                {poll.options.map((o) => (
+                  <div key={o} className="relative h-9 rounded-lg bg-[#F8F7F4] border border-[#E6E4DD] overflow-hidden">
+                    <div className="absolute inset-y-0 left-0 bg-blue-200/70" style={{width: `${result.percents[o] ?? 0}%`}} />
+                    <div className="relative h-full flex items-center justify-between px-3 text-sm">
+                      <span className={state.myVote === o ? 'font-bold' : ''}><MathText text={o} />{state.myVote === o ? ' (bạn)' : ''}</span>
+                      <span className="font-mono">{result.percents[o] ?? 0}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-stone-500">Câu hỏi đã đóng.</p>
+            )}
+          </div>
+  );
+  const collectEl = state.collect && (
+    <SubmitPad prompt={state.collect.prompt} open={state.collect.open} submittedRev={state.mySubmitRev} onSubmit={(strokes) => room.send({type: 'SUBMIT', strokes})} />
+  );
+  const simEl = state.blueprint && (
+    <SimulationWidget
+            key={`${state.blueprint.templateId}|${state.blueprint.recognizedLatex}|${(state.blueprint.expressions || []).join('|')}`}
+            blueprint={state.blueprint}
+            remoteParams={state.params}
+            locked={!mine}
+            onParamChange={(k, v) => {
+              if (mine) room.send({type: 'INTERACT', key: k, value: v});
+            }}
+          />
+  );
+
   return (
     <main className="min-h-screen bg-[#F8F7F4] pb-24">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 py-2.5 bg-white/95 backdrop-blur border-b border-[#E6E4DD]">
@@ -109,58 +160,16 @@ export default function JoinPage({params}: {params: {roomId: string}}) {
       {state.error && <div className="mx-3 mt-3 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs" data-testid="join-error">{state.error}</div>}
 
       <section className="p-3 flex flex-col gap-3">
-        {state.collect && (
-          <SubmitPad prompt={state.collect.prompt} open={state.collect.open} submittedRev={state.mySubmitRev} onSubmit={(strokes) => room.send({type: 'SUBMIT', strokes})} />
-        )}
-        {state.blueprint ? (
-          <SimulationWidget
-            key={`${state.blueprint.templateId}|${state.blueprint.recognizedLatex}|${(state.blueprint.expressions || []).join('|')}`}
-            blueprint={state.blueprint}
-            remoteParams={state.params}
-            locked={!mine}
-            onParamChange={(k, v) => {
-              if (mine) room.send({type: 'INTERACT', key: k, value: v});
-            }}
-          />
-        ) : (
+        {/* Việc đang mở (câu hỏi, thu bài) lên đầu để học sinh thấy ngay trên điện thoại; mô phỏng sau; việc đã đóng xuống cuối. */}
+        {poll?.open && pollEl}
+        {state.collect?.open && collectEl}
+        {state.blueprint && simEl}
+        {state.collect && !state.collect.open && collectEl}
+        {poll && !poll.open && pollEl}
+        {!state.blueprint && !poll && !state.collect && (
           <div className="rounded-2xl border border-dashed border-[#DCD9D0] bg-white p-8 text-center text-sm text-stone-500" data-testid="join-waiting">
-            Chờ giáo viên bật mô phỏng trên bảng…
-          </div>
-        )}
-
-        {poll && (
-          <div className="rounded-2xl bg-white border border-[#E6E4DD] shadow-sm p-4 flex flex-col gap-2.5" data-testid="join-poll">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-blue-700">Câu hỏi dự đoán</div>
-            <p className="text-base font-semibold text-stone-900">{poll.question}</p>
-            {poll.open ? (
-              <div className="grid gap-2">
-                {poll.options.map((o) => (
-                  <button
-                    key={o}
-                    data-testid={`join-vote-${o}`}
-                    onClick={() => room.send({type: 'VOTE', choice: o})}
-                    className={`py-3 rounded-xl border text-base font-medium transition ${state.myVote === o ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-800 border-[#DCD9D0] hover:bg-stone-50 active:scale-[0.99]'}`}
-                  >
-                    {o}
-                  </button>
-                ))}
-                <p className="text-xs text-stone-500">{state.myVote ? `Bạn đã chọn "${state.myVote}". Có thể đổi ý trước khi giáo viên công bố.` : 'Chọn một đáp án.'}</p>
-              </div>
-            ) : result ? (
-              <div className="grid gap-1.5" data-testid="join-result">
-                {poll.options.map((o) => (
-                  <div key={o} className="relative h-9 rounded-lg bg-[#F8F7F4] border border-[#E6E4DD] overflow-hidden">
-                    <div className="absolute inset-y-0 left-0 bg-blue-200/70" style={{width: `${result.percents[o] ?? 0}%`}} />
-                    <div className="relative h-full flex items-center justify-between px-3 text-sm">
-                      <span className={state.myVote === o ? 'font-bold' : ''}>{o}{state.myVote === o ? ' (bạn)' : ''}</span>
-                      <span className="font-mono">{result.percents[o] ?? 0}%</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-stone-500">Câu hỏi đã đóng.</p>
-            )}
+            <p className="text-base font-semibold text-stone-800">Chào {name.trim()}, bạn đã vào lớp.</p>
+            <p className="mt-1">Câu hỏi, bài cần nộp hoặc mô phỏng của giáo viên sẽ hiện ngay tại đây. Giữ màn hình này mở nhé.</p>
           </div>
         )}
       </section>

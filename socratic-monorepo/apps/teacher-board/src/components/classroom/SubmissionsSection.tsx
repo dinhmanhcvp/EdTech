@@ -2,6 +2,7 @@
 
 import React, {useState} from 'react';
 import {Eye, EyeOff, MonitorUp, PenLine} from 'lucide-react';
+import {MathText} from '../ui/MathText';
 import type {ClassroomState} from '../../utils/classroomState';
 import {PAD_H, PAD_W, anonymousLabel, thumbPoints, type Submission} from '../../utils/submissionInk';
 
@@ -35,7 +36,7 @@ export const SubmissionsSection: React.FC<Props> = ({state, send, onShow}) => {
           <span data-testid="submissions-count" className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
             {submissions.length}/{studentCount} đã nộp
           </span>
-          {collect.prompt && <span className="min-w-0 truncate text-stone-500">“{collect.prompt}”</span>}
+          {collect.prompt && <span className="min-w-0 truncate text-stone-500">“<MathText text={collect.prompt} />”</span>}
           <button data-testid="submissions-end" onClick={() => send({type: 'COLLECT_END'})} className="ml-auto rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white">
             Đóng thu bài
           </button>

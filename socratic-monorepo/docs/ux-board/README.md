@@ -542,3 +542,33 @@ vai học sinh quét mã trên điện thoại (mở link /r/<mã> ở cỡ màn
 - Hiện QR to toàn màn hình (chế độ chiếu) để cả lớp quét từ cuối phòng; đếm số học sinh đã mở.
 - Cho giáo viên sửa nhanh tiêu đề và bỏ bớt phần trước khi gửi; thêm bài tập về nhà kèm theo.
 - Bản xem lại hết hạn sau N ngày / chỉ học sinh trong lớp mở được (tùy chọn quyền riêng tư).
+
+## B19. Lớp học trên bảng (QR vào lớp, bình chọn, thu bài)
+
+**Kịch bản**: giáo viên bấm "Lớp học" → Tạo lớp; hai học sinh (điện thoại 390px) vào bằng mã, nhập tên An, Bình; giáo viên gửi câu hỏi
+dự đoán, hai em chọn Tăng/Giảm, giáo viên công bố; mở thu bài "Giải x^2 − 4 = 0", An vẽ lời giải và nộp; giáo viên chiếu bài lên bảng;
+kết thúc lớp.
+
+**Quan sát**
+1. Luồng chạy trọn vẹn và nhanh: mã 6 chữ to, QR phóng toàn màn được, danh sách học sinh, số đã trả lời, học sinh thấy "(bạn)" ở kết
+   quả, thu bài có ẩn danh, kết thúc lớp báo đúng trên điện thoại.
+2. Bình chọn DỰ ĐOÁN mà thanh phần trăm chạy trực tiếp trên màn chiếu: học sinh chưa chọn nhìn thấy số đông rồi chọn theo — mất ý
+   nghĩa Socratic.
+3. Mỗi câu hỏi phải gõ lại các lựa chọn (mặc định luôn "Tăng/Giảm/Không đổi"); không có mẫu nhanh Đúng/Sai, A–D.
+4. Chiếu bài: bài sang trang mới nhưng không có dòng nào cho biết đây là bài nào, đề gì; thông báo "Đang chiếu Bài 1" bị băng
+   "AI đọc chữ chưa bật" đè mất ngay (bài được chọn sẵn → bảng tự đọc chữ → báo lỗi AI một lần mỗi buổi đúng lúc này).
+5. Học sinh: dòng "Chờ giáo viên bật mô phỏng…" vẫn chiếm chỗ đầu màn khi đang làm bình chọn/nộp bài (ghi lại cho B28).
+
+**Đã sửa**
+- Kết quả bình chọn ẩn khi đang mở (chỉ hiện "2/2 đã trả lời"), có "Hiện kết quả" cho giáo viên; công bố xong mới hiện thanh %.
+- Mẫu lựa chọn nhanh: Tăng/Giảm/Không đổi · Đúng/Sai · A B C D · Hiểu/Chưa hiểu.
+- Chiếu bài: thêm dòng tiêu đề "Bài 1 (ẩn danh) · Giải x² − 4 = 0" (đề hiển thị như công thức), bài lùi xuống dưới tiêu đề, chỉ nét
+  của học sinh được chọn sẵn để chấm.
+- Thông báo một-lần "AI đọc chữ chưa bật" không đè lên thông báo đang hiện (để lần sau).
+- Test: `uxClassroom.test.tsx`.
+
+**Đề xuất phát triển**
+- Đặt câu hỏi dự đoán ngay từ mô phỏng đang mở ("Nếu tăng A thì biên độ…?") và tự gợi lựa chọn.
+- Chiếu 2–4 bài cạnh nhau để so sánh cách giải; đánh dấu bài mẫu / bài có lỗi thường gặp.
+- Lưu kết quả bình chọn vào báo cáo tiết (B27) — biết bao nhiêu em đổi ý sau khi xem mô phỏng.
+- Điểm danh tự động từ danh sách vào lớp, nối với sổ điểm.

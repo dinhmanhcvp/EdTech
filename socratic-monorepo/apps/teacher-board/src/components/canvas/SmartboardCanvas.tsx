@@ -924,7 +924,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           if (!aiRes || aiRes.lines.length === 0) {
             // Vision không dùng được (không khóa, hết hạn mức, lỗi mạng): dùng bản đọc cục bộ và nói rõ lý do
             // báo MỘT lần mỗi buổi (trước đây mỗi lần khoanh lại hiện băng đỏ kèm hướng dẫn cho lập trình viên)
-            if (lastAiFailure && !aiFailNoticeRef.current) {
+            // đang có thông báo khác (VD "Đang chiếu Bài 1") thì không đè lên — để lần khoanh sau mới báo
+            if (lastAiFailure && !aiFailNoticeRef.current && !infoShownRef.current) {
               aiFailNoticeRef.current = true;
               flashInfo(lastAiFailure, 6000);
             }
@@ -1979,6 +1980,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   }, [selectedStrokes.length]);
 
+  const infoShownRef = useRef<string | null>(null);
+  infoShownRef.current = infoMessage;
   const flashInfo = (msg: string, ms = 3000) => {
     setInfoMessage(msg);
     setTimeout(() => setInfoMessage((cur) => (cur === msg ? null : cur)), ms);
@@ -2333,16 +2336,28 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   /** Chiếu bài làm của học sinh (ẩn danh) lên một trang mới sau trang hiện tại và chọn sẵn để chấm từng bước. */
   const showSubmission = (sub: Submission, label: string) => {
-    const strokes = toBoardStrokes(sub);
+    // bài của học sinh lùi xuống một dòng để có dòng tiêu đề "Bài 1 · <đề>" phía trên (cả lớp biết đang xem bài nào, đề gì)
+    const work = toBoardStrokes(sub).map((q) => ({ ...q, points: q.points.map((p) => ({ x: p.x, y: p.y + 130 })) }));
+    const prompt = room.state.collect?.prompt?.trim();
+    const head = `${label} (ẩn danh)${prompt ? ` · ${prompt}` : ''}`;
+    const size = 24;
+    const title: Stroke = {
+      id: `text-sub-${sub.studentId}-${sub.rev}`,
+      points: [{ x: 40, y: 70 }], // dưới thanh trang/zoom góc trên
+      color: '#57534E',
+      width: 0,
+      typeset: { latex: `\\text{${escapeTex(`${label} (ẩn danh)${prompt ? ' · ' : ''}`)}}` + (prompt ? (looksMathy(prompt) ? typedToLatex(prompt) : `\\text{${escapeTex(prompt)}}`) : ''), text: head, size, w: Math.min(1100, Math.max(size, head.length * size * 0.55)), h: size * 1.5 },
+    };
+    const strokes = [title, ...work];
     const n = withCurrentPage();
     n.splice(pageIdx + 1, 0, strokes);
     setPages(n);
     setPageIdx(pageIdx + 1);
     setStrokes(strokes);
     resetPageState();
-    setSelectedStrokes(strokes);
+    setSelectedStrokes(work);
     setIsClassroomOpen(false);
-    flashInfo(`Đang chiếu ${label} (ẩn danh). Bài đã được chọn sẵn: bấm Chấm để chấm từng bước.`, 5000);
+    flashInfo(`Đang chiếu ${label} trên trang mới (ẩn danh). Bài đã được chọn sẵn: chạm AI → Chấm bài để chấm từng bước; lật trang để quay lại.`, 6000);
   };
   // ---------- Ghép bảng với tiết học của trang quản lý ----------
   // Ghép: bài/ảnh chụp bảng lưu LÊN MÁY CHỦ theo tiết, thư viện và bản nháp cục bộ tắt; hết tiết bảng tự dọn sạch.

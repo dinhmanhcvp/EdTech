@@ -19,6 +19,8 @@ export const ClassroomPanel: React.FC<{room: ClassroomApi; templateId?: string |
   const [bigQr, setBigQr] = useState(false);
   const [question, setQuestion] = useState('Dự đoán: kết quả sẽ thay đổi thế nào?');
   const [optionsText, setOptionsText] = useState('Tăng\nGiảm\nKhông đổi');
+  // bảng đang chiếu cho cả lớp: kết quả dự đoán ẩn tới khi công bố, để học sinh không chạy theo số đông
+  const [showLive, setShowLive] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -173,6 +175,12 @@ export const ClassroomPanel: React.FC<{room: ClassroomApi; templateId?: string |
                 {poll?.open || result ? (
                   <>
                     <p className="text-sm text-stone-900 font-medium">{poll?.question}</p>
+                    {poll?.open && !showLive ? (
+                      <div data-testid="classroom-results-hidden" className="rounded-lg border border-dashed border-[#DCD9D0] bg-white px-3 py-3 text-xs text-stone-600 flex items-center gap-2">
+                        <span>Kết quả đang ẩn để học sinh tự suy nghĩ (màn hình này đang chiếu cho cả lớp).</span>
+                        <button data-testid="classroom-results-peek" onClick={() => setShowLive(true)} className="ml-auto shrink-0 rounded-md border border-[#DCD9D0] px-2 py-1 text-[11px] hover:bg-stone-50">Hiện kết quả</button>
+                      </div>
+                    ) : (
                     <div className="flex flex-col gap-1.5" data-testid="classroom-results">
                       {(poll?.options ?? []).map((o) => {
                         const pct = result?.percents[o] ?? 0;
@@ -187,22 +195,38 @@ export const ClassroomPanel: React.FC<{room: ClassroomApi; templateId?: string |
                         );
                       })}
                     </div>
+                    )}
                     <div className="flex items-center gap-2 text-[11px] text-stone-500">
-                      <span>{result?.total ?? 0}/{state.studentCount} đã trả lời</span>
+                      <span data-testid="classroom-answered">{result?.total ?? 0}/{state.studentCount} đã trả lời</span>
                       {poll?.open ? (
                         <button data-testid="classroom-poll-end" onClick={() => room.send({type: 'POLL_END'})} className="ml-auto px-3 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-semibold">Kết thúc & công bố</button>
                       ) : (
-                        <button data-testid="classroom-poll-new" onClick={() => room.send({type: 'POLL_START', question, options})} className="ml-auto px-3 py-1.5 rounded-lg border border-[#DCD9D0] text-xs text-stone-700 hover:bg-stone-50">Câu hỏi mới</button>
+                        <button data-testid="classroom-poll-new" onClick={() => { setShowLive(false); room.send({type: 'POLL_START', question, options}); }} className="ml-auto px-3 py-1.5 rounded-lg border border-[#DCD9D0] text-xs text-stone-700 hover:bg-stone-50">Câu hỏi mới</button>
                       )}
                     </div>
                   </>
                 ) : (
                   <>
-                    <input value={question} onChange={(e) => setQuestion(e.target.value)} data-testid="classroom-poll-question" className="px-3 py-1.5 rounded-lg border border-[#E6E4DD] text-sm bg-white focus:outline-none focus:border-blue-500" />
+                    <div className="flex flex-wrap gap-1.5" data-testid="classroom-poll-presets">
+                      {[
+                        ['Tăng / Giảm / Không đổi', 'Tăng\nGiảm\nKhông đổi'],
+                        ['Đúng / Sai', 'Đúng\nSai'],
+                        ['A B C D', 'A\nB\nC\nD'],
+                        ['Hiểu / Chưa hiểu', 'Em hiểu rồi\nCòn chỗ chưa hiểu\nChưa hiểu'],
+                      ].map(([label, opts]) => (
+                        <button key={label} type="button" onClick={() => setOptionsText(opts)} className={`rounded-full border px-2.5 py-0.5 text-[11px] ${optionsText === opts ? 'bg-stone-900 text-white border-stone-900' : 'border-[#DCD9D0] text-stone-700 hover:bg-stone-50'}`}>
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Câu hỏi cho lớp" data-testid="classroom-poll-question" className="px-3 py-1.5 rounded-lg border border-[#E6E4DD] text-sm bg-white focus:outline-none focus:border-blue-500" />
                     <textarea value={optionsText} onChange={(e) => setOptionsText(e.target.value)} data-testid="classroom-poll-options" rows={3} placeholder="Mỗi lựa chọn một dòng" className="px-3 py-1.5 rounded-lg border border-[#E6E4DD] text-sm bg-white font-mono focus:outline-none focus:border-blue-500" />
                     <button
                       data-testid="classroom-poll-start"
-                      onClick={() => room.send({type: 'POLL_START', question, options})}
+                      onClick={() => {
+                        setShowLive(false);
+                        room.send({type: 'POLL_START', question, options});
+                      }}
                       disabled={!question.trim() || options.length < 2}
                       className="self-start px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold"
                     >

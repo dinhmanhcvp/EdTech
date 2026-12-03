@@ -613,11 +613,15 @@ export const AiFab: React.FC<AiFabProps> = ({
   const justToggledByPointerRef = useRef(false);
   const dragStartRef = useRef<{ startX: number; startY: number; initX: number; initY: number } | null>(null);
 
+  // đang cầm một dụng cụ dựng/đo: chạm lên bảng để dùng nó chỉ thu đĩa lại, GIỮ tầng đang đứng → mở lại là thấy ngay các dụng cụ cùng nhóm
+  // (trước đây về tầng gốc: đổi dụng cụ mất 5 chạm AI → Vẽ hình → Dựng → nhóm → dụng cụ)
+  const geoToolRef = useRef<string | null | undefined>(null);
+  geoToolRef.current = geo?.tool;
   useEffect(() => {
     const away = (e: PointerEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) {
         setOpen(false);
-        setPath([]);
+        if (!geoToolRef.current) setPath([]);
       }
     };
     const esc = (e: KeyboardEvent) => {

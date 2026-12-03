@@ -196,6 +196,18 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
   const [tool, setTool] = useState<GeoTool | null>(null);
   const [picks, setPicks] = useState<string[]>([]);
   const [info, setInfo] = useState('');
+  // Esc: đặt dụng cụ xuống (trước đây chỉ có nút × nhỏ trên chip; dụng cụ còn cầm thì kéo đỉnh bị hiểu là chọn điểm)
+  useEffect(() => {
+    if (!tool) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setTool(null);
+      setPicks([]);
+      setInfo('');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tool]);
   const cur = hist[at];
   const curRef = useRef(cur);
   const freeBase = useRef<{name: string; at: V3; scene: GeoScene} | null>(null);
@@ -272,13 +284,18 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
     if (!cur) return;
     const sc = cur.scene;
     let next = sc;
-    if (t === 'dist') {
-      setInfo(measureDistance(sc, names[0], names[1]));
-      setPicks([]);
-      return;
-    }
-    if (t === 'angle') {
-      setInfo(measureAngle(sc, names[0], names[1], names[2]));
+    if (t === 'dist' || t === 'angle') {
+      // ghim số đo lên hình (cả lớp thấy, đổi theo khi kéo đỉnh); đo lại đúng thứ đó lần nữa thì gỡ ghim
+      const kind = t;
+      const key = kind === 'dist' ? [...names.slice(0, 2)].sort().join('') : `${[names[0], names[2]].sort().join('')}@${names[1]}`;
+      const keyOf = (m: {kind: string; pts: string[]}) => (m.kind === 'dist' ? [...m.pts].sort().join('') : `${[m.pts[0], m.pts[2]].sort().join('')}@${m.pts[1]}`);
+      const old = sc.measures ?? [];
+      const had = old.some((m) => m.kind === kind && keyOf(m) === key);
+      const text = kind === 'dist' ? measureDistance(sc, names[0], names[1]) : measureAngle(sc, names[0], names[1], names[2]);
+      if (text) {
+        commit({...sc, measures: had ? old.filter((m) => !(m.kind === kind && keyOf(m) === key)) : [...old, {kind, pts: names.slice(0, kind === 'dist' ? 2 : 3)}]}, cur.upTo);
+        setInfo(had ? `Đã gỡ số đo ${kind === 'dist' ? names.slice(0, 2).join('') : '∠' + names.slice(0, 3).join('')}` : text);
+      } else setInfo('');
       setPicks([]);
       return;
     }

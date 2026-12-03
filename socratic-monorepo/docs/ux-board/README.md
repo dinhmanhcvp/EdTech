@@ -177,3 +177,34 @@ cầm Bút vẽ tay một tam giác rồi một đường tròn, dừng tay ch�
 - Hình vừa vẽ bằng công cụ Hình cũng nên thành đối tượng hình học (kéo đỉnh, đặt tên đỉnh) thay vì chỉ là nét mực.
 - Trực quan: tùy chọn "chỉ gợi ý" — hiện bóng mờ của hình nhận được, chạm để chấp nhận, bỏ qua thì giữ nét tay (thầy cô đôi khi muốn hình tay).
 - Gom "Gợi ý đường phụ" và chú thích vào một hàng để hình chiếm ít chiều cao hơn khi bảng có nhiều hình.
+
+## B07. Dựng hình tự do (bộ dụng cụ hình học)
+
+**Kịch bản**: Hình → "Dựng hình tự do"; như giáo viên dạy bài "đường tròn ngoại tiếp": đặt 3 điểm (cả một điểm ngoài khung hình),
+nối thành tam giác bằng Đa giác, dựng Tròn 3 điểm, kẻ Trung trực, đo góc và độ dài, rồi kéo một đỉnh cho cả lớp thấy hình đổi theo.
+
+**Quan sát**
+1. Trang dựng trắng vẫn hiện "✦ AI đã nhận ra: Dựng hình tự do" (không có gì để nhận ra), chú thích "Hình dựng từ đề", và nút
+   "Gợi ý đường phụ" (không có đề để gợi ý).
+2. Chọn một dụng cụ thì đĩa AI thu lại (đúng), nhưng chạm lên bảng để dùng dụng cụ làm đĩa quên tầng: muốn đổi sang dụng cụ khác phải
+   AI → Vẽ hình → Dựng → nhóm → dụng cụ = 5 chạm mỗi lần. Một bài dựng hình cần 6–10 lần đổi dụng cụ.
+3. Kết quả đo (∠NMP = 23.4°) chỉ hiện ở chip chữ 12 px trên đầu bảng, cách hình nửa màn hình, biến mất khi đổi dụng cụ — học sinh
+   không thấy; kéo đỉnh thì số đo không cập nhật. Dấu chấm thập phân (23.4) khác sách giáo khoa (23,4).
+4. Dụng cụ cứ cầm mãi; chỉ bỏ được bằng nút × nhỏ trên chip. Còn cầm dụng cụ Đo thì kéo đỉnh bị hiểu là chọn điểm.
+5. Tốt: đặt điểm ngoài khung thì hình tự nới rộng; đường tròn ngoại tiếp, trung trực giữ ràng buộc khi kéo đỉnh.
+
+**Đã sửa**
+- Trang dựng trắng: không hiện chip nhận dạng, không có "Gợi ý đường phụ", chú thích "Dựng tự do · chạm AI → Dựng để chọn dụng cụ · Esc: thôi dụng cụ".
+- Đang cầm dụng cụ dựng/đo: chạm bảng chỉ thu đĩa, giữ nguyên tầng → mở lại thấy ngay các dụng cụ cùng nhóm (1 chạm để đổi).
+- Dụng cụ Độ dài / Góc ghim số đo lên hình (cung góc + số, số độ dài cạnh đoạn), chữ cam viền trắng 14 px, tính lại khi kéo đỉnh
+  (kéo P trên đường tròn: 23,4° → 20,3° ngay trên hình); đo lại đúng thứ đó lần nữa thì gỡ ghim. Lưu trong `scene.measures` nên
+  đi cùng hoàn tác, nhật ký, tải xuống. Góc hẹp tự đẩy số ra xa đỉnh.
+- Esc đặt dụng cụ xuống.
+- Test: `src/__tests__/uxConstruct.test.tsx`.
+
+**Đề xuất phát triển**
+- Thanh "dụng cụ gần đây" (3–4 nút) cạnh hình khi đang dựng — đổi dụng cụ không cần mở đĩa.
+- Đặt tên điểm theo thứ tự A, B, C… cho trang trắng (hiện nhảy M, N, P vì A, B đã có sẵn) và cho phép đổi tên bằng chạm giữ.
+- Ghim cả diện tích/chu vi và kiểm chứng tính chất ("∠BAC + ∠ABC + ∠BCA = 180°" luôn đúng khi kéo) — biến bảng thành phòng thí nghiệm hình học.
+- Độ dài trên trang trắng nên theo đơn vị ô lưới (cm) thay vì "a" (chỉ có nghĩa khi đề cho cạnh a).
+- Hoạt họa từng bước dựng (thước–compa) khi giảng lại, nối với Tua lại bài giảng (B04).

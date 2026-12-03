@@ -2018,7 +2018,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     typesetDragRef.current = null;
   };
   // Đặt hình dựng từ đề lên bảng; `origin` = tọa độ bảng của góc trên-trái của hình gốc
-  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean } = {}) => {
+  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean } = {}) => {
     const origin = at ?? { x: 450, y: 170 };
     // vẽ đến hết phần k → các phần sau ẩn (nút a, b, c… ngay dưới hình để bật/tắt từng phần)
     if (upTo < scene.parts.length - 1) scene = showUpTo(scene, upTo);
@@ -2042,7 +2042,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (!opts.quiet) setHubOpenAt({ path: ['draw'], nonce: Date.now() });
     setSelectedStrokes([]);
     setLassoLoop([]);
-    announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
+    // trang dựng trắng: không có gì để "nhận ra"
+    if (!opts.blank) announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
   };
   const applyGeo = (id: string, scene: GeoScene, upTo: number) => {
     setStrokes((prev) =>
@@ -3977,7 +3978,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   freePts={geoPanel?.mode === 'edit' && geoPanel.id === s.id && s.shape?.geo ? freePoints(s.shape.geo.scene) : undefined}
                   onDragFree={geoPanel?.mode === 'edit' && geoPanel.id === s.id && geoCtl?.figureId === s.id ? (name, dx, dy, done, start) => geoCtl.moveFree(name, dx, dy, done, start) : undefined}
                   partChips={s.shape?.geo ? partChips(s.shape.geo.scene) : undefined}
-                  onCoach={s.shape?.geo && s.shape.geo.scene.dim === 2 ? () => { setGeoPanel({ mode: 'edit', id: s.id }); setGeoCoachOpen(true); } : undefined}
+                  onCoach={s.shape?.geo && s.shape.geo.scene.dim === 2 && (s.shape.geo.source || s.shape.geo.fromInk) ? () => { setGeoPanel({ mode: 'edit', id: s.id }); setGeoCoachOpen(true); } : undefined}
                   labelOff={s.shape?.geo?.scene.labelOff}
                   onMoveLabel={
                     s.shape?.geo
@@ -4381,7 +4382,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         customSlotCount={Object.values(hasCustomSlots).filter(Boolean).length}
         isGeometryLiveMode={isGeometryLiveMode}
         onToggleGeometryLiveMode={() => setIsGeometryLiveMode((o) => !o)}
-        onGeoConstruct={() => insertGeoFigure(blankConstruction(), 0, '', { x: 380, y: 220 })}
+        onGeoConstruct={() => insertGeoFigure(blankConstruction(), 0, '', { x: 380, y: 220 }, undefined, { blank: true })}
         scenes={AUTO_INK_SCENES.map((sc, i) => ({ id: sc.id, shortLabel: sc.shortLabel, hotkey: i + 1, active: activeAutoScene === sc.id, custom: !!hasCustomSlots[sc.id] }))}
         onScene={triggerAutoInk}
         busyLabel={isAutoInking ? 'Đang viết thư pháp…' : isCompilingShimmer ? 'AI đang biên dịch…' : null}

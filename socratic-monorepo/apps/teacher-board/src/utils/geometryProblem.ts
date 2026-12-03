@@ -2088,6 +2088,8 @@ export interface GeoScene {
   defs?: Record<string, GeoDef>;
   /** điểm ẩn tên (điểm phụ của đường dựng, hoặc do người dùng ẩn bằng công cụ Ẩn/hiện tên) */
   hiddenLabels?: string[];
+  /** số đo ghim lên hình (dụng cụ Đo): góc ∠(a v c) hoặc độ dài ab; giá trị tính lại mỗi khi kéo đỉnh */
+  measures?: {kind: 'angle' | 'dist'; pts: string[]}[];
   /** chữ tên đỉnh người dùng kéo lệch khỏi chỗ mặc định (đơn vị bảng, so với đỉnh; bị chặn trong bán kính nhỏ quanh đỉnh) */
   labelOff?: Record<string, {x: number; y: number}>;
   /** điểm (không thuộc cạnh gốc) và mọi đoạn nối nó bị ẩn bằng công cụ Ẩn/hiện đối tượng */

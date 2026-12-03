@@ -27,6 +27,10 @@ export function typedToLatex(text: string): string {
   s = s.replace(/\^\s*(\([^)]*\)|-?[A-Za-z0-9.]+)/g, (_m, g: string) => `^{${g.replace(/^\(|\)$/g, '')}}`);
   s = s.replace(/_(?!\{)\s*(\([^)]*\)|[A-Za-z0-9]+)/g, (_m, g: string) => `_{${g.replace(/^\(|\)$/g, '')}}`);
   s = s.replace(/<=/g, '\\le ').replace(/>=/g, '\\ge ').replace(/\*/g, '\\cdot ');
+  // đại lượng có số thứ tự gõ liền (v0, t1, x2 trong vật lí): chỉ số dưới — trừ phương trình hóa học (đã xử lí ở trên)
+  if (!chem) s = s.replace(/(?<![A-Za-z\\{_^])([A-Za-z])(\d{1,2})(?![\d.]|[A-Za-z])/g, '$1_{$2}');
+  // đơn vị trong ngoặc (m/s), (kg), (N): chữ đứng như đơn vị, không in nghiêng như biến
+  s = s.replace(/\(\s*((?:k?m|c?m|mm|s|h|kg|g|N|J|W|V|A|Pa|Hz|mol|l|Ω|°C)(?:\s*\/\s*(?:s|h|kg|m|mol)(?:\^\{?2\}?)?)?)\s*\)/g, '\\text{($1)}');
 
   // chữ xen giữa: hàm toán học thành \sin…, từ thành \text{…} (bỏ qua phần đã là lệnh LaTeX hoặc nằm trong \text{…})
   let hasWord = false;
@@ -39,7 +43,13 @@ export function typedToLatex(text: string): string {
     }
     return m;
   });
-  // trong chế độ toán, dấu cách bị nuốt: có chữ thì chèn khoảng trắng cố định giữa các thành phần
-  if (hasWord) s = s.replace(/\s+/g, '\\ ');
+  // nhãn tiếng Việt + dấu hai chấm ("Ghi nhớ: …"): dấu ":" là chữ, không giãn như quan hệ toán
+  s = s.replace(/\\text\{([^{}]*)\}\s*:/g, '\\text{$1:}');
+  // trong chế độ toán, dấu cách bị nuốt: chỉ chèn khoảng trắng cố định cạnh chữ; giữa các phần công thức để toán tự giãn
+  if (hasWord) {
+    const src = s;
+    s = src.replace(/\s+/g, (m: string, off: number) =>
+      /\\text\{[^{}]*\}$/.test(src.slice(0, off)) || /^\\text\{/.test(src.slice(off + m.length)) ? '\\ ' : ' ');
+  }
   return s.replace(/[ \t]{2,}/g, ' ').trim();
 }

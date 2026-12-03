@@ -4078,14 +4078,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                       borderRadius: 4,
                     }}
                   >
-                    <div className="pointer-events-auto absolute left-0 -top-[22px] flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm text-[10px] opacity-40 hover:opacity-100 transition-opacity" style={{ fontSize: 11 }}>
+                    {/* thanh kéo/sửa/xóa: chỉ khi đang chọn khối này hoặc đang cầm công cụ Chọn/Chữ — học sinh không phải nhìn nút trên mọi dòng */}
+                    <div className={`pointer-events-auto absolute left-0 -top-[34px] items-center gap-px rounded-lg bg-white/95 border border-[#DCD9D0] shadow-sm ${picked || tool === 'LASSO' || tool === 'TEXT' ? 'flex' : 'hidden'}`} style={{ fontSize: 14 }}>
                       <span
                         data-testid="typeset-grip"
                         title="Kéo để di chuyển"
                         onPointerDown={(e) => onTypesetGripDown(e, s)}
                         onPointerMove={onTypesetGripMove}
                         onPointerUp={onTypesetGripUp}
-                        className="px-1.5 cursor-grab active:cursor-grabbing select-none touch-none text-stone-500"
+                        className="px-2.5 py-1 cursor-grab active:cursor-grabbing select-none touch-none text-stone-500"
                       >
                         ⠿
                       </span>
@@ -4093,16 +4094,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                         data-testid="typeset-edit"
                         title="Sửa công thức"
                         onClick={() => setConvertCtx({ source: [], editing: { id: s.id, latex: t.latex, text: t.text } })}
-                        className="px-1 py-0.5 hover:bg-stone-100 text-stone-600"
+                        className="px-2.5 py-1.5 hover:bg-stone-100 text-stone-600"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <Pencil className="w-4 h-4" />
                       </button>
-                      <button data-testid="typeset-delete" title="Xóa" onClick={() => deleteTypeset(s.id)} className="px-1 py-0.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
-                        <X className="w-3 h-3" />
+                      <button data-testid="typeset-delete" title="Xóa" onClick={() => deleteTypeset(s.id)} className="px-2.5 py-1.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
                     {s.id.startsWith(PLAN_TEXT) || (s.id.startsWith('text-') && t.text.length * t.size * 0.55 > t.w * 1.05) ? (
                       <div data-testid="typeset-wrapped" style={{ whiteSpace: 'pre-wrap', width: t.w * boardScale }}>{t.text}</div>
+                    ) : s.id.startsWith('text-') && !looksMathy(t.text) ? (
+                      // chữ thường gõ ngắn: cùng phông với chữ dài (trước đây ra phông có chân kiểu LaTeX, hai kiểu chữ trên một bảng)
+                      <div data-testid="typeset-plain">{t.text}</div>
                     ) : (
                       <MathView latex={t.latex} />
                     )}

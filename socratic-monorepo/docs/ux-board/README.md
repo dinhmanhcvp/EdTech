@@ -117,3 +117,33 @@ thời gian; lặp lại với chuỗi viết → hoàn tác 2 → xóa → lấ
 - Tua lại có mốc chương: mỗi lần Xóa bảng / sang trang / mở mô phỏng là một mốc bấm nhảy tới; xuất mốc cho học sinh xem lại ở app.
 - Hiện trước ảnh nhỏ của từng mốc khi rê trên thanh thời gian (như YouTube).
 - Thùng rác bảng: các bảng đã xóa trong tiết vào danh sách "Bảng đã xóa hôm nay", mở lại một bảng cũ thành trang mới.
+
+---
+
+## B05. Chèn chữ
+
+**Kịch bản**: chọn Chữ, gõ 6 dòng tiêu biểu của một tiết: tiêu đề tiếng Việt, "F = m.a", câu dài thuần chữ, phương trình bậc hai,
+"Ghi nhớ: v = v0 + at (m/s)", và dán nguyên một đề hình học dài; chạm lại vào dòng đầu để thử sửa; quay về Bút.
+
+**Quan sát**
+1. Chữ ngắn hiện phông có chân kiểu LaTeX, chữ dài hiện phông không chân → hai kiểu chữ trên cùng bảng.
+2. Câu lẫn công thức bị coi cả câu là công thức: "Ghi nhớ :" giãn như quan hệ toán, "v0" không thành v₀, "(m/s)" in nghiêng như biến,
+   các phần cách nhau quá rộng.
+3. Mỗi khối chữ luôn có thanh kéo/sửa/xóa mờ phía trên (biểu tượng 12 px): học sinh nhìn thấy trên mọi dòng, và quá nhỏ để chạm trên bảng.
+4. Chạm vào chữ đã gõ không sửa được (mở ô mới); phải nhắm vào nút bút chì nhỏ.
+5. Dán đề hình học dài: bảng tự vẽ hình bên cạnh (tốt) nhưng hình tràn xuống dưới dải công cụ, nhãn "AI đã nhận ra" đè tên hình
+   (ghi vào B14 Vẽ hình từ chữ).
+
+**Đã sửa**
+- Chữ thường (không có dấu hiệu công thức) hiện cùng phông với chữ dài.
+- `typedToLatex`: chỉ số dưới cho đại lượng gõ liền số (v0, t1 — trừ phương trình hóa học), đơn vị trong ngoặc giữ chữ đứng,
+  "nhãn:" là chữ, khoảng trắng cố định chỉ cạnh chữ (giữa các phần công thức để toán tự giãn). Trong lúc sửa đã bắt được và
+  sửa một lỗi tự gây ra (hai lượt thay khoảng trắng sinh `\\` làm vỡ dòng).
+- Thanh kéo/sửa/xóa chỉ hiện khi khối đang được chọn hoặc đang cầm công cụ Chọn/Chữ, nút to gấp đôi (chạm được bằng ngón).
+- Test: `src/__tests__/uxText.test.ts`.
+
+**Đề xuất phát triển**
+- Chạm hai lần vào khối chữ để sửa ngay tại chỗ (không qua nút bút chì).
+- Cỡ chữ 3 nấc (Tiêu đề / Thường / Chú thích) và căn theo dòng kẻ của nền ô vuông.
+- Bàn phím trên bảng có hàng phím toán (², ₀, √, π, →, ⇌, °) — đa số bảng không có bàn phím rời và bàn phím ảo của hệ điều hành thiếu ký hiệu.
+- Gõ bằng giọng nói vào ô chữ (đọc "vê bằng vê không cộng a tê" → v = v₀ + at), nối với B13.

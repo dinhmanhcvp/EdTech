@@ -867,3 +867,38 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 - Nút "Chiếu lên bảng": mở bài lab trong nửa bảng (đã có `?nhung=1`) ngay từ thẻ dẫn trên bảng, thay vì mở tab mới.
 - Ghi lại kết quả đo (bảng số liệu) để xuất cho học sinh làm báo cáo thực hành.
 - Chế độ "học sinh làm, giáo viên xem": đồng bộ trạng thái thí nghiệm qua phòng học như mô phỏng ở B28.
+
+## B30. Trang đứng riêng: /xem, /demo, /pitch
+
+**Kịch bản.**
+- `/xem`: học sinh trên iPhone 13 mở `/xem?id=PHYS_SHM`, đúng trang mà app học sinh nhúng ở tab "Học theo SGK". Thử thêm mã sai, mã trống và một bài thực hành (`PHYS_LAB_HOOKE`, phải chuyển sang `/lab`). Sau đó quét cả 127 mô phỏng không phải bài thực hành trong danh mục SGK ở bề rộng điện thoại, tìm phần tử tràn ngoài màn hình mà không nằm trong khung cuộn.
+- `/demo`: người thuyết trình mở `/demo`, bấm H xem tên cảnh, Space để phát, rồi gõ sai `?scene=zz`.
+- `/pitch`: chiếu bộ slide, sang slide 4, tải lại trang. Xem thêm trên điện thoại.
+
+**Quan sát.**
+- `/xem` trên điện thoại bị cắt mép trái. Khung mô phỏng căn giữa (`justify-center`) nên phần rộng hơn màn hình tràn đều hai bên. Mất chữ đầu ở "x = 6 cm · v…" và "Xem kết luận"; nút 3D/2D lệch.
+- Hàng công thức đẩy nút α và nút sửa ra ngoài khung bị `overflow-hidden`. Bảng tuần hoàn (CHEM_PERIODIC_TABLE) tràn 125 px mỗi bên. Ô chọn ở CHEM_REDOX tràn 7 px. Ô số của thanh trượt bị đẩy ra ngoài.
+- Sau khi hết tràn mới lộ ra lỗi chip "a ⇄ \alpha". Chip này đề nghị đổi chữ "a" trong tiêu đề `\text{Dao động điều hòa…}` thành α, và hiện hai lần giống hệt nhau.
+- Mã `/xem` sai hoặc trống chỉ báo "Không tìm thấy mô phỏng """, không nói phải làm gì.
+- `/demo?scene=zz` báo "Chưa có cảnh nào: chạy record.py…". Câu này sai: có 27 cảnh, chỉ là gõ nhầm mã.
+- `/pitch` tải lại thì về slide 1. Chạm nửa trái/phải và phím mũi tên đều chạy; điện thoại hiện slide co lại kiểu letterbox, đọc được.
+
+**Đã sửa.**
+- Khung mô phỏng (`engine-canvas-container`) giới hạn con trực tiếp `[&>*]:min-w-0 [&>*]:max-w-full`. Một sửa cho mọi họ mô phỏng: SceneLab, bảng tuần hoàn…
+- SceneLab `w-full min-w-0`. Hàng tiêu đề và công thức `min-w-0` và tự xuống dòng. TapAndSwapOCR co và xuống dòng.
+- Thanh trượt StemModelEngines: input `min-w-0`, nhãn số `shrink-0`. Ô chọn và ô chữ của Controls `min-w-0`.
+- Quét lại 127 mô phỏng ở 390 px: không còn phần tử nào tràn ra ngoài khung. Chỉ còn nhãn 3D sát mép cảnh bị khung cảnh cắt (xem đề xuất).
+- `ocrConfusions`:
+  - Mới có `maskTextRuns`: bỏ qua chữ trong `\text{…}`, `\mathrm{…}`, `\textbf{…}`, `\textit{…}`, `\operatorname{…}`.
+  - Mỗi ký hiệu chỉ một chip.
+  - `swapTokenInFormula` không đổi nhầm chữ nằm trong `\text`.
+- `/xem` mã sai hoặc trống: "Mô phỏng này không còn hoặc đã đổi tên." hoặc "Chưa chọn mô phỏng nào.", kèm hướng dẫn quay lại danh sách (`xem-missing`).
+- `/demo` lọc rỗng: liệt kê mã cảnh có sẵn kèm ví dụ đường dẫn (`demo-empty`). Chỉ khi không có cảnh nào mới nhắc ghi cảnh.
+- `/pitch` ghi số slide lên `#n`. Tải lại hay gửi link vẫn mở đúng slide.
+- Kiểm thử: `uxStandalone.test.tsx`.
+
+**Đề xuất phát triển.**
+- Kẹp nhãn 3D (VTCB, tên chất…) vào trong khung cảnh khi chiếu ra sát mép, hoặc ẩn bớt nhãn trên màn hình hẹp. Hiện các nhãn ở BIO_PEDIGREE, CHEM_ALKALI_EARTH… bị cắt nửa.
+- `/xem` cho học sinh: ẩn công cụ của giáo viên (Swap OCR, sửa công thức, "Lớp học") bằng tham số `?hoc=1` mà app học sinh tự gắn.
+- `/pitch`: vuốt trái/phải trên điện thoại, chế độ người thuyết trình (ghi chú, đồng hồ) ở cửa sổ thứ hai.
+- Thêm phép quét tràn 390 px vào CI (script Playwright như B30) để mô phỏng mới không làm hỏng trải nghiệm điện thoại.

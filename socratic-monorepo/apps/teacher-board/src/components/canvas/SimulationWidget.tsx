@@ -634,8 +634,9 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
         </div>
       ) : (
         <div className="flex items-center justify-between px-3.5 py-2 flex-wrap gap-2 transition-colors border-b border-[#E6E4DD] bg-[#FCFBF9]/90 backdrop-blur-sm">
-          <div className="flex items-center gap-2">
-            <div>
+          {/* min-w-0: trên điện thoại công thức dài phải xuống dòng, không đẩy nút α ra ngoài khung bị cắt */}
+          <div className="flex min-w-0 max-w-full items-center gap-2">
+            <div className="min-w-0 max-w-full">
               <div className="flex items-center gap-2">
                 <span className={`font-semibold tracking-wide text-stone-700 ${classroom ? 'text-lg' : 'text-[13px]'}`}>
                   {getTopicDisplayName(activeBlueprint)}
@@ -960,7 +961,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
 
       {/* 60FPS SIMULATION CANVAS RENDER AREA */}
       <div
-        className={`flex justify-center items-center transition-colors ${
+        // [&>*]:max-w-full: khung căn giữa, nên mô phỏng rộng hơn màn hình (điện thoại) sẽ tràn cả hai bên và mất mép trái; giới hạn để nó tự co/xuống dòng
+        className={`flex justify-center items-center transition-colors [&>*]:min-w-0 [&>*]:max-w-full ${
           isHolo ? 'p-2 bg-transparent' : 'p-4 bg-[#F8F7F4]'
         }`}
         data-testid="engine-canvas-container"

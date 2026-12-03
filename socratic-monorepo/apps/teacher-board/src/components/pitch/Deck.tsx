@@ -11,6 +11,15 @@ export default function Deck() {
 
   const go = useCallback((d: number) => setI((x) => Math.min(total - 1, Math.max(0, x + d))), [total]);
 
+  // giữ slide đang chiếu trên đường dẫn (#5): tải lại hay gửi link vẫn đúng slide
+  useEffect(() => {
+    const n = parseInt(window.location.hash.slice(1), 10);
+    if (n >= 1 && n <= total) setI(n - 1);
+  }, [total]);
+  useEffect(() => {
+    window.history.replaceState(null, '', `#${i + 1}`);
+  }, [i]);
+
   useEffect(() => {
     const fit = () => setScale(Math.min(window.innerWidth / 1920, window.innerHeight / 1080));
     fit();

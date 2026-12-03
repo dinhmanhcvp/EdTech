@@ -62,9 +62,9 @@ export const TapAndSwapOCR: React.FC<TapAndSwapOCRProps> = ({
   };
 
   return (
-    <div className={`relative inline-block ${className}`}>
+    <div className={`relative inline-block max-w-full ${className}`}>
       {isEditing ? (
-        <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-[#DCD9D0] shadow-xs">
+        <div className="flex min-w-0 max-w-full items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-[#DCD9D0] shadow-xs">
           <input
             type="text"
             value={editInput}
@@ -82,17 +82,17 @@ export const TapAndSwapOCR: React.FC<TapAndSwapOCRProps> = ({
           </button>
         </div>
       ) : (
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* Clickable OCR Token Header */}
           <div
             data-testid="ocr-token"
             onClick={() => setIsOpen(!isOpen)}
-            className="group flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white hover:bg-stone-50 border border-[#DCD9D0] cursor-pointer transition select-none shadow-2xs"
+            className="group flex min-w-0 max-w-full items-center gap-2 px-2.5 py-1 rounded-lg bg-white hover:bg-stone-50 border border-[#DCD9D0] cursor-pointer transition select-none shadow-2xs"
             title="Chạm để đổi phương án OCR hoặc sửa công thức"
           >
             <div
               data-testid="current-formula-display"
-              className="text-[#18181B] text-xs font-medium max-w-md overflow-x-auto"
+              className="min-w-0 text-[#18181B] text-xs font-medium max-w-md overflow-x-auto"
             >
               <FormulaBlock latex={selectedFormula} displayMode={false} />
             </div>

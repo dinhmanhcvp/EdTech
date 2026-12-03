@@ -14,12 +14,15 @@ export default function DemoPage() {
   const [scenes, setScenes] = useState<DemoScene[] | null>(null);
   const [state, setState] = useState<DemoState>({index: 0, count: 0, phase: 'ready'});
   const [help, setHelp] = useState(false);
+  // mọi cảnh trong scenes.json: để báo đúng khi ?scene= gõ sai (không phải "chưa ghi cảnh nào")
+  const [allIds, setAllIds] = useState<string[]>([]);
   const video = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     fetch('/demo/scenes.json', {cache: 'no-store'}).then((r) => r.json()).then((m: {scenes: DemoScene[]}) => {
       let list = m.scenes;
+      setAllIds(m.scenes.map((s) => s.id));
       const pick = q.get('scenes');
       if (pick) list = pick.split(',').map((id) => list.find((s) => s.id === id.trim())).filter((s): s is DemoScene => !!s);
       const device = q.get('device');
@@ -86,7 +89,13 @@ export default function DemoPage() {
           style={{visibility: state.phase === 'black' ? 'hidden' : 'visible'}}
         />
       )}
-      {scenes?.length === 0 && <p className="p-6 text-sm text-stone-500">Chưa có cảnh nào: chạy tools/demo-video/record.py để ghi.</p>}
+      {scenes?.length === 0 && (
+        <p data-testid="demo-empty" className="p-6 text-sm text-stone-400" style={{cursor: 'auto'}}>
+          {allIds.length
+            ? `Không có cảnh khớp bộ lọc trên đường dẫn. Cảnh có sẵn: ${allIds.join(', ')} (ví dụ /demo?scene=${allIds[0]}).`
+            : 'Chưa có cảnh nào: chạy tools/demo-video/record.py để ghi.'}
+        </p>
+      )}
       {/* vùng chạm vô hình cho bảng cảm ứng / điện thoại */}
       <div
         aria-hidden

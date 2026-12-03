@@ -22,7 +22,12 @@ export default function ViewSimPage() {
 
   if (id === null) return <main className="min-h-screen bg-white" />;
   if (!Object.prototype.hasOwnProperty.call(PRESETS, id)) {
-    return <main className="flex min-h-screen items-center justify-center bg-white p-6 text-center text-slate-600">Không tìm thấy mô phỏng “{id}”.</main>;
+    return (
+      <main data-testid="xem-missing" className="flex min-h-screen flex-col items-center justify-center gap-1 bg-white p-6 text-center text-slate-600">
+        <p className="font-semibold text-slate-800">{id ? 'Mô phỏng này không còn hoặc đã đổi tên.' : 'Chưa chọn mô phỏng nào.'}</p>
+        <p className="text-sm">{id ? `Mã “${id}”. ` : ''}Quay lại danh sách bài và chọn lại, hoặc báo thầy cô nếu lỗi lặp lại.</p>
+      </main>
+    );
   }
   return (
     <main className="min-h-screen bg-white p-2 sm:p-4">

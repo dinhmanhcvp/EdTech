@@ -45,7 +45,9 @@ import { RecapQrModal } from './RecapQrModal';
 import { stashBoard, readStash, clearStash } from '../../utils/prePairStash';
 import { LessonLibraryPanel } from './LessonLibraryPanel';
 import { SimilarProblemsPanel } from './SimilarProblemsPanel';
-import { sourceFromContext } from '../../utils/similarProblems';
+import { sourceFromContext, type SimilarProblem } from '../../utils/similarProblems';
+import { problemStrokes } from '../../utils/boardProblem';
+import { MAX_PAGES } from '../../utils/lessonLibrary';
 import { toBoardStrokes, type Submission } from '../../utils/submissionInk';
 import { PairPanel } from './PairPanel';
 import { ResourcePanel } from '../resources/ResourcePanel';
@@ -2578,6 +2580,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setViewerId(null);
     flashInfo(`Đã đưa trang ${ref.page + 1} lên bảng (trang ${pageIdx + 2}/${n.length}) — viết đè thoải mái; lật trang ở góc trên trái để quay lại.`, 5000);
   };
+  /** Đề sinh ra → mỗi đề một trang mới ngay sau trang đang mở (đề ở trên, chừa chỗ chữa bài); về trang đề đầu. */
+  const placeProblems = (list: SimilarProblem[], start: number) => {
+    if (!list.length) return;
+    const n = withCurrentPage();
+    const room = MAX_PAGES - n.length;
+    if (room <= 0) return flashError(`Bảng đã đủ ${MAX_PAGES} trang; xóa bớt trang rồi thử lại.`);
+    const add = list.slice(0, room).map((p, i) => problemStrokes(p.statement, `$\\textbf{Câu ${start + i}.}$`, 60, 90).strokes);
+    n.splice(pageIdx + 1, 0, ...add);
+    setPages(n);
+    setPageIdx(pageIdx + 1);
+    setStrokes(n[pageIdx + 1]);
+    resetPageState();
+    flashInfo(add.length > 1 ? `Đã đưa ${add.length} đề lên bảng (trang ${pageIdx + 2}–${pageIdx + 1 + add.length}), mỗi đề một trang. Lật trang ở góc trên trái.` : `Đã đưa đề lên trang ${pageIdx + 2} — chữa bài ngay bên dưới.`, 5000);
+  };
   const deletePage = () => {
     if (pages.length <= 1) return;
     const n = withCurrentPage();
@@ -4182,7 +4198,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <MicroLessonPanel getJournal={journal.snapshot} />
           <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
           <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
-          <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} />
+          <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} onPlace={placeProblems} />
           <ResourcePanel paired={!!session} onOpen={setViewerId} />
           {hasPrep(session?.prep) && (
             <PrepPanel

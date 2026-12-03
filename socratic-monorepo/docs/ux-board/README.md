@@ -692,3 +692,44 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 3. Tự lưu vào bài đang mở (không chỉ bản nháp), kèm lịch sử phiên bản ngắn: 5 bản gần nhất.
 4. Vi bài giảng: chèn ảnh chụp từng trang bảng vào bản Markdown hoặc bản gửi học sinh. Khi đó nét viết tay chưa chuyển LaTeX vẫn đến được học sinh.
 5. Gộp "QR cuối tiết" ở dock với "Đóng gói + QR" ở đây thành một luồng, tránh hai lối vào làm cùng một việc.
+
+## B24. Sinh đề tương tự + giải hình (huấn luyện Socratic)
+
+**Kịch bản.**
+- Sinh đề: giáo viên gõ đề "Tìm a, b biết đồ thị y = ax + b đi qua A(1; 3) và B(2; 5)", bấm "Sinh đề". Lần 1 thử khi máy chủ không có khóa AI. Lần 2 cho máy chủ trả 2 đề (1 đề đã tính lại đáp số, 1 đề chưa kiểm chứng, 1 đề bị loại). Muốn chữa đề ngay trên bảng.
+- Giải hình: AI → Vẽ hình → Gõ đề "Cho tam giác ABC cân tại A, M là trung điểm BC. Chứng minh AM ⊥ BC" → Vẽ lên bảng → "💡 Gợi ý đường phụ". Học sinh gõ bước "Tam giác ABM bằng tam giác ACM" rồi bấm Kiểm tra.
+
+**Quan sát.**
+- Sinh đề chỉ có "Tải bản in (HTML)" và "Tải Markdown". Không có cách đưa đề lên bảng, trong khi đó là việc giáo viên đứng lớp cần nhất: muốn chữa phải chép tay lại.
+- "Đáp số: $a = 2, b = 2$" hiện thô cả dấu đô la (lời giải thì đã hiện công thức đẹp).
+- Không có khóa AI: chỉ báo "Chưa gọi được mô hình AI.", không nói bật ở đâu.
+- **Lỗi có sẵn trong bộ đọc mệnh đề hình học:**
+  - Chữ "CM" (viết tắt "chứng minh") bị xóa ở mọi chỗ, không phân biệt hoa thường.
+  - Vì vậy "tam giác ACM" thành "tam giác A", "CM ⊥ AB" mất đoạn CM, mọi tên điểm chứa "cm" đều hỏng.
+- Câu học sinh viết nhiều nhất trong bài hình THCS là "Tam giác ABM bằng tam giác ACM". Bộ đọc không hiểu câu này nên chỉ báo "Chưa đọc được mệnh đề".
+- Ổn: gợi ý theo mức (Polya), "Hỏi AI (Socratic)", nhận ra đề "cân tại A + trung điểm".
+
+**Đã sửa.**
+- `utils/boardProblem.ts`:
+  - Đề chữ lẫn `$…$` thành các dòng KaTeX: chữ trong `\text{}`, công thức giữ nguyên.
+  - Tự xuống dòng không cắt ngang công thức. Khoảng trắng sát công thức đưa ra ngoài thành `\ ` (KaTeX nuốt khoảng trắng trong `\text`, "b để" từng thành "bđể").
+  - Dòng cách 2.4× cỡ chữ để thanh kéo/sửa của dòng dưới không đè dòng trên.
+- Sinh đề:
+  - Mỗi đề có nút "Lên bảng". Có thêm nút "Đưa cả N đề lên bảng".
+  - Mỗi đề sang một trang mới ngay sau trang đang mở ("Câu N." in đậm, không kèm đáp số), chừa chỗ chữa bài. Kiểm giới hạn số trang.
+- Đáp số hiện bằng `MathText`.
+- Lỗi không có AI chỉ chỗ dán khóa: ô "Cần khóa Gemini" ở góc trên phải.
+- `geoClaims`:
+  - Bỏ lỗi ăn chữ "CM": chỉ coi là viết tắt khi là "CMR" hoặc "CM:". "Chứng minh/Tính/Tìm" phải đứng thành từ riêng.
+  - Thêm mệnh đề `cong` (hai tam giác bằng nhau, đỉnh tương ứng theo thứ tự viết, kiểm bằng ba cặp cạnh): "ΔABM = ΔACM", "… bằng tam giác …", "hai tam giác … và … bằng nhau".
+  - Có câu hỏi dẫn dắt riêng cho mệnh đề này (c.c.c / c.g.c / g.c.g, cạnh chung). Lời nhắc định dạng có thêm "ΔABM = ΔACM".
+- Kiểm lại trên trình duyệt: bước "Tam giác ABM bằng tam giác ACM" được xác nhận "Đúng ở 9 vị trí kéo thử", kèm câu hỏi "vì sao".
+- Test: `uxSimilar.test.tsx`. Bộ geo 404 test vẫn qua.
+
+**Đề xuất phát triển.**
+1. "Giao cho lớp" ngay từ Sinh đề: biến các đề đã kiểm chứng thành phiếu bài tập (có đáp số máy chấm) và hiện QR, nối vào luồng giao bài của B21.
+2. Khi chữa đề trên bảng, thêm nút "Lộ đáp số / lời giải từng bước" (dùng cơ chế lộ bước kế ở thanh vàng) thay vì giáo viên phải mở lại panel.
+3. Bộ đọc mệnh đề:
+   - Tách riêng phần tiền xử lý thành từ điển có test: viết tắt, ký hiệu, cách viết của học sinh.
+   - Ghi lại các câu "Chưa đọc được" (không kèm tên học sinh) để biết nên bổ sung dạng nào.
+4. Mệnh đề bằng nhau hiện kiểm theo c.c.c bằng số. Có thể chỉ ra cặp cạnh hoặc góc tương ứng nào đang lệch khi học sinh viết sai thứ tự đỉnh (ví dụ ΔABM = ΔAMC).

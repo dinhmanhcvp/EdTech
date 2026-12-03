@@ -41,6 +41,7 @@ import { canonicalFormula } from '../../utils/formulaNormalize';
 import { VectorTimeTravelBar } from './VectorTimeTravelBar';
 import { MicroLessonPanel } from './MicroLessonPanel';
 import { RecapQrModal } from './RecapQrModal';
+import { stashBoard, readStash, clearStash } from '../../utils/prePairStash';
 import { LessonLibraryPanel } from './LessonLibraryPanel';
 import { SimilarProblemsPanel } from './SimilarProblemsPanel';
 import { sourceFromContext } from '../../utils/similarProblems';
@@ -2372,11 +2373,25 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setActiveBlueprint(null);
     setIsVoiceQaOpen(false);
     setIsClassroomOpen(false);
-    flashInfo(message, 9000);
+    flashInfo(message + (readStash() ? ' Bảng trước khi ghép vẫn còn: chạm "Ghép tiết" → Khôi phục.' : ''), 9000);
+  };
+  const [hasStash, setHasStash] = useState(false);
+  useEffect(() => setHasStash(!!readStash()), []);
+  const restoreStash = () => {
+    const st = readStash();
+    if (!st) return setHasStash(false);
+    saveToUndo();
+    loadLessonPages(st.pages);
+    clearStash();
+    setHasStash(false);
+    flashInfo(`Đã khôi phục bảng trước khi ghép (${st.pages.length} trang).`, 4000);
   };
   const endSessionRef = useRef(endSession);
   endSessionRef.current = endSession;
   const applyPair = (r: PairResult) => {
+    // bảng tự do đang có nội dung: cất lại trên máy này trước khi bài của tiết thay vào (ngắt ghép xong khôi phục được)
+    const stashed = !session && stashBoard(withCurrentPage());
+    if (stashed) setHasStash(true);
     storeSession(r.session);
     setSession(r.session);
     lastSnap.current = '';
@@ -2387,7 +2402,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setActiveBlueprint(null);
     room.attachTeacher(r.session.roomId, r.session.roomToken);
     if (built) return flashInfo(`Đã ghép với tiết "${r.session.title}": ${built.length} trang bảng dựng sẵn từ giáo án. Lật trang ở góc trên trái.`, 8000);
-    flashInfo(r.resumed ? `Đã ghép lại với tiết "${r.session.title}".` : `Đã ghép với tiết "${r.session.title}" của ${r.session.teacherName}.`, 5000);
+    flashInfo(
+      (r.resumed ? `Đã ghép lại với tiết "${r.session.title}".` : `Đã ghép với tiết "${r.session.title}" của ${r.session.teacherName}.`) +
+        (stashed ? ' Nội dung bảng trước đó đã được cất trên máy này — ngắt ghép xong có thể khôi phục.' : ''),
+      stashed ? 8000 : 5000,
+    );
   };
   const pairWithCode = async (code: string): Promise<string | null> => {
     try {
@@ -3931,7 +3950,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
           <MicroLessonPanel getJournal={journal.snapshot} />
           <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
-          <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} />
+          <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
           <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} />
           <ResourcePanel paired={!!session} onOpen={setViewerId} />
           {hasPrep(session?.prep) && (

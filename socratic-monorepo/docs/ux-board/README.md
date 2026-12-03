@@ -572,3 +572,29 @@ kết thúc lớp.
 - Chiếu 2–4 bài cạnh nhau để so sánh cách giải; đánh dấu bài mẫu / bài có lỗi thường gặp.
 - Lưu kết quả bình chọn vào báo cáo tiết (B27) — biết bao nhiêu em đổi ý sau khi xem mô phỏng.
 - Điểm danh tự động từ danh sách vào lớp, nối với sổ điểm.
+
+## B20. Ghép bảng với tiết (QR chờ ghép, mã)
+
+**Kịch bản**: đóng vai "Cô Lan" (tài khoản trang quản lý, lớp 10A3, tiết "Hàm số bậc nhất"). Trên bảng đang có "y=x" của tiết tự do
+trước; bấm "Ghép tiết" → bảng hiện mã chờ + QR; cô nhận bảng từ điện thoại (board-claim). Xem bảng sau ghép, bảng Lớp học khi ghép,
+ngắt ghép; rồi ghép bằng mã gõ tay (thử mã sai trước); cuối cùng kết thúc tiết từ trang quản lý.
+
+**Quan sát**
+1. Ghép bằng QR: ~2 giây sau khi cô chọn tiết, bảng tự đóng cửa sổ, báo "Đã ghép với tiết … của Cô Lan", nút trái đổi thành
+   "Cô Lan · Hàm số bậc nhất" (xanh). Mã sai báo rõ cách lấy mã mới. Kết thúc tiết ở trang quản lý → bảng tự dọn và báo. Tốt.
+2. Bảng Lớp học khi đã ghép nói rõ lớp do cô điều khiển từ trang quản lý, hiện mã phòng của tiết — đúng vai.
+3. MẤT NỘI DUNG: "y=x" đang trên bảng bị thay sạch khi ghép, không cách nào lấy lại. Cảnh báo chỉ hiện khi người đứng ở bảng tự mở
+   cửa sổ ghép; ghép bằng điện thoại (hoặc bảng ở chế độ chờ ghép) thì không ai thấy.
+4. Cột nút bên trái (Tài nguyên / Ghép tiết / Sinh đề / Thư viện / Vi bài giảng / Tua lại) bị hở một khoảng khi đã ghép (Thư viện tắt).
+
+**Đã sửa**
+- Trước khi bài của tiết thay vào, bảng tự do đang có nội dung được cất trên chính máy này (một bản, tối đa 12 giờ —
+  `utils/prePairStash.ts`). Thông báo ghép nói rõ đã cất; ngắt ghép / hết tiết nhắc "chạm Ghép tiết → Khôi phục"; trong cửa sổ ghép có
+  nút "Khôi phục bảng trước khi ghép" (hoàn tác được). Câu cảnh báo đổi theo.
+- Test: `uxPair.test.ts`.
+
+**Đề xuất phát triển**
+- Đếm ngược thời hạn mã chờ (10 phút) và tự làm mới có hiệu ứng, để giáo viên không quét mã vừa hết hạn.
+- Khi ghép, hiện tên giáo viên + tiết to giữa bảng vài giây (học sinh biết bảng đã sang tiết mới).
+- Sắp lại cột nút trái theo nhóm (Tiết học · Bài liệu · Ôn lại) và không để hở khi một nút ẩn.
+- Lịch tiết của phòng: bảng tự gợi ý tiết sắp diễn ra ở phòng này để giáo viên chỉ cần chạm xác nhận trên điện thoại.

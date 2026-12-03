@@ -76,7 +76,7 @@ describe('PairPanel (giao diện ghép)', () => {
     const onPair = vi.fn().mockResolvedValue(null);
     render(<PairPanel session={null} boardHasContent onPair={onPair} onSaveLesson={vi.fn()} onUnpair={vi.fn()} />);
     fireEvent.click(screen.getByTestId('pair-open'));
-    expect(screen.getByTestId('pair-warning').textContent).toContain('thay toàn bộ bảng');
+    expect(screen.getByTestId('pair-warning').textContent).toContain('khôi phục được');
     expect(screen.getByTestId('pair-submit')).toBeDisabled();
     fireEvent.change(screen.getByTestId('pair-code-input'), {target: {value: 'ab-c2 34zz'}});
     expect((screen.getByTestId('pair-code-input') as HTMLInputElement).value).toBe('ABC234');

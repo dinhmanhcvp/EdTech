@@ -50,7 +50,7 @@ import { toBoardStrokes, type Submission } from '../../utils/submissionInk';
 import { PairPanel } from './PairPanel';
 import { ResourcePanel } from '../resources/ResourcePanel';
 import { PrepPanel } from './PrepPanel';
-import { PLAN_TEXT, contentBottom as pageContentBottom, itemStrokes, pageHasContent, planToPages } from '../../utils/planPages';
+import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
@@ -2485,6 +2485,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setStrokes((prev) => [...prev, ...add]);
     flashInfo('Đã đưa lên bảng. Kéo ⠿ để đổi chỗ.', 3000);
   };
+  const prepSectionPages = useMemo(
+    () => (session?.prep?.plan ? planSectionPages(pages.map((p, i) => (i === pageIdx ? strokes : p)), session.prep.plan.body) : []),
+    [session?.prep?.plan, pages, pageIdx, strokes],
+  );
   const buildPlanPages = () => {
     const plan = session?.prep?.plan?.body;
     if (!plan) return;
@@ -3924,107 +3928,6 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               if (f) void insertExternalImage(f);
             }}
           />
-          {imageNote && (
-            <div data-testid="image-note" className="absolute left-1/2 -translate-x-1/2 top-3 z-30 rounded-full bg-white/95 border border-[#DCD9D0] shadow-md px-3 py-1.5 text-[12px] text-stone-800">
-              {imageNote}
-            </div>
-          )}
-
-          {sketchAlts && (
-            <div data-testid="sketch-alts" className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-2.5 py-1.5">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500">Hình giống</span>
-              {sketchAlts.map((a, i) => (
-                <button
-                  key={a.label}
-                  data-testid={`sketch-alt-${i}`}
-                  onClick={a.run}
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition border ${i === 0 ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}
-                >
-                  {a.label}
-                </button>
-              ))}
-              <button onClick={() => setSketchAlts(null)} className="ml-1 text-stone-400 hover:text-stone-700" title="Ẩn">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
-          <MicroLessonPanel getJournal={journal.snapshot} />
-          <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
-          <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
-          <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} />
-          <ResourcePanel paired={!!session} onOpen={setViewerId} />
-          {hasPrep(session?.prep) && (
-            <PrepPanel
-              prep={session.prep}
-              onOpenResource={setViewerId}
-              onOpenSim={openPrepSim}
-              onPlaceItem={placePlanItem}
-              onBuildPages={buildPlanPages}
-            />
-          )}
-          {/* cổng ra <body>: khung bảng tạo ngữ cảnh xếp lớp riêng, ở trong đó thanh trang/zoom, Menu, dock của bảng đè lên thanh của
-              trình chiếu (che mất nút lật trang và nút Đóng) */}
-          {viewerId &&
-            typeof document !== 'undefined' &&
-            createPortal(
-              <ResourceViewer resourceId={viewerId} onClose={() => (setViewerId(null), setViewerState(null))} onInsertPage={insertResourcePage} remotePage={remotePage} onPageChange={(page, n) => setViewerState({page, pages: n})} />,
-              document.body,
-            )}
-          {coverCount(strokes) > 0 && (
-            <div data-testid="cover-bar" className="absolute left-1/2 -translate-x-1/2 bottom-3 z-30 pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/95 px-2 py-1 shadow-md">
-              <button
-                data-testid="cover-reveal-next"
-                disabled={hiddenCovers(strokes).length === 0}
-                onClick={() => setStrokes((prev) => revealNext(prev))}
-                className="rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:bg-stone-300"
-              >
-                Lộ bước kế ({hiddenCovers(strokes).length})
-              </button>
-              <button data-testid="cover-hide-all" onClick={() => setStrokes((prev) => hideAllCovers(prev))} className="rounded-full px-2.5 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100">
-                Che lại tất cả
-              </button>
-            </div>
-          )}
-
-          {geoPanel?.mode === 'new' && (
-            <GeometryProblemPanel
-              mode="new"
-              initialText={geoPanel.text}
-              onClose={() => setGeoPanel(null)}
-              onCreate={(sc, upTo, src) => insertGeoFigure(sc, upTo, src)}
-            />
-          )}
-          {geoPanel?.mode === 'edit' && geoStroke?.shape?.geo && (
-            <GeometryProblemPanel
-              key={geoStroke.id}
-              mode="edit"
-              scene={geoStroke.shape.geo.scene}
-              upTo={geoStroke.shape.geo.upTo}
-              onClose={() => {
-                setGeoPanel(null);
-                setGeoPickCfg(null);
-              }}
-              onApply={(sc, upTo) => applyGeo(geoStroke.id, sc, upTo)}
-              onDeleteFigure={() => {
-                deleteTypeset(geoStroke.id);
-                setGeoPanel(null);
-                setGeoPickCfg(null);
-              }}
-              onPickConfig={setGeoPickCfg}
-              onController={setGeoCtl}
-              figureId={geoStroke.id}
-              onOpen3D={(sc) => {
-                const bp = matchInstantStemBlueprint(`${sc.title} ${sc.parts[0]?.text ?? ''}`) ?? matchInstantStemBlueprint(sc.title);
-                if (bp) setActiveBlueprint(bp);
-                else flashError('Hình này chưa có mô phỏng 3D riêng.');
-              }}
-            />
-          )}
-          {/* Gợi ý giải Socratic: mở từ AI hub (Vẽ hình → Gợi ý); công cụ dựng nằm trong AI hub, không thêm thanh thứ hai */}
-          {geoPanel?.mode === 'edit' && geoStroke && geoCtl?.figureId === geoStroke.id && geoCoachOpen && !geoCtl.is3D && <GeoCoachPanel geo={geoCtl} onClose={() => setGeoCoachOpen(false)} />}
-
           {/* Lớp công thức chuẩn (KaTeX) đặt trên canvas; chỉ phần tay cầm nhận chuột nên bút vẫn viết xuyên qua được */}
           <div className="absolute inset-0 pointer-events-none" data-testid="typeset-layer">
             {selectedStrokes.length > 0 && (() => {
@@ -4247,7 +4150,112 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
           </div>
 
+
           </div>
+          {/* Giao diện của bảng (thanh, bảng nổi, nút cột trái): nằm NGOÀI lớp bảng để không bị thu phóng theo bảng và không trôi khi trang dài ra */}
+          {imageNote && (
+            <div data-testid="image-note" className="absolute left-1/2 -translate-x-1/2 top-3 z-30 rounded-full bg-white/95 border border-[#DCD9D0] shadow-md px-3 py-1.5 text-[12px] text-stone-800">
+              {imageNote}
+            </div>
+          )}
+
+          {sketchAlts && (
+            <div data-testid="sketch-alts" className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-2.5 py-1.5">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500">Hình giống</span>
+              {sketchAlts.map((a, i) => (
+                <button
+                  key={a.label}
+                  data-testid={`sketch-alt-${i}`}
+                  onClick={a.run}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition border ${i === 0 ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}
+                >
+                  {a.label}
+                </button>
+              ))}
+              <button onClick={() => setSketchAlts(null)} className="ml-1 text-stone-400 hover:text-stone-700" title="Ẩn">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
+          <MicroLessonPanel getJournal={journal.snapshot} />
+          <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
+          <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
+          <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} />
+          <ResourcePanel paired={!!session} onOpen={setViewerId} />
+          {hasPrep(session?.prep) && (
+            <PrepPanel
+              prep={session.prep}
+              onOpenResource={setViewerId}
+              onOpenSim={openPrepSim}
+              onPlaceItem={placePlanItem}
+              onBuildPages={buildPlanPages}
+              sectionPages={prepSectionPages}
+              current={currentSection(prepSectionPages, pageIdx)}
+              onGoPage={goPage}
+            />
+          )}
+          {/* cổng ra <body>: khung bảng tạo ngữ cảnh xếp lớp riêng, ở trong đó thanh trang/zoom, Menu, dock của bảng đè lên thanh của
+              trình chiếu (che mất nút lật trang và nút Đóng) */}
+          {viewerId &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <ResourceViewer resourceId={viewerId} onClose={() => (setViewerId(null), setViewerState(null))} onInsertPage={insertResourcePage} remotePage={remotePage} onPageChange={(page, n) => setViewerState({page, pages: n})} />,
+              document.body,
+            )}
+          {coverCount(strokes) > 0 && (
+            <div data-testid="cover-bar" className="absolute left-1/2 -translate-x-1/2 bottom-3 z-30 pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/95 px-2 py-1 shadow-md">
+              <button
+                data-testid="cover-reveal-next"
+                disabled={hiddenCovers(strokes).length === 0}
+                onClick={() => setStrokes((prev) => revealNext(prev))}
+                className="rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:bg-stone-300"
+              >
+                Lộ bước kế ({hiddenCovers(strokes).length})
+              </button>
+              <button data-testid="cover-hide-all" onClick={() => setStrokes((prev) => hideAllCovers(prev))} className="rounded-full px-2.5 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100">
+                Che lại tất cả
+              </button>
+            </div>
+          )}
+
+          {geoPanel?.mode === 'new' && (
+            <GeometryProblemPanel
+              mode="new"
+              initialText={geoPanel.text}
+              onClose={() => setGeoPanel(null)}
+              onCreate={(sc, upTo, src) => insertGeoFigure(sc, upTo, src)}
+            />
+          )}
+          {geoPanel?.mode === 'edit' && geoStroke?.shape?.geo && (
+            <GeometryProblemPanel
+              key={geoStroke.id}
+              mode="edit"
+              scene={geoStroke.shape.geo.scene}
+              upTo={geoStroke.shape.geo.upTo}
+              onClose={() => {
+                setGeoPanel(null);
+                setGeoPickCfg(null);
+              }}
+              onApply={(sc, upTo) => applyGeo(geoStroke.id, sc, upTo)}
+              onDeleteFigure={() => {
+                deleteTypeset(geoStroke.id);
+                setGeoPanel(null);
+                setGeoPickCfg(null);
+              }}
+              onPickConfig={setGeoPickCfg}
+              onController={setGeoCtl}
+              figureId={geoStroke.id}
+              onOpen3D={(sc) => {
+                const bp = matchInstantStemBlueprint(`${sc.title} ${sc.parts[0]?.text ?? ''}`) ?? matchInstantStemBlueprint(sc.title);
+                if (bp) setActiveBlueprint(bp);
+                else flashError('Hình này chưa có mô phỏng 3D riêng.');
+              }}
+            />
+          )}
+          {/* Gợi ý giải Socratic: mở từ AI hub (Vẽ hình → Gợi ý); công cụ dựng nằm trong AI hub, không thêm thanh thứ hai */}
+          {geoPanel?.mode === 'edit' && geoStroke && geoCtl?.figureId === geoStroke.id && geoCoachOpen && !geoCtl.is3D && <GeoCoachPanel geo={geoCtl} onClose={() => setGeoCoachOpen(false)} />}
 
           {/* Chế độ Trực quan Hình học Tự động HUD Banner */}
           {isGeometryLiveMode && (

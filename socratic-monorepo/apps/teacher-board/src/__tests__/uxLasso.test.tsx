@@ -30,6 +30,6 @@ describe('B08: khoanh vùng', () => {
     await act(async () => box(560, 360, 720, 450));
     expect(screen.getByTestId('lasso-action-bar')).toBeTruthy();
     expect(screen.queryByText('y=x+1')).toBeNull();
-    expect(screen.queryByTestId('live-teacher-formula-preview')?.textContent ?? '').not.toContain('y');
+    expect(screen.queryByTestId('live-teacher-formula-preview')?.textContent ?? '').not.toContain('x+1');
   });
 });

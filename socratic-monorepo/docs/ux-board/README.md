@@ -626,3 +626,34 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 - Ghi chú người dạy cho từng slide hiện trên điện thoại giáo viên (console), không lên màn chiếu.
 - Mở tài nguyên ngay ở đúng trang đã dạy dở lần trước; đánh dấu trang đã chiếu.
 - Từ tiến độ câu: chạm "Câu 2 · đúng 30%" → mở luôn 3 bài sai tiêu biểu để chữa.
+
+## B22. Chuẩn bị của tiết (giáo án → trang bảng)
+
+**Kịch bản.** Cô giáo soạn giáo án "Hàm số bậc nhất" gồm 3 phần (Khởi động: câu hỏi nhanh; Hình thành kiến thức: 2 công thức + mô phỏng; Luyện tập: 3 bài), gắn thêm slide và một mô phỏng vào tiết, rồi ghép bảng bằng mã chờ. Trên bảng cô mở "Chuẩn bị của tiết" và lần lượt: đưa một bài "Lên bảng", mở mô phỏng của giáo án, bấm "Dựng cả giáo án", lật trang, thu phóng bảng.
+
+**Quan sát.**
+- Khi ghép, bảng tự dựng 3 trang từ giáo án, đúng như mong muốn. Nhưng panel vẫn mời "Dựng cả giáo án thành trang bảng" bằng nút xanh to. Bấm vào là nhân đôi giáo án (3 → 6 trang) mà không có cảnh báo.
+- Không có cách nhảy tới trang của một phần. Giữa tiết, muốn chuyển sang "Luyện tập" phải lật từng trang.
+- Panel không cho biết đang dạy tới phần nào. Số phút của phần chỉ là chữ.
+- **Lỗi lớn (ảnh hưởng mọi nút cột trái):**
+  - Các bảng nổi (Ghép bảng, Tài nguyên, Chuẩn bị, Vi bài giảng, Tua lại, thanh lộ bước, bảng dựng hình…) nằm bên trong lớp bảng bị biến đổi.
+  - Thu nhỏ bảng 33% thì các nút này co còn khoảng 10px và trôi vào giữa màn.
+  - Đưa thêm một mục "Lên bảng" làm trang dài ra thì panel Chuẩn bị (neo theo đáy) tụt xuống 540px, đè lên dock.
+- Câu hỏi nhanh của giáo án không thể bật bình chọn từ bảng (lớp đã ghép do trang quản lý điều khiển), nhưng panel không nói điều này.
+
+**Đã sửa.**
+- Đưa toàn bộ giao diện nổi ra khỏi lớp bảng (`board-stage`). Kiểm lại trên trình duyệt: zoom 33% thì nút vẫn 31px ở chỗ cũ; trang dài ra thì panel không xê dịch.
+- Thêm `planSectionPages` / `currentSection` (utils/planPages.ts): tìm trang mang đầu mục của từng phần theo nội dung, nên vẫn đúng khi chèn hay xóa trang khác.
+- Panel "Chuẩn bị của tiết":
+  - Mỗi phần hiện số trang ("tr. 3"). Chạm tên phần để tới trang đó.
+  - Phần đang dạy được tô xanh và gắn nhãn "đang dạy".
+  - Khi giáo án đã có trên bảng: hiện "Giáo án đã ở trên bảng (trang 1–3)". Nút dựng chuyển thành nút phụ ở cuối panel và phải bấm hai lần mới thêm bản mới.
+  - Câu hỏi nhanh ghi rõ "Gửi cho lớp bình chọn: từ điện thoại (trang quản lý → Lớp)".
+- Test: `uxPrep.test.tsx`. Sửa `uxLasso.test.tsx` để kiểm đúng ý định ("x+1" của vùng cũ không sót lại) thay vì cấm mọi chữ "y". Bộ nhận dạng nét đọc ra `\infty`, có chữ y, nên test cũ hỏng.
+
+**Đề xuất phát triển.**
+1. Đồng hồ theo phần: dùng `minutes` để hiện thời gian còn lại của phần đang dạy, nhắc nhẹ khi quá giờ. Gửi tiến độ về điện thoại giáo viên.
+2. Bật câu hỏi nhanh của giáo án ngay từ bảng, gửi yêu cầu lên trang quản lý để điện thoại xác nhận một chạm (không phá quy tắc "lớp do trang quản lý điều khiển").
+3. Giữ `latex` của đề bài (máy chủ có gửi, `parsePrep` đang bỏ). Đề bài có công thức thì hiện bằng KaTeX thay vì chữ thường.
+4. Giáo án được sửa trên trang quản lý (sự kiện `plan_updated`): báo "Giáo án có bản mới", cho dựng lại riêng phần thay đổi thay vì cả bài.
+5. "Lên bảng" đặt bài tập với số thứ tự như trong giáo án ("Bài 2."), và cho chọn đặt vào trang của phần tương ứng.

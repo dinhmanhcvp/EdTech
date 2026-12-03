@@ -20,10 +20,19 @@ interface Props {
   onPlaceItem?: (item: PrepPlanItem) => void;
   /** dựng cả giáo án thành các trang bảng, nối sau các trang đang có */
   onBuildPages?: () => void;
+  /** trang bảng đang mang đầu mục của từng phần (null = phần đó chưa có trên bảng) */
+  sectionPages?: (number | null)[];
+  /** phần đang dạy (theo trang đang mở), -1 nếu không xác định */
+  current?: number;
+  onGoPage?: (page: number) => void;
 }
 
-export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuildPages}: Props) {
+export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuildPages, sectionPages = [], current = -1, onGoPage}: Props) {
   const [open, setOpen] = useState(false);
+  // giáo án đã dựng (tự dựng khi ghép): bấm "dựng" lần nữa là nhân đôi trang, nên phải bấm hai lần mới dựng thêm bản mới
+  const [confirmBuild, setConfirmBuild] = useState(false);
+  const onBoard = sectionPages.filter((p): p is number => p !== null);
+  const built = onBoard.length > 0;
   const plan = prep.plan?.body;
   const sims = new Map([...Object.entries(prep.simTitles), ...prep.sims.map((s): [string, string] => [s.id, s.title])]);
   return (
@@ -60,16 +69,29 @@ export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuild
           {plan && (
             <div data-testid="prep-plan">
               <div className="text-[11px] font-semibold uppercase text-stone-500">Giáo án: {plan.title}</div>
-              {onBuildPages && (
+              {built && (
+                <div data-testid="prep-built-note" className="my-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-xs text-emerald-900">
+                  Giáo án đã ở trên bảng (trang {Math.min(...onBoard) + 1}–{Math.max(...onBoard) + 1}). Chạm tên phần để tới trang đó.
+                </div>
+              )}
+              {onBuildPages && !built && (
                 <button data-testid="prep-build-pages" onClick={() => (onBuildPages(), setOpen(false))} className="my-1 flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">
                   <LayoutTemplate className="h-4 w-4" /> Dựng cả giáo án thành trang bảng
                 </button>
               )}
               <ol className="flex flex-col gap-2">
                 {plan.sections.map((sec, i) => (
-                  <li key={sec.id} className="rounded-lg bg-stone-50 p-2">
+                  <li key={sec.id} data-testid="prep-section" data-current={i === current ? 'true' : undefined} className={`rounded-lg p-2 ${i === current ? 'bg-blue-50 ring-1 ring-blue-300' : 'bg-stone-50'}`}>
                     <div className="flex items-baseline gap-2 font-semibold text-stone-800">
-                      <span className="min-w-0 flex-1">{i + 1}. {sec.title}</span>
+                      {sectionPages[i] != null && onGoPage ? (
+                        <button data-testid="prep-goto" title={`Tới trang ${(sectionPages[i] as number) + 1}`} onClick={() => (onGoPage(sectionPages[i] as number), setOpen(false))} className="min-w-0 flex-1 text-left hover:text-blue-700 hover:underline">
+                          {i + 1}. {sec.title}
+                        </button>
+                      ) : (
+                        <span className="min-w-0 flex-1">{i + 1}. {sec.title}</span>
+                      )}
+                      {i === current && <span className="shrink-0 rounded bg-blue-600 px-1.5 text-[10px] font-medium text-white">đang dạy</span>}
+                      {sectionPages[i] != null && <span className="shrink-0 text-[11px] font-normal text-stone-500">tr. {(sectionPages[i] as number) + 1}</span>}
                       {sec.minutes ? <span data-testid="prep-minutes" className="shrink-0 text-[11px] font-normal text-stone-500">{sec.minutes} phút</span> : null}
                     </div>
                     {sec.objective && <div className="text-xs text-stone-500">{sec.objective}</div>}
@@ -84,7 +106,12 @@ export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuild
                               </span>
                             )}
                             {it.type === 'problem' && <span className="text-stone-700">Bài: {it.text}</span>}
-                            {it.type === 'poll' && <span className="text-stone-700">Hỏi nhanh: {it.question} ({it.options.join(' / ')})</span>}
+                            {it.type === 'poll' && (
+                              <span className="text-stone-700">
+                                Hỏi nhanh: {it.question} ({it.options.join(' / ')})
+                                <span className="block text-[10px] text-stone-500">Gửi cho lớp bình chọn: từ điện thoại (trang quản lý → Lớp)</span>
+                              </span>
+                            )}
                             {it.type === 'sim' && (
                               <button data-testid="prep-plan-sim" onClick={() => (onOpenSim(it.templateId), setOpen(false))} className="rounded border border-blue-200 px-1.5 py-0.5 text-blue-800 hover:bg-blue-50">
                                 ▶ {sims.get(it.templateId) ?? 'Mở mô phỏng'}
@@ -102,6 +129,15 @@ export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuild
                   </li>
                 ))}
               </ol>
+              {onBuildPages && built && (
+                <button
+                  data-testid="prep-build-pages"
+                  onClick={() => (confirmBuild ? (onBuildPages(), setConfirmBuild(false), setOpen(false)) : setConfirmBuild(true))}
+                  className={`mt-2 w-full rounded-lg border px-3 py-1.5 text-xs ${confirmBuild ? 'border-amber-400 bg-amber-50 font-semibold text-amber-900' : 'border-stone-300 text-stone-600 hover:bg-stone-50'}`}
+                >
+                  {confirmBuild ? 'Bấm lần nữa để thêm một bản giáo án mới vào cuối bảng' : 'Dựng thêm một bản mới (nối sau các trang đang có)'}
+                </button>
+              )}
             </div>
           )}
         </div>

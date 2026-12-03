@@ -134,3 +134,26 @@ export function contentBottom(strokes: Stroke[]): number {
 }
 
 export const pageHasContent = (pages: Stroke[][]) => pages.some((p) => p.length > 0);
+
+/**
+ * Trang bảng đang mang đầu mục của từng phần giáo án (tìm theo dòng tên phần "N. Tên phần", không tính trang "(tiếp)"),
+ * `null` nếu phần đó chưa có trên bảng. Tìm theo nội dung nên vẫn đúng khi giáo viên chèn/xóa trang khác.
+ */
+export function planSectionPages(pages: Stroke[][], plan: PlanBody): (number | null)[] {
+  return plan.sections.map((sec, i) => {
+    const head = `${i + 1}. ${sec.title}`;
+    const at = pages.findIndex((p) =>
+      p.some((s) => s.id.startsWith(PLAN_TEXT) && !!s.typeset?.text && s.typeset.text.startsWith(head) && !s.typeset.text.startsWith(`${head} (tiếp)`)),
+    );
+    return at < 0 ? null : at;
+  });
+}
+
+/** Phần giáo án đang dạy = phần có trang đầu gần nhất phía trước (hoặc đúng) trang đang mở. */
+export function currentSection(starts: (number | null)[], pageIdx: number): number {
+  let best = -1;
+  starts.forEach((p, i) => {
+    if (p !== null && p <= pageIdx && (best < 0 || p >= (starts[best] as number))) best = i;
+  });
+  return best;
+}

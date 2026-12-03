@@ -638,16 +638,28 @@ export const AiFab: React.FC<AiFabProps> = ({
     };
   }, []);
 
+  const openAtFiredRef = useRef(false);
   useEffect(() => {
     if (openAtPath) {
+      openAtFiredRef.current = true;
       setPath(openAtPath.path);
       setOpen(true);
     }
   }, [openAtPath?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  const autoOpenedRef = useRef(false);
 
   useEffect(() => {
+    if (!hasPanel && prevHasPanel.current && autoOpenedRef.current && !openAtFiredRef.current) {
+      // vùng khoanh đã được dùng (đã dựng mô phỏng / đồ thị / hình) hoặc bỏ chọn: thu đĩa đã tự mở cho vùng đó,
+      // không để đĩa lơ lửng giữa bảng (trừ khi bảng vừa yêu cầu mở ở một tầng, vd tầng Vẽ hình sau khi dựng hình)
+      autoOpenedRef.current = false;
+      setOpen(false);
+      setPath([]);
+      setPos(null); // về góc quen thuộc, không đứng đè lên nét vừa khoanh
+    }
     if (hasPanel && !prevHasPanel.current) {
       // khoanh xong: hub bay tới vùng khoanh và tự mở bộ chức năng của vùng
+      autoOpenedRef.current = true;
       setPath([]);
       setOpen(true);
       if (anchor) {
@@ -658,6 +670,9 @@ export const AiFab: React.FC<AiFabProps> = ({
     }
     prevHasPanel.current = hasPanel;
   }, [hasPanel, anchor]);
+  useEffect(() => {
+    openAtFiredRef.current = false; // chỉ có hiệu lực trong lượt dựng vừa yêu cầu mở
+  });
   // kéo vùng chọn đi chỗ khác: đĩa đi theo (trước đây đứng lại chỗ cũ, thẻ đọc chữ lơ lửng đè lên nét khác)
   useEffect(() => {
     if (!hasPanel || !anchor || !prevHasPanel.current) return;

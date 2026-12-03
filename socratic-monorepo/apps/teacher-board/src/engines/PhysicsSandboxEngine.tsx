@@ -654,7 +654,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         ctx.fillStyle = '#2459C9';
         ctx.font = 'bold 12px monospace';
-        ctx.fillText(formatCanvasMath('GIẢN ĐỒ FRESNEL (PHASOR)'), 18, 22);
+        ctx.fillText(formatCanvasMath('GIẢN ĐỒ FRESNEL'), 18, 22);
 
         // Reference axes
         ctx.strokeStyle = '#CBD5E1';
@@ -799,7 +799,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
           ctx.fillStyle = '#2459C9';
           ctx.font = 'bold 12px monospace';
-          ctx.fillText(formatCanvasMath('RK4 CON LẮC GÓC LỚN'), 16, 22);
+          ctx.fillText(formatCanvasMath('CON LẮC ĐƠN (GÓC LỆCH LỚN)'), 16, 22);
 
           // Right Panel: Phase Space Portrait
           const pOriginX = 450;
@@ -809,7 +809,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
           ctx.fillStyle = '#D97706';
           ctx.font = 'bold 12px monospace';
-          ctx.fillText(formatCanvasMath('KHÔNG GIAN PHA (PHASE PORTRAIT)'), 310, 22);
+          ctx.fillText(formatCanvasMath('ĐỒ THỊ PHA: GÓC LỆCH – TỐC ĐỘ GÓC'), 310, 22);
 
           // Phase axes
           ctx.strokeStyle = '#94A3B8';

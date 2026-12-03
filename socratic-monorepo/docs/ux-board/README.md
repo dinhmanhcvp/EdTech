@@ -238,3 +238,31 @@ kéo khung quanh tam giác, bấm Delete rồi Ctrl+Z — như giáo viên dọn
 - Khoanh tự do đúng theo đường vòng (hiện chỉ lấy hình chữ nhật bao): chọn được một chữ trong dòng chữ dày.
 - Chạm giữ một nét = chọn cả cụm (dòng/hình) theo khoảng cách, không cần đổi sang Chọn.
 - Kéo vùng chọn ra mép bảng để chuyển sang trang sau.
+
+## B09. Trực quan (nét viết → mô phỏng / đồ thị)
+
+**Kịch bản**: viết tay "y = x + 1", mở đĩa AI và bấm Trực quan khi CHƯA khoanh (thói quen thường gặp: chọn việc trước, chọn vùng sau);
+khoanh phương trình; sau đó gõ "con lắc đơn", khoanh, Trực quan — đọc các nhãn trong mô phỏng như học sinh lớp 11.
+
+**Quan sát**
+1. Bấm Trực quan khi chưa chọn: bảng cầm sẵn công cụ Chọn (tốt) nhưng hiện băng đỏ "Hãy kéo khung chọn… rồi chạm lại nút này" — khoanh xong
+   phải mở đĩa và bấm lại (3 thao tác thừa); nét viết tiếp sau đó biến thành thao tác khoanh mà không có gì báo.
+2. Đồ thị y = x + 1 dựng đúng, đặt gọn bên phải (tốt). Sau khi dựng, đĩa AI vẫn mở to giữa bảng; khi thu lại thì nút AI đứng đè lên
+   chữ vừa khoanh ("con lắc đơn" bị che chữ "lắc").
+3. Mô phỏng con lắc dùng nhãn kỹ thuật: "RK4 CON LẮC GÓC LỚN" (RK4 là tên phương pháp tính số), "KHÔNG GIAN PHA (PHASE PORTRAIT)";
+   các mô phỏng khác: "(ARRHENIUS PROFILE)", "(PHASOR)" — chữ tiếng Anh thừa so với sách giáo khoa.
+4. Dựng mô phỏng thứ hai thì mô phỏng thứ nhất mất (một mô phỏng mỗi lúc) — không có báo trước.
+
+**Đã sửa**
+- Bấm Trực quan khi chưa chọn: thông tin xanh "Khoanh quanh nét viết hoặc hình vẽ — khoanh xong bảng tự dựng mô phỏng"; bảng nhớ ý định,
+  khoanh xong tự dựng (đổi sang công cụ khác thì bỏ ý định).
+- Đĩa AI tự mở cho vùng khoanh sẽ tự thu khi vùng đó đã được dùng (đã dựng) hoặc bỏ chọn, và nút AI về góc quen thuộc; ngoại lệ:
+  bảng vừa yêu cầu mở một tầng (vd tầng Vẽ hình sau khi dựng hình).
+- Nhãn mô phỏng: "CON LẮC ĐƠN (GÓC LỆCH LỚN)", "ĐỒ THỊ PHA: GÓC LỆCH – TỐC ĐỘ GÓC", "GIẢN ĐỒ FRESNEL", "GIẢN ĐỒ NĂNG LƯỢNG HOẠT HÓA".
+- Test: `src/__tests__/uxVisualize.test.tsx` (thông báo + công cụ Chọn); phần tự dựng sau khi khoanh kiểm chứng bằng Playwright (đồ thị y = x + 1).
+
+**Đề xuất phát triển**
+- Cho phép giữ 2 mô phỏng cạnh nhau (so sánh con lắc góc nhỏ/lớn) hoặc hỏi "Thay mô phỏng đang mở?" trước khi thay.
+- Mô phỏng con lắc mở ở chế độ "cơ bản" (2 thanh trượt: chiều dài, góc thả) và nút "Nâng cao" mới hiện cản, pha ban đầu, đồ thị pha.
+- Viết thêm tham số cạnh phương trình (vd "m = 2") rồi khoanh cả cụm → mô phỏng nhận đúng giá trị.
+- Số thập phân trong mô phỏng dùng dấu phẩy như SGK (θ: −44,5°).

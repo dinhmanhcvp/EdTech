@@ -463,6 +463,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Vị trí và trạng thái của Nút công cụ AI đa năng (Draggable Radial AI Hub)
   const [aiHubPos, setAiHubPos] = useState<{ x: number; y: number } | null>(null);
   const aiFailNoticeRef = useRef(false);
+  const pendingVizRef = useRef(false);
+  const vizRef = useRef<() => void>(() => undefined);
   const [isRadialOpen, setIsRadialOpen] = useState<boolean>(false);
   const isDraggingAiHubRef = useRef<boolean>(false);
   const aiHubDragOriginRef = useRef<{ startX: number; startY: number; initX: number; initY: number } | null>(null);
@@ -984,6 +986,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       alive = false;
     };
   }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pendingVizRef.current || !selKey) return;
+    pendingVizRef.current = false;
+    // chờ bộ đọc nhanh điền xong chữ của vùng (vài chục ms) rồi dựng
+    const t = setTimeout(() => vizRef.current(), 350);
+    return () => clearTimeout(t);
+  }, [selKey]);
+  useEffect(() => {
+    // đổi sang công cụ khác thì bỏ ý định "khoanh rồi dựng"
+    if (tool !== 'LASSO') pendingVizRef.current = false;
+  }, [tool]);
 
   // ---- Vẽ nét: làm mượt bằng đường cong bậc 2 qua trung điểm; có áp lực bút thì đổi độ dày theo từng đoạn ----
   // straight: nét của công cụ Hình (chữ nhật, vuông, tam giác, mũi tên, tròn) nối thẳng các đỉnh; làm mượt như nét bút sẽ bo tròn góc thành hình giọt nước
@@ -3467,6 +3480,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   };
 
+  vizRef.current = () => void handleVisualize();
   return (
     <div
       data-testid="smartboard-container"
@@ -4448,8 +4462,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         onVisualize={() => {
           if (selectedStrokes.length > 0) handleVisualize();
           else {
+            // chưa chọn gì: cầm sẵn công cụ Chọn và NHỚ ý định — khoanh xong là tự dựng, không phải quay lại bấm nút lần nữa
             setTool('LASSO');
-            flashError('Hãy kéo khung chọn quanh nét viết hoặc hình vẽ cần trực quan hóa, rồi chạm lại nút này.');
+            pendingVizRef.current = true;
+            flashInfo('Khoanh quanh nét viết hoặc hình vẽ — khoanh xong bảng tự dựng mô phỏng.', 5000);
           }
         }}
         onLasso={() => setTool('LASSO')}

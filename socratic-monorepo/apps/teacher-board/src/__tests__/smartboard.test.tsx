@@ -325,11 +325,11 @@ describe('Smartboard Magic Lasso & 4 Deterministic Engines (Phase 3)', () => {
     fireEvent.click(qrBtn);
     const qrModal = screen.getByTestId('smart-notes-qr-modal');
     expect(qrModal).toBeTruthy();
-    expect(screen.getByText('socratic.edu.vn/recap/12A1-09')).toBeTruthy();
-    expect(screen.getByTestId('btn-preview-student-view')).toBeTruthy();
+    // bảng trống: nói thẳng là chưa có gì để gửi, không hiện mã giả
+    expect(await screen.findByTestId('recap-qr-empty')).toBeTruthy();
 
     // Close QR modal
-    fireEvent.click(screen.getByText('✕'));
+    fireEvent.click(screen.getByTestId('recap-qr-close'));
     expect(screen.queryByTestId('smart-notes-qr-modal')).toBeNull();
   });
 

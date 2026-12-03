@@ -40,6 +40,7 @@ import { looksMathy, typedToLatex } from '../../utils/typedMath';
 import { canonicalFormula } from '../../utils/formulaNormalize';
 import { VectorTimeTravelBar } from './VectorTimeTravelBar';
 import { MicroLessonPanel } from './MicroLessonPanel';
+import { RecapQrModal } from './RecapQrModal';
 import { LessonLibraryPanel } from './LessonLibraryPanel';
 import { SimilarProblemsPanel } from './SimilarProblemsPanel';
 import { sourceFromContext } from '../../utils/similarProblems';
@@ -64,42 +65,9 @@ import { findAmbiguousTokens } from '../../utils/ocrConfusions';
 import { MathView } from '../common/MathView';
 import { FormulaBlock, MathText } from '../ui/MathText';
 import { SimulationBlueprint } from '@socratic/types';
-import {
-  Pen,
-  Lasso,
-  Trash2,
-  Sparkles,
-  RefreshCw,
-  Circle,
-  Square,
-  ArrowRight,
-  Minus,
-  Highlighter,
-  Undo2,
-  Redo2,
-  Download,
-  Grid as GridIcon,
-  HelpCircle,
-  AlertTriangle,
-  Eye,
-  Send,
-  X,
-  Mic,
-  MicOff,
-  QrCode,
-  FileText,
-  Check,
-  Share2,
-  Wand2,
-  Pencil,
-  Loader2,
-  Maximize2,
-  GraduationCap,
-  BookOpen,
-} from 'lucide-react';
+import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
 import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIntent';
 import { apiBase } from '../../utils/apiBase';
-import { studentAppUrl } from '../../utils/apiBase';
 
 
 export type CanvasTool = 'PEN' | 'HIGHLIGHTER' | 'SHAPE' | 'LASSO' | 'ERASER' | 'PAN' | 'TEXT';
@@ -533,7 +501,6 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // tham số do hành động set_param của Hỏi đáp AI đặt; SimulationWidget áp qua remoteParams
   const [aiParams, setAiParams] = useState<Record<string, number>>({});
   const [isQrModalOpen, setIsQrModalOpen] = useState<boolean>(false);
-  const [qrCopied, setQrCopied] = useState<boolean>(false);
 
   // Hologram On-Board Overlay vs Split-View Dock States
   const [displayMode, setDisplayMode] = useState<'HOLOGRAM' | 'DOCK'>('HOLOGRAM');
@@ -2838,48 +2805,28 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Pack Smart Notes & QR Recap auto-sync to backend
   const handleOpenQrModal = async () => {
     setIsQrModalOpen(true);
+    // Ghi chú cho ứng dụng học sinh (Smart Notes): chỉ khi bảng thật sự có mô phỏng, chỉ gửi đúng dữ liệu của mô phỏng đó
+    if (!activeBlueprint) return;
     try {
-      const payload = {
-        formula: activeBlueprint?.recognizedLatex || 'y = 2\\sin(3x)',
-        template_id: activeBlueprint?.templateId || 'MATH_TRIG_WAVE',
-        engine: activeBlueprint?.engine || 'MATH',
-        parameters: activeBlueprint?.parameters
-          ? Object.fromEntries(activeBlueprint.parameters.map((p) => [p.key, p.defaultValue]))
-          : { A: 2.0, omega: 3.0 },
-        socratic_questions: [
-          activeBlueprint?.socraticQuestion || 'Quan sát sự biến thiên của hàm số khi thay đổi tham số.'
-        ],
-        key_insights: [
-          'Đã đồng bộ trực tiếp từ Bảng Smartboard sang App học sinh qua Live Sync API',
-          'Mô phỏng 60FPS đã được đóng gói và nạp vào Smart Notes'
-        ],
-        class_id: '12A1',
-        student_id: 'all_students',
-      };
-
-      let res: Response | null = null;
-      try {
-        res = await fetch('/api/v1/notes/export', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      } catch {
-        res = await fetch(`${apiBase()}/api/v1/notes/export`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      }
-
-      if (res && res.ok) {
+      const res = await fetch(`${apiBase()}/api/v1/notes/export`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          formula: activeBlueprint.recognizedLatex || '',
+          template_id: activeBlueprint.templateId,
+          engine: activeBlueprint.engine || 'MATH',
+          parameters: activeBlueprint.parameters ? Object.fromEntries(activeBlueprint.parameters.map((p) => [p.key, p.defaultValue])) : {},
+          socratic_questions: activeBlueprint.socraticQuestion ? [activeBlueprint.socraticQuestion] : [],
+          key_insights: [],
+          class_id: session?.classInfo?.name || undefined,
+        }),
+      });
+      if (res.ok) {
         const data = await res.json();
-        if (typeof window !== 'undefined' && data.note) {
-          localStorage.setItem('socratic_smart_notes_latest', JSON.stringify(data.note));
-        }
+        if (data.note) localStorage.setItem('socratic_smart_notes_latest', JSON.stringify(data.note));
       }
-    } catch (err) {
-      console.warn('[SmartboardCanvas] QR Notes auto-export fallback:', err);
+    } catch {
+      /* máy chủ tắt: QR xem lại tự báo lỗi riêng */
     }
   };
 
@@ -4715,138 +4662,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       />
       {isClassroomOpen && <ClassroomPanel room={room} templateId={activeBlueprint?.templateId ?? null} onClose={() => setIsClassroomOpen(false)} onShowSubmission={showSubmission} managed={session ? { title: session.title, teacherName: session.teacherName } : null} />}
 
-      {/* 1-Tap QR Smart Notes Modal */}
+      {/* QR cuối tiết: đóng gói nội dung thật trên bảng thành bản xem lại /r/<mã> */}
       {isQrModalOpen && (
-        <div
-          data-testid="smart-notes-qr-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-in fade-in duration-150"
-        >
-          <div className="w-full max-w-md bg-white border border-[#E6E4DD] rounded-2xl p-5 shadow-2xl flex flex-col gap-3.5 text-stone-900 relative">
-            <div className="flex items-center justify-between border-b border-[#E6E4DD] pb-2.5">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-emerald-600" />
-                <h3 className="font-semibold text-sm text-stone-900 tracking-tight">Đóng gói Smart Notes & QR</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsQrModalOpen(false)}
-                className="p-1 rounded-md bg-[#F2F0EA] hover:bg-[#EAE7DF] text-stone-600 hover:text-stone-900 border border-[#E6E4DD]"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* QR Code Graphic (SVG) */}
-            <div className="flex flex-col items-center justify-center p-3.5 bg-white rounded-xl border border-[#E6E4DD] shadow-xs">
-              <svg
-                width="140"
-                height="140"
-                viewBox="0 0 100 100"
-                className="w-36 h-36"
-              >
-                <rect width="100" height="100" fill="#ffffff" />
-                <rect x="5" y="5" width="26" height="26" fill="#000000" />
-                <rect x="9" y="9" width="18" height="18" fill="#ffffff" />
-                <rect x="13" y="13" width="10" height="10" fill="#000000" />
-
-                <rect x="69" y="5" width="26" height="26" fill="#000000" />
-                <rect x="73" y="9" width="18" height="18" fill="#ffffff" />
-                <rect x="77" y="13" width="10" height="10" fill="#000000" />
-
-                <rect x="5" y="69" width="26" height="26" fill="#000000" />
-                <rect x="9" y="73" width="18" height="18" fill="#ffffff" />
-                <rect x="13" y="77" width="10" height="10" fill="#000000" />
-
-                <rect x="36" y="8" width="8" height="8" fill="#000000" />
-                <rect x="48" y="12" width="6" height="10" fill="#000000" />
-                <rect x="58" y="6" width="6" height="8" fill="#000000" />
-
-                <rect x="10" y="36" width="8" height="6" fill="#000000" />
-                <rect x="22" y="44" width="8" height="8" fill="#000000" />
-                <rect x="36" y="36" width="14" height="14" fill="#000000" />
-                <rect x="56" y="40" width="8" height="8" fill="#000000" />
-                <rect x="70" y="36" width="12" height="6" fill="#000000" />
-                <rect x="86" y="44" width="8" height="10" fill="#000000" />
-
-                <rect x="38" y="58" width="10" height="8" fill="#000000" />
-                <rect x="54" y="54" width="8" height="12" fill="#000000" />
-                <rect x="68" y="58" width="14" height="8" fill="#000000" />
-
-                <rect x="36" y="74" width="8" height="14" fill="#000000" />
-                <rect x="48" y="70" width="12" height="8" fill="#000000" />
-                <rect x="66" y="74" width="8" height="14" fill="#000000" />
-                <rect x="80" y="70" width="14" height="8" fill="#000000" />
-              </svg>
-              <span className="text-[10px] font-mono font-medium text-stone-800 mt-1.5">
-                socratic.edu.vn/recap/12A1-09
-              </span>
-            </div>
-
-            {/* Lesson Recap Info */}
-            <div className="bg-[#F8F7F4] p-3 rounded-xl border border-[#E6E4DD] text-xs flex flex-col gap-1.5">
-              <div className="flex justify-between text-stone-600">
-                <span>Lớp:</span>
-                <span className="text-stone-900 font-mono font-medium">12A1 • Tiết 3 KHTN</span>
-              </div>
-              <div className="flex justify-between items-center text-stone-600">
-                <span>Nội dung:</span>
-                <span className="text-stone-900 font-medium">
-                  {activeBlueprint?.recognizedLatex ? (
-                    <MathView latex={activeBlueprint.recognizedLatex} displayMode={false} />
-                  ) : (
-                    'Đồ thị & Dao động điều hòa'
-                  )}
-                </span>
-              </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Mô phỏng 60FPS:</span>
-                <span className="text-emerald-700 font-mono font-medium">Đã đóng gói tương tác</span>
-              </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Nhật ký bài giảng (qua các lần xóa bảng):</span>
-                <span className="text-blue-700 font-mono font-medium" data-testid="recap-scenes-count">
-                  {Math.max(1, recordedScenes.length + (strokes.length > 0 ? 1 : 0))} phân cảnh
-                </span>
-              </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Lộ trình tự học tối nay:</span>
-                <span className="text-purple-700 font-mono font-medium">
-                  Socratic AI Tutor phân hóa (Chuẩn & Chuyên)
-                </span>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  navigator?.clipboard?.writeText('https://socratic.edu.vn/recap/12A1-09');
-                  setQrCopied(true);
-                  setTimeout(() => setQrCopied(false), 2000);
-                }}
-                className="flex-1 py-2 rounded-xl bg-[#F2F0EA] hover:bg-[#EAE7DF] border border-[#E6E4DD] text-xs font-medium text-stone-700 transition cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                {qrCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
-                <span>{qrCopied ? 'Đã sao chép link' : 'Sao chép link'}</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="btn-preview-student-view"
-                onClick={() => {
-                  setIsQrModalOpen(false);
-                  if (typeof window !== 'undefined') {
-                    window.open(studentAppUrl(), '_blank');
-                  }
-                }}
-                className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer shadow-sm"
-              >
-                Mở góc nhìn HS
-              </button>
-            </div>
-          </div>
-        </div>
+        <RecapQrModal
+          getJournal={journal.snapshot}
+          className={session?.classInfo?.name}
+          lessonTitle={session?.title}
+          onClose={() => setIsQrModalOpen(false)}
+        />
       )}
 
       {/* OCR Review & Verification Modal */}

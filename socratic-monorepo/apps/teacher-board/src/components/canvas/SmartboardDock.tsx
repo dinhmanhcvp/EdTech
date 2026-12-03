@@ -282,9 +282,9 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
             <Columns className="w-5 h-5" />
             Nửa bảng
           </button>
-          <button data-testid="btn-pack-smart-notes" onClick={p.onOpenQr} className={`${base} ${idle}`} title="Đóng gói Smart Notes & QR">
+          <button data-testid="btn-pack-smart-notes" onClick={() => { p.onOpenQr(); setPop(null); }} className={`${base} ${idle}`} title="QR cuối tiết: học sinh quét để xem lại nội dung trên bảng">
             <QrCode className="w-5 h-5" />
-            QR Notes
+            QR cuối tiết
           </button>
           <button data-testid="btn-insert-image" onClick={() => { p.onInsertImage(); setPop(null); }} className={`${base} ${idle}`} title="Chèn ảnh (đề bài, hình): chọn tệp, hoặc dán Ctrl+V, hoặc kéo thả vào bảng">
             <FileText className="w-5 h-5" />

@@ -511,3 +511,34 @@ nửa bảng phải; viết "x=2" bên trái trong khi mô phỏng ở bên ph�
 - Gộp hai nút Đóng; thêm "Thu nhỏ thành biểu tượng" để tạm cất mô phỏng mà không mất thông số.
 - Kéo vạch chia giữa bảng và mô phỏng để chọn tỉ lệ tự do.
 - Chụp trạng thái mô phỏng (thông số + hình) dán thành ảnh lên bảng để học sinh chép.
+
+## B18. Smart Notes & QR cuối tiết
+
+**Kịch bản**: cuối tiết bấm Thêm → "QR Notes" khi bảng còn trống; rồi gõ "Bài 1. Giải phương trình x^2 − 4 = 0", bấm lại, đóng
+vai học sinh quét mã trên điện thoại (mở link /r/<mã> ở cỡ màn 390px).
+
+**Quan sát**
+1. Mã QR là hình SVG VẼ TAY (vài ô vuông) — điện thoại không quét được. Link `socratic.edu.vn/recap/12A1-09` cố định, không tồn tại;
+   nút "Sao chép link" chép link giả đó.
+2. Thông tin bịa: "12A1 • Tiết 3 KHTN", "Mô phỏng 60FPS: Đã đóng gói tương tác", "Socratic AI Tutor phân hóa (Chuẩn & Chuyên)";
+   bảng trống vẫn hiện "Đồ thị & Dao động điều hòa" và gửi lên máy chủ một ghi chú với công thức mặc định `y = 2sin(3x)`.
+3. Hệ thống ĐÃ có luồng thật (Vi bài giảng → đóng gói → /r/<mã>), nhưng nút QR trên dock không dùng nó.
+4. Bảng "Thêm" vẫn mở phía sau cửa sổ QR; không đóng được bằng Esc / chạm nền.
+5. Sau khi nối luồng thật: tiêu đề bài ra "Socratic STEM Lecture" (mặc định tiếng Anh của nhật ký bảng).
+6. Trang học sinh hiện "x^2" thô ở tiêu đề.
+
+**Đã sửa**
+- Cửa sổ mới `RecapQrModal` ("QR xem lại tiết học"): đọc nhật ký bảng → vi bài giảng → gửi bản xem lại → mã QR THẬT trỏ tới
+  `/r/<mã>`; link sao chép và "Xem như học sinh" mở đúng trang đó. Lớp/tên tiết lấy từ tiết đã ghép, không có thì để trống.
+- Bảng trống: nói thẳng chưa có gì đọc được, hướng dẫn chuyển nét viết thành công thức hoặc dùng Xuất ảnh; máy chủ lỗi: báo lỗi
+  + "Thử lại". Esc / chạm nền để đóng; bảng Thêm tự đóng.
+- Ghi chú Smart Notes cho ứng dụng học sinh chỉ gửi khi có mô phỏng thật, đúng dữ liệu của mô phỏng (bỏ dữ liệu mặc định bịa).
+- Nhật ký bảng không còn tiêu đề mặc định tiếng Anh → tiêu đề lấy từ mục đầu tiên trên bảng.
+- Nút dock đổi tên "QR cuối tiết". Trang /r của học sinh hiển thị công thức trong tiêu đề.
+- Test: `uxRecapQr.test.tsx`; cập nhật smartboard / ocrConfidenceAndDebrief.
+
+**Đề xuất phát triển**
+- Đưa ảnh chụp bảng (mỗi lần xóa bảng một ảnh) vào bản xem lại — bài giảng viết tay hiện chưa vào được QR.
+- Hiện QR to toàn màn hình (chế độ chiếu) để cả lớp quét từ cuối phòng; đếm số học sinh đã mở.
+- Cho giáo viên sửa nhanh tiêu đề và bỏ bớt phần trước khi gửi; thêm bài tập về nhà kèm theo.
+- Bản xem lại hết hạn sau N ngày / chỉ học sinh trong lớp mở được (tùy chọn quyền riêng tư).

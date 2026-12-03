@@ -298,7 +298,7 @@ export class VectorJournalRecorder {
     });
   }
 
-  public exportJournal(title = 'Socratic STEM Lecture', subject = 'STEM'): BoardJournalData {
+  public exportJournal(title = '' /* trống: vi bài giảng / QR lấy tiêu đề từ mục đầu tiên trên bảng */, subject = 'STEM'): BoardJournalData {
     const durationMs = this.events.length > 0 ? this.events[this.events.length - 1].t : 0;
     return {
       header: {

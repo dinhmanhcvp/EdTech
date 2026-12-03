@@ -1153,10 +1153,13 @@ export const AiFab: React.FC<AiFabProps> = ({
                       ? 'text-emerald-600'
                       : detectedIntent === 'VISUALIZE'
                       ? 'text-blue-600'
+                      : subjectLock && !open
+                      ? 'text-amber-600'
                       : 'text-stone-400'
                   }`}
+                  data-testid="ai-fab-sublabel"
                 >
-                  {geo?.tool ? ([...GEO_TOOLS, ...GEO_LINES, ...GEO_SHAPES, ...GEO_CURVES, ...GEO_TRANSFORM, ...GEO_OBJECTS, ...GEO_MEASURE].find((g) => g.id === geo.tool)?.label ?? 'Vẽ') : detectedIntent === 'GRADE' ? 'Chấm' : detectedIntent === 'VISUALIZE' ? 'Đồ thị' : open ? 'Đóng' : 'Công cụ'}
+                  {geo?.tool ? ([...GEO_TOOLS, ...GEO_LINES, ...GEO_SHAPES, ...GEO_CURVES, ...GEO_TRANSFORM, ...GEO_OBJECTS, ...GEO_MEASURE].find((g) => g.id === geo.tool)?.label ?? 'Vẽ') : detectedIntent === 'GRADE' ? 'Chấm' : detectedIntent === 'VISUALIZE' ? 'Đồ thị' : open ? 'Đóng' : subjectLock ? SUBJECT_LABEL[subjectLock] : 'Công cụ'}
                 </span>
               </>
             )}

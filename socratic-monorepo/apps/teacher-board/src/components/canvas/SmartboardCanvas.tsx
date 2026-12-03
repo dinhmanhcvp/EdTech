@@ -2846,67 +2846,86 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
 
   // Voice-to-Blueprint Web Speech API Handler (v3.0)
+  // Nhận giọng nói: một phiên mỗi lần chạm mic; chạm lại / đóng thẻ hỏi đáp thì DỪNG THẬT phiên đang nghe (không chỉ đổi nút).
+  // Trình duyệt không có nhận giọng nói thì nói thẳng và mời gõ — không giả lập kết quả.
+  const recogRef = useRef<{ abort: () => void } | null>(null);
+  const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopVoice = (notice: string | null = null, ms = 4500) => {
+    if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+    voiceTimerRef.current = null;
+    try {
+      recogRef.current?.abort();
+    } catch {
+      /* phiên đã kết thúc */
+    }
+    recogRef.current = null;
+    setIsVoiceListening(false);
+    setVoiceNotice(notice);
+    if (notice) setTimeout(() => setVoiceNotice((cur) => (cur === notice ? null : cur)), ms);
+  };
   const handleVoiceDictation = () => {
-    if (isVoiceListening) {
-      setIsVoiceListening(false);
-      setVoiceNotice(null);
-      return;
+    if (isVoiceListening) return stopVoice();
+    const SpeechRec = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+    if (!SpeechRec) {
+      setIsVoiceQaOpen(true);
+      return stopVoice('Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
     }
-
-    if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      try {
-        const recognition = new SpeechRec();
-        recognition.lang = 'vi-VN';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-        setIsVoiceListening(true);
-        setVoiceNotice('Đang lắng nghe... Nói ví dụ: "Vẽ đồ thị sin 2x" hoặc "Ném xiên"');
-
-        recognition.onresult = (event: any) => {
-          const text = event.results[0][0].transcript;
-          setIsVoiceListening(false);
-          setVoiceNotice(`Đã nhận: "${text}"`);
-          if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
-            setVoiceQaQuery(text);
-            setVoiceQaNonce((n) => n + 1);
-            setIsVoiceQaOpen(true);
-            setTimeout(() => setVoiceNotice(null), 1200);
-            return;
-          }
-          setFormulaInput(text);
-          setTimeout(() => {
-            handleVisualize(text);
-            setVoiceNotice(null);
-          }, 400);
-        };
-
-        recognition.onerror = () => {
-          setIsVoiceListening(false);
-          setVoiceNotice('Không thu được âm thanh. Đang nạp mẫu chuẩn.');
-          setTimeout(() => setVoiceNotice(null), 2500);
-        };
-
-        recognition.onend = () => {
-          setIsVoiceListening(false);
-        };
-
-        recognition.start();
-        return;
-      } catch (err) {
-        console.warn('SpeechRecognition initialization failed:', err);
-      }
+    let recognition: any;
+    try {
+      recognition = new SpeechRec();
+    } catch (err) {
+      console.warn('SpeechRecognition initialization failed:', err);
+      return stopVoice('Không mở được micro trên bảng này. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
     }
-
-    // Graceful offline fallback if browser environment has no mic permissions
+    recognition.lang = 'vi-VN';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recogRef.current = recognition;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nhận diện giọng nói: "Vẽ đồ thị sin 2x"...');
-    setTimeout(() => {
-      setIsVoiceListening(false);
-      setFormulaInput('y = 2\\sin(3x)');
-      handleVisualize('y = 2\\sin(3x)');
-      setVoiceNotice(null);
-    }, 800);
+    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC") hoặc yêu cầu vẽ (vd "Vẽ đồ thị sin 2x"). Chạm mic lần nữa để dừng.');
+    // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
+    voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
+
+    recognition.onresult = (event: any) => {
+      const text = String(event.results?.[0]?.[0]?.transcript ?? '').trim();
+      if (recogRef.current !== recognition) return;
+      stopVoice(text ? `Đã nghe: "${text}"` : null, 2500);
+      if (!text) return;
+      if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
+        setVoiceQaQuery(text);
+        setVoiceQaNonce((n) => n + 1);
+        setIsVoiceQaOpen(true);
+        return;
+      }
+      // yêu cầu vẽ / mô phỏng: đóng thẻ hỏi đáp để thấy kết quả trên bảng
+      setIsVoiceQaOpen(false);
+      setFormulaInput(text);
+      setTimeout(() => void handleVisualize(text), 300);
+    };
+
+    recognition.onerror = (e: any) => {
+      if (recogRef.current !== recognition) return;
+      const code = String(e?.error ?? '');
+      stopVoice(
+        code === 'not-allowed' || code === 'service-not-allowed'
+          ? 'Bảng chưa được phép dùng micro: chạm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi chạm mic lại.'
+          : code === 'no-speech'
+            ? 'Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'
+            : code === 'network'
+              ? 'Nhận giọng nói cần Internet; mạng đang chập chờn. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.'
+              : code === 'audio-capture'
+                ? 'Không thấy micro nào trên máy này. Cắm micro hoặc gõ câu hỏi nhé.'
+                : code === 'aborted'
+                  ? null
+                  : 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
+        6000,
+      );
+    };
+    recognition.onend = () => {
+      if (recogRef.current !== recognition) return;
+      stopVoice(null);
+    };
+    recognition.start();
   };
 
   // On-demand AI Magic Lasso Compiler
@@ -4471,7 +4490,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           const subjects: (Subject | null)[] = [null, 'MATH', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY'];
           const curIdx = subjects.indexOf(subjectLock);
           const nextIdx = (curIdx + 1) % subjects.length;
-          setSubjectLock(subjects[nextIdx]);
+          const next = subjects[nextIdx];
+          setSubjectLock(next);
+          // khóa môn không chỉ đổi chữ trên nút: nói rõ tác dụng (đọc ký hiệu, chấm, hỏi đáp theo môn) và cách bỏ khóa
+          flashInfo(
+            next
+              ? `Đã khóa môn ${SUBJECT_LABEL[next]}: bảng đọc ký hiệu, chấm bài và trả lời theo môn này. Chạm "Môn" tiếp để đổi, về "Tự động" để bỏ khóa.`
+              : 'Môn: Tự động — bảng tự nhận môn theo nội dung.',
+            4500,
+          );
         }}
         detectedIntent={detectedLassoIntent?.intent ?? null}
         onVisualize={() => {
@@ -4596,7 +4623,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         autoAskNonce={voiceQaNonce}
         isListening={isVoiceListening}
         onStartVoice={handleVoiceDictation}
-        onClose={() => setIsVoiceQaOpen(false)}
+        onClose={() => {
+          setIsVoiceQaOpen(false);
+          if (isVoiceListening) stopVoice();
+        }}
         subject={subjectLock}
         getContext={getBoardContext}
         onVisualize={(text) => {

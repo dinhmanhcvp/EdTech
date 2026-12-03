@@ -359,3 +359,35 @@ mở thẻ Gợi ý giải.
 - Thẻ hỏi đáp đang che hình bên phải: tự dời sang phía trống của bảng hoặc thu nhỏ khi giáo viên chạm vào bảng.
 - Bộ máy tự tính mở rộng: hệ thức lượng trong tam giác vuông (đường cao AH, hình chiếu), định lí cosin, công thức Vật lí cơ bản
   (v = v0 + at, F = ma) khi đủ dữ kiện.
+
+## B13. Giọng nói + khóa môn
+
+**Kịch bản**: giáo viên chạm AI → Giọng nói để hỏi bằng lời; thử trên Chrome (có nhận giọng nói) và trên trình duyệt không hỗ trợ
+(Firefox, nhiều bảng Android cũ); đóng thẻ hỏi đáp giữa chừng; sau đó khóa môn Hóa học bằng nút "Môn" rồi thu đĩa AI.
+
+**Quan sát**
+1. Trình duyệt không có nhận giọng nói: bảng GIẢ LẬP như vừa nghe "Vẽ đồ thị sin 2x" và tự dựng đồ thị y = 2sin(3x) — giáo viên không
+   nói gì mà bảng tự vẽ thứ không ai yêu cầu (đoạn mã trình diễn còn sót).
+2. Lỗi micro chỉ có một câu "Không thu được âm thanh. Đang nạp mẫu chuẩn." — không nói vì sao (chưa cấp quyền, không có micro, mất mạng)
+   và "nạp mẫu chuẩn" là không có thật.
+3. Chạm mic lần nữa hoặc đóng thẻ hỏi đáp chỉ đổi nút về "Giọng nói", phiên nghe vẫn chạy; nói sau đó vẫn bị nhận và thực thi.
+   Không có hạn giờ: băng "Đang lắng nghe…" có thể treo mãi.
+4. Yêu cầu vẽ bằng lời ("Vẽ đồ thị…") dựng mô phỏng nhưng thẻ hỏi đáp vẫn che bảng.
+5. Khóa môn: mỗi chạm đổi môn theo vòng (Tự động → Toán → Lí → Hóa → Sinh), không báo gì; thu đĩa AI là không còn dấu hiệu nào cho biết
+   bảng đang khóa môn — dễ quên và AI đọc sai ở tiết sau.
+
+**Đã sửa**
+- Bỏ giả lập: không có nhận giọng nói → "Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi
+  đáp nhé." và mở sẵn ô hỏi đáp.
+- Lỗi theo nguyên nhân: chưa cấp quyền (hướng dẫn cho phép Micro), không nghe thấy, cần Internet, không có micro.
+- Chạm mic lần nữa / đóng thẻ hỏi đáp dừng THẬT phiên nghe (`abort`); tự dừng sau 12 giây không nghe thấy gì; kết quả của phiên cũ bị bỏ.
+- Lời yêu cầu vẽ đóng thẻ hỏi đáp để thấy kết quả; băng gợi ý nói rõ hai kiểu câu và cách dừng.
+- Khóa môn: thông báo tác dụng ("bảng đọc ký hiệu, chấm bài và trả lời theo môn này…") và cách bỏ khóa; nút AI hiện tên môn (chữ cam)
+  thay cho "Công cụ" khi đang khóa.
+- Test: `uxVoice.test.tsx`.
+
+**Đề xuất phát triển**
+- Chọn môn bằng menu 5 ô (một chạm) thay vì vòng tuần tự; tự gợi ý khóa môn theo tiết đã ghép (môn của tiết học).
+- Lệnh giọng nói điều khiển bảng: "trang sau", "hoàn tác", "xóa bảng", "phóng to hình" — rảnh tay khi đang cầm bút.
+- Hiện chữ đang nghe tức thời (interim) để giáo viên biết bảng nghe đúng trước khi thực thi; cho sửa trước khi gửi.
+- Nhận giọng nói ngoại tuyến (mô hình trên máy) cho trường mạng yếu.

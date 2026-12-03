@@ -89,3 +89,31 @@ lau một dải qua dòng 2; "Theo nét" chạm vào chữ y dòng 3; "Kéo vùn
 - Hiển thị kiểu tẩy đang chọn ngay trên nút (Tròn / Lau / Nét / Vùng) như chấm màu của nút Bút.
 - Tẩy thông minh theo dòng: chạm hai lần vào một dòng chữ → xóa cả dòng (gom nét theo hàng).
 - Nhắc "Hoàn tác" ngay sau một lần tẩy lớn (lau nhiều hơn N nét): nút nổi 4 giây "Lỡ tay? Lấy lại".
+
+---
+
+## B04. Hoàn tác / làm lại, xóa bảng, tua lại
+
+**Kịch bản**: viết 25 nét, bấm Hoàn tác tới khi nút tắt, bấm Làm lại tới hết; bấm Xóa (nút cạnh Nền); mở "Tua lại", phát và kéo thanh
+thời gian; lặp lại với chuỗi viết → hoàn tác 2 → xóa → lấy lại.
+
+**Quan sát**
+1. Hoàn tác chỉ lùi được **21 bước** (viết 25 nét, hoàn tác hết vẫn còn 4 nét). Một tiết viết hàng trăm nét.
+2. Bấm Xóa là sạch bảng, **không có báo hay lối lấy lại** ngay đó (dù Hoàn tác lấy lại được) — nút Xóa sát nút Nền, dễ chạm nhầm.
+3. Nút "Tua lại · 160": 160 là số sự kiện ghi nội bộ, vô nghĩa với giáo viên.
+4. Thanh tua lại nằm **dưới dải công cụ** (phần giữa bị che, không kéo được), đầu phải bị nút AI đè, và sau khi dời lên thì đè cột nút bên trái.
+5. Phát lại mở đầu bằng **khoảng bảng trắng dài** (lúc chưa viết) và giữ nguyên mọi lúc giáo viên dừng giảng → xem lại mất thời gian,
+   tưởng là hỏng.
+
+**Đã sửa**
+- `UNDO_DEPTH = 200` bước (mảng nét bất biến nên mỗi bước chỉ giữ tham chiếu).
+- Xóa bảng hiện "Đã xóa bảng (N nét) · Lấy lại" 6 giây phía trên dải công cụ.
+- Nút đổi thành "Tua lại bài giảng"; thanh tua lại nằm trên dải công cụ, chừa cột nút trái và nút AI.
+- `compactJournal`: bản xem lại bỏ đoạn trắng đầu, rút khoảng nghỉ > 1,5 s về 1,5 s (nhịp trong một nét giữ nguyên).
+- Test: `src/__tests__/uxUndo.test.ts`; cập nhật kỳ vọng nhãn nút ở `boardJournalWiring.test.tsx`.
+
+**Đề xuất phát triển**
+- Hoàn tác theo "đoạn": giữ nút Hoàn tác để lùi cả một cụm nét viết liền nhau (một dòng / một công thức) thay vì từng nét.
+- Tua lại có mốc chương: mỗi lần Xóa bảng / sang trang / mở mô phỏng là một mốc bấm nhảy tới; xuất mốc cho học sinh xem lại ở app.
+- Hiện trước ảnh nhỏ của từng mốc khi rê trên thanh thời gian (như YouTube).
+- Thùng rác bảng: các bảng đã xóa trong tiết vào danh sách "Bảng đã xóa hôm nay", mở lại một bảng cũ thành trang mới.

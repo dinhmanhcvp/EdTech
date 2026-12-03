@@ -132,6 +132,8 @@ const STROKE_WIDTHS = [
 
 /** Cạnh tiếp xúc (px CSS) lớn hơn mức này coi là lòng / cạnh bàn tay, không phải đầu ngón. Đầu ngón trên bảng 86" ~ 10–25 px. */
 export const PALM_CONTACT_PX = 44;
+/** Số bước hoàn tác: một tiết viết hàng trăm nét; 20 bước (cũ) không đủ lùi lại một đoạn giảng. */
+export const UNDO_DEPTH = 200;
 /** Chạm rộng của cảm ứng (lòng bàn tay tì lên bảng khi viết bằng ngón): không vẽ. Bảng chỉ báo 0/1 px thì luôn coi là ngón. */
 export function isPalmContact(e: {pointerType: string; width?: number; height?: number}): boolean {
   return e.pointerType === 'touch' && Math.max(e.width ?? 0, e.height ?? 0) > PALM_CONTACT_PX;
@@ -423,6 +425,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   const [currentStroke, setCurrentStroke] = useState<Point[]>([]);
   const [eraserHover, setEraserHover] = useState<Point | null>(null);
+  const [clearedNotice, setClearedNotice] = useState<number | null>(null);
+  useEffect(() => {
+    if (clearedNotice === null) return;
+    const t = setTimeout(() => setClearedNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [clearedNotice]);
   const [eraserKind, setEraserKind] = useState<EraserKind>('round');
   const [eraserR, setEraserR] = useState<number>(ERASER_SIZES[1].r);
   // kiểu "kéo vùng": điểm bắt đầu và khung đang kéo
@@ -1788,7 +1796,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
 
   const saveToUndo = () => {
-    setUndoStack((prev) => [...prev.slice(-20), strokes]);
+    setUndoStack((prev) => [...prev.slice(-(UNDO_DEPTH - 1)), strokes]); // mảng nét bất biến: mỗi bước chỉ giữ tham chiếu
     setRedoStack([]);
   };
 
@@ -1826,7 +1834,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         },
       ]);
     }
-    if (strokes.length > 0) saveToUndo();
+    if (strokes.length > 0) {
+      saveToUndo();
+      setClearedNotice(strokes.length); // nút Xóa nằm sát Nền: luôn có lối "Lấy lại" trong vài giây
+    }
     setStrokes([]);
     setSelectedStrokes([]);
     setCurrentStroke([]);
@@ -3686,6 +3697,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         </div>
       )}
 
+      {clearedNotice !== null && (
+        <div data-testid="cleared-toast" role="status" className="fixed bottom-[84px] left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-full bg-stone-900 text-white text-sm px-4 py-2 shadow-lg">
+          Đã xóa bảng ({clearedNotice} nét)
+          <button data-testid="cleared-undo" onClick={() => { handleUndo(); setClearedNotice(null); }} className="rounded-full bg-white text-stone-900 font-semibold px-3 py-1">Lấy lại</button>
+        </div>
+      )}
       {infoMessage && (
         <div data-testid="info-toast" className="flex items-center gap-2 px-4 py-2 mt-2 w-full max-w-5xl rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm animate-in fade-in">
           <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />

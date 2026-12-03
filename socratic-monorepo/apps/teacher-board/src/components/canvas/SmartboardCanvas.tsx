@@ -1630,6 +1630,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
 
   const endPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled = false) => {
+    // chạm không có "rê": nhấc ngón là bỏ vòng tẩy, không để một vòng tròn nằm lại trên bảng
+    if (e.pointerType === 'touch') setEraserHover(null);
     if (panRef.current && panRef.current.id === e.pointerId) {
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);

@@ -180,7 +180,7 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
             <button
               key={z.r}
               data-testid={`eraser-size-${z.r}`}
-              onClick={() => p.onEraserR(z.r)}
+              onClick={() => { p.onEraserR(z.r); setPop(null); }}
               className={`flex-1 flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] transition ${p.eraserR === z.r ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-600 border-[#DCD9D0] hover:bg-stone-50'}`}
             >
               <span className="rounded-full bg-current opacity-70" style={{width: Math.max(4, z.r / 3), height: Math.max(4, z.r / 3)}} />
@@ -398,10 +398,11 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
         <button
           data-testid="tool-eraser"
           onClick={() => {
+            // như Bút: chạm lần đầu là tẩy được ngay (trước đây tự mở bảng chọn nên cú tẩy đầu tiên chỉ để đóng bảng chọn)
             if (p.tool === 'ERASER') setPop(pop === 'eraser' ? null : 'eraser');
             else {
               p.onTool('ERASER');
-              setPop('eraser');
+              setPop(null);
             }
           }}
           className={`${base} ${p.tool === 'ERASER' ? on : idle}`}

@@ -63,3 +63,29 @@ dòng chữ như khi chuẩn bị bấm Trực quan / Chấm bài.
 - Dạ quang "thẳng": giữ nguyên hàng ngang khi tô qua một dòng (tự nắn thẳng nếu nét gần ngang), như thước.
 - Dạ quang tự mờ (chế độ "laser"): vệt biến mất sau vài giây — để chỉ cho cả lớp nhìn mà không làm bẩn bảng.
 - Khi chiếu trang tài nguyên (slide/đề), dạ quang tô lên trang và lưu theo trang để buổi sau mở lại vẫn còn.
+
+---
+
+## B03. Tẩy
+
+**Kịch bản**: viết 4 dòng; chọn Tẩy rồi dùng ngón tay rê qua chữ x (tẩy tròn mặc định); chạm lại Tẩy, chọn "Lau bảng" + "Lớn",
+lau một dải qua dòng 2; "Theo nét" chạm vào chữ y dòng 3; "Kéo vùng" kéo khung qua dòng 4; Ctrl+Z một lần. Lặp lại bằng chuột.
+
+**Quan sát**
+1. **Cú tẩy đầu tiên sau khi chọn Tẩy không xóa gì** (cả chuột lẫn ngón): nút Tẩy tự mở bảng kiểu/cỡ ngay lần chạm đầu (khác nút
+   Bút), và cú chạm lên bảng chỉ để đóng bảng chọn. Lỗi lộ rõ hơn sau sửa đổi B01 (chạm ra ngoài không vẽ). Giáo viên tưởng tẩy hỏng.
+2. Chọn kiểu/cỡ xong bảng chọn vẫn mở — lại mất một cú chạm.
+3. Tẩy bằng ngón: vòng tẩy chỉ hiện khi rê chuột; nhấc ngón thì vòng tròn nằm lại trên bảng.
+4. Bốn kiểu tẩy, Ctrl+Z lấy lại đều đúng; tẩy tròn cắt đúng phần nét trong vòng (phần còn lại giữ nguyên).
+
+**Đã sửa**
+- Nút Tẩy như nút Bút: chạm lần đầu là tẩy ngay; chạm lần nữa mới mở kiểu/cỡ. Chọn cỡ thì bảng chọn đóng.
+- Nhấc ngón là bỏ vòng tẩy.
+- Test: thêm vào `src/__tests__/uxPen.test.tsx`.
+
+**Đề xuất phát triển**
+- Tẩy bằng lòng bàn tay có chủ đích: áp cả bàn tay và **giữ yên ~0,4 s** rồi lau (phân biệt với tì tay lúc viết — B01 đang bỏ qua
+  chạm rộng). Đây là thói quen lau bảng phấn, giáo viên không phải đổi công cụ.
+- Hiển thị kiểu tẩy đang chọn ngay trên nút (Tròn / Lau / Nét / Vùng) như chấm màu của nút Bút.
+- Tẩy thông minh theo dòng: chạm hai lần vào một dòng chữ → xóa cả dòng (gom nét theo hàng).
+- Nhắc "Hoàn tác" ngay sau một lần tẩy lớn (lau nhiều hơn N nét): nút nổi 4 giây "Lỡ tay? Lấy lại".

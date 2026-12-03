@@ -47,3 +47,27 @@ describe('bút viết', () => {
     expect(screen.getByTestId('pen-popover').className).toContain('hidden');
   });
 });
+
+describe('tẩy', () => {
+  it('chạm Tẩy lần đầu là tẩy được ngay (không tự mở bảng chọn chặn cú tẩy đầu); chạm lần nữa mới mở kiểu/cỡ', () => {
+    const onTool = vi.fn(); const onBoard = vi.fn();
+    const {rerender} = render(<div><div data-testid="board" onPointerDown={onBoard} /><SmartboardDock {...base({onTool})} /></div>);
+    fireEvent.click(screen.getByTestId('tool-eraser'));
+    expect(onTool).toHaveBeenCalledWith('ERASER');
+    expect(screen.getByTestId('eraser-popover').className).toContain('hidden');
+    fireEvent.pointerDown(screen.getByTestId('board'));
+    expect(onBoard).toHaveBeenCalledTimes(1);
+    rerender(<div><div data-testid="board" onPointerDown={onBoard} /><SmartboardDock {...base({onTool, tool: 'ERASER'})} /></div>);
+    fireEvent.click(screen.getByTestId('tool-eraser'));
+    expect(screen.getByTestId('eraser-popover').className).toContain('flex');
+  });
+
+  it('chọn cỡ tẩy thì bảng chọn đóng', () => {
+    const onEraserR = vi.fn();
+    render(<SmartboardDock {...base({tool: 'ERASER', onEraserR})} />);
+    fireEvent.click(screen.getByTestId('tool-eraser'));
+    fireEvent.click(screen.getByTestId('eraser-size-28'));
+    expect(onEraserR).toHaveBeenCalledWith(28);
+    expect(screen.getByTestId('eraser-popover').className).toContain('hidden');
+  });
+});

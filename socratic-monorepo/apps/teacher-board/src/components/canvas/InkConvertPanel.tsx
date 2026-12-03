@@ -10,6 +10,7 @@ import {
   localVisualization,
   latexToPlain,
   sourceStrokes,
+  lastAiFailure,
   type ConvertLine,
   type ConvertResult,
 } from '../../utils/inkConvert';
@@ -458,16 +459,20 @@ ${joinedText}`), [joinedLatex, joinedText]);
                       <>✨ AI Vision{ai ? ` · ${Math.round(ai.ms)} ms` : ''}</>
                     )}
                   </button>
-                  <span className="text-[11px] text-stone-500 font-mono" data-testid="ink-convert-confidence">
-                    tin cậy {pct(conf)}
+                  {/* bộ đọc tức thì hay báo 99% cả khi đọc sai ("ti = x + 1"): không hiện con số, để chú thích khi rê chuột */}
+                  <span className="text-[11px] text-stone-500" data-testid="ink-convert-confidence" title={`Độ tin cậy máy tự báo: ${pct(conf)}`}>
+                    {engine === 'local' ? 'Máy tự đọc — soát lại từng dòng' : 'AI đã đọc'}
                   </span>
                 </div>
                 {aiState === 'unavailable' && (
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900" data-testid="ink-convert-ai-note">
                     <span className="leading-relaxed">
-                      Chưa nhận được phản hồi AI Vision. Đang dùng nhận dạng tức thì. Render có thể đang khởi động từ trạng thái ngủ hoặc cần kết nối lại.
+                      {lastAiFailure && /chưa bật/.test(lastAiFailure)
+                        ? 'AI đọc chữ chưa bật trên máy chủ này. Bảng đang tự đọc nét viết và hay nhầm chữ giống nhau (y/t, z/2, x/×): soát từng dòng, sửa ở ô LaTeX hoặc chạm một phương án ở "Có thể là".'
+                        : 'AI chưa trả lời (mạng chậm hoặc máy chủ đang khởi động). Bảng đang tự đọc nét viết — soát lại từng dòng, hoặc thử lại AI sau ít giây.'}
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {!(lastAiFailure && /chưa bật/.test(lastAiFailure)) && <>
                       <button
                         type="button"
                         onClick={() => {
@@ -478,17 +483,18 @@ ${joinedText}`), [joinedLatex, joinedText]);
                           }
                         }}
                         className="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-50 text-stone-700 font-medium border border-stone-300 transition cursor-pointer"
-                        title="Kiểm tra kết nối và cấu hình URL Render / Gemini API Key"
+                        title="Kiểm tra kết nối tới máy chủ AI"
                       >
-                        ⚙ Ping & Cấu hình
+                        Kiểm tra kết nối
                       </button>
                       <button
                         type="button"
                         onClick={runAiRecognition}
                         className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white font-medium shadow-xs transition cursor-pointer"
                       >
-                        Thử lại AI Vision
+                        Thử lại AI
                       </button>
+                      </>}
                     </div>
                   </div>
                 )}

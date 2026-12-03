@@ -266,3 +266,28 @@ khoanh phương trình; sau đó gõ "con lắc đơn", khoanh, Trực quan — 
 - Mô phỏng con lắc mở ở chế độ "cơ bản" (2 thanh trượt: chiều dài, góc thả) và nút "Nâng cao" mới hiện cản, pha ban đầu, đồ thị pha.
 - Viết thêm tham số cạnh phương trình (vd "m = 2") rồi khoanh cả cụm → mô phỏng nhận đúng giá trị.
 - Số thập phân trong mô phỏng dùng dấu phẩy như SGK (θ: −44,5°).
+
+## B10. Chuyển LaTeX (nét viết → công thức sạch)
+
+**Kịch bản**: viết tay hai dòng "y = x + 1" và "x + 2 = 1", khoanh cả hai, mở đĩa AI → Chuyển LaTeX; soát hộp thoại như giáo viên không rành
+LaTeX, sửa dòng đọc sai, bấm Thay vào bảng, rồi Ctrl+Z để thử hoàn tác.
+
+**Quan sát**
+1. Thẻ khoanh vùng đọc đúng "y=x+1" nhưng hộp thoại (bộ đọc cục bộ) lại đọc "ti=x+1" — hai chỗ trên cùng một bảng cho hai kết quả.
+2. Dù đọc sai vẫn hiện "tin cậy 99%" — giáo viên tin con số và bỏ qua bước soát.
+3. Ghi chú khi AI tắt dùng chữ của lập trình viên ("Render…", "Ping & Cấu hình"); nút thử lại/cấu hình vô ích khi máy chủ chưa bật AI.
+4. Hai dòng chuyển cùng lúc ra hai cỡ chữ khác nhau (theo độ cao nét tay từng dòng) — nhìn lộn xộn trên bảng.
+5. Thay vào bảng và Ctrl+Z hoạt động đúng, vị trí công thức trùng chỗ nét cũ (tốt).
+
+**Đã sửa**
+- Nhãn trạng thái: "Máy tự đọc — soát lại từng dòng" khi đọc cục bộ, "AI đã đọc" khi có AI; phần trăm chỉ còn trong chú thích khi rê chuột.
+- Ghi chú AI viết lại cho giáo viên: nêu rõ hay nhầm cặp chữ nào (y/t, z/2, x/×) và cách sửa; khi máy chủ chưa bật AI thì ẩn nút
+  thử lại/cấu hình; các nút còn lại đổi tên "Kiểm tra kết nối", "Thử lại AI".
+- Các dòng chuyển cùng lúc dùng chung cỡ chữ (trung vị; dòng có phân số/căn không tính vào trung vị).
+- Test: `uxText.test.ts` — "B10: các dòng chuyển cùng lúc cùng cỡ chữ".
+
+**Đề xuất phát triển**
+- Dùng chung một bộ đọc cho thẻ khoanh và hộp thoại; khi hai cách đọc khác nhau, đưa cách còn lại vào "Có thể là" để chạm chọn.
+- Cỡ chữ công thức bám theo chữ gõ/công thức đã có gần đó để cả trang đồng bộ.
+- Bàn phím ký hiệu nhỏ (phân số, căn, mũ, ≤ ≥ ≠) cạnh ô sửa cho giáo viên không biết cú pháp LaTeX.
+- Ghi nhớ các lỗi giáo viên hay sửa (vd "t" → "y") theo chữ viết của từng người để lần sau đọc đúng hơn.

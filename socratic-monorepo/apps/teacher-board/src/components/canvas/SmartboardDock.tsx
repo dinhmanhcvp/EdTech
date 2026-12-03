@@ -71,6 +71,10 @@ export interface DockScene {
   custom: boolean;
 }
 
+const GRID_NAME: Record<GridPattern, string> = { DOTS: 'chấm', GRID: 'ô vuông', BLANK: 'trơn' };
+const GRID_SHORT: Record<GridPattern, string> = { DOTS: '·chấm', GRID: '·ô', BLANK: '·trơn' };
+const GRID_NEXT: Record<GridPattern, GridPattern> = { DOTS: 'GRID', GRID: 'BLANK', BLANK: 'DOTS' };
+
 export interface SmartboardDockProps {
   tool: CanvasTool;
   onTool: (t: CanvasTool) => void;
@@ -425,9 +429,10 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
 
         <span className="w-px h-8 bg-[#E6E4DD] mx-1" />
 
-        <button onClick={p.onCycleGrid} className={`${base} ${idle} min-w-[44px]`} title="Đổi nền: chấm / ô vuông / trơn">
+        <button data-testid="tool-grid" onClick={p.onCycleGrid} className={`${base} ${idle} min-w-[44px]`} title={`Nền đang là: ${GRID_NAME[p.gridPattern]} — chạm để đổi sang ${GRID_NAME[GRID_NEXT[p.gridPattern]]}`}>
           <Grid3x3 className="w-5 h-5" />
-          Nền
+          {/* hiện nền ĐANG DÙNG (trước đây chỉ ghi "Nền", không biết bấm mấy lần nữa mới về nền cũ) */}
+          <span data-testid="tool-grid-label">Nền {GRID_SHORT[p.gridPattern]}</span>
         </button>
         <button data-testid="tool-clear" onClick={p.onClear} className={`${base} ${idle} min-w-[44px] hover:!text-rose-600`} title="Xóa toàn bộ bảng">
           <Trash2 className="w-5 h-5" />

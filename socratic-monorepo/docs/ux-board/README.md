@@ -419,3 +419,32 @@ làm như giáo viên quen tay: khoanh đề, chạm AI → Vẽ hình.
 - Gõ thêm câu "Gọi I là trung điểm BC" bên dưới đề cũ → hỏi "Thêm vào hình đã có?" thay vì dựng hình mới.
 - Cho chọn vị trí đặt hình (phải đề / dưới đề / trang mới) và cỡ hình (bảng phụ nhỏ cho học sinh cuối lớp vẫn thấy rõ).
 - Nhận ký hiệu viết tay (ΔABC, ⊥, ∥, ∠) thành quan hệ trên hình.
+
+## B15. Di chuyển, thu phóng bảng, đổi nền
+
+**Kịch bản**: viết "y=x+1", phóng to hai nấc, Ctrl + bánh xe, chuyển Tay kéo bảng, cuộn bánh xe, chụm hai ngón trên màn cảm ứng,
+"Vừa khung", đổi nền ba lần. Rồi kịch bản tiết dài: kéo dài trang ba lần, viết thêm một dòng ở cuối, bấm "Vừa khung" để cả lớp
+nhìn lại toàn bộ bài.
+
+**Quan sát**
+1. Phóng/thu bằng nút, Ctrl + bánh xe, chụm hai ngón, kéo bằng Tay đều mượt, giữ đúng điểm dưới con trỏ / giữa hai ngón.
+2. "Vừa khung" thực chất là "về 100% đầu trang": trên trang đã kéo dài, dòng viết ở cuối biến mất khỏi tầm nhìn — đúng lúc giáo viên
+   muốn tổng kết cả bài.
+3. Sau khi sửa để ôm nội dung, dòng cuối vẫn nằm SAU thanh công cụ dưới (dock che ~90px đáy khung).
+4. Nút "Nền" không cho biết nền hiện tại là gì, phải bấm thử mới biết.
+5. Một cú cuộn lớn với Ctrl (chuột cuộn tự do) nhảy 156% → 331%.
+6. Kéo bằng Tay xong vẫn giữ Tay; viết tiếp phải nhớ chọn lại Bút (để đề xuất, chưa đổi vì có giáo viên muốn kéo nhiều lần liên tiếp).
+
+**Đã sửa**
+- "Vừa khung" (nút và Ctrl + 0) = xem hết nội dung đã viết: tính khung bao mọi nét/chữ/công thức, thu nhỏ tới 30% nếu cần, chừa dải
+  trên (nút trang/zoom) và dải dưới (dock) để không dòng nào bị che. Thu nhỏ tối thiểu hạ từ 50% xuống 30%.
+- Bấm vào số % = về 100% đầu trang (hành vi cũ, có chú thích).
+- Nút nền ghi rõ "Nền ·chấm / ·ô / ·trơn", chú thích nói nền kế tiếp.
+- Ctrl + bánh xe: mỗi sự kiện tối đa ~×1,2, không nhảy vọt.
+- Test: `uxView.test.tsx`.
+
+**Đề xuất phát triển**
+- Nền "ô ly" kiểu vở học sinh tiểu học/THCS và nền toạ độ Oxy có số trục.
+- Bản đồ thu nhỏ (minimap) ở góc cho trang dài, chạm để nhảy tới đoạn đó.
+- Tuỳ chọn "Tay một lần": kéo xong tự về Bút; hoặc giữ Space/hai ngón để kéo tạm mà không đổi công cụ (đã có Space).
+- Ghi nhớ khung nhìn từng trang khi chuyển trang qua lại.

@@ -9,7 +9,7 @@ import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, recentSes
 import { buildSketchWire } from '../../utils/sketchWire';
 import { shapeFromBlueprint, solidWire, planeStats, VERTEX_LABELS } from '../../utils/inlineShape';
 import { drawConstructsOnCtx, evalConstructs } from '../../utils/planeConstruct';
-import { type BoardView, FIT_VIEW, clampView, zoomAt, panBy, bufferQuality, boardHeight } from '../../utils/boardView';
+import { type BoardView, FIT_VIEW, clampView, zoomAt, panBy, bufferQuality, boardHeight, fitContent } from '../../utils/boardView';
 import { BoardViewControls } from './BoardViewControls';
 import { looksLikeWords, matchViName } from '../../utils/viKeywords';
 import { InlineShape } from './InlineShape';
@@ -2279,6 +2279,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     applyView(zoomAt(viewRef.current, viewRef.current.k * f, W / 2, H / 2, W, H, paperH(boardWrapRef.current)));
   };
   const fitView = () => applyView(FIT_VIEW);
+  // "Vừa khung": ôm vừa mọi thứ đã viết trên trang (trước đây chỉ về 100% đầu trang — nội dung ở cuối trang dài bị mất khỏi tầm nhìn)
+  const fitToContent = () => {
+    const el = boardWrapRef.current;
+    const items = strokes.filter((q) => q.points.length > 0);
+    if (items.length === 0) return fitView();
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const q of items) {
+      const b = bboxOfStrokes([q]);
+      y0 = Math.min(y0, b.y0);
+      y1 = Math.max(y1, q.typeset ? Math.max(b.y1, q.points[0].y + q.typeset.h) : b.y1);
+    }
+    applyView(fitContent({ y0, y1 }, el?.clientWidth || 1200, el?.clientHeight || 675, paperH(el), { top: 64, bottom: 96 })); // chừa chỗ thanh trên + dock dưới
+  };
   /** Kéo dài trang xuống thêm nửa màn hình rồi cuộn tới cuối (chỗ trống mới) */
   const extendBoard = () => {
     const screen = boardHeight(wrapSz.w, wrapSz.h, 0, 0);
@@ -2599,7 +2613,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   // phím tắt: Space giữ để kéo bảng; Ctrl + / − / 0; Ctrl+Z/Y; Ctrl+D nhân đôi; Delete xóa vùng chọn
   const kbRef = useRef<{ undo: () => void; redo: () => void; del: () => void; dup: () => void; zoom: (f: number) => void; fit: () => void; hasSel: boolean } | null>(null);
-  kbRef.current = { undo: handleUndo, redo: handleRedo, del: () => handleDeleteSelection(), dup: duplicateSelection, zoom: zoomStep, fit: fitView, hasSel: selectedStrokes.length > 0 };
+  kbRef.current = { undo: handleUndo, redo: handleRedo, del: () => handleDeleteSelection(), dup: duplicateSelection, zoom: zoomStep, fit: fitToContent, hasSel: selectedStrokes.length > 0 };
   useEffect(() => {
     const editable = (t: EventTarget | null) => {
       const el = t as HTMLElement | null;
@@ -2664,7 +2678,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const CH = paperH(el);
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        applyView(zoomAt(v, v.k * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top, W, H, CH));
+        // một nấc bánh xe ≈ 100px → ×1.2; chặn cú cuộn lớn (chuột "free-spin", deltaMode dòng) để không nhảy vọt
+        const dy = Math.max(-80, Math.min(80, e.deltaY * (e.deltaMode === 1 ? 40 : 1)));
+        applyView(zoomAt(v, v.k * Math.exp(-dy * 0.0023), e.clientX - r.left, e.clientY - r.top, W, H, CH));
       } else if (v.k > 1 || CH * v.k > H + 1) {
         // đã phóng to, hoặc bảng đã kéo dài quá một màn: cuộn để đi lên/xuống
         e.preventDefault();
@@ -4493,7 +4509,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         zoom={view.k}
         onZoomIn={() => zoomStep(1.25)}
         onZoomOut={() => zoomStep(0.8)}
-        onFit={fitView}
+        onFit={fitToContent}
+        onReset={fitView}
         isFullscreen={isFullscreen}
         onFullscreen={toggleFullscreen}
         page={pageIdx}

@@ -11,8 +11,12 @@ import {PRESETS, isLabTemplate, labHref, makePresetBlueprint} from '../../utils/
 export default function ViewSimPage() {
   // đọc ?id sau khi gắn: tránh lệch HTML giữa máy chủ và trình duyệt
   const [id, setId] = useState<string | null>(null);
+  // ?hoc=1: app học sinh nhúng, ẩn công cụ của giáo viên
+  const [student, setStudent] = useState(false);
   useEffect(() => {
-    const raw = new URLSearchParams(window.location.search).get('id') ?? '';
+    const q = new URLSearchParams(window.location.search);
+    const raw = q.get('id') ?? '';
+    setStudent(q.get('hoc') === '1');
     if (Object.prototype.hasOwnProperty.call(PRESETS, raw) && isLabTemplate(raw)) {
       window.location.replace(labHref(raw));
       return;
@@ -31,7 +35,7 @@ export default function ViewSimPage() {
   }
   return (
     <main className="min-h-screen bg-white p-2 sm:p-4">
-      <SimulationWidget blueprint={makePresetBlueprint(id)} />
+      <SimulationWidget blueprint={makePresetBlueprint(id)} student={student} />
     </main>
   );
 }

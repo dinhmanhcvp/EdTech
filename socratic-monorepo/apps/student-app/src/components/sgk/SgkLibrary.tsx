@@ -32,10 +32,10 @@ function writeStore(key: string, value: unknown) {
   }
 }
 
-/** Địa chỉ mở học liệu trên bảng: bài thực hành ở /lab (chế độ nhúng: không có nút đổi bài), mô phỏng ở /xem. Rỗng khi chưa cấu hình địa chỉ bảng. */
+/** Địa chỉ mở học liệu trên bảng: bài thực hành ở /lab (chế độ nhúng: không có nút đổi bài), mô phỏng ở /xem (hoc=1: ẩn công cụ của giáo viên). Rỗng khi chưa cấu hình địa chỉ bảng. */
 export function itemHref(item: Pick<SgkItem, 'id' | 'lab'>, board = teacherAppUrl()): string {
   if (!board || board === '#') return '';
-  return item.lab ? `${board}/lab?bai=${encodeURIComponent(item.id)}&nhung=1` : `${board}/xem?id=${encodeURIComponent(item.id)}`;
+  return item.lab ? `${board}/lab?bai=${encodeURIComponent(item.id)}&nhung=1` : `${board}/xem?id=${encodeURIComponent(item.id)}&hoc=1`;
 }
 
 const seg = 'px-3 py-1.5 rounded-md text-sm transition cursor-pointer text-mute hover:text-ink aria-[pressed=true]:bg-white aria-[pressed=true]:text-ink aria-[pressed=true]:font-semibold aria-[pressed=true]:shadow-card';

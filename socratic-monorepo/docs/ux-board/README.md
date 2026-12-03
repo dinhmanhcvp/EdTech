@@ -961,3 +961,22 @@ Thầy tạo tiết, ghép bảng, mở "Chuẩn bị của tiết", dựng tran
 - Kiểm thử: `uxLabelEdge.test.ts` (kẹp ở mép, nhãn đúng bề rộng tối đa nằm trọn trong khung).
 
 **Đề xuất.** Nhãn bị cắt "…" nên hiện đủ khi chạm vào (thẻ nổi), để học sinh trên điện thoại vẫn đọc được tên đầy đủ.
+
+## C4. Mô phỏng ở chế độ học sinh (`/xem?hoc=1`, `/join`)
+
+**Kịch bản.** Học sinh mở một mô phỏng từ tab "Học theo SGK" của app học sinh (trang `/xem` nhúng trên iPhone 13), rồi mở "Thêm".
+
+**Quan sát (trước khi sửa).** Học sinh thấy toàn bộ công cụ của giáo viên:
+- ô đổi phương án OCR "Swap" và nút sửa công thức (trên tiêu đề, vốn không phải công thức em viết);
+- "Lớp học" (chữ to để chiếu cho cả lớp);
+- trong "Thêm": "Mô hình Engine Chuẩn / Đồ họa AI Sinh động" (cần khóa AI) và "Smart Notes" (đóng gói bài giảng gửi sang app học sinh).
+
+Màn `/join` của học sinh trong lớp cũng vậy.
+
+**Đã sửa.**
+- `SimulationWidget` có prop `student`: ẩn TapAndSwapOCR, nút "Lớp học", chọn đồ họa AI, nút Smart Notes. Giữ "Gợi ý Socratic", "Đặt lại", mức kiến thức "Chuẩn THPT / Chuyên sâu".
+- `/xem` đọc `?hoc=1`. App học sinh (`SgkLibrary.itemHref`) luôn gắn `&hoc=1`. `/join` luôn ở chế độ học sinh.
+- Giáo viên mở `/xem` không có tham số vẫn đủ công cụ.
+- Kiểm thử: `uxStudentView.test.tsx`, `sgkLibrary.test.tsx` (student-app).
+
+**Đề xuất.** Gợi ý thao tác trong cảnh 3D ghi "lăn để phóng" (cho chuột). Trên màn cảm ứng nên đổi thành "chụm hai ngón để phóng".

@@ -131,6 +131,7 @@ export default function JoinPage({params}: {params: {roomId: string}}) {
             blueprint={state.blueprint}
             remoteParams={state.params}
             locked={!mine}
+            student
             onParamChange={(k, v) => {
               if (mine) room.send({type: 'INTERACT', key: k, value: v});
             }}

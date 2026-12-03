@@ -242,7 +242,7 @@ export function ResourceViewer({resourceId, onClose, onInsertPage, size, remoteP
           <LayoutPanelTop className="h-4 w-4" /> Đưa trang này lên bảng
         </button>
         {res && res.kind !== 'slides' && (
-          <button data-testid="viewer-handout" className={`${btn} bg-blue-600 text-white hover:bg-blue-700`} onClick={handout} disabled={handingOut}><QrCode className="h-4 w-4" /> Giao bài</button>
+          <button data-testid="viewer-handout" className="flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-40" onClick={handout} disabled={handingOut}><QrCode className="h-4 w-4" /> {run ? 'Đang giao bài' : handingOut ? 'Đang giao…' : 'Giao bài (QR)'}</button>
         )}
         <button className={`${btn} ml-auto`} aria-label="Đóng" onClick={onClose}><X className="h-4 w-4" /></button>
       </div>
@@ -298,7 +298,7 @@ export function ResourceViewer({resourceId, onClose, onInsertPage, size, remoteP
               return (
                 <button key={q.id} onClick={() => focus(q)} className="rounded-lg border border-stone-200 px-2 py-1.5 text-left text-xs hover:bg-stone-50">
                   <span className="block font-semibold text-stone-800">{q.label}</span>
-                  {pr && <span className="text-[11px] text-stone-500">{`${pr.submitted} bài · đúng ${pr.correctRate === null ? '—' : Math.round(pr.correctRate * 100)}%`}</span>}
+                  {pr && <span className="text-[11px] text-stone-500">{pr.submitted === 0 ? 'Chưa có bài nộp' : `${pr.submitted} bài · đúng ${pr.correctRate === null ? '— (câu tự luận, chấm tay)' : `${Math.round(pr.correctRate * 100)}%`}`}</span>}
                 </button>
               );
             })}

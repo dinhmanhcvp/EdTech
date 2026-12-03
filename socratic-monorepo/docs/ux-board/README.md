@@ -598,3 +598,31 @@ ngắt ghép; rồi ghép bằng mã gõ tay (thử mã sai trước); cuối c�
 - Khi ghép, hiện tên giáo viên + tiết to giữa bảng vài giây (học sinh biết bảng đã sang tiết mới).
 - Sắp lại cột nút trái theo nhóm (Tiết học · Bài liệu · Ôn lại) và không để hở khi một nút ẩn.
 - Lịch tiết của phòng: bảng tự gợi ý tiết sắp diễn ra ở phòng này để giáo viên chỉ cần chạm xác nhận trên điện thoại.
+
+## B21. Tài nguyên trên bảng (slide / phiếu / đề, giao QR, chữa bài)
+
+**Kịch bản**: thầy Minh tải lên (trang quản lý) bộ slide 3 trang "Bài 3 — Hàm số bậc nhất" và "Phiếu luyện tập 1" (2 câu). Trên bảng:
+mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết đè bằng Bút, lật bằng phím →, "Đưa trang này lên bảng"; mở phiếu,
+"Giao bài" lấy QR, xem tiến độ từng câu.
+
+**Quan sát**
+1. Chưa ghép: báo rõ "Ghép bảng với tiết để mở tài nguyên". Đã ghép: danh sách theo Slide / Bài tập / Đề, có số trang. Tốt.
+2. NGHIÊM TRỌNG: trình chiếu tài nguyên nằm DƯỚI thanh trang/zoom, Menu, dòng trạng thái, dock và nút AI của bảng — che mất tên bài,
+   nút lật trang, phóng/thu và cả nút Đóng (✕). Giáo viên dùng chuột/bút không lật được slide và không thoát được trình chiếu
+   (chỉ còn phím Esc / → mà ít ai biết).
+3. Nút "Giao bài" chữ trắng trên nền trắng (hai lớp màu Tailwind đè nhau) → nhìn như một ô trống.
+4. Tiến độ câu ghi "0 bài · đúng —%".
+5. "Đưa trang này lên bảng" đóng trình chiếu, thêm trang mới nhưng không nói gì — giáo viên không biết trang đi đâu.
+6. Lớp chưa có học sinh: có cảnh báo đúng chỗ (tốt). Phím → / PageDown lật slide được (hợp với bút trình chiếu).
+
+**Đã sửa**
+- Trình chiếu tài nguyên mở qua cổng ra `<body>` (createPortal) → nằm trên toàn bộ giao diện bảng; mọi nút bấm được.
+- Nút "Giao bài (QR)" màu xanh rõ, đổi thành "Đang giao…" / "Đang giao bài".
+- Tiến độ: "Chưa có bài nộp" / "N bài · đúng 70%" / "đúng — (câu tự luận, chấm tay)".
+- Đưa trang lên bảng: báo "Đã đưa trang 3 lên bảng (trang 2/2) — viết đè thoải mái; lật trang ở góc trên trái để quay lại."
+
+**Đề xuất phát triển**
+- Chế độ trình chiếu toàn màn hình thật (ẩn mọi nút, chỉ còn số trang mờ) + bút laser.
+- Ghi chú người dạy cho từng slide hiện trên điện thoại giáo viên (console), không lên màn chiếu.
+- Mở tài nguyên ngay ở đúng trang đã dạy dở lần trước; đánh dấu trang đã chiếu.
+- Từ tiến độ câu: chạm "Câu 2 · đúng 30%" → mở luôn 3 bài sai tiêu biểu để chữa.

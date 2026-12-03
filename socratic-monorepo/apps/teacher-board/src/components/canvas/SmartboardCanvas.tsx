@@ -39,6 +39,7 @@ import { OcrReviewModal } from './OcrReviewModal';
 import { looksMathy, typedToLatex } from '../../utils/typedMath';
 import { canonicalFormula } from '../../utils/formulaNormalize';
 import { VectorTimeTravelBar } from './VectorTimeTravelBar';
+import { createPortal } from 'react-dom';
 import { MicroLessonPanel } from './MicroLessonPanel';
 import { RecapQrModal } from './RecapQrModal';
 import { stashBoard, readStash, clearStash } from '../../utils/prePairStash';
@@ -2571,6 +2572,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setStrokes(n[pageIdx + 1]);
     resetPageState();
     setViewerId(null);
+    flashInfo(`Đã đưa trang ${ref.page + 1} lên bảng (trang ${pageIdx + 2}/${n.length}) — viết đè thoải mái; lật trang ở góc trên trái để quay lại.`, 5000);
   };
   const deletePage = () => {
     if (pages.length <= 1) return;
@@ -3962,7 +3964,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               onBuildPages={buildPlanPages}
             />
           )}
-          {viewerId && <ResourceViewer resourceId={viewerId} onClose={() => (setViewerId(null), setViewerState(null))} onInsertPage={insertResourcePage} remotePage={remotePage} onPageChange={(page, n) => setViewerState({page, pages: n})} />}
+          {/* cổng ra <body>: khung bảng tạo ngữ cảnh xếp lớp riêng, ở trong đó thanh trang/zoom, Menu, dock của bảng đè lên thanh của
+              trình chiếu (che mất nút lật trang và nút Đóng) */}
+          {viewerId &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <ResourceViewer resourceId={viewerId} onClose={() => (setViewerId(null), setViewerState(null))} onInsertPage={insertResourcePage} remotePage={remotePage} onPageChange={(page, n) => setViewerState({page, pages: n})} />,
+              document.body,
+            )}
           {coverCount(strokes) > 0 && (
             <div data-testid="cover-bar" className="absolute left-1/2 -translate-x-1/2 bottom-3 z-30 pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/95 px-2 py-1 shadow-md">
               <button

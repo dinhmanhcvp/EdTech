@@ -23,6 +23,8 @@ export interface BoardItem {
   where?: string;
   latex?: string;
   text?: string;
+  /** chữ gõ (đề bài, ghi chú) chứ không phải công thức: máy chủ đọc `text`, không dựng LaTeX */
+  plain?: boolean;
   title?: string;
   names?: string[];
   measures?: {
@@ -158,7 +160,8 @@ export function buildBoardContext(input: {
   for (const s of input.strokes) {
     if (s.shape && s.typeset) items.push(s.shape.kind === 'plane' ? planeItem(s) : solidItem(s));
     else if (s.typeset?.latex || s.typeset?.text) {
-      items.push({id: s.id, kind: 'formula', where: whereOnBoard(s.points[0].x, s.points[0].y), latex: clip(s.typeset.latex, 300), text: clip(s.typeset.text, 200)});
+      const plain = s.id.startsWith('text-');
+      items.push({id: s.id, kind: 'formula', where: whereOnBoard(s.points[0].x, s.points[0].y), latex: clip(s.typeset.latex, 300), text: clip(s.typeset.text, plain ? 600 : 200), ...(plain ? {plain} : {})});
     } else if (s.points.length > 1) {
       ink += 1;
       inkWhere ||= whereOnBoard(s.points[0].x, s.points[0].y);
@@ -185,7 +188,7 @@ export function summarizeContext(ctx: BoardContext): string[] {
     if (picked && !picked.has(it.id)) continue;
     if (it.kind === 'plane') chips.push(`△ ${it.title || 'Hình phẳng'}`);
     else if (it.kind === 'solid') chips.push(`⬡ ${it.title || 'Khối hình học'}`);
-    else if (it.kind === 'formula') chips.push(`ƒ ${clip(it.text || it.latex, 28)}`);
+    else if (it.kind === 'formula') chips.push(it.plain ? `¶ ${clip(it.text || '', 34)}` : `ƒ ${clip(it.text || it.latex, 28)}`);
     else if (it.kind === 'ink') chips.push(`✎ ${it.count} nét chưa nhận dạng`);
   }
   if (ctx.simulation) chips.push(`▶ Mô phỏng ${ctx.simulation.templateId.replace(/^[A-Z]+_/, '').toLowerCase()}`);
@@ -200,14 +203,25 @@ export function suggestQuestions(ctx: BoardContext): string[] {
   const items = ctx.items.filter((i) => !picked || picked.has(i.id));
   const plane = items.find((i) => i.kind === 'plane');
   const solid = items.find((i) => i.kind === 'solid');
-  const formula = items.find((i) => i.kind === 'formula');
+  const formula = items.find((i) => i.kind === 'formula' && !i.plain);
+  // đề bài gõ trên bảng (hoặc đề của hình dựng): các yêu cầu "Tính…/Chứng minh…/Tìm…" chính là câu giáo viên muốn hỏi
+  const problems = [...items.filter((i) => i.plain).map((i) => i.text || ''), ...items.map((i) => i.geo?.problem || '')].join(' ');
+  for (const m of problems.matchAll(/(?:^|[.;:]\s*)((?:Tính|Chứng minh|Tìm|Giải|Xác định)\s[^.;?!]{2,90})/g)) {
+    const q = `${m[1].trim()}?`;
+    if (!out.includes(q)) out.push(q);
+  }
   if (plane) {
     out.push(`${plane.title || 'Hình này'} thuộc loại nào? Giải thích vì sao.`);
     out.push('Tính diện tích và đường cao của hình này.');
     if (plane.constructs?.length) out.push('Các đường vừa dựng cho biết điều gì?');
   }
-  if (solid) out.push(`Từ ${solid.title || 'khối này'}, thiết diện nào có diện tích lớn nhất?`);
-  if (formula) out.push(`Giải thích ý nghĩa của ${clip(formula.text || formula.latex, 40)}.`);
+  if (solid?.solid) out.push(`Từ ${solid.title || 'khối này'}, thiết diện nào có diện tích lớn nhất?`); // chỉ khối không gian thật mới có thiết diện
+  if (formula) {
+    const tex = (formula.latex || formula.text || '').replace(/\s+/g, '');
+    if (/^y=/.test(tex)) out.push(`Đồ thị ${clip(formula.text || formula.latex, 30)} cắt hai trục tọa độ ở đâu?`);
+    else if (/=/.test(tex) && /[a-z]/.test(tex)) out.push(`Giải phương trình ${clip(formula.text || formula.latex, 30)}.`);
+    else out.push(`Giải thích ý nghĩa của ${clip(formula.text || formula.latex, 40)}.`);
+  }
   if (ctx.simulation) out.push('Khi kéo các tham số, đại lượng nào thay đổi và vì sao?');
   if (!out.length) out.push('Hãy viết công thức hoặc vẽ hình lên bảng rồi hỏi mình nhé.');
   return out.slice(0, 3);

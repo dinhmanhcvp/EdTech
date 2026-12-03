@@ -38,7 +38,7 @@ export interface BoardAskCardProps {
 }
 
 const SOURCE_LABEL = (r: BoardQaResponse) =>
-  r.source === 'offline' ? 'Chưa gọi được AI · chỉ đọc số đo trên bảng' : `${r.source === 'gemini' ? 'Gemini' : 'OpenRouter'}${r.model ? ` · ${r.model}` : ''}`;
+  r.source === 'offline' ? 'Máy tự tính từ những gì có trên bảng (AI chưa bật)' : `${r.source === 'gemini' ? 'Gemini' : 'OpenRouter'}${r.model ? ` · ${r.model}` : ''}`;
 
 export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery = '', autoAskNonce = 0, isListening = false, onStartVoice, onClose, getContext, subject, onVisualize, onSetParam, onConstruct, askFn = askBoard}) => {
   const [query, setQuery] = useState(initialQuery);

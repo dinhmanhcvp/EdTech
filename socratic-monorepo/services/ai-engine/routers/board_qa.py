@@ -273,6 +273,115 @@ def _fmt(x: Any) -> str:
         return str(x)
 
 
+_NUM = r"(\d+(?:[.,]\d+)?)"
+
+
+def _num(t: str) -> float:
+    return float(t.replace(",", "."))
+
+
+def _right_triangle(question: str, texts: List[str]) -> Optional[Dict[str, Any]]:
+    """Đề "tam giác ABC vuông tại A, AB = 6, AC = 8" (chữ trên bảng): tính cạnh còn lại, diện tích, chu vi bằng Pytago — phép tính chắc
+    chắn, không phải đoán. Chỉ trả lời khi câu hỏi nhắc tới một trong các đại lượng đó."""
+    src = " ".join(texts)
+    m = re.search(r"tam giác\s+([A-Z])([A-Z])([A-Z])\s+vuông\s+tại\s+([A-Z])", src)
+    if not m or m.group(4) not in m.group(1, 2, 3):
+        return None
+    tri, r = m.group(1, 2, 3), m.group(4)
+    a, b = [v for v in tri if v != r]
+    known: Dict[frozenset, float] = {}
+    for x, y, v in re.findall(r"\b([A-Z])([A-Z])\s*=\s*" + _NUM, src):
+        if {x, y} <= set(tri) and x != y:
+            known[frozenset((x, y))] = _num(v)
+    leg1, leg2, hyp = frozenset((r, a)), frozenset((r, b)), frozenset((a, b))
+    if hyp not in known and leg1 in known and leg2 in known:
+        known[hyp] = (known[leg1] ** 2 + known[leg2] ** 2) ** 0.5
+        how = f"{a}{b}² = {r}{a}² + {r}{b}² = {_fmt(known[leg1])}² + {_fmt(known[leg2])}² ⇒ {a}{b} = {_fmt(known[hyp])}"
+    elif hyp in known and (leg1 in known) != (leg2 in known):
+        have, miss = (leg1, leg2) if leg1 in known else (leg2, leg1)
+        if known[hyp] <= known[have]:
+            return None
+        known[miss] = (known[hyp] ** 2 - known[have] ** 2) ** 0.5
+        nm = "".join(sorted(miss, key=tri.index))
+        how = f"{nm}² = {a}{b}² − {''.join(sorted(have, key=tri.index))}² ⇒ {nm} = {_fmt(known[miss])}"
+    elif len({leg1, leg2, hyp} & set(known)) == 3:
+        how = ""
+    else:
+        return None
+    unit = (re.search(r"\d\s*(cm|mm|dm|m)\b", src) or [None, ""])[1]
+    q = question
+    want_side = [f"{x}{y}" for x, y in ((a, b), (r, a), (r, b)) if re.search(rf"\b({x}{y}|{y}{x})\b", q)]
+    want_area, want_per = "diện tích" in q.lower(), "chu vi" in q.lower()
+    if not (want_side or want_area or want_per):
+        return None
+    steps = [f"Tam giác {''.join(tri)} vuông tại {r} (theo đề trên bảng)."]
+    if how:
+        steps.append(f"Định lí Pytago: {how}{(' ' + unit) if unit else ''}.")
+    area = known[leg1] * known[leg2] / 2
+    if want_area:
+        steps.append(f"Diện tích = ½·{r}{a}·{r}{b} = ½·{_fmt(known[leg1])}·{_fmt(known[leg2])} = {_fmt(area)}{(' ' + unit + '²') if unit else ''}.")
+    if want_per:
+        steps.append(f"Chu vi = {_fmt(known[leg1] + known[leg2] + known[hyp])}{(' ' + unit) if unit else ''}.")
+    u = f" {unit}" if unit else ""
+    parts = [f"{nm} = {_fmt(known[frozenset(nm)])}{u}" for nm in want_side]
+    if want_area:
+        parts.append(f"diện tích = {_fmt(area)}{(u + '²') if unit else ''}")
+    if want_per:
+        parts.append(f"chu vi = {_fmt(known[leg1] + known[leg2] + known[hyp])}{u}")
+    head = ", ".join(parts)
+    return {"headline": head[:1].upper() + head[1:] + ".", "steps": steps}
+
+
+def _equation_answer(question: str, latex: str) -> Optional[Dict[str, Any]]:
+    """Công thức trên bảng: y = f(x) → giao với trục hoành/tung; phương trình một ẩn → nghiệm. Dùng SymPy, không đoán."""
+    try:
+        from routers.grade_steps import _eq_sides, _parse, SYMPY_OK
+        import sympy as sp
+    except Exception:
+        return None
+    if not SYMPY_OK:
+        return None
+    parts = _eq_sides(latex)
+    if not parts or len(parts) != 2:
+        return None
+    q = question.lower()
+    try:
+        lhs = latex_plain = parts[0].strip()
+        if lhs == "y" and ("trục hoành" in q or "trục tung" in q or "cắt" in q):
+            f = _parse(parts[1])
+            syms = sorted(f.free_symbols, key=str)
+            if len(syms) != 1:
+                return None
+            x = syms[0]
+            if "trục tung" in q:
+                v = f.subs(x, 0)
+                return {"headline": f"Đồ thị cắt trục tung tại (0; {sp.sstr(sp.nsimplify(v))}).", "steps": [f"Cho {x} = 0 thì y = {sp.sstr(sp.nsimplify(v))}."]}
+            sol = sp.solveset(f, x, sp.S.Reals)
+            if not sol.is_FiniteSet:
+                return None
+            pts = "; ".join(f"({sp.sstr(v)}; 0)" for v in sorted(sol, key=float))
+            return {"headline": f"Đồ thị cắt trục hoành tại {pts}." if pts else "Đồ thị không cắt trục hoành.",
+                    "steps": [f"Cho y = 0 thì {sp.sstr(f).replace('*', '')} = 0, suy ra {', '.join(f'{x} = {sp.sstr(v)}' for v in sorted(sol, key=float)) or 'vô nghiệm'}."]}
+        if any(k in q for k in ("nghiệm", "giải", "tìm x", "tìm")):
+            e = _parse(parts[0]) - _parse(parts[1])
+            syms = sorted(e.free_symbols, key=str)
+            if len(syms) != 1:
+                return None
+            x = syms[0]
+            sol = sp.solveset(e, x, sp.S.Reals)
+            if not sol.is_FiniteSet:
+                return None
+            vals = ", ".join(f"{x} = {sp.sstr(v)}" for v in sorted(sol, key=float))
+            return {"headline": f"Nghiệm: {vals}." if vals else "Phương trình vô nghiệm (trên tập số thực).", "steps": [f"Giải {latex_plain} = {parts[1].strip()} bằng máy tính đại số."]}
+    except Exception:
+        return None
+    return None
+
+
+OFFLINE_OPEN = ("AI chưa bật trên máy chủ này nên mình chưa thể trả lời câu hỏi mở. Khi AI tắt, mình chỉ tính được: cạnh/góc/diện tích "
+                "của hình trên bảng, tam giác vuông có số đo trong đề, giao điểm đồ thị với trục, nghiệm phương trình một ẩn.")
+
+
 def grounded_fallback(question: str, ctx: Dict[str, Any]) -> Dict[str, Any]:
     """Khi không có khóa AI: chỉ nêu những gì ĐO ĐƯỢC từ bảng; câu hỏi mở thì nói thẳng là cần kết nối AI."""
     q = (question or "").lower()
@@ -303,12 +412,32 @@ def grounded_fallback(question: str, ctx: Dict[str, Any]) -> Dict[str, Any]:
                     if max(angles) > 91:
                         kinds.append("tù")
                     headline = f"{title} là tam giác {' '.join(kinds) if kinds else 'thường (nhọn)'}."
-        elif it.get("kind") == "formula" and it.get("latex"):
+        elif it.get("kind") == "formula" and it.get("latex") and not it.get("plain"):
+            solved = _equation_answer(question, it["latex"])
             used.append(str(it.get("id")))
-            steps.append(f"Công thức trên bảng: {it['latex']}")
+            if solved and not headline:
+                headline, steps = solved["headline"], solved["steps"] + steps
+            else:
+                steps.append(f"Công thức trên bảng: {it['latex']}")
+    if not headline:
+        # chữ trên bảng (đề bài gõ hoặc đề của hình dựng): thử tính tam giác vuông
+        texts = [str(it.get("text") or "") for it in items if it.get("kind") == "formula" and it.get("plain")]
+        texts += [str((it.get("geo") or {}).get("problem") or "") for it in items if it.get("kind") in ("plane", "solid")]
+        tri = _right_triangle(question, [t for t in texts if t])
+        if tri:
+            headline, steps = tri["headline"], tri["steps"]
+            used = [str(it.get("id")) for it in items if it.get("plain") or (it.get("geo") or {}).get("problem")][:8]
+    if not headline:
+        # công thức nằm ngay trong câu hỏi ("Đồ thị y = 2x + 1 cắt trục hoành ở đâu?") — kể cả khi trên bảng chỉ là nét viết tay chưa đọc
+        m = re.search(r"([0-9a-z+\-*/^(). ]*=\s*[0-9a-z+\-*/^(). ]+?)(?=\s+(?:cắt|có|là|ở|tại|bằng)\b|[?,;]|$)", question or "")
+        # bỏ phần đuôi chữ Việt dính vào bên trái ("…trình x^2 - 4 = 0" → "nh x^2 - 4 = 0" → "x^2 - 4 = 0")
+        expr = re.sub(r"^\s*(?:[a-z]{2,}\s+)+", "", m.group(1)).strip() if m else ""
+        solved = _equation_answer(question, expr) if re.search(r"[a-z]", expr.split("=")[0] + expr.split("=")[-1]) else None
+        if solved:
+            headline, steps = solved["headline"], solved["steps"]
     if not headline:
         headline = (
-            "Mình đọc được bảng nhưng chưa thể trả lời câu hỏi mở khi chưa kết nối AI (cần khóa Gemini hoặc OpenRouter)."
+            OFFLINE_OPEN
             if items
             else "Bảng đang trống nên mình chưa có gì để dựa vào. Hãy viết công thức hoặc vẽ hình rồi hỏi lại."
         )
@@ -362,4 +491,4 @@ async def ask_board(request: Request):
         return {"answer": empty, "source": "offline", "model": None, "note": "Chưa gọi được AI cho gợi ý; dùng bộ gợi ý có sẵn trên bảng."}
     # mô hình không dùng được (không khóa / lỗi / không ra JSON): trả lời cục bộ có ghi rõ nguồn
     return {"answer": grounded_fallback(req.question, req.context), "source": "offline", "model": None,
-            "note": "Chưa gọi được mô hình AI; đây là phần đọc từ số đo trên bảng." if llm is None else "Mô hình trả về định dạng không đọc được."}
+            "note": "" if llm is None else "AI trả lời không đúng định dạng — đây là phần máy tự tính."}

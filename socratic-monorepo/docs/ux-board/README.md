@@ -324,3 +324,38 @@ thích từng bước.
 - Nút "Viết lời sửa lên bảng": chèn dòng đúng (màu xanh) ngay dưới dòng sai để chữa trước lớp.
 - Cho giáo viên nhập nhanh "đề / đáp số" (dòng đầu của bài thường là đề) để máy chấm đáp số cả khi dòng cuối không ở dạng x = số.
 - Chấm cả lớp: khoanh nhiều bài trên cùng bảng (mỗi bài một khung) → bảng tổng hợp lỗi hay gặp.
+
+## B12. Hỏi đáp AI theo ngữ cảnh bảng
+
+**Kịch bản**: giáo viên gõ đề "Cho tam giác ABC vuông tại A, AB = 6 cm, AC = 8 cm. Tính BC và diện tích tam giác ABC.", viết tay
+"y = 2x + 1", mở đĩa AI → Hỏi đáp AI (máy chủ chưa bật AI). Chạm câu gợi ý, gõ "Tính BC", hỏi "Đồ thị y = 2x + 1 cắt trục hoành ở đâu?",
+mở thẻ Gợi ý giải.
+
+**Quan sát**
+1. Câu gợi ý lạc đề: "Từ Tam giác ABC, thiết diện nào có diện tích lớn nhất?" (thiết diện chỉ có ở khối không gian) và
+   "Giải thích ý nghĩa của Cho tam giác ABC vuông tại A, AB = 6 cm,." (đề bị coi là công thức, cắt cụt).
+2. Khi AI tắt, mọi câu hỏi nhận cùng một câu trả lời "chưa thể trả lời câu hỏi mở … (cần khóa Gemini hoặc OpenRouter)" — kể cả câu
+   tính toán chắc chắn như "Tính BC" (Pytago) hay giao điểm với trục hoành.
+3. Đề gõ bị dựng lại như công thức KaTeX → chữ Việt vỡ ("Cho\ tam\ giác\ …"); bộ hiển thị chữ + công thức còn cắt giữa từ
+   ("diện tích = 24" hiện thành "diện tí" + công thức "ch = 24").
+4. Dòng nguồn lặp ý và dùng chữ kỹ thuật: "Chưa gọi được AI · chỉ đọc số đo trên bảng — Chưa gọi được mô hình AI; đây là phần đọc…".
+5. Nét viết tay "y = 2x + 1" chưa được đọc nên AI chỉ thấy "10 nét chưa nhận dạng".
+6. Thẻ Gợi ý giải nhận đúng đề từ bảng và dạng bài (tốt).
+
+**Đã sửa**
+- Ngữ cảnh: chữ gõ được đánh dấu là chữ (đề bài) — nhãn "¶ …", máy chủ đọc chữ thường thay vì LaTeX.
+- Câu gợi ý lấy đúng các yêu cầu trong đề ("Tính BC và diện tích tam giác ABC?"); "thiết diện" chỉ cho khối không gian thật; công thức
+  y = … gợi ý "cắt hai trục tọa độ ở đâu?", phương trình gợi ý "Giải phương trình …".
+- Máy chủ khi AI tắt vẫn tự tính phần chắc chắn: tam giác vuông trong đề (cạnh còn lại theo Pytago, diện tích, chu vi, có đơn vị và
+  các bước), giao điểm đồ thị y = f(x) với hai trục, nghiệm phương trình một ẩn — kể cả khi công thức nằm ngay trong câu hỏi.
+  Câu hỏi mở: nói rõ AI chưa bật và liệt kê những gì máy tự tính được (không nhắc tên nhà cung cấp/khóa).
+- Dòng nguồn: "Máy tự tính từ những gì có trên bảng (AI chưa bật)".
+- MathText không bắt đầu công thức giữa một từ hoặc sau dấu "·" (sửa chung cho mọi thẻ dùng MathText).
+- Test: `uxAsk.test.tsx`, `test_board_qa.py` (tam giác vuông, đồ thị, phương trình, câu hỏi mở).
+
+**Đề xuất phát triển**
+- Đọc nét viết tay (bộ đọc cục bộ) khi mở thẻ để AI thấy "y = 2x + 1" thay vì "N nét chưa nhận dạng".
+- Nút "Viết lên bảng" dưới mỗi câu trả lời: chèn lời giải ngắn (các bước) cạnh đề.
+- Thẻ hỏi đáp đang che hình bên phải: tự dời sang phía trống của bảng hoặc thu nhỏ khi giáo viên chạm vào bảng.
+- Bộ máy tự tính mở rộng: hệ thức lượng trong tam giác vuông (đường cao AH, hình chiếu), định lí cosin, công thức Vật lí cơ bản
+  (v = v0 + at, F = ma) khi đủ dữ kiện.

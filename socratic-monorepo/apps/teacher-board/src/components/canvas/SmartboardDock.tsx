@@ -294,7 +294,7 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
             <Download className="w-5 h-5" />
             Xuất ảnh
           </button>
-          <button data-testid="btn-studio-recorder-toggle" onClick={p.onToggleRecorder} className={`${base} ${p.isRecorderOpen ? on : idle} relative`} title="Phòng thu nét viết cho video demo">
+          <button data-testid="btn-studio-recorder-toggle" onClick={() => { p.onToggleRecorder(); setPop(null); }} className={`${base} ${p.isRecorderOpen ? on : idle} relative`} title="Phòng thu nét viết cho video demo">
             <PenLine className="w-5 h-5" />
             Phòng thu
             {p.customSlotCount > 0 && <span className="absolute -top-1 -right-1 bg-emerald-600 text-white text-[9px] rounded-full px-1">{p.customSlotCount}/4</span>}

@@ -733,3 +733,30 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
    - Tách riêng phần tiền xử lý thành từ điển có test: viết tắt, ký hiệu, cách viết của học sinh.
    - Ghi lại các câu "Chưa đọc được" (không kèm tên học sinh) để biết nên bổ sung dạng nào.
 4. Mệnh đề bằng nhau hiện kiểm theo c.c.c bằng số. Có thể chỉ ra cặp cạnh hoặc góc tương ứng nào đang lệch khi học sinh viết sai thứ tự đỉnh (ví dụ ΔABM = ΔAMC).
+
+## B25. Phòng thu nét viết + kịch bản mẫu
+
+**Kịch bản.** Người quay video demo mở Thêm → "Phòng thu" và lần lượt: chọn kịch bản 4 (Toán), bật viền mờ, viết đè "y = x + 1", lưu bản viết, phát thử, tải lại trang để xem bản đã lưu còn không, rồi xóa để về nét mẫu.
+
+**Quan sát.**
+- Bấm "Phòng thu" xong, popover "Thêm" vẫn mở, đè lên bảng.
+- Thuật ngữ khó hiểu: "Demo Studio", "One-Take Handwriting Recorder", "Phát thử (Test 0.8s)".
+  - Thông báo ghi mã nội bộ: "Đã lưu vĩnh viễn nét viết thật cho Slot SCENE_4_MATH!", bằng font mono.
+  - Hướng dẫn trên bảng nói bấm "[Lưu Vào Kịch Bản]", trong khi nút tên là "Lưu Bản Viết Này Vào Kịch Bản".
+- "Khôi phục mẫu gốc" xóa ngay bản đã thu (cả trên máy chủ), không hỏi lại.
+- Ổn: viền mờ đúng công thức của kịch bản; phát thử chạy đủ chuỗi (nét → khoanh → AI → mô phỏng); tải lại trang vẫn giữ bản đã lưu.
+
+**Đã sửa.**
+- Mở Phòng thu thì đóng popover "Thêm".
+- Đổi chữ cho rõ việc:
+  - Tiêu đề và nhãn: "Quay demo · Phòng thu nét viết", "Kịch bản", "Cần viết", "Nét của bạn ✓" / "Nét mẫu", "Phát thử", "Lưu bản viết này".
+  - Dòng hướng dẫn nêu đủ các bước: chọn → viền mờ → viết → lưu → phát thử.
+  - Hướng dẫn trên bảng khớp tên nút.
+- Thông báo dùng tên môn và số nét ("Đã lưu bản viết cho kịch bản Toán học (9 nét)…"), font thường.
+- "Về nét mẫu" phải bấm hai lần; lần đầu nút đỏ "Bấm lần nữa: xóa bản đã thu".
+
+**Đề xuất phát triển.**
+1. Hiện trước bản đã lưu (ảnh nhỏ nét viết) trên thẻ kịch bản, để biết đã thu đẹp chưa mà không phải phát thử.
+2. Cảnh báo khi bản viết lệch nhiều so với viền mờ. Bảng có thể đọc nét để so với công thức của kịch bản. Tránh video có công thức khác với mô phỏng phía sau (thu "y = x + 1" nhưng mô phỏng là x³ − 3x).
+3. Lưu nhiều bản cho một kịch bản và chọn bản đẹp nhất. Xuất/nhập bộ nét để chuyển giữa các máy quay.
+4. Ẩn hẳn Phòng thu khỏi bảng dạy thật (chỉ hiện ở /demo hoặc khi bật chế độ quay), cho dock của giáo viên gọn hơn.

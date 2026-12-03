@@ -760,6 +760,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [selectedRecordSlot, setSelectedRecordSlot] = useState<string>('SCENE_1_PHYSICS');
   const [recorderNotice, setRecorderNotice] = useState<string | null>(null);
   const [hasCustomSlots, setHasCustomSlots] = useState<Record<string, boolean>>({});
+  // "Về nét mẫu" xóa hẳn bản đã thu: phải bấm hai lần
+  const [confirmResetSlot, setConfirmResetSlot] = useState<string | null>(null);
+  const slotName = (id: string) => AUTO_INK_SCENES.find((x) => x.id === id)?.shortLabel.replace(/^\d+\.\s*/, '') ?? id;
 
   // Hydrate custom handwriting slots from both localStorage and server disk API
   useEffect(() => {
@@ -1091,7 +1094,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         ctx.setLineDash([]);
         ctx.fillStyle = '#475569';
         ctx.font = 'bold 11px "JetBrains Mono", monospace';
-        ctx.fillText(`VIỀN MỜ HƯỚNG DẪN • Cầm bút/chuột viết đè theo nét đứt này, sau đó bấm [Lưu Vào Kịch Bản]`, 24, 28);
+        ctx.fillText(`Viền mờ hướng dẫn: viết đè theo nét đứt, xong bấm “Lưu bản viết này”`, 24, 28);
         ctx.restore();
       }
 
@@ -1415,7 +1418,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     try {
       localStorage.setItem(`socratic_user_ink_${selectedRecordSlot}`, JSON.stringify(strokes));
       setHasCustomSlots((prev) => ({ ...prev, [selectedRecordSlot]: true }));
-      setRecorderNotice(`Đã lưu vĩnh viễn nét viết thật cho Slot ${selectedRecordSlot}! Khi tải lại trang (F5) hoặc quay video, nét viết thật của bạn luôn được giữ nguyên.`);
+      setRecorderNotice(`Đã lưu bản viết cho kịch bản ${slotName(selectedRecordSlot)} (${strokes.length} nét). Bấm “Phát thử” để xem lại; tải lại trang vẫn giữ.`);
 
       // Persist to server disk storage (permanent cross-session persistence)
       fetch('/api/v1/canvas/user-ink', {
@@ -1435,7 +1438,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     try {
       localStorage.removeItem(`socratic_user_ink_${slotId}`);
       setHasCustomSlots((prev) => ({ ...prev, [slotId]: false }));
-      setRecorderNotice(`Đã khôi phục về mẫu viết mặc định của hệ thống cho Slot ${slotId}.`);
+      setRecorderNotice(`Kịch bản ${slotName(slotId)} đã về nét mẫu.`);
 
       // Remove from server disk storage
       fetch(`/api/v1/canvas/user-ink?slotId=${encodeURIComponent(slotId)}`, {
@@ -3630,13 +3633,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <div className="flex items-center justify-between border-b border-[#E6E4DD] pb-2">
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded-md bg-stone-900 text-white font-mono text-[10px] uppercase font-bold tracking-wider">
-                Demo Studio
+                Quay demo
               </span>
               <h3 className="text-xs font-semibold text-stone-900">
-                Phòng Thu & Lưu Nét Viết Demo (One-Take Handwriting Recorder)
+                Phòng thu nét viết
               </h3>
               <span className="text-[11px] text-stone-500 hidden md:inline">
-                • Bật viền mờ để viết đè theo mẫu rồi bấm [Lưu Vào Kịch Bản]
+                • Chọn kịch bản → bật viền mờ → viết đè theo mẫu → “Lưu bản viết này” → “Phát thử” để xem lại
               </span>
             </div>
             <button
@@ -3651,7 +3654,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           {/* Slot Tabs */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[10px] font-mono uppercase text-stone-500 font-semibold shrink-0">
-              Chọn Kịch Bản:
+              Kịch bản:
             </span>
             {AUTO_INK_SCENES.map((scene, idx) => {
               const hotkey = idx + 1;
@@ -3679,13 +3682,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                     <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
                       isSelected ? 'bg-emerald-400 text-stone-950 font-bold' : 'bg-emerald-100 text-emerald-800 font-semibold'
                     }`}>
-                      Đã lưu nét thật ✓
+                      Nét của bạn ✓
                     </span>
                   ) : (
                     <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
                       isSelected ? 'bg-stone-700 text-stone-300' : 'bg-stone-100 text-stone-500'
                     }`}>
-                      Mặc định
+                      Nét mẫu
                     </span>
                   )}
                 </button>
@@ -3696,7 +3699,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           {/* Prompt description for selected slot */}
           <div className="bg-[#F8F7F4] border border-[#E6E4DD] rounded-xl px-3 py-2 text-xs text-stone-700 flex flex-wrap items-center gap-2.5">
             <span className="text-[10px] font-bold text-blue-700 uppercase bg-blue-50 px-2 py-0.5 rounded border border-blue-200 shrink-0">
-              Công thức mẫu:
+              Cần viết:
             </span>
             <div className="flex flex-wrap items-center gap-2.5">
               {selectedRecordSlot === 'SCENE_1_PHYSICS' && (
@@ -3787,11 +3790,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 <button
                   type="button"
                   data-testid="btn-reset-slot"
-                  onClick={() => handleResetSlotToDefault(selectedRecordSlot)}
-                  className="px-2.5 py-1.5 rounded-lg text-xs text-rose-700 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
-                  title="Xóa bản viết tay đã lưu và quay lại mẫu hệ thống"
+                  onClick={() => (confirmResetSlot === selectedRecordSlot ? (handleResetSlotToDefault(selectedRecordSlot), setConfirmResetSlot(null)) : setConfirmResetSlot(selectedRecordSlot))}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs border transition cursor-pointer ${confirmResetSlot === selectedRecordSlot ? 'bg-rose-600 text-white border-rose-600 font-semibold' : 'text-rose-700 hover:bg-rose-50 border-rose-200'}`}
+                  title="Xóa bản viết tay đã lưu và quay lại nét mẫu"
                 >
-                  Khôi phục mẫu gốc
+                  {confirmResetSlot === selectedRecordSlot ? 'Bấm lần nữa: xóa bản đã thu' : 'Về nét mẫu'}
                 </button>
               )}
 
@@ -3803,7 +3806,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 title="Chạy thử chuyển động viết và kích hoạt mô phỏng"
               >
                 <Sparkles className="w-3.5 h-3.5 text-stone-600" />
-                <span>Phát thử (Test 0.8s)</span>
+                <span>Phát thử</span>
               </button>
 
               <button
@@ -3814,14 +3817,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 title="Lưu lại các nét vừa viết trên bảng cho kịch bản này"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Lưu Bản Viết Này Vào Kịch Bản</span>
+                <span>Lưu bản viết này</span>
               </button>
             </div>
           </div>
 
           {/* Recorder Notice Banner */}
           {recorderNotice && (
-            <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono">
+            <div data-testid="recorder-notice" className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
               <span>{recorderNotice}</span>
               <button onClick={() => setRecorderNotice(null)} className="text-emerald-800 font-bold">✕</button>
             </div>

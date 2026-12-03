@@ -4,7 +4,32 @@
 - **B10–B12**: Chuyển LaTeX (nhãn "Máy tự đọc — soát lại từng dòng" thay % tin cậy giả, ghi chú AI cho giáo viên, các dòng chuyển cùng cỡ `layoutTypeset`); Chấm bài (dấu đúng/sai vẽ theo `gradeSrc` — cả bộ đọc cục bộ qua `ConvertLine.bbox`; máy chủ `grade_steps.machine_verify`: khi KHÔNG có AI thì bước tương đương = ok "máy kiểm chứng", sau lỗi gốc = carry, đáp số so nghiệm dòng đầu, x/X coi là một biến, lời giải thích nêu nghiệm cụ thể; nhãn lỗi đặt bên trái bài); Hỏi đáp (chữ gõ `plain: true` trong `BoardContext`, gợi ý lấy yêu cầu "Tính…" của đề, `board_qa.grounded_fallback` tự tính tam giác vuông / giao trục / nghiệm khi AI tắt, `MathText` không cắt giữa từ). Phần có AI của chấm bài / hỏi đáp giữ nguyên.
 - **Hồi quy đã bắt khi chạy cả bộ test**: B02 làm khối chữ không còn tính là vùng chọn (Vẽ hình từ chữ hỏng) → `selectionCount` chỉ bỏ nét dạ quang.
 - **Kiểm tra**: tsc sạch; vitest teacher-board 3690+ ca xanh sau mỗi tính năng.
-- **Còn lại**: B13–B30 (task list trong phiên); ghi chú sẵn: thanh trạng thái "Backend OK · Cần khóa Gemini / 5 engines" là thuật ngữ (chưa sửa) và B14 (hình từ đề dài tràn xuống dưới dock).
+- **Trạng thái**: đã xong cả 30 tính năng (B13–B30 bên dưới). Ghi chú cũ về thanh trạng thái "Backend OK · Cần khóa Gemini" vẫn còn: xem mục "Còn ghi nhận, chưa sửa".
+- **B13–B30** (mỗi tính năng một commit `fix(board-ux Bxx)`; chi tiết + đề xuất trong `docs/ux-board/README.md`):
+  - B13 giọng nói: bỏ giả lập, báo lỗi micro theo nguyên nhân, khóa môn hiện trên nút AI.
+  - B14 vẽ hình từ chữ: không dựng trùng khi đề đã có hình.
+  - B15: "Vừa khung" ôm nội dung, Ctrl+bánh xe êm.
+  - B16: ảnh chèn vào chỗ trống đang nhìn.
+  - B17: ghim nửa bảng không mất nét.
+  - B18: QR cuối tiết thật.
+  - B19: bình chọn ẩn kết quả khi đang mở.
+  - B20: cất bảng cũ trước khi ghép.
+  - B21: trình chiếu tài nguyên không bị che.
+  - B22: giao diện nổi (UI chrome) ra ngoài `board-stage`, không co theo zoom; `utils/planPages.ts` điều hướng theo phần.
+  - B23: thư viện tìm không dấu `foldVi`, tên gợi ý, xuất tệp tên ASCII; vi bài giảng tách chữ gõ.
+  - B24: `utils/boardProblem.ts` đưa đề tương tự lên bảng; `geoClaims` không ăn chữ "CM", có mệnh đề `cong`.
+  - B25: phòng thu tiếng Việt, xóa bản thu phải xác nhận.
+  - B26: bỏ phím tắt toàn cục 1–4/V/R; phím số chỉ chạy khi mở Phòng thu.
+  - B27: Menu "QR xem lại tiết" phát `OPEN_RECAP_QR`; "Phân tích lớp" mở console `/desk`; bỏ các chế độ SOCRATIC/ANALYTICS giả trong `app/page.tsx` (file component cũ còn, chưa xóa).
+  - B28 `/join`: việc đang mở lên đầu, thẻ chờ chỉ khi chưa có gì, `MathText` cho câu hỏi, đáp án, đề thu bài (cả bảng giáo viên).
+  - B29 `/lab`: tìm bài qua mọi môn (nhóm "Ở môn khác"), bảng điều khiển thu gọn chỉ còn nút.
+  - B30: `engine-canvas-container` giới hạn con `[&>*]:max-w-full`. Đã quét 127 mô phỏng SGK ở 390 px: không còn tràn. `ocrConfusions.maskTextRuns` bỏ qua chữ trong `\text{}`; `/xem` mã sai có hướng dẫn; `/demo` lọc sai liệt kê cảnh; `/pitch` giữ `#n`.
+  - Kiểm tra: vitest teacher-board 219 tệp / 3740 ca, tsc sạch; mỗi tính năng đã chạy Playwright thật (bảng 1920×1080, học sinh iPhone 13).
+  - Còn ghi nhận, chưa sửa:
+    - Thanh trạng thái còn thuật ngữ.
+    - `parsePrep` bỏ `latex` của bài.
+    - Nhãn 3D sát mép cảnh bị cắt.
+    - Bộ thí nghiệm quang học chưa có trong `/lab`.
 
 # 2026-11-27 (3) — `/lab` toàn bộ: quét lỗi + chống giật, phòng thí nghiệm thật, thao tác bằng đồ thật, chuẩn bị tự do, chất Hóa như thật (`apps/teacher-board`, `tools/lab-models`, `tools/lab-probe`)
 - **Quét toàn bộ 126 bài** (`tools/lab-probe/sweep.js`, mới: mở từng bài, kéo bằng sự kiện con trỏ tổng hợp, đo ms JS/khung và thời gian xử lý sự kiện, chụp ảnh): 0 lỗi trang / console, 0 bài treo; sự kiện con trỏ < 6 ms. Khung giật đơn lẻ 130–280 ms là biên dịch shader khi vật mới hiện → `Stage3D`: tắt `checkShaderErrors` ở bản thật; `labParts.loadModel` dịch shader trước bằng `compileAsync` (đèn của cảnh, `warm`) trước khi giao mô hình. Con lắc Newton bỏ `transmission` (thêm một lượt vẽ cả cảnh).

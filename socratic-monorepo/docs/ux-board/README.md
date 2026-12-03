@@ -657,3 +657,38 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 3. Giữ `latex` của đề bài (máy chủ có gửi, `parsePrep` đang bỏ). Đề bài có công thức thì hiện bằng KaTeX thay vì chữ thường.
 4. Giáo án được sửa trên trang quản lý (sự kiện `plan_updated`): báo "Giáo án có bản mới", cho dựng lại riêng phần thay đổi thay vì cả bài.
 5. "Lên bảng" đặt bài tập với số thứ tự như trong giáo án ("Bài 2."), và cho chọn đặt vào trang của phần tương ứng.
+
+## B23. Thư viện bài + Vi bài giảng
+
+**Kịch bản.** Bảng chưa ghép. Giáo viên viết tay một dòng, mở "Thư viện bài" và lần lượt: lưu mà chưa đặt tên, đặt tên "Hàm số bậc nhất – tiết 1" ở thư mục "Toán 10", mở lại bài đang mở, nhân bản, xuất tệp, tìm "toan" và "ham so" (gõ không dấu như trên bàn phím ảo). Sau đó tải lại trang khi còn bản nháp. Tiếp theo gõ hai dòng bằng công cụ Chữ ("Hàm số bậc nhất", "y = 2x + 1 đồng biến vì a = 2 > 0"), mở "Vi bài giảng" và thử lần lượt: AI viết lời giảng (không có khóa), Tải về, Gửi cho học sinh, Đóng gói + QR.
+
+**Quan sát.**
+- Gõ "toan" hay "ham so" đều không ra bài nào. Tìm kiếm phân biệt dấu, trong khi bàn phím ảo trên bảng khó gõ dấu.
+- Lưu khi để trống tên thì bài thành "Bài chưa đặt tên". Lưu vài lần là cả thư viện toàn tên giống nhau.
+- Xuất tệp: tệp tải về tên "download", không có đuôi. Nguyên nhân: Chromium bỏ tên tệp có chữ có dấu.
+- Khi đang có bản nháp, banner "Có bản nháp…" chiếm chỗ của nút "Thư viện bài". Giáo viên không mở được thư viện cho tới khi chọn Khôi phục hoặc Bỏ.
+- Mở lại chính bài vừa lưu (bảng chưa đổi gì) vẫn hỏi "Bảng hiện tại sẽ bị thay".
+- Vi bài giảng:
+  - Chữ gõ thường bị đếm là "công thức" (2 công thức).
+  - Mỗi dòng hiện hai lần: chữ thô, rồi bản KaTeX in nghiêng, chữ Việt bị vỡ.
+  - Bảng chỉ có nét viết tay thì chỉ được báo "chưa có công thức", không chỉ cách chuyển nét viết thành công thức.
+- Ổn: Gửi cho học sinh, Đóng gói + QR (mã QR thật), Tải Markdown. AI lỗi thì nói rõ "Dàn bài vẫn dùng được".
+
+**Đã sửa.**
+- `foldVi` và `searchLessons`: tìm không dấu, nhiều từ (mỗi từ phải có mặt).
+- `suggestTitle`: tên trống thì lấy dòng chữ đầu tiên trên bảng, không có thì "Bài giảng dd/mm/yyyy". Ô tên hiện sẵn gợi ý "Để trống sẽ lưu là …".
+- Tên tệp xuất bỏ dấu (`ham-so-bac-nhat-tiet-1.socrlesson.json`). Thẻ tải được gắn vào trang, URL được giữ 1 giây. Xuất xong báo đã xuất vào thư mục Tải về.
+- Banner bản nháp hiện cùng nút Thư viện.
+- Chỉ hỏi trước khi thay khi bảng có phần chưa lưu (so với lần lưu/mở gần nhất). Câu hỏi đổi thành "Bảng hiện tại có phần chưa lưu sẽ bị thay."
+- Vi bài giảng:
+  - Chữ gõ thường thành mục "¶ dòng chữ": không vẽ lại bằng KaTeX, thống kê tách riêng "N dòng chữ".
+  - Công thức chỉ hiện bản KaTeX, mỗi dòng còn một lần.
+  - Lời nhắc khi bảng trống chỉ cách chuyển nét viết thành công thức (khoanh lại → AI → Chuyển LaTeX).
+- Test: `uxLibrary.test.ts`.
+
+**Đề xuất phát triển.**
+1. Khi bảng đã ghép, đồng bộ thư viện lên máy chủ theo tài khoản giáo viên. Hiện thư viện chỉ nằm trong trình duyệt của máy bảng, nên đổi phòng học là mất.
+2. Thêm ảnh thu nhỏ trang đầu cho mỗi bài trong danh sách để nhận ra bài nhanh hơn đọc tên.
+3. Tự lưu vào bài đang mở (không chỉ bản nháp), kèm lịch sử phiên bản ngắn: 5 bản gần nhất.
+4. Vi bài giảng: chèn ảnh chụp từng trang bảng vào bản Markdown hoặc bản gửi học sinh. Khi đó nét viết tay chưa chuyển LaTeX vẫn đến được học sinh.
+5. Gộp "QR cuối tiết" ở dock với "Đóng gói + QR" ở đây thành một luồng, tránh hai lối vào làm cùng một việc.

@@ -6,6 +6,7 @@ import type {Stroke} from '../../utils/lassoGeometry';
 import {
   DRAFT_KEY,
   LibraryError,
+  compactPages,
   duplicateLesson,
   folders,
   isEmptyBoard,
@@ -16,6 +17,8 @@ import {
   saveDraft,
   searchLessons,
   serializeLesson,
+  suggestTitle,
+  foldVi,
   type Draft,
   type LessonMeta,
   type LessonStore,
@@ -63,6 +66,8 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
   const [confirm, setConfirm] = useState<{kind: 'open' | 'delete'; id: string} | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // bảng lúc vừa lưu/mở bài: còn y nguyên thì mở bài khác không cần hỏi (không có gì để mất)
+  const savedSig = useRef('');
   const getPagesRef = useRef(getPages);
   getPagesRef.current = getPages;
 
@@ -91,8 +96,28 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
   if (!store || !enabled) return null;
 
   // chỉ hỏi khôi phục khi bảng vẫn trống: khôi phục sẽ thay cả bảng nên không được hiện ra khi giáo viên đã bắt đầu viết
+  const openButton = (
+    <button
+      data-testid="lesson-library-open"
+      onClick={() => {
+        refresh();
+        setMsg(null);
+        setConfirm(null);
+        setOpen(true);
+      }}
+      title="Lưu và mở lại bài giảng"
+      className="absolute left-3 bottom-[6.25rem] z-30 pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/95 border border-[#DCD9D0] shadow-md px-3 py-1.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+    >
+      <Library className="w-3.5 h-3.5" />
+      Thư viện bài
+    </button>
+  );
+
+  // bản nháp hiện cùng nút Thư viện (trước đây banner thay chỗ nút: không mở được thư viện cho tới khi chọn Khôi phục/Bỏ)
   if (draft && !open && isEmptyBoard(getPages())) {
     return (
+      <>
+      {openButton}
       <div data-testid="lesson-draft" role="alert" className="absolute left-1/2 top-3 z-40 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-amber-300 bg-white/95 px-3 py-2 text-xs shadow-lg pointer-events-auto">
         <span className="text-stone-700">Có bản nháp chưa lưu lúc {when(draft.savedAt)}.</span>
         <button
@@ -116,37 +141,22 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
           Bỏ
         </button>
       </div>
+      </>
     );
   }
 
-  if (!open) {
-    return (
-      <button
-        data-testid="lesson-library-open"
-        onClick={() => {
-          refresh();
-          setMsg(null);
-          setConfirm(null);
-          setOpen(true);
-        }}
-        title="Lưu và mở lại bài giảng"
-        className="absolute left-3 bottom-[6.25rem] z-30 pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/95 border border-[#DCD9D0] shadow-md px-3 py-1.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-      >
-        <Library className="w-3.5 h-3.5" />
-        Thư viện bài
-      </button>
-    );
-  }
+  if (!open) return openButton;
 
   const shown = searchLessons(list, query);
   const saveNow = (asNew: boolean) => {
     try {
       const pages = getPages();
       const prev = !asNew && currentId ? store.get(currentId) : null;
-      const rec = makeRecord({title: title || prev?.title || '', folder: folder || prev?.folder || '', pages, id: prev?.id, createdAt: prev?.createdAt});
+      const rec = makeRecord({title: title.trim() || prev?.title || suggestTitle(pages), folder: folder || prev?.folder || '', pages, id: prev?.id, createdAt: prev?.createdAt});
       store.put(rec);
       setCurrentId(rec.id);
       setTitle(rec.title);
+      savedSig.current = JSON.stringify(rec.pages);
       refresh();
       ok(prev ? `Đã cập nhật “${rec.title}”.` : `Đã lưu “${rec.title}” (${rec.pageCount} trang).`);
     } catch (e) {
@@ -157,6 +167,7 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
     const rec = store.get(id);
     if (!rec) return fail(new LibraryError('Không đọc được bài này (có thể đã bị xóa).'));
     loadPages(rec.pages);
+    savedSig.current = JSON.stringify(rec.pages);
     setCurrentId(rec.id);
     setTitle(rec.title);
     setFolder(rec.folder);
@@ -169,9 +180,14 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
     const url = URL.createObjectURL(new Blob([serializeLesson(rec)], {type: 'application/json'}));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${rec.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'bai-giang'}.socrlesson.json`;
+    // tên tệp không dấu: Chromium bỏ tên có chữ có dấu và lưu thành "download"
+    a.download = `${foldVi(rec.title).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'bai-giang'}.socrlesson.json`;
+    // phải gắn vào trang và giữ URL một lúc, không thì trình duyệt tải về tên "download" không đuôi
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(url);
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    ok(`Đã xuất “${rec.title}” thành tệp .socrlesson.json (thư mục Tải về).`);
   };
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -187,7 +203,10 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
     }
   };
 
-  const boardHasContent = !isEmptyBoard(getPages());
+  const boardNow = getPages();
+  const boardHasContent = !isEmptyBoard(boardNow);
+  // có gì chưa lưu để mất khi mở bài khác: bảng có nội dung và khác bản vừa lưu/mở
+  const unsaved = boardHasContent && JSON.stringify(compactPages(boardNow)) !== savedSig.current;
 
   return (
     <div data-testid="lesson-library" className="absolute inset-0 z-40 flex items-center justify-center bg-stone-900/30 p-4 pointer-events-auto">
@@ -203,7 +222,7 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
         <div className="flex flex-wrap items-end gap-2 rounded-xl bg-stone-50 p-2.5">
           <label className="flex min-w-[10rem] flex-1 flex-col gap-0.5 text-[11px] text-stone-500">
             Tên bài
-            <input data-testid="lesson-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="VD: Hàm số bậc hai – tiết 1" className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm text-stone-900" />
+            <input data-testid="lesson-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={boardHasContent ? `Để trống sẽ lưu là “${suggestTitle(boardNow)}”` : 'VD: Hàm số bậc hai – tiết 1'} className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm text-stone-900" />
           </label>
           <label className="flex w-36 flex-col gap-0.5 text-[11px] text-stone-500">
             Thư mục
@@ -259,7 +278,7 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
               </div>
               {confirm?.id === m.id ? (
                 <div className="flex items-center gap-1.5 text-xs">
-                  <span className="text-stone-600">{confirm.kind === 'open' ? 'Bảng hiện tại sẽ bị thay.' : 'Xóa hẳn bài này?'}</span>
+                  <span className="text-stone-600">{confirm.kind === 'open' ? 'Bảng hiện tại có phần chưa lưu sẽ bị thay.' : 'Xóa hẳn bài này?'}</span>
                   <button
                     data-testid="lesson-confirm"
                     onClick={() => {
@@ -283,7 +302,7 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
                 </div>
               ) : (
                 <div className="flex items-center gap-1">
-                  <button data-testid="lesson-open" onClick={() => (boardHasContent ? setConfirm({kind: 'open', id: m.id}) : openLesson(m.id))} className="flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                  <button data-testid="lesson-open" onClick={() => (unsaved ? setConfirm({kind: 'open', id: m.id}) : openLesson(m.id))} className="flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100">
                     <FolderOpen className="h-3.5 w-3.5" />
                     Mở
                   </button>

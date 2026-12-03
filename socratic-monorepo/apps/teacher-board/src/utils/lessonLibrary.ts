@@ -118,9 +118,30 @@ export function duplicateLesson(store: LessonStore, id: string, now = Date.now()
 export const folders = (list: LessonMeta[]): string[] => [...new Set(list.map((m) => m.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
 
 /** lọc theo từ khóa trong tên hoặc thư mục, không phân biệt hoa thường */
+/** bỏ dấu tiếng Việt để gõ "ham so" vẫn ra "Hàm số" (bảng thường gõ bằng bàn phím ảo, không tiện gõ dấu) */
+export const foldVi = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+
 export function searchLessons(list: LessonMeta[], q: string): LessonMeta[] {
-  const k = q.trim().toLowerCase();
-  return k ? list.filter((m) => `${m.title} ${m.folder}`.toLowerCase().includes(k)) : list;
+  const words = foldVi(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter((m) => {
+    const hay = foldVi(`${m.title} ${m.folder}`);
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/**
+ * Tên gợi ý khi giáo viên chưa đặt: dòng chữ gõ/tiêu đề đầu tiên trên trang đầu (VD tên phần giáo án), không có thì theo ngày.
+ * Tránh cả thư viện đầy "Bài chưa đặt tên" không phân biệt được.
+ */
+export function suggestTitle(pages: Stroke[][], now = new Date()): string {
+  for (const page of pages) {
+    const first = page
+      .filter((s) => s.typeset?.text && !/\\/.test(s.typeset.text) && s.typeset.text.trim().length >= 3)
+      .sort((a, b) => (a.points[0]?.y ?? 0) - (b.points[0]?.y ?? 0))[0];
+    if (first) return first.typeset!.text.trim().replace(/\s+/g, ' ').slice(0, 60);
+  }
+  return `Bài giảng ${now.toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric'})}`;
 }
 
 // ------------------------------------------------------------------ tệp xuất/nhập

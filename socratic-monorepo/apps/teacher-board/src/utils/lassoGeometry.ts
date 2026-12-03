@@ -63,6 +63,8 @@ export interface Stroke {
   points: Point[];
   color: string;
   width: number;
+  /** nét bút dạ quang: vẽ DƯỚI mực, không bao giờ là chữ viết khi nhận dạng / chấm / trực quan (utils/inkConvert.ts sourceStrokes) */
+  highlight?: boolean;
   typeset?: TypesetMeta;
   /** có `shape` thì `typeset` chỉ giữ w/h để chọn, tẩy, di chuyển như công thức chuẩn */
   shape?: ShapeMeta;

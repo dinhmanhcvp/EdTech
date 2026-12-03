@@ -20,7 +20,7 @@ import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
 import { SKETCH_ACTIONS, SKETCH_EXTRA } from '../../utils/sketchActions';
 import { type Subject, SUBJECT_LABEL } from '../../utils/subjectContext';
 import { AUTO_INK_SCENES, AutoInkScene } from '../../utils/autoInkPresets';
-import { layoutTypeset, typesetStroke, sourceStrokes, bboxOfStrokes, latexToPlain, type ConvertLine, recognizeLocal, recognizeWithAi, lastAiFailure, type ConvertResult } from '../../utils/inkConvert';
+import { layoutTypeset, typesetStroke, sourceStrokes, isHighlight, HIGHLIGHT_COLOR, bboxOfStrokes, latexToPlain, type ConvertLine, recognizeLocal, recognizeWithAi, lastAiFailure, type ConvertResult } from '../../utils/inkConvert';
 import { SimulationWidget } from './SimulationWidget';
 import { InkConvertPanel } from './InkConvertPanel';
 import { SmartboardDock, AiFab } from './SmartboardDock';
@@ -496,7 +496,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const detectedLassoIntent: LassoIntentResult | null = useMemo(() => {
     if (selectedStrokes.length === 0) return null;
     const activeFormula = formulaInput || aiVisionResult?.lines.map((l) => l.latex).join(' ') || instantResult?.lines.map((l) => l.latex).join(' ') || '';
-    return classifyLassoIntent(selectedStrokes, activeFormula, subjectLock || undefined);
+    return classifyLassoIntent(selectedStrokes.filter((q) => !isHighlight(q)), activeFormula, subjectLock || undefined);
   }, [selectedStrokes, formulaInput, aiVisionResult, instantResult, subjectLock]);
 
   // Ergonomic Split-View Dock & Voice & QR Recap States (v3.0)
@@ -1097,10 +1097,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           ctx.strokeRect(x - 2, y - 2, iw + 4, ih + 4);
         }
       }
-      for (const stroke of strokes) {
-        if (stroke.typeset || stroke.points.length < 2) continue;
-        const isSelected = selIds.has(stroke.id);
-        paintStroke(ctx, stroke.points, isSelected ? '#2563EB' : stroke.color, stroke.width + (isSelected ? 2 : 0), isShapeToolStroke(stroke));
+      // dạ quang vẽ trước (nằm DƯỚI mực như bút dạ thật), rồi mới tới nét mực
+      for (const pass of [true, false]) {
+        for (const stroke of strokes) {
+          if (stroke.typeset || stroke.points.length < 2 || isHighlight(stroke) !== pass) continue;
+          const isSelected = selIds.has(stroke.id);
+          if (pass) paintStroke(ctx, stroke.points, isSelected ? 'rgba(37, 99, 235, 0.22)' : stroke.color, stroke.width);
+          else paintStroke(ctx, stroke.points, isSelected ? '#2563EB' : stroke.color, stroke.width + (isSelected ? 2 : 0), isShapeToolStroke(stroke));
+        }
       }
       return base;
     },
@@ -1145,13 +1149,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         ctx.fillRect(rx, ry, Math.max(...xs) - rx, Math.max(...ys) - ry);
         ctx.strokeRect(rx, ry, Math.max(...xs) - rx, Math.max(...ys) - ry);
       } else if (tool === 'HIGHLIGHTER') {
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.5)';
-        ctx.lineWidth = 18;
-        ctx.lineCap = 'square';
-        ctx.beginPath();
-        ctx.moveTo(currentStroke[0].x, currentStroke[0].y);
-        for (let i = 1; i < currentStroke.length; i++) ctx.lineTo(currentStroke[i].x, currentStroke[i].y);
-        ctx.stroke();
+        // cùng màu, cùng nét với lúc nhả tay (trước đây xem trước vàng nhạt đầu vuông, nhả ra thành vàng đậm đầu tròn); multiply để không làm đục mực bên dưới
+        ctx.globalCompositeOperation = 'multiply';
+        paintStroke(ctx, currentStroke, HIGHLIGHT_COLOR, 18);
+        ctx.globalCompositeOperation = 'source-over';
       } else {
         paintStroke(ctx, currentStroke, strokeColor, strokeWidth);
       }
@@ -1744,8 +1745,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const rawStroke: Stroke = {
         id: `stroke-${Date.now()}-${Math.random()}`,
         points: pts,
-        color: tool === 'HIGHLIGHTER' ? 'rgba(250, 204, 21, 0.4)' : strokeColor,
+        color: tool === 'HIGHLIGHTER' ? HIGHLIGHT_COLOR : strokeColor,
         width: tool === 'HIGHLIGHTER' ? 18 : strokeWidth,
+        ...(tool === 'HIGHLIGHTER' ? {highlight: true} : {}),
       };
 
       // Pure Natural Ink: Handwriting NEVER automatically turns into circles!
@@ -4378,7 +4380,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         onExtend={extendBoard}
       />
       <AiFab
-        selectionCount={selectedStrokes.length}
+        selectionCount={sourceStrokes(selectedStrokes).length}
         busy={isLoading || isGrading}
         listening={isVoiceListening}
         onConvert={() => openConvert('VISUAL')}
@@ -4433,7 +4435,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                         <img src={thumbnailUrl} alt="OCR Preview" data-testid="ocr-debug-thumbnail" className="w-10 h-7 object-contain rounded-md border border-[#E6E4DD] bg-[#FCFBF9]" />
                       ) : null}
                       <div className="flex flex-col min-w-0 flex-1">
-                        <span className="text-[11px] font-semibold text-stone-900 leading-tight">{selectedStrokes.length} nét</span>
+                        <span className="text-[11px] font-semibold text-stone-900 leading-tight">{sourceStrokes(selectedStrokes).length} nét</span>
                         <span className="text-[10px] text-stone-500 font-mono leading-tight truncate">
                           {isAiVisionScanning ? (
                             <span className="text-violet-700 font-medium inline-flex items-center gap-1 animate-pulse">

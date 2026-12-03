@@ -37,7 +37,11 @@ export interface ConvertResult {
   uncertain?: Uncertain[];
 }
 
-export const sourceStrokes = (strokes: Stroke[]) => strokes.filter((s) => !s.typeset && s.points.length > 0);
+/** Màu nét dạ quang (cũng nhận ra nét dạ quang lưu trước khi có cờ `highlight`). */
+export const HIGHLIGHT_COLOR = 'rgba(250, 204, 21, 0.4)';
+export const isHighlight = (s: Pick<Stroke, 'highlight' | 'color'>) => !!s.highlight || s.color === HIGHLIGHT_COLOR;
+/** Nét mực để nhận dạng / chấm / trực quan: bỏ công thức đã chuẩn hóa và nét dạ quang (tô đánh dấu không phải chữ). */
+export const sourceStrokes = (strokes: Stroke[]) => strokes.filter((s) => !s.typeset && s.points.length > 0 && !isHighlight(s));
 
 export function bboxOfStrokes(strokes: Stroke[]) {
   let x0 = Infinity,

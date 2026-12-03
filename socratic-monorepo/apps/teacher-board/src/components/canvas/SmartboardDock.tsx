@@ -658,6 +658,17 @@ export const AiFab: React.FC<AiFabProps> = ({
     }
     prevHasPanel.current = hasPanel;
   }, [hasPanel, anchor]);
+  // kéo vùng chọn đi chỗ khác: đĩa đi theo (trước đây đứng lại chỗ cũ, thẻ đọc chữ lơ lửng đè lên nét khác)
+  useEffect(() => {
+    if (!hasPanel || !anchor || !prevHasPanel.current) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    setPos((p) => {
+      const nx = Math.max(40, Math.min(w - 40, anchor.x));
+      const ny = Math.max(40, Math.min(h - 40, anchor.y));
+      return p && Math.hypot(p.x - nx, p.y - ny) < 4 ? p : { x: nx, y: ny };
+    });
+  }, [anchor?.x, anchor?.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // đo cửa sổ SAU khi gắn: dựng trên máy chủ không biết màn bảng thật, tính sớm thì React giữ vị trí lúc dựng (nút nằm giữa bảng)
   const [win, setWin] = useState<{w: number; h: number} | null>(null);

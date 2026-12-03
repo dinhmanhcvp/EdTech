@@ -477,7 +477,7 @@ describe('Hologram Interaction & Zero-Background Direct Blackboard Manipulation'
     // Intent badge is displayed with detected intent
     const intentBadge = screen.getByTestId('detected-intent-badge');
     expect(intentBadge).toBeInTheDocument();
-    expect(intentBadge.textContent).toContain('Công thức STEM');
+    expect(intentBadge.textContent).toContain('Công thức');
   });
 });
 

@@ -462,6 +462,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   // Vị trí và trạng thái của Nút công cụ AI đa năng (Draggable Radial AI Hub)
   const [aiHubPos, setAiHubPos] = useState<{ x: number; y: number } | null>(null);
+  const aiFailNoticeRef = useRef(false);
   const [isRadialOpen, setIsRadialOpen] = useState<boolean>(false);
   const isDraggingAiHubRef = useRef<boolean>(false);
   const aiHubDragOriginRef = useRef<{ startX: number; startY: number; initX: number; initY: number } | null>(null);
@@ -837,9 +838,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const isDrawingRef = useRef(false);
 
   // Debug Preview Thumbnail & Instant Recognition Engine (Off-screen render & < 30ms OCR)
+  // Chạy lại khi ĐỔI vùng chọn (tập nét khác), không chạy lại khi chỉ kéo vùng chọn đi chỗ khác: trước đây mỗi lần kéo là đọc lại,
+  // gọi AI lại, báo lỗi lại — và kết quả của vùng cũ ("y = x + 1") còn dính sang vùng mới (khoanh tam giác vẫn hiện y = x + 1).
+  const selKey = sourceStrokes(selectedStrokes).map((s) => s.id).join('|');
+  const lastSelKeyRef = useRef('');
   useEffect(() => {
     let alive = true;
     const src = sourceStrokes(selectedStrokes);
+    if (src.length > 0 && selKey !== lastSelKeyRef.current) {
+      lastSelKeyRef.current = selKey;
+      setAiVisionResult(null);
+      setInstantResult(null);
+      setFormulaInput('');
+    }
     if (src.length > 0) {
       exportIsolatedWebp(src)
         .then((res) => {
@@ -933,7 +944,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             !!detectRoundSketch(frameStrokes(src));
           if (!aiRes || aiRes.lines.length === 0) {
             // Vision không dùng được (không khóa, hết hạn mức, lỗi mạng): dùng bản đọc cục bộ và nói rõ lý do
-            if (lastAiFailure) flashError(`Đang dùng nhận diện cục bộ. ${lastAiFailure}`, 7000);
+            // báo MỘT lần mỗi buổi (trước đây mỗi lần khoanh lại hiện băng đỏ kèm hướng dẫn cho lập trình viên)
+            if (lastAiFailure && !aiFailNoticeRef.current) {
+              aiFailNoticeRef.current = true;
+              flashInfo(lastAiFailure, 6000);
+            }
             if (!isGeo && fallbackFormula && !formulaTouchedRef.current) setFormulaInput((prev) => (prev.trim() ? prev : fallbackFormula));
           }
           if (aiRes && aiRes.lines.length > 0) {
@@ -963,11 +978,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       setIsAiVisionScanning(false);
       setAiHubPos(null);
       setIsRadialOpen(false);
+      lastSelKeyRef.current = '';
     }
     return () => {
       alive = false;
     };
-  }, [selectedStrokes]);
+  }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Vẽ nét: làm mượt bằng đường cong bậc 2 qua trung điểm; có áp lực bút thì đổi độ dày theo từng đoạn ----
   // straight: nét của công cụ Hình (chữ nhật, vuông, tam giác, mũi tên, tròn) nối thẳng các đỉnh; làm mượt như nét bút sẽ bo tròn góc thành hình giọt nước
@@ -1782,8 +1798,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         setSelectedStrokes([]);
       } else {
         const loop: Point[] = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }, { x: x0, y: y0 }];
-        setLassoLoop(loop);
-        setSelectedStrokes(filterEnclosedStrokes(strokes, loop));
+        const sel = filterEnclosedStrokes(strokes, loop);
+        setSelectedStrokes(sel);
+        // khung chọn ôm sát nội dung đã chọn (trước đây giữ nguyên khung tay kéo: rộng hơn nét, đĩa AI đè lên nội dung);
+        // không trúng gì thì không để lại khung rỗng
+        if (sel.length === 0) setLassoLoop([]);
+        else {
+          let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+          for (const s of sel) for (const p of s.typeset ? [s.points[0], { x: s.points[0].x + s.typeset.w, y: s.points[0].y + s.typeset.h }] : s.points) {
+            a = Math.min(a, p.x); b = Math.min(b, p.y); c = Math.max(c, p.x); d = Math.max(d, p.y);
+          }
+          const pad = 16;
+          setLassoLoop([{ x: a - pad, y: b - pad }, { x: c + pad, y: b - pad }, { x: c + pad, y: d + pad }, { x: a - pad, y: d + pad }, { x: a - pad, y: b - pad }]);
+        }
       }
       setCurrentStroke([]);
     }
@@ -4467,15 +4494,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                               <Loader2 className="w-2.5 h-2.5 animate-spin" /> Đang đọc chữ…
                             </span>
                           ) : aiVisionResult ? (
-                            <span className="text-violet-700 font-medium">AI đọc {Math.round(aiVisionResult.confidence * 100)}%</span>
+                            <span className="text-violet-700 font-medium" title={`Độ tin cậy ${Math.round(aiVisionResult.confidence * 100)}%`}>AI đã đọc</span>
                           ) : instantResult ? (
-                            <span className="text-emerald-700 font-medium">Đọc nhanh {Math.round(instantResult.confidence * 100)}%</span>
+                            <span className="text-emerald-700 font-medium" title={`Độ tin cậy ${Math.round(instantResult.confidence * 100)}%`}>Đã đọc</span>
                           ) : (
                             'Đã chọn'
                           )}
                         </span>
                       </div>
-                      {detectedLassoIntent && (
+                      {detectedLassoIntent && (isGrade || instantResult || aiVisionResult) && (
                         <div
                           data-testid="detected-intent-badge"
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
@@ -4483,7 +4510,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                           }`}
                           title={detectedLassoIntent.reason}
                         >
-                          {isGrade ? 'Chấm bài' : 'Công thức STEM'} {Math.round(detectedLassoIntent.confidence * 100)}%
+                          {isGrade ? 'Bài làm' : 'Công thức'}
                         </div>
                       )}
                       <button
@@ -4500,7 +4527,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                       <div className="relative">
                         {formulaInput.trim().length > 0 && (
                           <div data-testid="live-teacher-formula-preview" className="mb-1.5 px-2.5 py-1 rounded-xl bg-blue-50/70 border border-blue-100 text-xs overflow-x-auto text-stone-900 font-semibold">
-                            <FormulaBlock latex={formulaInput} />
+                            {/[À-ỹ]/.test(formulaInput) && !/\\[a-zA-Z]/.test(formulaInput) ? (
+                              // chữ tiếng Việt (tên hình, tên mô phỏng): hiện như chữ, không dựng thành công thức nghiêng vỡ dấu
+                              <span data-testid="formula-preview-plain" className="font-sans">{formulaInput}</span>
+                            ) : (
+                              <FormulaBlock latex={formulaInput} />
+                            )}
                           </div>
                         )}
                         {editingText && (

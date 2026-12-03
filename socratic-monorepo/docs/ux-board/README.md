@@ -208,3 +208,33 @@ nối thành tam giác bằng Đa giác, dựng Tròn 3 điểm, kẻ Trung tr�
 - Ghim cả diện tích/chu vi và kiểm chứng tính chất ("∠BAC + ∠ABC + ∠BCA = 180°" luôn đúng khi kéo) — biến bảng thành phòng thí nghiệm hình học.
 - Độ dài trên trang trắng nên theo đơn vị ô lưới (cm) thay vì "a" (chỉ có nghĩa khi đề cho cạnh a).
 - Hoạt họa từng bước dựng (thước–compa) khi giảng lại, nối với Tua lại bài giảng (B04).
+
+## B08. Khoanh vùng + di chuyển nét
+
+**Kịch bản**: viết "y = x + 1" và vẽ một tam giác; cầm Chọn, khoanh vòng quanh phương trình, kéo nó xuống dưới, chạm ra ngoài,
+kéo khung quanh tam giác, bấm Delete rồi Ctrl+Z — như giáo viên dọn bảng để lấy chỗ trình bày tiếp.
+
+**Quan sát**
+1. Khoanh tam giác ngay sau phương trình: thẻ vẫn hiện "y = x + 1" và nhãn "Công thức STEM 98%" — kết quả của vùng CŨ dính sang vùng mới.
+2. Mỗi lần kéo vùng chọn đi là bảng đọc lại chữ, gọi AI lại và hiện lại băng lỗi đỏ.
+3. Băng lỗi đỏ (7 giây, mỗi lần khoanh): "Máy chủ AI chưa có khóa Gemini/OpenRouter (đặt GEMINI_API_KEYS trong services/ai-engine/.env…)" —
+   hướng dẫn cho lập trình viên, giáo viên không làm gì được.
+4. Khung chọn giữ nguyên hình chữ nhật tay kéo (rộng hơn nét nhiều); đĩa AI đặt theo nét nên đè lên khung; khoanh trúng chỗ trống vẫn để lại khung rỗng.
+5. Kéo vùng chọn đi xa: đĩa AI và thẻ đọc chữ đứng lại chỗ cũ, đè lên tam giác.
+6. Tên hình nhận được ("Tam giác đều ABC") hiện như công thức: chữ nghiêng tách rời, vỡ dấu. Nhãn "Đọc nhanh 99%" bị cắt còn "Đọc n…".
+7. Tốt: Delete xóa vùng chọn, Ctrl+Z lấy lại; chạm một điểm ra ngoài là bỏ chọn.
+
+**Đã sửa**
+- Nhận dạng chạy theo TẬP nét được chọn (khóa theo id): đổi vùng thì xóa kết quả/chữ đã sửa của vùng cũ; chỉ kéo vùng thì không đọc lại.
+- Thông báo AI chưa bật: một lần mỗi buổi, dạng thông tin, lời cho giáo viên ("…bảng đang tự đọc nét viết; chữ khó có thể sai, chạm Sửa chữ").
+- Khung chọn ôm sát nội dung (tính cả khối chữ/công thức), không để khung rỗng.
+- Đĩa AI đi theo vùng chọn khi kéo.
+- Chữ tiếng Việt trong ô xem trước hiện như chữ; nhãn trạng thái "Đã đọc"/"AI đã đọc" (độ tin cậy để trong chú thích khi rê chuột);
+  huy hiệu chỉ hiện khi thật sự đọc được chữ, ghi "Công thức"/"Bài làm" thay vì "Công thức STEM 98%".
+- Test: `src/__tests__/uxLasso.test.tsx` (hỏng nếu bỏ phần xóa kết quả cũ); sửa kỳ vọng `hologramInteraction`.
+
+**Đề xuất phát triển**
+- Tay nắm co giãn / xoay ở góc khung chọn (phóng to công thức cho cả lớp nhìn), và "Nhân đôi" thả ngay cạnh thay vì chồng lên.
+- Khoanh tự do đúng theo đường vòng (hiện chỉ lấy hình chữ nhật bao): chọn được một chữ trong dòng chữ dày.
+- Chạm giữ một nét = chọn cả cụm (dòng/hình) theo khoảng cách, không cần đổi sang Chọn.
+- Kéo vùng chọn ra mép bảng để chuyển sang trang sau.

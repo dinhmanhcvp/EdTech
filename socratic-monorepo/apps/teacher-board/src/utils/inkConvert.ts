@@ -205,7 +205,7 @@ async function recognizeWithAiUncached(strokes: Stroke[], opts: AiOptions = {}):
       // 503 = chưa có khóa / mô hình không phản hồi: ghi lý do để giao diện báo thay vì im lặng dùng bản cục bộ
       let detail = '';
       try { const e = await resp.json(); detail = String(e?.detail ?? ''); } catch { /* không có thân JSON */ }
-      lastAiFailure = detail === 'no_key' ? 'Máy chủ AI chưa có khóa Gemini/OpenRouter (đặt GEMINI_API_KEYS trong services/ai-engine/.env rồi chạy lại máy chủ).' : `Máy chủ AI trả lỗi ${resp.status}${detail ? ': ' + detail.slice(0, 160) : ''}.`;
+      lastAiFailure = detail === 'no_key' ? 'AI đọc chữ chưa bật trên máy chủ này — bảng đang tự đọc nét viết; chữ khó có thể sai, chạm "Sửa chữ" để chỉnh.' : `Máy chủ AI trả lỗi ${resp.status}${detail ? ': ' + detail.slice(0, 160) : ''}.`;
       return null;
     }
     lastAiFailure = '';

@@ -760,3 +760,28 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 2. Cảnh báo khi bản viết lệch nhiều so với viền mờ. Bảng có thể đọc nét để so với công thức của kịch bản. Tránh video có công thức khác với mô phỏng phía sau (thu "y = x + 1" nhưng mô phỏng là x³ − 3x).
 3. Lưu nhiều bản cho một kịch bản và chọn bản đẹp nhất. Xuất/nhập bộ nét để chuyển giữa các máy quay.
 4. Ẩn hẳn Phòng thu khỏi bảng dạy thật (chỉ hiện ở /demo hoặc khi bật chế độ quay), cho dock của giáo viên gọn hơn.
+
+## B26. Chế độ "Gia sư Socratic 1:1" (Socratic workspace) trên bảng
+
+**Kịch bản.** Giáo viên đứng ở bảng, viết vài nét rồi bấm phím như khi gõ hoặc dùng bàn phím ngoài: "v", "r", "2". Sau đó mở Menu → "02. Gia Sư Socratic 1:1" để tìm phần gia sư.
+
+**Quan sát.**
+- **Bẫy nghiêm trọng, phím tắt toàn trang:**
+  - Bấm "v" hoặc "r" ở bất kỳ đâu ngoài ô nhập: cả bảng bị thay bằng màn hình gia sư demo.
+  - Màn hình đó là bài cân bằng Fe + O₂ với sóng âm giả, lời thoại gõ dần và đáp án điền sẵn. Không có nút nào để quay về, trừ khi biết bấm phím số.
+- Phím "1"–"4" ở bất kỳ đâu trên bảng làm bảng tự viết một kịch bản demo (vật lí / hóa / sinh / toán) rồi bật mô phỏng. Giáo viên lỡ bấm "2" là bảng hiện "N₂ + 3H₂ ⇌ 2NH₃" và mô phỏng phản ứng.
+- Thẻ "02. Gia Sư Socratic 1:1" trong Menu là liên kết mở ứng dụng học sinh (Tính năng 2). Phần gia sư thật đã ở bên đó; màn hình trong bảng chỉ còn là bản demo cũ, chỉ vào được qua phím tắt bẫy trên.
+
+**Đã sửa.**
+- Bỏ phím tắt toàn trang 1–4 / R / V ở `app/page.tsx`.
+- Phím 1–4 phát kịch bản demo chỉ khi đang mở Phòng thu (đúng như số in trên thẻ kịch bản của Phòng thu). Bỏ qua khi có Ctrl/⌘/Alt hoặc đang ở ô nhập, ô chọn, vùng sửa chữ. Dạy thật thì dùng nút kịch bản trong menu Thêm.
+- Kiểm lại trên trình duyệt:
+  - "v", "r", "2" không đổi gì; bảng vẫn hiện.
+  - Mở Phòng thu rồi bấm "4" thì phát đúng kịch bản Toán.
+- Liên kết "Gia Sư Socratic 1:1" mở ứng dụng học sinh (trả 200).
+- Test: `uxHotkeys.test.tsx`.
+
+**Đề xuất phát triển.**
+1. Gỡ hẳn `SocraticWorkspaceMode` (859 dòng demo tĩnh: điểm Eureka, sóng âm giả) khỏi gói của bảng, vì không còn đường vào. Giữ bản thật ở ứng dụng học sinh. Gói tải lần đầu của bảng sẽ nhẹ hơn.
+2. Khi giáo viên muốn giao gia sư cho lớp, thay liên kết trong Menu bằng một QR "Luyện với gia sư bài này": mở ứng dụng học sinh đúng bài, kèm đề đang trên bảng.
+3. Nếu cần phím tắt cho người điều khiển demo, gom vào một chế độ "Điều khiển demo" bật có chủ đích (như /demo), có bảng phím hiện bằng "?".

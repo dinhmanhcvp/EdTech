@@ -157,31 +157,7 @@ export default function UnifiedPlatformPage() {
   };
 
   // Global Presenter Hotkeys (1, 2, 3, 4, R, V)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-        return;
-      }
-
-      if (e.key === '1') {
-        setActiveMode('BOARD');
-      } else if (e.key === '2') {
-        setActiveMode('BOARD');
-      } else if (e.key === '3') {
-        setActiveMode('BOARD');
-      } else if (e.key === '4') {
-        setActiveMode('BOARD');
-      } else if (e.key === 'r' || e.key === 'R') {
-        setActiveMode('SOCRATIC');
-      } else if (e.key === 'v' || e.key === 'V') {
-        setActiveMode('SOCRATIC');
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  // (Đã bỏ phím tắt toàn trang 1–4 / R / V: "R"/"V" bấm nhầm trên bảng là bảng bị thay bằng màn hình gia sư demo.)
 
   const handleCopyLink = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {

@@ -1451,11 +1451,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   }, []);
 
-  // Global Director Hotkeys (1, 2, 3, 4)
+  // Phím 1–4 phát kịch bản demo: CHỈ khi đang mở Phòng thu. Trước đây phím số ở bất kỳ đâu trên bảng cũng phát kịch bản
+  // (giáo viên lỡ bấm "2" là bảng tự viết cả một phương trình hóa học và bật mô phỏng). Dạy thật dùng nút kịch bản trong menu Thêm.
+  const recorderOpenRef = useRef(false);
+  recorderOpenRef.current = isStudioRecorderOpen;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!recorderOpenRef.current || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
 

@@ -52,7 +52,7 @@ import { PRESETS, makePresetBlueprint } from '../../utils/presets';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
 import { ResourceViewer } from '../resources/ResourceViewer';
-import { insertPageStrokes, pastedImageStroke, type PageRef } from '../../utils/boardImage';
+import { insertPageStrokes, pastedImageStroke, placeInView, strokeBoxes, exportName, type PageRef } from '../../utils/boardImage';
 import { firstImage, fitOnBoard, loadImageFile } from '../../utils/imageIntake';
 import { ERASER_SIZES, eraseInZone, rectOf, zoneAt, type EraserKind } from '../../utils/eraser';
 import { createBoardImageLoader } from '../../utils/boardImages';
@@ -2148,10 +2148,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setImageNote('Đang đưa ảnh lên bảng…');
     try {
       const img = await loadImageFile(file);
-      const {w, h} = fitOnBoard(img.width, img.height);
+      const fit = fitOnBoard(img.width, img.height);
+      // đặt trong phần bảng đang nhìn thấy, vào chỗ trống (không đè chữ đã viết; đang cuộn xuống cuối trang thì ảnh ở cuối)
+      const el = boardWrapRef.current;
+      const v = viewRef.current;
+      const px = ((el?.clientWidth || 1200) / 1200) * v.k;
+      const vis = { y0: Math.max(0, (64 - v.ty) / px), y1: ((el?.clientHeight || 675) - 96 - v.ty) / px };
+      const at = placeInView(fit.w, fit.h, vis, strokeBoxes(strokes));
       saveToUndo();
-      setStrokes((prev) => [...prev, pastedImageStroke(img.src, w, h)]);
+      setStrokes((prev) => [...prev, pastedImageStroke(img.src, at.w, at.h, { x: at.x, y: at.y })]);
       setImageNote('');
+      flashInfo('Đã đưa ảnh lên bảng — kéo ⠿ trên góc ảnh để dời, −/+ đổi cỡ, viết đè lên ảnh như bình thường.');
     } catch (e) {
       setImageNote((e as Error).message || 'Không đưa được ảnh lên bảng');
       setTimeout(() => setImageNote(''), 4000);
@@ -2793,16 +2800,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     // Công thức chuẩn nằm ở lớp DOM: ghép vào ảnh xuất dưới dạng văn bản (Unicode) để không bị mất
+    // chỉ lấy tới hết phần đã viết (cộng lề), tối thiểu một màn — không kèm cả khoảng trống dài phía dưới của trang đã kéo dài
+    const boxes = strokeBoxes(strokes);
+    const bottom = boxes.length ? Math.max(...boxes.map((b) => b.y1)) + 40 : 0;
+    const cropH = Math.min(boardHRef.current, Math.max(675, bottom));
     const out = document.createElement('canvas');
     out.width = canvas.width;
-    out.height = canvas.height;
+    out.height = Math.round((canvas.height * cropH) / boardHRef.current);
     const octx = out.getContext('2d');
     let href = canvas.toDataURL('image/png');
     if (octx) {
       octx.drawImage(canvas, 0, 0);
       octx.scale(canvas.width / 1200, canvas.height / boardHRef.current);
       for (const s of strokes) {
-        if (!s.typeset) continue;
+        if (!s.typeset || s.image || s.cover) continue; // ảnh đã vẽ sẵn trên canvas
         if (s.shape) {
           drawShapeOnCtx(octx, s);
           continue;
@@ -2817,8 +2828,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     const a = document.createElement('a');
     a.href = href;
-    a.download = `socratic-board-${Date.now()}.png`;
+    a.download = exportName();
     a.click();
+    flashInfo(`Đã tải ảnh bảng về máy (${a.download}) — gửi cho lớp hoặc dán vào giáo án.`);
   };
 
   // Pack Smart Notes & QR Recap auto-sync to backend
@@ -4157,7 +4169,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   className="absolute pointer-events-none"
                   style={{ left: `${(s.points[0].x / 1200) * 100}%`, top: `${(s.points[0].y / boardH) * 100}%`, width: s.typeset!.w * boardScale, height: s.typeset!.h * boardScale }}
                 >
-                  <div className="pointer-events-auto absolute left-0 -top-[22px] flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-40 hover:opacity-100 transition-opacity" style={{ fontSize: 11 }}>
+                  <div className="pointer-events-auto absolute left-0 -top-[22px] flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-70 hover:opacity-100 transition-opacity" style={{ fontSize: 13 }}>
                     <span data-testid="image-grip" title="Kéo để di chuyển" onPointerDown={(e) => onTypesetGripDown(e, s)} onPointerMove={onTypesetGripMove} onPointerUp={onTypesetGripUp} className="px-1.5 cursor-grab active:cursor-grabbing select-none touch-none text-stone-500">
                       ⠿
                     </span>
@@ -4167,7 +4179,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                     <button data-testid="image-larger" title="Phóng to ảnh" onClick={() => scaleImage(s.id, 1.2)} className="px-1.5 py-0.5 hover:bg-stone-100 text-stone-600 font-bold">
                       +
                     </button>
-                    <button data-testid="image-delete" title="Xóa trang ảnh" onClick={() => deleteTypeset(s.id)} className="px-1 py-0.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
+                    <button data-testid="image-delete" title="Xóa ảnh" onClick={() => deleteTypeset(s.id)} className="px-1 py-0.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
                       <X className="w-3 h-3" />
                     </button>
                   </div>

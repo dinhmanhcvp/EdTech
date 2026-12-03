@@ -290,7 +290,7 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
             <FileText className="w-5 h-5" />
             Chèn ảnh
           </button>
-          <button onClick={p.onExport} className={`${base} ${idle}`} title="Tải ảnh bảng về máy">
+          <button data-testid="btn-export-board" onClick={() => { p.onExport(); setPop(null); }} className={`${base} ${idle}`} title="Tải ảnh phần bảng đã viết về máy (PNG)">
             <Download className="w-5 h-5" />
             Xuất ảnh
           </button>

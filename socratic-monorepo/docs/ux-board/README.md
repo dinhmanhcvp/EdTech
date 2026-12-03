@@ -448,3 +448,31 @@ nhìn lại toàn bộ bài.
 - Bản đồ thu nhỏ (minimap) ở góc cho trang dài, chạm để nhảy tới đoạn đó.
 - Tuỳ chọn "Tay một lần": kéo xong tự về Bút; hoặc giữ Space/hai ngón để kéo tạm mà không đổi công cụ (đã có Space).
 - Ghi nhớ khung nhìn từng trang khi chuyển trang qua lại.
+
+## B16. Chèn ảnh + tải ảnh bảng
+
+**Kịch bản**: viết "y=x" ở đầu bảng, Thêm → Chèn ảnh một đề bài chụp màn hình (có hình tam giác), viết đáp số đè lên; kéo dài trang
+hai lần, cuộn xuống cuối, chèn thêm ảnh đề thứ hai; thử chọn nhầm tệp .txt; cuối tiết "Xuất ảnh" để gửi lớp.
+
+**Quan sát**
+1. Ảnh luôn đặt cố định ở đầu trang (y = 24): đè thẳng lên "y=x" đã viết, chữ viết tay và chữ in chồng nhau không đọc được.
+2. Đang ở cuối trang mà chèn ảnh → ảnh rơi lên đầu trang (ngoài tầm nhìn), chồng khít lên ảnh trước; giáo viên tưởng bấm không ăn.
+3. Chèn xong không có lời nào nói cách dời/đổi cỡ; thanh ⠿ − + × mờ 40%, chữ 11px — trên bảng tương tác gần như không thấy.
+4. Tệp sai loại: báo rõ ràng bằng tiếng Việt (tốt).
+5. Xuất ảnh: ảnh dài cả trang đã kéo dài (1800×2535) với nửa dưới trắng trơn; tên tệp `socratic-board-1796293663074.png` khó tìm;
+   không có xác nhận đã tải; bảng "Thêm" vẫn mở che bảng.
+
+**Đã sửa**
+- Ảnh mới đặt trong phần bảng ĐANG NHÌN, vào dải trống đầu tiên không đè nét/chữ/ảnh có sẵn; cao quá khung nhìn thì thu lại; hết chỗ
+  thì đặt đầu khung nhìn (vẫn thấy ngay). Hàm thuần `placeInView` + `strokeBoxes` (utils/boardImage.ts).
+- Chèn xong báo: "kéo ⠿ trên góc ảnh để dời, −/+ đổi cỡ, viết đè lên ảnh như bình thường"; thanh công cụ ảnh rõ hơn (70%, 13px),
+  nút × ghi "Xóa ảnh".
+- Xuất ảnh: chỉ lấy tới hết phần đã viết (tối thiểu một màn), tên `bang-YYYY-MM-DD-HHMM.png`, báo đã tải, đóng bảng "Thêm".
+  Ảnh chèn không còn bị vẽ chữ rỗng đè lên khi xuất.
+- Test: `uxImage.test.ts`.
+
+**Đề xuất phát triển**
+- Cắt ảnh ngay trên bảng (kéo 4 cạnh) — chụp màn hình đề thường thừa lề, thanh công cụ.
+- Kéo góc để đổi cỡ trực tiếp thay cho −/+; khoá ảnh làm nền để viết thoải mái không lỡ tay dời.
+- Chụp ảnh từ điện thoại đã ghép (console) đẩy thẳng lên bảng: chụp vở học sinh đưa lên chữa.
+- Xuất PDF nhiều trang (mọi trang bảng) và nút "Gửi cho lớp" đẩy ảnh vào Smart Notes / QR cuối tiết.

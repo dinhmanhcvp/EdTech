@@ -485,7 +485,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [geoCoachOpen, setGeoCoachOpen] = useState(false);
   // yêu cầu bằng lời đang chờ áp lên một hình (hình được bật lên trước, bộ điều khiển đăng ký sau)
   const pendingReqRef = useRef<{ id: string; sources: string[] } | null>(null);
-  const [hubOpenAt, setHubOpenAt] = useState<{ path: string[]; nonce: number } | null>(null);
+  const [hubOpenAt, setHubOpenAt] = useState<{ path: string[]; nonce: number; at?: { x: number; y: number } } | null>(null);
+  // tọa độ màn hình ngay bên phải một đối tượng trên bảng (để mở đĩa AI cạnh hình, không đè lên đề)
+  const screenBeside = (q: Stroke) => {
+    const r = canvasRef.current?.getBoundingClientRect();
+    if (!r || !q.typeset) return undefined;
+    const x = q.points[0].x + q.typeset.w;
+    const y = q.points[0].y + q.typeset.h / 2;
+    return { x: r.left + (x / 1200) * r.width + 140, y: r.top + (y / boardHRef.current) * r.height };
+  };
   // khóa môn học (bộ chọn phân môn nhanh): ép ngữ cảnh nhận diện cho bộ biên dịch AI
   const [subjectLock, setSubjectLock] = useState<Subject | null>(null);
   // phương án thay thế khi hình phác thảo mơ hồ (Tap & Swap)
@@ -3110,6 +3118,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const pickedFigure = selectedStrokes.length > 0 && selectedStrokes.every((q) => q.shape?.geo);
     if (pickedFigure) {
       setGeoPanel({ mode: 'edit', id: selectedStrokes[0].id });
+      setHubOpenAt({ path: ['draw'], nonce: Date.now(), at: screenBeside(selectedStrokes[0]) });
       setSelectedStrokes([]);
       setLassoLoop([]);
       setIsLoading(false);
@@ -3127,6 +3136,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const ai = aiVisionResult;
       return [formulaInput, ai ? ai.lines.map((l) => l.text).join('\n') : '', ai ? ai.lines.map((l) => l.latex).join('\n') : '', typesetHint].filter((x) => x && x.trim());
     };
+    // Đề đã gõ thì bảng đã tự dựng hình ngay lúc gõ: "Vẽ hình" lần nữa không dựng bản thứ hai đè lên đề — mở dụng cụ của hình đó
+    const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+    const selText = norm(selectedStrokes.filter((q) => q.id.startsWith('text-')).map((q) => q.typeset!.text).join(' '));
+    const sameFigure = selText ? figures.find((q) => { const src = norm(q.shape!.geo!.source || ''); return !!src && (src === selText || selText.includes(src) || src.includes(selText)); }) : undefined;
+    if (sameFigure && ink.length === 0) {
+      setGeoPanel({ mode: 'edit', id: sameFigure.id });
+      setSelectedStrokes([]);
+      setLassoLoop([]);
+      setIsLoading(false);
+      setHubOpenAt({ path: ['draw'], nonce: Date.now(), at: screenBeside(sameFigure) });
+      flashInfo('Hình của đề này đã có trên bảng — đã mở dụng cụ của hình để vẽ thêm.', 4000);
+      return;
+    }
     if (target?.shape?.geo) {
       const sources = requirementText();
       const tryApply = (ctl: GeoController) => {
@@ -3780,8 +3802,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <button data-testid="cleared-undo" onClick={() => { handleUndo(); setClearedNotice(null); }} className="rounded-full bg-white text-stone-900 font-semibold px-3 py-1">Lấy lại</button>
         </div>
       )}
+      {/* Thông báo nổi trên bảng (không chen vào luồng trang): trước đây mỗi thông báo đẩy cả bảng xuống ~42px giữa lúc đang dạy */}
+      <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[60] w-[min(1000px,calc(100vw-940px))] min-w-[320px] flex flex-col gap-2 pointer-events-none" data-testid="board-notices">
       {infoMessage && (
-        <div data-testid="info-toast" className="flex items-center gap-2 px-4 py-2 mt-2 w-full max-w-5xl rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm animate-in fade-in">
+        <div data-testid="info-toast" className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm animate-in fade-in">
           <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
           <span className="font-medium">{infoMessage}</span>
         </div>
@@ -3790,7 +3814,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       {errorMessage && (
         <div
           data-testid="error-toast"
-          className="flex items-center justify-between gap-3 px-4 py-2 mt-2 w-full max-w-5xl rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#9F1239] text-xs shadow-sm animate-in fade-in"
+          className="flex items-center justify-between gap-3 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#9F1239] text-xs shadow-sm animate-in fade-in"
         >
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -3809,12 +3833,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       {voiceNotice && (
         <div
           data-testid="voice-notice-banner"
-          className="flex items-center gap-2 px-4 py-2 mt-2 w-full max-w-5xl rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm"
+          className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm"
         >
           <Mic className="w-3.5 h-3.5 text-blue-600 shrink-0" />
           <span>{voiceNotice}</span>
         </div>
       )}
+      </div>
 
       {/* Mọi tác vụ trên vùng khoanh nằm trong thẻ của nút AI nổi (xem <AiFab panel=…>) */}
 

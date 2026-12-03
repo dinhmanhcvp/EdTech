@@ -892,7 +892,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
         )}
         {s.kind === 'solid' && (
           <div data-testid="shape-caption" className="absolute left-0 text-[11px] leading-snug text-stone-500 pointer-events-none" style={{top: h * boardScale + ((partChips && partChips.length > 0) || onCoach ? 46 : 26), width: Math.max(w * boardScale, 200)}}>
-            {sk?.fixed ? (pickMode ? (pickMode === 'edge' ? 'Chạm vào cạnh để đặt điểm' : pickMode === 'place' ? 'Chạm vào chỗ trống để đặt điểm' : 'Chạm vào điểm để chọn') : (s.geo?.fromInk ? 'Kéo đỉnh để chỉnh · ✎ Dụng cụ: thêm điểm, đoạn' : !s.geo?.source ? 'Dựng tự do · chạm AI → Dựng để chọn dụng cụ · Esc: thôi dụng cụ' : 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, thiết diện')) : sk ? 'Hình giữ đúng nét bạn vẽ · nét đứt: cạnh khuất · kéo đỉnh để chỉnh · ⤢ mở mô hình 3D để xoay' : 'Nét liền: cạnh thấy · nét đứt: cạnh khuất · kéo vòng xoay để xoay khối'}
+            {sk?.fixed ? (pickMode ? (pickMode === 'edge' ? 'Chạm vào cạnh để đặt điểm' : pickMode === 'place' ? 'Chạm vào chỗ trống để đặt điểm' : 'Chạm vào điểm để chọn') : (s.geo?.fromInk ? 'Kéo đỉnh để chỉnh · ✎ Dụng cụ: thêm điểm, đoạn' : !s.geo?.source ? 'Dựng tự do · chạm AI → Dựng để chọn dụng cụ · Esc: thôi dụng cụ' : (s.geo.scene.dim === 3 ? 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, thiết diện' : 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, đường tròn'))) : sk ? 'Hình giữ đúng nét bạn vẽ · nét đứt: cạnh khuất · kéo đỉnh để chỉnh · ⤢ mở mô hình 3D để xoay' : 'Nét liền: cạnh thấy · nét đứt: cạnh khuất · kéo vòng xoay để xoay khối'}
           </div>
         )}
       </div>

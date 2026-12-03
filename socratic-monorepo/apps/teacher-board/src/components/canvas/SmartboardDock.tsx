@@ -483,7 +483,8 @@ export interface AiFabProps {
   onDelete?: () => void;
   onDeselect?: () => void;
   /** yêu cầu mở hub tại một tầng (vd ['draw','tools']); đổi `nonce` để kích hoạt lại */
-  openAtPath?: {path: string[]; nonce: number} | null;
+  /** mở đĩa ở một tầng; `at` (tọa độ màn hình) đặt đĩa cạnh đối tượng vừa được nhắm tới, vd cạnh hình đã dựng */
+  openAtPath?: {path: string[]; nonce: number; at?: {x: number; y: number}} | null;
 }
 
 interface HubItem {
@@ -644,6 +645,8 @@ export const AiFab: React.FC<AiFabProps> = ({
       openAtFiredRef.current = true;
       setPath(openAtPath.path);
       setOpen(true);
+      const at = openAtPath.at;
+      if (at) setPos({ x: Math.max(130, Math.min(window.innerWidth - 130, at.x)), y: Math.max(130, Math.min(window.innerHeight - 130, at.y)) });
     }
   }, [openAtPath?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const autoOpenedRef = useRef(false);

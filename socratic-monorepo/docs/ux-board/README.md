@@ -391,3 +391,31 @@ mở thẻ Gợi ý giải.
 - Lệnh giọng nói điều khiển bảng: "trang sau", "hoàn tác", "xóa bảng", "phóng to hình" — rảnh tay khi đang cầm bút.
 - Hiện chữ đang nghe tức thời (interim) để giáo viên biết bảng nghe đúng trước khi thực thi; cho sửa trước khi gửi.
 - Nhận giọng nói ngoại tuyến (mô hình trên máy) cho trường mạng yếu.
+
+## B14. Vẽ hình từ chữ / đề bài
+
+**Kịch bản**: gõ ba đề thường gặp — tam giác vuông có đường cao, đường tròn với hai tiếp tuyến, hình chóp S.ABCD đáy vuông — rồi
+làm như giáo viên quen tay: khoanh đề, chạm AI → Vẽ hình.
+
+**Quan sát**
+1. Gõ xong đề là bảng đã TỰ dựng hình bên phải (đúng: tam giác có H, đường tròn có hai tiếp tuyến MA/MB, hình chóp có nét khuất và
+   trung điểm M) — tốt và nhanh.
+2. Khoanh đề → Vẽ hình lại dựng BẢN THỨ HAI ngay trên chỗ đề, che mất đề bài; trên bảng có hai hình giống hệt nhau.
+3. Mỗi thông báo (băng xanh/đỏ/giọng nói) chen vào luồng trang phía trên bảng → toàn bộ nét, chữ, hình trên bảng nhảy xuống ~42px rồi
+   nhảy lên khi thông báo tắt (lỗi chung của mọi tính năng, thấy rõ khi đang viết).
+4. Mở dụng cụ của hình (chọn hình → Vẽ hình) chỉ bật trạng thái sửa, đĩa AI không mở → giáo viên không thấy dụng cụ đâu.
+5. Chú thích hình phẳng vẫn ghi "thiết diện" (chỉ có ở hình không gian).
+
+**Đã sửa**
+- Đề đã có hình: Vẽ hình không dựng bản thứ hai mà mở dụng cụ của chính hình đó, báo "Hình của đề này đã có trên bảng — đã mở dụng cụ
+  của hình để vẽ thêm."
+- Đĩa AI mở ở tầng Vẽ hình NGAY CẠNH hình được nhắm (`openAtPath.at`), không đè lên đề; áp dụng cả khi chọn hình rồi chạm Vẽ hình.
+- Băng thông báo nổi trên bảng (vị trí cố định cũ), không còn đẩy bảng.
+- Chú thích: hình phẳng "thêm điểm, đoạn, đường tròn"; hình không gian giữ "thiết diện".
+- Test: `uxDrawText.test.tsx`.
+
+**Đề xuất phát triển**
+- Đề dài nhiều ý: dựng theo từng ý (phần a, b, c) với nút "Ý tiếp" ngay dưới hình, tô đậm phần đề đang dựng.
+- Gõ thêm câu "Gọi I là trung điểm BC" bên dưới đề cũ → hỏi "Thêm vào hình đã có?" thay vì dựng hình mới.
+- Cho chọn vị trí đặt hình (phải đề / dưới đề / trang mới) và cỡ hình (bảng phụ nhỏ cho học sinh cuối lớp vẫn thấy rõ).
+- Nhận ký hiệu viết tay (ΔABC, ⊥, ∥, ∠) thành quan hệ trên hình.

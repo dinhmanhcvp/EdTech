@@ -27,7 +27,7 @@ export interface BoardSession {
 
 export type PrepPlanItem =
   | {id: string; type: 'formula'; latex: string; caption?: string}
-  | {id: string; type: 'problem'; text: string}
+  | {id: string; type: 'problem'; text: string; latex?: string}
   | {id: string; type: 'sim'; templateId: string}
   | {id: string; type: 'poll'; question: string; options: string[]};
 export interface BoardPrep {
@@ -46,7 +46,8 @@ export function parsePrep(d: any): BoardPrep {
     arr(xs).flatMap((i): PrepPlanItem[] => {
       const id = str(i?.id);
       if (i?.type === 'formula') return [{id, type: 'formula', latex: str(i.latex), ...(i.caption ? {caption: str(i.caption)} : {})}];
-      if (i?.type === 'problem') return [{id, type: 'problem', text: str(i.text)}];
+      // latex: công thức đi kèm đề (giáo án soạn ở console); trước đây bị bỏ nên bảng chỉ có chữ
+      if (i?.type === 'problem') return [{id, type: 'problem', text: str(i.text), ...(str(i.latex).trim() ? {latex: str(i.latex).trim()} : {})}];
       if (i?.type === 'sim' && str(i.templateId)) return [{id, type: 'sim', templateId: str(i.templateId)}];
       if (i?.type === 'poll') return [{id, type: 'poll', question: str(i.question), options: arr(i.options).map(str)}];
       return [];

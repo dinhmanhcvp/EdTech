@@ -4,6 +4,7 @@ import React, {useState} from 'react';
 import {ArrowUpToLine, ClipboardList, LayoutTemplate, X} from 'lucide-react';
 import type {BoardPrep, PrepPlanItem} from '../../utils/boardSession';
 import {MathView} from '../common/MathView';
+import {MathText} from '../ui/MathText';
 
 const KIND: Record<string, string> = {slides: 'Slide', exercise: 'Bài tập', exam: 'Đề'};
 
@@ -105,10 +106,15 @@ export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuild
                                 {it.caption ? <span className="ml-1 text-xs text-stone-500">— {it.caption}</span> : null}
                               </span>
                             )}
-                            {it.type === 'problem' && <span className="text-stone-700">Bài: {it.text}</span>}
+                            {it.type === 'problem' && (
+                              <span className="text-stone-700" data-testid="prep-problem">
+                                Bài: <MathText text={it.text} />
+                                {it.latex ? <span className="block text-sm text-stone-800"><MathView latex={it.latex} fallbackText={it.latex} /></span> : null}
+                              </span>
+                            )}
                             {it.type === 'poll' && (
                               <span className="text-stone-700">
-                                Hỏi nhanh: {it.question} ({it.options.join(' / ')})
+                                Hỏi nhanh: <MathText text={it.question} /> ({it.options.map((o, k) => <React.Fragment key={k}>{k ? ' / ' : ''}<MathText text={o} /></React.Fragment>)})
                                 <span className="block text-[10px] text-stone-500">Gửi cho lớp bình chọn: từ điện thoại (trang quản lý → Lớp)</span>
                               </span>
                             )}

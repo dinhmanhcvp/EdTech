@@ -4,6 +4,7 @@
  * Mọi thứ là đối tượng chữ/công thức chuẩn của bảng (`Stroke.typeset`) nên kéo, sửa, tẩy, lưu như nội dung viết tay.
  * Đáp án và ghi chú riêng không có ở đây: máy chủ đã bỏ trước khi gửi cho bảng.
  */
+import {problemStrokes} from './boardProblem';
 import type {BoardPrep, PrepPlanItem} from './boardSession';
 import type {Stroke} from './lassoGeometry';
 import {MAX_PAGES} from './lessonLibrary';
@@ -65,7 +66,12 @@ export function itemBlocks(item: PrepPlanItem, y: number, n = 0): Block[] {
     push(formulaBlock(item.latex, LEFT + 40, y, 34));
     if (item.caption) push(textBlock(item.caption, LEFT + 40, y, 20, SOFT));
   } else if (item.type === 'problem') {
-    push(textBlock(`${n ? `Bài ${n}. ` : ''}${item.text}`, LEFT, y, 24, INK));
+    if (item.text.includes('$')) {
+      // đề có công thức trong $…$: dựng từng dòng bằng KaTeX như "Bài tương tự", không để lộ dấu $
+      const {strokes} = problemStrokes(item.text, n ? `$\\textbf{Bài ${n}.}$` : '', LEFT, y, 24, WIDTH);
+      for (const st of strokes) push({stroke: st, h: 24 * 2.4});
+    } else push(textBlock(`${n ? `Bài ${n}. ` : ''}${item.text}`, LEFT, y, 24, INK));
+    if (item.latex) push(formulaBlock(item.latex, LEFT + 40, y + 6, 30));
   } else if (item.type === 'poll') {
     push(textBlock(`Câu hỏi: ${item.question}`, LEFT, y, 24, INK));
     item.options.forEach((o, i) => push(textBlock(`${LETTERS[i] ?? i + 1}. ${o}`, LEFT + 40, y, 22, INK)));

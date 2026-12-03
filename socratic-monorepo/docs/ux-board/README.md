@@ -922,3 +922,26 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 - Kiểm thử: `uxHealthRail.test.tsx`.
 
 **Đề xuất.** Hộp cài đặt AI (`AiBackendConfigModal`) vẫn là màn hình kỹ thuật (Tầng 1/2/3, Rate Limit). Nên tách thành hai lớp: "Dán khóa AI" cho giáo viên, phần chẩn đoán gập lại cho người phụ trách kỹ thuật.
+
+## C2. Chuẩn bị của tiết giữ công thức của bài
+
+**Kịch bản.** Thầy giáo Vật lí soạn giáo án "Chuyển động ném ngang" (qua API console) gồm:
+- Bài 1 có công thức đi kèm `L = v_0\sqrt{\dfrac{2h}{g}}`.
+- Bài 2 có số liệu trong `$…$`.
+- Câu hỏi nhanh có `$h$`, `$L$`.
+
+Thầy tạo tiết, ghép bảng, mở "Chuẩn bị của tiết", dựng trang bảng.
+
+**Quan sát (trước khi sửa).**
+- `parsePrep` bỏ trường `latex` của mục bài, nên công thức đi kèm biến mất cả ở bảng lẫn ở danh sách.
+- Đề có `$v_0 = 10$` được gói nguyên vào `\text{…}`, nên trên bảng lộ dấu `$`.
+- Danh sách trong bảng chuẩn bị cũng hiện `$…$` thô.
+
+**Đã sửa.**
+- `parsePrep` giữ `latex` (bỏ chuỗi rỗng). Kiểu `PrepPlanItem` có `latex?`.
+- `planPages.itemBlocks`: đề có `$` thì dựng từng dòng bằng `problemStrokes` (dùng chung với "Bài tương tự" ở B24, nhãn `\textbf{Bài n.}`). Công thức đi kèm thành khối KaTeX riêng ngay dưới đề.
+- PrepPanel: đề và câu hỏi nhanh dùng `MathText`, công thức đi kèm hiện bằng `MathView` (`prep-problem`).
+- Trình duyệt: bảng có 3 khối KaTeX, không còn dấu `$`.
+- Kiểm thử: `uxPrepLatex.test.tsx`.
+
+**Đề xuất.** Đề dựng bằng KaTeX dùng phông có chân, chữ thường của bảng dùng phông không chân. Nên đưa chữ tiếng Việt trong đề về cùng phông với bảng (tách khối chữ và khối công thức trên cùng một dòng) cho đồng bộ.

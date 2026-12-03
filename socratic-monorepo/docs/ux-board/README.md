@@ -291,3 +291,36 @@ LaTeX, sửa dòng đọc sai, bấm Thay vào bảng, rồi Ctrl+Z để thử 
 - Cỡ chữ công thức bám theo chữ gõ/công thức đã có gần đó để cả trang đồng bộ.
 - Bàn phím ký hiệu nhỏ (phân số, căn, mũ, ≤ ≥ ≠) cạnh ô sửa cho giáo viên không biết cú pháp LaTeX.
 - Ghi nhớ các lỗi giáo viên hay sửa (vd "t" → "y") theo chữ viết của từng người để lần sau đọc đúng hơn.
+
+## B11. Chấm bài trên bảng
+
+**Kịch bản**: đóng vai giáo viên chữa bài học sinh ngay trên bảng (máy chủ chưa bật AI, như nhiều trường lúc đầu). Viết tay hai bài giải
+của "2x + 1 = 3": bài sai (2x = 4 → x = 2) và bài đúng (2x = 2 → x = 1). Khoanh, chạm AI → Chấm bài, đọc dấu trên bảng, mở cửa sổ giải
+thích từng bước.
+
+**Quan sát**
+1. Khi AI tắt, bảng KHÔNG đặt dấu nào lên bài làm (dấu chỉ vẽ theo kết quả đọc của AI); giáo viên phải nhìn sang cửa sổ ở góc phải màn
+   hình mới biết dòng nào sai — học sinh cuối lớp không thấy gì trên bài.
+2. Máy đã kiểm được phép biến đổi đúng nhưng vẫn để mọi bước "chưa kiểm" (chấm xám); bài đúng chỉ nhận câu chung chung "Bài làm hợp lý".
+3. "Đáp án cuối chưa đúng" thực chất là suy đoán (có bước sai ⇒ đáp án sai), không phải máy so đáp số.
+4. Lời giải thích lỗi chung chung ("Hai dòng này không cùng tập nghiệm…") — không nói cụ thể nghiệm nào.
+5. Bộ đọc nét tay hay đọc x thành X → máy coi là hai biến khác nhau và bỏ kiểm bước đó.
+6. Câu tóm tắt "Chưa gọi được AI; đây là phần máy đã kiểm chứng" khó hiểu với giáo viên.
+7. Nhãn "◀ Sai ở bước 2" đặt bên phải bài làm, đúng chỗ nút AI và thẻ khoanh đứng → bị che mất nửa.
+
+**Đã sửa**
+- Dấu chấm bài vẽ theo đúng kết quả đọc đã dùng để chấm (AI hoặc bộ đọc cục bộ, theo vùng nét thật của từng dòng).
+- Máy chủ (khi không có AI): bước suy ra tương đương từ bước trước → ✓ "máy kiểm chứng"; bước sau lỗi gốc mà vẫn suy đúng từ dòng sai →
+  "Hệ quả"; đáp số cuối so bằng nghiệm của dòng đầu (khi dòng cuối có dạng x = số); lời giải thích nêu nghiệm cụ thể
+  ("Dòng trên cho x = 1, còn dòng này cho x = 2"; "bị mất nghiệm" khi thiếu nghiệm); x/X đọc lẫn được coi là một biến.
+  Phần có AI giữ nguyên.
+- Thông báo sau khi chấm rõ ràng: "Máy kiểm: các bước biến đổi đúng, đáp số đúng." hoặc "Máy chưa thấy bước sai; N bước máy không tự kiểm
+  được (để xám) — thầy cô xem lại."; câu tóm tắt khi AI tắt viết lại cho giáo viên.
+- Nhãn lỗi đặt bên trái bài làm khi còn chỗ (bên phải là chỗ của nút AI); dấu ✓ to hơn để nhìn từ cuối lớp.
+- Test: `uxGrade.test.tsx` (vùng dòng của bộ đọc cục bộ, vị trí nhãn), `test_grade_steps.py` (bước đúng/hệ quả/đáp số khi không có AI).
+
+**Đề xuất phát triển**
+- Cửa sổ giải thích mở cạnh dòng sai thay vì góc phải màn hình (bảng 2 m: giáo viên phải đi sang tận góc).
+- Nút "Viết lời sửa lên bảng": chèn dòng đúng (màu xanh) ngay dưới dòng sai để chữa trước lớp.
+- Cho giáo viên nhập nhanh "đề / đáp số" (dòng đầu của bài thường là đề) để máy chấm đáp số cả khi dòng cuối không ở dạng x = số.
+- Chấm cả lớp: khoanh nhiều bài trên cùng bảng (mỗi bài một khung) → bảng tổng hợp lỗi hay gặp.

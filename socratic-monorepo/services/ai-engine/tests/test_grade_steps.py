@@ -115,3 +115,19 @@ def test_figure_context_reaches_the_grader_prompt_as_data():
     assert "Hình vẽ của bài" in u and "KHÔNG khớp trên hình" in u
     assert "KHÔNG khớp trên hình" in gs.SYSTEM  # lời nhắc dặn cách dùng bằng chứng số
     assert "Hình vẽ" not in gs.build_user(gs.GradeStepsRequest(lines=[gs.GradeLine(latex="x=1")]), {})
+
+
+def test_offline_machine_marks_verified_steps_carry_and_final_answer():
+    """B11: không có AI thì máy vẫn đánh dấu bước đúng, bước hệ quả, đáp số; đọc nhầm X/x không làm hỏng kiểm chứng."""
+    wrong = L("2x+1=3", "2x=4", "X=2")
+    m = gs.machine_check(wrong)
+    out = gs.merge(gs.GradeStepsRequest(lines=wrong), m, None, gs.machine_verify(wrong, m))
+    assert [s["status"] for s in out["steps"]] == ["unchecked", "error", "carry"]
+    assert out["final_correct"] is False and "x = 1" in out["steps"][1]["explain"] and "x = 2" in out["steps"][1]["explain"]
+    right = L("2x+1=3", "2x=2", "X=1")
+    m = gs.machine_check(right)
+    out = gs.merge(gs.GradeStepsRequest(lines=right), m, None, gs.machine_verify(right, m))
+    assert [s["status"] for s in out["steps"]] == ["unchecked", "ok", "ok"] and out["final_correct"] is True
+    assert out["steps"][1]["source"] == "machine" and "AI chưa bật" in out["summary"]
+    lost = L("x^2-5x+6=0", "x=2")
+    assert "mất nghiệm" in gs.machine_check(lost)[1]["detail"]

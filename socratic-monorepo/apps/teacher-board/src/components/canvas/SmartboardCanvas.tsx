@@ -446,6 +446,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [isAiVisionScanning, setIsAiVisionScanning] = useState<boolean>(false);
   // chấm bài theo từng bước: kết quả, cửa sổ giải thích, đang chờ người dùng xác nhận ký tự phân vân rồi mới chấm
   const [gradeResult, setGradeResult] = useState<GradeResult | null>(null);
+  // kết quả đọc đã dùng để chấm (AI hoặc bộ đọc cục bộ) — để đặt dấu đúng/sai lên đúng dòng của bài làm
+  const [gradeSrc, setGradeSrc] = useState<ConvertResult | null>(null);
   const [explainIdx, setExplainIdx] = useState<number | null>(null);
   const [gradePending, setGradePending] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
@@ -1943,10 +1945,23 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // bài hình: gửi kèm đề và quan hệ đo được trên hình + kiểm chứng số từng dòng (bằng chứng cho AI chấm)
     const out = await gradeSteps(lines, subjectLock ?? undefined, fetch, figureContext(strokes, lines) ?? undefined);
     setIsGrading(false);
-    if (!out) return flashError('Chưa chấm được: máy chủ AI không phản hồi. Kiểm tra kết nối rồi thử lại.');
+    if (!out) return flashError('Chưa chấm được: không kết nối được máy chủ chấm bài. Kiểm tra mạng rồi thử lại.');
+    setGradeSrc(r);
     setGradeResult(out);
     setExplainIdx(out.first_error ?? null);
-    if (out.first_error === null) flashInfo(out.final_correct === false ? 'Các bước hợp lý nhưng đáp án cuối chưa đúng, xem nhận xét.' : 'Bài làm hợp lý, chưa thấy bước sai.');
+    if (out.first_error === null) {
+      const unchecked = out.steps.filter((x, i) => i > 0 && x.status === 'unchecked').length;
+      flashInfo(
+        out.final_correct === false
+          ? 'Các bước hợp lý nhưng đáp số cuối chưa đúng, xem nhận xét.'
+          : out.status === 'OFFLINE'
+            ? unchecked > 0
+              ? `Máy chưa thấy bước sai; ${unchecked} bước máy không tự kiểm được (để xám) — thầy cô xem lại.`
+              : `Máy kiểm: các bước biến đổi đúng${out.final_correct ? ', đáp số đúng' : ''}.`
+            : 'Bài làm hợp lý, chưa thấy bước sai.',
+        5000,
+      );
+    }
   };
   const startGrading = async () => {
     if (selectedStrokes.length === 0) {
@@ -3948,7 +3963,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   {(aiVisionResult?.uncertain?.length ?? 0) > 0 && (
                     <UncertainBars items={aiVisionResult!.uncertain!} bbox={bb} gradePending={gradePending} onPick={pickUncertain} onKeepAll={keepAllUncertain} />
                   )}
-                  {gradeResult && aiVisionResult && <GradeMarks result={gradeResult} boxes={aiVisionResult.lines.map((_, i) => lineBox(bb, aiVisionResult, i))} onOpen={setExplainIdx} />}
+                  {gradeResult && gradeSrc && <GradeMarks result={gradeResult} boxes={gradeSrc.lines.map((_, i) => lineBox(bb, gradeSrc, i))} onOpen={setExplainIdx} />}
                 </>
               );
             })()}

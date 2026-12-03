@@ -40,13 +40,12 @@ export function recognizeShape(stroke: Stroke): RecognizedShape {
   // 1. Closed loop check (Circle / Ellipse)
   if (startEndDist < 35) {
     const avgRadius = (width + height) / 4;
-    const snapped: Point[] = [];
-    for (let a = 0; a <= Math.PI * 2; a += 0.15) {
-      snapped.push({
-        x: center.x + Math.cos(a) * avgRadius,
-        y: center.y + Math.sin(a) * avgRadius,
-      });
-    }
+    // khép kín, đủ mịn (bước 0,15 rad cũ để hở một khe và lộ cạnh đa giác trên bảng lớn)
+    const n = Math.min(720, Math.max(48, Math.ceil((2 * Math.PI * avgRadius) / 2.5)));
+    const snapped: Point[] = Array.from({ length: n + 1 }, (_, i) => ({
+      x: center.x + Math.cos((2 * Math.PI * i) / n) * avgRadius,
+      y: center.y + Math.sin((2 * Math.PI * i) / n) * avgRadius,
+    }));
     return { type: 'CIRCLE', confidence: 0.95, snappedPoints: snapped };
   }
 

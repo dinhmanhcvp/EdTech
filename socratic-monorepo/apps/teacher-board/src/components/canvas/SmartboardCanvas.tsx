@@ -1953,7 +1953,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   const announceRecognized = (text: string, x: number, y: number) => {
     const key = `${Date.now()}-${text}`;
-    setRecogChip({ key, text, x, y: Math.max(y, 30) });
+    setRecogChip({ key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
     setTimeout(() => setRecogChip((c) => (c?.key === key ? null : c)), 2600);
   };
   const flashError = (msg: string, ms = 3500) => {
@@ -2018,7 +2018,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     typesetDragRef.current = null;
   };
   // Đặt hình dựng từ đề lên bảng; `origin` = tọa độ bảng của góc trên-trái của hình gốc
-  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>) => {
+  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean } = {}) => {
     const origin = at ?? { x: 450, y: 170 };
     // vẽ đến hết phần k → các phần sau ẩn (nút a, b, c… ngay dưới hình để bật/tắt từng phần)
     if (upTo < scene.parts.length - 1) scene = showUpTo(scene, upTo);
@@ -2031,17 +2031,18 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       color: strokeColor || '#18181B',
       width: 3,
       typeset: { latex: '', text: scene.title, size: 20, w: L.w, h: L.h },
-      shape: { kind: 'solid', title: scene.title, sketch: L.sketch, geo: { scene, upTo, origin, source } },
+      shape: { kind: 'solid', title: scene.title, sketch: L.sketch, geo: { scene, upTo, origin, source, ...(opts.fromInk ? { fromInk: true } : {}) } },
     };
     saveToUndo();
     setStrokes((prev) => [...(replaceIds ? prev.filter((q) => !replaceIds.has(q.id)) : prev), made]);
     setGeoPanel({ mode: 'edit', id });
     setGeoCoachOpen(false);
     // dụng cụ dựng nằm ở AI hub: mở sẵn tầng Vẽ hình để thấy ngay có gì (không thêm thanh công cụ thứ hai)
-    setHubOpenAt({ path: ['draw'], nonce: Date.now() });
+    // chế độ Trực quan (vẽ liên tục): không bật hub đè lên chỗ thầy cô đang vẽ; chip nhận dạng là đủ
+    if (!opts.quiet) setHubOpenAt({ path: ['draw'], nonce: Date.now() });
     setSelectedStrokes([]);
     setLassoLoop([]);
-    announceRecognized(`${scene.dim === 3 ? '3D' : 'Hình phẳng'} · ${scene.title}`, L.ax + L.w / 2, L.ay);
+    announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
   };
   const applyGeo = (id: string, scene: GeoScene, upTo: number) => {
     setStrokes((prev) =>
@@ -2915,7 +2916,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         };
         saveToUndo();
         setStrokes((prev) => [...prev.filter((s) => !ids.has(s.id)), made]);
-        announceRecognized(`${isSolid ? '3D' : 'Hình phẳng'} · ${shape.title}`, ax + sw / 2, ay);
+        announceRecognized(`${isSolid ? 'Hình không gian · ' : ''}${shape.title}`, ax + sw / 2, ay);
         setSelectedStrokes([]);
         setLassoLoop([]);
         setFormulaInput('');
@@ -2948,7 +2949,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * khối trước (hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng. Thay CHÍNH các nét bằng cảnh GeoScene (ràng buộc,
    * dụng cụ dựng, kéo đỉnh giữ tính chất) đặt đúng chỗ nét; chỉ khi không dựng được cảnh mới dùng hình mẫu cũ. Trả true nếu đã chuyển.
    */
-  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink): boolean => {
+  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false): boolean => {
     const shapeInk = frameStrokes(ink);
     const bb = bboxOfStrokes(replaced);
     const ids = new Set(replaced.map((q) => q.id));
@@ -2956,7 +2957,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const built0 = text ? buildScene(text).scene : null;
       if (!built0) return false;
       const built = fitSceneToBox(built0, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
-      insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, ids);
+      insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, ids, { fromInk: true, quiet: live });
       setFormulaInput('');
       setIsLoading(false);
       return true;
@@ -2984,7 +2985,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const putFig = () => {
       if (!fig) return false;
       const { scene, origin } = placeOnInk(fig.scene, fig.anchors);
-      insertGeoFigure(scene, scene.parts.length - 1, scene.title, origin, ids);
+      insertGeoFigure(scene, scene.parts.length - 1, scene.title, origin, ids, { fromInk: true, quiet: live });
       setFormulaInput('');
       setIsLoading(false);
       return true;
@@ -3011,7 +3012,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (bareCircle && put(circ)) return true;
     return false;
   };
-  liveConvertRef.current = convertSketchToFigure; // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
+  liveConvertRef.current = (ink) => convertSketchToFigure(ink, ink, true); // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
 
   /**
    * Chức năng Vẽ hình: chạy ngay theo loại vùng khoanh.
@@ -4403,7 +4404,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         onExtend={extendBoard}
       />
       <AiFab
-        selectionCount={sourceStrokes(selectedStrokes).length}
+        selectionCount={selectedStrokes.filter((s) => !isHighlight(s)).length}
         busy={isLoading || isGrading}
         listening={isVoiceListening}
         onConvert={() => openConvert('VISUAL')}
@@ -4458,7 +4459,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                         <img src={thumbnailUrl} alt="OCR Preview" data-testid="ocr-debug-thumbnail" className="w-10 h-7 object-contain rounded-md border border-[#E6E4DD] bg-[#FCFBF9]" />
                       ) : null}
                       <div className="flex flex-col min-w-0 flex-1">
-                        <span className="text-[11px] font-semibold text-stone-900 leading-tight">{sourceStrokes(selectedStrokes).length} nét</span>
+                        <span className="text-[11px] font-semibold text-stone-900 leading-tight">{(() => { const ink = sourceStrokes(selectedStrokes).length; const obj = selectedStrokes.filter((s) => s.typeset).length; return [ink ? `${ink} nét` : '', obj ? `${obj} mục` : ''].filter(Boolean).join(' · ') || '0 nét'; })()}</span>
                         <span className="text-[10px] text-stone-500 font-mono leading-tight truncate">
                           {isAiVisionScanning ? (
                             <span className="text-violet-700 font-medium inline-flex items-center gap-1 animate-pulse">

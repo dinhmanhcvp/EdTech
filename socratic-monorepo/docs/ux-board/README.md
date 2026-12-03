@@ -147,3 +147,33 @@ thời gian; lặp lại với chuỗi viết → hoàn tác 2 → xóa → lấ
 - Cỡ chữ 3 nấc (Tiêu đề / Thường / Chú thích) và căn theo dòng kẻ của nền ô vuông.
 - Bàn phím trên bảng có hàng phím toán (², ₀, √, π, →, ⇌, °) — đa số bảng không có bàn phím rời và bàn phím ảo của hệ điều hành thiếu ký hiệu.
 - Gõ bằng giọng nói vào ô chữ (đọc "vê bằng vê không cộng a tê" → v = v₀ + at), nối với B13.
+
+## B06. Hình vẽ (công cụ Hình) + Trực quan hình học tự động
+
+**Kịch bản**: mở Hình, vẽ lần lượt 6 hình (tròn, đoạn thẳng, mũi tên, chữ nhật, vuông, tam giác); bật "Trực quan hình học",
+cầm Bút vẽ tay một tam giác rồi một đường tròn, dừng tay chờ bảng tự thành hình; đọc mọi nhãn/chú thích như học sinh ngồi cuối lớp.
+
+**Quan sát**
+1. Đường tròn của công cụ Hình lộ rõ ~25 cạnh đa giác (điểm cách nhau r/4) — trên bảng 86" nhìn như hình đa giác.
+   Đường tròn nắn từ nét tay (bộ nhận dạng cũ) cũng thô và hở một khe ở điểm cuối.
+2. Trực quan hình học nhận đúng "Tam giác ABC", "Đường tròn tâm O" (tốt), nhưng nhãn "✦ AI đã nhận ra: Hình phẳng · …" nằm đè lên
+   thanh tiêu đề của hình (che nút ✎ Dụng cụ, ⤢, ×); "Hình phẳng ·" là chữ thừa.
+3. Mỗi lần bảng tự thành hình, đĩa AI lớn bung ra góc phải (mở sẵn tầng Vẽ hình) — đang vẽ liên tục thì bị bật lên lặp lại.
+4. Chú thích dưới hình nét tay ghi "Hình dựng từ đề · mở dụng cụ vẽ…" — sai nguồn (không có đề nào), chữ máy đánh 10 px không xuống dòng,
+   tràn sang chú thích của hình bên cạnh.
+5. (Phát hiện khi chạy cả bộ test) Sau B02, đếm "đang chọn" bỏ qua khối chữ → khoanh một dòng chữ "vẽ đường tròn ngoại tiếp…" rồi bấm
+   Vẽ hình không còn chạy. Đã sửa: chỉ bỏ nét dạ quang, khối chữ/công thức vẫn tính; nhãn vùng chọn ghi "2 nét · 1 mục".
+
+**Đã sửa**
+- `circleStrokePoints` và bộ nắn nét tròn: mỗi đoạn ≤ 2,5 px (48–720 điểm), khép kín.
+- Nhãn nhận dạng nổi phía trên thanh tiêu đề; chỉ nêu loại khi là "Hình không gian".
+- Chế độ Trực quan (`convertSketchToFigure(..., live=true)`) không mở hub AI; bấm "Vẽ hình" trong hub vẫn mở tầng dụng cụ như cũ.
+- Hình từ nét tay mang cờ `geo.fromInk` → chú thích "Kéo đỉnh để chỉnh · ✎ Dụng cụ: thêm điểm, đoạn"; chú thích dùng phông thường 11 px,
+  xuống dòng trong bề rộng hình.
+- Test: `src/__tests__/uxShape.test.ts`; sửa kỳ vọng `recognitionChipExtend`, `marqueeSelect` (chạm lại nút Bút giờ mở bảng màu — B01).
+
+**Đề xuất phát triển**
+- Đường tròn kéo từ tâm: hiện chấm tâm + đoạn bán kính và số đo r khi kéo; giữ Shift/hai ngón để vẽ theo khung như các hình khác.
+- Hình vừa vẽ bằng công cụ Hình cũng nên thành đối tượng hình học (kéo đỉnh, đặt tên đỉnh) thay vì chỉ là nét mực.
+- Trực quan: tùy chọn "chỉ gợi ý" — hiện bóng mờ của hình nhận được, chạm để chấp nhận, bỏ qua thì giữ nét tay (thầy cô đôi khi muốn hình tay).
+- Gom "Gợi ý đường phụ" và chú thích vào một hàng để hình chiếm ít chiều cao hơn khi bảng có nhiều hình.

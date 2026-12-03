@@ -55,7 +55,7 @@ export interface ShapeMeta {
     fixed?: boolean;
   };
   /** hình dựng từ đề bài: giữ cả cảnh để thêm/bớt từng phần và vẽ thêm */
-  geo?: {scene: import('./geometryProblem').GeoScene; upTo: number; origin: {x: number; y: number}; source: string};
+  geo?: {scene: import('./geometryProblem').GeoScene; upTo: number; origin: {x: number; y: number}; source: string; /** dựng từ nét vẽ tay (không phải từ đề) */ fromInk?: boolean};
 }
 
 export interface Stroke {

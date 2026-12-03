@@ -626,7 +626,8 @@ export function frameStrokes<T extends {points: {x: number; y: number}[]}>(ink: 
 
 /** Đường tròn của công cụ Hình: khép kín (điểm cuối trùng điểm đầu). */
 export function circleStrokePoints(cx: number, cy: number, r: number): SketchPt[] {
-  const n = Math.max(24, Math.ceil(r / 4));
+  // cạnh mỗi đoạn ≤ ~2 px: r/4 cũ cho 25 cạnh ở r=100 → lên bảng lớn nhìn rõ là đa giác
+  const n = Math.min(720, Math.max(48, Math.ceil((2 * Math.PI * r) / 2.5)));
   return Array.from({length: n + 1}, (_, i) => ({x: cx + Math.cos((2 * Math.PI * i) / n) * r, y: cy + Math.sin((2 * Math.PI * i) / n) * r}));
 }
 

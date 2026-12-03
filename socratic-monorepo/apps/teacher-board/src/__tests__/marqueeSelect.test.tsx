@@ -4,7 +4,7 @@ import {render, screen, fireEvent} from '@testing-library/react';
 import {SmartboardCanvas} from '../components/canvas/SmartboardCanvas';
 
 const drawStroke = (canvas: HTMLElement) => {
-  fireEvent.click(screen.getByTestId('tool-pen'));
+  // bút là công cụ mặc định; chạm lại nút bút sẽ mở bảng màu (chạm ra ngoài chỉ đóng bảng, không vẽ)
   fireEvent.pointerDown(canvas, {clientX: 100, clientY: 100});
   fireEvent.pointerMove(canvas, {clientX: 150, clientY: 130});
   fireEvent.pointerMove(canvas, {clientX: 200, clientY: 150});

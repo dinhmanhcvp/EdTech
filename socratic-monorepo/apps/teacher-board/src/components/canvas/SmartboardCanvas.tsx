@@ -130,6 +130,13 @@ const STROKE_WIDTHS = [
   { label: 'Đậm', value: 9.0 },
 ];
 
+/** Cạnh tiếp xúc (px CSS) lớn hơn mức này coi là lòng / cạnh bàn tay, không phải đầu ngón. Đầu ngón trên bảng 86" ~ 10–25 px. */
+export const PALM_CONTACT_PX = 44;
+/** Chạm rộng của cảm ứng (lòng bàn tay tì lên bảng khi viết bằng ngón): không vẽ. Bảng chỉ báo 0/1 px thì luôn coi là ngón. */
+export function isPalmContact(e: {pointerType: string; width?: number; height?: number}): boolean {
+  return e.pointerType === 'touch' && Math.max(e.width ?? 0, e.height ?? 0) > PALM_CONTACT_PX;
+}
+
 /**
  * Bộ định tuyến công thức STEM tức thì (Instant STEM Blueprint Matcher: 0ms, 0 API).
  * Nhận dạng ngay các phương trình và mẫu STEM viết tay / gõ chuẩn, kích hoạt mô phỏng lập tức.
@@ -407,7 +414,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [tool, setTool] = useState<CanvasTool>('PEN');
   const [selectedShape, setSelectedShape] = useState<ShapeType>('CIRCLE');
   const [strokeColor, setStrokeColor] = useState<string>('#18181B');
-  const [strokeWidth, setStrokeWidth] = useState<number>(3.5);
+  const [strokeWidth, setStrokeWidth] = useState<number>(5.0); // "Vừa": đọc được từ cuối lớp trên bảng 75–86"
   const [gridPattern, setGridPattern] = useState<GridPattern>('DOTS');
 
   const [strokes, setStrokes] = useState<Stroke[]>(initialStrokes);
@@ -1492,6 +1499,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // chống chạm lòng bàn tay: khi vừa dùng bút thì bỏ qua cảm ứng ngón/lòng bàn tay; chỉ nhận một con trỏ mỗi lúc
     if (e.pointerType === 'pen') lastPenAtRef.current = performance.now();
     if (e.pointerType === 'touch' && performance.now() - lastPenAtRef.current < 1500) return;
+    // chạm rộng (lòng bàn tay, cạnh tay, cổ tay) khi không có bút: bỏ qua, chỉ đầu ngón (≤ ~3 cm) mới viết
+    if (isPalmContact(e)) return;
     if (gestureRef.current.active) return;
     // đang vẽ tiếp hình ở chế độ Trực quan: chưa chuyển (hẹn lại khi nhấc bút)
     if (tool === 'PEN' && autoGeoTimerRef.current) {

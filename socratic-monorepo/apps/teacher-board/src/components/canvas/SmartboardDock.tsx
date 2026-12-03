@@ -133,17 +133,24 @@ const ShapeIcon: Record<ShapeType, React.ReactNode> = {
 /** Thanh tác vụ duy nhất của bảng thông minh: các chức năng chuẩn, tùy chọn con mở bằng bảng nhỏ phía trên. */
 export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
   const [pop, setPop] = useState<null | 'pen' | 'shape' | 'more' | 'eraser'>(null);
+  const popRef = useRef(pop);
+  popRef.current = pop;
   const root = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    // pha bắt (capture): chạm ra ngoài khi đang mở bảng chọn chỉ để đóng nó, KHÔNG để cú chạm vẽ một chấm lên bảng
     const away = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setPop(null);
+      if (root.current && !root.current.contains(e.target as Node) && popRef.current) {
+        setPop(null);
+        e.stopPropagation();
+        e.preventDefault();
+      }
     };
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPop(null);
-    document.addEventListener('pointerdown', away);
+    document.addEventListener('pointerdown', away, true);
     window.addEventListener('keydown', esc);
     return () => {
-      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('pointerdown', away, true);
       window.removeEventListener('keydown', esc);
     };
   }, []);
@@ -203,7 +210,7 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
           {p.widths.map((w) => (
             <button
               key={w.value}
-              onClick={() => p.onWidth(w.value)}
+              onClick={() => { p.onWidth(w.value); setPop(null); }}
               className={`flex-1 flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] transition ${p.strokeWidth === w.value ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-600 border-[#DCD9D0] hover:bg-stone-50'}`}
             >
               <span className="rounded-full bg-current" style={{width: 28, height: Math.max(2, w.value)}} />
@@ -647,8 +654,16 @@ export const AiFab: React.FC<AiFabProps> = ({
     prevHasPanel.current = hasPanel;
   }, [hasPanel, anchor]);
 
-  const winW = typeof window !== 'undefined' ? window.innerWidth : 1200;
-  const winH = typeof window !== 'undefined' ? window.innerHeight : 675;
+  // đo cửa sổ SAU khi gắn: dựng trên máy chủ không biết màn bảng thật, tính sớm thì React giữ vị trí lúc dựng (nút nằm giữa bảng)
+  const [win, setWin] = useState<{w: number; h: number} | null>(null);
+  useEffect(() => {
+    const measure = () => setWin({w: window.innerWidth, h: window.innerHeight});
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  const winW = win?.w ?? 1200;
+  const winH = win?.h ?? 675;
   const defaultX = Math.max(120, winW - 96);
   const defaultY = Math.max(120, winH - 116);
   const rawX = pos ? pos.x : defaultX;

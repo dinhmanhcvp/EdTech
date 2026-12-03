@@ -74,7 +74,7 @@ export const SimilarProblemsPanel: React.FC<Props> = ({getSource, subject, askFn
       if (r.problems.length === 0)
         setErr(
           `${r.note ?? 'AI không trả được đề dùng được.'}${r.dropped ? ` (${r.dropped} đề bị loại vì đáp số tính lại không khớp)` : ''}${
-            r.source === 'offline' ? ' Sinh đề cần AI: chạm ô trạng thái "Cần khóa Gemini" ở góc trên phải để dán khóa.' : ''
+            r.source === 'offline' ? ' Sinh đề cần AI: chạm ô "Chưa có khóa AI" ở góc trên phải để thêm khóa.' : ''
           }`,
         );
     } catch (e) {

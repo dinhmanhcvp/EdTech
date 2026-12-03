@@ -36,7 +36,7 @@ describe('B24 sinh đề + giải hình', () => {
     render(<SimilarProblemsPanel getSource={() => 'Giải x^2 = 4'} askFn={askFn} />);
     fireEvent.click(screen.getByTestId('similar-open'));
     await act(async () => fireEvent.click(screen.getByTestId('similar-generate')));
-    expect(screen.getByTestId('similar-error').textContent).toContain('Cần khóa Gemini');
+    expect(screen.getByTestId('similar-error').textContent).toContain('Chưa có khóa AI');
   });
 
   it('mệnh đề hai tam giác bằng nhau; "CM" trong tên điểm không bị coi là "chứng minh"', () => {

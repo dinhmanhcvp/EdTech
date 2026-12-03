@@ -902,3 +902,23 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 - `/xem` cho học sinh: ẩn công cụ của giáo viên (Swap OCR, sửa công thức, "Lớp học") bằng tham số `?hoc=1` mà app học sinh tự gắn.
 - `/pitch`: vuốt trái/phải trên điện thoại, chế độ người thuyết trình (ghi chú, đồng hồ) ở cửa sổ thứ hai.
 - Thêm phép quét tràn 390 px vào CI (script Playwright như B30) để mô phỏng mới không làm hỏng trải nghiệm điện thoại.
+
+---
+
+# Đợt C: xử lý các mục còn ghi nhận sau B01–B30
+
+## C1. Thanh trạng thái AI (góc trên phải)
+
+**Quan sát.** Thanh trạng thái dùng thuật ngữ của người lập trình: "Backend OK · Cần khóa Gemini", "5 engines", "Render ngủ / Ngoại tuyến", "Neural ONNX Offline", "AI Vision · Gemini 2.5", "⚡ 2 keys". Chú thích khi rê chuột ghi "Engine registrations", "Live classroom connections". Giáo viên không biết bảng còn dùng được gì hay phải làm gì.
+
+**Đã sửa.** Thanh giờ nói theo việc giáo viên làm:
+- "AI sẵn sàng".
+- "Đọc chữ viết tay sẵn sàng · AI chưa có khóa" (màu hổ phách).
+- "Chưa có khóa AI · chạm để thêm".
+- "Đang kết nối máy chủ AI…" và "Máy chủ AI đang khởi động (30–60 giây)…".
+- "Mất kết nối AI · bảng vẫn viết được".
+- Bỏ ô đếm engines. Ô học sinh ghi "N HS", ô khóa ghi "⚡ N khóa". Chú thích khi rê chuột bằng tiếng Việt. Chữ trạng thái đổi từ phông mono sang phông thường cho dễ đọc.
+- Lời nhắc ở "Bài tương tự" trỏ đúng nhãn mới.
+- Kiểm thử: `uxHealthRail.test.tsx`.
+
+**Đề xuất.** Hộp cài đặt AI (`AiBackendConfigModal`) vẫn là màn hình kỹ thuật (Tầng 1/2/3, Rate Limit). Nên tách thành hai lớp: "Dán khóa AI" cho giáo viên, phần chẩn đoán gập lại cho người phụ trách kỹ thuật.

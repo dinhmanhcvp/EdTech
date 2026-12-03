@@ -306,11 +306,12 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
           },
         };
       },
+      // max-w theo khung cảnh: nhãn dài hơn cả khung (điện thoại hẹp) thì cắt bằng "…" thay vì bị layoutLabels đẩy lọt ra mép trái
       label: (text, color, plain = false, size) => {
         const sp = document.createElement('span');
         sp.className = plain
-          ? 'pointer-events-none absolute -translate-x-1/2 -translate-y-[130%] whitespace-nowrap text-[13px] font-semibold'
-          : `pointer-events-none absolute -translate-x-1/2 -translate-y-[200%] whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-sm ${dark ? 'border-white/20 bg-[#11143A]/85 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/90 text-[#1D1B16]'}`;
+          ? 'pointer-events-none absolute -translate-x-1/2 -translate-y-[130%] max-w-[calc(100%-8px)] overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold'
+          : `pointer-events-none absolute -translate-x-1/2 -translate-y-[200%] max-w-[calc(100%-8px)] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-sm ${dark ? 'border-white/20 bg-[#11143A]/85 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/90 text-[#1D1B16]'}`;
         if (plain) {
           if (size) sp.style.fontSize = `${size}px`;
           sp.style.color = color ?? (dark ? '#E8E6F5' : '#1D1B16');
@@ -341,7 +342,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       },
       card: (color) => {
         const root = document.createElement('div');
-        root.className = `pointer-events-none absolute -translate-x-1/2 -translate-y-full w-max max-w-[260px] rounded-xl border px-3 py-2 text-[11px] leading-snug shadow-lg ${dark ? 'border-white/20 bg-[#11143A]/92 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
+        root.className = `pointer-events-none absolute -translate-x-1/2 -translate-y-full w-max max-w-[min(260px,calc(100%-8px))] rounded-xl border px-3 py-2 text-[11px] leading-snug shadow-lg ${dark ? 'border-white/20 bg-[#11143A]/92 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
         if (color) root.style.borderTop = `3px solid ${color}`;
         root.style.opacity = '0';
         el.append(root);

@@ -945,3 +945,19 @@ Thầy tạo tiết, ghép bảng, mở "Chuẩn bị của tiết", dựng tran
 - Kiểm thử: `uxPrepLatex.test.tsx`.
 
 **Đề xuất.** Đề dựng bằng KaTeX dùng phông có chân, chữ thường của bảng dùng phông không chân. Nên đưa chữ tiếng Việt trong đề về cùng phông với bảng (tách khối chữ và khối công thức trên cùng một dòng) cho đồng bộ.
+
+## C3. Nhãn 3D ở mép cảnh
+
+**Kịch bản.** Mở lại các mô phỏng B30 từng báo "nhãn bị cắt" (BIO_PEDIGREE, CHEM_ALKALI_EARTH, CHEM_ATOM_STRUCTURE, CHEM_REDOX, BIO_BIOMOLECULES, PHYS_FISSION_REACTOR) trên iPhone 13. Sau đó quét cả 127 mô phỏng SGK trên iPhone SE (320 px, màn hẹp nhất). Lần này chỉ đo nhãn đang hiện, so với khung cảnh chứa nó.
+
+**Quan sát.**
+- Không nhãn nào đang hiện bị tràn. Các "nhãn bị cắt" ở B30 là báo nhầm: phép quét đếm cả nhãn đang ẩn (opacity 0, chưa đặt chỗ).
+- `layoutLabels` vốn đã kẹp nhãn vào khung, cách mép 4 px.
+- Còn một lỗ hổng thật: nhãn rộng hơn chính khung cảnh. Hàm kẹp trái xong lại kẹp phải, đẩy nhãn lọt ra mép trái.
+
+**Đã sửa.**
+- Nhãn và nhãn chữ trơn có `max-w-[calc(100%-8px)]`, dài quá thì cắt bằng "…".
+- Thẻ thông tin `max-w-[min(260px,calc(100%-8px))]`.
+- Kiểm thử: `uxLabelEdge.test.ts` (kẹp ở mép, nhãn đúng bề rộng tối đa nằm trọn trong khung).
+
+**Đề xuất.** Nhãn bị cắt "…" nên hiện đủ khi chạm vào (thẻ nổi), để học sinh trên điện thoại vẫn đọc được tên đầy đủ.

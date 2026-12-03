@@ -785,3 +785,34 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 1. Gỡ hẳn `SocraticWorkspaceMode` (859 dòng demo tĩnh: điểm Eureka, sóng âm giả) khỏi gói của bảng, vì không còn đường vào. Giữ bản thật ở ứng dụng học sinh. Gói tải lần đầu của bảng sẽ nhẹ hơn.
 2. Khi giáo viên muốn giao gia sư cho lớp, thay liên kết trong Menu bằng một QR "Luyện với gia sư bài này": mở ứng dụng học sinh đúng bài, kèm đề đang trên bảng.
 3. Nếu cần phím tắt cho người điều khiển demo, gom vào một chế độ "Điều khiển demo" bật có chủ đích (như /demo), có bảng phím hiện bằng "?".
+
+## B27. Phân tích lớp + "Xuất bài giảng" ở thanh Menu
+
+**Kịch bản.** Giáo viên gõ "Định luật Ôm: I = U / R" lên bảng, mở Menu và lần lượt:
+- bấm "Xuất bài giảng" để phát QR cho lớp;
+- bấm "03. Phân tích Lớp học & Smart Notes" để xem lớp mình đang yếu ở đâu.
+
+**Quan sát.**
+- **"Xuất bài giảng" là hộp QR giả:**
+  - Mã QR là vài ô vuông SVG vẽ tay, không quét được.
+  - Đường link `socratic.edu.vn/recap/vat-ly-12-rlc` không tồn tại. Nút sao chép chép đúng link đó.
+  - "35 học sinh Lớp 12A1 đã sẵn sàng tải về" là số bịa. Bốn thẻ "nội dung đã đóng gói" cố định (RLC, ném xiên, Fe + O₂, ADN), không liên quan tới bảng.
+  - Cùng lỗi với nút QR trên dock đã sửa ở B18, nhưng còn sót ở Menu.
+- **"Phân tích lớp" mở ứng dụng học sinh `?tab=HEATMAP`, một ma trận mẫu trình bày như số liệu thật:**
+  - Có "Dữ liệu thử sai tổng hợp từ 40 học sinh", tên học sinh cụ thể (Nguyễn Văn An, Trần Thị Bình…), "Cảnh báo điểm nghẽn: 72% kẹt ở cân bằng Oxi".
+  - Giáo viên dễ tưởng là lớp mình. Học sinh cũng mở được bằng link.
+- Trong khi đó phân tích thật đã có ở trang quản lý: `/desk` hiện bài đang nhận và kiến thức yếu theo bài nộp.
+- Bảng vẫn render ẩn hai chế độ demo cũ (`SocraticWorkspaceMode` 859 dòng, `ClassTelemetryMode`). Sau B26 không còn đường vào.
+
+**Đã sửa.**
+- Nút Menu đổi tên thành "QR xem lại tiết". Bấm vào là phát sự kiện `OPEN_RECAP_QR`; bảng mở đúng hộp `RecapQrModal` thật của B18: đóng gói nội dung trên bảng, mã `/r/<mã>`. Đã gỡ hộp giả.
+  - Kiểm lại trên trình duyệt: ra mã thật `localhost:3002/r/…`, "Bài: Định luật Ôm: I = U / R".
+- "03. Phân tích lớp (Trang quản lý)" mở `<trang quản lý>/desk`. Chưa đăng nhập thì sang đăng nhập rồi quay lại `/desk`.
+- Ứng dụng học sinh: tab HEATMAP có nhãn vàng "Dữ liệu minh họa, không phải lớp thật", kèm chỉ chỗ xem phân tích thật.
+- Thôi render hai chế độ demo ẩn trong bảng (component vẫn giữ).
+- Test: `uxAnalyticsLinks.test.tsx`.
+
+**Đề xuất phát triển.**
+1. Một thẻ nhỏ "Lớp đang yếu" ngay trên bảng khi đã ghép tiết: 2–3 kiến thức yếu nhất của lớp lấy từ `/desk`. Bấm vào đưa một bài luyện đúng chỗ đó lên bảng (nối với Sinh đề ở B24).
+2. Sau mỗi bình chọn hoặc thu bài trên bảng, ghi kết quả vào phân tích lớp (theo `kcIds` của mục giáo án). Phân tích sẽ có dữ liệu ngay trong tiết, không chỉ từ bài về nhà.
+3. Gỡ hẳn `TeacherHeatmap` và dữ liệu mẫu khỏi ứng dụng học sinh, hoặc chuyển sang trang giới thiệu (/pitch), vì học sinh không cần màn hình phân tích lớp.

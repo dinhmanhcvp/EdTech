@@ -195,6 +195,10 @@ export default function StudentAppPage() {
 
           {activeTab === 'HEATMAP' && (
             <div className="w-full max-w-4xl">
+              {/* tên, số học sinh, tỉ lệ ở đây là dữ liệu minh họa cố định: phải nói rõ, không để ai tưởng là lớp thật */}
+              <p data-testid="heatmap-sample-note" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <b>Dữ liệu minh họa</b>, không phải lớp thật: tên và tỉ lệ dưới đây là ví dụ. Phân tích lớp thật (theo bài nộp) ở trang quản lý của giáo viên → Bàn làm việc.
+              </p>
               <TeacherHeatmap students={students} />
             </div>
           )}

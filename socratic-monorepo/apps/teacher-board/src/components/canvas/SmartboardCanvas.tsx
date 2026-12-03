@@ -42,6 +42,9 @@ import { VectorTimeTravelBar } from './VectorTimeTravelBar';
 import { createPortal } from 'react-dom';
 import { MicroLessonPanel } from './MicroLessonPanel';
 import { RecapQrModal } from './RecapQrModal';
+
+/** sự kiện cửa sổ để thanh Menu (ngoài bảng) mở hộp "QR xem lại tiết" của bảng */
+export const OPEN_RECAP_QR = 'socratic:open-recap-qr';
 import { stashBoard, readStash, clearStash } from '../../utils/prePairStash';
 import { LessonLibraryPanel } from './LessonLibraryPanel';
 import { SimilarProblemsPanel } from './SimilarProblemsPanel';
@@ -2865,6 +2868,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     flashInfo(`Đã tải ảnh bảng về máy (${a.download}) — gửi cho lớp hoặc dán vào giáo án.`);
   };
 
+  // nút "QR xem lại tiết" ở thanh Menu (app/page) mở đúng hộp QR thật này
+  const openQrRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const on = () => openQrRef.current();
+    window.addEventListener(OPEN_RECAP_QR, on);
+    return () => window.removeEventListener(OPEN_RECAP_QR, on);
+  }, []);
   // Pack Smart Notes & QR Recap auto-sync to backend
   const handleOpenQrModal = async () => {
     setIsQrModalOpen(true);
@@ -2892,6 +2902,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       /* máy chủ tắt: QR xem lại tự báo lỗi riêng */
     }
   };
+  openQrRef.current = () => void handleOpenQrModal();
 
   // Voice-to-Blueprint Web Speech API Handler (v3.0)
   // Nhận giọng nói: một phiên mỗi lần chạm mic; chạm lại / đóng thẻ hỏi đáp thì DỪNG THẬT phiên đang nghe (không chỉ đổi nút).

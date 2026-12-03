@@ -980,3 +980,9 @@ Màn `/join` của học sinh trong lớp cũng vậy.
 - Kiểm thử: `uxStudentView.test.tsx`, `sgkLibrary.test.tsx` (student-app).
 
 **Đề xuất.** Gợi ý thao tác trong cảnh 3D ghi "lăn để phóng" (cho chuột). Trên màn cảm ứng nên đổi thành "chụm hai ngón để phóng".
+
+## C5. Dọn mã chế độ cũ
+
+- Gỡ `components/modes/SocraticWorkspaceMode.tsx` (859 dòng demo tĩnh: điểm Eureka, sóng âm giả). Từ B26/B27 không còn đường nào vào và không còn file nào import.
+- **Giữ nguyên có chủ đích:** `components/modes/ClassTelemetryMode.tsx` và `components/analytics/**` nằm trong danh sách "cấm sửa" của `.ai/HANDOFF.md`, thuộc luồng khác. Bảng không còn render chúng (B27), nhưng xóa file là việc của luồng sở hữu.
+- **Lưu ý ranh giới:** B30 đã sửa `components/pitch/Deck.tsx`, thuộc phạm vi luồng video/slide (phần B của HANDOFF). Thay đổi chỉ thêm việc giữ số slide trên `#n` của đường dẫn, không đổi nội dung slide hay bản in PDF.

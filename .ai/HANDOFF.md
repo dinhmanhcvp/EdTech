@@ -31,6 +31,22 @@
     - Nhãn 3D sát mép cảnh bị cắt.
     - Bộ thí nghiệm quang học chưa có trong `/lab`.
 
+# 2026-12-03 (2) — Đợt C sau rà UX bảng: các mục còn ghi nhận (`apps/teacher-board`, `apps/student-app`)
+- Mỗi mục một commit `fix(board-ux Cx)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md`.
+  - **C1** `EngineHealthRail`: lời theo việc giáo viên làm ("AI sẵn sàng", "Chưa có khóa AI · chạm để thêm", "Mất kết nối AI · bảng vẫn viết được"…), bỏ ô "N engines" và tên máy chủ/mô hình; test id `engine-rail-status`.
+  - **C2** `parsePrep` giữ `latex` của mục bài (`PrepPlanItem` problem có `latex?`). `planPages.itemBlocks` dựng đề có `$…$` bằng `problemStrokes` và đặt công thức đi kèm thành khối KaTeX. PrepPanel dùng `MathText`.
+  - **C3** Nhãn/thẻ 3D (`Stage3D` `kit.label`/`kit.card`) có `max-w` theo khung cảnh. Quét 127 mô phỏng ở 320 px không còn nhãn đang hiện bị tràn; báo "nhãn bị cắt" ở B30 là đo nhầm cả nhãn đang ẩn.
+  - **C4** `SimulationWidget` prop `student`: ẩn TapAndSwapOCR, "Lớp học", đồ họa AI, Smart Notes. `/xem?hoc=1` (app học sinh `SgkLibrary.itemHref` luôn gắn), `/join` luôn bật.
+  - **C5** Gỡ `components/modes/SocraticWorkspaceMode.tsx` (không còn import).
+- **Ranh giới, lưu ý cho luồng khác:**
+  - `ClassTelemetryMode.tsx` và `components/analytics/**` (danh sách cấm sửa ở mục 4) giữ nguyên dù bảng không còn render.
+  - B30 có sửa `components/pitch/Deck.tsx` (phạm vi phần B): chỉ thêm đồng bộ số slide với `#n`.
+- **Kiểm tra:** vitest teacher-board 223 tệp / 3749 ca, student-app xanh, tsc sạch; mỗi mục chạy Playwright thật.
+- **Chưa làm:**
+  - Bộ thí nghiệm quang học cho `/lab`. Đây là việc nội dung lớn, cần đối chiếu SGK.
+  - Hộp cài đặt AI (`AiBackendConfigModal`) vẫn là màn hình kỹ thuật.
+  - Gợi ý "lăn để phóng" trên màn cảm ứng.
+
 # 2026-11-27 (3) — `/lab` toàn bộ: quét lỗi + chống giật, phòng thí nghiệm thật, thao tác bằng đồ thật, chuẩn bị tự do, chất Hóa như thật (`apps/teacher-board`, `tools/lab-models`, `tools/lab-probe`)
 - **Quét toàn bộ 126 bài** (`tools/lab-probe/sweep.js`, mới: mở từng bài, kéo bằng sự kiện con trỏ tổng hợp, đo ms JS/khung và thời gian xử lý sự kiện, chụp ảnh): 0 lỗi trang / console, 0 bài treo; sự kiện con trỏ < 6 ms. Khung giật đơn lẻ 130–280 ms là biên dịch shader khi vật mới hiện → `Stage3D`: tắt `checkShaderErrors` ở bản thật; `labParts.loadModel` dịch shader trước bằng `compileAsync` (đèn của cảnh, `warm`) trước khi giao mô hình. Con lắc Newton bỏ `transmission` (thêm một lượt vẽ cả cảnh).
 - **Phòng thật**: `handsKit.labRoom(k, bench, 'bio'|'chem'|'phys')` thay phòng tối xanh tím (Hóa có tủ hút + biển rửa mắt, Lí có hộp thiết bị, nguồn, dao động kí); `benchTop(k, bench, 'granite'|'epoxy'|'laminate'|'wood')` (Hóa epoxy đen, Lí phenolic xám, lắp ráp gỗ dẻ). Mọi cảnh phòng (trừ quang học, phòng mổ, phòng đọc phim: tối như thật) `bright: true`. `labParts.realColors` đổi vật liệu chàm trong GLB (`indigo`, `felt`, `plastic`, `foam`, `front`) sang màu vật thật lúc tải; bảng màu chàm của hình khối (`#3A3E7A`, `#2A2E66`) → nhôm / nhựa đen; khay chọn vật trắng ngà.

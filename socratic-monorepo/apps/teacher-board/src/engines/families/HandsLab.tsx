@@ -519,8 +519,11 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
 
       {hud && <div data-avoid-labels className="pointer-events-none absolute left-1/2 top-3 z-10 flex w-[min(640px,calc(100vw-520px))] -translate-x-1/2 flex-wrap justify-center gap-1">{hud}</div>}
       {lens}
-      <aside data-avoid-labels className="absolute right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[min(340px,calc(100vw-2rem))] flex-col gap-2.5 overflow-y-auto rounded-2xl border border-white/30 bg-[#FBF9F4]/90 p-3.5 text-xs tabular-nums text-[#1D1B16] shadow-2xl backdrop-blur [&_button]:min-h-[44px] [&_input[type=range]]:h-7">
-        <button type="button" data-testid="lab-panel-toggle" aria-expanded={open} onClick={() => { setOpen(!open); remember('panel', open ? '0' : '1'); }} className="self-end rounded-full border border-[#1D1B16]/20 bg-white px-4 font-medium hover:bg-[#F3EFE6]">
+      <aside data-avoid-labels data-testid="lab-panel" data-open={open} className={`absolute right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] flex-col gap-2.5 overflow-y-auto text-xs tabular-nums text-[#1D1B16] [&_button]:min-h-[44px] [&_input[type=range]]:h-7 ${
+        // thu gọn thì chỉ còn nút, không để lại tấm nền trắng trống che góc cảnh 3D
+        open ? 'w-[min(340px,calc(100vw-2rem))] rounded-2xl border border-white/30 bg-[#FBF9F4]/90 p-3.5 shadow-2xl backdrop-blur' : 'w-auto'
+      }`}>
+        <button type="button" data-testid="lab-panel-toggle" aria-expanded={open} onClick={() => { setOpen(!open); remember('panel', open ? '0' : '1'); }} className={`self-end rounded-full border border-[#1D1B16]/20 bg-white px-4 font-medium hover:bg-[#F3EFE6] ${open ? '' : 'shadow-lg'}`}>
           {open ? 'Thu gọn bảng ▴' : 'Mở bảng điều khiển ▾'}
         </button>
         <div className={open ? 'flex flex-col gap-2.5' : 'hidden'}>

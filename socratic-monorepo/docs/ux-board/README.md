@@ -845,3 +845,25 @@ mở Tài nguyên khi chưa ghép; ghép tiết; mở slide, lật trang, viết
 - Cho học sinh chụp ảnh vở để nộp bên cạnh viết tay (đã có OCR ở console).
 - Nhớ phòng: tải lại trang thì tự vào lại với tên đã lưu, không phải bấm "Vào lớp" lần nữa.
 - Chế độ "giơ tay"/"em chưa hiểu" một chạm, gom thành con số ẩn danh trên bảng.
+
+## B29. Phòng thực hành ảo (/lab)
+
+**Kịch bản.** Giáo viên Công nghệ mở `/lab` (mặc định "Đấu điện 3 pha"). Bấm "Mở bảng điều khiển", đọc nhiệm vụ, dùng "Đấu mẫu: Sao", đóng aptomat. Thử "Ngắn mạch" rồi đóng aptomat. Gỡ dây, nối tay bằng chuột (bấm cọc L1 rồi cọc U1). Mở "Đổi bài", duyệt bốn môn, tìm "con lac" và "thấu kính", chọn một bài Hóa (Na/Mg với nước) và xem lại đường dẫn `?bai=`.
+
+**Quan sát.**
+- Cảnh 3D, nhãn cọc và hướng dẫn chuột rõ ràng.
+- Đấu sao báo "chạy đúng định mức, mỗi cuộn nhận 220 V, vỏ máy đã nối đất". Ngắn mạch báo "aptomat nhảy" kèm lý do.
+- Nối dây bằng chuột chạy ("Đã đấu 1 dây"). Đổi bài giữ đúng `?bai=`, tải lại vẫn đúng bài.
+- Bảng điều khiển khi thu gọn vẫn để một tấm nền trắng 340×74 px trống ở góc phải. Nó che giá treo trong cảnh và trông như lỗi tải.
+- Ô tìm bó trong môn đang mở. Đang ở tab Kĩ thuật gõ "con lac" chỉ thấy "Con lắc ngược", không biết Vật lí có "Con lắc đơn". Gõ tên bài môn khác thì báo "không có trong môn này" và bắt người dùng tự đoán môn.
+
+**Đã sửa.**
+- Bảng điều khiển thu gọn chỉ còn nút "Mở bảng điều khiển ▾" (có bóng), không còn nền. Mở ra vẫn như cũ. Thêm `data-testid="lab-panel"` và `data-open`.
+- Tìm bài: kết quả môn đang mở xếp trước, sau đó là nhóm "Ở môn khác · N bài" (tối đa 12) có chấm màu và tên môn. Chạm vào là mở bài và đổi `?bai=`. Khi không môn nào có thì thông báo là "ở môn nào". Placeholder ghi rõ phạm vi.
+- Kiểm thử: `uxLab.test.tsx`.
+
+**Đề xuất phát triển.**
+- Bộ thí nghiệm quang học (thấu kính hội tụ/phân kì, khúc xạ) đang thiếu trong danh sách Vật lí, trong khi đây là bài thực hành bắt buộc của chương trình.
+- Nút "Chiếu lên bảng": mở bài lab trong nửa bảng (đã có `?nhung=1`) ngay từ thẻ dẫn trên bảng, thay vì mở tab mới.
+- Ghi lại kết quả đo (bảng số liệu) để xuất cho học sinh làm báo cáo thực hành.
+- Chế độ "học sinh làm, giáo viên xem": đồng bộ trạng thái thí nghiệm qua phòng học như mô phỏng ở B28.

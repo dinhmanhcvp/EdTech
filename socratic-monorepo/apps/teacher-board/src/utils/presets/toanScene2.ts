@@ -165,7 +165,7 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const total = p.m * p.l;
           let leaf = 0;
           for (let i = 0; i < p.m; i++) {
-            const y1 = 170 + (i - (p.m - 1) / 2) * 76 * (p.l / 2 + 0.5);
+            const y1 = 40 + ((i * p.l + p.l / 2) * 270) / total; // giữa các lá con của nó
             out.push(ln(40, 170, 170, y1, {stroke: C.blue}), dot(170, y1, 5, C.blue), txt(170, y1 - 10, `a${i + 1}`, {size: 11}));
             for (let j = 0; j < p.l; j++) {
               const y2 = 40 + ((leaf + 0.5) * 270) / total;
@@ -316,8 +316,9 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
       draw: (p, _t, s) => {
         const N = Math.round(p.N);
         const vals = Array.from({length: N}, (_, i) => seqTerm(s.kind, i + 1, p.u1, s.kind === 'csn' ? p.r : p.r));
-        const ymin = Math.min(0, ...vals);
-        const ymax = Math.max(0.5, ...vals);
+        const band = s.kind === 'lim' ? [2 - p.eps, 2 + p.eps] : [];
+        const ymin = Math.min(0, ...vals, ...band);
+        const ymax = Math.max(0.5, ...vals, ...band);
         const span = ymax - ymin || 1;
         const X = (n: number) => 50 + (n / (N + 1)) * 470;
         const Y = (v: number) => 270 - ((Math.max(-1e6, Math.min(1e6, v)) - ymin) / span) * 230;
@@ -456,13 +457,16 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const F = DERIV_FNS[s.fn];
         const k = 56;
         const ox = 280;
-        const oy = 190;
-        const X = (x: number) => ox + x * k;
-        const Y = (y: number) => oy - y * k * 0.6;
+        const oy = 175;
         const y0 = F.f(p.x0);
         const y1 = F.f(p.x0 + p.h);
+        // thang dọc tự co để cả M(x₀) lẫn điểm thứ hai luôn trong khung (eˣ ở x₀ + h = 4,5 là 90; x³ − 3x ở 2,5 là 8,1)
+        const ky = Math.min(k * 0.6, 135 / Math.max(3.5, Math.abs(y0) + 0.5, Math.abs(y1) + 0.5));
+        const yr = 135 / ky;
+        const X = (x: number) => ox + x * k;
+        const Y = (y: number) => oy - y * ky;
         const slope = (y1 - y0) / p.h;
-        const out: Shape[] = [...axes(ox, oy, -4.5, 4.5, -3.5, 3.5, k, k * 0.6, true), plot(F.f, -4.4, 4.4, ox, oy, k, k * 0.6, C.blue, 2.4, undefined, 12)];
+        const out: Shape[] = [...axes(ox, oy, -4.5, 4.5, -yr, yr, k, ky, ky > 16), plot(F.f, -4.4, 4.4, ox, oy, k, ky, C.blue, 2.4, undefined, yr * 1.2)];
         const line = (m: number, col: string, dash?: string, w = 2) => ln(X(-4.5), Y(y0 + m * (-4.5 - p.x0)), X(4.5), Y(y0 + m * (4.5 - p.x0)), {stroke: col, w, dash});
         out.push(line(F.df(p.x0), C.green, '6 4', 1.8), line(slope, C.red), dot(X(p.x0), Y(y0), 5, C.ink), dot(X(p.x0 + p.h), Y(y1), 5, C.red));
         return out;
@@ -493,34 +497,66 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const out: Shape[] = [txt(20, 24, F.label, {size: 15, bold: true, anchor: 'start'}), txt(20, 46, `Bước 1 — TXĐ: D = ${F.domain}`, {size: 12, anchor: 'start'})];
         if (step >= 2) out.push(txt(20, 66, `Bước 2 — ${F.dfText}`, {size: 12, anchor: 'start'}));
         if (step >= 3) {
-          const xs = [-Infinity, ...F.crit, Infinity];
-          const colW = 480 / (xs.length + (F.vAsym !== undefined ? 1 : 0));
           const ty = 92;
           out.push(box(20, ty, 520, 24, '#F5F5F4', C.grey), box(20, ty + 24, 520, 24, undefined, C.grey), box(20, ty + 48, 520, 56, undefined, C.grey), txt(36, ty + 17, 'x', {bold: true}), txt(36, ty + 41, "y′", {bold: true}), txt(36, ty + 80, 'y', {bold: true}));
-          const pts = F.vAsym !== undefined ? [-Infinity, F.vAsym, Infinity] : xs;
+          // cột: −∞, các điểm tới hạn (hoặc tiệm cận đứng), +∞; giá trị lớn ghi sát mép trên dòng y, giá trị nhỏ sát mép dưới, mũi tên nối hai giá trị
+          const pts = F.vAsym !== undefined ? [-Infinity, F.vAsym, Infinity] : [-Infinity, ...F.crit, Infinity];
+          const col = (i: number) => 80 + (i * 440) / (pts.length - 1);
+          const TOP = ty + 64;
+          const BOT = ty + 99;
+          const midOf = (i: number) => (Number.isFinite(pts[i]) ? pts[i] : pts[i + 1] - 2) / 2 + (Number.isFinite(pts[i + 1]) ? pts[i + 1] : pts[i] + 2) / 2;
+          const up = pts.slice(0, -1).map((_, i) => F.df(midOf(i)) > 0);
+          const inf = (v: number) => (v > 0 ? '+∞' : '−∞');
+          const lim = (x: number) => (Math.abs(F.f(x)) > 1e6 ? inf(F.f(x)) : f1(F.f(x)));
+          const at: {x: number; y: number; s: string}[] = [];
           pts.forEach((x, i) => {
-            const cx = 80 + (i * 440) / (pts.length - 1);
+            const cx = col(i);
             out.push(txt(cx, ty + 17, x === -Infinity ? '−∞' : x === Infinity ? '+∞' : f1(x), {size: 12}));
-            if (Number.isFinite(x) && F.vAsym === undefined) out.push(txt(cx, ty + 41, '0', {size: 12}), txt(cx, ty + 84, f1(F.f(x)), {size: 12, bold: true}));
-            if (x === F.vAsym) out.push(txt(cx, ty + 41, '‖', {size: 14}));
-            if (i < pts.length - 1) {
-              const mid = (Number.isFinite(pts[i]) ? pts[i] : (pts[i + 1] as number) - 2) / 2 + (Number.isFinite(pts[i + 1]) ? pts[i + 1] : (pts[i] as number) + 2) / 2;
-              const up = F.df(mid) > 0;
-              const cx2 = 80 + ((i + 0.5) * 440) / (pts.length - 1);
-              out.push(txt(cx2, ty + 41, up ? '+' : '−', {size: 14, fill: up ? C.green : C.red, bold: true}), arrow(cx2 - 28, up ? ty + 96 : ty + 62, cx2 + 28, up ? ty + 62 : ty + 96, up ? C.green : C.red, 1.6));
+            if (i === 0) at.push({x: cx + 8, y: up[0] ? BOT : TOP, s: lim(-1e9)});
+            else if (i === pts.length - 1) at.push({x: cx - 8, y: up[i - 1] ? TOP : BOT, s: lim(1e9)});
+            else if (x === F.vAsym) {
+              out.push(txt(cx, ty + 41, '‖', {size: 14}), ln(cx - 2, ty + 48, cx - 2, ty + 104, {stroke: C.ink, w: 1}), ln(cx + 2, ty + 48, cx + 2, ty + 104, {stroke: C.ink, w: 1}));
+              at.push({x: cx - 16, y: up[i - 1] ? TOP : BOT, s: inf(F.f(x - 1e-7))}, {x: cx + 16, y: up[i] ? TOP : BOT, s: inf(F.f(x + 1e-7))});
+            } else {
+              out.push(txt(cx, ty + 41, '0', {size: 12}));
+              at.push({x: cx, y: up[i - 1] && !up[i] ? TOP : BOT, s: f1(F.f(x))});
             }
           });
+          at.forEach((a) => out.push(txt(a.x, a.y, a.s, {size: 12, bold: true})));
+          // mũi tên trong mỗi khoảng: từ giá trị đầu khoảng tới giá trị cuối khoảng (đi lên nếu y′ > 0)
+          for (let i = 0; i < pts.length - 1; i++) {
+            const cx2 = (col(i) + col(i + 1)) / 2;
+            out.push(txt(cx2, ty + 41, up[i] ? '+' : '−', {size: 14, fill: up[i] ? C.green : C.red, bold: true}), arrow(cx2 - 30, up[i] ? BOT - 4 : TOP - 4, cx2 + 30, up[i] ? TOP - 4 : BOT - 4, up[i] ? C.green : C.red, 1.6));
+          }
         }
         if (step >= 4) out.push(txt(20, 222, F.vAsym !== undefined ? `Bước 4 — Tiệm cận đứng x = ${F.vAsym}; tiệm cận ngang y = ${F.hAsym}` : 'Bước 4 — Không có tiệm cận (đa thức)', {size: 12, anchor: 'start'}));
         if (step >= 5) {
-          const k = 48;
+          const VIEW: Record<string, {x: number; y: [number, number]}> = {cubic: {x: 2.6, y: [-1.2, 4.8]}, quartic: {x: 1.9, y: [-2.4, 2.4]}, rational: {x: 4.4, y: [-3, 6]}};
+          const vw = VIEW[s.fn] ?? {x: 3, y: [-2, 4] as [number, number]};
+          const top = 238;
+          const bot = 394;
+          const ky = (bot - top) / (vw.y[1] - vw.y[0]);
+          const kx = Math.min(ky * 1.6, 220 / vw.x);
           const ox = 280;
-          const oy = 320;
-          out.push(...axes(ox, oy, -4.5, 4.5, -1.5, 1.5, k, k * 0.5, false));
-          if (F.vAsym !== undefined) out.push(ln(ox + F.vAsym * k, 235, ox + F.vAsym * k, 390, {stroke: C.red, dash: '5 4', w: 1.2}), ln(40, oy - (F.hAsym ?? 0) * k * 0.5, 520, oy - (F.hAsym ?? 0) * k * 0.5, {stroke: C.red, dash: '5 4', w: 1.2}));
-          const segs = F.vAsym !== undefined ? [[-4.4, F.vAsym - 0.06], [F.vAsym + 0.06, 4.4]] : [[-3.2, 3.2]];
-          for (const [a, b] of segs) out.push(plot(F.f, a, b, ox, oy, k, k * 0.5, C.blue, 2.4, undefined, 5));
-          for (const x of F.crit) out.push(dot(ox + x * k, oy - F.f(x) * k * 0.5, 4.5, C.orange));
+          const oy = top + vw.y[1] * ky;
+          out.push(...axes(ox, oy, -vw.x - 0.2, vw.x + 0.2, vw.y[0], vw.y[1] - 0.25, kx, ky, false));
+          if (F.vAsym !== undefined) out.push(ln(ox + F.vAsym * kx, top, ox + F.vAsym * kx, bot, {stroke: C.red, dash: '5 4', w: 1.2}), ln(ox - (vw.x + 0.2) * kx, oy - (F.hAsym ?? 0) * ky, ox + (vw.x + 0.2) * kx, oy - (F.hAsym ?? 0) * ky, {stroke: C.red, dash: '5 4', w: 1.2}));
+          // cắt đường cong theo khung y (nhánh gần tiệm cận đứng đi tới mép khung rồi dừng)
+          const segs = F.vAsym !== undefined ? [[-vw.x, F.vAsym - 0.02], [F.vAsym + 0.02, vw.x]] : [[-vw.x, vw.x]];
+          for (const [a, b] of segs) {
+            const run: [number, number][][] = [[]];
+            for (let i = 0; i <= 240; i++) {
+              const x = a + ((b - a) * i) / 240;
+              const y = F.f(x);
+              if (y < vw.y[0] || y > vw.y[1]) {
+                if (run[run.length - 1].length) run.push([]);
+                continue;
+              }
+              run[run.length - 1].push([ox + x * kx, oy - y * ky]);
+            }
+            for (const r of run) if (r.length > 1) out.push(poly(r, {stroke: C.blue, w: 2.4, close: false}));
+          }
+          for (const x of F.crit) out.push(dot(ox + x * kx, oy - F.f(x) * ky, 4.5, C.orange));
         }
         return out;
       },
@@ -605,7 +641,8 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const proj = (v: number[]): [number, number] => {
           const x = v[0] * Math.cos(az) - v[1] * Math.sin(az);
           const y = v[0] * Math.sin(az) + v[1] * Math.cos(az);
-          return [280 + 62 * x, 180 - 62 * (v[2] * Math.cos(el) - y * Math.sin(el))];
+          // 54 px/đơn vị, tâm 172: trục y dài 3 ở góc nhìn 85° không còn chạy qua mép dưới
+          return [280 + 54 * x, 172 - 54 * (v[2] * Math.cos(el) - y * Math.sin(el))];
         };
         const out: Shape[] = [];
         const NU = 14;

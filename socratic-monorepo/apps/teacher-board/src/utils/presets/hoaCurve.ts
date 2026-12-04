@@ -6,12 +6,16 @@ const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
 const R = 8.314;
 
 // ------------------------------------------------------------------ enthalpy và năng lượng hoạt hóa
-/** Năng lượng thế (kJ/mol) theo tọa độ phản ứng x ∈ [0, 1]: chất đầu 0, sản phẩm ΔH, đỉnh rào Ea. */
+/** Ea hợp lí: trạng thái chuyển tiếp không thể thấp hơn sản phẩm (phản ứng thu nhiệt cần Ea > ΔH). */
+export const eaEff = (Ea: number, dH: number) => Math.max(Ea, dH + 5, 0.01);
+/**
+ * Năng lượng thế (kJ/mol) theo tọa độ phản ứng x ∈ [0, 1]: chất đầu 0, sản phẩm ΔH, đỉnh rào ĐÚNG bằng Ea tại x = 0,5.
+ * Hai nửa cosin nối trơn ở đỉnh (trước: đa thức cộng dồn, đỉnh lệch khỏi 0,5 và cao hơn Ea tới vài phần trăm khi ΔH ≠ 0).
+ */
 export function energyProfile(x: number, Ea: number, dH: number): number {
-  const peak = Math.max(Ea, dH, 0.01);
-  const s = 3 * x * x - 2 * x ** 3;
-  const h = peak - dH / 2;
-  return dH * s + h * Math.pow(4 * x * (1 - x), 2);
+  const peak = eaEff(Ea, dH);
+  if (x <= 0.5) return (peak * (1 - Math.cos(2 * Math.PI * Math.max(0, x)))) / 2;
+  return dH + ((peak - dH) * (1 - Math.cos(2 * Math.PI * Math.min(1, x)))) / 2;
 }
 /** Hằng số tốc độ Arrhenius k = A·exp(−Ea/RT), A = 1e6 s⁻¹ (mô hình bậc một). */
 export const arrhenius = (EakJ: number, T: number) => 1e6 * Math.exp((-EakJ * 1000) / (R * T));
@@ -68,7 +72,7 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
       ],
       readouts: [
         {label: 'Loại phản ứng', value: (p: P) => (p.dH < 0 ? 'tỏa nhiệt (ΔH < 0): sản phẩm bền hơn chất đầu' : p.dH > 0 ? 'thu nhiệt (ΔH > 0): sản phẩm kém bền hơn' : 'ΔH = 0')},
-        {label: 'Ea thuận · Ea nghịch = Ea − ΔH', value: (p: P) => `${f1(p.Ea)} · ${f1(p.Ea - p.dH)} kJ/mol`},
+        {label: 'Ea thuận · Ea nghịch = Ea − ΔH', value: (p: P) => `${f1(eaEff(p.Ea, p.dH))} · ${f1(eaEff(p.Ea, p.dH) - p.dH)} kJ/mol${p.Ea < p.dH + 5 ? ' (Ea phải lớn hơn ΔH)' : ''}`},
         {label: 'Ea khi có xúc tác · ΔH', value: (p: P) => `${f1(Math.max(p.Ea - p.cat, Math.max(p.dH, 0) + 1))} kJ/mol · ΔH không đổi (${f1(p.dH)})`},
       ],
       note: 'Xúc tác chỉ hạ năng lượng hoạt hóa (phản ứng nhanh hơn) mà không thay đổi ΔH và không làm chuyển dịch cân bằng. ΔH = Σ Eb(chất đầu) − Σ Eb(sản phẩm).',

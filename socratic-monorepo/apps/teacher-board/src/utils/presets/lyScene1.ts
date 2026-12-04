@@ -1,6 +1,6 @@
 import type {PresetSpec, Shape} from './types';
 import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt} from './sceneKit';
-import {collisionRun, dampedShm, frictionForce, longitudinal} from './physKit';
+import {collisionRun, dampedShm, frictionForce, longitudinal, standingMode, standingU} from './physKit';
 const cylH_ = () => ['#4A4F58', '#C9CED6', '#8E96A1', '#3D424A'];
 
 export const G = 9.8;
@@ -39,8 +39,119 @@ export function measureStats(values: number[], res: number) {
   return {mean, dA, total: dA + res / 2, rel: (dA + res / 2) / mean};
 }
 export function measurements(trueV: number, res: number, n: number, sd: number): number[] {
+  return measurementsRaw(trueV, n, sd).map((v) => Math.round(v / res) * res);
+}
+/** Vị trí thật của mép vật ở từng lần đo (trước khi đọc làm tròn theo độ chia): cùng dãy ngẫu nhiên với `measurements`. */
+export function measurementsRaw(trueV: number, n: number, sd: number): number[] {
   const rng = seeded(7);
-  return Array.from({length: n}, () => Math.round((trueV + sd * gauss(rng)) / res) * res);
+  return Array.from({length: n}, () => trueV + sd * gauss(rng));
+}
+/**
+ * Đọc thước kẹp du xích N vạch (N vạch du xích dài N − 1 mm, độ chính xác 1/N mm): phần nguyên mm đọc trên thước chính ở vạch 0 du xích,
+ * phần lẻ = k/N mm với k là vạch du xích TRÙNG một vạch thước chính. `cm` là chiều dài thật (cm). Trả k và số đọc (cm).
+ */
+export function vernierRead(cm: number, N: number): {mm: number; k: number; value: number} {
+  const L = cm * 10;
+  let mm = Math.floor(L + 1e-9);
+  let k = Math.round((L - mm) * N);
+  if (k >= N) {
+    mm += 1;
+    k = 0;
+  }
+  return {mm, k, value: (mm + k / N) / 10};
+}
+
+/** Thước đo thật cho bài sai số: thước kẻ (độ chia >= 1 mm) hoặc thước kẹp du xích (độ chia < 1 mm), vật đặt sát vạch 0, khung kính lúp ở mép vật. */
+function measureInstrument(raw: number, res: number): Shape[] {
+  const S = 40; // px / cm
+  const x0 = 30;
+  const X = (cm: number) => x0 + cm * S;
+  const out: Shape[] = [];
+  const caliper = res < 0.1 - 1e-9;
+  const N = Math.max(2, Math.round(0.1 / res));
+  const steel = ['#E4E8EC', '#B9C1CA', '#8D96A1'];
+  const brass = ['#F4DC8A', '#C9A227', '#8C6E12'];
+  // khung kính lúp (phóng to quanh mép vật), góc phải dưới
+  const Z = {x: 352, y: 150, w: 196, h: 150};
+  const zoom: Shape[] = [{t: 'rect', x: Z.x, y: Z.y, w: Z.w, h: Z.h, rx: 10, fill: '#FBFAF6', stroke: '#6F6A60', sw: 1.4}];
+  const inZ = (u: number) => u > Z.x + 4 && u < Z.x + Z.w - 4;
+  if (!caliper) {
+    // thước kẻ nhựa vàng: vạch theo độ chia nhỏ nhất, số ở mỗi cm
+    out.push({t: 'rect', x: x0 - 10, y: 62, w: 12 * S, h: 40, rx: 3, fill: '#F3E3A8', grad: ['#FAF0C8', '#EBD58A'], stroke: '#A98F3E', sw: 1});
+    const n = Math.floor(11.7 / res + 1e-9);
+    for (let i = 0; i <= n; i++) {
+      const v = i * res;
+      const whole = Math.abs(v - Math.round(v)) < 1e-6;
+      const half = Math.abs(v * 2 - Math.round(v * 2)) < 1e-6;
+      out.push(ln(X(v), 62, X(v), 62 + (whole ? 15 : half ? 10 : 6), {stroke: '#2B2823', w: whole ? 1.1 : 0.7}));
+      if (whole) out.push(txt(X(v), 90, String(Math.round(v)), {size: 9, fill: '#2B2823'}));
+    }
+    out.push(txt(X(11.6), 98, 'cm', {size: 8, fill: '#6F6A60'}));
+    // vật: thanh gỗ đặt trên mép thước, đầu trái sát vạch 0
+    out.push({t: 'rect', x: X(0), y: 36, w: raw * S, h: 24, rx: 2, fill: '#B98952', grad: ['#D9AE78', '#B98952', '#8A6236']});
+    out.push(ln(X(raw), 30, X(raw), 106, {stroke: C.red, w: 0.8, dash: '2 2'}));
+    // kính lúp: 400 px/cm (1 mm = 40 px) quanh mép phải của vật
+    // phóng 400 px/cm (1 mm = 40 px); độ chia thô thì phóng ít hơn để khung luôn thấy ít nhất hai vạch
+    const zs = Math.min(400, 90 / res);
+    const U = (v: number) => Z.x + Z.w / 2 + (v - raw) * zs;
+    zoom.push({t: 'rect', x: Z.x + 2, y: Z.y + 62, w: Z.w - 4, h: 56, fill: '#F3E3A8', grad: ['#FAF0C8', '#EBD58A']});
+    zoom.push({t: 'rect', x: Z.x + 2, y: Z.y + 22, w: Math.max(0, U(raw) - Z.x - 2), h: 38, fill: '#B98952', grad: ['#D9AE78', '#B98952', '#8A6236']});
+    const half0 = Z.w / 2 / zs;
+    const lo = Math.ceil((raw - half0) / res);
+    for (let i = lo; i * res <= raw + half0; i++) {
+      const v = i * res;
+      const u = U(v);
+      if (!inZ(u)) continue;
+      const whole = Math.abs(v - Math.round(v)) < 1e-6;
+      const half = Math.abs(v * 2 - Math.round(v * 2)) < 1e-6;
+      zoom.push(ln(u, Z.y + 62, u, Z.y + 62 + (whole ? 30 : half ? 22 : 14), {stroke: '#2B2823', w: whole ? 1.6 : 1}));
+      if (whole) zoom.push(txt(u + 3, Z.y + 112, String(Math.round(v)), {size: 12, fill: '#2B2823', anchor: 'start'}));
+    }
+    const read = Math.round(raw / res) * res;
+    if (inZ(U(read))) zoom.push(ln(U(read), Z.y + 18, U(read), Z.y + 124, {stroke: C.red, w: 1.4}));
+    zoom.push(txt(Z.x + Z.w / 2, Z.y + Z.h - 10, `đọc vạch gần nhất: ${f2(read)} cm`, {size: 11, fill: C.red, bold: true}));
+  } else {
+    // thước kẹp: thân thép có thang mm, mỏ cố định ở vạch 0, mỏ động mang du xích N vạch
+    out.push({t: 'rect', x: x0 - 14, y: 44, w: 12 * S, h: 26, rx: 2, fill: '#B9C1CA', grad: steel, stroke: '#6B737D', sw: 1});
+    for (let mm = 0; mm <= 116; mm++) {
+      const v = mm / 10;
+      out.push(ln(X(v), 70, X(v), 70 - (mm % 10 === 0 ? 10 : mm % 5 === 0 ? 7 : 4), {stroke: '#2B2823', w: 0.6}));
+      if (mm % 10 === 0) out.push(txt(X(v), 56, String(mm / 10), {size: 9, fill: '#2B2823'}));
+    }
+    out.push({t: 'poly', pts: [[x0 - 14, 44], [x0, 44], [x0, 134], [x0 - 6, 140], [x0 - 14, 134]], fill: '#B9C1CA', grad: steel, stroke: '#6B737D', w: 1});
+    const xs = X(raw);
+    out.push({t: 'rect', x: xs - 4, y: 40, w: 70, h: 52, rx: 3, fill: '#C9D0D8', grad: steel, stroke: '#6B737D', sw: 1, o: 0.95});
+    out.push({t: 'poly', pts: [[xs, 70], [xs + 12, 70], [xs + 12, 134], [xs + 6, 140], [xs, 134]], fill: '#B9C1CA', grad: steel, stroke: '#6B737D', w: 1});
+    const pitch = ((N - 1) / N) * 0.1 * S; // px giữa hai vạch du xích
+    for (let i = 0; i <= N; i++) out.push(ln(xs + i * pitch, 70, xs + i * pitch, 70 + (i === 0 || i === N ? 8 : 5), {stroke: '#2B2823', w: 0.6}));
+    out.push({t: 'rect', x: X(0), y: 98, w: raw * S, h: 34, rx: 6, fill: '#C9A227', grad: brass, gdir: 'v'});
+    // kính lúp 160 px/cm (1 mm = 16 px): cả du xích trong khung, vạch trùng tô đỏ
+    const vr = vernierRead(raw, N);
+    const zs = 160;
+    const span = (N - 1) * 0.1; // N vạch du xích dài N − 1 mm
+    const mid = raw + span / 2;
+    const U = (v: number) => Z.x + Z.w / 2 + (v - mid) * zs;
+    zoom.push({t: 'rect', x: Z.x + 2, y: Z.y + 24, w: Z.w - 4, h: 40, fill: '#C9D0D8', grad: steel});
+    const vx = Math.max(Z.x + 2, U(raw) - 6);
+    zoom.push({t: 'rect', x: vx, y: Z.y + 64, w: Math.max(0, Z.x + Z.w - 2 - vx), h: 36, fill: '#DDE2E8', grad: ['#EEF1F4', '#C3CAD2']});
+    for (let m = Math.floor((mid - 0.7) * 10); m <= (mid + 0.7) * 10; m++) {
+      const u = U(m / 10);
+      if (!inZ(u)) continue;
+      zoom.push(ln(u, Z.y + 64, u, Z.y + 64 - (m % 10 === 0 ? 22 : m % 5 === 0 ? 16 : 11), {stroke: '#2B2823', w: 1}));
+      if (m % 10 === 0) zoom.push(txt(u, Z.y + 36, String(m / 10), {size: 11, fill: '#2B2823'}));
+    }
+    for (let i = 0; i <= N; i++) {
+      const u = U(raw + i * (span / N));
+      if (!inZ(u)) continue;
+      const hit = i === vr.k;
+      zoom.push(ln(u, Z.y + 64, u, Z.y + 64 + (i === 0 || i === N ? 18 : 12), {stroke: hit ? C.red : '#2B2823', w: hit ? 2 : 1}));
+      if (i === 0) zoom.push(txt(u, Z.y + 96, '0', {size: 10, fill: '#2B2823'}));
+    }
+    zoom.push(txt(Z.x + Z.w / 2, Z.y + 118, `${vr.mm} mm + ${vr.k} × 1/${N} mm`, {size: 11, fill: C.red, bold: true}));
+    zoom.push(txt(Z.x + Z.w / 2, Z.y + 136, `= ${f3(vr.value)} cm (vạch đỏ trùng)`, {size: 10, fill: C.red}));
+  }
+  zoom.push(txt(Z.x + 8, Z.y + 14, caliper ? `kính lúp: thước kẹp 1/${N} mm` : `kính lúp: thước chia ${f2(res * 10)} mm`, {size: 10, fill: '#6F6A60', anchor: 'start'}));
+  return [...out, ...zoom];
 }
 
 /** góc dây treo so với phương thẳng đứng mà dây còn căng được (thanh trượt góc dùng chung với bài tổng hợp lực nên chạy tới 180°) */
@@ -183,27 +294,35 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     keywords: /sai so phep do|sai so dung cu|sai so ngau nhien|sai so he thong|do nhieu lan (?:lay )?gia tri trung binh|do chia nho nhat/,
     examples: ['sai số phép đo', 'sai số dụng cụ và sai số ngẫu nhiên', 'đo nhiều lần lấy giá trị trung bình'],
     data: {
-      viewBox: [560, 220],
+      viewBox: [560, 310],
       sliders: [
         {key: 'n', label: 'Số lần đo', min: 3, max: 30, step: 1, value: 8},
         {key: 'res', label: 'Độ chia nhỏ nhất', unit: 'cm', min: 0.01, max: 0.5, step: 0.01, value: 0.1},
         {key: 'sd', label: 'Dao động ngẫu nhiên khi đo', unit: 'cm', min: 0, max: 0.4, step: 0.01, value: 0.15},
       ],
       draw: (p) => {
-        const vals = measurements(10, p.res, Math.round(p.n), p.sd);
+        const n = Math.round(p.n);
+        const vals = measurements(10, p.res, n, p.sd);
+        const raw = measurementsRaw(10, n, p.sd)[n - 1];
         const st = measureStats(vals, p.res);
-        const X = (v: number) => 280 + (v - 10) * 400;
-        const out: Shape[] = [ln(40, 120, 520, 120, {stroke: C.ink, w: 1.4}), ln(X(10), 100, X(10), 140, {stroke: C.green, w: 2.5}), txt(X(10), 160, 'giá trị đúng 10', {size: 10, fill: C.green})];
-        for (let v = 9.4; v <= 10.6; v += 0.2) out.push(ln(X(v), 116, X(v), 124, {stroke: C.ink}), tick(X(v), 138, f1(v)));
+        // trên: dụng cụ thật đang đo lần thứ n (thước kẻ / thước kẹp + kính lúp); dưới trái: các lần đo xếp chồng trên trục số
+        const out: Shape[] = [...measureInstrument(raw, p.res), txt(30, 22, `Lần đo thứ ${n}: vật dài thật 10 cm, mép vật lệch ngẫu nhiên khi đặt / nhìn`, {size: 11, fill: C.grey, anchor: 'start'})];
+        const X = (v: number) => 180 + (v - 10) * 250;
+        const ay = 262;
+        out.push(ln(30, ay, 330, ay, {stroke: C.ink, w: 1.4}), ln(X(10), ay - 20, X(10), ay + 8, {stroke: C.green, w: 2.5}));
+        // chú giải ở góc trên trục (không đè lên dải ΔA)
+        out.push(ln(250, ay - 104, 264, ay - 104, {stroke: C.green, w: 2.5}), txt(268, ay - 100, 'giá trị đúng', {size: 10, fill: C.green, anchor: 'start'}), ln(250, ay - 88, 264, ay - 88, {stroke: C.red, w: 2}), txt(268, ay - 84, 'trung bình Ā', {size: 10, fill: C.red, anchor: 'start'}));
+        for (let v = 9.4; v <= 10.61; v += 0.2) out.push(ln(X(v), ay - 4, X(v), ay + 4, {stroke: C.ink}), tick(X(v), ay + 16, f1(v)));
         const counts = new Map<number, number>();
         vals.forEach((v) => {
           const key = Math.round(v * 1000);
           const c = counts.get(key) ?? 0;
           counts.set(key, c + 1);
-          out.push(dot(X(v), 110 - c * 11, 4.5, C.blue));
+          out.push(dot(Math.max(30, Math.min(330, X(v))), ay - 9 - Math.min(c, 8) * 9, 3.8, C.blue));
         });
-        out.push(ln(X(st.mean), 60, X(st.mean), 130, {stroke: C.red, w: 2}), txt(X(st.mean), 52, 'Ā', {fill: C.red, bold: true}));
-        out.push(box(X(st.mean - st.total), 175, X(st.mean + st.total) - X(st.mean - st.total), 12, 'rgba(234,88,12,0.3)', C.orange), txt(X(st.mean), 205, 'A = Ā ± ΔA', {size: 11, fill: C.orange}));
+        out.push(ln(X(st.mean), ay - 96, X(st.mean), ay + 6, {stroke: C.red, w: 2}), txt(X(st.mean), ay - 101, 'Ā', {fill: C.red, bold: true}));
+        const b0 = Math.max(30, X(st.mean - st.total));
+        out.push(box(b0, ay + 22, Math.min(330, X(st.mean + st.total)) - b0, 9, 'rgba(234,88,12,0.3)', C.orange), txt(Math.min(330, X(st.mean + st.total)) + 6, ay + 30, 'A = Ā ± ΔA', {size: 10, fill: C.orange, anchor: 'start'}));
         return out;
       },
       readouts: [
@@ -753,14 +872,15 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push({t: 'rect', x: pist - 12, y: cy - 42, w: 9, h: 84, rx: 2, fill: '#6F7783', grad: cylH_(), gdir: 'h'}, txt(x0 + 5 * k, cy + 62, 'đỏ: chỗ nén · xanh nhạt: chỗ dãn · mỗi vòng chỉ dao động quanh chỗ của nó', {size: 11, fill: C.grey}));
           return out;
         }
+        // sóng dừng: dây 10 m hai đầu cố định → chỉ có mode L = n·λ/2, lấy mode gần bước sóng đã chọn (hai đầu luôn là nút)
+        const sm = standingMode(10, p.lam);
+        const yAt = (x: number) => (s.mode === 'travel' ? p.A * Math.sin(kk * x - w * t) : standingU(p.A, 10, sm.n, w, x, t));
         for (let i = 0; i <= 200; i++) {
           const x = (i / 200) * 10;
-          const y = s.mode === 'travel' ? p.A * Math.sin(kk * x - w * t) : 2 * p.A * 0.5 * Math.sin(kk * x) * Math.cos(w * t);
-          pts.push([x0 + x * k, cy - y * 60]);
+          pts.push([x0 + x * k, cy - yAt(x) * 60]);
         }
         // sợi dây: nét dày màu dây thừng, các phần tử (hạt) trên dây chỉ đi lên xuống
         out.push(poly(pts, {stroke: '#B08D57', w: 4.2, close: false}), poly(pts, {stroke: '#E9D3A6', w: 1.2, close: false, o: 0.9}));
-        const yAt = (x: number) => (s.mode === 'travel' ? p.A * Math.sin(kk * x - w * t) : p.A * Math.sin(kk * x) * Math.cos(w * t));
         for (let i = 1; i < 40; i++) out.push({t: 'circle', cx: x0 + i * 0.25 * k, cy: cy - yAt(i * 0.25) * 60, r: 2.6, fill: C.blue, o: 0.9});
         if (s.mode === 'travel') {
           // cần rung ở đầu dây và thước đo bước sóng giữa hai đỉnh liên tiếp
@@ -772,17 +892,19 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(ln(x0 + c1 * k, 52, x0 + (c1 + p.lam) * k, 52, {stroke: C.orange, w: 1.6}), ln(x0 + c1 * k, 46, x0 + c1 * k, 58, {stroke: C.orange, w: 1.6}), ln(x0 + (c1 + p.lam) * k, 46, x0 + (c1 + p.lam) * k, 58, {stroke: C.orange, w: 1.6}), txt(x0 + (c1 + p.lam / 2) * k, 44, 'λ', {size: 13, fill: C.orange, bold: true}));
           out.push(arrow(430, 262, 490, 262, C.green, 2), txt(424, 266, 'chiều truyền', {size: 10, fill: C.green, anchor: 'end'}));
         } else {
-          const env = (sg: number) => poly(Array.from({length: 101}, (_, i) => [x0 + (i / 10) * k, cy - sg * p.A * Math.sin(kk * (i / 10)) * 60] as [number, number]), {stroke: C.grey, w: 1, dash: '4 3', close: false});
+          const env = (sg: number) => poly(Array.from({length: 201}, (_, i) => [x0 + (i / 20) * k, cy - sg * standingU(p.A, 10, sm.n, 0, i / 20, 0) * 60] as [number, number]), {stroke: C.grey, w: 1, dash: '4 3', close: false});
           out.push(env(1), env(-1));
-          for (let n = 0; n * (p.lam / 2) <= 10; n++) out.push(dot(x0 + n * (p.lam / 2) * k, cy, 4.5, C.red));
-          out.push(txt(x0 + 5 * k, 262, 'chấm đỏ: nút (đứng yên) · giữa hai nút là bụng', {size: 11, fill: C.grey}));
+          // hai đầu dây kẹp chặt vào giá (cần rung biên độ rất nhỏ coi như nút)
+          for (const xe of [x0, x0 + 10 * k]) out.push({t: 'rect', x: xe + (xe === x0 ? -12 : 0), y: cy - 40, w: 12, h: 80, rx: 2, fill: '#6F7783', grad: ['#A9B0BA', '#4A4F58'], gdir: 'h'});
+          for (let n = 0; n <= sm.n; n++) out.push(dot(x0 + n * (sm.lam / 2) * k, cy, 4.5, C.red));
+          out.push(txt(x0 + 5 * k, 262, `chấm đỏ: nút (đứng yên) · ${sm.n} bụng · L = ${sm.n}·λ/2, λ = ${f2(sm.lam)} m`, {size: 11, fill: C.grey}));
         }
         return out;
       },
       readouts: [
         {label: 'Tốc độ truyền sóng v = λf', value: (p) => `${f2(p.lam * p.f)} m/s`},
         {label: 'Chu kì T = 1/f', value: (p) => `${f2(1 / p.f)} s`},
-        {label: 'Sóng dừng: khoảng cách hai nút liên tiếp', value: (p) => `${f2(p.lam / 2)} m`},
+        {label: 'Sóng dừng: khoảng cách hai nút', value: (p) => `${f2(standingMode(10, p.lam).lam / 2)} m (${standingMode(10, p.lam).n} bụng)`},
       ],
       note: 'Sóng truyền năng lượng và pha dao động, các phần tử chỉ dao động quanh vị trí cân bằng. Sóng dừng: hai nút (chấm đỏ) cách nhau λ/2.',
     },

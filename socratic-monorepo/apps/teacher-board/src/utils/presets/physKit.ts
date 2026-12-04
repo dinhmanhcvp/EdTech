@@ -109,6 +109,19 @@ export function longitudinal(a: number, k: number, w: number, x: number, t: numb
   return {s: a * Math.sin(ph), squeeze: -Math.cos(ph)};
 }
 
+// ------------------------------------------------------------------ sóng dừng trên dây hai đầu cố định
+/**
+ * Dây dài L hai đầu cố định chỉ có sóng dừng khi L = n·λ/2 (n bụng, n + 1 nút, hai đầu luôn là nút).
+ * Từ bước sóng người dùng chọn, lấy mode gần nhất n = round(2L/λ) ≥ 1 và bước sóng thật λn = 2L/n.
+ */
+export function standingMode(L: number, lam: number): {n: number; lam: number} {
+  const n = Math.max(1, Math.round((2 * L) / lam));
+  return {n, lam: (2 * L) / n};
+}
+
+/** Li độ sóng dừng u(x, t) = A·sin(2πx/λn)·cos(ωt) của mode n trên dây [0, L] — bằng 0 tại x = 0 và x = L. */
+export const standingU = (A: number, L: number, n: number, w: number, x: number, t: number) => A * Math.sin((n * Math.PI * x) / L) * Math.cos(w * t);
+
 // ------------------------------------------------------------------ pH của dung dịch acid
 const KW = 1e-14;
 /** [H⁺] của acid mạnh một nấc nồng độ C (mol/L), có tính H⁺ của nước: h = C + Kw/h. */

@@ -139,7 +139,8 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         out.push({t: 'circle', cx, cy, r: 44, fill: '#B45309', o: 0.85}, txt(cx, cy + 4, 'dầu mỡ', {size: 12, fill: '#fff', bold: true}));
         for (let i = 0; i < ring_n; i++) {
           const a = (2 * Math.PI * i) / Math.max(ring_n, 1);
-          out.push(ln(cx + 50 * Math.cos(a), cy + 50 * Math.sin(a), cx + 82 * Math.cos(a), cy + 82 * Math.sin(a), {stroke: C.ink, w: 2}), dot(cx + 88 * Math.cos(a), cy + 88 * Math.sin(a), 5.5, C.blue));
+          // đuôi kị nước cắm VÀO giọt dầu (từ bán kính 30 trong dầu ra tới đầu ưa nước ở mặt ngoài)
+          out.push(ln(cx + 30 * Math.cos(a), cy + 30 * Math.sin(a), cx + 82 * Math.cos(a), cy + 82 * Math.sin(a), {stroke: C.ink, w: 2}), dot(cx + 88 * Math.cos(a), cy + 88 * Math.sin(a), 5.5, C.blue));
         }
         const rng = seeded(4);
         const free = Math.min(18, Math.round(eff / 8));
@@ -221,7 +222,8 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         for (let i = 0; i < n; i++) {
           const x = 50 + i * w;
           out.push(box(x, 80, w - 8, 60, i % 2 === 0 ? '#DBEAFE' : '#FEF3C7', C.ink), txt(x + (w - 8) / 2, 116, n > 5 && sp.unit.length > 12 ? '…' : sp.unit, {size: n > 5 ? 9 : 12}));
-          if (sp.condense && i < n) out.push(dot(x + (w - 8) / 2, 168, 6, C.blue), txt(x + (w - 8) / 2, 190, 'H₂O ↑', {size: 10, fill: C.blue}));
+          // mỗi mắt xích nylon-6,6 có 2 liên kết amide: n mắt xích (một mạch) giải phóng 2n − 1 phân tử H₂O, khớp số đọc
+          if (sp.condense) out.push(dot(x + (w - 8) / 2, 168, 6, C.blue), txt(x + (w - 8) / 2, 190, i < n - 1 ? '2 H₂O ↑' : 'H₂O ↑', {size: 10, fill: C.blue}));
         }
         out.push(txt(30, 118, '[', {size: 60, fill: C.ink}), txt(530, 118, `]n`, {size: 28, anchor: 'end'}), txt(280, 235, `${sp.type}: n = ${n}`, {size: 13, bold: true}));
         return out;

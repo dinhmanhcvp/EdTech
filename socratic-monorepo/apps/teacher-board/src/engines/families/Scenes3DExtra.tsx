@@ -7,6 +7,7 @@ import {STRUCT} from '../../utils/presets/sinh2Scene';
 import {ALPHA_K, SHELL_NAME, alphaTracks, chargeX, fieldLines3D, organic3D, outerOrbitals, shellCounts, turnDeg, type V3} from '../../utils/presets/scene3dExtra';
 import {setLine, type Kit, type SceneDef} from './Stage3D';
 import {V, ball, group, mat, segsOf, swarm} from './Scenes3DMore';
+import {callout} from './callout3d';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 /** Cảnh tối tự đặt đèn (SceneDef.night không có đèn mặc định). */
@@ -248,7 +249,8 @@ const fieldScene: SceneDef = {
 // ------------------------------------------------------------------ tán xạ Rutherford
 const alphaScene: SceneDef = {
   night: true,
-  dist: 14,
+  // lùi máy quay để cả chùm quỹ đạo (±160 fm) nằm trong khung
+  dist: 16.5,
   orbit: () => [28, 20],
   setup: (k) => {
     nightLights(k);
@@ -261,9 +263,10 @@ const alphaScene: SceneDef = {
     gun.position.set(-ALPHA_K * 158, 0, 0);
     const dots = swarm(48, 0.07, '#FFFFFF', GLOW('#9FB8FF', 1));
     k.scene.add(near, back, foil, nucleus, cloud, gun, dots);
-    const tNuc = k.label('', '#FF6B6B');
-    const tGun = k.label('nguồn hạt α', '#B9B6D3', true);
-    const tFoil = k.label('lá vàng mỏng', '#E8B84A', true);
+    // nhãn ở rìa khung, nối nét dẫn về vật: không đè lên chùm quỹ đạo dày quanh hạt nhân
+    const tNuc = callout(k, '', '#FF6B6B');
+    const tGun = callout(k, 'nguồn hạt α', '#B9B6D3');
+    const tFoil = callout(k, 'lá vàng mỏng', '#E8B84A');
     let key = '';
     let tracks: V3[][] = [];
     let nBack = 0;
@@ -287,9 +290,9 @@ const alphaScene: SceneDef = {
       dots.flush(Math.min(48, tracks.length));
       cloud.visible = th;
       nucleus.visible = !th;
-      tNuc(th ? V(0, 1.2, 0) : V(0, 0.2, 0), undefined, th ? 'điện tích dương trải đều (Thomson)' : `hạt nhân Z = ${Math.round(p.Z)}`);
-      tGun(V(-ALPHA_K * 158, 0.4, 0));
-      tFoil(V(0, 2.1, 0));
+      tNuc(th ? V(0.8, -0.8, 0) : V(0, 0, 0), V(3.6, -2.0, 1.0), th ? 'điện tích dương trải đều (Thomson)' : `hạt nhân Z = ${Math.round(p.Z)}`);
+      tGun(V(-ALPHA_K * 158, -0.2, 0), V(-ALPHA_K * 158 - 0.4, -2.2, 0.6));
+      tFoil(V(0, 1.9, -1.9), V(0.6, 3.0, -2.6));
       k.caption(`${th ? 'Mẫu Thomson: hạt α hầu như đi thẳng' : `d₀ = ${f1(d0)} fm`} · ${nBack} / ${tracks.length} hạt bật ngược (cam)\nb chọn đều để dễ xem; thực tế đa số hạt đi thẳng`);
     };
   },

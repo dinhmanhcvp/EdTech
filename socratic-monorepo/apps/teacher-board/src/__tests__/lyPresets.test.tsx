@@ -3,7 +3,7 @@ import {describe, it, expect, afterEach, vi} from 'vitest';
 import {render, cleanup, fireEvent, act} from '@testing-library/react';
 import {SimulationWidget} from '../components/canvas/SimulationWidget';
 import {makePresetBlueprint} from '../utils/presets';
-import {atwood, boatDynamics, cartAccel, collide, measureStats, measurements, resultant, shmX, slideAccel, springEq, tensions, orbitPeriodH} from '../utils/presets/lyScene1';
+import {atwood, boatDynamics, cartAccel, collide, measureStats, measurements, measurementsRaw, vernierRead, resultant, shmX, slideAccel, springEq, tensions, orbitPeriodH} from '../utils/presets/lyScene1';
 import {alphaPath, bounce, chainPopulation, circuit, closestApproach, coulomb, criticalRod, effectiveK, emfPeak, fieldLines, lorentzRadius, scatterAngle} from '../utils/presets/lyScene2';
 import {bindingPeak, bindingPerNucleon, fringeSpacing, heatCurve, heatStages, toF, toK, transmissionLoss, youngIntensity} from '../utils/presets/lyCurve';
 
@@ -63,6 +63,16 @@ describe('Vật lí: công thức lõi', () => {
     expect(s.total).toBeCloseTo(0.17, 10);
     expect(measurements(10, 0.1, 12, 0.2)).toHaveLength(12);
     expect(measurements(10, 0.1, 12, 0.2)).toEqual(measurements(10, 0.1, 12, 0.2));
+    // số đọc = vị trí thật làm tròn theo độ chia (thước vẽ trên bảng đúng lần đo cuối)
+    const raw = measurementsRaw(10, 12, 0.2);
+    measurements(10, 0.1, 12, 0.2).forEach((v, i) => expect(Math.abs(v - raw[i])).toBeLessThanOrEqual(0.05 + 1e-9));
+  });
+
+  it('thước kẹp du xích: phần nguyên mm + k/N mm, vạch k là vạch trùng', () => {
+    expect(vernierRead(9.93, 10)).toEqual({mm: 99, k: 3, value: expect.closeTo(9.93, 10)});
+    expect(vernierRead(2.456, 20)).toMatchObject({mm: 24, k: 11});
+    expect(vernierRead(1.299, 10)).toMatchObject({mm: 13, k: 0}); // 12,99 mm → vạch 0 du xích trùng 13 mm
+    for (const L of [9.71, 10.04, 3.333]) for (const N of [5, 10, 20]) expect(Math.abs(vernierRead(L, N).value - L)).toBeLessThanOrEqual(0.05 / N + 1e-9);
   });
 
   it('dao động điều hòa: sau một chu kì li độ trở lại; tắt dần giảm biên độ; vệ tinh địa tĩnh chu kì ≈ 24 h', () => {

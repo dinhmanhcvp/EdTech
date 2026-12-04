@@ -5,7 +5,7 @@ import {SimulationWidget} from '../components/canvas/SimulationWidget';
 import {makePresetBlueprint} from '../utils/presets';
 import {CODONS, CODON_AA, classifyMutation, mutate, transcribe, translate} from '../utils/presets/sinhData';
 import {bioAccumulation, driftPath, energyAt, offspring, surfaceToVolume} from '../utils/presets/sinh2Scene';
-import {auxinResponse, bacterialLog, conditioning, estrogen, fsh, lh, norm, ovulationDay, phaseOfGrowth, progesterone, respiration, yieldResponse} from '../utils/presets/sinh2Curve';
+import {auxinResponse, bacterialLog, conditioning, estrogen, fsh, lh, norm, ovulationDay, phaseOfGrowth, progesterone, respiration, yieldResponse, bestDose} from '../utils/presets/sinh2Curve';
 import {MENDEL_THEORY, testcrossFreq} from '../utils/presets/sinh2Misc';
 
 afterEach(cleanup);
@@ -111,6 +111,12 @@ describe('Sinh: công thức lõi', () => {
     expect(best(30, 200)).toBeGreaterThan(30);
     expect(best(30, 200)).toBeLessThan(200);
     expect(yieldResponse(300, 30, 200)).toBeLessThan(yieldResponse(best(30, 200), 30, 200));
+    // năng suất tương đối không vượt 100 % với mọi thanh trượt (trước: tới 136 %, bị cắt khỏi khung) và đạt đúng 100 % ở liều tối ưu
+    for (const km of [5, 30, 100]) for (const kt of [80, 200, 300]) {
+      expect(yieldResponse(bestDose(km, kt), km, kt)).toBeCloseTo(100, 6);
+      expect(Math.max(...Array.from({length: 301}, (_, x) => yieldResponse(x, km, kt)))).toBeLessThanOrEqual(100 + 1e-9);
+      expect(Math.abs(best(km, kt) - bestDose(km, kt))).toBeLessThanOrEqual(1);
+    }
     expect(respiration(30, 2, 1)).toBeGreaterThan(respiration(20, 2, 1) * 1.8);
     expect(respiration(48, 2, 1)).toBeLessThan(respiration(36, 2, 1));
     expect(respiration(30, 2, 0.1)).toBeLessThan(respiration(30, 2, 1) / 5);

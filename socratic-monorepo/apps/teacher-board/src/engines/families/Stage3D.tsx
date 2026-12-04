@@ -35,7 +35,8 @@ export interface Kit {
   line(color: string, width: number, pts?: number[], segments?: boolean): FatLine;
   arrow(color: string, radius?: number): Arrow3;
   /** nhãn HTML bám theo một điểm 3D; gọi với null để ẩn. `parent` = nhóm chứa điểm (để đổi về toạ độ thế giới) */
-  label(text: string, color?: string, plain?: boolean, size?: number): (at: THREE.Vector3 | null, parent?: THREE.Object3D, text?: string) => void;
+  /** `ay` (tuỳ chọn): điểm neo theo chiều cao nhãn — 0,5 = tâm nhãn nằm đúng điểm (nhãn có nét dẫn); bỏ trống = nhãn nổi phía trên điểm */
+  label(text: string, color?: string, plain?: boolean, size?: number, ay?: number): (at: THREE.Vector3 | null, parent?: THREE.Object3D, text?: string) => void;
   /** thẻ thông tin nhiều dòng bám theo một điểm 3D (tính chất chất, phản ứng đang xảy ra); gọi với at = null để ẩn, `rows` để đổi nội dung */
   card(color?: string): (at: THREE.Vector3 | null, rows?: CardRow[]) => void;
   /** chú thích góc trên trái: dòng đầu đậm */
@@ -316,7 +317,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
           },
         };
       },
-      label: (text, color, plain = false, size) => {
+      label: (text, color, plain = false, size, ay) => {
         const sp = document.createElement('span');
         sp.className = plain
           ? 'pointer-events-none absolute -translate-x-1/2 -translate-y-[130%] whitespace-nowrap text-[13px] font-semibold'
@@ -335,7 +336,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         sp.append(tn);
         sp.style.opacity = '0';
         el.append(sp);
-        const L = {el: sp, pos: new THREE.Vector3(), on: false, ay: plain ? 1.3 : 2, w: 0, h: 0, dirty: true, op: '0', tx: ''};
+        const L = {el: sp, pos: new THREE.Vector3(), on: false, ay: ay ?? (plain ? 1.3 : 2), w: 0, h: 0, dirty: true, op: '0', tx: ''};
         labels.push(L);
         return (at, parent, next) => {
           if (next !== undefined && tn.data !== next) {
@@ -411,6 +412,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     // chỉ khi phát triển: máy đo hiệu năng đọc số lệnh vẽ / tam giác (`renderer.info`) của cảnh đang mở
     if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__stage?: unknown}).__stage = {renderer, scene, camera, controls, post: !!post};
 
+    let drawn = false; // đã vẽ ít nhất một khung (cảnh đã cập nhật lần đầu)
     const resize = () => {
       const w = el.clientWidth || 560;
       const h = el.clientHeight || 340;
@@ -426,6 +428,11 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       // phòng thực hành phủ kín màn hình: màn hình hẹp hơn tỉ lệ thiết kế thì mở rộng góc nhìn để vẫn thấy trọn bề ngang bàn
       if (def.room) camera.fov = (360 / Math.PI) * Math.atan(Math.tan(Math.PI / 8) * Math.max(1, 1.647 / camera.aspect));
       camera.updateProjectionMatrix();
+      // setSize xoá trắng bộ đệm vẽ; ResizeObserver chạy SAU khung rAF và TRƯỚC khi trình duyệt vẽ màn hình → vẽ lại ngay, không để lọt một khung trắng
+      if (drawn) {
+        if (post) post.render();
+        else renderer.render(scene, camera);
+      }
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(el);
@@ -603,6 +610,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       scene.updateMatrixWorld();
       if (post) post.render();
       else renderer.render(scene, camera);
+      drawn = true;
       placeLabels();
     };
     frame();

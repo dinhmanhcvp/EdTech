@@ -7,8 +7,9 @@ const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
 export function quadRoots(a: number, b: number, c: number): number[] {
   if (Math.abs(a) < 1e-12) return Math.abs(b) < 1e-12 ? [] : [-c / b];
   const d = b * b - 4 * a * c;
+  // a đi theo bước 0,1 nên Δ của nghiệm kép là số sai số dấu phẩy động cỡ 1e-15, không phải 0 đúng: coi |Δ| rất nhỏ là nghiệm kép
+  if (Math.abs(d) < 1e-9 * Math.max(1, b * b)) return [-b / (2 * a)];
   if (d < 0) return [];
-  if (d === 0) return [-b / (2 * a)];
   return [(-b - Math.sqrt(d)) / (2 * a), (-b + Math.sqrt(d)) / (2 * a)].sort((x, y) => x - y);
 }
 /** Thể tích hộp không nắp: tấm vuông cạnh a, cắt bốn góc vuông cạnh x. */

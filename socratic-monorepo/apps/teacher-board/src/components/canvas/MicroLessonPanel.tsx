@@ -143,12 +143,12 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
 
         {!lesson ? (
           <p data-testid="micro-lesson-empty" className="rounded-xl bg-stone-50 px-4 py-6 text-center text-sm text-stone-600">
-            Bảng chưa có công thức, hình hay mô phỏng nào để tóm tắt. Hãy viết công thức, vẽ hình hoặc mở một mô phỏng rồi quay lại.
+            Bảng chưa có nội dung đọc được để tóm tắt (công thức, chữ gõ, hình, mô phỏng). Nét viết tay: khoanh lại rồi chạm AI → Chuyển LaTeX để thành công thức; hoặc dùng công cụ Chữ, vẽ hình, mở mô phỏng rồi quay lại.
           </p>
         ) : (
           <>
             <div data-testid="micro-lesson-stats" className="flex flex-wrap gap-1.5 text-[11px] text-stone-600">
-              {[`${fmtClock(lesson.durationMs)} phút`, `${lesson.stats.formulas} công thức`, `${lesson.stats.figures} hình`, `${lesson.stats.sims} mô phỏng`].map((t) => (
+              {[`${fmtClock(lesson.durationMs)} phút`, `${lesson.stats.formulas} công thức`, ...(lesson.stats.texts ? [`${lesson.stats.texts} dòng chữ`] : []), `${lesson.stats.figures} hình`, `${lesson.stats.sims} mô phỏng`].map((t) => (
                 <span key={t} className="rounded-full bg-stone-100 px-2 py-0.5">
                   {t}
                 </span>
@@ -191,14 +191,15 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
                         {s.moments.map((m, k) => (
                           <li key={k} data-testid="micro-lesson-moment" data-kind={m.kind} className="text-[13px] text-stone-700">
                             <span style={{color: COLOR[m.kind]}} className="mr-1 font-bold">
-                              {ICON[m.kind]}
+                              {m.plain ? '¶' : ICON[m.kind]}
                             </span>
-                            {m.label}
+                            {/* công thức: chỉ hiện bản KaTeX (trước đây hiện cả chữ thô lẫn KaTeX, mỗi dòng lặp hai lần) */}
+                            {m.kind === 'formula' && m.detail ? null : m.label}
                             <span className="ml-1.5 font-mono text-[10px] text-stone-400">{fmtClock(m.t)}</span>
                             {m.kind === 'formula' && m.detail ? (
-                              <div className="pl-5">
+                              <span className="inline-block align-middle">
                                 <MathView latex={m.detail} />
-                              </div>
+                              </span>
                             ) : m.detail ? (
                               <div className="pl-5 font-mono text-[11px] text-stone-500">{m.detail}</div>
                             ) : null}

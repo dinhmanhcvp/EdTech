@@ -151,6 +151,7 @@ const KIND_QUESTION: Record<Claim['k'], string> = {
   par: 'Hai đường song song thường đến từ cặp góc so le trong / đồng vị bằng nhau, hoặc cùng vuông góc với một đường thứ ba. Em thấy khả năng nào?',
   col: 'Ba điểm thẳng hàng thường chứng minh bằng hai góc kề bù, hoặc hai đoạn cùng song song/vuông góc với một đường. Em chọn hướng nào?',
   cyc: 'Tứ giác nội tiếp khi hai góc đối bù nhau, hoặc hai đỉnh cùng nhìn một cạnh dưới hai góc bằng nhau. Em thử so sánh những góc nào?',
+  cong: 'Hai tam giác bằng nhau theo một trong ba trường hợp: c.c.c, c.g.c, g.c.g (tam giác vuông còn có cạnh huyền – cạnh góc vuông). Em đã có những cặp cạnh, cặp góc tương ứng nào bằng nhau? Có cạnh chung không?',
   sim: 'Hai tam giác đồng dạng khi có hai cặp góc bằng nhau (g.g) hoặc các cạnh tương ứng tỉ lệ. Em tìm những cặp góc nào bằng nhau (góc chung, đối đỉnh, cùng chắn một cung, tiếp tuyến–dây cung)?',
   mid: 'Trung điểm gợi nhớ đến đường trung bình, đường trung tuyến, hoặc tính chất "đường kính vuông góc dây thì chia đôi dây". Em thấy tính chất nào dùng được?',
   tang: 'Đường thẳng là tiếp tuyến khi vuông góc với bán kính tại tiếp điểm, hoặc khi góc giữa tiếp tuyến và dây bằng góc nội tiếp chắn cung đó. Em chọn cách nào?',

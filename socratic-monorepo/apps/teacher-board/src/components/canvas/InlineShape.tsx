@@ -8,6 +8,7 @@ import type {SolidKind} from '../../utils/localRouter';
 import {DEFAULT_ORBIT} from '../../utils/geometryProblem';
 import {LABEL_R, clampLabelOffset, defaultLabelOffset} from '../../utils/geoLabels';
 import {BUNDLES, KIND_COLOR, KIND_LABEL, addConstructs, arcPath, distToPolygon, evalConstructs, hasConstruct, nearestSide, polygonBundles, toggleConstruct, type ConstructKind, type PlaneConstruct} from '../../utils/planeConstruct';
+import {measureAngle, measureDistance} from '../../utils/geoTools';
 
 interface Props {
   stroke: Stroke;
@@ -606,6 +607,40 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
               {(sk.marks ?? []).map((k) => (
                 <circle key={`mk${k}`} cx={sk.verts[k].x} cy={sk.verts[k].y} r={3.6} fill="#2563EB" />
               ))}
+              {sk.fixed && s.geo && (s.geo.scene.measures ?? []).map((m, mi) => {
+                const at = (n: string) => {
+                  const i = sk.names?.indexOf(n) ?? -1;
+                  return i >= 0 ? sk.verts[i] : null;
+                };
+                const P = m.pts.map(at);
+                if (P.some((q) => !q)) return null;
+                const sc = s.geo!.scene;
+                const val = (m.kind === 'dist' ? measureDistance(sc, m.pts[0], m.pts[1]).split(' (')[0] : measureAngle(sc, m.pts[0], m.pts[1], m.pts[2])).split('= ')[1]?.replace(/(\d)\.(\d)/g, '$1,$2'); // dấu phẩy thập phân như sách giáo khoa
+                if (!val) return null;
+                const tag = {fontSize: 14, fontWeight: 700, fill: '#B45309', stroke: '#FFFFFF', strokeWidth: 4, paintOrder: 'stroke' as const, style: {pointerEvents: 'none' as const}};
+                if (m.kind === 'dist') {
+                  const [A, B] = P as {x: number; y: number}[];
+                  const L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+                  const nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L;
+                  return <text key={`ms${mi}`} data-testid="geo-pinned-measure" x={(A.x + B.x) / 2 + nx * 16} y={(A.y + B.y) / 2 + ny * 16} textAnchor="middle" dominantBaseline="central" {...tag}>{val}</text>;
+                }
+                const [A, V, C] = P as {x: number; y: number}[];
+                const a1 = Math.atan2(A.y - V.y, A.x - V.x);
+                let d = Math.atan2(C.y - V.y, C.x - V.x) - a1;
+                while (d > Math.PI) d -= 2 * Math.PI;
+                while (d < -Math.PI) d += 2 * Math.PI;
+                const r = 24;
+                const a2 = a1 + d;
+                const mid = a1 + d / 2;
+                // góc hẹp: đẩy số ra xa đỉnh để không đè lên hai cạnh
+                const lr = Math.min(80, Math.max(r + 22, 20 / Math.max(0.05, Math.sin(Math.abs(d) / 2))));
+                return (
+                  <g key={`ms${mi}`} data-testid="geo-pinned-measure" style={{pointerEvents: 'none'}}>
+                    <path d={`M ${V.x + r * Math.cos(a1)} ${V.y + r * Math.sin(a1)} A ${r} ${r} 0 0 ${d > 0 ? 1 : 0} ${V.x + r * Math.cos(a2)} ${V.y + r * Math.sin(a2)}`} fill="none" stroke="#D97706" strokeWidth={2} />
+                    <text x={V.x + lr * Math.cos(mid)} y={V.y + lr * Math.sin(mid)} textAnchor="middle" dominantBaseline="central" {...tag}>{val}</text>
+                  </g>
+                );
+              })}
               {sk.verts.map((p, i) => {
                 // hình dựng từ đề: chữ đặt vào khe trống giữa các nét (không đè lên cạnh), kéo được trong bán kính nhỏ quanh đỉnh
                 const nm = sk.fixed ? sk.names?.[i] : undefined;
@@ -877,8 +912,8 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
           </div>
         )}
         {s.kind === 'solid' && (
-          <div className="absolute left-0 text-[10px] font-mono text-stone-500 pointer-events-none" style={{top: h * boardScale + ((partChips && partChips.length > 0) || onCoach ? 46 : 26), whiteSpace: 'nowrap'}}>
-            {sk?.fixed ? (pickMode ? (pickMode === 'edge' ? 'Chạm vào cạnh để đặt điểm' : pickMode === 'place' ? 'Chạm vào chỗ trống để đặt điểm' : 'Chạm vào điểm để chọn') : 'Hình dựng từ đề · mở dụng cụ vẽ để thêm điểm, đoạn, thiết diện') : sk ? 'Hình giữ đúng nét bạn vẽ · nét đứt: cạnh khuất · kéo đỉnh để chỉnh · ⤢ mở mô hình 3D để xoay' : 'Nét liền: cạnh thấy · nét đứt: cạnh khuất · kéo vòng xoay để xoay khối'}
+          <div data-testid="shape-caption" className="absolute left-0 text-[11px] leading-snug text-stone-500 pointer-events-none" style={{top: h * boardScale + ((partChips && partChips.length > 0) || onCoach ? 46 : 26), width: Math.max(w * boardScale, 200)}}>
+            {sk?.fixed ? (pickMode ? (pickMode === 'edge' ? 'Chạm vào cạnh để đặt điểm' : pickMode === 'place' ? 'Chạm vào chỗ trống để đặt điểm' : 'Chạm vào điểm để chọn') : (s.geo?.fromInk ? 'Kéo đỉnh để chỉnh · ✎ Dụng cụ: thêm điểm, đoạn' : !s.geo?.source ? 'Dựng tự do · chạm AI → Dựng để chọn dụng cụ · Esc: thôi dụng cụ' : (s.geo.scene.dim === 3 ? 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, thiết diện' : 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, đường tròn'))) : sk ? 'Hình giữ đúng nét bạn vẽ · nét đứt: cạnh khuất · kéo đỉnh để chỉnh · ⤢ mở mô hình 3D để xoay' : 'Nét liền: cạnh thấy · nét đứt: cạnh khuất · kéo vòng xoay để xoay khối'}
           </div>
         )}
       </div>

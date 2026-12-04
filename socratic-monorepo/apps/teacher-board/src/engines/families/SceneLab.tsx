@@ -290,7 +290,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
 
   return (
     // bề rộng cố định theo khung (không co theo nội dung): số đọc đổi độ dài khi chạy làm cả khối co giãn từng nhịp, khung 3D đổi cỡ liên tục (bị xoá trắng)
-    <div className="p-4 w-full max-w-[1120px] flex flex-wrap items-start gap-3" data-testid="scene-lab" data-preset={id}>
+    <div className="p-4 flex w-full min-w-0 max-w-[1120px] flex-wrap items-start gap-3" data-testid="scene-lab" data-preset={id}>
       <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       {View3D && (
         <div className="flex gap-1 self-end" data-testid="scene-view-toggle">

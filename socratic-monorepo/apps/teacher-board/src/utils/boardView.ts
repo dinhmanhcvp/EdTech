@@ -6,7 +6,7 @@ export interface BoardView {
   ty: number;
 }
 
-export const MIN_ZOOM = 0.5;
+export const MIN_ZOOM = 0.3; // đủ nhỏ để "Vừa khung" xem hết một trang dài (B15)
 export const MAX_ZOOM = 5;
 export const FIT_VIEW: BoardView = {k: 1, tx: 0, ty: 0};
 const KEEP_PX = 80; // luôn chừa lại ít nhất ngần này px của tờ giấy trong khung
@@ -49,3 +49,20 @@ export const toContent = (v: BoardView, x: number, y: number) => ({x: (x - v.tx)
 
 /** Độ phân giải bộ đệm của canvas theo mức phóng, để nét còn sắc khi phóng to. */
 export const bufferQuality = (k: number) => (k <= 1 ? 1.5 : k <= 2 ? 2.5 : 4);
+
+/**
+ * "Vừa khung" theo NỘI DUNG: khung nhìn ôm vừa mọi thứ đã viết (đơn vị bảng, rộng 1200).
+ * Nội dung lọt một màn ở 100% thì giữ 100% và cuộn tới nó; dài hơn thì thu nhỏ (không dưới MIN_ZOOM) cho thấy hết.
+ * Bảng trống: về FIT_VIEW.
+ */
+export function fitContent(box: {y0: number; y1: number} | null, W: number, H: number, CH = H, inset = {top: 0, bottom: 0}): BoardView {
+  if (!box || !(box.y1 > box.y0)) return clampView(FIT_VIEW, W, H, CH);
+  const s = W / 1200; // đơn vị bảng → px khung
+  const pad = 40 * s;
+  const top = box.y0 * s - pad;
+  const h = (box.y1 - box.y0) * s + 2 * pad;
+  // phần khung thật sự nhìn thấy: trừ thanh trên (nút trang/zoom) và thanh công cụ dưới
+  const avail = Math.max(H * 0.5, H - inset.top - inset.bottom);
+  const k = Math.max(MIN_ZOOM, Math.min(1, avail / h));
+  return clampView({k, tx: 0, ty: inset.top - top * k + Math.max(0, (avail - h * k) / 2)}, W, H, CH);
+}

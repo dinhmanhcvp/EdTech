@@ -12,7 +12,14 @@ from hub.schemas import KC, Subject
 
 ID = r"^[a-z0-9-]{1,40}$"
 MAX_QUESTIONS = 40
-QuestionType = Literal["choice", "short", "essay", "open"]
+QuestionType = Literal["choice", "truefalse", "short", "essay", "open"]
+Level = Literal["nb", "th", "vd"]
+
+
+class RubricItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    step: str = Field(min_length=1, max_length=300)
+    points: float = Field(gt=0, le=10)
 
 
 class Question(BaseModel):
@@ -27,15 +34,29 @@ class Question(BaseModel):
     answer: Optional[str] = Field(default=None, min_length=1, max_length=200)
     kcs: List[KC] = Field(default_factory=list, max_length=8)
     points: float = Field(default=1, gt=0, le=100)
+    # mức độ nhận thức (bảng đặc tả): nhận biết / thông hiểu / vận dụng
+    level: Optional[Level] = None
+    # biểu điểm (câu tự luận): các ý chấm và điểm từng ý; tổng = điểm của câu. Chỉ giáo viên (không tới bảng / học sinh)
+    rubric: Optional[List[RubricItem]] = Field(default=None, max_length=10)
 
     @model_validator(mode="after")
     def _answer_rules(self):
+        if self.rubric:
+            if self.type not in ("essay", "open"):
+                raise ValueError("rubric_only_for_essay")
+            self.points = round(sum(r.points for r in self.rubric), 4)  # điểm câu = tổng biểu điểm
         if self.type == "open":
             if self.answer is not None:
                 raise ValueError("open_has_no_answer")
             return self
         if self.answer is None:
             raise ValueError("answer_required")
+        if self.type == "truefalse":  # Đúng/Sai nhiều ý (định dạng đề mới): options = các mệnh đề a) b) c) d); answer = "1010" (1 = Đúng)
+            if not self.options or len(self.options) < 2:
+                raise ValueError("options_required")
+            if len(self.answer) != len(self.options) or set(self.answer) - {"0", "1"}:
+                raise ValueError("truefalse_answer_invalid")
+            return self
         if self.type == "choice":
             if not self.options:
                 raise ValueError("options_required")
@@ -75,16 +96,18 @@ def public_body(body: Dict[str, Any]) -> Dict[str, Any]:
     out = copy.deepcopy(body)
     for q in out.get("questions", []):
         q.pop("answer", None)
+        q.pop("rubric", None)
     return out
 
 
 # ------------------------------------------------------------------ ô tự khai: "1B 2C 3: x=2 4: tự luận 5= 12"
 _ITEM = re.compile(r"(?:(?<=\s)|(?<=,)|^)(\d{1,2})\s*(?:([A-Fa-f])(?=[\s,;]|$)|(:)|(=))")
+_TF = re.compile(r"[ĐđDdSs]{2,6}")
 _OPEN_WORDS = {"tự luận", "tu luan", "?", "mở", "mo"}
 
 
 def quick_key(text: str) -> List[Dict[str, Any]]:
-    """Mỗi mục: `<n><chữ>` trắc nghiệm, `<n>: <biểu thức>` tự luận có đáp số, `<n>: tự luận` (hoặc `?`) tự luận không đáp án,
+    """Mỗi mục: `<n><chữ>` trắc nghiệm, `<n>: ĐSĐĐ` Đúng/Sai nhiều ý, `<n>: <biểu thức>` tự luận có đáp số, `<n>: tự luận` (hoặc `?`) tự luận không đáp án,
     `<n>= <biểu thức>` đáp số gõ. Mục không đọc được bị bỏ qua."""
     # chỉ nhận số thứ tự câu tăng dần 1-1: số "1" trong "3: x + 1 = 5" là một phần đáp án, không phải câu mới
     matches = []
@@ -100,6 +123,9 @@ def quick_key(text: str) -> List[Dict[str, Any]]:
             item.update(type="choice", answer=str(ord(m.group(2).upper()) - ord("A")))
         elif m.group(4):
             item.update(type="short", answer=tail)
+        elif _TF.fullmatch(tail.replace(" ", "")):
+            marks = tail.replace(" ", "").upper().replace("Đ", "D")
+            item.update(type="truefalse", options=[f"Ý {chr(97 + k)}" for k in range(len(marks))], answer="".join("1" if c == "D" else "0" for c in marks))
         elif tail.lower() in _OPEN_WORDS or not tail:
             item.update(type="open")
         else:

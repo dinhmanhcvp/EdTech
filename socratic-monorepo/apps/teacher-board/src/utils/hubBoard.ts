@@ -44,7 +44,7 @@ export async function boardHubFetch<T>(method: string, path: string, body?: unkn
 
 export type ResourceKind = 'slides' | 'exercise' | 'exam';
 export interface ResourceItem {id: string; title: string; subject: string; kind: ResourceKind; source: string; currentVersion: number; pageCount: number; updatedAt: number}
-export interface PublicQuestion {id: string; type: 'choice' | 'short' | 'essay' | 'open'; label: string; text: string; page?: number; box?: number[]; options?: string[]}
+export interface PublicQuestion {id: string; type: 'choice' | 'truefalse' | 'short' | 'essay' | 'open'; label: string; text: string; page?: number; box?: number[]; options?: string[]}
 export interface PageInfo {page: number; width: number; height: number}
 export interface ResourceDetail {
   id: string; version: number; title: string; subject: string; kind: ResourceKind; pages: PageInfo[];

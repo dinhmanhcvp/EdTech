@@ -85,6 +85,7 @@ class PeriodBody(BaseModel):
     resource_ids: List[str] = Field(default_factory=list, max_length=20)
     sims: List[str] = Field(default_factory=list, max_length=12)
     plan_id: Optional[str] = Field(default=None, max_length=80)
+    scheduled_at: Optional[float] = Field(default=None, gt=0, lt=4e9)
 
 
 # ------------------------------------------------------------------ tài khoản
@@ -294,9 +295,8 @@ def _new_pair_code(pid: str, tid: str) -> Dict[str, Any]:
     raise HTTPException(status_code=503, detail="Không tạo được mã ghép.")
 
 
-@router.post("/api/v1/console/periods/{pid}/start")
-def period_start(pid: str, t: Dict[str, Any] = Depends(current_teacher)):
-    """Bắt đầu (hoặc ghép lại) tiết: tạo phòng học BYOD gắn với tiết, trả mã một lần để bảng ghép vào."""
+def _open_room(t: Dict[str, Any], pid: str):
+    """Bắt đầu (hoặc giữ) tiết đang diễn ra và phòng học của nó; trả phòng."""
     p = db().get_period(t["id"], pid)
     if not p:
         raise HTTPException(status_code=404, detail="Không tìm thấy tiết học.")
@@ -314,6 +314,13 @@ def period_start(pid: str, t: Dict[str, Any] = Depends(current_teacher)):
         db().start_period(t["id"], pid, room.id)
     except StoreError as e:
         raise _fail(e)
+    return room
+
+
+@router.post("/api/v1/console/periods/{pid}/start")
+def period_start(pid: str, t: Dict[str, Any] = Depends(current_teacher)):
+    """Bắt đầu (hoặc ghép lại) tiết: tạo phòng học BYOD gắn với tiết, trả mã một lần để bảng ghép vào."""
+    room = _open_room(t, pid)
     return {**_new_pair_code(pid, t["id"]), "roomId": room.id, "period": db().get_period(t["id"], pid)}
 
 
@@ -380,6 +387,80 @@ async def board_pair(body: PairBody):
     board_token = secrets.token_urlsafe(24)
     db().bind_board(tid, pid, board_token)
     return _board_payload(tid, pid, ctx, room, board_token)
+
+
+# ------------------------------------------------------------------ bảng hiện QR, điện thoại giáo viên quét để ghép (không gõ mã trên bảng)
+HELLO_TTL_S = 600
+MAX_HELLO = 500
+_HELLO: Dict[str, Dict[str, Any]] = {}  # helloId → {secret, code, exp, previous, result}
+
+
+class HelloBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    previous_board_token: str = Field(default="", max_length=100)
+
+
+@router.post("/api/v1/board/hello")
+def board_hello(body: HelloBody):
+    """Bảng chưa ghép xin một mã chờ: hiện mã + QR (trang /pair của trang quản lý). Bảng hỏi lại bằng `helloId` + `secret` tới khi được ghép."""
+    now = time.time()
+    for k in [k for k, v in _HELLO.items() if v["exp"] < now]:
+        _HELLO.pop(k, None)
+    if len(_HELLO) >= MAX_HELLO:
+        raise HTTPException(status_code=503, detail="Quá nhiều bảng đang chờ ghép.")
+    codes = {v["code"] for v in _HELLO.values()} | set(_PAIR)
+    for _ in range(30):
+        code = "".join(secrets.choice(cw.ID_ALPHABET) for _ in range(6))
+        if code not in codes:
+            break
+    else:
+        raise HTTPException(status_code=503, detail="Không tạo được mã chờ.")
+    hid, secret = secrets.token_urlsafe(12), secrets.token_urlsafe(24)
+    _HELLO[hid] = {"secret": secret, "code": code, "exp": now + HELLO_TTL_S, "previous": body.previous_board_token, "result": None}
+    return {"helloId": hid, "secret": secret, "code": code, "expiresIn": HELLO_TTL_S}
+
+
+@router.get("/api/v1/board/hello/{hid}")
+def board_hello_poll(hid: str, x_hello_secret: Optional[str] = Header(default=None)):
+    """`waiting` tới khi giáo viên chọn tiết trên điện thoại; khi đó trả đúng gói như /board/pair (một lần) rồi xóa mã chờ."""
+    h = _HELLO.get(hid)
+    if not h or not secrets.compare_digest(x_hello_secret or "", h["secret"]):
+        raise HTTPException(status_code=404, detail="Mã chờ không còn. Bảng sẽ xin mã mới.")
+    if h["result"] is not None:
+        _HELLO.pop(hid, None)
+        return {"status": "paired", **h["result"]}
+    if h["exp"] < time.time():
+        _HELLO.pop(hid, None)
+        raise HTTPException(status_code=410, detail="Mã chờ đã hết hạn. Bảng sẽ xin mã mới.")
+    return {"status": "waiting", "code": h["code"], "expiresIn": int(h["exp"] - time.time())}
+
+
+class ClaimBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    code: str = Field(max_length=20)
+    period_id: str = Field(max_length=40)
+
+
+@router.post("/api/v1/console/board-claim")
+async def board_claim(body: ClaimBody, t: Dict[str, Any] = Depends(current_teacher)):
+    """Giáo viên (điện thoại) nhận bảng đang hiện mã chờ cho một tiết: bắt đầu tiết nếu chưa, ghép bảng, bảng tự nạp chuẩn bị của tiết."""
+    code = body.code.strip().upper()
+    hid = next((k for k, v in _HELLO.items() if v["code"] == code and v["result"] is None and v["exp"] >= time.time()), None)
+    if hid is None:
+        raise HTTPException(status_code=404, detail="Mã trên bảng sai hoặc đã hết hạn. Nhìn lại mã đang hiện trên bảng.")
+    room = _open_room(t, body.period_id)
+    pid = body.period_id
+    h = _HELLO[hid]
+    prev = db().period_by_board(h["previous"]) if h["previous"] else None
+    if prev and prev["id"] != pid:  # bảng còn gắn tiết của người trước: khép lại, cất riêng
+        await finish_period(prev["teacher_id"], prev["id"])
+    for k in [k for k, v in _PAIR.items() if v["pid"] == pid]:  # mã gõ tay của tiết này không cần nữa
+        _PAIR.pop(k, None)
+    board_token = secrets.token_urlsafe(24)
+    db().bind_board(t["id"], pid, board_token)
+    room.board_state = None
+    h["result"] = _board_payload(t["id"], pid, db().period_context(t["id"], pid), room, board_token)
+    return {"ok": True, "roomId": room.id, "period": db().get_period(t["id"], pid)}
 
 
 def _board_payload(tid: str, pid: str, ctx: Dict[str, Any], room: Any, board_token: str) -> Dict[str, Any]:

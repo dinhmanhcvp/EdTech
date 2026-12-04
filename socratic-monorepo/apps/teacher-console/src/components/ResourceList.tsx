@@ -2,7 +2,11 @@
 
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import Link from 'next/link';
-import {Pencil, Trash2, Upload} from 'lucide-react';
+import {Pencil, Send, Trash2, Upload} from 'lucide-react';
+import {useConsole} from './Shell';
+import {AssignDialog} from './AssignDialog';
+import {AttachToPeriod} from './AttachToPeriod';
+import {download} from '../lib/desk';
 import {HubError, hub, type ResourceItem, type ResourceKind} from '../lib/hub';
 import {BookShelf, SUBJECT_HUE, SUBJECT_LABEL, type Book} from './BookShelf';
 
@@ -11,6 +15,8 @@ const SUBJECTS: [string, string][] = [['MATH', 'Toán'], ['PHYSICS', 'Vật lí'
 
 /** Kho tài nguyên của giáo viên (đỉnh 1): slide, bài tập, đề — mở được trên bảng. */
 export function ResourceList() {
+  const {classes, periods, reload: reloadConsole} = useConsole();
+  const [assignId, setAssignId] = useState<string | null>(null);
   const [items, setItems] = useState<ResourceItem[] | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +106,7 @@ export function ResourceList() {
         <p className="text-xs text-stone-500 sm:col-span-3">Một file PDF (tối đa 20 trang, 15 MB) hoặc nhiều ảnh. File Word/PowerPoint hãy xuất sang PDF trước.</p>
       </form>
 
+      {assignId && <AssignDialog key={assignId} assignmentId={assignId} title={items?.find((r) => r.id === assignId)?.title ?? ''} classes={classes} onClose={() => setAssignId(null)} />}
       <BookShelf
         testId="resource-list"
         books={books}
@@ -113,6 +120,15 @@ export function ResourceList() {
             <Link href={`/resources/${b.id}`} data-testid="resource-open" className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700">
               <Pencil className="h-3.5 w-3.5" /> Mở & soạn câu
             </Link>
+            {items?.find((r) => r.id === b.id && r.kind !== 'slides' && r.currentVersion > 0) && (
+              <button data-testid="resource-assign" onClick={() => setAssignId(b.id)} className="flex items-center gap-1.5 rounded-lg border border-brand-300 px-3 py-1.5 text-sm text-brand-700 hover:bg-brand-50">
+                <Send className="h-3.5 w-3.5" /> Giao cho lớp
+              </button>
+            )}
+            {items?.find((r) => r.id === b.id && r.kind !== 'slides' && r.currentVersion > 0) && (
+              <button data-testid="resource-docx" onClick={() => hub.assignmentDocx(b.id).then((blob) => download(`${b.title}.docx`, blob)).catch((err) => setError(err instanceof HubError ? err.message : 'Không xuất được Word.'))} className="rounded-lg border border-rule px-3 py-1.5 text-sm text-stone-700 hover:bg-stone-50">Word</button>
+            )}
+            <AttachToPeriod key={b.id} resourceId={b.id} periods={periods} classes={classes} onAttached={reloadConsole} />
             {confirmDel === b.id ? (
               <span className="flex items-center gap-1 text-xs">
                 Xóa?

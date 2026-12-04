@@ -2,7 +2,9 @@
 
 import React, {useEffect, useMemo, useState} from 'react';
 import {Save, X} from 'lucide-react';
+import Link from 'next/link';
 import type {PeriodInput} from '../lib/api';
+import {fromLocalInput, periodInput, toLocalInput} from '../lib/periods';
 import type {PlanListItem, ResourceItem} from '../lib/hub';
 import type {ClassInfo, LessonMeta, Period, SimEntry} from '../lib/types';
 import {BookShelf, SUBJECT_HUE, SUBJECT_LABEL, subjectFromText, type Book} from './BookShelf';
@@ -21,10 +23,7 @@ interface Props {
   catalog?: SimEntry[];
 }
 
-const toInput = (p: Period): PeriodInput => ({
-  title: p.title, class_id: p.class_id, lesson_id: p.lesson_id, goals: p.goals, notes: p.notes, prompts: p.prompts,
-  resource_ids: p.resource_ids ?? [], sims: p.sims ?? [], plan_id: p.plan_id ?? null,
-});
+const toInput = (p: Period): PeriodInput => periodInput(p);
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const KIND: Record<string, string> = {slides: 'Slide', exercise: 'Bài tập', exam: 'Đề'};
 const MAX_SIMS = 12;
@@ -54,7 +53,7 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
 
   const cls = classes.find((c) => c.id === f.class_id);
   const field = 'rounded-lg border border-[#DCD9D0] bg-white px-3 py-2 text-sm text-stone-900 disabled:bg-stone-50';
-  const label = 'flex flex-col gap-0.5 text-[11px] text-stone-500';
+  const label = 'flex flex-col gap-0.5 text-xs text-stone-500';
   const build = (): PeriodInput => ({...f, prompts: promptText.split('\n').map((s) => s.trim()).filter(Boolean)});
 
   return (
@@ -83,6 +82,10 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
           ))}
         </select>
       </label>
+      <label className={label}>
+        Giờ dạy dự kiến (để xếp tiết kế tiếp)
+        <input data-testid="prep-when" type="datetime-local" className={field} value={toLocalInput(f.scheduled_at)} onChange={(e) => setF({...f, scheduled_at: fromLocalInput(e.target.value)})} disabled={disabled} />
+      </label>
       {cls && (cls.notes || cls.size > 0) && (
         <div data-testid="prep-class-context" className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-600 sm:col-span-2">
           <b>{cls.name}</b>
@@ -99,7 +102,7 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
         <textarea data-testid="prep-prompts" className={`${field} font-mono`} rows={3} value={promptText} onChange={(e) => setPromptText(e.target.value)} disabled={disabled} placeholder={'Giải phương trình x² − 5x + 6 = 0\nVẽ đồ thị y = x² − 4'} />
       </label>
       <fieldset data-testid="prep-resources" className="flex flex-col gap-1 sm:col-span-2" disabled={disabled}>
-        <legend className="mb-1 text-[11px] text-stone-500">Chọn từ kệ: bài soạn nạp lên bảng (chọn một) và tài nguyên mở sẵn (chọn nhiều)</legend>
+        <legend className="mb-1 text-xs text-stone-500">Chọn từ kệ: bài soạn nạp lên bảng (chọn một) và tài nguyên mở sẵn (chọn nhiều)</legend>
         <BookShelf
           testId="prep-shelf"
           books={books}
@@ -120,7 +123,7 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
         />
       </fieldset>
       <div data-testid="prep-sims" className="flex flex-col gap-1 sm:col-span-2">
-        <span className="text-[11px] text-stone-500">Mô phỏng định mở (bảng mở bằng một chạm)</span>
+        <span className="text-xs text-stone-500">Mô phỏng định mở (bảng mở bằng một chạm)</span>
         {(f.sims ?? []).length > 0 && (
           <div className="flex flex-wrap gap-1">
             {(f.sims ?? []).map((id) => (
@@ -156,7 +159,14 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
         )}
       </div>
       <label className={`${label} sm:col-span-2`}>
-        Giáo án theo mục (hiện trên bảng để giáo viên bám theo)
+        <span>
+          Giáo án theo mục: khi ghép, mỗi phần của giáo án thành một trang bảng dựng sẵn (không gắn bài soạn thì bảng mở đúng các trang này)
+          {f.plan_id && (
+            <Link data-testid="prep-plan-open" href={`/plans?id=${f.plan_id}`} className="ml-2 font-medium text-brand-600 underline">
+              Mở giáo án
+            </Link>
+          )}
+        </span>
         <select data-testid="prep-plan" className={field} value={f.plan_id ?? ''} onChange={(e) => setF({...f, plan_id: e.target.value || null})} disabled={disabled}>
           <option value="">(không dùng giáo án)</option>
           {plans.map((p) => (
@@ -179,6 +189,11 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
             <button type="button" data-testid="prep-start" disabled={!f.title.trim()} onClick={() => void onStart(build())} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-40">
               Bắt đầu tiết
             </button>
+          )}
+          {onStart && (
+            <a href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/pair`} data-testid="prep-pair" className="text-xs text-brand-700 underline" title="Bảng ở lớp đang hiện mã chờ + QR: quét bằng điện thoại để nhận bảng cho tiết này">
+              Bảng đang hiện QR? Nhận bảng
+            </a>
           )}
           {saved && (
             <span data-testid="prep-saved" role="status" className="text-xs text-emerald-700">

@@ -48,6 +48,8 @@ export default function LabPage() {
   };
   const needle = fold(q.trim());
   const shown = LESSONS.filter((l) => l.subject === subject && (!needle || fold(l.name).includes(needle)));
+  // tìm không bó trong một môn: giáo viên gõ "thấu kính" khi đang ở tab Kĩ thuật vẫn thấy bài Vật lí
+  const elsewhere = needle ? LESSONS.filter((l) => l.subject !== subject && fold(l.name).includes(needle)).slice(0, 12) : [];
 
   return (
     <main className="fixed inset-0 bg-[#0E1030]">
@@ -75,7 +77,7 @@ export default function LabPage() {
                 </button>
               ))}
             </div>
-            <input type="search" data-testid="lab-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bài trong môn này…" aria-label="Tìm bài trong môn này" className={`min-h-[44px] w-full rounded-xl border border-white/20 bg-white/10 px-4 text-sm text-white placeholder:text-[#E8E6F5]/60 ${FOCUS}`} />
+            <input type="search" data-testid="lab-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bài (môn này trước, rồi các môn khác)…" aria-label="Tìm bài thí nghiệm" className={`min-h-[44px] w-full rounded-xl border border-white/20 bg-white/10 px-4 text-sm text-white placeholder:text-[#E8E6F5]/60 ${FOCUS}`} />
             <div role="tabpanel" className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
               {KINDS.map(([kind, title]) => {
                 const items = shown.filter((l) => l.kind === kind);
@@ -97,7 +99,25 @@ export default function LabPage() {
                   </section>
                 );
               })}
-              {!shown.length && <p data-testid="lab-empty" className="px-1 py-4 text-sm text-[#E8E6F5]/80">Không có bài nào khớp “{q}” trong môn này. Thử từ khác hoặc đổi môn.</p>}
+              {!shown.length && !elsewhere.length && <p data-testid="lab-empty" className="px-1 py-4 text-sm text-[#E8E6F5]/80">Không có bài nào khớp “{q}” ở môn nào. Thử từ khác, ví dụ tên dụng cụ hoặc hiện tượng.</p>}
+              {elsewhere.length > 0 && (
+                <section data-testid="lab-elsewhere">
+                  <h2 className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-[#E8E6F5]/70">
+                    {shown.length ? 'Ở môn khác' : `Không có trong môn này · ở môn khác`} · {elsewhere.length} bài
+                  </h2>
+                  <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                    {elsewhere.map((l) => (
+                      <li key={l.id}>
+                        <button type="button" data-testid={`lab-tab-${l.id}`} onClick={() => pick(l.id)} className={`flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-white/15 bg-white/[.06] px-3 py-2 text-left text-sm text-[#E8E6F5] hover:bg-white/[.12] ${FOCUS}`}>
+                          <i className="h-2.5 w-2.5 shrink-0 rounded-full" style={{background: color(l.subject)}} />
+                          <span className="min-w-0 flex-1">{l.name}</span>
+                          <span className="shrink-0 text-[11px] text-[#E8E6F5]/60">{SUBJECTS.find((x) => x.id === l.subject)!.label.split(' – ')[0]}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           </div>
         )}

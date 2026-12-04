@@ -66,6 +66,8 @@ export const GradeMarks: React.FC<{ result: GradeResult; boxes: Box[]; onOpen: (
       if (!b) return null;
       const st = STYLE[s.status];
       const first = s.index === result.first_error;
+      // nhãn đặt bên TRÁI bài làm khi còn chỗ: bên phải là chỗ của thẻ khoanh và nút AI, nhãn đặt đó bị che
+      const left = b.x0 > 110;
       return (
         <React.Fragment key={s.index}>
           {st && (
@@ -77,7 +79,7 @@ export const GradeMarks: React.FC<{ result: GradeResult; boxes: Box[]; onOpen: (
             />
           )}
           {s.status === 'ok' && (
-            <span className="absolute text-emerald-600 text-sm font-bold pointer-events-none" style={{ left: pct(b.x0 - 22, W), top: pct((b.y0 + b.y1) / 2 - 9, H) }} data-testid="grade-mark-ok">
+            <span className="absolute -translate-y-1/2 text-emerald-600 text-2xl font-black pointer-events-none" style={{ left: pct(b.x0 - 26, W), top: pct((b.y0 + b.y1) / 2, H) }} data-testid="grade-mark-ok">
               ✓
             </span>
           )}
@@ -87,11 +89,14 @@ export const GradeMarks: React.FC<{ result: GradeResult; boxes: Box[]; onOpen: (
               data-testid={first ? 'grade-arrow-first' : `grade-arrow-${s.index}`}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => onOpen(s.index)}
-              className="absolute pointer-events-auto -translate-y-1/2 flex items-center gap-1 rounded-full text-white text-[12px] font-semibold px-2.5 py-1 shadow-md cursor-pointer"
-              style={{ left: pct(b.x1 + 14, W), top: pct((b.y0 + b.y1) / 2, H), background: st.border }}
+              data-side={left ? 'left' : 'right'}
+              className={`absolute pointer-events-auto -translate-y-1/2 ${left ? '-translate-x-full' : ''} flex items-center gap-1 rounded-full text-white text-[13px] font-semibold px-2.5 py-1 shadow-md cursor-pointer whitespace-nowrap`}
+              style={{ left: pct(left ? b.x0 - 12 : b.x1 + 14, W), top: pct((b.y0 + b.y1) / 2, H), background: st.border }}
               title="Xem giải thích"
             >
-              ◀ {first ? `Sai ở bước ${s.index + 1}` : `Bước ${s.index + 1}: ${st.label}`}
+              {left ? '' : '◀ '}
+              {first ? `Sai ở bước ${s.index + 1}` : `Bước ${s.index + 1}: ${st.label}`}
+              {left ? ' ▶' : ''}
             </button>
           )}
         </React.Fragment>
@@ -159,7 +164,7 @@ export const StepExplainWindow: React.FC<{ result: GradeResult; index: number; o
             )}
           </div>
           {result.summary && <p className="mt-2 text-stone-600 leading-relaxed" data-testid="explain-summary">{result.summary}</p>}
-          {result.final_correct !== null && <p className={`mt-1 text-[12px] font-semibold ${result.final_correct ? 'text-emerald-700' : 'text-rose-700'}`}>{result.final_correct ? 'Đáp án cuối đúng' : 'Đáp án cuối chưa đúng'}</p>}
+          {result.final_correct !== null && <p className={`mt-1 text-[12px] font-semibold ${result.final_correct ? 'text-emerald-700' : 'text-rose-700'}`}>{result.final_correct ? 'Đáp số cuối đúng' : 'Đáp số cuối chưa đúng'}</p>}
         </section>
       </div>
     </div>

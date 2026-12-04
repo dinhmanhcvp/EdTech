@@ -74,12 +74,37 @@ class KC(_Strict):
     label: str = Field(min_length=1, max_length=80)
 
 
+class Steps5512(_Strict):
+    """d) Tổ chức thực hiện theo Công văn 5512: bốn bước."""
+    assign: str = Field(default="", max_length=2000)   # chuyển giao nhiệm vụ
+    perform: str = Field(default="", max_length=2000)  # thực hiện nhiệm vụ
+    report: str = Field(default="", max_length=2000)   # báo cáo, thảo luận
+    conclude: str = Field(default="", max_length=2000)  # kết luận, nhận định
+
+
+class Objectives5512(_Strict):
+    knowledge: str = Field(default="", max_length=2000)
+    competencies: str = Field(default="", max_length=2000)  # năng lực chung + năng lực đặc thù
+    qualities: str = Field(default="", max_length=2000)
+
+
+TEACHER_ONLY_SECTION = ("note", "content", "product", "steps")
+TEACHER_ONLY_PLAN = ("grade", "objectives", "equipment")
+
+
 class PlanSection(_Strict):
     id: str = Field(pattern=ID)
     title: str = Field(min_length=1, max_length=160)
     objective: str = Field(default="", max_length=500)
+    # thời lượng dự kiến (phút) hiện cả trên bảng; `note` là ghi chú riêng của giáo viên, không bao giờ rời portal
+    minutes: Optional[int] = Field(default=None, ge=1, le=180)
+    note: Optional[str] = Field(default=None, min_length=1, max_length=1000)
     kcs: List[KC] = Field(default_factory=list, max_length=8)
     items: List[PlanItem] = Field(default_factory=list, max_length=MAX_ITEMS)
+    # mẫu Kế hoạch bài dạy (Công văn 5512): b) Nội dung, c) Sản phẩm, d) Tổ chức thực hiện — chỉ giáo viên (in / xuất Word)
+    content: Optional[str] = Field(default=None, max_length=2000)
+    product: Optional[str] = Field(default=None, max_length=2000)
+    steps: Optional[Steps5512] = None
 
 
 class LessonPlanBody(_Strict):
@@ -87,6 +112,9 @@ class LessonPlanBody(_Strict):
     subject: Subject
     boardContext: str = Field(default="", max_length=1000)
     sections: List[PlanSection] = Field(min_length=1, max_length=MAX_SECTIONS)
+    grade: Optional[str] = Field(default=None, max_length=10)
+    objectives: Optional[Objectives5512] = None
+    equipment: Optional[str] = Field(default=None, max_length=2000)
 
     @model_validator(mode="after")
     def _unique_ids(self):
@@ -102,9 +130,13 @@ def clean_plan(body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def strip_answers(body: Dict[str, Any]) -> Dict[str, Any]:
-    """Bản sao bỏ đáp án (`answer` của đề bài, `correct` của poll): chỉ bản này được gửi cho bảng, học sinh, phụ huynh."""
+    """Bản sao bỏ đáp án (`answer` của đề bài, `correct` của poll) và ghi chú riêng của phần: chỉ bản này được gửi cho bảng, học sinh, phụ huynh."""
     out = copy.deepcopy(body)
+    for key in TEACHER_ONLY_PLAN:
+        out.pop(key, None)
     for section in out.get("sections", []):
+        for key in TEACHER_ONLY_SECTION:
+            section.pop(key, None)
         for item in section.get("items", []):
             item.pop("answer", None)
             item.pop("correct", None)

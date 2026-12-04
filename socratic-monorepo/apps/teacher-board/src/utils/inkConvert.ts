@@ -37,7 +37,11 @@ export interface ConvertResult {
   uncertain?: Uncertain[];
 }
 
-export const sourceStrokes = (strokes: Stroke[]) => strokes.filter((s) => !s.typeset && s.points.length > 0);
+/** Màu nét dạ quang (cũng nhận ra nét dạ quang lưu trước khi có cờ `highlight`). */
+export const HIGHLIGHT_COLOR = 'rgba(250, 204, 21, 0.4)';
+export const isHighlight = (s: Pick<Stroke, 'highlight' | 'color'>) => !!s.highlight || s.color === HIGHLIGHT_COLOR;
+/** Nét mực để nhận dạng / chấm / trực quan: bỏ công thức đã chuẩn hóa và nét dạ quang (tô đánh dấu không phải chữ). */
+export const sourceStrokes = (strokes: Stroke[]) => strokes.filter((s) => !s.typeset && s.points.length > 0 && !isHighlight(s));
 
 export function bboxOfStrokes(strokes: Stroke[]) {
   let x0 = Infinity,
@@ -201,7 +205,7 @@ async function recognizeWithAiUncached(strokes: Stroke[], opts: AiOptions = {}):
       // 503 = chưa có khóa / mô hình không phản hồi: ghi lý do để giao diện báo thay vì im lặng dùng bản cục bộ
       let detail = '';
       try { const e = await resp.json(); detail = String(e?.detail ?? ''); } catch { /* không có thân JSON */ }
-      lastAiFailure = detail === 'no_key' ? 'Máy chủ AI chưa có khóa Gemini/OpenRouter (đặt GEMINI_API_KEYS trong services/ai-engine/.env rồi chạy lại máy chủ).' : `Máy chủ AI trả lỗi ${resp.status}${detail ? ': ' + detail.slice(0, 160) : ''}.`;
+      lastAiFailure = detail === 'no_key' ? 'AI đọc chữ chưa bật trên máy chủ này — bảng đang tự đọc nét viết; chữ khó có thể sai, chạm "Sửa chữ" để chỉnh.' : `Máy chủ AI trả lỗi ${resp.status}${detail ? ': ' + detail.slice(0, 160) : ''}.`;
       return null;
     }
     lastAiFailure = '';
@@ -245,14 +249,19 @@ export function layoutTypeset(lines: ConvertLine[], source: Stroke[], mode: 'rep
   const sb = bboxOfStrokes(source);
   const srcH = Math.max(sb.y1 - sb.y0, 20);
   const out: Placement[] = [];
+  // các dòng chuyển CÙNG lúc dùng chung một cỡ chữ (trung vị): trước đây cỡ theo chiều cao nét từng dòng,
+  // dòng có chữ đuôi dài (y, g, p) to hẳn dòng bên dưới
+  const isTall = (l: ConvertLine) => /\\frac|\\sqrt/.test(l.latex);
+  const flatSizes = live.filter((l) => l.bbox && !isTall(l)).map((l) => clamp(Math.max(l.bbox!.y1 - l.bbox!.y0, 12) * 0.8, 22, 64)).sort((p, q) => p - q);
+  const shared = flatSizes.length > 1 ? flatSizes[Math.floor((flatSizes.length - 1) / 2)] : null;
   live.forEach((l, i) => {
     let x: number;
     let y: number;
     let size: number;
     if (l.bbox) {
       const h = Math.max(l.bbox.y1 - l.bbox.y0, 12);
-      const tall = /\\frac|\\sqrt/.test(l.latex);
-      size = clamp(h * (tall ? 0.46 : 0.8), 22, 64);
+      const tall = isTall(l);
+      size = !tall && shared ? shared : clamp(h * (tall ? 0.46 : 0.8), 22, 64);
       x = l.bbox.x0;
       y = l.bbox.y0 - (tall ? 0 : size * 0.12);
     } else {

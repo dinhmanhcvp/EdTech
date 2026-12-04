@@ -57,7 +57,7 @@ export interface ShapeMeta {
     decor?: import('./geoMarks').FigureDecor;
   };
   /** hình dựng từ đề bài: giữ cả cảnh để thêm/bớt từng phần và vẽ thêm */
-  geo?: {scene: import('./geometryProblem').GeoScene; upTo: number; origin: {x: number; y: number}; source: string};
+  geo?: {scene: import('./geometryProblem').GeoScene; upTo: number; origin: {x: number; y: number}; source: string; /** dựng từ nét vẽ tay (không phải từ đề) */ fromInk?: boolean};
 }
 
 export interface Stroke {
@@ -65,6 +65,8 @@ export interface Stroke {
   points: Point[];
   color: string;
   width: number;
+  /** nét bút dạ quang: vẽ DƯỚI mực, không bao giờ là chữ viết khi nhận dạng / chấm / trực quan (utils/inkConvert.ts sourceStrokes) */
+  highlight?: boolean;
   typeset?: TypesetMeta;
   /** có `shape` thì `typeset` chỉ giữ w/h để chọn, tẩy, di chuyển như công thức chuẩn */
   shape?: ShapeMeta;

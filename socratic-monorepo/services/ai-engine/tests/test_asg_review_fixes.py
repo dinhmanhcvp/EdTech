@@ -36,6 +36,10 @@ def test_solved_form_still_graded():
     assert grade_final(["2x = 4"], "x = 2") is None
     assert grade_short("12", "12") is True and grade_short("13", "12") is False
     assert grade_short("3*4", "12") is None  # chép lại phép tính không phải đáp số
+    # đáp số kèm tên đại lượng / đơn vị quen thuộc vẫn chấm được; chữ lạ sau con số thì không đoán
+    assert grade_short("19,6 m/s", "19.6") is True and grade_short("L = 30 m", "30") is True and grade_short("45°", "45") is True
+    assert grade_short("31 m", "30") is False and grade_short("2x", "2") is None and grade_short("3·4 = 12", "12") is None
+    assert grade_final(["t = 3 s", "L = 30 m"], "L = 30") is True
 
 
 # ---------------------------------------------------------------- I2: lời chấm AI không lộ đáp án khi bài còn mở

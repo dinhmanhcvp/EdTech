@@ -225,3 +225,18 @@ def test_coach_mode_still_caps_level_at_4(client, monkeypatch):
     monkeypatch.setattr(bq, "_llm_json", fake)
     client.post("/api/v1/canvas/ask-board", json={"question": "g", "context": GEO_CTX, "mode": "coach", "hint_level": 5})
     assert "hint_level: 4" in fake.calls[0][1]
+
+
+def test_offline_computes_right_triangle_and_equations_from_the_board():
+    """B12: AI tắt vẫn trả lời được câu tính toán chắc chắn — đề tam giác vuông gõ trên bảng, đồ thị/phương trình (cả khi nằm trong câu hỏi)."""
+    ctx = {"items": [{"id": "text-1", "kind": "formula", "plain": True, "latex": "",
+                      "text": "Cho tam giác ABC vuông tại A, AB = 6 cm, AC = 8 cm. Tính BC và diện tích tam giác ABC."}]}
+    a = bq.grounded_fallback("Tính BC và diện tích tam giác ABC?", ctx)
+    assert a["headline"] == "BC = 10 cm, diện tích = 24 cm²." and any("Pytago" in s for s in a["steps"])
+    assert a["used"] == ["text-1"]
+    assert bq.grounded_fallback("Tính AC", {"items": [{"id": "t", "kind": "formula", "plain": True, "text": "tam giác ABC vuông tại A có BC = 10, AB = 6"}]})["headline"] == "AC = 8."
+    ink = {"items": [{"id": "ink", "kind": "ink", "count": 9}]}
+    assert "(-1/2; 0)" in bq.grounded_fallback("Đồ thị y = 2x + 1 cắt trục hoành ở đâu?", ink)["headline"]
+    assert "x = -2, x = 2" in bq.grounded_fallback("Giải phương trình x^2 - 4 = 0", ink)["headline"]
+    open_q = bq.grounded_fallback("Vì sao bầu trời xanh?", ctx)["headline"]
+    assert "chưa thể trả lời" in open_q and "Gemini" not in open_q  # không dùng tên nhà cung cấp/khóa với giáo viên

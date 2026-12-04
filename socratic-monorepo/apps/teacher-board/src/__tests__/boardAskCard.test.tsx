@@ -80,7 +80,7 @@ describe('BoardAskCard', () => {
     setup(askFn);
     ask('hình này?');
     expect((await screen.findByTestId('board-ask-clarify')).textContent).toContain('tam giác nào');
-    expect(screen.getByTestId('board-ask-source').textContent).toContain('Chưa gọi được AI');
+    expect(screen.getByTestId('board-ask-source').textContent).toContain('AI chưa bật');
   });
 
   it('lỗi mạng: báo bằng tiếng Việt và có nút thử lại gọi lại đúng câu hỏi', async () => {

@@ -102,13 +102,13 @@ describe('Khung đăng nhập (Shell)', () => {
   it('chưa có mã đăng nhập → chuyển về /login, không gọi dữ liệu', async () => {
     localStorage.clear();
     render(<Dashboard />);
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/login/)));
     expect(mockApi.periods).not.toHaveBeenCalled();
   });
   it('phiên hết hạn (401) → xóa mã và về /login', async () => {
     mockApi.me.mockRejectedValue(new ApiError('hết hạn', 401));
     render(<Dashboard />);
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/login/)));
     expect(localStorage.getItem('console_token')).toBeNull();
   });
   it('hiện tên giáo viên; đăng xuất hủy phiên và về /login', async () => {
@@ -116,7 +116,7 @@ describe('Khung đăng nhập (Shell)', () => {
     render(<Dashboard />);
     expect((await screen.findByTestId('teacher-name')).textContent).toBe('Cô Lan');
     fireEvent.click(screen.getByTestId('logout'));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/login/)));
     expect(mockApi.logout).toHaveBeenCalled();
     expect(localStorage.getItem('console_token')).toBeNull();
   });
@@ -223,7 +223,7 @@ describe('Soạn tiết', () => {
     fireEvent.change(screen.getByTestId('prep-prompts'), {target: {value: 'Đề 1\n\n  Đề 2  \n'}});
     fireEvent.submit(screen.getByTestId('period-prep'));
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave.mock.calls[0][0]).toEqual({title: 'Tiết 1', class_id: 'c1', lesson_id: 'l1', goals: 'Hiểu parabol', notes: '', prompts: ['Đề 1', 'Đề 2'], resource_ids: [], sims: [], plan_id: null});
+    expect(onSave.mock.calls[0][0]).toEqual({title: 'Tiết 1', class_id: 'c1', lesson_id: 'l1', goals: 'Hiểu parabol', notes: '', prompts: ['Đề 1', 'Đề 2'], resource_ids: [], sims: [], plan_id: null, scheduled_at: null});
     expect(await screen.findByTestId('prep-saved')).toBeInTheDocument();
   });
 

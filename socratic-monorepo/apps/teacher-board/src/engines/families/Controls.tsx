@@ -49,7 +49,7 @@ export const ControlPanel: React.FC<{prefix: string; c: Controls; p: P; s: S; se
     {(c.choices ?? []).filter((q) => shown(q.when, s)).map((q) => (
       <label key={q.key} className="flex items-center gap-3 text-xs text-stone-700">
         <span className="w-28 shrink-0 font-medium">{q.label}</span>
-        <select data-testid={`${prefix}-param-${q.key}`} value={s[q.key]} onChange={(e) => setS(q.key, e.target.value)} className="min-h-[40px] flex-1 rounded-md border border-stone-300 bg-white px-2 py-1">
+        <select data-testid={`${prefix}-param-${q.key}`} value={s[q.key]} onChange={(e) => setS(q.key, e.target.value)} className="min-h-[40px] min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-2 py-1">
           {q.options.map(([v, l]) => (
             <option key={v} value={v}>{l}</option>
           ))}
@@ -59,7 +59,7 @@ export const ControlPanel: React.FC<{prefix: string; c: Controls; p: P; s: S; se
     {(c.texts ?? []).map((q) => (
       <label key={q.key} className="flex items-center gap-3 text-xs text-stone-700">
         <span className="w-28 shrink-0 font-medium">{q.label}</span>
-        <input data-testid={`${prefix}-param-${q.key}`} type="text" value={s[q.key]} maxLength={q.maxLength ?? 60} onChange={(e) => setS(q.key, e.target.value)} className="min-h-[40px] flex-1 rounded-md border border-stone-300 bg-white px-2 py-1 font-mono" />
+        <input data-testid={`${prefix}-param-${q.key}`} type="text" value={s[q.key]} maxLength={q.maxLength ?? 60} onChange={(e) => setS(q.key, e.target.value)} className="min-h-[40px] min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-2 py-1 font-mono" />
       </label>
     ))}
     {(c.sliders ?? []).filter((q) => shown(q.when, s)).map((q) => (

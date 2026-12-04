@@ -72,7 +72,7 @@ def main() -> int:
                 while not code or code in used:
                     code = f"{class_name}{n:02d}{secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ')}".upper()
                 used.add(code)
-                conn.execute("INSERT INTO students VALUES (?,?,?,?)", (sid, class_id + "-lan", name, code))
+                conn.execute("INSERT INTO students (id, class_id, name, login_code) VALUES (?,?,?,?)", (sid, class_id + "-lan", name, code))
                 conn.execute("INSERT INTO parent_links VALUES (?,?,NULL)", (secrets.token_urlsafe(32), sid))
                 roster.append((sid, class_id + "-lan", subject, name))
         plans = {
@@ -80,7 +80,7 @@ def main() -> int:
             "MATH": ("plan-lan-toan", "Hàm số bậc hai và hệ thức Vi-ét", KCS["MATH"]),
         }
         for subject, (pid, title, kcs) in plans.items():
-            conn.execute("INSERT INTO teaching_plans VALUES (?,?,?,?,1)", (pid, TEACHER_ID, subject, title))
+            conn.execute("INSERT INTO teaching_plans (id, teacher_id, subject, title, current_version) VALUES (?,?,?,?,1)", (pid, TEACHER_ID, subject, title))
             conn.execute("INSERT INTO teaching_plan_versions VALUES (?,?,?,?,?)", (pid, 1, dumps(_plan(title, subject, kcs)), now - 21 * 86400, "edit"))
         # buổi học đã kết thúc: mỗi lớp 3 buổi (3, 2, 1 tuần trước); sự kiện theo năng lực ẩn của từng học sinh
         ability = {sid: min(0.95, max(0.25, rng.gauss(0.6, 0.18))) for sid, *_ in roster}

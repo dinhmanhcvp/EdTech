@@ -1,9 +1,16 @@
+@import 'katex/dist/katex.min.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
   color-scheme: light;
+}
+
+/* chữ nhỏ nhất ≥ 13 px (text-xs) cho giáo viên lớn tuổi đọc trên điện thoại; mọi cỡ chữ theo rem cùng tăng */
+html {
+  font-size: 106.25%;
 }
 
 body {
@@ -40,4 +47,29 @@ button {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* Bản in giáo án: chỉ tờ `.print-sheet` ra giấy; khung giao diện (`header`, `aside`, `.no-print`) không chiếm chỗ trên giấy. */
+.print-sheet {
+  display: none;
+}
+@media print {
+  header,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .print-sheet {
+    display: block;
+  }
+}
+
+/* Vùng in hiện cả trên màn hình (phiếu mã học sinh): khi in chỉ vùng này ra giấy. */
+@media print {
+  body:has(.print-area) * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; inset: 0; }
 }

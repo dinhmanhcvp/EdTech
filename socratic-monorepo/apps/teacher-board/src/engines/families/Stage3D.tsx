@@ -1,6 +1,6 @@
 'use client';
 
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -172,6 +172,50 @@ const QUALITY = {ratio: 0, shadows: true};
 /** Bề rộng (px) bên phải bị bảng điều khiển che: cảnh được thu nhỏ vào phần còn trống bên trái để không dụng cụ nào nằm dưới bảng. */
 export const StageShift = React.createContext(0);
 
+/** Câu gợi ý thao tác theo loại con trỏ: bảng tương tác / điện thoại không có bánh xe chuột, phóng to bằng chụm hai ngón (OrbitControls hỗ trợ sẵn). */
+export function stageHint(touch: boolean): string {
+  return touch ? 'Vuốt để xoay · chụm hai ngón để phóng · kéo vật có chấm cam để thao tác' : 'Kéo nền để xoay · lăn chuột để phóng · kéo vật có chấm cam để thao tác';
+}
+
+/** Phần tử nhãn tối thiểu để dò chạm (DOM thật, hoặc đối tượng giả trong test). */
+export interface LabelLike {
+  textContent: string | null;
+  scrollWidth: number;
+  clientWidth: number;
+  style: {opacity: string};
+  getBoundingClientRect(): {left: number; top: number; right: number; bottom: number};
+}
+/**
+ * Nhãn 3D dài hơn khung bị cắt bằng "…" (C3). Chạm đúng nhãn đó (không kéo) thì trả về toàn văn để hiện ở dải trên cảnh.
+ * Nhãn không bắt chuột (pointer-events-none, để kéo xoay cảnh không bị chặn) nên dò bằng khung chữ nhật; nhãn đang ẩn hoặc không bị cắt thì bỏ qua.
+ */
+export function truncatedLabelAt(els: ArrayLike<LabelLike>, x: number, y: number, pad = 6): string | null {
+  for (let i = els.length - 1; i >= 0; i--) {
+    const e = els[i];
+    if (e.style.opacity === '0' || e.scrollWidth <= e.clientWidth + 1) continue;
+    const r = e.getBoundingClientRect();
+    if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) return (e.textContent ?? '').trim() || null;
+  }
+  return null;
+}
+
+/**
+ * Nhãn bị ẩn vì chật chỗ (khung hẹp như điện thoại: `layoutLabels` ẩn nhãn đè nhau): chạm gần điểm neo của nó (trong `r` px) thì trả tên nhãn gần nhất.
+ * `items` là các nhãn đang bị ẩn kèm toạ độ màn hình của điểm neo (cùng hệ toạ độ với điểm chạm).
+ */
+export function nearestHiddenLabel(items: {text: string; x: number; y: number}[], px: number, py: number, r = 32): string | null {
+  let best: string | null = null;
+  let bd = r;
+  for (const it of items) {
+    const d = Math.hypot(it.x - px, it.y - py);
+    if (d <= bd && it.text.trim()) {
+      bd = d;
+      best = it.text.trim();
+    }
+  }
+  return best;
+}
+
 export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onHover?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; tall?: boolean}> = ({def, p, t, s, onFail, onPick, onHover, onSet, fill, tall}) => {
   /** bộ phận đang nằm dưới con trỏ (chỉ báo khi đổi): cho tập bản đồ giải phẫu tô sáng và hiện tên khi rê qua */
   const hovRef = useRef<string | null>(null);
@@ -183,7 +227,17 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
   const box = useRef<HTMLDivElement>(null);
   const cap = useRef<HTMLDivElement>(null);
   const pickAt = useRef<((x: number, y: number) => string | null) | null>(null);
+  const hiddenAt = useRef<((x: number, y: number) => string | null) | null>(null);
   const down = useRef<[number, number]>([0, 0]);
+  // con trỏ chính là ngón tay (bảng tương tác, điện thoại): đổi câu gợi ý; chạm thật lần đầu cũng chuyển sang lời cho cảm ứng
+  const [touch, setTouch] = useState(false);
+  // toàn văn của nhãn bị cắt "…" vừa được chạm; tự ẩn sau vài giây
+  const [full, setFull] = useState<{text: string; x: number; y: number; w: number} | null>(null);
+  const fullTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(fullTimer.current), []);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) setTouch(true);
+  }, []);
   const setRef = useRef(onSet);
   setRef.current = onSet;
   const live = useRef({p, t, s, at: 0});
@@ -317,11 +371,13 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
           },
         };
       },
+      // max-w theo khung cảnh: nhãn dài hơn cả khung (điện thoại hẹp) thì cắt bằng "…" thay vì bị layoutLabels đẩy lọt ra mép trái
       label: (text, color, plain = false, size, ay) => {
         const sp = document.createElement('span');
+        sp.dataset.label3d = '';
         sp.className = plain
-          ? 'pointer-events-none absolute -translate-x-1/2 -translate-y-[130%] whitespace-nowrap text-[13px] font-semibold'
-          : `pointer-events-none absolute -translate-x-1/2 -translate-y-[200%] whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-sm ${dark ? 'border-white/20 bg-[#11143A]/85 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/90 text-[#1D1B16]'}`;
+          ? 'pointer-events-none absolute -translate-x-1/2 -translate-y-[130%] max-w-[calc(100%-8px)] overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold'
+          : `pointer-events-none absolute -translate-x-1/2 -translate-y-[200%] max-w-[calc(100%-8px)] overflow-hidden text-ellipsis whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium tabular-nums shadow-sm ${dark ? 'border-white/20 bg-[#11143A]/85 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/90 text-[#1D1B16]'}`;
         if (plain) {
           if (size) sp.style.fontSize = `${size}px`;
           sp.style.color = color ?? (dark ? '#E8E6F5' : '#1D1B16');
@@ -352,7 +408,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       },
       card: (color) => {
         const root = document.createElement('div');
-        root.className = `pointer-events-none absolute -translate-x-1/2 -translate-y-full w-max max-w-[260px] rounded-xl border px-3 py-2 text-[11px] leading-snug shadow-lg ${dark ? 'border-white/20 bg-[#11143A]/92 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
+        root.className = `pointer-events-none absolute -translate-x-1/2 -translate-y-full w-max max-w-[min(260px,calc(100%-8px))] rounded-xl border px-3 py-2 text-[11px] leading-snug shadow-lg ${dark ? 'border-white/20 bg-[#11143A]/92 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
         if (color) root.style.borderTop = `3px solid ${color}`;
         root.style.opacity = '0';
         el.append(root);
@@ -439,6 +495,17 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     redoRef.current = resize;
     resize();
 
+    hiddenAt.current = (cx, cy) => {
+      const r = el.getBoundingClientRect();
+      const p = new THREE.Vector3();
+      const items = labels
+        .filter((L) => L.on && L.el.dataset.crowd)
+        .map((L) => {
+          p.copy(L.pos).project(camera);
+          return {text: L.el.textContent ?? '', x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height};
+        });
+      return nearestHiddenLabel(items, cx, cy);
+    };
     pickAt.current = (cx, cy) => {
       const r = el.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
@@ -646,10 +713,22 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       onPointerDown={(e) => {
         e.stopPropagation(); // kéo trong cảnh là xoay máy quay, không phải dời cả khung mô phỏng
         down.current = [e.clientX, e.clientY];
+        if ((e.pointerType === 'touch') !== touch && e.pointerType !== 'pen') setTouch(e.pointerType === 'touch');
       }}
       onPointerUp={(e) => {
+        if (Math.hypot(e.clientX - down.current[0], e.clientY - down.current[1]) >= 6) return;
+        // chạm (không kéo) vào nhãn bị cắt thì hiện đủ chữ
+        // … hoặc chạm vào chỗ có nhãn đang bị ẩn vì chật (điện thoại) thì hiện tên chỗ đó
+        const t = (box.current ? truncatedLabelAt(box.current.querySelectorAll<HTMLElement>('[data-label3d]'), e.clientX, e.clientY) : null) ?? hiddenAt.current?.(e.clientX, e.clientY) ?? null;
+        if (t && box.current) {
+          // hiện ngay trên chỗ ngón tay (dải trên cùng của cảnh hay bị thẻ tên bài / thanh trạng thái che)
+          const B = box.current.getBoundingClientRect();
+          setFull({text: t, x: e.clientX - B.left, y: e.clientY - B.top, w: B.width});
+          clearTimeout(fullTimer.current);
+          fullTimer.current = setTimeout(() => setFull(null), 4000);
+        }
         // chạm (không kéo) thì chọn vật dưới ngón tay
-        if (onPick && Math.hypot(e.clientX - down.current[0], e.clientY - down.current[1]) < 6) onPick(pickAt.current?.(e.clientX, e.clientY) ?? null);
+        onPick?.(pickAt.current?.(e.clientX, e.clientY) ?? null);
       }}
       onPointerMove={
         onHover
@@ -666,8 +745,26 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       onWheel={(e) => e.stopPropagation()}
       className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : `${tall ? 'aspect-[4/5] max-h-[76vh]' : 'aspect-[560/340]'} rounded-2xl border`} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
     >
-      <div ref={cap} data-avoid-labels className={`pointer-events-none absolute max-w-[70%] ${fill ? 'bottom-4 left-4 origin-bottom-left rounded-xl bg-[#11143A]/85 font-mono tabular-nums px-3 py-2 empty:hidden' : 'left-4 top-3'}`} />
-      <span className="pointer-events-none absolute bottom-2 right-3 text-[10px] opacity-70">Kéo nền để xoay · lăn để phóng · kéo vật có chấm cam để thao tác</span>
+      {fill ? (
+        // cảnh đầy khung (phòng thực hành): câu gợi ý nằm ngay dưới khung chú thích, cùng một cột, nên điện thoại hẹp không bị chồng chữ
+        <div className="pointer-events-none absolute bottom-3 left-4 flex max-w-[calc(100%-2rem)] flex-col items-start gap-1 sm:max-w-[70%]">
+          <div ref={cap} data-avoid-labels className="origin-bottom-left rounded-xl bg-[#11143A]/85 px-3 py-2 font-mono tabular-nums empty:hidden" />
+          <span data-testid="stage-hint" className="rounded-lg bg-[#11143A]/70 px-2 py-0.5 text-[10px] leading-tight text-[#E8E6F5]">{stageHint(touch)}</span>
+        </div>
+      ) : (
+        <div ref={cap} data-avoid-labels className="pointer-events-none absolute left-4 top-3 max-w-[70%]" />
+      )}
+      {full && (
+        <div
+          data-testid="stage-label-full"
+          role="status"
+          // gần mép trái thì canh trái, gần mép phải thì canh phải, giữa thì canh giữa: thẻ không tràn ra ngoài khung
+          style={full.x < full.w / 3 ? {left: 8, top: Math.max(8, full.y - 44)} : full.x > (2 * full.w) / 3 ? {right: 8, top: Math.max(8, full.y - 44)} : {left: full.x, top: Math.max(8, full.y - 44), transform: 'translateX(-50%)'}}
+          className={`pointer-events-none absolute z-20 w-max max-w-[min(280px,calc(100%-16px))] rounded-xl border px-3 py-1.5 text-[12px] font-medium leading-snug shadow-lg ${dark ? 'border-white/20 bg-[#11143A]/95 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`}>
+          {full.text}
+        </div>
+      )}
+      {!fill && <span data-testid="stage-hint" className="pointer-events-none absolute bottom-2 right-3 text-[10px] opacity-70">{stageHint(touch)}</span>}
     </div>
   );
 };

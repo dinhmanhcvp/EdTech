@@ -68,6 +68,7 @@ tmp/
 
 # Student Context runtime database
 socratic-monorepo/services/ai-engine/.data/
+socratic-monorepo/services/ai-engine/backups/
 
 # câu trả lời AI đã lưu khi ghi cảnh demo (có mảnh mã khóa) và dữ liệu đăng nhập demo
 socratic-monorepo/tools/demo-video/ai-cache/

@@ -21,6 +21,7 @@ import {collisionLab} from './HandsCollision3D';
 import {ENG_LABS} from './HandsEngOps3D';
 import {ENG2_LABS} from './HandsEngOps2';
 import {THPT_SCENES} from './HandsSimsThpt3D';
+import {OPTICS_SCENES} from './HandsSimsOptics3D';
 import {Stage3D, setLine, type Kit, type SceneDef} from './Stage3D';
 
 /** Giá trị thanh trượt dùng chung giữa bảng điều khiển React và cảnh 3D. */
@@ -234,7 +235,7 @@ const bec: Scene = ({k, live}) => {
   };
 };
 
-const SCENES: Record<string, Scene> = {...THPT_SCENES, ...ADVANCED_SCENES, matterwave, ligo, bec};
+const SCENES: Record<string, Scene> = {...OPTICS_SCENES, ...THPT_SCENES, ...ADVANCED_SCENES, matterwave, ligo, bec};
 
 /** nơi hiệu ứng sự cố xuất hiện cho các bài phát sự cố theo tham số (toạ độ cảnh) */
 const ANCHOR: Record<string, [number, number, number]> = {thomson: [-0.5, 1.1, -1.2], harmonic: [0, 0.6, -1.2], fatigue: [0, 0.4, -1.2]};

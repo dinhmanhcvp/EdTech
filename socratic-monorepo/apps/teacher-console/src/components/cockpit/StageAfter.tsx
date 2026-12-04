@@ -19,14 +19,14 @@ export function StageAfter() {
     <div className="flex flex-col gap-4">
       <section data-testid="matrix-card" className={card}>
         <div className="mb-4">
-          <div className="text-[10px] font-semibold uppercase tracking-[.14em] text-mute">Ma trận lớp · {cls.name}</div>
+          <div className="text-xs font-semibold uppercase tracking-[.14em] text-mute">Ma trận lớp · {cls.name}</div>
           <h2 className="font-serif text-2xl font-medium">Điểm nghẽn nhận thức của lớp</h2>
         </div>
         <ClassMetricsPanel key={cls.id} consoleClassId={cls.id} />
       </section>
       {taught.length > 0 && (
         <section className={card}>
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-mute">Tiết đã dạy gần đây</div>
+          <div className="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-mute">Tiết đã dạy gần đây</div>
           <ul>
             {taught.map((p) => (
               <li key={p.id} className="border-t border-hair first:border-t-0">

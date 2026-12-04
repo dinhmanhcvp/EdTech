@@ -29,6 +29,8 @@ export interface SimulationWidgetProps {
   lab?: boolean;
   /** khóa thanh trượt (học sinh chưa được giao quyền) */
   locked?: boolean;
+  /** màn học sinh (/xem?hoc=1, /join): ẩn công cụ của giáo viên (sửa/đổi công thức OCR, chữ to chiếu lớp, đồ họa AI, Smart Notes) */
+  student?: boolean;
   isSplitView?: boolean;
   onToggleSplitView?: () => void;
   /** Chế độ hiển thị: DOCK (chia đôi cột) hoặc HOLOGRAM (nổi trực tiếp trên bảng, hòa trộn không nền) */
@@ -376,6 +378,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   remoteParams,
   lab = false,
   locked = false,
+  student = false,
   isSplitView = false,
   onToggleSplitView,
   displayMode = 'DOCK',
@@ -645,14 +648,15 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
         </div>
       ) : (
         <div className="flex items-center justify-between px-3.5 py-2 flex-wrap gap-2 transition-colors border-b border-[#E6E4DD] bg-[#FCFBF9]/90 backdrop-blur-sm">
-          <div className="flex items-center gap-2">
-            <div>
+          {/* min-w-0: trên điện thoại công thức dài phải xuống dòng, không đẩy nút α ra ngoài khung bị cắt */}
+          <div className="flex min-w-0 max-w-full items-center gap-2">
+            <div className="min-w-0 max-w-full">
               <div className="flex items-center gap-2">
                 <span className={`font-semibold tracking-wide text-stone-700 ${classroom ? 'text-lg' : 'text-[13px]'}`}>
                   {getTopicDisplayName(activeBlueprint)}
                 </span>
               </div>
-              {!AdvancedEngine && (
+              {!AdvancedEngine && !student && (
                 <div className="mt-1">
                   <TapAndSwapOCR
                     formula={activeFormula}
@@ -692,7 +696,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             </button>
 
             {/* Chế độ lớp học */}
-            <button
+            {!student && <button
               type="button"
               data-testid="classroom-toggle"
               aria-pressed={classroom}
@@ -704,7 +708,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             >
               <span className="font-serif text-sm leading-none">Aa</span>
               <span>Lớp học</span>
-            </button>
+            </button>}
 
             {/* Thêm: tùy chọn ít dùng */}
             <button
@@ -728,7 +732,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             )}
             <div data-testid="sim-more-menu" className={moreOpen ? 'flex basis-full flex-wrap items-center gap-2 border-t border-[#E6E4DD] pt-2' : 'hidden'}>
             {/* Segmented Render Mode Toggle: [Mô hình Engine Chuẩn | Đồ họa AI Sinh động] */}
-            <div
+            {!student && <div
               className="flex items-center bg-[#F2F0EA] p-1 rounded-lg border border-[#E6E4DD]"
               data-testid="render-mode-toggle"
             >
@@ -757,7 +761,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                 <Sparkles className="w-3 h-3 text-blue-600" />
                 <span>Đồ họa AI Sinh động</span>
               </button>
-            </div>
+            </div>}
 
             {/* Segmented Curriculum Level Toggle: [Chuẩn THPT | Chuyên sâu (Chuyên/HSG)] */}
             <div
@@ -809,7 +813,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             )}
 
             {/* Export Lecture to Smart Notes */}
-            <button
+            {!student && <button
               type="button"
               onClick={handleExportSmartNotes}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-stone-50 border border-[#DCD9D0] text-stone-700 hover:text-stone-900 text-xs font-medium shadow-sm transition cursor-pointer"
@@ -817,7 +821,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             >
               <FileText className="w-3.5 h-3.5 text-stone-600" />
               <span>Smart Notes</span>
-            </button>
+            </button>}
 
             {/* Toggle between Hologram and Dock */}
             {onToggleDisplayMode && (
@@ -971,7 +975,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
 
       {/* 60FPS SIMULATION CANVAS RENDER AREA */}
       <div
-        className={`flex justify-center items-center transition-colors ${
+        // [&>*]:max-w-full: khung căn giữa, nên mô phỏng rộng hơn màn hình (điện thoại) sẽ tràn cả hai bên và mất mép trái; giới hạn để nó tự co/xuống dòng
+        className={`flex justify-center items-center transition-colors [&>*]:min-w-0 [&>*]:max-w-full ${
           isHolo ? 'p-2 bg-transparent' : 'p-4 bg-[#F8F7F4]'
         }`}
         data-testid="engine-canvas-container"
@@ -1175,7 +1180,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               onPointerMove={onGripPointerMove}
               onPointerUp={onGripPointerUp}
               onPointerCancel={onGripPointerUp}
-              title="Kéo để di chuyển mô phỏng (hoặc chạm kéo bất cứ đâu trên hình)"
+              title="Giữ chấm này rồi kéo để dời mô phỏng (kéo trên hình là xoay/dịch hình bên trong)"
               className="grid grid-cols-3 gap-[3px] px-2 py-1.5 rounded-full hover:bg-stone-100 cursor-grab active:cursor-grabbing touch-none"
             >
               {Array.from({ length: 6 }).map((_, idx) => (

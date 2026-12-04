@@ -1,0 +1,3864 @@
+{
+ "version": 2,
+ "note": "Tóm tắt kiến thức do nhóm soạn theo chương trình GDPT 2018, không chép nguyên văn sách giáo khoa.",
+ "books": [
+  {
+   "id": "math10",
+   "subject": "MATH",
+   "grade": "10",
+   "title": "Toán 10",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Mệnh đề và tập hợp",
+     "lessons": [
+      {
+       "id": "math10-tap-hop",
+       "title": "Tập hợp và các phép toán trên tập hợp",
+       "summary": [
+        "Tập con, hai tập bằng nhau; các tập số N ⊂ Z ⊂ Q ⊂ R.",
+        "Giao A ∩ B, hợp A ∪ B, hiệu A \\ B, phần bù trong R.",
+        "Biểu diễn khoảng, đoạn, nửa khoảng trên trục số để tìm giao/hợp."
+       ],
+       "formulas": [
+        {
+         "latex": "A \\cap B = \\{x \\mid x \\in A \\text{ và } x \\in B\\}"
+        },
+        {
+         "latex": "n(A \\cup B) = n(A) + n(B) - n(A \\cap B)",
+         "caption": "đếm phần tử"
+        }
+       ],
+       "mistakes": [
+        "Nhầm dấu ngoặc khoảng (mở) và đoạn (đóng) khi lấy giao.",
+        "Quên trừ phần chung khi đếm số phần tử của hợp."
+       ],
+       "sims": [
+        "MATH_SET_LOGIC"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Cho A = [1; 5), B = (3; 7]. A ∩ B là",
+         "options": [
+          "(3; 5)",
+          "[1; 7]",
+          "[3; 5]",
+          "(3; 5]"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "math10-tap-hop-q1"
+        },
+        {
+         "type": "short",
+         "text": "Lớp có 25 bạn thích Toán, 20 bạn thích Văn, 10 bạn thích cả hai, ai cũng thích ít nhất một môn. Lớp có bao nhiêu bạn?",
+         "answer": "35",
+         "level": "th",
+         "id": "math10-tap-hop-q2"
+        },
+        {
+         "type": "short",
+         "text": "Số tập con của tập {a; b; c; d} là bao nhiêu?",
+         "answer": "16",
+         "level": "th",
+         "id": "math10-tap-hop-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho A = [1; 5) và B = (3; 7].",
+         "options": [
+          "3 ∈ A ∩ B",
+          "A ∪ B = [1; 7]",
+          "A \\ B = [1; 3]",
+          "5 ∈ A"
+         ],
+         "answer": "0110",
+         "level": "th",
+         "id": "math10-tap-hop-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Bất phương trình và hệ bất phương trình bậc nhất hai ẩn",
+     "lessons": [
+      {
+       "id": "math10-bpt-hai-an",
+       "title": "Bất phương trình bậc nhất hai ẩn",
+       "summary": [
+        "Miền nghiệm là nửa mặt phẳng bờ là đường thẳng ax + by = c.",
+        "Thử một điểm không thuộc bờ (thường O) để chọn nửa mặt phẳng.",
+        "Bài toán tối ưu: giá trị lớn nhất/nhỏ nhất của F = px + qy đạt tại một đỉnh của miền nghiệm (đa giác)."
+       ],
+       "formulas": [
+        {
+         "latex": "F(x;y) = px + qy",
+         "caption": "đạt giá trị lớn nhất, nhỏ nhất tại một đỉnh của miền nghiệm"
+        }
+       ],
+       "mistakes": [
+        "Thử điểm nằm ngay trên đường bờ.",
+        "Quên điều kiện x ≥ 0, y ≥ 0 trong bài toán thực tế."
+       ],
+       "sims": [
+        "MATH_OPTIMIZATION"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Điểm nào thuộc miền nghiệm của 2x + y < 3?",
+         "options": [
+          "(0; 0)",
+          "(2; 1)",
+          "(1; 2)",
+          "(3; 0)"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "math10-bpt-hai-an-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tìm giá trị lớn nhất của F = x + 2y trên miền x ≥ 0, y ≥ 0, x + y ≤ 4.",
+         "answer": "8",
+         "level": "vd",
+         "id": "math10-bpt-hai-an-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Hệ thức lượng trong tam giác",
+     "lessons": [
+      {
+       "id": "math10-he-thuc-luong",
+       "title": "Định lí côsin, định lí sin, diện tích tam giác",
+       "summary": [
+        "Định lí côsin dùng khi biết hai cạnh và góc xen giữa, hoặc ba cạnh.",
+        "Định lí sin liên hệ cạnh với sin góc đối diện và bán kính R đường tròn ngoại tiếp.",
+        "Diện tích: S = ½ab·sinC, công thức Heron, S = pr, S = abc/(4R)."
+       ],
+       "formulas": [
+        {
+         "latex": "a^2 = b^2 + c^2 - 2bc\\,\\cos A",
+         "caption": "định lí côsin"
+        },
+        {
+         "latex": "\\frac{a}{\\sin A} = \\frac{b}{\\sin B} = \\frac{c}{\\sin C} = 2R",
+         "caption": "định lí sin"
+        },
+        {
+         "latex": "S = \\frac{1}{2} ab\\,\\sin C = \\sqrt{p(p-a)(p-b)(p-c)}"
+        }
+       ],
+       "mistakes": [
+        "Bấm máy ở chế độ radian thay vì độ.",
+        "Quên lấy căn bậc hai sau khi tính a²."
+       ],
+       "sims": [
+        "MATH_TRIANGLE_SOLVER"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tam giác ABC có b = 3, c = 5, góc A = 60°. Tính a².",
+         "answer": "19",
+         "level": "th",
+         "id": "math10-he-thuc-luong-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tam giác có ba cạnh 3, 4, 5. Tính diện tích.",
+         "answer": "6",
+         "level": "th",
+         "id": "math10-he-thuc-luong-q2"
+        },
+        {
+         "type": "short",
+         "text": "Tam giác ABC có a = 6, góc A = 30°. Tính bán kính R đường tròn ngoại tiếp.",
+         "answer": "6",
+         "level": "vd",
+         "id": "math10-he-thuc-luong-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Vectơ",
+     "lessons": [
+      {
+       "id": "math10-vecto",
+       "title": "Vectơ, tích vô hướng của hai vectơ",
+       "summary": [
+        "Tổng, hiệu vectơ (quy tắc ba điểm, hình bình hành), tích vectơ với một số.",
+        "Tích vô hướng a·b = |a||b|cos(a,b); trong tọa độ: x₁x₂ + y₁y₂.",
+        "Hai vectơ vuông góc khi tích vô hướng bằng 0."
+       ],
+       "formulas": [
+        {
+         "latex": "\\vec a \\cdot \\vec b = |\\vec a||\\vec b|\\cos(\\vec a,\\vec b) = x_1x_2 + y_1y_2"
+        },
+        {
+         "latex": "\\overrightarrow{AB} + \\overrightarrow{BC} = \\overrightarrow{AC}",
+         "caption": "quy tắc ba điểm"
+        }
+       ],
+       "mistakes": [
+        "Nhầm góc giữa hai vectơ với góc giữa hai đường thẳng.",
+        "Cộng độ dài thay cho cộng vectơ."
+       ],
+       "sims": [
+        "MATH_VECTOR_2D"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Cho a = (2; 3), b = (4; -1). Tính a·b.",
+         "answer": "5",
+         "level": "nb",
+         "id": "math10-vecto-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tìm m để a = (m; 2) vuông góc với b = (3; -6).",
+         "answer": "m = 4",
+         "level": "th",
+         "id": "math10-vecto-q2"
+        },
+        {
+         "type": "short",
+         "text": "Cho |a| = 3, |b| = 4, góc giữa a và b là 60°. Tính a·b.",
+         "answer": "6",
+         "level": "th",
+         "id": "math10-vecto-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Trong mặt phẳng tọa độ cho a = (2; 3), b = (4; −1).",
+         "options": [
+          "a + b = (6; 2)",
+          "a · b = 5",
+          "|a| = 13",
+          "a vuông góc với b"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "math10-vecto-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Hàm số bậc hai và đồ thị",
+     "lessons": [
+      {
+       "id": "math10-ham-bac-hai",
+       "title": "Hàm số bậc hai y = ax² + bx + c",
+       "summary": [
+        "Đồ thị là parabol, đỉnh I(−b/2a; −Δ/4a), trục đối xứng x = −b/2a.",
+        "a > 0: bề lõm hướng lên, giá trị nhỏ nhất tại đỉnh; a < 0 ngược lại.",
+        "Dấu tam thức bậc hai theo Δ và dấu của a."
+       ],
+       "formulas": [
+        {
+         "latex": "x_I = -\\frac{b}{2a},\\quad y_I = -\\frac{\\Delta}{4a}"
+        },
+        {
+         "latex": "\\Delta = b^2 - 4ac"
+        }
+       ],
+       "mistakes": [
+        "Quên dấu trừ trong hoành độ đỉnh.",
+        "Kết luận sai chiều biến thiên khi a < 0."
+       ],
+       "sims": [
+        "MATH_QUADRATIC"
+       ],
+       "templates": [
+        "math10-ham-so-bac-hai"
+       ],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tìm hoành độ đỉnh của parabol y = x² − 6x + 5.",
+         "answer": "x = 3",
+         "level": "nb",
+         "id": "math10-ham-bac-hai-q1"
+        },
+        {
+         "type": "short",
+         "text": "Giá trị nhỏ nhất của y = x² − 4x + 7 là bao nhiêu?",
+         "answer": "3",
+         "level": "th",
+         "id": "math10-ham-bac-hai-q2"
+        },
+        {
+         "type": "choice",
+         "text": "Parabol y = −2x² + 4x + 1 có bề lõm",
+         "options": [
+          "hướng xuống",
+          "hướng lên",
+          "hướng sang phải",
+          "không xác định"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "math10-ham-bac-hai-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho hàm số y = x² − 4x + 3.",
+         "options": [
+          "Đỉnh của parabol là I(2; −1)",
+          "Đồ thị cắt trục Oy tại điểm (0; 3)",
+          "Hàm số đồng biến trên khoảng (−∞; 2)",
+          "Phương trình y = 0 có hai nghiệm 1 và 3"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math10-ham-bac-hai-q4"
+        },
+        {
+         "type": "essay",
+         "text": "Tìm giá trị nhỏ nhất của hàm số y = x² − 6x + 5.",
+         "answer": "y = -4",
+         "level": "vd",
+         "rubric": [
+          {
+           "step": "Nêu a = 1 > 0 nên hàm số đạt giá trị nhỏ nhất tại đỉnh",
+           "points": 0.25
+          },
+          {
+           "step": "Tính hoành độ đỉnh x = 3",
+           "points": 0.25
+          },
+          {
+           "step": "Tính được giá trị nhỏ nhất y = −4",
+           "points": 0.5
+          }
+         ],
+         "id": "math10-ham-bac-hai-q5"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Phương pháp tọa độ trong mặt phẳng",
+     "lessons": [
+      {
+       "id": "math10-duong-thang-tron",
+       "title": "Phương trình đường thẳng và đường tròn",
+       "summary": [
+        "Đường thẳng qua M(x₀; y₀), vectơ pháp tuyến (a; b): a(x − x₀) + b(y − y₀) = 0.",
+        "Khoảng cách từ điểm tới đường thẳng.",
+        "Đường tròn tâm I(a; b), bán kính R: (x − a)² + (y − b)² = R²."
+       ],
+       "formulas": [
+        {
+         "latex": "d(M,\\Delta) = \\frac{|ax_0 + by_0 + c|}{\\sqrt{a^2+b^2}}"
+        },
+        {
+         "latex": "(x-a)^2 + (y-b)^2 = R^2"
+        }
+       ],
+       "mistakes": [
+        "Nhầm vectơ chỉ phương với vectơ pháp tuyến.",
+        "Quên giá trị tuyệt đối ở tử số công thức khoảng cách."
+       ],
+       "sims": [
+        "MATH_ANALYTIC_LINE_CIRCLE",
+        "MATH_CONIC_LAB"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tính khoảng cách từ M(1; 2) đến đường thẳng 3x + 4y − 1 = 0.",
+         "answer": "2",
+         "level": "th",
+         "id": "math10-duong-thang-tron-q1"
+        },
+        {
+         "type": "short",
+         "text": "Đường tròn x² + y² − 4x + 6y − 3 = 0 có bán kính bằng bao nhiêu?",
+         "answer": "4",
+         "level": "th",
+         "id": "math10-duong-thang-tron-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Đại số tổ hợp và xác suất",
+     "lessons": [
+      {
+       "id": "math10-to-hop",
+       "title": "Hoán vị, chỉnh hợp, tổ hợp",
+       "summary": [
+        "Quy tắc cộng, quy tắc nhân.",
+        "Hoán vị n! ; chỉnh hợp A(n,k) có thứ tự ; tổ hợp C(n,k) không thứ tự.",
+        "Nhị thức Newton với n ≤ 5."
+       ],
+       "formulas": [
+        {
+         "latex": "A_n^k = \\frac{n!}{(n-k)!},\\quad C_n^k = \\frac{n!}{k!(n-k)!}"
+        }
+       ],
+       "mistakes": [
+        "Dùng chỉnh hợp khi việc chọn không phân biệt thứ tự.",
+        "Quên quy tắc cộng khi chia trường hợp."
+       ],
+       "sims": [
+        "MATH_COUNTING_TREE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Có bao nhiêu cách chọn 3 bạn từ 10 bạn để đi trực nhật?",
+         "answer": "120",
+         "level": "th",
+         "id": "math10-to-hop-q1"
+        },
+        {
+         "type": "short",
+         "text": "Có bao nhiêu cách xếp 5 bạn ngồi thành một hàng ngang?",
+         "answer": "120",
+         "level": "nb",
+         "id": "math10-to-hop-q2"
+        },
+        {
+         "type": "short",
+         "text": "Chọn lớp trưởng, lớp phó từ 30 bạn. Có bao nhiêu cách?",
+         "answer": "870",
+         "level": "th",
+         "id": "math10-to-hop-q3"
+        }
+       ]
+      },
+      {
+       "id": "math10-xac-suat",
+       "title": "Xác suất cổ điển",
+       "summary": [
+        "Không gian mẫu Ω, biến cố A; P(A) = n(A)/n(Ω) khi các kết quả đồng khả năng.",
+        "Biến cố đối: P(Ā) = 1 − P(A)."
+       ],
+       "formulas": [
+        {
+         "latex": "P(A) = \\frac{n(A)}{n(\\Omega)}"
+        },
+        {
+         "latex": "P(\\overline A) = 1 - P(A)"
+        }
+       ],
+       "mistakes": [
+        "Đếm thiếu kết quả trong không gian mẫu khi gieo hai con xúc xắc.",
+        "Không dùng biến cố đối cho câu 'ít nhất một'."
+       ],
+       "sims": [
+        "MATH_PROBABILITY_LAB"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Gieo hai con xúc xắc cân đối. Xác suất tổng số chấm bằng 7 là bao nhiêu? (viết dạng phân số)",
+         "answer": "1/6",
+         "level": "th",
+         "id": "math10-xac-suat-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tung đồng xu 3 lần. Xác suất có ít nhất một lần mặt ngửa? (phân số)",
+         "answer": "7/8",
+         "level": "vd",
+         "id": "math10-xac-suat-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Gieo một con xúc xắc cân đối một lần.",
+         "options": [
+          "Không gian mẫu có 6 phần tử",
+          "Xác suất ra mặt chẵn là 1/2",
+          "Xác suất ra mặt có số chấm lớn hơn 4 là 1/2",
+          "Xác suất ra mặt 7 chấm bằng 0"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math10-xac-suat-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Thống kê",
+     "lessons": [
+      {
+       "id": "math10-thong-ke",
+       "title": "Số đặc trưng của mẫu số liệu",
+       "summary": [
+        "Số trung bình, trung vị, tứ phân vị, mốt đo xu thế trung tâm.",
+        "Khoảng biến thiên, khoảng tứ phân vị, phương sai, độ lệch chuẩn đo độ phân tán."
+       ],
+       "formulas": [
+        {
+         "latex": "\\bar x = \\frac{x_1 + \\dots + x_n}{n}"
+        },
+        {
+         "latex": "s^2 = \\frac{1}{n}\\sum (x_i - \\bar x)^2"
+        }
+       ],
+       "mistakes": [
+        "Tìm trung vị khi chưa sắp xếp dãy số liệu.",
+        "Quên lấy căn khi tính độ lệch chuẩn."
+       ],
+       "sims": [
+        "MATH_STAT_DESCRIPTIVE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Điểm 5 bạn: 6, 7, 8, 9, 10. Tính số trung bình.",
+         "answer": "8",
+         "level": "nb",
+         "id": "math10-thong-ke-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tính trung vị của mẫu 3, 9, 1, 7, 5, 11.",
+         "answer": "6",
+         "level": "th",
+         "id": "math10-thong-ke-q2"
+        },
+        {
+         "type": "short",
+         "text": "Tính phương sai của mẫu 2, 4, 6. (phân số)",
+         "answer": "8/3",
+         "level": "vd",
+         "id": "math10-thong-ke-q3"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "math11",
+   "subject": "MATH",
+   "grade": "11",
+   "title": "Toán 11",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Hàm số lượng giác và phương trình lượng giác",
+     "lessons": [
+      {
+       "id": "math11-luong-giac",
+       "title": "Giá trị lượng giác, công thức lượng giác",
+       "summary": [
+        "Đường tròn lượng giác, đổi độ ↔ radian (180° = π).",
+        "Công thức cộng, nhân đôi, biến đổi tích ↔ tổng.",
+        "Phương trình cơ bản sin x = m, cos x = m, tan x = m."
+       ],
+       "formulas": [
+        {
+         "latex": "\\sin^2 x + \\cos^2 x = 1"
+        },
+        {
+         "latex": "\\cos 2x = \\cos^2 x - \\sin^2 x = 1 - 2\\sin^2 x"
+        },
+        {
+         "latex": "\\sin x = \\sin\\alpha \\Leftrightarrow x = \\alpha + k2\\pi \\ \\text{hoặc}\\ x = \\pi - \\alpha + k2\\pi"
+        }
+       ],
+       "mistakes": [
+        "Quên họ nghiệm thứ hai π − α.",
+        "Nhầm chu kì của tan (π) với sin, cos (2π)."
+       ],
+       "sims": [
+        "MATH_UNIT_CIRCLE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Đổi 60° sang radian (viết theo pi).",
+         "answer": "pi/3",
+         "level": "nb",
+         "id": "math11-luong-giac-q1"
+        },
+        {
+         "type": "short",
+         "text": "Cho sin x = 0.6 và x nhọn. Tính cos x.",
+         "answer": "0.8",
+         "level": "th",
+         "id": "math11-luong-giac-q2"
+        },
+        {
+         "type": "choice",
+         "text": "Chu kì của hàm y = tan x là",
+         "options": [
+          "π",
+          "2π",
+          "π/2",
+          "4π"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "math11-luong-giac-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Dãy số, cấp số cộng, cấp số nhân",
+     "lessons": [
+      {
+       "id": "math11-cap-so",
+       "title": "Cấp số cộng và cấp số nhân",
+       "summary": [
+        "Cấp số cộng: uₙ = u₁ + (n − 1)d, tổng Sₙ = n(u₁ + uₙ)/2.",
+        "Cấp số nhân: uₙ = u₁qⁿ⁻¹, Sₙ = u₁(1 − qⁿ)/(1 − q) với q ≠ 1."
+       ],
+       "formulas": [
+        {
+         "latex": "u_n = u_1 + (n-1)d,\\quad S_n = \\frac{n(u_1 + u_n)}{2}"
+        },
+        {
+         "latex": "u_n = u_1 q^{n-1},\\quad S_n = u_1\\frac{1-q^n}{1-q}"
+        }
+       ],
+       "mistakes": [
+        "Dùng n thay cho n − 1 trong số hạng tổng quát.",
+        "Áp dụng công thức tổng cấp số nhân khi q = 1."
+       ],
+       "sims": [
+        "MATH_SEQUENCE_LAB",
+        "MATH_FINANCE_GROWTH"
+       ],
+       "templates": [
+        "math11-cap-so-cong"
+       ],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Cấp số cộng có u₁ = 3, d = 4. Tính u₁₀.",
+         "answer": "39",
+         "level": "nb",
+         "id": "math11-cap-so-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tính tổng 20 số hạng đầu của cấp số cộng u₁ = 1, d = 2.",
+         "answer": "400",
+         "level": "th",
+         "id": "math11-cap-so-q2"
+        },
+        {
+         "type": "short",
+         "text": "Cấp số nhân u₁ = 2, q = 3. Tính u₅.",
+         "answer": "162",
+         "level": "th",
+         "id": "math11-cap-so-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho cấp số cộng có u₁ = 3, công sai d = 4.",
+         "options": [
+          "u₂ = 7",
+          "u₁₀ = 39",
+          "Tổng 5 số hạng đầu S₅ = 55",
+          "Dãy số này là dãy giảm"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "math11-cap-so-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Giới hạn và hàm số liên tục",
+     "lessons": [
+      {
+       "id": "math11-gioi-han",
+       "title": "Giới hạn của dãy số và hàm số",
+       "summary": [
+        "Giới hạn hữu hạn, vô cực; các giới hạn đặc biệt.",
+        "Khử dạng vô định 0/0, ∞/∞ bằng phân tích, chia cho bậc cao nhất.",
+        "Hàm số liên tục tại x₀ khi lim f(x) = f(x₀)."
+       ],
+       "formulas": [
+        {
+         "latex": "\\lim_{n\\to\\infty}\\frac{1}{n} = 0,\\quad \\lim_{x\\to x_0} f(x) = f(x_0)"
+        }
+       ],
+       "mistakes": [
+        "Thay thẳng x₀ vào dạng 0/0.",
+        "Chia cho bậc cao nhất ở tử thay vì ở mẫu."
+       ],
+       "sims": [
+        "MATH_LIMIT_CONTINUITY"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tính lim (x² − 4)/(x − 2) khi x → 2.",
+         "answer": "4",
+         "level": "th",
+         "id": "math11-gioi-han-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tính lim (3n + 1)/(n + 2) khi n → ∞.",
+         "answer": "3",
+         "level": "th",
+         "id": "math11-gioi-han-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Đạo hàm",
+     "lessons": [
+      {
+       "id": "math11-dao-ham",
+       "title": "Đạo hàm và quy tắc tính đạo hàm",
+       "summary": [
+        "Đạo hàm là hệ số góc tiếp tuyến, là vận tốc tức thời.",
+        "Quy tắc: tổng, tích, thương, hàm hợp.",
+        "Phương trình tiếp tuyến tại M(x₀; y₀): y = f'(x₀)(x − x₀) + y₀."
+       ],
+       "formulas": [
+        {
+         "latex": "(x^n)' = nx^{n-1},\\ (\\sin x)' = \\cos x,\\ (\\cos x)' = -\\sin x"
+        },
+        {
+         "latex": "(uv)' = u'v + uv'"
+        },
+        {
+         "latex": "y = f'(x_0)(x-x_0) + f(x_0)"
+        }
+       ],
+       "mistakes": [
+        "Quên nhân đạo hàm hàm trong khi tính đạo hàm hàm hợp.",
+        "Nhầm dấu đạo hàm của cos x."
+       ],
+       "sims": [
+        "MATH_DERIVATIVE_LAB"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Cho f(x) = x³ − 2x. Tính f'(2).",
+         "answer": "10",
+         "level": "nb",
+         "id": "math11-dao-ham-q1"
+        },
+        {
+         "type": "short",
+         "text": "Một vật chuyển động s(t) = t² + 3t (m). Tính vận tốc tại t = 2 s (m/s).",
+         "answer": "7",
+         "level": "th",
+         "id": "math11-dao-ham-q2"
+        },
+        {
+         "type": "short",
+         "text": "Hệ số góc tiếp tuyến của y = x² tại điểm có hoành độ 3 là bao nhiêu?",
+         "answer": "6",
+         "level": "nb",
+         "id": "math11-dao-ham-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Cho hàm số f(x) = x³ − 3x.",
+         "options": [
+          "f'(x) = 3x² − 3",
+          "f'(1) = 0",
+          "Hàm số đồng biến trên khoảng (−1; 1)",
+          "Tiếp tuyến tại điểm có hoành độ 0 có hệ số góc −3"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math11-dao-ham-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Hàm số mũ và hàm số lôgarit",
+     "lessons": [
+      {
+       "id": "math11-mu-log",
+       "title": "Lũy thừa, mũ và lôgarit",
+       "summary": [
+        "Tính chất lũy thừa với số mũ thực.",
+        "logₐb = c ⇔ aᶜ = b (a > 0, a ≠ 1, b > 0).",
+        "Phương trình, bất phương trình mũ và lôgarit cơ bản."
+       ],
+       "formulas": [
+        {
+         "latex": "\\log_a(bc) = \\log_a b + \\log_a c"
+        },
+        {
+         "latex": "\\log_a b = \\frac{\\log_c b}{\\log_c a}"
+        }
+       ],
+       "mistakes": [
+        "Quên điều kiện xác định của lôgarit.",
+        "Đổi chiều bất phương trình sai khi cơ số nhỏ hơn 1."
+       ],
+       "sims": [
+        "MATH_EXP_LOG"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tính log₂ 32.",
+         "answer": "5",
+         "level": "nb",
+         "id": "math11-mu-log-q1"
+        },
+        {
+         "type": "short",
+         "text": "Giải phương trình 3^x = 81.",
+         "answer": "x = 4",
+         "level": "th",
+         "id": "math11-mu-log-q2"
+        },
+        {
+         "type": "short",
+         "text": "Giải phương trình log₂(x − 1) = 3.",
+         "answer": "x = 9",
+         "level": "th",
+         "id": "math11-mu-log-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các khẳng định về lũy thừa và lôgarit (a, b > 0).",
+         "options": [
+          "log₂ 8 = 3",
+          "log(ab) = log a · log b",
+          "2ˣ = 16 khi và chỉ khi x = 4",
+          "log₂(x − 1) xác định khi x > 1"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "math11-mu-log-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Quan hệ song song và vuông góc trong không gian",
+     "lessons": [
+      {
+       "id": "math11-khong-gian",
+       "title": "Đường thẳng, mặt phẳng song song và vuông góc",
+       "summary": [
+        "Đường thẳng song song mặt phẳng, hai mặt phẳng song song.",
+        "Đường thẳng vuông góc mặt phẳng khi vuông góc với hai đường cắt nhau trong mặt phẳng.",
+        "Góc giữa đường thẳng và mặt phẳng, khoảng cách."
+       ],
+       "formulas": [
+        {
+         "latex": "d \\perp a,\\ d \\perp b,\\ a, b \\subset (P),\\ a \\cap b \\neq \\varnothing \\Rightarrow d \\perp (P)"
+        }
+       ],
+       "mistakes": [
+        "Chỉ chứng minh vuông góc với một đường trong mặt phẳng.",
+        "Nhầm góc giữa đường và mặt với góc giữa đường và hình chiếu ngược."
+       ],
+       "sims": [
+        "MATH_SPACE_RELATIONS",
+        "MATH_VECTOR_3D"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Đường thẳng d vuông góc với mặt phẳng (P) khi d vuông góc với",
+         "options": [
+          "hai đường thẳng cắt nhau trong (P)",
+          "một đường thẳng trong (P)",
+          "hai đường thẳng song song trong (P)",
+          "mọi đường thẳng ngoài (P)"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "math11-khong-gian-q1"
+        },
+        {
+         "type": "open",
+         "text": "Cho hình chóp S.ABCD đáy hình vuông, SA ⊥ (ABCD). Chứng minh BC ⊥ (SAB).",
+         "level": "th",
+         "id": "math11-khong-gian-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "math12",
+   "subject": "MATH",
+   "grade": "12",
+   "title": "Toán 12",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Ứng dụng đạo hàm để khảo sát hàm số",
+     "lessons": [
+      {
+       "id": "math12-khao-sat",
+       "title": "Tính đơn điệu, cực trị, giá trị lớn nhất – nhỏ nhất",
+       "summary": [
+        "f'(x) > 0 trên khoảng thì f đồng biến; f'(x) < 0 thì nghịch biến.",
+        "Cực trị tại điểm f' đổi dấu.",
+        "GTLN, GTNN trên đoạn: so sánh giá trị tại hai đầu mút và tại các điểm tới hạn.",
+        "Tiệm cận đứng, tiệm cận ngang của hàm phân thức."
+       ],
+       "formulas": [
+        {
+         "latex": "f'(x_0) = 0",
+         "caption": "và f' đổi dấu khi qua x₀ thì x₀ là điểm cực trị"
+        }
+       ],
+       "mistakes": [
+        "Kết luận cực trị chỉ vì f'(x₀) = 0 mà không xét đổi dấu.",
+        "Quên so sánh giá trị tại hai đầu đoạn."
+       ],
+       "sims": [
+        "MATH_FUNCTION_STUDY",
+        "MATH_OPTIMIZATION"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tìm điểm cực tiểu của hàm y = x³ − 3x.",
+         "answer": "x = 1",
+         "level": "th",
+         "id": "math12-khao-sat-q1"
+        },
+        {
+         "type": "short",
+         "text": "Giá trị lớn nhất của y = −x² + 4x trên đoạn [0; 3] là bao nhiêu?",
+         "answer": "4",
+         "level": "th",
+         "id": "math12-khao-sat-q2"
+        },
+        {
+         "type": "short",
+         "text": "Tiệm cận ngang của đồ thị y = (2x + 1)/(x − 1) là y = ?",
+         "answer": "y = 2",
+         "level": "nb",
+         "id": "math12-khao-sat-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Nguyên hàm và tích phân",
+     "lessons": [
+      {
+       "id": "math12-tich-phan",
+       "title": "Nguyên hàm, tích phân và ứng dụng",
+       "summary": [
+        "Bảng nguyên hàm cơ bản; phương pháp đổi biến (mức đơn giản).",
+        "Công thức Newton – Leibniz.",
+        "Diện tích hình phẳng, thể tích vật thể tròn xoay."
+       ],
+       "formulas": [
+        {
+         "latex": "\\int_a^b f(x)\\,dx = F(b) - F(a)"
+        },
+        {
+         "latex": "S = \\int_a^b |f(x) - g(x)|\\,dx"
+        },
+        {
+         "latex": "V = \\pi\\int_a^b f^2(x)\\,dx"
+        }
+       ],
+       "mistakes": [
+        "Quên giá trị tuyệt đối khi tính diện tích.",
+        "Thiếu hằng số C trong nguyên hàm."
+       ],
+       "sims": [
+        "MATH_INTEGRAL_AREA"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tính tích phân của 2x từ 0 đến 3.",
+         "answer": "9",
+         "level": "nb",
+         "id": "math12-tich-phan-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tính diện tích hình phẳng giới hạn bởi y = x², trục Ox, x = 0, x = 3.",
+         "answer": "9",
+         "level": "th",
+         "id": "math12-tich-phan-q2"
+        },
+        {
+         "type": "short",
+         "text": "Tính tích phân của (3x² + 1) từ 0 đến 1.",
+         "answer": "2",
+         "level": "th",
+         "id": "math12-tich-phan-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các kết quả tích phân, nguyên hàm sau.",
+         "options": [
+          "Tích phân của 2x từ 0 đến 1 bằng 1",
+          "Một nguyên hàm của cos x là sin x",
+          "Tích phân của 3 từ 0 đến 2 bằng 3",
+          "Tích phân của sin x từ 0 đến π bằng 2"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "math12-tich-phan-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Vectơ và hệ tọa độ trong không gian",
+     "lessons": [
+      {
+       "id": "math12-oxyz",
+       "title": "Tọa độ trong không gian Oxyz",
+       "summary": [
+        "Tọa độ điểm, vectơ; tích vô hướng trong không gian.",
+        "Phương trình mặt phẳng ax + by + cz + d = 0, đường thẳng, mặt cầu.",
+        "Khoảng cách từ điểm đến mặt phẳng."
+       ],
+       "formulas": [
+        {
+         "latex": "d(M,(P)) = \\frac{|ax_0+by_0+cz_0+d|}{\\sqrt{a^2+b^2+c^2}}"
+        },
+        {
+         "latex": "(x-a)^2+(y-b)^2+(z-c)^2 = R^2"
+        }
+       ],
+       "mistakes": [
+        "Nhầm vectơ pháp tuyến với vectơ chỉ phương.",
+        "Sai dấu khi đọc tâm mặt cầu."
+       ],
+       "sims": [
+        "MATH_VECTOR_3D",
+        "MATH_QUADRIC_SURFACES"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Tính độ dài vectơ u = (2; 3; 6).",
+         "answer": "7",
+         "level": "nb",
+         "id": "math12-oxyz-q1"
+        },
+        {
+         "type": "short",
+         "text": "Khoảng cách từ O đến mặt phẳng 2x − y + 2z − 6 = 0 là bao nhiêu?",
+         "answer": "2",
+         "level": "th",
+         "id": "math12-oxyz-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Trong không gian Oxyz cho A(1; 2; 3), B(3; 0; 1).",
+         "options": [
+          "Vectơ AB = (2; −2; −2)",
+          "Trung điểm của AB là (2; 1; 2)",
+          "Độ dài AB = 2√3",
+          "Điểm A thuộc mặt phẳng x + y + z = 5"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "math12-oxyz-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Xác suất có điều kiện",
+     "lessons": [
+      {
+       "id": "math12-xac-suat-dk",
+       "title": "Xác suất có điều kiện, công thức Bayes",
+       "summary": [
+        "P(A|B) = P(A∩B)/P(B).",
+        "Công thức xác suất toàn phần và công thức Bayes (dùng sơ đồ cây)."
+       ],
+       "formulas": [
+        {
+         "latex": "P(A\\mid B) = \\frac{P(A\\cap B)}{P(B)}"
+        },
+        {
+         "latex": "P(A) = P(B)P(A\\mid B) + P(\\overline B)P(A\\mid\\overline B)"
+        }
+       ],
+       "mistakes": [
+        "Nhầm P(A|B) với P(B|A).",
+        "Quên nhánh biến cố đối trong sơ đồ cây."
+       ],
+       "sims": [
+        "MATH_PROBABILITY_LAB",
+        "MATH_COUNTING_TREE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "P(A∩B) = 0.12, P(B) = 0.4. Tính P(A|B).",
+         "answer": "0.3",
+         "level": "th",
+         "id": "math12-xac-suat-dk-q1"
+        },
+        {
+         "type": "short",
+         "text": "Hộp có 3 bi đỏ, 2 bi xanh. Lấy lần lượt 2 bi không hoàn lại. Xác suất bi thứ hai đỏ biết bi thứ nhất đỏ? (phân số)",
+         "answer": "1/2",
+         "level": "th",
+         "id": "math12-xac-suat-dk-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "phys10",
+   "subject": "PHYSICS",
+   "grade": "10",
+   "title": "Vật lí 10",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Mở đầu và động học",
+     "lessons": [
+      {
+       "id": "phys10-chuyen-dong-thang",
+       "title": "Chuyển động thẳng đều và biến đổi đều",
+       "summary": [
+        "Độ dịch chuyển, quãng đường, vận tốc, tốc độ.",
+        "Chuyển động biến đổi đều: gia tốc a không đổi.",
+        "Đồ thị độ dịch chuyển – thời gian, vận tốc – thời gian."
+       ],
+       "formulas": [
+        {
+         "latex": "v = v_0 + at"
+        },
+        {
+         "latex": "d = v_0 t + \\tfrac12 a t^2"
+        },
+        {
+         "latex": "v^2 - v_0^2 = 2ad"
+        }
+       ],
+       "mistakes": [
+        "Nhầm quãng đường với độ dịch chuyển khi vật đổi chiều.",
+        "Quên đổi km/h sang m/s (chia 3,6)."
+       ],
+       "sims": [
+        "PHYS_KINEMATICS_1D",
+        "PHYS_LAB_SPEED",
+        "PHYS_RELATIVE_VELOCITY"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Đổi 72 km/h sang m/s.",
+         "answer": "20",
+         "level": "nb",
+         "id": "phys10-chuyen-dong-thang-q1"
+        },
+        {
+         "type": "short",
+         "text": "Ô tô đang chạy 10 m/s tăng tốc đều với a = 2 m/s². Vận tốc sau 5 s là bao nhiêu (m/s)?",
+         "answer": "20",
+         "level": "th",
+         "id": "phys10-chuyen-dong-thang-q2"
+        },
+        {
+         "type": "short",
+         "text": "Xe hãm phanh từ 20 m/s, gia tốc −4 m/s². Quãng đường đến khi dừng là bao nhiêu (m)?",
+         "answer": "50",
+         "level": "vd",
+         "id": "phys10-chuyen-dong-thang-q3"
+        }
+       ]
+      },
+      {
+       "id": "phys10-roi-tu-do",
+       "title": "Rơi tự do",
+       "summary": [
+        "Rơi tự do là chuyển động chỉ dưới tác dụng của trọng lực, nhanh dần đều với gia tốc g.",
+        "Mọi vật rơi tự do cùng gia tốc tại một nơi."
+       ],
+       "formulas": [
+        {
+         "latex": "v = gt,\\quad h = \\tfrac12 g t^2"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng vật nặng rơi nhanh hơn vật nhẹ (khi bỏ qua sức cản).",
+        "Dùng h = gt thay vì h = ½gt²."
+       ],
+       "sims": [
+        "PHYS_LAB_FREE_FALL_G"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Thả rơi một vật, g = 9.8 m/s². Vận tốc sau 2 s là bao nhiêu (m/s)?",
+         "answer": "19.6",
+         "level": "nb",
+         "id": "phys10-roi-tu-do-q1"
+        },
+        {
+         "type": "short",
+         "text": "Thả rơi vật từ độ cao 80 m, g = 10 m/s². Thời gian rơi là bao nhiêu (s)?",
+         "answer": "4",
+         "level": "th",
+         "id": "phys10-roi-tu-do-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Thả rơi tự do một vật từ độ cao 20 m, lấy g = 10 m/s², bỏ qua sức cản không khí.",
+         "options": [
+          "Thời gian rơi là 2 s",
+          "Vận tốc khi chạm đất là 20 m/s",
+          "Quãng đường vật rơi trong giây đầu tiên là 10 m",
+          "Vật nặng hơn sẽ rơi nhanh hơn"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "phys10-roi-tu-do-q3"
+        }
+       ]
+      },
+      {
+       "id": "phys10-nem-ngang",
+       "title": "Chuyển động ném ngang và ném xiên",
+       "summary": [
+        "Ném ngang = chuyển động đều theo phương ngang + rơi tự do theo phương thẳng đứng.",
+        "Thời gian rơi chỉ phụ thuộc độ cao."
+       ],
+       "formulas": [
+        {
+         "latex": "t = \\sqrt{\\frac{2h}{g}},\\quad L = v_0\\sqrt{\\frac{2h}{g}}"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng ném mạnh hơn thì rơi lâu hơn.",
+        "Dùng vận tốc ban đầu cho cả phương thẳng đứng."
+       ],
+       "sims": [
+        "PHYS_LAB_PROJECTILE_HORIZONTAL"
+       ],
+       "templates": [
+        "phys10-nem-ngang"
+       ],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Hai bi cùng độ cao: một thả rơi, một ném ngang. Bi nào chạm đất trước?",
+         "options": [
+          "Cùng lúc",
+          "Bi thả rơi",
+          "Bi ném ngang",
+          "Tùy khối lượng"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "phys10-nem-ngang-q1"
+        },
+        {
+         "type": "short",
+         "text": "Ném ngang từ độ cao 20 m với v₀ = 15 m/s, g = 10 m/s². Tầm xa là bao nhiêu (m)?",
+         "answer": "30",
+         "level": "vd",
+         "id": "phys10-nem-ngang-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một vật được ném ngang từ độ cao 20 m với vận tốc đầu 15 m/s, lấy g = 10 m/s².",
+         "options": [
+          "Thời gian rơi là 2 s",
+          "Tầm xa là 20 m",
+          "Thời gian rơi phụ thuộc vận tốc đầu",
+          "Quỹ đạo là một nhánh parabol"
+         ],
+         "answer": "1001",
+         "level": "th",
+         "id": "phys10-nem-ngang-q3"
+        },
+        {
+         "type": "essay",
+         "text": "Một vật được ném ngang từ độ cao 45 m với vận tốc đầu 10 m/s, lấy g = 10 m/s². Tính tầm xa của vật (m).",
+         "answer": "L = 30",
+         "level": "vd",
+         "rubric": [
+          {
+           "step": "Viết đúng công thức thời gian rơi t = √(2h/g)",
+           "points": 0.25
+          },
+          {
+           "step": "Tính được t = 3 s",
+           "points": 0.25
+          },
+          {
+           "step": "Tính được tầm xa L = v₀t = 30 m",
+           "points": 0.5
+          }
+         ],
+         "id": "phys10-nem-ngang-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Động lực học",
+     "lessons": [
+      {
+       "id": "phys10-newton",
+       "title": "Ba định luật Newton",
+       "summary": [
+        "Định luật I: quán tính. Định luật II: F = ma. Định luật III: lực và phản lực.",
+        "Lực ma sát trượt F = μN; trọng lực P = mg."
+       ],
+       "formulas": [
+        {
+         "latex": "\\vec F = m\\vec a"
+        },
+        {
+         "latex": "F_{\\mathrm{ms}} = \\mu N"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng lực và phản lực cân bằng nhau (chúng đặt vào hai vật khác nhau).",
+        "Quên lực ma sát khi tính hợp lực."
+       ],
+       "sims": [
+        "PHYS_NEWTON_LAWS",
+        "PHYS_LAB_NEWTON2",
+        "PHYS_LAB_FRICTION"
+       ],
+       "templates": [
+        "phys10-newton-2"
+       ],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Lực 10 N tác dụng vào vật 2 kg. Gia tốc là bao nhiêu (m/s²)?",
+         "answer": "5",
+         "level": "nb",
+         "id": "phys10-newton-q1"
+        },
+        {
+         "type": "short",
+         "text": "Vật 5 kg trượt trên sàn ngang, μ = 0.2, g = 10 m/s². Lực ma sát là bao nhiêu (N)?",
+         "answer": "10",
+         "level": "th",
+         "id": "phys10-newton-q2"
+        },
+        {
+         "type": "short",
+         "text": "Kéo vật 4 kg bằng lực 20 N theo phương ngang, ma sát 8 N. Gia tốc là bao nhiêu (m/s²)?",
+         "answer": "3",
+         "level": "vd",
+         "id": "phys10-newton-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một vật khối lượng 2 kg đứng yên trên sàn nằm ngang nhẵn, chịu lực kéo ngang 10 N; lấy g = 10 m/s².",
+         "options": [
+          "Gia tốc của vật là 5 m/s²",
+          "Sau 2 s vận tốc của vật là 10 m/s",
+          "Phản lực của sàn tác dụng lên vật là 20 N",
+          "Lực và phản lực là hai lực cân bằng"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "phys10-newton-q4"
+        }
+       ]
+      },
+      {
+       "id": "phys10-moment",
+       "title": "Moment lực, cân bằng của vật rắn",
+       "summary": [
+        "Moment lực M = F·d (d là cánh tay đòn).",
+        "Quy tắc moment: tổng moment theo chiều kim đồng hồ bằng tổng moment ngược chiều."
+       ],
+       "formulas": [
+        {
+         "latex": "M = F d"
+        },
+        {
+         "latex": "\\sum M_{\\mathrm{thuận}} = \\sum M_{\\mathrm{ngược}}",
+         "caption": "moment làm vật quay theo / ngược chiều kim đồng hồ"
+        }
+       ],
+       "mistakes": [
+        "Lấy khoảng cách từ trục tới điểm đặt lực thay vì tới giá của lực."
+       ],
+       "sims": [
+        "PHYS_MOMENT_LEVER",
+        "PHYS_LAB_LEVER_MOMENT"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Lực 20 N, cánh tay đòn 0.5 m. Moment lực là bao nhiêu (N·m)?",
+         "answer": "10",
+         "level": "nb",
+         "id": "phys10-moment-q1"
+        },
+        {
+         "type": "short",
+         "text": "Đòn bẩy cân bằng: vật 30 N cách trục 0.4 m. Lực ở đầu kia cách trục 1.2 m là bao nhiêu (N)?",
+         "answer": "10",
+         "level": "th",
+         "id": "phys10-moment-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Năng lượng, công, công suất",
+     "lessons": [
+      {
+       "id": "phys10-nang-luong",
+       "title": "Công, công suất, động năng, thế năng, cơ năng",
+       "summary": [
+        "Công A = F·s·cosα; công suất P = A/t.",
+        "Động năng ½mv², thế năng trọng trường mgh.",
+        "Bảo toàn cơ năng khi chỉ có lực thế."
+       ],
+       "formulas": [
+        {
+         "latex": "A = Fs\\,\\cos\\alpha,\\quad P = \\frac{A}{t}"
+        },
+        {
+         "latex": "W = \\tfrac12 mv^2 + mgh"
+        },
+        {
+         "latex": "H = \\frac{A_{\\mathrm{ích}}}{A_{\\mathrm{tp}}}"
+        }
+       ],
+       "mistakes": [
+        "Quên cosα khi lực xiên.",
+        "Áp dụng bảo toàn cơ năng khi có ma sát."
+       ],
+       "sims": [
+        "PHYS_WORK_ENERGY"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Kéo vật đi 5 m bằng lực 40 N cùng hướng chuyển động. Công là bao nhiêu (J)?",
+         "answer": "200",
+         "level": "nb",
+         "id": "phys10-nang-luong-q1"
+        },
+        {
+         "type": "short",
+         "text": "Vật 2 kg chuyển động với v = 3 m/s. Động năng là bao nhiêu (J)?",
+         "answer": "9",
+         "level": "nb",
+         "id": "phys10-nang-luong-q2"
+        },
+        {
+         "type": "short",
+         "text": "Thả vật từ độ cao 5 m, g = 10 m/s², bỏ qua sức cản. Vận tốc chạm đất là bao nhiêu (m/s)?",
+         "answer": "10",
+         "level": "vd",
+         "id": "phys10-nang-luong-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Thả rơi một vật 1 kg từ độ cao 5 m so với mặt đất, lấy g = 10 m/s², bỏ qua sức cản, gốc thế năng ở mặt đất.",
+         "options": [
+          "Thế năng ban đầu của vật là 50 J",
+          "Cơ năng của vật được bảo toàn",
+          "Vận tốc khi chạm đất là 10 m/s",
+          "Động năng của vật ở độ cao 2,5 m là 50 J"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "phys10-nang-luong-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Động lượng",
+     "lessons": [
+      {
+       "id": "phys10-dong-luong",
+       "title": "Động lượng và định luật bảo toàn động lượng",
+       "summary": [
+        "p = mv là đại lượng vectơ.",
+        "Hệ kín: tổng động lượng được bảo toàn; va chạm mềm, va chạm đàn hồi."
+       ],
+       "formulas": [
+        {
+         "latex": "\\vec p = m\\vec v"
+        },
+        {
+         "latex": "m_1\\vec v_1 + m_2\\vec v_2 = m_1\\vec v_1' + m_2\\vec v_2'"
+        }
+       ],
+       "mistakes": [
+        "Cộng độ lớn động lượng mà bỏ qua chiều.",
+        "Áp dụng cho hệ không kín."
+       ],
+       "sims": [
+        "PHYS_COLLISION_1D",
+        "PHYS_LAB_COLLISION_MOMENTUM",
+        "PHYS_NEWTON_CRADLE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Vật 0.5 kg chuyển động 4 m/s. Động lượng là bao nhiêu (kg·m/s)?",
+         "answer": "2",
+         "level": "nb",
+         "id": "phys10-dong-luong-q1"
+        },
+        {
+         "type": "short",
+         "text": "Xe 2 kg chạy 3 m/s va chạm mềm với xe 1 kg đứng yên. Vận tốc sau va chạm là bao nhiêu (m/s)?",
+         "answer": "2",
+         "level": "vd",
+         "id": "phys10-dong-luong-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các phát biểu về động lượng.",
+         "options": [
+          "Động lượng là đại lượng vô hướng",
+          "Động lượng được tính bằng p = mv",
+          "Xe 2 kg chạy với tốc độ 3 m/s có động lượng 6 kg·m/s",
+          "Trong va chạm mềm, động năng của hệ được bảo toàn"
+         ],
+         "answer": "0110",
+         "level": "th",
+         "id": "phys10-dong-luong-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Chuyển động tròn và biến dạng",
+     "lessons": [
+      {
+       "id": "phys10-tron-hooke",
+       "title": "Chuyển động tròn đều; định luật Hooke",
+       "summary": [
+        "Tốc độ góc ω, chu kì T = 2π/ω, gia tốc hướng tâm a = v²/r.",
+        "Lực đàn hồi lò xo F = k|Δl| trong giới hạn đàn hồi."
+       ],
+       "formulas": [
+        {
+         "latex": "a_{\\mathrm{ht}} = \\frac{v^2}{r} = \\omega^2 r"
+        },
+        {
+         "latex": "F_{\\mathrm{đh}} = k\\,|\\Delta l|"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng chuyển động tròn đều không có gia tốc.",
+        "Dùng chiều dài lò xo thay cho độ biến dạng."
+       ],
+       "sims": [
+        "PHYS_CIRCULAR_MOTION",
+        "PHYS_SPRING_HOOKE",
+        "PHYS_LAB_HOOKE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Vật chuyển động tròn đều v = 4 m/s, r = 2 m. Gia tốc hướng tâm là bao nhiêu (m/s²)?",
+         "answer": "8",
+         "level": "th",
+         "id": "phys10-tron-hooke-q1"
+        },
+        {
+         "type": "short",
+         "text": "Lò xo k = 100 N/m dãn 0.05 m. Lực đàn hồi là bao nhiêu (N)?",
+         "answer": "5",
+         "level": "nb",
+         "id": "phys10-tron-hooke-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "phys11",
+   "subject": "PHYSICS",
+   "grade": "11",
+   "title": "Vật lí 11",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Dao động",
+     "lessons": [
+      {
+       "id": "phys11-dao-dong",
+       "title": "Dao động điều hòa; con lắc lò xo, con lắc đơn",
+       "summary": [
+        "x = A cos(ωt + φ); chu kì, tần số, pha.",
+        "Con lắc lò xo T = 2π√(m/k); con lắc đơn T = 2π√(l/g).",
+        "Năng lượng dao động W = ½kA²; dao động tắt dần, cưỡng bức, cộng hưởng."
+       ],
+       "formulas": [
+        {
+         "latex": "x = A\\cos(\\omega t + \\varphi)"
+        },
+        {
+         "latex": "T = 2\\pi\\sqrt{\\frac{m}{k}},\\quad T = 2\\pi\\sqrt{\\frac{l}{g}}"
+        },
+        {
+         "latex": "W = \\tfrac12 kA^2"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng chu kì con lắc đơn phụ thuộc khối lượng.",
+        "Nhầm tần số góc ω với tần số f."
+       ],
+       "sims": [
+        "PHYS_SHM",
+        "PHYS_LAB_PENDULUM_G"
+       ],
+       "templates": [
+        "phys11-con-lac-don"
+       ],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Con lắc lò xo m = 0.4 kg, k = 40 N/m. Tần số góc là bao nhiêu (rad/s)?",
+         "answer": "10",
+         "level": "th",
+         "id": "phys11-dao-dong-q1"
+        },
+        {
+         "type": "short",
+         "text": "Con lắc lò xo k = 50 N/m, biên độ 0.1 m. Cơ năng là bao nhiêu (J)?",
+         "answer": "0.25",
+         "level": "th",
+         "id": "phys11-dao-dong-q2"
+        },
+        {
+         "type": "choice",
+         "text": "Chu kì con lắc đơn không phụ thuộc vào",
+         "options": [
+          "khối lượng quả nặng",
+          "chiều dài dây",
+          "gia tốc trọng trường",
+          "vĩ độ nơi đặt"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "phys11-dao-dong-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Con lắc lò xo gồm vật m = 0,1 kg và lò xo k = 10 N/m dao động điều hòa.",
+         "options": [
+          "Tần số góc là 10 rad/s",
+          "Chu kì xấp xỉ 0,63 s",
+          "Tăng khối lượng vật lên 4 lần thì chu kì tăng 4 lần",
+          "Cơ năng tỉ lệ với bình phương biên độ"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "phys11-dao-dong-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Sóng",
+     "lessons": [
+      {
+       "id": "phys11-song",
+       "title": "Sóng cơ, giao thoa, sóng dừng",
+       "summary": [
+        "Bước sóng λ = v/f = vT.",
+        "Giao thoa hai nguồn cùng pha: cực đại khi hiệu đường đi bằng kλ.",
+        "Sóng dừng trên dây hai đầu cố định: l = kλ/2."
+       ],
+       "formulas": [
+        {
+         "latex": "\\lambda = \\frac{v}{f}"
+        },
+        {
+         "latex": "d_2 - d_1 = k\\lambda"
+        },
+        {
+         "latex": "l = k\\frac{\\lambda}{2}"
+        }
+       ],
+       "mistakes": [
+        "Nhầm số bụng với số nút khi đếm sóng dừng.",
+        "Quên đổi cm sang m."
+       ],
+       "sims": [
+        "PHYS_WAVE_MECH",
+        "PHYS_LAB_WAVE_INTERFERENCE",
+        "PHYS_LAB_STANDING_WAVE",
+        "PHYS_YOUNG_INTERFERENCE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Sóng có v = 340 m/s, f = 170 Hz. Bước sóng là bao nhiêu (m)?",
+         "answer": "2",
+         "level": "nb",
+         "id": "phys11-song-q1"
+        },
+        {
+         "type": "short",
+         "text": "Dây dài 1.2 m hai đầu cố định có sóng dừng với 3 bụng. Bước sóng là bao nhiêu (m)?",
+         "answer": "0.8",
+         "level": "th",
+         "id": "phys11-song-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Điện trường",
+     "lessons": [
+      {
+       "id": "phys11-dien-truong",
+       "title": "Định luật Coulomb, điện trường, điện thế",
+       "summary": [
+        "Lực tương tác giữa hai điện tích điểm F = k|q₁q₂|/r².",
+        "Cường độ điện trường E = F/q; điện trường đều giữa hai bản E = U/d."
+       ],
+       "formulas": [
+        {
+         "latex": "F = k\\frac{|q_1 q_2|}{r^2},\\ k = 9\\cdot 10^9"
+        },
+        {
+         "latex": "E = \\frac{U}{d}"
+        }
+       ],
+       "mistakes": [
+        "Quên bình phương khoảng cách.",
+        "Không đổi μC sang C."
+       ],
+       "sims": [
+        "PHYS_ELECTRIC_FIELD"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Hai bản song song cách 0.02 m, hiệu điện thế 100 V. Cường độ điện trường là bao nhiêu (V/m)?",
+         "answer": "5000",
+         "level": "th",
+         "id": "phys11-dien-truong-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Khi khoảng cách giữa hai điện tích tăng gấp đôi, lực Coulomb",
+         "options": [
+          "giảm 4 lần",
+          "giảm 2 lần",
+          "tăng 2 lần",
+          "không đổi"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "phys11-dien-truong-q2"
+        }
+       ]
+      },
+      {
+       "id": "phys11-tu-dien",
+       "title": "Tụ điện",
+       "summary": [
+        "Điện dung C = Q/U; năng lượng tụ W = ½CU².",
+        "Ghép song song: C = C₁ + C₂; ghép nối tiếp: 1/C = 1/C₁ + 1/C₂."
+       ],
+       "formulas": [
+        {
+         "latex": "C = \\frac{Q}{U},\\quad W = \\tfrac12 CU^2"
+        }
+       ],
+       "mistakes": [
+        "Nhầm quy tắc ghép tụ với ghép điện trở."
+       ],
+       "sims": [
+        "PHYS_CAPACITOR",
+        "PHYS_LAB_CAPACITOR_RC"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Hai tụ 2 μF và 3 μF ghép song song. Điện dung tương đương là bao nhiêu (μF)?",
+         "answer": "5",
+         "level": "nb",
+         "id": "phys11-tu-dien-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tụ C = 0.0001 F nối vào U = 10 V. Điện tích của tụ là bao nhiêu (C)?",
+         "answer": "0.001",
+         "level": "th",
+         "id": "phys11-tu-dien-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Dòng điện, mạch điện",
+     "lessons": [
+      {
+       "id": "phys11-dong-dien",
+       "title": "Định luật Ohm, điện năng, công suất",
+       "summary": [
+        "I = U/R; điện trở ghép nối tiếp và song song.",
+        "Định luật Ohm toàn mạch I = E/(R + r).",
+        "Công suất P = UI = I²R; điện năng A = Pt."
+       ],
+       "formulas": [
+        {
+         "latex": "I = \\frac{\\mathcal E}{R + r}"
+        },
+        {
+         "latex": "P = UI = I^2R = \\frac{U^2}{R}"
+        }
+       ],
+       "mistakes": [
+        "Quên điện trở trong của nguồn.",
+        "Cộng điện trở song song như nối tiếp."
+       ],
+       "sims": [
+        "PHYS_DC_CIRCUIT",
+        "PHYS_LAB_OHM_LAW",
+        "PHYS_LAB_EMF_INTERNAL_R"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Hai điện trở 6 Ω và 3 Ω mắc song song. Điện trở tương đương là bao nhiêu (Ω)?",
+         "answer": "2",
+         "level": "th",
+         "id": "phys11-dong-dien-q1"
+        },
+        {
+         "type": "short",
+         "text": "Nguồn E = 12 V, r = 1 Ω nối với R = 5 Ω. Cường độ dòng điện là bao nhiêu (A)?",
+         "answer": "2",
+         "level": "th",
+         "id": "phys11-dong-dien-q2"
+        },
+        {
+         "type": "short",
+         "text": "Bóng đèn 220 V – 100 W sáng bình thường trong 5 giờ tiêu thụ bao nhiêu kWh?",
+         "answer": "0.5",
+         "level": "vd",
+         "id": "phys11-dong-dien-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Nguồn điện E = 12 V, điện trở trong r = 1 Ω nối với điện trở ngoài R = 5 Ω.",
+         "options": [
+          "Cường độ dòng điện là 2 A",
+          "Hiệu điện thế hai đầu R là 10 V",
+          "Công suất tiêu thụ trên R là 20 W",
+          "Khi đoản mạch, cường độ dòng điện là 6 A"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "phys11-dong-dien-q4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "phys12",
+   "subject": "PHYSICS",
+   "grade": "12",
+   "title": "Vật lí 12",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Vật lí nhiệt",
+     "lessons": [
+      {
+       "id": "phys12-nhiet",
+       "title": "Nội năng, nhiệt dung riêng, nhiệt nóng chảy, nhiệt hóa hơi",
+       "summary": [
+        "Định luật I nhiệt động lực học ΔU = A + Q.",
+        "Nhiệt lượng Q = mcΔt; nóng chảy Q = λm; hóa hơi Q = Lm.",
+        "Thang nhiệt độ Kelvin: T = t + 273."
+       ],
+       "formulas": [
+        {
+         "latex": "Q = mc\\Delta t"
+        },
+        {
+         "latex": "Q = \\lambda m,\\quad Q = Lm"
+        },
+        {
+         "latex": "\\Delta U = A + Q"
+        }
+       ],
+       "mistakes": [
+        "Dùng nhiệt độ cuối thay cho độ tăng nhiệt độ.",
+        "Sai dấu của A và Q theo quy ước."
+       ],
+       "sims": [
+        "PHYS_HEAT_CALORIMETRY",
+        "PHYS_LAB_SPECIFIC_HEAT",
+        "PHYS_LAB_LATENT_HEAT_FUSION",
+        "PHYS_STATES_OF_MATTER",
+        "PHYS_THERMOMETER"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Đun 2 kg nước (c = 4200 J/kg.K) tăng 10 °C cần nhiệt lượng bao nhiêu (J)?",
+         "answer": "84000",
+         "level": "th",
+         "id": "phys12-nhiet-q1"
+        },
+        {
+         "type": "short",
+         "text": "27 °C bằng bao nhiêu kelvin?",
+         "answer": "300",
+         "level": "nb",
+         "id": "phys12-nhiet-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Khí lí tưởng",
+     "lessons": [
+      {
+       "id": "phys12-khi",
+       "title": "Định luật Boyle, Charles; phương trình trạng thái",
+       "summary": [
+        "Đẳng nhiệt: pV = const; đẳng áp: V/T = const; đẳng tích: p/T = const.",
+        "Phương trình trạng thái pV/T = const; pV = nRT."
+       ],
+       "formulas": [
+        {
+         "latex": "\\frac{pV}{T} = \\text{const}"
+        },
+        {
+         "latex": "pV = nRT"
+        }
+       ],
+       "mistakes": [
+        "Dùng nhiệt độ Celsius trong các định luật khí.",
+        "Nhầm áp suất tuyệt đối với áp suất dư."
+       ],
+       "sims": [
+        "PHYS_KINETIC_GAS_PARTICLES",
+        "PHYS_LAB_BOYLE",
+        "PHYS_LAB_CHARLES"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Khí đẳng nhiệt: p₁ = 1 atm, V₁ = 6 L; nén tới V₂ = 2 L. Tính p₂ (atm).",
+         "answer": "3",
+         "level": "th",
+         "id": "phys12-khi-q1"
+        },
+        {
+         "type": "short",
+         "text": "Khí đẳng áp từ 300 K, thể tích 2 L, nung tới 450 K. Thể tích mới là bao nhiêu (L)?",
+         "answer": "3",
+         "level": "th",
+         "id": "phys12-khi-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét một lượng khí lí tưởng.",
+         "options": [
+          "Trong quá trình đẳng nhiệt, pV không đổi",
+          "27 °C ứng với 300 K",
+          "Nung đẳng tích từ 300 K lên 600 K thì áp suất giảm một nửa",
+          "Phương trình pV = nRT dùng nhiệt độ theo kelvin"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "phys12-khi-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Từ trường",
+     "lessons": [
+      {
+       "id": "phys12-tu-truong",
+       "title": "Từ trường, lực từ, cảm ứng điện từ",
+       "summary": [
+        "Lực từ lên dây dẫn F = BIl sinα.",
+        "Từ thông Φ = BS cosα; suất điện động cảm ứng e = −ΔΦ/Δt.",
+        "Máy biến áp U₁/U₂ = N₁/N₂."
+       ],
+       "formulas": [
+        {
+         "latex": "F = BIl\\,\\sin\\alpha"
+        },
+        {
+         "latex": "e_c = -\\frac{\\Delta\\Phi}{\\Delta t}"
+        },
+        {
+         "latex": "\\frac{U_1}{U_2} = \\frac{N_1}{N_2}"
+        }
+       ],
+       "mistakes": [
+        "Quên sinα khi dây không vuông góc đường sức.",
+        "Nhầm cuộn sơ cấp với thứ cấp."
+       ],
+       "sims": [
+        "PHYS_MAGNETIC_FIELD",
+        "PHYS_EM_INDUCTION",
+        "PHYS_LAB_MAGNETIC_FORCE",
+        "PHYS_LAB_EM_INDUCTION",
+        "PHYS_TRANSFORMER_GRID",
+        "PHYS_LAB_TRANSFORMER"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Dây dài 0.5 m, I = 4 A, đặt vuông góc với từ trường B = 0.2 T. Lực từ là bao nhiêu (N)?",
+         "answer": "0.4",
+         "level": "th",
+         "id": "phys12-tu-truong-q1"
+        },
+        {
+         "type": "short",
+         "text": "Máy biến áp N₁ = 1000 vòng, N₂ = 50 vòng, U₁ = 220 V. Tính U₂ (V).",
+         "answer": "11",
+         "level": "th",
+         "id": "phys12-tu-truong-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Vật lí hạt nhân",
+     "lessons": [
+      {
+       "id": "phys12-hat-nhan",
+       "title": "Cấu tạo hạt nhân, phóng xạ, năng lượng liên kết",
+       "summary": [
+        "Hạt nhân ᴬZX có Z proton, A − Z neutron.",
+        "Định luật phóng xạ N = N₀·2^(−t/T).",
+        "Năng lượng liên kết, phản ứng phân hạch và nhiệt hạch."
+       ],
+       "formulas": [
+        {
+         "latex": "N = N_0 \\cdot 2^{-t/T}"
+        },
+        {
+         "latex": "E = \\Delta m \\cdot c^2"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng sau hai chu kì bán rã chất phóng xạ hết.",
+        "Nhầm số khối với số neutron."
+       ],
+       "sims": [
+        "PHYS_RADIOACTIVE_DECAY",
+        "PHYS_NUCLEAR_BINDING",
+        "PHYS_FISSION_REACTOR",
+        "PHYS_ALPHA_SCATTERING"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Một mẫu có 800 hạt nhân, chu kì bán rã 2 ngày. Sau 6 ngày còn bao nhiêu hạt nhân?",
+         "answer": "100",
+         "level": "th",
+         "id": "phys12-hat-nhan-q1"
+        },
+        {
+         "type": "short",
+         "text": "Hạt nhân U-235 (Z = 92) có bao nhiêu neutron?",
+         "answer": "143",
+         "level": "nb",
+         "id": "phys12-hat-nhan-q2"
+        },
+        {
+         "type": "choice",
+         "text": "Sau 2 chu kì bán rã, phần chất phóng xạ còn lại là",
+         "options": [
+          "1/4",
+          "1/2",
+          "0",
+          "1/8"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "phys12-hat-nhan-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét hạt nhân ²³⁵₉₂U và hiện tượng phóng xạ.",
+         "options": [
+          "Hạt nhân có 92 proton",
+          "Hạt nhân có 235 neutron",
+          "Sau 2 chu kì bán rã, lượng chất phóng xạ còn lại 1/4",
+          "Tia α là dòng hạt nhân heli"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "phys12-hat-nhan-q4"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chem10",
+   "subject": "CHEMISTRY",
+   "grade": "10",
+   "title": "Hóa học 10",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Cấu tạo nguyên tử",
+     "lessons": [
+      {
+       "id": "chem10-nguyen-tu",
+       "title": "Thành phần nguyên tử, cấu hình electron",
+       "summary": [
+        "Nguyên tử gồm hạt nhân (proton, neutron) và vỏ electron.",
+        "Số khối A = Z + N; đồng vị cùng Z khác N.",
+        "Cấu hình electron theo thứ tự mức năng lượng 1s 2s 2p 3s 3p 4s 3d."
+       ],
+       "formulas": [
+        {
+         "latex": "A = Z + N"
+        },
+        {
+         "latex": "\\bar A = \\frac{A_1x_1 + A_2x_2}{100}",
+         "caption": "nguyên tử khối trung bình"
+        }
+       ],
+       "mistakes": [
+        "Điền 3d trước 4s.",
+        "Nhầm số electron lớp ngoài cùng."
+       ],
+       "sims": [
+        "CHEM_ATOM_STRUCTURE",
+        "CHEM_SPECTRA"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Nguyên tử có 11 proton và 12 neutron. Số khối là bao nhiêu?",
+         "answer": "23",
+         "level": "nb",
+         "id": "chem10-nguyen-tu-q1"
+        },
+        {
+         "type": "short",
+         "text": "Chlorine gồm 75% ³⁵Cl và 25% ³⁷Cl. Nguyên tử khối trung bình là bao nhiêu?",
+         "answer": "35.5",
+         "level": "th",
+         "id": "chem10-nguyen-tu-q2"
+        },
+        {
+         "type": "choice",
+         "text": "Cấu hình electron của Na (Z = 11) là",
+         "options": [
+          "1s²2s²2p⁶3s¹",
+          "1s²2s²2p⁶3s²",
+          "1s²2s²2p⁷",
+          "1s²2s²2p⁵3s²"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem10-nguyen-tu-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Nguyên tử sodium có Z = 11, số khối A = 23.",
+         "options": [
+          "Nguyên tử có 11 electron",
+          "Hạt nhân có 12 neutron",
+          "Cấu hình electron là 1s²2s²2p⁶3s¹",
+          "Sodium thuộc nhóm IIA"
+         ],
+         "answer": "1110",
+         "level": "th",
+         "id": "chem10-nguyen-tu-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Bảng tuần hoàn và liên kết hóa học",
+     "lessons": [
+      {
+       "id": "chem10-bang-tuan-hoan",
+       "title": "Bảng tuần hoàn; xu hướng biến đổi tính chất",
+       "summary": [
+        "Ô, chu kì (số lớp electron), nhóm A (số electron lớp ngoài cùng).",
+        "Trong chu kì: bán kính giảm, độ âm điện tăng; trong nhóm A: bán kính tăng."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Nhầm số thứ tự chu kì với số electron lớp ngoài cùng."
+       ],
+       "sims": [
+        "CHEM_PERIODIC_TABLE",
+        "CHEM_ALKALI_EARTH"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Nguyên tố Mg (Z = 12) thuộc chu kì",
+         "options": [
+          "3",
+          "2",
+          "4",
+          "12"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem10-bang-tuan-hoan-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Trong một chu kì, theo chiều Z tăng, độ âm điện nhìn chung",
+         "options": [
+          "tăng",
+          "giảm",
+          "không đổi",
+          "tăng rồi giảm"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem10-bang-tuan-hoan-q2"
+        }
+       ]
+      },
+      {
+       "id": "chem10-lien-ket",
+       "title": "Liên kết ion, cộng hóa trị, liên kết hydrogen",
+       "summary": [
+        "Liên kết ion giữa kim loại điển hình và phi kim điển hình.",
+        "Liên kết cộng hóa trị: dùng chung electron; phân cực khi hiệu độ âm điện lớn.",
+        "Liên kết hydrogen làm tăng nhiệt độ sôi."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng mọi hợp chất chứa kim loại đều có liên kết ion."
+       ],
+       "sims": [
+        "CHEM_BONDING",
+        "CHEM_BOILING_POINTS"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Phân tử nào có liên kết ion?",
+         "options": [
+          "NaCl",
+          "HCl",
+          "H₂O",
+          "CH₄"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem10-lien-ket-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Nước sôi ở nhiệt độ cao bất thường so với H₂S là do",
+         "options": [
+          "liên kết hydrogen",
+          "liên kết ion",
+          "khối lượng phân tử lớn",
+          "liên kết kim loại"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem10-lien-ket-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Phản ứng oxi hóa – khử",
+     "lessons": [
+      {
+       "id": "chem10-oxi-hoa-khu",
+       "title": "Số oxi hóa, cân bằng phản ứng oxi hóa – khử",
+       "summary": [
+        "Chất khử nhường electron (số oxi hóa tăng), chất oxi hóa nhận electron.",
+        "Cân bằng bằng phương pháp thăng bằng electron."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Nhầm chất khử với chất bị khử.",
+        "Quên nhân hệ số khi cộng electron."
+       ],
+       "sims": [
+        "CHEM_REDOX",
+        "CHEM_LAB_REDOX_FE",
+        "CHEM_LAB_KMNO4_FE2"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Số oxi hóa của S trong H₂SO₄ là bao nhiêu?",
+         "answer": "6",
+         "level": "nb",
+         "id": "chem10-oxi-hoa-khu-q1"
+        },
+        {
+         "type": "short",
+         "text": "Số oxi hóa của Mn trong KMnO₄ là bao nhiêu?",
+         "answer": "7",
+         "level": "nb",
+         "id": "chem10-oxi-hoa-khu-q2"
+        },
+        {
+         "type": "choice",
+         "text": "Trong phản ứng Fe + CuSO₄ → FeSO₄ + Cu, chất khử là",
+         "options": [
+          "Fe",
+          "CuSO₄",
+          "FeSO₄",
+          "Cu"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem10-oxi-hoa-khu-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét phản ứng Fe + CuSO₄ → FeSO₄ + Cu.",
+         "options": [
+          "Fe là chất khử",
+          "Số oxi hóa của Cu giảm từ +2 về 0",
+          "Ion Cu²⁺ là chất bị oxi hóa",
+          "Mỗi nguyên tử Fe nhường 2 electron"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "chem10-oxi-hoa-khu-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Năng lượng hóa học và tốc độ phản ứng",
+     "lessons": [
+      {
+       "id": "chem10-enthalpy",
+       "title": "Enthalpy tạo thành, biến thiên enthalpy",
+       "summary": [
+        "ΔH < 0: tỏa nhiệt; ΔH > 0: thu nhiệt.",
+        "ΔrH = Σ ΔfH(sản phẩm) − Σ ΔfH(chất đầu)."
+       ],
+       "formulas": [
+        {
+         "latex": "\\Delta_r H^{0}_{298} = \\sum \\Delta_f H^{0}(\\mathrm{sp}) - \\sum \\Delta_f H^{0}(\\mathrm{cđ})"
+        }
+       ],
+       "mistakes": [
+        "Lấy chất đầu trừ sản phẩm.",
+        "Quên nhân hệ số tỉ lượng."
+       ],
+       "sims": [
+        "CHEM_ENERGETICS"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Phản ứng có ΔH = −890 kJ là phản ứng",
+         "options": [
+          "tỏa nhiệt",
+          "thu nhiệt",
+          "không trao đổi nhiệt",
+          "cân bằng"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem10-enthalpy-q1"
+        },
+        {
+         "type": "short",
+         "text": "ΔfH(CO₂) = −394 kJ/mol. Đốt 1 mol C (than chì, ΔfH = 0) tạo CO₂ có ΔrH bằng bao nhiêu kJ?",
+         "answer": "-394",
+         "level": "th",
+         "id": "chem10-enthalpy-q2"
+        }
+       ]
+      },
+      {
+       "id": "chem10-toc-do",
+       "title": "Tốc độ phản ứng và các yếu tố ảnh hưởng",
+       "summary": [
+        "Tốc độ trung bình v = −ΔC/Δt (chất đầu).",
+        "Nồng độ, nhiệt độ, diện tích bề mặt, chất xúc tác ảnh hưởng tốc độ.",
+        "Hệ số nhiệt độ Van't Hoff γ."
+       ],
+       "formulas": [
+        {
+         "latex": "\\bar v = -\\frac{\\Delta C}{\\Delta t}"
+        },
+        {
+         "latex": "\\frac{v_2}{v_1} = \\gamma^{\\frac{t_2 - t_1}{10}}"
+        }
+       ],
+       "mistakes": [
+        "Quên dấu trừ cho chất đầu.",
+        "Cho rằng xúc tác bị tiêu hao."
+       ],
+       "sims": [
+        "CHEM_KINETICS",
+        "CHEM_LAB_RATE_TEMP",
+        "CHEM_LAB_RATE_CONC",
+        "CHEM_LAB_RATE_SURFACE",
+        "CHEM_LAB_RATE_CAT"
+       ],
+       "templates": [
+        "chem10-toc-do-phan-ung"
+       ],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Nồng độ chất A giảm từ 0.5 M xuống 0.3 M trong 40 s. Tốc độ trung bình là bao nhiêu (M/s)?",
+         "answer": "0.005",
+         "level": "th",
+         "id": "chem10-toc-do-q1"
+        },
+        {
+         "type": "short",
+         "text": "γ = 2, tăng nhiệt độ từ 20 °C lên 50 °C thì tốc độ tăng bao nhiêu lần?",
+         "answer": "8",
+         "level": "vd",
+         "id": "chem10-toc-do-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các yếu tố ảnh hưởng đến tốc độ phản ứng.",
+         "options": [
+          "Tăng nhiệt độ thường làm tăng tốc độ phản ứng",
+          "Chất xúc tác bị tiêu hao sau phản ứng",
+          "Tán nhỏ chất rắn làm tăng tốc độ phản ứng",
+          "Với γ = 2, tăng nhiệt độ thêm 20 °C thì tốc độ tăng 4 lần"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "chem10-toc-do-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Nhóm halogen",
+     "lessons": [
+      {
+       "id": "chem10-halogen",
+       "title": "Halogen và hợp chất",
+       "summary": [
+        "Tính oxi hóa giảm dần F₂ > Cl₂ > Br₂ > I₂.",
+        "Halogen mạnh đẩy halogen yếu ra khỏi muối.",
+        "Nhận biết ion halide bằng AgNO₃."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng AgF kết tủa như AgCl."
+       ],
+       "sims": [
+        "CHEM_HALOGEN_LAB",
+        "CHEM_LAB_HALIDE_DISPLACE",
+        "CHEM_LAB_HALIDE_ID",
+        "CHEM_LAB_CL2_I2_STARCH"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Thuốc thử nhận biết ion Cl⁻ là",
+         "options": [
+          "AgNO₃",
+          "NaOH",
+          "BaCl₂",
+          "quỳ tím"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem10-halogen-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Cl₂ phản ứng được với dung dịch nào?",
+         "options": [
+          "KBr",
+          "KF",
+          "NaCl",
+          "HF"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem10-halogen-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chem11",
+   "subject": "CHEMISTRY",
+   "grade": "11",
+   "title": "Hóa học 11",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Cân bằng hóa học",
+     "lessons": [
+      {
+       "id": "chem11-can-bang",
+       "title": "Cân bằng hóa học, hằng số cân bằng, pH",
+       "summary": [
+        "Cân bằng động; hằng số Kc chỉ phụ thuộc nhiệt độ.",
+        "Nguyên lí Le Chatelier.",
+        "pH = −log[H⁺]; môi trường acid pH < 7."
+       ],
+       "formulas": [
+        {
+         "latex": "K_C = \\frac{[C]^c[D]^d}{[A]^a[B]^b}"
+        },
+        {
+         "latex": "\\mathrm{pH} = -\\log[\\mathrm{H}^+]"
+        }
+       ],
+       "mistakes": [
+        "Đưa chất rắn vào biểu thức Kc.",
+        "Cho rằng xúc tác làm chuyển dịch cân bằng."
+       ],
+       "sims": [
+        "CHEM_EQUILIBRIUM_GENERAL",
+        "CHEM_ACID_BASE",
+        "CHEM_LAB_ACID_BASE_INDICATOR",
+        "CHEM_LAB_FE3_SCN"
+       ],
+       "templates": [
+        "chem11-can-bang-hoa-hoc"
+       ],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Dung dịch có [H⁺] = 0.001 M. pH bằng bao nhiêu?",
+         "answer": "3",
+         "level": "nb",
+         "id": "chem11-can-bang-q1"
+        },
+        {
+         "type": "short",
+         "text": "Dung dịch NaOH 0.01 M có pH bằng bao nhiêu?",
+         "answer": "12",
+         "level": "th",
+         "id": "chem11-can-bang-q2"
+        },
+        {
+         "type": "choice",
+         "text": "Tăng áp suất, cân bằng N₂ + 3H₂ ⇌ 2NH₃ chuyển dịch theo chiều",
+         "options": [
+          "thuận",
+          "nghịch",
+          "không chuyển dịch",
+          "tùy nhiệt độ"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem11-can-bang-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét cân bằng hóa học và pH của dung dịch.",
+         "options": [
+          "Dung dịch có [H⁺] = 10⁻³ M thì pH = 3",
+          "Dung dịch có pH = 11 có môi trường acid",
+          "Hằng số cân bằng K_C phụ thuộc nhiệt độ",
+          "Thêm chất xúc tác làm cân bằng chuyển dịch theo chiều thuận"
+         ],
+         "answer": "1010",
+         "level": "th",
+         "id": "chem11-can-bang-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Nitrogen và sulfur",
+     "lessons": [
+      {
+       "id": "chem11-nito-luu-huynh",
+       "title": "Nitrogen, ammonia, sulfuric acid",
+       "summary": [
+        "NH₃ có tính base yếu; muối ammonium phản ứng với kiềm giải phóng NH₃.",
+        "H₂SO₄ đặc có tính oxi hóa mạnh, háo nước.",
+        "Nhận biết SO₄²⁻ bằng Ba²⁺."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng H₂SO₄ loãng oxi hóa được Cu."
+       ],
+       "sims": [
+        "CHEM_LAB_NH4_NAOH",
+        "CHEM_LAB_SULFATE_TEST",
+        "CHEM_LAB_CU_H2SO4_CONC",
+        "CHEM_INDUSTRIAL_PROCESS"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Thuốc thử nhận biết ion SO₄²⁻ là",
+         "options": [
+          "BaCl₂",
+          "AgNO₃",
+          "NaOH",
+          "HCl"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem11-nito-luu-huynh-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Kim loại tác dụng với H₂SO₄ đặc nóng nhưng không tác dụng với H₂SO₄ loãng là",
+         "options": [
+          "Cu",
+          "Fe",
+          "Zn",
+          "Mg"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem11-nito-luu-huynh-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Đại cương hóa học hữu cơ và hydrocarbon",
+     "lessons": [
+      {
+       "id": "chem11-hydrocarbon",
+       "title": "Alkane, alkene, alkyne, arene",
+       "summary": [
+        "Alkane CₙH₂ₙ₊₂ phản ứng thế; alkene CₙH₂ₙ, alkyne CₙH₂ₙ₋₂ phản ứng cộng.",
+        "Alkene làm mất màu nước bromine."
+       ],
+       "formulas": [
+        {
+         "latex": "\\mathrm{C}_n\\mathrm{H}_{2n+2},\\ \\mathrm{C}_n\\mathrm{H}_{2n},\\ \\mathrm{C}_n\\mathrm{H}_{2n-2}"
+        }
+       ],
+       "mistakes": [
+        "Nhầm công thức chung alkene với cycloalkane khi nhận biết."
+       ],
+       "sims": [
+        "CHEM_ORGANIC_STRUCTURE",
+        "CHEM_ORGANIC_REACTIONS",
+        "CHEM_LAB_C2H2_PREP",
+        "CHEM_LAB_HEXANE_BR"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Alkane có 4 nguyên tử C thì có bao nhiêu nguyên tử H?",
+         "answer": "10",
+         "level": "nb",
+         "id": "chem11-hydrocarbon-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Chất làm mất màu nước bromine là",
+         "options": [
+          "C₂H₄",
+          "CH₄",
+          "C₂H₆",
+          "C₃H₈"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem11-hydrocarbon-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét các hydrocarbon.",
+         "options": [
+          "CH₄ là một alkane",
+          "C₂H₄ làm mất màu nước bromine",
+          "Công thức chung của alkyne là CₙH₂ₙ",
+          "Phân tử C₄H₁₀ có 10 nguyên tử hydrogen"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "chem11-hydrocarbon-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Dẫn xuất halogen, alcohol, phenol, hợp chất carbonyl, carboxylic acid",
+     "lessons": [
+      {
+       "id": "chem11-dan-xuat",
+       "title": "Alcohol, aldehyde, carboxylic acid",
+       "summary": [
+        "Alcohol đa chức (glycerol) hòa tan Cu(OH)₂ tạo dung dịch xanh lam.",
+        "Aldehyde tráng bạc với thuốc thử Tollens.",
+        "Carboxylic acid có tính acid, tạo ester với alcohol."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng ethanol hòa tan Cu(OH)₂."
+       ],
+       "sims": [
+        "CHEM_LAB_CU_OH_GLYCEROL",
+        "CHEM_LAB_TOLLENS",
+        "CHEM_LAB_ACETIC_ACID"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Thuốc thử phân biệt glycerol và ethanol là",
+         "options": [
+          "Cu(OH)₂",
+          "Na",
+          "quỳ tím",
+          "NaOH"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem11-dan-xuat-q1"
+        },
+        {
+         "type": "short",
+         "text": "Phân tử khối của CH₃COOH là bao nhiêu?",
+         "answer": "60",
+         "level": "nb",
+         "id": "chem11-dan-xuat-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "chem12",
+   "subject": "CHEMISTRY",
+   "grade": "12",
+   "title": "Hóa học 12",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Ester – lipid, carbohydrate",
+     "lessons": [
+      {
+       "id": "chem12-ester-carbo",
+       "title": "Ester, chất béo, xà phòng; glucose, saccharose, tinh bột",
+       "summary": [
+        "Ester thủy phân trong kiềm (xà phòng hóa).",
+        "Glucose tráng bạc, hòa tan Cu(OH)₂; tinh bột + iodine → xanh tím."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng saccharose tráng bạc."
+       ],
+       "sims": [
+        "CHEM_LIPID_SOAP",
+        "CHEM_CARBOHYDRATE",
+        "CHEM_LAB_GLUCOSE_CU",
+        "CHEM_LAB_STARCH_IODINE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Thuốc thử nhận biết tinh bột là",
+         "options": [
+          "dung dịch iodine",
+          "AgNO₃/NH₃",
+          "NaOH",
+          "quỳ tím"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem12-ester-carbo-q1"
+        },
+        {
+         "type": "short",
+         "text": "Phân tử khối của glucose C₆H₁₂O₆ là bao nhiêu?",
+         "answer": "180",
+         "level": "nb",
+         "id": "chem12-ester-carbo-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Hợp chất chứa nitrogen, polymer",
+     "lessons": [
+      {
+       "id": "chem12-amine-polymer",
+       "title": "Amine, amino acid, protein; polymer",
+       "summary": [
+        "Amine có tính base; aniline tạo kết tủa trắng với nước bromine.",
+        "Protein có phản ứng màu biuret (tím).",
+        "Polymer trùng hợp, trùng ngưng."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng aniline làm xanh quỳ tím."
+       ],
+       "sims": [
+        "CHEM_AMINO_PROTEIN",
+        "CHEM_POLYMER",
+        "CHEM_LAB_BIURET",
+        "CHEM_LAB_ANILINE_BR"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Phản ứng màu biuret dùng nhận biết",
+         "options": [
+          "protein",
+          "glucose",
+          "tinh bột",
+          "chất béo"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem12-amine-polymer-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Dung dịch làm quỳ tím hóa xanh là",
+         "options": [
+          "methylamine",
+          "aniline",
+          "glycine",
+          "acetic acid"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem12-amine-polymer-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Pin điện và điện phân",
+     "lessons": [
+      {
+       "id": "chem12-dien-hoa",
+       "title": "Thế điện cực, pin Galvani, điện phân",
+       "summary": [
+        "Dãy điện hóa: kim loại có thế điện cực nhỏ hơn có tính khử mạnh hơn.",
+        "Sức điện động pin E = E(cathode) − E(anode).",
+        "Định luật Faraday m = AIt/(nF)."
+       ],
+       "formulas": [
+        {
+         "latex": "E_{\\mathrm{pin}} = E_{\\mathrm{cathode}} - E_{\\mathrm{anode}}"
+        },
+        {
+         "latex": "m = \\frac{A I t}{n F},\\quad F = 96500"
+        }
+       ],
+       "mistakes": [
+        "Đảo cathode và anode.",
+        "Quên số electron trao đổi n."
+       ],
+       "sims": [
+        "CHEM_ELECTROCHEM_SERIES",
+        "CHEM_ELECTROLYSIS"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Pin Zn–Cu: E(Cu²⁺/Cu) = 0.34 V, E(Zn²⁺/Zn) = −0.76 V. Sức điện động chuẩn là bao nhiêu (V)?",
+         "answer": "1.1",
+         "level": "th",
+         "id": "chem12-dien-hoa-q1"
+        },
+        {
+         "type": "short",
+         "text": "Điện phân CuSO₄ với I = 9.65 A trong 1000 s (Cu = 64, n = 2). Khối lượng Cu thu được là bao nhiêu (g)?",
+         "answer": "3.2",
+         "level": "vd",
+         "id": "chem12-dien-hoa-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét pin điện hóa Zn – Cu ở điều kiện chuẩn (E°Zn²⁺/Zn = −0,76 V; E°Cu²⁺/Cu = +0,34 V).",
+         "options": [
+          "Zn là anode (cực âm)",
+          "Ở mạch ngoài, electron đi từ Cu sang Zn",
+          "Sức điện động chuẩn của pin là 1,10 V",
+          "Khối lượng thanh Zn giảm dần khi pin hoạt động"
+         ],
+         "answer": "1011",
+         "level": "th",
+         "id": "chem12-dien-hoa-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Kim loại",
+     "lessons": [
+      {
+       "id": "chem12-kim-loai",
+       "title": "Tính chất và điều chế kim loại",
+       "summary": [
+        "Tính chất hóa học chung: tính khử.",
+        "Phương pháp điều chế: nhiệt luyện, thủy luyện, điện phân.",
+        "Ăn mòn hóa học và ăn mòn điện hóa."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng Al điều chế được bằng nhiệt luyện với CO."
+       ],
+       "sims": [
+        "CHEM_METALLURGY",
+        "CHEM_LAB_METAL_SALT",
+        "CHEM_LAB_CATION_NAOH",
+        "CHEM_TRANSITION_COMPLEX"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Kim loại được điều chế bằng điện phân nóng chảy là",
+         "options": [
+          "Na",
+          "Cu",
+          "Fe",
+          "Ag"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "chem12-kim-loai-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Ngâm đinh sắt trong dung dịch CuSO₄, hiện tượng là",
+         "options": [
+          "có lớp đỏ bám trên đinh",
+          "đinh tan hết, không đổi màu",
+          "có khí bay lên",
+          "dung dịch hóa đỏ"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "chem12-kim-loai-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bio10",
+   "subject": "BIOLOGY",
+   "grade": "10",
+   "title": "Sinh học 10",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Thành phần hóa học của tế bào",
+     "lessons": [
+      {
+       "id": "bio10-phan-tu",
+       "title": "Nước, carbohydrate, lipid, protein, nucleic acid",
+       "summary": [
+        "Nước là dung môi, điều hòa nhiệt.",
+        "Carbohydrate, lipid dự trữ năng lượng; protein có cấu trúc 4 bậc; nucleic acid mang thông tin di truyền."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng lipid là polymer như protein."
+       ],
+       "sims": [
+        "BIO_BIOMOLECULES",
+        "BIO_LAB_BIOMOLECULES"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Đơn phân của protein là",
+         "options": [
+          "amino acid",
+          "glucose",
+          "nucleotide",
+          "acid béo"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio10-phan-tu-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Thuốc thử nhận biết tinh bột là",
+         "options": [
+          "iodine",
+          "biuret",
+          "Sudan III",
+          "Benedict"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio10-phan-tu-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Cấu trúc tế bào",
+     "lessons": [
+      {
+       "id": "bio10-te-bao",
+       "title": "Tế bào nhân sơ và nhân thực",
+       "summary": [
+        "Tế bào nhân sơ không có màng nhân; tế bào nhân thực có nhân và bào quan có màng.",
+        "Ti thể: hô hấp; lục lạp: quang hợp; ribosome: tổng hợp protein."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng vi khuẩn có ti thể."
+       ],
+       "sims": [
+        "BIO_EUKARYOTE_CELL",
+        "BIO_SCALE_CELL_TYPES",
+        "BIO_LAB_CELL_OBSERVE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Bào quan tổng hợp protein là",
+         "options": [
+          "ribosome",
+          "ti thể",
+          "lục lạp",
+          "lysosome"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio10-te-bao-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Tế bào vi khuẩn thuộc loại",
+         "options": [
+          "nhân sơ",
+          "nhân thực",
+          "không có màng sinh chất",
+          "có lục lạp"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio10-te-bao-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét cấu trúc tế bào.",
+         "options": [
+          "Vi khuẩn là tế bào nhân sơ",
+          "Ribosome là nơi tổng hợp protein",
+          "Tế bào nhân sơ có ti thể",
+          "Lục lạp có ở tế bào động vật"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "bio10-te-bao-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Trao đổi chất qua màng và enzyme",
+     "lessons": [
+      {
+       "id": "bio10-mang-enzyme",
+       "title": "Vận chuyển qua màng; enzyme",
+       "summary": [
+        "Vận chuyển thụ động theo gradient nồng độ, chủ động cần ATP.",
+        "Enzyme giảm năng lượng hoạt hóa; hoạt tính phụ thuộc nhiệt độ, pH, nồng độ cơ chất."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng enzyme bị tiêu hao sau phản ứng.",
+        "Nhầm môi trường ưu trương và nhược trương khi giải thích co nguyên sinh."
+       ],
+       "sims": [
+        "BIO_MEMBRANE_TRANSPORT",
+        "BIO_ENZYME_ACTIVITY",
+        "BIO_LAB_PLASMOLYSIS",
+        "BIO_LAB_ENZYME"
+       ],
+       "templates": [
+        "bio10-enzyme"
+       ],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Đặt tế bào thực vật vào dung dịch ưu trương, tế bào sẽ",
+         "options": [
+          "co nguyên sinh",
+          "trương nước",
+          "vỡ ra",
+          "không thay đổi"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "bio10-mang-enzyme-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Nhiệt độ quá cao làm enzyme",
+         "options": [
+          "mất hoạt tính do biến tính",
+          "hoạt động mạnh mãi",
+          "tăng số lượng",
+          "đổi cơ chất"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "bio10-mang-enzyme-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Chu kì tế bào, phân bào",
+     "lessons": [
+      {
+       "id": "bio10-phan-bao",
+       "title": "Nguyên phân và giảm phân",
+       "summary": [
+        "Nguyên phân: 1 tế bào 2n → 2 tế bào 2n.",
+        "Giảm phân: 1 tế bào 2n → 4 tế bào n; trao đổi chéo tạo biến dị."
+       ],
+       "formulas": [
+        {
+         "latex": "N = 2^k",
+         "caption": "số tế bào con sau k lần nguyên phân"
+        }
+       ],
+       "mistakes": [
+        "Nhầm kì giữa với kì sau khi đếm NST."
+       ],
+       "sims": [
+        "BIO_MITOSIS",
+        "BIO_MEIOSIS",
+        "BIO_CHROMOSOME",
+        "BIO_LAB_MITOSIS_SLIDE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Một tế bào nguyên phân 3 lần liên tiếp tạo ra bao nhiêu tế bào con?",
+         "answer": "8",
+         "level": "th",
+         "id": "bio10-phan-bao-q1"
+        },
+        {
+         "type": "short",
+         "text": "Ruồi giấm 2n = 8. Mỗi giao tử bình thường có bao nhiêu NST?",
+         "answer": "4",
+         "level": "th",
+         "id": "bio10-phan-bao-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Ruồi giấm có bộ nhiễm sắc thể 2n = 8.",
+         "options": [
+          "Một tế bào nguyên phân một lần tạo 2 tế bào con có 2n = 8",
+          "Giao tử bình thường có n = 4",
+          "Một tế bào nguyên phân 3 lần liên tiếp tạo 6 tế bào con",
+          "Trao đổi chéo xảy ra ở kì đầu giảm phân I"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio10-phan-bao-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Vi sinh vật",
+     "lessons": [
+      {
+       "id": "bio10-vi-sinh",
+       "title": "Vi sinh vật và virus",
+       "summary": [
+        "Sinh trưởng quần thể vi khuẩn: tiềm phát, lũy thừa, cân bằng, suy vong.",
+        "Virus nhân lên qua 5 giai đoạn: hấp phụ, xâm nhập, tổng hợp, lắp ráp, phóng thích."
+       ],
+       "formulas": [
+        {
+         "latex": "N = N_0 \\cdot 2^n"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng kháng sinh diệt được virus."
+       ],
+       "sims": [
+        "BIO_MICROBE_LAB",
+        "BIO_VIRUS_CYCLE",
+        "BIO_LAB_YOGURT",
+        "BIO_LAB_VIRUS_SURVEY"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Ban đầu có 100 vi khuẩn, thế hệ 20 phút. Sau 1 giờ (pha lũy thừa) có bao nhiêu vi khuẩn?",
+         "answer": "800",
+         "level": "vd",
+         "id": "bio10-vi-sinh-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Kháng sinh không có tác dụng với",
+         "options": [
+          "virus",
+          "vi khuẩn lao",
+          "vi khuẩn tả",
+          "tụ cầu"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio10-vi-sinh-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bio11",
+   "subject": "BIOLOGY",
+   "grade": "11",
+   "title": "Sinh học 11",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Trao đổi chất ở thực vật",
+     "lessons": [
+      {
+       "id": "bio11-nuoc-khoang",
+       "title": "Trao đổi nước và khoáng",
+       "summary": [
+        "Rễ hút nước nhờ lông hút; dòng mạch gỗ đi lên nhờ thoát hơi nước, áp suất rễ.",
+        "Nguyên tố đại lượng, vi lượng; vai trò của N, P, K."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng nước đi lên chủ yếu nhờ mạch rây."
+       ],
+       "sims": [
+        "BIO_WATER_TRANSPORT_PLANT",
+        "BIO_MINERAL_NUTRITION",
+        "BIO_LAB_TRANSPIRATION"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Động lực chính của dòng mạch gỗ là",
+         "options": [
+          "thoát hơi nước ở lá",
+          "áp suất thẩm thấu ở mạch rây",
+          "trọng lực",
+          "co bóp của mạch"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "bio11-nuoc-khoang-q1"
+        }
+       ]
+      },
+      {
+       "id": "bio11-quang-hop",
+       "title": "Quang hợp và hô hấp ở thực vật",
+       "summary": [
+        "Pha sáng tạo ATP, NADPH, giải phóng O₂; pha tối cố định CO₂ (chu trình Calvin).",
+        "Hô hấp hiếu khí tạo nhiều ATP."
+       ],
+       "formulas": [
+        {
+         "latex": "6\\mathrm{CO_2} + 6\\mathrm{H_2O} \\xrightarrow{\\text{ánh sáng}} \\mathrm{C_6H_{12}O_6} + 6\\mathrm{O_2}",
+         "caption": "cần diệp lục"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng O₂ sinh ra từ CO₂."
+       ],
+       "sims": [
+        "BIO_LIGHT_COMPENSATION",
+        "BIO_PLANT_RESPIRATION",
+        "BIO_LAB_PIGMENT",
+        "BIO_LAB_LEAF_STARCH",
+        "BIO_LAB_SEED_RESPIRATION"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "O₂ giải phóng trong quang hợp có nguồn gốc từ",
+         "options": [
+          "H₂O",
+          "CO₂",
+          "glucose",
+          "không khí"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "bio11-quang-hop-q1"
+        },
+        {
+         "type": "choice",
+         "text": "Pha tối của quang hợp diễn ra ở",
+         "options": [
+          "chất nền lục lạp",
+          "màng thylakoid",
+          "ti thể",
+          "nhân"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio11-quang-hop-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Xét quá trình quang hợp ở thực vật.",
+         "options": [
+          "O₂ giải phóng có nguồn gốc từ H₂O",
+          "Pha tối diễn ra ở chất nền lục lạp",
+          "Pha sáng không cần ánh sáng",
+          "Diệp lục hấp thụ mạnh nhất ánh sáng xanh lục"
+         ],
+         "answer": "1100",
+         "level": "th",
+         "id": "bio11-quang-hop-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Trao đổi chất ở động vật",
+     "lessons": [
+      {
+       "id": "bio11-tuan-hoan",
+       "title": "Tiêu hóa, hô hấp, tuần hoàn",
+       "summary": [
+        "Tim người 4 ngăn, tuần hoàn kép.",
+        "Huyết áp giảm dần từ động mạch → mao mạch → tĩnh mạch."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng máu trong động mạch phổi giàu O₂."
+       ],
+       "sims": [
+        "BIO_HEART_CIRCULATION",
+        "BIO_DIGESTIVE_SYSTEM",
+        "BIO_RESPIRATORY_SYSTEM",
+        "BIO_LAB_CIRCULATION",
+        "BIO_BLOOD_PRESSURE_REFLEX"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Máu trong động mạch phổi",
+         "options": [
+          "nghèo O₂",
+          "giàu O₂",
+          "không có hồng cầu",
+          "đi về tim"
+         ],
+         "answer": "0",
+         "level": "th",
+         "id": "bio11-tuan-hoan-q1"
+        },
+        {
+         "type": "short",
+         "text": "Tim đập 75 lần/phút. Một chu kì tim kéo dài bao nhiêu giây?",
+         "answer": "0.8",
+         "level": "th",
+         "id": "bio11-tuan-hoan-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Cảm ứng, sinh trưởng và phát triển",
+     "lessons": [
+      {
+       "id": "bio11-cam-ung",
+       "title": "Cảm ứng ở thực vật và động vật",
+       "summary": [
+        "Hướng động (hướng sáng, hướng trọng lực); ứng động.",
+        "Cung phản xạ; điện thế nghỉ, điện thế hoạt động."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Nhầm hướng động với ứng động."
+       ],
+       "sims": [
+        "BIO_PLANT_TROPISM",
+        "BIO_REFLEX_ARC",
+        "BIO_ACTION_POTENTIAL",
+        "BIO_LAB_TROPISM"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Ngọn cây mọc cong về phía ánh sáng là",
+         "options": [
+          "hướng sáng dương",
+          "hướng sáng âm",
+          "ứng động",
+          "hướng trọng lực"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio11-cam-ung-q1"
+        }
+       ]
+      },
+      {
+       "id": "bio11-sinh-truong",
+       "title": "Sinh trưởng, phát triển, sinh sản",
+       "summary": [
+        "Hormone thực vật: auxin, gibberellin, cytokinin, ethylene, abscisic acid.",
+        "Biến thái hoàn toàn và không hoàn toàn ở côn trùng."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng ethylene làm chậm chín quả."
+       ],
+       "sims": [
+        "BIO_PLANT_GROWTH",
+        "BIO_ANIMAL_DEVELOPMENT",
+        "BIO_LAB_APICAL_DOMINANCE",
+        "BIO_LAB_METAMORPHOSIS",
+        "BIO_LAB_PROPAGATION"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "choice",
+         "text": "Hormone thúc quả chín là",
+         "options": [
+          "ethylene",
+          "auxin",
+          "cytokinin",
+          "gibberellin"
+         ],
+         "answer": "0",
+         "level": "nb",
+         "id": "bio11-sinh-truong-q1"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bio12",
+   "subject": "BIOLOGY",
+   "grade": "12",
+   "title": "Sinh học 12",
+   "series": "Tóm tắt theo chương trình GDPT 2018 (dùng chung cho các bộ sách)",
+   "chapters": [
+    {
+     "title": "Di truyền phân tử",
+     "lessons": [
+      {
+       "id": "bio12-adn",
+       "title": "ADN, nhân đôi, phiên mã, dịch mã",
+       "summary": [
+        "ADN mạch kép, bổ sung A–T, G–C; nhân đôi bán bảo toàn.",
+        "Phiên mã tạo mARN; dịch mã ở ribosome theo bộ ba."
+       ],
+       "formulas": [
+        {
+         "latex": "N = 2A + 2G,\\quad L = \\frac{N}{2}\\cdot 3{,}4\\ \\text{Å}"
+        },
+        {
+         "latex": "H = 2A + 3G"
+        }
+       ],
+       "mistakes": [
+        "Quên chia đôi khi tính chiều dài từ tổng nucleotide.",
+        "Nhầm U với T khi viết mARN."
+       ],
+       "sims": [
+        "BIO_DNA_FORK",
+        "BIO_TRANSCRIPTION_TRANSLATION",
+        "BIO_GENETIC_CODE_TABLE",
+        "BIO_LAB_DNA_EXTRACT"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Gen có 3000 nucleotide. Chiều dài của gen là bao nhiêu Å?",
+         "answer": "5100",
+         "level": "th",
+         "id": "bio12-adn-q1"
+        },
+        {
+         "type": "short",
+         "text": "Gen có A = 600, G = 900. Số liên kết hydrogen là bao nhiêu?",
+         "answer": "3900",
+         "level": "th",
+         "id": "bio12-adn-q2"
+        },
+        {
+         "type": "short",
+         "text": "Một phân tử ADN nhân đôi 3 lần tạo ra bao nhiêu phân tử ADN con?",
+         "answer": "8",
+         "level": "nb",
+         "id": "bio12-adn-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một gen có A = 600 nucleotide và G = 900 nucleotide.",
+         "options": [
+          "Tổng số nucleotide của gen là 3000",
+          "Số liên kết hydrogen của gen là 3900",
+          "Số nucleotide loại T là 900",
+          "Chiều dài của gen là 5100 Å"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio12-adn-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Đột biến",
+     "lessons": [
+      {
+       "id": "bio12-dot-bien",
+       "title": "Đột biến gen và đột biến NST",
+       "summary": [
+        "Đột biến điểm: thay thế, thêm, mất một cặp nucleotide.",
+        "Đột biến cấu trúc và số lượng NST (lệch bội, đa bội)."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cho rằng mọi đột biến đều có hại."
+       ],
+       "sims": [
+        "BIO_CHROMOSOME",
+        "BIO_LAB_CHROMOSOME_MUTATION"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Loài có 2n = 24. Thể ba (2n + 1) có bao nhiêu NST?",
+         "answer": "25",
+         "level": "th",
+         "id": "bio12-dot-bien-q1"
+        },
+        {
+         "type": "short",
+         "text": "Loài có 2n = 24. Thể tam bội có bao nhiêu NST?",
+         "answer": "36",
+         "level": "th",
+         "id": "bio12-dot-bien-q2"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Quy luật di truyền",
+     "lessons": [
+      {
+       "id": "bio12-mendel",
+       "title": "Quy luật Mendel, liên kết gen, di truyền giới tính",
+       "summary": [
+        "Phân li: Aa × Aa → 1AA : 2Aa : 1aa.",
+        "Phân li độc lập: AaBb × AaBb → 9 : 3 : 3 : 1.",
+        "Liên kết gen, hoán vị gen; di truyền liên kết giới tính."
+       ],
+       "formulas": [],
+       "mistakes": [
+        "Cộng tỉ lệ thay vì nhân khi các gen phân li độc lập."
+       ],
+       "sims": [
+        "BIO_MENDEL_EXTENDED",
+        "BIO_PEDIGREE",
+        "BIO_CYTOPLASMIC_INHERITANCE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Phép lai Aa × Aa, tỉ lệ kiểu hình lặn ở đời con là bao nhiêu? (phân số)",
+         "answer": "1/4",
+         "level": "nb",
+         "id": "bio12-mendel-q1"
+        },
+        {
+         "type": "short",
+         "text": "Phép lai AaBb × AaBb (phân li độc lập, trội hoàn toàn). Tỉ lệ cá thể aabb là bao nhiêu? (phân số)",
+         "answer": "1/16",
+         "level": "th",
+         "id": "bio12-mendel-q2"
+        },
+        {
+         "type": "short",
+         "text": "Cơ thể AaBbDd giảm phân bình thường tạo tối đa bao nhiêu loại giao tử?",
+         "answer": "8",
+         "level": "th",
+         "id": "bio12-mendel-q3"
+        },
+        {
+         "type": "truefalse",
+         "text": "Phép lai Aa × Aa, tính trạng trội hoàn toàn.",
+         "options": [
+          "Tỉ lệ kiểu gen ở đời con là 1 : 2 : 1",
+          "Tỉ lệ kiểu hình ở đời con là 3 : 1",
+          "Tỉ lệ cá thể aa là 1/2",
+          "Cơ thể AaBb giảm phân bình thường tạo 4 loại giao tử"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio12-mendel-q4"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Di truyền quần thể và tiến hóa",
+     "lessons": [
+      {
+       "id": "bio12-quan-the",
+       "title": "Cấu trúc di truyền quần thể; Hardy – Weinberg",
+       "summary": [
+        "Tần số allele p + q = 1.",
+        "Quần thể cân bằng: p²AA + 2pqAa + q²aa = 1."
+       ],
+       "formulas": [
+        {
+         "latex": "p^2 AA + 2pq\\, Aa + q^2 aa = 1"
+        }
+       ],
+       "mistakes": [
+        "Lấy tỉ lệ kiểu hình làm tần số allele."
+       ],
+       "sims": [
+        "BIO_POPULATION_EVOLUTION",
+        "BIO_EVIDENCE_PHYLOGENY",
+        "BIO_ORIGIN_OF_LIFE"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Quần thể cân bằng có p(A) = 0.6. Tỉ lệ kiểu gen Aa là bao nhiêu?",
+         "answer": "0.48",
+         "level": "th",
+         "id": "bio12-quan-the-q1"
+        },
+        {
+         "type": "short",
+         "text": "Quần thể cân bằng có tỉ lệ aa = 0.16. Tần số allele a là bao nhiêu?",
+         "answer": "0.4",
+         "level": "vd",
+         "id": "bio12-quan-the-q2"
+        },
+        {
+         "type": "truefalse",
+         "text": "Một quần thể ở trạng thái cân bằng di truyền có tần số allele A là 0,6.",
+         "options": [
+          "Tần số allele a là 0,4",
+          "Tỉ lệ kiểu gen AA là 0,36",
+          "Tỉ lệ kiểu gen Aa là 0,24",
+          "Tỉ lệ kiểu gen aa là 0,16"
+         ],
+         "answer": "1101",
+         "level": "th",
+         "id": "bio12-quan-the-q3"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Sinh thái học",
+     "lessons": [
+      {
+       "id": "bio12-sinh-thai",
+       "title": "Quần thể, quần xã, hệ sinh thái",
+       "summary": [
+        "Kích thước, mật độ, tăng trưởng quần thể.",
+        "Chuỗi và lưới thức ăn; hiệu suất sinh thái khoảng 10%.",
+        "Diễn thế sinh thái."
+       ],
+       "formulas": [
+        {
+         "latex": "H = \\frac{E_{n+1}}{E_n}\\cdot 100\\%"
+        }
+       ],
+       "mistakes": [
+        "Cho rằng năng lượng được tái sử dụng trong hệ sinh thái như vật chất."
+       ],
+       "sims": [
+        "BIO_POPULATION_ECOLOGY",
+        "BIO_FOOD_WEB_ENERGY",
+        "BIO_SUCCESSION_CYCLES",
+        "BIO_POPULATION_GROWTH",
+        "BIO_LAB_QUADRAT",
+        "BIO_LAB_MINI_ECOSYSTEM"
+       ],
+       "templates": [],
+       "questions": [
+        {
+         "type": "short",
+         "text": "Bậc 1 có 10000 kcal, hiệu suất sinh thái 10%. Năng lượng ở bậc 2 là bao nhiêu kcal?",
+         "answer": "1000",
+         "level": "th",
+         "id": "bio12-sinh-thai-q1"
+        },
+        {
+         "type": "short",
+         "text": "Một ô 2 m × 5 m đếm được 40 cây. Mật độ là bao nhiêu cây/m²?",
+         "answer": "4",
+         "level": "nb",
+         "id": "bio12-sinh-thai-q2"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -298,7 +298,7 @@ export class VectorJournalRecorder {
     });
   }
 
-  public exportJournal(title = 'Socratic STEM Lecture', subject = 'STEM'): BoardJournalData {
+  public exportJournal(title = '' /* trống: vi bài giảng / QR lấy tiêu đề từ mục đầu tiên trên bảng */, subject = 'STEM'): BoardJournalData {
     const durationMs = this.events.length > 0 ? this.events[this.events.length - 1].t : 0;
     return {
       header: {
@@ -744,4 +744,22 @@ export function reconstructBoardState(events: BoardJournalEvent[]): Reconstructe
     simulations,
     objects,
   };
+}
+
+/**
+ * Bản để XEM LẠI: bỏ khoảng trống trước sự kiện đầu tiên và rút mọi khoảng nghỉ dài hơn `maxGapMs` xuống `maxGapMs`
+ * (giáo viên dừng giảng, học sinh làm bài…), để tua lại không phải xem bảng trắng. Thứ tự và nhịp viết trong một nét giữ nguyên.
+ */
+export function compactJournal(data: BoardJournalData, maxGapMs = 1500): BoardJournalData {
+  if (!data.events.length) return data;
+  let shift = data.events[0].t;
+  let prev = data.events[0].t;
+  const events = data.events.map((e) => {
+    const gap = e.t - prev;
+    if (gap > maxGapMs) shift += gap - maxGapMs;
+    prev = e.t;
+    return {...e, t: e.t - shift};
+  });
+  const last = events[events.length - 1].t;
+  return {header: {...data.header, durationMs: last}, events};
 }

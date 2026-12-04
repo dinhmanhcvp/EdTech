@@ -37,7 +37,7 @@ def add_students(class_id: str, names: List[str]) -> List[Dict]:
     with LOCK, connect() as conn:
         for name in names:
             student_id, code, token = new_id("s"), new_login_code(conn), secrets.token_urlsafe(32)
-            conn.execute("INSERT INTO students VALUES (?,?,?,?)", (student_id, class_id, name.strip(), code))
+            conn.execute("INSERT INTO students (id, class_id, name, login_code) VALUES (?,?,?,?)", (student_id, class_id, name.strip(), code))
             conn.execute("INSERT INTO parent_links VALUES (?,?,NULL)", (token, student_id))
             created.append({"id": student_id, "name": name.strip(), "loginCode": code, "parentToken": token})
     return created

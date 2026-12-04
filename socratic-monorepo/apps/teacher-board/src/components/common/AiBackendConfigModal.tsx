@@ -8,8 +8,6 @@ import {
   Key,
   Link2,
   Loader2,
-  RefreshCw,
-  Server,
   Sparkles,
   X,
   Zap,
@@ -23,6 +21,15 @@ function sanitizeKeyList(raw: string): string {
     .replace(/[,;\s]+/g, ',')
     .replace(/^,|,$/g, '')
     .trim();
+}
+
+/** Một dòng trạng thái khóa bằng lời thường cho giáo viên (không nói tới bể khóa, rate limit). */
+export function keyHint(input: string, hasSaved: boolean): string {
+  const keys = sanitizeKeyList(input.trim().replace(/^['"]|['"]$/g, '')).split(',').filter(Boolean);
+  if (!keys.length) return hasSaved ? 'Ô đang trống: bấm “Lưu khóa” sẽ gỡ khóa khỏi máy này.' : 'Máy này chưa có khóa AI.';
+  if (keys.some((k) => k.length < 20)) return 'Khóa có vẻ chưa đủ dài. Hãy sao chép lại cả dòng khóa.';
+  if (keys.some((k) => !/^AIza/.test(k))) return 'Khóa Google thường bắt đầu bằng “AIza”. Kiểm tra xem đã dán đúng khóa chưa.';
+  return keys.length > 1 ? `Có ${keys.length} khóa, bảng tự đổi sang khóa khác khi một khóa hết lượt.` : 'Khóa trông hợp lệ. Bấm “Lưu khóa” để dùng.';
 }
 
 interface AiBackendConfigModalProps {
@@ -58,6 +65,8 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
   >('idle');
   const [testVisionResult, setTestVisionResult] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [showKey, setShowKey] = useState(false);
+  const [savedKeyCount, setSavedKeyCount] = useState(0);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -70,6 +79,8 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
 
       const savedKey = window.localStorage.getItem('gemini_api_key') || '';
       setApiKey(savedKey);
+      setSavedKeyCount(savedKey ? savedKey.split(',').filter(Boolean).length : 0);
+      setShowKey(false);
 
       const savedOrKey = window.localStorage.getItem('openrouter_api_key') || '';
       setOpenrouterKey(savedOrKey);
@@ -275,200 +286,243 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
     }
   };
 
+  const hasSavedKey = savedKeyCount > 0;
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4 select-none"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-stone-900/40 backdrop-blur-xs p-4 select-none"
       data-testid="ai-backend-config-overlay"
       onClick={onClose}
     >
       <div
         className="w-full max-w-lg rounded-2xl bg-white border border-stone-200 shadow-2xl p-6 flex flex-col gap-4 max-h-[92vh] overflow-y-auto"
         data-testid="ai-backend-config-modal"
+        role="dialog"
+        aria-label="Khóa AI cho bảng"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
+        {/* Header: lời của giáo viên, không phải sơ đồ hạ tầng */}
         <div className="flex items-center justify-between border-b border-stone-100 pb-3">
           <div className="flex items-center gap-2.5">
             <span className="p-2 rounded-xl bg-violet-50 text-violet-700">
-              <Server className="w-5 h-5" />
+              <Sparkles className="w-5 h-5" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-stone-900">
-                Kiểm tra & Cấu hình Bể Khóa AI (Multi-Key & OpenRouter)
-              </h2>
-              <p className="text-xs text-stone-500">
-                Tự động xoay vòng nhiều key Free & dự phòng khi chạm Rate Limit
-              </p>
+              <h2 className="text-sm font-bold text-stone-900">Khóa AI cho bảng</h2>
+              <p className="text-xs text-stone-500">Miễn phí, lấy bằng tài khoản Google trong khoảng 1 phút</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Đóng"
             className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-700 transition cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Input: Backend URL */}
+        <div className="text-xs text-stone-700 leading-relaxed flex flex-col gap-1" data-testid="ai-config-why">
+          <p><b>Không có khóa</b>, bảng vẫn viết, đọc chữ viết tay và mở mô phỏng bình thường.</p>
+          <p><b>Có khóa</b>, bảng làm thêm được: chấm bài, hỏi đáp theo nội dung bảng, tạo bài tương tự, gợi ý câu hỏi Socratic.</p>
+        </div>
+
+        <ol className="text-xs text-stone-700 leading-relaxed list-decimal pl-5 flex flex-col gap-0.5" data-testid="ai-config-steps">
+          <li>
+            Mở{' '}
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="text-violet-700 underline font-semibold">
+              trang lấy khóa của Google
+            </a>{' '}
+            và đăng nhập tài khoản Google.
+          </li>
+          <li>Bấm <b>Create API key</b> (Tạo khóa), rồi bấm sao chép.</li>
+          <li>Dán vào ô dưới và bấm <b>Lưu khóa</b>.</li>
+        </ol>
+
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-            <Link2 className="w-3.5 h-3.5 text-stone-400" />
-            <span>Địa chỉ máy chủ Render / Backend URL</span>
+          <label htmlFor="ai-key-input" className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+            <Key className="w-3.5 h-3.5 text-violet-500" />
+            <span>Khóa AI</span>
           </label>
           <div className="flex gap-2">
+            {/* Ẩn ký tự: bảng thường đang chiếu cho cả lớp */}
             <input
-              type="text"
-              value={backendUrl}
-              onChange={(e) => setBackendUrl(e.target.value)}
-              placeholder="https://socratic-ai-engine.onrender.com (hoặc để trống nếu dùng localhost/proxy)"
-              className="flex-1 px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+              id="ai-key-input"
+              data-testid="ai-key-input"
+              type={showKey ? 'text' : 'password'}
+              autoComplete="off"
+              spellCheck={false}
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder="Dán khóa vào đây (bắt đầu bằng AIza…)"
+              className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-stone-200 text-sm font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
             />
             <button
               type="button"
-              onClick={handlePing}
-              disabled={pingState === 'pinging'}
-              className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer disabled:opacity-50"
+              data-testid="ai-key-show"
+              onClick={() => setShowKey((v) => !v)}
+              className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold shrink-0 cursor-pointer"
             >
-              {pingState === 'pinging' ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Activity className="w-3.5 h-3.5 text-stone-600" />
-              )}
-              <span>Kiểm tra kết nối</span>
+              {showKey ? 'Ẩn' : 'Hiện'}
             </button>
           </div>
-          {pingMessage && (
-            <div
-              className={`text-xs p-2.5 rounded-xl border flex items-start gap-2 ${pingState === 'online'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : pingState === 'degraded' || pingState === 'cold_start'
-                    ? 'bg-amber-50 border-amber-200 text-amber-800'
-                    : 'bg-rose-50 border-rose-200 text-rose-800'
-                }`}
-            >
-              {pingState === 'online' ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              ) : pingState === 'cold_start' ? (
-                <Loader2 className="w-4 h-4 text-amber-600 shrink-0 animate-spin mt-0.5" />
-              ) : (
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <p className="text-[11px] text-stone-500" data-testid="ai-key-state">
+            {keyHint(apiKey, hasSavedKey)}
+          </p>
+          <p className="text-[11px] text-stone-500">
+            Khóa được lưu trên trình duyệt của máy này và gửi tới máy chủ AI của bảng. Đang chiếu cho lớp thì đừng bấm “Hiện”.
+          </p>
+        </div>
+
+        {/* Phần kỹ thuật: thu gọn, dành cho người cài đặt */}
+        <details className="rounded-xl border border-stone-200 bg-stone-50/60" data-testid="ai-config-advanced">
+          <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-stone-600">
+            Cài đặt nâng cao (dành cho kỹ thuật viên)
+          </summary>
+          <div className="flex flex-col gap-4 p-3 pt-1">
+            {/* Input: Backend URL */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5 text-stone-400" />
+                <span>Địa chỉ máy chủ Render / Backend URL</span>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={backendUrl}
+                  onChange={(e) => setBackendUrl(e.target.value)}
+                  placeholder="https://socratic-ai-engine.onrender.com (hoặc để trống nếu dùng localhost/proxy)"
+                  className="flex-1 min-w-[12rem] px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500"
+                />
+                <button
+                  type="button"
+                  onClick={handlePing}
+                  disabled={pingState === 'pinging'}
+                  className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center gap-1.5 transition shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {pingState === 'pinging' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Activity className="w-3.5 h-3.5 text-stone-600" />
+                  )}
+                  <span>Kiểm tra kết nối</span>
+                </button>
+              </div>
+              {pingMessage && (
+                <div
+                  className={`text-xs p-2.5 rounded-xl border flex items-start gap-2 ${pingState === 'online'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : pingState === 'degraded' || pingState === 'cold_start'
+                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                        : 'bg-rose-50 border-rose-200 text-rose-800'
+                    }`}
+                >
+                  {pingState === 'online' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : pingState === 'cold_start' ? (
+                    <Loader2 className="w-4 h-4 text-amber-600 shrink-0 animate-spin mt-0.5" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  )}
+                  <span className="flex-1 leading-relaxed">{pingMessage}</span>
+                </div>
               )}
-              <span className="flex-1 leading-relaxed">{pingMessage}</span>
             </div>
-          )}
-        </div>
 
-        {/* Bể Khóa 1: Google Gemini Free Keys */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-stone-700 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <Key className="w-3.5 h-3.5 text-violet-500" />
-              <span>Khóa Google Gemini (Hỗ trợ dán nhiều key phân cách bằng dấu phẩy)</span>
-            </span>
-            <span className="text-[10px] text-violet-600 font-mono font-semibold">
-              Xoay vòng tự động
-            </span>
-          </label>
-          <textarea
-            rows={2}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="AIzaSy...key1, AIzaSy...key2, AIzaSy...key3 (Tự động chuyển key tiếp theo khi chạm 429)"
-            className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 resize-none"
-          />
-          <p className="text-[10px] text-stone-500">
-            Mẹo: Tạo 2-3 tài khoản Google cá nhân lấy key miễn phí, dán chung vào đây. Khi 1 key hết lượt trong phút (15 RPM), hệ thống tự nhảy sang key tiếp theo trong &lt;1ms!
-          </p>
-          <div className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed flex flex-col gap-1">
-            <span className="font-semibold flex items-center gap-1.5 text-amber-900">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
-              Lưu ý quan trọng về Hạn mức Google AI Studio (Free Tier):
-            </span>
-            <span>
-              • Quota được Google tính <b>theo Tài khoản / Dự án Google</b> (không phải theo từng API key). Nếu tạo 4 key trong cùng 1 tài khoản/dự án, cả 4 key đều dùng chung 1 hạn mức.
-            </span>
-            <span>
-              • Để có nhiều hạn mức hơn, bạn nên lấy key từ <b>các tài khoản Google khác nhau</b> rồi dán cách nhau bằng dấu phẩy.
-            </span>
-            <span>
-              • Hệ thống tự động ưu tiên <code>gemini-1.5-flash</code> (hạn mức lớn <b>1.500 lượt/ngày</b>) thay vì 2.5 Flash (chỉ 20 lượt/ngày).
-            </span>
-          </div>
-        </div>
+            {/* Ghi chú hạn mức Google AI Studio */}
+            <div className="flex flex-col gap-1.5">
+              <div className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200/80 leading-relaxed flex flex-col gap-1">
+                <span className="font-semibold flex items-center gap-1.5 text-amber-900">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                  Lưu ý quan trọng về Hạn mức Google AI Studio (Free Tier):
+                </span>
+                <span>
+                  • Quota được Google tính <b>theo Tài khoản / Dự án Google</b> (không phải theo từng API key). Nếu tạo 4 key trong cùng 1 tài khoản/dự án, cả 4 key đều dùng chung 1 hạn mức.
+                </span>
+                <span>
+                  • Để có nhiều hạn mức hơn, bạn nên lấy key từ <b>các tài khoản Google khác nhau</b> rồi dán cách nhau bằng dấu phẩy.
+                </span>
+                <span>
+                  • Hệ thống tự động ưu tiên <code>gemini-1.5-flash</code> (hạn mức lớn <b>1.500 lượt/ngày</b>) thay vì 2.5 Flash (chỉ 20 lượt/ngày).
+                </span>
+              </div>
+            </div>
 
-        {/* Bể Khóa 2: OpenRouter API Keys (Dự phòng thông minh) */}
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-semibold text-stone-700 flex items-center justify-between">
-            <span className="flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-cyan-600" />
-              <span>Khóa OpenRouter API (Tự động dự phòng khi Gemini hết Quota)</span>
-            </span>
-            <span className="text-[10px] text-cyan-700 font-mono font-semibold">
-              Failover 0ms
-            </span>
-          </label>
-          <input
-            type="password"
-            value={openrouterKey}
-            onChange={(e) => setOpenrouterKey(e.target.value)}
-            placeholder="sk-or-v1-... (Hỗ trợ mô hình miễn phí: gemini-2.0-flash-exp:free, qwen2.5-vl:free)"
-            className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500"
-          />
-        </div>
+            {/* Bể Khóa 2: OpenRouter API Keys (Dự phòng thông minh) */}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-semibold text-stone-700 flex items-center justify-between">
+                <span className="flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-cyan-600" />
+                  <span>Khóa OpenRouter API (Tự động dự phòng khi Gemini hết Quota)</span>
+                </span>
+                <span className="text-[10px] text-cyan-700 font-mono font-semibold">
+                  Failover 0ms
+                </span>
+              </label>
+              <input
+                type="password"
+                value={openrouterKey}
+                onChange={(e) => setOpenrouterKey(e.target.value)}
+                placeholder="sk-or-v1-... (Hỗ trợ mô hình miễn phí: gemini-2.0-flash-exp:free, qwen2.5-vl:free)"
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-stone-900 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500"
+              />
+            </div>
 
-        {/* Nút Thử AI Vision */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleTestVision}
-            disabled={testVisionState === 'testing'}
-            className="w-full py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            {testVisionState === 'testing' ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+            {/* Nút Thử AI Vision */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleTestVision}
+                disabled={testVisionState === 'testing'}
+                className="w-full py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                {testVisionState === 'testing' ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-violet-600" />
+                )}
+                <span>Thử Nhận Diện & Kiểm Tra Tự Động Xoay Key</span>
+              </button>
+            </div>
+            {testVisionResult && (
+              <div
+                className={`text-xs p-2.5 rounded-xl border flex items-start gap-2 ${testVisionState === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : testVisionState === 'testing'
+                      ? 'bg-blue-50 border-blue-200 text-blue-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                  }`}
+              >
+                {testVisionState === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                ) : testVisionState === 'testing' ? (
+                  <Loader2 className="w-4 h-4 text-blue-600 shrink-0 animate-spin mt-0.5" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                )}
+                <span className="flex-1 leading-relaxed">{testVisionResult}</span>
+              </div>
             )}
-            <span>Thử Nhận Diện & Kiểm Tra Tự Động Xoay Key</span>
-          </button>
-        </div>
-        {testVisionResult && (
-          <div
-            className={`text-xs p-2.5 rounded-xl border flex items-start gap-2 ${testVisionState === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : testVisionState === 'testing'
-                  ? 'bg-blue-50 border-blue-200 text-blue-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
-              }`}
-          >
-            {testVisionState === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            ) : testVisionState === 'testing' ? (
-              <Loader2 className="w-4 h-4 text-blue-600 shrink-0 animate-spin mt-0.5" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            )}
-            <span className="flex-1 leading-relaxed">{testVisionResult}</span>
-          </div>
-        )}
 
-        {/* Thông tin chẩn đoán */}
-        <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 text-[11px] text-stone-600 flex flex-col gap-1.5">
-          <div className="font-semibold text-stone-700 flex items-center gap-1">
-            <Zap className="w-3.5 h-3.5 text-amber-500" />
-            <span>Cơ chế bảo vệ người dùng 3 tầng:</span>
+            {/* Thông tin chẩn đoán */}
+            <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 text-[11px] text-stone-600 flex flex-col gap-1.5">
+              <div className="font-semibold text-stone-700 flex items-center gap-1">
+                <Zap className="w-3.5 h-3.5 text-amber-500" />
+                <span>Cơ chế bảo vệ người dùng 3 tầng:</span>
+              </div>
+              <p>
+                • <b>Tầng 1 (Gemini Free Multi-Key):</b> Tự động chia tải và nhảy key khi gặp lỗi Rate Limit 429 hoặc hết hạn mức trong ngày.
+              </p>
+              <p>
+                • <b>Tầng 2 (OpenRouter Failover):</b> Khi tất cả key Gemini đều bận, máy chủ tự trượt sang OpenRouter để nhận diện tiếp mà không báo lỗi.
+              </p>
+              <p>
+                • <b>Tầng 3 (Local Neural ONNX):</b> Nếu mất mạng hoàn toàn hoặc không có key, mô hình offline Pix2Text-MFR-1.5 và RapidOCR tự động đảm nhận.
+              </p>
+            </div>
+
           </div>
-          <p>
-            • <b>Tầng 1 (Gemini Free Multi-Key):</b> Tự động chia tải và nhảy key khi gặp lỗi Rate Limit 429 hoặc hết hạn mức trong ngày.
-          </p>
-          <p>
-            • <b>Tầng 2 (OpenRouter Failover):</b> Khi tất cả key Gemini đều bận, máy chủ tự trượt sang OpenRouter để nhận diện tiếp mà không báo lỗi.
-          </p>
-          <p>
-            • <b>Tầng 3 (Local Neural ONNX):</b> Nếu mất mạng hoàn toàn hoặc không có key, mô hình offline Pix2Text-MFR-1.5 và RapidOCR tự động đảm nhận.
-          </p>
-        </div>
+        </details>
 
         {/* Footer Actions */}
         <div className="flex items-center justify-end gap-2 border-t border-stone-100 pt-2">
@@ -477,22 +531,23 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 rounded-xl text-xs font-semibold text-stone-600 hover:bg-stone-100 transition cursor-pointer"
           >
-            Đóng
+            {hasSavedKey ? 'Đóng' : 'Để sau'}
           </button>
           <button
             type="button"
+            data-testid="ai-key-save"
             onClick={handleSave}
             className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow-sm cursor-pointer"
           >
             {savedSuccess ? (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Đã lưu thành công!</span>
+                <span>Đã lưu</span>
               </>
             ) : (
               <>
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Lưu cấu hình</span>
+                <Key className="w-3.5 h-3.5" />
+                <span>Lưu khóa</span>
               </>
             )}
           </button>

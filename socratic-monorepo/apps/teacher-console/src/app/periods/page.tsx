@@ -5,8 +5,9 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {Plus, Radio} from 'lucide-react';
 import {ApiError, api} from '../../lib/api';
+import {byTeachingOrder, scheduleLabel} from '../../lib/periods';
 import type {ClassInfo, Period} from '../../lib/types';
-import {ErrorNote, Shell} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell} from '../../components/Shell';
 
 const when = (t: number | null) => (t ? new Date(t * 1000).toLocaleString('vi-VN', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '');
 const STATUS: Record<string, {label: string; cls: string}> = {
@@ -50,18 +51,20 @@ function Dashboard() {
 
   const className = (id: string | null) => classes.find((c) => c.id === id)?.name;
   const live = (periods ?? []).filter((p) => p.status === 'live');
-  const rest = (periods ?? []).filter((p) => p.status !== 'live');
+  // tiết đã soạn theo thứ tự sẽ dạy, rồi tới tiết đã dạy (mới nhất trước)
+  const all = periods ?? [];
+  const rest = [...all.filter((p) => p.status === 'planned').sort(byTeachingOrder), ...all.filter((p) => p.status === 'ended')];
 
   return (
     <div className="flex flex-col gap-5">
       <h1 className="font-serif text-2xl font-medium tracking-tight">Hồ sơ tiết học</h1>
       <ErrorNote error={error} />
       <form onSubmit={create} data-testid="new-period" className="flex flex-wrap items-end gap-2 rounded-2xl border border-rule bg-white shadow-card p-3">
-        <label className="flex min-w-[14rem] flex-1 flex-col gap-0.5 text-[11px] text-stone-500">
+        <label className="flex min-w-[14rem] flex-1 flex-col gap-0.5 text-xs text-stone-500">
           Tiết học mới
           <input data-testid="period-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="VD: Hàm số bậc hai – tiết 1" maxLength={160} className="rounded-lg border border-[#DCD9D0] px-3 py-2 text-sm text-stone-900" />
         </label>
-        <label className="flex w-44 flex-col gap-0.5 text-[11px] text-stone-500">
+        <label className="flex w-44 flex-col gap-0.5 text-xs text-stone-500">
           Lớp
           <select data-testid="period-class" value={classId} onChange={(e) => setClassId(e.target.value)} className="rounded-lg border border-[#DCD9D0] bg-white px-2 py-2 text-sm text-stone-900">
             <option value="">(chưa chọn)</option>
@@ -108,11 +111,15 @@ function PeriodRow({p, cls}: {p: Period; cls?: string}) {
   const st = STATUS[p.status];
   return (
     <Link href={`/periods/${p.id}`} data-testid="period-row" data-status={p.status} className="flex flex-wrap items-center gap-3 rounded-xl border border-rule bg-white px-4 py-3 hover:border-brand-300">
-      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st.cls}`}>{st.label}</span>
+      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${st.cls}`}>{st.label}</span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-stone-900">{p.title}</span>
       {cls && <span className="text-xs text-stone-500">{cls}</span>}
-      <span className="font-mono text-[11px] text-stone-400">{when(p.started_at ?? p.created_at)}</span>
-      {p.status === 'ended' && p.submission_count > 0 && <span className="text-[11px] text-stone-500">{p.submission_count} bài nộp</span>}
+      {p.status === 'planned' && p.scheduled_at ? (
+        <span data-testid="period-when" className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">{scheduleLabel(p.scheduled_at)}</span>
+      ) : (
+        <span className="font-mono text-xs text-stone-400">{when(p.started_at ?? p.created_at)}</span>
+      )}
+      {p.status === 'ended' && p.submission_count > 0 && <span className="text-xs text-stone-500">{p.submission_count} bài nộp</span>}
     </Link>
   );
 }
@@ -120,6 +127,7 @@ function PeriodRow({p, cls}: {p: Period; cls?: string}) {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="teach" />
       <Dashboard />
     </Shell>
   );

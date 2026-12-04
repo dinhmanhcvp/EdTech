@@ -171,6 +171,6 @@ describe('VectorTimeTravelBar', () => {
     render(<VectorTimeTravelBar eventCount={3} getJournal={() => journal} />);
     fireEvent.click(screen.getByTestId('journal-open'));
     fireEvent.click(screen.getByTestId('journal-close'));
-    expect(screen.getByTestId('journal-open').textContent).toContain('3');
+    expect(screen.getByTestId('journal-open').textContent).toContain('Tua lại bài giảng'); // không còn số sự kiện nội bộ
   });
 });

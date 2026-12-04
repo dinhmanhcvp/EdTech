@@ -7,7 +7,10 @@ interface Props {
   zoom: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  /** ôm vừa nội dung đã viết */
   onFit: () => void;
+  /** về 100% đầu trang */
+  onReset?: () => void;
   isFullscreen: boolean;
   onFullscreen: () => void;
   page: number;
@@ -51,13 +54,13 @@ export const BoardViewControls: React.FC<Props> = (p) => (
       <button data-testid="zoom-out" className={btn} onClick={p.onZoomOut} title="Thu nhỏ (Ctrl + −)">
         <Minus className="w-4 h-4" />
       </button>
-      <button data-testid="zoom-level" className="min-w-[52px] h-8 rounded-lg text-xs font-mono font-semibold text-stone-800 hover:bg-stone-100 cursor-pointer" onClick={p.onFit} title="Về 100% và vừa khung">
+      <button data-testid="zoom-level" className="min-w-[52px] h-8 rounded-lg text-xs font-mono font-semibold text-stone-800 hover:bg-stone-100 cursor-pointer" onClick={p.onReset ?? p.onFit} title="Về 100% (đầu trang)">
         {Math.round(p.zoom * 100)}%
       </button>
       <button data-testid="zoom-in" className={btn} onClick={p.onZoomIn} title="Phóng to (Ctrl + +)">
         <Plus className="w-4 h-4" />
       </button>
-      <button data-testid="zoom-fit" className={btn} onClick={p.onFit} title="Vừa khung (Ctrl + 0)">
+      <button data-testid="zoom-fit" className={btn} onClick={p.onFit} title="Xem hết nội dung đã viết (Ctrl + 0)">
         <ScanSearch className="w-4 h-4" />
       </button>
       <button data-testid="btn-fullscreen" className={btn} onClick={p.onFullscreen} title="Toàn màn hình: bảng to nhất có thể">

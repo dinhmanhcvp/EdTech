@@ -8,26 +8,60 @@ import {buildBriefing, withAdvice} from '../../lib/briefing';
 import {HubError, hub, type ClassMetrics} from '../../lib/hub';
 import {startAndRemember} from '../../lib/pairing';
 import {buildScenes, type Scene} from '../../lib/timeline';
-import type {Period} from '../../lib/types';
+import {nextPlanned, periodInput, scheduleLabel} from '../../lib/periods';
 import {useConsole, useTeacher} from '../Shell';
 import {LessonTimeline} from './LessonTimeline';
 
 const card = 'rounded-2xl border border-rule bg-white p-5 shadow-card';
-const eyebrow = 'text-[10px] font-semibold uppercase tracking-[.14em] text-mute';
+const eyebrow = 'text-xs font-semibold uppercase tracking-[.14em] text-mute';
 const greeting = (h: number) => (h < 11 ? 'Chào buổi sáng' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối');
 
-/** Giữ nguyên mọi trường của tiết khi chỉ sửa một trường (API PUT nhận cả bộ). */
-const asInput = (p: Period, over: Partial<Period> = {}) => {
-  const q = {...p, ...over};
-  return {title: q.title, class_id: q.class_id, lesson_id: q.lesson_id, goals: q.goals, notes: q.notes, prompts: q.prompts, resource_ids: q.resource_ids ?? [], sims: q.sims ?? [], plan_id: q.plan_id ?? null};
-};
+
+/**
+ * Giáo viên mới: ba bước để học sinh làm được bài đầu tiên. Tự ẩn khi đã có bài giao (hoặc thầy cô bấm ẩn).
+ * Đọc tổng quan bàn làm việc (học sinh, bài đã giao) để đánh dấu bước đã xong.
+ */
+function GettingStarted({hasClass}: {hasClass: boolean}) {
+  const [o, setO] = useState<{students: number; runs: number} | null>(null);
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setHidden(localStorage.getItem('console_getting_started') === 'off');
+    } catch {
+      /* bỏ qua */
+    }
+    Promise.resolve().then(() => hub.desk()).then((d) => setO({students: d.totals.students, runs: d.classes.reduce((n, c) => n + c.runs, 0)})).catch(() => setO({students: 0, runs: 0}));
+  }, [hasClass]);
+  if (hidden || !o || o.runs > 0) return null;
+  const steps = [
+    {done: hasClass, text: 'Tạo lớp (tên, khối, môn)', href: '/classes'},
+    {done: o.students > 0, text: 'Thêm học sinh rồi in phiếu mã phát cho các em', href: '/classes'},
+    {done: false, text: 'Chọn câu trong kho, tạo phiếu và giao cho lớp (chép lời nhắn gửi nhóm lớp)', href: '/bank'},
+  ];
+  return (
+    <section data-testid="getting-started" className={`${card} lg:col-span-12`}>
+      <div className="flex items-center gap-2">
+        <p className={`${eyebrow} flex-1`}>Bắt đầu trong 10 phút</p>
+        <button onClick={() => { setHidden(true); try { localStorage.setItem('console_getting_started', 'off'); } catch { /* bỏ qua */ } }} className="text-xs text-mute underline">Ẩn</button>
+      </div>
+      <ol className="mt-2 flex flex-col gap-1.5">
+        {steps.map((st, i) => (
+          <li key={i} className="flex items-center gap-2 text-sm">
+            {st.done ? <Check className="h-4 w-4 text-emerald-600" /> : <Circle className="h-4 w-4 text-stone-300" />}
+            <Link href={st.href} className={st.done ? 'text-stone-500 line-through' : 'font-medium text-ink underline'}>{i + 1}. {st.text}</Link>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
 /** Trạng thái 1, Trước giờ học: tóm tắt sáng từ số liệu học sau giờ, tiết kế tiếp và kịch bản của nó dạng playlist. */
 export function StageBefore() {
   const {classes, classId, periods, reload, setStage} = useConsole();
   const teacher = useTeacher();
   const cls = classes.find((c) => c.id === classId);
-  const next = useMemo(() => periods.filter((p) => p.status === 'planned' && (!classId || p.class_id === classId)).sort((a, b) => a.created_at - b.created_at)[0], [periods, classId]);
+  const next = useMemo(() => nextPlanned(periods, classId), [periods, classId]);
 
   const [metrics, setMetrics] = useState<ClassMetrics | null | 'error'>(null);
   const [scenes, setScenes] = useState<Scene[] | null>(null);
@@ -74,7 +108,7 @@ export function StageBefore() {
     if (!next || !briefing?.advice) return;
     setError(null);
     try {
-      await api.updatePeriod(next.id, asInput(next, {notes: withAdvice(next.notes, briefing.advice)}));
+      await api.updatePeriod(next.id, periodInput(next, {notes: withAdvice(next.notes, briefing.advice)}));
       setNote(`Đã thêm gợi ý vào ghi chú của “${next.title}”. Mở tiết để xem.`);
       reload();
     } catch (e) {
@@ -100,6 +134,7 @@ export function StageBefore() {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <GettingStarted hasClass={classes.length > 0} />
       <section data-testid="briefing" className={`${card} lg:col-span-8`}>
         <div className={eyebrow}>Tóm tắt sáng{cls ? ` · Lớp ${cls.name}` : ''}</div>
         <h2 className="mt-1 font-serif text-2xl font-medium">
@@ -129,7 +164,7 @@ export function StageBefore() {
       </section>
 
       <section data-testid="next-period" className={`${card} flex flex-col gap-3 lg:col-span-4`}>
-        <div className={eyebrow}>Tiết kế tiếp</div>
+        <div className={eyebrow}>Tiết kế tiếp{next?.scheduled_at ? <span data-testid="next-when" className="ml-1 normal-case tracking-normal text-ink"> · {scheduleLabel(next.scheduled_at)}</span> : null}</div>
         {next ? (
           <>
             <h2 className="font-serif text-2xl font-medium leading-tight">{next.title}</h2>
@@ -169,8 +204,8 @@ export function StageBefore() {
             <h2 className="font-serif text-xl font-medium">{next ? next.title : 'Chưa chọn tiết'}</h2>
           </div>
           {next && (
-            <Link href="/plans" className="text-xs font-medium text-brand-600 hover:underline">
-              Sửa thứ tự ở Giáo án
+            <Link href={next.plan_id ? `/plans?id=${next.plan_id}` : `/periods/${next.id}`} className="text-xs font-medium text-brand-600 hover:underline">
+              {next.plan_id ? 'Sửa giáo án của tiết' : 'Gắn giáo án cho tiết'}
             </Link>
           )}
         </div>

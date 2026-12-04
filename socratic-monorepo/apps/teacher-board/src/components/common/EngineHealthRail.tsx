@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, Database, Radio, ScanLine, Sparkles, Settings2 } from 'lucide-react';
+import { Activity, AlertTriangle, CheckCircle2, Database, Radio, ScanLine, Settings2 } from 'lucide-react';
 import { AiBackendConfigModal } from './AiBackendConfigModal';
 import { apiBase } from '../../utils/apiBase';
 
@@ -101,19 +101,16 @@ export const EngineHealthRail: React.FC = () => {
     };
   }, []);
 
-  const engineCount = health?.engines_active?.length ?? 0;
+  // lời cho giáo viên: nói bảng còn dùng được gì và cần làm gì, không nói tên máy chủ / mô hình
   const statusCopy = useMemo(() => {
-    if (state === 'online') {
-      if (health?.runtime?.latex_onnx) return 'Neural ONNX Offline · Sẵn sàng';
-      return 'AI Vision sẵn sàng · Gemini 2.5';
-    }
-    if (state === 'degraded') return 'Backend OK · Cần khóa Gemini';
-    if (state === 'checking' || (state === 'offline' && waking)) return waking ? 'Máy chủ AI đang thức dậy (30–60 s)…' : 'Đang bắt tay backend...';
-    return 'Render ngủ / Ngoại tuyến';
+    if (state === 'online') return health?.runtime?.gemini_configured || (typeof window !== 'undefined' && window.localStorage.getItem('gemini_api_key')) ? 'AI sẵn sàng' : 'Đọc chữ viết tay sẵn sàng · AI chưa có khóa';
+    if (state === 'degraded') return 'Chưa có khóa AI · chạm để thêm';
+    if (state === 'checking' || (state === 'offline' && waking)) return waking ? 'Máy chủ AI đang khởi động (30–60 giây)…' : 'Đang kết nối máy chủ AI…';
+    return 'Mất kết nối AI · bảng vẫn viết được';
   }, [state, health, waking]);
 
   const StatusIcon = state === 'offline' ? AlertTriangle : state === 'degraded' ? AlertTriangle : state === 'checking' ? Activity : CheckCircle2;
-  const statusColor = state === 'online' ? 'text-emerald-700' : state === 'checking' ? 'text-blue-700' : state === 'degraded' ? 'text-amber-700' : 'text-rose-700';
+  const statusColor = state === 'online' && !statusCopy.includes('chưa có khóa') ? 'text-emerald-700' : state === 'online' ? 'text-amber-700' : state === 'checking' ? 'text-blue-700' : state === 'degraded' ? 'text-amber-700' : 'text-rose-700';
 
   return (
     <>
@@ -128,31 +125,27 @@ export const EngineHealthRail: React.FC = () => {
             setIsModalOpen(true);
           }
         }}
-        title="Nhấp để kiểm tra và cấu hình kết nối AI Backend (Render / Gemini API)"
+        title="Chạm để xem tình trạng AI hoặc thêm khóa AI"
         className="pointer-events-auto cursor-pointer fixed right-4 top-12 z-40 hidden xl:flex items-center gap-2 rounded-2xl border border-white/80 bg-white/85 px-3 py-2 shadow-[0_12px_35px_-18px_rgba(24,24,27,0.55)] backdrop-blur-xl hover:bg-white hover:border-violet-300 hover:shadow-lg transition-all group select-none"
       >
-        <div className={`flex items-center gap-1.5 pr-2 border-r border-stone-200 text-[10px] font-mono font-semibold ${statusColor}`}>
+        <div className={`flex items-center gap-1.5 pr-2 border-r border-stone-200 text-[11px] font-semibold ${statusColor}`} data-testid="engine-rail-status">
           <StatusIcon className="h-3.5 w-3.5" />
           <span>{statusCopy}</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-600" title="Engine registrations">
-          <Sparkles className="h-3.5 w-3.5 text-violet-600" />
-          <span>{engineCount || '—'} engines</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-600" title="OCR and semantic cache">
+        <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-600" title={`Đọc chữ viết tay: ${health?.runtime?.rapidocr ? 'bật' : 'tắt'} · Bộ nhớ đệm câu đã đọc: ${health?.runtime?.chromadb ? 'bật' : 'tắt'}`}>
           <ScanLine className={`h-3.5 w-3.5 ${health?.runtime?.rapidocr ? 'text-cyan-600' : 'text-stone-400'}`} />
           <Database className={`h-3.5 w-3.5 ${health?.runtime?.chromadb ? 'text-indigo-600' : 'text-stone-400'}`} />
         </div>
-        <div className="flex items-center gap-1 text-[10px] font-mono text-stone-500" title="Live classroom connections">
+        <div className="flex items-center gap-1 text-[10px] font-mono text-stone-500" title="Học sinh đang trong phòng học">
           <Radio className="h-3.5 w-3.5 text-rose-500" />
-          <span>{health?.runtime?.classroom_students ?? 0}</span>
+          <span>{health?.runtime?.classroom_students ?? 0} HS</span>
         </div>
         {health?.runtime?.key_pool && ((health.runtime.key_pool.gemini_total || 0) + (health.runtime.key_pool.openrouter_total || 0)) > 1 && (
           <div className="flex items-center gap-1 text-[10px] font-mono text-violet-700 bg-violet-50 px-1.5 py-0.5 rounded-md border border-violet-200" title="Bể khóa AI đang xoay vòng">
-            <span>⚡ {health.runtime.key_pool.total_active ?? 0} keys</span>
+            <span>⚡ {health.runtime.key_pool.total_active ?? 0} khóa</span>
           </div>
         )}
-        <div className="pl-1 border-l border-stone-200 text-stone-400 group-hover:text-violet-600 transition" title="Cấu hình kết nối">
+        <div className="pl-1 border-l border-stone-200 text-stone-400 group-hover:text-violet-600 transition" title="Cài đặt AI">
           <Settings2 className="h-3.5 w-3.5" />
         </div>
       </div>

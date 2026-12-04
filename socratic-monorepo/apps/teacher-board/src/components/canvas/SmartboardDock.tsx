@@ -71,6 +71,10 @@ export interface DockScene {
   custom: boolean;
 }
 
+const GRID_NAME: Record<GridPattern, string> = { DOTS: 'chấm', GRID: 'ô vuông', BLANK: 'trơn' };
+const GRID_SHORT: Record<GridPattern, string> = { DOTS: '·chấm', GRID: '·ô', BLANK: '·trơn' };
+const GRID_NEXT: Record<GridPattern, GridPattern> = { DOTS: 'GRID', GRID: 'BLANK', BLANK: 'DOTS' };
+
 export interface SmartboardDockProps {
   tool: CanvasTool;
   onTool: (t: CanvasTool) => void;
@@ -133,17 +137,24 @@ const ShapeIcon: Record<ShapeType, React.ReactNode> = {
 /** Thanh tác vụ duy nhất của bảng thông minh: các chức năng chuẩn, tùy chọn con mở bằng bảng nhỏ phía trên. */
 export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
   const [pop, setPop] = useState<null | 'pen' | 'shape' | 'more' | 'eraser'>(null);
+  const popRef = useRef(pop);
+  popRef.current = pop;
   const root = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    // pha bắt (capture): chạm ra ngoài khi đang mở bảng chọn chỉ để đóng nó, KHÔNG để cú chạm vẽ một chấm lên bảng
     const away = (e: PointerEvent) => {
-      if (root.current && !root.current.contains(e.target as Node)) setPop(null);
+      if (root.current && !root.current.contains(e.target as Node) && popRef.current) {
+        setPop(null);
+        e.stopPropagation();
+        e.preventDefault();
+      }
     };
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPop(null);
-    document.addEventListener('pointerdown', away);
+    document.addEventListener('pointerdown', away, true);
     window.addEventListener('keydown', esc);
     return () => {
-      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('pointerdown', away, true);
       window.removeEventListener('keydown', esc);
     };
   }, []);
@@ -173,7 +184,7 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
             <button
               key={z.r}
               data-testid={`eraser-size-${z.r}`}
-              onClick={() => p.onEraserR(z.r)}
+              onClick={() => { p.onEraserR(z.r); setPop(null); }}
               className={`flex-1 flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] transition ${p.eraserR === z.r ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-600 border-[#DCD9D0] hover:bg-stone-50'}`}
             >
               <span className="rounded-full bg-current opacity-70" style={{width: Math.max(4, z.r / 3), height: Math.max(4, z.r / 3)}} />
@@ -203,7 +214,7 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
           {p.widths.map((w) => (
             <button
               key={w.value}
-              onClick={() => p.onWidth(w.value)}
+              onClick={() => { p.onWidth(w.value); setPop(null); }}
               className={`flex-1 flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] transition ${p.strokeWidth === w.value ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-600 border-[#DCD9D0] hover:bg-stone-50'}`}
             >
               <span className="rounded-full bg-current" style={{width: 28, height: Math.max(2, w.value)}} />
@@ -267,23 +278,23 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
       {/* Bảng nhỏ: thêm */}
       <div data-testid="more-popover" className={`${popCls('more')} right-0 flex-col gap-2 w-[min(420px,calc(100vw-110px))]`}>
         <div className="grid grid-cols-6 gap-1">
-          <button data-testid="btn-split-view-toggle" onClick={p.onToggleSplit} className={`${base} ${p.isSplitView ? on : idle}`} title="Ghim mô phỏng sang nửa bảng">
+          <button data-testid="btn-split-view-toggle" onClick={p.onToggleSplit} className={`${base} ${p.isSplitView ? on : idle}`} title={p.isSplitView ? 'Đang ghim mô phỏng ở nửa bảng phải — chạm để cho nổi lại trên bảng' : 'Ghim mô phỏng sang nửa bảng phải (viết bên trái, mô phỏng bên phải)'}>
             <Columns className="w-5 h-5" />
-            {p.isSplitView ? 'Nửa bảng' : 'Toàn bảng'}
+            Nửa bảng
           </button>
-          <button data-testid="btn-pack-smart-notes" onClick={p.onOpenQr} className={`${base} ${idle}`} title="Đóng gói Smart Notes & QR">
+          <button data-testid="btn-pack-smart-notes" onClick={() => { p.onOpenQr(); setPop(null); }} className={`${base} ${idle}`} title="QR cuối tiết: học sinh quét để xem lại nội dung trên bảng">
             <QrCode className="w-5 h-5" />
-            QR Notes
+            QR cuối tiết
           </button>
           <button data-testid="btn-insert-image" onClick={() => { p.onInsertImage(); setPop(null); }} className={`${base} ${idle}`} title="Chèn ảnh (đề bài, hình): chọn tệp, hoặc dán Ctrl+V, hoặc kéo thả vào bảng">
             <FileText className="w-5 h-5" />
             Chèn ảnh
           </button>
-          <button onClick={p.onExport} className={`${base} ${idle}`} title="Tải ảnh bảng về máy">
+          <button data-testid="btn-export-board" onClick={() => { p.onExport(); setPop(null); }} className={`${base} ${idle}`} title="Tải ảnh phần bảng đã viết về máy (PNG)">
             <Download className="w-5 h-5" />
             Xuất ảnh
           </button>
-          <button data-testid="btn-studio-recorder-toggle" onClick={p.onToggleRecorder} className={`${base} ${p.isRecorderOpen ? on : idle} relative`} title="Phòng thu nét viết cho video demo">
+          <button data-testid="btn-studio-recorder-toggle" onClick={() => { p.onToggleRecorder(); setPop(null); }} className={`${base} ${p.isRecorderOpen ? on : idle} relative`} title="Phòng thu nét viết cho video demo">
             <PenLine className="w-5 h-5" />
             Phòng thu
             {p.customSlotCount > 0 && <span className="absolute -top-1 -right-1 bg-emerald-600 text-white text-[9px] rounded-full px-1">{p.customSlotCount}/4</span>}
@@ -391,10 +402,11 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
         <button
           data-testid="tool-eraser"
           onClick={() => {
+            // như Bút: chạm lần đầu là tẩy được ngay (trước đây tự mở bảng chọn nên cú tẩy đầu tiên chỉ để đóng bảng chọn)
             if (p.tool === 'ERASER') setPop(pop === 'eraser' ? null : 'eraser');
             else {
               p.onTool('ERASER');
-              setPop('eraser');
+              setPop(null);
             }
           }}
           className={`${base} ${p.tool === 'ERASER' ? on : idle}`}
@@ -417,9 +429,10 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
 
         <span className="w-px h-8 bg-[#E6E4DD] mx-1" />
 
-        <button onClick={p.onCycleGrid} className={`${base} ${idle} min-w-[44px]`} title="Đổi nền: chấm / ô vuông / trơn">
+        <button data-testid="tool-grid" onClick={p.onCycleGrid} className={`${base} ${idle} min-w-[44px]`} title={`Nền đang là: ${GRID_NAME[p.gridPattern]} — chạm để đổi sang ${GRID_NAME[GRID_NEXT[p.gridPattern]]}`}>
           <Grid3x3 className="w-5 h-5" />
-          Nền
+          {/* hiện nền ĐANG DÙNG (trước đây chỉ ghi "Nền", không biết bấm mấy lần nữa mới về nền cũ) */}
+          <span data-testid="tool-grid-label">Nền {GRID_SHORT[p.gridPattern]}</span>
         </button>
         <button data-testid="tool-clear" onClick={p.onClear} className={`${base} ${idle} min-w-[44px] hover:!text-rose-600`} title="Xóa toàn bộ bảng">
           <Trash2 className="w-5 h-5" />
@@ -475,7 +488,8 @@ export interface AiFabProps {
   onDelete?: () => void;
   onDeselect?: () => void;
   /** yêu cầu mở hub tại một tầng (vd ['draw','tools']); đổi `nonce` để kích hoạt lại */
-  openAtPath?: {path: string[]; nonce: number} | null;
+  /** mở đĩa ở một tầng; `at` (tọa độ màn hình) đặt đĩa cạnh đối tượng vừa được nhắm tới, vd cạnh hình đã dựng */
+  openAtPath?: {path: string[]; nonce: number; at?: {x: number; y: number}} | null;
 }
 
 interface HubItem {
@@ -605,11 +619,15 @@ export const AiFab: React.FC<AiFabProps> = ({
   const justToggledByPointerRef = useRef(false);
   const dragStartRef = useRef<{ startX: number; startY: number; initX: number; initY: number } | null>(null);
 
+  // đang cầm một dụng cụ dựng/đo: chạm lên bảng để dùng nó chỉ thu đĩa lại, GIỮ tầng đang đứng → mở lại là thấy ngay các dụng cụ cùng nhóm
+  // (trước đây về tầng gốc: đổi dụng cụ mất 5 chạm AI → Vẽ hình → Dựng → nhóm → dụng cụ)
+  const geoToolRef = useRef<string | null | undefined>(null);
+  geoToolRef.current = geo?.tool;
   useEffect(() => {
     const away = (e: PointerEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) {
         setOpen(false);
-        setPath([]);
+        if (!geoToolRef.current) setPath([]);
       }
     };
     const esc = (e: KeyboardEvent) => {
@@ -626,16 +644,30 @@ export const AiFab: React.FC<AiFabProps> = ({
     };
   }, []);
 
+  const openAtFiredRef = useRef(false);
   useEffect(() => {
     if (openAtPath) {
+      openAtFiredRef.current = true;
       setPath(openAtPath.path);
       setOpen(true);
+      const at = openAtPath.at;
+      if (at) setPos({ x: Math.max(130, Math.min(window.innerWidth - 130, at.x)), y: Math.max(130, Math.min(window.innerHeight - 130, at.y)) });
     }
   }, [openAtPath?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  const autoOpenedRef = useRef(false);
 
   useEffect(() => {
+    if (!hasPanel && prevHasPanel.current && autoOpenedRef.current && !openAtFiredRef.current) {
+      // vùng khoanh đã được dùng (đã dựng mô phỏng / đồ thị / hình) hoặc bỏ chọn: thu đĩa đã tự mở cho vùng đó,
+      // không để đĩa lơ lửng giữa bảng (trừ khi bảng vừa yêu cầu mở ở một tầng, vd tầng Vẽ hình sau khi dựng hình)
+      autoOpenedRef.current = false;
+      setOpen(false);
+      setPath([]);
+      setPos(null); // về góc quen thuộc, không đứng đè lên nét vừa khoanh
+    }
     if (hasPanel && !prevHasPanel.current) {
       // khoanh xong: hub bay tới vùng khoanh và tự mở bộ chức năng của vùng
+      autoOpenedRef.current = true;
       setPath([]);
       setOpen(true);
       if (anchor) {
@@ -646,9 +678,31 @@ export const AiFab: React.FC<AiFabProps> = ({
     }
     prevHasPanel.current = hasPanel;
   }, [hasPanel, anchor]);
+  useEffect(() => {
+    openAtFiredRef.current = false; // chỉ có hiệu lực trong lượt dựng vừa yêu cầu mở
+  });
+  // kéo vùng chọn đi chỗ khác: đĩa đi theo (trước đây đứng lại chỗ cũ, thẻ đọc chữ lơ lửng đè lên nét khác)
+  useEffect(() => {
+    if (!hasPanel || !anchor || !prevHasPanel.current) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    setPos((p) => {
+      const nx = Math.max(40, Math.min(w - 40, anchor.x));
+      const ny = Math.max(40, Math.min(h - 40, anchor.y));
+      return p && Math.hypot(p.x - nx, p.y - ny) < 4 ? p : { x: nx, y: ny };
+    });
+  }, [anchor?.x, anchor?.y]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const winW = typeof window !== 'undefined' ? window.innerWidth : 1200;
-  const winH = typeof window !== 'undefined' ? window.innerHeight : 675;
+  // đo cửa sổ SAU khi gắn: dựng trên máy chủ không biết màn bảng thật, tính sớm thì React giữ vị trí lúc dựng (nút nằm giữa bảng)
+  const [win, setWin] = useState<{w: number; h: number} | null>(null);
+  useEffect(() => {
+    const measure = () => setWin({w: window.innerWidth, h: window.innerHeight});
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  const winW = win?.w ?? 1200;
+  const winH = win?.h ?? 675;
   const defaultX = Math.max(120, winW - 96);
   const defaultY = Math.max(120, winH - 116);
   const rawX = pos ? pos.x : defaultX;
@@ -1107,10 +1161,13 @@ export const AiFab: React.FC<AiFabProps> = ({
                       ? 'text-emerald-600'
                       : detectedIntent === 'VISUALIZE'
                       ? 'text-blue-600'
+                      : subjectLock && !open
+                      ? 'text-amber-600'
                       : 'text-stone-400'
                   }`}
+                  data-testid="ai-fab-sublabel"
                 >
-                  {geo?.tool ? ([...GEO_TOOLS, ...GEO_LINES, ...GEO_SHAPES, ...GEO_CURVES, ...GEO_TRANSFORM, ...GEO_OBJECTS, ...GEO_MEASURE].find((g) => g.id === geo.tool)?.label ?? 'Vẽ') : detectedIntent === 'GRADE' ? 'Chấm' : detectedIntent === 'VISUALIZE' ? 'Đồ thị' : open ? 'Đóng' : 'Công cụ'}
+                  {geo?.tool ? ([...GEO_TOOLS, ...GEO_LINES, ...GEO_SHAPES, ...GEO_CURVES, ...GEO_TRANSFORM, ...GEO_OBJECTS, ...GEO_MEASURE].find((g) => g.id === geo.tool)?.label ?? 'Vẽ') : detectedIntent === 'GRADE' ? 'Chấm' : detectedIntent === 'VISUALIZE' ? 'Đồ thị' : open ? 'Đóng' : subjectLock ? SUBJECT_LABEL[subjectLock] : 'Công cụ'}
                 </span>
               </>
             )}

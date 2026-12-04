@@ -17,7 +17,7 @@ describe('danh mục học liệu theo SGK', () => {
 
   it('bài thực hành mở ở /lab, mô phỏng mở ở /xem; chưa có địa chỉ bảng thì không mở', () => {
     expect(itemHref({id: 'PHYS_LAB_BOYLE', lab: true}, 'http://b')).toBe('http://b/lab?bai=PHYS_LAB_BOYLE&nhung=1');
-    expect(itemHref({id: 'PHYS_SHM', lab: false}, 'http://b')).toBe('http://b/xem?id=PHYS_SHM');
+    expect(itemHref({id: 'PHYS_SHM', lab: false}, 'http://b')).toBe('http://b/xem?id=PHYS_SHM&hoc=1');
     expect(itemHref({id: 'PHYS_SHM', lab: false}, '#')).toBe('');
   });
 

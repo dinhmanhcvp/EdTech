@@ -12,6 +12,8 @@ export interface LessonMoment {
   /** mốc thời gian (ms) tính từ đầu tiết */
   t: number;
   kind: MomentKind;
+  /** dòng chữ gõ thường (kind vẫn là 'formula' để các nơi dùng chung không đổi) */
+  plain?: boolean;
   label: string;
   /** số đo / công thức LaTeX đi kèm */
   detail?: string;
@@ -28,7 +30,7 @@ export interface MicroLesson {
   subject?: string;
   durationMs: number;
   sections: LessonSection[];
-  stats: {formulas: number; figures: number; sims: number; strokes: number};
+  stats: {formulas: number; figures: number; sims: number; strokes: number; /** dòng chữ gõ (không có ký hiệu toán) */ texts?: number};
 }
 
 /** nghỉ lâu hơn mức này giữa hai sự kiện thì sang phần mới */
@@ -72,14 +74,18 @@ function momentOf(ev: BoardJournalEvent): LessonMoment | null {
     return {t: ev.t, kind: 'solid', label: clip(sh.title, 60) || 'Khối hình học', detail: dims || undefined};
   }
   const ts = ev.typeset;
-  if (ts && (ts.latex || ts.text)) return {t: ev.t, kind: 'formula', label: clip(ts.text || ts.latex, 60), detail: ts.latex ? clip(ts.latex, 200) : undefined};
+  if (ts && (ts.latex || ts.text)) {
+    // chữ gõ thường ("\\text{Hàm số bậc nhất}"): là một dòng chữ, không phải công thức — không vẽ lại bằng KaTeX, không đếm là công thức
+    const plain = !ts.latex || /^\\text\{[^{}]*\}$/.test(ts.latex.trim());
+    return {t: ev.t, kind: 'formula', label: clip(ts.text || ts.latex, 60), detail: plain ? undefined : clip(ts.latex, 200), ...(plain ? {plain: true} : {})};
+  }
   return null;
 }
 
 /** Dàn bài từ nhật ký; null nếu chưa có gì đáng ghi (bảng trống hoặc chỉ có nét nháp). */
 export function buildMicroLesson(data: BoardJournalData): MicroLesson | null {
   const sections: LessonSection[] = [];
-  const stats = {formulas: 0, figures: 0, sims: 0, strokes: 0};
+  const stats: MicroLesson['stats'] = {formulas: 0, figures: 0, sims: 0, strokes: 0};
   // đối tượng bị xóa (lúc nào cũng vậy) thì không đưa vào dàn bài
   const gone = new Set(data.events.flatMap((e) => (e.type === 'ERASE_STROKE' ? [e.strokeId] : [])));
   let cur: LessonSection | null = null;
@@ -106,7 +112,8 @@ export function buildMicroLesson(data: BoardJournalData): MicroLesson | null {
     cur!.moments.push(m);
     lastT = m.t;
     fresh = false;
-    if (m.kind === 'formula') stats.formulas += 1;
+    if (m.kind === 'formula' && m.plain) stats.texts = (stats.texts ?? 0) + 1;
+    else if (m.kind === 'formula') stats.formulas += 1;
     else if (m.kind === 'sim') stats.sims += 1;
     else stats.figures += 1;
   }
@@ -131,14 +138,14 @@ export interface LessonNotes {
 
 export function lessonToMarkdown(l: MicroLesson, notes?: LessonNotes | null): string {
   const out = [`# ${l.title}`, ''];
-  const bits = [`Thời lượng ${fmtClock(l.durationMs)}`, `${l.stats.formulas} công thức`, `${l.stats.figures} hình`, `${l.stats.sims} mô phỏng`];
+  const bits = [`Thời lượng ${fmtClock(l.durationMs)}`, `${l.stats.formulas} công thức`, ...(l.stats.texts ? [`${l.stats.texts} dòng chữ`] : []), `${l.stats.figures} hình`, `${l.stats.sims} mô phỏng`];
   out.push(`*${[l.subject, ...bits].filter(Boolean).join(' · ')}*`, '');
   if (notes?.summary) out.push(notes.summary, '');
   l.sections.forEach((s, i) => {
     out.push(`## ${i + 1}. ${s.title} (${fmtClock(s.start)})`, '');
     if (notes?.narrations[i]) out.push(notes.narrations[i], '');
     for (const m of s.moments) {
-      const icon = {formula: 'ƒ', plane: '△', solid: '⬡', sim: '▶'}[m.kind];
+      const icon = m.plain ? '¶' : {formula: 'ƒ', plane: '△', solid: '⬡', sim: '▶'}[m.kind];
       out.push(`- ${icon} **${m.label}** (${fmtClock(m.t)})${m.detail && m.kind !== 'formula' ? ` — ${m.detail}` : ''}`);
       if (m.kind === 'formula' && m.detail) out.push(`  - $${m.detail}$`);
     }

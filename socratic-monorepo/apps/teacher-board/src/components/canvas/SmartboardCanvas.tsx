@@ -9,7 +9,7 @@ import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, recentSes
 import { buildSketchWire } from '../../utils/sketchWire';
 import { shapeFromBlueprint, solidWire, planeStats, VERTEX_LABELS } from '../../utils/inlineShape';
 import { drawConstructsOnCtx, evalConstructs } from '../../utils/planeConstruct';
-import { type BoardView, FIT_VIEW, clampView, zoomAt, panBy, bufferQuality, boardHeight } from '../../utils/boardView';
+import { type BoardView, FIT_VIEW, clampView, zoomAt, panBy, bufferQuality, boardHeight, fitContent } from '../../utils/boardView';
 import { BoardViewControls } from './BoardViewControls';
 import { looksLikeWords, matchViName } from '../../utils/viKeywords';
 import { InlineShape } from './InlineShape';
@@ -20,7 +20,7 @@ import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
 import { SKETCH_ACTIONS, SKETCH_EXTRA } from '../../utils/sketchActions';
 import { type Subject, SUBJECT_LABEL } from '../../utils/subjectContext';
 import { AUTO_INK_SCENES, AutoInkScene } from '../../utils/autoInkPresets';
-import { layoutTypeset, typesetStroke, sourceStrokes, bboxOfStrokes, latexToPlain, type ConvertLine, recognizeLocal, recognizeWithAi, lastAiFailure, type ConvertResult } from '../../utils/inkConvert';
+import { layoutTypeset, typesetStroke, sourceStrokes, isHighlight, HIGHLIGHT_COLOR, bboxOfStrokes, latexToPlain, type ConvertLine, recognizeLocal, recognizeWithAi, lastAiFailure, type ConvertResult } from '../../utils/inkConvert';
 import { SimulationWidget } from './SimulationWidget';
 import { InkConvertPanel } from './InkConvertPanel';
 import { SmartboardDock, AiFab } from './SmartboardDock';
@@ -40,66 +40,49 @@ import { looksMathy, typedToLatex } from '../../utils/typedMath';
 import { canonicalFormula } from '../../utils/formulaNormalize';
 import { LEGACY_BLUEPRINTS } from '../../utils/legacyBlueprints';
 import { VectorTimeTravelBar } from './VectorTimeTravelBar';
+import { createPortal } from 'react-dom';
 import { MicroLessonPanel } from './MicroLessonPanel';
+import { RecapQrModal } from './RecapQrModal';
+
+/** sự kiện cửa sổ để thanh Menu (ngoài bảng) mở hộp "QR xem lại tiết" của bảng */
+export const OPEN_RECAP_QR = 'socratic:open-recap-qr';
+import { stashBoard, readStash, clearStash } from '../../utils/prePairStash';
 import { LessonLibraryPanel } from './LessonLibraryPanel';
 import { SimilarProblemsPanel } from './SimilarProblemsPanel';
-import { sourceFromContext } from '../../utils/similarProblems';
+import { sourceFromContext, type SimilarProblem } from '../../utils/similarProblems';
+import { problemStrokes } from '../../utils/boardProblem';
+import { MAX_PAGES } from '../../utils/lessonLibrary';
 import { toBoardStrokes, type Submission } from '../../utils/submissionInk';
 import { PairPanel } from './PairPanel';
 import { ResourcePanel } from '../resources/ResourcePanel';
 import { PrepPanel } from './PrepPanel';
+import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
 import { ResourceViewer } from '../resources/ResourceViewer';
-import { insertPageStrokes, pastedImageStroke, type PageRef } from '../../utils/boardImage';
+import { insertPageStrokes, pastedImageStroke, placeInView, strokeBoxes, exportName, type PageRef } from '../../utils/boardImage';
 import { firstImage, fitOnBoard, loadImageFile } from '../../utils/imageIntake';
 import { ERASER_SIZES, eraseInZone, rectOf, zoneAt, type EraserKind } from '../../utils/eraser';
 import { createBoardImageLoader } from '../../utils/boardImages';
 import type { InkStroke } from '../../utils/hubBoard';
-import { SessionError, hasPrep, lessonContext, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardSession, type PairResult } from '../../utils/boardSession';
+import { SessionError, hasPrep, lessonContext, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardSession, type PairResult, type PrepPlanItem } from '../../utils/boardSession';
 import { coverCount, coverLines, hiddenCovers, hideAllCovers, makeCovers, revealNext, setCoverHidden } from '../../utils/answerCover';
 import { useBoardJournal } from '../../hooks/useBoardJournal';
 import { findAmbiguousTokens } from '../../utils/ocrConfusions';
 import { MathView } from '../common/MathView';
+import { PROB_PREFIX } from '../../utils/boardProblem';
+/**
+ * Đề bài chữ lẫn công thức (`problemStrokes`, giáo án dựng lên bảng): phần chữ (`\text`, `\textbf` của KaTeX) dùng phông của bảng,
+ * cỡ công thức bằng cỡ chữ (KaTeX mặc định phóng 1,21 lần), để "Bài 2. Cho $v_0 = 10$ m/s…" cùng kiểu chữ với "Bài 1." viết thường bên trên.
+ * Công thức vẫn là KaTeX.
+ */
+const PROB_FONT = "[&_.katex]:!text-[1em] [&_.katex_.text]:[font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] [&_.katex_.textbf]:[font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif]";
 import { FormulaBlock, MathText } from '../ui/MathText';
 import { SimulationBlueprint } from '@socratic/types';
-import {
-  Pen,
-  Lasso,
-  Trash2,
-  Sparkles,
-  RefreshCw,
-  Circle,
-  Square,
-  ArrowRight,
-  Minus,
-  Highlighter,
-  Undo2,
-  Redo2,
-  Download,
-  Grid as GridIcon,
-  HelpCircle,
-  AlertTriangle,
-  Eye,
-  Send,
-  X,
-  Mic,
-  MicOff,
-  QrCode,
-  FileText,
-  Check,
-  Share2,
-  Wand2,
-  Pencil,
-  Loader2,
-  Maximize2,
-  GraduationCap,
-  BookOpen,
-} from 'lucide-react';
+import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
 import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIntent';
 import { apiBase } from '../../utils/apiBase';
-import { studentAppUrl } from '../../utils/apiBase';
 
 
 export type CanvasTool = 'PEN' | 'HIGHLIGHTER' | 'SHAPE' | 'LASSO' | 'ERASER' | 'PAN' | 'TEXT';
@@ -129,6 +112,15 @@ const STROKE_WIDTHS = [
   { label: 'Vừa', value: 5.0 },
   { label: 'Đậm', value: 9.0 },
 ];
+
+/** Cạnh tiếp xúc (px CSS) lớn hơn mức này coi là lòng / cạnh bàn tay, không phải đầu ngón. Đầu ngón trên bảng 86" ~ 10–25 px. */
+export const PALM_CONTACT_PX = 44;
+/** Số bước hoàn tác: một tiết viết hàng trăm nét; 20 bước (cũ) không đủ lùi lại một đoạn giảng. */
+export const UNDO_DEPTH = 200;
+/** Chạm rộng của cảm ứng (lòng bàn tay tì lên bảng khi viết bằng ngón): không vẽ. Bảng chỉ báo 0/1 px thì luôn coi là ngón. */
+export function isPalmContact(e: {pointerType: string; width?: number; height?: number}): boolean {
+  return e.pointerType === 'touch' && Math.max(e.width ?? 0, e.height ?? 0) > PALM_CONTACT_PX;
+}
 
 /**
  * Bộ định tuyến công thức STEM tức thì (Instant STEM Blueprint Matcher: 0ms, 0 API).
@@ -283,7 +275,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [tool, setTool] = useState<CanvasTool>('PEN');
   const [selectedShape, setSelectedShape] = useState<ShapeType>('CIRCLE');
   const [strokeColor, setStrokeColor] = useState<string>('#18181B');
-  const [strokeWidth, setStrokeWidth] = useState<number>(3.5);
+  const [strokeWidth, setStrokeWidth] = useState<number>(5.0); // "Vừa": đọc được từ cuối lớp trên bảng 75–86"
   const [gridPattern, setGridPattern] = useState<GridPattern>('DOTS');
 
   const [strokes, setStrokes] = useState<Stroke[]>(initialStrokes);
@@ -292,6 +284,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   const [currentStroke, setCurrentStroke] = useState<Point[]>([]);
   const [eraserHover, setEraserHover] = useState<Point | null>(null);
+  const [clearedNotice, setClearedNotice] = useState<number | null>(null);
+  useEffect(() => {
+    if (clearedNotice === null) return;
+    const t = setTimeout(() => setClearedNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [clearedNotice]);
   const [eraserKind, setEraserKind] = useState<EraserKind>('round');
   const [eraserR, setEraserR] = useState<number>(ERASER_SIZES[1].r);
   // kiểu "kéo vùng": điểm bắt đầu và khung đang kéo
@@ -307,6 +305,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [isAiVisionScanning, setIsAiVisionScanning] = useState<boolean>(false);
   // chấm bài theo từng bước: kết quả, cửa sổ giải thích, đang chờ người dùng xác nhận ký tự phân vân rồi mới chấm
   const [gradeResult, setGradeResult] = useState<GradeResult | null>(null);
+  // kết quả đọc đã dùng để chấm (AI hoặc bộ đọc cục bộ) — để đặt dấu đúng/sai lên đúng dòng của bài làm
+  const [gradeSrc, setGradeSrc] = useState<ConvertResult | null>(null);
   const [explainIdx, setExplainIdx] = useState<number | null>(null);
   const [gradePending, setGradePending] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
@@ -323,6 +323,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   // Vị trí và trạng thái của Nút công cụ AI đa năng (Draggable Radial AI Hub)
   const [aiHubPos, setAiHubPos] = useState<{ x: number; y: number } | null>(null);
+  const aiFailNoticeRef = useRef(false);
+  const pendingVizRef = useRef(false);
+  const vizRef = useRef<() => void>(() => undefined);
   const [isRadialOpen, setIsRadialOpen] = useState<boolean>(false);
   const isDraggingAiHubRef = useRef<boolean>(false);
   const aiHubDragOriginRef = useRef<{ startX: number; startY: number; initX: number; initY: number } | null>(null);
@@ -341,7 +344,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [geoCoachOpen, setGeoCoachOpen] = useState(false);
   // yêu cầu bằng lời đang chờ áp lên một hình (hình được bật lên trước, bộ điều khiển đăng ký sau)
   const pendingReqRef = useRef<{ id: string; sources: string[] } | null>(null);
-  const [hubOpenAt, setHubOpenAt] = useState<{ path: string[]; nonce: number } | null>(null);
+  const [hubOpenAt, setHubOpenAt] = useState<{ path: string[]; nonce: number; at?: { x: number; y: number } } | null>(null);
+  // tọa độ màn hình ngay bên phải một đối tượng trên bảng (để mở đĩa AI cạnh hình, không đè lên đề)
+  const screenBeside = (q: Stroke) => {
+    const r = canvasRef.current?.getBoundingClientRect();
+    if (!r || !q.typeset) return undefined;
+    const x = q.points[0].x + q.typeset.w;
+    const y = q.points[0].y + q.typeset.h / 2;
+    return { x: r.left + (x / 1200) * r.width + 140, y: r.top + (y / boardHRef.current) * r.height };
+  };
   // khóa môn học (bộ chọn phân môn nhanh): ép ngữ cảnh nhận diện cho bộ biên dịch AI
   const [subjectLock, setSubjectLock] = useState<Subject | null>(null);
   // phương án thay thế khi hình phác thảo mơ hồ (Tap & Swap)
@@ -365,7 +376,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const detectedLassoIntent: LassoIntentResult | null = useMemo(() => {
     if (selectedStrokes.length === 0) return null;
     const activeFormula = formulaInput || aiVisionResult?.lines.map((l) => l.latex).join(' ') || instantResult?.lines.map((l) => l.latex).join(' ') || '';
-    return classifyLassoIntent(selectedStrokes, activeFormula, subjectLock || undefined);
+    return classifyLassoIntent(selectedStrokes.filter((q) => !isHighlight(q)), activeFormula, subjectLock || undefined);
   }, [selectedStrokes, formulaInput, aiVisionResult, instantResult, subjectLock]);
 
   // Ergonomic Split-View Dock & Voice & QR Recap States (v3.0)
@@ -381,7 +392,6 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // tham số do hành động set_param của Hỏi đáp AI đặt; SimulationWidget áp qua remoteParams
   const [aiParams, setAiParams] = useState<Record<string, number>>({});
   const [isQrModalOpen, setIsQrModalOpen] = useState<boolean>(false);
-  const [qrCopied, setQrCopied] = useState<boolean>(false);
 
   // Hologram On-Board Overlay vs Split-View Dock States
   const [displayMode, setDisplayMode] = useState<'HOLOGRAM' | 'DOCK'>('HOLOGRAM');
@@ -433,6 +443,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [pages, setPages] = useState<Stroke[][]>([[]]);
   // tài nguyên (slide/bài tập/đề) mở trên bảng; ảnh trang đưa lên bảng vẽ lại khi tải xong
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [viewerState, setViewerState] = useState<{page: number; pages: number} | null>(null);
+  const [remotePage, setRemotePage] = useState<{page: number; nonce: number} | null>(null);
+  // bảng đặt ở lớp: /?cho-ghep=1 bật chế độ chờ ghép (nhớ trên máy bảng); chưa ghép thì luôn hiện QR để giáo viên quét
+  const [kiosk, setKiosk] = useState(false);
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('cho-ghep');
+      if (q === '1') window.localStorage.setItem('board_kiosk', '1');
+      if (q === '0') window.localStorage.removeItem('board_kiosk');
+      setKiosk(window.localStorage.getItem('board_kiosk') === '1');
+    } catch {
+      setKiosk(new URLSearchParams(window.location.search).get('cho-ghep') === '1');
+    }
+  }, []);
   const [imageTick, setImageTick] = useState(0);
   const boardImage = useMemo(() => createBoardImageLoader(() => setImageTick((t) => t + 1)), []);
   const [pageIdx, setPageIdx] = useState(0);
@@ -623,6 +647,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [selectedRecordSlot, setSelectedRecordSlot] = useState<string>('SCENE_1_PHYSICS');
   const [recorderNotice, setRecorderNotice] = useState<string | null>(null);
   const [hasCustomSlots, setHasCustomSlots] = useState<Record<string, boolean>>({});
+  // "Về nét mẫu" xóa hẳn bản đã thu: phải bấm hai lần
+  const [confirmResetSlot, setConfirmResetSlot] = useState<string | null>(null);
+  const slotName = (id: string) => AUTO_INK_SCENES.find((x) => x.id === id)?.shortLabel.replace(/^\d+\.\s*/, '') ?? id;
 
   // Hydrate custom handwriting slots from both localStorage and server disk API
   useEffect(() => {
@@ -684,9 +711,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const isDrawingRef = useRef(false);
 
   // Debug Preview Thumbnail & Instant Recognition Engine (Off-screen render & < 30ms OCR)
+  // Chạy lại khi ĐỔI vùng chọn (tập nét khác), không chạy lại khi chỉ kéo vùng chọn đi chỗ khác: trước đây mỗi lần kéo là đọc lại,
+  // gọi AI lại, báo lỗi lại — và kết quả của vùng cũ ("y = x + 1") còn dính sang vùng mới (khoanh tam giác vẫn hiện y = x + 1).
+  const selKey = sourceStrokes(selectedStrokes).map((s) => s.id).join('|');
+  const lastSelKeyRef = useRef('');
   useEffect(() => {
     let alive = true;
     const src = sourceStrokes(selectedStrokes);
+    if (src.length > 0 && selKey !== lastSelKeyRef.current) {
+      lastSelKeyRef.current = selKey;
+      setAiVisionResult(null);
+      setInstantResult(null);
+      setFormulaInput('');
+    }
     if (src.length > 0) {
       exportIsolatedWebp(src)
         .then((res) => {
@@ -780,7 +817,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             !!detectRoundSketch(frameStrokes(src));
           if (!aiRes || aiRes.lines.length === 0) {
             // Vision không dùng được (không khóa, hết hạn mức, lỗi mạng): dùng bản đọc cục bộ và nói rõ lý do
-            if (lastAiFailure) flashError(`Đang dùng nhận diện cục bộ. ${lastAiFailure}`, 7000);
+            // báo MỘT lần mỗi buổi (trước đây mỗi lần khoanh lại hiện băng đỏ kèm hướng dẫn cho lập trình viên)
+            // đang có thông báo khác (VD "Đang chiếu Bài 1") thì không đè lên — để lần khoanh sau mới báo
+            if (lastAiFailure && !aiFailNoticeRef.current && !infoShownRef.current) {
+              aiFailNoticeRef.current = true;
+              flashInfo(lastAiFailure, 6000);
+            }
             if (!isGeo && fallbackFormula && !formulaTouchedRef.current) setFormulaInput((prev) => (prev.trim() ? prev : fallbackFormula));
           }
           if (aiRes && aiRes.lines.length > 0) {
@@ -810,11 +852,23 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       setIsAiVisionScanning(false);
       setAiHubPos(null);
       setIsRadialOpen(false);
+      lastSelKeyRef.current = '';
     }
     return () => {
       alive = false;
     };
-  }, [selectedStrokes]);
+  }, [selKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pendingVizRef.current || !selKey) return;
+    pendingVizRef.current = false;
+    // chờ bộ đọc nhanh điền xong chữ của vùng (vài chục ms) rồi dựng
+    const t = setTimeout(() => vizRef.current(), 350);
+    return () => clearTimeout(t);
+  }, [selKey]);
+  useEffect(() => {
+    // đổi sang công cụ khác thì bỏ ý định "khoanh rồi dựng"
+    if (tool !== 'LASSO') pendingVizRef.current = false;
+  }, [tool]);
 
   // ---- Vẽ nét: làm mượt bằng đường cong bậc 2 qua trung điểm; có áp lực bút thì đổi độ dày theo từng đoạn ----
   // straight: nét của công cụ Hình (chữ nhật, vuông, tam giác, mũi tên, tròn) nối thẳng các đỉnh; làm mượt như nét bút sẽ bo tròn góc thành hình giọt nước
@@ -927,7 +981,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         ctx.setLineDash([]);
         ctx.fillStyle = '#475569';
         ctx.font = 'bold 11px "JetBrains Mono", monospace';
-        ctx.fillText(`VIỀN MỜ HƯỚNG DẪN • Cầm bút/chuột viết đè theo nét đứt này, sau đó bấm [Lưu Vào Kịch Bản]`, 24, 28);
+        ctx.fillText(`Viền mờ hướng dẫn: viết đè theo nét đứt, xong bấm “Lưu bản viết này”`, 24, 28);
         ctx.restore();
       }
 
@@ -952,10 +1006,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           ctx.strokeRect(x - 2, y - 2, iw + 4, ih + 4);
         }
       }
-      for (const stroke of strokes) {
-        if (stroke.typeset || stroke.points.length < 2) continue;
-        const isSelected = selIds.has(stroke.id);
-        paintStroke(ctx, stroke.points, isSelected ? '#2563EB' : stroke.color, stroke.width + (isSelected ? 2 : 0), isShapeToolStroke(stroke));
+      // dạ quang vẽ trước (nằm DƯỚI mực như bút dạ thật), rồi mới tới nét mực
+      for (const pass of [true, false]) {
+        for (const stroke of strokes) {
+          if (stroke.typeset || stroke.points.length < 2 || isHighlight(stroke) !== pass) continue;
+          const isSelected = selIds.has(stroke.id);
+          if (pass) paintStroke(ctx, stroke.points, isSelected ? 'rgba(37, 99, 235, 0.22)' : stroke.color, stroke.width);
+          else paintStroke(ctx, stroke.points, isSelected ? '#2563EB' : stroke.color, stroke.width + (isSelected ? 2 : 0), isShapeToolStroke(stroke));
+        }
       }
       return base;
     },
@@ -1000,13 +1058,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         ctx.fillRect(rx, ry, Math.max(...xs) - rx, Math.max(...ys) - ry);
         ctx.strokeRect(rx, ry, Math.max(...xs) - rx, Math.max(...ys) - ry);
       } else if (tool === 'HIGHLIGHTER') {
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.5)';
-        ctx.lineWidth = 18;
-        ctx.lineCap = 'square';
-        ctx.beginPath();
-        ctx.moveTo(currentStroke[0].x, currentStroke[0].y);
-        for (let i = 1; i < currentStroke.length; i++) ctx.lineTo(currentStroke[i].x, currentStroke[i].y);
-        ctx.stroke();
+        // cùng màu, cùng nét với lúc nhả tay (trước đây xem trước vàng nhạt đầu vuông, nhả ra thành vàng đậm đầu tròn); multiply để không làm đục mực bên dưới
+        ctx.globalCompositeOperation = 'multiply';
+        paintStroke(ctx, currentStroke, HIGHLIGHT_COLOR, 18);
+        ctx.globalCompositeOperation = 'source-over';
       } else {
         paintStroke(ctx, currentStroke, strokeColor, strokeWidth);
       }
@@ -1103,9 +1158,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   }, [strokes, currentStroke, selectedStrokes, lassoLoop, tool, strokeColor, strokeWidth, gridPattern, shapeStart, shapeCurrent, selectedShape, showWatermarkGuide, selectedRecordSlot, renderBase, eraserHover, eraserKind, eraserR, eraserArea, bufQ]);
 
+  // boardH đổi (ghim mô phỏng sang nửa bảng → khung hẹp lại → trang cao hơn) làm đổi thuộc tính height của canvas = xóa trắng
+  // canvas; phải vẽ lại ngay, không thì bảng trắng tới nét kế tiếp
   useEffect(() => {
     redraw();
-  }, [redraw, activeBlueprint]);
+  }, [redraw, activeBlueprint, boardH]);
 
   // Giáo viên bật/đổi mô phỏng → học sinh trong phòng thấy ngay
   useEffect(() => {
@@ -1248,7 +1305,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     try {
       localStorage.setItem(`socratic_user_ink_${selectedRecordSlot}`, JSON.stringify(strokes));
       setHasCustomSlots((prev) => ({ ...prev, [selectedRecordSlot]: true }));
-      setRecorderNotice(`Đã lưu vĩnh viễn nét viết thật cho Slot ${selectedRecordSlot}! Khi tải lại trang (F5) hoặc quay video, nét viết thật của bạn luôn được giữ nguyên.`);
+      setRecorderNotice(`Đã lưu bản viết cho kịch bản ${slotName(selectedRecordSlot)} (${strokes.length} nét). Bấm “Phát thử” để xem lại; tải lại trang vẫn giữ.`);
 
       // Persist to server disk storage (permanent cross-session persistence)
       fetch('/api/v1/canvas/user-ink', {
@@ -1268,7 +1325,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     try {
       localStorage.removeItem(`socratic_user_ink_${slotId}`);
       setHasCustomSlots((prev) => ({ ...prev, [slotId]: false }));
-      setRecorderNotice(`Đã khôi phục về mẫu viết mặc định của hệ thống cho Slot ${slotId}.`);
+      setRecorderNotice(`Kịch bản ${slotName(slotId)} đã về nét mẫu.`);
 
       // Remove from server disk storage
       fetch(`/api/v1/canvas/user-ink?slotId=${encodeURIComponent(slotId)}`, {
@@ -1281,11 +1338,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   }, []);
 
-  // Global Director Hotkeys (1, 2, 3, 4)
+  // Phím 1–4 phát kịch bản demo: CHỈ khi đang mở Phòng thu. Trước đây phím số ở bất kỳ đâu trên bảng cũng phát kịch bản
+  // (giáo viên lỡ bấm "2" là bảng tự viết cả một phương trình hóa học và bật mô phỏng). Dạy thật dùng nút kịch bản trong menu Thêm.
+  const recorderOpenRef = useRef(false);
+  recorderOpenRef.current = isStudioRecorderOpen;
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (!recorderOpenRef.current || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
 
@@ -1354,6 +1415,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // chống chạm lòng bàn tay: khi vừa dùng bút thì bỏ qua cảm ứng ngón/lòng bàn tay; chỉ nhận một con trỏ mỗi lúc
     if (e.pointerType === 'pen') lastPenAtRef.current = performance.now();
     if (e.pointerType === 'touch' && performance.now() - lastPenAtRef.current < 1500) return;
+    // chạm rộng (lòng bàn tay, cạnh tay, cổ tay) khi không có bút: bỏ qua, chỉ đầu ngón (≤ ~3 cm) mới viết
+    if (isPalmContact(e)) return;
     if (gestureRef.current.active) return;
     // đang vẽ tiếp hình ở chế độ Trực quan: chưa chuyển (hẹn lại khi nhấc bút)
     if (tool === 'PEN' && autoGeoTimerRef.current) {
@@ -1482,6 +1545,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
 
   const endPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled = false) => {
+    // chạm không có "rê": nhấc ngón là bỏ vòng tẩy, không để một vòng tròn nằm lại trên bảng
+    if (e.pointerType === 'touch') setEraserHover(null);
     if (panRef.current && panRef.current.id === e.pointerId) {
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -1597,8 +1662,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const rawStroke: Stroke = {
         id: `stroke-${Date.now()}-${Math.random()}`,
         points: pts,
-        color: tool === 'HIGHLIGHTER' ? 'rgba(250, 204, 21, 0.4)' : strokeColor,
+        color: tool === 'HIGHLIGHTER' ? HIGHLIGHT_COLOR : strokeColor,
         width: tool === 'HIGHLIGHTER' ? 18 : strokeWidth,
+        ...(tool === 'HIGHLIGHTER' ? {highlight: true} : {}),
       };
 
       // Pure Natural Ink: Handwriting NEVER automatically turns into circles!
@@ -1623,8 +1689,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         setSelectedStrokes([]);
       } else {
         const loop: Point[] = [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }, { x: x0, y: y0 }];
-        setLassoLoop(loop);
-        setSelectedStrokes(filterEnclosedStrokes(strokes, loop));
+        const sel = filterEnclosedStrokes(strokes, loop);
+        setSelectedStrokes(sel);
+        // khung chọn ôm sát nội dung đã chọn (trước đây giữ nguyên khung tay kéo: rộng hơn nét, đĩa AI đè lên nội dung);
+        // không trúng gì thì không để lại khung rỗng
+        if (sel.length === 0) setLassoLoop([]);
+        else {
+          let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+          for (const s of sel) for (const p of s.typeset ? [s.points[0], { x: s.points[0].x + s.typeset.w, y: s.points[0].y + s.typeset.h }] : s.points) {
+            a = Math.min(a, p.x); b = Math.min(b, p.y); c = Math.max(c, p.x); d = Math.max(d, p.y);
+          }
+          const pad = 16;
+          setLassoLoop([{ x: a - pad, y: b - pad }, { x: c + pad, y: b - pad }, { x: c + pad, y: d + pad }, { x: a - pad, y: d + pad }, { x: a - pad, y: b - pad }]);
+        }
       }
       setCurrentStroke([]);
     }
@@ -1637,7 +1714,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
 
   const saveToUndo = () => {
-    setUndoStack((prev) => [...prev.slice(-20), strokes]);
+    setUndoStack((prev) => [...prev.slice(-(UNDO_DEPTH - 1)), strokes]); // mảng nét bất biến: mỗi bước chỉ giữ tham chiếu
     setRedoStack([]);
   };
 
@@ -1675,7 +1752,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         },
       ]);
     }
-    if (strokes.length > 0) saveToUndo();
+    if (strokes.length > 0) {
+      saveToUndo();
+      setClearedNotice(strokes.length); // nút Xóa nằm sát Nền: luôn có lối "Lấy lại" trong vài giây
+    }
     setStrokes([]);
     setSelectedStrokes([]);
     setCurrentStroke([]);
@@ -1741,10 +1821,23 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // bài hình: gửi kèm đề và quan hệ đo được trên hình + kiểm chứng số từng dòng (bằng chứng cho AI chấm)
     const out = await gradeSteps(lines, subjectLock ?? undefined, fetch, figureContext(strokes, lines) ?? undefined);
     setIsGrading(false);
-    if (!out) return flashError('Chưa chấm được: máy chủ AI không phản hồi. Kiểm tra kết nối rồi thử lại.');
+    if (!out) return flashError('Chưa chấm được: không kết nối được máy chủ chấm bài. Kiểm tra mạng rồi thử lại.');
+    setGradeSrc(r);
     setGradeResult(out);
     setExplainIdx(out.first_error ?? null);
-    if (out.first_error === null) flashInfo(out.final_correct === false ? 'Các bước hợp lý nhưng đáp án cuối chưa đúng, xem nhận xét.' : 'Bài làm hợp lý, chưa thấy bước sai.');
+    if (out.first_error === null) {
+      const unchecked = out.steps.filter((x, i) => i > 0 && x.status === 'unchecked').length;
+      flashInfo(
+        out.final_correct === false
+          ? 'Các bước hợp lý nhưng đáp số cuối chưa đúng, xem nhận xét.'
+          : out.status === 'OFFLINE'
+            ? unchecked > 0
+              ? `Máy chưa thấy bước sai; ${unchecked} bước máy không tự kiểm được (để xám) — thầy cô xem lại.`
+              : `Máy kiểm: các bước biến đổi đúng${out.final_correct ? ', đáp số đúng' : ''}.`
+            : 'Bài làm hợp lý, chưa thấy bước sai.',
+        5000,
+      );
+    }
   };
   const startGrading = async () => {
     if (selectedStrokes.length === 0) {
@@ -1785,13 +1878,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   }, [selectedStrokes.length]);
 
+  const infoShownRef = useRef<string | null>(null);
+  infoShownRef.current = infoMessage;
   const flashInfo = (msg: string, ms = 3000) => {
     setInfoMessage(msg);
     setTimeout(() => setInfoMessage((cur) => (cur === msg ? null : cur)), ms);
   };
   const announceRecognized = (text: string, x: number, y: number) => {
     const key = `${Date.now()}-${text}`;
-    setRecogChip({ key, text, x, y: Math.max(y, 30) });
+    setRecogChip({ key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
     setTimeout(() => setRecogChip((c) => (c?.key === key ? null : c)), 2600);
   };
   const flashError = (msg: string, ms = 3500) => {
@@ -1856,7 +1951,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     typesetDragRef.current = null;
   };
   // Đặt hình dựng từ đề lên bảng; `origin` = tọa độ bảng của góc trên-trái của hình gốc
-  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>) => {
+  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean } = {}) => {
     const origin = at ?? { x: 450, y: 170 };
     // vẽ đến hết phần k → các phần sau ẩn (nút a, b, c… ngay dưới hình để bật/tắt từng phần)
     if (upTo < scene.parts.length - 1) scene = showUpTo(scene, upTo);
@@ -1869,17 +1964,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       color: strokeColor || '#18181B',
       width: 3,
       typeset: { latex: '', text: scene.title, size: 20, w: L.w, h: L.h },
-      shape: { kind: 'solid', title: scene.title, sketch: L.sketch, geo: { scene, upTo, origin, source } },
+      shape: { kind: 'solid', title: scene.title, sketch: L.sketch, geo: { scene, upTo, origin, source, ...(opts.fromInk ? { fromInk: true } : {}) } },
     };
     saveToUndo();
     setStrokes((prev) => [...(replaceIds ? prev.filter((q) => !replaceIds.has(q.id)) : prev), made]);
     setGeoPanel({ mode: 'edit', id });
     setGeoCoachOpen(false);
     // dụng cụ dựng nằm ở AI hub: mở sẵn tầng Vẽ hình để thấy ngay có gì (không thêm thanh công cụ thứ hai)
-    setHubOpenAt({ path: ['draw'], nonce: Date.now() });
+    // chế độ Trực quan (vẽ liên tục): không bật hub đè lên chỗ thầy cô đang vẽ; chip nhận dạng là đủ
+    if (!opts.quiet) setHubOpenAt({ path: ['draw'], nonce: Date.now() });
     setSelectedStrokes([]);
     setLassoLoop([]);
-    announceRecognized(`${scene.dim === 3 ? '3D' : 'Hình phẳng'} · ${scene.title}`, L.ax + L.w / 2, L.ay);
+    // trang dựng trắng: không có gì để "nhận ra"
+    if (!opts.blank) announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
   };
   const applyGeo = (id: string, scene: GeoScene, upTo: number) => {
     setStrokes((prev) =>
@@ -1921,10 +2018,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setImageNote('Đang đưa ảnh lên bảng…');
     try {
       const img = await loadImageFile(file);
-      const {w, h} = fitOnBoard(img.width, img.height);
+      const fit = fitOnBoard(img.width, img.height);
+      // đặt trong phần bảng đang nhìn thấy, vào chỗ trống (không đè chữ đã viết; đang cuộn xuống cuối trang thì ảnh ở cuối)
+      const el = boardWrapRef.current;
+      const v = viewRef.current;
+      const px = ((el?.clientWidth || 1200) / 1200) * v.k;
+      const vis = { y0: Math.max(0, (64 - v.ty) / px), y1: ((el?.clientHeight || 675) - 96 - v.ty) / px };
+      const at = placeInView(fit.w, fit.h, vis, strokeBoxes(strokes));
       saveToUndo();
-      setStrokes((prev) => [...prev, pastedImageStroke(img.src, w, h)]);
+      setStrokes((prev) => [...prev, pastedImageStroke(img.src, at.w, at.h, { x: at.x, y: at.y })]);
       setImageNote('');
+      flashInfo('Đã đưa ảnh lên bảng — kéo ⠿ trên góc ảnh để dời, −/+ đổi cỡ, viết đè lên ảnh như bình thường.');
     } catch (e) {
       setImageNote((e as Error).message || 'Không đưa được ảnh lên bảng');
       setTimeout(() => setImageNote(''), 4000);
@@ -2052,6 +2156,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     applyView(zoomAt(viewRef.current, viewRef.current.k * f, W / 2, H / 2, W, H, paperH(boardWrapRef.current)));
   };
   const fitView = () => applyView(FIT_VIEW);
+  // "Vừa khung": ôm vừa mọi thứ đã viết trên trang (trước đây chỉ về 100% đầu trang — nội dung ở cuối trang dài bị mất khỏi tầm nhìn)
+  const fitToContent = () => {
+    const el = boardWrapRef.current;
+    const items = strokes.filter((q) => q.points.length > 0);
+    if (items.length === 0) return fitView();
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    for (const q of items) {
+      const b = bboxOfStrokes([q]);
+      y0 = Math.min(y0, b.y0);
+      y1 = Math.max(y1, q.typeset ? Math.max(b.y1, q.points[0].y + q.typeset.h) : b.y1);
+    }
+    applyView(fitContent({ y0, y1 }, el?.clientWidth || 1200, el?.clientHeight || 675, paperH(el), { top: 64, bottom: 96 })); // chừa chỗ thanh trên + dock dưới
+  };
   /** Kéo dài trang xuống thêm nửa màn hình rồi cuộn tới cuối (chỗ trống mới) */
   const extendBoard = () => {
     const screen = boardHeight(wrapSz.w, wrapSz.h, 0, 0);
@@ -2116,16 +2234,28 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   /** Chiếu bài làm của học sinh (ẩn danh) lên một trang mới sau trang hiện tại và chọn sẵn để chấm từng bước. */
   const showSubmission = (sub: Submission, label: string) => {
-    const strokes = toBoardStrokes(sub);
+    // bài của học sinh lùi xuống một dòng để có dòng tiêu đề "Bài 1 · <đề>" phía trên (cả lớp biết đang xem bài nào, đề gì)
+    const work = toBoardStrokes(sub).map((q) => ({ ...q, points: q.points.map((p) => ({ x: p.x, y: p.y + 130 })) }));
+    const prompt = room.state.collect?.prompt?.trim();
+    const head = `${label} (ẩn danh)${prompt ? ` · ${prompt}` : ''}`;
+    const size = 24;
+    const title: Stroke = {
+      id: `text-sub-${sub.studentId}-${sub.rev}`,
+      points: [{ x: 40, y: 70 }], // dưới thanh trang/zoom góc trên
+      color: '#57534E',
+      width: 0,
+      typeset: { latex: `\\text{${escapeTex(`${label} (ẩn danh)${prompt ? ' · ' : ''}`)}}` + (prompt ? (looksMathy(prompt) ? typedToLatex(prompt) : `\\text{${escapeTex(prompt)}}`) : ''), text: head, size, w: Math.min(1100, Math.max(size, head.length * size * 0.55)), h: size * 1.5 },
+    };
+    const strokes = [title, ...work];
     const n = withCurrentPage();
     n.splice(pageIdx + 1, 0, strokes);
     setPages(n);
     setPageIdx(pageIdx + 1);
     setStrokes(strokes);
     resetPageState();
-    setSelectedStrokes(strokes);
+    setSelectedStrokes(work);
     setIsClassroomOpen(false);
-    flashInfo(`Đang chiếu ${label} (ẩn danh). Bài đã được chọn sẵn: bấm Chấm để chấm từng bước.`, 5000);
+    flashInfo(`Đang chiếu ${label} trên trang mới (ẩn danh). Bài đã được chọn sẵn: chạm AI → Chấm bài để chấm từng bước; lật trang để quay lại.`, 6000);
   };
   // ---------- Ghép bảng với tiết học của trang quản lý ----------
   // Ghép: bài/ảnh chụp bảng lưu LÊN MÁY CHỦ theo tiết, thư viện và bản nháp cục bộ tắt; hết tiết bảng tự dọn sạch.
@@ -2140,18 +2270,40 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setActiveBlueprint(null);
     setIsVoiceQaOpen(false);
     setIsClassroomOpen(false);
-    flashInfo(message, 9000);
+    flashInfo(message + (readStash() ? ' Bảng trước khi ghép vẫn còn: chạm "Ghép tiết" → Khôi phục.' : ''), 9000);
+  };
+  const [hasStash, setHasStash] = useState(false);
+  useEffect(() => setHasStash(!!readStash()), []);
+  const restoreStash = () => {
+    const st = readStash();
+    if (!st) return setHasStash(false);
+    saveToUndo();
+    loadLessonPages(st.pages);
+    clearStash();
+    setHasStash(false);
+    flashInfo(`Đã khôi phục bảng trước khi ghép (${st.pages.length} trang).`, 4000);
   };
   const endSessionRef = useRef(endSession);
   endSessionRef.current = endSession;
   const applyPair = (r: PairResult) => {
+    // bảng tự do đang có nội dung: cất lại trên máy này trước khi bài của tiết thay vào (ngắt ghép xong khôi phục được)
+    const stashed = !session && stashBoard(withCurrentPage());
+    if (stashed) setHasStash(true);
     storeSession(r.session);
     setSession(r.session);
     lastSnap.current = '';
-    loadLessonPages(r.pages);
+    // tiết có giáo án mà chưa có trang nào (không gắn bài soạn, chưa có ảnh chụp): dựng sẵn trang bảng từ giáo án
+    const plan = r.session.prep?.plan?.body;
+    const built = !r.resumed && plan && !pageHasContent(r.pages) ? planToPages(plan) : null;
+    loadLessonPages(built ?? r.pages);
     setActiveBlueprint(null);
     room.attachTeacher(r.session.roomId, r.session.roomToken);
-    flashInfo(r.resumed ? `Đã ghép lại với tiết "${r.session.title}".` : `Đã ghép với tiết "${r.session.title}" của ${r.session.teacherName}.`, 5000);
+    if (built) return flashInfo(`Đã ghép với tiết "${r.session.title}": ${built.length} trang bảng dựng sẵn từ giáo án. Lật trang ở góc trên trái.`, 8000);
+    flashInfo(
+      (r.resumed ? `Đã ghép lại với tiết "${r.session.title}".` : `Đã ghép với tiết "${r.session.title}" của ${r.session.teacherName}.`) +
+        (stashed ? ' Nội dung bảng trước đó đã được cất trên máy này — ngắt ghép xong có thể khôi phục.' : ''),
+      stashed ? 8000 : 5000,
+    );
   };
   const pairWithCode = async (code: string): Promise<string | null> => {
     try {
@@ -2221,6 +2373,88 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setStrokes(n[to] ?? []);
     resetPageState();
   };
+  // ------------------------------------------------------------ điều khiển từ điện thoại giáo viên (trang quản lý)
+  const placePlanItem = (item: PrepPlanItem) => {
+    const add = itemStrokes(item, pageContentBottom(strokes));
+    if (!add.length) return;
+    saveToUndo();
+    setStrokes((prev) => [...prev, ...add]);
+    flashInfo('Đã đưa lên bảng. Kéo ⠿ để đổi chỗ.', 3000);
+  };
+  const prepSectionPages = useMemo(
+    () => (session?.prep?.plan ? planSectionPages(pages.map((p, i) => (i === pageIdx ? strokes : p)), session.prep.plan.body) : []),
+    [session?.prep?.plan, pages, pageIdx, strokes],
+  );
+  const buildPlanPages = () => {
+    const plan = session?.prep?.plan?.body;
+    if (!plan) return;
+    const built = planToPages(plan);
+    const cur = withCurrentPage();
+    // bảng còn trắng thì thay luôn, đã có nội dung thì nối vào sau
+    const next = pageHasContent(cur) ? [...cur, ...built] : built;
+    const at = pageHasContent(cur) ? cur.length : 0;
+    setPages(next);
+    setPageIdx(at);
+    setStrokes(next[at]);
+    resetPageState();
+    flashInfo(`Đã dựng ${built.length} trang bảng từ giáo án.`, 4000);
+  };
+  const openPrepSim = (id: string) => {
+    if (isPreset(id)) setActiveBlueprint(makePresetBlueprint(id));
+    else flashError('Bảng này chưa có mô phỏng đó; hãy cập nhật bảng.');
+  };
+  useEffect(() => {
+    const r = room.state.remote;
+    if (!r || !session) return;
+    const viewerNext = (d: number) => setRemotePage({page: (viewerState?.page ?? 0) + d, nonce: r.nonce});
+    switch (r.cmd) {
+      case 'page_next':
+        if (viewerId) viewerNext(1);
+        else if (pageIdx + 1 < pages.length) goPage(pageIdx + 1);
+        else addPage();
+        break;
+      case 'page_prev':
+        if (viewerId) viewerNext(-1);
+        else goPage(pageIdx - 1);
+        break;
+      case 'page_go':
+        if (typeof r.page === 'number') goPage(Math.min(pages.length - 1, r.page));
+        break;
+      case 'open_resource':
+        if (r.id) (setViewerState(null), setViewerId(r.id));
+        break;
+      case 'resource_page':
+        if (typeof r.page === 'number') setRemotePage({page: r.page, nonce: r.nonce});
+        break;
+      case 'close_resource':
+        setViewerId(null);
+        setViewerState(null);
+        break;
+      case 'open_sim':
+        if (r.id) openPrepSim(r.id);
+        break;
+      case 'close_sim':
+        setActiveBlueprint(null);
+        break;
+      case 'build_plan':
+        buildPlanPages();
+        break;
+      case 'place_item': {
+        const item = session.prep?.plan?.body.sections.find((x) => x.id === r.sectionId)?.items.find((x) => x.id === r.itemId);
+        if (item) placePlanItem(item);
+        break;
+      }
+    }
+  }, [room.state.remote?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  // bảng báo trạng thái cho điện thoại: trang bảng, tài liệu đang chiếu (trang), mô phỏng đang mở
+  useEffect(() => {
+    if (!session || room.state.status !== 'open') return;
+    room.send({
+      type: 'BOARD_STATE', page: pageIdx, pages: pages.length,
+      ...(viewerId ? {viewer: {id: viewerId, page: viewerState?.page ?? 0, pages: viewerState?.pages ?? 0}} : {}),
+      ...(activeBlueprint?.templateId ? {sim: activeBlueprint.templateId} : {}),
+    });
+  }, [session, room.state.status, pageIdx, pages.length, viewerId, viewerState, activeBlueprint]); // eslint-disable-line react-hooks/exhaustive-deps
   const addPage = () => {
     const n = withCurrentPage();
     n.splice(pageIdx + 1, 0, []);
@@ -2238,6 +2472,21 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setStrokes(n[pageIdx + 1]);
     resetPageState();
     setViewerId(null);
+    flashInfo(`Đã đưa trang ${ref.page + 1} lên bảng (trang ${pageIdx + 2}/${n.length}) — viết đè thoải mái; lật trang ở góc trên trái để quay lại.`, 5000);
+  };
+  /** Đề sinh ra → mỗi đề một trang mới ngay sau trang đang mở (đề ở trên, chừa chỗ chữa bài); về trang đề đầu. */
+  const placeProblems = (list: SimilarProblem[], start: number) => {
+    if (!list.length) return;
+    const n = withCurrentPage();
+    const room = MAX_PAGES - n.length;
+    if (room <= 0) return flashError(`Bảng đã đủ ${MAX_PAGES} trang; xóa bớt trang rồi thử lại.`);
+    const add = list.slice(0, room).map((p, i) => problemStrokes(p.statement, `$\\textbf{Câu ${start + i}.}$`, 60, 90).strokes);
+    n.splice(pageIdx + 1, 0, ...add);
+    setPages(n);
+    setPageIdx(pageIdx + 1);
+    setStrokes(n[pageIdx + 1]);
+    resetPageState();
+    flashInfo(add.length > 1 ? `Đã đưa ${add.length} đề lên bảng (trang ${pageIdx + 2}–${pageIdx + 1 + add.length}), mỗi đề một trang. Lật trang ở góc trên trái.` : `Đã đưa đề lên trang ${pageIdx + 2} — chữa bài ngay bên dưới.`, 5000);
   };
   const deletePage = () => {
     if (pages.length <= 1) return;
@@ -2290,7 +2539,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   // phím tắt: Space giữ để kéo bảng; Ctrl + / − / 0; Ctrl+Z/Y; Ctrl+D nhân đôi; Delete xóa vùng chọn
   const kbRef = useRef<{ undo: () => void; redo: () => void; del: () => void; dup: () => void; zoom: (f: number) => void; fit: () => void; hasSel: boolean } | null>(null);
-  kbRef.current = { undo: handleUndo, redo: handleRedo, del: () => handleDeleteSelection(), dup: duplicateSelection, zoom: zoomStep, fit: fitView, hasSel: selectedStrokes.length > 0 };
+  kbRef.current = { undo: handleUndo, redo: handleRedo, del: () => handleDeleteSelection(), dup: duplicateSelection, zoom: zoomStep, fit: fitToContent, hasSel: selectedStrokes.length > 0 };
   useEffect(() => {
     const editable = (t: EventTarget | null) => {
       const el = t as HTMLElement | null;
@@ -2355,7 +2604,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const CH = paperH(el);
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        applyView(zoomAt(v, v.k * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top, W, H, CH));
+        // một nấc bánh xe ≈ 100px → ×1.2; chặn cú cuộn lớn (chuột "free-spin", deltaMode dòng) để không nhảy vọt
+        const dy = Math.max(-80, Math.min(80, e.deltaY * (e.deltaMode === 1 ? 40 : 1)));
+        applyView(zoomAt(v, v.k * Math.exp(-dy * 0.0023), e.clientX - r.left, e.clientY - r.top, W, H, CH));
       } else if (v.k > 1 || CH * v.k > H + 1) {
         // đã phóng to, hoặc bảng đã kéo dài quá một màn: cuộn để đi lên/xuống
         e.preventDefault();
@@ -2468,16 +2719,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     // Công thức chuẩn nằm ở lớp DOM: ghép vào ảnh xuất dưới dạng văn bản (Unicode) để không bị mất
+    // chỉ lấy tới hết phần đã viết (cộng lề), tối thiểu một màn — không kèm cả khoảng trống dài phía dưới của trang đã kéo dài
+    const boxes = strokeBoxes(strokes);
+    const bottom = boxes.length ? Math.max(...boxes.map((b) => b.y1)) + 40 : 0;
+    const cropH = Math.min(boardHRef.current, Math.max(675, bottom));
     const out = document.createElement('canvas');
     out.width = canvas.width;
-    out.height = canvas.height;
+    out.height = Math.round((canvas.height * cropH) / boardHRef.current);
     const octx = out.getContext('2d');
     let href = canvas.toDataURL('image/png');
     if (octx) {
       octx.drawImage(canvas, 0, 0);
       octx.scale(canvas.width / 1200, canvas.height / boardHRef.current);
       for (const s of strokes) {
-        if (!s.typeset) continue;
+        if (!s.typeset || s.image || s.cover) continue; // ảnh đã vẽ sẵn trên canvas
         if (s.shape) {
           drawShapeOnCtx(octx, s);
           continue;
@@ -2492,120 +2747,128 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     const a = document.createElement('a');
     a.href = href;
-    a.download = `socratic-board-${Date.now()}.png`;
+    a.download = exportName();
     a.click();
+    flashInfo(`Đã tải ảnh bảng về máy (${a.download}) — gửi cho lớp hoặc dán vào giáo án.`);
   };
 
+  // nút "QR xem lại tiết" ở thanh Menu (app/page) mở đúng hộp QR thật này
+  const openQrRef = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    const on = () => openQrRef.current();
+    window.addEventListener(OPEN_RECAP_QR, on);
+    return () => window.removeEventListener(OPEN_RECAP_QR, on);
+  }, []);
   // Pack Smart Notes & QR Recap auto-sync to backend
   const handleOpenQrModal = async () => {
     setIsQrModalOpen(true);
+    // Ghi chú cho ứng dụng học sinh (Smart Notes): chỉ khi bảng thật sự có mô phỏng, chỉ gửi đúng dữ liệu của mô phỏng đó
+    if (!activeBlueprint) return;
     try {
-      const payload = {
-        formula: activeBlueprint?.recognizedLatex || 'y = 2\\sin(3x)',
-        template_id: activeBlueprint?.templateId || 'MATH_TRIG_WAVE',
-        engine: activeBlueprint?.engine || 'MATH',
-        parameters: activeBlueprint?.parameters
-          ? Object.fromEntries(activeBlueprint.parameters.map((p) => [p.key, p.defaultValue]))
-          : { A: 2.0, omega: 3.0 },
-        socratic_questions: [
-          activeBlueprint?.socraticQuestion || 'Quan sát sự biến thiên của hàm số khi thay đổi tham số.'
-        ],
-        key_insights: [
-          'Đã đồng bộ trực tiếp từ Bảng Smartboard sang App học sinh qua Live Sync API',
-          'Mô phỏng 60FPS đã được đóng gói và nạp vào Smart Notes'
-        ],
-        class_id: '12A1',
-        student_id: 'all_students',
-      };
-
-      let res: Response | null = null;
-      try {
-        res = await fetch('/api/v1/notes/export', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      } catch {
-        res = await fetch(`${apiBase()}/api/v1/notes/export`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      }
-
-      if (res && res.ok) {
+      const res = await fetch(`${apiBase()}/api/v1/notes/export`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          formula: activeBlueprint.recognizedLatex || '',
+          template_id: activeBlueprint.templateId,
+          engine: activeBlueprint.engine || 'MATH',
+          parameters: activeBlueprint.parameters ? Object.fromEntries(activeBlueprint.parameters.map((p) => [p.key, p.defaultValue])) : {},
+          socratic_questions: activeBlueprint.socraticQuestion ? [activeBlueprint.socraticQuestion] : [],
+          key_insights: [],
+          class_id: session?.classInfo?.name || undefined,
+        }),
+      });
+      if (res.ok) {
         const data = await res.json();
-        if (typeof window !== 'undefined' && data.note) {
-          localStorage.setItem('socratic_smart_notes_latest', JSON.stringify(data.note));
-        }
+        if (data.note) localStorage.setItem('socratic_smart_notes_latest', JSON.stringify(data.note));
       }
-    } catch (err) {
-      console.warn('[SmartboardCanvas] QR Notes auto-export fallback:', err);
+    } catch {
+      /* máy chủ tắt: QR xem lại tự báo lỗi riêng */
     }
   };
+  openQrRef.current = () => void handleOpenQrModal();
 
   // Voice-to-Blueprint Web Speech API Handler (v3.0)
+  // Nhận giọng nói: một phiên mỗi lần chạm mic; chạm lại / đóng thẻ hỏi đáp thì DỪNG THẬT phiên đang nghe (không chỉ đổi nút).
+  // Trình duyệt không có nhận giọng nói thì nói thẳng và mời gõ — không giả lập kết quả.
+  const recogRef = useRef<{ abort: () => void } | null>(null);
+  const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopVoice = (notice: string | null = null, ms = 4500) => {
+    if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+    voiceTimerRef.current = null;
+    try {
+      recogRef.current?.abort();
+    } catch {
+      /* phiên đã kết thúc */
+    }
+    recogRef.current = null;
+    setIsVoiceListening(false);
+    setVoiceNotice(notice);
+    if (notice) setTimeout(() => setVoiceNotice((cur) => (cur === notice ? null : cur)), ms);
+  };
   const handleVoiceDictation = () => {
-    if (isVoiceListening) {
-      setIsVoiceListening(false);
-      setVoiceNotice(null);
-      return;
+    if (isVoiceListening) return stopVoice();
+    const SpeechRec = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+    if (!SpeechRec) {
+      setIsVoiceQaOpen(true);
+      return stopVoice('Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
     }
-
-    if (typeof window !== 'undefined' && ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
-      const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      try {
-        const recognition = new SpeechRec();
-        recognition.lang = 'vi-VN';
-        recognition.continuous = false;
-        recognition.interimResults = false;
-        setIsVoiceListening(true);
-        setVoiceNotice('Đang lắng nghe... Nói ví dụ: "Vẽ đồ thị sin 2x" hoặc "Ném xiên"');
-
-        recognition.onresult = (event: any) => {
-          const text = event.results[0][0].transcript;
-          setIsVoiceListening(false);
-          setVoiceNotice(`Đã nhận: "${text}"`);
-          if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
-            setVoiceQaQuery(text);
-            setVoiceQaNonce((n) => n + 1);
-            setIsVoiceQaOpen(true);
-            setTimeout(() => setVoiceNotice(null), 1200);
-            return;
-          }
-          setFormulaInput(text);
-          setTimeout(() => {
-            handleVisualize(text);
-            setVoiceNotice(null);
-          }, 400);
-        };
-
-        recognition.onerror = () => {
-          setIsVoiceListening(false);
-          setVoiceNotice('Không thu được âm thanh. Đang nạp mẫu chuẩn.');
-          setTimeout(() => setVoiceNotice(null), 2500);
-        };
-
-        recognition.onend = () => {
-          setIsVoiceListening(false);
-        };
-
-        recognition.start();
-        return;
-      } catch (err) {
-        console.warn('SpeechRecognition initialization failed:', err);
-      }
+    let recognition: any;
+    try {
+      recognition = new SpeechRec();
+    } catch (err) {
+      console.warn('SpeechRecognition initialization failed:', err);
+      return stopVoice('Không mở được micro trên bảng này. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
     }
-
-    // Graceful offline fallback if browser environment has no mic permissions
+    recognition.lang = 'vi-VN';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recogRef.current = recognition;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nhận diện giọng nói: "Vẽ đồ thị sin 2x"...');
-    setTimeout(() => {
-      setIsVoiceListening(false);
-      setFormulaInput('y = 2\\sin(3x)');
-      handleVisualize('y = 2\\sin(3x)');
-      setVoiceNotice(null);
-    }, 800);
+    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC") hoặc yêu cầu vẽ (vd "Vẽ đồ thị sin 2x"). Chạm mic lần nữa để dừng.');
+    // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
+    voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
+
+    recognition.onresult = (event: any) => {
+      const text = String(event.results?.[0]?.[0]?.transcript ?? '').trim();
+      if (recogRef.current !== recognition) return;
+      stopVoice(text ? `Đã nghe: "${text}"` : null, 2500);
+      if (!text) return;
+      if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
+        setVoiceQaQuery(text);
+        setVoiceQaNonce((n) => n + 1);
+        setIsVoiceQaOpen(true);
+        return;
+      }
+      // yêu cầu vẽ / mô phỏng: đóng thẻ hỏi đáp để thấy kết quả trên bảng
+      setIsVoiceQaOpen(false);
+      setFormulaInput(text);
+      setTimeout(() => void handleVisualize(text), 300);
+    };
+
+    recognition.onerror = (e: any) => {
+      if (recogRef.current !== recognition) return;
+      const code = String(e?.error ?? '');
+      stopVoice(
+        code === 'not-allowed' || code === 'service-not-allowed'
+          ? 'Bảng chưa được phép dùng micro: chạm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi chạm mic lại.'
+          : code === 'no-speech'
+            ? 'Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'
+            : code === 'network'
+              ? 'Nhận giọng nói cần Internet; mạng đang chập chờn. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.'
+              : code === 'audio-capture'
+                ? 'Không thấy micro nào trên máy này. Cắm micro hoặc gõ câu hỏi nhé.'
+                : code === 'aborted'
+                  ? null
+                  : 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
+        6000,
+      );
+    };
+    recognition.onend = () => {
+      if (recogRef.current !== recognition) return;
+      stopVoice(null);
+    };
+    recognition.start();
   };
 
   // On-demand AI Magic Lasso Compiler
@@ -2671,7 +2934,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         };
         saveToUndo();
         setStrokes((prev) => [...prev.filter((s) => !ids.has(s.id)), made]);
-        announceRecognized(`${isSolid ? '3D' : 'Hình phẳng'} · ${shape.title}`, ax + sw / 2, ay);
+        announceRecognized(`${isSolid ? 'Hình không gian · ' : ''}${shape.title}`, ax + sw / 2, ay);
         setSelectedStrokes([]);
         setLassoLoop([]);
         setFormulaInput('');
@@ -2704,7 +2967,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * khối trước (hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng. Thay CHÍNH các nét bằng cảnh GeoScene (ràng buộc,
    * dụng cụ dựng, kéo đỉnh giữ tính chất) đặt đúng chỗ nét; chỉ khi không dựng được cảnh mới dùng hình mẫu cũ. Trả true nếu đã chuyển.
    */
-  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink): boolean => {
+  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false): boolean => {
     const shapeInk = frameStrokes(ink);
     const bb = bboxOfStrokes(replaced);
     const ids = new Set(replaced.map((q) => q.id));
@@ -2712,7 +2975,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const built0 = text ? buildScene(text).scene : null;
       if (!built0) return false;
       const built = fitSceneToBox(built0, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
-      insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, ids);
+      insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, ids, { fromInk: true, quiet: live });
       setFormulaInput('');
       setIsLoading(false);
       return true;
@@ -2740,7 +3003,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const putFig = () => {
       if (!fig) return false;
       const { scene, origin } = placeOnInk(fig.scene, fig.anchors);
-      insertGeoFigure(scene, scene.parts.length - 1, scene.title, origin, ids);
+      insertGeoFigure(scene, scene.parts.length - 1, scene.title, origin, ids, { fromInk: true, quiet: live });
       setFormulaInput('');
       setIsLoading(false);
       return true;
@@ -2767,7 +3030,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (bareCircle && put(circ)) return true;
     return false;
   };
-  liveConvertRef.current = convertSketchToFigure; // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
+  liveConvertRef.current = (ink) => convertSketchToFigure(ink, ink, true); // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
 
   /**
    * Chức năng Vẽ hình: chạy ngay theo loại vùng khoanh.
@@ -2790,6 +3053,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const pickedFigure = selectedStrokes.length > 0 && selectedStrokes.every((q) => q.shape?.geo);
     if (pickedFigure) {
       setGeoPanel({ mode: 'edit', id: selectedStrokes[0].id });
+      setHubOpenAt({ path: ['draw'], nonce: Date.now(), at: screenBeside(selectedStrokes[0]) });
       setSelectedStrokes([]);
       setLassoLoop([]);
       setIsLoading(false);
@@ -2807,6 +3071,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const ai = aiVisionResult;
       return [formulaInput, ai ? ai.lines.map((l) => l.text).join('\n') : '', ai ? ai.lines.map((l) => l.latex).join('\n') : '', typesetHint].filter((x) => x && x.trim());
     };
+    // Đề đã gõ thì bảng đã tự dựng hình ngay lúc gõ: "Vẽ hình" lần nữa không dựng bản thứ hai đè lên đề — mở dụng cụ của hình đó
+    const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
+    const selText = norm(selectedStrokes.filter((q) => q.id.startsWith('text-')).map((q) => q.typeset!.text).join(' '));
+    const sameFigure = selText ? figures.find((q) => { const src = norm(q.shape!.geo!.source || ''); return !!src && (src === selText || selText.includes(src) || src.includes(selText)); }) : undefined;
+    if (sameFigure && ink.length === 0) {
+      setGeoPanel({ mode: 'edit', id: sameFigure.id });
+      setSelectedStrokes([]);
+      setLassoLoop([]);
+      setIsLoading(false);
+      setHubOpenAt({ path: ['draw'], nonce: Date.now(), at: screenBeside(sameFigure) });
+      flashInfo('Hình của đề này đã có trên bảng — đã mở dụng cụ của hình để vẽ thêm.', 4000);
+      return;
+    }
     if (target?.shape?.geo) {
       const sources = requirementText();
       const tryApply = (ctl: GeoController) => {
@@ -3194,6 +3471,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
   };
 
+  vizRef.current = () => void handleVisualize();
   return (
     <div
       data-testid="smartboard-container"
@@ -3254,13 +3532,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <div className="flex items-center justify-between border-b border-[#E6E4DD] pb-2">
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded-md bg-stone-900 text-white font-mono text-[10px] uppercase font-bold tracking-wider">
-                Demo Studio
+                Quay demo
               </span>
               <h3 className="text-xs font-semibold text-stone-900">
-                Phòng Thu & Lưu Nét Viết Demo (One-Take Handwriting Recorder)
+                Phòng thu nét viết
               </h3>
               <span className="text-[11px] text-stone-500 hidden md:inline">
-                • Bật viền mờ để viết đè theo mẫu rồi bấm [Lưu Vào Kịch Bản]
+                • Chọn kịch bản → bật viền mờ → viết đè theo mẫu → “Lưu bản viết này” → “Phát thử” để xem lại
               </span>
             </div>
             <button
@@ -3275,7 +3553,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           {/* Slot Tabs */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[10px] font-mono uppercase text-stone-500 font-semibold shrink-0">
-              Chọn Kịch Bản:
+              Kịch bản:
             </span>
             {AUTO_INK_SCENES.map((scene, idx) => {
               const hotkey = idx + 1;
@@ -3303,13 +3581,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                     <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
                       isSelected ? 'bg-emerald-400 text-stone-950 font-bold' : 'bg-emerald-100 text-emerald-800 font-semibold'
                     }`}>
-                      Đã lưu nét thật ✓
+                      Nét của bạn ✓
                     </span>
                   ) : (
                     <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded-full ${
                       isSelected ? 'bg-stone-700 text-stone-300' : 'bg-stone-100 text-stone-500'
                     }`}>
-                      Mặc định
+                      Nét mẫu
                     </span>
                   )}
                 </button>
@@ -3320,7 +3598,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           {/* Prompt description for selected slot */}
           <div className="bg-[#F8F7F4] border border-[#E6E4DD] rounded-xl px-3 py-2 text-xs text-stone-700 flex flex-wrap items-center gap-2.5">
             <span className="text-[10px] font-bold text-blue-700 uppercase bg-blue-50 px-2 py-0.5 rounded border border-blue-200 shrink-0">
-              Công thức mẫu:
+              Cần viết:
             </span>
             <div className="flex flex-wrap items-center gap-2.5">
               {selectedRecordSlot === 'SCENE_1_PHYSICS' && (
@@ -3411,11 +3689,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 <button
                   type="button"
                   data-testid="btn-reset-slot"
-                  onClick={() => handleResetSlotToDefault(selectedRecordSlot)}
-                  className="px-2.5 py-1.5 rounded-lg text-xs text-rose-700 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
-                  title="Xóa bản viết tay đã lưu và quay lại mẫu hệ thống"
+                  onClick={() => (confirmResetSlot === selectedRecordSlot ? (handleResetSlotToDefault(selectedRecordSlot), setConfirmResetSlot(null)) : setConfirmResetSlot(selectedRecordSlot))}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs border transition cursor-pointer ${confirmResetSlot === selectedRecordSlot ? 'bg-rose-600 text-white border-rose-600 font-semibold' : 'text-rose-700 hover:bg-rose-50 border-rose-200'}`}
+                  title="Xóa bản viết tay đã lưu và quay lại nét mẫu"
                 >
-                  Khôi phục mẫu gốc
+                  {confirmResetSlot === selectedRecordSlot ? 'Bấm lần nữa: xóa bản đã thu' : 'Về nét mẫu'}
                 </button>
               )}
 
@@ -3427,7 +3705,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 title="Chạy thử chuyển động viết và kích hoạt mô phỏng"
               >
                 <Sparkles className="w-3.5 h-3.5 text-stone-600" />
-                <span>Phát thử (Test 0.8s)</span>
+                <span>Phát thử</span>
               </button>
 
               <button
@@ -3438,14 +3716,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 title="Lưu lại các nét vừa viết trên bảng cho kịch bản này"
               >
                 <Check className="w-3.5 h-3.5" />
-                <span>Lưu Bản Viết Này Vào Kịch Bản</span>
+                <span>Lưu bản viết này</span>
               </button>
             </div>
           </div>
 
           {/* Recorder Notice Banner */}
           {recorderNotice && (
-            <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono">
+            <div data-testid="recorder-notice" className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
               <span>{recorderNotice}</span>
               <button onClick={() => setRecorderNotice(null)} className="text-emerald-800 font-bold">✕</button>
             </div>
@@ -3453,8 +3731,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         </div>
       )}
 
+      {clearedNotice !== null && (
+        <div data-testid="cleared-toast" role="status" className="fixed bottom-[84px] left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-full bg-stone-900 text-white text-sm px-4 py-2 shadow-lg">
+          Đã xóa bảng ({clearedNotice} nét)
+          <button data-testid="cleared-undo" onClick={() => { handleUndo(); setClearedNotice(null); }} className="rounded-full bg-white text-stone-900 font-semibold px-3 py-1">Lấy lại</button>
+        </div>
+      )}
+      {/* Thông báo nổi trên bảng (không chen vào luồng trang): trước đây mỗi thông báo đẩy cả bảng xuống ~42px giữa lúc đang dạy */}
+      <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[60] w-[min(1000px,calc(100vw-940px))] min-w-[320px] flex flex-col gap-2 pointer-events-none" data-testid="board-notices">
       {infoMessage && (
-        <div data-testid="info-toast" className="flex items-center gap-2 px-4 py-2 mt-2 w-full max-w-5xl rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm animate-in fade-in">
+        <div data-testid="info-toast" className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm animate-in fade-in">
           <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
           <span className="font-medium">{infoMessage}</span>
         </div>
@@ -3463,7 +3749,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       {errorMessage && (
         <div
           data-testid="error-toast"
-          className="flex items-center justify-between gap-3 px-4 py-2 mt-2 w-full max-w-5xl rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#9F1239] text-xs shadow-sm animate-in fade-in"
+          className="flex items-center justify-between gap-3 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#FFF1F2] border border-[#FECDD3] text-[#9F1239] text-xs shadow-sm animate-in fade-in"
         >
           <div className="flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
@@ -3482,12 +3768,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       {voiceNotice && (
         <div
           data-testid="voice-notice-banner"
-          className="flex items-center gap-2 px-4 py-2 mt-2 w-full max-w-5xl rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm"
+          className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm"
         >
           <Mic className="w-3.5 h-3.5 text-blue-600 shrink-0" />
           <span>{voiceNotice}</span>
         </div>
       )}
+      </div>
 
       {/* Mọi tác vụ trên vùng khoanh nằm trong thẻ của nút AI nổi (xem <AiFab panel=…>) */}
 
@@ -3502,12 +3789,21 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           onPointerCancelCapture={gestureUp}
           data-testid="board-wrap"
           data-zoom={view.k.toFixed(3)}
+          onScroll={(e) => {
+            // khung bảng tự lo dịch/phóng bằng transform; trình duyệt tự cuộn khung overflow-hidden (focus nút trong mô phỏng,
+            // scrollIntoView…) làm lệch toàn bộ nét so với bút → luôn kéo về 0
+            const t = e.currentTarget;
+            if (t.scrollTop || t.scrollLeft) {
+              t.scrollTop = 0;
+              t.scrollLeft = 0;
+            }
+          }}
           style={{ height: '100dvh' }} /* bảng phủ kín màn hình (không khóa 16:9): giấy cao theo tỉ lệ khung, dài hơn thì cuộn */
           className={`relative overflow-hidden bg-[#EDEBE5] ${
             (activeBlueprint && displayMode === 'DOCK') || isCompilingShimmer
               ? isSplitView
                 ? 'w-full lg:w-1/2'
-                : 'w-full lg:w-[52%]'
+                : 'w-full lg:w-[62%]' /* "Bảng rộng": bảng 62%, mô phỏng 38% */
               : 'w-full'
           }`}
         >
@@ -3550,101 +3846,6 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               if (f) void insertExternalImage(f);
             }}
           />
-          {imageNote && (
-            <div data-testid="image-note" className="absolute left-1/2 -translate-x-1/2 top-3 z-30 rounded-full bg-white/95 border border-[#DCD9D0] shadow-md px-3 py-1.5 text-[12px] text-stone-800">
-              {imageNote}
-            </div>
-          )}
-
-          {sketchAlts && (
-            <div data-testid="sketch-alts" className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-2.5 py-1.5">
-              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500">Hình giống</span>
-              {sketchAlts.map((a, i) => (
-                <button
-                  key={a.label}
-                  data-testid={`sketch-alt-${i}`}
-                  onClick={a.run}
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition border ${i === 0 ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}
-                >
-                  {a.label}
-                </button>
-              ))}
-              <button onClick={() => setSketchAlts(null)} className="ml-1 text-stone-400 hover:text-stone-700" title="Ẩn">
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
-          <MicroLessonPanel getJournal={journal.snapshot} />
-          <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
-          <PairPanel session={session} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} />
-          <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} />
-          <ResourcePanel paired={!!session} onOpen={setViewerId} />
-          {hasPrep(session?.prep) && (
-            <PrepPanel
-              prep={session.prep}
-              onOpenResource={setViewerId}
-              onOpenSim={(id) => {
-                if (isPreset(id)) setActiveBlueprint(makePresetBlueprint(id));
-                else flashError('Bảng này chưa có mô phỏng đó; hãy cập nhật bảng.');
-              }}
-            />
-          )}
-          {viewerId && <ResourceViewer resourceId={viewerId} onClose={() => setViewerId(null)} onInsertPage={insertResourcePage} />}
-          {coverCount(strokes) > 0 && (
-            <div data-testid="cover-bar" className="absolute left-1/2 -translate-x-1/2 bottom-3 z-30 pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/95 px-2 py-1 shadow-md">
-              <button
-                data-testid="cover-reveal-next"
-                disabled={hiddenCovers(strokes).length === 0}
-                onClick={() => setStrokes((prev) => revealNext(prev))}
-                className="rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:bg-stone-300"
-              >
-                Lộ bước kế ({hiddenCovers(strokes).length})
-              </button>
-              <button data-testid="cover-hide-all" onClick={() => setStrokes((prev) => hideAllCovers(prev))} className="rounded-full px-2.5 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100">
-                Che lại tất cả
-              </button>
-            </div>
-          )}
-
-          {geoPanel?.mode === 'new' && (
-            <GeometryProblemPanel
-              mode="new"
-              initialText={geoPanel.text}
-              onClose={() => setGeoPanel(null)}
-              onCreate={(sc, upTo, src) => insertGeoFigure(sc, upTo, src)}
-            />
-          )}
-          {geoPanel?.mode === 'edit' && geoStroke?.shape?.geo && (
-            <GeometryProblemPanel
-              key={geoStroke.id}
-              mode="edit"
-              scene={geoStroke.shape.geo.scene}
-              upTo={geoStroke.shape.geo.upTo}
-              onClose={() => {
-                setGeoPanel(null);
-                setGeoPickCfg(null);
-              }}
-              onApply={(sc, upTo) => applyGeo(geoStroke.id, sc, upTo)}
-              onDeleteFigure={() => {
-                deleteTypeset(geoStroke.id);
-                setGeoPanel(null);
-                setGeoPickCfg(null);
-              }}
-              onPickConfig={setGeoPickCfg}
-              onController={setGeoCtl}
-              figureId={geoStroke.id}
-              onOpen3D={(sc) => {
-                const bp = matchInstantStemBlueprint(`${sc.title} ${sc.parts[0]?.text ?? ''}`) ?? matchInstantStemBlueprint(sc.title);
-                if (bp) setActiveBlueprint(bp);
-                else flashError('Hình này chưa có mô phỏng 3D riêng.');
-              }}
-            />
-          )}
-          {/* Gợi ý giải Socratic: mở từ AI hub (Vẽ hình → Gợi ý); công cụ dựng nằm trong AI hub, không thêm thanh thứ hai */}
-          {geoPanel?.mode === 'edit' && geoStroke && geoCtl?.figureId === geoStroke.id && geoCoachOpen && !geoCtl.is3D && <GeoCoachPanel geo={geoCtl} onClose={() => setGeoCoachOpen(false)} />}
-
           {/* Lớp công thức chuẩn (KaTeX) đặt trên canvas; chỉ phần tay cầm nhận chuột nên bút vẫn viết xuyên qua được */}
           <div className="absolute inset-0 pointer-events-none" data-testid="typeset-layer">
             {selectedStrokes.length > 0 && (() => {
@@ -3656,7 +3857,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   {(aiVisionResult?.uncertain?.length ?? 0) > 0 && (
                     <UncertainBars items={aiVisionResult!.uncertain!} bbox={bb} gradePending={gradePending} onPick={pickUncertain} onKeepAll={keepAllUncertain} />
                   )}
-                  {gradeResult && aiVisionResult && <GradeMarks result={gradeResult} boxes={aiVisionResult.lines.map((_, i) => lineBox(bb, aiVisionResult, i))} onOpen={setExplainIdx} />}
+                  {gradeResult && gradeSrc && <GradeMarks result={gradeResult} boxes={gradeSrc.lines.map((_, i) => lineBox(bb, gradeSrc, i))} onOpen={setExplainIdx} />}
                 </>
               );
             })()}
@@ -3727,7 +3928,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   freePts={geoPanel?.mode === 'edit' && geoPanel.id === s.id && s.shape?.geo ? freePoints(s.shape.geo.scene) : undefined}
                   onDragFree={geoPanel?.mode === 'edit' && geoPanel.id === s.id && geoCtl?.figureId === s.id ? (name, dx, dy, done, start) => geoCtl.moveFree(name, dx, dy, done, start) : undefined}
                   partChips={s.shape?.geo ? partChips(s.shape.geo.scene) : undefined}
-                  onCoach={s.shape?.geo && s.shape.geo.scene.dim === 2 ? () => { setGeoPanel({ mode: 'edit', id: s.id }); setGeoCoachOpen(true); } : undefined}
+                  onCoach={s.shape?.geo && s.shape.geo.scene.dim === 2 && (s.shape.geo.source || s.shape.geo.fromInk) ? () => { setGeoPanel({ mode: 'edit', id: s.id }); setGeoCoachOpen(true); } : undefined}
                   labelOff={s.shape?.geo?.scene.labelOff}
                   onMoveLabel={
                     s.shape?.geo
@@ -3790,7 +3991,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   className="absolute pointer-events-none"
                   style={{ left: `${(s.points[0].x / 1200) * 100}%`, top: `${(s.points[0].y / boardH) * 100}%`, width: s.typeset!.w * boardScale, height: s.typeset!.h * boardScale }}
                 >
-                  <div className="pointer-events-auto absolute left-0 -top-[22px] flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-40 hover:opacity-100 transition-opacity" style={{ fontSize: 11 }}>
+                  <div className="pointer-events-auto absolute left-0 -top-[22px] flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-70 hover:opacity-100 transition-opacity" style={{ fontSize: 13 }}>
                     <span data-testid="image-grip" title="Kéo để di chuyển" onPointerDown={(e) => onTypesetGripDown(e, s)} onPointerMove={onTypesetGripMove} onPointerUp={onTypesetGripUp} className="px-1.5 cursor-grab active:cursor-grabbing select-none touch-none text-stone-500">
                       ⠿
                     </span>
@@ -3800,7 +4001,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                     <button data-testid="image-larger" title="Phóng to ảnh" onClick={() => scaleImage(s.id, 1.2)} className="px-1.5 py-0.5 hover:bg-stone-100 text-stone-600 font-bold">
                       +
                     </button>
-                    <button data-testid="image-delete" title="Xóa trang ảnh" onClick={() => deleteTypeset(s.id)} className="px-1 py-0.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
+                    <button data-testid="image-delete" title="Xóa ảnh" onClick={() => deleteTypeset(s.id)} className="px-1 py-0.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
                       <X className="w-3 h-3" />
                     </button>
                   </div>
@@ -3816,7 +4017,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                     key={s.id}
                     data-testid="typeset-item"
                     data-latex={t.latex}
-                    className="absolute"
+                    className={`absolute ${s.id.startsWith(PROB_PREFIX) ? PROB_FONT : ''}`}
                     style={{
                       left: `${(s.points[0].x / 1200) * 100}%`,
                       top: `${(s.points[0].y / boardH) * 100}%`,
@@ -3829,14 +4030,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                       borderRadius: 4,
                     }}
                   >
-                    <div className="pointer-events-auto absolute left-0 -top-[22px] flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm text-[10px] opacity-40 hover:opacity-100 transition-opacity" style={{ fontSize: 11 }}>
+                    {/* thanh kéo/sửa/xóa: chỉ khi đang chọn khối này hoặc đang cầm công cụ Chọn/Chữ — học sinh không phải nhìn nút trên mọi dòng */}
+                    <div className={`pointer-events-auto absolute left-0 -top-[34px] items-center gap-px rounded-lg bg-white/95 border border-[#DCD9D0] shadow-sm ${picked || tool === 'LASSO' || tool === 'TEXT' ? 'flex' : 'hidden'}`} style={{ fontSize: 14 }}>
                       <span
                         data-testid="typeset-grip"
                         title="Kéo để di chuyển"
                         onPointerDown={(e) => onTypesetGripDown(e, s)}
                         onPointerMove={onTypesetGripMove}
                         onPointerUp={onTypesetGripUp}
-                        className="px-1.5 cursor-grab active:cursor-grabbing select-none touch-none text-stone-500"
+                        className="px-2.5 py-1 cursor-grab active:cursor-grabbing select-none touch-none text-stone-500"
                       >
                         ⠿
                       </span>
@@ -3844,16 +4046,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                         data-testid="typeset-edit"
                         title="Sửa công thức"
                         onClick={() => setConvertCtx({ source: [], editing: { id: s.id, latex: t.latex, text: t.text } })}
-                        className="px-1 py-0.5 hover:bg-stone-100 text-stone-600"
+                        className="px-2.5 py-1.5 hover:bg-stone-100 text-stone-600"
                       >
-                        <Pencil className="w-3 h-3" />
+                        <Pencil className="w-4 h-4" />
                       </button>
-                      <button data-testid="typeset-delete" title="Xóa" onClick={() => deleteTypeset(s.id)} className="px-1 py-0.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
-                        <X className="w-3 h-3" />
+                      <button data-testid="typeset-delete" title="Xóa" onClick={() => deleteTypeset(s.id)} className="px-2.5 py-1.5 hover:bg-rose-50 text-stone-600 hover:text-rose-600">
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
-                    {s.id.startsWith('text-') && t.text.length * t.size * 0.55 > t.w * 1.05 ? (
+                    {s.id.startsWith(PLAN_TEXT) || (s.id.startsWith('text-') && t.text.length * t.size * 0.55 > t.w * 1.05) ? (
                       <div data-testid="typeset-wrapped" style={{ whiteSpace: 'pre-wrap', width: t.w * boardScale }}>{t.text}</div>
+                    ) : s.id.startsWith('text-') && !looksMathy(t.text) ? (
+                      // chữ thường gõ ngắn: cùng phông với chữ dài (trước đây ra phông có chân kiểu LaTeX, hai kiểu chữ trên một bảng)
+                      <div data-testid="typeset-plain">{t.text}</div>
                     ) : (
                       <MathView latex={t.latex} />
                     )}
@@ -3863,7 +4068,112 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
           </div>
 
+
           </div>
+          {/* Giao diện của bảng (thanh, bảng nổi, nút cột trái): nằm NGOÀI lớp bảng để không bị thu phóng theo bảng và không trôi khi trang dài ra */}
+          {imageNote && (
+            <div data-testid="image-note" className="absolute left-1/2 -translate-x-1/2 top-3 z-30 rounded-full bg-white/95 border border-[#DCD9D0] shadow-md px-3 py-1.5 text-[12px] text-stone-800">
+              {imageNote}
+            </div>
+          )}
+
+          {sketchAlts && (
+            <div data-testid="sketch-alts" className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-2.5 py-1.5">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500">Hình giống</span>
+              {sketchAlts.map((a, i) => (
+                <button
+                  key={a.label}
+                  data-testid={`sketch-alt-${i}`}
+                  onClick={a.run}
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition border ${i === 0 ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}
+                >
+                  {a.label}
+                </button>
+              ))}
+              <button onClick={() => setSketchAlts(null)} className="ml-1 text-stone-400 hover:text-stone-700" title="Ẩn">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
+          <MicroLessonPanel getJournal={journal.snapshot} />
+          <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
+          <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
+          <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} onPlace={placeProblems} />
+          <ResourcePanel paired={!!session} onOpen={setViewerId} />
+          {hasPrep(session?.prep) && (
+            <PrepPanel
+              prep={session.prep}
+              onOpenResource={setViewerId}
+              onOpenSim={openPrepSim}
+              onPlaceItem={placePlanItem}
+              onBuildPages={buildPlanPages}
+              sectionPages={prepSectionPages}
+              current={currentSection(prepSectionPages, pageIdx)}
+              onGoPage={goPage}
+            />
+          )}
+          {/* cổng ra <body>: khung bảng tạo ngữ cảnh xếp lớp riêng, ở trong đó thanh trang/zoom, Menu, dock của bảng đè lên thanh của
+              trình chiếu (che mất nút lật trang và nút Đóng) */}
+          {viewerId &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <ResourceViewer resourceId={viewerId} onClose={() => (setViewerId(null), setViewerState(null))} onInsertPage={insertResourcePage} remotePage={remotePage} onPageChange={(page, n) => setViewerState({page, pages: n})} />,
+              document.body,
+            )}
+          {coverCount(strokes) > 0 && (
+            <div data-testid="cover-bar" className="absolute left-1/2 -translate-x-1/2 bottom-3 z-30 pointer-events-auto flex items-center gap-1.5 rounded-full border border-amber-300 bg-white/95 px-2 py-1 shadow-md">
+              <button
+                data-testid="cover-reveal-next"
+                disabled={hiddenCovers(strokes).length === 0}
+                onClick={() => setStrokes((prev) => revealNext(prev))}
+                className="rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:bg-stone-300"
+              >
+                Lộ bước kế ({hiddenCovers(strokes).length})
+              </button>
+              <button data-testid="cover-hide-all" onClick={() => setStrokes((prev) => hideAllCovers(prev))} className="rounded-full px-2.5 py-1 text-xs font-medium text-stone-600 hover:bg-stone-100">
+                Che lại tất cả
+              </button>
+            </div>
+          )}
+
+          {geoPanel?.mode === 'new' && (
+            <GeometryProblemPanel
+              mode="new"
+              initialText={geoPanel.text}
+              onClose={() => setGeoPanel(null)}
+              onCreate={(sc, upTo, src) => insertGeoFigure(sc, upTo, src)}
+            />
+          )}
+          {geoPanel?.mode === 'edit' && geoStroke?.shape?.geo && (
+            <GeometryProblemPanel
+              key={geoStroke.id}
+              mode="edit"
+              scene={geoStroke.shape.geo.scene}
+              upTo={geoStroke.shape.geo.upTo}
+              onClose={() => {
+                setGeoPanel(null);
+                setGeoPickCfg(null);
+              }}
+              onApply={(sc, upTo) => applyGeo(geoStroke.id, sc, upTo)}
+              onDeleteFigure={() => {
+                deleteTypeset(geoStroke.id);
+                setGeoPanel(null);
+                setGeoPickCfg(null);
+              }}
+              onPickConfig={setGeoPickCfg}
+              onController={setGeoCtl}
+              figureId={geoStroke.id}
+              onOpen3D={(sc) => {
+                const bp = matchInstantStemBlueprint(`${sc.title} ${sc.parts[0]?.text ?? ''}`) ?? matchInstantStemBlueprint(sc.title);
+                if (bp) setActiveBlueprint(bp);
+                else flashError('Hình này chưa có mô phỏng 3D riêng.');
+              }}
+            />
+          )}
+          {/* Gợi ý giải Socratic: mở từ AI hub (Vẽ hình → Gợi ý); công cụ dựng nằm trong AI hub, không thêm thanh thứ hai */}
+          {geoPanel?.mode === 'edit' && geoStroke && geoCtl?.figureId === geoStroke.id && geoCoachOpen && !geoCtl.is3D && <GeoCoachPanel geo={geoCtl} onClose={() => setGeoCoachOpen(false)} />}
 
           {/* Chế độ Trực quan Hình học Tự động HUD Banner */}
           {isGeometryLiveMode && (
@@ -3956,16 +4266,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           <div
             data-testid="ai-semantic-compiling-shimmer"
             className={`flex flex-col rounded-2xl border border-blue-200 bg-white shadow-xl animate-in fade-in transition-all duration-150 max-h-[calc(100vh-140px)] overflow-y-auto ${
-              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[48%]'
+              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[38%]'
             }`}
           >
             <div className="sticky top-0 z-30 flex items-center justify-between px-4 py-2.5 bg-blue-50/95 backdrop-blur-sm border-b border-blue-100">
               <span className="text-xs font-mono font-semibold text-blue-800 flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-blue-600 animate-ping" />
-                <span>AI Semantic Compiling (450ms)...</span>
+                <span>Đang dựng mô phỏng…</span>
               </span>
               <span className="text-[10px] font-mono text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-md font-semibold">
-                60FPS Studio Dock
+                Nửa bảng phải
               </span>
             </div>
             <div className="p-6 flex flex-col gap-4 bg-[#FCFBF9]">
@@ -3975,10 +4285,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 </div>
                 <div>
                   <div className="text-xs font-semibold text-stone-900 font-sans">
-                    Biên dịch Nét viết sang Mô hình 60FPS
+                    Biến nét viết thành mô phỏng
                   </div>
                   <div className="text-[11px] font-mono text-stone-500 mt-0.5">
-                    {compilingScene?.title || 'Đang trích xuất cấu trúc và giải tích...'}
+                    {compilingScene?.title || 'Đang đọc công thức và dựng hình…'}
                   </div>
                 </div>
               </div>
@@ -3991,11 +4301,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               {/* Shimmer Placeholder Metrics */}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <div className="p-3 bg-white rounded-xl border border-[#E6E4DD] flex flex-col gap-1">
-                  <span className="text-[10px] font-mono uppercase text-stone-400">Động học / Không gian</span>
+                  <span className="text-[10px] font-mono uppercase text-stone-400">Hình / chuyển động</span>
                   <div className="h-4 bg-stone-100 rounded animate-pulse w-3/4" />
                 </div>
                 <div className="p-3 bg-white rounded-xl border border-[#E6E4DD] flex flex-col gap-1">
-                  <span className="text-[10px] font-mono uppercase text-stone-400">Giải tích / KaTeX</span>
+                  <span className="text-[10px] font-mono uppercase text-stone-400">Công thức</span>
                   <div className="h-4 bg-stone-100 rounded animate-pulse w-2/3" />
                 </div>
               </div>
@@ -4004,15 +4314,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               <div className="flex flex-wrap gap-2 pt-2 border-t border-[#E6E4DD]">
                 <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono text-stone-700 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  KaTeX Tokenized
+                  Đã đọc công thức
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono text-stone-700 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-                  Dual-View Ready
+                  Sẵn sàng hai bên
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E4DD] text-[11px] font-mono text-stone-700 flex items-center gap-1.5 shadow-2xs">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  Socratic Cue Armed
+                  Có câu hỏi gợi mở
                 </span>
               </div>
             </div>
@@ -4023,15 +4333,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         {activeBlueprint && !isCompilingShimmer && displayMode === 'DOCK' && (
           <div
             data-testid="active-simulation-modal"
-            className={`flex flex-col rounded-2xl border border-[#E6E4DD] bg-white shadow-xl animate-in fade-in transition-all duration-200 max-h-[calc(100vh-140px)] overflow-y-auto ${
-              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[48%]'
+            /* nằm dưới thanh Menu + dòng trạng thái góc phải (cao ~85px) để nút Nổi trên bảng / Đóng không bị che */
+            className={`flex flex-col rounded-2xl border border-[#E6E4DD] bg-white shadow-xl animate-in fade-in transition-all duration-200 lg:mt-[92px] max-h-[calc(100vh-190px)] overflow-y-auto ${
+              isSplitView ? 'w-full lg:w-1/2' : 'w-full lg:w-[38%]'
             }`}
           >
             {/* Header bar with dedicated Close / Hide Visualize Button */}
             <div className="sticky top-0 z-30 flex items-center justify-between px-4 py-2 bg-[#FCFBF9]/95 backdrop-blur-sm border-b border-[#E6E4DD]">
               <span className="text-xs font-mono font-medium text-stone-700 flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                <span>Mô phỏng trực quan ({isSplitView ? 'Nửa bảng phải' : 'Bên cạnh'})</span>
+                <span>Mô phỏng · {isSplitView ? 'nửa bảng phải' : 'cột phải (bảng rộng)'}</span>
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -4041,15 +4352,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   className="px-2 py-0.5 rounded-md bg-white hover:bg-cyan-50 border border-cyan-300 text-cyan-800 text-xs font-mono shadow-xs transition cursor-pointer flex items-center gap-1"
                   title="Chuyển sang chế độ nổi trực tiếp trên bảng (Hologram không nền)"
                 >
-                  🪄 Nổi trên bảng
+                  Nổi trên bảng
                 </button>
                 <button
                   type="button"
+                  data-testid="dock-ratio-btn"
                   onClick={() => setIsSplitView(!isSplitView)}
-                  className="px-2 py-0.5 rounded-md bg-white hover:bg-stone-50 border border-[#DCD9D0] text-stone-700 text-xs font-mono shadow-xs transition cursor-pointer"
-                  title="Chuyển đổi tỷ lệ nửa bảng"
+                  className="px-2 py-0.5 rounded-md bg-white hover:bg-stone-50 border border-[#DCD9D0] text-stone-700 text-xs shadow-xs transition cursor-pointer"
+                  title={isSplitView ? 'Cho bảng rộng hơn (bảng 62% · mô phỏng 38%) để có chỗ viết' : 'Chia đôi bảng 50:50'}
                 >
-                  {isSplitView ? '50:50' : 'Tự do'}
+                  {isSplitView ? 'Bảng rộng hơn' : 'Chia đôi 50:50'}
                 </button>
                 <button
                   data-testid="close-visualize-btn"
@@ -4115,8 +4427,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         eraserR={eraserR}
         onEraserR={setEraserR}
         onExport={handleExportBoard}
-        isSplitView={isSplitView}
-        onToggleSplit={() => setIsSplitView((v) => !v)}
+        isSplitView={!!activeBlueprint && displayMode === 'DOCK'}
+        onToggleSplit={() => {
+          if (!activeBlueprint) {
+            flashInfo('Chưa có mô phỏng trên bảng — khoanh công thức/đề rồi chạm AI → Trực quan, sau đó mới ghim sang nửa bảng.', 4500);
+            return;
+          }
+          setDisplayMode((m) => (m === 'DOCK' ? 'HOLOGRAM' : 'DOCK'));
+        }}
         onInsertFrame={(id: FrameId) => {
           saveToUndo();
           setStrokes((prev) => [...prev, ...buildFrame(id)]);
@@ -4127,7 +4445,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         customSlotCount={Object.values(hasCustomSlots).filter(Boolean).length}
         isGeometryLiveMode={isGeometryLiveMode}
         onToggleGeometryLiveMode={() => setIsGeometryLiveMode((o) => !o)}
-        onGeoConstruct={() => insertGeoFigure(blankConstruction(), 0, '', { x: 380, y: 220 })}
+        onGeoConstruct={() => insertGeoFigure(blankConstruction(), 0, '', { x: 380, y: 220 }, undefined, { blank: true })}
         scenes={AUTO_INK_SCENES.map((sc, i) => ({ id: sc.id, shortLabel: sc.shortLabel, hotkey: i + 1, active: activeAutoScene === sc.id, custom: !!hasCustomSlots[sc.id] }))}
         onScene={triggerAutoInk}
         busyLabel={isAutoInking ? 'Đang viết thư pháp…' : isCompilingShimmer ? 'AI đang biên dịch…' : null}
@@ -4138,7 +4456,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         zoom={view.k}
         onZoomIn={() => zoomStep(1.25)}
         onZoomOut={() => zoomStep(0.8)}
-        onFit={fitView}
+        onFit={fitToContent}
+        onReset={fitView}
         isFullscreen={isFullscreen}
         onFullscreen={toggleFullscreen}
         page={pageIdx}
@@ -4150,7 +4469,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         onExtend={extendBoard}
       />
       <AiFab
-        selectionCount={selectedStrokes.length}
+        selectionCount={selectedStrokes.filter((s) => !isHighlight(s)).length}
         busy={isLoading || isGrading}
         listening={isVoiceListening}
         onConvert={() => openConvert('VISUAL')}
@@ -4160,14 +4479,24 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           const subjects: (Subject | null)[] = [null, 'MATH', 'PHYSICS', 'CHEMISTRY', 'BIOLOGY'];
           const curIdx = subjects.indexOf(subjectLock);
           const nextIdx = (curIdx + 1) % subjects.length;
-          setSubjectLock(subjects[nextIdx]);
+          const next = subjects[nextIdx];
+          setSubjectLock(next);
+          // khóa môn không chỉ đổi chữ trên nút: nói rõ tác dụng (đọc ký hiệu, chấm, hỏi đáp theo môn) và cách bỏ khóa
+          flashInfo(
+            next
+              ? `Đã khóa môn ${SUBJECT_LABEL[next]}: bảng đọc ký hiệu, chấm bài và trả lời theo môn này. Chạm "Môn" tiếp để đổi, về "Tự động" để bỏ khóa.`
+              : 'Môn: Tự động — bảng tự nhận môn theo nội dung.',
+            4500,
+          );
         }}
         detectedIntent={detectedLassoIntent?.intent ?? null}
         onVisualize={() => {
           if (selectedStrokes.length > 0) handleVisualize();
           else {
+            // chưa chọn gì: cầm sẵn công cụ Chọn và NHỚ ý định — khoanh xong là tự dựng, không phải quay lại bấm nút lần nữa
             setTool('LASSO');
-            flashError('Hãy kéo khung chọn quanh nét viết hoặc hình vẽ cần trực quan hóa, rồi chạm lại nút này.');
+            pendingVizRef.current = true;
+            flashInfo('Khoanh quanh nét viết hoặc hình vẽ — khoanh xong bảng tự dựng mô phỏng.', 5000);
           }
         }}
         onLasso={() => setTool('LASSO')}
@@ -4205,22 +4534,22 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                         <img src={thumbnailUrl} alt="OCR Preview" data-testid="ocr-debug-thumbnail" className="w-10 h-7 object-contain rounded-md border border-[#E6E4DD] bg-[#FCFBF9]" />
                       ) : null}
                       <div className="flex flex-col min-w-0 flex-1">
-                        <span className="text-[11px] font-semibold text-stone-900 leading-tight">{selectedStrokes.length} nét</span>
+                        <span className="text-[11px] font-semibold text-stone-900 leading-tight">{(() => { const ink = sourceStrokes(selectedStrokes).length; const obj = selectedStrokes.filter((s) => s.typeset).length; return [ink ? `${ink} nét` : '', obj ? `${obj} mục` : ''].filter(Boolean).join(' · ') || '0 nét'; })()}</span>
                         <span className="text-[10px] text-stone-500 font-mono leading-tight truncate">
                           {isAiVisionScanning ? (
                             <span className="text-violet-700 font-medium inline-flex items-center gap-1 animate-pulse">
                               <Loader2 className="w-2.5 h-2.5 animate-spin" /> Đang đọc chữ…
                             </span>
                           ) : aiVisionResult ? (
-                            <span className="text-violet-700 font-medium">AI đọc {Math.round(aiVisionResult.confidence * 100)}%</span>
+                            <span className="text-violet-700 font-medium" title={`Độ tin cậy ${Math.round(aiVisionResult.confidence * 100)}%`}>AI đã đọc</span>
                           ) : instantResult ? (
-                            <span className="text-emerald-700 font-medium">Đọc nhanh {Math.round(instantResult.confidence * 100)}%</span>
+                            <span className="text-emerald-700 font-medium" title={`Độ tin cậy ${Math.round(instantResult.confidence * 100)}%`}>Đã đọc</span>
                           ) : (
                             'Đã chọn'
                           )}
                         </span>
                       </div>
-                      {detectedLassoIntent && (
+                      {detectedLassoIntent && (isGrade || instantResult || aiVisionResult) && (
                         <div
                           data-testid="detected-intent-badge"
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
@@ -4228,7 +4557,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                           }`}
                           title={detectedLassoIntent.reason}
                         >
-                          {isGrade ? 'Chấm bài' : 'Công thức STEM'} {Math.round(detectedLassoIntent.confidence * 100)}%
+                          {isGrade ? 'Bài làm' : 'Công thức'}
                         </div>
                       )}
                       <button
@@ -4245,7 +4574,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                       <div className="relative">
                         {formulaInput.trim().length > 0 && (
                           <div data-testid="live-teacher-formula-preview" className="mb-1.5 px-2.5 py-1 rounded-xl bg-blue-50/70 border border-blue-100 text-xs overflow-x-auto text-stone-900 font-semibold">
-                            <FormulaBlock latex={formulaInput} />
+                            {/[À-ỹ]/.test(formulaInput) && !/\\[a-zA-Z]/.test(formulaInput) ? (
+                              // chữ tiếng Việt (tên hình, tên mô phỏng): hiện như chữ, không dựng thành công thức nghiêng vỡ dấu
+                              <span data-testid="formula-preview-plain" className="font-sans">{formulaInput}</span>
+                            ) : (
+                              <FormulaBlock latex={formulaInput} />
+                            )}
                           </div>
                         )}
                         {editingText && (
@@ -4278,7 +4612,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         autoAskNonce={voiceQaNonce}
         isListening={isVoiceListening}
         onStartVoice={handleVoiceDictation}
-        onClose={() => setIsVoiceQaOpen(false)}
+        onClose={() => {
+          setIsVoiceQaOpen(false);
+          if (isVoiceListening) stopVoice();
+        }}
         subject={subjectLock}
         getContext={getBoardContext}
         onVisualize={(text) => {
@@ -4294,138 +4631,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       />
       {isClassroomOpen && <ClassroomPanel room={room} templateId={activeBlueprint?.templateId ?? null} onClose={() => setIsClassroomOpen(false)} onShowSubmission={showSubmission} managed={session ? { title: session.title, teacherName: session.teacherName } : null} />}
 
-      {/* 1-Tap QR Smart Notes Modal */}
+      {/* QR cuối tiết: đóng gói nội dung thật trên bảng thành bản xem lại /r/<mã> */}
       {isQrModalOpen && (
-        <div
-          data-testid="smart-notes-qr-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-in fade-in duration-150"
-        >
-          <div className="w-full max-w-md bg-white border border-[#E6E4DD] rounded-2xl p-5 shadow-2xl flex flex-col gap-3.5 text-stone-900 relative">
-            <div className="flex items-center justify-between border-b border-[#E6E4DD] pb-2.5">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-emerald-600" />
-                <h3 className="font-semibold text-sm text-stone-900 tracking-tight">Đóng gói Smart Notes & QR</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsQrModalOpen(false)}
-                className="p-1 rounded-md bg-[#F2F0EA] hover:bg-[#EAE7DF] text-stone-600 hover:text-stone-900 border border-[#E6E4DD]"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* QR Code Graphic (SVG) */}
-            <div className="flex flex-col items-center justify-center p-3.5 bg-white rounded-xl border border-[#E6E4DD] shadow-xs">
-              <svg
-                width="140"
-                height="140"
-                viewBox="0 0 100 100"
-                className="w-36 h-36"
-              >
-                <rect width="100" height="100" fill="#ffffff" />
-                <rect x="5" y="5" width="26" height="26" fill="#000000" />
-                <rect x="9" y="9" width="18" height="18" fill="#ffffff" />
-                <rect x="13" y="13" width="10" height="10" fill="#000000" />
-
-                <rect x="69" y="5" width="26" height="26" fill="#000000" />
-                <rect x="73" y="9" width="18" height="18" fill="#ffffff" />
-                <rect x="77" y="13" width="10" height="10" fill="#000000" />
-
-                <rect x="5" y="69" width="26" height="26" fill="#000000" />
-                <rect x="9" y="73" width="18" height="18" fill="#ffffff" />
-                <rect x="13" y="77" width="10" height="10" fill="#000000" />
-
-                <rect x="36" y="8" width="8" height="8" fill="#000000" />
-                <rect x="48" y="12" width="6" height="10" fill="#000000" />
-                <rect x="58" y="6" width="6" height="8" fill="#000000" />
-
-                <rect x="10" y="36" width="8" height="6" fill="#000000" />
-                <rect x="22" y="44" width="8" height="8" fill="#000000" />
-                <rect x="36" y="36" width="14" height="14" fill="#000000" />
-                <rect x="56" y="40" width="8" height="8" fill="#000000" />
-                <rect x="70" y="36" width="12" height="6" fill="#000000" />
-                <rect x="86" y="44" width="8" height="10" fill="#000000" />
-
-                <rect x="38" y="58" width="10" height="8" fill="#000000" />
-                <rect x="54" y="54" width="8" height="12" fill="#000000" />
-                <rect x="68" y="58" width="14" height="8" fill="#000000" />
-
-                <rect x="36" y="74" width="8" height="14" fill="#000000" />
-                <rect x="48" y="70" width="12" height="8" fill="#000000" />
-                <rect x="66" y="74" width="8" height="14" fill="#000000" />
-                <rect x="80" y="70" width="14" height="8" fill="#000000" />
-              </svg>
-              <span className="text-[10px] font-mono font-medium text-stone-800 mt-1.5">
-                socratic.edu.vn/recap/12A1-09
-              </span>
-            </div>
-
-            {/* Lesson Recap Info */}
-            <div className="bg-[#F8F7F4] p-3 rounded-xl border border-[#E6E4DD] text-xs flex flex-col gap-1.5">
-              <div className="flex justify-between text-stone-600">
-                <span>Lớp:</span>
-                <span className="text-stone-900 font-mono font-medium">12A1 • Tiết 3 KHTN</span>
-              </div>
-              <div className="flex justify-between items-center text-stone-600">
-                <span>Nội dung:</span>
-                <span className="text-stone-900 font-medium">
-                  {activeBlueprint?.recognizedLatex ? (
-                    <MathView latex={activeBlueprint.recognizedLatex} displayMode={false} />
-                  ) : (
-                    'Đồ thị & Dao động điều hòa'
-                  )}
-                </span>
-              </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Mô phỏng 60FPS:</span>
-                <span className="text-emerald-700 font-mono font-medium">Đã đóng gói tương tác</span>
-              </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Nhật ký bài giảng (qua các lần xóa bảng):</span>
-                <span className="text-blue-700 font-mono font-medium" data-testid="recap-scenes-count">
-                  {Math.max(1, recordedScenes.length + (strokes.length > 0 ? 1 : 0))} phân cảnh
-                </span>
-              </div>
-              <div className="flex justify-between text-stone-600">
-                <span>Lộ trình tự học tối nay:</span>
-                <span className="text-purple-700 font-mono font-medium">
-                  Socratic AI Tutor phân hóa (Chuẩn & Chuyên)
-                </span>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  navigator?.clipboard?.writeText('https://socratic.edu.vn/recap/12A1-09');
-                  setQrCopied(true);
-                  setTimeout(() => setQrCopied(false), 2000);
-                }}
-                className="flex-1 py-2 rounded-xl bg-[#F2F0EA] hover:bg-[#EAE7DF] border border-[#E6E4DD] text-xs font-medium text-stone-700 transition cursor-pointer flex items-center justify-center gap-1.5"
-              >
-                {qrCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
-                <span>{qrCopied ? 'Đã sao chép link' : 'Sao chép link'}</span>
-              </button>
-
-              <button
-                type="button"
-                data-testid="btn-preview-student-view"
-                onClick={() => {
-                  setIsQrModalOpen(false);
-                  if (typeof window !== 'undefined') {
-                    window.open(studentAppUrl(), '_blank');
-                  }
-                }}
-                className="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer shadow-sm"
-              >
-                Mở góc nhìn HS
-              </button>
-            </div>
-          </div>
-        </div>
+        <RecapQrModal
+          getJournal={journal.snapshot}
+          className={session?.classInfo?.name}
+          lessonTitle={session?.title}
+          onClose={() => setIsQrModalOpen(false)}
+        />
       )}
 
       {/* OCR Review & Verification Modal */}

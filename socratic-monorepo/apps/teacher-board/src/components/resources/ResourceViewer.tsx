@@ -16,6 +16,10 @@ interface Props {
   onInsertPage: (ref: PageRef, ink: InkStroke[]) => void;
   /** kích thước vùng xem (mặc định: cửa sổ) — truyền khi kiểm thử */
   size?: Size;
+  /** điện thoại giáo viên chuyển trang (đổi `nonce` = lệnh mới; `page` ngoài phạm vi được kẹp lại) */
+  remotePage?: {page: number; nonce: number} | null;
+  /** báo trang đang xem (bảng gửi cho điện thoại) */
+  onPageChange?: (page: number, pages: number) => void;
 }
 
 const PEN_COLOR = '#e11d48';
@@ -23,7 +27,7 @@ const SAVE_DELAY_MS = 1000;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 /** Trình xem tài nguyên toàn màn hình trên bảng: slide, bài tập, đề. */
-export function ResourceViewer({resourceId, onClose, onInsertPage, size}: Props) {
+export function ResourceViewer({resourceId, onClose, onInsertPage, size, remotePage, onPageChange}: Props) {
   const stageSize = size ?? {w: typeof window !== 'undefined' ? window.innerWidth : 1600, h: typeof window !== 'undefined' ? window.innerHeight - 56 : 900};
   const [res, setRes] = useState<ResourceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +85,15 @@ export function ResourceViewer({resourceId, onClose, onInsertPage, size}: Props)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [res, pageIdx]);
 
+  useEffect(() => {
+    if (!remotePage || !res?.pages.length) return;
+    setPageIdx(Math.min(res.pages.length - 1, Math.max(0, remotePage.page)));
+  }, [remotePage?.nonce, res]); // eslint-disable-line react-hooks/exhaustive-deps
+  const report = useRef(onPageChange);
+  report.current = onPageChange;
+  useEffect(() => {
+    if (res) report.current?.(pageIdx, res.pages.length);
+  }, [pageIdx, res]);
   const go = useCallback((d: number) => res && setPageIdx((i) => Math.min(res.pages.length - 1, Math.max(0, i + d))), [res]);
 
   useEffect(() => {
@@ -229,7 +242,7 @@ export function ResourceViewer({resourceId, onClose, onInsertPage, size}: Props)
           <LayoutPanelTop className="h-4 w-4" /> Đưa trang này lên bảng
         </button>
         {res && res.kind !== 'slides' && (
-          <button data-testid="viewer-handout" className={`${btn} bg-blue-600 text-white hover:bg-blue-700`} onClick={handout} disabled={handingOut}><QrCode className="h-4 w-4" /> Giao bài</button>
+          <button data-testid="viewer-handout" className="flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-40" onClick={handout} disabled={handingOut}><QrCode className="h-4 w-4" /> {run ? 'Đang giao bài' : handingOut ? 'Đang giao…' : 'Giao bài (QR)'}</button>
         )}
         <button className={`${btn} ml-auto`} aria-label="Đóng" onClick={onClose}><X className="h-4 w-4" /></button>
       </div>
@@ -285,7 +298,7 @@ export function ResourceViewer({resourceId, onClose, onInsertPage, size}: Props)
               return (
                 <button key={q.id} onClick={() => focus(q)} className="rounded-lg border border-stone-200 px-2 py-1.5 text-left text-xs hover:bg-stone-50">
                   <span className="block font-semibold text-stone-800">{q.label}</span>
-                  {pr && <span className="text-[11px] text-stone-500">{`${pr.submitted} bài · đúng ${pr.correctRate === null ? '—' : Math.round(pr.correctRate * 100)}%`}</span>}
+                  {pr && <span className="text-[11px] text-stone-500">{pr.submitted === 0 ? 'Chưa có bài nộp' : `${pr.submitted} bài · đúng ${pr.correctRate === null ? '— (câu tự luận, chấm tay)' : `${Math.round(pr.correctRate * 100)}%`}`}</span>}
                 </button>
               );
             })}

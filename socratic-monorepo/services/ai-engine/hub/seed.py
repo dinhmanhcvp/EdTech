@@ -62,8 +62,8 @@ def seed(conn: sqlite3.Connection) -> None:
     for class_id, name, subject, students in CLASSES:
         conn.execute("INSERT INTO classes VALUES (?,?,?,?)", (class_id, name, subject, TEACHER_ID))
         for student_id, student_name, code in students:
-            conn.execute("INSERT INTO students VALUES (?,?,?,?)", (student_id, class_id, student_name, code))
+            conn.execute("INSERT INTO students (id, class_id, name, login_code) VALUES (?,?,?,?)", (student_id, class_id, student_name, code))
             conn.execute("INSERT INTO parent_links VALUES (?,?,NULL)", (secrets.token_urlsafe(32), student_id))
-    conn.execute("INSERT INTO teaching_plans VALUES (?,?,?,?,1)", ("plan-demo-rlc", TEACHER_ID, "PHYSICS", DEMO_PLAN["title"]))
+    conn.execute("INSERT INTO teaching_plans (id, teacher_id, subject, title, current_version) VALUES (?,?,?,?,1)", ("plan-demo-rlc", TEACHER_ID, "PHYSICS", DEMO_PLAN["title"]))
     conn.execute("INSERT INTO teaching_plan_versions VALUES (?,?,?,?,?)", ("plan-demo-rlc", 1, dumps(DEMO_PLAN), now, "edit"))
     print(f"[hub] seeded demo teacher {TEACHER_ID}")

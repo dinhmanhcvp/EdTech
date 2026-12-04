@@ -1,8 +1,9 @@
 'use client';
 
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Link2, Link2Off, Save, X} from 'lucide-react';
-import type {BoardSession} from '../../utils/boardSession';
+import type {BoardSession, PairResult} from '../../utils/boardSession';
+import {BoardWaitQR} from './BoardWaitQR';
 
 interface Props {
   session: BoardSession | null;
@@ -14,14 +15,28 @@ interface Props {
   onSaveLesson: (title: string) => Promise<{ok: boolean; text: string}>;
   /** ngắt ghép mà KHÔNG kết thúc tiết (kết thúc làm ở trang quản lý) */
   onUnpair: () => void;
+  /** giáo viên nhận bảng bằng điện thoại (quét QR trên bảng): gói ghép như khi nhập mã */
+  onPaired?: (r: PairResult) => void;
+  /** bảng đặt ở lớp (chế độ chờ ghép, ?cho-ghep=1): chưa ghép thì luôn hiện QR chờ */
+  kiosk?: boolean;
+  /** có bản bảng cất lại trước khi ghép (trên máy này): hiện nút khôi phục */
+  onRestore?: () => void;
 }
 
 /**
  * Ghép bảng chung với tiết học của giáo viên (mã 6 ký tự lấy ở trang quản lý). Khi đã ghép: hiện tên tiết/giáo viên, các đề chuẩn bị sẵn,
  * và cho lưu bảng vào bài của giáo viên đó. Mọi quản lý lớp (thu bài, chiếu bài, bình chọn, kết thúc) nằm ở trang quản lý.
  */
-export const PairPanel: React.FC<Props> = ({session, boardHasContent, onPair, onSaveLesson, onUnpair}) => {
-  const [open, setOpen] = useState(false);
+export const PairPanel: React.FC<Props> = ({session, boardHasContent, onPair, onSaveLesson, onUnpair, onPaired, kiosk = false, onRestore}) => {
+  const [open, setOpenState] = useState(false);
+  const [typing, setTyping] = useState(false); // chưa ghép: nhập mã từ trang quản lý thay vì quét QR
+  // chế độ chờ ghép: hết tiết (phiên mất) thì bảng tự mở lại màn hình QR cho giáo viên sau
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!session) setDismissed(false);
+  }, [session]);
+  const setOpen = (v: boolean) => (setOpenState(v), v ? null : setDismissed(true));
+  const shown = open || (kiosk && !session && !dismissed);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +45,7 @@ export const PairPanel: React.FC<Props> = ({session, boardHasContent, onPair, on
   const [confirmUnpair, setConfirmUnpair] = useState(false);
   const [switching, setSwitching] = useState(false); // đang ghép: mở ô nhập mã để chuyển sang tiết khác
 
-  if (!open) {
+  if (!shown) {
     return (
       <button
         data-testid="pair-open"
@@ -71,12 +86,25 @@ export const PairPanel: React.FC<Props> = ({session, boardHasContent, onPair, on
         <div className="flex items-center gap-2">
           <Link2 className="h-4 w-4 text-emerald-600" />
           <h2 className="flex-1 text-sm font-semibold text-stone-900">{session ? 'Bảng đang ghép với tiết học' : 'Ghép bảng với tiết học'}</h2>
-          <button data-testid="pair-close" onClick={() => setOpen(false)} className="rounded-full p-1 text-stone-500 hover:bg-stone-100" aria-label="Đóng">
+          <button data-testid="pair-close" onClick={() => (setOpen(false), setTyping(false))} className="rounded-full p-1 text-stone-500 hover:bg-stone-100" aria-label="Đóng">
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {!session || switching ? (
+        {(!session || switching) && onPaired && !typing ? (
+          <div className="flex flex-col items-center gap-3">
+            {session && <p className="text-sm text-stone-600">Ghép sang tiết khác: tiết hiện tại sẽ được khép lại và lưu riêng, bảng bắt đầu sạch.</p>}
+            <BoardWaitQR previous={session?.boardToken ?? null} onPaired={(r) => (onPaired(r), setSwitching(false), setOpen(false))} />
+            {boardHasContent && !session && <p data-testid="pair-warning" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Bảng đang có nội dung. Ghép sẽ thay bảng bằng bài của tiết; nội dung hiện tại được cất trên máy này, ngắt ghép xong khôi phục được.</p>}
+            {onRestore && !session && (
+              <button type="button" data-testid="pair-restore" onClick={() => (onRestore(), setOpen(false))} className="rounded-lg border border-[#DCD9D0] px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-50">
+                Khôi phục bảng trước khi ghép
+              </button>
+            )}
+            <button type="button" data-testid="pair-type-code" onClick={() => setTyping(true)} className="rounded-lg px-2.5 py-1 text-xs text-stone-600 underline hover:bg-stone-100">Có mã 6 ký tự từ trang quản lý? Nhập mã</button>
+            {session && <button type="button" onClick={() => setSwitching(false)} className="self-start rounded-lg px-2.5 py-1 text-xs text-stone-500 hover:bg-stone-100">Quay lại</button>}
+          </div>
+        ) : !session || switching ? (
           <form onSubmit={pair} className="flex flex-col gap-3">
             <p className="text-sm text-stone-600">
               {session ? 'Ghép sang tiết của giáo viên khác: tiết hiện tại sẽ được khép lại và lưu riêng, bảng bắt đầu sạch. ' : ''}
@@ -85,7 +113,7 @@ export const PairPanel: React.FC<Props> = ({session, boardHasContent, onPair, on
             <input data-testid="pair-code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} autoFocus placeholder="______" aria-label="Mã ghép" className="rounded-xl border border-[#DCD9D0] px-3 py-3 text-center font-mono text-3xl font-bold tracking-[0.4em] focus:border-emerald-500 focus:outline-none" />
             {boardHasContent && !session && (
               <p data-testid="pair-warning" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Bảng đang có nội dung. Ghép sẽ thay toàn bộ bảng bằng bài của tiết; hãy lưu nội dung hiện tại vào thư viện trước nếu cần.
+                Bảng đang có nội dung. Ghép sẽ thay bảng bằng bài của tiết; nội dung hiện tại được cất trên máy này, ngắt ghép xong khôi phục được.
               </p>
             )}
             {error && (
@@ -96,9 +124,9 @@ export const PairPanel: React.FC<Props> = ({session, boardHasContent, onPair, on
             <button data-testid="pair-submit" disabled={busy || code.length !== 6} className="rounded-xl bg-emerald-600 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:bg-stone-300">
               {busy ? 'Đang ghép…' : 'Ghép bảng'}
             </button>
-            {session && (
-              <button type="button" onClick={() => setSwitching(false)} className="self-start rounded-lg px-2.5 py-1 text-xs text-stone-500 hover:bg-stone-100">
-                Quay lại
+            {(session || onPaired) && (
+              <button type="button" onClick={() => (typing ? setTyping(false) : setSwitching(false))} className="self-start rounded-lg px-2.5 py-1 text-xs text-stone-500 hover:bg-stone-100">
+                {typing ? 'Quét mã QR bằng điện thoại' : 'Quay lại'}
               </button>
             )}
           </form>

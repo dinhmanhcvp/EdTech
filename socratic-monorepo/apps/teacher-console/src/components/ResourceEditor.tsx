@@ -5,7 +5,12 @@ import {Plus, Sparkles, Trash2} from 'lucide-react';
 import {HubError, hub, type Question, type QuestionType, type Resource} from '../lib/hub';
 import {KIND_LABEL} from './ResourceList';
 
-const TYPE_LABEL: Record<QuestionType, string> = {choice: 'Trắc nghiệm', short: 'Gõ đáp số', essay: 'Tự luận có đáp số', open: 'Tự luận không đáp án'};
+const TYPE_LABEL: Record<QuestionType, string> = {choice: 'Trắc nghiệm', truefalse: 'Đúng/Sai nhiều ý', short: 'Trả lời ngắn (đáp số)', essay: 'Tự luận có đáp số', open: 'Tự luận không đáp án'};
+/** "Viết công thức | 0,25" mỗi dòng → biểu điểm; dòng thiếu điểm bị bỏ. */
+export const parseRubric = (text: string) =>
+  text.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2 && p[0].trim()).map((p) => ({step: p[0].trim().slice(0, 300), points: Number(p[p.length - 1].trim().replace(',', '.'))})).filter((r) => r.points > 0 && r.points <= 10);
+const tfMarks = (answer?: string) => (answer ?? '').split('').map((c) => (c === '1' ? 'Đ' : 'S')).join('');
+const tfAnswer = (marks: string) => marks.toUpperCase().replace(/[^ĐDS]/g, '').split('').map((c) => (c === 'S' ? '0' : '1')).join('');
 
 /** KC như hub (hub/schemas.kc_id): môn + nhãn bỏ dấu. */
 export function kcId(subject: string, label: string): string {
@@ -29,6 +34,7 @@ function PageThumb({id, page}: {id: string; page: number}) {
 export function ResourceEditor({id}: {id: string}) {
   const [res, setRes] = useState<Resource | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [rubricText, setRubricText] = useState<Record<string, string>>({}); // giữ chữ đang gõ (dòng chưa đủ "ý | điểm")
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quick, setQuick] = useState('');
@@ -80,7 +86,9 @@ export function ResourceEditor({id}: {id: string}) {
       const out: Question = {id: q.id, type: q.type, label: q.label || q.id, text: q.text || q.label || q.id, kcs: q.kcs || []};
       if (q.page !== undefined) out.page = q.page;
       if (q.box) out.box = q.box;
-      if (q.type === 'choice') out.options = (q.options || []).filter((o) => o.trim());
+      if (q.type === 'choice' || q.type === 'truefalse') out.options = (q.options || []).filter((o) => o.trim());
+      if (q.level) out.level = q.level;
+      if ((q.type === 'essay' || q.type === 'open') && q.rubric?.length) out.rubric = q.rubric;
       if (q.type !== 'open' && q.answer) out.answer = q.answer;
       return out;
     });
@@ -119,7 +127,7 @@ export function ResourceEditor({id}: {id: string}) {
           </div>
           <table className="w-full text-left text-xs">
             <thead className="text-stone-500">
-              <tr><th>Nhãn</th><th>Loại</th><th>Nội dung</th><th>Phương án (phẩy)</th><th>Đáp án</th><th>KC</th><th /></tr>
+              <tr><th>Nhãn</th><th>Loại</th><th>Nội dung</th><th>Phương án / mệnh đề</th><th>Đáp án</th><th>Mức</th><th>KC</th><th /></tr>
             </thead>
             <tbody>
               {questions.map((q, i) => (
@@ -131,18 +139,36 @@ export function ResourceEditor({id}: {id: string}) {
                     </select>
                   </td>
                   <td><textarea className={`${f} w-full`} rows={2} value={q.text} onChange={(e) => set(i, {text: e.target.value})} /></td>
-                  <td>{q.type === 'choice' && <input className={`${f} w-36`} value={(q.options || []).join(', ')} onChange={(e) => set(i, {options: e.target.value.split(',').map((o) => o.trim())})} />}</td>
+                  <td>
+                    {q.type === 'choice' && <input className={`${f} w-36`} value={(q.options || []).join(', ')} onChange={(e) => set(i, {options: e.target.value.split(',').map((o) => o.trim())})} />}
+                    {q.type === 'truefalse' && <textarea data-testid="tf-options" className={`${f} w-48`} rows={4} placeholder="Mỗi dòng một mệnh đề a) b) c) d)" value={(q.options || []).join('\n')} onChange={(e) => set(i, {options: e.target.value.split('\n')})} />}
+                  </td>
                   <td>
                     {q.type === 'choice' ? (
                       <select className={f} value={q.answer ?? ''} onChange={(e) => set(i, {answer: e.target.value})}>
                         <option value="">—</option>
                         {(q.options || []).map((o, k) => <option key={k} value={String(k)}>{String.fromCharCode(65 + k)}. {o}</option>)}
                       </select>
+                    ) : q.type === 'truefalse' ? (
+                      <input data-testid="tf-answer" className={`${f} w-20 font-mono`} placeholder="ĐSĐĐ" value={tfMarks(q.answer)} onChange={(e) => set(i, {answer: tfAnswer(e.target.value)})} />
                     ) : q.type !== 'open' ? (
                       <input className={`${f} w-28`} placeholder="x = 2" value={q.answer ?? ''} onChange={(e) => set(i, {answer: e.target.value})} />
                     ) : (
                       <span className="text-stone-400">GV chấm</span>
                     )}
+                    {(q.type === 'essay' || q.type === 'open') && (
+                      <textarea data-testid="rubric-input" className={`${f} mt-1 w-44`} rows={3} placeholder={'Biểu điểm, mỗi dòng: ý | điểm\nViết công thức | 0,25'}
+                        value={rubricText[q.id] ?? (q.rubric || []).map((r) => `${r.step} | ${String(r.points).replace('.', ',')}`).join('\n')}
+                        onChange={(e) => {
+                          setRubricText((t) => ({...t, [q.id]: e.target.value}));
+                          set(i, {rubric: parseRubric(e.target.value)});
+                        }} />
+                    )}
+                  </td>
+                  <td>
+                    <select aria-label="Mức độ" className={f} value={q.level ?? ''} onChange={(e) => set(i, {level: (e.target.value || undefined) as Question['level']})}>
+                      <option value="">—</option><option value="nb">NB</option><option value="th">TH</option><option value="vd">VD</option>
+                    </select>
                   </td>
                   <td>
                     <input className={`${f} w-32`} placeholder="Phương trình, …" value={(q.kcs || []).map((k) => k.label).join(', ')}

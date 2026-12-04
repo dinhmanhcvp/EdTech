@@ -3,9 +3,10 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Check, Plus, Search} from 'lucide-react';
 import {ApiError, api} from '../../lib/api';
+import {periodInput} from '../../lib/periods';
 import type {SimEntry} from '../../lib/types';
 import {SUBJECT_HUE, SUBJECT_LABEL} from '../../components/BookShelf';
-import {ErrorNote, Shell, useConsole} from '../../components/Shell';
+import {ErrorNote, SectionTabs, Shell, useConsole} from '../../components/Shell';
 
 const MAX_SIMS = 12; // giới hạn của máy chủ cho mỗi tiết
 const PAGE = 48;
@@ -37,10 +38,7 @@ function Simulations() {
     if (!period) return;
     setError(null);
     try {
-      await api.updatePeriod(period.id, {
-        title: period.title, class_id: period.class_id, lesson_id: period.lesson_id, goals: period.goals, notes: period.notes, prompts: period.prompts,
-        resource_ids: period.resource_ids ?? [], sims: [...(period.sims ?? []), id], plan_id: period.plan_id ?? null,
-      });
+      await api.updatePeriod(period.id, periodInput(period, {sims: [...(period.sims ?? []), id]}));
       reload();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Không thêm được mô phỏng.');
@@ -86,13 +84,13 @@ function Simulations() {
           const full = (period?.sims?.length ?? 0) >= MAX_SIMS;
           return (
             <li key={s.id} data-testid="sim-card" className="flex flex-col gap-2 rounded-2xl border border-rule bg-white p-4 shadow-card">
-              <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.14em]" style={{color: `hsl(${SUBJECT_HUE[s.engine] ?? SUBJECT_HUE.OTHER} 45% 34%)`}}>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em]" style={{color: `hsl(${SUBJECT_HUE[s.engine] ?? SUBJECT_HUE.OTHER} 45% 34%)`}}>
                 <span className="h-2 w-2 rounded-full" style={{background: `hsl(${SUBJECT_HUE[s.engine] ?? SUBJECT_HUE.OTHER} 45% 38%)`}} />
                 {SUBJECT_LABEL[s.engine] ?? s.engine}
               </div>
               <div className="font-serif text-lg leading-snug">{s.title.replace(/^Thực hành:\s*/, '')}</div>
               <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                <code className="truncate font-mono text-[10px] text-mute">{s.id}</code>
+                <code className="truncate font-mono text-xs text-mute">{s.id}</code>
                 <button
                   data-testid="sim-add"
                   disabled={!period || has || full}
@@ -120,6 +118,7 @@ function Simulations() {
 export default function Page() {
   return (
     <Shell>
+      <SectionTabs section="content" />
       <Simulations />
     </Shell>
   );

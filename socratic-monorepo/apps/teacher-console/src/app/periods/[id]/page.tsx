@@ -3,14 +3,16 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {ArrowLeft, Trash2} from 'lucide-react';
+import {ArrowLeft, Copy, Trash2} from 'lucide-react';
 import {ApiError, api, type PeriodInput} from '../../../lib/api';
 import {useLiveRoom} from '../../../lib/live';
 import type {ClassInfo, LessonMeta, Period, PeriodRecord, SimEntry} from '../../../lib/types';
 import {hub, type PlanListItem, type ResourceItem} from '../../../lib/hub';
+import {periodInput} from '../../../lib/periods';
 import {ErrorNote, Shell} from '../../../components/Shell';
 import {PeriodPrep} from '../../../components/PeriodPrep';
 import {LiveControl} from '../../../components/LiveControl';
+import {BoardRemote} from '../../../components/BoardRemote';
 import {Thumb} from '../../../components/Thumb';
 import {AssignmentLive} from '../../../components/AssignmentLive';
 
@@ -27,6 +29,10 @@ function PeriodPage({id}: {id: string}) {
   const [record, setRecord] = useState<PeriodRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [planPolls, setPlanPolls] = useState<{question: string; options: string[]}[]>([]);
+  const [copyTo, setCopyTo] = useState<string[] | null>(null); // null = chưa mở hộp "dạy lại"; mảng = các lớp đã tích
+  const [copied, setCopied] = useState<number | null>(null)
+  const [mtab, setMtab] = useState<'board' | 'class' | 'work' | 'prep'>('board')
   const {state: live, send} = useLiveRoom(creds);
 
   const fail = (e: unknown, fallback: string) => setError(e instanceof ApiError ? e.message : fallback);
@@ -71,6 +77,36 @@ function PeriodPage({id}: {id: string}) {
       alive = false;
     };
   }, []);
+
+  // câu hỏi nhanh của giáo án: lúc dạy bấm một lần là gửi cho lớp
+  const planId = period?.status === 'live' ? period.plan_id ?? null : null;
+  useEffect(() => {
+    let alive = true;
+    setPlanPolls([]);
+    if (!planId) return;
+    hub
+      .plan(planId)
+      .then((p) => alive && setPlanPolls(p.body.sections.flatMap((s) => s.items.flatMap((it) => (it.type === 'poll' ? [{question: it.question, options: it.options}] : [])))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [planId]);
+
+  /** Dạy lại cho lớp khác: mỗi lớp được tích một tiết mới với cùng chuẩn bị (giáo án, bài soạn, tài nguyên, mô phỏng, đề thu bài), chưa hẹn giờ. */
+  const duplicate = async () => {
+    if (!period || copyTo === null || !copyTo.length) return;
+    setError(null);
+    try {
+      const made = [];
+      for (const cid of copyTo) made.push(await api.createPeriod(periodInput(period, {class_id: cid, scheduled_at: null})));
+      setCopyTo(null);
+      if (made.length === 1) router.push(`/periods/${made[0].id}`);
+      else setCopied(made.length);
+    } catch (e) {
+      fail(e, 'Không tạo được tiết mới.');
+    }
+  };
 
   const save = async (input: PeriodInput) => {
     setError(null);
@@ -124,6 +160,32 @@ function PeriodPage({id}: {id: string}) {
       </div>
       <ErrorNote error={error} />
 
+      {period.status !== 'live' && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {copyTo === null ? (
+            <button data-testid="period-copy" onClick={() => (setCopied(null), setCopyTo(classes.filter((c) => c.id !== period.class_id).slice(0, 1).map((c) => c.id)))} className="flex items-center gap-1.5 rounded-lg border border-rule bg-white px-3 py-1.5 text-stone-700 hover:bg-stone-50">
+              <Copy className="h-4 w-4" /> Dạy lại cho lớp khác
+            </button>
+          ) : (
+            <span data-testid="period-copy-form" className="flex flex-wrap items-center gap-2 rounded-lg border border-rule bg-white px-3 py-1.5">
+              Tạo tiết mới cùng chuẩn bị cho các lớp
+              {classes.filter((c) => c.id !== period.class_id).map((c) => (
+                <label key={c.id} className="flex items-center gap-1 rounded border border-rule px-1.5 py-0.5">
+                  <input data-testid="period-copy-class" type="checkbox" value={c.id} checked={copyTo.includes(c.id)} onChange={() => setCopyTo(copyTo.includes(c.id) ? copyTo.filter((x) => x !== c.id) : [...copyTo, c.id])} /> {c.name}
+                </label>
+              ))}
+              <button data-testid="period-copy-confirm" disabled={!copyTo.length} onClick={() => void duplicate()} className="rounded-lg bg-brand-600 px-3 py-1 font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
+                Tạo {copyTo.length > 1 ? `${copyTo.length} tiết` : 'tiết'}
+              </button>
+              <button onClick={() => setCopyTo(null)} className="rounded-lg px-2 py-1 text-stone-500 hover:bg-stone-100">
+                Hủy
+              </button>
+            </span>
+          )}
+          {copied !== null && <span data-testid="period-copy-done" className="text-emerald-700">Đã tạo {copied} tiết mới cùng chuẩn bị; xem ở Hồ sơ tiết học để hẹn giờ.</span>}
+        </div>
+      )}
+
       {period.status === 'planned' && (
         <>
           <PeriodPrep period={period} classes={classes} lessons={lessons} onSave={save} onStart={start} {...extras} />
@@ -160,7 +222,13 @@ function PeriodPage({id}: {id: string}) {
 
       {period.status === 'live' && (
         <>
-          <details className="rounded-2xl border border-rule bg-white shadow-card p-3 text-sm" data-testid="live-prep-summary">
+          {/* chế độ đứng lớp trên điện thoại: một phần mỗi lần, mặc định là điều khiển bảng; màn hình rộng hiện tất cả */}
+          <div role="tablist" aria-label="Phần đang xem" data-testid="live-tabs" className="-mx-4 flex gap-1 border-b border-rule bg-paper px-4 py-1.5 md:hidden">
+            {([['board', 'Bảng'], ['class', `Lớp (${live.studentCount})`], ['work', 'Bài tập'], ['prep', 'Chuẩn bị']] as const).map(([k, label]) => (
+              <button key={k} role="tab" data-testid={`live-tab-${k}`} aria-selected={mtab === k} onClick={() => setMtab(k)} className="flex-1 rounded-lg px-2 py-2 text-sm text-mute aria-selected:bg-white aria-selected:font-semibold aria-selected:text-ink aria-selected:shadow-card">{label}</button>
+            ))}
+          </div>
+          <details className={`${mtab === 'prep' ? '' : 'hidden'} rounded-2xl border border-rule bg-white shadow-card p-3 text-sm md:block`} data-testid="live-prep-summary" open={mtab === 'prep' ? true : undefined}>
             <summary className="cursor-pointer font-medium text-stone-700">
               Chuẩn bị của tiết {cls ? `· ${cls.name}` : ''}
             </summary>
@@ -180,8 +248,9 @@ function PeriodPage({id}: {id: string}) {
               </p>
             ) : null}
           </details>
+          {creds && <div className={`${mtab === 'board' ? '' : 'hidden'} md:block`}><BoardRemote period={period} live={live} send={send} onClaimed={() => setPairCode(null)} /></div>}
           {creds ? (
-            <LiveControl roomId={creds.roomId} live={live} send={send} prompts={period.prompts} pairCode={pairCode} onRepair={() => void start()} onEnd={() => void end()} />
+            <div className={`${mtab === 'class' ? '' : 'hidden'} md:block`}><LiveControl roomId={creds.roomId} live={live} send={send} prompts={period.prompts} pairCode={pairCode} onRepair={() => void start()} onEnd={() => void end()} planPolls={planPolls} /></div>
           ) : (
             <div data-testid="room-lost" className="flex flex-col items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
               Phòng học của tiết này không còn (máy chủ có thể đã khởi động lại). Mở lại phòng để tiếp tục; học sinh cần vào lại bằng mã mới.
@@ -195,7 +264,14 @@ function PeriodPage({id}: {id: string}) {
               </div>
             </div>
           )}
-          <AssignmentLive periodId={period.id} live />
+          <div className={`${mtab === 'work' ? '' : 'hidden'} md:block`}><AssignmentLive periodId={period.id} live /></div>
+          {/* lật trang luôn trong tầm ngón cái khi đứng lớp (chỉ điện thoại, khi bảng đã ghép) */}
+          {creds && live.boardOnline && mtab !== 'board' && (
+            <div data-testid="live-thumb-bar" className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-rule bg-white/95 p-2 backdrop-blur md:hidden">
+              <button onClick={() => send({type: 'REMOTE', cmd: 'page_prev'})} className="flex-1 rounded-xl border border-rule py-3 text-base font-semibold">‹ Trước</button>
+              <button onClick={() => send({type: 'REMOTE', cmd: 'page_next'})} className="flex-1 rounded-xl bg-brand-600 py-3 text-base font-semibold text-white">Sau ›</button>
+            </div>
+          )}
         </>
       )}
 
@@ -215,7 +291,7 @@ function PeriodPage({id}: {id: string}) {
               {record.submissions.map((s, i) => (
                 <li key={i} className="flex flex-col gap-1 rounded-lg border border-rule p-1.5">
                   <Thumb strokes={s.strokes} label={`Bài của ${s.name}`} />
-                  <span className="truncate text-[11px] font-semibold text-stone-800">{s.name}</span>
+                  <span className="truncate text-xs font-semibold text-stone-800">{s.name}</span>
                 </li>
               ))}
             </ul>

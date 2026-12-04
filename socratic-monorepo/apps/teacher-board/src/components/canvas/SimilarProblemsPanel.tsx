@@ -11,6 +11,8 @@ interface Props {
   subject?: string | null;
   /** thay được khi kiểm thử */
   askFn?: typeof askSimilar;
+  /** đưa đề lên bảng: mỗi đề một trang mới ngay sau trang đang mở (`start` = số thứ tự câu đầu, để ghi "Câu N.") */
+  onPlace?: (problems: SimilarProblem[], start: number) => void;
 }
 
 const LEVELS: {id: Level; label: string}[] = [
@@ -32,7 +34,7 @@ const save = (name: string, text: string, type: string) => {
  * Sinh đề tương tự từ đề đang có trên bảng: N đề cùng dạng đổi số, AI viết còn máy tính lại đáp số để loại đề tính sai.
  * Xuất đề (và đáp án) ra HTML in được hoặc Markdown. Đề chưa kiểm chứng được vẫn hiện nhưng gắn nhãn rõ.
  */
-export const SimilarProblemsPanel: React.FC<Props> = ({getSource, subject, askFn = askSimilar}) => {
+export const SimilarProblemsPanel: React.FC<Props> = ({getSource, subject, askFn = askSimilar, onPlace}) => {
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState('');
   const [count, setCount] = useState(5);
@@ -69,7 +71,12 @@ export const SimilarProblemsPanel: React.FC<Props> = ({getSource, subject, askFn
     try {
       const r = await askFn({source, count, level, subject});
       setRes(r);
-      if (r.problems.length === 0) setErr(`${r.note ?? 'AI không trả được đề dùng được.'}${r.dropped ? ` (${r.dropped} đề bị loại vì đáp số tính lại không khớp)` : ''}`);
+      if (r.problems.length === 0)
+        setErr(
+          `${r.note ?? 'AI không trả được đề dùng được.'}${r.dropped ? ` (${r.dropped} đề bị loại vì đáp số tính lại không khớp)` : ''}${
+            r.source === 'offline' ? ' Sinh đề cần AI: chạm ô "Chưa có khóa AI" ở góc trên phải để thêm khóa.' : ''
+          }`,
+        );
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Không gọi được AI.');
     } finally {
@@ -138,11 +145,16 @@ export const SimilarProblemsPanel: React.FC<Props> = ({getSource, subject, askFn
                   <div className="text-sm text-stone-900">
                     <b>Câu {i + 1}.</b> <MathText text={p.statement} />
                     <span className={`ml-2 rounded px-1.5 py-0.5 text-[10px] font-semibold ${p.status === 'verified' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{p.status === 'verified' ? '✓ đã tính lại' : 'chưa kiểm chứng'}</span>
+                    {onPlace && (
+                      <button data-testid="similar-place" onClick={() => (onPlace([p], i + 1), setOpen(false))} title="Đề này sang một trang bảng mới để chữa cùng lớp (không kèm đáp số)" className="ml-2 rounded border border-blue-300 bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-800 hover:bg-blue-100">
+                        Lên bảng
+                      </button>
+                    )}
                   </div>
                   <details className="mt-1 text-[13px] text-stone-700">
                     <summary className="cursor-pointer text-[11px] text-blue-700">Đáp số và lời giải</summary>
                     <div className="mt-1">
-                      Đáp số: <b>{answerLine(p) || '(chưa có)'}</b>
+                      Đáp số: <b>{answerLine(p) ? <MathText text={answerLine(p)} /> : '(chưa có)'}</b>
                     </div>
                     <ol className="list-decimal pl-5">
                       {p.steps.map((s, k) => (
@@ -156,6 +168,11 @@ export const SimilarProblemsPanel: React.FC<Props> = ({getSource, subject, askFn
               ))}
             </ol>
             <div className="flex flex-wrap items-center gap-2">
+              {onPlace && problems.length > 1 && (
+                <button data-testid="similar-place-all" onClick={() => (onPlace(problems, 1), setOpen(false))} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+                  Đưa cả {problems.length} đề lên bảng
+                </button>
+              )}
               <input data-testid="similar-title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Tiêu đề đề" className="min-w-[8rem] flex-1 rounded-md border border-stone-300 px-2 py-1 text-sm" />
               <label className="flex items-center gap-1 text-xs text-stone-600">
                 <input data-testid="similar-with-answers" type="checkbox" checked={withAnswers} onChange={(e) => setWithAnswers(e.target.checked)} />

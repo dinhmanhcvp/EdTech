@@ -9,6 +9,10 @@ import {LAB_ALIAS, LESSONS, LESSON_BY_ID} from '../engines/families/labLessons';
 import {BENCH_ACTION, BENCH_MOVES, BENCH_SETUP, benchManual, benchOf, dragT, grabOf} from '../utils/lab/hands/benchMoves';
 import {EXPERIMENT_BY_ID} from '../utils/lab/chem/experiments';
 import {BIO_EXPERIMENTS} from '../utils/lab/bio/experiments';
+import {SGK_SIMS} from '../utils/lab/hands/sims/optics';
+import {OPTICS_SCENES} from '../engines/families/HandsSimsOptics3D';
+import {MANUAL} from '../utils/lab/hands/manual';
+import {GUIDE} from '../utils/lab/hands/sims/guide';
 import {PHYS_EXPERIMENTS} from '../utils/lab/phys/experiments';
 
 afterEach(cleanup);
@@ -42,6 +46,12 @@ describe('/lab: bài thực hành SGK là thí nghiệm 3D điều khiển bằn
       if (chem) return expect(EXPERIMENT_BY_ID[chem], 'bài của bàn hóa học 3D').toBeTruthy();
       // bài mổ / quan sát cấu tạo: cảnh mổ riêng, mô hình và hướng dẫn kiểm ở dissect.test.tsx
       if (l.id in DISSECT_BY_ID) return expect(DISSECT_BY_ID[l.id].steps.length).toBeGreaterThanOrEqual(3);
+      // bài quang học KHTN 9: cảnh 3D dựng bằng hình khối (HandsSimsOptics3D), hướng dẫn viết tay ở MANUAL
+      if (SGK_SIMS.has(l.id)) {
+        expect(OPTICS_SCENES[l.id], 'cảnh quang học').toBeTruthy();
+        expect(MANUAL[l.id].steps.length).toBeGreaterThanOrEqual(3);
+        return expect(GUIDE[l.id], 'POE').toBeTruthy();
+      }
       const b = benchOf(l.id)!;
       expect(b, 'bài đo đạc').toBeTruthy();
       expect(GLB[b.file].has(`Set_${b.e.id}`), `Set_${b.e.id} trong bench-${b.file}.glb`).toBe(true);

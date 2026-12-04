@@ -13,9 +13,35 @@ from formula_check import _parse, check_formula, latex_to_plain
 
 _NUMBER = re.compile(r"^[+-]?\d+(?:[.,]\d+)?(?:/\d+)?$")
 
+# Đơn vị học sinh hay gõ sau đáp số ("19,6 m/s", "30m", "45°"): chỉ bỏ khi phần sau con số là đơn vị quen thuộc,
+# nên "2x" hay "3·4" vẫn không thành con số.
+_BASE_UNIT = (r"(?:km|cm|mm|nm|µm|μm|m|ms|min|s|h|kg|mg|g|kN|N|kJ|J|kW|W|kV|mV|V|mA|A|Ω|ohm|kPa|Pa|atm|Hz|mol|mL|ml|L|l|K|°C|°|rad|%"
+              r"|MeV|eV|C|T|µF|μF|F|dB|giây|phút|giờ|mét)")
+_UNIT = rf"{_BASE_UNIT}(?:\^?[0-9²³])?(?:\s*[/·*.]\s*{_BASE_UNIT}(?:\^?[0-9²³])?)*"
+_TRAILING_UNIT = re.compile(rf"(.*?[\d)])\s*{_UNIT}\s*")
+_NAMED = re.compile(r"^\s*[A-Za-zΔα-ω][A-Za-z0-9_'₀-₉]*\s*=\s*")  # "L = 30", "v_0 = 15", "t = 2"
+
+
+def _drop_unit(plain: str) -> str:
+    """'19,6 m/s^2' → '19,6'; 'L = 30 m' → 'L = 30'. Phần sau con số không phải đơn vị quen thuộc thì giữ nguyên."""
+    m = _TRAILING_UNIT.fullmatch(plain or "")
+    return m.group(1) if m else (plain or "")
+
 
 def grade_choice(index: int, answer: str) -> bool:
     return str(index) == str(answer)
+
+
+TF_SCORE = {0: 0.0, 1: 0.1, 2: 0.25, 3: 0.5, 4: 1.0}  # quy định chấm câu Đúng/Sai 4 ý (tính theo phần điểm của câu)
+
+
+def grade_truefalse(marks: str, answer: str) -> Optional[float]:
+    """`marks` = chuỗi 0/1 cùng độ dài đáp án ("?" = bỏ trống, tính sai). 4 ý: 1→0,1; 2→0,25; 3→0,5; 4→1. Số ý khác: tỉ lệ đúng."""
+    marks = (marks or "").strip()
+    if len(marks) != len(answer) or set(marks) - {"0", "1", "?"}:
+        return None
+    k = sum(a == b for a, b in zip(marks, answer))
+    return TF_SCORE[k] if len(answer) == 4 else round(k / len(answer), 4)
 
 
 def _solved(text: str) -> Optional[Tuple[str, Any]]:
@@ -48,16 +74,17 @@ def _equal(a: Any, b: Any) -> Optional[bool]:
 
 
 def grade_short(text: str, answer: str) -> Optional[bool]:
+    plain = _drop_unit(latex_to_plain(text or "").strip())
     key_value = _constant(answer)
-    if key_value is not None:  # đáp số là một con số: câu trả lời phải là con số, không phải phép tính chép lại
-        cleaned = latex_to_plain(text or "").replace(" ", "")
+    if key_value is not None:  # đáp số là một con số: câu trả lời phải là con số (có thể kèm tên đại lượng, đơn vị), không phải phép tính
+        cleaned = _NAMED.sub("", plain, count=1).replace(" ", "")
         if not _NUMBER.match(cleaned):
             return None
         got = _constant(cleaned.replace(",", "."))
         return None if got is None else _equal(got, key_value)
     key = _solved(answer)
     if key:
-        got = _solved(text)
+        got = _solved(plain)
         return _equal(got[1], key[1]) if got and got[0] == key[0] else None
     return check_formula(text, answer)
 
@@ -68,7 +95,7 @@ def grade_final(lines: List[str], answer: str) -> Optional[bool]:
         return None
     key = _solved(answer)
     if key:
-        got = _solved(lines[-1])
+        got = _solved(_drop_unit(latex_to_plain(lines[-1] or "").strip()))  # "L = 30 m" vẫn là đáp số L = 30
         return _equal(got[1], key[1]) if got and got[0] == key[0] else None
     return grade_short(lines[-1], answer)
 
@@ -79,5 +106,6 @@ def grade_lines(question: Dict[str, Any], lines: List[str], subject: str) -> Dic
     from routers.grade_steps import grade_lines as run
 
     req = GradeStepsRequest(lines=[GradeLine(latex=l[:600], text=l[:600]) for l in lines], subject=subject,
-                            problem=question.get("text", "")[:2000], expected_answer=(question.get("answer") or "")[:300])
+                            problem=question.get("text", "")[:2000], expected_answer=(question.get("answer") or "")[:300],
+                            rubric=question.get("rubric") or [])
     return run(req)

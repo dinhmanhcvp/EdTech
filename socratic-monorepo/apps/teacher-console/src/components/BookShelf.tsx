@@ -150,7 +150,7 @@ export function BookShelf({books, testId, tabs, searchTestId, searchPlaceholder 
                 data-testid={t.testId}
                 aria-pressed={tab === t.key}
                 onClick={() => setTab(t.key)}
-                className={`relative z-10 -ml-px border border-stone-400/60 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors duration-500 motion-reduce:transition-none ${i === 0 ? 'ml-0' : ''} ${tab === t.key ? 'text-white' : 'text-stone-600 hover:text-stone-900'}`}
+                className={`relative z-10 -ml-px border border-stone-400/60 px-3 py-1 text-xs font-semibold uppercase tracking-wider transition-colors duration-500 motion-reduce:transition-none ${i === 0 ? 'ml-0' : ''} ${tab === t.key ? 'text-white' : 'text-stone-600 hover:text-stone-900'}`}
               >
                 {t.label}
               </button>
@@ -220,11 +220,11 @@ export function BookShelf({books, testId, tabs, searchTestId, searchPlaceholder 
                   >
                     {/* gáy */}
                     <div className="absolute flex flex-col items-center justify-between overflow-hidden rounded-[3px] py-2 text-[#F7F1E3]" style={{width: SPINE, height: h, left: -SPINE / 2, top: -HEIGHT / 2 + (HEIGHT - h), transform: `translateZ(${COVER / 2}px)`, backfaceVisibility: 'hidden', background: shade(b.hue, l), boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.12)'}}>
-                      <span className="text-[8px] font-semibold tracking-widest">{picked ? '✓' : '●'}</span>
+                      <span className="text-xs font-semibold tracking-widest">{picked ? '✓' : '●'}</span>
                       <span className="min-h-0 flex-1 overflow-hidden px-1 py-1 text-center font-serif text-[13px] uppercase leading-tight tracking-wide" style={{writingMode: 'vertical-rl'}}>
                         {b.title}
                       </span>
-                      <span className="text-[7px] font-semibold tracking-wider opacity-80">{b.tag.split(' · ')[0]}</span>
+                      <span className="text-xs font-semibold tracking-wider opacity-80">{b.tag.split(' · ')[0]}</span>
                     </div>
                     {/* bìa: có ảnh trang đầu thì ảnh nằm nửa trên, chữ nằm trên dải màu bên dưới (ảnh sáng làm chữ kem khó đọc) */}
                     <div
@@ -233,11 +233,11 @@ export function BookShelf({books, testId, tabs, searchTestId, searchPlaceholder 
                     >
                       {cover && <div aria-hidden className="shrink-0 bg-white" style={{height: '54%', background: `#fff center top / cover url(${cover})`}} />}
                       <div className={`flex min-h-0 flex-1 flex-col justify-between ${cover ? 'px-3 py-2' : 'p-4'}`}>
-                        <span className="text-[9px] font-semibold uppercase tracking-[.2em] opacity-90">{b.tag}</span>
+                        <span className="text-xs font-semibold uppercase tracking-[.2em] opacity-90">{b.tag}</span>
                         <strong className={`font-serif font-normal leading-tight drop-shadow ${cover ? 'line-clamp-2 text-[16px]' : 'text-[22px]'}`}>{b.title}</strong>
-                        <span className="flex items-end justify-between text-[10px] opacity-90">
+                        <span className="flex items-end justify-between text-xs opacity-90">
                           <span>{b.meta}</span>
-                          {picked && <span className="rounded border border-current px-1 py-0.5 text-[8px] font-bold tracking-widest">ĐÃ CHỌN</span>}
+                          {picked && <span className="rounded border border-current px-1 py-0.5 text-xs font-bold tracking-widest">ĐÃ CHỌN</span>}
                         </span>
                       </div>
                     </div>

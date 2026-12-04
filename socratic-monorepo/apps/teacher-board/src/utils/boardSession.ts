@@ -27,13 +27,13 @@ export interface BoardSession {
 
 export type PrepPlanItem =
   | {id: string; type: 'formula'; latex: string; caption?: string}
-  | {id: string; type: 'problem'; text: string}
+  | {id: string; type: 'problem'; text: string; latex?: string}
   | {id: string; type: 'sim'; templateId: string}
   | {id: string; type: 'poll'; question: string; options: string[]};
 export interface BoardPrep {
   resources: {id: string; title: string; kind: string; pageCount: number}[];
   sims: {id: string; title: string}[];
-  plan: {id: string; version: number; body: {title: string; boardContext: string; sections: {id: string; title: string; objective: string; items: PrepPlanItem[]}[]}} | null;
+  plan: {id: string; version: number; body: {title: string; boardContext: string; sections: {id: string; title: string; objective: string; minutes?: number; items: PrepPlanItem[]}[]}} | null;
   simTitles: Record<string, string>;
 }
 
@@ -46,7 +46,8 @@ export function parsePrep(d: any): BoardPrep {
     arr(xs).flatMap((i): PrepPlanItem[] => {
       const id = str(i?.id);
       if (i?.type === 'formula') return [{id, type: 'formula', latex: str(i.latex), ...(i.caption ? {caption: str(i.caption)} : {})}];
-      if (i?.type === 'problem') return [{id, type: 'problem', text: str(i.text)}];
+      // latex: công thức đi kèm đề (giáo án soạn ở console); trước đây bị bỏ nên bảng chỉ có chữ
+      if (i?.type === 'problem') return [{id, type: 'problem', text: str(i.text), ...(str(i.latex).trim() ? {latex: str(i.latex).trim()} : {})}];
       if (i?.type === 'sim' && str(i.templateId)) return [{id, type: 'sim', templateId: str(i.templateId)}];
       if (i?.type === 'poll') return [{id, type: 'poll', question: str(i.question), options: arr(i.options).map(str)}];
       return [];
@@ -55,7 +56,7 @@ export function parsePrep(d: any): BoardPrep {
   return {
     resources: arr(d?.resources).filter((r) => str(r?.id)).map((r) => ({id: str(r.id), title: str(r.title), kind: str(r.kind), pageCount: Number(r.pageCount) || 0})),
     sims: arr(d?.sims).filter((s) => str(s?.id)).map((s) => ({id: str(s.id), title: str(s.title) || str(s.id)})),
-    plan: p && p.body ? {id: str(p.id), version: Number(p.version) || 1, body: {title: str(p.body.title), boardContext: str(p.body.boardContext), sections: arr(p.body.sections).map((s) => ({id: str(s?.id), title: str(s?.title), objective: str(s?.objective), items: items(s?.items)}))}} : null,
+    plan: p && p.body ? {id: str(p.id), version: Number(p.version) || 1, body: {title: str(p.body.title), boardContext: str(p.body.boardContext), sections: arr(p.body.sections).map((s) => ({id: str(s?.id), title: str(s?.title), objective: str(s?.objective), ...(Number(s?.minutes) > 0 ? {minutes: Math.round(Number(s.minutes))} : {}), items: items(s?.items)}))}} : null,
     simTitles: d?.simTitles && typeof d.simTitles === 'object' ? Object.fromEntries(Object.entries(d.simTitles).map(([k, v]) => [k, str(v)])) : {},
   };
 }
@@ -190,3 +191,48 @@ export function lessonContext(s: BoardSession | null): {title: string; goals?: s
     ...(c ? {class: {name: c.name, ...(c.grade ? {grade: c.grade} : {}), ...(c.subject ? {subject: c.subject} : {}), ...(c.size ? {size: c.size} : {}), ...(c.notes ? {notes: c.notes.slice(0, 600)} : {})}} : {}),
   };
 }
+
+/** Bảng chưa ghép xin mã chờ để hiện QR / mã: giáo viên quét bằng điện thoại và chọn tiết, không phải gõ gì trên bảng. */
+export interface Hello {helloId: string; secret: string; code: string; expiresIn: number}
+
+export async function boardHello(previous: string | null, fetchImpl: typeof fetch = fetch): Promise<Hello> {
+  let res: Response;
+  try {
+    res = await fetchImpl(`${apiBase()}/api/v1/board/hello`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({previous_board_token: previous ?? ''})});
+  } catch {
+    throw new SessionError('Không kết nối được máy chủ. Kiểm tra mạng hoặc địa chỉ máy chủ trong "Kết nối AI".');
+  }
+  if (!res.ok) throw fail(res, `Máy chủ trả lỗi ${res.status}.`, await detailOf(res));
+  const d = await res.json();
+  if (!d?.helloId || !d?.secret || !d?.code) throw new SessionError('Máy chủ trả về dữ liệu không đọc được.');
+  return {helloId: String(d.helloId), secret: String(d.secret), code: String(d.code), expiresIn: Number(d.expiresIn) || 600};
+}
+
+/** 'waiting' = chưa ai nhận; 'expired' = xin mã mới; 'error' = mạng chập chờn (thử lại); PairResult = đã ghép. */
+export async function pollHello(h: Hello, fetchImpl: typeof fetch = fetch): Promise<PairResult | 'waiting' | 'expired' | 'error'> {
+  try {
+    const res = await fetchImpl(`${apiBase()}/api/v1/board/hello/${encodeURIComponent(h.helloId)}`, {headers: {'X-Hello-Secret': h.secret}});
+    if (res.status === 404 || res.status === 410) return 'expired';
+    if (!res.ok) return 'error';
+    const d = await res.json();
+    return d?.status === 'paired' ? toPairResult(d) : 'waiting';
+  } catch {
+    return 'error';
+  }
+}
+
+/** Địa chỉ trang quản lý để mã QR trên bảng mở thẳng trang nhận bảng trên điện thoại giáo viên. */
+export function consoleBase(): string {
+  const env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_CONSOLE_URL || '' : '';
+  if (typeof window === 'undefined') return env.startsWith('/') ? '' : env.replace(/\/+$/, '');
+  // link chung: '/console' cùng tên miền → địa chỉ đầy đủ cho mã QR
+  if (env) return (env.startsWith('/') ? window.location.origin + env : env).replace(/\/+$/, '');
+  const {protocol, hostname} = window.location;
+  // chạy cục bộ / mạng LAN: trang quản lý ở cổng 3003 cùng máy
+  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname)) return `${protocol}//${hostname}:3003`;
+  // đoán theo quy ước đặt tên (board.truong.vn → console.truong.vn, socratic-board.vercel.app → socratic-console.vercel.app);
+  // triển khai thật nên đặt NEXT_PUBLIC_CONSOLE_URL
+  return `${protocol}//${hostname.replace(/board/, 'console')}`;
+}
+
+export const claimUrl = (code: string, base = consoleBase()) => `${base}/pair?b=${encodeURIComponent(code)}`;

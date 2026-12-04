@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FolderOpen, History, Pause, Play, X } from 'lucide-react';
 import {
-  VectorJournalPlayer,
+  VectorJournalPlayer, compactJournal,
   reconstructBoardState,
   type BoardJournalData,
   type PlayerState,
@@ -41,7 +41,7 @@ export const VectorTimeTravelBar: React.FC<Props> = ({ getJournal, eventCount })
 
   useEffect(() => {
     if (!open) return;
-    const data = loaded ?? getJournal();
+    const data = compactJournal(loaded ?? getJournal()); // tua lại không phải xem những đoạn bảng trắng
     const player = new VectorJournalPlayer(data);
     playerRef.current = player;
     setJournal(data);
@@ -75,7 +75,7 @@ export const VectorTimeTravelBar: React.FC<Props> = ({ getJournal, eventCount })
         className="absolute left-3 bottom-3 z-30 pointer-events-auto flex items-center gap-1.5 rounded-full bg-white/95 border border-[#DCD9D0] shadow-md px-3 py-1.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
       >
         <History className="w-3.5 h-3.5" />
-        Tua lại{eventCount > 0 ? ` · ${eventCount}` : ''}
+        Tua lại bài giảng
       </button>
     );
   }
@@ -117,7 +117,7 @@ export const VectorTimeTravelBar: React.FC<Props> = ({ getJournal, eventCount })
       />
       <div
         data-testid="journal-bar"
-        className="absolute left-3 right-3 bottom-3 z-30 pointer-events-auto flex items-center gap-3 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-3 py-2"
+        className="absolute left-[150px] right-[112px] bottom-[84px] z-30 pointer-events-auto flex items-center gap-3 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-3 py-2"
       >
         <button
           data-testid="journal-play"

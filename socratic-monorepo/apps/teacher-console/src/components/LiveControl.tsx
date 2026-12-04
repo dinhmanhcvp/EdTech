@@ -15,13 +15,15 @@ interface Props {
   pairCode: string | null;
   onRepair: () => void;
   onEnd: () => void;
+  /** câu hỏi nhanh soạn sẵn trong giáo án của tiết: một chạm là gửi cho lớp */
+  planPolls?: {question: string; options: string[]}[];
 }
 
 /**
  * Điều khiển tiết đang dạy (thay panel Lớp học trên bảng): mã ghép bảng, học sinh trong phòng (có tên, chỉ ở màn hình này),
  * thu bài vẽ tay và chọn bài chiếu lên bảng (bảng chỉ nhận nhãn ẩn danh), bình chọn nhanh, kết thúc tiết.
  */
-export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, onEnd}: Props) {
+export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, onEnd, planPolls = []}: Props) {
   const [prompt, setPrompt] = useState('');
   const [showNames, setShowNames] = useState(true);
   const [question, setQuestion] = useState('Dự đoán: kết quả sẽ thay đổi thế nào?');
@@ -72,7 +74,7 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
               <div data-testid="pair-code" className="font-mono text-4xl font-bold tracking-[0.3em] text-stone-900">
                 {pairCode}
               </div>
-              <p className="text-xs text-stone-500">Trên bảng chiếu, mở mục “Ghép tiết” và nhập mã này. Mã dùng một lần, hết hạn sau 10 phút.</p>
+              <p className="text-xs text-stone-500">Cách nhanh nhất: bảng đang hiện mã chờ + QR thì quét QR bằng điện thoại (hoặc nhập mã trên bảng ở "Điều khiển bảng"). Hoặc trên bảng chọn "Nhập mã" và gõ mã này (dùng một lần, hết hạn sau 10 phút).</p>
             </>
           ) : (
             <p className="text-xs text-stone-500">{live.boardOnline ? 'Bảng đang ghép với tiết này.' : 'Bảng chưa ghép hoặc cần ghép lại (ví dụ sau khi làm mới trang bảng).'}</p>
@@ -83,7 +85,7 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
         </div>
         <div className="flex flex-col items-center gap-1 text-center">
           {qr ? <img src={qr} alt="QR cho học sinh vào lớp" className="h-28 w-28 rounded-lg border border-rule" /> : <div className="h-28 w-28 rounded-lg border border-dashed border-[#DCD9D0]" />}
-          <div className="text-[10px] uppercase tracking-wider text-stone-500">Học sinh vào lớp</div>
+          <div className="text-xs uppercase tracking-wider text-stone-500">Học sinh vào lớp</div>
           <div data-testid="room-code" className="font-mono text-lg font-bold tracking-[0.2em] text-stone-900">
             {roomId}
           </div>
@@ -101,7 +103,7 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
               return (
                 <li key={s.id} className={`flex items-center gap-1.5 rounded-full border py-1 pl-2.5 pr-1 text-xs ${has ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-rule bg-[#F8F7F4] text-stone-700'}`}>
                   {s.name}
-                  <button data-testid={`delegate-${s.id}`} onClick={() => send({type: 'DELEGATE', studentId: has ? null : s.id})} title={has ? 'Thu hồi quyền điều khiển mô phỏng' : 'Giao quyền điều khiển mô phỏng'} className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${has ? 'bg-amber-500 text-white' : 'border border-[#DCD9D0] bg-white text-stone-600 hover:bg-stone-100'}`}>
+                  <button data-testid={`delegate-${s.id}`} onClick={() => send({type: 'DELEGATE', studentId: has ? null : s.id})} title={has ? 'Thu hồi quyền điều khiển mô phỏng' : 'Giao quyền điều khiển mô phỏng'} className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${has ? 'bg-amber-500 text-white' : 'border border-[#DCD9D0] bg-white text-stone-600 hover:bg-stone-100'}`}>
                     <Hand className="h-3 w-3" /> {has ? 'Thu hồi' : 'Giao quyền'}
                   </button>
                 </li>
@@ -141,15 +143,15 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
               <button data-testid="collect-start" onClick={() => send({type: 'COLLECT_START', prompt})} disabled={live.studentCount === 0} className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40">
                 {collect ? 'Thu bài đợt mới' : 'Bắt đầu thu bài'}
               </button>
-              {live.studentCount === 0 && <span className="text-[11px] text-stone-400">Cần có học sinh trong phòng.</span>}
-              {collect && !collect.open && submissions.length > 0 && <span className="text-[11px] text-stone-500">Đã đóng · {submissions.length} bài. Đợt mới sẽ xóa các bài này khỏi màn hình (bài đã nộp vẫn được lưu khi kết thúc tiết).</span>}
+              {live.studentCount === 0 && <span className="text-xs text-stone-400">Cần có học sinh trong phòng.</span>}
+              {collect && !collect.open && submissions.length > 0 && <span className="text-xs text-stone-500">Đã đóng · {submissions.length} bài. Đợt mới sẽ xóa các bài này khỏi màn hình (bài đã nộp vẫn được lưu khi kết thúc tiết).</span>}
             </div>
           </div>
         )}
 
         {submissions.length > 0 && (
           <>
-            <button data-testid="names-toggle" aria-pressed={showNames} onClick={() => setShowNames((v) => !v)} className="flex items-center gap-1 self-start rounded-md border border-stone-300 px-2 py-0.5 text-[11px] text-stone-600 hover:bg-stone-50 aria-pressed:bg-stone-900 aria-pressed:text-white">
+            <button data-testid="names-toggle" aria-pressed={showNames} onClick={() => setShowNames((v) => !v)} className="flex items-center gap-1 self-start rounded-md border border-stone-300 px-2 py-0.5 text-xs text-stone-600 hover:bg-stone-50 aria-pressed:bg-stone-900 aria-pressed:text-white">
               {showNames ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
               {showNames ? 'Đang hiện tên (chỉ ở màn hình này)' : 'Ẩn tên'}
             </button>
@@ -159,12 +161,12 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
                 return (
                   <li key={sub.studentId} data-testid="submission-card" data-student={sub.studentId} className="flex flex-col gap-1 rounded-lg border border-rule bg-white p-1.5">
                     <Thumb strokes={sub.strokes} label={`Bản xem trước ${anon}`} />
-                    <div className="flex items-center gap-1 text-[11px]">
+                    <div className="flex items-center gap-1 text-xs">
                       <span data-testid="submission-label" className="min-w-0 truncate font-semibold text-stone-800">
                         {showNames ? sub.name : anon}
                       </span>
-                      {sub.rev > 1 && <span className="rounded bg-amber-50 px-1 text-[10px] text-amber-700">lần {sub.rev}</span>}
-                      <button data-testid="submission-show" onClick={() => send({type: 'SHOW', studentId: sub.studentId, label: anon})} disabled={!live.boardOnline} title={live.boardOnline ? 'Chiếu lên bảng (ẩn danh)' : 'Cần ghép bảng trước'} className="ml-auto flex items-center gap-1 rounded-md bg-brand-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
+                      {sub.rev > 1 && <span className="rounded bg-amber-50 px-1 text-xs text-amber-700">lần {sub.rev}</span>}
+                      <button data-testid="submission-show" onClick={() => send({type: 'SHOW', studentId: sub.studentId, label: anon})} disabled={!live.boardOnline} title={live.boardOnline ? 'Chiếu lên bảng (ẩn danh)' : 'Cần ghép bảng trước'} className="ml-auto flex items-center gap-1 rounded-md bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-40">
                         <MonitorUp className="h-3 w-3" /> Chiếu
                       </button>
                     </div>
@@ -172,13 +174,24 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
                 );
               })}
             </ul>
-            <p className="text-[11px] text-stone-400">Bảng chỉ nhận “{`Bài k`}” và nét vẽ, không bao giờ nhận tên học sinh.</p>
+            <p className="text-xs text-stone-400">Bảng chỉ nhận “{`Bài k`}” và nét vẽ, không bao giờ nhận tên học sinh.</p>
           </>
         )}
       </section>
 
       <section className="flex flex-col gap-2 rounded-2xl border border-rule bg-white shadow-card p-4">
         <h3 className="text-sm font-semibold text-stone-800">Bình chọn dự đoán</h3>
+        {planPolls.length > 0 && !poll?.open && (
+          <div data-testid="plan-polls" className="flex flex-col gap-1">
+            <span className="text-xs text-stone-500">Câu hỏi nhanh trong giáo án (bấm để gửi cho lớp)</span>
+            {planPolls.map((q, i) => (
+              <button key={i} data-testid="plan-poll" disabled={!online} onClick={() => send({type: 'POLL_START', question: q.question, options: q.options})} className="rounded-lg border border-brand-200 bg-brand-50/60 px-3 py-2 text-left text-sm text-stone-900 hover:bg-brand-50 disabled:opacity-40">
+                {q.question}
+                <span className="mt-0.5 block text-xs text-stone-500">{q.options.join(' · ')}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {poll?.open || result ? (
           <>
             <p className="text-sm font-medium text-stone-900">{poll?.question}</p>
@@ -198,7 +211,7 @@ export function LiveControl({roomId, live, send, prompts, pairCode, onRepair, on
                 );
               })}
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-stone-500">
+            <div className="flex items-center gap-2 text-xs text-stone-500">
               <span>
                 {result?.total ?? 0}/{live.studentCount} đã trả lời
               </span>

@@ -80,3 +80,33 @@ def test_old_database_gets_prep_column(tmp_path):
     store = ConsoleDB(path)
     row = store._one("SELECT * FROM periods WHERE id='p1'")
     assert store._period(row)["resource_ids"] == [] and store._period(row)["plan_id"] is None
+
+
+def test_tiet_co_gio_day_du_kien(client):
+    """`scheduled_at` đi cùng phần chuẩn bị; giá trị vô lí bị từ chối, bỏ trống thì là None."""
+    h = console_login(client)
+    p = client.post("/api/v1/console/periods", json={"title": "Tiết có giờ", "scheduled_at": 1_800_000_000}, headers=h).json()
+    assert p["scheduled_at"] == 1_800_000_000
+    q = client.put(f"/api/v1/console/periods/{p['id']}", json={"title": "Tiết có giờ"}, headers=h).json()
+    assert q["scheduled_at"] is None
+    assert client.post("/api/v1/console/periods", json={"title": "Sai", "scheduled_at": -5}, headers=h).status_code == 422
+
+
+def test_giao_an_co_thoi_luong_ghi_chu_rieng_va_xoa_mem(client):
+    """Thời lượng tới bảng, ghi chú riêng thì không; giáo án đã xóa rời danh sách nhưng tiết đã gắn vẫn ghép được."""
+    import copy
+
+    h = console_login(client)
+    body = copy.deepcopy(DEMO_PLAN)
+    body["sections"][0].update({"minutes": 10, "note": "Hỏi em Nam trước"})
+    plan = client.post("/api/v1/hub/plans", json={"body": body}, headers=h).json()
+    assert plan["body"]["sections"][0]["note"] == "Hỏi em Nam trước"
+    p = client.post("/api/v1/console/periods", json={"title": "Tiết 6", "plan_id": plan["id"]}, headers=h).json()
+
+    assert client.delete(f"/api/v1/hub/plans/{plan['id']}", headers=h).json() == {"ok": True}
+    assert plan["id"] not in [x["id"] for x in client.get("/api/v1/hub/plans", headers=h).json()["plans"]]
+    assert client.delete("/api/v1/hub/plans/plan-khong-co", headers=h).status_code == 404
+
+    code = client.post(f"/api/v1/console/periods/{p['id']}/start", headers=h).json()["pairCode"]
+    sec = client.post("/api/v1/board/pair", json={"code": code}).json()["prep"]["plan"]["body"]["sections"][0]
+    assert sec["minutes"] == 10 and "note" not in sec

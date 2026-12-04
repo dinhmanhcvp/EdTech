@@ -73,7 +73,7 @@ export function XRayDrawer({student, kcId, hubClassId, kcLabel, onClose}: {stude
       <aside role="dialog" aria-modal="true" aria-label={`X-quang nhận thức: ${student.name}`} className={`absolute right-0 top-0 flex h-full w-full max-w-[440px] flex-col overflow-y-auto border-l border-rule bg-paper shadow-2xl transition-transform duration-300 ease-out ${shown ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-start gap-3 border-b border-rule p-5">
           <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-semibold uppercase tracking-[.14em] text-mute">X-quang nhận thức</div>
+            <div className="text-xs font-semibold uppercase tracking-[.14em] text-mute">X-quang nhận thức</div>
             <h2 className="truncate font-serif text-2xl font-medium">{student.name}</h2>
             {kcId && <div className="mt-1 text-sm text-mute">Đang xem: {kcLabel(kcId)}</div>}
           </div>
@@ -91,7 +91,7 @@ export function XRayDrawer({student, kcId, hubClassId, kcLabel, onClose}: {stude
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl border border-rule bg-white py-2 shadow-card">
                 <div className="font-mono text-lg">{v}</div>
-                <div className="text-[10px] uppercase tracking-wider text-mute">{k}</div>
+                <div className="text-xs uppercase tracking-wider text-mute">{k}</div>
               </div>
             ))}
           </div>
@@ -103,7 +103,7 @@ export function XRayDrawer({student, kcId, hubClassId, kcLabel, onClose}: {stude
           )}
 
           <section>
-            <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-mute">Mức nắm vững theo kiến thức</h3>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-mute">Mức nắm vững theo kiến thức</h3>
             {Object.keys(student.mastery).length === 0 && <p className="text-sm text-mute">Chưa có số liệu.</p>}
             {Object.entries(student.mastery).map(([id, p]) => (
               <div key={id} className={`border-t border-hair py-2 ${id === kcId ? 'font-semibold' : ''}`}>
@@ -117,7 +117,7 @@ export function XRayDrawer({student, kcId, hubClassId, kcLabel, onClose}: {stude
           </section>
 
           <section>
-            <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-[.14em] text-mute">Các lần làm bài gần nhất</h3>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-[.14em] text-mute">Các lần làm bài gần nhất</h3>
             {items === null && <p className="text-sm text-mute">Đang tải bài làm…</p>}
             {error && <p role="alert" className="text-sm text-stuck-fg">{error}</p>}
             {items && items.length === 0 && !error && <p data-testid="xray-empty" className="text-sm text-mute">Em chưa nộp câu nào trong các lượt giao gần đây của lớp.</p>}
@@ -128,7 +128,7 @@ export function XRayDrawer({student, kcId, hubClassId, kcLabel, onClose}: {stude
                 const right = row.score !== null && row.score >= 0.5;
                 return (
                   <li key={key} data-testid="xray-item" className="rounded-xl border border-rule bg-white p-3 shadow-card">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-mute">
+                    <div className="flex items-center justify-between gap-2 text-xs text-mute">
                       <span className="truncate">{assignment} · {question?.label ?? 'Câu hỏi'}</span>
                       <span className={`rounded-full border px-2 py-0.5 font-medium ${right ? 'border-mastery-bd bg-mastery-bg text-mastery-fg' : wrong ? 'border-stuck-bd bg-stuck-bg text-stuck-fg' : 'border-hint-bd bg-hint-bg text-hint-fg'}`}>
                         {right ? 'Đúng' : wrong ? 'Sai' : row.status === 'pending_teacher' ? 'Chờ duyệt' : 'Chưa chấm'}
@@ -138,7 +138,7 @@ export function XRayDrawer({student, kcId, hubClassId, kcLabel, onClose}: {stude
                     <p className="mt-2 whitespace-pre-wrap rounded-lg bg-sunk px-2.5 py-1.5 font-mono text-xs">{answerText(row, question)}</p>
                     {row.grade?.summary && <p className="mt-2 border-l-2 border-hint-fg pl-2.5 font-serif text-sm italic text-mute">{row.grade.summary}</p>}
                     {typeof row.grade?.first_error === 'number' && <p className="mt-1 text-xs text-stuck-fg">Sai từ dòng {row.grade.first_error + 1}.</p>}
-                    {row.attempt > 1 && <p className="mt-1 text-[11px] text-mute">Lần làm thứ {row.attempt}</p>}
+                    {row.attempt > 1 && <p className="mt-1 text-xs text-mute">Lần làm thứ {row.attempt}</p>}
                   </li>
                 );
               })}

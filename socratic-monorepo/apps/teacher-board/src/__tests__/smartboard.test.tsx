@@ -316,19 +316,20 @@ describe('Smartboard Magic Lasso & 4 Deterministic Engines (Phase 3)', () => {
     const splitBtn = screen.getByTestId('btn-split-view-toggle');
     expect(splitBtn).toBeTruthy();
     expect(splitBtn.textContent).toContain('Nửa bảng');
-    fireEvent.click(splitBtn);
-    expect(splitBtn.textContent).toContain('Toàn bảng');
+    fireEvent.click(splitBtn); // chưa có mô phỏng: không đổi gì, chỉ hướng dẫn
+    expect(splitBtn.textContent).toContain('Nửa bảng');
+    expect(screen.getByTestId('info-toast').textContent).toContain('Chưa có mô phỏng');
 
     // 2. Verify QR Smart Notes packaging modal
     const qrBtn = screen.getByTestId('btn-pack-smart-notes');
     fireEvent.click(qrBtn);
     const qrModal = screen.getByTestId('smart-notes-qr-modal');
     expect(qrModal).toBeTruthy();
-    expect(screen.getByText('socratic.edu.vn/recap/12A1-09')).toBeTruthy();
-    expect(screen.getByTestId('btn-preview-student-view')).toBeTruthy();
+    // bảng trống: nói thẳng là chưa có gì để gửi, không hiện mã giả
+    expect(await screen.findByTestId('recap-qr-empty')).toBeTruthy();
 
     // Close QR modal
-    fireEvent.click(screen.getByText('✕'));
+    fireEvent.click(screen.getByTestId('recap-qr-close'));
     expect(screen.queryByTestId('smart-notes-qr-modal')).toBeNull();
   });
 

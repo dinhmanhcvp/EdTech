@@ -151,6 +151,8 @@ def student_run(code: str, claims: dict = Depends(student)):
         raise HTTPException(status_code=410, detail="run_closed")
     a = store.get(run["assignmentId"])
     return {"runId": run["id"], "phase": run["phase"], "dueAt": run["dueAt"], **_assignment_public(a),
+            "examMode": submissions.exam_mode(run), "assessment": run.get("assessment", "tx"),
+            "attemptLimits": {} if submissions.exam_mode(run) else submissions.EXERCISE_ATTEMPTS,
             "mine": submissions.mine(run, claims["subject"])}
 
 
@@ -181,6 +183,8 @@ def _submission_errors(fn):
         raise HTTPException(status_code=410, detail=str(exc))
     except submissions.RequestConflict:
         raise HTTPException(status_code=409, detail="request_conflict")
+    except submissions.Locked as exc:  # hết lượt thử / câu đã đúng
+        raise HTTPException(status_code=409, detail=str(exc))
     except KeyError:
         raise _not_found()
     except ValueError as exc:
@@ -269,6 +273,75 @@ def teacher_review(submission_id: str, req: ReviewRequest, claims: dict = Depend
     return _submission_errors(lambda: submissions.review(run, submission_id, req.score, req.lines))
 
 
+@router.post("/runs/{run_id}/teacher-photos")
+async def teacher_photo(run_id: str, request: Request, claims: dict = Depends(teacher)):
+    """Giáo viên chụp vở của học sinh (multipart `photo`, `studentId`, `questionId`) → OCR → hàng chờ duyệt + AI chấm từng bước."""
+    run = _teacher_run(claims, run_id)
+    form = await request.form()
+    photo = form.get("photo")
+    if not hasattr(photo, "read"):
+        raise HTTPException(status_code=422, detail="photo_required")
+    data = await photo.read()
+    sid, qid = str(form.get("studentId") or ""), str(form.get("questionId") or "")
+    if not sid or not qid:
+        raise HTTPException(status_code=422, detail="student_and_question_required")
+
+    def run_it():
+        try:
+            return submissions.teacher_photo(run, sid, qid, data)
+        except PermissionError:
+            raise HTTPException(status_code=404, detail="not_found")  # học sinh không thuộc lớp của lượt giao
+
+    return await run_in_threadpool(_submission_errors, run_it)
+
+
+@router.get("/runs/{run_id}/print.pdf")
+def teacher_print(run_id: str, claims: dict = Depends(teacher)):
+    """Phiếu in riêng từng học sinh (tên + mã QR + ô góc) để thu vở/phiếu về chụp hàng loạt."""
+    from urllib.parse import quote
+
+    from fastapi.responses import Response
+
+    from hub.assignments import batch
+
+    run = _teacher_run(claims, run_id)
+    try:
+        data = batch.print_pdf(run)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote('phieu-' + run['code'] + '.pdf')}"})
+
+
+@router.post("/runs/{run_id}/batch-photos")
+async def teacher_batch(run_id: str, request: Request, claims: dict = Depends(teacher)):
+    """Lô ảnh chụp các trang phiếu đã làm (multipart `files`, tối đa 60, mỗi ảnh ≤ 10 MB): tự nhận học sinh, trang và tách từng câu."""
+    from hub.assignments import batch
+
+    run = _teacher_run(claims, run_id)
+    form = await request.form()
+    uploads = []
+    for f in form.getlist("files"):
+        if hasattr(f, "read"):
+            data = await f.read()
+            if len(data) > submissions.MAX_TEACHER_PHOTO_BYTES:
+                raise HTTPException(status_code=413, detail="too_large")
+            uploads.append((getattr(f, "filename", "") or "anh.jpg", data))
+    if not uploads:
+        raise HTTPException(status_code=422, detail="photo_required")
+    return await run_in_threadpool(batch.process, run, uploads)
+
+
+class RegradeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    lines: List[str] = Field(min_length=1, max_length=60)
+
+
+@router.post("/submissions/{submission_id}/regrade")
+def teacher_regrade(submission_id: str, req: RegradeRequest, claims: dict = Depends(teacher)):
+    _, run = _teacher_submission(claims, submission_id)
+    return _submission_errors(lambda: submissions.regrade(run, submission_id, req.lines))
+
+
 @router.post("/runs/{run_id}/show")
 def teacher_show(run_id: str, req: ShowRequest, claims: dict = Depends(teacher)):
     run = _teacher_run(claims, run_id)
@@ -324,12 +397,7 @@ def _photo_url(submission_id: str, has_photo: bool) -> Optional[str]:
 
 
 def _student_grade(grade: Optional[Dict[str, Any]], run_id: str) -> Optional[Dict[str, Any]]:
-    """Lời chấm AI được sinh khi biết đáp án (sửa, dòng đúng, tóm tắt): học sinh chỉ thấy đủ khi lượt giao đã hết hạn.
-    Khi còn mở chỉ thấy vị trí bước sai đầu tiên và trạng thái từng bước — đủ để tự sửa mà không lộ đáp án."""
-    if not grade or runs.get(run_id)["phase"] == "closed":
-        return grade
-    return {"status": grade.get("status"), "first_error": grade.get("first_error"),
-            "steps": [{"index": s.get("index"), "status": s.get("status")} for s in grade.get("steps") or []]}
+    return submissions.student_grade(grade, runs.get(run_id))
 
 
 @router.get("/me/submissions/{submission_id}")
@@ -340,10 +408,26 @@ def my_submission(submission_id: str, claims: dict = Depends(student)):
         raise _not_found()
     if sub["student_id"] != claims["subject"] or sub["status"] == "draft":
         raise _not_found()
-    return {"submissionId": sub["id"], "questionId": sub["question_id"], "status": sub["status"], "score": sub["score"],
-            "confirmed": sub["confirmed"], "lines": (sub["ocr"] or {}).get("lines"), "grade": _student_grade(sub["grade"], sub["run_id"]),
-            "correction": sub["correction"],
+    hide = submissions.hidden(runs.get(sub["run_id"]))  # đề kiểm tra chưa thu bài: chưa có điểm, chưa có lời chấm
+    return {"submissionId": sub["id"], "questionId": sub["question_id"], "status": sub["status"], "score": None if hide else sub["score"],
+            "confirmed": sub["confirmed"], "lines": (sub["ocr"] or {}).get("lines"),
+            "grade": None if hide else _student_grade(sub["grade"], sub["run_id"]), "correction": sub["correction"],
             "photo": _photo_url(sub["id"], bool(sub["photo_path"]))}
+
+
+@router.get("/me/review/{code}")
+def my_review(code: str, claims: dict = Depends(student)):
+    """Xem lại một bài được giao (cả khi đã hết hạn): câu trả lời của em, điểm; đã thu bài thì thêm đáp án, biểu điểm, lời chấm đầy đủ."""
+    from hub.assignments import metrics as asg_metrics
+
+    try:
+        run = runs.by_code(code)
+        runs.check_student(run, claims["subject"])
+    except KeyError:
+        raise _not_found()
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="not_in_class")
+    return asg_metrics.my_review(claims["subject"], run)
 
 
 @router.get("/me/examples/{submission_id}")

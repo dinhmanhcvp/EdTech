@@ -39,6 +39,7 @@ export const uncertainBoardPos = (bbox: Box, u: Uncertain) => imagePointToBoard(
 /** Hộp (tọa độ bảng) của dòng i: theo y0,y1 do AI trả; không có thì chia đều chiều cao vùng quét theo số dòng. */
 export function lineBox(bbox: Box, r: ConvertResult, i: number): Box {
   const l = r.lines[i];
+  if (l?.bbox) return { x0: bbox.x0, x1: bbox.x1, y0: l.bbox.y0 - 4, y1: l.bbox.y1 + 4 }; // bộ đọc cục bộ: vùng nét thật của dòng
   if (l?.y0 !== undefined && l?.y1 !== undefined) {
     const a = imagePointToBoard(bbox, 0, l.y0);
     const b = imagePointToBoard(bbox, 1, l.y1);

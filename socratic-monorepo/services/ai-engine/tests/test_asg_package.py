@@ -131,3 +131,23 @@ def test_parent_report_has_assignment_line(client, asg_env, fakes):
     assert report["assignments"] == {"correct": 1, "total": 2, "runs": 1, "onTime": 1}
     assert "Bài tập: 1/2 câu đúng" in report["comment"]
     assert json.dumps(report)
+
+
+def test_run_lesson_tutor_keeps_messages_local_when_class_ai_off(client, asg_env, fakes, monkeypatch):
+    """Lớp chưa bật AI (trang Quyền riêng tư): gia sư không gửi tin nhắn của học sinh cho AI, dùng câu gợi mở soạn sẵn."""
+    from hub import privacy
+    run = open_board_run(client, asg_env)
+    st = asg_env["students"][0]
+    _past_due(client, asg_env, run, monkeypatch)
+    calls = []
+    monkeypatch.setattr(lesson_llm, "_call_llm", lambda system, user: calls.append(user) or "Em thử lại nhé?")
+    monkeypatch.setattr(privacy, "ai_allowed", lambda class_id: False)
+    lesson = client.get(f"/api/v1/student/lesson/{st['id']}?run_id={run['runId']}", headers=st["headers"]).json()
+    q3 = next(s for s in lesson["scenes"] if s["id"] == "q3")["questions"][0]
+    body = {"lesson_id": lesson["lesson_id"], "scene_id": "q3", "question_id": q3["id"], "kind": "CHAT", "message": "Em nghĩ chuyển vế phải đổi dấu", "request_id": "p1"}
+    r = client.post(f"/api/v1/student/lesson/{st['id']}/turn", json=body, headers=st["headers"])
+    assert r.status_code == 200 and '"source": "FALLBACK"' in r.text and calls == []
+    # được phép thì gia sư AI trả lời như cũ
+    monkeypatch.setattr(privacy, "ai_allowed", lambda class_id: True)
+    r = client.post(f"/api/v1/student/lesson/{st['id']}/turn", json={**body, "request_id": "p2", "message": "Em nghĩ lại rồi"}, headers=st["headers"])
+    assert r.status_code == 200 and calls and "Em nghĩ lại rồi" in calls[0]

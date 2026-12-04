@@ -47,6 +47,8 @@ export interface Period {
   resource_ids?: string[];
   sims?: string[];
   plan_id?: string | null;
+  /** giờ dạy dự kiến (giây epoch) để xếp tiết kế tiếp; chưa hẹn thì null */
+  scheduled_at?: number | null;
 }
 
 /** Mô phỏng theo chương trình mà bảng mở thẳng bằng mã (GET /api/v1/console/sim-catalog). */

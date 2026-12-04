@@ -7,3 +7,6 @@ python-multipart
 pillow
 google-generativeai
 pypdfium2>=4.30
+python-docx>=1.1
+opencv-python-headless>=4.8
+qrcode>=7.4

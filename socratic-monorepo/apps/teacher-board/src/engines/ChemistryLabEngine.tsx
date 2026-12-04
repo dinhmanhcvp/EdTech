@@ -562,7 +562,7 @@ export const ChemistryLabEngine: React.FC<Props> = ({
         // Header
         ctx.fillStyle = '#2563EB';
         ctx.font = 'bold 12px monospace';
-        ctx.fillText(formatCanvasMath('GIẢN ĐỒ NĂNG LƯỢNG HOẠT HÓA (ARRHENIUS PROFILE)'), eLeft, 24);
+        ctx.fillText(formatCanvasMath('GIẢN ĐỒ NĂNG LƯỢNG HOẠT HÓA'), eLeft, 24);
 
         // Axes
         ctx.strokeStyle = '#94A3B8';

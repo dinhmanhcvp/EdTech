@@ -5,7 +5,7 @@ import {fireEvent, render, screen, waitFor, within} from '@testing-library/react
 
 const api = vi.hoisted(() => ({
   login: vi.fn(), byCode: vi.fn(), answer: vi.fn(), uploadPhoto: vi.fn(), confirm: vi.fn(), myAssignments: vi.fn(), myResources: vi.fn(),
-  myPeriods: vi.fn(), pageUrl: vi.fn(), submissionUrl: vi.fn(), mySubmission: vi.fn(), parentReport: vi.fn(),
+  myPeriods: vi.fn(), pageUrl: vi.fn(), submissionUrl: vi.fn(), mySubmission: vi.fn(), parentReport: vi.fn(), review: vi.fn(), example: vi.fn(),
 }));
 vi.mock('../utils/hubApi', async () => ({...(await vi.importActual<typeof import('../utils/hubApi')>('../utils/hubApi')), hubApi: api}));
 vi.mock('../components/companion/LessonChat', () => ({LessonChat: ({source}: {source?: {runId: string}}) => <div data-testid="lesson-chat">{source?.runId}</div>}));
@@ -98,11 +98,12 @@ describe('AssignmentPage', () => {
     expect(await screen.findByTestId('login-code')).toBeInTheDocument();
   });
 
-  it('explains when the run is closed or for another class', async () => {
+  it('explains when the run is for another class', async () => {
     saveStudent({token: 'tok', student: {id: 's-1', name: 'Lan', classId: 'cc', className: '10A3'}});
-    api.byCode.mockRejectedValue(new HubApiError('Đã hết hạn nhận bài.', 410));
+    api.byCode.mockRejectedValue(new HubApiError('Bài này không dành cho lớp của em.', 403));
     render(<AssignmentPage code="ABCD2345" />);
-    expect(await screen.findByText('Đã hết hạn nhận bài.')).toBeInTheDocument();
+    expect(await screen.findByText('Bài này không dành cho lớp của em.')).toBeInTheDocument();
+    expect(api.review).not.toHaveBeenCalled();
   });
 });
 
@@ -117,7 +118,7 @@ describe('HubHome', () => {
       questions: [], corrections: [], classExamples: [], lessonAvailable: true}]}]);
     render(<HubHome />);
     expect(await screen.findByText('Phương trình')).toBeInTheDocument();
-    expect(screen.getByText('7.5/10')).toBeInTheDocument();
+    expect(screen.getByText('7,5/10')).toBeInTheDocument();
     expect(screen.getByRole('link', {name: /Làm tiếp/})).toHaveAttribute('href', '/a/ABCD2345');
     fireEvent.click(screen.getByTestId('htab-periods'));
     fireEvent.click(await screen.findByText('Học lại với gia sư'));
@@ -145,5 +146,25 @@ describe('ParentReportView', () => {
     expect(screen.getByText('Tuần này con học 3 ngày.')).toBeInTheDocument();
     expect(screen.getByText('Khen con vì đã học đều đặn.')).toBeInTheDocument();
     expect(api.parentReport).toHaveBeenCalledWith('tok-p');
+  });
+});
+
+describe('câu Đúng/Sai nhiều ý', () => {
+  it('chọn Đúng/Sai đủ các ý mới gửi được, gửi chuỗi 1/0 theo thứ tự', async () => {
+    saveStudent({token: 'tok-s', student: {id: 's-1', name: 'Lan', classId: 'cc', className: '10A3'}});
+    const tf = {id: 'q4', type: 'truefalse', label: 'Câu 4', text: 'Vật ném ngang', options: ['Rơi 2 s', 'Tầm xa 20 m', 'Phụ thuộc v0', 'Parabol'], kcs: []};
+    api.byCode.mockResolvedValue({...run, mine: {}, body: {...run.body, questions: [tf]}});
+    api.answer.mockResolvedValue({submissionId: 'x', status: 'graded', score: 0.5, attempt: 1});
+    render(<AssignmentPage code="ABCD2345" />);
+    const q = await screen.findByTestId('q-q4');
+    const send = within(q).getByTestId('tf-submit');
+    fireEvent.click(within(q).getByTestId('tf-0-d'));
+    fireEvent.click(within(q).getByTestId('tf-1-s'));
+    fireEvent.click(within(q).getByTestId('tf-2-s'));
+    expect(send).toBeDisabled();
+    fireEvent.click(within(q).getByTestId('tf-3-d'));
+    fireEvent.click(send);
+    await waitFor(() => expect(api.answer).toHaveBeenCalled());
+    expect(api.answer.mock.calls[0][1]).toMatchObject({questionId: 'q4', text: '1001'});
   });
 });

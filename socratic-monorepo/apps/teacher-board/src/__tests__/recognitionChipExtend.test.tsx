@@ -25,7 +25,7 @@ describe('Nhãn "AI đã nhận ra"', () => {
     });
     const chip = await screen.findByTestId('recognition-chip');
     expect(chip.textContent).toContain('AI đã nhận ra');
-    expect(chip.textContent).toContain('Hình phẳng');
+    expect(chip.textContent).not.toContain('Hình phẳng'); // tên hình đã đủ; chỉ nêu loại khi là hình không gian
     expect(chip.textContent).toContain('Tam giác');
   });
 });

@@ -18,6 +18,8 @@ export type Claim =
   | {k: 'ang'; a: [string, string, string]; b: [string, string, string]}
   /** hai tam giác đồng dạng (ba góc đôi một bằng nhau, không phân biệt thứ tự đỉnh) */
   | {k: 'sim'; a: [string, string, string]; b: [string, string, string]}
+  /** hai tam giác bằng nhau, đỉnh tương ứng theo thứ tự viết (ΔABM = ΔACM: A↔A, B↔C, M↔M) */
+  | {k: 'cong'; a: [string, string, string]; b: [string, string, string]}
   /** a² = b·c (phương tích / tiếp tuyến), vd BK² = KI·KD */
   | {k: 'pow'; a: Seg; b: Seg; c: Seg}
   /** a·b = c·d (tích hai đoạn), vd AH·AP = AI·AB */
@@ -56,7 +58,9 @@ const names = (s: string): string[] => [...s.matchAll(/[A-Z]'?/g)].map((m) => m[
 /** Đọc một mệnh đề viết tay/gõ ("AB ⊥ CD", "HD/HC = KB/KA", "A, B, C, D cùng thuộc một đường tròn"…); không hiểu thì null. */
 export function parseClaim(raw: string): Claim | null {
   let t = ` ${raw || ''} `
-    .replace(/(?:Chứng minh(?: rằng)?|CM|Cmr|Tính|Tìm)\s*/giu, ' ')
+    // "CM" chỉ là viết tắt khi đứng riêng kèm ":" hoặc là "CMR"; không được ăn chữ CM trong tên điểm ("ACM", "CM ⊥ AB")
+    .replace(/(?<!\p{L})(?:chứng\s*minh(?:\s*rằng)?|tính|tìm)(?!\p{L})\s*:?/giu, ' ')
+    .replace(/(?<!\p{L})(?:CMR|Cmr|cmr)(?!\p{L})\s*:?|(?<!\p{L})CM\s*:/gu, ' ')
     .replace(/⊥|\\perp|vuông\s*góc(?:\s*với)?/giu, '⊥')
     .replace(/∥|\/\/|\\parallel|song\s*song(?:\s*với)?/giu, '∥')
     .replace(/[△Δ∆]/gu, ' tam giác ')
@@ -75,6 +79,14 @@ export function parseClaim(raw: string): Claim | null {
   if (m) {
     const n = names(m[1]);
     return n.length >= 4 ? {k: 'cyc', pts: n} : null;
+  }
+  // "tam giác ABM = tam giác ACM", "ΔABM bằng ΔACM", "hai tam giác ABM và ACM bằng nhau" — câu học sinh viết nhiều nhất
+  m =
+    t.match(/^tam\s*giác\s*([A-Z'\s]+?)\s*(?:=|bằng)\s*tam\s*giác\s*([A-Z'\s]+?)(?:\s*\(.*\))?$/iu) ??
+    t.match(/^(?:hai\s*)?tam\s*giác\s*([A-Z'\s]+?)\s*(?:và|,)\s*(?:tam\s*giác\s*)?([A-Z'\s]+?)\s*bằng\s*nhau(?:\s*\(.*\))?$/iu);
+  if (m) {
+    const [a, b] = [tri(m[1]), tri(m[2])];
+    if (a && b) return {k: 'cong', a, b};
   }
   m = t.match(/^(?:hai\s*)?tam\s*giác\s*([A-Z'\s]+?)\s*(?:và|,)\s*(?:tam\s*giác\s*)?([A-Z'\s]+?)\s*đồng\s*dạng$/iu) ?? t.match(/^tam\s*giác\s*([A-Z'\s]+?)\s*đồng\s*dạng\s*(?:với\s*)?tam\s*giác\s*([A-Z'\s]+?)$/iu);
   if (m) {
@@ -166,6 +178,7 @@ export const claimPoints = (c: Claim): string[] => {
       return c.pts;
     case 'ang':
     case 'sim':
+    case 'cong':
       return [...c.a, ...c.b];
     case 'pow':
       return [...c.a, ...c.b, ...c.c];
@@ -224,6 +237,12 @@ export function claimError(p: P, c: Claim): number | null {
       const [u, w] = [angs(c.a), angs(c.b)];
       return Math.max(...u.map((x, i) => Math.abs(x - w[i]))) / Math.PI;
     }
+    case 'cong': {
+      // ba cặp cạnh tương ứng bằng nhau (c.c.c) theo thứ tự đỉnh đã viết
+      const sides = (t: [string, string, string]) => [d2(p, t[0], t[1]), d2(p, t[1], t[2]), d2(p, t[0], t[2])];
+      const [u, w] = [sides(c.a), sides(c.b)];
+      return Math.max(...u.map((x, i) => rel(x, w[i])));
+    }
     case 'mid':
       return Math.hypot(p[c.m][0] - (p[c.a[0]][0] + p[c.a[1]][0]) / 2, p[c.m][1] - (p[c.a[0]][1] + p[c.a[1]][1]) / 2) / (d2(p, ...c.a) || 1);
     case 'tang': {
@@ -259,7 +278,7 @@ const prng = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 
 /** Kiểm chứng `text` trên cảnh `sc`: hình hiện tại rồi `trials` lần kéo thử đỉnh tự do. */
 export function verifyClaim(sc: GeoScene, text: string, trials = 8): ClaimVerdict {
   const claim = parseClaim(text);
-  if (!claim) return {verdict: 'unparsed', detail: 'Chưa đọc được mệnh đề. Viết dạng: AB ⊥ CD, AB // CD, AB = CD, HD/HC = KB/KA, góc ABC = góc DEF, A, B, C thẳng hàng, A, B, C, D cùng thuộc một đường tròn.', tried: 0};
+  if (!claim) return {verdict: 'unparsed', detail: 'Chưa đọc được mệnh đề. Viết dạng: AB ⊥ CD, AB // CD, AB = CD, ΔABM = ΔACM, HD/HC = KB/KA, góc ABC = góc DEF, A, B, C thẳng hàng, A, B, C, D cùng thuộc một đường tròn.', tried: 0};
   if (sc.dim !== 2) return {verdict: 'unknown', detail: 'Kiểm chứng bằng số mới hỗ trợ hình phẳng.', tried: 0, claim};
   const err0 = claimError(sc.pts, claim);
   if (err0 === null) return {verdict: 'unknown', detail: `Trên hình chưa có đủ điểm: ${[...new Set(claimPoints(claim))].filter((n) => !sc.pts[n]).join(', ') || '(đoạn suy biến)'}.`, tried: 0, claim};

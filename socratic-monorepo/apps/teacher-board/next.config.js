@@ -13,6 +13,15 @@ if (process.env.VERCEL) {
   }
 }
 
+// Gộp một link: bảng là tên miền chính, /app/* và /console/* chuyển tiếp sang hai project Vercel kia
+// (STUDENT_ZONE_URL, CONSOLE_ZONE_URL = địa chỉ .vercel.app của chúng). Không đặt thì mỗi app vẫn ở link riêng.
+const STUDENT_ZONE = (process.env.STUDENT_ZONE_URL || '').replace(/\/+$/, '');
+const CONSOLE_ZONE = (process.env.CONSOLE_ZONE_URL || '').replace(/\/+$/, '');
+const zone = (prefix, url) => (url ? [
+  {source: prefix, destination: `${url}${prefix}`},
+  {source: `${prefix}/:path*`, destination: `${url}${prefix}/:path*`},
+] : []);
+
 const nextConfig = {
   reactStrictMode: false,
   poweredByHeader: false,
@@ -22,11 +31,15 @@ const nextConfig = {
   // NEXT_PUBLIC_ASSET_V: mã phiên bản gắn vào địa chỉ mô hình 3D (`?v=`) để CDN và trình duyệt giữ mô hình lâu (immutable) mà vẫn lấy bản mới sau mỗi lần deploy.
   env: {
     NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL || process.env.BACKEND_URL || '',
+    NEXT_PUBLIC_STUDENT_URL: process.env.NEXT_PUBLIC_STUDENT_URL || (STUDENT_ZONE ? '/app' : ''),
+    NEXT_PUBLIC_CONSOLE_URL: process.env.NEXT_PUBLIC_CONSOLE_URL || (CONSOLE_ZONE ? '/console' : ''),
     NEXT_PUBLIC_ASSET_V: (process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 8),
   },
   // Rewrite chỉ còn là đường dự phòng khi gọi thẳng thất bại (ví dụ người dùng chặn tên miền lạ).
   async rewrites() {
     return [
+      ...zone('/app', STUDENT_ZONE),
+      ...zone('/console', CONSOLE_ZONE),
       {
         source: '/api/v1/:path*',
         destination: `${BACKEND_URL}/api/v1/:path*`,

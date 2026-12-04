@@ -39,6 +39,21 @@ Lưu ý cho **Lab**: camera tay chỉ bật được trên `localhost` hoặc `h
 
 Kiểm tra: `npm test` (vitest, toàn bộ) và `cd services/ai-engine && python -m pytest tests -q` (chạy trong thư mục service để nạp được `lesson_llm`).
 
+### 🔗 Một link Vercel cho cả bảng, app học sinh và trang quản lý
+
+Ba app vẫn là ba project Vercel (Root Directory `apps/teacher-board`, `apps/student-app`, `apps/teacher-console`). Trên Vercel, app học sinh tự chạy dưới `/app`, trang quản lý dưới `/console`. Bảng là link chung:
+
+| Đường dẫn trên link của bảng | Ứng dụng |
+|---|---|
+| `/` , `/lab` | Bảng, phòng thực hành |
+| `/app` | App học sinh |
+| `/console` | Trang quản lý giáo viên |
+
+Cách bật: deploy app học sinh và trang quản lý trước, rồi ở project **bảng** → Settings → Environment Variables đặt
+`STUDENT_ZONE_URL` = địa chỉ `https://….vercel.app` của app học sinh, `CONSOLE_ZONE_URL` = địa chỉ của trang quản lý, rồi Redeploy bảng.
+Liên kết và mã QR trên bảng tự trỏ về `/app`, `/console` cùng tên miền. Link riêng cũ của hai app kia vẫn mở được (tự chuyển sang `/app`, `/console`).
+Chạy local không đổi (3001/3002/3003).
+
 ---
 
 ## 🎯 3 Triết lý Cốt lõi (Core Philosophies)

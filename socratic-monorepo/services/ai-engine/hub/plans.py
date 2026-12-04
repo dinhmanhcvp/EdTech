@@ -20,10 +20,11 @@ def _noop(plan_id: str, version: int) -> None:
 on_saved: Callable[[str, int], None] = _noop
 
 
-def list_plans(teacher_id: str) -> List[Dict]:
+def list_plans(teacher_id: str, include_archived: bool = False) -> List[Dict]:
+    """Giáo án đã xóa (archived) chỉ ẩn khỏi danh sách soạn: chỉ số và báo cáo cũ vẫn đọc được nhãn kiến thức của nó."""
     with connect() as conn:
-        rows = conn.execute("SELECT id, title, subject, current_version FROM teaching_plans WHERE teacher_id=? ORDER BY rowid DESC",
-                            (teacher_id,)).fetchall()
+        rows = conn.execute("SELECT id, title, subject, current_version FROM teaching_plans WHERE teacher_id=?"
+                            + ("" if include_archived else " AND archived=0") + " ORDER BY rowid DESC", (teacher_id,)).fetchall()
     return [{"id": r["id"], "title": r["title"], "subject": r["subject"], "currentVersion": r["current_version"]} for r in rows]
 
 
@@ -50,7 +51,7 @@ def create_plan(teacher_id: str, body: Dict) -> Dict:
     clean = clean_plan(body)
     plan_id = new_id("plan")
     with LOCK, connect() as conn:
-        conn.execute("INSERT INTO teaching_plans VALUES (?,?,?,?,1)", (plan_id, teacher_id, clean["subject"], clean["title"]))
+        conn.execute("INSERT INTO teaching_plans (id, teacher_id, subject, title, current_version) VALUES (?,?,?,?,1)", (plan_id, teacher_id, clean["subject"], clean["title"]))
         conn.execute("INSERT INTO teaching_plan_versions VALUES (?,?,?,?,?)", (plan_id, 1, dumps(clean), clock.now(), "edit"))
     return {"id": plan_id, "version": 1, "body": clean}
 
@@ -70,3 +71,11 @@ def save_plan(teacher_id: str, plan_id: str, body: Dict, base_version: int, reas
                          (version, clean["title"], clean["subject"], plan_id))
     on_saved(plan_id, version)
     return {"id": plan_id, "version": version, "body": clean}
+
+
+def archive_plan(teacher_id: str, plan_id: str) -> None:
+    """Xóa mềm: giáo án rời danh sách, các version vẫn còn cho tiết đã dạy và số liệu cũ."""
+    with LOCK:
+        owned_plan(teacher_id, plan_id)
+        with connect() as conn:
+            conn.execute("UPDATE teaching_plans SET archived=1 WHERE id=?", (plan_id,))

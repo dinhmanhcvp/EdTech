@@ -14,6 +14,10 @@ services:
     # --timeout-keep-alive 75: lớn hơn thời gian giữ kết nối rảnh của bộ cân tải Render, nếu không kết nối giữ sống bị cắt giữa chừng và lời gọi kế tiếp trả 502.
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*" --timeout-keep-alive 75
     healthCheckPath: /health
+    # disk:                     # cần gói trả phí; tệp ảnh trang/bài nộp nằm cạnh tệp CSDL hub (/var/data/assignments, /var/data/submissions)
+    #   name: socratic-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
     autoDeploy: true
     # Chỉ build lại khi mã máy chủ đổi (không build lại khi sửa tài liệu, video, giao diện).
     buildFilter:
@@ -34,6 +38,25 @@ services:
       # Số lời gọi AI tốn khóa máy chủ cho phép mỗi phút trên mỗi địa chỉ IP (lời gọi dùng khóa riêng của người dùng không bị tính).
       - key: RATE_LIMIT_PER_MIN
         value: "90"
+      # Khóa ký phiên đăng nhập của hub (giáo viên, học sinh, bảng). BẮT BUỘC ở production: thiếu hoặc < 32 ký tự thì mọi
+      # /api/v1/hub/* (giáo án, kho học liệu, bài tập, chấm bài, app học sinh) trả 503 hub_secret_not_configured. Render tự sinh.
+      # Đổi giá trị này = mọi người phải đăng nhập lại.
+      - key: STUDENT_CONTEXT_SECRET
+        generateValue: true
+      # Bảo vệ dữ liệu học sinh: ảnh vở tự xóa sau số ngày này (điểm, lời giải giữ lại). AI đọc bài làm mặc định TẮT ở production,
+      # giáo viên bật cho từng lớp ở trang Quyền riêng tư sau khi có đồng ý (đặt AI_STUDENT_DATA_DEFAULT=on để bật sẵn cho mọi lớp).
+      - key: PHOTO_RETENTION_DAYS
+        value: "180"
+      # Địa chỉ app học sinh: mã QR / đường dẫn giao bài (`/a/<mã>`) trỏ về đây. Ví dụ https://socratic-student.vercel.app
+      - key: STUDENT_APP_URL
+        sync: false
+      # ---- Lưu dữ liệu bền (tài khoản giáo viên, giáo án, kho tài nguyên, bài nộp, ảnh vở). Gói Free KHÔNG có đĩa bền:
+      # mỗi lần máy chủ ngủ dậy / deploy lại, dữ liệu này MẤT. Dùng thật: nâng gói (starter trở lên), bỏ dấu # ở khối `disk`
+      # bên dưới và ở hai biến đường dẫn. Xem DEPLOY.md mục "Dữ liệu bền".
+      # - key: SOCRATIC_DB_PATH
+      #   value: /var/data/console.db
+      # - key: STUDENT_CONTEXT_DB
+      #   value: /var/data/student_context.sqlite3
       # Khóa quản trị để ghi khóa AI qua API (mặc định tắt trên bản công khai). Render tự sinh giá trị ngẫu nhiên.
       - key: ADMIN_TOKEN
         generateValue: true

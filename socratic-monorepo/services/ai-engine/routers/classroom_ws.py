@@ -106,6 +106,7 @@ class Room:
     managed: bool = False  # phòng thuộc một tiết học của trang quản lý
     period_id: Optional[str] = None
     teacher_id: Optional[str] = None
+    board_state: Optional[dict] = None  # bảng báo trang đang mở / tài liệu đang chiếu (cho điều khiển từ điện thoại)
 
 
 class RoomManager:
@@ -211,9 +212,24 @@ class RoomManager:
         return out
 
     # ------------------------------------------------------------ thông điệp của giáo viên
-    def on_teacher(self, room: Room, msg: Dict[str, Any]) -> Out:
+    def on_teacher(self, room: Room, msg: Dict[str, Any], console: bool = False) -> Out:
         room.last_active = time.time()
         t = msg.get("type")
+        if t == "REMOTE":  # điện thoại của giáo viên (trang quản lý) điều khiển bảng: lật trang, mở tài liệu / mô phỏng…
+            if not console:
+                return [("self", {"type": "ERROR", "code": "console_only"})]
+            cmd = clean_remote(msg)
+            if cmd is None:
+                return [("self", {"type": "ERROR", "code": "bad_remote"})]
+            return [("board", {"type": "REMOTE", **cmd})]
+        if t == "BOARD_STATE":  # bảng báo trạng thái cho trang quản lý (không có tên học sinh)
+            if console:
+                return [("self", {"type": "ERROR", "code": "board_only"})]
+            state = clean_board_state(msg)
+            if state is None:
+                return [("self", {"type": "ERROR", "code": "bad_state"})]
+            room.board_state = state
+            return [("consoles", {"type": "BOARD_STATE", **state})]
         if t == "BLUEPRINT":
             bp = msg.get("blueprint")
             if not isinstance(bp, dict) or len(json.dumps(bp, ensure_ascii=False)) > 60_000:
@@ -309,6 +325,52 @@ class RoomManager:
         if t == "PING":
             return [(me, {"type": "PONG"})]
         return [(me, {"type": "ERROR", "code": "unknown_type"})]
+
+
+REMOTE_CMDS = {"page_next", "page_prev", "page_go", "open_resource", "resource_page", "close_resource", "open_sim", "close_sim",
+               "build_plan", "place_item"}
+_ID = re.compile(r"^[A-Za-z0-9_:.-]{1,80}$")
+
+
+def clean_remote(msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Lệnh điều khiển bảng từ điện thoại: chỉ các lệnh biết trước, tham số là mã ngắn hoặc số trang."""
+    cmd = msg.get("cmd")
+    if cmd not in REMOTE_CMDS:
+        return None
+    out: Dict[str, Any] = {"cmd": cmd}
+    for key in ("id", "sectionId", "itemId"):
+        v = msg.get(key)
+        if v is not None:
+            if not isinstance(v, str) or not _ID.match(v):
+                return None
+            out[key] = v
+    if msg.get("page") is not None:
+        page = msg.get("page")
+        if not isinstance(page, int) or isinstance(page, bool) or not 0 <= page < 1000:
+            return None
+        out["page"] = page
+    if cmd in ("open_resource", "open_sim") and "id" not in out:
+        return None
+    if cmd in ("page_go", "resource_page") and "page" not in out:
+        return None
+    return out
+
+
+def clean_board_state(msg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def num(v: Any) -> Optional[int]:
+        return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 1000 else None
+
+    page, pages = num(msg.get("page")), num(msg.get("pages"))
+    if page is None or pages is None:
+        return None
+    state: Dict[str, Any] = {"page": page, "pages": pages}
+    viewer = msg.get("viewer")
+    if isinstance(viewer, dict) and isinstance(viewer.get("id"), str) and _ID.match(viewer["id"]):
+        state["viewer"] = {"id": viewer["id"], "page": num(viewer.get("page")) or 0, "pages": num(viewer.get("pages")) or 0}
+    sim = msg.get("sim")
+    if isinstance(sim, str) and _ID.match(sim):
+        state["sim"] = sim
+    return state
 
 
 manager = RoomManager()
@@ -415,6 +477,8 @@ async def room_socket(websocket: WebSocket, room_id: str, role: str = "student",
     if is_console:
         hub.consoles.setdefault(rid, {})[id(websocket)] = websocket
         await hub.send(websocket, manager.snapshot(room, teacher=True, console=True))
+        if room.board_state:
+            await hub.send(websocket, {"type": "BOARD_STATE", **room.board_state})
         for target, msg in manager.roster(room):
             if target == "consoles":
                 await hub.send(websocket, msg)
@@ -453,7 +517,7 @@ async def room_socket(websocket: WebSocket, room_id: str, role: str = "student",
             if not isinstance(msg, dict):
                 continue
             if is_teacher:
-                out = manager.on_teacher(room, msg)
+                out = manager.on_teacher(room, msg, console=is_console)
                 await hub.deliver(rid, out, self_ws=websocket)
                 if msg.get("type") == "CLOSE" and not room.managed:  # phòng quản lý chỉ đóng bằng kết thúc tiết (REST)
                     manager.close(rid)

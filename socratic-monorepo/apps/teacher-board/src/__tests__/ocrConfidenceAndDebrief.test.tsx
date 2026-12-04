@@ -120,10 +120,10 @@ describe('OCR Confidence Check, Candidate Selection & Temporal Scene Chunking', 
     const qrBtn = screen.getByTestId('btn-pack-smart-notes');
     fireEvent.click(qrBtn);
 
-    const scenesCount = screen.getByTestId('recap-scenes-count');
-    expect(scenesCount.textContent).toContain('phân cảnh');
+    expect(screen.getByTestId('smart-notes-qr-modal')).toBeTruthy();
 
     // Đóng QR modal
-    fireEvent.click(screen.getByText('✕'));
+    fireEvent.click(screen.getByTestId('recap-qr-close'));
+    expect(screen.queryByTestId('smart-notes-qr-modal')).toBeNull();
   });
 });

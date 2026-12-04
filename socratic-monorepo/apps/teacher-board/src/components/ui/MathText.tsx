@@ -178,8 +178,12 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
 
         while ((subMatch = nakedMathPattern.exec(textChunk)) !== null) {
           const matchedStr = subMatch[0];
+          // bắt đầu giữa một từ (chữ Việt có dấu nằm ngoài [a-zA-Z]: "diện tích = 24" → không cắt thành "ch = 24") hoặc sau dấu nhân "·" → để nguyên chữ
+          const prev = subMatch.index > 0 ? textChunk[subMatch.index - 1] : '';
+          const midWord = /[\p{L}\p{N}·]/u.test(prev);
           // Avoid matching plain English/Vietnamese single words unless they have math symbols
           const isRealMath =
+            !midWord && (
             matchedStr.includes('\\') ||
             matchedStr.includes('_') ||
             matchedStr.includes('^') ||
@@ -187,7 +191,7 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
             matchedStr.includes('→') ||
             matchedStr.includes('⇌') ||
             matchedStr.includes('°') ||
-            /^(Fe3O4|Fe2O3|HNO3|H2O|CO2|O2|N2|NH3)$/.test(matchedStr);
+            /^(Fe3O4|Fe2O3|HNO3|H2O|CO2|O2|N2|NH3)$/.test(matchedStr));
 
           if (isRealMath) {
             if (subMatch.index > subLast) {

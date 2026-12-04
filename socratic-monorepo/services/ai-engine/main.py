@@ -59,6 +59,11 @@ from routers.hub_parent import router as hub_parent_router
 from routers.hub_assignments import router as hub_assignments_router
 from routers.hub_runs import router as hub_runs_router
 from routers.hub_files import router as hub_files_router
+from routers.hub_library import router as hub_library_router
+from routers.hub_desk import router as hub_desk_router
+from routers.hub_privacy import router as hub_privacy_router
+from routers.hub_pilot import router as hub_pilot_router
+from routers.hub_practice import router as hub_practice_router
 from routers.lesson import router as lesson_router
 from llm.key_pool import global_key_pool
 
@@ -114,6 +119,12 @@ app.include_router(lesson_router)
 def _startup_hub() -> None:
     # khi khởi động, không phải lúc import: pytest import main mà không được seed vào DB thật (bảng hub vẫn tự tạo khi cần)
     init_hub_db()
+    try:  # hạn lưu ảnh vở (PHOTO_RETENTION_DAYS): xóa ảnh quá hạn mỗi lần máy chủ khởi động
+        from hub import privacy
+
+        privacy.purge_photos()
+    except Exception:
+        pass
 
 
 app.include_router(hub_auth_router)
@@ -127,6 +138,11 @@ app.include_router(hub_parent_router)
 app.include_router(hub_assignments_router)
 app.include_router(hub_runs_router)
 app.include_router(hub_files_router)
+app.include_router(hub_library_router)
+app.include_router(hub_desk_router)
+app.include_router(hub_privacy_router)
+app.include_router(hub_pilot_router)
+app.include_router(hub_practice_router)
 
 from fastapi.responses import Response, JSONResponse
 from graph_engine import generate_neon_graph
@@ -150,6 +166,20 @@ def ping():
     return {"ok": True}
 
 
+def _deploy_check():
+    import student_context
+    from store.console_db import db as console_db
+
+    secret = os.getenv("STUDENT_CONTEXT_SECRET", "")
+    return {
+        "hub_secret_ok": len(secret) >= 32 and secret != "local-development-secret",
+        "data_paths_configured": bool(os.getenv("SOCRATIC_DB_PATH") and os.getenv("STUDENT_CONTEXT_DB")),
+        "console_db": str(console_db().path),
+        "hub_db": str(student_context.DB_PATH),
+        "student_app_url": os.getenv("STUDENT_APP_URL", ""),
+    }
+
+
 @app.get("/health")
 def health_check():
     room_stats = _public_size()
@@ -166,6 +196,8 @@ def health_check():
             "BioSystemEngine",
             "AdvancedStemEngines"
         ],
+        # chẩn đoán triển khai: dữ liệu giáo viên (SQLite + ảnh) có nằm trên đĩa bền không, khóa ký phiên hub đã đặt chưa
+        "deploy": _deploy_check(),
         "runtime": {
             "student_context_store": store_ready(),
             "rapidocr": RAPIDOCR_ENGINE is not None,

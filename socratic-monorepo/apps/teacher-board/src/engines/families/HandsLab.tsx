@@ -12,7 +12,7 @@ import {CART, GAINS, START_STATE, type Gains} from '../../utils/lab/hands/cartpo
 import {DNA, OVERSTRETCH_X, dnaForce, fitPersistence, settle, type Sample} from '../../utils/lab/hands/tweezers';
 import {SIMS, SIM_BY_ID} from '../../utils/lab/hands/sims';
 import {GUIDE} from '../../utils/lab/hands/sims/guide';
-import {OPS} from '../../utils/lab/hands/sims/ops';
+import {OPS, nearestOption} from '../../utils/lab/hands/sims/ops';
 import {microView} from '../../utils/lab/hands/sims/micro';
 import {derive, labReducer, newLab, stepsDone} from '../../utils/lab/chem/engine';
 import {CHEM_EXPERIMENTS, EXPERIMENT_BY_ID} from '../../utils/lab/chem/experiments';
@@ -517,10 +517,14 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
         <p className="absolute left-6 top-24 max-w-md rounded-2xl border border-white/20 bg-white/10 px-4 py-6 text-xs leading-relaxed text-[#E8E6F5]">Thiết bị này không dựng được cảnh 3D (cần WebGL 2). Vẫn có thể làm bài bằng các nút bên cạnh để xem kết quả.<button type="button" data-testid="gl-retry" onClick={() => setGl(canWebGL())} className="mt-3 block min-h-[44px] rounded-full border border-white/40 px-5 font-semibold text-[#FBF9F4]">Thử lại</button><span className="mt-2 block opacity-70">Nếu vẫn không được: đóng bớt tab đang dùng 3D, bật tăng tốc phần cứng của trình duyệt (Cài đặt → Hệ thống), rồi tải lại trang.</span></p>
       )}
 
-      {hud && <div data-avoid-labels className="pointer-events-none absolute left-1/2 top-3 z-10 flex w-[min(640px,calc(100vw-520px))] -translate-x-1/2 flex-wrap justify-center gap-1">{hud}</div>}
+      {/* màn rộng: giữa phía trên, chừa chỗ thẻ tên bài và nút bảng điều khiển; màn hẹp (calc(100vw-520px) âm làm các thẻ dồn thành cột dọc che cảnh): dải ngang dưới thẻ tên bài */}
+      {hud && <div data-avoid-labels data-testid="lab-hud-bar" className="pointer-events-none absolute left-2 right-2 top-[76px] z-10 flex flex-wrap justify-center gap-1 lg:left-1/2 lg:right-auto lg:top-3 lg:w-[min(640px,calc(100vw-520px))] lg:-translate-x-1/2">{hud}</div>}
       {lens}
-      <aside data-avoid-labels className="absolute right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[min(340px,calc(100vw-2rem))] flex-col gap-2.5 overflow-y-auto rounded-2xl border border-white/30 bg-[#FBF9F4]/90 p-3.5 text-xs tabular-nums text-[#1D1B16] shadow-2xl backdrop-blur [&_button]:min-h-[44px] [&_input[type=range]]:h-7">
-        <button type="button" data-testid="lab-panel-toggle" aria-expanded={open} onClick={() => { setOpen(!open); remember('panel', open ? '0' : '1'); }} className="self-end rounded-full border border-[#1D1B16]/20 bg-white px-4 font-medium hover:bg-[#F3EFE6]">
+      <aside data-avoid-labels data-testid="lab-panel" data-open={open} className={`absolute right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] flex-col gap-2.5 overflow-y-auto text-xs tabular-nums text-[#1D1B16] [&_button]:min-h-[44px] [&_input[type=range]]:h-7 ${
+        // thu gọn thì chỉ còn nút, không để lại tấm nền trắng trống che góc cảnh 3D
+        open ? 'w-[min(340px,calc(100vw-2rem))] rounded-2xl border border-white/30 bg-[#FBF9F4]/90 p-3.5 shadow-2xl backdrop-blur' : 'w-auto'
+      }`}>
+        <button type="button" data-testid="lab-panel-toggle" aria-expanded={open} onClick={() => { setOpen(!open); remember('panel', open ? '0' : '1'); }} className={`self-end rounded-full border border-[#1D1B16]/20 bg-white px-4 font-medium hover:bg-[#F3EFE6] ${open ? '' : 'shadow-lg'}`}>
           {open ? 'Thu gọn bảng ▴' : 'Mở bảng điều khiển ▾'}
         </button>
         <div className={open ? 'flex flex-col gap-2.5' : 'hidden'}>
@@ -1037,12 +1041,13 @@ const CartPoleLab: React.FC = () => {
  */
 const LiveHud: React.FC<{ok: boolean; head: string; items: (readonly [string, string])[]}> = ({ok, head, items}) => (
   <>
-    <span data-testid="lab-hud" className="rounded-full border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[12px] font-semibold text-[#E8E6F5] shadow-sm backdrop-blur">
+    <span data-testid="lab-hud" className="max-w-full rounded-2xl border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[12px] font-semibold leading-snug lg:rounded-full text-[#E8E6F5] shadow-sm backdrop-blur">
       <i className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{background: ok ? '#35C46A' : '#D9481C'}} />
       {head}
     </span>
     {items.map(([k, val]) => (
-      <span key={k} className="rounded-full border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[11px] text-[#E8E6F5]/80 shadow-sm backdrop-blur">
+      // điện thoại chỉ giữ dòng trạng thái: số đo đã có ngay trên núm vặn và trong bảng điều khiển
+      <span key={k} data-hud-item className="hidden rounded-full border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[11px] sm:inline-block text-[#E8E6F5]/80 shadow-sm backdrop-blur">
         {k} <b className="ml-1 inline-block min-w-[7ch] text-right font-mono font-semibold tabular-nums text-[#FBF9F4]">{val}</b>
       </span>
     ))}
@@ -1081,10 +1086,15 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
   const [why, setWhy] = useState(false);
   const [, setPressed] = useState(0);
   const micro = microView(id, v);
+  // tham số chọn bằng bộ phận (khối nước / thủy tinh, thấu kính A…D) hiện tên bộ phận, không hiện số: số có thể lộ đáp án (tiêu cự cần đo)
+  const shown = (p: SimParam) => {
+    const pick = OPS[id]?.picks.find((k) => k.id === p.id);
+    return pick ? pick.options[nearestOption(pick, v[p.id])].label : fmt(p, v[p.id]);
+  };
   const slide = (p: SimParam) => (
     <label key={p.id} className="flex flex-col gap-0.5">
       <span className="text-[#4B473D]">
-        {p.label}: {fmt(p, v[p.id])}
+        {p.label}: {shown(p)}
       </span>
       <input data-testid={`sim-${p.id}`} type="range" min={0} max={1000} value={Math.round(toUnit(p, v[p.id]) * 1000)} onChange={(e) => live.current.set(p.id, fromUnit(p, Number(e.target.value) / 1000))} />
     </label>
@@ -1094,7 +1104,7 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
           live.current.events = {};
           setV(initial(spec));
           setEpoch((e) => e + 1);
-        }} /></>} hud={<LiveHud ok={verdict.ok} head={verdict.head} items={spec.params.map((p) => [p.label, fmt(p, v[p.id])])} />}>
+        }} /></>} hud={<LiveHud ok={verdict.ok} head={verdict.head} items={spec.params.map((p) => [p.label, shown(p)])} />}>
       <Task>{spec.task}</Task>
       {guide && (
         <div data-testid="sim-guide" className="rounded-xl border border-[#1D1B16]/15 bg-white px-3 py-2 leading-relaxed text-[#4B473D]">

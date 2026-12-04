@@ -3,6 +3,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {CheckCircle2, Monitor, XCircle} from 'lucide-react';
 import {HubError, hub, type GridRow, type PeriodRun, type PeriodSummary} from '../lib/hub';
+import {StepGradeView} from './StepGradeView';
 
 const STATUS_STYLE: Record<string, string> = {
   graded: 'bg-emerald-100 text-emerald-800',
@@ -99,8 +100,11 @@ function RunCard({run, rows, onChanged, live}: {run: PeriodRun; rows: GridRow[];
               {r.hasPhoto && <Photo submissionId={r.submissionId} />}
               <div className="min-w-0 flex-1 text-xs">
                 <div className="font-semibold text-stone-800">{r.name} · {run.metrics.questions.find((q) => q.questionId === r.questionId)?.label}</div>
-                {(r.confirmed || (r.answer ? [r.answer] : [])).map((l, i) => <div key={i} className="font-mono text-stone-700">{l}</div>)}
-                {r.grade?.summary && <div className="mt-1 text-stone-600">AI: {r.grade.summary}</div>}
+                {r.mode === 'photo' ? (
+                  <StepGradeView grade={r.grade} lines={r.confirmed || []} pending={!!r.confirmed?.length && !r.grade} />
+                ) : (
+                  (r.confirmed || (r.answer ? [r.answer] : [])).map((l, i) => <div key={i} className="font-mono text-stone-700">{l}</div>)
+                )}
                 <div className="mt-2 flex gap-1.5">
                   <button data-testid="review-correct" onClick={() => act(() => hub.review(r.submissionId, 1))} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white"><CheckCircle2 className="h-3.5 w-3.5" /> Đúng</button>
                   <button data-testid="review-wrong" onClick={() => act(() => hub.review(r.submissionId, 0))} className="flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 font-semibold text-white"><XCircle className="h-3.5 w-3.5" /> Sai</button>

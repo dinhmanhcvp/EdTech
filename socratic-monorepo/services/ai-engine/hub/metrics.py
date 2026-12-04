@@ -89,15 +89,19 @@ def student_metrics(student_id: str, total: Optional[int] = None) -> Dict:
     with connect() as conn:
         row = conn.execute("SELECT name, class_id FROM students WHERE id=?", (student_id,)).fetchone()
     turns = _turns(student_id)
+    # luyện tập tự do (hub/practice.py, phiên "practice") là bằng chứng cho mastery, thời gian học và lý do cần hỗ trợ,
+    # nhưng không tính vào tiến độ / tỉ lệ đúng lần đầu của bài thầy cô giao (để done ≤ total, không lẫn hai loại việc)
+    assigned = [t for t in turns if t["session_id"] != "practice"]
     mastery = _mastery(student_id)
-    done = len({t["item_id"] for t in turns if t["kind"] != "hint"})
-    hints = sum(t["kind"] == "hint" for t in turns)
+    done = len({t["item_id"] for t in assigned if t["kind"] != "hint"})
+    hints = sum(t["kind"] == "hint" for t in assigned)
     reasons = _support_reasons(turns, mastery)
     return {"studentId": student_id, "name": row["name"], "mastery": mastery, "done": done,
             "total": _class_total(row["class_id"]) if total is None else total,
-            "firstTryRate": _first_try_rate(turns), "hintsPerItem": round(hints / done, 2) if done else 0.0,
+            "firstTryRate": _first_try_rate(assigned), "hintsPerItem": round(hints / done, 2) if done else 0.0,
             "minutes": _minutes(turns), "lastActive": turns[-1]["t"] if turns else None,
-            "needsSupport": bool(reasons), "supportReasons": reasons}
+            "needsSupport": bool(reasons), "supportReasons": reasons,
+            "practiceDone": len({t["item_id"] for t in turns if t["session_id"] == "practice"})}
 
 
 def _norm_answer(answer: str) -> str:
@@ -155,7 +159,7 @@ def class_metrics(class_id: str, teacher_id: str) -> Dict:
         for q in (store.get(a["id"]).get("body") or {}).get("questions", []):
             for kc in q.get("kcs", []):
                 labels.setdefault(kc["id"], kc["label"])
-    for p in plans.list_plans(teacher_id):
+    for p in plans.list_plans(teacher_id, include_archived=True):
         for section in plans.get_plan(p["id"])["body"]["sections"]:
             for kc in section.get("kcs", []):
                 labels.setdefault(kc["id"], kc["label"])

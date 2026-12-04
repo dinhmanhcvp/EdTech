@@ -129,6 +129,7 @@ describe('Bảng chung ghép với tiết (tích hợp)', () => {
     expect(lastWs().url).toContain('role=teacher');
     expect(lastWs().url).toContain('token=RT1');
     expect(screen.queryByTestId('lesson-library-open')).toBeNull(); // thư viện/bản nháp dùng chung tắt khi ghép
+    expect(screen.getAllByTestId('console-library-open')).toHaveLength(1);
     expect(loadSession()?.boardToken).toBe('BT1');
     expect(localStorage.getItem('socratic_board_draft')).toBeNull();
     expect(screen.getByTestId('info-toast').textContent).toContain('Hàm số bậc hai');

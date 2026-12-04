@@ -56,6 +56,7 @@ import { toBoardStrokes, type Submission } from '../../utils/submissionInk';
 import { PairPanel } from './PairPanel';
 import { ResourcePanel } from '../resources/ResourcePanel';
 import { PrepPanel } from './PrepPanel';
+import { ConsoleLibraryPanel } from './ConsoleLibraryPanel';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
@@ -66,7 +67,7 @@ import { firstImage, fitOnBoard, loadImageFile } from '../../utils/imageIntake';
 import { ERASER_SIZES, eraseInZone, rectOf, zoneAt, type EraserKind } from '../../utils/eraser';
 import { createBoardImageLoader } from '../../utils/boardImages';
 import type { InkStroke } from '../../utils/hubBoard';
-import { SessionError, hasPrep, lessonContext, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardSession, type PairResult, type PrepPlanItem } from '../../utils/boardSession';
+import { EMPTY_PREP, SessionError, lessonContext, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardPrep, type BoardSession, type PairResult, type PrepPlanItem } from '../../utils/boardSession';
 import { coverCount, coverLines, hiddenCovers, hideAllCovers, makeCovers, revealNext, setCoverHidden } from '../../utils/answerCover';
 import { useBoardJournal } from '../../hooks/useBoardJournal';
 import { findAmbiguousTokens } from '../../utils/ocrConfusions';
@@ -2374,6 +2375,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     resetPageState();
   };
   // ------------------------------------------------------------ điều khiển từ điện thoại giáo viên (trang quản lý)
+  // giáo viên chọn giáo án khác ngay trên bảng (ngăn Chuẩn bị bài giảng): thay giáo án của phiên, giữ tài nguyên / mô phỏng của tiết
+  const choosePlan = (p: Pick<BoardPrep, 'plan' | 'simTitles'>) => {
+    if (!session || !p.plan) return;
+    const next: BoardSession = { ...session, prep: { ...(session.prep ?? EMPTY_PREP), plan: p.plan, simTitles: p.simTitles } };
+    storeSession(next);
+    setSession(next);
+    flashInfo(`Đã mở giáo án “${p.plan.body.title}”. Bấm “Dựng cả giáo án thành trang bảng” hoặc đưa từng mục lên bảng.`, 5000);
+  };
   const placePlanItem = (item: PrepPlanItem) => {
     const add = itemStrokes(item, pageContentBottom(strokes));
     if (!add.length) return;
@@ -4098,13 +4107,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
           <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
           <MicroLessonPanel getJournal={journal.snapshot} />
-          <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
+          {session ? (
+            <ConsoleLibraryPanel token={session.boardToken} defaultFolder={session.classInfo?.name ?? ''} getPages={withCurrentPage} loadPages={loadLessonPages} />
+          ) : (
+            <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled />
+          )}
           <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
           <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} onPlace={placeProblems} />
           <ResourcePanel paired={!!session} onOpen={setViewerId} />
-          {hasPrep(session?.prep) && (
+          {session && (
             <PrepPanel
-              prep={session.prep}
+              prep={session.prep ?? EMPTY_PREP}
+              token={session.boardToken}
+              onChoosePlan={choosePlan}
               onOpenResource={setViewerId}
               onOpenSim={openPrepSim}
               onPlaceItem={placePlanItem}

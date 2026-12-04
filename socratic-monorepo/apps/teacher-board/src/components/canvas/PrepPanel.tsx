@@ -2,7 +2,7 @@
 
 import React, {useState} from 'react';
 import {ArrowUpToLine, ClipboardList, LayoutTemplate, X} from 'lucide-react';
-import type {BoardPrep, PrepPlanItem} from '../../utils/boardSession';
+import {SessionError, getPlanPrep, listPlans, type BoardPrep, type PlanMeta, type PrepPlanItem} from '../../utils/boardSession';
 import {MathView} from '../common/MathView';
 import {MathText} from '../ui/MathText';
 
@@ -26,10 +26,35 @@ interface Props {
   /** phần đang dạy (theo trang đang mở), -1 nếu không xác định */
   current?: number;
   onGoPage?: (page: number) => void;
+  /** mã bảng của tiết: có thì mở được mọi giáo án của giáo viên trên trang quản lý */
+  token?: string;
+  /** giáo viên chọn giáo án khác trên bảng: thay giáo án của phần chuẩn bị */
+  onChoosePlan?: (p: Pick<BoardPrep, 'plan' | 'simTitles'>) => void;
+  fetchImpl?: typeof fetch;
 }
 
-export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuildPages, sectionPages = [], current = -1, onGoPage}: Props) {
+export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuildPages, sectionPages = [], current = -1, onGoPage, token, onChoosePlan, fetchImpl}: Props) {
   const [open, setOpen] = useState(false);
+  // giáo án trên trang quản lý (tải khi mở ngăn)
+  const [plans, setPlans] = useState<PlanMeta[] | null>(null);
+  const [planErr, setPlanErr] = useState<string | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+  const canChoose = !!token && !!onChoosePlan;
+  const loadPlans = () => {
+    if (!canChoose) return;
+    setPlanErr(null);
+    listPlans(token!, fetchImpl ?? fetch)
+      .then((r) => setPlans(r.plans))
+      .catch((e) => (setPlans([]), setPlanErr(e instanceof SessionError ? e.message : 'Không tải được giáo án.')));
+  };
+  const choosePlan = (id: string) => {
+    setLoadingPlan(id);
+    setPlanErr(null);
+    getPlanPrep(token!, id, fetchImpl ?? fetch)
+      .then((p) => onChoosePlan!(p))
+      .catch((e) => setPlanErr(e instanceof SessionError ? e.message : 'Không mở được giáo án.'))
+      .finally(() => setLoadingPlan(null));
+  };
   // giáo án đã dựng (tự dựng khi ghép): bấm "dựng" lần nữa là nhân đôi trang, nên phải bấm hai lần mới dựng thêm bản mới
   const [confirmBuild, setConfirmBuild] = useState(false);
   const onBoard = sectionPages.filter((p): p is number => p !== null);
@@ -38,16 +63,34 @@ export function PrepPanel({prep, onOpenResource, onOpenSim, onPlaceItem, onBuild
   const sims = new Map([...Object.entries(prep.simTitles), ...prep.sims.map((s): [string, string] => [s.id, s.title])]);
   return (
     <>
-      <button data-testid="prep-toggle" onClick={() => setOpen((v) => !v)}
+      <button data-testid="prep-toggle" onClick={() => (open ? setOpen(false) : (setOpen(true), loadPlans()))}
         className="absolute left-3 bottom-[16.25rem] z-30 pointer-events-auto flex items-center gap-1.5 rounded-full border border-blue-300 bg-blue-50/95 px-3 py-1.5 text-[11px] font-medium text-blue-800 shadow-md hover:bg-blue-100">
-        <ClipboardList className="h-3.5 w-3.5" /> Chuẩn bị của tiết
+        <ClipboardList className="h-3.5 w-3.5" /> Chuẩn bị bài giảng
       </button>
       {open && (
         <div data-testid="prep-panel" className="absolute left-3 bottom-[18.75rem] z-40 pointer-events-auto flex max-h-[60vh] w-96 max-w-[calc(100vw-1.5rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-stone-200 bg-white p-3 text-sm shadow-xl">
           <div className="flex items-center justify-between">
-            <span className="font-semibold text-stone-800">Chuẩn bị của tiết</span>
+            <span className="font-semibold text-stone-800">Chuẩn bị bài giảng</span>
             <button aria-label="Đóng" onClick={() => setOpen(false)} className="rounded p-1 text-stone-500 hover:bg-stone-100"><X className="h-4 w-4" /></button>
           </div>
+          {canChoose && (
+            <div data-testid="prep-plans">
+              <div className="text-[11px] font-semibold uppercase text-stone-500">Giáo án trên trang quản lý</div>
+              {planErr && <p className="text-xs text-rose-600">{planErr}</p>}
+              {plans === null && !planErr && <p className="px-2 py-1 text-xs text-stone-500">Đang tải…</p>}
+              {plans?.length === 0 && !planErr && <p className="px-2 py-1 text-xs text-stone-500">Chưa có giáo án. Soạn ở trang quản lý → Giáo án.</p>}
+              <ul className="flex max-h-36 flex-col overflow-y-auto">
+                {plans?.map((pl) => (
+                  <li key={pl.id}>
+                    <button data-testid="prep-plan-choice" disabled={!!loadingPlan} onClick={() => choosePlan(pl.id)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-stone-100 disabled:opacity-60">
+                      <span className="min-w-0 flex-1 truncate">{pl.title || 'Giáo án chưa đặt tên'}</span>
+                      {prep.plan?.id === pl.id ? <span className="shrink-0 rounded bg-blue-600 px-1.5 text-[10px] text-white">đang mở</span> : loadingPlan === pl.id ? <span className="shrink-0 text-[10px] text-stone-500">đang mở…</span> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {prep.resources.length > 0 && (
             <div>
               <div className="text-[11px] font-semibold uppercase text-stone-500">Tài nguyên</div>

@@ -480,9 +480,7 @@ def _board_payload(tid: str, pid: str, ctx: Dict[str, Any], room: Any, board_tok
 
 def _board_prep(teacher: Dict[str, Any], p: Dict[str, Any]) -> Dict[str, Any]:
     """Những gì giáo viên chuẩn bị cho tiết, đọc lúc ghép (mục đã bị xóa thì bỏ qua). Giáo án gửi bản đã bỏ đáp án."""
-    from hub import plans
     from hub.assignments import store
-    from hub.schemas import strip_answers
 
     titles = {s["id"]: s["title"] for s in sim_catalog()}
     out: Dict[str, Any] = {"resources": [], "sims": [{"id": s, "title": titles[s]} for s in p.get("sims", []) if s in titles], "plan": None}
@@ -497,13 +495,24 @@ def _board_prep(teacher: Dict[str, Any], p: Dict[str, Any]) -> Dict[str, Any]:
         out["resources"].append({"id": aid, "title": a["title"], "kind": a["kind"], "pageCount": len(a["pages"])})
     if p.get("plan_id"):
         try:
-            plan = plans.owned_plan(htid, p["plan_id"])
-            out["plan"] = {"id": plan["id"], "version": plan["version"], "body": strip_answers(plan["body"])}
-            out["simTitles"] = {i["templateId"]: titles.get(i["templateId"], i["templateId"])
-                                for s in plan["body"]["sections"] for i in s["items"] if i["type"] == "sim"}
+            out.update(_plan_for_board(htid, p["plan_id"], titles))
         except KeyError:
             pass
     return out
+
+
+def _plan_for_board(htid: str, plan_id: str, titles: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Giáo án gửi lên bảng: bản đã bỏ đáp án + tên các mô phỏng trong giáo án. KeyError nếu không phải của giáo viên này."""
+    from hub import plans
+    from hub.schemas import strip_answers
+
+    titles = titles if titles is not None else {s["id"]: s["title"] for s in sim_catalog()}
+    plan = plans.owned_plan(htid, plan_id)
+    return {
+        "plan": {"id": plan["id"], "version": plan["version"], "body": strip_answers(plan["body"])},
+        "simTitles": {i["templateId"]: titles.get(i["templateId"], i["templateId"])
+                      for s in plan["body"]["sections"] for i in s["items"] if i["type"] == "sim"},
+    }
 
 
 def board_period(x_board_token: Optional[str] = Header(default=None)) -> Dict[str, Any]:
@@ -553,3 +562,51 @@ def board_save_lesson(body: LessonBody, p: Dict[str, Any] = Depends(board_period
     except StoreError as e:
         raise _fail(e)
     return {"id": les["id"], "title": les["title"], "page_count": les["page_count"]}
+
+
+# ---- bảng đã ghép đọc kho của CHÍNH giáo viên dạy tiết: bài soạn (bảng đã lưu) và giáo án
+@router.get("/api/v1/board/lessons")
+def board_lessons(p: Dict[str, Any] = Depends(board_period)):
+    return {"lessons": db().list_lessons(p["teacher_id"])}
+
+
+@router.get("/api/v1/board/lessons/{lid}")
+def board_lesson_get(lid: str, p: Dict[str, Any] = Depends(board_period)):
+    les = db().get_lesson(p["teacher_id"], lid)
+    if not les:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài.")
+    return les
+
+
+@router.put("/api/v1/board/lessons/{lid}")
+def board_lesson_update(lid: str, body: LessonBody, p: Dict[str, Any] = Depends(board_period)):
+    if not db().get_lesson(p["teacher_id"], lid):
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài.")
+    try:
+        les = db().save_lesson(p["teacher_id"], body.title, body.folder, body.pages, lid=lid)
+    except StoreError as e:
+        raise _fail(e)
+    return {"id": les["id"], "title": les["title"], "page_count": les["page_count"]}
+
+
+def _board_hub_teacher(p: Dict[str, Any]) -> str:
+    t = db().teacher(p["teacher_id"])
+    if not t:
+        raise HTTPException(status_code=410, detail="Tiết đã kết thúc hoặc bảng đã được ghép sang tiết khác.")
+    return _hub_teacher(t)
+
+
+@router.get("/api/v1/board/plans")
+def board_plans(p: Dict[str, Any] = Depends(board_period)):
+    from hub import plans
+
+    return {"plans": plans.list_plans(_board_hub_teacher(p)), "current": p.get("plan_id") or None}
+
+
+@router.get("/api/v1/board/plans/{plan_id}")
+def board_plan_get(plan_id: str, p: Dict[str, Any] = Depends(board_period)):
+    """Giáo án (đã bỏ đáp án) để bảng dựng trang / đặt từng mục; chỉ giáo án của giáo viên dạy tiết."""
+    try:
+        return _plan_for_board(_board_hub_teacher(p), plan_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Không tìm thấy giáo án.")

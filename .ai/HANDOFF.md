@@ -1,3 +1,20 @@
+# 2026-12-04 (2) — Đợt E: dùng thật trên điện thoại và bảng, ba lỗi hiển thị (`apps/teacher-board`)
+- Mỗi mục một commit `fix(board-ux Ex)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md`.
+  - **E1** `Stage3D`:
+    - Chạm (không kéo) gần nhãn đang bị ẩn vì chật (`data-crowd`) hoặc nhãn bị cắt "…" thì hiện toàn văn tại chỗ chạm (`stage-label-full`, 4 s). Hàm thuần: `nearestHiddenLabel`, `truncatedLabelAt`.
+    - Gợi ý thao tác nằm cùng cột với chú thích, có nền riêng.
+    - `HandsLab`: dải trạng thái `lab-hud-bar` dưới `lg` là một dải ngang, không còn dồn cột do `calc(100vw-520px)` âm.
+  - **E2** Đề bài chữ lẫn công thức:
+    - Dòng đề có tiền tố id `PROB_PREFIX` (`tex-prob-`). `SmartboardCanvas` dùng phông Plus Jakarta Sans, cỡ 1em cho `\text`/`\textbf` của các dòng này.
+    - `widthOf` hiệu chỉnh theo đo thật: chữ 0,52em, công thức 0,5em.
+    - `planPages`: câu hỏi nhanh và phương án có `$…$` dựng bằng KaTeX, không lộ dấu `$`.
+  - **E3** `HandsSimsOptics3D` (lens-focal):
+    - d và d′ là vạch thước trước mép giá (`dimTagAt`). "Vật sáng AB" đặt bên trái vật (`objTagAt`). Dưới `DIM_MIN_W` (640 px) ẩn chữ số đo trên thước.
+    - `SimParam.short` (tùy chọn) cho nhãn núm vặn ngắn, qua `knobText` trong `handsOps`. Mới dùng cho bài quang học; bài khác giữ tên đầy đủ.
+  - Kiểm tra:
+    - vitest teacher-board 229 tệp / 3782 ca, tsc sạch;
+    - Playwright thật ở 1920, 1280, 390 và 320 px.
+
 # 2026-12-04 — Đợt D: ba mục còn lại sau đợt C (`apps/teacher-board`)
 - Mỗi mục một commit `fix(board-ux Dx)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md`.
   - **D1** `Stage3D`: câu gợi ý thao tác theo loại con trỏ, hàm `stageHint(touch)` và test id `stage-hint`.

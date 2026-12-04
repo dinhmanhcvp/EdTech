@@ -1,7 +1,8 @@
 import type {SimulationBlueprint} from '@socratic/types';
 import {ANATOMY_PRESETS} from './anatomy';
 import {BODY_ANAT_PRESETS} from './bodyAnat';
-import {matchOrgan, type OrganFocus} from './bodyAtlas';
+import {BODY_PRESETS} from './body';
+import {matchOrgan, type OrganFocus} from './organAtlas';
 import {CURVE_PRESETS} from './curve';
 import {FEEDBACK_PRESETS} from './feedback';
 import {HOA_CURVE_PRESETS} from './hoaCurve';
@@ -11,6 +12,7 @@ import {HOA_SCENE1_PRESETS} from './hoaScene1';
 import {HOA_SCENE2_PRESETS} from './hoaScene2';
 import {HOA_TABLE_PRESETS} from './hoaTable';
 import {LY_CURVE_PRESETS} from './lyCurve';
+import {LY_FALL_PRESETS} from './lyFall';
 import {LY_LAB_PRESETS} from './lyLab';
 import {LY_SCENE1_PRESETS} from './lyScene1';
 import {LY_SCENE2_PRESETS} from './lyScene2';
@@ -53,9 +55,13 @@ export const PRESETS: Record<string, PresetSpec> = {
   ...SINH2_SCENE_PRESETS,
   ...SINH2_CURVE_PRESETS,
   ...SINH2_ANAT_PRESETS,
+  // sơ đồ hệ (thủ tục, có khung chi tiết cơ quan) chỉ bắt câu hẹp "sơ đồ hệ thần kinh", "hệ cơ quan ở người"; câu chung về cơ thể/não/xương/thần kinh mở tập bản đồ 3D (BODY_PRESETS)
   ...BODY_ANAT_PRESETS,
+  ...BODY_PRESETS,
   // 3D cụ thể (con lắc Newton, sóng điện từ, Trái Đất nghiêng) đứng trước họ cơ học chung để không bị từ khóa rộng như "va chạm" nuốt
   ...LY_SCENE3_PRESETS,
+  // rơi tự do đứng trước động học chung ("chuyển động thẳng") để công thức và tên bài rơi tự do mở đúng mô phỏng riêng
+  ...LY_FALL_PRESETS,
   ...LY_SCENE1_PRESETS,
   ...LY_SCENE2_PRESETS,
   ...LY_CURVE_PRESETS,

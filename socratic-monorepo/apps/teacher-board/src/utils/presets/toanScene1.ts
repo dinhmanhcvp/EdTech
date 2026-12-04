@@ -156,9 +156,22 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
       draw: (p, _t, s) => {
         const tris = s.mode === 'sas' ? [solveSAS(p.b, p.c, p.A)] : solveSSA(p.a, p.b, p.A);
         const out: Shape[] = [];
-        if (tris.length === 0) return [txt(280, 150, 'Không có tam giác nào thỏa mãn', {size: 16, fill: C.red, bold: true}), txt(280, 180, `a < b·sin A = ${f2(p.b * Math.sin(rad(p.A)))}`, {size: 12})];
-        const k = 34;
-        const ox = 70;
+        if (tris.length === 0)
+          return [
+            txt(280, 150, 'Không có tam giác nào thỏa mãn', {size: 16, fill: C.red, bold: true}),
+            txt(280, 180, p.A >= 90 ? `góc A không nhọn nên cần a > b, nhưng a = ${f2(p.a)} ≤ b = ${f2(p.b)}` : `a < b·sin A = ${f2(p.b * Math.sin(rad(p.A)))}`, {size: 12}),
+          ];
+        // tỉ lệ tự co: cạnh tới 10, góc A tù (C nằm bên trái A) vẫn trọn trong vùng vẽ 40–370 × 30–270, không đè bảng số ở x ≥ 400
+        let minX = 0;
+        let maxX = 0;
+        let maxY = 0;
+        for (const t of tris) {
+          minX = Math.min(minX, t.b * Math.cos(rad(t.A)));
+          maxX = Math.max(maxX, t.c, t.b * Math.cos(rad(t.A)));
+          maxY = Math.max(maxY, t.b * Math.sin(rad(t.A)));
+        }
+        const k = Math.min(34, 320 / Math.max(1e-6, maxX - minX), 225 / Math.max(1e-6, maxY));
+        const ox = 50 - minX * k;
         const oy = 270;
         tris.forEach((t, i) => {
           const B: [number, number] = [ox + t.c * k, oy];
@@ -185,7 +198,7 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
           return t ? f2(t.a / (2 * Math.sin(rad(t.A)))) : '—';
         }},
       ],
-      note: 'Cho a, b, A: nếu a < b·sin A vô nghiệm; a = b·sin A một nghiệm vuông; b·sin A < a < b hai nghiệm; a ≥ b một nghiệm.',
+      note: 'Cho a, b, A với A nhọn: a < b·sin A vô nghiệm; a = b·sin A một nghiệm (tam giác vuông); b·sin A < a < b hai nghiệm; a ≥ b một nghiệm. A vuông hoặc tù: a > b một nghiệm, a ≤ b vô nghiệm.',
     },
   },
 
@@ -210,12 +223,13 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'proj', label: 'Hình chiếu của b lên a', value: false},
       ],
       draw: (p) => {
-        const k = 32;
+        const ext = Math.max(5.5, ...[p.ax, p.ay, p.bx, p.by, p.ax + p.bx, p.ay + p.by, p.ax - p.bx, p.ay - p.by].map((v) => Math.abs(v) + 0.6));
+        const k = Math.min(32, 172 / ext);
         const ox = 270;
-        const oy = 200;
+        const oy = 195;
         const X = (x: number) => ox + x * k;
         const Y = (y: number) => oy - y * k;
-        const out: Shape[] = [...axes(ox, oy, -6.5, 6.5, -5.5, 5.5, k, k)];
+        const out: Shape[] = [...axes(ox, oy, -Math.max(6.5, ext), Math.max(6.5, ext), -ext, ext, k, k)];
         if (p.sum === 1) out.push(ln(X(p.ax), Y(p.ay), X(p.ax + p.bx), Y(p.ay + p.by), {stroke: C.grey, dash: '4 3', w: 1.2}), ln(X(p.bx), Y(p.by), X(p.ax + p.bx), Y(p.ay + p.by), {stroke: C.grey, dash: '4 3', w: 1.2}), arrow(X(0), Y(0), X(p.ax + p.bx), Y(p.ay + p.by), C.green, 2.8));
         if (p.diff === 1) out.push(arrow(X(p.bx), Y(p.by), X(p.ax), Y(p.ay), C.purple, 2.4));
         if (p.proj === 1) {
@@ -260,13 +274,16 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
       ],
       toggles: [{key: 'cross', label: 'Tích có hướng [a, b]', value: true}],
       draw: (p) => {
-        const k = 30;
-        const ox = 250;
-        const oy = 230;
-        const P3 = (v: number[]): [number, number] => [ox + k * (v[1] - 0.5 * v[0]), oy - k * (v[2] - 0.5 * v[0])];
         const a = [p.ax, p.ay, p.az];
         const b = [p.bx, p.by, p.bz];
         const c = cross3(a, b);
+        // phép chiếu xiên: điểm (x, y, z) → (y − x/2, z − x/2); tỉ lệ để a, b, a + b, [a, b] và trục 5 đơn vị đều trong khung 560 × 380
+        const reach = (v: number[]) => Math.max(Math.abs(v[1] - 0.5 * v[0]) / 240, Math.abs(v[2] - 0.5 * v[0]) / 170);
+        const vs = [a, b, [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [5, 5, 5], [-5, -5, -5], ...(p.cross === 1 ? [c] : [])];
+        const k = Math.min(30, 1 / Math.max(...vs.map(reach)));
+        const ox = 270;
+        const oy = 200;
+        const P3 = (v: number[]): [number, number] => [ox + k * (v[1] - 0.5 * v[0]), oy - k * (v[2] - 0.5 * v[0])];
         const out: Shape[] = [];
         for (const [v, n] of [[[5, 0, 0], 'x'], [[0, 5, 0], 'y'], [[0, 0, 5], 'z']] as [number[], string][]) {
           const q = P3(v);
@@ -314,16 +331,19 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'R', label: 'Bán kính R', min: 0.5, max: 5, step: 0.1, value: 2},
       ],
       draw: (p) => {
-        const k = 28;
+        // thang tự co: tâm (5; 4), R = 5 trước đây vẽ đường tròn tràn khỏi mép trên
+        const k = Math.min(28, 165 / (Math.abs(p.b) + p.R + 0.4), 262 / (Math.abs(p.a) + p.R + 0.4));
+        const ex = 266 / k;
+        const ey = 168 / k;
         const X = (x: number) => CX + x * k;
         const Y = (y: number) => CY - y * k;
-        const out: Shape[] = [...axes(CX, CY, -9.5, 9.5, -6, 6, k, k, true)];
+        const out: Shape[] = [...axes(CX, CY, -ex, ex, -ey, ey, k, k, true)];
         out.push(ring(X(p.a), Y(p.b), p.R * k, C.blue, 2.4), dot(X(p.a), Y(p.b), 3.5, C.blue), txt(X(p.a) + 8, Y(p.b) - 6, 'I', {fill: C.blue, bold: true}));
         const n = Math.hypot(p.A, p.B);
         if (n === 0) return out;
         const d = distPointLine(p.A, p.B, p.Cc, p.a, p.b);
-        if (Math.abs(p.B) > 1e-9) out.push(ln(X(-9.5), Y((-p.Cc + p.A * 9.5) / p.B), X(9.5), Y((-p.Cc - p.A * 9.5) / p.B), {stroke: C.red, w: 2.2}));
-        else out.push(ln(X(-p.Cc / p.A), Y(-6), X(-p.Cc / p.A), Y(6), {stroke: C.red, w: 2.2}));
+        if (Math.abs(p.B) > 1e-9) out.push(ln(X(-ex), Y((-p.Cc + p.A * ex) / p.B), X(ex), Y((-p.Cc - p.A * ex) / p.B), {stroke: C.red, w: 2.2}));
+        else out.push(ln(X(-p.Cc / p.A), Y(-ey), X(-p.Cc / p.A), Y(ey), {stroke: C.red, w: 2.2}));
         // chân đường vuông góc
         const sgn = (p.A * p.a + p.B * p.b + p.Cc) / (n * n);
         const hx = p.a - p.A * sgn;
@@ -393,13 +413,14 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
             out.push(poly(pts, {stroke: C.blue, w: 2.4, close: false}));
           }
           out.push(ln(X(-11), Y((-11 * p.b) / p.a), X(11), Y((11 * p.b) / p.a), {stroke: C.grey, dash: '5 4', w: 1}), ln(X(-11), Y((11 * p.b) / p.a), X(11), Y((-11 * p.b) / p.a), {stroke: C.grey, dash: '5 4', w: 1}));
-          const M: [number, number] = [p.a * Math.cosh(p.t), p.b * Math.sinh(p.t)];
+          const tM = Math.sign(p.t) * Math.min(Math.abs(p.t), Math.acosh(Math.max(1, 10.5 / p.a)), Math.asinh(7 / p.b));
+          const M: [number, number] = [p.a * Math.cosh(tM), p.b * Math.sinh(tM)];
           out.push(ln(X(-c), Y(0), X(M[0]), Y(M[1]), {stroke: C.red, w: 1.6}), ln(X(c), Y(0), X(M[0]), Y(M[1]), {stroke: C.green, w: 1.6}), dot(X(-c), Y(0), 4, C.ink), dot(X(c), Y(0), 4, C.ink), dot(X(M[0]), Y(M[1]), 5.5, C.orange), txt(X(-c), Y(0) + 16, 'F₁'), txt(X(c), Y(0) + 16, 'F₂'));
         } else {
           const pts: [number, number][] = [];
           for (let i = -50; i <= 50; i++) pts.push([X((i / 8) ** 2 / (2 * p.pp)), Y(i / 8)]);
           out.push(poly(pts, {stroke: C.blue, w: 2.4, close: false}), ln(X(-p.pp / 2), Y(-7.5), X(-p.pp / 2), Y(7.5), {stroke: C.purple, dash: '5 4', w: 1.6}), dot(X(p.pp / 2), Y(0), 4, C.ink), txt(X(p.pp / 2), Y(0) + 16, 'F'), txt(X(-p.pp / 2) - 6, Y(7), 'Δ', {fill: C.purple, bold: true}));
-          const y = p.t * 2.4;
+          const y = Math.sign(p.t) * Math.min(Math.abs(p.t * 2.4), 7, Math.sqrt(21 * p.pp));
           const x = y * y / (2 * p.pp);
           out.push(ln(X(p.pp / 2), Y(0), X(x), Y(y), {stroke: C.red, w: 1.6}), ln(X(x), Y(y), X(-p.pp / 2), Y(y), {stroke: C.green, w: 1.6}), dot(X(x), Y(y), 5.5, C.orange));
         }
@@ -430,10 +451,11 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
           }
           if (s.kind === 'hyperbola') {
             const c = Math.sqrt(p.a * p.a + p.b * p.b);
-            const M = [p.a * Math.cosh(p.t), p.b * Math.sinh(p.t)];
+            const tM = Math.sign(p.t) * Math.min(Math.abs(p.t), Math.acosh(Math.max(1, 10.5 / p.a)), Math.asinh(7 / p.b));
+            const M = [p.a * Math.cosh(tM), p.b * Math.sinh(tM)];
             return `|MF₁ − MF₂| = ${f2(Math.abs(Math.hypot(M[0] + c, M[1]) - Math.hypot(M[0] - c, M[1])))} = 2a = ${f2(2 * p.a)}`;
           }
-          const y = p.t * 2.4;
+          const y = Math.sign(p.t) * Math.min(Math.abs(p.t * 2.4), 7, Math.sqrt(21 * p.pp));
           const x = (y * y) / (2 * p.pp);
           return `MF = ${f2(Math.hypot(x - p.pp / 2, y))} = d(M, Δ) = ${f2(x + p.pp / 2)}`;
         }},

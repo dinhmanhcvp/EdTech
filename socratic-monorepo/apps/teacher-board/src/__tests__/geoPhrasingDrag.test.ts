@@ -42,7 +42,8 @@ describe('kéo đỉnh: điểm có tính chất đi theo', () => {
 
   it('tiếp tuyến MA, MB và cát tuyến MCD: M kéo được, A, B, C, D, I theo, MA = MB và MA² = MC·MD giữ nguyên', () => {
     const s = sc('Từ điểm M nằm ngoài đường tròn (O) kẻ hai tiếp tuyến MA, MB (A, B là tiếp điểm) và cát tuyến MCD. Gọi I là trung điểm CD. Chứng minh MA^2 = MC.MD.');
-    expect(freePoints(s)).toEqual(['M']);
+    // tâm O của đường tròn cố định cũng kéo được (dời cả hình); điểm kéo được của hình là M
+    expect(freePoints(s).filter((n) => n !== 'O')).toEqual(['M']);
     const t = moveFreePoint(s, 'M', [s.pts.M[0] + 0.5, s.pts.M[1] + 0.4, 0]);
     const p = t.pts as Record<string, number[]>;
     expect(p.A).not.toEqual(s.pts.A);

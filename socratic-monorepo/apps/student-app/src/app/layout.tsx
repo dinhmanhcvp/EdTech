@@ -8,7 +8,9 @@ const WARM = BACKEND && `fetch(${JSON.stringify(`${BACKEND}/ping`)},{mode:'no-co
 export const metadata: Metadata = {
   title: 'AXIOMA · Học sinh',
   description: 'Làm bài thầy cô giao, xem lại bài đã chấm, học lại với gia sư Socratic và học theo sách giáo khoa.',
-  icons: {icon: '/icon-192.png', apple: '/icon-192.png'},
+  // Next không tự gắn basePath vào thẻ manifest/icon; manifest dùng đường dẫn tương đối nên đúng cả dưới /app
+  manifest: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/manifest.webmanifest`,
+  icons: {icon: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/icon-192.png`, apple: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/icon-192.png`},
   appleWebApp: {capable: true, title: 'AXIOMA', statusBarStyle: 'default'},
 };
 

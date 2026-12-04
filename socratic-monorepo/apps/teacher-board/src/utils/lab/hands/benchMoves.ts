@@ -2,8 +2,9 @@ import {BIO_BY_ID} from '../bio/experiments';
 import {PHYS_BY_ID} from '../phys/experiments';
 import type {PhysExperiment} from '../phys/types';
 import type {Manual} from './manual';
-import {isToggle} from './benchPick';
+import {PARAM_PICK, isToggle} from './benchPick';
 import {connect, place, press, pour, squeeze, stir, turn, type BenchAct} from './benchActs';
+import {polarOf} from './forceBoard';
 
 /**
  * Phần động của bộ dụng cụ Blender (`tools/lab-models/bench_parts.py` → `bench-phys.glb`, `bench-bio.glb`) trong các bài thực hành SGK:
@@ -36,7 +37,7 @@ export const BENCH_MOVES: Record<string, BenchMove[]> = {
   TRANSFORMER: [mv(9, 'U1', 'rz', 2.3, -2.3, 'núm chỉnh điện áp của bộ nguồn')],
   WAVE_INTERFERENCE: [mv(9, 'f', 'rz', 2.3, -2.3, 'núm tần số của cần rung')],
   SOUND_FREQUENCY: [mv(9, 'td', 'rz', 2.3, -2.3, 'núm thang thời gian của dao động kí')], // cổng quang thứ hai
-  FREE_FALL_G: [mv(1, 'h', 'y', 1.55, 0.45, 'cổng quang')], // cổng quang hạ thấp khi quãng rơi dài hơn
+  FREE_FALL_G: [mv(1, 'h', 'y', 1.55, 0.35, 'cổng quang')], // quãng rơi từ trụ thép (y = 1,95) tới cổng quang = 2 đơn vị cho mỗi mét (thước đứng: 0,1 = 5 cm)
   EMF_INTERNAL_R: [mv(1, 'R', 'x', 1.15, 2.3, 'con chạy biến trở')], // con chạy biến trở
   NEWTON2: [mv(1, 'F', 's', 0.6, 1.4, 'quả cân treo')], // quả cân treo
   FRICTION: [mv(1, 'm', 's', 0.6, 1.5, 'quả cân trên khối gỗ')], // quả cân đặt trên khối gỗ
@@ -44,20 +45,16 @@ export const BENCH_MOVES: Record<string, BenchMove[]> = {
   PENDULUM_G: [mv(1, 'l', 'sy', 0.6, 1.9), mv(2, 'l', 'y', 0.4, -0.9, 'quả nặng')], // dây dài 1,0 ở tỉ lệ 1
   BOYLE: [mv(1, 'V', 'y', 0.5, 1.3, 'pit-tông')], // pit-tông
   CHARLES: [mv(1, 'T', 'x', 0.5, 1.3, 'pit-tông')], // pit-tông bị khí nóng đẩy ra
-  EM_INDUCTION: [mv(1, 'v', 'x', 0.9, -0.2, 'nam châm')], // nam châm đưa vào lòng cuộn dây
   LEVER_MOMENT: [mv(1, 'd1', 'x', -0.4, -1.6, 'quả cân bên trái')], // quả cân trái: mỗi lỗ 10 cm
-  PROJECTILE_HORIZONTAL: [mv(1, 'h', 'y', 0.5, 1.5, 'bệ máng ném')], // bệ máng ném
-  ENZYME: [mv(9, 'pH', 'x', 0, 1.0, 'cần chọn pH dung dịch đệm'), mv(1, 'T', 'x', -1.1, -0.2, 'cần gạt nhiệt độ bể')],
+  PROJECTILE_HORIZONTAL: [mv(1, 'h', 'y', 0.44, 1.49, 'bệ máng ném')], // bệ máng ném: độ cao rơi của bi = 1,5 đơn vị cho mỗi mét
+  ENZYME: [mv(1, 'T', 'x', -1.1, -0.2, 'cần gạt nhiệt độ bể')], // pH: chọn LỌ ĐỆM (benchPick.PARAM_PICK)
   YOGURT: [mv(1, 'T', 'x', -0.14, 0.34, 'cần gạt nhiệt độ ủ')],
   SEED_RESPIRATION: [mv(1, 'T', 'x', -1.55, -0.45, 'cần gạt nhiệt độ bể')],
   CELL_OBSERVE: [mv(1, 'focus', 'y', 0.44, 0.56, 'bàn kính')], // bàn kính
   TRANSPIRATION: [mv(1, 'L', 'x', 2.2, 0.6, 'đèn')], // đèn lại gần cây
   TREE_AGE: [mv(1, 'D', 's', 0.4, 1.5, 'lát cắt thân cây')], // lát cắt thân cây
-  VIRUS_SURVEY: [mv(9, 'n', 'x', 0, 1.0, 'cần số phiếu khảo sát')],
-  PIGMENT: [mv(9, 'ds', 'x', 0, 1.0, 'cần quãng chạy của dung môi')],
-  DNA_EXTRACT: [mv(9, 'mass', 'x', 0, 1.0, 'cần khối lượng mẫu')],
-  MODIFICATION: [mv(9, 'N', 'x', 0, 1.0, 'cần liều phân đạm')],
-  MINI_ECOSYSTEM: [mv(1, 'pl', 's', 0.2, 1.3, 'cây thủy sinh'), mv(9, 'fi', 'x', 0, 1.0, 'cần số cá thả vào bể')], // cây thủy sinh
+  // VIRUS_SURVEY (xấp phiếu), PIGMENT (giấy kẻ vạch đích), DNA_EXTRACT (mẩu mẫu lên đĩa cân), MODIFICATION (gói phân): vật thật, benchPick.PARAM_PICK
+  MINI_ECOSYSTEM: [mv(1, 'pl', 's', 0.2, 1.3, 'cây thủy sinh')], // số cá: thả từng con cá vào bể (benchPick.PARAM_PICK)
 };
 
 /**
@@ -69,12 +66,20 @@ export interface BenchPull {
   dir: [number, number, number];
   max: number;
   what: string;
+  /** thông số do QUÃNG KÉO quyết định (thay núm): kéo 0,2 (ngưỡng thả) → min, kéo hết `max` → max của thông số, làm tròn theo bước */
+  param?: string;
+  /** nhãn cho hướng dẫn: kéo xa hơn nghĩa là gì */
+  means?: string;
 }
+/** tỉ lệ 0..1 của thông số `pull.param` ứng với quãng đã kéo `d` (từ ngưỡng thả 0,2 tới `max`) */
+export const pullParam = (pull: BenchPull, d: number) => Math.min(1, Math.max(0, (d - 0.2) / Math.max(0.01, pull.max - 0.2)));
 export const BENCH_PULL: Record<string, BenchPull> = {
-  SPEED: {n: 2, dir: [-1, 0, 0], max: 0.8, what: 'xe lăn: kéo lùi rồi thả cho xe lao qua hai cổng quang'},
-  NEWTON2: {n: 2, dir: [-1, 0, 0], max: 0.8, what: 'xe lăn: kéo lùi rồi thả cho quả cân kéo xe đi'},
-  FREE_FALL_G: {n: 2, dir: [0, -1, 0], max: 0.45, what: 'trụ thép: kéo xuống khỏi nam châm rồi thả để rơi'},
-  PROJECTILE_HORIZONTAL: {n: 2, dir: [-1, 0, 0], max: 0.5, what: 'viên bi: kéo lùi lên máng rồi thả cho bi lăn xuống'},
+  SPEED: {n: 2, dir: [-1, 0, 0], max: 0.35, what: 'xe lăn: kéo lùi rồi thả cho xe lao qua hai cổng quang'},
+  // kéo lùi được tới khi quả cân lên sát ròng rọc (dây không giãn): 0,3 đơn vị
+  NEWTON2: {n: 2, dir: [-1, 0, 0], max: 0.3, what: 'xe lăn: kéo lùi rồi thả cho quả cân kéo xe đi'},
+  SOUND_FREQUENCY: {n: 4, dir: [0, 1, 0], max: 0.5, what: 'búa cao su: nhấc lên rồi thả để gõ vào nhánh âm thoa'},
+  EM_INDUCTION: {n: 1, dir: [1, 0, 0], max: 0.5, what: 'nam châm: kéo ra xa rồi thả để đưa nam châm vào lòng cuộn dây rồi rút ra', param: 'v', means: 'kéo càng xa thì nam châm lao vào cuộn dây càng nhanh'},
+  PROJECTILE_HORIZONTAL: {n: 2, dir: [-1, 0, 0], max: 0.5, what: 'viên bi: kéo lùi lên máng rồi thả cho bi lăn xuống', param: 'v0', means: 'thả từ vạch càng cao trên máng thì bi rời mép bàn càng nhanh (v₀ lớn)'},
   FRICTION: {n: 2, dir: [1, 0, 0], max: 0.7, what: 'khối gỗ: kéo ra theo lực kế rồi thả'},
   // Sinh
   BIOMOLECULES: {n: 1, dir: [-1, 0, 0], max: 0.9, what: 'ống nhỏ giọt: kéo sang miệng ống mẫu rồi thả để nhỏ thuốc thử'},
@@ -83,7 +88,8 @@ export const BENCH_PULL: Record<string, BenchPull> = {
 };
 
 /** Bài điện / có nguồn: thao tác LÀM là đóng KHÓA DAO (lưỡi đồng quay mở → đóng). */
-export const BENCH_KNIFE = new Set(['OHM_LAW', 'EMF_INTERNAL_R', 'CAPACITOR_RC', 'TRANSFORMER', 'SPECIFIC_HEAT', 'WAVE_INTERFERENCE', 'STANDING_WAVE', 'SOUND_FREQUENCY']);
+/** Âm thoa được gõ bằng búa cao su (BENCH_PULL), không qua khóa điện; bài rơi tự do: gạt khóa để NGẮT nam châm điện cho trụ thép rơi từ đúng chỗ treo. */
+export const BENCH_KNIFE = new Set(['OHM_LAW', 'EMF_INTERNAL_R', 'CAPACITOR_RC', 'TRANSFORMER', 'SPECIFIC_HEAT', 'WAVE_INTERFERENCE', 'STANDING_WAVE', 'FREE_FALL_G']);
 /**
  * Bài mà phép đo là BẤM GIỜ: thao tác LÀM là bấm núm của chính đồng hồ bấm giây trong bộ dụng cụ (x, z của đồng hồ theo `bench_parts.py`; núm ở z − 0,19).
  * Bài còn lại (đọc số, đếm, quan sát, cân, đo) không có vật kéo được: cầm BÚT viết dọc dòng kẻ của SỔ THÍ NGHIỆM để ghi kết quả — như khi làm thật.
@@ -216,7 +222,7 @@ export const BENCH_SETUP: Record<string, BenchStep[]> = {
   ERROR_MEASURE: [sp('Đặt thanh kim loại lên thước', 0, 0.3, -0.3), sp('Khép hàm thước kẹp vào thanh', -0.4, 0.3, 0.55)],
   SPEED: [sp('Đặt xe vào vạch xuất phát', -2.0, 0.55, 0), sp('Đặt cổng quang thứ hai đúng vạch', -0.1, 0.9, 0.3)],
   FREE_FALL_G: [sp('Gắn trụ thép vào nam châm điện', 0, 1.95, -0.2), sp('Đưa cổng quang về đúng độ cao', 0, 0.9, 0.1)],
-  FORCE_COMPOSITION: [sp('Móc ba lực kế vào vòng nhẫn', 0, 1.0, -0.3), sp('Đặt thước đo góc lên bảng từ', 0, 0.75, -0.3)],
+  FORCE_COMPOSITION: [sp('Móc ba lực kế vào vòng nhẫn', 0, 1.2, -0.3), sp('Đặt thước đo góc lên bảng từ', 0, 0.95, -0.3)],
   SOUND_FREQUENCY: [sp('Đặt micro sát âm thoa', -0.75, 0.65, 0), sp('Bật dao động kí', 1.85, 0.7, 0.2)],
   SOUND_SPEED: [sp('Bật loa phát tần số', -1.9, 0.75, 0), sp('Đặt thước đo dọc ống', 0.2, 0.15, 0.45)],
   EMF_INTERNAL_R: [sp('Nối pin – biến trở – ampe kế', -1.1, 0.7, -0.4), sp('Nối vôn kế song song với pin', 0.2, 0.7, -0.4)],
@@ -456,6 +462,18 @@ export function benchManual(presetId: string): Manual | null {
       ...e.sliders.map((p) => {
         const g = grabOf(e.id, p.key);
         const range = `từ ${p.min} đến ${p.max}${p.unit ? ` ${p.unit}` : ''}`;
+        const pp = PARAM_PICK[e.id]?.[p.key];
+        const pb = polarOf(e.id, p.key);
+        const pl = BENCH_PULL[e.id];
+        if (pl?.param === p.key) return `"${p.label}": không có núm — ${pl.what.split(':')[0]} kéo xa hay gần quyết định (${pl.means}); ${range}.`;
+        if (pb)
+          return pb.angle === p.key
+            ? `"${p.label}": kéo lực kế đỏ hoặc xanh vòng quanh vòng nhẫn trên bảng từ, góc giữa hai lực kế là góc giữa hai lực (bước ${p.step}°, ${range}); đọc góc trên thước đo góc.`
+            : `"${p.label}": chụm vào chốt ở đầu ngoài ${pb.arms.find((a) => a.F === p.key)?.what ?? 'lực kế'} rồi kéo trên bảng từ — kéo xa vòng nhẫn thì lò xo dãn, lực kế chỉ số lớn hơn (${range}); lực kế lục tự cân bằng và chỉ hợp lực.`;
+        if (pp)
+          return pp.mode === 'set'
+            ? `Chọn "${p.label}" bằng vật thật: trên bàn bày ${pp.values!.map(pp.name).join('; ')}; chụm cầm một vật đặt vào ${pp.where} là chọn, vật đang dùng tự về chỗ cũ.`
+            : `Chỉnh "${p.label}" bằng cách đếm vật thật: mỗi vật là một ${pp.one} chụm cầm từ đống trên bàn đặt vào ${pp.where} là cộng thêm, nhấc một vật ra là bớt đi; ${range}.`;
         return g
           ? `${g.what[0].toUpperCase()}${g.what.slice(1)}: chụm vào chính dụng cụ này rồi kéo để đổi "${p.label}" (${range}); vòng con trỏ chuyển cam khi chạm đúng.`
           : isTimeUnit(p.unit)

@@ -12,12 +12,24 @@ if (process.env.VERCEL) {
   }
 }
 
+// Gộp một link: trên Vercel trang quản lý chạy dưới /console; bảng (tên miền chính) chuyển tiếp /console/* sang đây.
+const BASE_PATH = process.env.VERCEL ? '/console' : '';
+
 module.exports = {
+  basePath: BASE_PATH,
   reactStrictMode: true,
   poweredByHeader: false,
   env: {
     NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL || process.env.BACKEND_URL || '',
     NEXT_PUBLIC_BOARD_URL: process.env.NEXT_PUBLIC_BOARD_URL || '',
     NEXT_PUBLIC_STUDENT_APP_URL: process.env.NEXT_PUBLIC_STUDENT_APP_URL || '',
+    NEXT_PUBLIC_BASE_PATH: BASE_PATH,
+  },
+  async redirects() {
+    // liên kết/QR cũ trỏ thẳng tên miền trang quản lý (/pair?b=…) vẫn mở được
+    return BASE_PATH ? [
+      {source: '/', destination: BASE_PATH, basePath: false, permanent: false},
+      {source: '/:path((?!console(?:/|$)).*)', destination: `${BASE_PATH}/:path`, basePath: false, permanent: false},
+    ] : [];
   },
 };

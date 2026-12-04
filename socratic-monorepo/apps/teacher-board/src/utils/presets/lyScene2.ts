@@ -1,5 +1,6 @@
 import type {P, PresetSpec, Shape} from './types';
-import {C, arrow, box, deg, dot, f1, f2, f3, ln, miniGraph, poly, rad, ring, seeded, gauss, tick, txt} from './sceneKit';
+import {C, arrow, batteryV, box, deg, dot, f1, f2, f3, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt} from './sceneKit';
+import {lorentzAngle} from './physKit';
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
 export const K_COULOMB = 9e9;
@@ -158,14 +159,33 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
       time: {max: 10, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (p, t, s) => {
         const c = circuit(s.mode, p.E, p.r, p.R1, p.R2);
-        const loop: [number, number][] = [[60, 80], [300, 80], [300, 240], [60, 240], [60, 80]];
-        const out: Shape[] = [poly(loop, {stroke: C.ink, w: 2, close: false}), box(40, 140, 40, 40, '#FFFFFF', C.ink), txt(60, 165, 'E, r', {size: 12, bold: true})];
-        if (s.mode === 'series') out.push(box(120, 68, 50, 24, C.blue), box(200, 68, 50, 24, C.orange), txt(145, 84, 'R₁', {fill: '#fff'}), txt(225, 84, 'R₂', {fill: '#fff'}));
-        else out.push(ln(300, 130, 300, 190, {stroke: C.ink, w: 2}), box(284, 100, 32, 20, C.blue), box(284, 200, 32, 20, C.orange), txt(300, 115, 'R₁', {fill: '#fff', size: 10}), txt(300, 215, 'R₂', {fill: '#fff', size: 10}));
-        for (let i = 0; i < 14; i++) {
-          const [x, y] = loopPoint(loop, i / 14 + (t * c.I) / 40);
-          out.push(dot(x, y, 3.5, C.red));
+        // sơ đồ mạch: nguồn (vạch dài là cực +) bên trái; dòng điện quy ước đi từ cực + qua mạch ngoài về cực −.
+        // Song song: hai nhánh tách ở nút M, nhập lại ở nút N (trước đây vẽ hai điện trở trên cùng một dây, tức vẫn là nối tiếp).
+        const wire = (pts: [number, number][]) => poly(pts, {stroke: '#B5651D', w: 2.4, close: false});
+        const out: Shape[] = [];
+        const paths: [number, number][][] = [];
+        if (s.mode === 'series') {
+          const loop: [number, number][] = [[60, 80], [300, 80], [300, 240], [60, 240], [60, 80]];
+          paths.push(loop);
+          out.push(wire(loop), ...resistor(135, 80, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(230, 80, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`));
+        } else {
+          const up: [number, number][] = [[60, 104], [120, 104], [120, 60], [250, 60], [250, 104], [300, 104], [300, 240], [60, 240], [60, 104]];
+          const down: [number, number][] = [[60, 104], [120, 104], [120, 148], [250, 148], [250, 104], [300, 104], [300, 240], [60, 240], [60, 104]];
+          paths.push(up, down);
+          out.push(wire(up), wire(down), ...resistor(185, 60, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(185, 148, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`), dot(120, 104, 3.5, '#B5651D'), dot(250, 104, 3.5, '#B5651D'), txt(108, 96, 'M', {size: 11}), txt(262, 96, 'N', {size: 11}));
         }
+        out.push(...batteryV(60, 172, true, 'E, r'));
+        // hạt chạy theo chiều dòng điện quy ước, nhanh chậm theo I; nhánh song song chia SỐ hạt theo tỉ lệ dòng (I₁/I₂ = R₂/R₁)
+        const total = 14;
+        const share = s.mode === 'series' ? [total] : [Math.round((total * p.R2) / (p.R1 + p.R2)), total - Math.round((total * p.R2) / (p.R1 + p.R2))];
+        paths.forEach((path, k) => {
+          for (let i = 0; i < share[k]; i++) {
+            const [x, y] = loopPoint(path, i / Math.max(1, share[k]) + (t * c.I) / 40 + k * 0.035);
+            if (Math.abs(x - 60) < 1 && y > 150 && y < 194) continue; // không vẽ hạt đè lên kí hiệu nguồn
+            out.push(dot(x, y, 3.2, C.red));
+          }
+        });
+        out.push(arrow(210, 258, 150, 258, C.red, 1.6), txt(216, 262, 'chiều dòng điện I (từ cực + qua mạch ngoài về cực −)', {size: 10, fill: C.red, anchor: 'start'}));
         // đặc tuyến U = E − I r
         const gx = 340;
         const gy = 250;
@@ -206,21 +226,57 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         {key: 'td', label: 'Thang thời gian', unit: 'ms/div', min: 0.1, max: 5, step: 0.1, value: 0.5},
       ],
       draw: (p) => {
-        const x0 = 80;
-        const y0 = 40;
-        const W = 400;
-        const H = 240;
-        const out: Shape[] = [box(x0 - 12, y0 - 12, W + 24, H + 24, '#1C1917', '#44403C')];
-        for (let i = 0; i <= 10; i++) out.push(ln(x0 + i * 40, y0, x0 + i * 40, y0 + H, {stroke: '#57534E', w: i === 5 ? 1.4 : 0.6}));
-        for (let j = 0; j <= 6; j++) out.push(ln(x0, y0 + j * 40, x0 + W, y0 + j * 40, {stroke: '#57534E', w: j === 3 ? 1.4 : 0.6}));
+        // máy dao động kí để bàn: vỏ máy, màn hình phosphor 10 × 8 ô có vạch chia phụ trên trục giữa, vết sáng xanh lục có quầng,
+        // số đọc thang đo trên màn hình, núm VOLTS/DIV và TIME/DIV có kim chỉ theo thang đang chọn, ổ BNC kênh 1 có dây đo
+        const D = 30; // px / ô
+        const x0 = 36;
+        const y0 = 44;
+        const W = 10 * D;
+        const H = 8 * D;
+        const out: Shape[] = [
+          {t: 'rect', x: 8, y: 10, w: 544, h: 300, rx: 14, fill: '#D9D6CF', grad: ['#ECEAE4', '#CFCBC2', '#B9B4AA'], stroke: '#8C877C', sw: 1.2},
+          {t: 'rect', x: x0 - 16, y: y0 - 18, w: W + 32, h: H + 36, rx: 9, fill: '#2B2D31', grad: ['#3A3D42', '#1C1D20']},
+          {t: 'rect', x: x0 - 4, y: y0 - 4, w: W + 8, h: H + 8, rx: 5, fill: '#07130D', grad: ['#0E2318', '#06100B'], gdir: 'r'},
+        ];
+        const g = '#2E6B4C';
+        for (let i = 0; i <= 10; i++) out.push(ln(x0 + i * D, y0, x0 + i * D, y0 + H, {stroke: g, w: i === 0 || i === 10 ? 1.1 : 0.7, dash: i === 0 || i === 10 || i === 5 ? undefined : '1 3', o: 0.9}));
+        for (let j = 0; j <= 8; j++) out.push(ln(x0, y0 + j * D, x0 + W, y0 + j * D, {stroke: g, w: j === 0 || j === 8 ? 1.1 : 0.7, dash: j === 0 || j === 8 || j === 4 ? undefined : '1 3', o: 0.9}));
+        // vạch chia phụ 0,2 ô trên hai trục giữa
+        for (let i = 0; i <= 50; i++) out.push(ln(x0 + i * (D / 5), y0 + H / 2 - (i % 5 ? 3 : 5), x0 + i * (D / 5), y0 + H / 2 + (i % 5 ? 3 : 5), {stroke: g, w: 0.8}));
+        for (let j = 0; j <= 40; j++) out.push(ln(x0 + W / 2 - (j % 5 ? 3 : 5), y0 + j * (D / 5), x0 + W / 2 + (j % 5 ? 3 : 5), y0 + j * (D / 5), {stroke: g, w: 0.8}));
+        // vết sáng: kích (trigger) ở sườn lên qua 0 tại mép trái; vượt màn hình thì bị xén như máy thật
         const pts: [number, number][] = [];
-        for (let i = 0; i <= 400; i++) {
-          const tMs = (i / 40) * p.td;
+        for (let i = 0; i <= 600; i++) {
+          const x = (i / 600) * W;
+          const tMs = (x / D) * p.td;
           const v = p.A * Math.sin(2 * Math.PI * p.f * (tMs / 1000));
-          const y = Math.max(y0, Math.min(y0 + H, y0 + H / 2 - (v / p.vd) * 40));
-          pts.push([x0 + i, y]);
+          pts.push([x0 + x, Math.max(y0 + 1, Math.min(y0 + H - 1, y0 + H / 2 - (v / p.vd) * D))]);
         }
-        out.push(poly(pts, {stroke: '#4ADE80', w: 2.2, close: false}));
+        out.push(poly(pts, {stroke: '#3BFF8A', w: 7, close: false, o: 0.12}), poly(pts, {stroke: '#4DFF95', w: 3.4, close: false, o: 0.35}), poly(pts, {stroke: '#D8FFE6', w: 1.3, close: false}));
+        // số đọc trên màn hình (như máy số)
+        const scr = (x: number, y: number, s1: string, a: 'start' | 'end' = 'start') => txt(x, y, s1, {size: 10, fill: '#8CF5B6', anchor: a, halo: false});
+        out.push(scr(x0 + 6, y0 + H - 6, `CH1  ${f1(p.vd)} V/div`), scr(x0 + W - 6, y0 + H - 6, `${f1(p.td)} ms/div`, 'end'), scr(x0 + 6, y0 + 13, 'CH1 ▲ kích sườn lên'), txt(x0 - 9, y0 + H / 2 + 4, '▸', {size: 11, fill: '#F2B33D', halo: false}));
+        // núm vặn: kim chỉ quay theo giá trị thanh trượt trong khoảng min–max (−135° … +135°)
+        const knob = (cx: number, cy: number, r: number, frac: number, label: string, val: string, cap: string) => {
+          const a = rad(-135 + 270 * Math.max(0, Math.min(1, frac)));
+          const sh: Shape[] = [];
+          for (let k = 0; k <= 10; k++) {
+            const b = rad(-135 + 27 * k);
+            sh.push(ln(cx + Math.sin(b) * (r + 4), cy - Math.cos(b) * (r + 4), cx + Math.sin(b) * (r + (k % 5 ? 8 : 11)), cy - Math.cos(b) * (r + (k % 5 ? 8 : 11)), {stroke: '#3E3B35', w: 1}));
+          }
+          sh.push({t: 'circle', cx, cy: cy + 2, r: r + 1, fill: '#00000033'}, {t: 'circle', cx, cy, r, fill: '#2B2D31', grad: ['#5A5E66', '#2B2D31', '#16171A'], gdir: 'r', stroke: '#111', w: 1});
+          sh.push({t: 'circle', cx, cy, r: r * 0.62, fill: cap, grad: [cap, '#1B1C20'], gdir: 'r'});
+          sh.push(ln(cx + Math.sin(a) * r * 0.2, cy - Math.cos(a) * r * 0.2, cx + Math.sin(a) * r * 0.95, cy - Math.cos(a) * r * 0.95, {stroke: '#F4F1EA', w: 2.4}));
+          sh.push(txt(cx, cy - r - 16, label, {size: 9.5, fill: '#3E3B35', bold: true}), txt(cx, cy + r + 18, val, {size: 10, fill: '#1D1B16', bold: true}));
+          return sh;
+        };
+        out.push(...knob(410, 78, 22, (p.vd - 0.5) / 4.5, 'VOLTS/DIV', `${f1(p.vd)} V`, '#C8A23A'));
+        out.push(...knob(490, 78, 22, (p.td - 0.1) / 4.9, 'TIME/DIV', `${f1(p.td)} ms`, '#5D8FD8'));
+        // núm vị trí nhỏ, nút nguồn, ổ BNC có dây đo
+        for (const [cx, lb] of [[410, 'POS ↕'], [490, 'POS ↔']] as [number, string][]) out.push({t: 'circle', cx, cy: 168, r: 10, fill: '#2B2D31', grad: ['#5A5E66', '#1C1D20'], gdir: 'r'}, ln(cx, 160, cx, 164, {stroke: '#F4F1EA', w: 1.6}), txt(cx, 192, lb, {size: 9, fill: '#3E3B35'}));
+        out.push({t: 'rect', x: 395, y: 222, w: 30, h: 16, rx: 3, fill: '#2B2D31'}, {t: 'circle', cx: 437, cy: 230, r: 4, fill: '#3BFF8A'}, txt(410, 252, 'POWER', {size: 9, fill: '#3E3B35'}));
+        out.push({t: 'circle', cx: 492, cy: 236, r: 13, fill: '#B9BEC6', grad: ['#EEF0F3', '#8D949E'], gdir: 'r', stroke: '#5E646D', w: 1}, {t: 'circle', cx: 492, cy: 236, r: 5, fill: '#2B2D31'}, txt(492, 214, 'CH1', {size: 9.5, fill: '#3E3B35', bold: true}));
+        out.push({t: 'path', d: 'M492 249 C 492 290, 470 300, 440 306', stroke: '#1D1B16', w: 4}, txt(500, 280, `${f1(p.f, 0)} Hz`, {size: 10, fill: '#1D1B16', anchor: 'start'}));
         return out;
       },
       readouts: [
@@ -336,7 +392,8 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const dir = p.pos === 1 ? 1 : -1;
           const cx = 140;
           const cy = 170 - dir * rpx;
-          const ang = (dir * Math.PI) / 2 - dir * (t * 60) / rpx;
+          // tần số góc ω = |q|B/m chỉ phụ thuộc B: đổi tốc độ hạt thì vòng tròn to nhỏ khác nhau nhưng thời gian quay một vòng như nhau
+          const ang = (dir * Math.PI) / 2 - dir * lorentzAngle(p.B, t);
           const x = cx + rpx * Math.cos(ang);
           const y = cy + rpx * Math.sin(ang);
           out.push(ring(cx, cy, rpx, 'rgba(37,99,235,0.35)', 1.6), dot(x, y, 7, p.pos === 1 ? C.red : C.blue), txt(x + 12, y - 8, p.pos === 1 ? '+' : '−', {size: 14, bold: true}));
@@ -468,7 +525,8 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const g = Math.round(p.g);
         const bars = Array.from({length: g + 1}, (_, i) => Math.pow(k, i));
         const mx = Math.max(...bars, 1);
-        bars.forEach((v, i) => out.push(box(270 + i * 28, 260 - (Math.log10(v * 10) / Math.log10(mx * 10)) * 190 - 4, 22, (Math.log10(v * 10) / Math.log10(mx * 10)) * 190 + 4, k > 1.001 ? C.red : k < 0.999 ? C.blue : C.green), txt(281 + i * 28, 276, String(i), {size: 10})));
+        const barH = (v: number) => Math.max(0, (Math.log10(Math.max(v, 1e-3) * 10) / Math.log10(mx * 10)) * 190) + 4;
+        bars.forEach((v, i) => out.push(box(270 + i * 28, 260 - barH(v), 22, barH(v), k > 1.001 ? C.red : k < 0.999 ? C.blue : C.green), txt(281 + i * 28, 276, String(i), {size: 10})));
         out.push(txt(400, 36, `k = ${f2(k)} → ${k > 1.001 ? 'trên tới hạn' : k < 0.999 ? 'dưới tới hạn' : 'tới hạn'}`, {size: 13, bold: true, fill: k > 1.001 ? C.red : k < 0.999 ? C.blue : C.green}));
         return out;
       },

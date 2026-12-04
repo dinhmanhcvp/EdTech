@@ -1,18 +1,18 @@
 'use client';
 
-import React, {Suspense, useEffect, useRef, useState} from 'react';
+import React, {Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import type {AnatomyData} from '../../utils/presets/types';
 import {PRESETS} from '../../utils/presets';
-import {DETAIL_OF, SYSTEM_OF} from '../../utils/presets/bodyAtlas';
+import {DETAIL_OF, SYSTEM_OF} from '../../utils/presets/organAtlas';
 import {ORGAN_DETAIL} from '../../utils/presets/organDetail';
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL} from './SceneLab';
 
 /** Sơ đồ có bản 3D thật (chạm chọn bộ phận); bản SVG luôn còn làm dự phòng. */
-export const ANATOMY_3D = new Set(['BIO_HEART_CIRCULATION', 'BIO_EUKARYOTE_CELL', 'BIO_FLOWER_STRUCTURE', 'BIO_DIGESTIVE_SYSTEM', 'BIO_RESPIRATORY_SYSTEM', 'BIO_EAR_HEARING', 'BIO_NEPHRON', 'BIO_SENSE_ORGANS', 'BIO_NERVOUS_SYSTEM', 'BIO_HUMAN_BODY']);
+export const ANATOMY_3D = new Set(['BIO_HEART_CIRCULATION', 'BIO_EUKARYOTE_CELL', 'BIO_FLOWER_STRUCTURE', 'BIO_DIGESTIVE_SYSTEM', 'BIO_RESPIRATORY_SYSTEM', 'BIO_EAR_HEARING', 'BIO_NEPHRON', 'BIO_SENSE_ORGANS', 'BIO_SKELETON', 'BIO_BRAIN', 'BIO_HUMAN_BODY', 'BIO_MUSCLES', 'BIO_CIRCULATION_BODY', 'BIO_NERVOUS_BODY', 'BIO_NERVOUS_SYSTEM', 'BIO_BODY_SYSTEMS']);
 const Organ3D = React.lazy(() => import('./Organ3D'));
 
-/** cơ quan / hệ được nhắc trên bảng: bộ phận tô nổi sẵn, khung chi tiết mở sẵn (bodyAtlas.matchOrgan → blueprint.meta.focus) */
+/** cơ quan / hệ được nhắc trên bảng: bộ phận tô nổi sẵn, khung chi tiết mở sẵn (organAtlas.matchOrgan → blueprint.meta.focus) */
 export interface AnatomyFocus {
   part?: string;
   detail?: string;
@@ -22,11 +22,11 @@ export interface AnatomyFocus {
 export type AtlasView = {kind: 'sys'; id: string; sel?: string} | {kind: 'detail'; organ: string; sub?: string};
 
 /** phần nhỏ được chọn sẵn khi mở khung chi tiết từ một bộ phận của hệ (túi mật → gan, phần "Túi mật"; tiểu não → não, phần "Tiểu não") */
-const SUB_FOR: Record<string, string> = {gallbladder: 'gall', cerebellum: 'cerebellum', brainstem: 'brainstem', nerves: 'nerve', alveoli: 'alveoli', bronchi: 'bronchi', trachea: 'trachea', pelvis: 'pelvis', collecting: 'medulla'};
+const SUB_FOR: Record<string, string> = {thalamus: 'diencephalon', frontal: 'frontal', parietal: 'parietal', temporal: 'temporal', occipital: 'occipital', midbrain: 'brainstem', pons: 'brainstem', medulla: 'brainstem', ureter: 'ureter', gallbladder: 'gall', cerebellum: 'cerebellum', brainstem: 'brainstem', nerves: 'nerve', alveoli: 'alveoli', bronchi: 'bronchi', trachea: 'trachea', pelvis: 'pelvis', collecting: 'medulla'};
 
 /** Chạm (lần nữa) vào bộ phận `part` của sơ đồ `id` thì mở khung nào: hệ con (cơ thể người → hệ tiêu hóa) hoặc khung chi tiết cơ quan; null nếu không có. */
 export function openTarget(id: string, part: string): {views: AtlasView[]; label: string} | null {
-  if (id === 'BIO_HUMAN_BODY') {
+  if (id === 'BIO_BODY_SYSTEMS') {
     const t = SYSTEM_OF[part];
     if (!t?.preset || !Object.prototype.hasOwnProperty.call(PRESETS, t.preset)) return null;
     const views: AtlasView[] = [{kind: 'sys', id: t.preset}];
@@ -92,7 +92,8 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
   const [tour, setTour] = useState<number | null>(null);
   const [flowOn, setFlowOn] = useState(true);
   const reduced = usePrefersReducedMotion();
-  const has3d = ANATOMY_3D.has(id);
+  const atlas = data.atlas;
+  const has3d = ANATOMY_3D.has(id) || !!atlas;
   const [in3d, setIn3d] = useState(false);
   /** tim: xem mặt ngoài (mạch vành, cơ tim) hay bổ dọc (buồng, van, dòng máu) */
   const [heartView, setHeartView] = useState<'cut' | 'ext'>('cut');
@@ -100,17 +101,45 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
   useEffect(() => {
     if (has3d && canWebGL()) setIn3d(true);
   }, [has3d]);
+  // ---- tập bản đồ giải phẫu (data.atlas): ẩn nhóm, tách rời, hướng nhìn, chế độ xem, tìm tên, trò "chỉ đúng bộ phận"
+  const [hide, setHide] = useState<string[]>(() => atlas?.hidden ?? []);
+  const [explode, setExplode] = useState(0);
+  const [view, setView] = useState(atlas?.views?.[0]?.[0] ?? '');
+  const [mode, setMode] = useState(atlas?.modes?.[0]?.id ?? '');
+  const [find, setFind] = useState('');
+  const [quiz, setQuiz] = useState<{ask: string; ok: number; miss: number; last: '' | 'ok' | 'miss'; wrong: string} | null>(null);
+  const pickable = useMemo(() => {
+    if (!atlas) return [] as string[];
+    const m = atlas.modes?.find((x) => x.id === mode);
+    return atlas.groups.filter((g) => !hide.includes(g.id) && !atlas.ghost?.includes(g.id)).flatMap((g) => g.ids).filter((x) => !m?.hideIds?.includes(x));
+  }, [atlas, hide, mode]);
+  const nextAsk = (not?: string) => {
+    const pool = pickable.filter((x) => x !== not);
+    return pool[Math.floor(Math.random() * pool.length)] ?? '';
+  };
+  const nameOf = (pid: string) => data.parts.find((x) => x.id === pid)?.label ?? pid;
+  const onPart = (pid: string | null) => {
+    if (quiz && pid) {
+      if (pid === quiz.ask) {
+        setSel(pid);
+        setQuiz({ask: nextAsk(pid), ok: quiz.ok + 1, miss: quiz.miss, last: 'ok', wrong: ''});
+      } else setQuiz({...quiz, miss: quiz.miss + 1, last: 'miss', wrong: pid});
+      return;
+    }
+    setSel((cur) => (pid && pid !== cur ? pid : null));
+  };
   const [vw, vh] = data.viewBox;
   const part = data.parts.find((x) => x.id === sel) ?? null;
   const flowId = `${id}-flow`;
   // trạng thái cho cảnh 3D: tên ngắn (L:), tên đủ (T:), mô tả (B:) và bảng (F:) của từng bộ phận để cảnh dựng thẻ chú giải nổi
   const state3d = React.useMemo(
-    () => ({sel: sel ?? '', flow: flowOn ? '1' : '0', view: heartView, ...Object.fromEntries(data.parts.flatMap((x) => [[`L:${x.id}`, x.label], [`T:${x.id}`, x.title], [`B:${x.id}`, x.body ?? ''], [`F:${x.id}`, x.facts ? JSON.stringify(x.facts) : ''], [`A:${x.id}`, openTarget(id, x.id)?.label ?? '']]))}),
-    [sel, flowOn, heartView, data.parts, id],
+    () => ({sel: sel ?? '', flow: flowOn ? '1' : '0', view: atlas ? view : heartView, hov: atlas && !quiz ? hov ?? '' : '', hide: hide.join(','), mode, ...Object.fromEntries(data.parts.flatMap((x) => [[`L:${x.id}`, x.label], [`T:${x.id}`, x.title], [`B:${x.id}`, x.body ?? ''], [`F:${x.id}`, x.facts ? JSON.stringify(x.facts) : ''], [`A:${x.id}`, openTarget(id, x.id)?.label ?? '']]))}),
+    [sel, flowOn, heartView, data.parts, id, atlas, view, hov, quiz, hide, mode],
   );
   const target = sel ? openTarget(id, sel) : null;
   /** chạm một bộ phận: chọn (tô nổi, thẻ chú giải); chạm lại đúng bộ phận đang chọn: mở khung chi tiết nếu có, không thì bỏ chọn */
   const tap = (pid: string | null) => {
+    if (quiz) return onPart(pid);
     const cur = selRef.current;
     if (pid && pid === cur) {
       const t = openTarget(id, pid);
@@ -153,7 +182,7 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
     </div>
   );
 
-  if (has3d && in3d)
+  if (has3d && in3d && !atlas)
     // 3D: mô hình chiếm cả bề ngang, nút gom một hàng gọn phía trên, chú giải bộ phận nổi ngay cạnh bộ phận trên mô hình (không còn cột thông tin bên phải)
     return (
       <div className="flex flex-col gap-2 p-3 sm:p-4" data-testid="anatomy-flow" data-preset={id} data-selected={sel ?? ''} data-mode="3d">
@@ -195,6 +224,13 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
       <div className="flex flex-col gap-3 md:flex-row">
       <div className="w-full md:w-1/2 flex flex-col gap-2">
         {has3d && <div className="self-end">{viewToggles}</div>}
+        {has3d && in3d ? (
+          <div onClick={(e) => (e.target as Element).closest?.('[data-callout-action]') && target && onOpen(target.views, sel)}>
+            <Suspense fallback={<div className="w-full aspect-[560/340] rounded-2xl border border-[#1D1B16]/15 bg-[#EEEAE0]" />}>
+              <Organ3D id={id} p={{explode}} s={state3d} onPick={tap} onHover={atlas ? setHov : undefined} tall={!!atlas?.tall} onFail={() => setIn3d(false)} />
+            </Suspense>
+          </div>
+        ) : (
       <svg viewBox={`0 0 ${vw} ${vh}`} className="w-full max-h-[460px] rounded-2xl border border-[#1D1B16]/15">
         <StageBackdrop vw={vw} vh={vh} night={false} id={`af${id.replace(/\W/g, '')}`} />
         {data.flow && <path id={flowId} d={data.flow.d} fill="none" stroke={flowOn ? data.flow.color : 'none'} strokeOpacity="0.18" strokeWidth="3" strokeDasharray="2 5" />}
@@ -202,7 +238,7 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
           const on = sel === p.id;
           const hot = on || hov === p.id;
           return (
-            <g key={p.id} data-testid={`anatomy-part-${p.id}`} data-on={on} onClick={() => tap(p.id)} onPointerEnter={() => setHov(p.id)} onPointerLeave={() => setHov((h) => (h === p.id ? null : h))} className="cursor-pointer" opacity={sel && !on ? 0.5 : 1} style={{transition: 'opacity .3s ease'}}>
+            <g key={p.id} data-testid={`anatomy-part-${p.id}`} data-on={on} onClick={() => tap(p.id)} display={atlas && !pickable.includes(p.id) ? 'none' : undefined} onPointerEnter={() => setHov(p.id)} onPointerLeave={() => setHov((h) => (h === p.id ? null : h))} className="cursor-pointer" opacity={sel && !on ? 0.5 : 1} style={{transition: 'opacity .3s ease'}}>
               {/* vùng chạm rộng (ngón tay trên bảng cảm ứng không cần trúng nét mảnh) và quầng sáng khi chọn */}
               <path d={p.d} fill="none" stroke="transparent" strokeWidth="20" strokeLinecap="round" strokeLinejoin="round" pointerEvents="stroke" />
               {on && <path d={p.d} fill="none" stroke="#D9481C" strokeOpacity=".22" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
@@ -215,9 +251,11 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
+              {(!atlas || (hot && !quiz) || on) && (
               <text x={p.labelAt[0]} y={p.labelAt[1]} fontSize="11" fontWeight={on ? 700 : 500} fill={on ? '#A8481C' : '#2B2823'} stroke="#FBF9F4" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke" pointerEvents="none">
                 {p.label}
               </text>
+              )}
             </g>
           );
         })}
@@ -230,9 +268,66 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
             </circle>
           ))}
       </svg>
+        )}
       </div>
 
       <div className="flex-1 flex flex-col gap-2">
+        {atlas && (
+          <div className="flex flex-col gap-2 rounded-2xl border border-[#1D1B16]/15 bg-white p-3" data-testid="atlas-panel">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {in3d && atlas.views && atlas.views.length > 1 && atlas.views.map(([v]) => (
+                <button key={v} type="button" data-testid={`atlas-view-${v}`} aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-[32px] rounded-full border px-3 text-xs font-medium ${view === v ? 'border-[#1D1B16] bg-[#1D1B16] text-[#F3EFE6]' : 'border-[#1D1B16]/25 bg-white text-[#1D1B16]'}`}>{v}</button>
+              ))}
+              {atlas.modes?.map((m) => (
+                <button key={m.id} type="button" data-testid={`atlas-mode-${m.id}`} aria-pressed={mode === m.id} onClick={() => setMode(m.id)} className={`min-h-[32px] rounded-full border px-3 text-xs font-medium ${mode === m.id ? 'border-[#A8481C] bg-[#A8481C] text-white' : 'border-[#1D1B16]/25 bg-white text-[#1D1B16]'}`}>{m.label}</button>
+              ))}
+              <button type="button" data-testid="atlas-quiz" aria-pressed={!!quiz} onClick={() => { setSel(null); setQuiz(quiz ? null : {ask: nextAsk(), ok: 0, miss: 0, last: '', wrong: ''}); }} className={`ml-auto min-h-[32px] rounded-full border px-3 text-xs font-semibold ${quiz ? 'border-[#2E7D32] bg-[#2E7D32] text-white' : 'border-[#2E7D32] bg-white text-[#2E7D32]'}`}>{quiz ? 'Thôi đố' : 'Đố: chỉ đúng bộ phận'}</button>
+            </div>
+            {in3d && (
+              <label className="flex items-center gap-2 text-xs text-stone-700">
+                <span className="whitespace-nowrap">Tách rời</span>
+                <input type="range" min={0} max={1} step={0.05} value={explode} data-testid="atlas-explode" onChange={(e) => setExplode(Number(e.target.value))} className="flex-1 accent-[#A8481C]" />
+              </label>
+            )}
+            {quiz ? (
+              <div className={`rounded-xl border p-3 ${quiz.last === 'miss' ? 'border-[#C4261A]/50 bg-[#FDECEA]' : quiz.last === 'ok' ? 'border-[#2E7D32]/50 bg-[#EAF5EA]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]'}`} data-testid="atlas-quiz-box">
+                <p className="text-xs text-stone-600">Hãy chạm vào đúng bộ phận trên mô hình:</p>
+                <p className="text-lg font-bold text-stone-900" data-testid="atlas-quiz-ask" data-ask={quiz.ask}>{nameOf(quiz.ask)}</p>
+                <p className="mt-1 text-xs text-stone-700">
+                  {quiz.last === 'miss' ? `Chưa đúng: em vừa chạm ${nameOf(quiz.wrong)}. Thử lại.` : quiz.last === 'ok' ? 'Đúng rồi! Bộ phận vừa chọn đang sáng trên mô hình.' : 'Xoay, phóng to mô hình để tìm.'} · Đúng {quiz.ok} · Sai {quiz.miss}
+                </p>
+                <button type="button" data-testid="atlas-quiz-reveal" onClick={() => { setSel(quiz.ask); setQuiz({...quiz, ask: nextAsk(quiz.ask), last: '', wrong: ''}); }} className="mt-2 min-h-[32px] rounded-full border border-[#1D1B16]/25 bg-white px-3 text-xs font-medium text-[#1D1B16]">Chỉ giúp em rồi sang câu khác</button>
+              </div>
+            ) : (
+              <>
+                <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Tìm bộ phận…" data-testid="atlas-find" className="min-h-[36px] rounded-[10px] border border-[#1D1B16]/20 px-3 text-sm" />
+                <div className="max-h-[230px] overflow-y-auto pr-1" data-testid="atlas-list">
+                  {atlas.groups.filter((g) => !atlas.ghost?.includes(g.id) || true).map((g) => {
+                    const off = hide.includes(g.id);
+                    const q = find.trim().toLowerCase();
+                    const rows = data.parts.filter((x) => g.ids.includes(x.id) && (!q || x.label.toLowerCase().includes(q)));
+                    if (q && !rows.length) return null;
+                    return (
+                      <div key={g.id} className="mb-1.5">
+                        <button type="button" data-testid={`atlas-group-${g.id}`} aria-pressed={!off} onClick={() => setHide((h) => (h.includes(g.id) ? h.filter((x) => x !== g.id) : [...h, g.id]))} className="flex w-full items-center gap-2 py-1 text-left text-xs font-semibold text-stone-800">
+                          <span className={`inline-block h-3.5 w-3.5 rounded border ${off ? 'border-stone-400 bg-white' : 'border-[#A8481C] bg-[#A8481C]'}`} />
+                          {g.label} <span className="font-normal text-stone-500">({g.ids.length}{off ? ' · đang ẩn' : ''})</span>
+                        </button>
+                        {!off && !atlas.ghost?.includes(g.id) && (
+                          <div className="flex flex-wrap gap-1">
+                            {rows.map((x) => (
+                              <button key={x.id} type="button" data-testid={`atlas-item-${x.id}`} onClick={() => setSel(sel === x.id ? null : x.id)} onPointerEnter={() => setHov(x.id)} onPointerLeave={() => setHov((h) => (h === x.id ? null : h))} className={`min-h-[28px] rounded-full border px-2.5 text-[11px] ${sel === x.id ? 'border-[#A8481C] bg-[#A8481C] text-white' : 'border-[#1D1B16]/20 bg-[#FBF9F4] text-[#1D1B16]'}`}>{x.label}</button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           {data.tour && (
             <>
@@ -240,9 +335,9 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
               <button data-testid="anatomy-tour-next" onClick={nextTour} className="inline-flex items-center justify-center min-h-[44px] rounded-[10px] border border-[#1D1B16]/25 bg-white px-3.5 text-xs font-medium text-[#1D1B16] disabled:opacity-40">Bộ phận tiếp</button>
             </>
           )}
-          {data.flow && (
+          {(data.flow || atlas?.flows) && (
             <button data-testid="anatomy-flow-toggle" onClick={() => setFlowOn((v) => !v)} className="inline-flex items-center justify-center min-h-[44px] rounded-[10px] border border-[#1D1B16]/25 bg-white px-3.5 text-xs font-medium text-[#1D1B16] disabled:opacity-40">
-              {flowOn ? 'Ẩn' : 'Hiện'} đường chảy
+              {flowOn ? 'Ẩn' : 'Hiện'} {atlas?.flowLabel ?? 'đường chảy'}
             </button>
           )}
         </div>

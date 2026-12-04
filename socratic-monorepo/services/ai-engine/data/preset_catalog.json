@@ -952,11 +952,53 @@
   "question": "Trước khi lần theo xung thần kinh: em đoán chạm tay vào cốc nước nóng thì em rụt tay lại trước hay thấy nóng trước. Sau khi xem: ghi các bộ phận xung đi qua để tay rụt lại, và bộ phận nào làm em \"biết\" là nóng. Một bạn nói \"mọi cử động đều do não ra lệnh\" — mô phỏng em vừa xem bác bỏ thế nào?"
  },
  {
-  "id": "BIO_HUMAN_BODY",
+  "id": "BIO_BODY_SYSTEMS",
   "engine": "BIOLOGY",
   "family": "ANATOMY_FLOW",
   "title": "Cơ thể người: các hệ cơ quan",
   "question": "Trước khi chạm từng hệ: em đoán khi chạy 100 m những hệ cơ quan nào cùng tăng hoạt động. Sau khi xem: ghi một việc mỗi hệ làm thêm và hệ nào điều khiển sự phối hợp giữa chúng. Một bạn nói \"mỗi hệ cơ quan làm việc riêng, không phụ thuộc nhau\" — mô phỏng em vừa xem bác bỏ thế nào?"
+ },
+ {
+  "id": "BIO_SKELETON",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Bộ xương người 3D",
+  "question": "Trước khi xem: em đoán cơ thể người trưởng thành có khoảng bao nhiêu xương và xương nào dài nhất? Sau khi xem: chạm lần lượt hộp sọ, cột sống, khớp gối: ba chỗ ấy thuộc loại khớp bất động, bán động hay động, dấu hiệu nào trên mô hình cho em biết? Bạn em nói \"xương sườn nào cũng nối với xương ức\" — những xương nào trên mô hình bác bỏ câu đó?"
+ },
+ {
+  "id": "BIO_BRAIN",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Não người 3D",
+  "question": "Trước khi xem: em đoán phần não nào giúp em giữ thăng bằng khi đi xe đạp, phần nào giữ cho tim vẫn đập khi em ngủ? Sau khi xem: bấm \"Bổ dọc\" rồi chỉ thể chai, đồi thị, tuyến yên: ba cấu trúc ấy nằm thế nào so với nhau? Bạn em nói \"não chỉ là một khối, vùng nào cũng làm mọi việc\" — người bị tổn thương riêng thùy chẩm hay riêng tiểu não cho thấy điều gì?"
+ },
+ {
+  "id": "BIO_HUMAN_BODY",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Cơ thể người 3D: các cơ quan nội tạng",
+  "question": "Trước khi xem: em hãy đặt tay lên chỗ em nghĩ là gan, dạ dày, hai quả thận của mình. Sau khi xem: tắt lần lượt từng hệ cơ quan, cơ quan nào nằm trong khoang ngực, cơ quan nào trong khoang bụng, cái gì ngăn hai khoang ấy? Bạn em nói \"tim nằm hẳn bên trái ngực, thận nằm phía trước bụng\" — nhìn mô hình từ phía Trước và phía Sau thì câu nào sai, sai ở đâu?"
+ },
+ {
+  "id": "BIO_MUSCLES",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Hệ cơ người 3D",
+  "question": "Trước khi xem: khi em gập khuỷu tay, cơ nào co và cơ nào dãn? Sau khi xem: chạm cơ nhị đầu rồi cơ tam đầu, nhìn chỗ hai cơ bám vào xương: vì sao một cơ không thể tự làm cả hai việc gập và duỗi? Bạn em nói \"cơ đẩy xương đi\" — cấu tạo cơ và gân trên mô hình cho thấy cơ chỉ làm được gì?"
+ },
+ {
+  "id": "BIO_CIRCULATION_BODY",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Hệ tuần hoàn toàn thân 3D: động mạch, tĩnh mạch",
+  "question": "Trước khi xem: em đoán máu từ tim xuống bàn chân rồi quay về tim đi qua những mạch nào? Sau khi xem: chạm động mạch phổi và tĩnh mạch phổi rồi đọc màu máu của chúng — định nghĩa \"động mạch là mạch chứa máu đỏ tươi\" sai ở đâu? Bạn em nói \"máu ở chân về tim được là nhờ tim hút lên\" — những gì trên mô hình (van, cơ bắp chân) cho thấy còn lí do khác?"
+ },
+ {
+  "id": "BIO_NERVOUS_BODY",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Hệ thần kinh toàn thân 3D",
+  "question": "Trước khi xem: khi em giẫm phải gai và rụt chân lại, xung thần kinh đi qua những đâu? Sau khi xem: bật \"xung thần kinh\", lần theo hạt xanh (hướng tâm) và hạt cam (li tâm) — phản xạ rụt chân có cần đi lên tới não không? Bạn em nói \"dây thần kinh hông chỉ dẫn cảm giác\" — vì sao điều này sai, nhìn chỗ nó tách ra những nhánh nào?"
  },
  {
   "id": "PHYS_EM_WAVE_3D",
@@ -978,6 +1020,13 @@
   "family": "SCENE_LAB",
   "title": "Con lắc Newton: bảo toàn động lượng và năng lượng",
   "question": "Trước khi thả: em đoán nâng 2 quả thì bên kia bật lên mấy quả? Sau khi thử: ghi số quả bật lên và biên độ em thấy với 1, 2, 3 quả. Một bạn nói \"nâng 2 quả, bên kia bật 1 quả nhanh gấp đôi cũng bảo toàn động lượng\" — điều kiện nào nữa bác bỏ khả năng đó, em kiểm bằng số liệu nào?"
+ },
+ {
+  "id": "PHYS_FREE_FALL",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Rơi tự do: h = ½gt², v = gt",
+  "question": "Trước khi thả: em đoán viên bi thép và chiếc lông chim, vật nào chạm đáy ống chân không trước? Sau khi thả: đo trên thước quãng đường rơi trong giây thứ nhất và giây thứ hai, hai quãng ấy hơn kém nhau mấy lần và vì sao? Bạn em nói \"vật nặng rơi nhanh hơn vật nhẹ\" — lần thả nào của em bác bỏ, lần thả nào dễ làm bạn tin như vậy?"
  },
  {
   "id": "PHYS_KINEMATICS_1D",

@@ -14,6 +14,7 @@ Các điểm cần nhớ:
 
 - **Chữ tiếng Việt** ("khí khổng", "con lắc kép"): bộ nhận dạng chữ tay offline chỉ đọc ký hiệu toán. Muốn viết tay tiếng Việt thì phải có khóa Gemini (hoặc OpenRouter) còn hạn mức. Nếu không, hãy **gõ** bằng Chèn chữ hoặc vào ô công thức.
 - **Không cần đúng dấu.** Tên mô phỏng được so khớp gần đúng: "con lac kep", "thau kinh" vẫn mở đúng. Câu càng dài và càng cụ thể thì càng chắc.
+- **Viết công thức sách giáo khoa là đủ.** `h = 1/2 gt^2` mở Rơi tự do, `F = ma` mở Định luật II Newton, `T = 2\pi\sqrt{l/g}` mở Con lắc đơn, `i = \lambda D/a` mở Giao thoa Young, `pH = -log[H+]` mở pH… Viết kiểu nào cũng nhận (`1/2.gt^2`, `\frac{1}{2}gt^{2}`, `½gt²`, `0,5gt^2`, `gt²/2`), chữ hoa hay thường, có dấu chấm nhân hay không. Bảng chỉ mở khi công thức khớp TRỌN một công thức đã biết (bảng ở `utils/formulaRouter.ts`, khoảng 600 dạng viết của 60 mô phỏng); công thức chưa có mô phỏng đúng bài (ví dụ định luật khúc xạ) thì không tự mở mô phỏng khác.
 - **Dạng toán** gõ kiểu thường (`x^2`) hoặc LaTeX (`x^{2}`) đều được, dấu chấm cuối câu hay `\text{...}` cũng được bỏ qua. Chữ viết tay được đọc ra LaTeX có ngoặc nhọn nên bảng chuẩn hóa trước khi tra.
 - **Mặt cầu và đường tròn khác nhau:** `x^2 + y^2 + z^2 = 9` (có `z`) mở Oxyz; `x^2 + y^2 = 9` (không có `z`) mở đồ thị đường tròn 2D.
 - **Khóa có hạn mức:** khi Gemini hết lượt, bảng chạy bằng bộ nhận dạng offline; công thức đơn giản vẫn đọc được, chữ tay tiếng Việt thì không.
@@ -107,19 +108,19 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Lưu ý:** dùng dấu `|` hoặc `:` sau tên dòng; cần dòng `x` và dòng `y`.
 
 ### MATH_UNIT_CIRCLE — Đường tròn lượng giác
-- **Viết:** `đường tròn lượng giác` · `giá trị lượng giác của góc α` · `cung liên quan đặc biệt`
+- **Viết:** `đường tròn lượng giác` · `giá trị lượng giác của góc α` · `cung liên quan đặc biệt` · `sin^2x + cos^2x = 1` · `sin²α + cos²α = 1` · `sin2x = 2sinxcosx` · `\sin^2 x + \cos^2 x = 1` · `\sin^{2}\alpha + \cos^{2}\alpha = 1`
 - **Chỉnh:** kéo thanh trượt Góc α; Giải sin x = m, m =; bật/tắt Cung liên quan (π−α, α+π, −α); Giải phương trình sin x = m.
 
 ### MATH_TRIANGLE_SOLVER — Giải tam giác (định lí sin, cos, trường hợp hai nghiệm)
-- **Viết:** `giải tam giác` · `định lí cosin và định lí sin` · `công thức Heron tính diện tích`
+- **Viết:** `giải tam giác` · `định lí cosin và định lí sin` · `công thức Heron tính diện tích` · `a/sinA = b/sinB = c/sinC = 2R` · `a^2 = b^2 + c^2 - 2bc cosA` · `S = 1/2 ab sinC` · `S = abc/4R` · `\frac{a}{\sin A} = \frac{b}{\sin B} = \frac{c}{\sin C} = 2R` · `a^{2} = b^{2} + c^{2} - 2bc\cos A`
 - **Chỉnh:** chọn cho biết; kéo thanh trượt Cạnh a (chỉ khi cho a, b, A); Cạnh b; Cạnh c (chỉ khi cho b, c, A); Góc A.
 
 ### MATH_VECTOR_2D — Vectơ trong mặt phẳng: tổng, hiệu, tích vô hướng
-- **Viết:** `tổng và hiệu hai vectơ` · `tích vô hướng của hai vectơ` · `tọa độ của vectơ`
+- **Viết:** `tổng và hiệu hai vectơ` · `tích vô hướng của hai vectơ` · `tọa độ của vectơ` · `\vec{a}.\vec{b} = |\vec{a}||\vec{b}|\cos(\vec{a},\vec{b})` · `\vec{a} \cdot \vec{b} = x_1x_2 + y_1y_2`
 - **Chỉnh:** kéo thanh trượt a: hoành độ; a: tung độ; b: hoành độ; b: tung độ; bật/tắt Tổng a + b; Hiệu a − b; Hình chiếu của b lên a.
 
 ### MATH_VECTOR_3D — Vectơ trong không gian Oxyz: tích có hướng
-- **Viết:** `tích có hướng của hai vectơ` · `tích có hướng và diện tích hình bình hành`
+- **Viết:** `tích có hướng của hai vectơ` · `tích có hướng và diện tích hình bình hành` · `\vec{a}.\vec{b} = x_1x_2 + y_1y_2 + z_1z_2`
 - **Chỉnh:** kéo thanh trượt a: x; a: y; a: z; b: x; b: y; b: z; bật/tắt Tích có hướng [a, b].
 
 ### MATH_ANALYTIC_LINE_CIRCLE — Đường thẳng và đường tròn trong mặt phẳng Oxy
@@ -135,23 +136,23 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** chọn tô miền; kéo thanh trượt n(A); n(B); n(A ∩ B); A = [a₁; a₂]: a₁; a₂; B = (b₁; b₂): b₁; b₂.
 
 ### MATH_COUNTING_TREE — Quy tắc đếm, hoán vị, chỉnh hợp, tổ hợp và tam giác Pascal
-- **Viết:** `quy tắc cộng quy tắc nhân` · `hoán vị chỉnh hợp tổ hợp` · `tam giác Pascal` · `nhị thức Newton`
+- **Viết:** `quy tắc cộng quy tắc nhân` · `hoán vị chỉnh hợp tổ hợp` · `tam giác Pascal` · `nhị thức Newton` · `P_n = n!` · `C_n^k = C_n^{n-k}` · `C_n^k = \frac{n!}{k!(n-k)!}` · `A_n^k = \frac{n!}{(n-k)!}`
 - **Chỉnh:** chọn hình; kéo thanh trượt n; k; Số cách chọn bước 1 (cây); Số cách chọn bước 2 (cây).
 
 ### MATH_STAT_DESCRIPTIVE — Thống kê mô tả: số trung bình, trung vị, tứ phân vị, độ lệch chuẩn
-- **Viết:** `thống kê mô tả` · `độ lệch chuẩn và phương sai` · `tứ phân vị của mẫu số liệu` · `mẫu số liệu ghép nhóm`
+- **Viết:** `thống kê mô tả` · `độ lệch chuẩn và phương sai` · `tứ phân vị của mẫu số liệu` · `mẫu số liệu ghép nhóm` · `\bar{x} = \frac{x_1 + x_2 + ... + x_n}{n}` · `\overline{x} = \frac{x_1+x_2+\ldots+x_n}{n}`
 - **Chỉnh:** kéo thanh trượt Số nhóm của biểu đồ cột; nhập mẫu số liệu.
 
 ### MATH_APPROX_ERROR — Số gần đúng và sai số
-- **Viết:** `số gần đúng và sai số` · `sai số tuyệt đối sai số tương đối` · `quy tròn số gần đúng`
+- **Viết:** `số gần đúng và sai số` · `sai số tuyệt đối sai số tương đối` · `quy tròn số gần đúng` · `a = \overline{a} \pm d`
 - **Chỉnh:** chọn giá trị đúng; kéo thanh trượt Quy tròn đến chữ số thập phân thứ.
 
 ### MATH_SEQUENCE_LAB — Dãy số: cấp số cộng, cấp số nhân, giới hạn của dãy
-- **Viết:** `cấp số cộng` · `cấp số nhân` · `giới hạn của dãy số` · `tổng cấp số nhân lùi vô hạn`
+- **Viết:** `cấp số cộng` · `cấp số nhân` · `giới hạn của dãy số` · `tổng cấp số nhân lùi vô hạn` · `u_n = u_1 + (n-1)d` · `un = u1 + (n - 1)d` · `u_n = u_1 q^{n-1}` · `un = u1.q^(n-1)` · `S_n = \frac{n(u_1 + u_n)}{2}` · `S_n = \frac{u_1(1 - q^n)}{1 - q}`
 - **Chỉnh:** chọn dãy; kéo thanh trượt u₁; d hoặc q; Số số hạng vẽ; ε (dãy có giới hạn).
 
 ### MATH_LIMIT_CONTINUITY — Giới hạn hàm số theo ε–δ và tính liên tục
-- **Viết:** `giới hạn hàm số` · `hàm số liên tục tại một điểm` · `tiệm cận đứng và tiệm cận ngang`
+- **Viết:** `giới hạn hàm số` · `hàm số liên tục tại một điểm` · `tiệm cận đứng và tiệm cận ngang` · `\lim_{x \to x_0} f(x) = L`
 - **Chỉnh:** chọn hàm số; kéo thanh trượt ε.
 
 ### MATH_SPACE_RELATIONS — Quan hệ trong không gian: góc và khoảng cách trên hình lập phương
@@ -159,7 +160,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** chọn bài toán; kéo thanh trượt Cạnh hình lập phương a.
 
 ### MATH_DERIVATIVE_LAB — Đạo hàm: từ cát tuyến đến tiếp tuyến
-- **Viết:** `định nghĩa đạo hàm` · `ý nghĩa hình học của đạo hàm` · `từ cát tuyến đến tiếp tuyến`
+- **Viết:** `định nghĩa đạo hàm` · `ý nghĩa hình học của đạo hàm` · `từ cát tuyến đến tiếp tuyến` · `y = f'(x_0)(x - x_0) + f(x_0)` · `f'(x0) = lim (f(x) - f(x0))/(x - x0)` · `f'(x_0) = \lim_{x \to x_0} \frac{f(x) - f(x_0)}{x - x_0}`
 - **Chỉnh:** chọn hàm số; kéo thanh trượt x₀; h (khoảng cách tới điểm thứ hai).
 
 ### MATH_FUNCTION_STUDY — Khảo sát và vẽ đồ thị hàm số theo từng bước
@@ -167,7 +168,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** chọn hàm số; kéo thanh trượt Bước (1 TXĐ · 2 y′ · 3 BBT · 4 tiệm cận · 5 đồ thị).
 
 ### MATH_INTEGRAL_AREA — Tích phân và diện tích: tổng Riemann hội tụ về tích phân
-- **Viết:** `diện tích dưới đường cong` · `tích phân xác định` · `hình thang và hình chữ nhật xấp xỉ diện tích`
+- **Viết:** `diện tích dưới đường cong` · `tích phân xác định` · `hình thang và hình chữ nhật xấp xỉ diện tích` · `∫_0^1 x^2 dx` · `\int_{a}^{b} f(x)dx` · `S = \int_a^b |f(x)|dx`
 - **Chỉnh:** chọn hàm số; điểm đại diện; kéo thanh trượt Số phần chia n.
 
 ### MATH_QUADRIC_SURFACES — Mặt bậc hai và dải Möbius
@@ -175,11 +176,11 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** chọn mặt; kéo thanh trượt Xoay quanh trục z; Độ nghiêng nhìn; nút Chạy/Dừng và thanh thời gian.
 
 ### MATH_QUADRATIC — Hàm số bậc hai, parabol và dấu tam thức
-- **Viết:** `hàm số bậc hai` · `dấu của tam thức bậc hai` · `bất phương trình bậc hai` · `đỉnh của parabol`
+- **Viết:** `hàm số bậc hai` · `dấu của tam thức bậc hai` · `bất phương trình bậc hai` · `đỉnh của parabol` · `Δ = b^2 - 4ac` · `ax^2 + bx + c = 0` · `x1 + x2 = -b/a` · `\Delta = b^2 - 4ac` · `x = \frac{-b \pm \sqrt{\Delta}}{2a}`
 - **Chỉnh:** kéo thanh trượt a; b; c; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### MATH_EXP_LOG — Hàm số mũ và hàm số lôgarit
-- **Viết:** `hàm số mũ` · `hàm số lôgarit` · `đồ thị hàm mũ và lôgarit đối xứng`
+- **Viết:** `hàm số mũ` · `hàm số lôgarit` · `đồ thị hàm mũ và lôgarit đối xứng` · `\log_a(xy) = \log_a x + \log_a y`
 - **Chỉnh:** kéo thanh trượt Cơ số a; Giải aˣ = b, b =; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### MATH_OPTIMIZATION — Bài toán tối ưu: làm hộp có thể tích lớn nhất
@@ -187,37 +188,37 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Cạnh tấm vuông a; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### MATH_FINANCE_GROWTH — Lãi đơn, lãi kép và tăng trưởng
-- **Viết:** `lãi kép` · `lãi đơn và lãi kép` · `gửi tiết kiệm lãi suất ngân hàng`
+- **Viết:** `lãi kép` · `lãi đơn và lãi kép` · `gửi tiết kiệm lãi suất ngân hàng` · `A = P(1 + r)^n` · `T = A(1 + r)^n` · `T_n = A(1+r)^{n}`
 - **Chỉnh:** kéo thanh trượt Số tiền gửi ban đầu; Lãi suất mỗi năm; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### MATH_PROBABILITY_LAB — Phòng thí nghiệm xác suất: tần suất, luật số lớn, Monty Hall, Bayes
-- **Viết:** `xác suất` · `luật số lớn` · `tung đồng xu và xúc xắc` · `Monty Hall` · `công thức Bayes`
+- **Viết:** `xác suất` · `luật số lớn` · `tung đồng xu và xúc xắc` · `Monty Hall` · `công thức Bayes` · `P(A) = n(A)/n(Ω)` · `P(A) = \frac{n(A)}{n(\Omega)}` · `P(A|B) = \frac{P(AB)}{P(B)}`
 - **Chỉnh:** bấm +1, +10, +100, +1000 để thử nhiều lần, "Làm lại" để xóa; chạm một dòng kết quả để xem tần suất tích lũy của nó so với xác suất lí thuyết; chọn thí nghiệm; monty hall: chiến lược; kéo Đồng xu: P(sấp) · Túi: tỉ lệ bi đỏ; Tỉ lệ người mắc bệnh; Độ nhạy của xét nghiệm; Độ đặc hiệu.
 
 ## 4. Vật lí
 
 ### PHYS_PROJECTILE — Ném xiên
-- **Viết:** `ném xiên v0 = 22 m/s` · `v_0 = 22, \alpha = 45^\circ` · `chuyển động ném`
+- **Viết:** `ném xiên v0 = 22 m/s` · `v_0 = 22, \alpha = 45^\circ` · `chuyển động ném` · `y = x tanα - gx^2/(2v0^2cos^2α)` · `L = v0^2 sin2α/g` · `H = v0^2 sin^2α/2g` · `L = v0√(2h/g)` · `x = v0 cosα t` · `y = -\frac{g}{2v_0^2\cos^2\alpha}x^2 + x\tan\alpha` · `L = \frac{v_0^2 \sin 2\alpha}{g}`
 - **Chỉnh:** v₀, góc ném α, g (thử gia tốc Mặt Trăng); 45° cho tầm xa nhất.
 
 ### PHYS_PENDULUM — Con lắc đơn
-- **Viết:** `con lắc đơn` · `T = 2\pi\sqrt{l/g}` · `\ddot{\theta} + \frac{g}{L}\sin\theta = 0`
+- **Viết:** `con lắc đơn` · `T = 2\pi\sqrt{l/g}` · `\ddot{\theta} + \frac{g}{L}\sin\theta = 0` · `T = 2π√(l/g)` · `ω = √(g/l)` · `s = s0cos(ωt + φ)` · `g = 4π^2l/T^2` · `T = 2\pi\sqrt{\frac{l}{g}}` · `T=2\pi \sqrt{l/g}`
 - **Chỉnh:** chiều dài dây L, góc lệch θ₀, g, lực cản b; góc lớn thì chu kì lệch công thức gần đúng.
 
 ### PHYS_INCLINED — Mặt phẳng nghiêng, ma sát
-- **Viết:** `mặt phẳng nghiêng có ma sát` · `\mu = 0.2` · `F_{ms} = \mu N`
+- **Viết:** `mặt phẳng nghiêng có ma sát` · `\mu = 0.2` · `F_{ms} = \mu N` · `Fms = μN` · `a = g(sinα - μcosα)` · `N = mg cosα` · `F_{mst} = \mu_t N` · `a = g(\sin\alpha - \mu\cos\alpha)`
 - **Chỉnh:** góc α, hệ số ma sát μ, khối lượng, g; tan α > μ thì vật trượt.
 
 ### PHYS_RIPPLE_TANK — Giao thoa sóng hai nguồn
-- **Viết:** `giao thoa sóng hai nguồn` · `d_2 - d_1 = k\lambda` · `sóng nước`
+- **Viết:** `giao thoa sóng hai nguồn` · `d_2 - d_1 = k\lambda` · `sóng nước` · `d2 - d1 = kλ` · `d2 - d1 = (k + 1/2)λ` · `d_2 - d_1 = \left(k+\frac{1}{2}\right)\lambda`
 - **Chỉnh:** bước sóng λ, tần số, khoảng cách hai nguồn, độ lệch pha.
 
 ### PHYS_RLC_PHASOR — Mạch RLC, giản đồ Fresnel
-- **Viết:** `mạch RLC cộng hưởng` · `giản đồ Fresnel` · `Z = \sqrt{R^2 + (Z_L - Z_C)^2}`
+- **Viết:** `mạch RLC cộng hưởng` · `giản đồ Fresnel` · `Z = \sqrt{R^2 + (Z_L - Z_C)^2}` · `Z = √(R^2 + (ZL - ZC)^2)` · `ZL = ωL` · `tanφ = (ZL - ZC)/R` · `I = U/Z` · `u = U0cos(ωt + φ)` · `Z_L = \omega L` · `Z_C = \frac{1}{\omega C}`
 - **Chỉnh:** R, L, C, ω, U; ω₀ = 1/√(LC) là điểm cộng hưởng.
 
 ### PHYS_GAS_STATE_PV — Khí lí tưởng, đồ thị p–V
-- **Viết:** `chu trình Carnot` · `chu trình Otto` · `đồ thị p-V chu trình tam giác` · `khí lí tưởng`
+- **Viết:** `chu trình Carnot` · `chu trình Otto` · `đồ thị p-V chu trình tam giác` · `khí lí tưởng` · `pV = nRT` · `p1V1 = p2V2` · `p_1V_1 = p_2V_2` · `V1/T1 = V2/T2` · `p1/T1 = p2/T2` · `\frac{V_1}{T_1} = \frac{V_2}{T_2}` · `\frac{p_1V_1}{T_1} = \frac{p_2V_2}{T_2}`
 - **Chỉnh:** nhiệt độ nóng/lạnh, thể tích; hiệu suất, công, nhiệt.
 
 ### PHYS_DOUBLE_PENDULUM — Con lắc kép (hỗn loạn tất định)
@@ -233,56 +234,60 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** số khe N (câu có "5 khe" thì lấy N = 5), khoảng cách khe, độ rộng khe.
 
 ### PHYS_OPTICS_LENS — Thấu kính mỏng
-- **Viết:** `thấu kính hội tụ f = 100` · `1/f = 1/d + 1/d'` · `tiêu cự` · `thấu kính f = 120 d = 300`
+- **Viết:** `thấu kính hội tụ f = 100` · `1/f = 1/d + 1/d'` · `tiêu cự` · `thấu kính f = 120 d = 300` · `k = -d'/d` · `\frac{1}{f} = \frac{1}{d} + \frac{1}{d'}`
 - **Chỉnh:** tiêu cự f (40 đến 180), khoảng cách vật d (50 đến 350), chiều cao vật h; d < f cho ảnh ảo.
 - **Lưu ý:** số `f =`, `d =` trong câu được đọc và kẹp trong khoảng cho phép (đơn vị quy ước của mô phỏng, không phải cm).
 
 ### PHYS_RADIOACTIVE_DECAY — Phân rã phóng xạ, chu kì bán rã
-- **Viết:** `chu kì bán rã` · `phân rã phóng xạ` · `định tuổi bằng carbon-14`
+- **Viết:** `chu kì bán rã` · `phân rã phóng xạ` · `định tuổi bằng carbon-14` · `N = N0.2^(-t/T)` · `N = N0e^(-λt)` · `m = m0.2^(-t/T)` · `H = λN` · `λ = ln2/T` · `N = N_0 \cdot 2^{-\frac{t}{T}}` · `N = N_0 e^{-\lambda t}`
 - **Chỉnh:** chu kì bán rã T (mặc định 5730 năm, C-14), tỉ lệ còn lại để định tuổi mẫu; con trỏ thời gian đọc N/N₀ tại mọi t.
 
 ### PHYS_KINEMATICS_1D — Chuyển động thẳng: đồ thị độ dịch chuyển–thời gian và vận tốc–thời gian
-- **Viết:** `đồ thị độ dịch chuyển thời gian` · `chuyển động thẳng biến đổi đều` · `rơi tự do` · `ống Newton`
+- **Viết:** `đồ thị độ dịch chuyển thời gian` · `chuyển động thẳng biến đổi đều` · `chuyển động thẳng đều` · `chuyển động nhanh dần đều` · `s = v0t + 1/2at^2` · `x = x0 + v0t + 1/2at^2` · `d = v0.t + 1/2.a.t^2` · `v = v0 + at` · `v = v_0 + at` · `s = v_0 t + \frac{1}{2}at^2` · `s = v_{0}t + \frac{1}{2}a{t}^{2}`
 - **Chỉnh:** chọn chuyển động; kéo thanh trượt Vận tốc ban đầu; Gia tốc; Độ cao rơi; nút Chạy/Dừng và thanh thời gian.
 
+### PHYS_FREE_FALL — Rơi tự do: h = ½gt², v = gt
+- **Viết:** `rơi tự do` · `ống Newton` · `sự rơi trong chân không` · `gia tốc rơi tự do` · `thả rơi không vận tốc đầu` · `h=1/2.gt^2` · `h = 1/2 gt^2` · `h = ½gt²` · `h = ½·g·t²` · `h=0,5gt^2` · `h = \frac{1}{2}gt^{2}` · `h=\frac{1}{2}g{t}^{2}`
+- **Chỉnh:** chọn Môi trường (chân không / không khí) và Nơi thả (Trái Đất, Sao Hỏa, Mặt Trăng); kéo thanh trượt Độ cao thả h; bật Ảnh hoạt nghiệm; nút Chạy/Dừng và thanh thời gian. Có bản 3D (ống Newton, bi thép, lông chim).
+
 ### PHYS_RELATIVE_VELOCITY — Tổng hợp vận tốc: thuyền qua sông
-- **Viết:** `tổng hợp vận tốc` · `công thức cộng vận tốc` · `vận tốc kéo theo`
+- **Viết:** `tổng hợp vận tốc` · `công thức cộng vận tốc` · `vận tốc kéo theo` · `v13 = v12 + v23` · `\vec{v}_{13} = \vec{v}_{12} + \vec{v}_{23}`
 - **Chỉnh:** kéo thanh trượt Vận tốc thuyền so với nước; Vận tốc dòng nước; Góc lái so với phương vuông góc bờ (+ xuôi dòng); Chiều rộng sông; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_MEASUREMENT_ERROR — Sai số phép đo
-- **Viết:** `sai số phép đo` · `sai số dụng cụ và sai số ngẫu nhiên` · `đo nhiều lần lấy giá trị trung bình`
+- **Viết:** `sai số phép đo` · `sai số dụng cụ và sai số ngẫu nhiên` · `đo nhiều lần lấy giá trị trung bình` · `ΔA = ΔAdc + ΔAtb` · `\delta A = \frac{\Delta A}{\overline{A}} \cdot 100\%`
 - **Chỉnh:** kéo thanh trượt Số lần đo; Độ chia nhỏ nhất; Dao động ngẫu nhiên khi đo.
 
 ### PHYS_FORCE_COMPOSITION — Tổng hợp, phân tích lực và cân bằng của ba lực
-- **Viết:** `tổng hợp lực` · `phân tích lực` · `cân bằng của vật chịu tác dụng của ba lực` · `hợp lực của hai lực`
+- **Viết:** `tổng hợp lực` · `phân tích lực` · `cân bằng của vật chịu tác dụng của ba lực` · `hợp lực của hai lực` · `F^2 = F1^2 + F2^2 + 2F1F2cosα` · `\vec{F} = \vec{F_1} + \vec{F_2}`
 - **Chỉnh:** chọn bài toán; kéo thanh trượt F₁ hoặc trọng lượng P; F₂ (khi tổng hợp); Góc giữa F₁, F₂ · hoặc góc dây trái so với phương thẳng đứng; Góc dây phải so với phương thẳng đứng (khi treo).
 
 ### PHYS_MOMENT_LEVER — Moment lực, đòn bẩy và điều kiện cân bằng
-- **Viết:** `moment lực` · `đòn bẩy` · `điều kiện cân bằng của vật có trục quay` · `ngẫu lực`
+- **Viết:** `moment lực` · `đòn bẩy` · `điều kiện cân bằng của vật có trục quay` · `ngẫu lực` · `M = Fd` · `M = F.d` · `F1d1 = F2d2` · `F_1 d_1 = F_2 d_2`
 - **Chỉnh:** kéo thanh trượt Vật trái m₁; Cách điểm tựa d₁; Vật phải m₂; Cách điểm tựa d₂.
 
 ### PHYS_NEWTON_LAWS — Định luật II Newton: xe có ma sát và máy Atwood
-- **Viết:** `định luật II Newton` · `máy Atwood` · `lực ma sát trượt và gia tốc`
+- **Viết:** `định luật II Newton` · `máy Atwood` · `lực ma sát trượt và gia tốc` · `F = ma` · `F=m.a` · `a = F/m` · `P = mg` · `\vec{F} = m\vec{a}` · `a = \frac{F}{m}`
 - **Chỉnh:** chọn hệ; kéo thanh trượt Lực kéo F (xe); Khối lượng xe m (hoặc m₁ ở máy Atwood); Hệ số ma sát μ; m₂ (máy Atwood); nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_SPRING_HOOKE — Lò xo, định luật Hooke và ghép lò xo
-- **Viết:** `định luật Hooke` · `độ cứng của lò xo` · `ghép lò xo nối tiếp song song`
+- **Viết:** `định luật Hooke` · `độ cứng của lò xo` · `ghép lò xo nối tiếp song song` · `Fđh = k|Δl|` · `F = kΔl` · `F = kx` · `k = k1 + k2` · `1/k = 1/k1 + 1/k2` · `F_{đh} = k\left| \Delta l \right|` · `F_{dh} = k\Delta l`
 - **Chỉnh:** chọn cách ghép; kéo thanh trượt k₁; k₂; Khối lượng treo.
 
 ### PHYS_FLUID_PRESSURE — Áp suất chất lỏng và lực đẩy Archimedes
-- **Viết:** `áp suất chất lỏng` · `lực đẩy Archimedes` · `vật nổi vật chìm`
+- **Viết:** `áp suất chất lỏng` · `lực đẩy Archimedes` · `vật nổi vật chìm` · `p = F/S` · `p = ρgh` · `p = p0 + ρgh` · `FA = ρgV` · `F_A = dV` · `p = \frac{F}{S}` · `p = \rho gh`
 - **Chỉnh:** kéo thanh trượt Khối lượng riêng chất lỏng; Khối lượng riêng vật; Độ sâu điểm xét.
 
 ### PHYS_WORK_ENERGY — Công, năng lượng và bảo toàn cơ năng khi trượt xuống dốc
-- **Viết:** `bảo toàn cơ năng` · `động năng và thế năng` · `công của lực ma sát` · `hiệu suất của máy`
+- **Viết:** `bảo toàn cơ năng` · `động năng và thế năng` · `công của lực ma sát` · `hiệu suất của máy` · `A = Fs cosα` · `A = F.s.cosα` · `A = Fs` · `Wđ = 1/2 mv^2` · `Wt = mgh` · `A = Fd\cos\alpha` · `W_đ = \frac{1}{2}mv^2`
 - **Chỉnh:** kéo thanh trượt Độ cao ban đầu; Góc nghiêng; Hệ số ma sát μ; Khối lượng; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_COLLISION_1D — Va chạm một chiều: bảo toàn động lượng
-- **Viết:** `va chạm một chiều` · `định luật bảo toàn động lượng` · `va chạm đàn hồi và va chạm mềm` · `con lắc Newton`
+- **Viết:** `va chạm một chiều` · `định luật bảo toàn động lượng` · `va chạm đàn hồi và va chạm mềm` · `con lắc Newton` · `p = mv` · `m1v1 + m2v2 = m1v1' + m2v2'` · `m_1v_1 + m_2v_2 = (m_1 + m_2)v` · `Δp = FΔt` · `\vec{p} = m\vec{v}` · `F = \frac{\Delta p}{\Delta t}`
 - **Chỉnh:** kéo thanh trượt m₁; m₂; v₁; v₂; Hệ số phục hồi e (0 mềm, 1 đàn hồi); nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_CIRCULAR_MOTION — Chuyển động tròn đều, lực hướng tâm và vệ tinh
-- **Viết:** `chuyển động tròn đều` · `lực hướng tâm` · `gia tốc hướng tâm` · `vệ tinh nhân tạo`
+- **Viết:** `chuyển động tròn đều` · `lực hướng tâm` · `gia tốc hướng tâm` · `vệ tinh nhân tạo` · `aht = v^2/r` · `Fht = mv^2/r` · `v = ωr` · `Fhd = Gm1m2/r^2` · `a_{ht} = \frac{v^2}{r}` · `a_{ht} = \omega^2 r`
 - **Chỉnh:** chọn mô hình; kéo thanh trượt Bán kính quỹ đạo; Chu kì quay; Khối lượng vật; Độ cao vệ tinh; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_EM_WAVE_3D — Sóng điện từ trong không gian: E vuông góc B vuông góc phương truyền
@@ -298,19 +303,19 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Số quả nâng lên; Góc nâng ban đầu; Chiều dài dây; Hao hụt năng lượng mỗi lần va chạm; Xoay hình; nút Chạy/Dừng.
 
 ### PHYS_SHM — Dao động điều hòa của con lắc lò xo
-- **Viết:** `con lắc lò xo` · `dao động tắt dần` · `cơ năng của dao động` · `li độ và vận tốc`
+- **Viết:** `con lắc lò xo` · `dao động tắt dần` · `cơ năng của dao động` · `li độ và vận tốc` · `x = Acos(ωt + φ)` · `x = A cos(omega t + phi)` · `v = -ωA sin(ωt + φ)` · `a = -ω^2x` · `T = 2π√(m/k)` · `x = A\cos(\omega t + \varphi)` · `x = A\cos\left(\omega t+\varphi \right)`
 - **Chỉnh:** kéo thanh trượt Biên độ A; Chu kì T; Pha ban đầu φ; Hệ số tắt dần; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_WAVE_MECH — Sóng cơ: sóng ngang, sóng dọc và sóng dừng
-- **Viết:** `sóng cơ` · `sóng ngang và sóng dọc` · `sóng dừng` · `bước sóng`
+- **Viết:** `sóng cơ` · `sóng ngang và sóng dọc` · `sóng dừng` · `bước sóng` · `λ = v/f` · `λ = vT` · `v = λf` · `u = Acos(ωt - 2πx/λ)` · `l = kλ/2` · `\lambda = \frac{v}{f}` · `v = \lambda f`
 - **Chỉnh:** chọn loại sóng; kéo thanh trượt Bước sóng λ; Tần số f; Biên độ; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_ELECTRIC_FIELD — Điện trường, đường sức và định luật Coulomb
-- **Viết:** `định luật Coulomb` · `đường sức điện` · `cường độ điện trường` · `điện tích điểm`
+- **Viết:** `định luật Coulomb` · `đường sức điện` · `cường độ điện trường` · `điện tích điểm` · `F = k|q1q2|/r^2` · `E = F/q` · `E = k|Q|/r^2` · `U = Ed` · `E = U/d` · `F = k\frac{|q_1 q_2|}{r^2}` · `F = k\frac{\left| q_1q_2 \right|}{\varepsilon r^2}`
 - **Chỉnh:** kéo thanh trượt Điện tích q₁; Điện tích q₂; Khoảng cách.
 
 ### PHYS_DC_CIRCUIT — Mạch điện một chiều: định luật Ohm cho toàn mạch
-- **Viết:** `định luật Ohm cho toàn mạch` · `suất điện động và điện trở trong` · `mạch nối tiếp và song song`
+- **Viết:** `định luật Ohm cho toàn mạch` · `suất điện động và điện trở trong` · `mạch nối tiếp và song song` · `I = U/R` · `U = IR` · `U = I.R` · `I = E/(R + r)` · `U = E - Ir` · `I = \frac{U}{R}` · `I = \frac{E}{R+r}`
 - **Chỉnh:** chọn mắc điện trở; kéo thanh trượt Suất điện động E; Điện trở trong r; R₁; R₂; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_OSCILLOSCOPE — Dao động kí điện tử: đọc chu kì và biên độ
@@ -318,7 +323,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Tần số tín hiệu; Biên độ tín hiệu; Thang điện áp; Thang thời gian.
 
 ### PHYS_KINETIC_GAS_PARTICLES — Mô hình động học phân tử của chất khí
-- **Viết:** `mô hình động học phân tử` · `chuyển động nhiệt của phân tử khí` · `phương trình Clapeyron` · `tốc độ căn quân phương`
+- **Viết:** `mô hình động học phân tử` · `chuyển động nhiệt của phân tử khí` · `phương trình Clapeyron` · `tốc độ căn quân phương` · `p = 1/3 ρv^2` · `Wđ = 3/2 kT` · `p = \frac{1}{3}\mu m\overline{v^2}` · `E_đ = \frac{3}{2}kT`
 - **Chỉnh:** kéo thanh trượt Nhiệt độ; Chiều rộng bình (thể tích); Số hạt; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_STATES_OF_MATTER — Mô hình phân tử của chất rắn, lỏng, khí và sự chuyển thể
@@ -326,11 +331,11 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Nhiệt độ của nước; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_MAGNETIC_FIELD — Từ trường: lực Lorentz và từ trường của dòng điện thẳng
-- **Viết:** `lực Lorentz` · `từ trường của dòng điện thẳng` · `quy tắc bàn tay phải` · `đường sức từ`
+- **Viết:** `lực Lorentz` · `từ trường của dòng điện thẳng` · `quy tắc bàn tay phải` · `đường sức từ` · `F = BIl sinα` · `F = BIl` · `f = |q|vB sinα` · `B = 2.10^-7 I/r` · `B = 4π.10^-7 nI` · `F = BIl\sin\alpha` · `f = \left| q \right|vB\sin\alpha`
 - **Chỉnh:** chọn hiện tượng; kéo thanh trượt Tốc độ electron; Cảm ứng từ B; Dòng I₁ (dây thẳng); Dòng I₂; Khoảng cách hai dây; bật/tắt Hạt mang điện dương; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_EM_INDUCTION — Cảm ứng điện từ: từ thông và suất điện động của khung dây quay
-- **Viết:** `cảm ứng điện từ` · `định luật Faraday` · `định luật Lenz` · `máy phát điện xoay chiều`
+- **Viết:** `cảm ứng điện từ` · `định luật Faraday` · `định luật Lenz` · `máy phát điện xoay chiều` · `Φ = BS cosα` · `Φ = NBS cosα` · `e = -ΔΦ/Δt` · `e = NBSω sin ωt` · `E0 = NBSω` · `\Phi = BS\cos\alpha` · `e_c = -\frac{\Delta\Phi}{\Delta t}`
 - **Chỉnh:** kéo thanh trượt Cảm ứng từ B; Số vòng dây N; Diện tích khung S; Tần số quay; nút Chạy/Dừng và thanh thời gian.
 
 ### PHYS_ALPHA_SCATTERING — Thí nghiệm tán xạ hạt α của Rutherford
@@ -342,27 +347,27 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Hệ số nhân khi chưa có thanh điều khiển; Thanh điều khiển cắm sâu; Số thế hệ.
 
 ### PHYS_YOUNG_INTERFERENCE — Giao thoa ánh sáng Young
-- **Viết:** `giao thoa Young` · `khoảng vân` · `vân sáng vân tối` · `thí nghiệm Young`
+- **Viết:** `giao thoa Young` · `khoảng vân` · `vân sáng vân tối` · `thí nghiệm Young` · `i = λD/a` · `x = kλD/a` · `x_s = ki` · `λ = ai/D` · `i = \frac{\lambda D}{a}`
 - **Chỉnh:** kéo thanh trượt Bước sóng λ; Khoảng cách hai khe a; Khoảng cách tới màn D; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### PHYS_CAPACITOR — Tụ điện: điện tích, năng lượng và ghép tụ
-- **Viết:** `tụ điện` · `điện dung của tụ` · `năng lượng của tụ điện` · `ghép tụ điện`
+- **Viết:** `tụ điện` · `điện dung của tụ` · `năng lượng của tụ điện` · `ghép tụ điện` · `C = Q/U` · `Q = CU` · `W = 1/2 CU^2` · `W = Q^2/2C` · `Cb = C1 + C2` · `C = \frac{Q}{U}` · `W = \frac{1}{2}CU^2`
 - **Chỉnh:** kéo thanh trượt Điện dung C₁; Điện dung C₂ (để ghép); kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### PHYS_HEAT_CALORIMETRY — Đồ thị đun nóng nước đá: nhiệt dung riêng và nhiệt nóng chảy, hóa hơi
-- **Viết:** `nhiệt dung riêng` · `nhiệt nóng chảy riêng` · `nhiệt lượng cân bằng nhiệt` · `đồ thị chuyển thể của nước đá`
+- **Viết:** `nhiệt dung riêng` · `nhiệt nóng chảy riêng` · `nhiệt lượng cân bằng nhiệt` · `đồ thị chuyển thể của nước đá` · `Q = mcΔt` · `Q = m.c.Δt` · `Q = mc(t2 - t1)` · `Q = λm` · `Q = Lm` · `Q = mc\Delta t`
 - **Chỉnh:** kéo thanh trượt Khối lượng nước đá; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### PHYS_THERMOMETER — Nhiệt độ và các thang đo: Celsius, Kelvin, Fahrenheit
-- **Viết:** `thang nhiệt độ` · `nhiệt độ tuyệt đối` · `nhiệt kế` · `thang Celsius Kelvin Fahrenheit`
+- **Viết:** `thang nhiệt độ` · `nhiệt độ tuyệt đối` · `nhiệt kế` · `thang Celsius Kelvin Fahrenheit` · `T = t + 273` · `T(K) = t(°C) + 273` · `T = t + 273,15`
 - **Chỉnh:** kéo thanh trượt Nhiệt độ cần đổi; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### PHYS_TRANSFORMER_GRID — Máy biến áp và hao phí khi truyền tải điện
-- **Viết:** `máy biến áp` · `hao phí khi truyền tải điện` · `truyền tải điện năng đi xa`
+- **Viết:** `máy biến áp` · `hao phí khi truyền tải điện` · `truyền tải điện năng đi xa` · `U1/U2 = N1/N2` · `Php = P^2R/U^2` · `ΔP = P^2R/(U^2cos^2φ)` · `\frac{U_1}{U_2} = \frac{N_1}{N_2}` · `P_{hp} = \frac{P^2 R}{U^2}`
 - **Chỉnh:** kéo thanh trượt Công suất truyền tải; Điện trở đường dây; Tỉ số vòng N₂/N₁ của máy biến áp; Điện áp cuộn sơ cấp; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### PHYS_NUCLEAR_BINDING — Năng lượng liên kết riêng của hạt nhân
-- **Viết:** `năng lượng liên kết riêng` · `độ hụt khối` · `phản ứng nhiệt hạch` · `độ bền vững của hạt nhân`
+- **Viết:** `năng lượng liên kết riêng` · `độ hụt khối` · `phản ứng nhiệt hạch` · `độ bền vững của hạt nhân` · `E = mc^2` · `E = mc²` · `Wlk = Δmc^2` · `Δm = Zmp + (A - Z)mn - mX` · `W_{lk} = \Delta m c^2` · `W_{lkr} = \frac{W_{lk}}{A}`
 - **Chỉnh:** kéo thanh trượt ; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### PHYS_EM_SPECTRUM — Thang sóng điện từ
@@ -497,7 +502,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** nén piston, đổi nhiệt độ; màu nâu đỏ đậm ngay rồi nhạt dần.
 
 ### CHEM_GALVANIC_DANIELL — Pin điện hóa, phương trình Nernst
-- **Viết:** `Pin Daniell` · `Pin Mg - Cu` · `Pin Zn - Cu` · `phương trình Nernst`
+- **Viết:** `Pin Daniell` · `Pin Mg - Cu` · `Pin Zn - Cu` · `phương trình Nernst` · `E°pin = E°cathode - E°anode` · `E_{pin}^0 = E_{cathode}^0 - E_{anode}^0`
 - **Chỉnh:** nồng độ ion, cầu muối, phóng điện; cặp kim loại tùy chọn trong Mg, Zn, Fe, Ni, Pb, Cu.
 
 ### CHEM_REACTION_LAB — Tốc độ phản ứng, bọt khí
@@ -566,23 +571,23 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** chọn polymer; kéo thanh trượt Số mắt xích n.
 
 ### CHEM_ELECTROLYSIS — Điện phân và định luật Faraday
-- **Viết:** `điện phân` · `điện phân dung dịch NaCl` · `mạ điện` · `điều chế nhôm`
+- **Viết:** `điện phân` · `điện phân dung dịch NaCl` · `mạ điện` · `điều chế nhôm` · `m = AIt/nF` · `m = AIt/(96500n)` · `m = \frac{AIt}{nF}` · `n_e = \frac{It}{F}`
 - **Chỉnh:** chọn hệ điện phân; kéo thanh trượt Cường độ dòng điện I; Thời gian điện phân; nút Chạy/Dừng và thanh thời gian.
 
 ### CHEM_ENERGETICS — Giản đồ năng lượng: enthalpy phản ứng và năng lượng hoạt hóa
-- **Viết:** `giản đồ năng lượng` · `biến thiên enthalpy` · `phản ứng tỏa nhiệt và thu nhiệt` · `năng lượng hoạt hóa`
+- **Viết:** `giản đồ năng lượng` · `biến thiên enthalpy` · `phản ứng tỏa nhiệt và thu nhiệt` · `năng lượng hoạt hóa` · `ΔrH298 = ΣEb(cđ) - ΣEb(sp)` · `ΔH = ΣEb(cđ) - ΣEb(sp)` · `\Delta_r H_{298}^0 = \sum \Delta_f H_{298}^0(sp) - \sum \Delta_f H_{298}^0(cđ)`
 - **Chỉnh:** kéo thanh trượt Năng lượng hoạt hóa Ea; Biến thiên enthalpy ΔH; Chất xúc tác giảm Ea đi; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### CHEM_KINETICS — Tốc độ phản ứng: nhiệt độ, xúc tác và phương trình Arrhenius
-- **Viết:** `thuyết va chạm` · `hệ số nhiệt độ Van’t Hoff` · `hằng số tốc độ k` · `chu kì bán hủy của phản ứng`
+- **Viết:** `thuyết va chạm` · `hệ số nhiệt độ Van’t Hoff` · `hằng số tốc độ k` · `chu kì bán hủy của phản ứng` · `v = k[A]^a[B]^b` · `v = k[A][B]` · `v = kC_A^aC_B^b` · `k = Ae^(-Ea/RT)` · `v = ΔC/Δt` · `k = A e^{-\frac{E_a}{RT}}` · `v = -\frac{\Delta C}{\Delta t}`
 - **Chỉnh:** kéo thanh trượt Nhiệt độ; Năng lượng hoạt hóa; Xúc tác giảm Ea; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### CHEM_EQUILIBRIUM_GENERAL — Cân bằng hóa học tổng quát: thương số phản ứng Q so với hằng số K
-- **Viết:** `hằng số cân bằng` · `thương số phản ứng Q` · `quá trình Haber tổng hợp ammonia`
+- **Viết:** `hằng số cân bằng` · `thương số phản ứng Q` · `quá trình Haber tổng hợp ammonia` · `Kc = [C]^c[D]^d/([A]^a[B]^b)` · `aA + bB ⇌ cC + dD` · `K_C = \frac{[C]^c[D]^d}{[A]^a[B]^b}` · `K_C = \frac{[NH_3]^2}{[N_2][H_2]^3}`
 - **Chỉnh:** kéo thanh trượt lg K của phản ứng; lg Q lúc đầu; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### CHEM_ACID_BASE — pH của acid mạnh, acid yếu và dung dịch đệm
-- **Viết:** `thang pH` · `acid yếu` · `dung dịch đệm` · `hằng số phân li acid pKa`
+- **Viết:** `thang pH` · `acid yếu` · `dung dịch đệm` · `hằng số phân li acid pKa` · `pH = -log[H+]` · `pH = -lg[H+]` · `pH + pOH = 14` · `[H+][OH-] = 10^-14` · `[H^+][OH^-] = 10^{-14}` · `pH = -\log[H^+]`
 - **Chỉnh:** kéo thanh trượt pKa của acid yếu; Tỉ lệ [A⁻]/[HA] của dung dịch đệm; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### CHEM_BOILING_POINTS — Nhiệt độ sôi của alkane, aldehyde, alcohol và acid carboxylic
@@ -768,7 +773,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** nhiệt độ, cường độ sáng; trên 45 °C tốc độ giảm dốc.
 
 ### BIO_DNA_HELIX — Nhân đôi ADN
-- **Viết:** `ADN` · `DNA` · `helicase`
+- **Viết:** `ADN` · `DNA` · `helicase` · `A = T, G = X` · `A = T; G ≡ X` · `H = 2A + 3G` · `N = 2A + 2G`
 - **Chỉnh:** mức tháo xoắn của helicase, số vòng xoắn.
 
 ### BIO_HEART_CYCLE — Nhịp tim và điện tâm đồ
@@ -781,8 +786,32 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** hoán vị gen f; tỉ lệ 9:3:3:1 khi phân li độc lập.
 - **Lưu ý:** hai kiểu gen cùng số cặp gen, cùng chữ cái.
 
+### BIO_SKELETON — Bộ xương người 3D
+- **Viết:** `bộ xương người` · `hệ xương` · `xương` · `cột sống` · `hộp sọ` · `xương đùi` · `các loại khớp`
+- **Chỉnh:** rê để xem tên, chạm để chọn một trong 37 nhóm xương (hai bên trái – phải chọn chung); nút hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; bật tắt từng nhóm (xương đầu, cột sống, lồng ngực, chi trên, chi dưới); ô tìm tên; nút **Đố: chỉ đúng bộ phận** (bảng nêu tên, học sinh chạm vào mô hình).
+
+### BIO_HUMAN_BODY — Cơ thể người 3D: các cơ quan nội tạng
+- **Viết:** `cơ thể người` · `các hệ cơ quan` · `nội tạng` · `giải phẫu người` · `hệ bài tiết` · `bàng quang` · `hệ nội tiết`
+- **Chỉnh:** 21 cơ quan trong vỏ cơ thể trong mờ; bật tắt từng hệ (thần kinh, hô hấp, tuần hoàn, tiêu hóa, bài tiết và nội tiết); hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; nút Đố.
+
+### BIO_MUSCLES — Hệ cơ người 3D
+- **Viết:** `hệ cơ` · `cơ bắp` · `cơ nhị đầu` · `cơ tam đầu` · `sự co cơ` · `cơ đối kháng`
+- **Chỉnh:** 18 nhóm cơ lớn trên nền bộ xương; bật tắt nhóm (đầu – cổ – thân, tay, chân, bộ xương); hướng nhìn Trước / Trái / Sau / Phải; thanh Tách rời; nút Đố.
+
+### BIO_CIRCULATION_BODY — Hệ tuần hoàn toàn thân 3D: động mạch, tĩnh mạch
+- **Viết:** `hệ tuần hoàn` · `hệ mạch` · `mạch máu` · `động mạch và tĩnh mạch` · `van tĩnh mạch`
+- **Chỉnh:** nút Hiện / Ẩn dòng máu (hạt đỏ đi từ tim, hạt xanh về tim); chạm từng nhóm mạch; nhóm vỏ và xương mờ; hướng nhìn; nút Đố.
+
+### BIO_NERVOUS_BODY — Hệ thần kinh toàn thân 3D
+- **Viết:** `hệ thần kinh` · `dây thần kinh` · `thần kinh ngoại biên` · `dây thần kinh tọa` · `đám rối thần kinh`
+- **Chỉnh:** nút Hiện / Ẩn xung thần kinh (xanh hướng tâm, cam li tâm); chạm não, tủy sống và 13 dây / đám rối thần kinh; hướng nhìn; nút Đố.
+
+### BIO_BRAIN — Não người 3D
+- **Viết:** `não` · `não bộ` · `đại não` · `tiểu não` · `bán cầu não` · `thùy trán` · `hệ thần kinh trung ương`
+- **Chỉnh:** nút **Nguyên vẹn / Bổ dọc** (bổ dọc lộ thể chai, đồi thị, vùng dưới đồi, tuyến yên, tuyến tùng); hướng nhìn Trái / Trước / Phải / Sau / Trên; thanh Tách rời; chạm bốn thùy, tiểu não, não giữa, cầu não, hành não, tủy sống; nút Đố.
+
 ### BIO_HARDY_WEINBERG — Cân bằng di truyền quần thể
-- **Viết:** `0,04AA + 0,32Aa + 0,64aa = 1` · `4% AA, 32% Aa, 64% aa`
+- **Viết:** `0,04AA + 0,32Aa + 0,64aa = 1` · `4% AA, 32% Aa, 64% aa` · `p^2 + 2pq + q^2 = 1` · `p² + 2pq + q² = 1` · `p^{2}+2pq+q^{2}=1` · `p^2AA + 2pqAa + q^2aa = 1`
 - **Chỉnh:** tần số alen p, q; báo cân bằng hay không.
 - **Lưu ý:** nhập hai trong ba tần số thì kiểu gen còn lại tự bù; nhập số cá thể thì chuẩn hóa.
 
@@ -799,7 +828,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** bật tắt glucose và lactose, chọn đột biến (ví dụ lacI⁻).
 
 ### BIO_CELL_RESPIRATION — Hô hấp tế bào, chuỗi truyền electron
-- **Viết:** `chuỗi truyền electron ATP synthase` · `ti thể` · `hô hấp tế bào` · `cyanide`
+- **Viết:** `chuỗi truyền electron ATP synthase` · `ti thể` · `hô hấp tế bào` · `cyanide` · `C6H12O6 + 6O2 → 6CO2 + 6H2O + ATP`
 - **Chỉnh:** bật cyanide để chặn chuỗi; quan sát gradient proton và ATP.
 
 ### BIO_LOTKA_VOLTERRA — Con mồi và thú săn
@@ -815,16 +844,16 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** hai điểm gây chết và điểm cực thuận của loài A; so với loài B có giới hạn hẹp; bảng đọc khoảng thuận lợi (≥ 50 %) và độ rộng giới hạn.
 
 ### BIO_DIGESTIVE_SYSTEM — Hệ tiêu hóa ở người
-- **Viết:** `hệ tiêu hóa` · `ống tiêu hóa ở người` · `tiêu hóa ở người`
+- **Viết:** `hệ tiêu hóa` · `ống tiêu hóa ở người` · `tiêu hóa ở người` · `dạ dày` · `ruột non` · `gan`
 - **Chỉnh:** chạm bộ phận để xem enzyme và sản phẩm (miệng, thực quản, dạ dày, gan, túi mật, tụy, ruột non, ruột già, hậu môn); nút "Đi theo thức ăn" lần lượt qua từng bộ phận; hạt chuyển động dọc đường đi của thức ăn.
 - **Atlas:** viết riêng tên một cơ quan (`gan`, `ruột`, `ruột non`, `ruột già`, `dạ dày`, `tụy`, `túi mật`, `thực quản`) cũng mở hệ này, cơ quan đó tô đậm sẵn; chạm lại cơ quan (hoặc nút "Xem chi tiết") thì khung chỉ còn cơ quan đó với các phần nhỏ. Viết tên phần nhỏ (`môn vị`, `tâm vị`, `thượng vị`, `hạ vị`, `dịch vị`, `dịch dạ dày`, `tá tràng`, `nhung mao`, `ruột thừa`, `tiểu thùy gan`) thì mở thẳng khung chi tiết.
 
 ### BIO_NERVOUS_SYSTEM — Hệ thần kinh ở người
-- **Viết:** `hệ thần kinh` · `thần kinh trung ương` · `não` · `tủy sống` · `tiểu não` · `dây thần kinh` (tên bộ phận thì bộ phận đó tô đậm sẵn)
+- **Viết:** `sơ đồ hệ thần kinh` · `cấu tạo hệ thần kinh` · `thần kinh trung ương và ngoại biên`; `chất xám`, `rễ sau`, `hạch thần kinh`, `giao cảm` cũng mở sơ đồ này (phần đó tô đậm sẵn). Câu chung (hệ thần kinh, não, tủy sống, dây thần kinh) mở tập bản đồ 3D BIO_NERVOUS_BODY, BIO_BRAIN.
 - **Chỉnh:** bóng người với đại não, tiểu não, thân não, tủy sống, dây thần kinh (tay, chân, liên sườn) và chuỗi hạch giao cảm; hạt cam là xung thần kinh từ tay về tủy rồi lên não. Chạm lại não hoặc tủy sống để mở khung chi tiết: bộ não (4 thùy, khe rãnh, não trung gian, tiểu não, thân não) hoặc lát cắt tủy sống (chất xám, chất trắng, rễ trước, rễ sau, dây thần kinh tủy, màng tủy, đốt sống, cung phản xạ). Viết `thùy trán`, `chất xám`, `rễ sau`… để mở thẳng phần đó.
 
-### BIO_HUMAN_BODY — Cơ thể người: các hệ cơ quan
-- **Viết:** `cơ thể người` · `các hệ cơ quan` · `giải phẫu người` · `hệ vận động` · `bộ xương người` · `hệ nội tiết`
+### BIO_BODY_SYSTEMS — Cơ thể người: các hệ cơ quan
+- **Viết:** `sơ đồ các hệ cơ quan` · `các hệ cơ quan trong cơ thể` · `hệ cơ quan ở người` (câu chung "cơ thể người" mở tập bản đồ 3D BIO_HUMAN_BODY)
 - **Chỉnh:** bóng người với 7 hệ đặt đúng chỗ (thần kinh, tuần hoàn, hô hấp, tiêu hóa, bài tiết, nội tiết, vận động); chạm một hệ để tô đậm cả hệ và đọc chức năng; chạm lại (hoặc nút "Mở …" trong thẻ) để vào sơ đồ 3D riêng của hệ đó, rồi tiếp tới khung chi tiết từng cơ quan. Đường dẫn "Cơ thể người › Hệ … › Cơ quan" để quay lại.
 
 ### BIO_GENE_ENGINEERING — DNA tái tổ hợp, chuyển gene
@@ -852,7 +881,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** cường độ kích thích (dưới ngưỡng: không có xung), sợi có hoặc không có bao myelin (tốc độ lan truyền).
 
 ### BIO_POPULATION_GROWTH — Tăng trưởng quần thể (J và S)
-- **Viết:** `tăng trưởng quần thể` · `đường cong chữ S` · `sức chứa của môi trường`
+- **Viết:** `tăng trưởng quần thể` · `đường cong chữ S` · `sức chứa của môi trường` · `dN/dt = rN(K - N)/K` · `dN/dt = rN` · `\frac{dN}{dt} = rN\frac{K-N}{K}` · `\frac{dN}{dt} = rN\left(1 - \frac{N}{K}\right)`
 - **Chỉnh:** r, K, N₀; bảng đọc điểm uốn và tốc độ tăng cực đại.
 
 ### BIO_EUKARYOTE_CELL — Tế bào nhân thực và các bào quan
@@ -864,7 +893,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** chạm ngăn tim, van, mạch; "Đi theo máu" qua vòng phổi và vòng hệ thống; hạt chạy dọc đường đi của máu. (Nhịp tim và điện tâm đồ vẫn ở BIO_HEART_CYCLE.)
 
 ### BIO_NEPHRON — Nephron và sự tạo thành nước tiểu
-- **Viết:** `nephron` · `sự tạo thành nước tiểu` · `cầu thận và nang Bowman`
+- **Viết:** `nephron` · `sự tạo thành nước tiểu` · `cầu thận và nang Bowman` · `quả thận`
 - **Chỉnh:** chạm cầu thận, nang Bowman, ống thận, ống góp… xem giai đoạn lọc, tái hấp thu, tiết; "Đi theo dịch lọc".
 
 ### BIO_FLOWER_STRUCTURE — Cấu tạo hoa và thụ tinh kép
@@ -892,7 +921,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** biến động đột ngột (mất máu hay căng thẳng), bật/tắt phản xạ, đáp ứng yếu.
 
 ### BIO_SCALE_CELL_TYPES — Tế bào nhân sơ, nhân thực và tỉ lệ diện tích trên thể tích
-- **Viết:** `tế bào nhân sơ` · `tỉ lệ diện tích trên thể tích` · `cấp độ tổ chức của thế giới sống`
+- **Viết:** `tế bào nhân sơ` · `tỉ lệ diện tích trên thể tích` · `cấp độ tổ chức của thế giới sống` · `S/V = 6a^2/a^3 = 6/a` · `S/V = 3/r`
 - **Chỉnh:** chọn nội dung; kéo thanh trượt Cạnh tế bào (hình lập phương).
 
 ### BIO_BIOMOLECULES — Các phân tử sinh học: nước, phospholipid, protein, nucleic acid
@@ -924,7 +953,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Kích thước quần thể N; Tần số allele A ban đầu; Hệ số chọn lọc ưu thế cho A (s); Tỉ lệ di nhập m (nguồn có tần số 0,5).
 
 ### BIO_FOOD_WEB_ENERGY — Dòng năng lượng qua các bậc dinh dưỡng và phóng đại sinh học
-- **Viết:** `tháp sinh thái` · `hiệu suất sinh thái` · `bậc dinh dưỡng` · `chuỗi thức ăn` · `phóng đại sinh học`
+- **Viết:** `tháp sinh thái` · `hiệu suất sinh thái` · `bậc dinh dưỡng` · `chuỗi thức ăn` · `phóng đại sinh học` · `H = C_{n+1}/C_n . 100%`
 - **Chỉnh:** kéo thanh trượt Năng lượng của sinh vật sản xuất; Hiệu suất chuyển hóa giữa hai bậc; bật/tắt Hiện nồng độ DDT (phóng đại ×10 mỗi bậc).
 
 ### BIO_PLANT_GROWTH — Hormone thực vật: tác dụng của auxin phụ thuộc nồng độ và cơ quan
@@ -936,7 +965,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Độ dài chu kì; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### BIO_MICROBE_LAB — Sinh trưởng của quần thể vi khuẩn: bốn pha
-- **Viết:** `sinh trưởng của vi khuẩn` · `pha tiềm phát pha lũy thừa` · `nuôi cấy vi sinh vật` · `thời gian thế hệ`
+- **Viết:** `sinh trưởng của vi khuẩn` · `pha tiềm phát pha lũy thừa` · `nuôi cấy vi sinh vật` · `thời gian thế hệ` · `Nt = N0.2^n` · `N_t = N_0 \cdot 2^n` · `N_t = N_0 \times 2^{n}`
 - **Chỉnh:** kéo thanh trượt Thời gian tiềm phát; Thời gian thế hệ; Sức chứa tối đa (lg); Bắt đầu suy vong; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### BIO_MINERAL_NUTRITION — Dinh dưỡng khoáng: thiếu, đủ và thừa phân bón
@@ -956,7 +985,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** kéo thanh trượt Nhiệt độ chuyển màu lông (thỏ Himalaya); kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
 ### BIO_RESPIRATORY_SYSTEM — Hệ hô hấp ở người và trao đổi khí ở phế nang
-- **Viết:** `hệ hô hấp` · `phế nang` · `trao đổi khí ở phổi` · `cơ hoành`
+- **Viết:** `hệ hô hấp` · `phế nang` · `trao đổi khí ở phổi` · `cơ hoành` · `phổi` · `lá phổi`
 - **Chỉnh:** .
 
 ### BIO_WATER_TRANSPORT_PLANT — Vận chuyển nước và chất hữu cơ ở thực vật
@@ -964,7 +993,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** .
 
 ### BIO_SENSE_ORGANS — Cấu tạo mắt và sự tạo ảnh
-- **Viết:** `cấu tạo của mắt` · `võng mạc` · `thể thủy tinh` · `cận thị viễn thị` · `cơ quan thị giác`
+- **Viết:** `cấu tạo của mắt` · `võng mạc` · `thể thủy tinh` · `cận thị viễn thị` · `cơ quan thị giác` · `mắt` · `con mắt`
 - **Chỉnh:** .
 
 ### BIO_METABOLISM_PATHWAYS — Đường phân và lên men
@@ -1008,11 +1037,11 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** .
 
 ### BIO_EAR_HEARING — Cấu tạo tai và cơ chế nghe
-- **Viết:** `cấu tạo của tai` · `ốc tai` · `màng nhĩ` · `cơ chế nghe` · `chuỗi xương con`
+- **Viết:** `cấu tạo của tai` · `ốc tai` · `màng nhĩ` · `cơ chế nghe` · `chuỗi xương con` · `tai` · `tai người`
 - **Chỉnh:** .
 
 ### BIO_POPULATION_ECOLOGY — Tháp tuổi và ước lượng kích thước quần thể (đánh dấu – bắt lại)
-- **Viết:** `tháp tuổi` · `nhóm tuổi của quần thể` · `phương pháp đánh dấu bắt lại` · `ước lượng kích thước quần thể`
+- **Viết:** `tháp tuổi` · `nhóm tuổi của quần thể` · `phương pháp đánh dấu bắt lại` · `ước lượng kích thước quần thể` · `N = (M.C)/R` · `N = \frac{M \times C}{R}`
 - **Chỉnh:** chọn nội dung; dạng tháp tuổi; kéo thanh trượt Số cá thể thực của quần thể; Số cá thể đánh dấu lần 1; Số cá thể bắt lần 2.
 
 ### BIO_LAB_BENCH — Phòng thực hành Sinh học ảo: kính hiển vi, nhóm đối chứng, số liệu

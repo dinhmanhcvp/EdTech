@@ -1,7 +1,9 @@
+import {PHYS_BY_ID} from '../utils/lab/phys/experiments';
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {describe, expect, it} from 'vitest';
-import {AUTO_FLAG, PICK_PROP, TINTS, isToggle, pickProp, tintOf, trayLayout} from '../utils/lab/hands/benchPick';
+import {AUTO_FLAG, PARAM_PICK, PICK_PROP, TINTS, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLayout} from '../utils/lab/hands/benchPick';
+import {BENCH_MOVES, grabOf, isTimeUnit} from '../utils/lab/hands/benchMoves';
 import {BENCH_PICK, benchManual} from '../utils/lab/hands/benchMoves';
 import {BIO_EXPERIMENTS} from '../utils/lab/bio/experiments';
 import {PHYS_EXPERIMENTS} from '../utils/lab/phys/experiments';
@@ -73,5 +75,44 @@ describe('chọn phương án bằng cách cầm vật thật', () => {
     expect(t('BIO_LAB_CELL_OBSERVE')).toContain('cầm một vật');
     expect(t('BIO_LAB_ENZYME')).toContain('nhấc ra để về khay');
     expect(t('PHYS_LAB_OHM_LAW')).not.toContain('Công tắc xoay');
+  });
+
+  it('thông số Sinh không phải thời gian chỉnh bằng VẬT THẬT, không còn cần gạt trên rãnh', () => {
+    const g = glbNodes();
+    const bio = Object.fromEntries(BIO_EXPERIMENTS.map((e) => [e.id, e]));
+    // mọi thông số số của bài Sinh: có bộ phận cầm được, là đồng hồ hẹn giờ, hoặc là vật thật trong PARAM_PICK (không còn cần gạt `Mov_*_9`)
+    for (const e of BIO_EXPERIMENTS)
+      for (const p of e.sliders) {
+        const pp = PARAM_PICK[e.id]?.[p.key];
+        expect(!!(grabOf(e.id, p.key) || isTimeUnit(p.unit) || pp), `${e.id}.${p.key}`).toBe(true);
+        expect((BENCH_MOVES[e.id] ?? []).some((m) => m.param === p.key && m.n === 9), `${e.id}.${p.key} còn cần gạt`).toBe(false);
+      }
+    for (const id of ['ENZYME', 'VIRUS_SURVEY', 'PIGMENT', 'DNA_EXTRACT', 'MODIFICATION', 'MINI_ECOSYSTEM']) expect(Object.keys(PARAM_PICK[id] ?? {}).length, id).toBe(1);
+    for (const [id, m] of Object.entries(PARAM_PICK))
+      for (const [key, pp] of Object.entries(m)) {
+        // thông số của bài Sinh hoặc (gia trọng trên xe) bài Lí
+        const sl = (bio[id] ?? PHYS_BY_ID[id]).sliders.find((x) => x.key === key)!;
+        expect(sl, `${id}.${key}`).toBeTruthy();
+        expect(g.has(`Prop_${pp.prop}`), pp.prop).toBe(true);
+        // vật nằm trong bàn; chỗ dùng không trùng chỗ bày
+        for (const at of [pp.from, pp.at]) expect(Math.abs(at[0]) <= 3.2 && Math.abs(at[2]) <= 1.5, `${id}.${key}`).toBe(true);
+        expect(Math.hypot(pp.from[0] - pp.at[0], pp.from[2] - pp.at[2]), `${id}.${key}`).toBeGreaterThan(0.3);
+        if (pp.mode === 'set') for (const v of pp.values!) expect(v >= sl.min && v <= sl.max, `${id}.${key}=${v}`).toBe(true);
+        else {
+          // đủ vật để đạt giá trị lớn nhất; giá trị luôn trong [min, max] của thông số
+          expect((pp.base ?? 0) + (pp.n ?? 0) * pp.unit!, `${id}.${key}`).toBeGreaterThanOrEqual(sl.max - 1e-9);
+          expect(countValue(pp, 0, sl.min, sl.max)).toBe(sl.min);
+          expect(countValue(pp, pp.n!, sl.min, sl.max)).toBe(sl.max);
+          expect(countOf(pp, countValue(pp, 3, sl.min, sl.max))).toBe(3);
+          // vật đặt ở chỗ dùng không chồng lên nhau (trừ gia trọng có rãnh: cố ý chồng thẳng đứng)
+          if (pp.stack) continue;
+          const spots = Array.from({length: pp.n!}, (_, i) => countSpot(pp, i));
+          for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(Math.hypot(spots[i][0] - spots[j][0], spots[i][2] - spots[j][2]), `${id} ${i}-${j}`).toBeGreaterThan(0.08);
+        }
+      }
+    const man = (id: string) => (benchManual(id)?.tools ?? []).join(' ');
+    expect(man('BIO_LAB_MINI_ECOSYSTEM')).toContain('con cá');
+    expect(man('BIO_LAB_ENZYME')).toContain('Đệm pH 5');
+    expect(man('BIO_LAB_DNA_EXTRACT')).not.toContain('Núm vặn');
   });
 });

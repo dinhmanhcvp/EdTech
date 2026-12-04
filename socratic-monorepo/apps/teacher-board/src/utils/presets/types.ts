@@ -27,6 +27,11 @@ export interface CurveData {
   params: PresetParam[];
   curves: {id: string; label: string; color: string; fn: (x: number, p: P) => number; dashed?: boolean}[];
   readouts?: {label: string; value: (p: P) => string}[];
+  /**
+   * Dải "ảnh thật" đặt dưới đồ thị, cùng trục x: màu và độ sáng tại mỗi x (ví dụ hệ vân giao thoa trên màn, đúng màu của bước sóng).
+   * `color` trả màu #rrggbb, `level` trả độ sáng 0–1 (nền đen).
+   */
+  strip?: {label: string; color: (x: number, p: P) => string; level: (x: number, p: P) => number};
   note?: string;
 }
 
@@ -52,6 +57,37 @@ export interface AnatomyData {
   /** thứ tự các bộ phận khi bấm "đi theo" */
   tour?: string[];
   note?: string;
+  /**
+   * Tập bản đồ giải phẫu 3D nhiều bộ phận nhỏ (bộ xương, não, hệ cơ…): mô hình Blender `model`, mỗi bộ phận là nút `<prefix>_<id>`.
+   * Giao diện thêm: danh sách bộ phận theo nhóm + ô tìm, rê để xem tên, bật tắt từng nhóm, tách rời, đổi hướng nhìn, trò "chỉ đúng bộ phận".
+   */
+  atlas?: AtlasSpec;
+}
+export interface AtlasSpec {
+  model: string;
+  prefix: string;
+  groups: {id: string; label: string; ids: string[]}[];
+  /** khoảng cách máy quay và điểm nhìn (toạ độ three.js của mô hình) */
+  dist: number;
+  target: [number, number, number];
+  /** các hướng nhìn có nút bấm: [nhãn, góc ngang, góc cao] */
+  views?: [string, number, number][];
+  /** nhóm ẩn lúc đầu (vd. da mờ che bên ngoài) */
+  hidden?: string[];
+  /** nhóm trong mờ, không chạm chọn (vỏ cơ thể) */
+  ghost?: string[];
+  /** nút đổi chế độ xem riêng của mô hình (vd. não: nguyên vẹn / bổ dọc): [khóa, nhãn, các nút ẩn đi ở chế độ đó (hậu tố tên nút)] */
+  modes?: {id: string; label: string; hideSuffix?: string; hideIds?: string[]}[];
+  /** mô hình cao (người đứng): khung 3D dọc 4:5 thay cho khung ngang */
+  tall?: boolean;
+  /** hệ số nhân màu vật liệu (< 1 làm sẫm mô hình sáng màu như xương để nổi trên nền kem) */
+  tone?: number;
+  /** chọn một bộ phận thì các bộ phận khác trong mờ (cơ quan nằm lồng trong nhau) */
+  xray?: boolean;
+  /** hạt chạy dọc đường đi (dòng máu, xung thần kinh): toạ độ three.js của mô hình, màu từng dòng; `flowLabel` cho nút bật tắt */
+  flows?: {pts: number[][]; color: string}[];
+  flowLabel?: string;
+  hint: string;
 }
 
 // ---------------------------------------------------------------- PROCESS_STEPS
@@ -62,16 +98,32 @@ export interface ProcessFrame {
   o?: number;
   label?: string;
   fill?: string;
+  /** góc quay (độ, quanh gốc của vật) và hệ số phóng; chuyển mượt giữa các bước như x, y */
+  rot?: number;
+  scale?: number;
+  /** thay bộ hình của vật `shapes` từ bước này (vd. NST dãn xoắn → co xoắn) */
+  shapes?: Shape[];
 }
 export interface ProcessItem {
   id: string;
-  kind: 'rect' | 'circle' | 'pill' | 'text';
+  /**
+   * 'shapes': vật vẽ bằng hình của SCENE_LAB (`Shape[]`, tọa độ quanh gốc (0, 0) của vật, gốc đặt tại (x, y) của khung) —
+   * dùng cho hình nhận ra được (NST có tâm động, thực khuẩn thể, chuỗi DNA, nơ-ron…); bộ dựng ở `presets/bioKit.ts`.
+   */
+  kind: 'rect' | 'circle' | 'pill' | 'text' | 'shapes';
   w?: number;
   h?: number;
   r?: number;
   fill: string;
   stroke?: string;
   label?: string;
+  /** vật 'shapes': hình vẽ; nhãn (nếu có) đặt tại (lx, ly) tương đối gốc */
+  shapes?: Shape[];
+  lx?: number;
+  ly?: number;
+  /** căn chữ của nhãn ('text' mặc định 'start', vật khác 'middle') */
+  anchor?: 'start' | 'middle' | 'end';
+  size?: number;
   /** trạng thái từ bước `at` trở đi (giữ nguyên tới khung kế); trước khung đầu vật ẩn */
   frames: ProcessFrame[];
 }
@@ -114,13 +166,22 @@ export interface Controls {
 }
 
 // ---------------------------------------------------------------- SCENE_LAB
+/**
+ * Tô chuyển sắc cho khối (thân xe, quả cân, thủy tinh, ngọn lửa…): `grad` = dãy màu #RRGGBB chia đều theo `gdir`
+ * ('v' trên→dưới, mặc định; 'h' trái→phải; 'r' từ tâm ra). Có `grad` thì `fill` chỉ là màu dự phòng.
+ */
+export interface Paint {
+  grad?: string[];
+  gdir?: 'v' | 'h' | 'r';
+}
 export type Shape =
-  | {t: 'line'; x1: number; y1: number; x2: number; y2: number; stroke?: string; w?: number; dash?: string; arrow?: boolean}
-  | {t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; w?: number; o?: number}
-  | {t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; sw?: number; rx?: number; o?: number}
-  | {t: 'poly'; pts: [number, number][]; fill?: string; stroke?: string; w?: number; close?: boolean; dash?: string; o?: number}
-  | {t: 'path'; d: string; fill?: string; stroke?: string; w?: number; dash?: string; o?: number}
-  | {t: 'text'; x: number; y: number; s: string; size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number};
+  | {t: 'line'; x1: number; y1: number; x2: number; y2: number; stroke?: string; w?: number; dash?: string; arrow?: boolean; o?: number}
+  | ({t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; w?: number; o?: number} & Paint)
+  | ({t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; sw?: number; rx?: number; o?: number} & Paint)
+  | ({t: 'poly'; pts: [number, number][]; fill?: string; stroke?: string; w?: number; close?: boolean; dash?: string; o?: number} & Paint)
+  | ({t: 'path'; d: string; fill?: string; stroke?: string; w?: number; dash?: string; o?: number} & Paint)
+  /** `halo: false`: bỏ viền sáng quanh chữ (chữ trên màn hình tối của dụng cụ, vd. số đọc trên dao động kí) */
+  | {t: 'text'; x: number; y: number; s: string; size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; halo?: boolean};
 
 export interface SceneData extends Controls {
   viewBox: [number, number];
@@ -130,7 +191,11 @@ export interface SceneData extends Controls {
   tryIt?: string;
   /** "Em sẽ thấy": điều cần quan sát sau khi làm */
   see?: string;
-  /** có `time` thì hiện nút chạy và thanh thời gian; draw nhận t (giây mô phỏng) */
+  /**
+   * có `time` thì hiện nút chạy và thanh thời gian; draw nhận t (giây mô phỏng).
+   * `loop`: hiện tượng tuần hoàn / trạng thái dừng — thanh thời gian quay vòng về 0 nhưng draw nhận thời gian TĂNG LIÊN TỤC (t + số vòng × max)
+   * nên hình không giật ở chỗ nối vòng; kéo tay thanh thời gian thì đếm lại từ vòng 0.
+   */
   time?: {max: number; loop?: boolean; autoplay?: boolean; label?: string; unit?: string};
   /** hàm thuần: cùng (p, t, s) cho cùng hình */
   draw: (p: P, t: number, s: S) => Shape[];

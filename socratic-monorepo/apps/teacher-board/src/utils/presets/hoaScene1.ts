@@ -1,5 +1,6 @@
 import type {PresetSpec, Shape} from './types';
-import {C, arrow, box, dot, f2, ln, poly, tick, txt} from './sceneKit';
+import {C, arrow, box, dot, dropper, f2, ln, poly, tick, tubeFull, tubeRack, txt} from './sceneKit';
+import {CHEM_COLOR, flameTest, redoxScene} from './hoaApparatus';
 import {ELEMENTS, ELEMENT_BY_SYM, configString, configuration, unpaired, valenceElectrons} from './hoaData';
 
 const SYMS = ELEMENTS.filter((e) => e.z <= 36);
@@ -20,7 +21,7 @@ export const MOLECULES: Record<string, Molecule> = {
   O2: {label: 'O₂', formula: 'O₂', atoms: [{s: 'O', x: 215, y: 150, lone: 2}, {s: 'O', x: 345, y: 150, lone: 2}], bonds: [[0, 1, 2]], geom: 'thẳng', energy: 'O=O: 498 kJ/mol', note: 'Liên kết đôi gồm một liên kết σ và một liên kết π; mỗi O còn hai cặp electron chưa liên kết.'},
   N2: {label: 'N₂', formula: 'N₂', atoms: [{s: 'N', x: 215, y: 150, lone: 1}, {s: 'N', x: 345, y: 150, lone: 1}], bonds: [[0, 1, 3]], geom: 'thẳng', energy: 'N≡N: 945 kJ/mol', note: 'Liên kết ba (1σ + 2π) rất bền nên N₂ trơ ở điều kiện thường.'},
   HF: {label: 'HF', formula: 'HF', atoms: [{s: 'H', x: 215, y: 150, lone: 0}, {s: 'F', x: 345, y: 150, lone: 3}], bonds: [[0, 1, 1]], geom: 'thẳng', energy: 'H–F: 565 kJ/mol', note: 'Cặp electron lệch hẳn về F (độ âm điện lớn nhất); giữa các phân tử HF có liên kết hydrogen.'},
-  H2O: {label: 'H₂O', formula: 'H₂O', atoms: [{s: 'O', x: 280, y: 110, lone: 2}, {s: 'H', x: 210, y: 195, lone: 0}, {s: 'H', x: 350, y: 195, lone: 0}], bonds: [[0, 1, 1], [0, 2, 1]], geom: 'gấp khúc (104,5°)', energy: 'O–H: 464 kJ/mol', note: 'Hai cặp electron chưa liên kết đẩy làm phân tử gấp khúc, phân cực mạnh; tạo liên kết hydrogen giữa các phân tử nước.'},
+  H2O: {label: 'H₂O', formula: 'H₂O', atoms: [{s: 'O', x: 280, y: 112, lone: 2}, {s: 'H', x: 193, y: 179, lone: 0}, {s: 'H', x: 367, y: 179, lone: 0}], bonds: [[0, 1, 1], [0, 2, 1]], geom: 'gấp khúc (104,5°)', energy: 'O–H: 464 kJ/mol', note: 'Hai cặp electron chưa liên kết đẩy làm phân tử gấp khúc, phân cực mạnh; tạo liên kết hydrogen giữa các phân tử nước.'},
   CO2: {label: 'CO₂', formula: 'CO₂', atoms: [{s: 'O', x: 160, y: 150, lone: 2}, {s: 'C', x: 280, y: 150, lone: 0}, {s: 'O', x: 400, y: 150, lone: 2}], bonds: [[0, 1, 2], [1, 2, 2]], geom: 'thẳng (180°)', energy: 'C=O: 799 kJ/mol', note: 'Mỗi liên kết C=O phân cực nhưng phân tử thẳng nên hai momen lưỡng cực triệt tiêu: CO₂ không phân cực.'},
   NH3: {label: 'NH₃', formula: 'NH₃', atoms: [{s: 'N', x: 280, y: 105, lone: 1}, {s: 'H', x: 205, y: 205, lone: 0}, {s: 'H', x: 280, y: 225, lone: 0}, {s: 'H', x: 355, y: 205, lone: 0}], bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1]], geom: 'chóp tam giác', energy: 'N–H: 391 kJ/mol', note: 'Ba cặp liên kết và một cặp chưa liên kết: phân tử hình chóp tam giác, phân cực, tạo được liên kết hydrogen.'},
   NaCl: {label: 'NaCl', formula: 'NaCl', atoms: [{s: 'Na', x: 190, y: 150, lone: 0}, {s: 'Cl', x: 370, y: 150, lone: 4}], bonds: [], ionic: true, geom: 'mạng tinh thể ion', energy: 'năng lượng mạng 787 kJ/mol', note: 'Na nhường 1 electron cho Cl tạo ion Na⁺ và Cl⁻ hút nhau bằng lực tĩnh điện; chất rắn ion có nhiệt độ nóng chảy cao.'},
@@ -58,17 +59,19 @@ export const REDOX: Record<string, RedoxCase> = {
 export interface LabResult {
   liquid: string;
   precip?: string;
+  /** dạng kết tủa: keo bông (hydroxide), vón cục (bạc halide), hạt mịn (BaSO₄, BaCO₃) */
+  kind?: 'floc' | 'curd' | 'fine';
   gas?: boolean;
   text: string;
 }
 export const CLEAR = '#E0F2FE';
-export const COLOR_OF: Record<string, string> = {Cu: '#60A5FA', Fe2: '#BEF264', Fe3: '#FBBF24', Br: '#FDBA74', I: '#92400E', Cl: '#ECFCCB'};
+export const COLOR_OF: Record<string, string> = {Cu: CHEM_COLOR.cu2, Fe2: CHEM_COLOR.fe2, Fe3: CHEM_COLOR.fe3, Br: '#F0A040', I: '#8A4A12', Cl: '#E6F2B8'};
 export const HALOGEN_SALTS: [string, string][] = [['F', 'NaF'], ['Cl', 'NaCl'], ['Br', 'NaBr'], ['I', 'NaI']];
 export function halogenResult(salt: string, reagent: string): LabResult {
   if (reagent === 'ag') {
     if (salt === 'F') return {liquid: CLEAR, text: 'AgF tan trong nước nên không có kết tủa: NaF + AgNO₃ → không phản ứng nhìn thấy.'};
     const p = {Cl: ['#FFFFFF', 'AgCl kết tủa trắng'], Br: ['#FEF08A', 'AgBr kết tủa vàng nhạt'], I: ['#FACC15', 'AgI kết tủa vàng']}[salt as 'Cl' | 'Br' | 'I'];
-    return {liquid: CLEAR, precip: p[0], text: `${p[1]}: Ag⁺ + X⁻ → AgX↓.`};
+    return {liquid: CLEAR, precip: p[0], kind: 'curd', text: `${p[1]}: Ag⁺ + X⁻ → AgX↓.`};
   }
   if (reagent === 'cl2') {
     if (salt === 'Br') return {liquid: COLOR_OF.Br, text: 'Cl₂ + 2NaBr → 2NaCl + Br₂: dung dịch chuyển cam (brom được đẩy ra).'};
@@ -98,9 +101,9 @@ export function testTubeResult(sol: string, reagent: string, excess: boolean): L
   const no = (extra = ''): LabResult => ({liquid: base, text: `Không có hiện tượng${extra}.`});
   if (reagent === 'naoh') {
     const t: Record<string, LabResult> = {
-      Cu: {liquid: base, precip: '#2563EB', text: 'Cu²⁺ + 2OH⁻ → Cu(OH)₂↓ xanh lam; không tan trong NaOH dư.'},
-      Fe2: {liquid: base, precip: '#D9F99D', text: 'Fe²⁺ + 2OH⁻ → Fe(OH)₂↓ trắng xanh, để ngoài không khí hóa nâu đỏ.'},
-      Fe3: {liquid: base, precip: '#B45309', text: 'Fe³⁺ + 3OH⁻ → Fe(OH)₃↓ nâu đỏ.'},
+      Cu: {liquid: base, precip: CHEM_COLOR.cuOH2, text: 'Cu²⁺ + 2OH⁻ → Cu(OH)₂↓ xanh lam; không tan trong NaOH dư.'},
+      Fe2: {liquid: base, precip: CHEM_COLOR.feOH2, text: 'Fe²⁺ + 2OH⁻ → Fe(OH)₂↓ trắng xanh, để ngoài không khí hóa nâu đỏ.'},
+      Fe3: {liquid: base, precip: CHEM_COLOR.feOH3, text: 'Fe³⁺ + 3OH⁻ → Fe(OH)₃↓ nâu đỏ.'},
       Al: excess ? {liquid: CLEAR, text: 'Al(OH)₃ ban đầu kết tủa keo trắng, tan trong NaOH dư tạo [Al(OH)₄]⁻ trong suốt.'} : {liquid: base, precip: '#F5F5F4', text: 'Al³⁺ + 3OH⁻ → Al(OH)₃↓ keo trắng (tan khi cho NaOH dư).'},
       Zn: excess ? {liquid: CLEAR, text: 'Zn(OH)₂ ban đầu kết tủa trắng, tan trong NaOH dư tạo [Zn(OH)₄]²⁻ trong suốt.'} : {liquid: base, precip: '#F5F5F4', text: 'Zn²⁺ + 2OH⁻ → Zn(OH)₂↓ trắng (tan khi cho NaOH dư).'},
       Mg: {liquid: base, precip: '#FFFFFF', text: 'Mg²⁺ + 2OH⁻ → Mg(OH)₂↓ trắng; không tan trong NaOH dư.'},
@@ -109,14 +112,14 @@ export function testTubeResult(sol: string, reagent: string, excess: boolean): L
     return t[sol] ?? no();
   }
   if (reagent === 'bacl2') {
-    if (sol === 'SO4') return {liquid: base, precip: '#FFFFFF', text: 'Ba²⁺ + SO₄²⁻ → BaSO₄↓ trắng, không tan trong acid.'};
-    if (sol === 'CO3') return {liquid: base, precip: '#FFFFFF', text: 'Ba²⁺ + CO₃²⁻ → BaCO₃↓ trắng, tan trong acid mạnh có khí CO₂.'};
+    if (sol === 'SO4') return {liquid: base, precip: '#FFFFFF', kind: 'fine', text: 'Ba²⁺ + SO₄²⁻ → BaSO₄↓ trắng, không tan trong acid.'};
+    if (sol === 'CO3') return {liquid: base, precip: '#FFFFFF', kind: 'fine', text: 'Ba²⁺ + CO₃²⁻ → BaCO₃↓ trắng, tan trong acid mạnh có khí CO₂.'};
     return no();
   }
   if (reagent === 'agno3') {
-    if (sol === 'Cl') return {liquid: base, precip: '#FFFFFF', text: 'Ag⁺ + Cl⁻ → AgCl↓ trắng, hóa tím đen ngoài ánh sáng, tan trong NH₃.'};
-    if (sol === 'CO3') return {liquid: base, precip: '#E7E5E4', text: 'Ag⁺ + CO₃²⁻ → Ag₂CO₃↓ trắng ngà, tan trong acid.'};
-    if (sol === 'SO4') return {liquid: base, precip: '#F5F5F4', text: 'Ag₂SO₄ ít tan nên có thể đục nhẹ khi nồng độ lớn.'};
+    if (sol === 'Cl') return {liquid: base, precip: '#FFFFFF', kind: 'curd', text: 'Ag⁺ + Cl⁻ → AgCl↓ trắng, hóa tím đen ngoài ánh sáng, tan trong NH₃.'};
+    if (sol === 'CO3') return {liquid: base, precip: '#F1EBD0', kind: 'curd', text: 'Ag⁺ + CO₃²⁻ → Ag₂CO₃↓ trắng ngà (hơi vàng), tan trong acid.'};
+    if (sol === 'SO4') return {liquid: base, precip: '#F5F5F4', kind: 'fine', text: 'Ag₂SO₄ ít tan nên có thể đục nhẹ khi nồng độ lớn.'};
     return no();
   }
   if (sol === 'CO3') return {liquid: base, gas: true, text: 'CO₃²⁻ + 2H⁺ → CO₂↑ + H₂O: sủi bọt khí không màu, làm đục nước vôi trong.'};
@@ -268,21 +271,24 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
     keywords: /so oxi hoa|chat khu va chat oxi hoa|can bang electron|nhuong electron|nhan electron/,
     examples: ['số oxi hóa', 'chất khử và chất oxi hóa', 'cân bằng electron', 'nhường electron'],
     data: {
-      viewBox: [560, 280],
+      viewBox: [560, 360],
       choices: [{key: 'r', label: 'Phản ứng', value: 'zncu', options: Object.entries(REDOX).map(([k, v]) => [k, v.eq] as [string, string])}],
       time: {max: 6, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (_p, t, s) => {
         const r = REDOX[s.r];
-        const out: Shape[] = [box(30, 50, 170, 130, '#FEE2E2', C.red), box(360, 50, 170, 130, '#DBEAFE', C.blue)];
-        out.push(txt(115, 34, 'CHẤT KHỬ (nhường e)', {size: 11, bold: true, fill: C.red}), txt(445, 34, 'CHẤT OXI HÓA (nhận e)', {size: 11, bold: true, fill: C.blue}));
-        out.push(txt(115, 100, r.reducer, {size: 26, bold: true}), txt(115, 140, `${r.reducerChange[0]} → ${r.reducerChange[1]}`, {size: 18}), txt(115, 168, 'bị oxi hóa', {size: 11, fill: C.red}));
-        out.push(txt(445, 100, r.oxidant, {size: 26, bold: true}), txt(445, 140, `${r.oxidantChange[0]} → ${r.oxidantChange[1]}`, {size: 18}), txt(445, 168, 'bị khử', {size: 11, fill: C.blue}));
-        out.push(arrow(205, 115, 355, 115, C.orange, 3));
+        const u = (((t % 6) + 6) % 6) / 6;
+        const out: Shape[] = [...redoxScene(s.r, 170, 14, t, u)];
+        // sơ đồ chuyển electron: hai thẻ, mũi tên, electron chạy
+        out.push({t: 'rect', x: 40, y: 214, w: 160, h: 96, rx: 12, fill: '#FDECEA', stroke: C.red, sw: 1.4}, {t: 'rect', x: 360, y: 214, w: 160, h: 96, rx: 12, fill: '#E8F0FB', stroke: C.blue, sw: 1.4});
+        out.push(txt(120, 206, 'CHẤT KHỬ (nhường e)', {size: 11, bold: true, fill: C.red}), txt(440, 206, 'CHẤT OXI HÓA (nhận e)', {size: 11, bold: true, fill: C.blue}));
+        out.push(txt(120, 248, r.reducer, {size: 22, bold: true}), txt(120, 276, `${r.reducerChange[0]} → ${r.reducerChange[1]}`, {size: 15}), txt(120, 298, 'bị oxi hóa', {size: 11, fill: C.red}));
+        out.push(txt(440, 248, r.oxidant, {size: 22, bold: true}), txt(440, 276, `${r.oxidantChange[0]} → ${r.oxidantChange[1]}`, {size: 15}), txt(440, 298, 'bị khử', {size: 11, fill: C.blue}));
+        out.push(arrow(206, 262, 354, 262, C.orange, 3));
         for (let i = 0; i < r.electrons; i++) {
           const f = (((t / 3 + i / r.electrons) % 1) + 1) % 1;
-          out.push({t: 'circle', cx: 205 + 150 * f, cy: 115 - 16 - (i % 2) * 8, r: 6, fill: C.orange}, txt(205 + 150 * f, 119 - 16 - (i % 2) * 8, 'e', {size: 8, fill: '#fff', bold: true}));
+          out.push({t: 'circle', cx: 206 + 148 * f, cy: 246 - (i % 2) * 8, r: 6, fill: C.orange}, txt(206 + 148 * f, 250 - (i % 2) * 8, 'e', {size: 8, fill: '#fff', bold: true}));
         }
-        out.push(txt(280, 220, r.eq, {size: 16, bold: true}), txt(280, 248, `${r.electrons} e chuyển từ chất khử sang chất oxi hóa`, {size: 12, fill: C.grey}));
+        out.push(txt(280, 334, r.eq, {size: 15, bold: true}), txt(280, 354, `${r.electrons} e chuyển từ chất khử sang chất oxi hóa`, {size: 11, fill: C.grey}));
         return out;
       },
       readouts: [
@@ -312,10 +318,10 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const res = halogenResult(s.salt, s.reagent);
         const out: Shape[] = [];
         const reagentColor = s.reagent === 'cl2' ? COLOR_OF.Cl : s.reagent === 'br2' ? COLOR_OF.Br : CLEAR;
-        out.push(...tubeShapes(110, CLEAR, undefined), ...tubeShapes(210, reagentColor, undefined), txt(110, 250, s.salt === 'F' ? 'NaF' : `Na${s.salt}`, {size: 12}), txt(210, 250, s.reagent === 'ag' ? 'AgNO₃' : s.reagent === 'cl2' ? 'nước Cl₂' : 'nước Br₂', {size: 12}));
+        out.push(...tubeRack(70, 450, 150, [110, 210, 400]), ...tubeShapes(110, CLEAR, undefined), ...tubeShapes(210, reagentColor, undefined), txt(110, 250, s.salt === 'F' ? 'NaF' : `Na${s.salt}`, {size: 12}), txt(210, 250, s.reagent === 'ag' ? 'AgNO₃' : s.reagent === 'cl2' ? 'nước Cl₂' : 'nước Br₂', {size: 12}));
         out.push(arrow(260, 150, 330, 150, C.grey, 2.4));
-        if (p.mix === 1) out.push(...tubeShapes(400, res.liquid, res.precip), txt(400, 250, 'sau khi trộn', {size: 12}));
-        else out.push(txt(400, 150, 'bật “Trộn hai ống”', {size: 12, fill: C.grey}));
+        if (p.mix === 1) out.push(...tubeShapes(400, res.liquid, res.precip, 0, 0, res.kind), txt(400, 250, 'sau khi trộn', {size: 12}));
+        else out.push(...tubeShapes(400, CLEAR, undefined), ...dropper(400, 56, reagentColor), txt(400, 250, 'bật “Trộn hai ống”', {size: 12, fill: C.grey}));
         return out;
       },
       readouts: [{label: 'Hiện tượng và phương trình', value: (p, _t, s) => (p.mix === 1 ? halogenResult(s.salt, s.reagent).text : 'chưa trộn')}],
@@ -342,11 +348,11 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const res = testTubeResult(s.sol, s.reagent, p.excess === 1);
         const out: Shape[] = [];
         const sol = STOCK[s.sol];
-        out.push(...tubeShapes(120, sol, undefined), ...tubeShapes(220, CLEAR, undefined), txt(120, 250, TUBE_SOLUTIONS.find((x) => x[0] === s.sol)![1], {size: 11}), txt(220, 250, TUBE_REAGENTS.find((x) => x[0] === s.reagent)![1], {size: 11}));
+        out.push(...tubeRack(80, 460, 150, [120, 220, 410]), ...tubeShapes(120, sol, undefined), ...tubeShapes(220, CLEAR, undefined), txt(120, 250, TUBE_SOLUTIONS.find((x) => x[0] === s.sol)![1], {size: 11}), txt(220, 250, TUBE_REAGENTS.find((x) => x[0] === s.reagent)![1], {size: 11}));
         out.push(arrow(270, 150, 340, 150, C.grey, 2.4));
         if (p.mix === 1) {
-          out.push(...tubeShapes(410, res.liquid, res.precip, res.gas ? 6 : 0, t), txt(410, 250, p.excess === 1 ? 'thuốc thử dư' : 'sau phản ứng', {size: 11}));
-        } else out.push(txt(410, 150, 'bật “Nhỏ thuốc thử vào”', {size: 12, fill: C.grey}));
+          out.push(...tubeShapes(410, res.liquid, res.precip, res.gas ? 6 : 0, t, res.kind), ...dropper(410, 54, CLEAR, ((t * 0.8) % 1)), txt(410, 250, p.excess === 1 ? 'thuốc thử dư' : 'sau phản ứng', {size: 11}));
+        } else out.push(...tubeShapes(410, sol, undefined), ...dropper(410, 54, CLEAR), txt(410, 250, 'bật “Nhỏ thuốc thử vào”', {size: 11, fill: C.grey}));
         return out;
       },
       readouts: [{label: 'Hiện tượng', value: (p, _t, s) => (p.mix === 1 ? testTubeResult(s.sol, s.reagent, p.excess === 1).text : 'chưa nhỏ thuốc thử')}],
@@ -410,10 +416,7 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
       time: {max: 8, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (_p, t, s) => {
         const F = FLAMES[s.ion];
-        const flick = 5 * Math.sin(t * 9) + 3 * Math.sin(t * 17);
-        const out: Shape[] = [box(262, 210, 36, 80, '#78716C', C.ink), box(240, 288, 80, 16, '#57534E', C.ink)];
-        out.push({t: 'path', d: `M280 205 C ${248 + flick * 0.3} 160, ${250 - flick * 0.4} 105, 280 ${50 + flick} C ${310 + flick * 0.4} 105, ${312 - flick * 0.3} 160, 280 205 Z`, fill: F.color, o: 0.88});
-        out.push({t: 'path', d: `M280 205 C 266 180, 268 150, 280 ${110 + flick * 0.5} C 292 150, 294 180, 280 205 Z`, fill: F.inner, o: 0.9});
+        const out: Shape[] = flameTest(F.color, F.inner, t);
         out.push(txt(280, 28, F.label, {size: 15, bold: true}));
         return out;
       },
@@ -427,17 +430,6 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
   },
 };
 
-function tubeShapes(cx: number, liquid: string, precip?: string, bubbles = 0, t = 0): Shape[] {
-  const out: Shape[] = [];
-  const w = 40;
-  const top = 70;
-  const h = 150;
-  const x0 = cx - w / 2;
-  const bottom = top + h;
-  const ly = bottom - h * 0.6;
-  out.push({t: 'path', d: `M${x0} ${ly} V${bottom - w / 2} A${w / 2} ${w / 2} 0 0 0 ${x0 + w} ${bottom - w / 2} V${ly} Z`, fill: liquid, o: 0.9});
-  if (precip) out.push({t: 'path', d: `M${x0 + 3} ${bottom - 16} Q${cx} ${bottom - 34} ${x0 + w - 3} ${bottom - 16} A${w / 2 - 3} ${w / 2 - 3} 0 0 1 ${x0 + 3} ${bottom - 16} Z`, fill: precip, stroke: '#78716C', w: 0.6});
-  for (let i = 0; i < bubbles; i++) out.push({t: 'circle', cx: cx - 10 + ((i * 7) % 20), cy: bottom - 24 - (((t * 28 + i * 21) % (h * 0.6 - 26)) | 0), r: 2.4 + (i % 2), stroke: '#FFFFFF', w: 1.4});
-  out.push({t: 'path', d: `M${x0} ${top} V${bottom - w / 2} A${w / 2} ${w / 2} 0 0 0 ${x0 + w} ${bottom - w / 2} V${top}`, stroke: C.ink, w: 2.2});
-  return out;
+function tubeShapes(cx: number, liquid: string, precip?: string, bubbles = 0, t = 0, kind?: LabResult['kind']): Shape[] {
+  return tubeFull(cx, 70, 150, liquid, 0.6, {precip, precipKind: kind ?? 'floc', bubbles, t, w: 38});
 }

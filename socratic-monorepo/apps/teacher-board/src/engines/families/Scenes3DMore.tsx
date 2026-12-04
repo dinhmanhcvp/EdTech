@@ -3,6 +3,7 @@ import {C, f2, f3, gauss, seeded} from '../../utils/presets/sceneKit';
 import {orbitPeriodH, orbitSpeed} from '../../utils/presets/lyScene1';
 import {bounce, emfPeak, lorentzPeriod, lorentzRadius, wireForcePerLength} from '../../utils/presets/lyScene2';
 import {MOLECULES} from '../../utils/presets/hoaScene1';
+import {lorentzAngle} from '../../utils/presets/physKit';
 import {setLine, type Kit, type SceneDef} from './Stage3D';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -94,7 +95,7 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const orbit = k.line('#9DB4E8', 1.2, zeros(97 * 3));
       field.add(e, trail, orbit);
       const tag = k.label('B hướng xuống (vào mặt phẳng quỹ đạo)', '#8A857A');
-      tag(V(0, 1.7, 0), field);
+      tag(V(2.1, 1.2, -1.9), field); // đặt ở góc xa bên phải: không đè lên chú thích hai dòng ở góc trái trên
       // hai dây thẳng song song
       const rod = new THREE.CylinderGeometry(0.06, 0.06, 3.4, 20);
       const wires = [C.blue, C.red].map((col) => {
@@ -118,11 +119,12 @@ export const MORE_SCENES: Record<string, SceneDef> = {
           const r = lorentzRadius(p.v * 1e6, p.B * 1e-3);
           const R = Math.max(0.15, Math.min(2.4, r / 5.69e-3));
           const dir = p.pos === 1 ? 1 : -1;
-          const w = 1.1 / R;
-          const at = (u: number) => [R * Math.cos(-dir * w * u), 0, R * Math.sin(-dir * w * u)];
+          // tần số góc ω = |q|B/m: chỉ phụ thuộc B, không phụ thuộc tốc độ hạt (cùng quy đổi với bản 2D)
+          const at = (u: number) => [R * Math.cos(-dir * lorentzAngle(p.B, u)), 0, R * Math.sin(-dir * lorentzAngle(p.B, u))];
           e.position.set(...(at(t) as [number, number, number]));
           (e.material as THREE.MeshStandardMaterial).color.set(p.pos === 1 ? C.red : C.blue);
-          setLine(trail, Array.from({length: 61}, (_, i) => at(t - i * 0.04)).flat());
+          const span = Math.min(0.04, 1.6 / Math.max(1e-6, lorentzAngle(p.B, 1)) / 60); // vệt dài không quá một phần tư vòng
+          setLine(trail, Array.from({length: 61}, (_, i) => at(t - i * span)).flat());
           setLine(orbit, Array.from({length: 97}, (_, i) => [R * Math.cos((2 * Math.PI * i) / 96), 0, R * Math.sin((2 * Math.PI * i) / 96)]).flat());
           k.caption(`Lực Lorentz luôn vuông góc v nên chỉ đổi hướng\nr = ${f2(r * 1000)} mm · T = ${f2(lorentzPeriod(p.B * 1e-3) * 1e9)} ns · hạt ${p.pos === 1 ? 'dương' : 'âm (electron)'}`);
         } else {
@@ -196,7 +198,9 @@ export const MORE_SCENES: Record<string, SceneDef> = {
   },
 
   PHYS_CIRCULAR_MOTION: {
-    dist: 7.5,
+    // không lưới sàn: lưới cắt ngang mặt phẳng quỹ đạo (và vô lí quanh Trái Đất ở chế độ vệ tinh)
+    noGrid: true,
+    dist: 6.2,
     target: [0, 0, 0],
     orbit: () => [25, 38],
     setup: (k) => {
@@ -208,7 +212,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const av = k.arrow(C.green, 0.035);
       const aa = k.arrow(C.red, 0.035);
       const lv = k.label('v', C.green, true);
-      const la = k.label('a (hướng tâm)', C.red, true);
+      // nhãn gia tốc đặt cạnh mũi tên về phía ngược chiều v (tâm nhãn ở điểm neo), không đè lên sợi dây / cọc giữa
+      const la = k.label('a (hướng tâm)', C.red, true, undefined, 0.5);
       const circle = group(k, bob, string, post, path, av.obj, aa.obj);
       // vệ tinh
       const earth = ball('#3D7BE0', 1, {roughness: 0.6});
@@ -239,14 +244,15 @@ export const MORE_SCENES: Record<string, SceneDef> = {
           const at = (u: number) => V(R * Math.cos(u), 0.0, -R * Math.sin(u));
           const B = at(ang);
           bob.position.copy(B);
-          setLine(string, [0, 0.5, 0, B.x, B.y, B.z]);
+          // dây nằm ngang (cùng độ cao với vật): lực căng chính là lực hướng tâm, không có thành phần thẳng đứng
+          setLine(string, [0, 0, 0, B.x, B.y, B.z]);
           setLine(path, Array.from({length: 97}, (_, i) => [R * Math.cos((2 * Math.PI * i) / 96), 0, -R * Math.sin((2 * Math.PI * i) / 96)]).flat());
           const tan = V(-Math.sin(ang), 0, -Math.cos(ang));
           const lenV = Math.min(1.0, v * 0.14);
           av.set(B, B.clone().addScaledVector(tan, lenV));
           aa.set(B, B.clone().multiplyScalar(1 - Math.min(0.6, ((v * v) / p.r) * 0.05)));
           lv(B.clone().addScaledVector(tan, lenV + 0.15));
-          la(B.clone().multiplyScalar(0.55));
+          la(B.clone().multiplyScalar(0.8).addScaledVector(tan, -0.62));
           ls(null);
           k.caption(`v = ${f2(v)} m/s · a = ${f2(a)} m/s² · F = ${f2(p.m * a)} N\nLực hướng tâm luôn vuông góc v nên chỉ đổi hướng`);
         } else {
@@ -447,7 +453,9 @@ export const MORE_SCENES: Record<string, SceneDef> = {
   },
 
   CHEM_LIPID_SOAP: {
-    dist: 6.5,
+    // khung phải chứa cả micelle (bán kính ~2) lẫn phân tử xà phòng tự do quanh nó (≤ 3,2): trước 6,5 làm tràn khung
+    dist: 9.6,
+    noGrid: true, // giọt dầu lơ lửng trong nước: không có sàn
     target: [0, 0, 0],
     orbit: () => [20, 18],
     setup: (k) => {
@@ -455,7 +463,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const heads = swarm(24, 0.14, '#3D7BE0', {roughness: 0.25});
       const free = swarm(18, 0.1, '#3D7BE0', {roughness: 0.25});
       const ca = swarm(6, 0.14, '#9CA3AF', {metalness: 0.3});
-      const tails = k.line('#26231E', 2.6, zeros(24 * 6), true);
+      const ZZ = 6; // đuôi hydrocarbon zic-zắc 6 đoạn (mạch C–C), không phải que thẳng
+      const tails = k.line('#26231E', 2.4, zeros(24 * ZZ * 6), true);
       const tailsF = k.line('#26231E', 2.2, zeros(18 * 6), true);
       group(k, oil, heads, free, ca, tails, tailsF);
       k.label('dầu mỡ', '#B45309', true)(V(0, 0, 0));
@@ -463,7 +472,7 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const spots = Array.from({length: 18}, () => {
         const th = rng() * 2 * Math.PI;
         const ph = Math.acos(2 * rng() - 1);
-        const R = 2.4 + rng() * 1.1;
+        const R = 2.5 + rng() * 0.7;
         return {x: R * Math.sin(ph) * Math.cos(th), y: R * Math.cos(ph), z: R * Math.sin(ph) * Math.sin(th), a: rng() * 6.28, b: rng() * 6.28};
       });
       const unit = (i: number, n: number) => {
@@ -481,10 +490,19 @@ export const MORE_SCENES: Record<string, SceneDef> = {
           const u = unit(i, 24);
           const h = u.clone().multiplyScalar(1.85);
           heads.at(i, h.x, h.y, h.z);
-          tl.push(...u.clone().multiplyScalar(0.95).toArray(), ...u.clone().multiplyScalar(1.75).toArray());
+          // pháp tuyến phụ để bẻ zic-zắc vuông góc với hướng đuôi
+          const side = V(0, 1, 0).cross(u);
+          if (side.lengthSq() < 1e-3) side.set(1, 0, 0);
+          side.normalize().multiplyScalar(0.05);
+          let prev = u.clone().multiplyScalar(0.6);
+          for (let j = 1; j <= ZZ; j++) {
+            const q = u.clone().multiplyScalar(0.6 + (1.14 * j) / ZZ).addScaledVector(side, j === ZZ ? 0 : j % 2 ? 1 : -1);
+            tl.push(...prev.toArray(), ...q.toArray());
+            prev = q;
+          }
         }
         heads.flush(ringN);
-        setLine(tails, [...tl, ...zeros(24 * 6 - tl.length)]);
+        setLine(tails, [...tl, ...zeros(24 * ZZ * 6 - tl.length)]);
         const nf = Math.min(18, Math.round(eff / 8));
         const fl: number[] = [];
         for (let i = 0; i < 18; i++) {

@@ -15,6 +15,8 @@ import {Slider} from '../StemModelEngines';
 
 const INK = '#2B2823';
 const fmt = (v: number) => v.toLocaleString('vi-VN', {maximumSignificantDigits: 4});
+/** thời gian luôn hai chữ số thập phân: độ rộng ô số không đổi khi chạy (0,8796 → 0,88) */
+const fmtT = (v: number) => v.toLocaleString('vi-VN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
 /** Màu mực mặc định và nét chữ trên nền tối: ánh sáng lạnh thay cho mực. */
 const NIGHT_MAP: Record<string, string> = {'#2B2823': '#E8E6F5', '#44403C': '#E8E6F5', '#A39E93': '#8F8CB0', '#A8A29E': '#8F8CB0', '#E6E2D8': '#2C2F63', '#E7E5E4': '#2C2F63', '#1D1B16': '#05071A'};
@@ -22,6 +24,20 @@ const tone = (c: string | undefined, night: boolean) => (night && c && NIGHT_MAP
 /** Trộn màu #RRGGBB về trắng (to = 255) hoặc đen (to = 0) theo tỉ lệ k: sắc độ sáng, tối của khối cầu. */
 const mix = (hex: string, to: number, k: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, '0')).join('');
 const isInk = (c: string | undefined) => !c || c.toUpperCase() === '#2B2823' || c.toUpperCase() === '#44403C';
+/** Chuyển sắc của một khối (`grad`): trả [định nghĩa, giá trị fill]. Mã định danh theo dãy màu nên các khối cùng chuyển sắc dùng chung một định nghĩa. */
+function paintOf(sh: {grad?: string[]; gdir?: 'v' | 'h' | 'r'}): [React.ReactNode, string] | null {
+  if (!sh.grad || sh.grad.length < 2) return null;
+  const dir = sh.gdir ?? 'v';
+  const id = `g${dir}${sh.grad.map((c) => c.replace(/[^0-9a-z]/gi, '')).join('_')}`;
+  const stops = sh.grad.map((c, i) => <stop key={i} offset={i / (sh.grad!.length - 1)} stopColor={c} />);
+  const def =
+    dir === 'r' ? (
+      <radialGradient id={id} cx="50%" cy="50%" r="50%">{stops}</radialGradient>
+    ) : (
+      <linearGradient id={id} x1="0" y1="0" x2={dir === 'h' ? 1 : 0} y2={dir === 'h' ? 0 : 1}>{stops}</linearGradient>
+    );
+  return [<defs key="d">{def}</defs>, `url(#${id})`];
+}
 
 /**
  * Vẽ một hình của cảnh. Thẩm mỹ chung (học từ các bài trực quan của bai-giang): nét màu có quầng mờ như phát sáng nhẹ, khối cầu có điểm sáng cho có khối,
@@ -36,14 +52,14 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
       const L = Math.hypot(sh.x2 - sh.x1, sh.y2 - sh.y1);
       const glow = !isInk(sh.stroke) && w >= 2.2 && !sh.dash;
       const halo = glow ? <line x1={sh.x1} y1={sh.y1} x2={sh.x2} y2={sh.y2} stroke={col} strokeWidth={w + 5} strokeLinecap="round" opacity={night ? 0.22 : 0.12} pointerEvents="none" /> : null;
-      if (!sh.arrow || L < 1) return <g key={i}>{halo}<line x1={sh.x1} y1={sh.y1} x2={sh.x2} y2={sh.y2} stroke={col} strokeWidth={w} strokeDasharray={sh.dash} strokeLinecap="round" /></g>;
+      if (!sh.arrow || L < 1) return <g key={i} opacity={sh.o}>{halo}<line x1={sh.x1} y1={sh.y1} x2={sh.x2} y2={sh.y2} stroke={col} strokeWidth={w} strokeDasharray={sh.dash} strokeLinecap="round" /></g>;
       const ux = (sh.x2 - sh.x1) / L;
       const uy = (sh.y2 - sh.y1) / L;
       const hl = Math.min(10 + w * 2, L * 0.6);
       const bx = sh.x2 - ux * hl;
       const by = sh.y2 - uy * hl;
       return (
-        <g key={i}>
+        <g key={i} opacity={sh.o}>
           {halo}
           <line x1={sh.x1} y1={sh.y1} x2={bx} y2={by} stroke={col} strokeWidth={w} strokeDasharray={sh.dash} strokeLinecap="round" />
           <polygon points={`${sh.x2},${sh.y2} ${bx - uy * hl * 0.38},${by + ux * hl * 0.38} ${bx + uy * hl * 0.38},${by - ux * hl * 0.38}`} fill={col} />
@@ -51,6 +67,8 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
       );
     }
     case 'circle': {
+      const paint = paintOf(sh);
+      if (paint) return <g key={i}>{paint[0]}<circle cx={sh.cx} cy={sh.cy} r={sh.r} fill={paint[1]} stroke={tone(sh.stroke, night) ?? 'none'} strokeWidth={sh.w ?? 1.5} opacity={sh.o} /></g>;
       const fill = tone(sh.fill, night);
       const solid = !!fill && sh.o === undefined && /^#[0-9a-f]{6}$/i.test(fill) && sh.r >= 7 && sh.r <= 40;
       const gid = solid ? `sph${fill!.slice(1)}` : '';
@@ -70,8 +88,12 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
         </g>
       );
     }
-    case 'rect':
-      return <rect key={i} x={sh.x} y={sh.y} width={sh.w} height={sh.h} rx={sh.rx} fill={tone(sh.fill, night) ?? 'none'} stroke={tone(sh.stroke, night) ?? (sh.fill ? 'none' : ink)} strokeWidth={sh.sw ?? 1.3} opacity={sh.o} />;
+    case 'rect': {
+      // chiều rộng/cao âm (thanh đo co về 0, số vượt thang) không hợp lệ với SVG: vẽ 0 thay vì để trình duyệt báo lỗi
+      const paint = paintOf(sh);
+      const rect = <rect key={i} x={sh.x} y={sh.y} width={Math.max(0, sh.w)} height={Math.max(0, sh.h)} rx={sh.rx} fill={paint ? paint[1] : tone(sh.fill, night) ?? 'none'} stroke={tone(sh.stroke, night) ?? (sh.fill || paint ? 'none' : ink)} strokeWidth={sh.sw ?? 1.3} opacity={sh.o} />;
+      return paint ? <g key={i}>{paint[0]}{rect}</g> : rect;
+    }
     case 'poly': {
       const pts = sh.pts.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' ');
       const stroke = tone(sh.stroke, night);
@@ -81,13 +103,20 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
           {glow && <polyline points={pts} fill="none" stroke={stroke} strokeWidth={(sh.w ?? 1.8) + 5} strokeLinejoin="round" strokeLinecap="round" opacity={night ? 0.22 : 0.12} pointerEvents="none" />}
           <polyline points={pts} fill="none" stroke={stroke ?? ink} strokeWidth={sh.w ?? 1.7} strokeDasharray={sh.dash} strokeLinejoin="round" strokeLinecap="round" opacity={sh.o} />
         </g>
+      ) : paintOf(sh) ? (
+        <g key={i}>{paintOf(sh)![0]}<polygon points={pts} fill={paintOf(sh)![1]} stroke={stroke ?? 'none'} strokeWidth={sh.w ?? 1.5} strokeDasharray={sh.dash} strokeLinejoin="round" opacity={sh.o} /></g>
       ) : (
         <polygon key={i} points={pts} fill={tone(sh.fill, night) ?? 'none'} stroke={stroke ?? (sh.fill ? 'none' : ink)} strokeWidth={sh.w ?? 1.5} strokeDasharray={sh.dash} strokeLinejoin="round" opacity={sh.o} />
       );
     }
-    case 'path':
-      return <path key={i} d={sh.d} fill={tone(sh.fill, night) ?? 'none'} stroke={tone(sh.stroke, night) ?? (sh.fill ? 'none' : ink)} strokeWidth={sh.w ?? 1.7} strokeDasharray={sh.dash} strokeLinecap="round" strokeLinejoin="round" opacity={sh.o} />;
-    case 'text':
+    case 'path': {
+      const paint = paintOf(sh);
+      const path = <path key={i} d={sh.d} fill={paint ? paint[1] : tone(sh.fill, night) ?? 'none'} stroke={tone(sh.stroke, night) ?? (sh.fill || paint ? 'none' : ink)} strokeWidth={sh.w ?? 1.7} strokeDasharray={sh.dash} strokeLinecap="round" strokeLinejoin="round" opacity={sh.o} />;
+      return paint ? <g key={i}>{paint[0]}{path}</g> : path;
+    }
+    case 'text': {
+      // chữ trắng nằm trên thân vật màu (nhãn "5 kg" trên xe): viền sáng làm chữ nhòe thành mảng trắng, nên chữ trắng dùng viền sẫm mảnh
+      const white = /^#f{3}(f{3})?$/i.test(sh.fill ?? '');
       return (
         <text
           key={i}
@@ -97,8 +126,9 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
           fill={tone(sh.fill, night) ?? ink}
           textAnchor={sh.anchor ?? 'middle'}
           fontWeight={sh.bold ? 600 : 400}
-          stroke={night ? '#080B24' : '#FBF9F4'}
-          strokeWidth={3}
+          stroke={sh.halo === false ? 'none' : white ? '#1D1B16' : night ? '#080B24' : '#FBF9F4'}
+          strokeOpacity={white ? 0.35 : 1}
+          strokeWidth={white ? 1.6 : 3}
           strokeLinejoin="round"
           paintOrder="stroke"
           transform={sh.rot ? `rotate(${sh.rot} ${sh.x} ${sh.y})` : undefined}
@@ -106,6 +136,7 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
           {sh.s}
         </text>
       );
+    }
   }
 }
 
@@ -183,7 +214,7 @@ export const StageBackdrop: React.FC<{vw: number; vh: number; night: boolean; gl
 );
 
 /** Template có thêm bản 3D thật (three.js), tải khi cần để three không nằm trong gói chính. Bản SVG luôn còn làm dự phòng. */
-export const HAS_3D = new Set(['PHYS_NEWTON_CRADLE', 'PHYS_EM_WAVE_3D', 'PHYS_EARTH_SEASONS', 'MATH_VECTOR_3D', 'MATH_SPACE_RELATIONS', 'MATH_QUADRIC_SURFACES', 'PHYS_MAGNETIC_FIELD', 'PHYS_EM_INDUCTION', 'PHYS_CIRCULAR_MOTION', 'PHYS_KINETIC_GAS_PARTICLES', 'PHYS_STATES_OF_MATTER', 'CHEM_BONDING', 'CHEM_LIPID_SOAP', 'BIO_BIOMOLECULES', 'BIO_MEMBRANE_TRANSPORT', 'BIO_SCALE_CELL_TYPES', 'CHEM_ATOM_STRUCTURE', 'CHEM_ORGANIC_STRUCTURE', 'PHYS_ELECTRIC_FIELD', 'PHYS_ALPHA_SCATTERING', 'BIO_CHROMOSOME', 'PHYS_MOMENT_LEVER', 'PHYS_FLUID_PRESSURE', 'CHEM_ELECTROLYSIS', 'PHYS_FISSION_REACTOR', 'PHYS_KINEMATICS_1D', 'PHYS_NEWTON_LAWS', 'PHYS_COLLISION_1D', 'PHYS_SHM', 'PHYS_SPRING_HOOKE', 'PHYS_WORK_ENERGY', 'PHYS_DC_CIRCUIT', 'CHEM_VIRTUAL_TESTTUBE', 'CHEM_HALOGEN_LAB', 'CHEM_ALKALI_EARTH', 'CHEM_REDOX', 'BIO_TRANSCRIPTION_TRANSLATION', 'BIO_PLANT_TROPISM', 'BIO_PEDIGREE', 'BIO_FOOD_WEB_ENERGY', 'BIO_POPULATION_ECOLOGY', 'BIO_POPULATION_EVOLUTION', 'CHEM_CARBOHYDRATE', 'CHEM_POLYMER', 'CHEM_SPECTRA']);
+export const HAS_3D = new Set(['PHYS_FREE_FALL', 'PHYS_NEWTON_CRADLE', 'PHYS_EM_WAVE_3D', 'PHYS_EARTH_SEASONS', 'MATH_VECTOR_3D', 'MATH_SPACE_RELATIONS', 'MATH_QUADRIC_SURFACES', 'PHYS_MAGNETIC_FIELD', 'PHYS_EM_INDUCTION', 'PHYS_CIRCULAR_MOTION', 'PHYS_KINETIC_GAS_PARTICLES', 'PHYS_STATES_OF_MATTER', 'CHEM_BONDING', 'CHEM_LIPID_SOAP', 'BIO_BIOMOLECULES', 'BIO_MEMBRANE_TRANSPORT', 'BIO_SCALE_CELL_TYPES', 'CHEM_ATOM_STRUCTURE', 'CHEM_ORGANIC_STRUCTURE', 'PHYS_ELECTRIC_FIELD', 'PHYS_ALPHA_SCATTERING', 'BIO_CHROMOSOME', 'PHYS_MOMENT_LEVER', 'PHYS_FLUID_PRESSURE', 'CHEM_ELECTROLYSIS', 'PHYS_FISSION_REACTOR', 'PHYS_KINEMATICS_1D', 'PHYS_NEWTON_LAWS', 'PHYS_COLLISION_1D', 'PHYS_SHM', 'PHYS_SPRING_HOOKE', 'PHYS_WORK_ENERGY', 'PHYS_DC_CIRCUIT', 'CHEM_VIRTUAL_TESTTUBE', 'CHEM_HALOGEN_LAB', 'CHEM_ALKALI_EARTH', 'CHEM_REDOX', 'BIO_TRANSCRIPTION_TRANSLATION', 'BIO_PLANT_TROPISM', 'BIO_PEDIGREE', 'BIO_FOOD_WEB_ENERGY', 'BIO_POPULATION_ECOLOGY', 'BIO_POPULATION_EVOLUTION', 'CHEM_CARBOHYDRATE', 'CHEM_POLYMER', 'CHEM_SPECTRA']);
 const Scene3D = React.lazy(() => import('./Scenes3D'));
 export const canWebGL = () => {
   try {
@@ -203,6 +234,8 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   const [t, setT] = useState(0);
   const tRef = useRef(0);
   tRef.current = t;
+  /** số vòng đã chạy của cảnh tuần hoàn: draw nhận t + lap × max nên hình không giật khi thanh thời gian quay về 0 */
+  const [lap, setLap] = useState(0);
   const [playing, setPlaying] = useState(!!data.time?.autoplay);
   const tm = data.time;
   const night = data.stage === 'night';
@@ -227,8 +260,12 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
       cur += dt;
       const n = cur;
       if (n < tm.max) setT(n);
-      else if (tm.loop) setT((cur = 0));
-      else {
+      else if (tm.loop) {
+        // giữ phần dư để vòng mới nối đúng vào vòng cũ (không mất vài mili giây mỗi vòng)
+        cur = n % tm.max;
+        setT(cur);
+        setLap((k) => k + 1);
+      } else {
         setT(tm.max);
         setPlaying(false);
         return;
@@ -246,11 +283,14 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
     const n = sl ? Math.min(sl.max, Math.max(sl.min, Math.round((v - sl.min) / sl.step) * sl.step + sl.min)) : v;
     setPs((x) => (x[key] === n ? x : {...x, [key]: Number(n.toFixed(6))}));
   };
-  const shapes = useMemo(() => data.draw(p, t, s), [data, p, t, s]);
+  /** thời gian đưa cho hình và số đọc: liên tục qua các vòng lặp */
+  const tt = tm?.loop ? t + lap * tm.max : t;
+  const shapes = useMemo(() => data.draw(p, tt, s), [data, p, tt, s]);
   const [vw, vh] = data.viewBox;
 
   return (
-    <div className="p-4 flex w-full min-w-0 flex-wrap items-start gap-3" data-testid="scene-lab" data-preset={id}>
+    // bề rộng cố định theo khung (không co theo nội dung): số đọc đổi độ dài khi chạy làm cả khối co giãn từng nhịp, khung 3D đổi cỡ liên tục (bị xoá trắng)
+    <div className="p-4 flex w-full min-w-0 max-w-[1120px] flex-wrap items-start gap-3" data-testid="scene-lab" data-preset={id}>
       <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       {View3D && (
         <div className="flex gap-1 self-end" data-testid="scene-view-toggle">
@@ -263,7 +303,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
       )}
       {View3D && in3d ? (
         <Suspense fallback={<div className={`w-full aspect-[560/340] rounded-2xl border border-[#1D1B16]/15 ${night ? 'bg-[#0B0E2A]' : 'bg-[#EEEAE0]'}`} />}>
-          <Scene3D id={id} p={p} t={t} s={s} onFail={() => setIn3d(false)} onSet={onSet} />
+          <Scene3D id={id} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} />
         </Suspense>
       ) : (
       <svg viewBox={`0 0 ${vw} ${vh}`} className={`w-full rounded-2xl border ${night ? 'border-[#1B1B4B]' : 'border-[#1D1B16]/15'}`} data-testid="scene-svg" data-shapes={shapes.length} data-stage={night ? 'night' : glass ? 'glass' : 'studio'}>
@@ -307,13 +347,13 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
               {playing ? 'Dừng' : 'Chạy'}
             </button>
             <div className="flex-1 min-w-0">
-              <Slider testid="scene-time" label={tm.label ?? 'Thời gian'} value={t} min={0} max={tm.max} step={0.05} onChange={(v) => { setPlaying(false); setT(v); }} fmt={(v) => `${fmt(v)}${tm.unit ? ` ${tm.unit}` : ''}`} />
+              <Slider testid="scene-time" label={tm.label ?? 'Thời gian'} value={t} min={0} max={tm.max} step={0.05} onChange={(v) => { setPlaying(false); setLap(0); setT(v); }} fmt={(v) => `${fmtT(v)}${tm.unit ? ` ${tm.unit}` : ''}`} />
             </div>
           </div>
         )}
         <LabelSet labels={labelsOf(data)}>
           <ControlPanel prefix="scene" c={data} p={p} s={s} setP={(k, v) => setPs((x) => ({...x, [k]: v}))} setS={(k, v) => setSs((x) => ({...x, [k]: v}))} />
-          {data.readouts && <Readouts prefix="scene" items={data.readouts.map((r) => [r.label, r.value(p, t, s)])} />}
+          {data.readouts && <Readouts prefix="scene" items={data.readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
           <LabelFooter labels={labelsOf(data)} />
         </LabelSet>
       </div>

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {swarm} from './Scenes3DMore';
 import {BODY_SCENES} from './Scenes3DBody';
 import {DETAIL_SCENES} from './Scenes3DDetail';
+import {ORGAN_SYS_SCENES} from './Scenes3DOrganSys';
 
 /**
  * Bốn sơ đồ cơ quan dựng bằng Blender (`board_parts4.py` → `board-parts4.glb`): mỗi bộ phận là một lưới tên `<tiền tố>_<id bộ phận>`.
@@ -110,4 +111,4 @@ export const BLENDER_ORGANS: Record<string, SceneDef> = {
 };
 
 /** Tất cả sơ đồ 3D của ANATOMY_FLOW và PROCESS_STEPS (dựng bằng three thuần và bằng Blender). */
-export const ALL_ORGAN_SCENES: Record<string, SceneDef> = {...ORGAN_SCENES, ...BLENDER_ORGANS, ...BODY_SCENES, ...DETAIL_SCENES};
+export const ALL_ORGAN_SCENES: Record<string, SceneDef> = {...ORGAN_SCENES, ...BLENDER_ORGANS, ...BODY_SCENES, ...ORGAN_SYS_SCENES, ...DETAIL_SCENES};

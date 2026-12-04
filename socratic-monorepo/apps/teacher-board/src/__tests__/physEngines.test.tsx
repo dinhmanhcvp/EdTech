@@ -22,7 +22,10 @@ describe('định tuyến Vật lí', () => {
     expect(bp('chu trình Carnot').curriculumLevel).toBe('THPT_STANDARD');
   });
   it('không bắt nhầm biểu thức thông thường', () => {
-    expect(routeLocally('F = ma')).toBeNull();
+    // F = ma nay mở đúng bài định luật II Newton (formulaRouter); biểu thức có số, không phải công thức SGK, thì vẫn bỏ qua
+    expect(routeLocally('F = ma')?.templateId).toBe('PHYS_NEWTON_LAWS');
+    expect(routeLocally('F = 12')).toBeNull();
+    expect(routeLocally('k = 3m + 2')).toBeNull();
   });
 });
 

@@ -1,0 +1,208 @@
+/**
+ * KÍ HIỆU TRÊN HÌNH dựng từ đề, như học sinh đánh dấu trong vở (tính lại mỗi lần vẽ nên luôn theo khi kéo điểm):
+ *   - ô vuông góc vuông: hai đoạn đã vẽ cắt nhau vuông góc tại một điểm (chân đường cao, tiếp tuyến ⊥ bán kính có kẻ, đường kính chắn nửa
+ *     đường tròn, góc vuông của đề…); hình không gian: đường thẳng DUY NHẤT vuông góc một mặt (SA ⊥ đáy, đường cao SH), chân đường vuông góc;
+ *   - vạch bằng nhau: hai nửa của trung điểm, đối xứng qua điểm, cạnh bằng nhau của tam giác (cân, đều) / tứ giác (thoi, vuông), đẳng thức
+ *     độ dài cho trong đề ("MD = MB");
+ *   - cung góc bằng nhau: phân giác trong.
+ * Mỗi nhóm bằng nhau một số vạch / số cung riêng (1, 2, 3). Không đánh dấu điều phải chứng minh (bỏ phần sau "chứng minh", KL).
+ */
+import {add, cross, dot, len, mul, norm, sub, type V3} from './solids';
+import type {GeoDef} from './geometryProblem';
+
+export interface FigureDecor {
+  rights: {at: {x: number; y: number}; u: {x: number; y: number}; v: {x: number; y: number}; size: number}[];
+  ticks: {at: {x: number; y: number}; dir: {x: number; y: number}; n: number}[];
+  arcs: {at: {x: number; y: number}; a1: number; a2: number; r: number; n: number}[];
+}
+
+export interface MarkInput {
+  dim: 2 | 3;
+  pts: Map<string, V3>;
+  /** điểm đang hiện */
+  shown: Set<string>;
+  /** các đoạn đang vẽ (cạnh hình + đường phụ), theo tên */
+  segs: [string, string][];
+  /** cạnh của hình gốc (để nhận tam giác / tứ giác gốc và cạnh khối) */
+  edges: [string, string][];
+  faces: string[][];
+  defs: Map<string, GeoDef>;
+  /** lời đề phần gốc (đẳng thức độ dài cho trước) */
+  text: string;
+  pv: (p: V3) => {x: number; y: number};
+}
+
+const EPS = 1e-6;
+type P2 = {x: number; y: number};
+const unit2 = (a: P2, b: P2): P2 | null => {
+  const l = Math.hypot(b.x - a.x, b.y - a.y);
+  return l < 1e-9 ? null : {x: (b.x - a.x) / l, y: (b.y - a.y) / l};
+};
+
+export function figureMarks(I: MarkInput): FigureDecor {
+  const out: FigureDecor = {rights: [], ticks: [], arcs: []};
+  const P = (n: string) => I.pts.get(n);
+  const segs = I.segs.filter(([a, b]) => P(a) && P(b) && len(sub(P(b)!, P(a)!)) > EPS);
+  const allPts = [...I.pts.values()];
+  const scale = Math.max(EPS, ...allPts.map((p) => len(sub(p, allPts[0]))));
+  const onSeg = (X: V3, a: V3, b: V3) => {
+    const d = sub(b, a);
+    const t = dot(sub(X, a), d) / dot(d, d);
+    return len(cross(d, sub(X, a))) < EPS * scale * len(d) && t > -1e-9 && t < 1 + 1e-9 ? t : null;
+  };
+  /** các TIA đã vẽ xuất phát từ X (hướng 3D đơn vị, kèm tên đầu kia để biết đoạn) */
+  const raysAt = (x: string) => {
+    const X = P(x)!;
+    const rays: {d: V3; line: number}[] = [];
+    segs.forEach(([a, b], i) => {
+      const [A, B] = [P(a)!, P(b)!];
+      const t = onSeg(X, A, B);
+      if (t === null) return;
+      const d = norm(sub(B, A));
+      if (t > 1e-6) rays.push({d: mul(d, -1), line: i});
+      if (t < 1 - 1e-6) rays.push({d, line: i});
+    });
+    // trùng hướng (hai đoạn nối tiếp trên một đường): giữ một
+    return rays.filter((r, k) => !rays.slice(0, k).some((q) => dot(q.d, r.d) > 1 - 1e-9));
+  };
+  const SZ = 9;
+  const pushRight = (x: string, d1: V3, d2: V3) => {
+    const X = P(x)!;
+    const at = I.pv(X);
+    // hướng trên bảng: chiếu một bước nhỏ dọc theo mỗi tia
+    const k = scale * 0.05;
+    const u = unit2(at, I.pv(add(X, mul(d1, k))));
+    const v = unit2(at, I.pv(add(X, mul(d2, k))));
+    if (!u || !v) return;
+    if (out.rights.some((r) => Math.hypot(r.at.x - at.x, r.at.y - at.y) < 1 && Math.abs(r.u.x * u.y - r.u.y * u.x) < 0.05 && Math.abs(r.v.x * v.y - r.v.y * v.x) < 0.05)) return;
+    // hình không gian: hai cạnh của ô là ảnh của hai tia (hình bình hành); hình phẳng: ô vuông
+    out.rights.push({at, u, v, size: SZ});
+  };
+
+  // ---- góc vuông
+  if (I.dim === 2) {
+    for (const x of I.shown) {
+      if (!P(x)) continue;
+      const rays = raysAt(x);
+      const done = new Set<string>();
+      for (let i = 0; i < rays.length; i++)
+        for (let j = i + 1; j < rays.length; j++) {
+          const [r1, r2] = [rays[i], rays[j]];
+          if (r1.line === r2.line || Math.abs(dot(r1.d, r2.d)) > 1e-7) continue;
+          // mỗi cặp đường thẳng một ô (hai đường cắt nhau tạo bốn góc vuông)
+          const key = [r1.line, r2.line].sort().join('|');
+          if (done.has(key)) continue;
+          done.add(key);
+          pushRight(x, r1.d, r2.d);
+        }
+    }
+  } else {
+    // đường thẳng vuông góc với một mặt: chỉ khi nó là đường DUY NHẤT vuông góc mặt ấy (lăng trụ đứng, lập phương: bỏ)
+    const planes = I.faces.filter((f) => f.length >= 3 && f.every((n) => P(n))).map((f) => ({f, n: norm(cross(sub(P(f[1])!, P(f[0])!), sub(P(f[2])!, P(f[0])!)))}));
+    for (const {f, n} of planes) {
+      if (!(len(n) > 0.5)) continue;
+      const inPlane = (X: V3) => Math.abs(dot(sub(X, P(f[0])!), n)) < EPS * scale;
+      const perp = segs.filter(([a, b]) => Math.abs(Math.abs(dot(norm(sub(P(b)!, P(a)!)), n)) - 1) < 1e-7 && (inPlane(P(a)!) || inPlane(P(b)!)));
+      if (perp.length !== 1) continue;
+      const [a, b] = perp[0];
+      const foot = inPlane(P(a)!) ? a : b;
+      const up = norm(sub(P(foot === a ? b : a)!, P(foot)!));
+      const along = raysAt(foot).find((r) => Math.abs(dot(r.d, n)) < 1e-7);
+      if (along) pushRight(foot, up, along.d);
+    }
+    // chân đường vuông góc dựng theo đề (hình chiếu lên đường thẳng)
+    for (const [x, d] of I.defs) {
+      if (d.k !== 'foot' || !I.shown.has(x) || !P(x) || !P(d.p)) continue;
+      const toP = sub(P(d.p)!, P(x)!);
+      if (len(toP) < EPS * scale || !segs.some(([a, b]) => (a === x && b === d.p) || (a === d.p && b === x))) continue;
+      const along = raysAt(x).find((r) => Math.abs(dot(r.d, norm(toP))) < 1e-7);
+      if (along) pushRight(x, norm(toP), along.d);
+    }
+  }
+
+  // ---- đoạn bằng nhau
+  const groups: [string, string][][] = [];
+  const used = new Set<string>();
+  const k2 = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const drawnOn = (a: string, b: string) => {
+    const [A, B] = [P(a), P(b)];
+    return !!A && !!B && segs.some(([p, q]) => onSeg(A, P(p)!, P(q)!) !== null && onSeg(B, P(p)!, P(q)!) !== null);
+  };
+  const addGroup = (g: [string, string][]) => {
+    const ok = g.filter(([a, b]) => I.shown.has(a) && I.shown.has(b) && drawnOn(a, b) && !used.has(k2(a, b)));
+    if (ok.length < 2) return;
+    const L0 = len(sub(P(ok[0][1])!, P(ok[0][0])!));
+    if (L0 < EPS * scale || ok.some(([a, b]) => Math.abs(len(sub(P(b)!, P(a)!)) - L0) > 1e-6 * scale)) return;
+    ok.forEach(([a, b]) => used.add(k2(a, b)));
+    groups.push(ok);
+  };
+  // đẳng thức trong lời đề (phần giả thiết)
+  const gt = I.text.split(/chứng minh|CMR|c\/m|(?:^|[\s;.])(?:KL|cm)\s*[:：]|Tính|tính|Tìm|tìm/u)[0];
+  for (const m of gt.matchAll(/(?<![A-Za-z'])([A-Z]'?[A-Z]'?)\s*=\s*([A-Z]'?[A-Z]'?)(?:\s*=\s*([A-Z]'?[A-Z]'?))?(?![A-Za-z'(\d])(?!\s*[+\-*/·.]\s*[A-Za-z\d(])/g)) {
+    const ss = [m[1], m[2], m[3]].filter(Boolean).map((s) => (s.match(/[A-Z]'?/g) ?? []) as string[]).filter((s) => s.length === 2) as unknown as [string, string][];
+    addGroup(ss);
+  }
+  for (const [x, d] of I.defs) {
+    if ((d.k === 'seg' && d.fix && Math.abs(d.t - 0.5) < 1e-9) || (d.k === 'calc' && d.f === 'mid')) {
+      const [a, b] = d.k === 'seg' ? [d.a, d.b] : [d.n[0], d.n[1]];
+      addGroup([[a, x], [x, b]]);
+    } else if (d.k === 'refp') addGroup([[d.p, d.o], [d.o, x]]);
+  }
+  // hai tiếp tuyến kẻ từ một điểm: MA = MB
+  const tanFrom = new Map<string, string[]>();
+  for (const [x, d] of I.defs) if (d.k === 'tan') tanFrom.set(d.p, [...(tanFrom.get(d.p) ?? []), x]);
+  for (const [p, ts] of tanFrom) if (ts.length === 2) addGroup(ts.map((x) => [p, x] as [string, string]));
+  // điểm nằm giữa một đoạn đã vẽ và cách đều hai đầu (chân đường cao của tam giác cân, giao hai đường chéo…): hai nửa bằng nhau
+  for (const x of I.shown) {
+    if (!P(x) || x.startsWith('#')) continue;
+    for (const [a, b] of segs) {
+      if (a === x || b === x || !I.shown.has(a) || !I.shown.has(b) || a.startsWith('#') || b.startsWith('#')) continue;
+      const t = onSeg(P(x)!, P(a)!, P(b)!);
+      if (t !== null && Math.abs(t - 0.5) < 1e-7) addGroup([[a, x], [x, b]]);
+    }
+  }
+  // cạnh hình gốc: tam giác (cân, đều) mọi cặp cạnh bằng nhau; tứ giác chỉ khi hai cạnh KỀ bằng nhau (thoi, vuông, diều)
+  if (I.dim === 2 && I.edges.length >= 3 && I.edges.length <= 4) {
+    const es = I.edges;
+    const L = (e: [string, string]) => len(sub(P(e[1])!, P(e[0])!));
+    const eqL = (e: [string, string], f: [string, string]) => Math.abs(L(e) - L(f)) < 1e-6 * scale;
+    if (es.length === 3) addGroup(es.filter((e) => es.some((f) => f !== e && eqL(e, f))));
+    else if (es.every((e) => eqL(e, es[0]))) addGroup(es);
+    else {
+      const adj = es.filter((e, i) => eqL(e, es[(i + 1) % 4]) || eqL(e, es[(i + 3) % 4]));
+      if (adj.length === 2) addGroup(adj);
+      else if (adj.length === 4) {
+        addGroup(adj.filter((e) => eqL(e, adj[0])));
+        addGroup(adj.filter((e) => !eqL(e, adj[0])));
+      }
+    }
+  }
+  // hai nhóm cùng độ dài và chung một điểm (OA = OC, OB = OD trong hình vuông / chữ nhật) là một nhóm: cùng số vạch
+  const gLen = (g: [string, string][]) => len(sub(P(g[0][1])!, P(g[0][0])!));
+  for (let i = 0; i < groups.length; i++)
+    for (let j = groups.length - 1; j > i; j--)
+      if (Math.abs(gLen(groups[i]) - gLen(groups[j])) < 1e-6 * scale && groups[i].flat().some((n) => groups[j].flat().includes(n))) groups[i].push(...groups.splice(j, 1)[0]);
+  groups.forEach((g, gi) => {
+    for (const [a, b] of g) {
+      const [pa, pb] = [I.pv(P(a)!), I.pv(P(b)!)];
+      const dir = unit2(pa, pb);
+      if (dir) out.ticks.push({at: {x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2}, dir, n: (gi % 3) + 1});
+    }
+  });
+
+  // ---- góc bằng nhau: phân giác trong
+  let ai = 0;
+  for (const [x, d] of I.defs) {
+    const bis = d.k === 'calc' && d.f === 'bis' ? {v: d.n[0], a: d.n[1], c: d.n[2]} : d.k === 'bisx' ? {v: d.v, a: d.a, c: d.c} : null;
+    if (!bis || !I.shown.has(x) || ![bis.v, bis.a, bis.c].every((n) => I.shown.has(n) && P(n))) continue;
+    if (!drawnOn(bis.v, x)) continue;
+    const at = I.pv(P(bis.v)!);
+    const ang = (n: string) => {
+      const q = I.pv(P(n)!);
+      return Math.atan2(q.y - at.y, q.x - at.x);
+    };
+    const n = (ai++ % 3) + 1;
+    out.arcs.push({at, a1: ang(bis.a), a2: ang(x), r: 17, n}, {at, a1: ang(x), a2: ang(bis.c), r: 17, n});
+  }
+  return out;
+}

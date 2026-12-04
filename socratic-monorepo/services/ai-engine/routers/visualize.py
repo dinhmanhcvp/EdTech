@@ -194,9 +194,9 @@ OFFLINE_TEMPLATE_REGISTRY: Dict[str, Dict[str, Any]] = {
         "templateId": "PHYS_OPTICS_LENS",
         "recognizedLatex": "\\frac{1}{f} = \\frac{1}{d} + \\frac{1}{d'}",
         "parameters": [
-            { "key": "f", "label": "Tiêu cự (f)", "unit": "px", "defaultValue": 100.0, "min": 40.0, "max": 180.0, "step": 10.0 },
-            { "key": "d", "label": "Khoảng cách vật (d)", "unit": "px", "defaultValue": 220.0, "min": 50.0, "max": 350.0, "step": 10.0 },
-            { "key": "h", "label": "Chiều cao vật (h)", "unit": "px", "defaultValue": 50.0, "min": 20.0, "max": 80.0, "step": 5.0 }
+            { "key": "f", "label": "Tiêu cự (f)", "unit": "mm", "defaultValue": 100.0, "min": 40.0, "max": 180.0, "step": 10.0 },
+            { "key": "d", "label": "Khoảng cách vật (d)", "unit": "mm", "defaultValue": 220.0, "min": 50.0, "max": 350.0, "step": 10.0 },
+            { "key": "h", "label": "Chiều cao vật (h)", "unit": "mm", "defaultValue": 50.0, "min": 20.0, "max": 80.0, "step": 5.0 }
         ],
         "socraticQuestion": "Khi di chuyển vật lại gần thấu kính sao cho d < f, ảnh thu được là ảnh thật hay ảnh ảo?",
         "targetParam": "d",
@@ -317,9 +317,9 @@ OFFLINE_TEMPLATE_REGISTRY: Dict[str, Dict[str, Any]] = {
         "templateId": "PHYS_RIPPLE_TANK",
         "recognizedLatex": "u_M = 2A \\cos\\left(\\frac{\\pi(d_2 - d_1)}{\\lambda}\\right) \\cos(\\omega t)",
         "parameters": [
-            { "key": "lambda", "label": "Bước sóng (λ)", "unit": "px", "defaultValue": 24.0, "min": 10.0, "max": 60.0, "step": 2.0 },
+            { "key": "lambda", "label": "Bước sóng (λ)", "unit": "mm", "defaultValue": 24.0, "min": 10.0, "max": 60.0, "step": 2.0 },
             { "key": "f", "label": "Tần số dao động (f)", "unit": "Hz", "defaultValue": 2.5, "min": 1.0, "max": 5.0, "step": 0.5 },
-            { "key": "d", "label": "Khoảng cách 2 nguồn (d)", "unit": "px", "defaultValue": 130.0, "min": 60.0, "max": 240.0, "step": 10.0 },
+            { "key": "d", "label": "Khoảng cách 2 nguồn (d)", "unit": "mm", "defaultValue": 130.0, "min": 60.0, "max": 240.0, "step": 10.0 },
             { "key": "deltaPhi", "label": "Độ lệch pha (Δφ)", "unit": "rad", "defaultValue": 0.0, "min": -3.14, "max": 3.14, "step": 0.314 }
         ],
         "socraticQuestion": "Khi hai nguồn dao động cùng pha, những điểm có hiệu đường đi d₂ - d₁ = kλ sẽ dao động với biên độ cực đại hay cực tiểu?",
@@ -825,6 +825,45 @@ def _has(text: str, words: List[str]) -> bool:
     return False
 
 
+def _formula_skeleton(text: str) -> str:
+    """Bộ khung công thức (bản rút gọn của `formulaSkeleton` ở teacher-board/src/utils/formulaRouter.ts):
+    `h = \\frac{1}{2}gt^{2}`, `h=1/2.gt^2`, `h = ½·g·t²` đều thành `h=1/2gt^2`."""
+    s = (text or "").strip().lower()
+    s = s.replace("½", "1/2").replace("²", "^2")
+    for _ in range(4):
+        n = re.sub(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"(\1)/(\2)", s)
+        if n == s:
+            break
+        s = n
+    s = re.sub(r"\\sqrt", "sqrt", s).replace("√", "sqrt")
+    s = re.sub(r"\\cdot|\\times|[×·⋅*]", "*", s)
+    s = re.sub(r"(\d),(\d)", r"\1.\2", s)
+    s = re.sub(r"\.(?!\d)|(?<!\d)\.", "*", s)
+    s = re.sub(r"\\(?:left|right)", "", s)
+    s = re.sub(r"\^\{\s*(-?\w+)\s*\}", r"^\1", s)
+    s = re.sub(r"[\s*_{}()|$]", "", s)
+    return s.rstrip(".,;")
+
+
+_HALF_GT2 = r"(?:(?:1/2|0\.5)gt\^?2|gt\^?2/2)"
+_HALF_AT2 = r"(?:(?:1/2|0\.5)at\^?2|at\^?2/2)"
+_FREE_FALL_RE = re.compile(rf"^(?:[hsdy]={_HALF_GT2}|v=gt|v=sqrt2g[hs]|v\^2=2g[hs]|t=sqrt2[hs]/g|g=2[hs]/t\^2)$")
+_KINEMATICS_RE = re.compile(rf"^(?:[sdx]=(?:x0\+)?v0?t(?:[+-]{_HALF_AT2})?|[sd]={_HALF_AT2}|v=v0[+-]at|v\^2-v0\^2=2a[sd]|a=(?:δ|\\delta|∆|Δ)v/(?:δ|\\delta|∆|Δ)t|v=[sd]/t)$")
+
+
+def _kinematics_formula_template(hint: str) -> Optional[str]:
+    """Công thức rơi tự do / chuyển động thẳng viết trần (không kèm chữ) → đúng mô phỏng; None nếu không phải."""
+    if _has(hint, ["rơi tự do", "roi tu do", "ống newton", "ong newton"]) and "PHYS_FREE_FALL" in OFFLINE_TEMPLATE_REGISTRY:
+        return "PHYS_FREE_FALL"
+    for part in re.split(r"[;\n]|,\s+", hint):
+        k = _formula_skeleton(part)
+        if _FREE_FALL_RE.match(k) and "PHYS_FREE_FALL" in OFFLINE_TEMPLATE_REGISTRY:
+            return "PHYS_FREE_FALL"
+        if _KINEMATICS_RE.match(k) and "PHYS_KINEMATICS_1D" in OFFLINE_TEMPLATE_REGISTRY:
+            return "PHYS_KINEMATICS_1D"
+    return None
+
+
 def intelligent_fallback_matcher(
     image_bytes: Optional[bytes] = None,
     raw_strokes_json: Optional[str] = None,
@@ -836,7 +875,11 @@ def intelligent_fallback_matcher(
     # 1. Direct Keyword / Preset matching on hint
     matched_template = None
     if hint:
-        if _has(hint, ["dna", "adn", "double helix", "helicase", "chạc sao chép", "xoắn kép"]):
+        formula_template = _kinematics_formula_template(hint)
+        if formula_template:
+            # công thức rơi tự do / chuyển động thẳng: không để mẩu "v0" kéo sang ném xiên, không rơi về đồ thị hàm số
+            matched_template = formula_template
+        elif _has(hint, ["dna", "adn", "double helix", "helicase", "chạc sao chép", "xoắn kép"]):
             matched_template = "BIO_DNA_HELIX"
         elif _has(hint, ["giao thoa", "ripple", "bể sóng", "sóng nước", "hai nguồn", "d_2 - d_1", "d2 - d1", "d2-d1", "lambda", "\\lambda", "k\\lambda", "2a\\cos"]):
             matched_template = "PHYS_RIPPLE_TANK"

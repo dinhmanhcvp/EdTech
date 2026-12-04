@@ -8,6 +8,7 @@ import {glassify, loadModel, partOf, type Skin} from './labParts';
 import {setLine, type Kit, type SceneDef} from './Stage3D';
 import {V, group, swarm} from './Scenes3DMore';
 import {clamp, grip} from './dragKit';
+import {callout} from './callout3d';
 
 /**
  * Bốn cảnh dùng mô hình Blender thật (`tools/lab-models/board_parts.py` → `public/models/board-parts.glb`): đòn bẩy, bể chất lỏng + áp kế,
@@ -261,8 +262,9 @@ const FZ = [-0.8, 0, 0.8];
 const RX = [-1.2, -0.4, 0.4, 1.2];
 const reactorScene: SceneDef = {
   floor: true,
-  dist: 23,
-  target: [0, 4.2, 0],
+  // ngắm cao hơn tâm lò để cả lò và ba nhãn nằm dưới hai dòng chú thích
+  dist: 25,
+  target: [0, 5.5, 0],
   orbit: () => [18, 10],
   setup: (k) => {
     const fuelG = group(k);
@@ -300,9 +302,10 @@ const reactorScene: SceneDef = {
       const ph = Math.acos(2 * rng() - 1);
       return {x: FX[Math.floor(rng() * 5)] + 0.0, z: FZ[Math.floor(rng() * 3)], y: 1.3 + rng() * 2.2, d: V(Math.sin(ph) * Math.cos(th), Math.cos(ph) * 0.5, Math.sin(ph) * Math.sin(th)).normalize(), o: rng()};
     });
-    const tF = k.label('thanh nhiên liệu', '#B8641E');
-    const tR = k.label('thanh điều khiển', '#1B1C22');
-    const tK = k.label('', '#D9481C');
+    // nhãn đặt ra hai bên lò, nối bằng nét dẫn: không đè lên bó thanh điều khiển / thanh nhiên liệu (k đã ghi ở chú thích)
+    const tF = callout(k, 'thanh nhiên liệu', '#B8641E');
+    const tR = callout(k, 'thanh điều khiển', '#1B1C22');
+    const tW = callout(k, 'nước làm chậm + tải nhiệt', '#4C9BE8');
     return ({p, t}) => {
       const kEff = effectiveK(p.k0, p.rod);
       const g = Math.round(p.g);
@@ -322,9 +325,9 @@ const reactorScene: SceneDef = {
         n.at(i, q.x + q.d.x * f * 1.6, q.y + q.d.y * f * 1.6, q.z + q.d.z * f * 1.6, 1 - f * 0.4);
       }
       n.flush(cnt);
-      tF(V(1.6, 4.0, 0.8));
-      tR(V(RX[3], 8.9, 0), undefined, `thanh điều khiển cắm ${Math.round(p.rod)} %`);
-      tK(V(0, 4.9, 0), undefined, `k = ${f2(kEff)}`);
+      tF(V(FX[4], 2.2, FZ[2]), V(5.4, 1.6, 1.5));
+      tR(V(RX[0], y + 2.6, 0), V(-5.8, 6.9, 0), `thanh điều khiển cắm ${Math.round(p.rod)} %`);
+      tW(V(-2.1, 2.4, 1.0), V(-6.4, 4.0, 1.0));
       k.caption(`k = ${f2(kEff)} → ${kEff > 1.001 ? 'trên tới hạn: phân hạch tăng theo cấp số nhân' : kEff < 0.999 ? 'dưới tới hạn: phản ứng tắt dần' : 'tới hạn: lò hoạt động ổn định'}\nSố phân hạch ở thế hệ ${g}: ${f1(pop)} (xuất phát 1) · nhiên liệu sáng theo công suất`);
     };
   },

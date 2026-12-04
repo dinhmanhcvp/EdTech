@@ -5,7 +5,7 @@ import {AnatomyFlow, ANATOMY_3D, openTarget} from '../engines/families/AnatomyFl
 import {ALL_ORGAN_SCENES} from '../engines/families/Scenes3DOrgans2';
 import {matchInstantStemBlueprint} from '../components/canvas/SmartboardCanvas';
 import {PRESETS, matchPreset} from '../utils/presets';
-import {DETAIL_OF, SYSTEM_OF, matchOrgan} from '../utils/presets/bodyAtlas';
+import {DETAIL_OF, SYSTEM_OF, matchOrgan} from '../utils/presets/organAtlas';
 import {ORGAN_DETAIL} from '../utils/presets/organDetail';
 import {matchViName} from '../utils/viKeywords';
 import type {AnatomyData} from '../utils/presets/types';
@@ -23,24 +23,19 @@ describe('H atlas cơ thể người: viết tên một cơ quan → trực quan
     ['tuyến tụy', 'BIO_DIGESTIVE_SYSTEM', 'pancreas'],
     ['phổi', 'BIO_RESPIRATORY_SYSTEM', 'lungs'],
     ['khí quản', 'BIO_RESPIRATORY_SYSTEM', 'trachea'],
-    ['não', 'BIO_NERVOUS_SYSTEM', 'brain'],
-    ['tủy sống', 'BIO_NERVOUS_SYSTEM', 'spinal'],
-    ['tiểu não', 'BIO_NERVOUS_SYSTEM', 'cerebellum'],
-    ['dây thần kinh', 'BIO_NERVOUS_SYSTEM', 'nerves'],
-    ['bộ xương người', 'BIO_HUMAN_BODY', 'skeletal'],
+    ['hạch thần kinh', 'BIO_NERVOUS_SYSTEM', 'ganglia'],
+    ['chất xám', 'BIO_NERVOUS_SYSTEM', 'spinal'],
   ])('"%s" → %s, bộ phận %s được chọn sẵn', (text, preset, part) => {
     const bp = matchInstantStemBlueprint(text);
     expect(bp?.templateId).toBe(preset);
     expect(bp?.meta?.focus?.part).toBe(part);
   });
 
-  it('"hệ thần kinh", "cơ thể người" có sơ đồ riêng; "hệ thần kinh" không còn bị sửa gần đúng thành "thấu kính"', () => {
-    expect(matchInstantStemBlueprint('hệ thần kinh')?.templateId).toBe('BIO_NERVOUS_SYSTEM');
-    expect(matchInstantStemBlueprint('dây thần kinh')?.templateId).toBe('BIO_NERVOUS_SYSTEM');
+  it('câu chung về cơ thể / não / thần kinh / xương mở tập bản đồ 3D; câu "sơ đồ hệ…" mở sơ đồ hệ có khung chi tiết; "hệ thần kinh" không bị sửa thành "thấu kính"', () => {
+    for (const [t, id] of [['hệ thần kinh', 'BIO_NERVOUS_BODY'], ['dây thần kinh', 'BIO_NERVOUS_BODY'], ['não', 'BIO_BRAIN'], ['tủy sống', 'BIO_BRAIN'], ['tiểu não', 'BIO_BRAIN'], ['cơ thể người', 'BIO_HUMAN_BODY'], ['bộ xương người', 'BIO_SKELETON'], ['sơ đồ hệ thần kinh', 'BIO_NERVOUS_SYSTEM'], ['hệ cơ quan ở người', 'BIO_BODY_SYSTEMS'], ['sơ đồ các hệ cơ quan', 'BIO_BODY_SYSTEMS']])
+      expect(matchInstantStemBlueprint(t)?.templateId, t).toBe(id);
     expect(matchViName('hệ thần kinh')).toBeNull();
     expect(matchViName('thấu kính hội tụ')?.canon).toBe('thấu kính');
-    expect(matchInstantStemBlueprint('cơ thể người')?.templateId).toBe('BIO_HUMAN_BODY');
-    expect(matchInstantStemBlueprint('các hệ cơ quan')?.templateId).toBe('BIO_HUMAN_BODY');
   });
 
   it('tên phần nhỏ của cơ quan (môn vị, dịch dạ dày, thượng vị, thùy trán, chất xám) mở thẳng khung chi tiết, phần đó được chọn', () => {
@@ -79,9 +74,9 @@ describe('H atlas cơ thể người: viết tên một cơ quan → trực quan
       expect(d.parts.length).toBeGreaterThanOrEqual(6);
     }
     for (const t of Object.values(SYSTEM_OF)) expect(PRESETS[t.preset!]).toBeDefined();
-    const body = data('BIO_HUMAN_BODY').parts.map((p) => p.id);
+    const body = data('BIO_BODY_SYSTEMS').parts.map((p) => p.id);
     for (const sys of Object.keys(SYSTEM_OF)) expect(body).toContain(sys);
-    expect(ANATOMY_3D.has('BIO_NERVOUS_SYSTEM') && ANATOMY_3D.has('BIO_HUMAN_BODY')).toBe(true);
+    expect(ANATOMY_3D.has('BIO_NERVOUS_SYSTEM') && ANATOMY_3D.has('BIO_BODY_SYSTEMS')).toBe(true);
     // các phần nhỏ được nhắc trong chỉ mục đều có trong khung chi tiết
     for (const t of ['môn vị', 'tâm vị', 'dịch vị', 'tiểu thùy gan', 'tá tràng', 'ruột thừa', 'bàng quang', 'thùy chẩm', 'rễ sau']) {
       const f = matchOrgan(t)!;
@@ -101,9 +96,13 @@ describe('H atlas cơ thể người: viết tên một cơ quan → trực quan
     expect(openTarget('BIO_DIGESTIVE_SYSTEM', 'stomach')?.views).toEqual([{kind: 'detail', organ: 'stomach', sub: undefined}]);
     expect(openTarget('BIO_DIGESTIVE_SYSTEM', 'gallbladder')?.views).toEqual([{kind: 'detail', organ: 'liver', sub: 'gall'}]);
     expect(openTarget('BIO_DIGESTIVE_SYSTEM', 'mouth')).toBeNull();
-    expect(openTarget('BIO_HUMAN_BODY', 'digestive')?.views).toEqual([{kind: 'sys', id: 'BIO_DIGESTIVE_SYSTEM'}]);
-    expect(openTarget('BIO_HUMAN_BODY', 'excretory')?.views.map((v) => v.kind)).toEqual(['sys', 'detail']);
-    expect(openTarget('BIO_HUMAN_BODY', 'skeletal')).toBeNull();
+    expect(openTarget('BIO_BODY_SYSTEMS', 'digestive')?.views).toEqual([{kind: 'sys', id: 'BIO_DIGESTIVE_SYSTEM'}]);
+    expect(openTarget('BIO_BODY_SYSTEMS', 'excretory')?.views.map((v) => v.kind)).toEqual(['sys', 'detail']);
+    expect(openTarget('BIO_BODY_SYSTEMS', 'skeletal')).toBeNull();
+    // tập bản đồ 3D (mô hình Blender): chạm lại dạ dày, thùy trán, tủy sống cũng mở khung chi tiết
+    expect(openTarget('BIO_HUMAN_BODY', 'stomach')?.views).toEqual([{kind: 'detail', organ: 'stomach', sub: undefined}]);
+    expect(openTarget('BIO_BRAIN', 'frontal')?.views).toEqual([{kind: 'detail', organ: 'brain', sub: 'frontal'}]);
+    expect(openTarget('BIO_NERVOUS_BODY', 'spinal_cord')?.views[0]).toMatchObject({kind: 'detail', organ: 'spinal'});
   });
 });
 
@@ -144,7 +143,7 @@ describe('H điều hướng atlas (bản 2D khi máy không có WebGL)', () => 
   });
 
   it('cơ thể người → chạm hệ thần kinh hai lần → sơ đồ hệ thần kinh → não → khung chi tiết bộ não', () => {
-    render(<AnatomyFlow id="BIO_HUMAN_BODY" data={data('BIO_HUMAN_BODY')} />);
+    render(<AnatomyFlow id="BIO_BODY_SYSTEMS" data={data('BIO_BODY_SYSTEMS')} />);
     fireEvent.click(screen.getByTestId('anatomy-part-nervous'));
     fireEvent.click(screen.getByTestId('anatomy-part-nervous'));
     expect(screen.getByTestId('anatomy-flow').getAttribute('data-preset')).toBe('BIO_NERVOUS_SYSTEM');
@@ -153,7 +152,7 @@ describe('H điều hướng atlas (bản 2D khi máy không có WebGL)', () => 
     expect(screen.getByTestId('organ-detail').getAttribute('data-organ')).toBe('brain');
     expect(screen.getByTestId('anatomy-crumbs').textContent).toMatch(/Cơ thể người.*Hệ thần kinh.*Bộ não/);
     fireEvent.click(screen.getByTestId('anatomy-crumb-0'));
-    expect(screen.getByTestId('anatomy-flow').getAttribute('data-preset')).toBe('BIO_HUMAN_BODY');
+    expect(screen.getByTestId('anatomy-flow').getAttribute('data-preset')).toBe('BIO_BODY_SYSTEMS');
     expect(screen.queryByTestId('anatomy-crumbs')).toBeNull();
   });
 });

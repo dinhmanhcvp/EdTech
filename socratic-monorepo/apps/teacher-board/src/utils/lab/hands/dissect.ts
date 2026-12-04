@@ -27,6 +27,8 @@ export interface Flap {
   move?: [number, number, number];
   scale?: number;
   fade?: boolean;
+  /** dời bằng tay: vật được nhấc lên cao `arc` giữa đường (không trượt xuyên qua mẫu) rồi đặt xuống chỗ mới */
+  arc?: number;
 }
 interface StepText {
   do: string;
@@ -244,7 +246,8 @@ export const DISSECTIONS: DissectSpec[] = [
       stomach: {name: 'Dạ dày', fn: 'Túi cơ dài bên trái cơ thể: co bóp và tiết dịch vị tiêu hóa protein.'},
       intestine: {name: 'Ruột', fn: 'Ống dài cuộn khúc: tiêu hóa tiếp và hấp thụ chất dinh dưỡng vào máu.'},
     },
-    flaps: {left: {label: 'vạt bụng trái', axis: [1, 0, 0], angle: -2.9}, right: {label: 'vạt bụng phải', axis: [1, 0, 0], angle: 2.9}},
+    // vạt lật quá nằm ngang một chút (≈ 189°): rủ xuống sườn ếch như vạt da thật, không chổng lên lơ lửng
+    flaps: {left: {label: 'vạt bụng trái', axis: [1, 0, 0], angle: -3.3}, right: {label: 'vạt bụng phải', axis: [1, 0, 0], angle: 3.3}},
     steps: [
       {kind: 'pin', do: 'Ghim bốn chân ếch (nằm ngửa) xuống khay sáp', why: 'Mẫu cố định thì đường cắt mới thẳng và các lớp không trượt; ghim chếch ra ngoài để da bụng căng.', see: 'Bốn kim ghim cắm ở hai bàn tay và hai bàn chân.', targets: [[-0.95, -1.02], [-0.95, 1.02], [2.05, -0.92], [2.05, 0.92]]},
       {kind: 'cut', tool: 'scissors', do: 'Dùng kéo cắt da và cơ bụng dọc đường giữa, từ dưới bụng lên tới ngực', why: 'Đường giữa bụng ít mạch máu nên ít chảy máu; cắt nông, mũi kéo hướng lên để không cắt vào nội quan.', see: 'Vạch chấm đổi thành đường cắt đỏ chạy hết chiều dài bụng.', path: [[0.7, 0], [0.2, 0], [-0.3, 0], [-0.62, 0]]},
@@ -275,7 +278,8 @@ export const DISSECTIONS: DissectSpec[] = [
       tricuspid: {name: 'Van ba lá', fn: 'Van nhĩ–thất phải: dây chằng nối cơ nhú giữ van không bị lật lên tâm nhĩ khi tâm thất co.'},
       mitral: {name: 'Van hai lá', fn: 'Van nhĩ–thất trái: chỉ cho máu đi một chiều từ tâm nhĩ xuống tâm thất.'},
     },
-    flaps: {front: {label: 'nửa trước của tim', axis: [1, 0, 0], angle: -Math.PI, move: [0, 0, 0.55]}},
+    // lật như mở sách quanh mép trái của tim: nửa trước nằm ngửa NGAY CẠNH nửa sau (trước dời 0,55 nên hai nửa chồng lên nhau)
+    flaps: {front: {label: 'nửa trước của tim', axis: [1, 0, 0], angle: -Math.PI, move: [0, 0, 0.06]}},
     steps: [
       {kind: 'name', organs: ['aorta', 'pa', 'vc', 'coronary'], do: 'Quan sát mặt ngoài: chỉ các mạch máu lớn và động mạch vành', why: 'Động mạch có thành dày và chắc, tĩnh mạch thành mỏng, xẹp; rãnh có động mạch vành cho biết mặt trước của tim.', see: 'Bốn thẻ tên hiện trên mạch máu, có dấu ✓.'},
       {kind: 'cut', tool: 'scalpel', do: 'Dùng dao mổ rạch theo vạch chấm quanh mép tim', why: 'Mặt cắt đứng ngang (song song mặt trước) đi qua cả bốn ngăn nên thấy cùng lúc hai nhĩ, hai thất và các van.', see: 'Đường rạch đỏ chạy quanh mép tim từ đáy, qua mỏm tim.', path: [[-1.22, -0.12], [-1.28, 0.45], [-1.12, 1.02], [-0.5, 1.06], [0.3, 0.98], [0.92, 0.66], [1.22, 0.36], [1.24, 0.08]]},
@@ -301,7 +305,7 @@ export const DISSECTIONS: DissectSpec[] = [
       kidney: {name: 'Thận', fn: 'Dải đỏ sẫm sát cột sống: lọc máu, tạo nước tiểu.'},
       gonad: {name: 'Tuyến sinh dục', fn: 'Buồng trứng (cá cái) hoặc tinh hoàn (cá đực).'},
     },
-    flaps: {gill: {label: 'nắp mang', axis: [0, 0, 1], angle: 1.9}, wall: {label: 'thành bụng', axis: [1, 0, 0], angle: -2.9}},
+    flaps: {gill: {label: 'nắp mang', axis: [0, 0, 1], angle: 1.9}, wall: {label: 'thành bụng', axis: [1, 0, 0], angle: -3.3}},
     steps: [
       {kind: 'open', flaps: ['gill'], do: 'Dùng kẹp nâng nắp mang lên', why: 'Nắp mang che và bảo vệ mang; khi cá thở, miệng và nắp mang đóng mở nhịp nhàng để bơm nước qua mang.', see: 'Nắp mang dựng lên, lộ các cung mang đỏ tươi.'},
       {kind: 'name', organs: ['gill'], do: 'Chỉ vào mang, quan sát cung mang và lá mang', why: 'Lá mang mỏng, rất nhiều và dày đặc mao mạch nên diện tích trao đổi khí rất lớn.', see: 'Thẻ "Mang" hiện trên các cung mang.'},
@@ -365,13 +369,14 @@ export const DISSECTIONS: DissectSpec[] = [
       lung: {name: 'Phổi', fn: 'Hàng trăm triệu phế nang có mao mạch bao quanh: trao đổi O₂ và CO₂ với máu.'},
       diaphragm: {name: 'Cơ hoành', fn: 'Tấm cơ ngăn khoang ngực với khoang bụng; co xuống làm lồng ngực rộng ra, không khí đi vào phổi.'},
     },
-    flaps: {left: {label: 'vạt da–cơ trái', axis: [1, 0, 0], angle: -2.9}, right: {label: 'vạt da–cơ phải', axis: [1, 0, 0], angle: 2.9}, ribs: {label: 'lồng ngực', move: [0, 0.9, 0], fade: true}},
+    // vạt da–cơ rủ xuống hai bên sườn; lồng ngực nhấc lên (đường vòng cao) rồi đặt nằm ở góc khay phía chân, không biến mất
+    flaps: {left: {label: 'vạt da–cơ trái', axis: [1, 0, 0], angle: -3.35}, right: {label: 'vạt da–cơ phải', axis: [1, 0, 0], angle: 3.35}, ribs: {label: 'lồng ngực', move: [2.85, -0.11, 0], axis: [0, 1, 0], angle: Math.PI / 2, scale: 0.85, arc: 0.9}},
     steps: [
       {kind: 'cut', tool: 'scalpel', do: 'Dùng dao mổ rạch theo đường giữa ngực – bụng', why: 'Đường giữa là chỗ các cơ thành bụng gặp nhau, ít mạch máu; rạch dọc từ ngực tới bụng mở được cả hai khoang.', see: 'Đường rạch đỏ chạy hết vạch chấm từ cổ xuống bụng.', path: [[-1.4, 0], [-0.5, 0], [0.4, 0], [1.25, 0]]},
       {kind: 'open', flaps: ['left', 'right'], do: 'Dùng kẹp lật hai vạt da–cơ sang hai bên', why: 'Lật vạt lộ khoang bụng; lồng ngực bằng xương vẫn còn che khoang ngực.', see: 'Hai vạt lật ra hai bên, thấy lồng ngực, gan, dạ dày, ruột.'},
       {kind: 'pin', do: 'Ghim hai vạt sang hai bên', why: 'Giữ khoang mở sẵn, không phải giữ vạt bằng tay khi quan sát.', see: 'Mỗi vạt có một kim ghim.', targets: [[-0.1, -1.18], [-0.1, 1.18]]},
       {kind: 'name', organs: ['liver', 'stomach', 'smallint', 'largeint'], do: 'Chỉ vào các cơ quan trong khoang bụng', why: 'Gan bên phải, dạ dày bên trái, ruột già như khung bao quanh ruột non (bên phải người là bên gần em, vì người nằm ngửa, đầu bên trái).', see: 'Bốn thẻ tên trong ổ bụng, có dấu ✓.'},
-      {kind: 'open', flaps: ['ribs'], do: 'Dùng kẹp nhấc lồng ngực ra', why: 'Lồng ngực (xương ức, xương sườn) bảo vệ tim và phổi; nhấc ra mới thấy khoang ngực.', see: 'Lồng ngực được nhấc lên và cất đi, lộ tim, hai phổi, cơ hoành.'},
+      {kind: 'open', flaps: ['ribs'], do: 'Dùng kẹp nhấc lồng ngực ra', why: 'Lồng ngực (xương ức, xương sườn) bảo vệ tim và phổi; nhấc ra mới thấy khoang ngực.', see: 'Lồng ngực được nhấc lên, đặt sang góc khay; lộ tim, hai phổi, cơ hoành.'},
       {kind: 'name', organs: ['heart', 'lung', 'diaphragm'], do: 'Chỉ vào tim, phổi và cơ hoành', why: 'Tim nằm giữa hai phổi, hơi lệch trái; cơ hoành ngăn khoang ngực và khoang bụng.', see: 'Ba thẻ tên trong khoang ngực.'},
     ],
     conclude: 'Khoang ngực (tim, phổi, được lồng ngực bảo vệ) và khoang bụng (gan, dạ dày, ruột) ngăn cách bởi cơ hoành. Gan bên phải, dạ dày bên trái, ruột già bao quanh ruột non; tim nằm giữa hai phổi, lệch trái.',

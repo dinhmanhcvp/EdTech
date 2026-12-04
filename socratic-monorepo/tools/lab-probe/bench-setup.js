@@ -2,6 +2,7 @@
 // Dùng: node tools/lab-probe/bench-setup.js PHYS_LAB_HOOKE BIO_LAB_ENZYME …  → in PASS/FAIL từng bước; ảnh chụp ở thư mục PROBE_OUT (mặc định thư mục hiện tại).
 // Dựa vào móc dev `window.__bench` (stageOf, setup, grabPt, cam, root) của HandsBench3D.tsx.
 const {chromium} = require('playwright');
+const PORT = process.env.PROBE_PORT || 3001; // cổng bản dev (mặc định 3001)
 const ids = process.argv.slice(2);
 (async () => {
   const b = await chromium.launch();
@@ -20,7 +21,7 @@ const ids = process.argv.slice(2);
   let bad = 0;
   for (const id of ids) {
     errs.length = 0;
-    await p.goto(`http://localhost:3001/lab?bai=${id}`, {timeout: 180000});
+    await p.goto(`http://localhost:${PORT}/lab?bai=${id}`, {timeout: 180000});
     try { await p.waitForFunction(() => window.__bench && (window.__bench.A.for >= 0 || (window.__bench.setup.length === 0 && performance.now() > 20000)), null, {timeout: 120000}); } catch { console.log(id, 'LOAD TIMEOUT'); bad++; continue; }
     await p.waitForTimeout(600);
     const out = [];

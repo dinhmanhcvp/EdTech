@@ -103,7 +103,7 @@ export function Shell({children}: {children: React.ReactNode}) {
   useEffect(() => {
     let alive = true;
     // quay lại đúng trang sau khi đăng nhập (vd quét QR trên bảng: /pair?b=<mã>)
-    const back = () => `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    const back = () => `/login?next=${encodeURIComponent(window.location.pathname.slice((process.env.NEXT_PUBLIC_BASE_PATH || '').length) + window.location.search)}`;
     if (!getToken()) {
       router.replace(back());
       return;

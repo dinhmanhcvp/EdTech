@@ -224,8 +224,9 @@ export async function pollHello(h: Hello, fetchImpl: typeof fetch = fetch): Prom
 /** Địa chỉ trang quản lý để mã QR trên bảng mở thẳng trang nhận bảng trên điện thoại giáo viên. */
 export function consoleBase(): string {
   const env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_CONSOLE_URL || '' : '';
-  if (env) return env.replace(/\/+$/, '');
-  if (typeof window === 'undefined') return '';
+  if (typeof window === 'undefined') return env.startsWith('/') ? '' : env.replace(/\/+$/, '');
+  // link chung: '/console' cùng tên miền → địa chỉ đầy đủ cho mã QR
+  if (env) return (env.startsWith('/') ? window.location.origin + env : env).replace(/\/+$/, '');
   const {protocol, hostname} = window.location;
   // chạy cục bộ / mạng LAN: trang quản lý ở cổng 3003 cùng máy
   if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname)) return `${protocol}//${hostname}:3003`;

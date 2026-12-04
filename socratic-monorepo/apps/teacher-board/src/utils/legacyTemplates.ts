@@ -25,9 +25,9 @@ export function makeOpticsBlueprint(f?: number, d?: number, diverging = false): 
     templateId: 'PHYS_OPTICS_LENS',
     recognizedLatex: "\\frac{1}{f} = \\frac{1}{d} + \\frac{1}{d'}",
     parameters: [
-      param('f', 'Tiêu cự (f)', 'px', clamp(f ?? 100, 40, 180), 40, 180, 10),
-      param('d', 'Khoảng cách vật (d)', 'px', clamp(d ?? 220, 50, 350), 50, 350, 10),
-      param('h', 'Chiều cao vật (h)', 'px', 50, 20, 80, 5),
+      param('f', 'Tiêu cự (f)', 'mm', clamp(f ?? 100, 40, 180), 40, 180, 10),
+      param('d', 'Khoảng cách vật (d)', 'mm', clamp(d ?? 220, 50, 350), 50, 350, 10),
+      param('h', 'Chiều cao vật (h)', 'mm', 50, 20, 80, 5),
       param('loai', 'Loại thấu kính (1 hội tụ · −1 phân kì)', '', diverging ? -1 : 1, -1, 1, 2),
     ],
     socraticQuestion: diverging

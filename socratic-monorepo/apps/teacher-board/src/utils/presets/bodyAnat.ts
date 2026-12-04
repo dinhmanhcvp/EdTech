@@ -10,8 +10,8 @@ export const BODY_ANAT_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Hệ thần kinh ở người',
     question: 'Trước khi lần theo xung thần kinh: em đoán chạm tay vào cốc nước nóng thì em rụt tay lại trước hay thấy nóng trước. Sau khi xem: ghi các bộ phận xung đi qua để tay rụt lại, và bộ phận nào làm em "biết" là nóng. Một bạn nói "mọi cử động đều do não ra lệnh" — mô phỏng em vừa xem bác bỏ thế nào?',
-    keywords: /he than kinh|than kinh trung uong|nervous system/,
-    examples: ['hệ thần kinh', 'thần kinh trung ương', 'hệ thần kinh ở người'],
+    keywords: /so do he than kinh|cau tao (?:cua )?he than kinh|than kinh trung uong va ngoai bien|nervous system/,
+    examples: ['sơ đồ hệ thần kinh', 'cấu tạo hệ thần kinh', 'thần kinh trung ương và ngoại biên'],
     data: {
       viewBox: [340, 450],
       tour: ['brain', 'cerebellum', 'brainstem', 'spinal', 'nerves', 'ganglia'],
@@ -61,13 +61,13 @@ export const BODY_ANAT_PRESETS: Record<string, PresetSpec> = {
       note: 'Chạm một bộ phận để tô nổi và xem chức năng; chạm lần nữa (hoặc "Xem chi tiết") để mở riêng não hoặc lát cắt tủy sống.',
     },
   },
-  BIO_HUMAN_BODY: {
+  BIO_BODY_SYSTEMS: {
     family: 'ANATOMY_FLOW',
     engine: 'BIOLOGY',
     title: 'Cơ thể người: các hệ cơ quan',
     question: 'Trước khi chạm từng hệ: em đoán khi chạy 100 m những hệ cơ quan nào cùng tăng hoạt động. Sau khi xem: ghi một việc mỗi hệ làm thêm và hệ nào điều khiển sự phối hợp giữa chúng. Một bạn nói "mỗi hệ cơ quan làm việc riêng, không phụ thuộc nhau" — mô phỏng em vừa xem bác bỏ thế nào?',
-    keywords: /co the (?:con )?nguoi|cac he co quan|human body|giai phau (?:co the )?nguoi/,
-    examples: ['cơ thể người', 'các hệ cơ quan', 'giải phẫu người'],
+    keywords: /so do (?:cac )?he co quan|cac he co quan (?:trong|cua) co the|he co quan (?:o|cua) nguoi|human body systems/,
+    examples: ['sơ đồ các hệ cơ quan', 'các hệ cơ quan trong cơ thể', 'hệ cơ quan ở người'],
     data: {
       viewBox: [340, 450],
       tour: ['nervous', 'circulatory', 'respiratory', 'digestive', 'excretory', 'endocrine', 'skeletal'],

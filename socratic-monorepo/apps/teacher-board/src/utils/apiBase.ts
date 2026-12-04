@@ -27,7 +27,9 @@ export function apiBase(): string {
 
 /** Liên kết sang ứng dụng học sinh (cổng 3002 khi phát triển; trên web đặt NEXT_PUBLIC_STUDENT_URL). */
 export function studentAppUrl(query = ''): string {
-  const env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_STUDENT_URL || '' : '';
+  let env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_STUDENT_URL || '' : '';
+  // link chung: '/app' cùng tên miền → cần địa chỉ đầy đủ cho mã QR
+  if (env.startsWith('/') && typeof window !== 'undefined') env = window.location.origin + env;
   const base = (env || 'http://localhost:3002').replace(/\/+$/, '');
   if (!env && typeof window !== 'undefined' && !isLocalHost(window.location.hostname)) return '#';
   return query ? `${base}${query.startsWith('?') ? '' : '/'}${query}` : base;

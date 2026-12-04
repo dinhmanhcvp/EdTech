@@ -1,5 +1,6 @@
 import type {PresetSpec, Shape} from './types';
 import {C, box, dot, f1, f2, f3, ln, poly, rad, seeded, txt} from './sceneKit';
+import {electrolysisCell} from './hoaApparatus';
 
 // ------------------------------------------------------------------ hợp chất hữu cơ
 export interface Organic {
@@ -49,6 +50,8 @@ export const CELLS: Record<string, Cell> = {
 export const molElectrons = (I: number, tMin: number) => (I * tMin * 60) / FARADAY;
 export const productMass = (cell: Cell, I: number, tMin: number) => molElectrons(I, tMin) * cell.cMol * cell.cM;
 export const anodeLitres = (cell: Cell, I: number, tMin: number) => molElectrons(I, tMin) * cell.aMol * 24.79;
+/** Phần Cu²⁺ đã bị khử trong 0,5 L CuSO₄ 0,5 M (0,25 mol): 0 → dung dịch xanh như đầu, 1 → hết màu. */
+export const cuFade = (I: number, tMin: number) => Math.min(1, (molElectrons(I, tMin) / 2) / 0.25);
 
 // ------------------------------------------------------------------ polymer
 export interface PolymerSpec {
@@ -136,7 +139,8 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         out.push({t: 'circle', cx, cy, r: 44, fill: '#B45309', o: 0.85}, txt(cx, cy + 4, 'dầu mỡ', {size: 12, fill: '#fff', bold: true}));
         for (let i = 0; i < ring_n; i++) {
           const a = (2 * Math.PI * i) / Math.max(ring_n, 1);
-          out.push(ln(cx + 50 * Math.cos(a), cy + 50 * Math.sin(a), cx + 82 * Math.cos(a), cy + 82 * Math.sin(a), {stroke: C.ink, w: 2}), dot(cx + 88 * Math.cos(a), cy + 88 * Math.sin(a), 5.5, C.blue));
+          // đuôi kị nước cắm VÀO giọt dầu (từ bán kính 30 trong dầu ra tới đầu ưa nước ở mặt ngoài)
+          out.push(ln(cx + 30 * Math.cos(a), cy + 30 * Math.sin(a), cx + 82 * Math.cos(a), cy + 82 * Math.sin(a), {stroke: C.ink, w: 2}), dot(cx + 88 * Math.cos(a), cy + 88 * Math.sin(a), 5.5, C.blue));
         }
         const rng = seeded(4);
         const free = Math.min(18, Math.round(eff / 8));
@@ -179,8 +183,9 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
           return out;
         }
         const pts: [number, number][] = [[360, 130], [320, 190], [240, 190], [200, 130], [240, 70], [320, 70]];
-        out.push(poly(pts, {stroke: C.ink, w: 2.6}));
-        out.push(txt(280, 70, 'O', {size: 16, bold: true, fill: C.red}));
+        // công thức Haworth: O của vòng là MỘT ĐỈNH của lục giác (5 C + 1 O), nằm giữa C5 và C1 — trước đây chữ O đặt giữa cạnh nên vòng thành 6 C + O
+        out.push(poly(pts, {stroke: C.ink, w: 2.6}), {t: 'circle', cx: 320, cy: 70, r: 12, fill: '#FBF9F4', o: 1});
+        out.push(txt(320, 76, 'O', {size: 16, bold: true, fill: C.red}), txt(232, 62, 'C5', {size: 10, fill: C.grey, anchor: 'end'}), txt(188, 134, 'C4', {size: 10, fill: C.grey, anchor: 'end'}), txt(232, 204, 'C3', {size: 10, fill: C.grey, anchor: 'end'}), txt(330, 204, 'C2', {size: 10, fill: C.grey, anchor: 'start'}));
         const sub: [number, number, 'up' | 'down', string][] = [[360, 130, s.form === 'alpha' ? 'down' : 'up', 'OH'], [320, 190, 'down', 'OH'], [240, 190, 'up', 'OH'], [200, 130, 'down', 'OH'], [240, 70, 'up', 'CH₂OH']];
         sub.forEach(([x, y, d, l], i) => {
           const sgn = d === 'up' ? -1 : 1;
@@ -217,7 +222,8 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         for (let i = 0; i < n; i++) {
           const x = 50 + i * w;
           out.push(box(x, 80, w - 8, 60, i % 2 === 0 ? '#DBEAFE' : '#FEF3C7', C.ink), txt(x + (w - 8) / 2, 116, n > 5 && sp.unit.length > 12 ? '…' : sp.unit, {size: n > 5 ? 9 : 12}));
-          if (sp.condense && i < n) out.push(dot(x + (w - 8) / 2, 168, 6, C.blue), txt(x + (w - 8) / 2, 190, 'H₂O ↑', {size: 10, fill: C.blue}));
+          // mỗi mắt xích nylon-6,6 có 2 liên kết amide: n mắt xích (một mạch) giải phóng 2n − 1 phân tử H₂O, khớp số đọc
+          if (sp.condense) out.push(dot(x + (w - 8) / 2, 168, 6, C.blue), txt(x + (w - 8) / 2, 190, i < n - 1 ? '2 H₂O ↑' : 'H₂O ↑', {size: 10, fill: C.blue}));
         }
         out.push(txt(30, 118, '[', {size: 60, fill: C.ink}), txt(530, 118, `]n`, {size: 28, anchor: 'end'}), txt(280, 235, `${sp.type}: n = ${n}`, {size: 13, bold: true}));
         return out;
@@ -249,18 +255,11 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
       draw: (p, t, s) => {
         const cell = CELLS[s.cell];
         const m = productMass(cell, p.I, p.tm);
-        const out: Shape[] = [box(150, 90, 260, 170, 'rgba(147,197,253,0.35)', C.ink), box(200, 40, 12, 170, '#57534E'), box(350, 40, 12, 170, '#57534E')];
-        out.push(txt(206, 30, 'catot (−)', {size: 12, fill: C.blue, bold: true}), txt(356, 30, 'anot (+)', {size: 12, fill: C.red, bold: true}));
-        out.push(ln(206, 40, 206, 14, {stroke: C.ink}), ln(356, 40, 356, 14, {stroke: C.ink}), box(250, 4, 60, 22, '#F5F5F4', C.ink), txt(280, 20, '—|+', {size: 12}));
-        const dep = Math.min(40, Math.log10(m * 100 + 1) * 14);
-        if (s.cell !== 'nacl') out.push(box(194, 210 - dep, 8, dep, s.cell === 'cuso4' ? '#B45309' : '#D4D4D8'));
-        else for (let i = 0; i < 5; i++) out.push({t: 'circle', cx: 200 + ((i * 5) % 14) - 4, cy: 200 - (((t * 30 + i * 28) % 110) | 0), r: 3, stroke: '#fff', w: 1.4});
-        for (let i = 0; i < 5; i++) out.push({t: 'circle', cx: 356 + ((i * 7) % 18) - 9, cy: 200 - (((t * 34 + i * 25) % 110) | 0), r: 3.2, stroke: '#fff', w: 1.4});
-        for (let i = 0; i < 6; i++) {
-          const f = (((t / 4 + i / 6) % 1) + 1) % 1;
-          out.push(dot(360 - 140 * f, 120 + (i % 3) * 30, 4.5, C.red), dot(205 + 140 * f, 135 + (i % 3) * 30, 4.5, C.blue));
-        }
-        out.push(txt(206, 285, cell.cName, {size: 13, bold: true, fill: C.blue}), txt(356, 285, cell.aName, {size: 13, bold: true, fill: C.red}));
+        // lớp kim loại bám dày theo khối lượng (thang log cho khỏi tràn), dung dịch CuSO₄ nhạt dần theo phần Cu²⁺ đã bị khử (0,5 L × 0,5 M = 0,25 mol)
+        const dep = Math.min(30, Math.log10(m * 100 + 1) * 10);
+        const fade = s.cell === 'cuso4' ? cuFade(p.I, p.tm) : 0;
+        const out: Shape[] = electrolysisCell(s.cell, t, dep, fade);
+        out.push(txt(206, 310, cell.cName, {size: 13, bold: true, fill: C.blue}), txt(356, 310, cell.aName, {size: 13, bold: true, fill: C.red}));
         return out;
       },
       readouts: [

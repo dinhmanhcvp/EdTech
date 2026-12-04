@@ -50,7 +50,7 @@ describe('tóm tắt bằng kí hiệu', () => {
     expect(normalizeProblem('s.abcd có sa = a√2, (o; r)')).toMatch(/SA = a√2.*\(O; r\)/);
     expect(normalizeProblem('Cho tam giác ABC có AB = 3')).toBe('cho tam giác ABC có AB = 3'); // đề chữ hoa không đổi tên điểm
     // tên điểm chữ hoa trùng chữ viết tắt (BK, TT, NT, HT) không bị đọc thành "bán kính", "tiếp tuyến"…
-    expect(normalizeProblem('Q là giao điểm của AP và BK, MN cắt NT, (O) qua TT')).toMatch(/AP và BK, MN cắt NT.*TT/);
+    expect(normalizeProblem('Q là giao điểm của AP và BK, MN cắt NT, (O) qua TT')).toMatch(/AP và BK[,;] MN cắt NT.*TT/);
   });
 
   it('viết tắt: tđ, pg, đcao, nt, đk, tt, đtnt, đtngt, hbh, hcn, hv, htc', () => {

@@ -139,10 +139,22 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
             out.push(ln(x, y, h1[0], h1[1], {stroke: C.ink, w: 3}), ln(x, y, h2[0], h2[1], {stroke: C.ink, w: 3}), dot(h1[0], h1[1], 9, '#E7E5E4'), dot(h2[0], h2[1], 9, '#E7E5E4'), dot(x, y, 16, C.red), txt(x, y + 5, 'O', {fill: '#fff', bold: true}));
             return [h1, h2];
           };
-          const a = mol(190, 130, 20);
-          const b = mol(360, 110, 170);
-          const c = mol(280, 220, 80);
-          out.push(ln(a[0][0], a[0][1], b[0][0], b[0][1] + 8, {stroke: C.blue, dash: '4 4', w: 2}), ln(c[1][0], c[1][1], a[1][0], a[1][1] + 10, {stroke: C.blue, dash: '4 4', w: 2}), ln(b[1][0], b[1][1], c[0][0], c[0][1], {stroke: C.blue, dash: '4 4', w: 2}));
+          // liên kết hydrogen: H (δ+) của phân tử này hướng THẲNG vào O (δ−) của phân tử kia, cách ≈ 1,4 lần liên kết O–H
+          // (trước: nét đứt nối H với H — sai bản chất). Phân tử giữa cho 2 H, nhận 1 H của phân tử bên trái.
+          const dir = (deg: number, r: number): [number, number] => [r * Math.cos(rad(deg)), r * Math.sin(rad(deg))];
+          const OA: [number, number] = [262, 150];
+          const OB: [number, number] = [OA[0] + dir(52, 92)[0], OA[1] + dir(52, 92)[1]];
+          const OC: [number, number] = [OA[0] + dir(-52, 92)[0], OA[1] + dir(-52, 92)[1]];
+          const OD: [number, number] = [OA[0] - 92, OA[1]];
+          const a = mol(OA[0], OA[1], 0);
+          mol(OB[0], OB[1], 15);
+          mol(OC[0], OC[1], -15);
+          const d = mol(OD[0], OD[1], -52); // H thứ nhất của D chĩa sang phải, vào O của A
+          const hb = (h: [number, number], o: [number, number]) => {
+            const L = Math.hypot(o[0] - h[0], o[1] - h[1]);
+            return ln(h[0], h[1], o[0] - ((o[0] - h[0]) / L) * 17, o[1] - ((o[1] - h[1]) / L) * 17, {stroke: C.blue, dash: '4 4', w: 2});
+          };
+          out.push(hb(a[0], OB), hb(a[1], OC), hb(d[0], OA));
           out.push(txt(280, 280, 'đường đứt: liên kết hydrogen giữa H (δ+) của phân tử này và O (δ−) của phân tử khác', {size: 11, fill: C.blue}));
           return out;
         }
@@ -214,21 +226,26 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       time: {max: 6, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (p, t, s) => {
         const out: Shape[] = [];
-        for (let i = 0; i < 13; i++) out.push(dot(50 + i * 38, 160, 10, '#93C5FD'), ln(50 + i * 38, 170, 50 + i * 38, 188, {stroke: C.orange, w: 2}));
-        if (s.m !== 'passive') out.push(box(260, 146, 40, 52, s.m === 'facil' ? '#D9F99D' : '#FBCFE8', C.ink), txt(280, 176, s.m === 'facil' ? 'kênh' : 'bơm', {size: 12, bold: true}));
+        // màng sinh chất là LỚP KÉP phospholipid: đầu ưa nước quay ra hai phía, hai đuôi kị nước quay vào giữa (trước chỉ vẽ một lớp)
+        for (let i = 0; i < 18; i++) {
+          const x = 44 + i * 28;
+          for (const [hy, t0, t1] of [[150, 158, 178], [210, 202, 182]] as [number, number, number][])
+            out.push(dot(x, hy, 8, '#93C5FD'), ln(x - 3, t0, x - 3, t1, {stroke: C.orange, w: 1.8}), ln(x + 3, t0, x + 3, t1, {stroke: C.orange, w: 1.8}));
+        }
+        if (s.m !== 'passive') out.push({t: 'rect', x: 258, y: 136, w: 44, h: 88, rx: 10, fill: s.m === 'facil' ? '#D9F99D' : '#FBCFE8', stroke: C.ink, sw: 1.4}, txt(280, 184, s.m === 'facil' ? 'kênh' : 'bơm', {size: 12, bold: true}));
         const rng = seeded(8);
         const place = (n: number, y0: number, y1: number, col: string) => {
           for (let i = 0; i < n; i++) out.push(dot(60 + rng() * 440 + 12 * Math.sin(t * 2 + i), y0 + rng() * (y1 - y0) + 8 * Math.cos(t * 2.3 + i), 5, col));
         };
-        place(Math.round(p.out) * 2, 30, 135, C.red);
-        place(Math.round(p.in) * 2, 215, 300, C.red);
+        place(Math.round(p.out) * 2, 30, 125, C.red);
+        place(Math.round(p.in) * 2, 232, 300, C.red);
         const grad = p.out - p.in;
         const passiveDir = Math.sign(grad);
         const dir = s.m === 'active' ? (p.atp === 1 ? -passiveDir || 1 : 0) : passiveDir;
         const n = Math.min(6, Math.abs(Math.round(grad)));
         if (dir !== 0) for (let i = 0; i < n; i++) {
           const u = (((t / 3 + i / n) % 1) + 1) % 1;
-          const y = dir > 0 ? 130 + u * 100 : 230 - u * 100;
+          const y = dir > 0 ? 125 + u * 110 : 235 - u * 110;
           out.push(dot(280 + (s.m === 'passive' ? ((i * 37) % 300) - 150 : 0), y, 5.5, C.green));
         }
         if (s.m === 'active' && p.atp === 1) out.push(txt(440, 175, 'ATP → ADP + Pi', {size: 11, fill: C.orange, bold: true}));
@@ -238,7 +255,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Chiều chuyển động thực', value: (p, _t, s) => {
           const g = p.out - p.in;
-          if (s.m === 'active') return p.atp === 1 ? (g === 0 ? 'cân bằng' : g > 0 ? 'đi vào trong, ngược chiều gradient (cần ATP)' : 'đi ra ngoài, ngược chiều gradient (cần ATP)') : 'không vận chuyển được khi thiếu ATP';
+          if (s.m === 'active') return p.atp === 1 ? (g === 0 ? 'cân bằng' : g > 0 ? 'bơm ra ngoài (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP' : 'bơm vào trong (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP') : 'không vận chuyển được khi thiếu ATP';
           return g === 0 ? 'cân bằng động, không có dòng thực' : g > 0 ? 'từ ngoài vào trong (xuôi gradient)' : 'từ trong ra ngoài (xuôi gradient)';
         }},
         {label: 'Tiêu tốn năng lượng', value: (_p, _t, s) => (s.m === 'active' ? 'có (ATP)' : 'không (thụ động)')},

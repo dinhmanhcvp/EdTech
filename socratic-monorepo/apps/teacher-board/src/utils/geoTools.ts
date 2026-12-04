@@ -205,6 +205,13 @@ export interface GeoLayout {
 
 const PAD = 30;
 
+/** Dời kí hiệu trên hình (góc vuông, vạch, cung) theo cùng độ dời với các đỉnh. */
+const shiftDecor = (d: NonNullable<ReturnType<typeof renderScene>['decor']>, dx: number, dy: number) => ({
+  rights: d.rights.map((r) => ({...r, at: {x: r.at.x + dx, y: r.at.y + dy}})),
+  ticks: d.ticks.map((t) => ({...t, at: {x: t.at.x + dx, y: t.at.y + dy}})),
+  arcs: d.arcs.map((a) => ({...a, at: {x: a.at.x + dx, y: a.at.y + dy}})),
+});
+
 /**
  * Chiếu cảnh đến phần `upTo` và đặt lên bảng với góc gốc của hình gốc tại `origin` (tọa độ bảng).
  * Vị trí tuyệt đối của mọi điểm KHÔNG đổi khi thêm/bớt phần; chỉ khung bao (neo, w, h) co giãn.
@@ -233,6 +240,7 @@ export function layoutGeo(sc: GeoScene, upTo: number, origin: {x: number; y: num
       polys: fig.polys,
       faces: fig.faces,
       curves: fig.curves.map((c) => ({label: c.label, dashed: c.dashed, own: c.own, pts: c.pts.map((p) => ({x: origin.x + p.x - ax, y: origin.y + p.y - ay}))})),
+      ...(fig.decor ? {decor: shiftDecor(fig.decor, origin.x - ax, origin.y - ay)} : {}),
       fixed: true,
     },
   };
@@ -328,6 +336,14 @@ function calcDef(d: GeoDef, pts: Record<string, V3>): V3 | null {
     if (d.k === 'rad') {
       const [A, B] = [g(d.a), g(d.b)];
       if (!A) return null;
+      if (d.mode === 'away') {
+        const Pp = d.p ? g(d.p) : undefined;
+        const n = B ? unit([-(B[1] - A[1]), B[0] - A[0], 0]) : null;
+        if (!Pp || !n) return null;
+        // n hướng về phía p thì đảo: điểm cần tìm nằm khác phía p so với dây ab
+        const s = (Pp[0] - A[0]) * n[0] + (Pp[1] - A[1]) * n[1] > 0 ? -1 : 1;
+        return [O[0] + n[0] * R * s, O[1] + n[1] * R * s, 0] as V3;
+      }
       const u = d.mode === 'to' ? unit(sub(A, O) as V3) : d.mode === 'mid' ? (B ? unit(sub(mul(add(A, B), 0.5), O) as V3) : null) : B ? unit([-(B[1] - A[1]), B[0] - A[0], 0]) : null;
       return u ? ([O[0] + u[0] * R * d.f, O[1] + u[1] * R * d.f, 0] as V3) : null;
     }
@@ -403,6 +419,19 @@ function calcDef(d: GeoDef, pts: Record<string, V3>): V3 | null {
     const r = len(sub(Q, O));
     return [O[0] + r * Math.cos(d.ang), O[1] + r * Math.sin(d.ang), O[2]] as V3;
   }
+  if (d.k === 'ctan') {
+    // tiếp điểm của tiếp tuyến chung: ngoài (n·(O2 − O1) = r1 − r2) hoặc trong (= r1 + r2); w chọn phía, s: 1 trên (O1), 2 trên (O2)
+    const [A, B, Q1, Q2] = [g(d.o1), g(d.o2), g(d.q1), g(d.q2)];
+    if (!A || !B || !Q1 || !Q2) return null;
+    const [r1, r2] = [len(sub(Q1, A)), len(sub(Q2, B))];
+    const dd = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const c = (d.inner ? r1 + r2 : r1 - r2) / dd;
+    if (dd < 1e-12 || Math.abs(c) > 1) return null;
+    const [ux, uy] = [(B[0] - A[0]) / dd, (B[1] - A[1]) / dd];
+    const sn = Math.sqrt(1 - c * c) * d.w;
+    const n: V3 = [ux * c - uy * sn, uy * c + ux * sn, 0];
+    return d.s === 1 ? (add(A, mul(n, r1)) as V3) : (add(B, mul(n, d.inner ? -r2 : r2)) as V3);
+  }
   if (d.k === 'ccx') {
     const [A, B] = [g(d.o1), g(d.o2)];
     if (!A || !B) return null;
@@ -474,7 +503,7 @@ function calcDef(d: GeoDef, pts: Record<string, V3>): V3 | null {
 
 /** Các điểm mà công thức `d` dựa vào. */
 export const defDeps = (d: GeoDef): string[] =>
-  d.k === 'seg' ? [d.a, d.b] : d.k === 'vec' ? [d.p] : d.k === 'foot' || d.k === 'refl' || d.k === 'off' || d.k === 'trans' ? [d.p, d.a, d.b] : d.k === 'inter' ? [d.a, d.b, d.c, d.d] : d.k === 'll' ? [d.p, d.a, d.b, d.q, d.c, d.d] : d.k === 'rad' ? [d.o, ...(d.q ? [d.q] : []), d.a, ...(d.b ? [d.b] : [])] : d.k === 'chd' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcint' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcx' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b, ...(d.ex ? [d.ex.replace('~', '')] : [])] : d.k === 'bisx' ? [d.v, d.a, d.c, d.p, d.q] : d.k === 'tt' ? [d.o, d.t, d.u] : d.k === 'tanpt' ? [d.o, d.t, ...(d.q ? [d.q] : [])] : d.k === 'pdist' ? [d.a, d.c, d.r, d.s] : d.k === 'tanx' ? [d.o, d.t, d.c, d.d] : d.k === 'refp' || d.k === 'rot' || d.k === 'dil' ? [d.p, d.o] : d.k === 'tan' ? [d.p, d.o, ...(d.q ? [d.q] : [])] : d.k === 'aff' ? [d.o, d.a, d.b] : d.k === 'fpl' ? [d.p, d.a, d.b, d.c] : d.k === 'lpl' ? [d.a, d.b, d.c, d.d, d.e] : d.k === 'pp' ? [...d.a, ...d.b] : d.k === 'onc' ? [d.o, d.q] : d.k === 'ccx' ? [d.o1, d.o2, ...(d.q1 ? [d.q1] : []), ...(d.q2 ? [d.q2] : [])] : d.n;
+  d.k === 'seg' ? [d.a, d.b] : d.k === 'vec' ? [d.p] : d.k === 'foot' || d.k === 'refl' || d.k === 'off' || d.k === 'trans' ? [d.p, d.a, d.b] : d.k === 'inter' ? [d.a, d.b, d.c, d.d] : d.k === 'll' ? [d.p, d.a, d.b, d.q, d.c, d.d] : d.k === 'rad' ? [d.o, ...(d.q ? [d.q] : []), d.a, ...(d.b ? [d.b] : []), ...(d.p ? [d.p] : [])] : d.k === 'chd' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcint' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b] : d.k === 'lcx' ? [d.o, ...(d.q ? [d.q] : []), d.a, d.b, ...(d.ex ? [d.ex.replace('~', '')] : [])] : d.k === 'bisx' ? [d.v, d.a, d.c, d.p, d.q] : d.k === 'tt' ? [d.o, d.t, d.u] : d.k === 'tanpt' ? [d.o, d.t, ...(d.q ? [d.q] : [])] : d.k === 'pdist' ? [d.a, d.c, d.r, d.s] : d.k === 'tanx' ? [d.o, d.t, d.c, d.d] : d.k === 'refp' || d.k === 'rot' || d.k === 'dil' ? [d.p, d.o] : d.k === 'tan' ? [d.p, d.o, ...(d.q ? [d.q] : [])] : d.k === 'aff' ? [d.o, d.a, d.b] : d.k === 'fpl' ? [d.p, d.a, d.b, d.c] : d.k === 'lpl' ? [d.a, d.b, d.c, d.d, d.e] : d.k === 'pp' ? [...d.a, ...d.b] : d.k === 'onc' ? [d.o, d.q] : d.k === 'ccx' ? [d.o1, d.o2, ...(d.q1 ? [d.q1] : []), ...(d.q2 ? [d.q2] : [])] : d.k === 'ctan' ? [d.o1, d.q1, d.o2, d.q2] : d.n;
 
 /** Tính lại mọi điểm xác định theo điểm khác (điểm trên cạnh, chân đường vuông góc, trọng tâm, giao điểm…) và đường tròn gắn với chúng, theo thứ tự tạo ra. */
 export function applyDefs(sc: GeoScene): GeoScene {
@@ -482,9 +511,19 @@ export function applyDefs(sc: GeoScene): GeoScene {
   const hasCircleOf = sc.circles?.some((c) => c.of);
   if (Object.keys(defs).length === 0 && !hasCircleOf) return sc;
   const pts = {...sc.pts};
-  for (const [name, d] of Object.entries(defs)) {
-    const p = calcDef(d, pts);
-    if (p) pts[name] = p;
+  // công thức có thể tham chiếu điểm định nghĩa SAU nó (vd. chân đường vuông góc hạ xuống cạnh nối tới điểm dựng muộn hơn):
+  // tính lặp tới khi ổn định, nếu không điểm đó trễ một nhịp và lệch khỏi tính chất khi kéo
+  const entries = Object.entries(defs);
+  for (let pass = 0; pass < 6; pass++) {
+    let moved = 0;
+    for (const [name, d] of entries) {
+      const p = calcDef(d, pts);
+      if (!p) continue;
+      const o = pts[name];
+      if (!o || Math.abs(o[0] - p[0]) + Math.abs(o[1] - p[1]) + Math.abs((o[2] ?? 0) - (p[2] ?? 0)) > 1e-12) moved++;
+      pts[name] = p;
+    }
+    if (!moved) break;
   }
   if (!hasCircleOf) return {...sc, pts};
   const circles = sc.circles!.map((c) => {
@@ -525,7 +564,13 @@ export function freePoints(sc: GeoScene): string[] {
     if (d.k === 'tan') onEdge.add(d.p);
     else if ((d.k === 'lcint' || d.k === 'lcx') && d.a !== d.o) onEdge.add(d.a);
   }
-  return sc.order.filter((n) => !sc.defs?.[n] && onEdge.has(n));
+  // điểm gốc nằm trên đường tròn cố định (đề chỉ có đường tròn, dây, đường kính…): kéo được, trượt theo đường tròn
+  for (const n of sc.order) if (!n.startsWith('#') && !onEdge.has(n) && fixedCircleThrough(sc, n)) onEdge.add(n);
+  // tâm của đường tròn cố định: kéo = dời CẢ hình (mọi tính chất giữ nguyên; tâm đường tròn dựng theo hình: xem cuối hàm)
+  for (const n of sc.order) if (!n.startsWith('#') && !onEdge.has(n) && centerOfFixed(sc, n)) onEdge.add(n);
+  // tâm có tên của đường tròn dựng theo hình (đường kính AB, ngoại tiếp ABC…): là điểm tính ra, nhưng kéo được = dời cả hình
+  const centers = sc.order.filter((n) => !n.startsWith('#') && !!sc.defs?.[n] && centerOfBuilt(sc, n));
+  return [...sc.order.filter((n) => !sc.defs?.[n] && onEdge.has(n)), ...centers];
 }
 
 /** Các điểm tự do cùng nằm trên một đường tròn của hình (vd. tứ giác nội tiếp, điểm trên cung) → ràng buộc đồng viên, để kéo đỉnh không làm chúng rời đường tròn. */
@@ -547,8 +592,94 @@ export function inferCyclic(sc: GeoScene, live: string[]): Cons[] {
 }
 
 /** Kéo điểm tự do `name` tới `to`; các điểm khác của hình tự chỉnh để giữ vuông góc / bằng nhau / song song. Không giữ được tính chất thì trả cảnh cũ. */
+/** đường tròn cố định (không có công thức) có tâm là điểm có tên và đi qua điểm `name` (điểm gốc, không công thức) */
+function fixedCircleThrough(sc: GeoScene, name: string): {c: NonNullable<GeoScene['circles']>[number]; o: string} | null {
+  if (sc.defs?.[name]) return null;
+  const P = sc.pts[name];
+  for (const c of sc.circles ?? []) {
+    if (c.of || c.kind === 'sphere') continue;
+    const o = Object.keys(sc.pts).find((n) => !n.startsWith('#') && len(sub(sc.pts[n], c.center)) < 1e-6);
+    if (o && o !== name && Math.abs(len(sub(P, c.center)) - c.r) < 1e-6 * Math.max(1, c.r)) return {c, o};
+  }
+  return null;
+}
+
+/**
+ * Phép đồng dạng thuận (xoay + phóng quanh `anchor`) đưa điểm `name` tới `to`: áp cho MỌI điểm, đường tròn và tham số tuyệt đối của công thức.
+ * Dùng khi đề cho số đo (hình xác định tới đồng dạng): kéo không làm méo hình nên mọi tính chất suy ra từ số đo vẫn đúng.
+ */
+function similarity2(sc: GeoScene, anchor: V3, name: string, to: V3): GeoScene {
+  const P = sc.pts[name];
+  const u = [P[0] - anchor[0], P[1] - anchor[1]];
+  const w = [to[0] - anchor[0], to[1] - anchor[1]];
+  const uu = u[0] * u[0] + u[1] * u[1];
+  if (uu < 1e-12) return sc;
+  let kr = (w[0] * u[0] + w[1] * u[1]) / uu;
+  let ki = (w[1] * u[0] - w[0] * u[1]) / uu;
+  const s = Math.hypot(kr, ki);
+  if (s < 0.25 || s > 4) {
+    const c = Math.min(4, Math.max(0.25, s)) / s;
+    kr *= c;
+    ki *= c;
+  }
+  const sc2 = Math.hypot(kr, ki);
+  const rot = Math.atan2(ki, kr);
+  const T = (p: V3): V3 => {
+    const x = p[0] - anchor[0];
+    const y = p[1] - anchor[1];
+    return [anchor[0] + kr * x - ki * y, anchor[1] + ki * x + kr * y, p[2]];
+  };
+  const pts = Object.fromEntries(Object.entries(sc.pts).map(([n, p]) => [n, T(p)]));
+  const circles = sc.circles?.map((c) => ({...c, center: T(c.center), r: c.r * sc2, ...(c.arc ? {arc: {...c.arc, from: T([c.arc.from[0] + anchor[0], c.arc.from[1] + anchor[1], 0]).map((v, i) => (i < 2 ? v - [anchor[0], anchor[1]][i] : 0)) as V3}} : {})}));
+  const defs = Object.fromEntries(
+    Object.entries(sc.defs ?? {}).map(([n, d]) => {
+      const e = {...d} as GeoDef & {ang?: number; r?: number; q?: string};
+      if (e.k === 'onc' && typeof e.ang === 'number') e.ang += rot;
+      if ('r' in e && typeof e.r === 'number' && !e.q) e.r *= sc2;
+      return [n, e as GeoDef];
+    }),
+  );
+  return {...sc, pts, circles, defs};
+}
+
+/** `name` là tâm (điểm gốc, không công thức) của một đường tròn cố định của hình */
+function centerOfFixed(sc: GeoScene, name: string): boolean {
+  if (sc.defs?.[name] || sc.dim !== 2) return false;
+  const P = sc.pts[name];
+  return (sc.circles ?? []).some((c) => !c.of && c.kind !== 'sphere' && len(sub(P, c.center)) < 1e-6);
+}
+
+/** `name` là tâm (điểm tính ra) của một đường tròn dựng theo hình: đường kính, nửa đường tròn, ngoại tiếp, nội tiếp */
+function centerOfBuilt(sc: GeoScene, name: string): boolean {
+  if (sc.dim !== 2) return false;
+  const P = sc.pts[name];
+  return !!P && (sc.circles ?? []).some((c) => !!c.of && ['diam', 'semi', 'circum', 'in'].includes(c.of.f) && !c.of.n.includes(name) && len(sub(P, c.center)) < 1e-6);
+}
+
 export function moveFreePoint(sc: GeoScene, name: string, to: V3): GeoScene {
   if (sc.dim === 3) return moveFree3(sc, name, to);
+  if (centerOfFixed(sc, name) || (sc.defs?.[name] && centerOfBuilt(sc, name))) {
+    const d: V3 = [to[0] - sc.pts[name][0], to[1] - sc.pts[name][1], 0];
+    const pts = Object.fromEntries(Object.entries(sc.pts).map(([n, p]) => [n, [p[0] + d[0], p[1] + d[1], p[2]] as V3]));
+    const circles = sc.circles?.map((c) => ({...c, center: [c.center[0] + d[0], c.center[1] + d[1], c.center[2]] as V3}));
+    return {...sc, pts, circles};
+  }
+  const fc = fixedCircleThrough(sc, name);
+  if (fc) {
+    // điểm gốc nằm trên đường tròn cố định: trượt theo đường tròn; đề có số đo (dây dài 8…) thì xoay cả hình quanh tâm
+    const O = fc.c.center;
+    const d = Math.hypot(to[0] - O[0], to[1] - O[1]);
+    if (d < 1e-9) return sc;
+    const on: V3 = [O[0] + ((to[0] - O[0]) / d) * fc.c.r, O[1] + ((to[1] - O[1]) / d) * fc.c.r, sc.pts[name][2]];
+    if (sc.rigid && (sc.ptPart?.[name] ?? 0) === 0) return similarity2(sc, O, name, on);
+    return applyDefs({...sc, pts: {...sc.pts, [name]: on}});
+  }
+  // chỉ đỉnh của hình gốc (phần 0, nằm trên cạnh); điểm giáo viên đặt thêm sau thì vẫn kéo riêng điểm đó
+  if (sc.rigid && (sc.ptPart?.[name] ?? 0) === 0 && sc.edges.some((e) => e.includes(name)) && freePoints(sc).includes(name)) {
+    // đề cho số đo: xoay + phóng quanh một đỉnh khác (đỉnh tự do đầu tiên), không làm méo hình
+    const other = freePoints(sc).find((n) => n !== name && !sc.defs?.[n]);
+    if (other) return similarity2(sc, sc.pts[other], name, to);
+  }
   const oc = sc.defs?.[name];
   if (oc?.k === 'onc') {
     // điểm trên đường tròn: trượt theo đường tròn (góc theo hướng con trỏ nhìn từ tâm)
@@ -1210,6 +1341,44 @@ function baseFrame(sc: GeoScene) {
 function moveFree3(sc: GeoScene, name: string, to: V3): GeoScene {
   if (!freePoints3(sc).includes(name)) return sc;
   const d = sc.defs?.[name];
+  if (sc.rigid) {
+    // đề cho số đo: kéo đỉnh trên = phóng to / thu nhỏ CẢ khối (chiều cao theo tỉ lệ đã cho); đỉnh đáy = xoay + phóng trong mặt đáy quanh một đỉnh đáy khác
+    const {root, o, e1, e2, n} = baseFrame(sc);
+    if (d) {
+      const A0 = sc.pts[root[0]];
+      const h0 = dot(sub(sc.pts[name], A0), n);
+      const h1 = dot(sub(to, A0), n);
+      if (Math.abs(h0) < 1e-9 || h1 / h0 <= 0) return sc;
+      const k = Math.min(4, Math.max(0.25, h1 / h0));
+      const pts = Object.fromEntries(Object.entries(sc.pts).map(([q, p]) => [q, add(A0, mul(sub(p, A0), k)) as V3]));
+      return {...sc, pts};
+    }
+    const anchorName = root.find((x) => x !== name && !sc.defs?.[x]);
+    if (!anchorName) return sc;
+    const A = sc.pts[anchorName];
+    const loc = (p: V3) => [dot(sub(p, A), e1), dot(sub(p, A), e2), dot(sub(p, A), n)];
+    const u = loc(sc.pts[name]);
+    const w = loc(to);
+    const uu = u[0] * u[0] + u[1] * u[1];
+    if (uu < 1e-12) return sc;
+    let kr = (w[0] * u[0] + w[1] * u[1]) / uu;
+    let ki = (w[1] * u[0] - w[0] * u[1]) / uu;
+    const s = Math.hypot(kr, ki);
+    if (s < 0.25 || s > 4) {
+      const c = Math.min(4, Math.max(0.25, s)) / s;
+      kr *= c;
+      ki *= c;
+    }
+    const k = Math.hypot(kr, ki);
+    const T = (p: V3): V3 => {
+      const [x, y, z] = loc(p);
+      const X = kr * x - ki * y;
+      const Y = ki * x + kr * y;
+      return add(A, add(add(mul(e1, X), mul(e2, Y)), mul(n, z * k))) as V3;
+    };
+    const pts = Object.fromEntries(Object.entries(sc.pts).map(([q, p]) => [q, T(p)]));
+    return {...sc, pts};
+  }
   if (d?.k === 'aff') {
     // đỉnh chóp / đỉnh trên: chỉ đổi chiều cao (tỉ lệ với cạnh đáy), không đổi phía, không bẹp
     const [O, A, B] = [sc.pts[d.o], sc.pts[d.a], sc.pts[d.b]];

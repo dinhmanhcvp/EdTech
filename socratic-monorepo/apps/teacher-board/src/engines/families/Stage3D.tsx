@@ -92,7 +92,8 @@ export interface Kit {
   line(color: string, width: number, pts?: number[], segments?: boolean): FatLine;
   arrow(color: string, radius?: number): Arrow3;
   /** nhãn HTML bám theo một điểm 3D; gọi với null để ẩn. `parent` = nhóm chứa điểm (để đổi về toạ độ thế giới) */
-  label(text: string, color?: string, plain?: boolean, size?: number): (at: THREE.Vector3 | null, parent?: THREE.Object3D, text?: string) => void;
+  /** `ay` (tuỳ chọn): điểm neo theo chiều cao nhãn — 0,5 = tâm nhãn nằm đúng điểm (nhãn có nét dẫn); bỏ trống = nhãn nổi phía trên điểm */
+  label(text: string, color?: string, plain?: boolean, size?: number, ay?: number): (at: THREE.Vector3 | null, parent?: THREE.Object3D, text?: string) => void;
   /** thẻ thông tin nhiều dòng bám theo một điểm 3D (tính chất chất, phản ứng đang xảy ra); gọi với at = null để ẩn, `rows` để đổi nội dung */
   card(color?: string): (at: THREE.Vector3 | null, rows?: CardRow[]) => void;
   /**
@@ -277,7 +278,10 @@ export function nearestHiddenLabel(items: {text: string; x: number; y: number}[]
   return best;
 }
 
-export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; frameClass?: string}> = ({def, p, t, s, onFail, onPick, onSet, fill, frameClass}) => {
+export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onHover?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; tall?: boolean; frameClass?: string}> = ({def, p, t, s, onFail, onPick, onHover, onSet, fill, tall, frameClass}) => {
+  /** bộ phận đang nằm dưới con trỏ (chỉ báo khi đổi): cho tập bản đồ giải phẫu tô sáng và hiện tên khi rê qua */
+  const hovRef = useRef<string | null>(null);
+  const hovAt = useRef(0);
   const shiftRef = useRef(0);
   const redoRef = useRef<(() => void) | null>(null);
   shiftRef.current = React.useContext(StageShift);
@@ -343,14 +347,21 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     } else {
       scene.fog = def.bright ? new THREE.Fog(bg, def.dist * 1.2, def.dist * 3.0) : new THREE.Fog(bg, def.dist * 1.6, def.dist * 3.2);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      const sun = new THREE.DirectionalLight('#FFF6E8', def.room ? 1.5 : 2.2);
+      // phòng thí nghiệm sáng (chỉ các cảnh /lab): đèn chính mạnh, ánh sáng tản và phản xạ môi trường yếu hơn, phơi sáng 0,9 —
+      // bóng đổ rõ, vật có khối, tường và tủ không cháy trắng (trước: đèn tản 0,7 làm cả cảnh bạc màu, bóng gần như mất)
+      const lab = !!def.room && !!def.bright;
+      const sun = new THREE.DirectionalLight('#FFF6E8', lab ? 2.8 : def.room ? 1.5 : 2.2);
       sun.position.set(2.5, 4.5, 3.5);
       sun.castShadow = true;
       sun.shadow.mapSize.set(1024, 1024);
-      sun.shadow.radius = 5;
+      sun.shadow.radius = lab ? 3 : 5;
       const sh = def.room ? 5 : 3;
       Object.assign(sun.shadow.camera, {left: -sh, right: sh, top: sh, bottom: -sh, near: 0.5, far: 14});
-      scene.add(sun, new THREE.HemisphereLight('#FFFFFF', '#D8D2C4', def.room ? (def.bright ? 0.7 : 0.25) : 0.5));
+      scene.add(sun, new THREE.HemisphereLight('#FFFFFF', '#D8D2C4', def.room ? (def.bright ? 0.3 : 0.25) : 0.5));
+      if (lab) {
+        scene.environmentIntensity = 0.5;
+        renderer.toneMappingExposure = 0.9;
+      }
       if (!def.noGrid && !def.room) scene.add(new THREE.GridHelper(24, 48, '#CFC8B8', '#DDD7C9'));
       if (def.floor && !def.room) {
         const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({opacity: 0.22}));
@@ -441,7 +452,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         };
       },
       // max-w theo khung cảnh: nhãn dài hơn cả khung (điện thoại hẹp) thì cắt bằng "…" thay vì bị layoutLabels đẩy lọt ra mép trái
-      label: (text, color, plain = false, size) => {
+      label: (text, color, plain = false, size, ay) => {
         const sp = document.createElement('span');
         sp.dataset.label3d = '';
         sp.className = plain
@@ -461,7 +472,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         sp.append(tn);
         sp.style.opacity = '0';
         el.append(sp);
-        const L = {el: sp, pos: new THREE.Vector3(), on: false, ay: plain ? 1.3 : 2, w: 0, h: 0, dirty: true, op: '0', tx: ''};
+        const L = {el: sp, pos: new THREE.Vector3(), on: false, ay: ay ?? (plain ? 1.3 : 2), w: 0, h: 0, dirty: true, op: '0', tx: ''};
         labels.push(L);
         return (at, parent, next) => {
           if (next !== undefined && tn.data !== next) {
@@ -596,10 +607,11 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     const update = def.setup(kit);
     const post = def.post?.(renderer, scene, camera) ?? null;
     // chỉ khi phát triển: máy đo hiệu năng đọc số lệnh vẽ / tam giác (`renderer.info`) của cảnh đang mở
-    if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__stage?: unknown}).__stage = {renderer, scene, camera, post: !!post};
+    if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__stage?: unknown}).__stage = {renderer, scene, camera, controls, post: !!post};
 
     /** thẻ chú giải thành tấm dưới đáy (khung hẹp): nâng ảnh cảnh lên nửa chiều cao tấm để mô hình nằm trong phần còn trống */
     let lift = 0;
+    let drawn = false; // đã vẽ ít nhất một khung (cảnh đã cập nhật lần đầu)
     const resize = () => {
       const w = el.clientWidth || 560;
       const h = el.clientHeight || 340;
@@ -624,6 +636,11 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       // phòng thực hành phủ kín màn hình: màn hình hẹp hơn tỉ lệ thiết kế thì mở rộng góc nhìn để vẫn thấy trọn bề ngang bàn
       if (def.room) camera.fov = (360 / Math.PI) * Math.atan(Math.tan(Math.PI / 8) * Math.max(1, 1.647 / camera.aspect));
       camera.updateProjectionMatrix();
+      // setSize xoá trắng bộ đệm vẽ; ResizeObserver chạy SAU khung rAF và TRƯỚC khi trình duyệt vẽ màn hình → vẽ lại ngay, không để lọt một khung trắng
+      if (drawn) {
+        if (post) post.render();
+        else renderer.render(scene, camera);
+      }
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     ro?.observe(el);
@@ -871,6 +888,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       scene.updateMatrixWorld();
       if (post) post.render();
       else renderer.render(scene, camera);
+      drawn = true;
       placeLabels();
     };
     frame();
@@ -924,8 +942,20 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         // chạm (không kéo) thì chọn vật dưới ngón tay
         onPick?.(pickAt.current?.(e.clientX, e.clientY) ?? null);
       }}
+      onPointerMove={
+        onHover
+          ? (e) => {
+              // rê chuột / bút (không nhấn): bắn tia thưa (mỗi 70 ms) để không tốn khung hình
+              if (e.buttons || e.timeStamp - hovAt.current < 70) return;
+              hovAt.current = e.timeStamp;
+              const id = pickAt.current?.(e.clientX, e.clientY) ?? null;
+              if (id !== hovRef.current) onHover((hovRef.current = id));
+            }
+          : undefined
+      }
+      onPointerLeave={onHover ? () => hovRef.current !== null && onHover((hovRef.current = null)) : undefined}
       onWheel={(e) => e.stopPropagation()}
-      className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : `${frameClass ?? 'aspect-[560/340]'} rounded-2xl border`} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
+      className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : `${frameClass ?? (tall ? 'aspect-[4/5] max-h-[76vh]' : 'aspect-[560/340]')} rounded-2xl border`} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
     >
       {fill ? (
         // cảnh đầy khung (phòng thực hành): câu gợi ý nằm ngay dưới khung chú thích, cùng một cột, nên điện thoại hẹp không bị chồng chữ

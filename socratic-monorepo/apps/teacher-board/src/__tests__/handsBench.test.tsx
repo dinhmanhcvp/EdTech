@@ -97,7 +97,7 @@ describe('/lab: bài thực hành SGK là thí nghiệm 3D điều khiển bằn
     expect(dragT(boyle, 0.9, 5)).toBe(1);
     expect(dragT(boyle, 0.1, -5)).toBe(0);
     // thang đảo chiều (cổng quang hạ thấp khi quãng rơi dài): kéo xuống = tăng
-    expect(dragT(grabOf('FREE_FALL_G', 'h')!, 0.2, -0.55)).toBeCloseTo(0.7);
+    expect(dragT(grabOf('FREE_FALL_G', 'h')!, 0.2, -0.6)).toBeCloseTo(0.7);
     // núm vặn trên bộ nguồn: kéo ngang 1,1 đơn vị = nửa thang, sang phải là tăng và núm quay theo chiều kim đồng hồ (góc giảm)
     const knob = grabOf('OHM_LAW', 'U')!;
     expect(knob.axis).toBe('rz');
@@ -113,7 +113,10 @@ describe('/lab: bài thực hành SGK là thí nghiệm 3D điều khiển bằn
     const t = benchManual('PHYS_LAB_BOYLE')!.tools!.join(' ');
     expect(t).toContain('Pit-tông: chụm vào chính dụng cụ');
     expect(benchManual('PHYS_LAB_OHM_LAW')!.tools!.join(' ')).toContain('Núm chỉnh điện áp của bộ nguồn: chụm vào chính dụng cụ');
-    expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).toContain('Núm vặn "Khối lượng xe');
+    // khối lượng xe: chồng từng quả gia trọng 100 g lên xe (không còn núm); nhiệt độ phòng vẫn là núm
+    expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).toContain('quả gia trọng 100 g');
+    expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).not.toContain('Núm vặn');
+    expect(benchManual('PHYS_LAB_SOUND_SPEED')!.tools!.join(' ')).toContain('Núm vặn "Nhiệt độ phòng');
     // thông số thời gian chỉnh bằng đồng hồ hẹn giờ, không còn con trượt
     expect(benchManual('PHYS_LAB_CAPACITOR_RC')!.tools!.join(' ')).toContain('Đồng hồ hẹn giờ "Thời gian nạp t"');
   });

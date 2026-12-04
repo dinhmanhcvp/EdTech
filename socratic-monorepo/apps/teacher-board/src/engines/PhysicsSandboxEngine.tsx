@@ -369,7 +369,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
     y2: number,
     color: string,
     label: string,
-    dashed: boolean = false
+    dashed: boolean = false,
+    taken?: {x: number; y: number; w: number; h: number}[]
   ) => {
     const headLen = 9;
     const angle = Math.atan2(y2 - y1, x2 - x1);
@@ -394,7 +395,29 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
     // Laser pill label
     ctx.font = 'bold 10px monospace';
-    ctx.fillText(formatCanvasMath(label), x2 + 5, y2 - 4);
+    const text = formatCanvasMath(label);
+    if (!taken) {
+      ctx.fillText(text, x2 + 5, y2 - 4);
+    } else {
+      // tránh chồng nhãn: thử các chỗ quanh đầu vectơ (ra ngoài theo hướng vectơ trước), lấy chỗ đầu tiên không đè nhãn đã đặt
+      const w = ctx.measureText(text).width;
+      const h = 11;
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      const cands: [number, number][] = [
+        [x2 + ux * 8 + (ux < -0.3 ? -w : 0), y2 + uy * 8 + (uy > 0.3 ? h : -3)],
+        [x2 + 6, y2 - 6],
+        [x2 + 6, y2 + 14],
+        [x2 - w - 6, y2 - 6],
+        [x2 - w - 6, y2 + 14],
+        [x2 + 6, y2 + 28],
+        [x2 + 6, y2 - 20],
+      ];
+      const hit = (bx: number, by: number) => taken.some((r) => bx < r.x + r.w && bx + w > r.x && by - h < r.y && by > r.y - r.h);
+      const [lx, ly] = cands.find(([bx, by]) => !hit(bx, by)) ?? cands[0];
+      ctx.fillText(text, lx, ly);
+      taken.push({x: lx, y: ly, w, h});
+    }
     ctx.restore();
   };
 
@@ -466,7 +489,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
       // 1. PHYS_RIPPLE_TANK: 3D Wave Interference Studio (Giao thoa sóng)
       // ==============================================================
       if (currentMode === 'RIPPLE_TANK') {
-        const lambda = params.lambda ?? 24; // Wavelength in px
+        const lambda = params.lambda ?? 24; // bước sóng: 1 px trên hình = 1 mm trong khay sóng
         const freq = params.f ?? 2.5; // Frequency in Hz
         const sourceDist = params.d ?? 130; // Distance between sources
         const deltaPhi = params.deltaPhi ?? 0; // Phase diff in rad
@@ -614,8 +637,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         // Telemetry badges
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(formatCanvasMath(`Bước sóng λ: ${lambda}px | f: ${freq}Hz`), 16, LH - 18);
-        ctx.fillText(formatCanvasMath(`Khoảng cách 2 nguồn d: ${sourceDist}px (${(sourceDist / lambda).toFixed(1)}λ)`), 16, LH - 6);
+        ctx.fillText(formatCanvasMath(`Bước sóng λ: ${lambda} mm | f: ${freq} Hz | v = λf = ${((lambda * freq) / 10).toFixed(1)} cm/s`), 16, LH - 18);
+        ctx.fillText(formatCanvasMath(`Khoảng cách 2 nguồn d: ${sourceDist} mm (${(sourceDist / lambda).toFixed(1)}λ)`), 16, LH - 6);
 
       // ==============================================================
       // 2. PHYS_RLC_PHASOR: Fresnel Vector Phasor Studio (Điện xoay chiều)
@@ -668,7 +691,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.stroke();
 
         // Vector scale
-        const vScale = 0.9;
+        // tự co tỉ lệ để vectơ dài nhất (U_L, U_C lúc cộng hưởng lớn gấp nhiều lần U) vẫn nằm trong khung
+        const vScale = Math.min(0.9, 100 / Math.max(U_L, U_C, U_R, U, 1));
         const uRx = leftCenterX + U_R * vScale;
         const uRy = leftCenterY;
         const uLx = leftCenterX;
@@ -679,10 +703,12 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const uTotalY = leftCenterY - U_LC * vScale;
 
         // Draw rotating vectors with 3D arcs
-        drawVector(ctx, leftCenterX, leftCenterY, uRx, uRy, '#059669', `U_R (${U_R.toFixed(0)}V)`);
-        drawVector(ctx, leftCenterX, leftCenterY, uLx, uLy, '#2459C9', `U_L (${U_L.toFixed(0)}V)`);
-        drawVector(ctx, leftCenterX, leftCenterY, uCx, uCy, '#D97706', `U_C (${U_C.toFixed(0)}V)`);
-        drawVector(ctx, leftCenterX, leftCenterY, uTotalX, uTotalY, '#E11D48', `U (${U.toFixed(0)}V)`);
+        // nhãn đặt tránh nhau: lúc cộng hưởng U trùng U_R (cùng đầu mút) và φ = 0 nằm sát gốc
+        const taken: {x: number; y: number; w: number; h: number}[] = [];
+        drawVector(ctx, leftCenterX, leftCenterY, uLx, uLy, '#2459C9', `U_L (${U_L.toFixed(0)}V)`, false, taken);
+        drawVector(ctx, leftCenterX, leftCenterY, uCx, uCy, '#D97706', `U_C (${U_C.toFixed(0)}V)`, false, taken);
+        drawVector(ctx, leftCenterX, leftCenterY, uTotalX, uTotalY, '#E11D48', `U (${U.toFixed(0)}V)`, false, taken);
+        drawVector(ctx, leftCenterX, leftCenterY, uRx, uRy, '#059669', `U_R (${U_R.toFixed(0)}V)`, false, taken);
 
         // Phase angle arc φ
         ctx.save();
@@ -695,7 +721,13 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         ctx.fillStyle = '#E11D48';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(formatCanvasMath(`φ: ${((phi * 180) / Math.PI).toFixed(1)}°`), leftCenterX + 38, leftCenterY - 6);
+        // φ ghi ở góc dưới trái của giản đồ (không đè nhãn vectơ); cộng hưởng thì ghi rõ φ = 0
+        const phiDeg = (phi * 180) / Math.PI;
+        const phiText = formatCanvasMath(Math.abs(phiDeg) < 0.5 ? 'φ = 0° (u cùng pha i)' : `φ = ${phiDeg.toFixed(1)}°`);
+        const pw = ctx.measureText(phiText).width;
+        const spots: [number, number][] = [[leftCenterX - 128, leftCenterY + 104], [leftCenterX - 128, leftCenterY - 96], [leftCenterX - 128, leftCenterY + 20]];
+        const free = spots.find(([px, py]) => !taken.some((r) => px < r.x + r.w && px + pw > r.x && py - 11 < r.y && py > r.y - r.h)) ?? spots[0];
+        ctx.fillText(phiText, free[0], free[1]);
 
         // Right Panel: Resonance Curve I(omega)
         const plotLeft = 330;
@@ -781,8 +813,11 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         if (phaseTrailRef.current.length > 250) phaseTrailRef.current.shift();
 
         const pivotX = isOlympiad ? 145 : LW / 2;
-        const pivotY = 40;
-        const pixelL = L * (isOlympiad ? 75 : 95);
+        // góc lệch đầu > 90°: quả nặng lên cao hơn điểm treo; chừa chỗ phía trên (up = phần dây vượt lên trên điểm treo, theo tỉ lệ dây)
+        const up = Math.max(0, -Math.cos(Math.min(Math.PI, Math.abs(params.theta0 ?? 0.5))));
+        // đúng tỉ lệ px/m cho tới khi dây chạm đáy khung; dây dài hơn thì thu nhỏ vừa khung (trước đây quả nặng chạy ra ngoài hình)
+        const pixelL = Math.min(L * (isOlympiad ? 75 : 95), LH - 110, (LH - 90) / (1 + up));
+        const pivotY = 40 + pixelL * up;
         const bobX = pivotX + pixelL * Math.sin(theta);
         const bobY = pivotY + pixelL * Math.cos(theta);
 
@@ -1000,7 +1035,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           [
             {text: `Thấu kính ${kind === 'hoi-tu' ? 'hội tụ (rìa mỏng)' : 'phân kì (rìa dày)'} · ${cs.region}`, bold: true, color: '#0F172A'},
             {text: cs.image, color: img.real ? '#047857' : '#6B4BC8', bold: true},
-            {text: finite ? `f = ${fmt(f)} · d = ${fmt(d)} · d′ = ${fmt(img.dp)} · k = ${fmt(img.k)}` : `f = ${fmt(f)} · d = ${fmt(d)} · d′ → ∞`, color: '#57534E'},
+            {text: finite ? `f = ${fmt(f)} mm · d = ${fmt(d)} mm · d′ = ${fmt(img.dp)} mm · k = ${fmt(img.k)}` : `f = ${fmt(f)} mm · d = ${fmt(d)} mm · d′ → ∞`, color: '#57534E'},
             {text: `Ứng dụng: ${cs.use}`, color: '#57534E'},
           ],
           10,
@@ -1054,29 +1089,42 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         angleArc(ctx, originX, originY, 46, -alpha, 0, '#D97706', `${((alpha * 180) / Math.PI).toFixed(0)}°`);
 
         const a = Math.max(0, g * (Math.sin(alpha) - mu * Math.cos(alpha)));
-        const sDist = (0.5 * a * Math.pow(t % 4, 2) * 16) % rampLen;
-        const blockX = topX - sDist * Math.cos(alpha);
-        const blockY = topY + sDist * Math.sin(alpha);
-
-        // Spring attached to the top of ramp
-        drawMetallicSpring(ctx, topX, topY, blockX, blockY, 8, 10);
+        // vật thả từ gần đỉnh dốc, trượt nhanh dần đều rồi thả lại (không còn lò xo: bài này không có lực đàn hồi nào)
+        const sMax = rampLen - 90;
+        const sDist = Math.min(sMax, 0.5 * a * Math.pow(t % 5, 2) * 22);
+        const blockX = topX - (sDist + 45) * Math.cos(alpha);
+        const blockY = topY + (sDist + 45) * Math.sin(alpha);
 
         ctx.save();
         ctx.translate(blockX, blockY);
         ctx.rotate(-alpha);
-
-        // Block with 3D shadow
         shadedBlock(ctx, -22, -26, 44, 26, '#2459C9', '#1D4ED8');
-
-        drawVector(ctx, 0, 0, 0, 50, '#E11D48', 'P');
-        drawVector(ctx, 0, 0, 0, -42, '#059669', 'N');
-        drawVector(ctx, 0, 0, 35, 0, '#D97706', 'F_ms');
         ctx.restore();
+
+        // Lực vẽ trong hệ màn hình, cùng một tỉ lệ (P dài 62 px): P thẳng đứng hướng xuống, N vuông góc mặt dốc, Fms dọc mặt dốc ngược chiều trượt.
+        // Vật đứng yên (tan α ≤ μ): ma sát nghỉ = P·sin α, đúng bằng thành phần kéo xuống dốc.
+        const ex = Math.cos(alpha);
+        const ey = -Math.sin(alpha); // lên dốc
+        const nx = -Math.sin(alpha);
+        const ny = -Math.cos(alpha); // pháp tuyến hướng ra khỏi mặt dốc
+        const cxB = blockX + nx * 13;
+        const cyB = blockY + ny * 13;
+        const kF = 62 / (m * g);
+        const Pn = m * g * Math.cos(alpha);
+        const Pt = m * g * Math.sin(alpha);
+        const Fms = a > 0 ? mu * Pn : Pt;
+        drawVector(ctx, cxB, cyB, cxB - ex * Pt * kF, cyB - ey * Pt * kF, '#94A3B8', 'P·sinα', true);
+        drawVector(ctx, cxB, cyB, cxB - nx * Pn * kF, cyB - ny * Pn * kF, '#94A3B8', 'P·cosα', true);
+        drawVector(ctx, cxB, cyB, cxB, cyB + m * g * kF, '#E11D48', 'P');
+        drawVector(ctx, cxB, cyB, cxB + nx * Pn * kF, cyB + ny * Pn * kF, '#059669', 'N');
+        if (Fms * kF > 3) drawVector(ctx, cxB, cyB, cxB + ex * Fms * kF, cyB + ey * Fms * kF, '#D97706', 'F_ms');
+
 
         hudCard(
           ctx,
           [
-            { text: formatCanvasMath(`Gia tốc trượt: a = ${a.toFixed(2)} m/s²`), bold: true, color: '#0F172A' },
+            { text: formatCanvasMath(a > 0 ? `Gia tốc trượt: a = ${a.toFixed(2)} m/s²` : `Vật đứng yên: tan α = ${Math.tan(alpha).toFixed(2)} ≤ μ`), bold: true, color: '#0F172A' },
+            { text: formatCanvasMath(`P = ${(m * g).toFixed(1)} N | N = ${Pn.toFixed(1)} N | F_ms = ${Fms.toFixed(1)} N (${a > 0 ? 'trượt' : 'nghỉ'})`), color: '#57534E' },
             { text: formatCanvasMath(`Góc nghiêng α: ${((alpha * 180) / Math.PI).toFixed(0)}° | μ = ${mu.toFixed(2)}`), color: '#57534E' },
           ],
           12,

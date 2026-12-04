@@ -42,3 +42,20 @@ def test_fallback_template_choice(hint, expected):
         assert got not in ("CHEM_EQUILIBRIUM_TITRATION", "MATH_3D_OXYZ", "BIO_PHOTOSYNTHESIS")
     else:
         assert got == expected
+
+
+@pytest.mark.parametrize(
+    "hint,expected",
+    [
+        ("h=1/2.gt^2", "PHYS_FREE_FALL"),                      # lỗi người dùng báo: ra mô phỏng chuyển động
+        ("h = \\frac{1}{2}gt^{2}", "PHYS_FREE_FALL"),
+        ("h = ½gt²", "PHYS_FREE_FALL"),
+        ("v = gt", "PHYS_FREE_FALL"),
+        ("rơi tự do", "PHYS_FREE_FALL"),
+        ("s = v0t + 1/2at^2", "PHYS_KINEMATICS_1D"),            # trước: "v0" → ném xiên
+        ("v = v_0 + at", "PHYS_KINEMATICS_1D"),
+        ("ném xiên v0 = 22 m/s", "PHYS_PROJECTILE"),            # ném xiên thật vẫn như cũ
+    ],
+)
+def test_kinematics_formulas_open_the_right_simulation(hint, expected):
+    assert tid(hint) == expected

@@ -539,6 +539,27 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                   opacity={e.hidden ? 0.8 : 1}
                 />
               ))}
+              {sk.decor && (
+                // kí hiệu tự động của hình dựng từ đề: góc vuông, vạch đoạn bằng nhau, cung góc bằng nhau
+                <g data-testid="geo-decor" stroke={ink} fill="none" strokeWidth={1.4} opacity={0.85} style={{pointerEvents: 'none'}}>
+                  {sk.decor.rights.map((r, k) => (
+                    <path
+                      key={`dr${k}`}
+                      data-testid="geo-right-angle"
+                      d={`M ${r.at.x + r.u.x * r.size} ${r.at.y + r.u.y * r.size} L ${r.at.x + (r.u.x + r.v.x) * r.size} ${r.at.y + (r.u.y + r.v.y) * r.size} L ${r.at.x + r.v.x * r.size} ${r.at.y + r.v.y * r.size}`}
+                    />
+                  ))}
+                  {sk.decor.ticks.flatMap((tk, k) =>
+                    Array.from({length: tk.n}, (_, j) => {
+                      const o = (j - (tk.n - 1) / 2) * 4;
+                      const cx = tk.at.x + tk.dir.x * o;
+                      const cy = tk.at.y + tk.dir.y * o;
+                      return <line key={`dt${k}-${j}`} data-testid={j === 0 ? 'geo-equal-tick' : undefined} x1={cx + tk.dir.y * 5} y1={cy - tk.dir.x * 5} x2={cx - tk.dir.y * 5} y2={cy + tk.dir.x * 5} strokeLinecap="round" />;
+                    }),
+                  )}
+                  {sk.decor.arcs.flatMap((a, k) => Array.from({length: a.n}, (_, j) => <path key={`da${k}-${j}`} data-testid={j === 0 ? 'geo-equal-arc' : undefined} d={arcPath(a.at, a.a1, a.a2, a.r + j * 4)} />))}
+                </g>
+              )}
               {pickMode === 'place' && sk.names?.[0] && sk.verts[0] && (
                 <rect
                   data-testid="geo-place-area"

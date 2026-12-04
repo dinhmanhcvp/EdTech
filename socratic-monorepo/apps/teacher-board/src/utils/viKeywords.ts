@@ -5,7 +5,7 @@
  * Trả về câu chuẩn để bộ định tuyến hiện có mở đúng mô phỏng.
  */
 
-import {ORGAN_WORDS} from './presets/bodyAtlas';
+import {ORGAN_WORDS} from './presets/organAtlas';
 
 interface Alias {
   /** câu chuẩn mà `matchInstantStemBlueprint` nhận được */

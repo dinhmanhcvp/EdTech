@@ -1,7 +1,5 @@
-import type {PresetSpec, ProcessItem} from './types';
-
-const rect = (id: string, x: number, y: number, w: number, h: number, fill: string, label: string, from: number, extra: Partial<ProcessItem> = {}): ProcessItem => ({id, kind: 'rect', w, h, fill, stroke: '#44403C', label, frames: [{at: from, x, y}], ...extra});
-const txt = (id: string, label: string, frames: {at: number; x: number; y: number; o?: number; label?: string}[], fill = '#1C1917'): ProcessItem => ({id, kind: 'text', fill, label, frames});
+import type {PresetSpec} from './types';
+import {industrialItems, organicItems, scienceItems} from './hoaFlowArt';
 
 export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
   CHEM_INDUSTRIAL_PROCESS: {
@@ -20,17 +18,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
         {title: 'Pha loãng oleum', body: 'Pha oleum với lượng nước thích hợp để được H₂SO₄ có nồng độ mong muốn: H₂SO₄·nSO₃ + nH₂O → (n + 1)H₂SO₄.'},
         {title: 'Sản phẩm và tuần hoàn', body: 'Thu được H₂SO₄ 98 % dùng làm phân bón, hóa chất, ắc quy. Khí SO₂ chưa chuyển hóa được dẫn trở lại tháp tiếp xúc để tăng hiệu suất.'},
       ],
-      items: [
-        rect('furnace', 20, 110, 110, 80, '#FED7AA', 'Lò đốt S', 0),
-        txt('a1', '→', [{at: 1, x: 150, y: 150}], '#44403C'),
-        rect('conv', 170, 90, 130, 120, '#FDE68A', 'Tháp tiếp xúc V₂O₅ 450 °C', 1),
-        txt('a2', '→', [{at: 2, x: 320, y: 150}], '#44403C'),
-        rect('abs', 340, 90, 120, 120, '#BFDBFE', 'Tháp hấp thụ H₂SO₄ 98 %', 2),
-        txt('a3', '→', [{at: 3, x: 480, y: 150}], '#44403C'),
-        rect('dil', 500, 110, 110, 80, '#DDD6FE', 'Pha loãng với nước', 3),
-        {id: 'gas', kind: 'pill', w: 70, h: 26, fill: '#FCA5A5', stroke: '#B91C1C', label: 'SO₂', frames: [{at: 0, x: 60, y: 215}, {at: 1, x: 205, y: 225, label: 'SO₃'}, {at: 2, x: 375, y: 225, label: 'oleum'}, {at: 3, x: 535, y: 215, label: 'H₂SO₄ loãng'}, {at: 4, x: 520, y: 215, label: 'H₂SO₄ 98 %', fill: '#BBF7D0'}]},
-        txt('note', 'S + O₂ → SO₂', [{at: 0, x: 70, y: 50, label: 'S + O₂ → SO₂'}, {at: 1, x: 235, y: 50, label: '2SO₂ + O₂ ⇌ 2SO₃'}, {at: 2, x: 400, y: 50, label: 'SO₃ + H₂SO₄ → oleum'}, {at: 3, x: 555, y: 50, label: 'oleum + H₂O → H₂SO₄'}, {at: 4, x: 320, y: 50, label: 'thu sản phẩm, tuần hoàn SO₂ dư'}], '#9A3412'),
-      ],
+      items: industrialItems(),
       note: 'Sơ đồ rút gọn bốn công đoạn. Hiệu suất chuyển SO₂ thành SO₃ cao nhờ xúc tác V₂O₅ và nhiều tầng làm nguội.',
     },
   },
@@ -51,13 +39,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
         {title: 'Br⁻ tấn công cation', body: 'Anion Br⁻ cộng vào cation bậc II tạo 2-bromopropane CH₃–CHBr–CH₃, sản phẩm chính.'},
         {title: 'Quy tắc Markovnikov', body: 'Trong phản ứng cộng HX vào alkene bất đối, H gắn vào C mang nhiều H hơn, X gắn vào C mang ít H hơn. Sản phẩm phụ 1-bromopropane chỉ chiếm rất ít.'},
       ],
-      items: [
-        txt('main', 'CH₃–CH=CH₂ + H–Br', [{at: 0, x: 320, y: 70}, {at: 1, x: 320, y: 70, label: 'CH₃–CH=CH₂ + H⁺ + Br⁻'}, {at: 2, x: 320, y: 70, label: 'CH₃–C⁺H–CH₃  (bậc II, bền hơn)'}, {at: 3, x: 320, y: 70, label: 'CH₃–CHBr–CH₃  (2-bromopropane)'}, {at: 4, x: 320, y: 70, label: 'sản phẩm chính: 2-bromopropane'}]),
-        rect('major', 90, 130, 200, 70, '#BBF7D0', 'cation bậc II', 1, {frames: [{at: 1, x: 90, y: 130}, {at: 3, x: 90, y: 130, fill: '#86EFAC'}]}),
-        rect('minor', 350, 130, 200, 70, '#FECACA', 'cation bậc I (kém bền)', 1, {frames: [{at: 1, x: 350, y: 130}, {at: 3, x: 350, y: 130, o: 0.25}]}),
-        txt('arrow-major', '→ sản phẩm chính ~ 90 %', [{at: 3, x: 190, y: 235}], '#166534'),
-        txt('arrow-minor', '→ 1-bromopropane (phụ)', [{at: 3, x: 450, y: 235, o: 0.4}], '#991B1B'),
-      ],
+      items: organicItems(),
       note: 'Quy tắc Markovnikov là hệ quả của độ bền carbocation trung gian. Các phản ứng đặc trưng khác: thế (alkane + Cl₂, ánh sáng), cộng (alkene + H₂, Br₂), este hóa (acid + alcohol ⇌ ester + H₂O, H₂SO₄ đặc).',
     },
   },
@@ -79,15 +61,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
         {title: 'Phân tích và kết luận', body: 'Vẽ đồ thị thời gian theo nhiệt độ, đối chiếu giả thuyết; nếu số liệu ủng hộ thì kết luận, nếu không thì điều chỉnh giả thuyết.'},
         {title: 'Trình bày và công bố', body: 'Viết báo cáo nêu mục tiêu, phương pháp, kết quả, hạn chế; để người khác kiểm chứng lại được.'},
       ],
-      items: [
-        rect('s0', 30, 40, 170, 60, '#DBEAFE', 'Đặt vấn đề', 0),
-        rect('s1', 235, 40, 170, 60, '#E0E7FF', 'Giả thuyết', 1),
-        rect('s2', 440, 40, 170, 60, '#FEF3C7', 'Thiết kế thí nghiệm', 2),
-        rect('s3', 30, 170, 170, 60, '#FED7AA', 'Thu thập dữ liệu', 3),
-        rect('s4', 235, 170, 170, 60, '#BBF7D0', 'Phân tích, kết luận', 4),
-        rect('s5', 440, 170, 170, 60, '#F5D0FE', 'Trình bày, công bố', 5),
-        txt('cur', '▲', [{at: 0, x: 115, y: 120}, {at: 1, x: 320, y: 120}, {at: 2, x: 525, y: 120}, {at: 3, x: 115, y: 250}, {at: 4, x: 320, y: 250}, {at: 5, x: 525, y: 250}], '#B91C1C'),
-      ],
+      items: scienceItems(),
       note: 'Quy trình lặp lại: kết quả có thể đặt ra câu hỏi mới. An toàn thí nghiệm (kính, găng, thông gió) luôn được đánh giá ở bước thiết kế.',
     },
   },

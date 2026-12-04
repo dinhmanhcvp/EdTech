@@ -22,6 +22,9 @@ export function apiBase(): string {
 /** Liên kết sang bảng giáo viên (cổng 3001 khi phát triển; trên web đặt NEXT_PUBLIC_TEACHER_URL). */
 export function teacherAppUrl(): string {
   const env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_TEACHER_URL || '' : '';
-  if (!env && typeof window !== 'undefined' && !isLocalHost(window.location.hostname)) return '#';
+  if (!env && typeof window !== 'undefined' && !isLocalHost(window.location.hostname)) {
+    // chạy dưới /app của link chung → bảng ở gốc cùng tên miền
+    return process.env.NEXT_PUBLIC_BASE_PATH ? window.location.origin : '#';
+  }
   return (env || 'http://localhost:3001').replace(/\/+$/, '');
 }

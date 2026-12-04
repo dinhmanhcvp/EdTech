@@ -47,9 +47,20 @@ export interface SimulationWidgetProps {
 
 function deriveParametersForFormula(
   formula: string,
-  fallbackConfigs: SimParamConfig[]
+  fallbackConfigs: SimParamConfig[],
+  keepOwn = false
 ): { configs: SimParamConfig[]; values: Record<string, number> } {
   const fLow = (formula || '').toLowerCase();
+
+  // Mô phỏng không phải Toán đã khai báo thanh trượt riêng (góc nghiêng α, hệ số ma sát μ, R–L–C, chiều dài dây…): giữ nguyên.
+  // Trước đây công thức của chúng có chữ sin/cos (a = g(sin α − μ cos α), T = 2π√(l/g) kèm sin θ, u = U₀cos(ωt + φ)) nên bị coi là
+  // "hàm lượng giác" và bị thay bằng Biên độ / Tần số góc / Pha: thanh trượt kéo không làm hình thay đổi.
+  if (keepOwn && fallbackConfigs.length > 0) {
+    return {
+      configs: fallbackConfigs,
+      values: fallbackConfigs.reduce((acc, p) => ({ ...acc, [p.key]: p.defaultValue }), {}),
+    };
+  }
 
   // 1. Harmonic Oscillation: x(t) = A cos(omega * t + phi)
   if (fLow.includes('t') && (fLow.includes('cos') || fLow.includes('sin') || fLow.includes('dao động'))) {
@@ -392,8 +403,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   );
 
   const { configs: derivedConfigs, values: derivedValues } = useMemo(() => {
-    return deriveParametersForFormula(activeFormula, blueprint.parameters);
-  }, [activeFormula, blueprint.parameters]);
+    return deriveParametersForFormula(activeFormula, blueprint.parameters, blueprint.engine !== 'MATH');
+  }, [activeFormula, blueprint.parameters, blueprint.engine]);
 
   const activeParameters = useMemo(() => {
     return getCurriculumParameters(blueprint.templateId, derivedConfigs, curriculumLevel);
@@ -519,7 +530,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
 
   const handleFormulaSwap = (newFormula: string) => {
     setActiveFormula(newFormula);
-    const { configs, values } = deriveParametersForFormula(newFormula, blueprint.parameters);
+    const { configs, values } = deriveParametersForFormula(newFormula, blueprint.parameters, blueprint.engine !== 'MATH');
     setParams(values);
     onFormulaChange?.(newFormula);
   };

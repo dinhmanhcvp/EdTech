@@ -6,7 +6,7 @@ import {makePresetBlueprint} from '../utils/presets';
 import {ELEMENTS, configString, configuration, periodicPosition, unpaired, valenceElectrons} from '../utils/presets/hoaData';
 import {MOLECULES, bondEN, bondKind, halogenResult, irTransmittance, testTubeResult, SPECTRA} from '../utils/presets/hoaScene1';
 import {CELLS, POLYMERS, anodeLitres, molElectrons, polymerMass, productMass, waterReleased} from '../utils/presets/hoaScene2';
-import {aminoCharge, arrhenius, bufferPH, boilingPoint, energyProfile, isoelectric, logQ, weakAcidPH} from '../utils/presets/hoaCurve';
+import {aminoCharge, arrhenius, bufferPH, boilingPoint, eaEff, energyProfile, isoelectric, logQ, weakAcidPH} from '../utils/presets/hoaCurve';
 import {SERIES, cellEmf} from '../utils/presets/hoaTable';
 
 afterEach(cleanup);
@@ -53,11 +53,15 @@ describe('Hóa: dữ liệu và công thức lõi', () => {
     };
     expect(kind('H2')).toContain('không phân cực');
     expect(kind('H2O')).toContain('phân cực');
+    // hình vẽ H₂O đúng góc 104,5° (trước vẽ ≈ 79°)
+    const w = MOLECULES.H2O.atoms;
+    const ang = (i: number) => Math.atan2(w[i].y - w[0].y, w[i].x - w[0].x);
+    expect((Math.abs(ang(1) - ang(2)) * 180) / Math.PI).toBeCloseTo(104.5, 0);
     expect(kind('NaCl')).toContain('ion');
   });
 
   it('ống nghiệm ảo: kết tủa, tan trong kiềm dư, khí', () => {
-    expect(testTubeResult('Cu', 'naoh', false).precip).toBe('#2563EB');
+    expect(testTubeResult('Cu', 'naoh', false).precip).toBe('#4F8FD8'); // Cu(OH)₂ xanh lam nhạt, cùng màu với /lab
     expect(testTubeResult('Al', 'naoh', false).precip).toBeTruthy();
     expect(testTubeResult('Al', 'naoh', true).precip).toBeUndefined();
     expect(testTubeResult('Mg', 'naoh', true).precip).toBeTruthy();
@@ -89,6 +93,13 @@ describe('Hóa: dữ liệu và công thức lõi', () => {
     expect(energyProfile(1, 120, -90)).toBeCloseTo(-90, 10);
     expect(energyProfile(0.5, 120, -90)).toBeCloseTo(120, 10);
     expect(energyProfile(0.5, 100, 60)).toBeCloseTo(100, 10);
+    // đỉnh rào đúng bằng Ea (không vượt) với mọi ΔH; phản ứng thu nhiệt có Ea < ΔH thì đỉnh nâng lên trên sản phẩm
+    for (const [Ea, dH] of [[120, -90], [40, -150], [250, 150], [60, 40]]) {
+      const top = Math.max(...Array.from({length: 1001}, (_, i) => energyProfile(i / 1000, Ea, dH)));
+      expect(top).toBeCloseTo(Ea, 6);
+    }
+    expect(eaEff(20, 150)).toBe(155);
+    expect(Math.max(...Array.from({length: 1001}, (_, i) => energyProfile(i / 1000, 20, 150)))).toBeCloseTo(155, 6);
     expect(arrhenius(50, 310) / arrhenius(50, 300)).toBeCloseTo(1.91, 1);
     expect(arrhenius(30, 300)).toBeGreaterThan(arrhenius(50, 300));
   });
@@ -96,7 +107,9 @@ describe('Hóa: dữ liệu và công thức lõi', () => {
   it('cân bằng, acid–base, amino acid, nhiệt độ sôi', () => {
     expect(logQ(0, 1, -2)).toBe(-2);
     expect(logQ(100, 1, -2)).toBeCloseTo(1, 6);
-    expect(weakAcidPH(4.76, -1)).toBeCloseTo(2.88, 10);
+    expect(weakAcidPH(4.76, -1)).toBeCloseTo(2.88, 2); // giải đúng cân bằng: 2,883 (gần đúng ½(pKa − lg C) cho 2,880)
+    // loãng hơn Ka thì acid yếu phân li gần hết: pH tiến về đường acid mạnh chứ không thấp hơn
+    expect(weakAcidPH(2, -4)).toBeGreaterThan(3.99);
     expect(bufferPH(4.76, 1)).toBe(4.76);
     expect(bufferPH(4.76, 10)).toBeCloseTo(5.76, 10);
     expect(isoelectric(2.34, 9.6)).toBeCloseTo(5.97, 10);

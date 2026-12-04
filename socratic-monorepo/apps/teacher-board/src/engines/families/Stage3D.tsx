@@ -1,6 +1,6 @@
 'use client';
 
-import React, {useEffect, useRef} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -171,6 +171,11 @@ const QUALITY = {ratio: 0, shadows: true};
 /** Bề rộng (px) bên phải bị bảng điều khiển che: cảnh được thu nhỏ vào phần còn trống bên trái để không dụng cụ nào nằm dưới bảng. */
 export const StageShift = React.createContext(0);
 
+/** Câu gợi ý thao tác theo loại con trỏ: bảng tương tác / điện thoại không có bánh xe chuột, phóng to bằng chụm hai ngón (OrbitControls hỗ trợ sẵn). */
+export function stageHint(touch: boolean): string {
+  return touch ? 'Vuốt để xoay · chụm hai ngón để phóng · kéo vật có chấm cam để thao tác' : 'Kéo nền để xoay · lăn chuột để phóng · kéo vật có chấm cam để thao tác';
+}
+
 export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean}> = ({def, p, t, s, onFail, onPick, onSet, fill}) => {
   const shiftRef = useRef(0);
   const redoRef = useRef<(() => void) | null>(null);
@@ -180,6 +185,11 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
   const cap = useRef<HTMLDivElement>(null);
   const pickAt = useRef<((x: number, y: number) => string | null) | null>(null);
   const down = useRef<[number, number]>([0, 0]);
+  // con trỏ chính là ngón tay (bảng tương tác, điện thoại): đổi câu gợi ý; chạm thật lần đầu cũng chuyển sang lời cho cảm ứng
+  const [touch, setTouch] = useState(false);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) setTouch(true);
+  }, []);
   const setRef = useRef(onSet);
   setRef.current = onSet;
   const live = useRef({p, t, s, at: 0});
@@ -629,6 +639,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       onPointerDown={(e) => {
         e.stopPropagation(); // kéo trong cảnh là xoay máy quay, không phải dời cả khung mô phỏng
         down.current = [e.clientX, e.clientY];
+        if ((e.pointerType === 'touch') !== touch && e.pointerType !== 'pen') setTouch(e.pointerType === 'touch');
       }}
       onPointerUp={(e) => {
         // chạm (không kéo) thì chọn vật dưới ngón tay
@@ -638,7 +649,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : 'aspect-[560/340] rounded-2xl border'} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
     >
       <div ref={cap} data-avoid-labels className={`pointer-events-none absolute max-w-[70%] ${fill ? 'bottom-4 left-4 origin-bottom-left rounded-xl bg-[#11143A]/85 font-mono tabular-nums px-3 py-2 empty:hidden' : 'left-4 top-3'}`} />
-      <span className="pointer-events-none absolute bottom-2 right-3 text-[10px] opacity-70">Kéo nền để xoay · lăn để phóng · kéo vật có chấm cam để thao tác</span>
+      <span data-testid="stage-hint" className="pointer-events-none absolute bottom-2 right-3 text-[10px] opacity-70">{stageHint(touch)}</span>
     </div>
   );
 };

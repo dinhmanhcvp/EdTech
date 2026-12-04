@@ -986,3 +986,17 @@ Màn `/join` của học sinh trong lớp cũng vậy.
 - Gỡ `components/modes/SocraticWorkspaceMode.tsx` (859 dòng demo tĩnh: điểm Eureka, sóng âm giả). Từ B26/B27 không còn đường nào vào và không còn file nào import.
 - **Giữ nguyên có chủ đích:** `components/modes/ClassTelemetryMode.tsx` và `components/analytics/**` nằm trong danh sách "cấm sửa" của `.ai/HANDOFF.md`, thuộc luồng khác. Bảng không còn render chúng (B27), nhưng xóa file là việc của luồng sở hữu.
 - **Lưu ý ranh giới:** B30 đã sửa `components/pitch/Deck.tsx`, thuộc phạm vi luồng video/slide (phần B của HANDOFF). Thay đổi chỉ thêm việc giữ số slide trên `#n` của đường dẫn, không đổi nội dung slide hay bản in PDF.
+
+# Đợt D: ba mục còn lại sau đợt C
+
+## D1. Gợi ý thao tác cảnh 3D trên màn cảm ứng
+
+**Kịch bản.** Giáo viên đứng ở bảng tương tác, học sinh cầm điện thoại (iPhone 13), mở một cảnh 3D (`/xem?id=PHYS_LAB_HOOKE`).
+
+**Quan sát (trước khi sửa).** Góc dưới cảnh luôn ghi "Kéo nền để xoay · lăn để phóng · …". Màn cảm ứng không có bánh xe chuột, nên người dùng không biết phải phóng to bằng cách nào. OrbitControls vốn đã hỗ trợ chụm hai ngón.
+
+**Đã sửa.**
+- `Stage3D` có hàm `stageHint(touch)`. Khi mở cảnh, nếu `matchMedia('(pointer: coarse)')` đúng thì dùng lời cho cảm ứng: "Vuốt để xoay · chụm hai ngón để phóng · kéo vật có chấm cam để thao tác".
+- Lần chạm đầu tiên (`pointerType === 'touch'`) cũng chuyển sang lời cho cảm ứng. Dùng chuột thì chuyển lại "lăn chuột để phóng", hợp với bảng lai có cả chuột và cảm ứng.
+- Đã kiểm tra trên trình duyệt: iPhone 13 hiện lời cho cảm ứng, máy bàn 1280×720 hiện lời cho chuột.
+- Kiểm thử: `uxTouchHint.test.ts`.

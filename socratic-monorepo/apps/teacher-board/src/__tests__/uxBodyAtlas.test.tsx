@@ -156,3 +156,30 @@ describe('H điều hướng atlas (bản 2D khi máy không có WebGL)', () => 
     expect(screen.queryByTestId('anatomy-crumbs')).toBeNull();
   });
 });
+
+describe('H2 hệ thần kinh toàn thân: nhánh nhỏ mọc thêm trên mô hình dây lớn', () => {
+  it('mỗi bộ phận có nhánh đều là bộ phận thật của mô hình; lưới đối xứng hai bên, mang màu đỉnh của dây gốc', async () => {
+    const {NERVE_TWIG_IDS, nerveTwigGeometry} = await import('../engines/families/nerveTwigs');
+    const {NERVE_GROUPS} = await import('../utils/presets/bodyAtlas');
+    const ids = new Set(NERVE_GROUPS.flatMap((g) => g.rows.map((r) => r[0])));
+    expect(NERVE_TWIG_IDS.length).toBeGreaterThanOrEqual(12);
+    for (const id of NERVE_TWIG_IDS) {
+      expect(ids.has(id), id).toBe(true);
+      const g = nerveTwigGeometry(id, [1, 0.8, 0.2])!;
+      g.computeBoundingBox();
+      const b = g.boundingBox!;
+      // hai bên trái – phải như nhau
+      expect(Math.abs(b.max.x + b.min.x)).toBeLessThan(1e-6);
+      expect(g.attributes.color.count).toBe(g.attributes.position.count);
+      expect(g.index!.count).toBeGreaterThan(0);
+    }
+    // dây thần kinh ngón: nhánh dây giữa xuống tới đầu ngón (thấp hơn cổ tay y = 3.05); nhánh chày ra tới ngón chân (z ≈ 0.6)
+    const med = nerveTwigGeometry('median_n')!;
+    med.computeBoundingBox();
+    expect(med.boundingBox!.min.y).toBeLessThan(2.8);
+    const tib = nerveTwigGeometry('tibial_n')!;
+    tib.computeBoundingBox();
+    expect(tib.boundingBox!.max.z).toBeGreaterThan(0.55);
+    expect(nerveTwigGeometry('skin')).toBeNull();
+  });
+});

@@ -1214,3 +1214,28 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - `uxBodyAtlas.test.tsx`, 24 ca: định tuyến, so khớp có dấu, toàn vẹn đích, điều hướng hệ → cơ quan → quay lại, cơ thể → hệ → cơ quan.
   - `scenes3d.test.ts` chạy cả 8 khung chi tiết với mọi phần.
   - `presetRegistry` cập nhật theo hành vi mới: chạm lại cơ quan có khung riêng thì mở khung.
+
+## H2. Dây thần kinh nhìn đơn giản, cơ bản quá; gộp với tập bản đồ 3D của nhánh main
+
+- **Người dùng gặp:** viết "dây thần kinh" ra mô hình chỉ có 15 ống trơn to (dây lớn). Không có rễ tủy, không có nhánh ra ngón tay, ngón chân, mặt.
+  Trong lúc đó nhánh main đã có tập bản đồ GLB riêng (bộ xương, não, hệ cơ, nội tạng, mạch, thần kinh), trùng mã `BIO_HUMAN_BODY` và trùng tên tệp với đợt H1.
+- **Sửa:**
+  - **Gộp:** module của đợt H1 đổi tên `organAtlas.ts`, `Scenes3DOrganSys.tsx`. Sơ đồ hệ cơ thể đổi mã `BIO_BODY_SYSTEMS`.
+    Câu chung ("cơ thể người", "não", "hệ thần kinh", "bộ xương") mở tập bản đồ 3D của main. Câu "sơ đồ hệ thần kinh", "hệ cơ quan ở người", tên cơ quan tiêu hóa / hô hấp / thận, tên phần nhỏ vẫn mở atlas có khung chi tiết.
+    Trong tập bản đồ 3D, chạm lại dạ dày, gan, ruột, phổi, thận, não, các thùy não, tủy sống cũng mở khung chi tiết của cơ quan đó.
+  - **`engines/families/nerveTwigs.ts`:** mọc nhánh thủ tục trên mô hình dây lớn, toạ độ lấy đúng đường đi trong `tools/lab-models/body_systems.py`. Mỗi bộ phận gộp một lưới, gắn vào đúng bộ phận nên chạm nhánh là chọn dây đó và nhánh cùng sáng. Gồm:
+    - 31 đôi rễ trước – rễ sau với hạch rễ sau, đuôi ngựa;
+    - đám rối cánh tay 5 rễ → 3 thân → 3 bó, dây cơ bì, dây mũ, dây ngực dài;
+    - dây ngón tay của dây giữa, trụ, quay;
+    - nhánh bì của dây gian sườn;
+    - các dây của đám rối thắt lưng (chậu – hạ vị, chậu – bẹn, sinh dục – đùi, bì đùi ngoài, dây bịt);
+    - nhánh cơ của dây đùi và dây hiển;
+    - rễ đám rối cùng, dây mông, dây bì đùi sau;
+    - dây bắp chân, dây gan chân và dây ngón chân;
+    - dây mác nông – sâu;
+    - các dây thần kinh não (khứu giác, vận nhãn, sinh ba với ba nhánh, mặt với năm nhánh, tiền đình – ốc tai, thiệt hầu, hạ thiệt, phụ);
+    - nhánh tim, phổi, dạ dày, quặt ngược của dây lang thang.
+    Nhánh mang màu đỉnh của dây gốc, vì mô hình tô theo đỉnh; không có màu đỉnh thì ra đen.
+  - Bộ phận "Dây thần kinh thị giác" đổi thành "Dây thần kinh não (12 đôi)", kèm bảng cảm giác / vận động / pha.
+- **Đã thử trên bảng 1280 px:** toàn thân, cận tay, chân, đầu. Chọn đám rối cánh tay thì sáng cả rễ, thân, bó và dây cơ bì; chọn dây thần kinh não thì sáng các nhánh mặt. Không có lỗi trang.
+- **Kiểm thử:** `uxBodyAtlas.test.tsx` có thêm ca H2: mọi bộ phận có nhánh là bộ phận thật, lưới đối xứng, có màu đỉnh, dây ngón xuống tới đầu ngón, nhánh chày tới ngón chân. Các ca định tuyến được cập nhật theo phân vai mới.

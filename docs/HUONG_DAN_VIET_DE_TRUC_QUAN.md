@@ -804,7 +804,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 
 ### BIO_NERVOUS_BODY — Hệ thần kinh toàn thân 3D
 - **Viết:** `hệ thần kinh` · `dây thần kinh` · `thần kinh ngoại biên` · `dây thần kinh tọa` · `đám rối thần kinh`
-- **Chỉnh:** nút Hiện / Ẩn xung thần kinh (xanh hướng tâm, cam li tâm); chạm não, tủy sống và 13 dây / đám rối thần kinh; hướng nhìn; nút Đố.
+- **Chỉnh:** nút Hiện / Ẩn xung thần kinh (xanh hướng tâm, cam li tâm); chạm não, tủy sống và 13 dây / đám rối thần kinh; hướng nhìn; nút Đố. Trên mô hình có cả 31 đôi rễ tủy với hạch rễ sau, đuôi ngựa, ba thân – ba bó của đám rối cánh tay, dây thần kinh ngón tay / ngón chân, dây hiển, dây bắp chân, dây gan chân, nhánh bì gian sườn, các dây thần kinh não (I, III–XII). Chạm lại não, tiểu não hoặc tủy sống để mở khung chi tiết.
 
 ### BIO_BRAIN — Não người 3D
 - **Viết:** `não` · `não bộ` · `đại não` · `tiểu não` · `bán cầu não` · `thùy trán` · `hệ thần kinh trung ương`

@@ -1,3 +1,21 @@
+# 2026-12-04 (6) — Gộp main + H2 dây thần kinh chi tiết (`apps/teacher-board`)
+- **Gộp `origin/main`** (atlas GLB của phiên song song) vào nhánh H1:
+  - Đổi tên module của H1 cho khỏi trùng: `utils/presets/bodyAtlas.ts` (bản H1) → `organAtlas.ts`, `Scenes3DBody.tsx` (bản H1) → `Scenes3DOrganSys.tsx` (`ORGAN_SYS_SCENES`).
+  - `bodyAtlas.ts` / `Scenes3DBody.tsx` / `body.ts` bây giờ là của main.
+  - Preset sơ đồ hệ cơ thể của H1 đổi mã `BIO_HUMAN_BODY` → `BIO_BODY_SYSTEMS`; `BIO_HUMAN_BODY` là mô hình GLB nội tạng của main.
+  - **Phân vai định tuyến:** `BODY_ANAT_PRESETS` (H1) đứng trước `BODY_PRESETS` (main) nhưng chỉ bắt câu hẹp ("sơ đồ hệ thần kinh", "hệ cơ quan ở người"). Câu chung (cơ thể người, não, tủy sống, hệ thần kinh, dây thần kinh, bộ xương) vào GLB của main. `matchPreset` chỉ gắn `meta.focus` khi preset của cơ quan trùng preset đã khớp.
+  - `organAtlas.DETAIL_OF` thêm `BIO_HUMAN_BODY`, `BIO_BRAIN`, `BIO_NERVOUS_BODY`: chạm lại cơ quan trong tập bản đồ GLB mở khung chi tiết.
+  - `AnatomyFlow`: sơ đồ thường dùng bố cục 3D cả bề ngang (H1). Preset có `data.atlas` dùng bố cục hai cột với bảng atlas của main (ẩn nhóm, tách rời, hướng nhìn, đố, tìm tên), thêm đường dẫn và nút "Xem chi tiết".
+  - `Stage3D`/`Organ3D` nhận cả `frameClass` (H1) lẫn `onHover`/`tall` (main).
+  - Thấu kính: giữ bản vẽ phân kì F2, hiển thị đơn vị mm như main.
+  - `/xem?q=` dùng bộ định tuyến bảng của main, nên tên cơ quan có focus như trên bảng.
+- **H2** `engines/families/nerveTwigs.ts`:
+  - Nhánh thủ tục trên `body-nerves.glb`: rễ tủy + hạch, đuôi ngựa, đám rối cánh tay, dây ngón tay / ngón chân, nhánh bì, đám rối thắt lưng – cùng, dây thần kinh não, nhánh dây X.
+  - Toạ độ chép từ `tools/lab-models/body_systems.py`. Muốn đổi đường đi dây lớn thì sửa cả hai nơi.
+  - `Scenes3DBody.bodyScene` gắn nhánh khi `spec.prefix === 'nv'`, mang màu đỉnh của dây gốc.
+  - Hàng `cranial` trong `NERVE_GROUPS` đổi tên "Dây thần kinh não (12 đôi)".
+- **Kiểm tra:** tsc sạch; vitest teacher-board 252 tệp / 4947 ca xanh; Playwright 1280 px với hệ thần kinh, cơ thể người, dạ dày, hệ cơ quan.
+
 # 2026-12-04 (3) — Đợt F, F2, H: cơ thể người 3D, thấu kính phân kì, atlas cơ thể người (`apps/teacher-board`)
 - Mỗi mục một commit `fix(board-ux …)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md` (# Đợt F, # Đợt H).
   - **F1** `Stage3D`:
@@ -8,9 +26,9 @@
     - Nhận dạng `legacyTemplates.DIVERGING`, thanh `loai`.
     - Vẽ lại khối OPTICS_LENS trong `PhysicsSandboxEngine`.
   - **H1** Atlas cơ thể người:
-    - `utils/presets/bodyAtlas.ts`: `matchOrgan` (có dấu / không dấu), `DETAIL_OF`, `SYSTEM_OF`, `ORGAN_WORDS`.
+    - `utils/presets/organAtlas.ts` (trước tên bodyAtlas): `matchOrgan` (có dấu / không dấu), `DETAIL_OF`, `SYSTEM_OF`, `ORGAN_WORDS`.
     - `organDetail.ts`: 8 khung chi tiết.
-    - `bodyAnat.ts`: 2 preset mới, `BIO_NERVOUS_SYSTEM` và `BIO_HUMAN_BODY`.
+    - `bodyAnat.ts`: 2 preset mới, `BIO_NERVOUS_SYSTEM` và `BIO_BODY_SYSTEMS` (trước là BIO_HUMAN_BODY).
     - `matchPreset` gắn `meta.focus`. `PresetEngine` chuyển `focus` cho `AnatomyFlow`. `/xem?q=`.
     - `AnatomyFlow`: ngăn xếp `AtlasView` (hệ ↔ khung chi tiết), `openTarget`, đường dẫn, `OrganDetailView`. Chạm lại cơ quan có khung riêng thì mở khung; cơ quan không có thì bỏ chọn như cũ.
     - 3D thủ tục: `bodyGeom.ts` (`vtube` bổ dọc được, `blob`, `face`, `procScene`), `Scenes3DBody.tsx`, `Scenes3DDetail.tsx` (khóa `DETAIL_<cơ quan>` trong `ALL_ORGAN_SCENES`).

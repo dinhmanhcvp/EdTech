@@ -279,7 +279,7 @@ export const NERVE_GROUPS: AtlasGroup[] = [
   {
     id: 'pns_up', label: 'Dây thần kinh: đầu, thân, tay', ...NERVE,
     rows: [
-      ['cranial', 'Dây thần kinh thị giác', 'Một trong 12 đôi dây thần kinh não: đưa xung từ võng mạc về não. Mắt nối trực tiếp với não qua dây này.', [['Số đôi dây thần kinh não', '12']]],
+      ['cranial', 'Dây thần kinh não (12 đôi)', 'Mười hai đôi dây đi thẳng từ não ra, không qua tủy sống. Trên mô hình: I khứu giác (lên mũi), II thị giác (từ võng mạc về não, mắt nối trực tiếp với não qua dây này), III–IV–VI vận nhãn, V sinh ba (ba nhánh: mắt, hàm trên, hàm dưới — cảm giác mặt, cơ nhai), VII mặt (năm nhánh tỏa như chân ngỗng ra các cơ nét mặt), VIII tiền đình – ốc tai (nghe, thăng bằng), IX thiệt hầu và XII hạ thiệt (lưỡi), XI phụ (cơ cổ, vai); X lang thang là dây riêng bên dưới.', [['Số đôi', '12'], ['Cảm giác', 'I, II, VIII'], ['Vận động', 'III, IV, VI, XI, XII'], ['Pha', 'V, VII, IX, X']]],
       ['vagus', 'Dây thần kinh lang thang (X)', 'Dây thần kinh não dài nhất, đi xuống ngực và bụng; thuộc hệ đối giao cảm: làm tim đập chậm, tăng tiêu hóa.', [['Hệ', 'Đối giao cảm']]],
       ['brachial_plexus', 'Đám rối thần kinh cánh tay', 'Các rễ thần kinh tủy cổ C5–T1 đan nhau ở nách rồi chia thành các dây thần kinh của tay.', [['Rễ', 'C5–T1']]],
       ['radial_n', 'Dây thần kinh quay', 'Vòng sau xương cánh tay rồi xuống cẳng tay: điều khiển cơ duỗi khuỷu, cổ tay, ngón tay.', [['Điều khiển', 'Duỗi tay']]],

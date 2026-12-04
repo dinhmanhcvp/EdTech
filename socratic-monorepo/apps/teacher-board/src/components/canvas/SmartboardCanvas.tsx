@@ -70,6 +70,13 @@ import { coverCount, coverLines, hiddenCovers, hideAllCovers, makeCovers, reveal
 import { useBoardJournal } from '../../hooks/useBoardJournal';
 import { findAmbiguousTokens } from '../../utils/ocrConfusions';
 import { MathView } from '../common/MathView';
+import { PROB_PREFIX } from '../../utils/boardProblem';
+/**
+ * Đề bài chữ lẫn công thức (`problemStrokes`, giáo án dựng lên bảng): phần chữ (`\text`, `\textbf` của KaTeX) dùng phông của bảng,
+ * cỡ công thức bằng cỡ chữ (KaTeX mặc định phóng 1,21 lần), để "Bài 2. Cho $v_0 = 10$ m/s…" cùng kiểu chữ với "Bài 1." viết thường bên trên.
+ * Công thức vẫn là KaTeX.
+ */
+const PROB_FONT = "[&_.katex]:!text-[1em] [&_.katex_.text]:[font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif] [&_.katex_.textbf]:[font-family:'Plus_Jakarta_Sans',ui-sans-serif,system-ui,sans-serif]";
 import { FormulaBlock, MathText } from '../ui/MathText';
 import { SimulationBlueprint } from '@socratic/types';
 import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
@@ -4133,7 +4140,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                     key={s.id}
                     data-testid="typeset-item"
                     data-latex={t.latex}
-                    className="absolute"
+                    className={`absolute ${s.id.startsWith(PROB_PREFIX) ? PROB_FONT : ''}`}
                     style={{
                       left: `${(s.points[0].x / 1200) * 100}%`,
                       top: `${(s.points[0].y / boardH) * 100}%`,

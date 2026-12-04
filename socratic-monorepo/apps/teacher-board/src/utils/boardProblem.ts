@@ -23,8 +23,11 @@ export function tokens(statement: string): Tok[] {
   return out;
 }
 
-/** độ rộng ước lượng của một mẩu (đơn vị = cỡ chữ) */
-const widthOf = (t: Tok) => (t.math ? t.s.replace(/\\[a-zA-Z]+/g, 'X').replace(/[{}^_]/g, '').length * 0.75 : t.s.length * 0.62);
+/**
+ * độ rộng ước lượng của một mẩu (đơn vị = cỡ chữ). Đo trên bảng (E2): chữ dùng phông của bảng ở cỡ 1em ≈ 0,50/ký tự,
+ * công thức KaTeX (đã bỏ hệ số phóng 1,21) ≈ 0,42/ký tự sau khi gộp lệnh; lấy dư một chút để không tràn lề.
+ */
+export const widthOf = (t: Tok) => (t.math ? t.s.replace(/\\[a-zA-Z]+/g, 'X').replace(/[{}^_]/g, '').length * 0.5 : t.s.length * 0.52);
 
 /** Chia đề thành các dòng LaTeX vừa bề rộng `w` (px bảng) ở cỡ chữ `size`. */
 export function wrapStatement(statement: string, size: number, w: number): string[] {
@@ -57,6 +60,8 @@ export function wrapStatement(statement: string, size: number, w: number): strin
 }
 
 let seq = 0;
+/** tiền tố id của các dòng đề bài: lớp hiển thị nhận ra để dùng phông chữ của bảng cho phần chữ */
+export const PROB_PREFIX = 'tex-prob-';
 
 /** "Câu N. <đề>" thành các dòng công thức xếp từ (x, y); trả nét và đáy của khối để đặt câu kế tiếp. */
 export function problemStrokes(statement: string, label: string, x: number, y: number, size = 30, w = 1060): {strokes: Stroke[]; bottom: number} {
@@ -66,7 +71,7 @@ export function problemStrokes(statement: string, label: string, x: number, y: n
   const strokes = lines.map((latex, i): Stroke => {
     const tall = /\\(d?frac|sqrt|sum|int|binom)/.test(latex);
     return {
-      id: `tex-prob-${Date.now().toString(36)}-${(seq++).toString(36)}`,
+      id: `${PROB_PREFIX}${Date.now().toString(36)}-${(seq++).toString(36)}`,
       points: [{x, y: y + i * lineH}],
       color: '#18181B',
       width: 0,

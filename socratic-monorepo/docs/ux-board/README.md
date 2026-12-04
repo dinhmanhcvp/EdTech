@@ -1079,3 +1079,20 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - dải trạng thái một dòng ở 320, 390 và 820 px, bốn thẻ ở 1280 px;
   - không tràn ngang, không lỗi console.
 - Kiểm thử: `uxLabelTap.test.ts`.
+
+## E2. Đề bài chữ lẫn công thức trên trang bảng dựng từ giáo án
+
+**Vai giáo viên Vật lí 10.** Tôi dựng trang bảng từ giáo án "Ném ngang", rồi đứng cách bảng 3 m nhìn lại.
+- "Bài 1" (chữ thường) dùng phông không chân của bảng. "Bài 2" lại có phần chữ bị KaTeX vẽ bằng phông có chân, to hơn khoảng 1,2 lần, nên hai bài trông như của hai người soạn.
+- Bài 2 bị xuống dòng sớm, "m/s." rớt một mình xuống dòng hai.
+- Câu hỏi nhanh để lộ nguyên dấu: "Câu hỏi: Nếu tăng $h$ lên 4 lần thì $L$…".
+
+**Đã sửa.**
+- Dòng đề bài có id riêng (`PROB_PREFIX` = `tex-prob-`). Ở các dòng này, lớp hiển thị cho phần chữ (`\text`, `\textbf`) dùng phông Plus Jakarta Sans của bảng và cỡ 1em. Công thức vẫn dùng phông toán của KaTeX.
+- Hệ số ước lượng bề rộng (`widthOf`) được chỉnh lại theo bề rộng đo trên trình duyệt: chữ 0,52 em, công thức 0,5 em (trước là 0,62 và 0,75). Câu đề bài ví dụ giờ vừa một dòng.
+- Câu hỏi nhanh và các phương án có `$…$` được dựng bằng KaTeX giống đề bài. Phương án chỉ có chữ thì giữ khối chữ thường.
+- Đã kiểm tra trên trình duyệt ở 1920 px:
+  - trang 3: Bài 1 và Bài 2 cùng phông, cùng cỡ, Bài 2 nằm trên một dòng;
+  - trang 4: "Câu hỏi: Nếu tăng h lên 4 lần thì L…" không còn dấu $;
+  - không lỗi console.
+- Kiểm thử: `uxProbFont.test.ts`.

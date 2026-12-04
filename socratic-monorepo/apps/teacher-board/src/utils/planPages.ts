@@ -73,8 +73,15 @@ export function itemBlocks(item: PrepPlanItem, y: number, n = 0): Block[] {
     } else push(textBlock(`${n ? `Bài ${n}. ` : ''}${item.text}`, LEFT, y, 24, INK));
     if (item.latex) push(formulaBlock(item.latex, LEFT + 40, y + 6, 30));
   } else if (item.type === 'poll') {
-    push(textBlock(`Câu hỏi: ${item.question}`, LEFT, y, 24, INK));
-    item.options.forEach((o, i) => push(textBlock(`${LETTERS[i] ?? i + 1}. ${o}`, LEFT + 40, y, 22, INK)));
+    // câu hỏi / phương án có công thức $…$ (vd "Nếu tăng $h$ lên 4 lần thì $L$…"): dựng bằng KaTeX như đề bài, không lộ dấu $
+    const tex = (text: string, label: string, x: number, size: number) => {
+      if (!text.includes('$')) return push(textBlock(`${label} ${text}`, x, y, size, INK));
+      const {strokes, bottom} = problemStrokes(text, `$\\text{${label}}$`, x, y, size, WIDTH - (x - LEFT));
+      const each = (bottom - y) / strokes.length;
+      for (const st of strokes) push({stroke: st, h: each});
+    };
+    tex(item.question, 'Câu hỏi:', LEFT, 24);
+    item.options.forEach((o, i) => tex(o, `${LETTERS[i] ?? i + 1}.`, LEFT + 40, 22));
   }
   return out;
 }

@@ -46,7 +46,7 @@ export function partInfo(s: Record<string, string>, id: string): CalloutInfo {
   } catch {
     facts = [];
   }
-  return {title: s[`T:${id}`] || s[`L:${id}`] || id, body: s[`B:${id}`] || undefined, facts};
+  return {title: s[`T:${id}`] || s[`L:${id}`] || id, body: s[`B:${id}`] || undefined, facts, action: s[`A:${id}`] || undefined};
 }
 
 /** Các bộ phận chạm chọn được: mỗi bộ phận một nhóm vật có vật liệu riêng, được tô sáng khi chọn và mờ đi khi bộ phận khác được chọn. */
@@ -163,6 +163,8 @@ export function parts(k: Kit, opts: PartsOpts = {}) {
           else m.emissive.set('#000000');
           m.emissiveIntensity = on ? pulse : 0;
           m.color.copy(m.userData.c as THREE.Color);
+          // bộ phận đang xem: màu đậm, tươi hơn hẳn phần còn lại (nổi lên giữa cả hệ); các phần khác ngả xám
+          if (on) m.color.offsetHSL(0, 0.18, -0.07);
           if (ghost) m.color.lerp(GREY, 0.45);
           m.opacity = ghost ? Math.min(m.userData.o, GHOST) : m.userData.o;
           m.transparent = ghost || m.userData.t;

@@ -18,6 +18,8 @@ export interface CalloutInfo {
   title: string;
   body?: string;
   facts?: [string, string][];
+  /** nút cuối thẻ (vd. "Xem chi tiết: Dạ dày ›"): bấm thì phát sự kiện click có `data-callout-action`, khung chứa cảnh tự bắt */
+  action?: string;
 }
 type Box2 = {left: number; top: number; right: number; bottom: number};
 /** dưới bề rộng khung này (px) thẻ chú giải thành tấm dưới đáy khung (điện thoại dọc): bên cạnh không còn chỗ */
@@ -554,6 +556,13 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
                 const dl = Object.assign(document.createElement('dl'), {className: 'mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-current/10 pt-2 text-[12px]'});
                 for (const [k2, v2] of info.facts) dl.append(Object.assign(document.createElement('dt'), {className: 'font-semibold opacity-60', textContent: k2}), Object.assign(document.createElement('dd'), {textContent: v2}));
                 kids.push(dl);
+              }
+              if (info.action) {
+                const b = Object.assign(document.createElement('button'), {type: 'button', className: 'mt-2.5 inline-flex min-h-[36px] w-full items-center justify-center rounded-full px-3 text-[13px] font-semibold text-white', textContent: info.action});
+                b.style.background = c;
+                b.setAttribute('data-callout-action', '1');
+                b.setAttribute('data-testid', 'stage-callout-action');
+                kids.push(b);
               }
               root.replaceChildren(...kids);
               root.scrollTop = 0;

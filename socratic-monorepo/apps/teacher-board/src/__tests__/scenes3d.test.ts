@@ -11,6 +11,7 @@ import {LineSegments2} from 'three/examples/jsm/lines/LineSegments2.js';
 import {LineSegmentsGeometry} from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import {setLine, type Kit} from '../engines/families/Stage3D';
 import {PRESETS} from '../utils/presets';
+import {ORGAN_DETAIL} from '../utils/presets/organDetail';
 
 /** Bộ dụng cụ giả (không WebGL): đủ để chạy `setup` và hàm cập nhật của từng cảnh, bắt lỗi dựng đối tượng hoặc ngoại lệ lúc chạy. */
 function fakeKit(): Kit {
@@ -65,10 +66,13 @@ describe('bản 3D của SCENE_LAB', () => {
   });
 
   it('các sơ đồ 3D khớp danh sách của engine và chạy được với mọi bộ phận / bước', () => {
-    expect([...ANATOMY_3D, ...PROCESS_3D].sort()).toEqual(Object.keys(ORGAN_SCENES).sort());
+    // khung chi tiết cơ quan (atlas cơ thể người) mang tiền tố DETAIL_, dữ liệu ở ORGAN_DETAIL thay vì PRESETS
+    const isDetail = (id: string) => id.startsWith('DETAIL_');
+    expect([...ANATOMY_3D, ...PROCESS_3D].sort()).toEqual(Object.keys(ORGAN_SCENES).filter((id) => !isDetail(id)).sort());
+    expect(Object.keys(ORGAN_SCENES).filter(isDetail).sort()).toEqual(Object.keys(ORGAN_DETAIL).map((o) => `DETAIL_${o}`).sort());
     for (const id of Object.keys(ORGAN_SCENES)) {
       const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-      const data = PRESETS[id].data as unknown as {parts?: {id: string; label: string}[]; steps?: unknown[]};
+      const data = (isDetail(id) ? ORGAN_DETAIL[id.slice(7)] : PRESETS[id].data) as unknown as {parts?: {id: string; label: string}[]; steps?: unknown[]};
       const update = ORGAN_SCENES[id].setup(fakeKit());
       const labels = Object.fromEntries((data.parts ?? []).map((x) => [`L:${x.id}`, x.label]));
       for (const sel of ['', ...(data.parts ?? []).map((x) => x.id)]) update({p: {}, t: 0, s: {sel, flow: '1', ...labels}});

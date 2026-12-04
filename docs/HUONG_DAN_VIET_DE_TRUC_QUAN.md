@@ -817,6 +817,15 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 ### BIO_DIGESTIVE_SYSTEM — Hệ tiêu hóa ở người
 - **Viết:** `hệ tiêu hóa` · `ống tiêu hóa ở người` · `tiêu hóa ở người`
 - **Chỉnh:** chạm bộ phận để xem enzyme và sản phẩm (miệng, thực quản, dạ dày, gan, túi mật, tụy, ruột non, ruột già, hậu môn); nút "Đi theo thức ăn" lần lượt qua từng bộ phận; hạt chuyển động dọc đường đi của thức ăn.
+- **Atlas:** viết riêng tên một cơ quan (`gan`, `ruột`, `ruột non`, `ruột già`, `dạ dày`, `tụy`, `túi mật`, `thực quản`) cũng mở hệ này, cơ quan đó tô đậm sẵn; chạm lại cơ quan (hoặc nút "Xem chi tiết") thì khung chỉ còn cơ quan đó với các phần nhỏ. Viết tên phần nhỏ (`môn vị`, `tâm vị`, `thượng vị`, `hạ vị`, `dịch vị`, `dịch dạ dày`, `tá tràng`, `nhung mao`, `ruột thừa`, `tiểu thùy gan`) thì mở thẳng khung chi tiết.
+
+### BIO_NERVOUS_SYSTEM — Hệ thần kinh ở người
+- **Viết:** `hệ thần kinh` · `thần kinh trung ương` · `não` · `tủy sống` · `tiểu não` · `dây thần kinh` (tên bộ phận thì bộ phận đó tô đậm sẵn)
+- **Chỉnh:** bóng người với đại não, tiểu não, thân não, tủy sống, dây thần kinh (tay, chân, liên sườn) và chuỗi hạch giao cảm; hạt cam là xung thần kinh từ tay về tủy rồi lên não. Chạm lại não hoặc tủy sống để mở khung chi tiết: bộ não (4 thùy, khe rãnh, não trung gian, tiểu não, thân não) hoặc lát cắt tủy sống (chất xám, chất trắng, rễ trước, rễ sau, dây thần kinh tủy, màng tủy, đốt sống, cung phản xạ). Viết `thùy trán`, `chất xám`, `rễ sau`… để mở thẳng phần đó.
+
+### BIO_HUMAN_BODY — Cơ thể người: các hệ cơ quan
+- **Viết:** `cơ thể người` · `các hệ cơ quan` · `giải phẫu người` · `hệ vận động` · `bộ xương người` · `hệ nội tiết`
+- **Chỉnh:** bóng người với 7 hệ đặt đúng chỗ (thần kinh, tuần hoàn, hô hấp, tiêu hóa, bài tiết, nội tiết, vận động); chạm một hệ để tô đậm cả hệ và đọc chức năng; chạm lại (hoặc nút "Mở …" trong thẻ) để vào sơ đồ 3D riêng của hệ đó, rồi tiếp tới khung chi tiết từng cơ quan. Đường dẫn "Cơ thể người › Hệ … › Cơ quan" để quay lại.
 
 ### BIO_GENE_ENGINEERING — DNA tái tổ hợp, chuyển gene
 - **Viết:** `DNA tái tổ hợp` · `plasmid và enzyme giới hạn` · `công nghệ gene`

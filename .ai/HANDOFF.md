@@ -1,3 +1,27 @@
+# 2026-12-04 (3) — Đợt F, F2, H: cơ thể người 3D, thấu kính phân kì, atlas cơ thể người (`apps/teacher-board`)
+- Mỗi mục một commit `fix(board-ux …)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md` (# Đợt F, # Đợt H).
+  - **F1** `Stage3D`:
+    - Thẻ chú giải nổi `callout()` và hàm thuần `placeCallout` (bên cạnh điểm neo, né mô hình, thành tấm đáy khi dưới 520 px; khi tấm đáy mở, cảnh co vào vùng trống phía trên qua `applyView`).
+    - `Scenes3DOrgans.parts()` có tuỳ chọn `fit`, `minOpacity`, `lights`, `names`: canh khung bằng `fitBoxDistance`, đèn bám máy quay, bộ phận khác mờ `GHOST`.
+  - **F2** Thấu kính phân kì:
+    - Logic thuần `utils/thinLens.ts` (ảnh, vùng đặt vật SGK, ba tia, điểm đặc biệt).
+    - Nhận dạng `legacyTemplates.DIVERGING`, thanh `loai`.
+    - Vẽ lại khối OPTICS_LENS trong `PhysicsSandboxEngine`.
+  - **H1** Atlas cơ thể người:
+    - `utils/presets/bodyAtlas.ts`: `matchOrgan` (có dấu / không dấu), `DETAIL_OF`, `SYSTEM_OF`, `ORGAN_WORDS`.
+    - `organDetail.ts`: 8 khung chi tiết.
+    - `bodyAnat.ts`: 2 preset mới, `BIO_NERVOUS_SYSTEM` và `BIO_HUMAN_BODY`.
+    - `matchPreset` gắn `meta.focus`. `PresetEngine` chuyển `focus` cho `AnatomyFlow`. `/xem?q=`.
+    - `AnatomyFlow`: ngăn xếp `AtlasView` (hệ ↔ khung chi tiết), `openTarget`, đường dẫn, `OrganDetailView`. Chạm lại cơ quan có khung riêng thì mở khung; cơ quan không có thì bỏ chọn như cũ.
+    - 3D thủ tục: `bodyGeom.ts` (`vtube` bổ dọc được, `blob`, `face`, `procScene`), `Scenes3DBody.tsx`, `Scenes3DDetail.tsx` (khóa `DETAIL_<cơ quan>` trong `ALL_ORGAN_SCENES`).
+    - `CalloutInfo.action`: nút trong thẻ nổi phát click có `data-callout-action`.
+    - `viKeywords.matchViName` bỏ qua sửa gần đúng khi chữ có tên cơ quan.
+    - `preset_catalog.json` ghi lại (UPDATE_PRESET_CATALOG=1); `docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md` có mục cho 2 preset mới.
+  - Kiểm tra:
+    - vitest teacher-board 232 tệp / 3833 ca, tsc sạch;
+    - Playwright thật ở 1920, 1280 và 390 px, xoay 360° không tràn và không lật thẻ.
+  - Việc tiếp: thêm khung chi tiết cho tụy, thực quản, tim (dùng cảnh tim sẵn có), mắt, tai; nối "Nephron" trong khung thận sang `BIO_NEPHRON`.
+
 # 2026-12-04 (2) — Đợt E: dùng thật trên điện thoại và bảng, ba lỗi hiển thị (`apps/teacher-board`)
 - Mỗi mục một commit `fix(board-ux Ex)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md`.
   - **E1** `Stage3D`:

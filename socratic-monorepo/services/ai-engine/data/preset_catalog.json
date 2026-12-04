@@ -945,6 +945,20 @@
   "question": "Trước khi đi theo tia sáng: em đoán ảnh trên màng lưới cùng chiều hay ngược chiều vật? Sau khi xem: ghi đường đi của ánh sáng và bộ phận điều tiết em thấy, chỗ em đoán sai. Bạn em nói \"mắt cận nhìn xa không rõ vì thể thuỷ tinh quá dẹt\" — mô phỏng em vừa xem phản biện thế nào?"
  },
  {
+  "id": "BIO_NERVOUS_SYSTEM",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Hệ thần kinh ở người",
+  "question": "Trước khi lần theo xung thần kinh: em đoán chạm tay vào cốc nước nóng thì em rụt tay lại trước hay thấy nóng trước. Sau khi xem: ghi các bộ phận xung đi qua để tay rụt lại, và bộ phận nào làm em \"biết\" là nóng. Một bạn nói \"mọi cử động đều do não ra lệnh\" — mô phỏng em vừa xem bác bỏ thế nào?"
+ },
+ {
+  "id": "BIO_HUMAN_BODY",
+  "engine": "BIOLOGY",
+  "family": "ANATOMY_FLOW",
+  "title": "Cơ thể người: các hệ cơ quan",
+  "question": "Trước khi chạm từng hệ: em đoán khi chạy 100 m những hệ cơ quan nào cùng tăng hoạt động. Sau khi xem: ghi một việc mỗi hệ làm thêm và hệ nào điều khiển sự phối hợp giữa chúng. Một bạn nói \"mỗi hệ cơ quan làm việc riêng, không phụ thuộc nhau\" — mô phỏng em vừa xem bác bỏ thế nào?"
+ },
+ {
   "id": "PHYS_EM_WAVE_3D",
   "engine": "PHYSICS",
   "family": "SCENE_LAB",

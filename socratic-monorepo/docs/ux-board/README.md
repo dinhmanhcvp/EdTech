@@ -1173,3 +1173,44 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - chú giải dưới đáy ghi tính chất ba điểm đặc biệt, màu trùng màu tia.
 - Đã kiểm tra trên bảng 1920 px với 5 trường hợp: phân kì d = 200 và d = 60; hội tụ d = 150, d = 60 (kính lúp) và "−1/f = 1/d − 1/d′". Ba tia (hoặc đường kéo dài của chúng) gặp nhau đúng ở B′; không lỗi console.
 - Kiểm thử: `uxLensDiverging.test.ts`.
+
+# Đợt H — atlas cơ thể người: viết tên cơ quan nào cũng ra, từ cả hệ đến từng phần nhỏ
+
+## H1. Gan, ruột, hệ thần kinh, cơ thể người không ra trực quan; không xem được chi tiết một cơ quan
+
+**Vai giáo viên Sinh 8 (KHTN 8).** Tôi viết "dạ dày" thì được hệ tiêu hóa. Nhưng:
+- viết "gan", "ruột", "ruột non", "phổi", "thận", "não", "tủy sống", "cơ thể người" thì không ra gì;
+- viết "hệ thần kinh" thì ra **thấu kính** (bộ sửa chữ gần đúng coi "hethankinh" ≈ "thaukinh");
+- đã ra hệ tiêu hóa thì không biết đang nói cơ quan nào, mọi cơ quan cùng một độ đậm;
+- không có chỗ xem chi tiết một cơ quan (dạ dày: thượng vị, hạ vị, môn vị, dịch vị…).
+
+**Đã sửa.**
+- **Chỉ mục cơ quan** `utils/presets/bodyAtlas.ts` `matchOrgan`, gần 60 mẫu:
+  - Viết tên một cơ quan thì mở sơ đồ 3D của **cả hệ chứa nó**, cơ quan đó được chọn sẵn qua `blueprint.meta.focus`. Cơ quan được chọn có màu đậm, tươi hơn và viền sáng nhịp nhàng; các phần khác ngả xám, mờ.
+  - Viết tên một phần nhỏ ("môn vị", "dịch dạ dày", "thượng vị", "hạ vị", "tá tràng", "nhung mao", "tiểu thùy gan", "thùy trán", "chất xám", "rễ sau", "bàng quang"…) thì mở **thẳng khung chi tiết**, phần đó được chọn.
+  - So khớp **có dấu** khi chữ viết có dấu, nên "gần đúng", "phơi nắng", "tại sao", "phôi thai", "than đá" không thành gan, phổi, tai, thận. Chữ không dấu ("gan", "da day", "he than kinh") vẫn nhận.
+  - Bộ sửa gần đúng `matchViName` không "sửa" chữ có tên cơ quan thành tên mô phỏng khác.
+  - Trang `/xem` nhận thêm `?q=<cơ quan>`, ví dụ `/xem?q=môn vị`.
+- **Hai sơ đồ mới** (ANATOMY_FLOW, 3D dựng thủ tục trong `Scenes3DBody.tsx`, không thêm .glb):
+  - `BIO_NERVOUS_SYSTEM`: bóng người với đại não, tiểu não, thân não, tủy sống, dây thần kinh (tay, chân, liên sườn, mặt) và chuỗi hạch giao cảm; hạt cam là xung thần kinh từ tay về tủy rồi lên não.
+  - `BIO_HUMAN_BODY`: 7 hệ đặt đúng chỗ (thần kinh, tuần hoàn, hô hấp, tiêu hóa, bài tiết, nội tiết, vận động). Chạm một hệ thì tô cả hệ; chạm lại thì mở sơ đồ riêng của hệ đó. Hộp sọ chỉ có nửa sau nên không che não.
+- **Khung chi tiết cơ quan:** chạm lại cơ quan đang chọn, hoặc bấm nút "🔍 Xem chi tiết: …" trên thanh công cụ hay ngay trong thẻ nổi (`CalloutInfo.action`), thì khung chỉ còn cơ quan đó, to, bổ ra. Có 8 cơ quan, dữ liệu trong `organDetail.ts`, hình trong `Scenes3DDetail.tsx`:
+
+  | Cơ quan | Các phần |
+  |---|---|
+  | **Dạ dày** (bổ dọc) | tâm vị, đáy vị (thượng vị, túi khí), thân vị, hang vị (hạ vị), môn vị, niêm mạc và nếp gấp, lớp cơ 3 lớp, dịch vị (vũng dịch có bọt; lượng, pH, thành phần, protein → peptide) |
+  | **Gan và túi mật** | thùy phải, thùy trái, túi mật, ống mật chủ, tĩnh mạch cửa, động mạch gan, tĩnh mạch gan; tiểu thùy gan lục giác phóng to với bộ ba cửa |
+  | **Ruột non** | tá tràng chữ C (ống mật, ống tụy đổ vào), hỗng tràng, hồi tràng, mạc treo; lông ruột phóng to với mao mạch và mạch bạch huyết; hạt dưỡng chấp chạy dọc ruột |
+  | **Ruột già** | manh tràng và ruột thừa, kết tràng lên, ngang, xuống, sigma (có túi phình), trực tràng, hậu môn |
+  | **Phổi** | khí quản có vòng sụn, cây phế quản phân nhánh, phổi phải 3 thùy và phổi trái 2 thùy (có rãnh), màng phổi, động mạch và tĩnh mạch phổi, cơ hoành; chùm phế nang phóng to có lưới mao mạch |
+  | **Thận** (bổ dọc) | vỏ thận, tháp thận, bể thận, niệu quản, động mạch và tĩnh mạch thận, một nephron, bao thận |
+  | **Bộ não** (nghiêng trái) | 4 thùy tô 4 màu (khúc cuộn thật trên mặt), khe và rãnh, não trung gian, tiểu não, thân não |
+  | **Tủy sống** (lát cắt ngang) | chất xám hình cánh bướm, chất trắng, ống tủy, rễ trước, rễ sau (có hạch), dây thần kinh tủy, màng tủy, đốt sống; hạt cam chạy theo cung phản xạ |
+
+  Mỗi khung có: "▶ Lần lượt từng phần", "Phần tiếp ›", hàng nút tên phần (phần nằm sâu khó chạm trúng trên mô hình), thẻ nổi bám phần đang xem như đợt F, và bản chữ cho trình đọc màn hình. Máy không có WebGL thì có thẻ thông tin thay cho mô hình.
+- **Đường dẫn** "‹ Quay lại · Cơ thể người › Hệ thần kinh › Bộ não": mỗi mục bấm được. Quay lại thì cơ quan đang chọn vẫn được giữ.
+- **Đã thử trên bảng 1920 px.** Viết rồi bấm Trực quan: "dạ dày", "môn vị", "gan", "ruột non", "ruột già", "phổi", "thận", "não", "tủy sống", "cơ thể người", "hệ thần kinh". `/xem?q=…` ở 1280 px, và "môn vị" ở 390 px (thẻ thành tấm dưới đáy). Xoay 360°, nâng hạ góc nhìn và thu phóng hệ thần kinh, cơ thể người ở 1280 và 390 px: thẻ không tràn khung, không lật, đường dẫn luôn chạm thẻ. Không lỗi console.
+- **Kiểm thử:**
+  - `uxBodyAtlas.test.tsx`, 24 ca: định tuyến, so khớp có dấu, toàn vẹn đích, điều hướng hệ → cơ quan → quay lại, cơ thể → hệ → cơ quan.
+  - `scenes3d.test.ts` chạy cả 8 khung chi tiết với mọi phần.
+  - `presetRegistry` cập nhật theo hành vi mới: chạm lại cơ quan có khung riêng thì mở khung.

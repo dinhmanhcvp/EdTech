@@ -25,7 +25,7 @@ export const PresetEngine: React.FC<{blueprint: SimulationBlueprint; lab?: boole
     case 'CURVE_LAB':
       return <CurveLab id={id} data={spec.data} />;
     case 'ANATOMY_FLOW':
-      return <AnatomyFlow id={id} data={spec.data} />;
+      return <AnatomyFlow id={id} data={spec.data} focus={blueprint.meta?.focus} />;
     case 'PROCESS_STEPS':
       return <ProcessSteps id={id} data={spec.data} />;
     case 'FEEDBACK_SYSTEM':

@@ -1,7 +1,8 @@
-# 2026-12-04 (7) — Bộ đề khó viết ba kiểu (văn xuôi / kí hiệu / không dấu) dựng đúng hình (`apps/teacher-board`)
+# 2026-12-04 (7) — Bộ đề khó (30 đề × 3 kiểu viết) (văn xuôi / kí hiệu / không dấu) dựng đúng hình (`apps/teacher-board`)
 - **Test mới `geoHardProblems`:** 15 đề khó (vào 10, lớp 8–9, lớp 11: H đối xứng qua trung điểm, tiếp tuyến + cát tuyến, đường tròn đường kính đường cao, hai đường tròn cắt nhau, Ta-lét qua trọng tâm, chóp, tứ diện…) × 3 cách viết = 45 ca, kiểm tính chất trên hình (chân đường cao, trung điểm, đồng viên, tiếp tuyến, giao, tỉ số…). Trước 17/45 hỏng, nay 0.
 - **Sửa gốc đợt cuối:** "AD là đường kính của (O')" khi đề có ≥ 2 đường tròn giữ tên đường tròn (`geoPhrasing`), lore chờ (O') dựng xong thay vì lấy nhầm (O) (`geoCircleLore`, `LoreApi.circleOf`); "đtr đk AH ∩ AB = E, ∩ AC = F" (vế dùng chung) tách thành từng phép giao (`geoSymbols`); "điểm E trên cạnh AB sao cho…" thiếu "lấy" (`geometryProblem`).
-- **Kiểm tra:** tsc sạch; vitest teacher-board 251 tệp / 5231 ca xanh.
+- **Đợt 2 (H16–H30, thêm 45 ca: nửa đường tròn + Ax/By, đường tròn nội tiếp, hình thang, HCN, điểm chính giữa cung, lăng trụ đứng, chóp tam giác đều…):** 4 ca hỏng → 0. Sửa: luật viết hoa tên hình sau "hình …" quét lười qua cả câu ("hình bình hành ABCD có O là giao điểm hai…" thành "GIAO", "HAI") — giới hạn vào đúng tên loại hình; "ABCD có O là …" tách thành mệnh đề riêng; "(I) nội tiếp tam giác" không ghi tên → tam giác gần nhất.
+- **Kiểm tra:** tsc sạch; vitest teacher-board 251 tệp / 5276 ca xanh.
 
 # 2026-12-04 (6) — Đề gõ KHÔNG DẤU (cả chữ thường) cho bộ kí hiệu phẳng + không gian; kéo tâm đã xem trên bảng (`apps/teacher-board`)
 - **Test mới `geoSymbolFolded`:** mọi cách viết của `geoSymbolCorpus` + `geoSymbolSolids`, bỏ dấu (giữ chữ hoa / toàn chữ thường) → 410 biến thể; trước 24 + 79 (phẳng) và 21 + 25 (không gian) hỏng, nay 0.

@@ -259,9 +259,16 @@ export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): 
   t = t.replace(KW_RE, (m) => m.toLowerCase().replace(/\s+/g, ' '));
   t = expandSymbols(t);
   // tên điểm gõ chữ thường ("tam giác abc, ab vuông bc, ab = 3") → chữ hoa; chỉ ở chỗ chắc chắn là tên điểm
-  t = t.replace(/(?<=(?:tam giác|tứ giác|hình [\p{L} ]*?)\s)([a-z]{3,4})(?![\p{L}'])/gu, (m) => m.toUpperCase());
+  t = t.replace(/(?<=(?:tam giác|tứ giác|hình (?:vuông|chữ nhật|bình hành|thoi|thang(?: cân| vuông)?|chóp(?: tam giác| tứ giác)?(?: đều)?|lăng trụ(?: đứng| đều)?(?: tam giác| tứ giác)?(?: đều)?|hộp chữ nhật|lập phương))\s)([a-z]{3,4})(?![\p{L}'])/gu, (m) => m.toUpperCase());
   t = t.replace(/(?<![\p{L}'])([a-z]{2})(\s*(?:vuông(?: góc)?|song song)\s*(?:với\s*)?)([a-z]{2})(?![\p{L}'])/gu, (_m, a: string, mid: string, b: string) => `${a.toUpperCase()}${mid}${b.toUpperCase()}`);
   t = t.replace(/(?<![\p{L}'])([a-z]{2})(?=\s*=\s*[\d√(])/gu, (m) => m.toUpperCase());
+  // "hình bình hành ABCD có O là giao điểm…" → mệnh đề riêng "; O là giao điểm…"
+  t = t.replace(/(?<![A-Za-z'])((?:[A-Z]'?){3,6})\s*,?\s*(?:có|co)\s+((?:[A-Z]'?){1,2})\s*(?=là\s)/gu, '$1; $2 ');
+  // "(I) nội tiếp tam giác tiếp xúc…" (không ghi tên): là tam giác gần nhất đã nêu
+  t = t.replace(/(nội tiếp|ngoại tiếp)\s*(tam giác|tứ giác)(?!\s*(?:[A-Z]'?){3})/gu, (m, k: string, f: string, at: number) => {
+    const named = [...t.slice(0, at).matchAll(new RegExp(`${f}\\s*((?:[A-Z]'?){${f === 'tam giác' ? 3 : 4}})(?![A-Za-z'])`, 'gu'))].pop();
+    return named ? `${k} ${f} ${named[1]}` : m;
+  });
   // "AH vuông BC" (thiếu chữ góc) = AH vuông góc BC
   t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?[A-Z]'?)\s+vuông\s+(?!góc|tại|ở|cân)(?:với\s+)?(?=[A-Z]'?[A-Z]'?(?![A-Za-z']))/gu, '$1 vuông góc ');
   // điểm trên cạnh nói nhiều kiểu → "M thuộc cạnh XY": "Trên cạnh AB lấy điểm M", "lấy điểm M trên cạnh AB", "Gọi M là điểm trên AB", "M nằm trên AB", "M nằm giữa A và B"

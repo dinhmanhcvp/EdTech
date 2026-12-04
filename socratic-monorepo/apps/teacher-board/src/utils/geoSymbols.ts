@@ -212,8 +212,8 @@ export function expandSymbols(t0: string): string {
   // "A, B ∈ (O)" → "A thuộc (O); B thuộc (O)"
   t = t.replace(re(`${B}((?:${PT}\\s*(?:,|và)\\s*)+${PT})\\s*thuộc\\s*(${CIRC})`), (_w: string, list: string, c: string) => (list.match(re(PT)) ?? []).map((n) => `${n} thuộc ${c}`).join('; '));
   // "(O; R), AB = 2R" (dây dài 2R là đường kính), "AB = 2R: đk"
-  t = t.replace(re(`${B}(${SEG})\\s*=\\s*2\\s*R\\s*[:：]\\s*(?:là\\s*)?đường kính`), 'đường kính $1 = 2R');
-  t = t.replace(re(`(\\(\\s*(${PT})\\s*[;,]\\s*R\\s*\\))\\s*[,;]\\s*(${PT})(${PT})\\s*=\\s*2\\s*R(?![\\p{L}\\d])`), (w: string, c: string, o: string, a: string, b: string) => (a === o || b === o ? w : `${c} đường kính ${a}${b}`));
+  t = t.replace(re(`${B}(${SEG})\\s*=\\s*2\\s*[Rr]\\s*[:：]\\s*(?:là\\s*)?đường kính`), 'đường kính $1 = 2R');
+  t = t.replace(re(`(\\(\\s*(${PT})\\s*[;,]\\s*[Rr]\\s*\\))\\s*[,;]\\s*(${PT})(${PT})\\s*=\\s*2\\s*[Rr](?![\\p{L}\\d])`), (w: string, c: string, o: string, a: string, b: string) => (a === o || b === o ? w : `${c} đường kính ${a}${b}`));
   // "Ax, By là (hai) tiếp tuyến" → "tiếp tuyến Ax, By"
   t = t.replace(re(`${B}((?:[A-Z][a-z]\\s*(?:,|và)\\s*)+[A-Z][a-z])\\s*(?:lần lượt\\s*)?là\\s*(?:(?:hai|các|2)\\s*)?(?:tia\\s*)?tiếp tuyến`), 'tiếp tuyến $1');
   // "tiếp tuyến BM, CN" kẻ từ HAI điểm khác nhau → từng tiếp tuyến một

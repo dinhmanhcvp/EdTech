@@ -152,7 +152,9 @@ export function runCircleLore(api: LoreApi, sentences: string[], st: State): num
         else a = deg(SLOT_FULL[st.slot++ % SLOT_FULL.length]);
         const p = onC({...c, center: oP}, a);
         const q = api.onCircle(c);
-        mk(X, p, `${X} thuộc ${arc?.[0] ?? 'đường tròn'}`);
+        // arc[0] là cả cụm khớp ("M thuộc nửa đường tròn"): ghi chú chỉ lấy phần cung / đường tròn
+        const where = arc?.[0].match(/cung\s*(?:nhỏ|lớn)?\s*[A-Z][A-Z]\s*(?:nhỏ|lớn)?|nửa\s*đường tròn|đường tròn/u)?.[0].trim() ?? 'đường tròn';
+        mk(X, p, `${X} thuộc ${where}`);
         if (has(X)) {
           markLoose(X);
           if (!q) api.bind(c, X);

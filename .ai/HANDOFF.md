@@ -1,3 +1,21 @@
+# 2026-12-04 — Đợt D: ba mục còn lại sau đợt C (`apps/teacher-board`)
+- Mỗi mục một commit `fix(board-ux Dx)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md`.
+  - **D1** `Stage3D`: câu gợi ý thao tác theo loại con trỏ, hàm `stageHint(touch)` và test id `stage-hint`.
+    - Cảm ứng ("Vuốt để xoay · chụm hai ngón để phóng"): chọn khi `matchMedia('(pointer: coarse)')` đúng hoặc khi `pointerType === 'touch'`.
+    - Chuột ("lăn chuột để phóng"): chuyển lại khi dùng chuột.
+  - **D2** `AiBackendConfigModal`, lớp cho giáo viên: "Khóa AI cho bảng", 3 bước lấy khóa (liên kết aistudio.google.com/apikey), một ô khóa.
+    - Ô khóa ẩn ký tự, có nút Hiện/Ẩn; dòng trạng thái `keyHint` nói lời thường; nút "Lưu khóa" và "Để sau".
+    - Toàn bộ phần kỹ thuật thu vào `<details data-testid="ai-config-advanced">`: URL máy chủ, OpenRouter, thử nhận dạng, 3 tầng.
+    - Logic lưu và đồng bộ khóa giữ nguyên. Hộp dùng z-[200].
+  - **D3** `/lab` có 2 bài thực hành quang học KHTN 9, nhóm "Thực hành theo sách giáo khoa", môn Vật lí:
+    - `refraction`: khúc xạ và phản xạ toàn phần (khối bán trụ, Snell, góc giới hạn).
+    - `lens-focal`: đo tiêu cự thấu kính hội tụ (f = d·d′/(d + d′); có thấu kính rìa dày và vật trong tiêu cự).
+    - Logic: `utils/lab/hands/sims/optics.ts`. Cảnh: `engines/families/HandsSimsOptics3D.ts`, dựng bằng hình khối nên không cần GLB và không đụng `public/**`.
+    - Đã đăng ký vào `SIMS`, `SUBJECT_OF.ly`, `GUIDE`, `OPS` (khay chọn khối, chiều tia, thấu kính A–D), `MANUAL`, `labLessons` (`SGK_SIMS` → kind `sgk`).
+    - SimLab hiện tên bộ phận cho tham số chọn (`shown`), không hiện số, để khỏi lộ tiêu cự cần đo.
+    - `handsBench.test` có nhánh cho bài SGK dựng bằng code.
+  - Kiểm tra: vitest teacher-board 226 tệp / 3768 ca, tsc sạch; Playwright thật ở 1280×720 và iPhone 13.
+
 # 2026-12-03 — Rà UX bảng từng tính năng B01→B30 (`apps/teacher-board`, báo cáo `socratic-monorepo/docs/ux-board/README.md`)
 - **Cách làm**: đóng vai giáo viên, dùng từng tính năng bằng Playwright thật (1920×1080, chạm CDP), ghi Quan sát / Đã sửa / Đề xuất cho MỖI tính năng, một commit mỗi tính năng (`fix(board-ux Bxx)`). Kịch bản Playwright nằm ngoài repo (scratchpad).
 - **Đã xong B01–B09**: bút (chống chạm lòng bàn tay `isPalmContact`, popover đóng khi chạm ra ngoài, nút AI đúng góc sau hydrate), dạ quang (`highlight` nằm dưới mực, không vào OCR), tẩy (chạm lần đầu chỉ chọn tẩy), hoàn tác (`UNDO_DEPTH` 200, toast "Đã xóa bảng · Lấy lại", tua lại nén khoảng lặng `compactJournal`), chữ (`typedToLatex` chỉ số dưới/đơn vị, chữ thường cùng phông), hình (đường tròn mịn, chip nhận dạng trên thanh tiêu đề, chế độ Trực quan không bật hub, `geo.fromInk`), dựng hình (giữ tầng dụng cụ khi chạm bảng, `scene.measures` ghim số đo lên hình và tính lại khi kéo, Esc đặt dụng cụ), khoanh vùng (nhận dạng khóa theo id tập nét — không đọc lại khi kéo, xóa kết quả vùng cũ; khung ôm sát; hub đi theo; thông báo AI tắt một lần, lời cho giáo viên), Trực quan (nhớ ý định khi chưa khoanh `pendingVizRef`, hub tự mở thì tự thu khi vùng đã dùng, nhãn mô phỏng theo SGK).

@@ -81,6 +81,26 @@ export const MANUAL: Record<string, Manual> = {
     ],
     conclude: 'Lực từ lên dây dẫn vuông góc với cả dòng điện và từ trường, có độ lớn F = B·I·L cho mỗi vòng dây. Đo F theo I cho ra B.',
   },
+  refraction: {
+    goal: 'Đo góc tới và góc khúc xạ để thấy sin i / sin r không đổi (định luật khúc xạ), rồi tìm góc giới hạn phản xạ toàn phần của khối bán trụ.',
+    steps: [
+      st('Lắp khối thủy tinh, chọn chiều tia "Không khí → khối", để góc tới 30°.', 'Tia laser đi tới tâm mặt phẳng của khối bán trụ. Đường pháp tuyến (nét đứt) vuông góc với mặt phẳng tại tâm; mọi góc đều đo từ pháp tuyến.', ['Chụm vào vật "Thủy tinh" ở khay "Khối bán trụ", đưa tới "Ổ lắp: Khối bán trụ" rồi buông.', 'Chụm vào vật "Không khí → khối" ở khay "Chiều tia laser", đưa vào ổ lắp của khay rồi buông.', 'Kiểm tra núm "Góc tới i" đang ở 30°.'], 'Tia khúc xạ trong khối gãy lại gần pháp tuyến: r ≈ 19,5°.'),
+      st('Đổi góc tới (20°, 40°, 60°), mỗi lần ghi i và r rồi tính sin i / sin r.', 'Tỉ số sin i / sin r giữ nguyên dù góc tới thay đổi: đó là nội dung định luật khúc xạ, và tỉ số chính là chiết suất của thủy tinh so với không khí.', ['Giữ ngón tay trên nút "+" hoặc "−" của núm "Góc tới i" tới góc cần đo.', 'Đọc i và r trên bảng chia độ và ở dòng chữ trên bảng bên phải; ghi vào vở.'], 'Ba lần đo đều cho sin i / sin r ≈ 1,50.'),
+      st('Chuyển chiều tia sang "Khối → không khí" và tăng dần góc tới.', 'Tia đi theo bán kính qua mặt cong nên không bị gãy ở đó; nó chỉ gãy ở mặt phẳng, lần này gãy xa pháp tuyến (r > i). Góc tới càng lớn, tia ló càng sát mặt phân cách và mờ đi, tia phản xạ sáng dần.', ['Lắp vật "Khối → không khí" vào ổ của khay "Chiều tia laser".', 'Tăng núm "Góc tới i" từng nhịp ngắn, theo dõi tia ló ra không khí.'], 'Ở i = 30° thì r ≈ 48,6°; ở i = 40° thì r ≈ 74,6°.'),
+      st('Tìm đúng góc tia ló vừa biến mất, rồi thử khối nước và kim cương.', 'Khi r chạm 90° thì không còn tia ló: góc tới lúc đó là góc giới hạn, sin i_gh = 1/n. Chiết suất càng lớn, góc giới hạn càng nhỏ; kim cương lấp lánh vì ánh sáng dễ bị phản xạ toàn phần bên trong.', ['Chỉnh núm "Góc tới i" quanh chỗ tia ló vừa tắt, lệch không quá 1,5°.', 'Đổi khối sang "Nước" rồi "Kim cương", tìm lại góc giới hạn.'], 'Thủy tinh i_gh ≈ 41,8°, nước ≈ 48,8°, kim cương ≈ 24,4°; trạng thái chuyển sang "Đạt".'),
+    ],
+    conclude: 'Ánh sáng gãy khúc khi đi qua mặt phân cách hai môi trường, với sin i / sin r = n₂/n₁ không đổi. Đi từ môi trường chiết quang hơn ra kém chiết quang hơn với i ≥ i_gh (sin i_gh = 1/n) thì toàn bộ ánh sáng phản xạ lại: phản xạ toàn phần, nguyên lí của sợi quang.',
+  },
+  'lens-focal': {
+    goal: 'Nhận biết thấu kính hội tụ và đo tiêu cự của nó bằng cách tạo ảnh thật rõ nét trên màn: f = d·d′/(d + d′).',
+    steps: [
+      st('Lắp thấu kính B, đặt vật sáng cách thấu kính 30 cm.', 'Thấu kính rìa mỏng (phần giữa dày hơn rìa) là thấu kính hội tụ. Vật đặt ngoài khoảng tiêu cự thì thấu kính cho ảnh thật, hứng được trên màn.', ['Chụm vào vật "B (rìa mỏng)" ở khay "Thấu kính", đưa tới "Ổ lắp: Thấu kính" rồi buông.', 'Vặn núm "Khoảng cách vật – thấu kính d" tới 30 cm.'], 'Ba tia sáng từ đầu vật đi qua thấu kính, gặp nhau ở phía bên kia.'),
+      st('Dịch màn tới khi hứng được ảnh rõ nét nhất.', 'Màn chỉ trùng chỗ các tia gặp nhau ở một vị trí; lệch khỏi đó thì mỗi điểm của vật thành một vệt sáng, ảnh nhòe. Vệt sáng nhỏ nhất là ảnh nét.', ['Giữ ngón tay trên nút "+" hoặc "−" của núm "Khoảng cách thấu kính – màn d′".', 'Theo dõi dòng "vệt sáng rộng … mm": dịch theo chiều làm số này nhỏ đi.'], 'Ảnh nét, ngược chiều, cao bằng vật khi màn cách thấu kính 30 cm; tính được f = 30·30/60 = 15 cm.'),
+      st('Đo lại ở hai vị trí vật khác (ví dụ 20 cm và 45 cm) rồi lấy trung bình f.', 'Mỗi cặp (d, d′) cho một giá trị f; lấy trung bình nhiều lần đo để giảm sai số đọc thước. Vật lại gần tiêu điểm thì ảnh xa hơn và lớn hơn vật.', ['Đặt d = 20 cm, dịch màn tới khi nét rồi ghi d′.', 'Đặt d = 45 cm, làm lại.'], 'd = 20 cm cho d′ ≈ 60 cm (ảnh lớn gấp 3); d = 45 cm cho d′ ≈ 22,5 cm (ảnh nhỏ bằng nửa); cả hai đều ra f ≈ 15 cm.'),
+      st('Đặt vật trong khoảng tiêu cự, rồi thử thấu kính D (rìa dày).', 'Vật trong khoảng tiêu cự: chùm ló loe ra, chỉ có ảnh ảo (kính lúp). Thấu kính rìa dày là thấu kính phân kì: luôn cho ảnh ảo, nhỏ hơn vật, nên màn không bao giờ hứng được ảnh.', ['Vặn d xuống 10 cm với thấu kính B và dịch màn khắp giá.', 'Lắp vật "D (rìa dày)" vào ổ thấu kính và dịch màn lần nữa.'], 'Cả hai trường hợp đều chỉ thấy vệt sáng loe rộng, không có ảnh trên màn.'),
+    ],
+    conclude: 'Thấu kính hội tụ cho ảnh thật, ngược chiều khi vật ở ngoài khoảng tiêu cự, với 1/f = 1/d + 1/d′. Đo d và d′ khi ảnh nét để tính f = d·d′/(d + d′); khi d = d′ = 2f ảnh cao bằng vật. Thấu kính phân kì và vật trong khoảng tiêu cự chỉ cho ảnh ảo.',
+  },
   collision: {
     goal: 'Kiểm chứng định luật bảo toàn động lượng và xem động năng thay đổi thế nào theo loại va chạm.',
     tools: [

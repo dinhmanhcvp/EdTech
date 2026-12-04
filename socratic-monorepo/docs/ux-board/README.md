@@ -1021,3 +1021,37 @@ Khóa hiện ra rõ chữ trong một textarea, trong khi bảng thường đang
 - Hộp nổi trên thanh công cụ (z-[200]). Hàng địa chỉ máy chủ xuống dòng được nên không tràn ngang ở 390px.
 - Đã kiểm tra trên trình duyệt: 1280×720 và iPhone 13, không còn tràn ngang khi mở phần nâng cao.
 - Kiểm thử: `uxAiConfig.test.tsx`.
+
+## D3. Bài thực hành quang học trong `/lab`
+
+**Kịch bản.** Giáo viên Vật lí chuẩn bị tiết "Khúc xạ ánh sáng" và "Thực hành đo tiêu cự của thấu kính hội tụ" (KHTN 9, chương Ánh sáng). Giáo viên mở `/lab` và tìm "thấu kính", rồi "khúc xạ".
+
+**Quan sát (trước khi sửa).** Cả hai lần tìm đều không có kết quả. 26 bài thực hành SGK Vật lí đều là cơ, nhiệt, điện, sóng. Bài quang học duy nhất là "Căn chỉnh laser" (thí nghiệm khám phá bằng gương phẳng), không đo được i, r hay f.
+
+Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`). Thư mục `public/**` nằm trong danh sách cấm sửa của HANDOFF, nên không thêm dụng cụ vào GLB được.
+
+**Đã sửa.** Thêm hai bài, dựng bằng khung mô phỏng điều khiển tay (`HandsSims3D`). Cảnh 3D tạo hoàn toàn bằng hình khối nên không cần tệp mô hình mới.
+- **Khúc xạ ánh sáng và phản xạ toàn phần** (`refraction`):
+  - Dụng cụ: bảng chia độ tròn, khối bán trụ (khay: nước, thủy tinh, kim cương), laser chiếu vào tâm, pháp tuyến nét đứt, cung góc i và r.
+  - Chiều "Không khí → khối": tia gãy lại gần pháp tuyến, bảng hiện sin i / sin r = n.
+  - Chiều "Khối → không khí": tia ló gãy xa pháp tuyến và mờ dần. Tia phản xạ sáng dần theo công thức Fresnel.
+  - Bài đạt khi tìm đúng góc mà tia ló vừa biến mất, lệch không quá 1,5°. Góc giới hạn: thủy tinh 41,8°, nước 48,8°, kim cương 24,4°.
+- **Đo tiêu cự của thấu kính hội tụ** (`lens-focal`):
+  - Dụng cụ: giá quang học có thước cm, vật sáng AB, thấu kính, màn chắn. Giá đặt chéo trên bàn để mặt màn quay về phía người nhìn.
+  - Có ba tia đặc biệt và các tiêu điểm F, F′.
+  - Ảnh trên màn là một mảng sáng nhòe; khi màn tới đúng chỗ ảnh, mảng co lại thành mũi tên ngược chiều rõ nét. Bảng báo "vệt sáng rộng … mm".
+  - Ảnh nét (lệch không quá 1 cm) thì bảng tính f = d·d′/(d + d′).
+  - Khay có thấu kính A, B, C (rìa mỏng, chưa biết f) và D (rìa dày, phân kì). Thấu kính D, hoặc vật đặt trong khoảng tiêu cự, không bao giờ cho ảnh trên màn; khi đó cảnh vẽ đường kéo dài của tia tới ảnh ảo.
+- Cả hai bài nằm trong nhóm "Thực hành theo sách giáo khoa" của môn Vật lí. Mỗi bài có:
+  - đầu bài ghi tên bài KHTN 9;
+  - Tự tay thử / Em sẽ thấy / Kết luận;
+  - tab Hướng dẫn 4 bước, mỗi bước có số liệu để học sinh tự kiểm tra.
+- Phòng thực hành nói chung: tham số chọn bằng bộ phận hiện tên bộ phận (ví dụ "B (rìa mỏng)"), không hiện số. Hiện số sẽ lộ đáp án là tiêu cự cần đo.
+- Đã kiểm tra trên trình duyệt:
+  - tìm "thấu kính" và "khuc xa" đều ra bài;
+  - "Đặt giá trị mẫu" thì đạt;
+  - dịch màn thấy ảnh nhòe rồi nét, vật trong tiêu cự thì không có ảnh;
+  - iPhone 13 không tràn ngang; không có lỗi console.
+- Kiểm thử: `uxOptics.test.tsx` gồm số liệu Snell, góc giới hạn, Fresnel và 1/f = 1/d + 1/d′ so với SGK, danh mục, bảng điều khiển. Ngoài ra khung chung `handsSims.test.tsx` (mẫu đạt, khay chọn được) và `labManual.test.tsx`.
+
+**Đề xuất.** Khi luồng sở hữu `public/**` cập nhật bộ GLB, có thể thay hình khối bằng mô hình dụng cụ thật (đèn laser, giá quang học). Logic bài không cần đổi.

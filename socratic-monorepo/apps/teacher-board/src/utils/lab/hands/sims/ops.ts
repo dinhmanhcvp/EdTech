@@ -31,6 +31,13 @@ const opt = (label: string, value: number, color: string): PickOption => ({label
 const WEIGHTS = (id: string, title: string): PickDef => ({id, title: `${title} (g)`, options: [0.1, 0.2, 0.3, 0.4, 0.5].map((m) => opt(`${m * 1000}`, m, '#8A93A6'))});
 
 export const OPS: Record<string, OpsDef> = {
+  refraction: {
+    picks: [
+      {id: 'n', title: 'Khối bán trụ', options: [opt('Nước', 1.33, '#7FB8E8'), opt('Thủy tinh', 1.5, '#BFD8E8'), opt('Kim cương', 2.42, '#E8F4FF')]},
+      {id: 'dir', title: 'Chiều tia laser', options: [opt('Không khí → khối', 0, '#2E9B57'), opt('Khối → không khí', 1, '#D9481C')]},
+    ],
+  },
+  'lens-focal': {picks: [{id: 'f', title: 'Thấu kính', options: [opt('A (rìa mỏng)', 10, '#BFD8E8'), opt('B (rìa mỏng)', 15, '#BFD8E8'), opt('C (rìa mỏng)', 20, '#BFD8E8'), opt('D (rìa dày)', -15, '#8FB0C8')]}]},
   collision: {
     picks: [
       WEIGHTS('m1', 'Quả cân trên xe 1'),

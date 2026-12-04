@@ -12,7 +12,7 @@ import {CART, GAINS, START_STATE, type Gains} from '../../utils/lab/hands/cartpo
 import {DNA, OVERSTRETCH_X, dnaForce, fitPersistence, settle, type Sample} from '../../utils/lab/hands/tweezers';
 import {SIMS, SIM_BY_ID} from '../../utils/lab/hands/sims';
 import {GUIDE} from '../../utils/lab/hands/sims/guide';
-import {OPS} from '../../utils/lab/hands/sims/ops';
+import {OPS, nearestOption} from '../../utils/lab/hands/sims/ops';
 import {microView} from '../../utils/lab/hands/sims/micro';
 import {derive, labReducer, newLab, stepsDone} from '../../utils/lab/chem/engine';
 import {CHEM_EXPERIMENTS, EXPERIMENT_BY_ID} from '../../utils/lab/chem/experiments';
@@ -1084,10 +1084,15 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
   const [why, setWhy] = useState(false);
   const [, setPressed] = useState(0);
   const micro = microView(id, v);
+  // tham số chọn bằng bộ phận (khối nước / thủy tinh, thấu kính A…D) hiện tên bộ phận, không hiện số: số có thể lộ đáp án (tiêu cự cần đo)
+  const shown = (p: SimParam) => {
+    const pick = OPS[id]?.picks.find((k) => k.id === p.id);
+    return pick ? pick.options[nearestOption(pick, v[p.id])].label : fmt(p, v[p.id]);
+  };
   const slide = (p: SimParam) => (
     <label key={p.id} className="flex flex-col gap-0.5">
       <span className="text-[#4B473D]">
-        {p.label}: {fmt(p, v[p.id])}
+        {p.label}: {shown(p)}
       </span>
       <input data-testid={`sim-${p.id}`} type="range" min={0} max={1000} value={Math.round(toUnit(p, v[p.id]) * 1000)} onChange={(e) => live.current.set(p.id, fromUnit(p, Number(e.target.value) / 1000))} />
     </label>
@@ -1097,7 +1102,7 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
           live.current.events = {};
           setV(initial(spec));
           setEpoch((e) => e + 1);
-        }} /></>} hud={<LiveHud ok={verdict.ok} head={verdict.head} items={spec.params.map((p) => [p.label, fmt(p, v[p.id])])} />}>
+        }} /></>} hud={<LiveHud ok={verdict.ok} head={verdict.head} items={spec.params.map((p) => [p.label, shown(p)])} />}>
       <Task>{spec.task}</Task>
       {guide && (
         <div data-testid="sim-guide" className="rounded-xl border border-[#1D1B16]/15 bg-white px-3 py-2 leading-relaxed text-[#4B473D]">

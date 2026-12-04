@@ -1,4 +1,4 @@
-# 2026-12-04 (6) — Gộp main + H2 dây thần kinh chi tiết (`apps/teacher-board`)
+# 2026-12-04 (8) — Gộp main + H2 dây thần kinh chi tiết (`apps/teacher-board`)
 - **Gộp `origin/main`** (atlas GLB của phiên song song) vào nhánh H1:
   - Đổi tên module của H1 cho khỏi trùng: `utils/presets/bodyAtlas.ts` (bản H1) → `organAtlas.ts`, `Scenes3DBody.tsx` (bản H1) → `Scenes3DOrganSys.tsx` (`ORGAN_SYS_SCENES`).
   - `bodyAtlas.ts` / `Scenes3DBody.tsx` / `body.ts` bây giờ là của main.
@@ -39,6 +39,19 @@
     - vitest teacher-board 232 tệp / 3833 ca, tsc sạch;
     - Playwright thật ở 1920, 1280 và 390 px, xoay 360° không tràn và không lật thẻ.
   - Việc tiếp: thêm khung chi tiết cho tụy, thực quản, tim (dùng cảnh tim sẵn có), mắt, tai; nối "Nephron" trong khung thận sang `BIO_NEPHRON`.
+
+# 2026-12-04 (7) — Bộ đề khó (30 đề × 3 kiểu viết) (văn xuôi / kí hiệu / không dấu) dựng đúng hình (`apps/teacher-board`)
+- **Test mới `geoHardProblems`:** 15 đề khó (vào 10, lớp 8–9, lớp 11: H đối xứng qua trung điểm, tiếp tuyến + cát tuyến, đường tròn đường kính đường cao, hai đường tròn cắt nhau, Ta-lét qua trọng tâm, chóp, tứ diện…) × 3 cách viết = 45 ca, kiểm tính chất trên hình (chân đường cao, trung điểm, đồng viên, tiếp tuyến, giao, tỉ số…). Trước 17/45 hỏng, nay 0.
+- **Sửa gốc đợt cuối:** "AD là đường kính của (O')" khi đề có ≥ 2 đường tròn giữ tên đường tròn (`geoPhrasing`), lore chờ (O') dựng xong thay vì lấy nhầm (O) (`geoCircleLore`, `LoreApi.circleOf`); "đtr đk AH ∩ AB = E, ∩ AC = F" (vế dùng chung) tách thành từng phép giao (`geoSymbols`); "điểm E trên cạnh AB sao cho…" thiếu "lấy" (`geometryProblem`).
+- **Đợt 2 (H16–H30, thêm 45 ca: nửa đường tròn + Ax/By, đường tròn nội tiếp, hình thang, HCN, điểm chính giữa cung, lăng trụ đứng, chóp tam giác đều…):** 4 ca hỏng → 0. Sửa: luật viết hoa tên hình sau "hình …" quét lười qua cả câu ("hình bình hành ABCD có O là giao điểm hai…" thành "GIAO", "HAI") — giới hạn vào đúng tên loại hình; "ABCD có O là …" tách thành mệnh đề riêng; "(I) nội tiếp tam giác" không ghi tên → tam giác gần nhất.
+- **Kiểm tra:** tsc sạch; vitest teacher-board 251 tệp / 5276 ca xanh.
+
+# 2026-12-04 (6) — Đề gõ KHÔNG DẤU (cả chữ thường) cho bộ kí hiệu phẳng + không gian; kéo tâm đã xem trên bảng (`apps/teacher-board`)
+- **Test mới `geoSymbolFolded`:** mọi cách viết của `geoSymbolCorpus` + `geoSymbolSolids`, bỏ dấu (giữ chữ hoa / toàn chữ thường) → 410 biến thể; trước 24 + 79 (phẳng) và 21 + 25 (không gian) hỏng, nay 0.
+- **Sửa gốc** (`geometryProblem.ts`, `geoSymbols.ts`, `geoCircleLore.ts`): khôi phục trước mọi cụm NHIỀU chữ không dấu (`NO_ACCENT_MULTI_RE`: "giao tuyen", "diem thu hai" không còn bị từ khóa không dấu "giao", "hai" cắt đôi); hai cặp từ khóa trùng khi bỏ dấu: "day" = đáy trong đề hình không gian (ngoài ra dây), "lang tru dung" = đứng; viết tắt không dấu dx, dtnt, dtngt, ttuyen, hlp, hhcn, "AB: dk", "2 dk", "60 do", "tai A o D", "lan luot o C, D", "co a(1;2)"; `upperPointNames`: dấu ";" chỉ báo độ dài trong "(o; r)" (trước: "…; m: td bc" không thành điểm), vế phải phép giao ("aa' ∩ bb' = g", "tt tai c ∩ tt tai a = d") là điểm, "(sab) ∩ (scd) = d" giữ tên đường, "= so" là đoạn, "abcd: hbh" là có hình; tia "ax, by: tt"; "⌢bc" thường; dòng GT gõ thường "ad, be, cf: dcao" giữ xuống dòng; tọa độ đọc trên bản chuẩn hóa khi chữ thô không dấu; "(O; r), AB = 2r" là đường kính.
+- **Ghi chú "M thuộc M thuộc nửa đường tròn"** (bảng "Các phần") → "M thuộc nửa đường tròn".
+- **Kéo tâm đã xem trên bảng (3001, Playwright):** tam giác cân nội tiếp (O), (O) đường kính AB, nửa (O) + hai tiếp tuyến — kéo O dời cả hình, không méo.
+- **Kiểm tra:** tsc sạch; vitest teacher-board 250 tệp / 5186 ca (geoSymbolFolded nhập hai tệp bộ đề nên các ca của chúng chạy hai lần).
 
 # 2026-12-04 (5) — Hình từ đề: hết biến thể kí hiệu / không dấu lệch; kéo được mọi tâm đường tròn (`apps/teacher-board`)
 - **`geoNotationVariants`: 36 → 0 biến thể lệch, tập KNOWN rỗng** (mọi cách viết kí hiệu / không dấu của 2 bộ đề thi phải dựng đúng như bản gốc). Sửa gốc: `splitParts` không nhận "b)" trong ngoặc mở ("(m khac a va b)", "(O; 2)"); `commasToClauses` giữ danh sách "M, N lần lượt : tđ AH và CD", tách mệnh đề mới "đường chéo / đường thẳng XY cắt / qua / từ / trên…", "kẻ / lấy" chỉ tách khi mảnh trước không phải ngữ cảnh dùng chung ("qua D kẻ …, kẻ …", "Trên nửa (O)…, lấy A"), ";" trong "(O; R)" không làm mất ngữ cảnh; không dấu: tia ax/by, "co dinh", "diem thu hai", "o ben ngoai", "cung phia", "tu mot diem", "khong", "dk"/"tt" khi có "dtr", "td day BC", "bán kính AB = 2r"; "kẻ bán kính OA" vẽ đoạn OA. Test mới `geoTypedQuirks`.

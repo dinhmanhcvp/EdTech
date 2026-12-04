@@ -15,6 +15,8 @@ export interface LoreApi {
   markLoose: (n: string) => void;
   /** đường tròn chính của đề (đường tròn đầu tiên) */
   circle: () => GeoCircle | undefined;
+  /** đường tròn có tâm tên `o` (đề có nhiều đường tròn) */
+  circleOf?: (o: string) => GeoCircle | undefined;
   /** tên điểm tâm đường tròn */
   centerName: (c: GeoCircle) => string | undefined;
   /** điểm có tên nằm trên đường tròn (để lấy bán kính theo công thức); '' nếu chưa có */
@@ -45,6 +47,19 @@ export function expandLore(t0: string): string {
   t = t.replace(/(?:(?:các|hai|ba)\s*)?đường cao\s*((?:[A-Z]'?[A-Z]'?\s*(?:,|và)\s*)+[A-Z]'?[A-Z]'?)\s*(?:của\s*(?:tam giác|∆|△)?\s*([A-Z]{3}))?\s*(?:cắt nhau\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?))?/gu, (_m, l: string, tri?: string, h?: string) => cev(l, tri, h));
   t = t.replace(/((?:[A-Z]'?[A-Z]'?\s*(?:,|và)\s*)+[A-Z]'?[A-Z]'?)\s*là\s*(?:ba|hai|các|[23])\s*đường cao\s*(?:của\s*(?:tam giác|∆|△)?\s*([A-Z]{3}))?\s*(?:cắt nhau\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?))?/gu, (_m, l: string, tri?: string, h?: string) => cev(l, tri, h));
   t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?[A-Z]'?)\s*là\s*(?:một\s*)?đường cao/gu, 'đường cao $1');
+  // "AD là đường kính của (O')" (đề có hai đường tròn) → "kẻ đường kính AD của (O')"
+  t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?[A-Z]'?)\s*là\s*(?:một\s*)?đường kính\s*(của\s*(?:đường tròn\s*)?\(\s*[A-Z]'?\s*(?:[;,][^()]*)?\))/gu, 'kẻ đường kính $1 $2');
+  // phân giác / trung tuyến đồng quy: "các phân giác AD, BE cắt nhau tại I", "AM, BN là hai trung tuyến cắt nhau tại G"
+  const conc = (kind: string, list: string, p: string) => {
+    const segs = list.match(/[A-Z]'?[A-Z]'?/g) ?? [];
+    const k = /trung tuyến/.test(kind) ? 'trung tuyến' : 'phân giác';
+    return [...segs.map((x) => `${k} ${x}`), `${p} là giao điểm của ${segs[0]} và ${segs[1]}`].join('; ');
+  };
+  const SEGL = String.raw`((?:[A-Z]'?[A-Z]'?\s*(?:,|và)\s*)+[A-Z]'?[A-Z]'?)`;
+  const OFT = String.raw`(?:của\s*(?:tam giác|∆|△)?\s*[A-Z]{3}\s*)?`;
+  const MEET = String.raw`cắt nhau\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?)(?![A-Za-z'])`;
+  t = t.replace(new RegExp(String.raw`(?:(?:các|hai|ba)\s*)?((?:đường\s*)?(?:phân giác|trung tuyến))\s*${SEGL}\s*${OFT}${MEET}`, 'gu'), (_m, k: string, l: string, p: string) => conc(k, l, p));
+  t = t.replace(new RegExp(String.raw`${SEGL}\s*là\s*(?:ba|hai|các|[23])\s*((?:đường\s*)?(?:phân giác|trung tuyến))\s*${OFT}${MEET}`, 'gu'), (_m, l: string, k: string, p: string) => conc(k, l, p));
   t = t.replace(/(?:[Đđ]ường\s*)?phân giác\s*(?:trong\s*)?góc\s*([A-Z])([A-Z])([A-Z])\s*cắt\s*(?:các\s*)?(?:cạnh\s*|tia\s*)?([A-Z])([A-Z])\s*(?:,|và)\s*(?:cạnh\s*|tia\s*)?([A-Z])([A-Z])\s*(?:lần lượt\s*|theo thứ tự\s*)?(?:tại|ở)\s*([A-Z])\s*(?:,|và)\s*([A-Z])/gu, '$8 là giao phân giác góc $1$2$3 với $4$5; $9 là giao phân giác góc $1$2$3 với $6$7');
   t = t.replace(/(?:[Đđ]ường thẳng\s*)?(?:đi\s*)?qua\s*([A-Z]'?)\s*(?:kẻ\s*)?(?:đường thẳng\s*)?(?:,|và)?\s*(vuông góc|song song)\s*(?:với\s*)?([A-Z]'?[A-Z]'?)\s*(?:,|và)?\s*cắt\s*(?:các\s*)?(?:đường thẳng\s*|tia\s*|đoạn thẳng\s*|cạnh\s*)?([A-Z]'?[A-Z]'?)\s*(?:,|và)\s*(?:đường thẳng\s*|tia\s*|đoạn thẳng\s*|cạnh\s*)?([A-Z]'?[A-Z]'?)\s*(?:lần lượt\s*|theo thứ tự\s*)?(?:tại|ở)\s*(?:các\s*)?(?:điểm\s*)?([A-Z]'?)\s*(?:,|và)\s*([A-Z]'?)(?![A-Za-z'])/gu, '$1 kẻ $2 $3 cắt $4 tại $6; $1 kẻ $2 $3 cắt $5 tại $7');
   // "cắt AB, AC lần lượt tại E và D" → "cắt AB tại E; cắt AC tại D"
@@ -73,7 +88,7 @@ export function expandLore(t0: string): string {
   t = t.replace(/(?<![\p{L}A-Z'])(?:(?:đường thẳng|tia|đoạn thẳng|đoạn)\s*)?([A-Z]'?[A-Z]'?)\s*cắt\s*(?:đường thẳng\s*|tia\s*|đoạn thẳng\s*|đoạn\s*|cạnh\s*)?[A-Z]'?[A-Z]'?\s*(?:tại|ở)\s*(?:điểm\s*)?[A-Z]'?\s*(?:,|và)\s*cắt\s*((?:nửa\s*)?đường tròn\s*(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\))?)\s*(?:tại|ở)\s*(?:điểm\s*)?(?:thứ\s*(?:hai|2)\s*)?(?:là\s*)?([A-Z]'?)(?![A-Za-z'])/gu, (m0, xy: string, circ: string, q: string) => `${m0}; ${xy} cắt ${circ} tại ${q}`);
   t = t.replace(/(?<!(?:vuông góc|song song|đường kính)\s*(?:với\s*)?)(?<![\p{L}A-Z'])(?:(?:đường thẳng|tia|đoạn thẳng|đoạn)\s*)?([A-Z]'?[A-Z]'?)\s*cắt\s*(?:đường thẳng\s*|tia\s*|đoạn thẳng\s*|đoạn\s*|cạnh\s*)?([A-Z]'?[A-Z]'?)\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?)(?![A-Za-z'])/gu, '$1 giao $2 tại $3');
   // tiếp tuyến tại một điểm cắt đường thẳng / cắt nhau
-  t = t.replace(/(?:[Cc]ác\s*)?[Tt]iếp tuyến\s*(?:với|của)?\s*(?:đường tròn\s*\(\s*[A-Z]'?\s*\)\s*|nửa đường tròn\s*\(\s*[A-Z]'?\s*\)\s*)?tại\s*(?:các\s*)?(?:điểm\s*)?([A-Z]'?)\s*(?:,|và)\s*([A-Z]'?)\s*(?:cắt nhau\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?))/gu, '$3 là giao tiếp tuyến tại $1 và tại $2');
+  t = t.replace(/(?:[Cc]ác\s*)?[Tt]iếp tuyến\s*(?:với|của)?\s*(?:đường tròn\s*\(\s*[A-Z]'?\s*\)\s*|nửa đường tròn\s*\(\s*[A-Z]'?\s*\)\s*)?tại\s*(?:các\s*)?(?:điểm\s*)?([A-Z]'?)\s*(?:,|và)\s*(?:(?:các\s*)?tiếp tuyến\s*)?(?:tại\s*)?([A-Z]'?)\s*(?:của\s*(?:nửa\s*)?(?:đường tròn\s*)?\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)\s*)?(?:cắt nhau\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?))/gu, '$3 là giao tiếp tuyến tại $1 và tại $2');
   t = t.replace(/[Tt]iếp tuyến\s*(?:với|của)?\s*(?:đường tròn\s*\(\s*[A-Z]'?\s*\)\s*|nửa đường tròn\s*\(\s*[A-Z]'?\s*\)\s*)?tại\s*(?:điểm\s*)?([A-Z]'?)\s*(?:của\s*(?:nửa\s*)?(?:đường tròn\s*)?(?:\(\s*[A-Z]'?\s*\))?\s*)?cắt\s*tiếp tuyến\s*tại\s*([A-Z]'?)\s*(?:(?:,|và)\s*(?:tại\s*)?([A-Z]'?))?\s*(?:của\s*(?:nửa\s*)?(?:đường tròn\s*)?(?:\(\s*[A-Z]'?\s*\))?\s*)?(?:lần lượt\s*)?(?:tại|ở)\s*([A-Z]'?)\s*(?:(?:,|và)\s*([A-Z]'?)(?![A-Za-z']))?/gu, (_m, t0: string, a: string, b: string | undefined, p: string, q: string | undefined) => (b && q ? `${p} là giao tiếp tuyến tại ${t0} và tại ${a}; ${q} là giao tiếp tuyến tại ${t0} và tại ${b}` : `${p} là giao tiếp tuyến tại ${t0} và tại ${a}`));
   t = t.replace(/[Tt]iếp tuyến\s*(?:với|của)?\s*(?:(?:nửa\s*)?đường tròn\s*(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\))?\s*)?tại\s*(?:điểm\s*)?([A-Z]'?)\s*(?:(?:của|với)\s*(?:nửa\s*)?(?:đường tròn\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\))?\s*)?,?\s*cắt\s*(?:đường thẳng\s*|tia\s*|đoạn thẳng\s*)?([A-Z]'?[A-Z]'?)\s*(?:tại|ở)\s*(?:điểm\s*)?([A-Z]'?)(?![A-Za-z'])/gu, '$3 là giao tiếp tuyến tại $1 với $2');
   // đường thẳng qua P vuông góc/song song XY cắt UV tại Q
@@ -113,7 +128,7 @@ export function runCircleLore(api: LoreApi, sentences: string[], st: State): num
   const tanPts = new Set<string>();
   for (const s1 of sentences) for (const tm of s1.matchAll(/tiếp tuyến\s*(?:thứ\s*(?:hai|2)\s*)?([A-Z]'?)([A-Z]'?)(?:\s*(?:,|và)?\s*\1([A-Z]'?))?/gu)) [tm[2], tm[3]].forEach((n) => n && tanPts.add(n));
   const diaEnds = new Set<string>();
-  for (const s1 of sentences) for (const dm of s1.matchAll(/đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/gu)) if (!(api.has(dm[1]) && api.has(dm[2]))) diaEnds.add(dm[1]).add(dm[2]);
+  for (const s1 of sentences) for (const dm of s1.matchAll(/đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/gu)) if (!(api.has(dm[1]) && api.has(dm[2])) && !/(?:đường tròn|đtr)\s*$/u.test(s1.slice(0, dm.index ?? 0))) diaEnds.add(dm[1]).add(dm[2]);
   for (const s0 of sentences) {
     // bỏ phần yêu cầu chứng minh/tính (đến ý kế tiếp a/, b), c/ nếu đề viết liền một dòng)
     const s = s0.replace(/(?:Chứng minh|chứng minh|CM rằng|Tính |Tìm |Xác định vị trí)[\s\S]*?(?=\s[a-e]\s*[/)]\s|$)/gu, ' ').trim();
@@ -152,7 +167,9 @@ export function runCircleLore(api: LoreApi, sentences: string[], st: State): num
         else a = deg(SLOT_FULL[st.slot++ % SLOT_FULL.length]);
         const p = onC({...c, center: oP}, a);
         const q = api.onCircle(c);
-        mk(X, p, `${X} thuộc ${arc?.[0] ?? 'đường tròn'}`);
+        // arc[0] là cả cụm khớp ("M thuộc nửa đường tròn"): ghi chú chỉ lấy phần cung / đường tròn
+        const where = arc?.[0].match(/cung\s*(?:nhỏ|lớn)?\s*[A-Z][A-Z]\s*(?:nhỏ|lớn)?|nửa\s*đường tròn|đường tròn/u)?.[0].trim() ?? 'đường tròn';
+        mk(X, p, `${X} thuộc ${where}`);
         if (has(X)) {
           markLoose(X);
           if (!q) api.bind(c, X);
@@ -232,6 +249,19 @@ export function runCircleLore(api: LoreApi, sentences: string[], st: State): num
       for (const dm of s.matchAll(/đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/gu)) {
         const [x, y] = [dm[1], dm[2]];
         if (has(x) && has(y)) continue;
+        // "đường tròn đường kính CH": một đường tròn MỚI dựng trên CH, không phải đường kính của (O)
+        if (/(?:đường tròn|đtr)\s*$/u.test(s.slice(0, dm.index ?? 0))) continue;
+        // "đường kính AD của (O')": đúng đường tròn được gọi tên (đề có hai đường tròn)
+        const named = /^\s*(?:của\s*(?:nửa\s*)?(?:đường tròn\s*)?)\(\s*([A-Z]'?)/u.exec(s.slice((dm.index ?? 0) + dm[0].length))?.[1];
+        const c2 = named ? api.circleOf?.(named) : undefined;
+        // đường tròn được gọi tên chưa dựng (vd. (O') dựng ở vòng sau): chờ, không lấy nhầm (O)
+        if (named && named !== o && !c2) continue;
+        if (c2 && named && named !== o && has(x) !== has(y)) {
+          const [e, nw] = has(x) ? [x, y] : [y, x];
+          mk(nw, sub(mul(P(named)!, 2), P(e)!), `${x}${y} là đường kính của (${named})`, {k: 'refp', p: e, o: named});
+          addAux(x, y);
+          continue;
+        }
         const { q, r: rr } = rad(c);
         if (has(x) !== has(y)) {
           const [e, nw] = has(x) ? [x, y] : [y, x];

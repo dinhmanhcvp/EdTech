@@ -32,3 +32,11 @@ it('"kẻ bán kính OA" vẽ đoạn OA', () => {
   const s = draw('Cho đường tròn (O; 2). Lấy điểm A thuộc (O), kẻ bán kính OA');
   expect(s?.aux.some(([a, b]) => [a, b].sort().join('') === 'AO')).toBe(true);
 });
+
+it('ghi chú điểm trên cung không lặp tên ("M thuộc M thuộc nửa đường tròn")', () => {
+  for (const t of ['Cho nửa đường tròn tâm O đường kính AB, lấy điểm M thuộc nửa đường tròn', 'Cho đường tròn (O) dây AB, M là điểm bất kì trên cung nhỏ AB']) {
+    const notes = draw(t)!.notes.join(' | ');
+    expect(notes).toMatch(/M thuộc (?:nửa đường tròn|cung nhỏ AB)/);
+    expect(notes).not.toMatch(/M thuộc M/);
+  }
+});

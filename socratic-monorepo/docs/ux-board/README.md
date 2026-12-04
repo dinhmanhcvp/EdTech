@@ -1115,3 +1115,36 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - 390 px: chỉ còn chạm mép dưới 10 %, trong mức cho phép của bộ xếp nhãn;
   - không lỗi console.
 - Kiểm thử: `uxLensLabels.test.ts`.
+
+# Đợt F — mô hình 3D cơ thể người (tim, tiêu hóa, hô hấp, mắt, tai, nephron)
+
+## F1. Mô hình to, đậm, chú giải nổi ngay trên mô hình
+
+**Vai giáo viên Sinh 8, "Trực quan" hệ tiêu hóa trên bảng.**
+- Khung 3D chỉ chiếm nửa trái (cột phải là bảng thông tin), mô hình chỉ chiếm khoảng 1/3 khung.
+- Vật liệu nhạt, trong như kính: phổi đặt độ đục 0,5; khi chọn một bộ phận thì mọi bộ phận khác chỉ còn 40 % độ đục, và bộ phận được chọn bị phủ màu cam làm bạc màu.
+- Hạt thức ăn / khí nhỏ (0,1), lại bị cơ quan che khi đi bên trong.
+- Muốn đọc thông tin phải nhìn qua lại giữa mô hình và cột bên phải.
+
+**Đã sửa.**
+- **Bố cục 3D:** mô hình chiếm cả bề ngang, cao `min(68vh, 620px)`. Các nút (Đi theo, Bộ phận tiếp, Ẩn đường chảy, Mặt ngoài/Bổ dọc, 3D/2D) gom thành một hàng gọn phía trên. Bản 2D giữ bố cục cũ.
+- **Máy quay tự canh** theo hộp bao của mô hình (`fitBoxDistance`), canh lại khi khung đổi tỉ lệ nếu người dùng chưa phóng to/thu nhỏ. Bỏ sương mù sân khấu để mô hình không bạc màu.
+- **Vật liệu và ánh sáng:**
+  - độ đục tối thiểu 0,62 cho vật liệu trong suốt của mô hình;
+  - đèn gắn vào máy quay và đèn viền, nên xoay tới mặt sau vẫn sáng rõ khối;
+  - bộ phận được chọn giữ màu thật, có viền sáng nhẹ theo màu của chính nó;
+  - các bộ phận khác mờ còn 0,32 và ngả xám, vẫn thấy vị trí.
+- **Tương tác:** hạt to hơn, tự phát sáng, vẽ đè (thấy cả khi đi trong ống). Thêm vệt đường đi mờ cho trọn lộ trình. Khi đang xem một bộ phận thì hạt và vệt nhạt đi để không che bộ phận đó. Khi chưa chọn bộ phận nào, tên nhỏ hiện trên từng bộ phận.
+- **Thẻ chú giải nổi** (`Kit.callout`, `placeCallout` trong `Stage3D`) gồm tên, mô tả và bảng enzyme/sản phẩm, đặt ngay cạnh bộ phận, có đường dẫn và chấm neo:
+  - neo vào đỉnh lưới gần tâm bộ phận nhất, nên ruột hình chữ U không bị neo vào khoảng trống;
+  - né cả mô hình nếu bên cạnh còn chỗ, không thì né bộ phận đang xem; cũng né chú thích và nút ở mép khung;
+  - khi xoay: thẻ trượt mượt tới chỗ mới; điểm neo ở dải giữa khung thì thẻ giữ phía cũ, không lật qua lại; không bao giờ tràn khung; điểm neo ra ngoài khung thì ẩn đường dẫn;
+  - chạm hoặc cuộn trong thẻ không xoay cảnh và không bỏ chọn;
+  - khung hẹp hơn 520 px: thẻ thành tấm ở đáy khung, mô hình tự thu vào phần trống phía trên.
+- Bản chữ của thẻ nằm trong `anatomy-info` (sr-only, aria-live) cho trình đọc màn hình.
+- Đã kiểm tra trên trình duyệt:
+  - 6 cảnh ở 1280 px; tiêu hóa ở 390 px;
+  - xoay ngang 24 bước (đủ 360°), nghiêng 6 bước, phóng sát: thẻ luôn trong khung, 0 lần lật, đường dẫn luôn bắt đầu từ mép thẻ;
+  - chạm vào thẻ không bỏ chọn;
+  - không lỗi console.
+- Kiểm thử: `uxOrganCallout.test.tsx`.

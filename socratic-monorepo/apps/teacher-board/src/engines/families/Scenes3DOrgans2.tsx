@@ -1,7 +1,8 @@
 import {polyAt, type V3} from '../../utils/presets/scene3dExtra';
 import {loadModel, partOf} from './labParts';
-import {ORGAN_SCENES, parts} from './Scenes3DOrgans';
+import {ORGAN_SCENES, partInfo, parts} from './Scenes3DOrgans';
 import type {Kit, SceneDef} from './Stage3D';
+import * as THREE from 'three';
 import {swarm} from './Scenes3DMore';
 
 /**
@@ -9,6 +10,8 @@ import {swarm} from './Scenes3DMore';
  * Chạm để chọn (tô sáng, các phần khác mờ đi), hạt chuyển động dọc đường đi. Các đường `FLOW_*` lặp lại các điểm trong board_parts4.py.
  */
 const LIB = '/models/board-parts4.glb';
+/** bán kính hạt chuyển động (đơn vị cảnh; mô hình cao ~7): đủ to để thấy từ cuối lớp */
+export const FLOW_DOT = 0.11;
 
 const SMALL: V3[] = [[0.6, 3.0, 0.1], [0.65, 2.7, 0.1], [-0.6, 2.5, 0.1], [0.6, 2.2, 0.1], [-0.6, 1.9, 0.1], [0.6, 1.6, 0.1], [-0.5, 1.3, 0.1]];
 const LARGE: V3[] = [[-1.15, 1.2, 0], [-1.15, 3.0, 0], [1.15, 3.0, 0], [1.15, 1.0, 0], [0.7, 0.55, 0], [0, 0.45, 0]];
@@ -43,7 +46,8 @@ function organ(def: OrganDef): SceneDef {
     target: def.target,
     orbit: () => [0, 6],
     setup: (k: Kit) => {
-      const P = parts(k);
+      // mô hình to vừa khung, vật liệu không trong như kính, có đèn bám máy quay, tên trên từng bộ phận
+      const P = parts(k, {fit: true, minOpacity: 0.62, lights: true, names: true});
       loadModel(LIB)
         .then((lib) =>
           {
@@ -58,8 +62,21 @@ function organ(def: OrganDef): SceneDef {
           },
         )
         .catch(() => k.caption('Không tải được mô hình 3D — chuyển sang bản 2D'));
-      const sw = swarm(def.dots * def.flows.length, 0.1, def.color, {roughness: 0.2, emissive: def.color, emissiveIntensity: 0.6});
+      // hạt to, tự phát sáng và vẽ đè (như soi xuyên thành ống): luôn thấy thức ăn / khí / sóng âm đang đi tới đâu
+      const sw = swarm(def.dots * def.flows.length, FLOW_DOT * Math.max(0.65, def.dist / 13), def.color, {roughness: 0.2, emissive: def.color, emissiveIntensity: 1});
+      Object.assign(sw.material as THREE.Material, {depthTest: false, transparent: true, opacity: 0.88});
+      sw.renderOrder = 3;
       k.scene.add(sw);
+      // vệt đường đi mờ dưới các hạt: thấy trọn lộ trình, cả đoạn khuất sau cơ quan
+      const trail = def.flows.map((fl) => {
+        const pts: number[] = [];
+        for (let i = 0; i <= 80; i++) pts.push(...polyAt(fl, i / 80).map((c, j) => (j === 2 ? c + 0.12 : c)));
+        const l = k.line(def.color, 3, pts);
+        Object.assign(l.material, {transparent: true, opacity: 0.4, depthTest: false});
+        l.renderOrder = 2;
+        k.scene.add(l);
+        return l;
+      });
       return ({s}) => {
         const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
         let n = 0;
@@ -72,7 +89,11 @@ function organ(def: OrganDef): SceneDef {
             }
           });
         sw.flush(n);
-        P.paint(s.sel, (id) => s[`L:${id}`] ?? id, def.hint);
+        trail.forEach((l) => (l.visible = s.flow === '1'));
+        // đang xem một bộ phận: hạt và vệt nhạt đi, không che bộ phận đó
+        (sw.material as THREE.MeshStandardMaterial).opacity = s.sel ? 0.45 : 0.88;
+        trail.forEach((l) => (l.material.opacity = s.sel ? 0.18 : 0.4));
+        P.paint(s.sel, (id) => s[`L:${id}`] ?? id, def.hint, (id) => partInfo(s, id));
       };
     },
   };

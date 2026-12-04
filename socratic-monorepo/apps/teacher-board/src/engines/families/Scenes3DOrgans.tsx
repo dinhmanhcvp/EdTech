@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {setLine, type Kit, type SceneDef} from './Stage3D';
+import {setLine, type CalloutInfo, type Kit, type SceneDef} from './Stage3D';
 import {V, ball, group, mat, swarm} from './Scenes3DMore';
 import {blenderHeart} from './heart3d';
 
@@ -10,11 +10,119 @@ const smooth = (x: number) => {
 };
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 
+/** tuỳ chọn hiển thị của bộ phận cơ quan (cảnh giải phẫu dựng từ mô hình: tiêu hóa, hô hấp, mắt, tai, nephron, tim) */
+export interface PartsOpts {
+  /** máy quay tự canh cho cả mô hình vừa khung (khi mô hình tải xong và khi khung đổi tỉ lệ, nếu người dùng chưa phóng to/thu nhỏ) */
+  fit?: boolean;
+  /** độ đục tối thiểu của vật liệu trong suốt từ mô hình: phổi, bao Bowman… không còn trong như kính */
+  minOpacity?: number;
+  /** đèn bám máy quay + đèn viền: xoay ra mặt sau vẫn sáng, khối rõ */
+  lights?: boolean;
+  /** tên nhỏ trên từng bộ phận khi chưa chọn bộ phận nào */
+  names?: boolean;
+}
+/** độ đục các bộ phận không được chọn: đủ thấy vị trí, không lấn bộ phận đang xem */
+export const GHOST = 0.32;
+/** Vị trí máy quay để hình cầu tâm `c`, bán kính `r` vừa khung (góc nhìn dọc `fov` độ, tỉ lệ khung `aspect`), chừa lề `margin`. */
+export function fitDistance(r: number, fov: number, aspect: number, margin = 1.08): number {
+  const v = (fov * Math.PI) / 360;
+  const h = Math.atan(Math.tan(v) * aspect);
+  return (r * margin) / Math.sin(Math.min(v, h));
+}
+/**
+ * Khoảng cách máy quay (nhìn thẳng vào mặt trước) để hộp cỡ `size` vừa khung: theo chiều cao và chiều rộng, cộng nửa bề sâu, chừa lề `margin`.
+ * Sát hơn cách bao bằng hình cầu (mô hình cao, hẹp như ống tiêu hóa không còn bé giữa khung rộng).
+ */
+export function fitBoxDistance(size: THREE.Vector3, fov: number, aspect: number, margin = 1.12): number {
+  const v = Math.tan((fov * Math.PI) / 360);
+  const r = Math.max(size.x, size.z);
+  return Math.max((size.y / 2) * margin / v, (r / 2) * margin / (v * aspect)) + Math.max(size.x, size.z) / 2;
+}
+/** Nội dung thẻ chú giải của bộ phận `id` từ trạng thái mô phỏng (AnatomyFlow ghi `T:`, `B:`, `F:` cho từng bộ phận). */
+export function partInfo(s: Record<string, string>, id: string): CalloutInfo {
+  let facts: [string, string][] = [];
+  try {
+    facts = s[`F:${id}`] ? JSON.parse(s[`F:${id}`]) : [];
+  } catch {
+    facts = [];
+  }
+  return {title: s[`T:${id}`] || s[`L:${id}`] || id, body: s[`B:${id}`] || undefined, facts};
+}
+
 /** Các bộ phận chạm chọn được: mỗi bộ phận một nhóm vật có vật liệu riêng, được tô sáng khi chọn và mờ đi khi bộ phận khác được chọn. */
-export function parts(k: Kit) {
-  const reg = new Map<string, {obj: THREE.Object3D; mats: THREE.MeshStandardMaterial[]}>();
+export function parts(k: Kit, opts: PartsOpts = {}) {
+  const reg = new Map<string, {obj: THREE.Object3D; mats: THREE.MeshStandardMaterial[]; anchor: THREE.Vector3 | null; name: ReturnType<Kit['label']> | null}>();
   const tag = k.label('', '#A8481C');
+  const note = k.callout('#A8481C');
   const box = new THREE.Box3();
+  const tmp = new THREE.Vector3();
+  const fitBox = new THREE.Box3();
+  const modelBox = new THREE.Box3();
+  const partBox = new THREE.Box3();
+  let fitted = 0;
+  let fitAspect = 0;
+  let fitDist = 0;
+  if (opts.lights) {
+    // đèn đầu gắn vào máy quay: mặt đang nhìn luôn được chiếu, xoay tới đâu cũng không tối sẫm; đèn trời giảm để khối có bóng, bớt bệt
+    k.scene.traverse((o) => {
+      if ((o as THREE.HemisphereLight).isHemisphereLight) (o as THREE.HemisphereLight).intensity = 0.32;
+    });
+    const head = new THREE.DirectionalLight('#FFFFFF', 1.25);
+    head.position.set(0.6, 0.8, 0);
+    head.target.position.set(0, 0, -1);
+    k.camera.add(head, head.target);
+    if (!k.camera.parent) k.scene.add(k.camera);
+    const rim = new THREE.DirectionalLight('#FFF1E6', 1.1);
+    rim.position.set(-3, 4, -5);
+    k.scene.add(rim);
+  }
+  /** canh máy quay theo hộp bao của mọi bộ phận: giữ hướng nhìn hiện tại, chỉ đổi tâm và khoảng cách */
+  const fit = () => {
+    fitBox.makeEmpty();
+    reg.forEach(({obj}) => fitBox.expandByObject(obj));
+    if (fitBox.isEmpty()) return;
+    const sph = fitBox.getBoundingSphere(new THREE.Sphere());
+    const cam = k.camera;
+    const d = fitBoxDistance(fitBox.getSize(tmp), cam.fov, cam.aspect);
+    const dir = tmp.copy(cam.position).sub(k.controls.target);
+    if (dir.lengthSq() < 1e-6 || dir.length() > 1e3) dir.set(0, 0.15, 1);
+    dir.normalize();
+    k.controls.target.copy(sph.center);
+    cam.position.copy(sph.center).addScaledVector(dir, d);
+    k.controls.minDistance = d * 0.35;
+    k.controls.maxDistance = d * 2.5;
+    cam.near = Math.max(0.01, d / 100);
+    cam.far = d * 10;
+    cam.updateProjectionMatrix();
+    // sương mù của sân khấu tính theo khoảng cách mặc định: canh lại thì bỏ, mô hình không bị bạc màu
+    k.scene.fog = null;
+    fitted = reg.size;
+    fitAspect = cam.aspect;
+    fitDist = d;
+  };
+  /** điểm neo của thẻ chú giải: đỉnh lưới gần tâm hộp bao nhất (tâm của ruột hình chữ U, ống cong… nằm ngoài bộ phận), theo toạ độ riêng của vật */
+  const anchorOf = (obj: THREE.Object3D): THREE.Vector3 => {
+    obj.updateWorldMatrix(true, true);
+    const c = box.setFromObject(obj).getCenter(new THREE.Vector3());
+    let best: THREE.Vector3 | null = null;
+    let bd = Infinity;
+    const w = new THREE.Vector3();
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const pos = m.isMesh ? (m.geometry?.attributes?.position as THREE.BufferAttribute | undefined) : undefined;
+      if (!pos) return;
+      const step = Math.max(1, Math.floor(pos.count / 1500));
+      for (let i = 0; i < pos.count; i += step) {
+        w.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        const d = w.distanceToSquared(c);
+        if (d < bd) {
+          bd = d;
+          best = (best ?? new THREE.Vector3()).copy(w);
+        }
+      }
+    });
+    return obj.worldToLocal(best ?? c);
+  };
   return {
     add(id: string, obj: THREE.Object3D, low = false) {
       const mats: THREE.MeshStandardMaterial[] = [];
@@ -22,33 +130,70 @@ export function parts(k: Kit) {
         const m = o as THREE.Mesh;
         if (!m.isMesh || !m.material) return;
         const c = (m.material as THREE.MeshStandardMaterial).clone();
+        if (opts.minOpacity && c.transparent && c.opacity < opts.minOpacity) c.opacity = opts.minOpacity;
         c.userData.o = c.opacity;
         c.userData.t = c.transparent;
+        c.userData.dw = c.depthWrite;
+        c.userData.c = c.color.clone();
         m.material = c;
         mats.push(c);
       });
       if (!obj.parent) k.scene.add(obj);
       k.pick(obj, id, low);
-      reg.set(id, {obj, mats});
+      reg.set(id, {obj, mats, anchor: null, name: opts.names ? k.label('', '#2B2823', true, 12) : null});
     },
-    /** tô sáng bộ phận `sel`, nhãn của nó và chú thích; `labels`: id → tên */
-    paint(sel: string, labels: (id: string) => string, hint: string) {
+    /**
+     * tô bộ phận `sel`: bộ phận đó giữ nguyên màu, đục hẳn, viền sáng nhịp nhàng; các bộ phận khác mờ đi và ngả xám (vẫn thấy vị trí).
+     * `labels`: id → tên; `info`: nội dung thẻ chú giải nổi (không có thì chỉ hiện tên trên bộ phận như cũ).
+     */
+    paint(sel: string, labels: (id: string) => string, hint: string, info?: (id: string) => CalloutInfo) {
+      if (opts.fit && reg.size && (reg.size !== fitted || (Math.abs(k.camera.aspect - fitAspect) > 0.01 && Math.abs(k.camera.position.distanceTo(k.controls.target) - fitDist) < fitDist * 0.02))) fit();
+      if (sel && info) {
+        modelBox.makeEmpty();
+        reg.forEach(({obj}) => modelBox.expandByObject(obj));
+      }
+      const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+      // viền sáng nhẹ theo màu của chính bộ phận: đủ thấy đang chọn, không làm bạc màu (cường độ cao làm mọi màu ngả trắng)
+      const pulse = 0.12 + 0.07 * Math.sin(now * 3.2);
       reg.forEach(({mats}, id) =>
         mats.forEach((m) => {
           const on = id === sel;
-          m.emissive.set(on ? '#A8481C' : '#000000');
-          m.emissiveIntensity = on ? 0.55 : 0;
-          m.opacity = m.userData.o * (sel && !on ? 0.4 : 1);
-          m.transparent = m.userData.t || (!!sel && !on);
+          const ghost = !!sel && !on;
+          if (on) m.emissive.copy(m.userData.c as THREE.Color);
+          else m.emissive.set('#000000');
+          m.emissiveIntensity = on ? pulse : 0;
+          m.color.copy(m.userData.c as THREE.Color);
+          if (ghost) m.color.lerp(GREY, 0.45);
+          m.opacity = ghost ? Math.min(m.userData.o, GHOST) : m.userData.o;
+          m.transparent = ghost || m.userData.t;
+          m.depthWrite = ghost ? false : m.userData.dw;
         }),
       );
       const r = reg.get(sel);
-      if (r) tag(box.setFromObject(r.obj).getCenter(V()), undefined, labels(sel));
-      else tag(null);
-      k.caption(r ? labels(sel) : hint);
+      if (r) {
+        r.anchor ??= anchorOf(r.obj);
+        const at = r.obj.localToWorld(tmp.copy(r.anchor));
+        if (info) {
+          // thẻ né cả mô hình nếu bên cạnh còn chỗ, không thì né bộ phận đang xem
+          note(at, info(sel), [modelBox, partBox.setFromObject(r.obj)]);
+          tag(null);
+        } else tag(box.setFromObject(r.obj).getCenter(V()), undefined, labels(sel));
+      } else {
+        tag(null);
+        note(null);
+      }
+      if (opts.names)
+        reg.forEach((p, id) => {
+          if (!p.name) return;
+          if (sel) return p.name(null);
+          p.anchor ??= anchorOf(p.obj);
+          p.name(p.obj.localToWorld(V().copy(p.anchor)), undefined, labels(id));
+        });
+      k.caption(r ? (info ? '' : labels(sel)) : hint);
     },
   };
 }
+const GREY = new THREE.Color('#B8B2A7');
 
 const put = (m: THREE.Mesh, x: number, y: number, z: number) => {
   m.position.set(x, y, z);
@@ -121,7 +266,7 @@ export const ORGAN_SCENES: Record<string, SceneDef> = {
       let draw: (s: Record<string, string>) => void = blenderHeart(k, (id, o) => P.add(id, o), () => (draw = primitiveHeart(k, P)));
       return ({s}) => {
         draw(s);
-        P.paint(s.sel, name(s), hint);
+        P.paint(s.sel, name(s), hint, (id) => partInfo(s, id));
       };
     },
   },

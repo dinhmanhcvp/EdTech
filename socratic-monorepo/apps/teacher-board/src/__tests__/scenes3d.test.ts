@@ -38,6 +38,7 @@ function fakeKit(): Kit {
     pick: () => undefined,
     drag: () => () => undefined,
     card: () => () => undefined,
+    callout: () => () => undefined,
     set: () => undefined,
   };
 }

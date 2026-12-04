@@ -13,6 +13,61 @@ import {warm} from './labParts';
 /** một dòng của thẻ thông tin: h = tiêu đề, kv = cặp tên–giá trị, eq = phương trình (chữ đơn cách), p = câu thường, warn = cảnh báo */
 export type CardRow = {t: 'h' | 'kv' | 'eq' | 'p' | 'warn'; a: string; b?: string; c?: string};
 
+/** nội dung thẻ chú giải nổi: tên, đoạn mô tả, bảng tên–giá trị */
+export interface CalloutInfo {
+  title: string;
+  body?: string;
+  facts?: [string, string][];
+}
+type Box2 = {left: number; top: number; right: number; bottom: number};
+/** dưới bề rộng khung này (px) thẻ chú giải thành tấm dưới đáy khung (điện thoại dọc): bên cạnh không còn chỗ */
+export const CALLOUT_SHEET_W = 520;
+/**
+ * Chỗ đặt thẻ chú giải (thuần số, kiểm thử được). `a` = điểm neo trên màn (px trong khung; `vis` = nằm trong khung và trước máy quay),
+ * `w`/`h` = cỡ thẻ, `side` = phía lần trước (giữ phía khi điểm neo ở dải giữa để thẻ không lật qua lại lúc xoay),
+ * `taken` = vùng giao diện cố định trong khung (chú thích, nút) mà thẻ phải né theo chiều dọc.
+ * `avoid` = hộp trên màn của các vật thẻ không được che, theo thứ tự ưu tiên (cả mô hình, rồi bộ phận đang chọn): thẻ đặt sát ngoài hộp đầu tiên còn đủ chỗ.
+ * Trả góc trên trái của thẻ, phía, đoạn dẫn (từ mép thẻ tới điểm neo; null khi điểm neo ra ngoài khung) và cờ `sheet`.
+ */
+export function placeCallout(a: {x: number; y: number; vis: boolean}, w: number, h: number, W: number, H: number, side: 'l' | 'r' = 'r', taken: Box2[] = [], avoid: Box2[] = []): {left: number; top: number; side: 'l' | 'r'; sheet: boolean; line: [number, number, number, number] | null} {
+  const M = 8;
+  const GAP = 44;
+  // dải trên / dưới bị chú thích, nút chiếm: thẻ không chui xuống dưới chúng
+  let top = M;
+  let bottom = H - M;
+  for (const t of taken) {
+    if (t.right < 0 || t.left > W || t.bottom < 0 || t.top > H) continue;
+    if (t.top < H * 0.3) top = Math.max(top, t.bottom + M);
+    else if (t.bottom > H * 0.7) bottom = Math.min(bottom, t.top - M);
+  }
+  const ax = Math.min(W - M, Math.max(M, a.x));
+  const ay = Math.min(H - M, Math.max(M, a.y));
+  if (W < CALLOUT_SHEET_W) {
+    const ht = Math.min(h, bottom - top);
+    const t = Math.max(top, bottom - ht);
+    const lx = Math.min(W - 2 * M, Math.max(2 * M, ax));
+    return {left: M, top: t, side, sheet: true, line: a.vis && a.y < t - 12 ? [lx, t, a.x, a.y] : null};
+  }
+  // phía: neo ở 42 % bên trái khung thì thẻ sang phải, 42 % bên phải thì sang trái, dải giữa giữ phía cũ
+  let sd: 'l' | 'r' = ax < W * 0.42 ? 'r' : ax > W * 0.58 ? 'l' : side;
+  // mép trong của thẻ ở mỗi phía: ngoài hộp cần né đầu tiên còn đủ chỗ, không có thì cách điểm neo một khoảng
+  const edge = (d: 'l' | 'r'): number | null => {
+    for (const b of avoid) {
+      const x = d === 'r' ? Math.max(ax + GAP * 0.5, b.right + 16) : Math.min(ax - GAP * 0.5, b.left - 16);
+      if (d === 'r' ? x + w <= W - M : x - w >= M) return x;
+    }
+    const x = d === 'r' ? ax + GAP : ax - GAP;
+    return (d === 'r' ? x + w <= W - M : x - w >= M) ? x : null;
+  };
+  if (edge(sd) === null && edge(sd === 'r' ? 'l' : 'r') !== null) sd = sd === 'r' ? 'l' : 'r';
+  const e0 = edge(sd) ?? (sd === 'r' ? ax + GAP : ax - GAP);
+  const left = Math.min(W - M - w, Math.max(M, sd === 'r' ? e0 : e0 - w));
+  const tp = Math.min(bottom - h, Math.max(top, ay - h * 0.3));
+  const ex = sd === 'r' ? left : left + w;
+  const ey = Math.min(tp + h - 14, Math.max(tp + 14, ay));
+  return {left, top: Math.max(M, tp), side: sd, sheet: false, line: a.vis ? [ex, ey, a.x, a.y] : null};
+}
+
 export interface View3 {
   p: P;
   t: number;
@@ -38,6 +93,11 @@ export interface Kit {
   label(text: string, color?: string, plain?: boolean, size?: number): (at: THREE.Vector3 | null, parent?: THREE.Object3D, text?: string) => void;
   /** thẻ thông tin nhiều dòng bám theo một điểm 3D (tính chất chất, phản ứng đang xảy ra); gọi với at = null để ẩn, `rows` để đổi nội dung */
   card(color?: string): (at: THREE.Vector3 | null, rows?: CardRow[]) => void;
+  /**
+   * Thẻ chú giải nổi ngay trên cảnh, đặt bên cạnh điểm `at` (không che chính chỗ đó) và nối tới nó bằng đường dẫn; đi theo khi xoay, không tràn khung,
+   * khung hẹp thì thành tấm dưới đáy khung. Gọi với null để ẩn. Chạm vào thẻ không xoay cảnh, không bỏ chọn (cuộn được khi chữ dài).
+   */
+  callout(color?: string): (at: THREE.Vector3 | null, info?: CalloutInfo, avoid?: THREE.Box3[]) => void;
   /** chú thích góc trên trái: dòng đầu đậm */
   caption(text: string): void;
   /** đăng ký vật có thể chạm chọn (nhóm cha mang id); `lowPriority`: chỉ được chọn khi không trúng vật nào khác (màng tế bào bao ngoài) */
@@ -215,7 +275,7 @@ export function nearestHiddenLabel(items: {text: string; x: number; y: number}[]
   return best;
 }
 
-export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean}> = ({def, p, t, s, onFail, onPick, onSet, fill}) => {
+export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; frameClass?: string}> = ({def, p, t, s, onFail, onPick, onSet, fill, frameClass}) => {
   const shiftRef = useRef(0);
   const redoRef = useRef<(() => void) | null>(null);
   shiftRef.current = React.useContext(StageShift);
@@ -316,6 +376,24 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     /** nhãn nổi: `ay` = phần chiều cao nhãn nằm trên điểm neo (theo lớp -translate-y cũ), `w`/`h` kích thước đệm, `dirty` = chữ vừa đổi, cần đo lại */
     const labels: {el: HTMLElement; pos: THREE.Vector3; on: boolean; card?: boolean; ay: number; w: number; h: number; dirty: boolean; op: string; tx: string}[] = [];
     let capText = '';
+    const callouts: {root: HTMLDivElement; svg: SVGSVGElement; ln: SVGLineElement; dot: SVGCircleElement; on: boolean; pos: THREE.Vector3; w: number; h: number; dirty: boolean; side: 'l' | 'r'; x: number; y: number; sheet: boolean; avoid: THREE.Box3[]}[] = [];
+    /** hộp bao 3D chiếu lên màn (px trong khung): 8 đỉnh, bỏ qua đỉnh sau máy quay */
+    const corner = new THREE.Vector3();
+    const screenBox = (b3: THREE.Box3, W: number, H: number): Rect | null => {
+      if (b3.isEmpty()) return null;
+      const r = {left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity};
+      for (let i = 0; i < 8; i++) {
+        corner.set(i & 1 ? b3.max.x : b3.min.x, i & 2 ? b3.max.y : b3.min.y, i & 4 ? b3.max.z : b3.min.z).project(camera);
+        if (corner.z >= 1) continue;
+        const x = ((corner.x + 1) / 2) * W;
+        const y = ((1 - corner.y) / 2) * H;
+        r.left = Math.min(r.left, x);
+        r.right = Math.max(r.right, x);
+        r.top = Math.min(r.top, y);
+        r.bottom = Math.max(r.bottom, y);
+      }
+      return Number.isFinite(r.left) ? r : null;
+    };
     const pickers: THREE.Object3D[] = [];
     const ray = new THREE.Raycaster();
     const draggables: {obj: THREE.Object3D; spec: Parameters<Kit['drag']>[1]}[] = [];
@@ -432,6 +510,60 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
           if (at) L.pos.copy(at);
         };
       },
+      callout: (color) => {
+        const root = document.createElement('div');
+        root.dataset.testid = 'stage-callout';
+        root.setAttribute('role', 'note');
+        root.className = `absolute left-0 top-0 z-10 overflow-y-auto overscroll-contain rounded-2xl border px-3.5 py-3 text-[13px] leading-snug shadow-xl backdrop-blur-sm ${dark ? 'border-white/20 bg-[#11143A]/92 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
+        root.style.cssText += ';opacity:0;pointer-events:none;will-change:transform;transition:opacity .18s ease';
+        // chạm / cuộn trong thẻ: không xoay máy quay, không chọn vật phía sau, không bỏ chọn
+        for (const ev of ['pointerdown', 'pointerup', 'wheel', 'touchstart'] as const) root.addEventListener(ev, (e) => e.stopPropagation(), {passive: true});
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'pointer-events-none absolute inset-0 z-[9] h-full w-full overflow-visible');
+        svg.dataset.testid = 'stage-callout-line';
+        const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        const c = color ?? '#A8481C';
+        ln.setAttribute('stroke', c);
+        ln.setAttribute('stroke-width', '2');
+        ln.setAttribute('stroke-linecap', 'round');
+        dot.setAttribute('r', '6');
+        dot.setAttribute('fill', '#FBF9F4');
+        dot.setAttribute('stroke', c);
+        dot.setAttribute('stroke-width', '3');
+        svg.append(ln, dot);
+        svg.style.opacity = '0';
+        el.append(svg, root);
+        const C = {root, svg, ln, dot, on: false, pos: new THREE.Vector3(), w: 0, h: 0, dirty: true, side: 'r' as 'l' | 'r', x: NaN, y: NaN, sheet: false, avoid: [] as THREE.Box3[]};
+        callouts.push(C);
+        let last = '';
+        return (at, info, avoid) => {
+          if (avoid) C.avoid = avoid;
+          if (info) {
+            const key = JSON.stringify(info);
+            if (key !== last) {
+              last = key;
+              C.dirty = true;
+              const head = Object.assign(document.createElement('div'), {className: 'flex items-center gap-2 text-[15px] font-semibold leading-tight'});
+              const sw = Object.assign(document.createElement('i'), {className: 'inline-block h-2.5 w-2.5 shrink-0 rounded-full'});
+              sw.style.background = c;
+              head.append(sw, Object.assign(document.createElement('span'), {textContent: info.title}));
+              const kids: HTMLElement[] = [head];
+              if (info.body) kids.push(Object.assign(document.createElement('p'), {className: 'mt-1.5 opacity-85', textContent: info.body}));
+              if (info.facts?.length) {
+                const dl = Object.assign(document.createElement('dl'), {className: 'mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-current/10 pt-2 text-[12px]'});
+                for (const [k2, v2] of info.facts) dl.append(Object.assign(document.createElement('dt'), {className: 'font-semibold opacity-60', textContent: k2}), Object.assign(document.createElement('dd'), {textContent: v2}));
+                kids.push(dl);
+              }
+              root.replaceChildren(...kids);
+              root.scrollTop = 0;
+            }
+          }
+          if (!at !== !C.on) C.x = NaN; // mở lại: đặt thẳng vào chỗ, không trượt từ chỗ cũ
+          C.on = !!at;
+          if (at) C.pos.copy(at);
+        };
+      },
       pick: (obj, id, lowPriority = false) => {
         obj.userData.part = id;
         obj.userData.low = lowPriority;
@@ -457,18 +589,29 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     // chỉ khi phát triển: máy đo hiệu năng đọc số lệnh vẽ / tam giác (`renderer.info`) của cảnh đang mở
     if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') (window as unknown as {__stage?: unknown}).__stage = {renderer, scene, camera, post: !!post};
 
+    /** thẻ chú giải thành tấm dưới đáy (khung hẹp): nâng ảnh cảnh lên nửa chiều cao tấm để mô hình nằm trong phần còn trống */
+    let lift = 0;
     const resize = () => {
       const w = el.clientWidth || 560;
       const h = el.clientHeight || 340;
       renderer.setSize(w, h, false);
       post?.setSize(w, h);
       camera.aspect = w / h;
+      applyView(w, h);
+    };
+    /** cửa sổ nhìn của máy quay (thu vào phần trống bên trái bảng điều khiển, nâng lên trên tấm chú giải); không đụng kích thước canvas */
+    const applyView = (w = el.clientWidth || 560, h = el.clientHeight || 340) => {
       // thu cảnh vào phần còn trống bên trái bảng điều khiển (k < 1) và căn giữa theo chiều dọc: không bị cắt mép như khi chỉ dời ảnh
       const free = w - Math.min(shiftRef.current, w * 0.45);
       if (free < w) {
         const k = free / w;
         camera.setViewOffset(w * k, h * k, 0, -(h - h * k) / 2, w, h); // cửa sổ lớn hơn ảnh đầy đủ nên thấy cảnh nhỏ lại, nằm sát trái
-      } else camera.clearViewOffset();
+      } else if (lift > 0.5) {
+        // tấm chú giải chiếm đáy: thu cảnh vào phần trống phía trên (không dời lên, dời thì mất đỉnh mô hình), giữa theo chiều ngang
+        const k = Math.max(0.4, (h - 2 * lift) / h);
+        camera.setViewOffset(w * k, h * k, -(w - w * k) / 2, 0, w, h);
+      }
+      else camera.clearViewOffset();
       // phòng thực hành phủ kín màn hình: màn hình hẹp hơn tỉ lệ thiết kế thì mở rộng góc nhìn để vẫn thấy trọn bề ngang bàn
       if (def.room) camera.fov = (360 / Math.PI) * Math.atan(Math.tan(Math.PI / 8) * Math.max(1, 1.647 / camera.aspect));
       camera.updateProjectionMatrix();
@@ -578,8 +721,61 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     const setOp = (L: (typeof labels)[number], op: string) => {
       if (L.op !== op) L.el.style.opacity = L.op = op;
     };
+    /** đặt các thẻ chú giải nổi (trước nhãn); trả vùng chúng chiếm để nhãn né */
+    const placeCallouts = (W: number, H: number): Rect[] => {
+      const out: Rect[] = [];
+      for (const C of callouts) {
+        if (!C.on) {
+          if (C.root.style.opacity !== '0') {
+            C.root.style.opacity = C.svg.style.opacity = '0';
+            C.root.style.pointerEvents = 'none';
+          }
+          continue;
+        }
+        const sheet = W < CALLOUT_SHEET_W;
+        if (C.dirty || sheet !== C.sheet) {
+          // bề rộng cố định theo khung rồi đo chiều cao (chỉ khi chữ hay chế độ đổi)
+          C.sheet = sheet;
+          C.root.style.width = `${sheet ? W - 16 : Math.round(Math.min(320, Math.max(220, W * 0.36)))}px`;
+          C.root.style.maxHeight = `${Math.round(sheet ? H * 0.42 : H - 16)}px`;
+          C.w = C.root.offsetWidth;
+          C.h = C.root.offsetHeight;
+          C.dirty = false;
+        }
+        v.copy(C.pos).project(camera);
+        const ax = ((v.x + 1) / 2) * W;
+        const ay = ((1 - v.y) / 2) * H;
+        const vis = v.z < 1 && ax >= 0 && ax <= W && ay >= 0 && ay <= H;
+        const P = placeCallout({x: ax, y: ay, vis}, C.w, C.h, W, H, C.side, taken, C.avoid.map((b3) => screenBox(b3, W, H)).filter((r): r is Rect => !!r));
+        C.side = P.side;
+        // trượt mượt tới chỗ mới (xoay cảnh không làm thẻ giật); lần đầu hiện thì đặt thẳng
+        C.x = Number.isNaN(C.x) ? P.left : C.x + (P.left - C.x) * 0.3;
+        C.y = Number.isNaN(C.y) ? P.top : C.y + (P.top - C.y) * 0.3;
+        if (Math.abs(C.x - P.left) < 0.5) C.x = P.left;
+        if (Math.abs(C.y - P.top) < 0.5) C.y = P.top;
+        C.root.style.transform = `translate3d(${Math.round(C.x)}px,${Math.round(C.y)}px,0)`;
+        C.root.style.opacity = '1';
+        C.root.style.pointerEvents = 'auto';
+        C.svg.style.opacity = '1';
+        if (P.line) {
+          // đầu đoạn dẫn bám theo thẻ đang trượt, đuôi bám đúng điểm neo
+          const [x1, y1, x2, y2] = P.line;
+          const sx = x1 + (C.x - P.left);
+          const sy = P.sheet ? C.y : y1 + (C.y - P.top);
+          C.ln.setAttribute('x1', String(Math.round(sx)));
+          C.ln.setAttribute('y1', String(Math.round(sy)));
+          C.ln.setAttribute('x2', String(Math.round(x2)));
+          C.ln.setAttribute('y2', String(Math.round(y2)));
+          C.dot.setAttribute('cx', String(Math.round(x2)));
+          C.dot.setAttribute('cy', String(Math.round(y2)));
+          C.ln.style.display = C.dot.style.display = '';
+        } else C.ln.style.display = C.dot.style.display = 'none';
+        out.push({left: C.x, top: C.y, right: C.x + C.w, bottom: C.y + C.h});
+      }
+      return out;
+    };
     const placeLabels = () => {
-      if (!labels.length) return;
+      if (!labels.length && !callouts.length && !lift) return;
       const W = el.clientWidth;
       const H = el.clientHeight;
       if (!W) return;
@@ -618,7 +814,13 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         shown.push(L);
         items.push({r: {left: x, top: y, right: x + L.w, bottom: y + L.h}, card: L.card});
       }
-      const res = layoutLabels({left: 0, top: 0, right: W, bottom: H}, taken, items);
+      const res = layoutLabels({left: 0, top: 0, right: W, bottom: H}, [...taken, ...placeCallouts(W, H)], items);
+      const want = callouts.reduce((m, C) => (C.on && C.sheet ? Math.max(m, (C.h + 8) / 2) : m), 0);
+      if (Math.abs(want - lift) > 0.5) {
+        lift += (want - lift) * 0.2;
+        if (Math.abs(want - lift) <= 0.5) lift = want;
+        applyView();
+      }
       shown.forEach((L, i) => {
         const {dx, dy, hide} = res[i];
         if (hide) {
@@ -684,6 +886,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       renderer.forceContextLoss(); // giải phóng ngữ cảnh WebGL ngay (không chờ GC): đổi bài nhiều lần không làm cạn ngữ cảnh của trình duyệt
       renderer.domElement.remove();
       labels.forEach((L) => L.el.remove());
+      callouts.forEach((C) => (C.root.remove(), C.svg.remove()));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -713,7 +916,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         onPick?.(pickAt.current?.(e.clientX, e.clientY) ?? null);
       }}
       onWheel={(e) => e.stopPropagation()}
-      className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : 'aspect-[560/340] rounded-2xl border'} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
+      className={`relative w-full overflow-hidden cursor-grab active:cursor-grabbing ${fill ? 'h-full' : `${frameClass ?? 'aspect-[560/340]'} rounded-2xl border`} ${dark ? 'border-[#1B1B4B] text-[#E8E6F5]' : 'border-[#1D1B16]/15 text-[#1D1B16]'}`}
     >
       {fill ? (
         // cảnh đầy khung (phòng thực hành): câu gợi ý nằm ngay dưới khung chú thích, cùng một cột, nên điện thoại hẹp không bị chồng chữ

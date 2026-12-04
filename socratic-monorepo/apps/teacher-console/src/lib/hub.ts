@@ -82,7 +82,8 @@ export function studentLink(studentAppBase: string, parentToken: string): string
 export function studentAppBase(): string {
   const env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_STUDENT_APP_URL || '' : '';
   const local = typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:3002' : '';
-  return env || local;
+  const zone = typeof window !== 'undefined' && process.env.NEXT_PUBLIC_BASE_PATH ? `${window.location.origin}/app` : '';
+  return env || local || zone;
 }
 
 export type ResourceKind = 'exercise' | 'exam' | 'slides';

@@ -191,7 +191,7 @@ export function PeriodPrep({period, classes, lessons, disabled, onSave, onStart,
             </button>
           )}
           {onStart && (
-            <a href="/pair" data-testid="prep-pair" className="text-xs text-brand-700 underline" title="Bảng ở lớp đang hiện mã chờ + QR: quét bằng điện thoại để nhận bảng cho tiết này">
+            <a href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/pair`} data-testid="prep-pair" className="text-xs text-brand-700 underline" title="Bảng ở lớp đang hiện mã chờ + QR: quét bằng điện thoại để nhận bảng cho tiết này">
               Bảng đang hiện QR? Nhận bảng
             </a>
           )}

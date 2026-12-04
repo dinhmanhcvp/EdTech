@@ -57,8 +57,8 @@ function RunCard({a, now, isNew, onOpen, onLesson}: {a: Run; now: number; isNew?
       </div>
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
         {a.phase !== 'closed'
-          ? <a data-testid="run-open" href={`/a/${a.code}`} className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white">{done ? 'Làm tiếp' : 'Làm bài'}</a>
-          : <a data-testid="run-review" href={`/a/${a.code}`} onClick={() => markSeen(a)} className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white">Xem lại bài</a>}
+          ? <a data-testid="run-open" href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/a/${a.code}`} className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white">{done ? 'Làm tiếp' : 'Làm bài'}</a>
+          : <a data-testid="run-review" href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/a/${a.code}`} onClick={() => markSeen(a)} className="rounded-lg bg-ink px-3 py-1.5 font-semibold text-white">Xem lại bài</a>}
         {a.corrections.map((c) => <button key={c.submissionId} onClick={() => onOpen(c.submissionId, false)} className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-brand-700">Thầy cô chữa bài em ({c.questionId})</button>)}
         {a.classExamples.map((c) => <button key={c.submissionId} onClick={() => onOpen(c.submissionId, true)} className="rounded-lg border border-stone-200 px-2.5 py-1.5">Chữa trên lớp: {c.label}</button>)}
         {onLesson && <button onClick={onLesson} className="rounded-lg bg-mastery px-3 py-1.5 font-semibold text-white">Học lại với gia sư</button>}

@@ -1,3 +1,10 @@
+# 2026-12-04 (3) — Một link Vercel cho bảng + app học sinh + trang quản lý (`apps/*/next.config.js`)
+- Multi-zone của Next: bảng là tên miền chính; trên Vercel (`process.env.VERCEL`) student-app có `basePath: '/app'`, teacher-console có `basePath: '/console'`. Chạy local không đổi (3001/3002/3003, không basePath).
+- Bảng: biến `STUDENT_ZONE_URL`, `CONSOLE_ZONE_URL` (địa chỉ .vercel.app của hai project kia) → rewrite `/app/*`, `/console/*`; đồng thời đặt mặc định `NEXT_PUBLIC_STUDENT_URL='/app'`, `NEXT_PUBLIC_CONSOLE_URL='/console'`. `studentAppUrl`/`consoleBase` đổi đường dẫn tương đối thành `origin + …` cho mã QR. Không đặt hai biến thì như cũ.
+- Hai zone xuất `NEXT_PUBLIC_BASE_PATH`; chỗ không qua `Link`/router gắn tay: `<a>` trong `HubHome`, `PeriodPrep`, icon trong `layout.tsx`, `next=` của `Shell` (bỏ tiền tố). `manifest.ts` của student đổi thành `public/manifest.webmanifest` dùng đường dẫn tương đối (Next 14 không gắn basePath vào thẻ manifest). Rewrite `/api/v1` của student có `basePath: false`. Redirect: link/QR cũ trỏ thẳng tên miền riêng (`/r/…`, `/pair?b=…`) tự chuyển sang `/app/…`, `/console/…`. Liên kết ngược khi ở zone: student → bảng = origin; console → bảng = origin, → app học sinh = origin + `/app`.
+- Kiểm: build cả ba với VERCEL=1, chạy `next start` 4001/4002/4003, qua 4001: `/`, `/lab`, `/app`, `/console/login`, asset `_next`, manifest, icon đều 200 (trình duyệt thật). Lưu ý: `next start` cũng phải có VERCEL=1, nếu không basePath lệch build → 404. vitest board 3782, student+console 242 (console phải chạy từ cấu hình gốc), tsc sạch.
+- Chưa làm: đặt biến trên Vercel thật và Redeploy; nếu project bảng đang có `NEXT_PUBLIC_STUDENT_URL`/`NEXT_PUBLIC_CONSOLE_URL` thì xóa đi. Có sẵn từ trước, không sửa: `boardBase()` của console mặc định cục bộ `localhost:3002` (bảng ở 3001).
+
 # 2026-12-04 (2) — Đợt E: dùng thật trên điện thoại và bảng, ba lỗi hiển thị (`apps/teacher-board`)
 - Mỗi mục một commit `fix(board-ux Ex)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md`.
   - **E1** `Stage3D`:

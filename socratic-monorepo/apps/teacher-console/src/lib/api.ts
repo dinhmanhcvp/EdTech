@@ -57,7 +57,9 @@ export function boardBase(): string {
   const stored = safe.get('board_url');
   const env = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_BOARD_URL || '' : '';
   const local = typeof window !== 'undefined' && isLocal(window.location.hostname) ? 'http://localhost:3002' : '';
-  return (stored || env || local).replace(/\/+$/, '');
+  // chạy dưới /console của link chung → bảng ở gốc cùng tên miền
+  const zone = typeof window !== 'undefined' && process.env.NEXT_PUBLIC_BASE_PATH ? window.location.origin : '';
+  return (stored || env || local || zone).replace(/\/+$/, '');
 }
 export const setBoardBase = (u: string) => (u.trim() ? safe.set('board_url', u.trim()) : safe.del('board_url'));
 

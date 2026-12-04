@@ -1000,3 +1000,24 @@ Màn `/join` của học sinh trong lớp cũng vậy.
 - Lần chạm đầu tiên (`pointerType === 'touch'`) cũng chuyển sang lời cho cảm ứng. Dùng chuột thì chuyển lại "lăn chuột để phóng", hợp với bảng lai có cả chuột và cảm ứng.
 - Đã kiểm tra trên trình duyệt: iPhone 13 hiện lời cho cảm ứng, máy bàn 1280×720 hiện lời cho chuột.
 - Kiểm thử: `uxTouchHint.test.ts`.
+
+## D2. Hộp "Khóa AI cho bảng"
+
+**Kịch bản.** Giáo viên lần đầu mở bảng. Thanh trạng thái báo "Chưa có khóa AI · chạm để thêm", giáo viên chạm vào.
+
+**Quan sát (trước khi sửa).** Hộp có tiêu đề "Kiểm tra & Cấu hình Bể Khóa AI (Multi-Key & OpenRouter)". Mở ra là ô "Backend URL", sau đó tới: hạn mức Free Tier, RPM, failover OpenRouter, "Thử Nhận Diện & Kiểm Tra Tự Động Xoay Key", "Cơ chế bảo vệ 3 tầng". Hộp không nói lấy khóa ở đâu, khóa để làm gì, hay không có khóa thì sao.
+
+Khóa hiện ra rõ chữ trong một textarea, trong khi bảng thường đang chiếu cho cả lớp. Trên điện thoại, thanh công cụ trên cùng của bảng che phần đầu hộp.
+
+**Đã sửa.**
+- Lớp cho giáo viên gồm:
+  - tiêu đề "Khóa AI cho bảng";
+  - hai dòng nói rõ không có khóa vẫn làm được gì, có khóa làm thêm được gì;
+  - ba bước lấy khóa, kèm liên kết tới trang lấy khóa của Google;
+  - một ô "Khóa AI".
+- Ô khóa ẩn ký tự (`type=password`), có nút "Hiện/Ẩn". Dòng trạng thái `keyHint` nói bằng lời thường: chưa có khóa, khóa quá ngắn, khóa không bắt đầu bằng "AIza", hoặc có nhiều khóa thì bảng tự đổi khóa.
+- Nút chính là "Lưu khóa". Nút phụ là "Để sau", hoặc "Đóng" khi máy đã có khóa.
+- Toàn bộ phần kỹ thuật được thu vào mục "Cài đặt nâng cao (dành cho kỹ thuật viên)", mặc định đóng. Phần này gồm: địa chỉ máy chủ và kiểm tra kết nối, ghi chú hạn mức, khóa OpenRouter, thử nhận dạng, cơ chế 3 tầng. Cách lưu và đồng bộ khóa lên máy chủ giữ nguyên.
+- Hộp nổi trên thanh công cụ (z-[200]). Hàng địa chỉ máy chủ xuống dòng được nên không tràn ngang ở 390px.
+- Đã kiểm tra trên trình duyệt: 1280×720 và iPhone 13, không còn tràn ngang khi mở phần nâng cao.
+- Kiểm thử: `uxAiConfig.test.tsx`.

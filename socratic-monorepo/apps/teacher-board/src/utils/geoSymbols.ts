@@ -123,7 +123,8 @@ export function commasToClauses(t: string): string {
         } else if (head?.[1]) boundary = true;
         if (boundary) {
           sep[i] = ';';
-          list = -1;
+          // "…, gọi M, N lần lượt là…": mảnh mở mệnh đề mới vẫn có thể là đầu danh sách chủ ngữ
+          list = LIST_HEAD.test(right) ? i : -1;
         } else if (namesOnly) {
           if (list < 0) list = i; // có thể là đầu một danh sách chủ ngữ mới ("…, MA, MB là tiếp tuyến") hoặc đuôi danh sách cũ ("trên AB, AC")
         } else if (LIST_HEAD.test(right)) list = i; // "…, các đường cao AD, BE, CF cắt nhau tại H"
@@ -239,6 +240,11 @@ export function expandSymbols(t0: string): string {
   // ---- giao: đưa "X = A giao B" về "A giao B = X", rồi xét từng loại vế
   const OPER = `(?:${CIRC}|${PLANE}|${SEG}|tiếp tuyến\\s*tại\\s*${PT}(?:\\s*của\\s*${CIRC})?|đường tròn\\s*${CIRC}(?:\\s*đường kính\\s*${SEG})?|đường tròn\\s*tâm\\s*${PT}\\s*bán kính\\s*${SEG})`;
   t = t.replace(re(`${B}(${PT}|[a-z])\\s*=\\s*(${OPER})\\s*giao\\s*(${OPER})${E}`), '$2 giao $3 = $1');
+  // một vế dùng chung: "đtr đk AH ∩ AB = E, ∩ AC = F" → "đường tròn đường kính AH cắt AB tại E; đường tròn đường kính AH cắt AC tại F"
+  const DIA = `đường tròn\\s*đường kính\\s*${SEG}`;
+  t = t.replace(re(`${B}(${OPER}|${DIA})\\s*giao\\s*(${SEG}|${CIRC})\\s*(?:=|tại)\\s*(${PT})((?:\\s*[,;]\\s*giao\\s*(?:${SEG}|${CIRC})\\s*(?:=|tại)\\s*${PT})+)${E}`), (_m, x: string, y: string, p: string, rest: string) =>
+    [`${x} giao ${y} = ${p}`, ...[...rest.matchAll(re(`giao\\s*(${SEG}|${CIRC})\\s*(?:=|tại)\\s*(${PT})`))].map((q) => `${x} giao ${q[1]} = ${q[2]}`)].join('; '));
+  t = t.replace(re(`${B}(${DIA})\\s*giao\\s*(${SEG})\\s*(?:=|tại)\\s*(${PT})${E}`), '$1 cắt $2 tại $3');
   // ba đường đồng quy: "AD ∩ BE ∩ CF = H"
   t = t.replace(re(`${B}(${SEG})\\s*giao\\s*(${SEG})\\s*giao\\s*${SEG}\\s*(=|tại)\\s*(${PT})${E}`), '$1 giao $2 $3 $4');
   // hai đường tròn: "(O) ∩ (O') = A, B"

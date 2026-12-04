@@ -5,7 +5,7 @@ import {judge} from './geoSymbolChecks';
 
 /**
  * Mọi cách viết (không LaTeX) của hai bộ đề kí hiệu, gõ KHÔNG DẤU: (1) giữ chữ hoa tên điểm, (2) toàn chữ thường (gõ trên điện thoại).
- * Phải dựng đủ điểm và đúng mọi quan hệ như bản có dấu. Bộ sinh giữ nguyên kí hiệu (≠, ∉, Δ, góc mũ) — chỉ bỏ dấu tiếng Việt.
+ * Phải dựng đủ điểm, đúng mọi quan hệ như bản có dấu, và giữ quan hệ khi kéo. Bộ sinh giữ nguyên kí hiệu (≠, ∉, Δ, góc mũ) — chỉ bỏ dấu tiếng Việt.
  */
 const strip = (s: string) =>
   s
@@ -32,7 +32,7 @@ it('đề kí hiệu gõ không dấu (chữ hoa / chữ thường) dựng đún
       if (f.includes('\\') || judge(c, f, false).length) continue;
       for (const [k, v] of [['không dấu', strip(f)], ['không dấu, chữ thường', strip(f).toLowerCase().replace(/δ/g, 'Δ')]] as const) {
         n++;
-        const e = judge(c, v, false);
+        const e = judge(c, v); // kèm kéo từng điểm tự do: quan hệ phải giữ
         if (e.length) out.push(`${c.id} [${k}] ${e.join(' ; ').slice(0, 200)}\n    ${v.slice(0, 200)}`);
       }
     }

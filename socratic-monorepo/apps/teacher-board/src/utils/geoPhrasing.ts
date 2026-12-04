@@ -18,8 +18,11 @@ export function expandPhrasing(text0: string): string {
   t = t.replace(new RegExp(`\\s*,?\\s*(?:có|với)\\s*trực tâm\\s*(?:là\\s*)?(?:điểm\\s*)?(${PT})(?![\\p{L}A-Z'])`, 'gu'), '; $1 là trực tâm');
   // tóm tắt: "ΔABC nhọn, trực tâm H", "trọng tâm G" (đứng riêng một mệnh đề) → H là trực tâm
   t = t.replace(new RegExp(`(^|[,;.\\n]\\s*)(trực tâm|trọng tâm)\\s*(?:là\\s*)?(${PT})(?=\\s*(?:$|[,;.\\n]))`, 'gu'), '$1$3 là $2');
+  const twoCircles = new Set([...t.matchAll(/\(\s*([A-Z]'?)\s*(?:[;,][^()]*)?\)/gu)].map((q) => q[1])).size >= 2;
   // "AK là đường kính" (K chưa có; tam giác nội tiếp + AB là đường kính đã được đổi thành tam giác vuông từ trước) → "kẻ đường kính AK"
-  t = t.replace(new RegExp(`(?<![\\p{L}A-Z'])(${SEG})\\s*là\\s*(?:một\\s*)?đường kính(?:\\s*(?:của\\s*)?(?:đường tròn\\s*)?\\(\\s*${PT}\\s*(?:[;,][^()]*)?\\))?`, 'gu'), 'kẻ đường kính $1');
+  t = t.replace(new RegExp(`(?<![\\p{L}A-Z'])(${SEG})\\s*là\\s*(?:một\\s*)?đường kính(\\s*(?:của\\s*)?(?:đường tròn\\s*)?\\(\\s*${PT}\\s*(?:[;,][^()]*)?\\))?`, 'gu'), (_m, seg: string, of?: string) =>
+    // đề có hai đường tròn trở lên: giữ "của (O')" để biết đường kính của đường tròn nào
+    of && twoCircles ? `kẻ đường kính ${seg} của ${of.trim().replace(/^của\s*/u, '')}` : `kẻ đường kính ${seg}`);
   // "Điểm A di động trên cung lớn BC" → A thuộc cung lớn BC
   t = t.replace(new RegExp(`(?:[Đđ]iểm\\s*)?(?<![\\p{L}A-Z'])(${PT})\\s*(?:di động|di chuyển|chạy|thay đổi)\\s*trên\\s*cung`, 'gu'), '$1 thuộc cung');
   // "đường tròn (I) nội tiếp tam giác ABC" / "đường tròn tâm O ngoại tiếp tam giác ABC" → I là tâm đường tròn nội tiếp tam giác ABC (đặt tên tâm)

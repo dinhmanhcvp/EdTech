@@ -229,6 +229,8 @@ export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): 
   // "ΔABC ⊥ cân tại A" = vuông cân; "▱ABCD" = hình bình hành
   t = t.replace(/(?:⊥|⟂|┴|\\perp|\\bot)\s*(?=cân(?![\p{L}]))/gu, ' vuông ').replace(/[▱⏥]\s*/g, ' hình bình hành ');
   t = t.replace(/⊥|⟂|┴|\\perp|\\bot/g, ' vuông góc ').replace(/∥|\\parallel|\/\//g, ' song song ').replace(/∩|\\cap/g, ' giao ');
+  // "AD, BE ∩ tại I": ∩ đứng ngay trước "tại" là "cắt nhau tại"
+  t = t.replace(/(?<![\p{L}])giao\s+(?=(?:tại|tai)(?![\p{L}]))/gu, 'cắt nhau ');
   t = t.replace(/(\d)\s*\^\s*\{?\s*(?:\\circ|°|0|o)\s*\}?/g, '$1°'); // 90^\circ, 90^0 (trước khi ^ bị coi là "góc")
   t = t.replace(/∉|\\notin/g, ' không thuộc ').replace(/≡|\\equiv/g, ' trùng ').replace(/∈|\\in(?![a-z])/g, ' thuộc ').replace(/∠|\\widehat|\\angle|\^/g, ' góc ');
   t = t.replace(/[△Δ∆]|\\triangle|\\Delta/g, ' tam giác ').replace(/[⇒⟹→⟶]/g, ';').replace(/\\circ|°/g, '°').replace(/(\d)\s*độ(?![\p{L}])/gu, '$1°');
@@ -267,6 +269,8 @@ export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): 
   t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?)\s*là\s*(?:một\s*)?điểm\s*(?:nằm\s*)?(?:trên|thuộc)\s*(?:cạnh|đoạn(?: thẳng)?)?\s*([A-Z]'?[A-Z]'?)(?![A-Za-z'])/gu, '$1 thuộc cạnh $2');
   t = t.replace(/(?<![\p{L}])(?:[Ll]ấy|[Cc]họn)\s*(?:điểm\s*)?([A-Z]'?)\s*(?:trên|thuộc)\s*(?:cạnh|đoạn(?: thẳng)?)?\s*([A-Z]'?[A-Z]'?)(?![A-Za-z'])/gu, '$1 thuộc cạnh $2');
   t = t.replace(/(?<![\p{L}])(?:[Gg]ọi|[Cc]ho)\s*([A-Z]'?)\s*(?:là\s*)?(?:một\s*)?điểm\s*(?:nằm\s*)?(?:trên|thuộc)\s*(?:cạnh|đoạn(?: thẳng)?)?\s*([A-Z]'?[A-Z]'?)(?![A-Za-z'])/gu, '$1 thuộc cạnh $2');
+  // "…, điểm E trên cạnh AB sao cho…" (thiếu "lấy"): ở đầu mệnh đề
+  t = t.replace(/(^|[,;.\n:]\s*)[Đđ]iểm\s*([A-Z]'?)\s*(?:nằm\s*)?(?:trên|thuộc)\s*(cạnh|đoạn(?: thẳng)?)\s*([A-Z]'?[A-Z]'?)(?![A-Za-z'])/gu, '$1$2 thuộc cạnh $4');
   t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?)\s*nằm\s*trên\s*(?:cạnh|đoạn(?: thẳng)?)?\s*([A-Z]'?[A-Z]'?)(?![A-Za-z'])/gu, '$1 thuộc cạnh $2');
   t = t.replace(/(?<![\p{L}A-Z'])([A-Z]'?)\s*nằm\s*giữa\s*([A-Z]'?)\s*(?:và|,)\s*([A-Z]'?)(?![A-Za-z'])/gu, '$1 thuộc cạnh $2$3');
   // viết tắt: tg ABC, HV ABCD, HCN ABCD, HBH ABCD
@@ -1849,6 +1853,7 @@ function addExtras(m: Model, text0: string): void {
       if (m.circles[0]?.of && has(n)) m.loose = [...(m.loose ?? []), n];
     },
     circle: () => m.circles.find((q) => q.kind !== 'sphere'),
+    circleOf: (o: string) => m.circles.find((q) => q.kind !== 'sphere' && centerName(q) === o),
     centerName,
     onCircle: (q) => m.order.find((n) => !n.startsWith('#') && Math.abs(len(sub(P(n)!, q.center)) - q.r) < 1e-6) ?? '',
     bind: () => undefined,

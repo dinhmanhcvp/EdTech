@@ -566,9 +566,11 @@ export function freePoints(sc: GeoScene): string[] {
   }
   // điểm gốc nằm trên đường tròn cố định (đề chỉ có đường tròn, dây, đường kính…): kéo được, trượt theo đường tròn
   for (const n of sc.order) if (!n.startsWith('#') && !onEdge.has(n) && fixedCircleThrough(sc, n)) onEdge.add(n);
-  // tâm của đường tròn cố định: kéo = dời CẢ hình (mọi tính chất giữ nguyên)
+  // tâm của đường tròn cố định: kéo = dời CẢ hình (mọi tính chất giữ nguyên; tâm đường tròn dựng theo hình: xem cuối hàm)
   for (const n of sc.order) if (!n.startsWith('#') && !onEdge.has(n) && centerOfFixed(sc, n)) onEdge.add(n);
-  return sc.order.filter((n) => !sc.defs?.[n] && onEdge.has(n));
+  // tâm có tên của đường tròn dựng theo hình (đường kính AB, ngoại tiếp ABC…): là điểm tính ra, nhưng kéo được = dời cả hình
+  const centers = sc.order.filter((n) => !n.startsWith('#') && !!sc.defs?.[n] && centerOfBuilt(sc, n));
+  return [...sc.order.filter((n) => !sc.defs?.[n] && onEdge.has(n)), ...centers];
 }
 
 /** Các điểm tự do cùng nằm trên một đường tròn của hình (vd. tứ giác nội tiếp, điểm trên cung) → ràng buộc đồng viên, để kéo đỉnh không làm chúng rời đường tròn. */
@@ -647,9 +649,16 @@ function centerOfFixed(sc: GeoScene, name: string): boolean {
   return (sc.circles ?? []).some((c) => !c.of && c.kind !== 'sphere' && len(sub(P, c.center)) < 1e-6);
 }
 
+/** `name` là tâm (điểm tính ra) của một đường tròn dựng theo hình: đường kính, nửa đường tròn, ngoại tiếp, nội tiếp */
+function centerOfBuilt(sc: GeoScene, name: string): boolean {
+  if (sc.dim !== 2) return false;
+  const P = sc.pts[name];
+  return !!P && (sc.circles ?? []).some((c) => !!c.of && ['diam', 'semi', 'circum', 'in'].includes(c.of.f) && !c.of.n.includes(name) && len(sub(P, c.center)) < 1e-6);
+}
+
 export function moveFreePoint(sc: GeoScene, name: string, to: V3): GeoScene {
   if (sc.dim === 3) return moveFree3(sc, name, to);
-  if (centerOfFixed(sc, name)) {
+  if (centerOfFixed(sc, name) || (sc.defs?.[name] && centerOfBuilt(sc, name))) {
     const d: V3 = [to[0] - sc.pts[name][0], to[1] - sc.pts[name][1], 0];
     const pts = Object.fromEntries(Object.entries(sc.pts).map(([n, p]) => [n, [p[0] + d[0], p[1] + d[1], p[2]] as V3]));
     const circles = sc.circles?.map((c) => ({...c, center: [c.center[0] + d[0], c.center[1] + d[1], c.center[2]] as V3}));

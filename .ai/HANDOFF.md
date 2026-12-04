@@ -1,3 +1,8 @@
+# 2026-12-04 (5) — Hình từ đề: hết biến thể kí hiệu / không dấu lệch; kéo được mọi tâm đường tròn (`apps/teacher-board`)
+- **`geoNotationVariants`: 36 → 0 biến thể lệch, tập KNOWN rỗng** (mọi cách viết kí hiệu / không dấu của 2 bộ đề thi phải dựng đúng như bản gốc). Sửa gốc: `splitParts` không nhận "b)" trong ngoặc mở ("(m khac a va b)", "(O; 2)"); `commasToClauses` giữ danh sách "M, N lần lượt : tđ AH và CD", tách mệnh đề mới "đường chéo / đường thẳng XY cắt / qua / từ / trên…", "kẻ / lấy" chỉ tách khi mảnh trước không phải ngữ cảnh dùng chung ("qua D kẻ …, kẻ …", "Trên nửa (O)…, lấy A"), ";" trong "(O; R)" không làm mất ngữ cảnh; không dấu: tia ax/by, "co dinh", "diem thu hai", "o ben ngoai", "cung phia", "tu mot diem", "khong", "dk"/"tt" khi có "dtr", "td day BC", "bán kính AB = 2r"; "kẻ bán kính OA" vẽ đoạn OA. Test mới `geoTypedQuirks`.
+- **Kéo tâm:** tâm của đường tròn dựng theo hình (đường kính, nửa đường tròn, ngoại tiếp, nội tiếp) nay có tay cầm như tâm đường tròn cố định; kéo = dời cả hình (`centerOfBuilt` trong `geoTools.ts`, test `geoCenterDrag`). Chưa xem bằng mắt trên bảng (chỉ test).
+- **Kiểm tra:** tsc sạch; vitest teacher-board 249 tệp / 4900 ca xanh.
+
 # 2026-12-04 (4) — Gộp phần /lab và bảng còn sót đợt 3, gộp main (board-ux E1–E3, một link Vercel) (`apps/teacher-board`, `tools/lab-models`)
 - **/lab (nhánh phụ đã gộp):** định tuyến dây không xuyên dụng cụ; NEWTON2 dây căng tĩnh; FORCE_COMPOSITION lực kế trên bảng; mô hình cân điện tử; sửa bài mổ (nhãn khay, khoang).
 - **Bảng (nhánh phụ đã gộp):** sóng dừng đánh dấu nút/bụng; nhãn 3D có đường dẫn (FISSION/ALPHA/CIRCULAR); mixen LIPID_SOAP trong khung; Mặt Trời là khối cầu; dao động kí, thước kẹp; WORK_ENERGY 3D hết khung trắng; rà `draw` Sinh/Hóa/Toán; test `presetFrame`.

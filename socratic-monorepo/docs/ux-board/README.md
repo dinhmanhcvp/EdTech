@@ -1148,3 +1148,28 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - chạm vào thẻ không bỏ chọn;
   - không lỗi console.
 - Kiểm thử: `uxOrganCallout.test.tsx`.
+
+## F2. Thấu kính phân kì và tính chất các điểm đặc biệt
+
+**Vai giáo viên Vật lí 11.** Tôi viết "thấu kính phân kì", "f = −20" hoặc "−1/f = 1/d − 1/d′" rồi bấm Trực quan.
+- Lúc nào cũng ra thấu kính hội tụ; phép tính dùng f dương nên ảnh sai.
+- Chỉ vẽ 2 tia, không có tia qua tiêu điểm. Ảnh ảo vẽ như ảnh thật, không có đường kéo dài.
+- Không có 2F, 2F′ và O; không nói tính chất ảnh theo vùng đặt vật.
+- Vật đặt xa (d = 350) thì ra ngoài khung.
+
+**Đã sửa.**
+- **Nhận dạng:** `legacyTemplates.DIVERGING` nhận "phân kì / phân kỳ / phan ki", "rìa dày", "kính cận", "f = −…", "−1/f", "D = −…". Mô phỏng có thêm thanh "Loại thấu kính (1 hội tụ · −1 phân kì)" để đổi qua lại ngay trên hình.
+- **Logic thuần** `utils/thinLens.ts`:
+  - `thinLensImage`: d′, k, thật/ảo, cùng/ngược chiều, lớn/nhỏ/bằng vật;
+  - `lensCase`: vùng đặt vật (d > 2f, d = 2f, f < d < 2f, d = f, d < f; phân kì: mọi d), câu tính chất ảnh theo SGK và ứng dụng (máy ảnh, máy chiếu, photocopy, đèn pha, kính lúp, kính cận);
+  - `principalRays`: ba tia đặc biệt, kèm đường kéo dài nét đứt khi ảnh ảo; với phân kì, tia song song có đường kéo dài qua F′;
+  - `specialPoints`: tính chất của O, F, F′, 2F, 2F′ theo loại thấu kính.
+- **Hình vẽ:**
+  - thấu kính phân kì rìa dày, có kí hiệu mũi tên hai đầu (hội tụ hướng ra, phân kì hướng vào);
+  - đánh dấu O, F, F′, 2F, 2F′;
+  - ba tia màu riêng; ảnh thật nét liền, ảnh ảo nét đứt;
+  - tự thu phóng để thấy cả vật, 2F, 2F′ và ảnh; vật và ảnh phóng đại cùng vừa khung;
+  - thẻ trên cùng ghi loại thấu kính, vùng đặt vật, tính chất ảnh, f, d, d′, k và ứng dụng;
+  - chú giải dưới đáy ghi tính chất ba điểm đặc biệt, màu trùng màu tia.
+- Đã kiểm tra trên bảng 1920 px với 5 trường hợp: phân kì d = 200 và d = 60; hội tụ d = 150, d = 60 (kính lúp) và "−1/f = 1/d − 1/d′". Ba tia (hoặc đường kéo dài của chúng) gặp nhau đúng ở B′; không lỗi console.
+- Kiểm thử: `uxLensDiverging.test.ts`.

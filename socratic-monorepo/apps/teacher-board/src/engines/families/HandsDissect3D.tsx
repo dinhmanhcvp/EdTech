@@ -83,6 +83,7 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
         const {obj, f} = fl;
         obj.position.copy(fl.pos0);
         if (f.move) obj.position.add(v3.fromArray(f.move).multiplyScalar(a));
+        if (f.arc) obj.position.y += f.arc * Math.sin(Math.PI * Math.min(1, Math.max(0, a)));
         obj.quaternion.copy(fl.q0);
         if (f.axis) obj.quaternion.premultiply(qt.setFromAxisAngle(v3.fromArray(f.axis), (f.angle ?? 0) * a));
         obj.scale.setScalar(1 + ((f.scale ?? 1) - 1) * a);

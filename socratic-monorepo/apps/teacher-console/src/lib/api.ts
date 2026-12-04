@@ -2,7 +2,7 @@
  * Máy khách REST của trang quản lý. Mã đăng nhập nằm trong localStorage của trình duyệt giáo viên (`console_token`); mọi lời gọi gửi
  * `Authorization: Bearer`. Lỗi máy chủ được đổi thành ApiError có thông báo tiếng Việt để hiện thẳng cho giáo viên.
  */
-import type {ClassInfo, LessonMeta, Period, PeriodRecord, SimEntry, StartResult, Teacher} from './types';
+import type {ClassInfo, LessonMeta, Period, PeriodPackage, PeriodRecord, SimEntry, StartResult, Teacher} from './types';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -121,6 +121,8 @@ export const api = {
   endPeriod: (id: string) => call<Period>('POST', `/api/v1/console/periods/${id}/end`),
   live: (id: string) => call<{roomId: string; token: string}>('GET', `/api/v1/console/periods/${id}/live`),
   record: (id: string) => call<PeriodRecord>('GET', `/api/v1/console/periods/${id}/record`),
+  /** null khi tiết chưa có gói (chưa dạy, hoặc gói bị xóa) */
+  periodPackage: (id: string) => call<PeriodPackage>('GET', `/api/v1/console/periods/${id}/package`).catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e))),
   /** Điện thoại nhận bảng đang hiện mã chờ (QR) cho một tiết: tiết tự bắt đầu, bảng tự nạp chuẩn bị. */
   claimBoard: (code: string, periodId: string) => call<{ok: boolean; roomId: string; period: Period}>('POST', '/api/v1/console/board-claim', {code, period_id: periodId}),
   simCatalog: () => call<{sims: SimEntry[]}>('GET', '/api/v1/console/sim-catalog').then((r) => r.sims),

@@ -3,7 +3,7 @@
 import React, {useRef, useState} from 'react';
 import {FolderOpen, Library, RefreshCw, X} from 'lucide-react';
 import type {Stroke} from '../../utils/lassoGeometry';
-import {SessionError, getConsoleLesson, listConsoleLessons, saveLessonToConsole, updateConsoleLesson, type ConsoleLessonMeta} from '../../utils/boardSession';
+import {SessionError, getConsoleLesson, getPackage, listConsoleLessons, listPackages, saveLessonToConsole, updateConsoleLesson, type ConsoleLessonMeta, type PackageMeta} from '../../utils/boardSession';
 import {compactPages, foldVi, isEmptyBoard, suggestTitle} from '../../utils/lessonLibrary';
 
 interface Props {
@@ -33,6 +33,9 @@ export function ConsoleLibraryPanel({token, defaultFolder = '', getPages, loadPa
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{kind: 'ok' | 'err'; text: string} | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // "Các tiết đã dạy": gói tiết của chính giáo viên (cùng lớp đứng trước) — mở lại trang bảng của buổi trước
+  const [tab, setTab] = useState<'lessons' | 'periods'>('lessons');
+  const [pkgs, setPkgs] = useState<PackageMeta[] | null>(null);
   const savedSig = useRef('');
   const f = fetchImpl ?? fetch;
 
@@ -43,6 +46,16 @@ export function ConsoleLibraryPanel({token, defaultFolder = '', getPages, loadPa
     } catch (e) {
       setList([]);
       setMsg({kind: 'err', text: errText(e, 'Không tải được bài soạn.')});
+    }
+  };
+
+  const refreshPkgs = async () => {
+    setPkgs(null);
+    try {
+      setPkgs(await listPackages(token, f));
+    } catch (e) {
+      setPkgs([]);
+      setMsg({kind: 'err', text: errText(e, 'Không tải được các tiết đã dạy.')});
     }
   };
 
@@ -94,6 +107,20 @@ export function ConsoleLibraryPanel({token, defaultFolder = '', getPages, loadPa
         setMsg({kind: 'err', text: errText(e, 'Không lưu được.')});
       }
     });
+  const openPeriod = (pid: string) =>
+    run(async () => {
+      try {
+        const pk = await getPackage(token, pid, f);
+        loadPages(pk.pages.length ? pk.pages : [[]]);
+        savedSig.current = JSON.stringify(compactPages(pk.pages));
+        setCurrent(null);
+        setTitle(pk.title);
+        setConfirmId(null);
+        setOpen(false);
+      } catch (e) {
+        setMsg({kind: 'err', text: errText(e, 'Không mở được tiết này.')});
+      }
+    });
   const openLesson = (id: string) =>
     run(async () => {
       try {
@@ -115,7 +142,7 @@ export function ConsoleLibraryPanel({token, defaultFolder = '', getPages, loadPa
         <div className="flex items-center gap-2">
           <Library className="h-4 w-4 text-blue-600" />
           <h2 className="flex-1 text-sm font-semibold text-stone-900">Bài soạn của bạn</h2>
-          <button data-testid="clib-refresh" onClick={() => void refresh()} className="rounded-full p-1 text-stone-500 hover:bg-stone-100" aria-label="Tải lại" title="Tải lại">
+          <button data-testid="clib-refresh" onClick={() => void (tab === 'periods' ? refreshPkgs() : refresh())} className="rounded-full p-1 text-stone-500 hover:bg-stone-100" aria-label="Tải lại" title="Tải lại">
             <RefreshCw className="h-4 w-4" />
           </button>
           <button data-testid="clib-close" onClick={() => setOpen(false)} className="rounded-full p-1 text-stone-500 hover:bg-stone-100" aria-label="Đóng">
@@ -144,6 +171,55 @@ export function ConsoleLibraryPanel({token, defaultFolder = '', getPages, loadPa
           </p>
         )}
 
+        <div className="flex gap-1.5" role="tablist">
+          {([['lessons', 'Bài soạn'], ['periods', 'Các tiết đã dạy']] as const).map(([k, label]) => (
+            <button key={k} role="tab" data-testid={`clib-tab-${k}`} aria-selected={tab === k}
+              onClick={() => (setTab(k), setConfirmId(null), k === 'periods' && pkgs === null ? void refreshPkgs() : undefined)}
+              className="rounded-lg px-3 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-100 aria-selected:bg-blue-600 aria-selected:text-white">
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'periods' ? (
+          <ul data-testid="clib-periods" className="min-h-[6rem] flex-1 overflow-auto rounded-xl border border-stone-200">
+            {pkgs === null && <li className="px-4 py-6 text-center text-sm text-stone-500">Đang tải…</li>}
+            {pkgs?.length === 0 && (
+              <li data-testid="clib-periods-empty" className="px-4 py-6 text-center text-sm text-stone-500">Chưa có tiết nào được đóng gói. Hết tiết, bảng tự lưu gói (dàn bài, trang bảng, giáo án); hoặc bấm “Lưu gói tiết” trong Vi bài giảng.</li>
+            )}
+            {pkgs?.map((pk) => (
+              <li key={pk.period_id} data-testid="clib-period" className="flex flex-wrap items-center gap-2 border-b border-stone-100 px-3 py-2 last:border-b-0">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium text-stone-900">{pk.title}</div>
+                  <div className="text-[11px] text-stone-500">
+                    {pk.class_name ? `${pk.class_name} · ` : ''}
+                    {when(pk.started_at ?? pk.updated_at)}{pk.sections ? ` · ${pk.sections} phần` : ''}{pk.source === 'auto' ? ' · tự đóng gói' : ''}{pk.stats.durationMs ? ` · ${Math.round(pk.stats.durationMs / 60000)} phút` : ''}{pk.has_pages ? '' : ' · không có trang bảng'}
+                  </div>
+                  {pk.topics.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {pk.topics.slice(0, 6).map((t) => (
+                        <span key={t.id} className={`rounded-full px-1.5 py-0.5 text-[10px] ${t.source === 'plan' ? 'bg-blue-50 text-blue-700' : 'bg-stone-100 text-stone-600'}`}>{t.label}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {confirmId === pk.period_id ? (
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <span className="text-stone-600">Bảng hiện tại có phần chưa lưu sẽ bị thay.</span>
+                    <button data-testid="clib-period-confirm" disabled={busy} onClick={() => void openPeriod(pk.period_id)} className="rounded-lg bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-700">Mở lại</button>
+                    <button onClick={() => setConfirmId(null)} className="rounded-lg px-2 py-1 text-stone-500 hover:bg-stone-100">Hủy</button>
+                  </div>
+                ) : (
+                  <button data-testid="clib-period-open" disabled={busy || !pk.has_pages} onClick={() => (unsaved ? setConfirmId(pk.period_id) : void openPeriod(pk.period_id))}
+                    className="flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50">
+                    <FolderOpen className="h-3.5 w-3.5" /> Mở lại
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+        <>
         <input data-testid="clib-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm theo tên hoặc thư mục…" className="rounded-md border border-stone-300 px-2 py-1 text-sm" aria-label="Tìm bài" />
 
         <ul data-testid="clib-list" className="min-h-[6rem] flex-1 overflow-auto rounded-xl border border-stone-200">
@@ -184,6 +260,8 @@ export function ConsoleLibraryPanel({token, defaultFolder = '', getPages, loadPa
             </li>
           ))}
         </ul>
+        </>
+        )}
         <p className="text-[11px] text-stone-400">Bài lưu vào trang quản lý của giáo viên dạy tiết này (Bài soạn), không lưu trên máy bảng. Sửa, xóa, sắp thư mục ở trang quản lý.</p>
       </div>
     </div>

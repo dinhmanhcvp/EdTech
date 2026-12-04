@@ -55,6 +55,12 @@ CREATE TABLE IF NOT EXISTS periods (
   status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned','live','ended')),
   room_id TEXT, board_token_hash TEXT, board_json TEXT, submissions_json TEXT,
   created_at REAL NOT NULL, started_at REAL, ended_at REAL, prep_json TEXT NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS period_packages (
+  period_id TEXT PRIMARY KEY REFERENCES periods(id) ON DELETE CASCADE, teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+  class_id TEXT, title TEXT NOT NULL, outline_json TEXT NOT NULL DEFAULT '[]', topics_json TEXT NOT NULL DEFAULT '[]',
+  stats_json TEXT NOT NULL DEFAULT '{}', plan_id TEXT, source TEXT NOT NULL DEFAULT 'board', created_at REAL NOT NULL, updated_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_packages_teacher ON period_packages(teacher_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_packages_class ON period_packages(class_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_classes_teacher ON classes(teacher_id);
 CREATE INDEX IF NOT EXISTS idx_lessons_teacher ON lessons(teacher_id);
 CREATE INDEX IF NOT EXISTS idx_periods_teacher ON periods(teacher_id, created_at);
@@ -106,6 +112,47 @@ def _prep(d: Dict[str, Any]) -> Dict[str, Any]:
             "plan_id": plan if isinstance(plan, str) and _REF.match(plan) else None,
             # giờ dạy dự kiến (giây epoch) để xếp "tiết kế tiếp"; không có thì xếp theo lúc tạo
             "scheduled_at": float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and 0 < at < 4e9 else None}
+
+
+_KINDS = ("formula", "plane", "solid", "sim")
+
+
+def _outline(v: Any) -> List[Dict[str, Any]]:
+    """Dàn bài Vi bài giảng (phần → mốc công thức / hình / mô phỏng). Bỏ mục hỏng, giới hạn kích thước."""
+    out: List[Dict[str, Any]] = []
+    for sec in (v if isinstance(v, list) else [])[:24]:
+        if not isinstance(sec, dict):
+            continue
+        moments = []
+        for m in (sec.get("moments") if isinstance(sec.get("moments"), list) else [])[:40]:
+            if isinstance(m, dict) and m.get("kind") in _KINDS and _clip(m.get("label"), 200):
+                t = m.get("t")
+                moments.append({"kind": m["kind"], "label": _clip(m.get("label"), 200), "detail": _clip(m.get("detail"), 400),
+                                "t": float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and 0 <= t < 1e8 else 0.0})
+        title = _clip(sec.get("title"), 160)
+        if title or moments:
+            out.append({"title": title or f"Phần {len(out) + 1}", "moments": moments})
+    return out
+
+
+def _topics(v: Any) -> List[Dict[str, str]]:
+    """Chủ đề của tiết: {id, label, source: plan|board}. id của giáo án là mã kiến thức thật (BKT); của bảng là 'tiet-<slug>'."""
+    out: List[Dict[str, str]] = []
+    seen = set()
+    for x in v if isinstance(v, list) else []:
+        if not isinstance(x, dict):
+            continue
+        label, tid = _clip(x.get("label"), 120), _clip(x.get("id"), 80)
+        if label and tid and re.match(r"^[A-Za-z0-9_.:-]{1,80}$", tid) and tid not in seen:
+            seen.add(tid)
+            out.append({"id": tid, "label": label, "source": "plan" if x.get("source") == "plan" else "board"})
+    return out[:24]
+
+
+def _stats(v: Any) -> Dict[str, float]:
+    d = v if isinstance(v, dict) else {}
+    keys = ("formulas", "figures", "sims", "strokes", "texts", "durationMs", "pages")
+    return {k: float(d[k]) for k in keys if isinstance(d.get(k), (int, float)) and not isinstance(d.get(k), bool) and 0 <= d[k] < 1e9}
 
 
 class ConsoleDB:
@@ -361,6 +408,60 @@ class ConsoleDB:
         r = self._one("SELECT board_json FROM periods WHERE id=? AND teacher_id=?", (pid, tid))
         return json.loads(r["board_json"]) if r and r["board_json"] else None
 
+    # ------------------------------------------------------------------ gói tiết (đóng gói dữ liệu trong tiết, theo giáo viên)
+    def _package(self, r: sqlite3.Row) -> Dict[str, Any]:
+        return {"period_id": r["period_id"], "class_id": r["class_id"], "title": r["title"], "outline": json.loads(r["outline_json"] or "[]"),
+                "topics": json.loads(r["topics_json"] or "[]"), "stats": json.loads(r["stats_json"] or "{}"), "plan_id": r["plan_id"],
+                "source": r["source"], "created_at": r["created_at"], "updated_at": r["updated_at"]}
+
+    def save_package(self, tid: str, pid: str, data: Dict[str, Any], source: str = "board") -> Dict[str, Any]:
+        """Ghi (đè) gói của tiết pid. Gói tự động lúc kết thúc tiết (source=auto) không đè gói bảng đã gửi."""
+        r = self._one("SELECT class_id, title FROM periods WHERE id=? AND teacher_id=?", (pid, tid))
+        if not r:
+            raise StoreError("not_found")
+        cur = self._one("SELECT source, created_at FROM period_packages WHERE period_id=?", (pid,))
+        if cur and source == "auto":
+            return self.get_package(tid, pid)  # type: ignore[return-value]
+        plan = data.get("plan_id")
+        vals = (r["class_id"], _clip(data.get("title"), 160) or r["title"], json.dumps(_outline(data.get("outline")), ensure_ascii=False),
+                json.dumps(_topics(data.get("topics")), ensure_ascii=False), json.dumps(_stats(data.get("stats")), ensure_ascii=False),
+                plan if isinstance(plan, str) and _REF.match(plan) else None, "auto" if source == "auto" else "board")
+        if len(vals[2]) > 512 * 1024:
+            raise StoreError("too_large", "Gói tiết quá lớn.")
+        now = time.time()
+        self._run("INSERT INTO period_packages(period_id,teacher_id,class_id,title,outline_json,topics_json,stats_json,plan_id,source,created_at,updated_at) "
+                  "VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(period_id) DO UPDATE SET class_id=excluded.class_id,title=excluded.title,"
+                  "outline_json=excluded.outline_json,topics_json=excluded.topics_json,stats_json=excluded.stats_json,plan_id=excluded.plan_id,"
+                  "source=excluded.source,updated_at=excluded.updated_at", (pid, tid, *vals, cur["created_at"] if cur else now, now))
+        return self.get_package(tid, pid)  # type: ignore[return-value]
+
+    def get_package(self, tid: str, pid: str, with_pages: bool = False) -> Optional[Dict[str, Any]]:
+        r = self._one("SELECT k.*, p.board_json, p.started_at, p.ended_at, p.status FROM period_packages k JOIN periods p ON p.id = k.period_id "
+                      "WHERE k.period_id=? AND k.teacher_id=?", (pid, tid))
+        if not r:
+            return None
+        out = {**self._package(r), "started_at": r["started_at"], "ended_at": r["ended_at"], "status": r["status"], "has_pages": r["board_json"] is not None}
+        if with_pages:
+            out["pages"] = json.loads(r["board_json"]) if r["board_json"] else []
+        return out
+
+    def list_packages(self, tid: str, class_id: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
+        sql = ("SELECT k.*, p.started_at, p.ended_at, p.status, p.board_json IS NOT NULL AS has_pages, c.name AS class_name FROM period_packages k "
+               "JOIN periods p ON p.id = k.period_id LEFT JOIN classes c ON c.id = k.class_id WHERE k.teacher_id=?")
+        args: tuple = (tid,)
+        if class_id:
+            sql, args = sql + " AND k.class_id=?", (tid, class_id)
+        rows = self._all(sql + " ORDER BY COALESCE(p.started_at, k.created_at) DESC LIMIT ?", (*args, max(1, min(200, limit))))
+        return [{**{k: v for k, v in self._package(r).items() if k != "outline"}, "sections": len(json.loads(r["outline_json"] or "[]")),
+                 "started_at": r["started_at"], "ended_at": r["ended_at"], "status": r["status"], "has_pages": bool(r["has_pages"]),
+                 "class_name": r["class_name"]} for r in rows]
+
+    def class_topics(self, class_id: str, since: float, limit: int = 3) -> List[Dict[str, Any]]:
+        """Chủ đề các tiết gần đây của một lớp console (mới nhất trước): dữ liệu để luyện tập của học sinh bám theo tiết vừa học."""
+        rows = self._all("SELECT k.period_id, k.title, k.topics_json, COALESCE(p.ended_at, k.updated_at) AS at FROM period_packages k "
+                         "JOIN periods p ON p.id = k.period_id WHERE k.class_id=? AND COALESCE(p.ended_at, k.updated_at) >= ? "
+                         "ORDER BY at DESC LIMIT ?", (class_id, since, limit))
+        return [{"periodId": r["period_id"], "title": r["title"], "at": r["at"], "topics": json.loads(r["topics_json"] or "[]")} for r in rows]
 
 # ------------------------------------------------------------------ bản dùng chung của tiến trình
 _instance: Optional[ConsoleDB] = None

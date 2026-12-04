@@ -52,7 +52,30 @@ def _student(student_id: str) -> Dict[str, Any]:
         cc = console_db().get_class(console_tid, link["console_class_id"]) if console_tid else None
         grade = str((cc or {}).get("grade") or "").strip()
     return {"id": row["id"], "classId": row["class_id"], "subject": library.subject_of(row["subject"] or ""), "grade": grade,
-            "teachers": teachers | {row["teacher_id"]}}
+            "teachers": teachers | {row["teacher_id"]}, "consoleClassId": link["console_class_id"] if link else None}
+
+
+FOCUS_DAYS = 21
+
+
+def _focus(st: Dict[str, Any], mastery: Dict[str, float]) -> List[Dict[str, Any]]:
+    """Chủ đề các tiết vừa học của lớp (gói tiết trên bảng: kiến thức giáo án + tên tiết / phần / mô phỏng đã mở).
+    Phần em còn yếu (hoặc chưa có dữ liệu) đứng trước; phần em đã chắc (≥ 0,85) không gợi ý lại."""
+    if not st.get("consoleClassId"):
+        return []
+    from store.console_db import db as console_db
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for pkg in console_db().class_topics(st["consoleClassId"], clock.now() - FOCUS_DAYS * DAY):
+        for t in pkg["topics"]:
+            p = mastery.get(t["id"])
+            if t["id"] in out or (p is not None and p >= 0.85):
+                continue
+            out[t["id"]] = {"kcId": t["id"], "label": t["label"], "periodTitle": pkg["title"], "at": pkg["at"],
+                            "mastery": round(p, 2) if p is not None else None, "fromPlan": t.get("source") == "plan"}
+    items = list(out.values())
+    items.sort(key=lambda x: (-x["at"], x["mastery"] if x["mastery"] is not None else 0.5, not x["fromPlan"]))
+    return items[:6]
 
 
 def _labels(teachers: set) -> Dict[str, str]:
@@ -166,7 +189,7 @@ def overview(student_id: str) -> Dict[str, Any]:
             if b["subject"] == st["subject"] and (not st["grade"] or b["grade"] == st["grade"]) and lesson["id"] not in seen:
                 seen.add(lesson["id"])
                 lessons.append({"lessonId": lesson["id"], "title": lesson["title"], "grade": b["grade"], "chapter": ch["title"]})
-    return {"weak": weak, "due": len(due), "dueKcs": sorted({i["kc_label"] for i in due}), "current": current,
+    return {"weak": weak, "classFocus": _focus(st, mastery), "due": len(due), "dueKcs": sorted({i["kc_label"] for i in due}), "current": current,
             "recent": sorted(sessions.values(), key=lambda s: -s["at"])[:5], "lessons": lessons, "subject": st["subject"], "grade": st["grade"]}
 
 
@@ -184,6 +207,10 @@ def start(student_id: str, kc_id: Optional[str] = None, lesson_id: Optional[str]
         matched = [lesson]
     else:
         labels = _labels(st["teachers"])
+        if kc_id and kc_id not in labels:  # chủ đề của tiết vừa học (gói tiết), không nằm trong bài giao / giáo án
+            with connect() as conn:
+                mastery = {r["kc_id"]: r["p_known"] for r in conn.execute("SELECT kc_id, p_known FROM mastery WHERE student_id=?", (student_id,))}
+            labels.update({f["kcId"]: f["label"] for f in _focus(st, mastery)})
         if not kc_id:
             weak = overview(student_id)["weak"]
             if not weak:

@@ -31,6 +31,8 @@ function server() {
       return l ? json(l) : json({detail: 'Không tìm thấy bài.'}, 404);
     }
     if (m && method === 'PUT') return json({id: m[1], title: body.title, page_count: body.pages.length});
+    if (path === '/packages') return json({packages: [{period_id: 'T1', class_id: 'c1', class_name: '10A1', title: 'Tiết 11: Ném ngang', topics: [{id: 'nem-ngang', label: 'Ném ngang', source: 'plan'}], stats: {durationMs: 2_700_000}, sections: 3, started_at: 1_764_800_000, ended_at: 1_764_802_700, status: 'ended', has_pages: true, source: 'board', updated_at: 1}], classId: 'c1'});
+    if (path === '/packages/T1') return json({title: 'Tiết 11: Ném ngang', outline: [], topics: [], pages: [[stroke('old')]]});
     if (path === '/plans') return json({plans: [{id: 'P1', title: 'Giáo án ném ngang', subject: 'PHYS', currentVersion: 1}], current: null});
     if (path === '/plans/P1') return json({plan: {id: 'P1', version: 1, body: {title: 'Giáo án ném ngang', boardContext: '', sections: [{id: 's', title: 'Khởi động', objective: '', items: [{id: 'a', type: 'formula', latex: 'x=v_0t'}]}]}}, simTitles: {}});
     return json({detail: 'gone'}, 410);
@@ -83,6 +85,23 @@ describe('Thư viện bài khi bảng đã ghép tiết: kho Bài soạn trên t
     render(<ConsoleLibraryPanel token="BT1" getPages={() => [[]]} loadPages={vi.fn()} fetchImpl={fetchImpl} />);
     fireEvent.click(screen.getByTestId('console-library-open'));
     expect((await screen.findByTestId('clib-msg')).textContent).toContain('Tiết đã kết thúc');
+  });
+});
+
+describe('Thư viện bài: các tiết đã dạy (gói tiết của chính giáo viên)', () => {
+  it('liệt kê gói tiết (lớp, thời lượng, chủ đề) và mở lại trang bảng của buổi trước', async () => {
+    const s = server();
+    const loadPages = vi.fn();
+    render(<ConsoleLibraryPanel token="BT1" getPages={() => [[]]} loadPages={loadPages} fetchImpl={s.fetchImpl} />);
+    fireEvent.click(screen.getByTestId('console-library-open'));
+    fireEvent.click(screen.getByTestId('clib-tab-periods'));
+    const row = await screen.findByTestId('clib-period');
+    expect(row.textContent).toContain('10A1');
+    expect(row.textContent).toContain('45 phút');
+    expect(row.textContent).toContain('Ném ngang');
+    fireEvent.click(screen.getByTestId('clib-period-open'));
+    await waitFor(() => expect(loadPages).toHaveBeenCalled());
+    expect(loadPages.mock.calls[0][0][0][0].id).toBe('old');
   });
 });
 

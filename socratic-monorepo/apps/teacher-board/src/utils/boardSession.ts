@@ -220,6 +220,26 @@ export async function getPlanPrep(token: string, id: string, fetchImpl: typeof f
   return {plan, simTitles};
 }
 
+/** Gói tiết: dàn bài Vi bài giảng + số liệu + giáo án đang mở của tiết đang dạy (máy chủ suy ra chủ đề cho luyện tập của lớp). */
+export interface PackageOutlineSection {title: string; moments: {kind: string; label: string; detail?: string; t: number}[]}
+export interface PackageInput {title: string; outline: PackageOutlineSection[]; stats: Record<string, number>; plan_id?: string | null; pages?: Stroke[][]}
+export interface PackageTopic {id: string; label: string; source: 'plan' | 'board'}
+export interface PackageMeta {
+  period_id: string; class_id: string | null; class_name: string | null; title: string; topics: PackageTopic[]; stats: Record<string, number>;
+  sections: number; started_at: number | null; ended_at: number | null; status: string; has_pages: boolean; source: 'board' | 'auto'; updated_at: number;
+}
+
+export const savePackage = (token: string, body: PackageInput, fetchImpl: typeof fetch = fetch) =>
+  boardCall<{period_id: string; title: string; topics: PackageTopic[]; updated_at: number}>(token, 'PUT', '/package', body, fetchImpl);
+
+export const listPackages = async (token: string, fetchImpl: typeof fetch = fetch): Promise<PackageMeta[]> =>
+  (await boardCall<{packages: PackageMeta[]}>(token, 'GET', '/packages', undefined, fetchImpl)).packages ?? [];
+
+export async function getPackage(token: string, periodId: string, fetchImpl: typeof fetch = fetch): Promise<{title: string; outline: PackageOutlineSection[]; topics: PackageTopic[]; pages: Stroke[][]}> {
+  const r = await boardCall<{title: string; outline: PackageOutlineSection[]; topics: PackageTopic[]; pages: unknown}>(token, 'GET', `/packages/${encodeURIComponent(periodId)}`, undefined, fetchImpl);
+  return {title: r.title, outline: Array.isArray(r.outline) ? r.outline : [], topics: Array.isArray(r.topics) ? r.topics : [], pages: cleanPages(r.pages)};
+}
+
 /** Ngữ cảnh tiết/lớp gửi kèm câu hỏi AI để câu trả lời đúng mức độ (không có thì bỏ). */
 export function lessonContext(s: BoardSession | null): {title: string; goals?: string; class?: {name: string; grade?: string; subject?: string; size?: number; notes?: string}} | undefined {
   if (!s) return undefined;

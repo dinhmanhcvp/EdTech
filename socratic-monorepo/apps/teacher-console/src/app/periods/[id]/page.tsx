@@ -6,7 +6,7 @@ import {useRouter} from 'next/navigation';
 import {ArrowLeft, Copy, Trash2} from 'lucide-react';
 import {ApiError, api, type PeriodInput} from '../../../lib/api';
 import {useLiveRoom} from '../../../lib/live';
-import type {ClassInfo, LessonMeta, Period, PeriodRecord, SimEntry} from '../../../lib/types';
+import type {ClassInfo, LessonMeta, Period, PeriodPackage, PeriodRecord, SimEntry} from '../../../lib/types';
 import {hub, type PlanListItem, type ResourceItem} from '../../../lib/hub';
 import {periodInput} from '../../../lib/periods';
 import {ErrorNote, Shell} from '../../../components/Shell';
@@ -27,6 +27,7 @@ function PeriodPage({id}: {id: string}) {
   const [creds, setCreds] = useState<{roomId: string; token: string} | null>(null);
   const [pairCode, setPairCode] = useState<string | null>(null);
   const [record, setRecord] = useState<PeriodRecord | null>(null);
+  const [pkg, setPkg] = useState<PeriodPackage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [planPolls, setPlanPolls] = useState<{question: string; options: string[]}[]>([]);
@@ -51,6 +52,7 @@ function PeriodPage({id}: {id: string}) {
         }
       } else if (p.status === 'ended') {
         setRecord(await api.record(id));
+        setPkg(await api.periodPackage(id).catch(() => null));
       }
     } catch (e) {
       fail(e, 'Không tải được tiết học.');
@@ -285,6 +287,34 @@ function PeriodPage({id}: {id: string}) {
           <p data-testid="record-board" className="text-sm text-stone-600">
             {record?.pages ? `Bảng cuối tiết đã được lưu (${record.pages.length} trang, ${record.pages.reduce((n, p) => n + p.length, 0)} đối tượng).` : 'Tiết này không lưu ảnh chụp bảng.'}
           </p>
+          {pkg && (
+            <div data-testid="period-package" className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+              <h2 className="text-sm font-semibold text-stone-800">Gói tiết: {pkg.title}</h2>
+              <p className="text-xs text-stone-600">
+                {pkg.source === 'auto' ? 'Tự đóng gói lúc kết thúc tiết' : 'Bảng đã đóng gói'}
+                {pkg.stats.durationMs ? ` · ${Math.round(pkg.stats.durationMs / 60000)} phút` : ''}
+                {pkg.stats.formulas ? ` · ${pkg.stats.formulas} công thức` : ''}
+                {pkg.stats.sims ? ` · ${pkg.stats.sims} mô phỏng` : ''}. Mở lại trên bảng: Thư viện bài → Các tiết đã dạy.
+              </p>
+              {pkg.topics.length > 0 && (
+                <div>
+                  <p className="text-xs text-stone-600">Chủ đề lớp được gợi ý luyện (app học sinh → Luyện tập → “Theo tiết vừa học”, 21 ngày):</p>
+                  <div className="mt-1 flex flex-wrap gap-1" data-testid="package-topics">
+                    {pkg.topics.map((t) => (
+                      <span key={t.id} className={`rounded-full px-2 py-0.5 text-xs ${t.source === 'plan' ? 'bg-brand-50 text-brand-700' : 'bg-white text-stone-700 ring-1 ring-rule'}`} title={t.source === 'plan' ? 'Kiến thức trong giáo án' : 'Từ nội dung trên bảng'}>{t.label}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {pkg.outline.length > 0 && (
+                <ol className="list-decimal pl-5 text-sm text-stone-700" data-testid="package-outline">
+                  {pkg.outline.map((sec, i) => (
+                    <li key={i}>{sec.title} <span className="text-xs text-stone-500">({sec.moments.length} mục)</span></li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
           <h2 className="text-sm font-semibold text-stone-800">Bài học sinh đã nộp ({record?.submissions.length ?? 0})</h2>
           {record && record.submissions.length > 0 ? (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4" data-testid="record-submissions">

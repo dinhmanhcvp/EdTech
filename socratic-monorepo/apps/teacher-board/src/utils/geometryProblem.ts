@@ -62,7 +62,7 @@ KEYWORDS.push('đường trung bình', 'trung trực', 'ngoài'); // "trung tr�
 // đề GÕ KHÔNG DẤU (bộ gõ tiếng Việt tắt): các cụm hay gặp của đề hình THCS/THPT. Không đưa từ 2 chữ dễ trùng tên đoạn (ve, co → VE, CO): so khớp không phân biệt hoa thường
 KEYWORDS.push(
   'tiếp tuyến', 'tiếp điểm', 'tiếp xúc', 'cát tuyến', 'dây cung', 'dây', 'cung lớn', 'cung nhỏ', 'cung', 'nửa đường tròn', 'điểm chính giữa', 'điểm', 'đối xứng', 'tia đối',
-  'nằm ngoài', 'nằm trong', 'nằm giữa', 'nằm trên', 'khác', 'lấy', 'dựng', 'cố định', 'di động', 'không đi qua', 'đi qua', 'các', 'hai', 'nhọn', 'nửa', 'lớn', 'nhỏ',
+  'nằm ngoài', 'nằm trong', 'nằm giữa', 'nằm trên', 'khác', 'lấy', 'dựng', 'cố định', 'di động', 'không đi qua', 'đi qua', 'không', 'bên ngoài', 'cùng phía', 'các', 'hai', 'nhọn', 'nửa', 'lớn', 'nhỏ',
   'tương ứng', 'theo thứ tự', 'trên tia đối', 'tia đối của tia', 'hình chiếu vuông góc', 'đường trung tuyến', 'đường phân giác', 'tia phân giác', 'đường trung trực', 'điểm thứ hai', 'tứ giác', 'đỉnh', 'chứng minh',
   'bất kì', 'bất kỳ', 'tùy ý', 'một', 'thứ hai', 'điểm thứ hai là', 'trùng với', 'ba góc nhọn', 'góc nhọn', 'góc vuông', 'góc tù', 'tam giác đều', 'hình chiếu của', 'giao điểm của', 'đường vuông góc', 'trên tia', 'trên cạnh', 'trên đoạn', 'đoạn thẳng',
 );
@@ -77,7 +77,7 @@ const NO_ACCENT_RE = new RegExp(`(?<!\\p{L})(?:${[...NO_ACCENT.keys()].sort((a, 
 export function expandAbbrev(t0: string): string {
   const W = (s: string) => new RegExp(`(?<![\\p{L}\\d])(?:${s})(?![\\p{L}])`, 'gu'); // chữ thường: chữ hoa (BK, TT, NT) là tên điểm
   // "đtr", "đg tròn", "nửa đtr tâm O" cũng là có đường tròn (trước: "kẻ các tt Ax, By với nửa đtr" thành trung tuyến)
-  const hasCircle = /\(\s*[A-Za-z]'?\s*[;,)]|đường tròn|đtr|đg\s?tròn|đ[.\/]\s?tròn|tiếp điểm|tâm\s+[A-Z](?![\p{L}])/u.test(t0);
+  const hasCircle = /\(\s*[A-Za-z]'?\s*[;,)]|đường tròn|duong tron|đtr|dtr|đg\s?tròn|dg\s?tron|đ[.\/]\s?tròn|tiếp điểm|tiep diem|tâm\s+[A-Z](?![\p{L}])/iu.test(t0);
   let t = t0;
   // đường tròn, đối xứng, mặt phẳng, chứng minh; tên hình không gian viết hoa (LT, HLP, HHCN) và "h.thoi", "h.vuông"…
   t = t.replace(W('đtr|đ\\.\\s?tròn|đg\\s?tròn|đ\\/tròn|dtr|dg\\s?tron|duong\\s?tron'), 'đường tròn').replace(W('đx'), 'đối xứng').replace(/(?<![\p{L}\d])mp(?=\s*\()/gu, 'mặt phẳng');
@@ -89,7 +89,8 @@ export function expandAbbrev(t0: string): string {
   t = t.replace(W('sđ|số đo'), 'số đo').replace(W('tx'), 'tiếp xúc').replace(W('đtnt'), 'đường tròn nội tiếp').replace(W('đtngt'), 'đường tròn ngoại tiếp');
   t = t.replace(W('tđ'), 'trung điểm').replace(W('pg'), 'phân giác').replace(W('đ\\.?\\s?cao|đg cao|dcao|dg cao'), 'đường cao').replace(W('đk'), 'đường kính').replace(W('bk'), 'bán kính');
   // viết tắt gõ KHÔNG DẤU: "td" (trung điểm), "dk" (đường kính) chỉ khi đứng sau dấu hai chấm / "là" / "kẻ" hoặc trước tên đoạn, để không nuốt tên đoạn TD, DK
-  t = t.replace(/(?<=(?::|\blà|\bkẻ|\bvẽ|\bcó)\s*)td(?=\s+[A-Za-z]'?[A-Za-z]'?(?![\p{L}]))/gu, 'trung điểm').replace(/(?<=(?::|\blà|\bkẻ|\bvẽ|\bcó|đường tròn\s*(?:\([^()]*\)|tâm\s*[A-Za-z])?)\s*)dk(?=\s+[A-Za-z]'?[A-Za-z]'?(?![\p{L}]))/gu, 'đường kính');
+  t = t.replace(/(?<=(?::|\blà|\bkẻ|\bvẽ|\bcó)\s*)td(?=\s+(?:(?:dây|day|đoạn|doan|cạnh|canh)\s+)?[A-Za-z]'?[A-Za-z]'?(?![\p{L}]))/gu, 'trung điểm').replace(/(?<=(?::|\blà|\bkẻ|\bvẽ|\bcó|đường tròn\s*(?:\([^()]*\)|tâm\s*[A-Za-z])?)\s*)dk(?=\s+[A-Za-z]'?[A-Za-z]'?(?![\p{L}]))/gu, 'đường kính');
+  if (hasCircle) t = t.replace(/(?<=(?:^|[,.;:)]|\bco|\bcó|\bhai|\bke|\bkẻ|\bva|\bvà|\blà|\bla)\s*)dk(?=\s+[A-Za-z]'?[A-Za-z]'?(?![\p{L}]))/gu, 'đường kính');
   t = t.replace(W('ttuyến'), hasCircle ? 'tiếp tuyến' : 'trung tuyến').replace(W('tt'), hasCircle ? 'tiếp tuyến' : 'trung tuyến');
   // "nt (O)", "tứ giác ABCD nt", "ngt (O)"
   t = t.replace(/(?<![\p{L}])ngt(?=\s*(?:$|[,.;(△Δ∆]|đường tròn|tam giác|tứ giác|\\triangle|\\Delta))/gu, 'ngoại tiếp').replace(/(?<![\p{L}])nt(?=\s*(?:$|[,.;(△Δ∆]|đường tròn|tam giác|tứ giác|\\triangle|\\Delta))/gu, 'nội tiếp');
@@ -181,6 +182,10 @@ export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): 
   // "tu a ke hai tiep tuyen" = "từ A kẻ…" (không đưa "tu" vào danh sách chung: "tam giac abc tu" là tam giác tù)
   t = t.replace(/(?<![\p{L}])tu(?=\s+(?:diem\s+)?[A-Za-z]'?\s+(?:ke|ve|dung)(?![\p{L}]))/giu, 'từ');
   // "di qua": "qua" là từ khóa không dấu sẵn nên cắt đôi cụm, khôi phục trước
+  // cụm có đuôi là từ khóa không dấu sẵn ("hai", "giữa"…) bị cắt đôi khi khôi phục: khôi phục trước
+  t = t.replace(/(?<![\p{L}])(diem\s+)?thu\s+hai(?![\p{L}])/giu, (_m, d: string | undefined) => (d ? 'điểm thứ hai' : 'thứ hai')).replace(/(?<![\p{L}])co\s+dinh(?![\p{L}])/giu, 'cố định');
+  t = t.replace(/(?<![\p{L}])(?:o\s+)?ben\s+ngoai(?![\p{L}])/giu, (m) => (/^o\s/i.test(m) ? 'ở bên ngoài' : 'bên ngoài')).replace(/(?<![\p{L}])cung\s+phia(?![\p{L}])/giu, 'cùng phía');
+  t = t.replace(/(?<![\p{L}])tu(?=\s+(?:mot\s+)?diem(?![\p{L}]))/giu, 'từ');
   t = t.replace(/(?<![\p{L}])(khong\s+)?di\s+qua(?![\p{L}])/giu, (_m, k: string | undefined) => (k ? 'không đi qua' : 'đi qua'));
   // "co" chữ THƯỜNG đứng trước một từ ("co duong kinh", "co ba goc nhon", "co truc tam") = "có"; "CO" hoa là tên đoạn
   t = t.replace(/(?<![\p{L}])(?<!(?:kinh|kính|tia|doan|đoạn|day|dây|canh|cạnh|thang|thẳng)\s+)co(?=\s+[a-zđ]{3,})/gu, 'có');
@@ -203,7 +208,12 @@ export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): 
   t = t.replace(/∉|\\notin/g, ' không thuộc ').replace(/≡|\\equiv/g, ' trùng ').replace(/∈|\\in(?![a-z])/g, ' thuộc ').replace(/∠|\\widehat|\\angle|\^/g, ' góc ');
   t = t.replace(/[△Δ∆]|\\triangle|\\Delta/g, ' tam giác ').replace(/[⇒⟹→⟶]/g, ';').replace(/\\circ|°/g, '°').replace(/(\d)\s*độ(?![\p{L}])/gu, '$1°');
   // đường thẳng tên chữ thường (d, d') và tia Ax: thay bằng điểm phụ trước khi tên điểm gõ thường thành chữ hoa
-  t = upperPointNames(namedLines(expandAbbrev(t), lineCtx));
+  t = expandAbbrev(t);
+  // tia gõ chữ thường "ke cac tiep tuyen ax, by": khai báo sau "tiếp tuyến / tia" thì mọi chỗ "ax" sau đó là tia Ax (không phải đoạn AX)
+  const rays = new Set<string>();
+  for (const m of t.matchAll(/(?<=(?:tiếp tuyến|tia)(?:\s+(?:các|hai))?\s+(?:[A-Za-z][xy]'?\s*(?:,|và)\s*)*)([a-z][xy])(?![\p{L}'])/gu)) rays.add(m[1]);
+  for (const r of rays) t = t.replace(new RegExp(`(?<![\\p{L}'])${r}(?![\\p{L}'])`, 'gu'), r[0].toUpperCase() + r[1]);
+  t = upperPointNames(namedLines(t, lineCtx));
   t = t.replace(/góc\s*\{\s*((?:[A-Z]'?){1,3})\s*\}/g, 'góc $1 ');
   // góc vuông viết bằng ký hiệu: "Â = 90°", "∠A = 90°", "góc BAC = 90°", "A = 90°" → "vuông tại A"
   t = t.replace(/[ÂĈÊĜĤÎĴÔŜÛŴŶẐ]|[A-Z]̂/g, (m) => ` góc ${m.normalize('NFD')[0]} `);
@@ -1344,7 +1354,7 @@ function buildFigure(text: string, notes: string[]): Model | null {
     // đường kính của CHÍNH đường tròn đề cho ("(O) đường kính AB", "nửa đường tròn tâm O đường kính AB"); "kẻ đường kính AK" về sau là điểm dựng thêm
     const dia =
       /(?:đường tròn|nửa)\s*(?:tâm\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)|[A-Z]'?)\s*,?\s*(?:có\s*)?(?:bán kính\s*[^,.;]*?\s*)?đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/u.exec(text) ??
-      /(?:đường tròn|nửa)\s*(?:tâm\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)|[A-Z]'?)\s*,?\s*bán kính\s*([A-Z]'?)([A-Z]'?)\s*=\s*2\s*R/u.exec(text) ??
+      /(?:đường tròn|nửa)\s*(?:tâm\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)|[A-Z]'?)\s*,?\s*bán kính\s*([A-Z]'?)([A-Z]'?)\s*=\s*2\s*[Rr](?![\p{L}])/u.exec(text) ??
       /(?:^|[:.;]\s*)(?:[Cc]ho\s*)?\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)\s*,?\s*đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/u.exec(text);
     const rm = /(?:bán kính|(?<![A-Za-z])R)\s*=\s*([\d.,√a/()*+-]+)/u.exec(text) ?? new RegExp(`\\(\\s*${O}\\s*[;,]\\s*(\\d+(?:[.,]\\d+)?)\\s*\\)`, 'u').exec(text);
     const R = (rm ? evalLength(rm[1].replace(/[.,]+$/, '')) : null) ?? (dia ? (L(dia[1], dia[2]) ?? 2) / 2 : 1);
@@ -2462,8 +2472,8 @@ function addExtras(m: Model, text0: string): void {
     }
   }
 
-  // đoạn thẳng nhắc tên rõ ràng
-  for (const mm of text.matchAll(/(?:đoạn(?: thẳng)?|đường thẳng|nối|đường|kẻ)\s*([A-Z]'?[A-Z]'?)(?![A-Za-z'])/g)) {
+  // đoạn thẳng nhắc tên rõ ràng (kể cả "kẻ bán kính OA")
+  for (const mm of text.matchAll(/(?:đoạn(?: thẳng)?|đường thẳng|nối|đường|kẻ|bán kính)\s*([A-Z]'?[A-Z]'?)(?![A-Za-z'])/g)) {
     const s = segOf(mm[1]);
     if (s) addAux(s[0], s[1]);
   }
@@ -2901,8 +2911,16 @@ export function splitParts(raw: string): {label: string; text: string}[] {
   const cuts: Cut[] = [];
   const kl = /(?:^|[\n;])\s*(?:KL|Kết luận|Yêu cầu)\s*[:：]/i.exec(text);
   if (kl) cuts.push({idx: kl.index, skip: kl[0].length, label: 'KL'});
+  // "b)" đang ở trong ngoặc mở là phần đuôi của "(M khác A và b)", "(b nằm giữa m và c)" (đề gõ chữ thường), không phải nhãn câu b)
+  const depth: number[] = [];
+  for (let i = 0, d = 0; i < text.length; i++) {
+    depth.push(d);
+    if (text[i] === '(') d++;
+    else if (text[i] === ')') d = Math.max(0, d - 1);
+  }
+  const depthAt = (i: number) => depth[i] ?? 0;
   for (const mm of text.matchAll(/(?:^|(?<=[\s;.:]))(?:(?:[Cc]âu|[Ýý]|[Pp]hần)\s*)?([a-e1-9])\s*(?:\)\s*|\/\s+)/gu)) {
-    if (mm.index === undefined) continue;
+    if (mm.index === undefined || depthAt(mm.index) > 0) continue;
     // "S.ABCD" và "(ABCD)" không bị nhầm: chỉ nhận a)…e) hoặc 1)…9) đứng sau khoảng trắng/dấu câu
     cuts.push({idx: mm.index, skip: mm[0].length, label: `${mm[1].toLowerCase()})`});
   }

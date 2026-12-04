@@ -30,6 +30,12 @@ const RELATION = 'vuông góc|song song|giao|cắt|đối xứng|trùng|không t
 /** Vị ngữ dùng được cho cả một danh sách chủ ngữ ("M, N là…", "AD, BE, CF cắt nhau tại H", "OA, OB, OC đôi một vuông góc"). */
 const LIST_PRED = `lần lượt\\s*(?:là|thuộc)|là|thuộc|:|nằm|cắt nhau|đồng quy|đôi một|cùng|thẳng hàng|(?:vuông góc|song song)\\s*(?:với\\s*)?nhau`;
 
+/** Mảnh sau dấu phẩy mở đầu một mệnh đề mới ("…, đường chéo BD cắt…", "…, đường thẳng MN cắt…", "…, qua N kẻ…"). */
+const CLAUSE_START = /^\s*(?:đường chéo|(?:hai\s+)?đường thẳng\s+(?:[A-Z]'?){2}\s+(?:cắt|giao)|qua|từ|gọi|trên\s+(?:đoạn|cạnh|tia|cung|nửa|đường))(?![\p{L}])/iu;
+/** "kẻ / vẽ / lấy" mở mệnh đề mới, trừ khi mảnh trước là "qua X…", "từ X…", "trên …", "tại …", "lấy X…" (ngữ cảnh dùng chung: "qua D kẻ …, kẻ …"). */
+const VERB_START = /^\s*(?:kẻ|vẽ|lấy|dựng)(?![\p{L}])/iu;
+const SHARED_CTX = /^\s*(?:qua|từ|trên|tại|lấy)(?![\p{L}])/iu;
+
 /** Tách theo dấu phẩy ở ngoài ngoặc. */
 function splitTopCommas(s: string): string[] {
   const out: string[] = [];
@@ -63,9 +69,13 @@ const tailKind = (chunk: string) => (re(`${B}((?:${PT}){1,5})\\s*$`, 'u').exec(c
  * Nhờ đó mỗi mệnh đề là một câu riêng (bộ dựng đường tròn đọc từng câu, mỗi loại quan hệ một lần cho mỗi câu).
  */
 export function commasToClauses(t: string): string {
-  return t
-    .split(/(?<=[;\n]|\.(?=\s))/)
-    .map((sent) => {
+  const sents = t.split(/(?<=[;\n]|\.(?=\s))/);
+  const open = (x: string) => (x.match(/\(/g) ?? []).length > (x.match(/\)/g) ?? []).length;
+  return sents
+    .map((sent, k) => {
+      // ";" trong "(O; R)" cũng cắt câu: mảnh đầu của câu này còn thuộc câu trước nếu câu trước còn ngoặc mở
+      let lead = '';
+      for (let j = k - 1; j >= 0 && open(sents[j]); j--) lead = sents[j] + lead;
       const chunks = splitTopCommas(sent);
       if (chunks.length < 2) return sent;
       const sep: string[] = chunks.map(() => ',');
@@ -78,6 +88,8 @@ export function commasToClauses(t: string): string {
         // "(O), (O') tiếp xúc / cắt nhau": hai đường tròn là chủ ngữ chung, không tách
         const pairCircles = re(`^\\s*(?:hai\\s*đường tròn\\s*)?${CIRC}\\s*$`, 'u').test(chunks[i - 1]) && re(`^\\s*${CIRC}\\s*(?:tiếp xúc|cắt nhau)`, 'u').test(right);
         if (!pairCircles && re(`^\\s*(?:${CIRC}|${PLANE}\\s*(?:giao|vuông góc|song song|cắt))`, 'u').test(right)) boundary = true;
+        // mệnh đề mới mở bằng tên loại đường / động từ dựng hình ("…và CD, đường chéo BD cắt…", "…, đường thẳng MN cắt…", "…, lấy điểm M…")
+        else if (CLAUSE_START.test(right) || (VERB_START.test(right) && !SHARED_CTX.test((i === 1 ? lead : '') + chunks[i - 1]))) boundary = true;
         else if (head?.[1] && re(`^(?:${LIST_PRED})$`, 'u').test(head[1])) {
           // vị ngữ của cả danh sách: dãy mảnh chỉ gồm tên CÙNG LOẠI (điểm với điểm, đoạn với đoạn) đứng ngay trước nó, tính từ `list`
           if (list >= 0 && !chunks.slice(list + 1, i).every((c) => NAMES_ONLY.test(c))) list = -1;
@@ -99,7 +111,10 @@ export function commasToClauses(t: string): string {
             let from = list;
             if (tailKind(chunks[list - 1]) === kindOf(right)) {
               let objs = 1;
-              while (i + objs < chunks.length && NAMES_ONLY.test(chunks[i + objs])) objs++;
+              while (i + objs < chunks.length && NAMES_ONLY.test(chunks[i + objs].replace(/[;.\s]+$/u, ''))) objs++;
+              objs += (right.match(/\svà\s/gu) ?? []).length;
+              // "lần lượt" có ít nhất hai chủ ngữ ("…tại H, M, N lần lượt : tđ AH và CD")
+              if (/lần lượt/u.test(right)) objs = Math.max(objs, 2);
               from = Math.max(list, i - (objs - 1));
             }
             sep[from] = ';';

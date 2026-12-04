@@ -517,7 +517,8 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
         <p className="absolute left-6 top-24 max-w-md rounded-2xl border border-white/20 bg-white/10 px-4 py-6 text-xs leading-relaxed text-[#E8E6F5]">Thiết bị này không dựng được cảnh 3D (cần WebGL 2). Vẫn có thể làm bài bằng các nút bên cạnh để xem kết quả.<button type="button" data-testid="gl-retry" onClick={() => setGl(canWebGL())} className="mt-3 block min-h-[44px] rounded-full border border-white/40 px-5 font-semibold text-[#FBF9F4]">Thử lại</button><span className="mt-2 block opacity-70">Nếu vẫn không được: đóng bớt tab đang dùng 3D, bật tăng tốc phần cứng của trình duyệt (Cài đặt → Hệ thống), rồi tải lại trang.</span></p>
       )}
 
-      {hud && <div data-avoid-labels className="pointer-events-none absolute left-1/2 top-3 z-10 flex w-[min(640px,calc(100vw-520px))] -translate-x-1/2 flex-wrap justify-center gap-1">{hud}</div>}
+      {/* màn rộng: giữa phía trên, chừa chỗ thẻ tên bài và nút bảng điều khiển; màn hẹp (calc(100vw-520px) âm làm các thẻ dồn thành cột dọc che cảnh): dải ngang dưới thẻ tên bài */}
+      {hud && <div data-avoid-labels data-testid="lab-hud-bar" className="pointer-events-none absolute left-2 right-2 top-[76px] z-10 flex flex-wrap justify-center gap-1 lg:left-1/2 lg:right-auto lg:top-3 lg:w-[min(640px,calc(100vw-520px))] lg:-translate-x-1/2">{hud}</div>}
       {lens}
       <aside data-avoid-labels data-testid="lab-panel" data-open={open} className={`absolute right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] flex-col gap-2.5 overflow-y-auto text-xs tabular-nums text-[#1D1B16] [&_button]:min-h-[44px] [&_input[type=range]]:h-7 ${
         // thu gọn thì chỉ còn nút, không để lại tấm nền trắng trống che góc cảnh 3D
@@ -1040,12 +1041,13 @@ const CartPoleLab: React.FC = () => {
  */
 const LiveHud: React.FC<{ok: boolean; head: string; items: (readonly [string, string])[]}> = ({ok, head, items}) => (
   <>
-    <span data-testid="lab-hud" className="rounded-full border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[12px] font-semibold text-[#E8E6F5] shadow-sm backdrop-blur">
+    <span data-testid="lab-hud" className="max-w-full rounded-2xl border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[12px] font-semibold leading-snug lg:rounded-full text-[#E8E6F5] shadow-sm backdrop-blur">
       <i className="mr-1.5 inline-block h-2 w-2 rounded-full align-middle" style={{background: ok ? '#35C46A' : '#D9481C'}} />
       {head}
     </span>
     {items.map(([k, val]) => (
-      <span key={k} className="rounded-full border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[11px] text-[#E8E6F5]/80 shadow-sm backdrop-blur">
+      // điện thoại chỉ giữ dòng trạng thái: số đo đã có ngay trên núm vặn và trong bảng điều khiển
+      <span key={k} data-hud-item className="hidden rounded-full border border-white/20 bg-[#11143A]/85 px-3 py-1 text-[11px] sm:inline-block text-[#E8E6F5]/80 shadow-sm backdrop-blur">
         {k} <b className="ml-1 inline-block min-w-[7ch] text-right font-mono font-semibold tabular-nums text-[#FBF9F4]">{val}</b>
       </span>
     ))}

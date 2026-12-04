@@ -1055,3 +1055,27 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
 - Kiểm thử: `uxOptics.test.tsx` gồm số liệu Snell, góc giới hạn, Fresnel và 1/f = 1/d + 1/d′ so với SGK, danh mục, bảng điều khiển. Ngoài ra khung chung `handsSims.test.tsx` (mẫu đạt, khay chọn được) và `labManual.test.tsx`.
 
 **Đề xuất.** Khi luồng sở hữu `public/**` cập nhật bộ GLB, có thể thay hình khối bằng mô hình dụng cụ thật (đèn laser, giá quang học). Logic bài không cần đổi.
+
+# Đợt E: các đề xuất còn để ngỏ
+
+## E1. Cảnh 3D trên điện thoại: nhãn bị ẩn, dải trạng thái, câu gợi ý
+
+**Kịch bản.** Học sinh mở bài "Khúc xạ ánh sáng" trong `/lab` trên điện thoại 320 px.
+
+**Quan sát (trước khi sửa).**
+- C3 dự đoán nhãn dài sẽ bị cắt "…". Đo thật ở 320 px thì không nhãn nào bị cắt. Nhãn đè nhau thì `layoutLabels` **ẩn hẳn**: "Laser", "i = 30,0°", "Khối bán trụ thủy tinh" và các vật trên khay biến mất. Học sinh không có cách nào biết vật đó là gì.
+- Dải trạng thái của phòng thực hành có bề rộng `calc(100vw-520px)`, bị âm khi màn dưới 520 px. Các thẻ dồn thành một cột chữ dọc ("khí → thủy tinh: i = 30,0°…" mỗi dòng một từ) che giữa cảnh.
+- Câu gợi ý thao tác (D1) nằm góc phải dưới, chồng lên khung chú thích. Chữ sáng trên sàn sáng nên gần như không đọc được.
+
+**Đã sửa.**
+- **Chạm để xem tên:** chạm (không kéo) gần điểm neo của một nhãn đang bị ẩn vì chật (trong 32 px) thì tên hiện ngay trên ngón tay, tự ẩn sau 4 giây.
+  - Hàm `nearestHiddenLabel` dùng cờ `data-crowd` mà bố cục đã đánh sẵn.
+  - Nhãn bị cắt "…" thì chạm đúng nhãn đó cũng hiện toàn văn (`truncatedLabelAt`).
+  - Nhãn vẫn không bắt chuột nên kéo xoay cảnh không bị chặn. Thẻ tên tự canh trái, giữa hoặc phải theo chỗ chạm để không tràn khung.
+- **Dải trạng thái:** dưới `lg` là một dải ngang ngay dưới thẻ tên bài, bề rộng cả khung. Trên điện thoại chỉ giữ dòng trạng thái, vì các số đo đã có trên núm vặn và trong bảng điều khiển. Màn rộng giữ như cũ.
+- **Câu gợi ý:** ở cảnh đầy khung, câu gợi ý nằm cùng cột, ngay dưới khung chú thích, có nền tối riêng.
+- Đã kiểm tra trên trình duyệt:
+  - 320 px: chạm quanh cảnh hiện đúng "Laser", "i = 30,0°", "Khối bán trụ thủy tinh";
+  - dải trạng thái một dòng ở 320, 390 và 820 px, bốn thẻ ở 1280 px;
+  - không tràn ngang, không lỗi console.
+- Kiểm thử: `uxLabelTap.test.ts`.

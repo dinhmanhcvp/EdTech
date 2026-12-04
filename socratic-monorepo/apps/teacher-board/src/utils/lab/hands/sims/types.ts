@@ -9,6 +9,8 @@ export interface SimParam {
   /** thang lôgarit (áp suất, tần số…) */
   log?: boolean;
   digits?: number;
+  /** kí hiệu ngắn cho nhãn núm vặn trong cảnh 3D (vd "d"): núm đặt sát nhau, nhãn dài sẽ đè nhau */
+  short?: string;
 }
 export type Values = Record<string, number>;
 export interface Verdict {

@@ -44,7 +44,7 @@ export const REFRACTION: SimSpec = {
   params: [
     {id: 'n', label: 'Khối bán trụ', unit: '', min: 1.3, max: 2.5, init: 1.5, digits: 2},
     {id: 'dir', label: 'Chiều tia laser', unit: '', min: 0, max: 1, init: 0, digits: 0},
-    {id: 'i', label: 'Góc tới i', unit: '°', min: 0, max: 85, init: 30, digits: 1},
+    {id: 'i', label: 'Góc tới i', unit: '°', min: 0, max: 85, init: 30, digits: 1, short: 'i'},
   ],
   solution: {n: 1.5, dir: 1, i: criticalAngle(1.5) + 0.5},
   evaluate: (v: Values) => {
@@ -113,8 +113,8 @@ export const LENS_FOCAL: SimSpec = {
   task: 'KHTN 9 · Thấu kính, Thực hành đo tiêu cự của thấu kính hội tụ. Đặt vật sáng AB, thấu kính và màn chắn trên giá quang học. Chọn thấu kính, đặt vật cách thấu kính một khoảng d, rồi dịch màn tới khi hứng được ảnh rõ nét (lệch không quá 1 cm). Đo d và khoảng cách màn d′ để tính f = d·d′/(d + d′). Thử thêm: thấu kính rìa dày, và vật đặt trong khoảng tiêu cự.',
   params: [
     {id: 'f', label: 'Thấu kính', unit: 'cm', min: -15, max: 20, init: 15, digits: 0},
-    {id: 'd', label: 'Khoảng cách vật – thấu kính d', unit: 'cm', min: 5, max: 60, init: 12, digits: 1},
-    {id: 'L', label: 'Khoảng cách thấu kính – màn d′', unit: 'cm', min: 5, max: 80, init: 50, digits: 1},
+    {id: 'd', label: 'Khoảng cách vật – thấu kính d', unit: 'cm', min: 5, max: 60, init: 12, digits: 1, short: 'd'},
+    {id: 'L', label: 'Khoảng cách thấu kính – màn d′', unit: 'cm', min: 5, max: 80, init: 50, digits: 1, short: 'd′'},
   ],
   solution: {f: 15, d: 30, L: 30},
   evaluate: (v: Values) => {

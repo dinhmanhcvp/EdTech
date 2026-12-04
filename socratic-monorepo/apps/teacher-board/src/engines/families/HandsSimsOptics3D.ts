@@ -116,6 +116,13 @@ const refraction: Scene = ({k, live}) => {
 };
 
 // ------------------------------------------------------------------ đo tiêu cự thấu kính hội tụ trên giá quang học
+/** chỗ đặt nhãn "Vật sáng AB" (toạ độ trong nhóm giá): bên trái vật, ngang thân mũi tên, không nằm phía trên như nhãn thấu kính */
+export const objTagAt = (xo: number, Y: number, H: number): [number, number, number] => [xo - 0.55, Y + H * 0.6, 0];
+/** chỗ đặt nhãn thước đo giữa hai điểm a, b trên giá: giữa đoạn, phía trước thước (z lớn hơn) */
+/** dưới bề rộng này (px) không hiện chữ số đo trên thước, chỉ giữ vạch thước */
+export const DIM_MIN_W = 640;
+export const dimTagAt = (a: number, b: number, y: number, z: number): [number, number, number] => [(a + b) / 2, y, z + 0.4];
+
 const lensFocal: Scene = ({k, live}) => {
   const S = 0.045; // 1 cm = 0,045 đơn vị cảnh
   const XL = -0.3; // thấu kính cố định giữa giá
@@ -186,6 +193,11 @@ const lensFocal: Scene = ({k, live}) => {
   const rays = [gpath('#FFB020', 2.5, 3), gpath('#FFB020', 2.5, 3), gpath('#FFB020', 2.5, 3)];
   const back = k.line('#FFB020', 1.2, new Array(12).fill(0), true); // đường kéo dài của tia ló (ảnh ảo)
   G.add(back);
+  // thước đo d và d′ vẽ ở mép trước giá (dưới trục chính): nhãn không đè lên vật, F hay tia sáng khi vật đặt sát thấu kính
+  const DIM_Y = 0.13;
+  const DIM_Z = 0.24;
+  const dims = k.line('#1D1B16', 1.6, new Array(36).fill(0), true);
+  G.add(dims);
   const dTag = k.label('d', '#1D1B16', true);
   const dpTag = k.label('d′', '#1D1B16', true);
   /** tia từ đầu vật (xo, Y + H) qua điểm thấu kính (XL, yl), sau thấu kính đi theo hệ số góc m tới x = xEnd; cắt ở mép khung */
@@ -210,7 +222,7 @@ const lensFocal: Scene = ({k, live}) => {
     scrPost.position.x = xs + 0.03;
     convex.visible = f > 0;
     concave.visible = f < 0;
-    objTag(V(xo, Y + H + 0.3, 0), G);
+    objTag(V(...objTagAt(xo, Y, H)), G); // bên trái vật, tránh nhãn thấu kính phía trên khi vật sát thấu kính
     lensTag(V(XL, Y + 0.85, 0), G, `Thấu kính ${lensName(f)}`);
     scrTag(V(xs, Y + 0.95, 0), G);
     // tiêu điểm F (phía vật) và F′ (phía ảnh); thấu kính phân kì thì F′ ảo nằm phía vật
@@ -260,8 +272,12 @@ const lensFocal: Scene = ({k, live}) => {
       (blur.material as THREE.MeshBasicMaterial).opacity = 0.18;
       blur.visible = true;
     }
-    dTag(V((xo + XL) / 2, Y - 0.35, 0), G, `d = ${Math.round(d)} cm`);
-    dpTag(V((XL + xs) / 2, Y - 0.5, 0), G, `màn: ${Math.round(L)} cm`);
+    const ruler = (a: number, b: number) => [a, DIM_Y, DIM_Z, b, DIM_Y, DIM_Z, a, DIM_Y - 0.05, DIM_Z, a, DIM_Y + 0.05, DIM_Z, b, DIM_Y - 0.05, DIM_Z, b, DIM_Y + 0.05, DIM_Z];
+    setLine(dims, [...ruler(xo, XL), ...ruler(XL, xs)]);
+    // màn hẹp (điện thoại dọc): cả giá chỉ rộng ~100 px, chữ số đo sẽ chen lên F, F′; số đo đã có ở dòng chú thích dưới cảnh và trên núm vặn
+    const roomy = typeof window === 'undefined' || window.innerWidth >= DIM_MIN_W;
+    dTag(roomy ? V(...dimTagAt(xo, XL, DIM_Y, DIM_Z)) : null, G, `d = ${Math.round(d)} cm`);
+    dpTag(roomy ? V(...dimTagAt(XL, xs, DIM_Y, DIM_Z)) : null, G, `d′ = ${Math.round(L)} cm`);
     const state = f < 0 ? 'Thấu kính rìa dày (phân kì): chỉ có ảnh ảo, màn không hứng được' : !real ? 'Vật trong khoảng tiêu cự: chùm ló loe ra, chỉ có ảnh ảo' : Math.abs(L - dp) <= SHARP_TOL ? 'Ảnh thật, ngược chiều, rõ nét trên màn' : `Ảnh nhòe: vệt sáng rộng ${Math.round(bl)} mm, dịch màn để thu nhỏ vệt`;
     return `Thấu kính ${lensName(f)} · vật cách ${Math.round(d)} cm · màn cách ${Math.round(L)} cm\n${state}`;
   };

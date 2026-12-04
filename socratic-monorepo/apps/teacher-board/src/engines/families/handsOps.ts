@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import {OPS, knobParams, nearestOption, type ActionDef, type OpsDef} from '../../utils/lab/hands/sims/ops';
-import {fmt, fromUnit, toUnit, type SimSpec} from '../../utils/lab/hands/sims/types';
+import {fmt, fromUnit, toUnit, type SimParam, type SimSpec} from '../../utils/lab/hands/sims/types';
 import {padRate} from '../../utils/lab/hands/handTracker';
 import {DEAD_WORLD, handPointers, turnDelta} from './handsKit';
 import {dress, loadModel, partOf, type Skin} from './labParts';
 import type {Kit} from './Stage3D';
+
+/** nhãn núm vặn: có kí hiệu ngắn thì "d = 12.0 cm", không thì "Tên đầy đủ: giá trị" */
+export const knobText = (p: SimParam, x: number): string => (p.short ? `${p.short} = ${fmt(p, x)}` : `${p.label}: ${fmt(p, x)}`);
 
 const KNOB_Z = 1.0;
 const SOCKET_Z = 1.95;
@@ -284,7 +287,7 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
         kn.cap.rotation.y = -(-SWEEP / 2 + t * SWEEP);
         (kn.cap.material as THREE.MeshStandardMaterial).color.set(i === sel ? '#D9481C' : '#E3B341');
         kn.skin?.mats.forEach((m) => m.emissive.set(i === sel ? '#7A2A0C' : '#000000'));
-        kn.tag(pos.set(kn.x, 0.55, KNOB_Z + 0.55), undefined, `${kn.p.label}: ${fmt(kn.p, v[kn.p.id])}`);
+        kn.tag(pos.set(kn.x, 0.55, KNOB_Z + 0.55), undefined, knobText(kn.p, v[kn.p.id]));
       });
       picks.forEach((g, gi) => {
         const on2 = nearestOption(g.def, v[g.def.id]);

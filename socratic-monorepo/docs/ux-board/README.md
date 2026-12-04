@@ -1096,3 +1096,22 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - trang 4: "Câu hỏi: Nếu tăng h lên 4 lần thì L…" không còn dấu $;
   - không lỗi console.
 - Kiểm thử: `uxProbFont.test.ts`.
+
+## E3. Nhãn trên giá quang học khi vật đặt sát thấu kính
+
+**Vai học sinh lớp 9, bài "Đo tiêu cự".** Tôi kéo vật lại gần thấu kính (d ≈ 8 cm) để xem ảnh ảo.
+- Nhãn "d = 8 cm" nằm ngay giữa vật và thấu kính, đè lên chữ F và hộp đèn.
+- "Vật sáng AB" chồng sát dưới "Thấu kính B".
+- Hai nhãn núm vặn dài ("Khoảng cách vật – thấu kính d: 7.8 cm", "Khoảng cách thấu kính – màn d′: 50.0 cm") đè lên nhau và lên chữ "Ổ lắp".
+- Số đo màn ghi "màn: 50 cm", trong khi công thức lại dùng d′.
+
+**Đã sửa.**
+- **Thước đo:** d và d′ thành hai vạch kích thước có gạch đầu mút, nằm trước mép giá, thấp hơn trục chính. Chữ "d = … cm" và "d′ = … cm" đặt giữa mỗi vạch, nên vật ở sát thấu kính cũng không đè lên F, tia sáng hay vật.
+- **Nhãn vật:** "Vật sáng AB" chuyển sang bên trái vật, ngang thân mũi tên, tách khỏi nhãn thấu kính phía trên.
+- **Màn hẹp:** dưới 640 px không hiện chữ số đo trên thước, vì cả giá chỉ rộng khoảng 100 px. Vạch thước vẫn giữ; số đo đã có ở dòng chú thích dưới cảnh và trên núm vặn.
+- **Núm vặn:** `SimParam` có thêm trường tùy chọn `short` (kí hiệu ngắn). Núm trong cảnh ghi "d = 7.8 cm", "d′ = 50.0 cm", "i = 30.0 °". Tên đầy đủ vẫn ở bảng điều khiển và dải trạng thái. Bài không khai `short` giữ nguyên như cũ.
+- Đã kiểm tra trên trình duyệt:
+  - 1280 px, d = 8 cm: không nhãn nào đè lên nhau;
+  - 390 px: chỉ còn chạm mép dưới 10 %, trong mức cho phép của bộ xếp nhãn;
+  - không lỗi console.
+- Kiểm thử: `uxLensLabels.test.ts`.

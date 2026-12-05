@@ -9,7 +9,7 @@ import {PRESETS, isLabTemplate, labHref, makePresetBlueprint} from '../../utils/
  * Một mô phỏng đứng riêng, không có bảng viết: `/xem?id=<mã preset>`. App học sinh nhúng trang này (iframe) ở tab "Học theo SGK".
  * Bài thực hành thì chuyển sang `/lab?bai=` để luôn dựng 3D.
  * `/xem?q=<câu gõ như trên bảng>` mở mô phỏng lõi cũ (ném xiên, con lắc, RLC…) qua đúng bộ định tuyến của bảng; bộ định tuyến chỉ nạp khi có `q`
- * nên gói của `?id=` không nặng thêm. Máy dò `tools/board-probe/sweep.js` dùng đường này để chụp mọi template.
+ * nên gói của `?id=` không nặng thêm. Tên cơ quan (`?q=môn vị`, `?q=gan`) đi qua cùng bộ định tuyến nên mở atlas đúng hệ, bộ phận tô nổi sẵn. Máy dò `tools/board-probe/sweep.js` dùng đường này để chụp mọi template.
  */
 export default function ViewSimPage() {
   // đọc ?id sau khi gắn: tránh lệch HTML giữa máy chủ và trình duyệt

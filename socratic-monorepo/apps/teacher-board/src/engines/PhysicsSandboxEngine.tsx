@@ -8,6 +8,7 @@ import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
 import { computeProjectile } from '../utils/physics';
 import { Waves, Zap, Compass, ArrowUpRight, Scale } from 'lucide-react';
 import { formatCanvasMath } from '../utils/canvasMath';
+import { lensCase, principalRays, specialPoints, thinLensImage, type LensKind } from '../utils/thinLens';
 import { pendulumStartAngle } from '../utils/pendulumAngle';
 import { MathText } from '../components/ui/MathText';
 
@@ -939,70 +940,120 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
       // 4. PHYS_OPTICS_LENS: Optical Bench & Real/Virtual Rays
       // ==============================================================
       } else if (currentMode === 'OPTICS_LENS') {
-        const f = params.f ?? 100;
+        // hội tụ (loai = 1) hoặc phân kì (loai = −1); f trên thanh trượt là độ lớn tiêu cự
+        const kind: LensKind = (params.loai ?? 1) < 0 ? 'phan-ki' : 'hoi-tu';
+        const F = Math.abs(params.f ?? 100);
+        const f = kind === 'hoi-tu' ? F : -F;
         const d = params.d ?? 220;
-        const h = params.h ?? 50;
-
-        const lensX = LW / 2;
-        const axisY = LH / 2;
+        const h0 = params.h ?? 50;
+        const img = thinLensImage(f, d);
+        const finite = Number.isFinite(img.dp) && Math.abs(img.dp) < 4000;
+        // thu phóng để thấy cả vật, 2F, 2F′ và ảnh (khi ảnh không quá xa)
+        const left = Math.max(d, 2 * F, finite && img.dp < 0 ? -img.dp : 0) + 18;
+        const right = Math.max(2 * F, finite && img.dp > 0 ? Math.min(img.dp, 3 * F + d) : 0) + 18;
+        const sc = Math.min(1.25, (LW - 40) / (left + right));
+        const lensX = 20 + left * sc;
+        // trục chính hạ xuống dưới thẻ tính chất (4 dòng ở mép trên), thấu kính vừa giữa thẻ và chú giải tia ở đáy
+        const axisY = LH / 2 + 8;
+        const X = (x: number) => lensX + x * sc;
+        const Y = (y: number) => axisY - y * sc;
+        const half = Math.min(92, LH / 2 - 78);
+        // vật và ảnh (phóng đại |k| lần) cùng nằm gọn trong chiều cao thấu kính
+        const h = Math.min(h0, (half - 12) / sc / (finite ? Math.min(6, Math.max(1, Math.abs(img.k))) : 1));
 
         ctx.strokeStyle = '#94A3B8';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(20, axisY);
-        ctx.lineTo(LW - 20, axisY);
+        ctx.moveTo(10, axisY);
+        ctx.lineTo(LW - 10, axisY);
         ctx.stroke();
 
-        // Lens body: thấu kính lồi trong suốt
-        lensBody(ctx, lensX, axisY, 120, 14);
-
-        // Focal Points F and F'
-        drawPbrSphere(ctx, lensX - f, axisY, 4.5, '#D97706', '#FFFFFF');
-        ctx.fillText('F', lensX - f - 5, axisY + 18);
-        drawPbrSphere(ctx, lensX + f, axisY, 4.5, '#D97706', '#FFFFFF');
-        ctx.fillText("F'", lensX + f - 5, axisY + 18);
-
-        const objX = lensX - d;
-        drawVector(ctx, objX, axisY, objX, axisY - h, '#2459C9', 'AB');
-
-        if (Math.abs(d - f) > 5) {
-          const dPrime = (d * f) / (d - f);
-          const hPrime = -(dPrime / d) * h;
-          const imgX = lensX + dPrime;
-          const imgY = axisY - hPrime;
-
-          // Ba tia đặc biệt. Tia ló là tia THẬT nên luôn đi tiếp về bên phải thấu kính (kéo dài tới mép hình);
-          // ảnh ảo (d < f) là giao của các đường KÉO DÀI NGƯỢC, vẽ đứt nét — trước đây tia ló bị vẽ quay ngược về phía vật.
-          const edgeX = LW - 14;
-          const through = (x0: number, y0: number, x1: number, y1: number): [number, number] => [edgeX, y0 + ((y1 - y0) * (edgeX - x0)) / (x1 - x0)];
-          const topY = axisY - h;
-          // 1: song song trục chính → qua tiêu điểm ảnh F'
-          glowPath(ctx, [[objX, topY], [lensX, topY], through(lensX, topY, lensX + f, axisY)], '#D97706');
-          // 2: qua quang tâm O → truyền thẳng
-          glowPath(ctx, [[objX, topY], [lensX, axisY], through(lensX, axisY, lensX + 1, axisY + h / d)], '#D9481C');
-          // 3: qua tiêu điểm vật F (hoặc có đường kéo dài qua F) → ló ra song song trục chính
-          if (Math.abs(d - f) > 12) {
-            const hitY = axisY - (h * f) / (f - d);
-            if (Math.abs(hitY - axisY) < 150) glowPath(ctx, [[objX, topY], [lensX, hitY], [edgeX, hitY]], '#0E7C66');
-            if (dPrime < 0 && Math.abs(hitY - axisY) < 150) glowPath(ctx, [[lensX, hitY], [imgX, hitY]], '#0E7C66', 1.2, [5, 4]);
-          }
-          if (dPrime < 0) {
-            glowPath(ctx, [[lensX, topY], [imgX, imgY]], '#D97706', 1.2, [5, 4]);
-            glowPath(ctx, [[objX, topY], [imgX, imgY]], '#D9481C', 1.2, [5, 4]);
-          }
-
-          drawVector(ctx, imgX, axisY, imgX, imgY, '#E11D48', "A'B'", dPrime < 0);
-
-          hudCard(
-            ctx,
-            [
-              { text: formatCanvasMath(`d' = ${dPrime.toFixed(1)} mm (${dPrime > 0 ? 'Ảnh thật' : 'Ảnh ảo'})`), bold: true, color: dPrime > 0 ? '#047857' : '#6B4BC8' },
-              { text: formatCanvasMath(`Độ phóng đại k = ${(-dPrime / d).toFixed(2)}`), color: '#57534E' },
-            ],
-            12,
-            12,
-          );
+        // thân thấu kính: hội tụ rìa mỏng (lồi), phân kì rìa dày (lõm) + kí hiệu mũi tên ở hai đầu
+        if (kind === 'hoi-tu') lensBody(ctx, lensX, axisY, half, 14);
+        else {
+          ctx.save();
+          ctx.fillStyle = 'rgba(191, 219, 254, 0.7)';
+          ctx.strokeStyle = '#2563EB';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(lensX - 11, axisY - half);
+          ctx.lineTo(lensX + 11, axisY - half);
+          ctx.quadraticCurveTo(lensX + 1, axisY, lensX + 11, axisY + half);
+          ctx.lineTo(lensX - 11, axisY + half);
+          ctx.quadraticCurveTo(lensX - 1, axisY, lensX - 11, axisY - half);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
         }
+        ctx.save();
+        ctx.strokeStyle = '#1D4ED8';
+        ctx.lineWidth = 2;
+        for (const sy of [-1, 1]) {
+          const ty = axisY + sy * (half + 6);
+          const dir = kind === 'hoi-tu' ? -sy : sy; // hội tụ: mũi tên hướng ra ngoài; phân kì: hướng vào trong
+          ctx.beginPath();
+          ctx.moveTo(lensX - 7, ty + dir * 7);
+          ctx.lineTo(lensX, ty);
+          ctx.lineTo(lensX + 7, ty + dir * 7);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // điểm đặc biệt: O, F (tiêu điểm vật), F′ (tiêu điểm ảnh), 2F, 2F′
+        const pts: [string, number][] = [['O', 0], ['F', -f], ["F'", f], ['2F', -2 * f], ["2F'", 2 * f]];
+        ctx.save();
+        ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        for (const [name, x] of pts) {
+          const px = X(x);
+          if (px < 6 || px > LW - 6) continue;
+          drawPbrSphere(ctx, px, axisY, name === 'O' ? 3.5 : 4.5, name.startsWith('2') ? '#78716C' : '#D97706', '#FFFFFF');
+          ctx.fillStyle = name.startsWith('2') ? '#57534E' : '#B45309';
+          ctx.fillText(name.replace("'", '′'), px, axisY + 18);
+        }
+        ctx.restore();
+
+        // vật AB
+        drawVector(ctx, X(-d), axisY, X(-d), Y(h), '#2459C9', 'AB');
+
+        // ba tia đặc biệt (màu riêng, chú giải dưới hình) + đường kéo dài của tia ló khi ảnh ảo (nét đứt)
+        const COL = ['#D97706', '#D9481C', '#7C3AED'];
+        const xEnd = (LW - lensX) / sc + 10;
+        principalRays(f, d, h, xEnd).forEach((r, i) => {
+          glowPath(ctx, [[X(r.inc[0]), Y(r.inc[1])], [X(r.inc[2]), Y(r.inc[3])], [X(r.out[2]), Y(r.out[3])]], COL[i]);
+          if (r.back) glowPath(ctx, [[X(r.back[0]), Y(r.back[1])], [X(r.back[2]), Y(r.back[3])]], COL[i], 1.2, [5, 4]);
+        });
+
+        // ảnh A′B′: thật nét liền, ảo nét đứt
+        if (finite) drawVector(ctx, X(img.dp), axisY, X(img.dp), Y(img.k * h), img.real ? '#E11D48' : '#9333EA', "A'B'", !img.real);
+
+        const cs = lensCase(f, d);
+        const fmt = (x: number) => (Math.round(x * 10) / 10).toLocaleString('vi-VN');
+        hudCard(
+          ctx,
+          [
+            {text: `Thấu kính ${kind === 'hoi-tu' ? 'hội tụ (rìa mỏng)' : 'phân kì (rìa dày)'} · ${cs.region}`, bold: true, color: '#0F172A'},
+            {text: cs.image, color: img.real ? '#047857' : '#6B4BC8', bold: true},
+            {text: finite ? `f = ${fmt(f)} mm · d = ${fmt(d)} mm · d′ = ${fmt(img.dp)} mm · k = ${fmt(img.k)}` : `f = ${fmt(f)} mm · d = ${fmt(d)} mm · d′ → ∞`, color: '#57534E'},
+            {text: `Ứng dụng: ${cs.use}`, color: '#57534E'},
+          ],
+          10,
+          8,
+          {size: 10, family: 'ui-sans-serif, system-ui, sans-serif'},
+        );
+        // tính chất của ba điểm đặc biệt / ba tia (màu trùng màu tia)
+        const sp = specialPoints(kind);
+        ctx.save();
+        ctx.font = '500 9.5px ui-sans-serif, system-ui, sans-serif';
+        [sp[2], sp[0], sp[1]].forEach((p, i) => {
+          const y = LH - 40 + i * 13;
+          ctx.fillStyle = COL[i];
+          ctx.fillRect(10, y - 7, 10, 3);
+          ctx.fillStyle = '#44403C';
+          ctx.fillText(p.text.replace("F'", 'F′'), 26, y - 2);
+        });
+        ctx.restore();
 
       // ==============================================================
       // 5. PHYS_INCLINED: Inclined Plane & Metallic Spring / Friction

@@ -64,7 +64,7 @@ it('faceOnView đưa pháp tuyến về hướng người xem', () => {
   }
 });
 
-import {renderScene} from '../utils/geometryProblem';
+import {makeProjector, renderScene} from '../utils/geometryProblem';
 import {polygonStats, sliceSection} from '../utils/netUnfold';
 
 describe('vẽ lưới khai triển và thiết diện cắt ngang', () => {
@@ -77,13 +77,10 @@ describe('vẽ lưới khai triển và thiết diện cắt ngang', () => {
     expect(f1.verts.length).toBeGreaterThan(f0.verts.length);
   });
   it('lưới phẳng nằm gọn trong khung, mọi t', () => {
+    // cùng khung với xoay tự do (tâm, cỡ của hình chiếu SGK): lưới không văng ra ngoài vòng quét của khối
+    const {frame: F, R0} = makeProjector(cube);
     for (const t of [0.1, 0.4, 0.8, 1]) {
-      for (const p of renderScene({...cube, net: t}).verts) {
-        expect(p.x).toBeGreaterThan(-30);
-        expect(p.x).toBeLessThan(330);
-        expect(p.y).toBeGreaterThan(-30);
-        expect(p.y).toBeLessThan(330);
-      }
+      for (const p of renderScene({...cube, net: t}).verts) expect(Math.hypot(p.x - F.cx, p.y - F.cy)).toBeLessThanOrEqual(F.k * R0 * 1.5 + 1);
     }
   });
   it('mặt phẳng cắt ngang song song đáy của lập phương: thiết diện là hình vuông cạnh a ở mọi độ cao', () => {

@@ -351,6 +351,43 @@ function loopStem(strokes: Pt[][]): 'a' | 'd' | 'q' | null {
 }
 
 /** Nét gần thẳng đứng, cao gấp > 3 lần rộng; bỏ ~22% đầu nét (cờ của số 1) rồi phần còn lại phải thẳng. */
+/**
+ * Nét thẳng (không cờ, không cong): trả về độ nghiêng = (x đỉnh − x đáy) / cao. Dương = "/" (đỉnh lệch phải).
+ * Dùng để phân biệt "/" với "|", "1", "l": bộ so mẫu "dựng thẳng" chữ nghiêng (deslant) nên một nét "/" đứng thành "|".
+ */
+function straightSlant(stroke: Pt[]): number | null {
+  if (stroke.length < 2) return null;
+  const b = bboxOf(stroke);
+  const h = b.y1 - b.y0;
+  if (h < 1e-6) return null;
+  const p = resample(stroke, 24);
+  const a = p[0];
+  const e = p[p.length - 1];
+  const L = Math.hypot(e.x - a.x, e.y - a.y);
+  if (L < 0.9 * Math.hypot(b.x1 - b.x0, h) || pathLen(p) > 1.12 * L) return null;
+  let dev = 0;
+  for (const q of p) dev = Math.max(dev, Math.abs((e.x - a.x) * (a.y - q.y) - (a.x - q.x) * (e.y - a.y)) / L);
+  if (dev / L > 0.06) return null;
+  if (Math.abs(e.y - a.y) < 0.6 * L) return null; // gần nằm ngang: gạch, không phải "/"
+  const [top, bot] = a.y < e.y ? [a, e] : [e, a];
+  return (top.x - bot.x) / Math.abs(e.y - a.y);
+}
+const VERT_LIKE = new Set(['|', 'l', 'I', '1', 'i', '!', 'j', ')', '(']);
+/** Hai nét "/" đứng cạnh nhau, song song, cùng cỡ: kí hiệu song song "//" (viết tay hay bị đọc thành "11", "ii", "||"). */
+function slashPair(a: Sym, b: Sym, Href: number): boolean {
+  if (a.strokes.length !== 1 || b.strokes.length !== 1) return false;
+  const ka = straightSlant(a.strokes[0]);
+  const kb = straightSlant(b.strokes[0]);
+  if (ka === null || kb === null || ka < 0.2 || kb < 0.2 || Math.abs(ka - kb) > 0.35) return false;
+  const hmin = Math.min(a.h, b.h);
+  const hmax = Math.max(a.h, b.h);
+  if (hmin < 0.45 * Href || hmin < 0.6 * hmax) return false;
+  const overlap = Math.min(a.b.y1, b.b.y1) - Math.max(a.b.y0, b.b.y0);
+  if (overlap < 0.6 * hmin) return false;
+  const gap = Math.abs(b.cx - a.cx);
+  return gap > 0.08 * hmax && gap < 1.0 * hmax;
+}
+
 function isVerticalStem(stroke: Pt[]): boolean {
   if (stroke.length < 3) return false;
   const b = bboxOf(stroke);
@@ -957,7 +994,24 @@ export function recognizeInk(strokesIn: InkStrokeLike[]): InkRecognition {
   // chiều cao tham chiếu của chữ
   const Href = Math.max(quantile(syms.filter((s) => s.h > 0.4 * Math.max(...syms.map((q) => q.h))).map((s) => s.h), 0.7), 6);
 
+  // "//" (song song): gộp hai nét "/" cạnh nhau thành một kí hiệu trước khi so mẫu
+  {
+    const byX = [...syms].sort((p, q) => p.cx - q.cx);
+    const gone = new Set<Sym>();
+    for (let i = 0; i + 1 < byX.length; i++) {
+      const [a, b] = [byX[i], byX[i + 1]];
+      if (gone.has(a) || gone.has(b) || !slashPair(a, b, Href)) continue;
+      const m = mkSym(a.id, [...a.strokes, ...b.strokes]);
+      m.cands = [{ch: '//', cost: 0.01}];
+      Object.assign(a, m);
+      gone.add(b);
+      (a as Sym & {fixed?: boolean}).fixed = true;
+    }
+    for (let i = syms.length - 1; i >= 0; i--) if (gone.has(syms[i])) syms.splice(i, 1);
+  }
+
   for (const s of syms) {
+    if ((s as Sym & {fixed?: boolean}).fixed) continue;
     const barLike = s.strokes.length === 1 && s.w > 0 && s.h < 0.28 * s.w;
     if (Math.max(s.w, s.h) < 0.2 * Href) {
       s.kind = 'dot';
@@ -976,6 +1030,10 @@ export function recognizeInk(strokesIn: InkStrokeLike[]): InkRecognition {
     if (stacked2) s.cands = [{ch: '=', cost: 0.03}, ...s.cands.filter((c) => c.ch !== '=' && c.ch !== '∞' && c.ch !== '≠' && c.ch !== 'm' && c.ch !== 'w')].slice(0, 6);
     if (barLike && s.kind !== 'bar') s.cands = [{ch: '-', cost: 0.02}, {ch: '−', cost: 0.03}, ...s.cands.filter((c) => c.ch !== '-')].slice(0, 6);
     if (s.kind === 'bar') s.cands = [{ch: '-', cost: 0.02}, ...s.cands.filter((c) => c.ch !== '-')];
+    // một nét thẳng nghiêng rõ (≥ ~17°, đỉnh lệch phải) là "/", không phải "|" / "1" / "l" bị dựng thẳng
+    const k1 = s.strokes.length === 1 && s.kind === 'glyph' && s.h >= 0.45 * Href ? straightSlant(s.strokes[0]) : null;
+    if (k1 !== null && k1 >= 0.3 && k1 <= 2.5)
+      s.cands = [{ch: '/', cost: 0.02}, ...s.cands.filter((c) => c.ch !== '/').map((c) => (VERT_LIKE.has(c.ch) ? {...c, cost: c.cost + 0.08} : c))].slice(0, 6);
   }
 
   const lineSyms = splitLines(syms, Href);

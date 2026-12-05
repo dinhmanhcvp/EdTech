@@ -34,6 +34,7 @@ function fakeKit(): Kit {
     label: () => () => undefined,
     caption: () => undefined,
     card: () => () => undefined,
+    callout: () => () => undefined,
     pick: () => undefined,
     drag: () => () => undefined,
     set: () => undefined,

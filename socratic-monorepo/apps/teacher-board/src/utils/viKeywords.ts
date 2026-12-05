@@ -5,6 +5,8 @@
  * Trả về câu chuẩn để bộ định tuyến hiện có mở đúng mô phỏng.
  */
 
+import {ORGAN_WORDS} from './presets/organAtlas';
+
 interface Alias {
   /** câu chuẩn mà `matchInstantStemBlueprint` nhận được */
   canon: string;
@@ -136,6 +138,8 @@ export function matchViName(text: string): ViMatch | null {
   // khóa dài hơn (cụ thể hơn) thắng khi độ lệch tương đương: "con lac kep" thắng "con lac"
   scored.sort((a, b) => a.d - b.d || b.t.key.length - a.t.key.length);
   const best = scored[0];
+  // chữ nhắc đúng tên một cơ quan (hệ thần kinh, dạ dày…) thì không "sửa gần đúng" thành tên mô phỏng khác ("hethankinh" ≈ "thaukinh")
+  if (best.d > 0 && ORGAN_WORDS.some((w) => n.includes(w))) return null;
   const rival = scored.find((x) => x.t.canon !== best.t.canon);
   if (rival && rival.d - best.d < 0.05 && rival.t.key.length >= best.t.key.length) return null;
   return {canon: best.t.canon, key: best.t.key, distance: best.d};

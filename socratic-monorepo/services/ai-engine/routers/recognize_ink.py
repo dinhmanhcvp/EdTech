@@ -99,6 +99,9 @@ PROMPT = (
     'thì đưa vào "uncertain": {"line":chỉ số dòng bắt đầu từ 0,"token":"ký tự bạn đã chọn trong latex",'
     '"alternatives":["1 đến 3 khả năng khác"],"x":tỉ lệ 0 đến 1 theo CHIỀU RỘNG ảnh,"y":tỉ lệ 0 đến 1 theo chiều cao ảnh}. '
     'Chỉ liệt kê ký tự thật sự mơ hồ (tối đa 6), không liệt kê ký tự rõ ràng.\n'
+    'Kí hiệu hình học: hai nét XIÊN song song cạnh nhau là dấu song song "//" (VD "MN // BC"): giữ đúng "//" trong "text" '
+    'và dùng "//" trong "latex", KHÔNG đọc thành "||", "11", "ll" hay "\\|". Chỉ khi hai nét THẲNG ĐỨNG mới là "||". '
+    'Một nét xiên đơn là "/". Giữ nguyên ⊥ (\\perp), △ (\\triangle), ∠ (\\angle) và tên điểm viết hoa.\n'
     'Trả về DUY NHẤT một JSON: {"lines":[{"text":"...","latex":"...","confidence":0.9,"y0":0.1,"y1":0.4}],'
     '"alternatives":["latex khác nếu mơ hồ"],"uncertain":[{"line":0,"token":"5","alternatives":["S"],"x":0.42,"y":0.3}]}\n'
     "Nếu ảnh không có chữ viết, trả về {\"lines\":[],\"alternatives\":[]}."

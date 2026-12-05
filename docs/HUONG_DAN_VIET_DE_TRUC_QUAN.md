@@ -804,7 +804,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 
 ### BIO_NERVOUS_BODY — Hệ thần kinh toàn thân 3D
 - **Viết:** `hệ thần kinh` · `dây thần kinh` · `thần kinh ngoại biên` · `dây thần kinh tọa` · `đám rối thần kinh`
-- **Chỉnh:** nút Hiện / Ẩn xung thần kinh (xanh hướng tâm, cam li tâm); chạm não, tủy sống và 13 dây / đám rối thần kinh; hướng nhìn; nút Đố.
+- **Chỉnh:** nút Hiện / Ẩn xung thần kinh (xanh hướng tâm, cam li tâm); chạm não, tủy sống và 13 dây / đám rối thần kinh; hướng nhìn; nút Đố. Trên mô hình có cả 31 đôi rễ tủy với hạch rễ sau, đuôi ngựa, ba thân – ba bó của đám rối cánh tay, dây thần kinh ngón tay / ngón chân, dây hiển, dây bắp chân, dây gan chân, nhánh bì gian sườn, các dây thần kinh não (I, III–XII). Chạm lại não, tiểu não hoặc tủy sống để mở khung chi tiết.
 
 ### BIO_BRAIN — Não người 3D
 - **Viết:** `não` · `não bộ` · `đại não` · `tiểu não` · `bán cầu não` · `thùy trán` · `hệ thần kinh trung ương`
@@ -846,6 +846,15 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 ### BIO_DIGESTIVE_SYSTEM — Hệ tiêu hóa ở người
 - **Viết:** `hệ tiêu hóa` · `ống tiêu hóa ở người` · `tiêu hóa ở người` · `dạ dày` · `ruột non` · `gan`
 - **Chỉnh:** chạm bộ phận để xem enzyme và sản phẩm (miệng, thực quản, dạ dày, gan, túi mật, tụy, ruột non, ruột già, hậu môn); nút "Đi theo thức ăn" lần lượt qua từng bộ phận; hạt chuyển động dọc đường đi của thức ăn.
+- **Atlas:** viết riêng tên một cơ quan (`gan`, `ruột`, `ruột non`, `ruột già`, `dạ dày`, `tụy`, `túi mật`, `thực quản`) cũng mở hệ này, cơ quan đó tô đậm sẵn; chạm lại cơ quan (hoặc nút "Xem chi tiết") thì khung chỉ còn cơ quan đó với các phần nhỏ. Viết tên phần nhỏ (`môn vị`, `tâm vị`, `thượng vị`, `hạ vị`, `dịch vị`, `dịch dạ dày`, `tá tràng`, `nhung mao`, `ruột thừa`, `tiểu thùy gan`) thì mở thẳng khung chi tiết.
+
+### BIO_NERVOUS_SYSTEM — Hệ thần kinh ở người
+- **Viết:** `sơ đồ hệ thần kinh` · `cấu tạo hệ thần kinh` · `thần kinh trung ương và ngoại biên`; `chất xám`, `rễ sau`, `hạch thần kinh`, `giao cảm` cũng mở sơ đồ này (phần đó tô đậm sẵn). Câu chung (hệ thần kinh, não, tủy sống, dây thần kinh) mở tập bản đồ 3D BIO_NERVOUS_BODY, BIO_BRAIN.
+- **Chỉnh:** bóng người với đại não, tiểu não, thân não, tủy sống, dây thần kinh (tay, chân, liên sườn) và chuỗi hạch giao cảm; hạt cam là xung thần kinh từ tay về tủy rồi lên não. Chạm lại não hoặc tủy sống để mở khung chi tiết: bộ não (4 thùy, khe rãnh, não trung gian, tiểu não, thân não) hoặc lát cắt tủy sống (chất xám, chất trắng, rễ trước, rễ sau, dây thần kinh tủy, màng tủy, đốt sống, cung phản xạ). Viết `thùy trán`, `chất xám`, `rễ sau`… để mở thẳng phần đó.
+
+### BIO_BODY_SYSTEMS — Cơ thể người: các hệ cơ quan
+- **Viết:** `sơ đồ các hệ cơ quan` · `các hệ cơ quan trong cơ thể` · `hệ cơ quan ở người` (câu chung "cơ thể người" mở tập bản đồ 3D BIO_HUMAN_BODY)
+- **Chỉnh:** bóng người với 7 hệ đặt đúng chỗ (thần kinh, tuần hoàn, hô hấp, tiêu hóa, bài tiết, nội tiết, vận động); chạm một hệ để tô đậm cả hệ và đọc chức năng; chạm lại (hoặc nút "Mở …" trong thẻ) để vào sơ đồ 3D riêng của hệ đó, rồi tiếp tới khung chi tiết từng cơ quan. Đường dẫn "Cơ thể người › Hệ … › Cơ quan" để quay lại.
 
 ### BIO_GENE_ENGINEERING — DNA tái tổ hợp, chuyển gene
 - **Viết:** `DNA tái tổ hợp` · `plasmid và enzyme giới hạn` · `công nghệ gene`

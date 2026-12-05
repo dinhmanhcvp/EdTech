@@ -77,22 +77,16 @@ describe('In-Place Geometry Transformation on Smartboard Canvas', () => {
     expect(screen.queryByTestId('geo-live-mode-badge')).not.toBeInTheDocument();
   });
 
-  it('Tam giác vẽ tay: Trực quan chỉ đường sang Vẽ hình; Vẽ hình dựng hình có đủ dụng cụ tầng 2', async () => {
+  it('Tam giác vẽ tay: Trực quan cũng dựng hình ngay (như Vẽ hình), có đủ dụng cụ tầng 2', async () => {
     render(<SmartboardCanvas initialStrokes={triangleStrokes} initialSelectedStrokes={triangleStrokes} />);
 
-    // Trực quan dành cho hàm số/công thức: gặp hình học thì không tự vẽ mà mở tầng Vẽ hình
+    // hình học bấm Trực quan: dựng hình luôn, không báo lỗi bắt đi tìm nút Vẽ hình
     await act(async () => {
       fireEvent.click(await screen.findByTestId('top-toolbar-btn-visualize'));
     });
-    expect(screen.queryByTestId('inline-shape')).not.toBeInTheDocument();
-    expect(await screen.findByTestId('ai-fab-draw-new')).toBeInTheDocument();
-
-    // Vẽ hình: nét vẽ tay được nhận dạng và thay bằng hình dựng ngay tại chỗ
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('ai-fab-draw-new'));
-    });
     const shape = await screen.findByTestId('inline-shape');
     expect(shape.getAttribute('data-title')).toContain('Tam giác');
+    expect(screen.queryByText(/dùng Vẽ hình trong AI hub/)).not.toBeInTheDocument();
     expect(screen.queryByTestId('hologram-simulation-overlay')).not.toBeInTheDocument();
     // tầng 2 có đủ chức năng chuyên sâu cho hình vừa dựng
     for (const id of ['ai-fab-draw-tools', 'ai-fab-draw-measure', 'ai-fab-draw-view']) expect(await screen.findByTestId(id)).toBeInTheDocument();

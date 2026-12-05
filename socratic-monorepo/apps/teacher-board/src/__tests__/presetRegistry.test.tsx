@@ -130,14 +130,20 @@ describe('CURVE_LAB', () => {
 });
 
 describe('ANATOMY_FLOW', () => {
-  it('chạm bộ phận hiện chú giải đúng enzyme; chạm lại thì bỏ chọn', () => {
+  it('chạm bộ phận hiện chú giải đúng enzyme; chạm lại thì mở khung chi tiết cơ quan (nếu có) hoặc bỏ chọn', () => {
     const {getByTestId} = render(<SimulationWidget blueprint={makePresetBlueprint('BIO_DIGESTIVE_SYSTEM')} />);
     expect(getByTestId('anatomy-info').textContent).toContain('Chạm một bộ phận');
     fireEvent.click(getByTestId('anatomy-part-stomach'));
     expect(getByTestId('anatomy-info').textContent).toContain('pepsin');
     fireEvent.click(getByTestId('anatomy-part-small'));
     expect(getByTestId('anatomy-info').textContent).toContain('250–300');
+    // atlas cơ thể người (đợt H): chạm lại ruột non → khung chỉ còn ruột non
     fireEvent.click(getByTestId('anatomy-part-small'));
+    expect(getByTestId('organ-detail').getAttribute('data-organ')).toBe('small');
+    fireEvent.click(getByTestId('anatomy-back'));
+    // miệng không có khung chi tiết riêng: chạm lại thì bỏ chọn như cũ
+    fireEvent.click(getByTestId('anatomy-part-mouth'));
+    fireEvent.click(getByTestId('anatomy-part-mouth'));
     expect(getByTestId('anatomy-flow').getAttribute('data-selected')).toBe('');
   });
 

@@ -99,3 +99,22 @@ describe('inkRecognizer: nét bảng thật có nhiễu và đảo thứ tự n�
     expect(canon(recognizeInk(swapped).latex)).toBe(EXPECT.lin1);
   });
 });
+
+describe('kí hiệu song song "//" viết tay (H5)', () => {
+  type P = {x: number; y: number};
+  const line = (x0: number, y0: number, x1: number, y1: number, wob = 0): P[] => Array.from({length: 12}, (_, i) => ({x: x0 + ((x1 - x0) * i) / 11 + (wob ? Math.sin(i) * wob : 0), y: y0 + ((y1 - y0) * i) / 11}));
+  const zig = (pts: number[][], ox: number, s = 60): P[] => pts.slice(1).flatMap((q, i) => Array.from({length: 8}, (_, k) => ({x: ox + (pts[i][0] + ((q[0] - pts[i][0]) * k) / 8) * s, y: (pts[i][1] + ((q[1] - pts[i][1]) * k) / 8) * s}))).concat([{x: ox + pts[pts.length - 1][0] * s, y: pts[pts.length - 1][1] * s}]);
+  const pair = (k: number, wob = 0, gap = 22) => [{points: line(60 * k, 0, 0, 60, wob)}, {points: line(60 * k + gap, 2, gap, 62, wob)}];
+
+  it.each([0.2, 0.3, 0.4, 0.5, 0.7, 1])('hai nét xiên song song (nghiêng %s) đọc là "//", không phải "11" / "ii" / "||"', (k) => {
+    expect(recognizeInk(pair(k)).latex).toBe('//');
+    expect(recognizeInk(pair(k, 1)).latex).toBe('//');
+  });
+  it('giữa tên đoạn thẳng: MN // …', () => {
+    const st = [zig([[0, 1], [0, 0], [0.4, 0.6], [0.8, 0], [0.8, 1]], 0), zig([[0, 1], [0, 0], [0.7, 1], [0.7, 0]], 70), line(170 + 24, 0, 170, 60), line(192 + 24, 0, 192, 60)].map((points) => ({points}));
+    expect(recognizeInk(st).latex.startsWith('MN//')).toBe(true);
+  });
+  it('hai nét đứng thẳng (không nghiêng) không bị gộp thành "//"', () => {
+    expect(recognizeInk(pair(0)).latex).not.toContain('/');
+  });
+});

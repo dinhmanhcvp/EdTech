@@ -1,6 +1,8 @@
 import type {SimulationBlueprint} from '@socratic/types';
 import {ANATOMY_PRESETS} from './anatomy';
+import {BODY_ANAT_PRESETS} from './bodyAnat';
 import {BODY_PRESETS} from './body';
+import {matchOrgan, type OrganFocus} from './organAtlas';
 import {CURVE_PRESETS} from './curve';
 import {FEEDBACK_PRESETS} from './feedback';
 import {HOA_CURVE_PRESETS} from './hoaCurve';
@@ -53,6 +55,8 @@ export const PRESETS: Record<string, PresetSpec> = {
   ...SINH2_SCENE_PRESETS,
   ...SINH2_CURVE_PRESETS,
   ...SINH2_ANAT_PRESETS,
+  // sơ đồ hệ (thủ tục, có khung chi tiết cơ quan) chỉ bắt câu hẹp "sơ đồ hệ thần kinh", "hệ cơ quan ở người"; câu chung về cơ thể/não/xương/thần kinh mở tập bản đồ 3D (BODY_PRESETS)
+  ...BODY_ANAT_PRESETS,
   ...BODY_PRESETS,
   // 3D cụ thể (con lắc Newton, sóng điện từ, Trái Đất nghiêng) đứng trước họ cơ học chung để không bị từ khóa rộng như "va chạm" nuốt
   ...LY_SCENE3_PRESETS,
@@ -84,15 +88,16 @@ export function matchPresetId(text: string): string | null {
   return null;
 }
 
-export function makePresetBlueprint(id: string): SimulationBlueprint {
+export function makePresetBlueprint(id: string, focus?: OrganFocus): SimulationBlueprint {
   const spec = PRESETS[id];
+  const f = focus && focus.preset === id && (focus.part || focus.detail) ? JSON.parse(JSON.stringify({part: focus.part, detail: focus.detail, sub: focus.sub})) : null;
   return {
     engine: spec.engine,
     templateId: id,
     recognizedLatex: `\\text{${spec.title}}`,
     ocrAlternatives: [],
     parameters: [],
-    meta: {preset: spec.family},
+    meta: f ? {preset: spec.family, focus: f} : {preset: spec.family},
     socraticQuestion: spec.question,
     curriculumLevel: spec.level ?? 'THPT_STANDARD',
   };
@@ -101,7 +106,10 @@ export function makePresetBlueprint(id: string): SimulationBlueprint {
 /** Trả blueprint nếu `text` khớp một preset; chỉ gọi SAU các bộ định tuyến cũ để không cướp câu của chúng. */
 export function matchPreset(text: string): SimulationBlueprint | null {
   const id = matchPresetId(text);
-  return id ? makePresetBlueprint(id) : null;
+  // atlas cơ thể người: "gan", "ruột non", "môn vị", "tủy sống"… → sơ đồ cả hệ, bộ phận tô nổi sẵn (hoặc mở thẳng khung chi tiết)
+  const organ = matchOrgan(text);
+  if (id) return makePresetBlueprint(id, organ ?? undefined);
+  return organ && Object.prototype.hasOwnProperty.call(PRESETS, organ.preset) ? makePresetBlueprint(organ.preset, organ) : null;
 }
 
 /** Mô phỏng Hóa kiểu làm thí nghiệm (ống nghiệm ảo, chuẩn độ) cũng thuộc /lab dù không phải họ bench; chuẩn độ là template lõi, không phải preset. */

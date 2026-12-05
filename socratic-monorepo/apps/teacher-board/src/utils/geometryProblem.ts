@@ -192,6 +192,18 @@ export function upperPointNames(t: string): string {
 
 export function normalizeProblem(raw: string, lineCtx: LineCtx = newLineCtx()): string {
   let t = raw || '';
+  // LaTeX của bộ nhận dạng chữ viết tay: "\mathrm{tam\ giác}", "\triangle{ABC}", khoảng trắng "\ ", "\,", "\;", "\quad"
+  t = t.replace(/\\(?:mathrm|textrm|mathit|textit|mbox|operatorname)\s*\{([^{}]*)\}/g, ' $1 ').replace(/\\(?:triangle|Delta)\s*\{\s*([^{}]*?)\s*\}/g, '\\triangle $1');
+  t = t.replace(/\\(?:quad|qquad)(?![a-z])|(?<!\\)\\[ ,;:!](?!\\)/g, ' ');
+  // "vuông góc vs BC", "song song vs BC": "vs" viết tắt của "với"
+  t = t.replace(/(?<=(?:góc|goc|song|vg|ss|⊥|\/\/|∥)\s*)vs(?=\s+[A-Za-z])/giu, 'với');
+  // tóm tắt thiếu chữ "tam giác": "ABC AH vuông góc BC", "ABC, đường cao AH" — tên ba chữ đứng đầu và có quan hệ trên cạnh của nó
+  {
+    const m0 = /^\s*([A-Z])([A-Z])([A-Z])(?=[\s,.;:]|$)/.exec(t);
+    if (m0 && !/tam gi[aá]c|\btg\b|[△Δ∆]|\\triangle|\\Delta|t[uứ] gi[aá]c|h[iì]nh|đường tròn|duong tron|\(\s*[A-Z]/iu.test(t) &&
+      /vuông góc|vuong goc|⊥|\\perp|song song|\/\/|∥|\\parallel|đường cao|duong cao|trung tuyến|trung tuyen|phân giác|phan giac|trung điểm|trung diem|đcao|ttuyến|tđ/iu.test(t))
+      t = t.replace(/^\s*/, 'tam giác ');
+  }
   // chỉ khôi phục dấu ở đoạn KHÔNG thuộc cụm từ khóa đã có dấu ("trung điểm" không được thành "trùng điểm")
   // "tu a ke hai tiep tuyen" = "từ A kẻ…" (không đưa "tu" vào danh sách chung: "tam giac abc tu" là tam giác tù)
   t = t.replace(/(?<![\p{L}])tu(?=\s+(?:diem\s+)?[A-Za-z]'?\s+(?:ke|ve|dung)(?![\p{L}]))/giu, 'từ');
@@ -323,7 +335,7 @@ export function equalSidesToShape(t0: string): string {
   }
   // "AD là (đường) phân giác" → "phân giác AD" (đường cao/trung tuyến viết kiểu này đã hiểu)
   // (không đụng câu cần chứng minh: "Chứng minh IK là phân giác của góc EIQ")
-  t = t.replace(/(?<![A-Z'])([A-Z]{2})\s*là\s*(?:đường\s*)?phân giác(?:\s*(?:trong\s*)?(?:của\s*)?(?:góc\s*)?[A-Z]{1,3})?(?![\p{L}A-Z])/gu, (w: string, xy: string, at: number) =>
+  t = t.replace(/(?<![A-Z'])([A-Z]{2})\s*là\s*(?:đường\s*|tia\s*)?phân giác(?:\s*(?:trong\s*)?(?:của\s*)?(?:góc\s*)?[A-Z]{1,3})?(?![\p{L}A-Z])/gu, (w: string, xy: string, at: number) =>
     /chứng minh|cm\b/i.test(t.slice(0, at).split(/[.;\n]/).pop() ?? '') ? w : `phân giác ${xy}`,
   );
   // "AB là đường kính": tam giác nội tiếp → vuông tại đỉnh còn lại; chỉ có đường tròn "(O; R)" → "(O) đường kính AB"
@@ -1556,9 +1568,44 @@ export function expandCircleTalk(t: string): string {
     .replace(/tiếp tuyến\s*(?:với|của)?\s*(?:đường tròn\s*\(\s*[A-Z]'?\s*\)\s*)?tại\s*(?:điểm\s*)?([A-Z]'?)\s*cắt\s*(?:đường thẳng\s*)?([A-Z]'?[A-Z]'?)\s*tại\s*([A-Z]'?)(?![A-Za-z'])/gu, '$3 là giao tiếp tuyến tại $1 với $2');
 }
 
+/**
+ * "Tam giác ABC, MN // BC" (thói quen tóm tắt đề Ta-lét) không nói M, N nằm đâu: hiểu như sách, M ∈ AB, N ∈ AC (điểm đứng trước ứng với đầu
+ * đứng trước của cạnh song song). Một điểm đã có chỗ trên một cạnh ("M là trung điểm AB, MN // BC") thì điểm kia nằm cạnh còn lại.
+ * Không đụng tới đoạn có đầu mút là đỉnh tam giác ("AD // BC") hay điểm đã được đặt chỗ khác (giao điểm, chân đường cao…).
+ */
+export function inferParallelSides(t: string): string {
+  const tris = [...t.matchAll(/tam giác\s*([A-Z]'?)([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/g)].map((x) => [x[1], x[2], x[3]]);
+  if (!tris.length) return t;
+  const extra: string[] = [];
+  const placed = (p: string) =>
+    new RegExp(`(?<![A-Za-z'])${p}(?![A-Za-z'])\\s*(?:thuộc|là|nằm|:|=)|(?:tại|=|là)\\s*\\{?${p}\\}?(?![A-Za-z'])|(?:lấy|cho|có)\\s*(?:điểm\\s*)?${p}(?![A-Za-z'])`).test(t) ||
+    extra.some((e) => e.startsWith(`${p} `));
+  const onSide = (p: string, a: string, b: string) => new RegExp(`(?<![A-Za-z'])${p}\\s*(?:thuộc|là trung điểm(?: của)?|nằm trên)\\s*(?:cạnh\\s*|đoạn(?: thẳng)?\\s*)?(?:${a}${b}|${b}${a})(?![A-Za-z'])`).test(t);
+  for (const mm of t.matchAll(/(?<![A-Za-z'])([A-Z]'?)([A-Z]'?)\s*song song\s*(?:với\s*)?([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/g)) {
+    const [, x, y, z, w] = mm;
+    const tri = tris.find((v) => v.includes(z) && v.includes(w));
+    if (!tri || x === y || tri.includes(x) || tri.includes(y)) continue;
+    const v = tri.find((q) => q !== z && q !== w)!;
+    // điểm đã dùng trong đoạn khác của đề (VD "BD ⊥ AC" rồi KL "DE // BC") là đã có chỗ: không đặt lại lên cạnh
+    const inOther = (p: string) => [...t.matchAll(/(?<![A-Za-z'])((?:[A-Z]'?){2,4})(?![A-Za-z'])/g)].some((q) => q[1] !== x + y && q[1] !== y + x && !tris.some((v) => v.join('') === q[1]) && q[1].replace(/'/g, '').includes(p.replace(/'/g, '')) && (p.endsWith("'") || !q[1].includes(p + "'")));
+    const px = placed(x) || inOther(x);
+    const py = placed(y) || inOther(y);
+    if (!px && !py) extra.push(`${x} thuộc ${v}${z}`, `${y} thuộc ${v}${w}`);
+    else if (px && !py) {
+      if (onSide(x, v, z)) extra.push(`${y} thuộc ${v}${w}`);
+      else if (onSide(x, v, w)) extra.push(`${y} thuộc ${v}${z}`);
+    } else if (py && !px) {
+      if (onSide(y, v, w)) extra.push(`${x} thuộc ${v}${z}`);
+      else if (onSide(y, v, z)) extra.push(`${x} thuộc ${v}${w}`);
+    }
+  }
+  return extra.length ? `${t}; ${extra.join('; ')}` : t;
+}
+
 function addExtras(m: Model, text0: string): void {
   // câu mới bắt đầu bằng chữ hoa ngay sau dấu chấm ("…CC'.Tìm giao điểm…") phải tách câu; "S.ABCD" (chữ hoa liền chữ hoa) thì giữ nguyên
-  const text = expandRespectively(expandCircleTalk(expandLore(expandTangentLore(expandPhrasing(text0)))).replace(/([A-Za-z0-9')])\.([A-ZĐ][a-zà-ỹ])/g, '$1; $2').replace(/giao điểm của\s+hai\s+đường\s+thẳng\s*([A-Z]'?[A-Z]'?)\s+và\s+([A-Z]'?[A-Z]'?)/g, '$1 giao $2'));
+  const text0b = expandRespectively(expandCircleTalk(expandLore(expandTangentLore(expandPhrasing(text0)))).replace(/([A-Za-z0-9')])\.([A-ZĐ][a-zà-ỹ])/g, '$1; $2').replace(/giao điểm của\s+hai\s+đường\s+thẳng\s*([A-Z]'?[A-Z]'?)\s+và\s+([A-Z]'?[A-Z]'?)/g, '$1 giao $2'));
+  const text = inferParallelSides(text0b);
   const P = (n: string) => m.pts.get(n);
   const has = (n: string) => m.pts.has(n);
   const clauses = text.split(/[;\n]|,(?!\d)|\.(?![A-Z]|\d)|\s+và\s+/).map((s) => s.trim()).filter(Boolean);
@@ -2716,16 +2763,29 @@ export function makeProjector(sc: GeoScene, m: Model = modelFromScene(sc)) {
     const z1 = -p[0] * sy + p[2] * cy;
     return [x1, p[1] * cp - z1 * sp, p[1] * sp + z1 * cp];
   };
+  // khung xoay tự do: cùng tâm, cùng cỡ với hình chiếu xiên (SGK) đang thấy — bật "Xoay tự do" hay bắt đầu kéo xoay,
+  // hình không nhảy chỗ / co lại (trước đây luôn nhảy về khung cố định 300 px, hình vẽ tay to bị thu nhỏ đột ngột)
+  const frame = (() => {
+    const ob = (p: V3) => {
+      const r = rawProject(m, p);
+      return {x: (r.x - v.bx) * v.k, y: (r.y - v.by) * v.k};
+    };
+    const c = ob(cen0);
+    const rr = Math.max(0, ...basePts.map((p) => {
+      const q = ob(p);
+      return Math.hypot(q.x - c.x, q.y - c.y);
+    }));
+    return Number.isFinite(c.x) && Number.isFinite(c.y) && rr > 1e-6 && Number.isFinite(rr) ? {k: rr / R0, cx: c.x, cy: c.y} : {k: 300 / (2.2 * R0), cx: 150, cy: 150};
+  })();
   const pv = (p: V3) => {
     if (rot) {
       const q = rotate(sub(p, cen0));
-      const k = 300 / (2.2 * R0);
-      return {x: Math.round((150 + k * q[0]) * 10) / 10, y: Math.round((150 - k * q[1]) * 10) / 10};
+      return {x: Math.round((frame.cx + frame.k * q[0]) * 10) / 10, y: Math.round((frame.cy - frame.k * q[1]) * 10) / 10};
     }
     const r = rawProject(m, p);
     return {x: Math.round((r.x - v.bx) * v.k * 10) / 10, y: Math.round((r.y - v.by) * v.k * 10) / 10};
   };
-  return {pv, cen0, basePts, rot, rotate, R0};
+  return {pv, cen0, basePts, rot, rotate, R0, frame};
 }
 
 /** Vẽ cảnh đến hết phần `upTo` (mặc định tất cả). Tọa độ theo khung cố định của hình gốc (có thể âm với phần vẽ thêm ra ngoài). */
@@ -2754,10 +2814,13 @@ function renderNet(sc: GeoScene, t: number): DrawnFigure | null {
   const lerp = (a: number, b: number) => a + (b - a) * t;
   const R = lerp(R0, st.flatRadius);
   const center = add(mul(st.solidCenter, 1 - t), mul(st.flatCenter, t));
-  const k = 300 / (2.2 * R);
+  // cùng khung với lúc xoay tự do (makeProjector): mở lưới không làm hình nhảy chỗ
+  const P0 = makeProjector(sc);
+  const F = P0.frame;
+  const k = (F.k * P0.R0) / R;
   const proj = (p: V3) => {
     const q = rotYP(sub(p, center), yaw, pitch);
-    return {x: Math.round((150 + k * q[0]) * 10) / 10, y: Math.round((150 - k * q[1]) * 10) / 10, z: q[2]};
+    return {x: Math.round((F.cx + k * q[0]) * 10) / 10, y: Math.round((F.cy - k * q[1]) * 10) / 10, z: q[2]};
   };
   const order = st.faces
     .map((f, i) => ({f, i, z: f.pts.reduce((s, p) => s + proj(p).z, 0) / f.pts.length}))
@@ -2791,7 +2854,7 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
   const included = (n: string) => partShown(sc, m.ptPart.get(n) ?? 0, upTo) && !sc.hiddenPts?.includes(n);
   const names = m.order.filter(included);
   const idx = new Map(names.map((n, i) => [n, i]));
-  const {pv, cen0, basePts, rot, rotate, R0} = makeProjector(sc, m);
+  const {pv, cen0, basePts, rot, rotate, R0, frame} = makeProjector(sc, m);
   const v = m.view ?? {k: 1, bx: 0, by: 0};
   const verts = names.map((n) => pv(m.pts.get(n)!));
 
@@ -2893,7 +2956,7 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
         if (c.kind === 'sphere') {
           // đường viền mặt cầu: hình tròn bán kính R quanh tâm (tỉ lệ theo phép chiếu đang dùng)
           const c2 = pv(c.center);
-          const px = rot ? 300 / (2.2 * R0) : v.k;
+          const px = rot ? frame.k : v.k;
           const pts: {x: number; y: number}[] = [];
           if (c.upper) {
             // nửa trên: nối đúng hai mép trái/phải của đường tròn đáy đã chiếu (phép chiếu xiên làm đáy rộng hơn R một chút)
@@ -3027,6 +3090,8 @@ export function cleanHandwritten(raw: string): string {
   t = t.replace(/\^\s*\{\s*\\prime\s*\}|\^\s*\\prime|\\prime|\^\s*\{\s*'\s*\}/g, "'");
   t = t.replace(/\\(?:bot|perp)(?![a-zA-Z])/g, ' ⊥ ').replace(/\\(?:parallel|Vert|mid\s*\\mid)(?![a-zA-Z])/g, ' ∥ ').replace(/\\cap(?![a-zA-Z])/g, ' ∩ ');
   t = t.replace(/\\in(?![a-zA-Z])/g, ' ∈ ').replace(/\\equiv(?![a-zA-Z])/g, ' ≡ ').replace(/\\(?:triangle|bigtriangleup)(?![a-zA-Z])/g, ' △ ');
+  // "\triangle{ABC}", "\Delta{ABC}": bỏ ngoặc nhọn quanh tên tam giác
+  t = t.replace(/(?:[△Δ∆]|\\Delta(?![a-zA-Z]))\s*\{\s*((?:[A-Z]'?){3})\s*\}/g, ' △ $1');
   t = t.replace(/\\(?:widehat|hat|angle)\s*\{?\s*([A-Z]'?[A-Z]'?[A-Z]'?)\s*\}?/g, ' góc $1 ');
   t = t.replace(/\\(?:overline|overrightarrow|vec|overleftrightarrow)\s*\{\s*([A-Z]'?[A-Z]'?)\s*\}/g, '$1');
   t = t.replace(/\\(?:Rightarrow|Longrightarrow|Leftrightarrow|rightarrow|to)(?![a-zA-Z])/g, ';').replace(/\\sqrt\s*(\d)/g, '√$1').replace(/\\cdot|\\times/g, '*');

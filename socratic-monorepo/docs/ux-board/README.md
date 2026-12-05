@@ -1115,3 +1115,195 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - 390 px: chỉ còn chạm mép dưới 10 %, trong mức cho phép của bộ xếp nhãn;
   - không lỗi console.
 - Kiểm thử: `uxLensLabels.test.ts`.
+
+# Đợt F — mô hình 3D cơ thể người (tim, tiêu hóa, hô hấp, mắt, tai, nephron)
+
+## F1. Mô hình to, đậm, chú giải nổi ngay trên mô hình
+
+**Vai giáo viên Sinh 8, "Trực quan" hệ tiêu hóa trên bảng.**
+- Khung 3D chỉ chiếm nửa trái (cột phải là bảng thông tin), mô hình chỉ chiếm khoảng 1/3 khung.
+- Vật liệu nhạt, trong như kính: phổi đặt độ đục 0,5; khi chọn một bộ phận thì mọi bộ phận khác chỉ còn 40 % độ đục, và bộ phận được chọn bị phủ màu cam làm bạc màu.
+- Hạt thức ăn / khí nhỏ (0,1), lại bị cơ quan che khi đi bên trong.
+- Muốn đọc thông tin phải nhìn qua lại giữa mô hình và cột bên phải.
+
+**Đã sửa.**
+- **Bố cục 3D:** mô hình chiếm cả bề ngang, cao `min(68vh, 620px)`. Các nút (Đi theo, Bộ phận tiếp, Ẩn đường chảy, Mặt ngoài/Bổ dọc, 3D/2D) gom thành một hàng gọn phía trên. Bản 2D giữ bố cục cũ.
+- **Máy quay tự canh** theo hộp bao của mô hình (`fitBoxDistance`), canh lại khi khung đổi tỉ lệ nếu người dùng chưa phóng to/thu nhỏ. Bỏ sương mù sân khấu để mô hình không bạc màu.
+- **Vật liệu và ánh sáng:**
+  - độ đục tối thiểu 0,62 cho vật liệu trong suốt của mô hình;
+  - đèn gắn vào máy quay và đèn viền, nên xoay tới mặt sau vẫn sáng rõ khối;
+  - bộ phận được chọn giữ màu thật, có viền sáng nhẹ theo màu của chính nó;
+  - các bộ phận khác mờ còn 0,32 và ngả xám, vẫn thấy vị trí.
+- **Tương tác:** hạt to hơn, tự phát sáng, vẽ đè (thấy cả khi đi trong ống). Thêm vệt đường đi mờ cho trọn lộ trình. Khi đang xem một bộ phận thì hạt và vệt nhạt đi để không che bộ phận đó. Khi chưa chọn bộ phận nào, tên nhỏ hiện trên từng bộ phận.
+- **Thẻ chú giải nổi** (`Kit.callout`, `placeCallout` trong `Stage3D`) gồm tên, mô tả và bảng enzyme/sản phẩm, đặt ngay cạnh bộ phận, có đường dẫn và chấm neo:
+  - neo vào đỉnh lưới gần tâm bộ phận nhất, nên ruột hình chữ U không bị neo vào khoảng trống;
+  - né cả mô hình nếu bên cạnh còn chỗ, không thì né bộ phận đang xem; cũng né chú thích và nút ở mép khung;
+  - khi xoay: thẻ trượt mượt tới chỗ mới; điểm neo ở dải giữa khung thì thẻ giữ phía cũ, không lật qua lại; không bao giờ tràn khung; điểm neo ra ngoài khung thì ẩn đường dẫn;
+  - chạm hoặc cuộn trong thẻ không xoay cảnh và không bỏ chọn;
+  - khung hẹp hơn 520 px: thẻ thành tấm ở đáy khung, mô hình tự thu vào phần trống phía trên.
+- Bản chữ của thẻ nằm trong `anatomy-info` (sr-only, aria-live) cho trình đọc màn hình.
+- Đã kiểm tra trên trình duyệt:
+  - 6 cảnh ở 1280 px; tiêu hóa ở 390 px;
+  - xoay ngang 24 bước (đủ 360°), nghiêng 6 bước, phóng sát: thẻ luôn trong khung, 0 lần lật, đường dẫn luôn bắt đầu từ mép thẻ;
+  - chạm vào thẻ không bỏ chọn;
+  - không lỗi console.
+- Kiểm thử: `uxOrganCallout.test.tsx`.
+
+## F2. Thấu kính phân kì và tính chất các điểm đặc biệt
+
+**Vai giáo viên Vật lí 11.** Tôi viết "thấu kính phân kì", "f = −20" hoặc "−1/f = 1/d − 1/d′" rồi bấm Trực quan.
+- Lúc nào cũng ra thấu kính hội tụ; phép tính dùng f dương nên ảnh sai.
+- Chỉ vẽ 2 tia, không có tia qua tiêu điểm. Ảnh ảo vẽ như ảnh thật, không có đường kéo dài.
+- Không có 2F, 2F′ và O; không nói tính chất ảnh theo vùng đặt vật.
+- Vật đặt xa (d = 350) thì ra ngoài khung.
+
+**Đã sửa.**
+- **Nhận dạng:** `legacyTemplates.DIVERGING` nhận "phân kì / phân kỳ / phan ki", "rìa dày", "kính cận", "f = −…", "−1/f", "D = −…". Mô phỏng có thêm thanh "Loại thấu kính (1 hội tụ · −1 phân kì)" để đổi qua lại ngay trên hình.
+- **Logic thuần** `utils/thinLens.ts`:
+  - `thinLensImage`: d′, k, thật/ảo, cùng/ngược chiều, lớn/nhỏ/bằng vật;
+  - `lensCase`: vùng đặt vật (d > 2f, d = 2f, f < d < 2f, d = f, d < f; phân kì: mọi d), câu tính chất ảnh theo SGK và ứng dụng (máy ảnh, máy chiếu, photocopy, đèn pha, kính lúp, kính cận);
+  - `principalRays`: ba tia đặc biệt, kèm đường kéo dài nét đứt khi ảnh ảo; với phân kì, tia song song có đường kéo dài qua F′;
+  - `specialPoints`: tính chất của O, F, F′, 2F, 2F′ theo loại thấu kính.
+- **Hình vẽ:**
+  - thấu kính phân kì rìa dày, có kí hiệu mũi tên hai đầu (hội tụ hướng ra, phân kì hướng vào);
+  - đánh dấu O, F, F′, 2F, 2F′;
+  - ba tia màu riêng; ảnh thật nét liền, ảnh ảo nét đứt;
+  - tự thu phóng để thấy cả vật, 2F, 2F′ và ảnh; vật và ảnh phóng đại cùng vừa khung;
+  - thẻ trên cùng ghi loại thấu kính, vùng đặt vật, tính chất ảnh, f, d, d′, k và ứng dụng;
+  - chú giải dưới đáy ghi tính chất ba điểm đặc biệt, màu trùng màu tia.
+- Đã kiểm tra trên bảng 1920 px với 5 trường hợp: phân kì d = 200 và d = 60; hội tụ d = 150, d = 60 (kính lúp) và "−1/f = 1/d − 1/d′". Ba tia (hoặc đường kéo dài của chúng) gặp nhau đúng ở B′; không lỗi console.
+- Kiểm thử: `uxLensDiverging.test.ts`.
+
+# Đợt H — atlas cơ thể người: viết tên cơ quan nào cũng ra, từ cả hệ đến từng phần nhỏ
+
+## H1. Gan, ruột, hệ thần kinh, cơ thể người không ra trực quan; không xem được chi tiết một cơ quan
+
+**Vai giáo viên Sinh 8 (KHTN 8).** Tôi viết "dạ dày" thì được hệ tiêu hóa. Nhưng:
+- viết "gan", "ruột", "ruột non", "phổi", "thận", "não", "tủy sống", "cơ thể người" thì không ra gì;
+- viết "hệ thần kinh" thì ra **thấu kính** (bộ sửa chữ gần đúng coi "hethankinh" ≈ "thaukinh");
+- đã ra hệ tiêu hóa thì không biết đang nói cơ quan nào, mọi cơ quan cùng một độ đậm;
+- không có chỗ xem chi tiết một cơ quan (dạ dày: thượng vị, hạ vị, môn vị, dịch vị…).
+
+**Đã sửa.**
+- **Chỉ mục cơ quan** `utils/presets/bodyAtlas.ts` `matchOrgan`, gần 60 mẫu:
+  - Viết tên một cơ quan thì mở sơ đồ 3D của **cả hệ chứa nó**, cơ quan đó được chọn sẵn qua `blueprint.meta.focus`. Cơ quan được chọn có màu đậm, tươi hơn và viền sáng nhịp nhàng; các phần khác ngả xám, mờ.
+  - Viết tên một phần nhỏ ("môn vị", "dịch dạ dày", "thượng vị", "hạ vị", "tá tràng", "nhung mao", "tiểu thùy gan", "thùy trán", "chất xám", "rễ sau", "bàng quang"…) thì mở **thẳng khung chi tiết**, phần đó được chọn.
+  - So khớp **có dấu** khi chữ viết có dấu, nên "gần đúng", "phơi nắng", "tại sao", "phôi thai", "than đá" không thành gan, phổi, tai, thận. Chữ không dấu ("gan", "da day", "he than kinh") vẫn nhận.
+  - Bộ sửa gần đúng `matchViName` không "sửa" chữ có tên cơ quan thành tên mô phỏng khác.
+  - Trang `/xem` nhận thêm `?q=<cơ quan>`, ví dụ `/xem?q=môn vị`.
+- **Hai sơ đồ mới** (ANATOMY_FLOW, 3D dựng thủ tục trong `Scenes3DBody.tsx`, không thêm .glb):
+  - `BIO_NERVOUS_SYSTEM`: bóng người với đại não, tiểu não, thân não, tủy sống, dây thần kinh (tay, chân, liên sườn, mặt) và chuỗi hạch giao cảm; hạt cam là xung thần kinh từ tay về tủy rồi lên não.
+  - `BIO_HUMAN_BODY`: 7 hệ đặt đúng chỗ (thần kinh, tuần hoàn, hô hấp, tiêu hóa, bài tiết, nội tiết, vận động). Chạm một hệ thì tô cả hệ; chạm lại thì mở sơ đồ riêng của hệ đó. Hộp sọ chỉ có nửa sau nên không che não.
+- **Khung chi tiết cơ quan:** chạm lại cơ quan đang chọn, hoặc bấm nút "🔍 Xem chi tiết: …" trên thanh công cụ hay ngay trong thẻ nổi (`CalloutInfo.action`), thì khung chỉ còn cơ quan đó, to, bổ ra. Có 8 cơ quan, dữ liệu trong `organDetail.ts`, hình trong `Scenes3DDetail.tsx`:
+
+  | Cơ quan | Các phần |
+  |---|---|
+  | **Dạ dày** (bổ dọc) | tâm vị, đáy vị (thượng vị, túi khí), thân vị, hang vị (hạ vị), môn vị, niêm mạc và nếp gấp, lớp cơ 3 lớp, dịch vị (vũng dịch có bọt; lượng, pH, thành phần, protein → peptide) |
+  | **Gan và túi mật** | thùy phải, thùy trái, túi mật, ống mật chủ, tĩnh mạch cửa, động mạch gan, tĩnh mạch gan; tiểu thùy gan lục giác phóng to với bộ ba cửa |
+  | **Ruột non** | tá tràng chữ C (ống mật, ống tụy đổ vào), hỗng tràng, hồi tràng, mạc treo; lông ruột phóng to với mao mạch và mạch bạch huyết; hạt dưỡng chấp chạy dọc ruột |
+  | **Ruột già** | manh tràng và ruột thừa, kết tràng lên, ngang, xuống, sigma (có túi phình), trực tràng, hậu môn |
+  | **Phổi** | khí quản có vòng sụn, cây phế quản phân nhánh, phổi phải 3 thùy và phổi trái 2 thùy (có rãnh), màng phổi, động mạch và tĩnh mạch phổi, cơ hoành; chùm phế nang phóng to có lưới mao mạch |
+  | **Thận** (bổ dọc) | vỏ thận, tháp thận, bể thận, niệu quản, động mạch và tĩnh mạch thận, một nephron, bao thận |
+  | **Bộ não** (nghiêng trái) | 4 thùy tô 4 màu (khúc cuộn thật trên mặt), khe và rãnh, não trung gian, tiểu não, thân não |
+  | **Tủy sống** (lát cắt ngang) | chất xám hình cánh bướm, chất trắng, ống tủy, rễ trước, rễ sau (có hạch), dây thần kinh tủy, màng tủy, đốt sống; hạt cam chạy theo cung phản xạ |
+
+  Mỗi khung có: "▶ Lần lượt từng phần", "Phần tiếp ›", hàng nút tên phần (phần nằm sâu khó chạm trúng trên mô hình), thẻ nổi bám phần đang xem như đợt F, và bản chữ cho trình đọc màn hình. Máy không có WebGL thì có thẻ thông tin thay cho mô hình.
+- **Đường dẫn** "‹ Quay lại · Cơ thể người › Hệ thần kinh › Bộ não": mỗi mục bấm được. Quay lại thì cơ quan đang chọn vẫn được giữ.
+- **Đã thử trên bảng 1920 px.** Viết rồi bấm Trực quan: "dạ dày", "môn vị", "gan", "ruột non", "ruột già", "phổi", "thận", "não", "tủy sống", "cơ thể người", "hệ thần kinh". `/xem?q=…` ở 1280 px, và "môn vị" ở 390 px (thẻ thành tấm dưới đáy). Xoay 360°, nâng hạ góc nhìn và thu phóng hệ thần kinh, cơ thể người ở 1280 và 390 px: thẻ không tràn khung, không lật, đường dẫn luôn chạm thẻ. Không lỗi console.
+- **Kiểm thử:**
+  - `uxBodyAtlas.test.tsx`, 24 ca: định tuyến, so khớp có dấu, toàn vẹn đích, điều hướng hệ → cơ quan → quay lại, cơ thể → hệ → cơ quan.
+  - `scenes3d.test.ts` chạy cả 8 khung chi tiết với mọi phần.
+  - `presetRegistry` cập nhật theo hành vi mới: chạm lại cơ quan có khung riêng thì mở khung.
+
+## H2. Dây thần kinh nhìn đơn giản, cơ bản quá; gộp với tập bản đồ 3D của nhánh main
+
+- **Người dùng gặp:** viết "dây thần kinh" ra mô hình chỉ có 15 ống trơn to (dây lớn). Không có rễ tủy, không có nhánh ra ngón tay, ngón chân, mặt.
+  Trong lúc đó nhánh main đã có tập bản đồ GLB riêng (bộ xương, não, hệ cơ, nội tạng, mạch, thần kinh), trùng mã `BIO_HUMAN_BODY` và trùng tên tệp với đợt H1.
+- **Sửa:**
+  - **Gộp:** module của đợt H1 đổi tên `organAtlas.ts`, `Scenes3DOrganSys.tsx`. Sơ đồ hệ cơ thể đổi mã `BIO_BODY_SYSTEMS`.
+    Câu chung ("cơ thể người", "não", "hệ thần kinh", "bộ xương") mở tập bản đồ 3D của main. Câu "sơ đồ hệ thần kinh", "hệ cơ quan ở người", tên cơ quan tiêu hóa / hô hấp / thận, tên phần nhỏ vẫn mở atlas có khung chi tiết.
+    Trong tập bản đồ 3D, chạm lại dạ dày, gan, ruột, phổi, thận, não, các thùy não, tủy sống cũng mở khung chi tiết của cơ quan đó.
+  - **`engines/families/nerveTwigs.ts`:** mọc nhánh thủ tục trên mô hình dây lớn, toạ độ lấy đúng đường đi trong `tools/lab-models/body_systems.py`. Mỗi bộ phận gộp một lưới, gắn vào đúng bộ phận nên chạm nhánh là chọn dây đó và nhánh cùng sáng. Gồm:
+    - 31 đôi rễ trước – rễ sau với hạch rễ sau, đuôi ngựa;
+    - đám rối cánh tay 5 rễ → 3 thân → 3 bó, dây cơ bì, dây mũ, dây ngực dài;
+    - dây ngón tay của dây giữa, trụ, quay;
+    - nhánh bì của dây gian sườn;
+    - các dây của đám rối thắt lưng (chậu – hạ vị, chậu – bẹn, sinh dục – đùi, bì đùi ngoài, dây bịt);
+    - nhánh cơ của dây đùi và dây hiển;
+    - rễ đám rối cùng, dây mông, dây bì đùi sau;
+    - dây bắp chân, dây gan chân và dây ngón chân;
+    - dây mác nông – sâu;
+    - các dây thần kinh não (khứu giác, vận nhãn, sinh ba với ba nhánh, mặt với năm nhánh, tiền đình – ốc tai, thiệt hầu, hạ thiệt, phụ);
+    - nhánh tim, phổi, dạ dày, quặt ngược của dây lang thang.
+    Nhánh mang màu đỉnh của dây gốc, vì mô hình tô theo đỉnh; không có màu đỉnh thì ra đen.
+  - Bộ phận "Dây thần kinh thị giác" đổi thành "Dây thần kinh não (12 đôi)", kèm bảng cảm giác / vận động / pha.
+- **Đã thử trên bảng 1280 px:** toàn thân, cận tay, chân, đầu. Chọn đám rối cánh tay thì sáng cả rễ, thân, bó và dây cơ bì; chọn dây thần kinh não thì sáng các nhánh mặt. Không có lỗi trang.
+- **Kiểm thử:** `uxBodyAtlas.test.tsx` có thêm ca H2: mọi bộ phận có nhánh là bộ phận thật, lưới đối xứng, có màu đỉnh, dây ngón xuống tới đầu ngón, nhánh chày tới ngón chân. Các ca định tuyến được cập nhật theo phân vai mới.
+
+## H3. Gõ "tam giác ABC AH vuông góc BC" không ra hình; các ca hình cơ bản bằng ký hiệu
+
+- **Người dùng gặp:**
+  - gõ đề ngắn ("tam giác ABC AH vuông góc BC", "tam giác ABC, đường cao AH, MN//BC") không thấy hình, vì bảng chỉ tự vẽ với đề dài trên 70 ký tự;
+  - khoanh đề rồi bấm Trực quan chỉ hiện lỗi "Đây là hình học: dùng Vẽ hình…", không vẽ gì;
+  - nhiều cách viết cơ bản dựng sai hoặc không dựng:
+    - `MN//BC` khi đề không nói M, N nằm ở đâu;
+    - `ABC AH ⊥ BC` không có chữ "tam giác";
+    - `\triangle{ABC}`, `\text{tam giác } ABC`, `\mathrm{tam\ giác}`, `\ ` trong LaTeX;
+    - "vuông góc vs BC";
+    - "AD là tia phân giác".
+- **Sửa:**
+  - `SmartboardCanvas.commitText`: mọi chữ gõ đọc được là hình học đều tự dựng hình bên cạnh, kể cả đề ngắn.
+  - `handleVisualize`: đề hình học thì gọi luôn `handleDrawSelection`, nên Trực quan và Vẽ hình cho cùng kết quả. Nếu đề này đã có hình, bảng mở dụng cụ của hình đó thay vì vẽ chồng.
+  - `geometryProblem.inferParallelSides`: "XY // cạnh của tam giác" mà X, Y chưa có chỗ thì đặt X, Y trên hai cạnh còn lại (MN // BC → M ∈ AB, N ∈ AC). Nếu một điểm đã nằm trên một cạnh thì đặt điểm kia lên cạnh còn lại. Điểm đã dùng ở đoạn khác của đề (VD "BD ⊥ AC" rồi KL "DE // BC") thì giữ nguyên.
+  - `normalizeProblem` / `cleanHandwritten`:
+    - bỏ `\mathrm{}`, `\text{}` và các khoảng `\ `, `\,`, `\quad` (không đụng `\\` xuống dòng);
+    - hiểu `\triangle{ABC}` và `Δ{ABC}`;
+    - hiểu "vs" là "với";
+    - đề mở đầu bằng "ABC" kèm quan hệ (⊥, //, đường cao…) thì hiểu là tam giác ABC.
+- **Đã thử trên bảng:** gõ "tam giác ABC AH vuông góc BC" thì hình hiện ngay, H là chân đường cao có dấu góc vuông. Gõ "tam giác ABC, đường cao AH, MN//BC" thì M ∈ AB, N ∈ AC, MN // BC. Bấm Trực quan sau đó mở dụng cụ của hình, không báo lỗi.
+- **Kiểm thử:** `geoBasics.test.ts` có 85 cách viết cho các ca: đường cao, song song, đường cao + song song, trung tuyến, phân giác, tam giác thường / vuông / cân. Các cách viết gồm chữ thường, không dấu, viết tắt, ⊥ ∥ // ||, LaTeX, xuống dòng. Mỗi ca kiểm tra đúng tên điểm và đúng quan hệ hình học.
+
+## H4. Xoay hình không gian (vẽ tay rồi Vẽ hình) chưa mượt, hơi giật
+
+- **Người dùng gặp:** vẽ tay hình lập phương / hình chóp, bấm Vẽ hình, bật Xoay tự do rồi kéo xoay. Hình đi từng nấc, giật. Lúc bắt đầu xoay hình nhảy chỗ và co lại. Thanh tên hình phía trên và dòng chú thích phía dưới nhảy lên xuống theo từng bước kéo.
+- **Nguyên nhân (đo bằng Playwright, CPU chậm 4×, mô phỏng máy bảng tương tác):**
+  1. Mỗi lần con trỏ nhích, cả lớp nền canvas (lưới chấm + mọi nét mực + `drawImage` cỡ toàn bảng) bị vẽ lại, dù hình dựng là SVG riêng. Một bước kéo tốn trung vị 47 ms, p95 83 ms, tức chỉ khoảng 12–20 khung/giây.
+  2. Bút / ngón tay báo 120–240 sự kiện mỗi giây, và sự kiện nào cũng dựng lại cả hình.
+  3. Bật xoay thì hình chuyển sang khung cố định 300 px. Hình vẽ tay to (đã khớp cỡ nét) bị thu nhỏ và nhảy chỗ.
+  4. Khung bao tính lại vừa khít hình ở mỗi bước, nên thanh tên hình và chú thích co giãn liên tục.
+- **Sửa:**
+  - `SmartboardCanvas`: lớp nền chỉ phụ thuộc `paintStrokes`, là các nét thật sự vẽ lên canvas (ảnh trang, nét mực), giữ nguyên mảng khi những nét này không đổi. Xoay, kéo đỉnh hay kéo hình dựng không còn vẽ lại cả bảng. Trung vị một bước kéo còn khoảng 8 ms.
+  - `InlineShape`: gộp các sự kiện kéo xoay về một lần `onRotate` mỗi khung hình (`requestAnimationFrame`). Nhả tay thì áp ngay góc cuối rồi báo `onRotateEnd`.
+  - `makeProjector().frame`: khung xoay cùng tâm, cùng cỡ với hình chiếu xiên SGK đang thấy, nên bật xoay hình không nhảy, không co. Lưới khai triển (`renderNet`) dùng cùng khung này.
+  - `layoutGeo(…, keep)`: trong lúc kéo xoay khung chỉ nới ra, không co lại. Nhả tay thì bảng thu khung về vừa hình đúng một lần.
+- **Đã thử trên bảng:**
+  - Hình chóp gõ từ đề và hình lập phương vẽ tay.
+  - Bật xoay: khung trước 478×478, sau 517×533. Hình giữ cỡ người vẽ, không thu về 300 px.
+  - Trong 120 bước kéo, khung chỉ nới dần, không co giãn. Nhả tay thì khung về vừa hình.
+  - Khung hình đều 16,7 ms, không có tác vụ dài.
+- **Kiểm thử:** `geoRotateSmooth.test.tsx`:
+  - tâm và cỡ khi bật xoay;
+  - hình vẽ tay to không bị thu nhỏ;
+  - xoay liên tục không nhảy;
+  - `keep` chỉ nới ra;
+  - nhiều sự kiện trong một khung chỉ ra một lần `onRotate`, nhả tay áp góc cuối;
+  - chạm không kéo thì không xoay.
+
+  `geoResearchTools`, `netUnfold` đổi điều kiện "trong khung 300×300" thành "trong vòng quét quanh tâm hình SGK".
+
+## H5. Viết tay "//" hay bị nhận nhầm thành "||"
+
+- **Người dùng gặp:** viết "MN // BC" bằng bút thì chữ nhận ra là "MN || BC", "MN 11 BC" hoặc "MN ii BC".
+- **Nguyên nhân:**
+  - **Bộ nhận dạng trên máy (`inkRecognizer`):** trước khi so mẫu, mọi kí hiệu được "dựng thẳng" (bù nghiêng tới 0,3) cho chữ viết nghiêng. Vì vậy một nét "/" thành nét đứng, khớp "|", "1", "l". Luật "nét đứng hẹp" (`isVerticalStem`) chỉ xét nét có thẳng không, không xét có đứng không. Đo được: hai nét nghiêng 0,15–0,5 luôn ra "11" / "ii"; chỉ khi nghiêng 0,6 trở lên mới ra "//".
+  - **AI đọc chữ (Gemini):** lời nhắc không nói gì về kí hiệu hình học.
+- **Sửa:**
+  - `straightSlant`: đo nét thẳng thật (không cờ, không cong) và độ nghiêng gốc, trước khi dựng thẳng.
+  - `slashPair`: hai nét thẳng cạnh nhau, cùng nghiêng (≥ 0,2, tức ~11°), cùng cỡ, chồng nhau theo chiều cao, khoảng cách nhỏ hơn chiều cao thì gộp thành một kí hiệu "//" trước khi so mẫu.
+  - Một nét thẳng nghiêng ≥ 0,3 (~17°) ưu tiên "/" hơn "|", "1", "l", "I".
+  - Hai nét đứng thẳng vẫn như cũ. Số "11" viết gần thẳng (nghiêng < 0,2) cũng không bị gộp.
+  - `services/ai-engine/routers/recognize_ink.py`: lời nhắc nói rõ "hai nét XIÊN là //, không đọc thành ||, 11, ll; chỉ hai nét thẳng đứng mới là ||", giữ ⊥, △, ∠.
+- **Đo lại:** hai nét nghiêng 0,2 → 1, có rung tay, đều ra "//". "MN//" giữa tên đoạn thẳng đọc đúng (trước đây "MN11", "MNii").
+- **Kiểm thử:**
+  - `inkRecognizer.test.ts`, mục H5: các độ nghiêng, nét rung, ngữ cảnh MN //, hai nét đứng không gộp.
+  - `test_recognize_ink.py::test_prompt_keeps_handwritten_parallel_slashes`.

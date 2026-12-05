@@ -5,6 +5,7 @@ import {loadModel} from './labParts';
 import type {Kit, SceneDef} from './Stage3D';
 import {swarm} from './Scenes3DMore';
 import {polyAt, type V3} from '../../utils/presets/scene3dExtra';
+import {nerveTwigGeometry} from './nerveTwigs';
 
 /**
  * Cảnh dùng chung của TẬP BẢN ĐỒ GIẢI PHẪU 3D (bộ xương, não, hệ cơ, cơ thể người…): mô hình Blender `tools/lab-models/body_*.py`,
@@ -83,6 +84,30 @@ export function bodyScene(spec: AtlasSpec): SceneDef {
             r.home.push(obj.position.clone());
             if (!ghost) k.pick(obj, id);
           }
+          // hệ thần kinh: mô hình chỉ có dây lớn; mọc thêm rễ tủy, đám rối, nhánh cơ, nhánh bì, dây ngón tay – ngón chân, các dây thần kinh não
+          if (spec.prefix === 'nv')
+            reg.forEach((r) => {
+              if (r.ghost || !r.mats.length) return;
+              // màu đỉnh của dây gốc (mô hình tô theo đỉnh) để nhánh cùng màu
+              let rgb: [number, number, number] | undefined;
+              r.objs.forEach((o) => o.traverse((c) => {
+                const ca = (c as THREE.Mesh).isMesh ? ((c as THREE.Mesh).geometry.attributes.color as THREE.BufferAttribute | undefined) : undefined;
+                if (!rgb && ca) rgb = [ca.getX(0), ca.getY(0), ca.getZ(0)];
+              }));
+              const g = nerveTwigGeometry(r.id, rgb);
+              if (!g) return;
+              const src = r.mats[0];
+              const m = src.clone();
+              m.userData = {o: src.userData.o, t: src.userData.t, c: (src.userData.c as THREE.Color).clone()};
+              m.vertexColors = !!rgb;
+              const mesh = Object.assign(new THREE.Mesh(g, m), {castShadow: true});
+              mesh.userData.suffix = '';
+              k.scene.add(mesh);
+              r.objs.push(mesh);
+              r.home.push(mesh.position.clone());
+              r.mats.push(m);
+              k.pick(mesh, r.id);
+            });
           reg.forEach((r) => {
             box.makeEmpty();
             r.objs.forEach((o) => box.expandByObject(o));

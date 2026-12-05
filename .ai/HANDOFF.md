@@ -1,4 +1,4 @@
-# 2026-12-04 (9) — Gói tiết: đóng gói dữ liệu trong tiết theo giáo viên (mở lại buổi sau) và theo lớp (luyện tập của học sinh) (`apps/teacher-board`, `apps/teacher-console`, `apps/student-app`, `services/ai-engine`, `packages/types`)
+# 2026-12-05 (13) — Gói tiết: đóng gói dữ liệu trong tiết theo giáo viên (mở lại buổi sau) và theo lớp (luyện tập của học sinh) (`apps/teacher-board`, `apps/teacher-console`, `apps/student-app`, `services/ai-engine`, `packages/types`)
 - **Máy chủ:** bảng `period_packages` (`store/console_db.py`: `save_package`, `get_package`, `list_packages`, `class_topics`); `routers/console.py`: `PUT /api/v1/board/package`, `GET /api/v1/board/packages[/{pid}]`, `GET /api/v1/console/packages`, `GET /api/v1/console/periods/{pid}/package`; `finish_period` tự đóng gói (source `auto`) nếu bảng chưa gửi. Chủ đề = kiến thức giáo án (mã BKT thật) + tên tiết/phần/mô phỏng (bỏ công thức, bỏ "Tiết n:"). `hub/practice.py`: `_focus` → `classFocus` trong tổng quan, `start` nhận mã chủ đề tiết. Test `tests/test_period_packages.py` (cô lập giáo viên, lớp khác không lọt, tự đóng gói không đè, luyện theo chủ đề tiết).
 - **Bảng:** Vi bài giảng có "Lưu gói tiết" khi đã ghép (dàn bài + trang bảng + giáo án đang mở); tự gửi dàn bài mỗi 60 s khi nhật ký có sự kiện mới (`utils/periodPackage.ts`, `SmartboardCanvas`). Thư viện bài thêm tab "Các tiết đã dạy" (gói của chính giáo viên, cùng lớp trước; chủ đề, thời lượng) → "Mở lại" trang bảng buổi trước.
 - **Trang quản lý:** trang tiết đã kết thúc có thẻ "Gói tiết" (chủ đề lớp được gợi ý luyện, dàn bài). **App học sinh:** Luyện tập có mục "Theo tiết vừa học" (`PracticePanel`, `PracticeOverviewSchema.classFocus`).
@@ -6,12 +6,80 @@
 - **Kiểm tra:** tsc sạch 3 app; vitest board 253 tệp / 5287 ca; console + student 245 ca (1 ca `desk.test.tsx` chập chờn khi chạy song song, chạy riêng 12/12 cả trước và sau thay đổi); pytest 666/666.
 - **Còn mở:** Vi bài giảng chỉ thấy công thức gõ/hình/mô phỏng (nét viết tay không vào dàn bài); kết quả bình chọn/bài nộp trong tiết chưa vào gói (bài giao đã có `learning_events` riêng).
 
-# 2026-12-04 (8) — Nút trái của bảng nối backend trang quản lý: Thư viện bài, Chuẩn bị bài giảng (`apps/teacher-board`, `services/ai-engine`)
+# 2026-12-05 (12) — Nút trái của bảng nối backend trang quản lý: Thư viện bài, Chuẩn bị bài giảng (`apps/teacher-board`, `services/ai-engine`)
 - **Backend (`routers/console.py`, mã bảng `X-Board-Token`, chỉ kho của giáo viên dạy tiết):** `GET/PUT /api/v1/board/lessons[/{id}]` (bài soạn), `GET /api/v1/board/plans[/{id}]` (giáo án đã bỏ đáp án + tên mô phỏng; tách `_plan_for_board` dùng chung với `_board_prep`). Test `test_console_prep::test_board_reads_own_teacher_lessons_and_plans` (cô lập giáo viên, 404 bài người khác, 410 sau khi hết tiết).
 - **Bảng:** khi đã ghép, "Thư viện bài" là `ConsoleLibraryPanel` (liệt kê / tìm / mở bài soạn lên bảng, hỏi trước khi thay bảng chưa lưu, lưu mới vào Bài soạn với thư mục = lớp của tiết, cập nhật bài đang mở); chưa ghép vẫn là thư viện cục bộ như cũ. "Chuẩn bị của tiết" đổi thành "Chuẩn bị bài giảng", hiện mọi lúc khi ghép (kể cả tiết không soạn trước), có mục "Giáo án trên trang quản lý": chọn giáo án → thay `session.prep.plan` (dựng trang, "Lên bảng", điện thoại điều khiển dùng giáo án mới). Client: `boardSession.ts` (`listConsoleLessons`, `getConsoleLesson`, `updateConsoleLesson`, `listPlans`, `getPlanPrep`, `EMPTY_PREP`). Test `consoleLibraryPanel.test.tsx`; `boardPairing` kiểm chỉ một nút thư viện.
 - **Lưu ý:** gắn `key={session.periodId}` lên panel trong nhánh điều kiện làm bảng (Next dev) hiện 3 nút chồng nhau — đã bỏ `key`.
 - **Đã xem trên bảng thật (3001 + AI Engine 8000, Playwright):** ghép bằng mã → mở bài soạn tạo ở console → chọn giáo án → dựng 2 trang bảng.
 - **Kiểm tra:** tsc sạch; vitest teacher-board 252 tệp / 5282 ca; pytest ai-engine 662/662.
+# 2026-12-05 (11) — H5 viết tay "//" không còn ra "||" (`apps/teacher-board`, `services/ai-engine`)
+- `utils/inkRecognizer.ts`:
+  - `straightSlant` đo độ nghiêng trước khi dựng thẳng (deslant).
+  - `slashPair` gộp hai nét xiên song song thành kí hiệu "//" ngay trong `recognizeInk`, trước vòng so mẫu. Kí hiệu này mang cờ `fixed`, nên bỏ qua `classify`.
+  - Nét đơn nghiêng ≥ 0,3 ưu tiên "/".
+- `routers/recognize_ink.py` PROMPT thêm đoạn kí hiệu hình học (//, ||, ⊥, △, ∠).
+- Test: `inkRecognizer.test.ts` (H5), `test_recognize_ink.py`. README ux-board mục H5.
+
+# 2026-12-05 (10) — H4 xoay hình không gian mượt (`apps/teacher-board`)
+- `SmartboardCanvas`:
+  - `paintStrokes` (nét ảnh / mực, giữ nguyên mảng khi không đổi) thay `strokes` trong `renderBase` / `redraw`. Hình dựng, chữ gõ đổi không vẽ lại lớp nền.
+  - `spinRef` + `onRotateEnd`: đang kéo xoay thì `applyGeo` truyền `keep` (khung chỉ nới), nhả tay thì `relayoutGeo`.
+- `InlineShape`: `onRotate` gộp theo `requestAnimationFrame`. Prop mới `onRotateEnd`.
+- `geometryProblem.makeProjector` trả thêm `frame {k, cx, cy}`, là khung xoay khớp tâm / cỡ hình chiếu xiên (trước đây là khung 300 px cố định). `renderNet` và đường viền mặt cầu dùng cùng khung này.
+- `geoTools.layoutGeo(sc, upTo, origin, keep?)`.
+- Test `geoRotateSmooth.test.tsx`. README ux-board mục H4.
+
+# 2026-12-05 (9) — H3 hình học cơ bản từ ký hiệu (`apps/teacher-board`)
+- `SmartboardCanvas.commitText` tự dựng hình cho mọi chữ gõ là hình học (trước đây chỉ khi > 70 ký tự). `handleVisualize` gặp hình học thì gọi `handleDrawSelection` thay vì báo lỗi chỉ sang Vẽ hình.
+- `geometryProblem.ts`:
+  - `inferParallelSides`: đặt điểm của "XY // cạnh tam giác" lên hai cạnh còn lại khi đề chưa cho chỗ.
+  - `normalizeProblem` / `cleanHandwritten`:
+    - bỏ `\mathrm{}` / `\text{}` / `\ `;
+    - hiểu `\triangle{ABC}`, "vs" và đề thiếu chữ "tam giác";
+    - hiểu "AD là tia phân giác".
+- Test mới `__tests__/geoBasics.test.ts` (85 cách viết). Báo cáo: README ux-board mục H3.
+
+# 2026-12-04 (8) — Gộp main + H2 dây thần kinh chi tiết (`apps/teacher-board`)
+- **Gộp `origin/main`** (atlas GLB của phiên song song) vào nhánh H1:
+  - Đổi tên module của H1 cho khỏi trùng: `utils/presets/bodyAtlas.ts` (bản H1) → `organAtlas.ts`, `Scenes3DBody.tsx` (bản H1) → `Scenes3DOrganSys.tsx` (`ORGAN_SYS_SCENES`).
+  - `bodyAtlas.ts` / `Scenes3DBody.tsx` / `body.ts` bây giờ là của main.
+  - Preset sơ đồ hệ cơ thể của H1 đổi mã `BIO_HUMAN_BODY` → `BIO_BODY_SYSTEMS`; `BIO_HUMAN_BODY` là mô hình GLB nội tạng của main.
+  - **Phân vai định tuyến:** `BODY_ANAT_PRESETS` (H1) đứng trước `BODY_PRESETS` (main) nhưng chỉ bắt câu hẹp ("sơ đồ hệ thần kinh", "hệ cơ quan ở người"). Câu chung (cơ thể người, não, tủy sống, hệ thần kinh, dây thần kinh, bộ xương) vào GLB của main. `matchPreset` chỉ gắn `meta.focus` khi preset của cơ quan trùng preset đã khớp.
+  - `organAtlas.DETAIL_OF` thêm `BIO_HUMAN_BODY`, `BIO_BRAIN`, `BIO_NERVOUS_BODY`: chạm lại cơ quan trong tập bản đồ GLB mở khung chi tiết.
+  - `AnatomyFlow`: sơ đồ thường dùng bố cục 3D cả bề ngang (H1). Preset có `data.atlas` dùng bố cục hai cột với bảng atlas của main (ẩn nhóm, tách rời, hướng nhìn, đố, tìm tên), thêm đường dẫn và nút "Xem chi tiết".
+  - `Stage3D`/`Organ3D` nhận cả `frameClass` (H1) lẫn `onHover`/`tall` (main).
+  - Thấu kính: giữ bản vẽ phân kì F2, hiển thị đơn vị mm như main.
+  - `/xem?q=` dùng bộ định tuyến bảng của main, nên tên cơ quan có focus như trên bảng.
+- **H2** `engines/families/nerveTwigs.ts`:
+  - Nhánh thủ tục trên `body-nerves.glb`: rễ tủy + hạch, đuôi ngựa, đám rối cánh tay, dây ngón tay / ngón chân, nhánh bì, đám rối thắt lưng – cùng, dây thần kinh não, nhánh dây X.
+  - Toạ độ chép từ `tools/lab-models/body_systems.py`. Muốn đổi đường đi dây lớn thì sửa cả hai nơi.
+  - `Scenes3DBody.bodyScene` gắn nhánh khi `spec.prefix === 'nv'`, mang màu đỉnh của dây gốc.
+  - Hàng `cranial` trong `NERVE_GROUPS` đổi tên "Dây thần kinh não (12 đôi)".
+- **Kiểm tra:** tsc sạch; vitest teacher-board 252 tệp / 4947 ca xanh; Playwright 1280 px với hệ thần kinh, cơ thể người, dạ dày, hệ cơ quan.
+
+# 2026-12-04 (3) — Đợt F, F2, H: cơ thể người 3D, thấu kính phân kì, atlas cơ thể người (`apps/teacher-board`)
+- Mỗi mục một commit `fix(board-ux …)`; báo cáo ở cuối `socratic-monorepo/docs/ux-board/README.md` (# Đợt F, # Đợt H).
+  - **F1** `Stage3D`:
+    - Thẻ chú giải nổi `callout()` và hàm thuần `placeCallout` (bên cạnh điểm neo, né mô hình, thành tấm đáy khi dưới 520 px; khi tấm đáy mở, cảnh co vào vùng trống phía trên qua `applyView`).
+    - `Scenes3DOrgans.parts()` có tuỳ chọn `fit`, `minOpacity`, `lights`, `names`: canh khung bằng `fitBoxDistance`, đèn bám máy quay, bộ phận khác mờ `GHOST`.
+  - **F2** Thấu kính phân kì:
+    - Logic thuần `utils/thinLens.ts` (ảnh, vùng đặt vật SGK, ba tia, điểm đặc biệt).
+    - Nhận dạng `legacyTemplates.DIVERGING`, thanh `loai`.
+    - Vẽ lại khối OPTICS_LENS trong `PhysicsSandboxEngine`.
+  - **H1** Atlas cơ thể người:
+    - `utils/presets/organAtlas.ts` (trước tên bodyAtlas): `matchOrgan` (có dấu / không dấu), `DETAIL_OF`, `SYSTEM_OF`, `ORGAN_WORDS`.
+    - `organDetail.ts`: 8 khung chi tiết.
+    - `bodyAnat.ts`: 2 preset mới, `BIO_NERVOUS_SYSTEM` và `BIO_BODY_SYSTEMS` (trước là BIO_HUMAN_BODY).
+    - `matchPreset` gắn `meta.focus`. `PresetEngine` chuyển `focus` cho `AnatomyFlow`. `/xem?q=`.
+    - `AnatomyFlow`: ngăn xếp `AtlasView` (hệ ↔ khung chi tiết), `openTarget`, đường dẫn, `OrganDetailView`. Chạm lại cơ quan có khung riêng thì mở khung; cơ quan không có thì bỏ chọn như cũ.
+    - 3D thủ tục: `bodyGeom.ts` (`vtube` bổ dọc được, `blob`, `face`, `procScene`), `Scenes3DBody.tsx`, `Scenes3DDetail.tsx` (khóa `DETAIL_<cơ quan>` trong `ALL_ORGAN_SCENES`).
+    - `CalloutInfo.action`: nút trong thẻ nổi phát click có `data-callout-action`.
+    - `viKeywords.matchViName` bỏ qua sửa gần đúng khi chữ có tên cơ quan.
+    - `preset_catalog.json` ghi lại (UPDATE_PRESET_CATALOG=1); `docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md` có mục cho 2 preset mới.
+  - Kiểm tra:
+    - vitest teacher-board 232 tệp / 3833 ca, tsc sạch;
+    - Playwright thật ở 1920, 1280 và 390 px, xoay 360° không tràn và không lật thẻ.
+  - Việc tiếp: thêm khung chi tiết cho tụy, thực quản, tim (dùng cảnh tim sẵn có), mắt, tai; nối "Nephron" trong khung thận sang `BIO_NEPHRON`.
 
 # 2026-12-04 (7) — Bộ đề khó (30 đề × 3 kiểu viết) (văn xuôi / kí hiệu / không dấu) dựng đúng hình (`apps/teacher-board`)
 - **Test mới `geoHardProblems`:** 15 đề khó (vào 10, lớp 8–9, lớp 11: H đối xứng qua trung điểm, tiếp tuyến + cát tuyến, đường tròn đường kính đường cao, hai đường tròn cắt nhau, Ta-lét qua trọng tâm, chóp, tứ diện…) × 3 cách viết = 45 ca, kiểm tính chất trên hình (chân đường cao, trung điểm, đồng viên, tiếp tuyến, giao, tỉ số…). Trước 17/45 hỏng, nay 0.

@@ -1,3 +1,11 @@
+# 2026-12-05 (11) — H5 viết tay "//" không còn ra "||" (`apps/teacher-board`, `services/ai-engine`)
+- `utils/inkRecognizer.ts`:
+  - `straightSlant` đo độ nghiêng trước khi dựng thẳng (deslant).
+  - `slashPair` gộp hai nét xiên song song thành kí hiệu "//" ngay trong `recognizeInk`, trước vòng so mẫu. Kí hiệu này mang cờ `fixed`, nên bỏ qua `classify`.
+  - Nét đơn nghiêng ≥ 0,3 ưu tiên "/".
+- `routers/recognize_ink.py` PROMPT thêm đoạn kí hiệu hình học (//, ||, ⊥, △, ∠).
+- Test: `inkRecognizer.test.ts` (H5), `test_recognize_ink.py`. README ux-board mục H5.
+
 # 2026-12-05 (10) — H4 xoay hình không gian mượt (`apps/teacher-board`)
 - `SmartboardCanvas`:
   - `paintStrokes` (nét ảnh / mực, giữ nguyên mảng khi không đổi) thay `strokes` trong `renderBase` / `redraw`. Hình dựng, chữ gõ đổi không vẽ lại lớp nền.

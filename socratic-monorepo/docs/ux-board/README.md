@@ -1290,3 +1290,20 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - chạm không kéo thì không xoay.
 
   `geoResearchTools`, `netUnfold` đổi điều kiện "trong khung 300×300" thành "trong vòng quét quanh tâm hình SGK".
+
+## H5. Viết tay "//" hay bị nhận nhầm thành "||"
+
+- **Người dùng gặp:** viết "MN // BC" bằng bút thì chữ nhận ra là "MN || BC", "MN 11 BC" hoặc "MN ii BC".
+- **Nguyên nhân:**
+  - **Bộ nhận dạng trên máy (`inkRecognizer`):** trước khi so mẫu, mọi kí hiệu được "dựng thẳng" (bù nghiêng tới 0,3) cho chữ viết nghiêng. Vì vậy một nét "/" thành nét đứng, khớp "|", "1", "l". Luật "nét đứng hẹp" (`isVerticalStem`) chỉ xét nét có thẳng không, không xét có đứng không. Đo được: hai nét nghiêng 0,15–0,5 luôn ra "11" / "ii"; chỉ khi nghiêng 0,6 trở lên mới ra "//".
+  - **AI đọc chữ (Gemini):** lời nhắc không nói gì về kí hiệu hình học.
+- **Sửa:**
+  - `straightSlant`: đo nét thẳng thật (không cờ, không cong) và độ nghiêng gốc, trước khi dựng thẳng.
+  - `slashPair`: hai nét thẳng cạnh nhau, cùng nghiêng (≥ 0,2, tức ~11°), cùng cỡ, chồng nhau theo chiều cao, khoảng cách nhỏ hơn chiều cao thì gộp thành một kí hiệu "//" trước khi so mẫu.
+  - Một nét thẳng nghiêng ≥ 0,3 (~17°) ưu tiên "/" hơn "|", "1", "l", "I".
+  - Hai nét đứng thẳng vẫn như cũ. Số "11" viết gần thẳng (nghiêng < 0,2) cũng không bị gộp.
+  - `services/ai-engine/routers/recognize_ink.py`: lời nhắc nói rõ "hai nét XIÊN là //, không đọc thành ||, 11, ll; chỉ hai nét thẳng đứng mới là ||", giữ ⊥, △, ∠.
+- **Đo lại:** hai nét nghiêng 0,2 → 1, có rung tay, đều ra "//". "MN//" giữa tên đoạn thẳng đọc đúng (trước đây "MN11", "MNii").
+- **Kiểm thử:**
+  - `inkRecognizer.test.ts`, mục H5: các độ nghiêng, nét rung, ngữ cảnh MN //, hai nét đứng không gộp.
+  - `test_recognize_ink.py::test_prompt_keeps_handwritten_parallel_slashes`.

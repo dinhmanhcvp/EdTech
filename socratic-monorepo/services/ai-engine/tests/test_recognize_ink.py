@@ -287,3 +287,10 @@ def test_parse_keeps_line_positions_and_uncertain_characters():
 def test_parse_without_uncertain_is_an_empty_list():
     r = ri.parse_recognition('{"lines":[{"text":"y=x","latex":"y=x","confidence":0.9}]}')
     assert r["uncertain"] == [] and "y0" not in r["lines"][0]
+
+
+def test_prompt_keeps_handwritten_parallel_slashes():
+    # "//" viết tay (hai nét xiên) hay bị đọc thành "||" / "11": lời nhắc phải nói rõ cách giữ kí hiệu song song
+    from routers.recognize_ink import PROMPT
+
+    assert '"//"' in PROMPT and '"||"' in PROMPT and "XIÊN" in PROMPT

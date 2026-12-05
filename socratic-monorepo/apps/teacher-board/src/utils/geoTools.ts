@@ -216,15 +216,16 @@ const shiftDecor = (d: NonNullable<ReturnType<typeof renderScene>['decor']>, dx:
  * Chiếu cảnh đến phần `upTo` và đặt lên bảng với góc gốc của hình gốc tại `origin` (tọa độ bảng).
  * Vị trí tuyệt đối của mọi điểm KHÔNG đổi khi thêm/bớt phần; chỉ khung bao (neo, w, h) co giãn.
  */
-export function layoutGeo(sc: GeoScene, upTo: number, origin: {x: number; y: number}): GeoLayout {
+export function layoutGeo(sc: GeoScene, upTo: number, origin: {x: number; y: number}, keep?: {x: number; y: number; w: number; h: number}): GeoLayout {
   const fig = renderScene(sc, upTo);
   const curvePts = fig.curves.flatMap((c) => c.pts);
   const xs = [...fig.verts, ...curvePts].map((v) => origin.x + v.x);
   const ys = [...fig.verts, ...curvePts].map((v) => origin.y + v.y);
-  const ax = Math.min(...xs) - PAD;
-  const ay = Math.min(...ys) - PAD;
-  const w = Math.max(...xs) - ax + PAD;
-  const h = Math.max(...ys) - ay + PAD;
+  // `keep`: khung cũ chỉ được nới ra, không co lại (đang kéo xoay: thanh tên hình, nút phần, chú thích đứng yên thay vì nhảy theo từng khung hình)
+  const ax = Math.min(Math.min(...xs) - PAD, keep ? keep.x : Infinity);
+  const ay = Math.min(Math.min(...ys) - PAD, keep ? keep.y : Infinity);
+  const w = Math.max(Math.max(...xs) + PAD, keep ? keep.x + keep.w : -Infinity) - ax;
+  const h = Math.max(Math.max(...ys) + PAD, keep ? keep.y + keep.h : -Infinity) - ay;
   const names = visibleNames(sc, upTo);
   return {
     ax,

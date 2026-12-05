@@ -30,6 +30,8 @@ interface Props {
   onOpenTools?: () => void;
   /** hình khối đang chọn: kéo ngón tay trên hình để xoay 3D (yaw/pitch tuyệt đối) */
   onRotate?: (yaw: number, pitch: number) => void;
+  /** nhả tay sau khi kéo xoay: bảng thu khung về vừa hình (trong lúc kéo khung chỉ nới ra để không giật) */
+  onRotateEnd?: () => void;
   rotation?: {yaw: number; pitch: number} | null;
   /** nút a, b, c… của hình dựng từ đề: bật/tắt từng phần ngay trên bảng */
   partChips?: {index: number; label: string; text: string; shown: boolean}[];
@@ -55,7 +57,7 @@ const midOf = (a: P2, b: P2): P2 => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
 const planePts = (vs: {x: number; y: number}[]): Record<string, P2g> => Object.fromEntries(vs.map((v, i) => [`v${i}`, [v.x, v.y] as P2g]));
 const ringEdges = (n: number): [string, string][] => Array.from({length: n}, (_, i) => [`v${i}`, `v${(i + 1) % n}`]);
 
-export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChange, onDelete, onOpenFull, onMoveStart, onMove, onMoveEnd, onInteractStart, pickMode, pickedNames, onPickPoint, onPickEdge, onPlace, onOpenTools, onRotate, rotation, partChips, onTogglePart, onCoach, labelOff, onMoveLabel, dragPoints, onDragPoint, freePts, onDragFree}) => {
+export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChange, onDelete, onOpenFull, onMoveStart, onMove, onMoveEnd, onInteractStart, pickMode, pickedNames, onPickPoint, onPickEdge, onPlace, onOpenTools, onRotate, onRotateEnd, rotation, partChips, onTogglePart, onCoach, labelOff, onMoveLabel, dragPoints, onDragPoint, freePts, onDragFree}) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const s = stroke.shape!;
   const t = stroke.typeset!;
@@ -68,6 +70,27 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
   const [labelLive, setLabelLive] = useState<{name: string; off: {x: number; y: number}} | null>(null);
   const labelLiveRef = useRef<{name: string; off: {x: number; y: number}} | null>(null);
   const rotDrag = useRef<{sx: number; sy: number; yaw: number; pitch: number; started: boolean} | null>(null);
+  const rotNext = useRef<{yaw: number; pitch: number} | null>(null);
+  const rotRaf = useRef<number | null>(null);
+  const onRotateRef = useRef(onRotate);
+  onRotateRef.current = onRotate;
+  const flushRot = () => {
+    rotRaf.current = null;
+    const r = rotNext.current;
+    rotNext.current = null;
+    if (r) onRotateRef.current?.(r.yaw, r.pitch);
+  };
+  // nhả tay: áp ngay góc cuối cùng (không để khung hình chờ làm lệch góc dừng)
+  const endRot = () => {
+    const was = rotDrag.current?.started;
+    rotDrag.current = null;
+    if (rotRaf.current !== null) cancelAnimationFrame(rotRaf.current);
+    flushRot();
+    if (was) onRotateEnd?.();
+  };
+  useEffect(() => () => {
+    if (rotRaf.current !== null) cancelAnimationFrame(rotRaf.current);
+  }, []);
   const drag = useRef<{kind: 'vertex' | 'rotate'; i: number; sx: number; sy: number; ox: number; oy: number; started: boolean; cons?: Cons[]} | null>(null);
 
   const wire = useMemo(
@@ -394,10 +417,12 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                       d.started = true;
                       onInteractStart();
                     }
-                    onRotate(d.yaw + dx * 0.01, Math.max(-1.5, Math.min(1.5, d.pitch + dy * 0.01)));
+                    // bút/ngón tay trên bảng báo 120–240 lần/giây: gộp về một lần xoay mỗi khung hình (mỗi lần xoay là dựng lại cả hình)
+                    rotNext.current = {yaw: d.yaw + dx * 0.01, pitch: Math.max(-1.5, Math.min(1.5, d.pitch + dy * 0.01))};
+                    if (rotRaf.current === null) rotRaf.current = requestAnimationFrame(flushRot);
                   }}
-                  onPointerUp={() => (rotDrag.current = null)}
-                  onPointerCancel={() => (rotDrag.current = null)}
+                  onPointerUp={endRot}
+                  onPointerCancel={endRot}
                 />
               )}
               {(sk.faces ?? [])

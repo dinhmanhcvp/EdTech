@@ -1,3 +1,12 @@
+# 2026-12-05 (10) — H4 xoay hình không gian mượt (`apps/teacher-board`)
+- `SmartboardCanvas`:
+  - `paintStrokes` (nét ảnh / mực, giữ nguyên mảng khi không đổi) thay `strokes` trong `renderBase` / `redraw`. Hình dựng, chữ gõ đổi không vẽ lại lớp nền.
+  - `spinRef` + `onRotateEnd`: đang kéo xoay thì `applyGeo` truyền `keep` (khung chỉ nới), nhả tay thì `relayoutGeo`.
+- `InlineShape`: `onRotate` gộp theo `requestAnimationFrame`. Prop mới `onRotateEnd`.
+- `geometryProblem.makeProjector` trả thêm `frame {k, cx, cy}`, là khung xoay khớp tâm / cỡ hình chiếu xiên (trước đây là khung 300 px cố định). `renderNet` và đường viền mặt cầu dùng cùng khung này.
+- `geoTools.layoutGeo(sc, upTo, origin, keep?)`.
+- Test `geoRotateSmooth.test.tsx`. README ux-board mục H4.
+
 # 2026-12-05 (9) — H3 hình học cơ bản từ ký hiệu (`apps/teacher-board`)
 - `SmartboardCanvas.commitText` tự dựng hình cho mọi chữ gõ là hình học (trước đây chỉ khi > 70 ký tự). `handleVisualize` gặp hình học thì gọi `handleDrawSelection` thay vì báo lỗi chỉ sang Vẽ hình.
 - `geometryProblem.ts`:

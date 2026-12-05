@@ -1262,3 +1262,31 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
     - đề mở đầu bằng "ABC" kèm quan hệ (⊥, //, đường cao…) thì hiểu là tam giác ABC.
 - **Đã thử trên bảng:** gõ "tam giác ABC AH vuông góc BC" thì hình hiện ngay, H là chân đường cao có dấu góc vuông. Gõ "tam giác ABC, đường cao AH, MN//BC" thì M ∈ AB, N ∈ AC, MN // BC. Bấm Trực quan sau đó mở dụng cụ của hình, không báo lỗi.
 - **Kiểm thử:** `geoBasics.test.ts` có 85 cách viết cho các ca: đường cao, song song, đường cao + song song, trung tuyến, phân giác, tam giác thường / vuông / cân. Các cách viết gồm chữ thường, không dấu, viết tắt, ⊥ ∥ // ||, LaTeX, xuống dòng. Mỗi ca kiểm tra đúng tên điểm và đúng quan hệ hình học.
+
+## H4. Xoay hình không gian (vẽ tay rồi Vẽ hình) chưa mượt, hơi giật
+
+- **Người dùng gặp:** vẽ tay hình lập phương / hình chóp, bấm Vẽ hình, bật Xoay tự do rồi kéo xoay. Hình đi từng nấc, giật. Lúc bắt đầu xoay hình nhảy chỗ và co lại. Thanh tên hình phía trên và dòng chú thích phía dưới nhảy lên xuống theo từng bước kéo.
+- **Nguyên nhân (đo bằng Playwright, CPU chậm 4×, mô phỏng máy bảng tương tác):**
+  1. Mỗi lần con trỏ nhích, cả lớp nền canvas (lưới chấm + mọi nét mực + `drawImage` cỡ toàn bảng) bị vẽ lại, dù hình dựng là SVG riêng. Một bước kéo tốn trung vị 47 ms, p95 83 ms, tức chỉ khoảng 12–20 khung/giây.
+  2. Bút / ngón tay báo 120–240 sự kiện mỗi giây, và sự kiện nào cũng dựng lại cả hình.
+  3. Bật xoay thì hình chuyển sang khung cố định 300 px. Hình vẽ tay to (đã khớp cỡ nét) bị thu nhỏ và nhảy chỗ.
+  4. Khung bao tính lại vừa khít hình ở mỗi bước, nên thanh tên hình và chú thích co giãn liên tục.
+- **Sửa:**
+  - `SmartboardCanvas`: lớp nền chỉ phụ thuộc `paintStrokes`, là các nét thật sự vẽ lên canvas (ảnh trang, nét mực), giữ nguyên mảng khi những nét này không đổi. Xoay, kéo đỉnh hay kéo hình dựng không còn vẽ lại cả bảng. Trung vị một bước kéo còn khoảng 8 ms.
+  - `InlineShape`: gộp các sự kiện kéo xoay về một lần `onRotate` mỗi khung hình (`requestAnimationFrame`). Nhả tay thì áp ngay góc cuối rồi báo `onRotateEnd`.
+  - `makeProjector().frame`: khung xoay cùng tâm, cùng cỡ với hình chiếu xiên SGK đang thấy, nên bật xoay hình không nhảy, không co. Lưới khai triển (`renderNet`) dùng cùng khung này.
+  - `layoutGeo(…, keep)`: trong lúc kéo xoay khung chỉ nới ra, không co lại. Nhả tay thì bảng thu khung về vừa hình đúng một lần.
+- **Đã thử trên bảng:**
+  - Hình chóp gõ từ đề và hình lập phương vẽ tay.
+  - Bật xoay: khung trước 478×478, sau 517×533. Hình giữ cỡ người vẽ, không thu về 300 px.
+  - Trong 120 bước kéo, khung chỉ nới dần, không co giãn. Nhả tay thì khung về vừa hình.
+  - Khung hình đều 16,7 ms, không có tác vụ dài.
+- **Kiểm thử:** `geoRotateSmooth.test.tsx`:
+  - tâm và cỡ khi bật xoay;
+  - hình vẽ tay to không bị thu nhỏ;
+  - xoay liên tục không nhảy;
+  - `keep` chỉ nới ra;
+  - nhiều sự kiện trong một khung chỉ ra một lần `onRotate`, nhả tay áp góc cuối;
+  - chạm không kéo thì không xoay.
+
+  `geoResearchTools`, `netUnfold` đổi điều kiện "trong khung 300×300" thành "trong vòng quét quanh tâm hình SGK".

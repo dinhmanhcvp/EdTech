@@ -913,6 +913,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const bufQ = Math.min(bufferQuality(view.k), Math.sqrt(24e6 / (1200 * boardH)));
   const baseCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const baseKeyRef = useRef<unknown[] | null>(null);
+  // Chỉ những nét VẼ LÊN CANVAS (ảnh trang, nét mực). Hình dựng, chữ gõ là SVG/HTML riêng: xoay, kéo đỉnh, kéo hình
+  // không được làm vẽ lại cả lớp nền (lưới + mọi nét) mỗi lần con trỏ nhích — trước đây xoay hình không gian bị giật vì thế.
+  const paintRef = useRef<Stroke[]>([]);
+  const paintStrokes = useMemo(() => {
+    const next = strokes.filter((s) => s.image || !s.typeset);
+    const prev = paintRef.current;
+    if (next.length === prev.length && next.every((s, k) => s === prev[k])) return prev;
+    paintRef.current = next;
+    return next;
+  }, [strokes]);
 
   const renderBase = useCallback(
     (w: number, h: number, q = 1) => {
@@ -987,7 +997,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
       // 2. Committed strokes (trang tài nguyên đưa lên bảng vẽ trước, nét viết nằm trên)
       const selIds = new Set(selectedStrokes.map((s) => s.id));
-      for (const stroke of strokes) {
+      for (const stroke of paintStrokes) {
         if (!stroke.image || !stroke.typeset) continue;
         const { x, y } = stroke.points[0];
         const { w: iw, h: ih } = stroke.typeset;
@@ -1008,7 +1018,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       }
       // dạ quang vẽ trước (nằm DƯỚI mực như bút dạ thật), rồi mới tới nét mực
       for (const pass of [true, false]) {
-        for (const stroke of strokes) {
+        for (const stroke of paintStrokes) {
           if (stroke.typeset || stroke.points.length < 2 || isHighlight(stroke) !== pass) continue;
           const isSelected = selIds.has(stroke.id);
           if (pass) paintStroke(ctx, stroke.points, isSelected ? 'rgba(37, 99, 235, 0.22)' : stroke.color, stroke.width);
@@ -1018,7 +1028,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       return base;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [strokes, selectedStrokes, gridPattern, showWatermarkGuide, selectedRecordSlot, imageTick],
+    [paintStrokes, selectedStrokes, gridPattern, showWatermarkGuide, selectedRecordSlot, imageTick],
   );
 
   // Redraw: blit lớp nền rồi vẽ nét đang viết / hình xem trước / vòng lasso / vòng tẩy
@@ -1028,7 +1038,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const key = [strokes, selectedStrokes, gridPattern, showWatermarkGuide, selectedRecordSlot, imageTick, canvas.width, canvas.height];
+    const key = [paintStrokes, selectedStrokes, gridPattern, showWatermarkGuide, selectedRecordSlot, imageTick, canvas.width, canvas.height];
     const prevKey = baseKeyRef.current;
     let base = baseCanvasRef.current;
     if (!base || !prevKey || prevKey.length !== key.length || key.some((k, i) => k !== prevKey[i])) {
@@ -1156,7 +1166,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       ctx.stroke();
       ctx.restore();
     }
-  }, [strokes, currentStroke, selectedStrokes, lassoLoop, tool, strokeColor, strokeWidth, gridPattern, shapeStart, shapeCurrent, selectedShape, showWatermarkGuide, selectedRecordSlot, renderBase, eraserHover, eraserKind, eraserR, eraserArea, bufQ]);
+  }, [paintStrokes, currentStroke, selectedStrokes, lassoLoop, tool, strokeColor, strokeWidth, gridPattern, shapeStart, shapeCurrent, selectedShape, showWatermarkGuide, selectedRecordSlot, renderBase, eraserHover, eraserKind, eraserR, eraserArea, bufQ]);
 
   // boardH đổi (ghim mô phỏng sang nửa bảng → khung hẹp lại → trang cao hơn) làm đổi thuộc tính height của canvas = xóa trắng
   // canvas; phải vẽ lại ngay, không thì bảng trắng tới nét kế tiếp
@@ -1978,11 +1988,21 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // trang dựng trắng: không có gì để "nhận ra"
     if (!opts.blank) announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
   };
+  // hình đang được kéo xoay (id): trong lúc kéo khung của nó chỉ nới ra, nhả tay thì thu về vừa hình
+  const spinRef = useRef<string | null>(null);
+  const relayoutGeo = (q: Stroke): Stroke => {
+    const g = q.shape!.geo!;
+    const L = layoutGeo(g.scene, g.upTo, g.origin);
+    return { ...q, points: [{ x: L.ax, y: L.ay }], typeset: { ...q.typeset!, w: L.w, h: L.h }, shape: { ...q.shape!, sketch: L.sketch } };
+  };
   const applyGeo = (id: string, scene: GeoScene, upTo: number) => {
     setStrokes((prev) =>
       prev.map((q) => {
         if (q.id !== id || !q.shape?.geo) return q;
-        const L = layoutGeo(scene, upTo, q.shape.geo.origin);
+        // chỉ đổi góc xoay (đang kéo xoay hình không gian): giữ khung cũ, chỉ nới ra khi hình chạm mép — khung không co giãn giật theo từng bước
+        const prev = q.shape.geo.scene;
+        const spinning = spinRef.current === id && !!scene.rot && !!prev.rot && scene.net === prev.net && Object.keys(scene).every((k) => k === 'rot' || (scene as unknown as Record<string, unknown>)[k] === (prev as unknown as Record<string, unknown>)[k]);
+        const L = layoutGeo(scene, upTo, q.shape.geo.origin, spinning ? { x: q.points[0].x, y: q.points[0].y, w: q.typeset!.w, h: q.typeset!.h } : undefined);
         return {
           ...q,
           points: [{ x: L.ax, y: L.ay }],
@@ -3921,7 +3941,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   onPickPoint={geoPickCfg?.onPickPoint}
                   onPickEdge={geoPickCfg?.onPickEdge}
                   onPlace={geoPickCfg?.onPlace}
-                  onRotate={geoPanel?.mode === 'edit' && geoPanel.id === s.id && s.shape?.geo?.scene.dim === 3 && geoCtl?.figureId === s.id ? (yaw, pitch) => geoCtl.setRot(yaw, pitch) : undefined}
+                  onRotate={geoPanel?.mode === 'edit' && geoPanel.id === s.id && s.shape?.geo?.scene.dim === 3 && geoCtl?.figureId === s.id ? (yaw, pitch) => { spinRef.current = s.id; geoCtl.setRot(yaw, pitch); } : undefined}
+                  onRotateEnd={() => {
+                    spinRef.current = null;
+                    const g = s.shape?.geo;
+                    if (g) setTimeout(() => setStrokes((prev) => prev.map((q) => (q.id === s.id && q.shape?.geo ? relayoutGeo(q) : q))), 0);
+                  }}
                   rotation={s.shape?.geo?.scene.rot ?? null}
                   dragPoints={geoPanel?.mode === 'edit' && geoPanel.id === s.id && s.shape?.geo ? draggablePoints(s.shape.geo.scene) : undefined}
                   onDragPoint={geoPanel?.mode === 'edit' && geoPanel.id === s.id && geoCtl?.figureId === s.id ? (name, t, done) => geoCtl.setPointT(name, t, done) : undefined}

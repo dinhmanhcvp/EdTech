@@ -2763,16 +2763,29 @@ export function makeProjector(sc: GeoScene, m: Model = modelFromScene(sc)) {
     const z1 = -p[0] * sy + p[2] * cy;
     return [x1, p[1] * cp - z1 * sp, p[1] * sp + z1 * cp];
   };
+  // khung xoay tự do: cùng tâm, cùng cỡ với hình chiếu xiên (SGK) đang thấy — bật "Xoay tự do" hay bắt đầu kéo xoay,
+  // hình không nhảy chỗ / co lại (trước đây luôn nhảy về khung cố định 300 px, hình vẽ tay to bị thu nhỏ đột ngột)
+  const frame = (() => {
+    const ob = (p: V3) => {
+      const r = rawProject(m, p);
+      return {x: (r.x - v.bx) * v.k, y: (r.y - v.by) * v.k};
+    };
+    const c = ob(cen0);
+    const rr = Math.max(0, ...basePts.map((p) => {
+      const q = ob(p);
+      return Math.hypot(q.x - c.x, q.y - c.y);
+    }));
+    return Number.isFinite(c.x) && Number.isFinite(c.y) && rr > 1e-6 && Number.isFinite(rr) ? {k: rr / R0, cx: c.x, cy: c.y} : {k: 300 / (2.2 * R0), cx: 150, cy: 150};
+  })();
   const pv = (p: V3) => {
     if (rot) {
       const q = rotate(sub(p, cen0));
-      const k = 300 / (2.2 * R0);
-      return {x: Math.round((150 + k * q[0]) * 10) / 10, y: Math.round((150 - k * q[1]) * 10) / 10};
+      return {x: Math.round((frame.cx + frame.k * q[0]) * 10) / 10, y: Math.round((frame.cy - frame.k * q[1]) * 10) / 10};
     }
     const r = rawProject(m, p);
     return {x: Math.round((r.x - v.bx) * v.k * 10) / 10, y: Math.round((r.y - v.by) * v.k * 10) / 10};
   };
-  return {pv, cen0, basePts, rot, rotate, R0};
+  return {pv, cen0, basePts, rot, rotate, R0, frame};
 }
 
 /** Vẽ cảnh đến hết phần `upTo` (mặc định tất cả). Tọa độ theo khung cố định của hình gốc (có thể âm với phần vẽ thêm ra ngoài). */
@@ -2801,10 +2814,13 @@ function renderNet(sc: GeoScene, t: number): DrawnFigure | null {
   const lerp = (a: number, b: number) => a + (b - a) * t;
   const R = lerp(R0, st.flatRadius);
   const center = add(mul(st.solidCenter, 1 - t), mul(st.flatCenter, t));
-  const k = 300 / (2.2 * R);
+  // cùng khung với lúc xoay tự do (makeProjector): mở lưới không làm hình nhảy chỗ
+  const P0 = makeProjector(sc);
+  const F = P0.frame;
+  const k = (F.k * P0.R0) / R;
   const proj = (p: V3) => {
     const q = rotYP(sub(p, center), yaw, pitch);
-    return {x: Math.round((150 + k * q[0]) * 10) / 10, y: Math.round((150 - k * q[1]) * 10) / 10, z: q[2]};
+    return {x: Math.round((F.cx + k * q[0]) * 10) / 10, y: Math.round((F.cy - k * q[1]) * 10) / 10, z: q[2]};
   };
   const order = st.faces
     .map((f, i) => ({f, i, z: f.pts.reduce((s, p) => s + proj(p).z, 0) / f.pts.length}))
@@ -2838,7 +2854,7 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
   const included = (n: string) => partShown(sc, m.ptPart.get(n) ?? 0, upTo) && !sc.hiddenPts?.includes(n);
   const names = m.order.filter(included);
   const idx = new Map(names.map((n, i) => [n, i]));
-  const {pv, cen0, basePts, rot, rotate, R0} = makeProjector(sc, m);
+  const {pv, cen0, basePts, rot, rotate, R0, frame} = makeProjector(sc, m);
   const v = m.view ?? {k: 1, bx: 0, by: 0};
   const verts = names.map((n) => pv(m.pts.get(n)!));
 
@@ -2940,7 +2956,7 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
         if (c.kind === 'sphere') {
           // đường viền mặt cầu: hình tròn bán kính R quanh tâm (tỉ lệ theo phép chiếu đang dùng)
           const c2 = pv(c.center);
-          const px = rot ? 300 / (2.2 * R0) : v.k;
+          const px = rot ? frame.k : v.k;
           const pts: {x: number; y: number}[] = [];
           if (c.upper) {
             // nửa trên: nối đúng hai mép trái/phải của đường tròn đáy đã chiếu (phép chiếu xiên làm đáy rộng hơn R một chút)

@@ -63,7 +63,7 @@ describe('nét vẽ tay đã nhận dạng → hình dựng có đủ dụng c�
   });
 });
 
-import {renderScene as renderSc} from '../utils/geometryProblem';
+import {makeProjector, renderScene as renderSc} from '../utils/geometryProblem';
 
 describe('xoay tự do và tô màu mặt', () => {
   const sc = parseGeometryProblem("hình lập phương ABCD.A'B'C'D' cạnh a").scene!;
@@ -87,15 +87,11 @@ describe('xoay tự do và tô màu mặt', () => {
     expect(new Set(f.faces.map((x) => x.color)).size).toBe(6);
     expect(renderSc({...sc, rot: {yaw: 0.6, pitch: 0.4}}).faces).toHaveLength(0);
   });
-  it('xoay không làm hình nhảy khỏi khung 300x300', () => {
+  it('xoay không làm hình nhảy khỏi vòng quét quanh tâm hình SGK (cùng tâm, cùng cỡ với hình chiếu xiên)', () => {
+    const {frame: F, R0} = makeProjector(sc);
     for (let i = 0; i < 12; i++) {
       const f = renderSc({...sc, rot: {yaw: i * 0.5, pitch: (i % 5) * 0.3 - 0.6}});
-      for (const p of f.verts) {
-        expect(p.x).toBeGreaterThan(-20);
-        expect(p.x).toBeLessThan(320);
-        expect(p.y).toBeGreaterThan(-20);
-        expect(p.y).toBeLessThan(320);
-      }
+      for (const p of f.verts) expect(Math.hypot(p.x - F.cx, p.y - F.cy)).toBeLessThanOrEqual(F.k * R0 + 0.5);
     }
   });
 });

@@ -1,3 +1,13 @@
+# 2026-12-05 (9) — H3 hình học cơ bản từ ký hiệu (`apps/teacher-board`)
+- `SmartboardCanvas.commitText` tự dựng hình cho mọi chữ gõ là hình học (trước đây chỉ khi > 70 ký tự). `handleVisualize` gặp hình học thì gọi `handleDrawSelection` thay vì báo lỗi chỉ sang Vẽ hình.
+- `geometryProblem.ts`:
+  - `inferParallelSides`: đặt điểm của "XY // cạnh tam giác" lên hai cạnh còn lại khi đề chưa cho chỗ.
+  - `normalizeProblem` / `cleanHandwritten`:
+    - bỏ `\mathrm{}` / `\text{}` / `\ `;
+    - hiểu `\triangle{ABC}`, "vs" và đề thiếu chữ "tam giác";
+    - hiểu "AD là tia phân giác".
+- Test mới `__tests__/geoBasics.test.ts` (85 cách viết). Báo cáo: README ux-board mục H3.
+
 # 2026-12-04 (8) — Gộp main + H2 dây thần kinh chi tiết (`apps/teacher-board`)
 - **Gộp `origin/main`** (atlas GLB của phiên song song) vào nhánh H1:
   - Đổi tên module của H1 cho khỏi trùng: `utils/presets/bodyAtlas.ts` (bản H1) → `organAtlas.ts`, `Scenes3DBody.tsx` (bản H1) → `Scenes3DOrganSys.tsx` (`ORGAN_SYS_SCENES`).

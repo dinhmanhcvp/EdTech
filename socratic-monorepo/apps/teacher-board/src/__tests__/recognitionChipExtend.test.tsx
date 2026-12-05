@@ -20,9 +20,6 @@ describe('Nhãn "AI đã nhận ra"', () => {
     await act(async () => {
       fireEvent.click(await screen.findByTestId('top-toolbar-btn-visualize'));
     });
-    await act(async () => {
-      fireEvent.click(await screen.findByTestId('ai-fab-draw-new'));
-    });
     const chip = await screen.findByTestId('recognition-chip');
     expect(chip.textContent).toContain('AI đã nhận ra');
     expect(chip.textContent).not.toContain('Hình phẳng'); // tên hình đã đủ; chỉ nêu loại khi là hình không gian

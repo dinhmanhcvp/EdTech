@@ -2524,8 +2524,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     };
     saveToUndo();
     setStrokes((prev) => [...prev, st]);
-    // đề hình học gõ/dán: vẽ luôn hình bên cạnh (không bắt chọn rồi bấm Vẽ hình)
-    if (long) {
+    // đề hình học gõ/dán (kể cả đề ngắn như "tam giác ABC, AH vuông góc BC"): vẽ luôn hình bên cạnh (không bắt chọn rồi bấm Vẽ hình)
+    {
       const hit = parseRichestGeometry([val]);
       if (hit) insertGeoFigure(hit.scene, hit.scene.parts.length > 1 ? 0 : hit.scene.parts.length - 1, hit.src, { x: Math.min(x + w + 30, 700), y });
     }
@@ -3194,8 +3194,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     const effectiveHint = overrideHint || formulaInput || aiVisionLatex || typesetHint || detectedInstantLatex || '';
 
-    // Hình học (đề bài, tên hình + đỉnh như S.ABCD, nét vẽ tay hình khối/đa giác) thuộc chức năng VẼ HÌNH của AI hub,
-    // còn Trực quan dành cho hàm số/công thức và các mô phỏng. Gặp hình học thì chỉ đường sang Vẽ hình thay vì làm lẫn hai việc.
+    // Hình học (đề bài, tên hình + đỉnh như S.ABCD, nét vẽ tay hình khối/đa giác) được vẽ bằng chức năng VẼ HÌNH,
+    // nên bấm Trực quan trên đề hình học cũng dựng hình luôn (không bắt người dùng đi tìm nút khác).
     if (!overrideHint) {
       const geoSources = [formulaInput, aiRes ? aiRes.lines.map((l) => l.text).join('\n') : '', aiRes ? aiRes.lines.map((l) => l.latex).join('\n') : '', typesetHint, effectiveHint].filter((x) => x && x.trim());
       let isGeometry = geoSources.some((src) => !!parseGeometryProblem(src).scene);
@@ -3208,9 +3208,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         isGeometry = !!pl && pl.confidence >= 0.78;
       }
       if (isGeometry) {
+        // hình học: Trực quan vẽ luôn hình (như Vẽ hình) thay vì chỉ báo lỗi bắt người dùng đi tìm nút khác
         setIsLoading(false);
-        setHubOpenAt({ path: ['draw'], nonce: Date.now() });
-        flashError('Đây là hình học: dùng Vẽ hình trong AI hub (Trực quan dành cho hàm số và công thức).');
+        await handleDrawSelection();
         return;
       }
     }

@@ -1239,3 +1239,26 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - Bộ phận "Dây thần kinh thị giác" đổi thành "Dây thần kinh não (12 đôi)", kèm bảng cảm giác / vận động / pha.
 - **Đã thử trên bảng 1280 px:** toàn thân, cận tay, chân, đầu. Chọn đám rối cánh tay thì sáng cả rễ, thân, bó và dây cơ bì; chọn dây thần kinh não thì sáng các nhánh mặt. Không có lỗi trang.
 - **Kiểm thử:** `uxBodyAtlas.test.tsx` có thêm ca H2: mọi bộ phận có nhánh là bộ phận thật, lưới đối xứng, có màu đỉnh, dây ngón xuống tới đầu ngón, nhánh chày tới ngón chân. Các ca định tuyến được cập nhật theo phân vai mới.
+
+## H3. Gõ "tam giác ABC AH vuông góc BC" không ra hình; các ca hình cơ bản bằng ký hiệu
+
+- **Người dùng gặp:**
+  - gõ đề ngắn ("tam giác ABC AH vuông góc BC", "tam giác ABC, đường cao AH, MN//BC") không thấy hình, vì bảng chỉ tự vẽ với đề dài trên 70 ký tự;
+  - khoanh đề rồi bấm Trực quan chỉ hiện lỗi "Đây là hình học: dùng Vẽ hình…", không vẽ gì;
+  - nhiều cách viết cơ bản dựng sai hoặc không dựng:
+    - `MN//BC` khi đề không nói M, N nằm ở đâu;
+    - `ABC AH ⊥ BC` không có chữ "tam giác";
+    - `\triangle{ABC}`, `\text{tam giác } ABC`, `\mathrm{tam\ giác}`, `\ ` trong LaTeX;
+    - "vuông góc vs BC";
+    - "AD là tia phân giác".
+- **Sửa:**
+  - `SmartboardCanvas.commitText`: mọi chữ gõ đọc được là hình học đều tự dựng hình bên cạnh, kể cả đề ngắn.
+  - `handleVisualize`: đề hình học thì gọi luôn `handleDrawSelection`, nên Trực quan và Vẽ hình cho cùng kết quả. Nếu đề này đã có hình, bảng mở dụng cụ của hình đó thay vì vẽ chồng.
+  - `geometryProblem.inferParallelSides`: "XY // cạnh của tam giác" mà X, Y chưa có chỗ thì đặt X, Y trên hai cạnh còn lại (MN // BC → M ∈ AB, N ∈ AC). Nếu một điểm đã nằm trên một cạnh thì đặt điểm kia lên cạnh còn lại. Điểm đã dùng ở đoạn khác của đề (VD "BD ⊥ AC" rồi KL "DE // BC") thì giữ nguyên.
+  - `normalizeProblem` / `cleanHandwritten`:
+    - bỏ `\mathrm{}`, `\text{}` và các khoảng `\ `, `\,`, `\quad` (không đụng `\\` xuống dòng);
+    - hiểu `\triangle{ABC}` và `Δ{ABC}`;
+    - hiểu "vs" là "với";
+    - đề mở đầu bằng "ABC" kèm quan hệ (⊥, //, đường cao…) thì hiểu là tam giác ABC.
+- **Đã thử trên bảng:** gõ "tam giác ABC AH vuông góc BC" thì hình hiện ngay, H là chân đường cao có dấu góc vuông. Gõ "tam giác ABC, đường cao AH, MN//BC" thì M ∈ AB, N ∈ AC, MN // BC. Bấm Trực quan sau đó mở dụng cụ của hình, không báo lỗi.
+- **Kiểm thử:** `geoBasics.test.ts` có 85 cách viết cho các ca: đường cao, song song, đường cao + song song, trung tuyến, phân giác, tam giác thường / vuông / cân. Các cách viết gồm chữ thường, không dấu, viết tắt, ⊥ ∥ // ||, LaTeX, xuống dòng. Mỗi ca kiểm tra đúng tên điểm và đúng quan hệ hình học.

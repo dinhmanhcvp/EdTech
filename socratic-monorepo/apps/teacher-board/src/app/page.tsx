@@ -163,7 +163,7 @@ export default function UnifiedPlatformPage() {
       <EngineHealthRail />
       {/* 1. SMARTBOARD COLLAPSED FLOATING PILL (Chế độ thu gọn tối giản chuẩn bảng thông minh) */}
       {!isHeaderExpanded && (
-        <div className="absolute top-2.5 right-4 z-50 flex items-center gap-1.5 bg-white/85 hover:bg-white/95 backdrop-blur-md border border-stone-200/90 shadow-sm rounded-full px-2.5 py-1 transition-all select-none">
+        <div data-board-chrome="" className="absolute top-2.5 right-4 z-50 flex items-center gap-1.5 bg-white/85 hover:bg-white/95 backdrop-blur-md border border-stone-200/90 shadow-sm rounded-full px-2.5 py-1 transition-all select-none">
           <span className="font-mono text-[10px] tracking-wider text-stone-700 font-bold hidden sm:inline px-1">
             SOCRATIC BOARD
           </span>

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { chromeShiftFor } from '../../utils/boardChrome';
 import { Stroke, Point, filterEnclosedStrokes } from '../../utils/lassoGeometry';
 import { exportIsolatedWebp } from '../../utils/isolatedExporter';
 import { routeLocally, matchStemModel, makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES, type SolidKind } from '../../utils/localRouter';
@@ -373,7 +374,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   /** nhãn "AI đã nhận ra …" nổi trên hình vừa chuyển từ nét vẽ, tự tắt sau ~2,6 s */
-  const [recogChip, setRecogChip] = useState<{ key: string; text: string; x: number; y: number; side?: boolean } | null>(null);
+  const [recogChip, setRecogChip] = useState<{ key: string; text: string; x: number; y: number; side?: boolean; dx?: number; dy?: number } | null>(null);
+  const recogChipRef = useRef<HTMLDivElement>(null);
 
   // Tự động phân loại intent: Trực quan hóa công thức hay Chấm bài học sinh
   const detectedLassoIntent: LassoIntentResult | null = useMemo(() => {
@@ -1903,6 +1905,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setRecogChip(side ? { key, text, x: x + 12, y, side } : { key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
     setTimeout(() => setRecogChip((c) => (c?.key === key ? null : c)), 2600);
   };
+  // nhãn nằm dưới thanh nổi (trang / thu phóng, tên bảng…) khi hình sát mép trên bảng: dời ra chỗ thấy được, trước khi vẽ (không nháy)
+  useLayoutEffect(() => {
+    const el = recogChipRef.current;
+    if (!el || !recogChip) return;
+    const m = chromeShiftFor(el, { dx: recogChip.dx ?? 0, dy: recogChip.dy ?? 0 });
+    if (Math.abs(m.dx - (recogChip.dx ?? 0)) > 0.5 || Math.abs(m.dy - (recogChip.dy ?? 0)) > 0.5) setRecogChip((c) => (c?.key === recogChip.key ? { ...c, dx: m.dx, dy: m.dy } : c));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recogChip?.key]);
   const flashError = (msg: string, ms = 3500) => {
     setErrorMessage(msg);
     setTimeout(() => setErrorMessage((cur) => (cur === msg ? null : cur)), ms);
@@ -3819,7 +3829,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         </div>
       )}
       {/* Thông báo nổi trên bảng (không chen vào luồng trang): trước đây mỗi thông báo đẩy cả bảng xuống ~42px giữa lúc đang dạy */}
-      <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[60] w-[min(1000px,calc(100vw-940px))] min-w-[320px] flex flex-col gap-2 pointer-events-none" data-testid="board-notices">
+      <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[60] w-[min(1000px,calc(100vw-940px))] min-w-[320px] flex flex-col gap-2 pointer-events-none" data-testid="board-notices" data-board-chrome="">
       {infoMessage && (
         <div data-testid="info-toast" className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm animate-in fade-in">
           <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
@@ -3946,10 +3956,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             {recogChip && (
               <div
                 key={recogChip.key}
+                ref={recogChipRef}
                 data-testid="recognition-chip"
                 role="status"
                 className={`absolute ${recogChip.side ? '-translate-y-1/2' : '-translate-x-1/2 -translate-y-full -mt-1'} px-3 py-1 rounded-full text-white text-xs font-semibold whitespace-nowrap shadow-lg bg-gradient-to-r from-blue-600 to-sky-500 animate-in fade-in zoom-in-95`}
-                style={{ left: `${(recogChip.x / 1200) * 100}%`, top: `${(recogChip.y / boardH) * 100}%` }}
+                style={{ left: `calc(${(recogChip.x / 1200) * 100}% + ${recogChip.dx ?? 0}px)`, top: `calc(${(recogChip.y / boardH) * 100}% + ${recogChip.dy ?? 0}px)` }}
               >
                 ✦ AI đã nhận ra: {recogChip.text}
               </div>
@@ -4271,6 +4282,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           {isGeometryLiveMode && (
             <div
               data-testid="geo-live-mode-badge"
+              data-board-chrome=""
               className="absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3.5 py-1.5 whitespace-nowrap rounded-full bg-blue-600/95 backdrop-blur-md text-white text-xs font-semibold shadow-lg border border-blue-400/40 animate-in fade-in"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />

@@ -1,3 +1,10 @@
+# 2026-12-05 (19) — Nhãn "AI đã nhận ra" và thanh tiêu đề của hình không còn bị thanh nổi che (`apps/teacher-board`)
+- **Lỗi:** hình (vẽ tay, dựng từ đề) đặt sát mép trên bảng: nhãn "AI đã nhận ra" (đặt trên hình) và thanh tiêu đề của hình (kéo, tên hình, ✎ Dụng cụ, xóa; `top: -26`) nằm dưới thanh trang / thu phóng góc trái trên (`fixed`, z-40) → không thấy, không bấm được.
+- **Sửa:** `utils/boardChrome.ts`: các thanh nổi đè lên bảng gắn `data-board-chrome` (thanh trang + thu phóng `BoardViewControls`, tên bảng thu gọn `app/page.tsx`, tình trạng AI `EngineHealthRail`, thông báo nổi `board-notices`, nhãn chế độ Trực quan hình học); `clearOfChrome` tính độ dời nhỏ nhất ra khỏi các thanh (dời ngang qua cả thanh kề bên, không ra ngoài màn hình; không có chỗ thì dời xuống); `chromeShiftFor` đo phần tử thật (tính cả phóng to bảng, trừ độ dời đang áp). `SmartboardCanvas`: nhãn đo trong `useLayoutEffect` theo `recogChip.key`, dời trước khi vẽ (không nháy). `InlineShape`: thanh tiêu đề (`data-testid="shape-header"`) đo sau mỗi lần vẽ, ưu tiên dời ngang.
+- **Test:** `boardChrome.test.tsx` (5 ca hàm dời + 1 ca bảng: tam giác sát góc trái trên, giả lập khung màn hình → nhãn và thanh tiêu đề ra khỏi thanh trang; ca bảng hỏng trên mã cũ). Đã chạy thật trên bảng 3001 (Playwright, lăng trụ vẽ sát góc trên): nhãn ở dưới thanh trang, thanh tiêu đề bên phải thanh thu phóng, không đè thông báo giữa.
+- **Kiểm tra:** tsc sạch; vitest teacher-board 263 tệp / 5679 ca.
+- **Còn mở:** thanh tiêu đề chỉ đo lại khi hình vẽ lại (kéo, đổi tỉ lệ); cuộn / kéo bảng mà hình không vẽ lại thì chưa đo lại. Thanh công cụ dưới (dock) và các nút bên trái chưa gắn `data-board-chrome`.
+
 # 2026-12-05 (18) — Hình không gian vẽ lùi sang trái (`apps/teacher-board`)
 - **Lỗi:** bảng chỉ có một phép chiếu xiên (phía sau lùi lên phải), nên hình hộp chữ nhật vẽ lùi sang trái không dựng được thành hình hộp chữ nhật (không có hình hộp chữ nhật nào chiếu ra hình đó); mục 17 ra hình hộp đứng đáy bình hành.
 - **Sửa (`utils/geometryProblem.ts`):** `GeoScene.view.sx = -1` = chiếu xiên lùi lên trái (`obliqueSx`: `rawProject`, mặt thấy được, nửa đường tròn khuất); `fixView` giữ cờ. Đề có "vẽ lùi sang trái" / "nhìn từ bên trái" bật cờ (giáo viên gõ được). Kéo đỉnh dùng `makeProjector` nên tự đúng; xoay tự do (`rot`) không đổi.
@@ -12,7 +19,7 @@
 - **Sửa kèm (`utils/geometryProblem.ts`):** đề gõ "lăng trụ (đứng / tứ giác đều) ABCD.A'B'C'D' có đáy …" bị nhánh hình hộp bắt nhầm (hình hộp xiên đáy bình hành, bỏ qua "đứng", hình thoi / hình vuông / hình thang) → nay vào nhánh lăng trụ (tiêu đề "Lăng trụ …", đáy theo đề). "hình hộp đứng" dựng đứng; hình hộp có đáy theo đề nếu là bình hành / thoi / chữ nhật / vuông. Tọa độ cho sẵn: công thức `aff` (đỉnh chóp, đỉnh mặt trên) tính lại theo tọa độ, nếu không lần kéo đầu tiên kéo điểm về chỗ hình mẫu.
 - **Test:** `geoSketchPrism.test.ts` (10 ca: lăng trụ như ảnh lỗi → "Lăng trụ", đáy không phải hình bình hành, cạnh bên song song bằng nhau, hình chiếu trùng nét vẽ, đỉnh khuất đúng đỉnh bỏ trống, kéo không nhảy; lăng trụ xiên; lăng trụ tam giác giữ tam giác vẽ; hình hộp chuẩn vẫn đề mẫu; 5 đề gõ). 9/10 ca hỏng trên mã cũ. Đã vẽ thật trên bảng 3001 (Playwright, Trực quan hình học): ra "Lăng trụ ABCD.A'B'C'D'" đúng dáng, "Lăng trụ ABC.A'B'C'".
 - **Kiểm tra:** tsc sạch; vitest teacher-board 262 tệp / 5670 ca.
-- **Còn mở:** (đã xử lý hình hộp vẽ lùi sang trái ở mục 18). Nhãn "AI đã nhận ra" của hình sát mép trên bị thanh công cụ trang che.
+- **Còn mở:** (đã xử lý: hình hộp vẽ lùi sang trái ở mục 18, nhãn bị thanh nổi che ở mục 19).
 
 # 2026-12-05 (16) — Khoanh đề VIẾT TAY rồi Vẽ hình: dựng từ đề, không nắn nét chữ thành "Hình vẽ tay" (`apps/teacher-board`)
 - **Lỗi:** viết tay "△ABC, AH ⊥ BC", AI đọc đúng, nhưng `handleDrawSelection` coi đề ngắn (≤ 80 kí tự) + có nét mực là "hình vẽ tay kèm nhãn ngắn" → đưa nét CHỮ cho `convertSketchToFigure`, từng chữ thành đoạn thẳng (P21…P32).

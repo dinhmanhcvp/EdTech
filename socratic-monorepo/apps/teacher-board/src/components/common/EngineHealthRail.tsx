@@ -126,6 +126,7 @@ export const EngineHealthRail: React.FC = () => {
           }
         }}
         title="Chạm để xem tình trạng AI hoặc thêm khóa AI"
+        data-board-chrome=""
         className="pointer-events-auto cursor-pointer fixed right-4 top-12 z-40 hidden xl:flex items-center gap-2 rounded-2xl border border-white/80 bg-white/85 px-3 py-2 shadow-[0_12px_35px_-18px_rgba(24,24,27,0.55)] backdrop-blur-xl hover:bg-white hover:border-violet-300 hover:shadow-lg transition-all group select-none"
       >
         <div className={`flex items-center gap-1.5 pr-2 border-r border-stone-200 text-[11px] font-semibold ${statusColor}`} data-testid="engine-rail-status">

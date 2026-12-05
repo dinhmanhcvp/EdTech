@@ -1,7 +1,8 @@
 'use client';
 
 import {inferCons, solveDragNatural, type Cons, type P2 as P2g} from '../../utils/geoConstraints';
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {chromeShiftFor} from '../../utils/boardChrome';
 import type {ShapeMeta, Stroke} from '../../utils/lassoGeometry';
 import {VERTEX_LABELS, planeStats, solidWire, triangleCenters, type P2} from '../../utils/inlineShape';
 import type {SolidKind} from '../../utils/localRouter';
@@ -176,6 +177,16 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
     // chạm nhẹ (không kéo) vào đỉnh khi đang ở chế độ dựng hình → hiện các phép dựng từ đỉnh đó
     if (d && !d.started && d.kind === 'vertex' && build && s.kind === 'plane') setMenu({kind: 'v', i: d.i});
   };
+
+  // thanh tiêu đề (kéo, tên hình, dụng cụ, xóa) nằm trên hình: hình sát mép trên bảng thì thanh nổi (trang / thu phóng…) che mất → dời sang bên
+  const headRef = useRef<HTMLDivElement>(null);
+  const [head, setHead] = useState({dx: 0, dy: 0});
+  useLayoutEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const m = chromeShiftFor(el, head, 'x');
+    if (Math.abs(m.dx - head.dx) > 0.5 || Math.abs(m.dy - head.dy) > 0.5) setHead(m);
+  });
 
   const sw = Math.max(2.2, stroke.width || 3);
   return (
@@ -809,8 +820,10 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
           )}
         </svg>
         <div
-          className="pointer-events-auto absolute left-0 flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-40 hover:opacity-100 transition-opacity"
-          style={{top: -26, fontSize: 11, whiteSpace: 'nowrap'}}
+          ref={headRef}
+          data-testid="shape-header"
+          className="pointer-events-auto absolute flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-40 hover:opacity-100 transition-opacity"
+          style={{left: head.dx, top: -26 + head.dy, fontSize: 11, whiteSpace: 'nowrap'}}
         >
           <span
             data-testid="shape-grip"

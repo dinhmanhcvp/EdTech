@@ -942,8 +942,8 @@ interface Model {
   defs: Map<string, GeoDef>;
   /** điểm đặt tự do (vd. điểm trên cung): kéo được, được giữ trên đường tròn bằng ràng buộc */
   loose?: string[];
-  /** khung chiếu cố định theo hình gốc: thêm phần sau không làm hình dịch chuyển hay đổi tỉ lệ */
-  view?: {k: number; bx: number; by: number};
+  /** khung chiếu cố định theo hình gốc: thêm phần sau không làm hình dịch chuyển hay đổi tỉ lệ; `sx: -1`: hình không gian vẽ lùi sang trái */
+  view?: {k: number; bx: number; by: number; sx?: -1};
   dim: 2 | 3;
   title: string;
   notes: string[];
@@ -2813,7 +2813,9 @@ export function circleSamples(c: GeoCircle, n = 96): V3[] {
 // ------------------------------------------------------------------ khung chiếu cố định
 const KX = 0.5 * Math.cos(Math.PI / 4);
 const KY = 0.5 * Math.sin(Math.PI / 4);
-const rawProject = (m: Model, p: V3) => (m.dim === 2 ? {x: p[0], y: -p[1]} : {x: p[0] - KX * p[2], y: -(p[1] - KY * p[2])});
+/** chiếu xiên SGK: trục z (hướng về người xem) vẽ xiên 45°, rút ngắn một nửa; phía sau lùi lên phải, hoặc lùi lên trái khi `view.sx = -1` */
+const obliqueSx = (m: {dim: 2 | 3; view?: {sx?: -1}}) => (m.dim === 3 && m.view?.sx === -1 ? -1 : 1);
+const rawProject = (m: Model, p: V3) => (m.dim === 2 ? {x: p[0], y: -p[1]} : {x: p[0] - obliqueSx(m) * KX * p[2], y: -(p[1] - KY * p[2])});
 
 /** Khung chiếu lấy từ HÌNH GỐC (các đỉnh nằm trên cạnh của hình): các phần vẽ thêm sau không làm hình dịch hay đổi tỉ lệ. */
 function fixView(m: Model, target = 300): void {
@@ -2824,7 +2826,7 @@ function fixView(m: Model, target = 300): void {
   const ys = ps.map((p) => p.y);
   const bx = Math.min(...xs);
   const by = Math.min(...ys);
-  m.view = {k: target / Math.max(Math.max(...xs) - bx, Math.max(...ys) - by, 1e-6), bx, by};
+  m.view = {k: target / Math.max(Math.max(...xs) - bx, Math.max(...ys) - by, 1e-6), bx, by, ...(obliqueSx(m) === -1 ? {sx: -1 as const} : {})};
 }
 
 // ------------------------------------------------------------------ cảnh (dạng lưu được) ⇄ mô hình
@@ -2845,7 +2847,7 @@ export interface GeoScene {
   ptPart: Record<string, number>;
   /** các phần của đề: 0 = hình gốc, 1.. = phần/yêu cầu thêm */
   parts: {label: string; text: string}[];
-  view: {k: number; bx: number; by: number};
+  view: {k: number; bx: number; by: number; sx?: -1};
   notes: string[];
   ignored: string[];
   circles?: GeoCircle[];
@@ -3046,9 +3048,9 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
   const v = m.view ?? {k: 1, bx: 0, by: 0};
   const verts = names.map((n) => pv(m.pts.get(n)!));
 
-  // mặt thấy được: nhìn theo r = (KX, KY, 1) (phía sau là z âm)
+  // mặt thấy được: nhìn theo r = (±KX, KY, 1) (phía sau là z âm)
   const cen = centroid(basePts);
-  const R: V3 = [KX, KY, 1];
+  const R: V3 = [obliqueSx(m) * KX, KY, 1];
   const facePts = m.faces.map((f) => f.map((n) => m.pts.get(n)!));
   const normals = facePts.map((fp) => {
     let n: V3 = [0, 0, 0];
@@ -3167,7 +3169,7 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
         const samples = circleSamples(c, 96);
         if (!c.hideBack) return [{pts: samples.map(pv), label: c.label, own}];
         // nửa xa người xem bị thân khối che: tách thành các đoạn nét liền (gần) và nét đứt (xa)
-        const dir: V3 = rot ? [0, 0, 1] : [KX, KY, 1];
+        const dir: V3 = rot ? [0, 0, 1] : [obliqueSx(m) * KX, KY, 1];
         const depth = (p: V3) => dot(rot ? rotate(sub(p, c.center)) : sub(p, c.center), dir);
         const runs: {pts: {x: number; y: number}[]; dashed: boolean}[] = [];
         samples.forEach((p, i) => {
@@ -3507,6 +3509,8 @@ export function buildScene(raw00: string): SceneBuild {
     }
   }
   if (!m) return {scene: null, notes, ignored: raw.trim() ? ['Chưa nhận ra hình trong đề (cần tên hình và các đỉnh, ví dụ "hình chóp S.ABCD" hoặc "tam giác ABC vuông tại A")'] : []};
+  // "vẽ lùi sang trái" / "nhìn từ bên trái": hình biểu diễn có phía sau lùi lên trái (hình hộp vẽ tay lùi sang trái)
+  if (m.dim === 3 && /lùi\s*(?:về\s*|sang\s*)?(?:bên\s*|phía\s*)?trái|nhìn\s*từ\s*(?:bên\s*|phía\s*)?trái/.test(raw)) m.view = {k: 1, bx: 0, by: 0, sx: -1};
   fixView(m);
   m.cur = 0;
   m.ignored = [...new Set(m.ignored)];

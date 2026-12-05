@@ -1032,12 +1032,14 @@ const fmtDim = (v: number | undefined, d = 2) => `${+(v && v > 0 ? v : d).toFixe
 /** Khối nhận dạng từ nét vẽ tay → câu mô tả mà bộ dựng hình hiểu; null nếu chưa có hình dựng tương ứng (bát diện, lăng trụ lục giác…). */
 export function problemTextForSolid(kind: string, dims: {a?: number; b?: number; c?: number; h?: number} = {}, wire?: {verts: {x: number; y: number}[]; edges: [number, number][]}): string | null {
   const drawn = wire ? solidTextFromWire(kind, wire) : null;
-  if (drawn) return drawn;
+  if (typeof drawn === 'string') return drawn;
+  // hình hộp chữ nhật vẽ lùi sang trái: cùng đề mẫu, hình biểu diễn lùi sang trái như người vẽ
+  const left = drawn?.left ? ', vẽ lùi sang trái' : '';
   switch (kind) {
     case 'cube':
-      return "hình lập phương ABCD.A'B'C'D' cạnh a";
+      return `hình lập phương ABCD.A'B'C'D' cạnh a${left}`;
     case 'box':
-      return `hình hộp chữ nhật ABCD.A'B'C'D' có AB = ${fmtDim(dims.a)}, AD = ${fmtDim(dims.b)}, AA' = ${fmtDim(dims.c)}`;
+      return `hình hộp chữ nhật ABCD.A'B'C'D' có AB = ${fmtDim(dims.a)}, AD = ${fmtDim(dims.b)}, AA' = ${fmtDim(dims.c)}${left}`;
     case 'pyramid4':
       return 'hình chóp tứ giác đều S.ABCD cạnh đáy a';
     case 'pyramid3':
@@ -1053,7 +1055,7 @@ export function problemTextForSolid(kind: string, dims: {a?: number; b?: number;
  * Chóp / lăng trụ vẽ tay → đề GIỮ dáng người vẽ (không thay bằng hình mẫu "đều"): đỉnh chóp vẽ thẳng đứng trên một đỉnh đáy → cạnh bên
  * vuông góc đáy tại đỉnh đó; chiều cao (chóp, lăng trụ) theo tỉ lệ với cạnh đáy trên hình vẽ. Tọa độ màn hình: y hướng xuống.
  */
-function solidTextFromWire(kind: string, w: {verts: {x: number; y: number}[]; edges: [number, number][]}): string | null {
+function solidTextFromWire(kind: string, w: {verts: {x: number; y: number}[]; edges: [number, number][]}): string | {left: true} | null {
   const V = w.verts;
   const deg = V.map((_, i) => w.edges.filter((e) => e.includes(i)).length);
   const r1 = (x: number) => `${+x.toFixed(1)}`.replace('.', ',');
@@ -1081,7 +1083,7 @@ function solidTextFromWire(kind: string, w: {verts: {x: number; y: number}[]; ed
   }
   if (kind === 'box' || kind === 'cube') return prismTextFromWire(w, 4);
   const drawn = kind === 'prism3' ? prismTextFromWire(w, 3) : null;
-  if (drawn) return drawn;
+  if (typeof drawn === 'string') return drawn;
   if (kind === 'prism3' && V.length === 6) {
     // cạnh bên: 3 cạnh gần song song cùng hướng (dài nhất theo phương chung); chiều cao theo tỉ lệ với bề ngang đáy
     const ys = V.map((p) => p.y);
@@ -1169,13 +1171,14 @@ function wirePrisms(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4): Wire
  *   đề mẫu "hình hộp chữ nhật / lập phương" theo kích thước.
  * null: không tách được cấu trúc lăng trụ (dùng đề mẫu như cũ).
  */
-function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4): string | null {
+function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4): string | {left: true} | null {
   const all = wirePrisms(w, n);
   if (!all.length) return null;
   const angTo = (p: WP, u: WP) => Math.acos(Math.min(1, Math.abs(p.x * u.x + p.y * u.y) / (Math.hypot(p.x, p.y) * Math.hypot(u.x, u.y) || 1)));
   // tọa độ toán học: y hướng lên
   const M = (p: WP): WP => ({x: p.x, y: -p.y});
-  const AX: WP[] = [{x: 1, y: 0}, {x: 0, y: 1}, {x: Math.SQRT1_2, y: Math.SQRT1_2}];
+  // ba trục trên hình chiếu: ngang, đứng, xiên 45° (lùi lên phải khi sx = 1, lùi lên trái khi sx = −1: bảng vẽ được cả hai hướng)
+  const axes = (sx: 1 | -1): WP[] => [{x: 1, y: 0}, {x: 0, y: 1}, {x: sx * Math.SQRT1_2, y: Math.SQRT1_2}];
   const LIM = (20 * Math.PI) / 180;
   // lăng trụ có đáy không phải hình bình hành: chỉ một cặp mặt tịnh tiến thật (cặp mặt bên cũng có thể lọt ngưỡng khi đáy gần hình bình hành → lấy cặp lệch ít nhất)
   const prisms = all.filter((p) => !p.para && p.spread <= 0.2).sort((p, q) => p.spread - q.spread);
@@ -1184,31 +1187,36 @@ function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4
   else {
     // hình hộp: mọi cặp mặt đều tịnh tiến → đáy là cặp có cạnh bên gần phương đứng nhất (AA' đứng, quy ước sách giáo khoa)
     const best = Math.min(...all.map((p) => p.spread));
-    S = all.filter((p) => p.spread <= best + 0.08).sort((p, q) => angTo(M(p.v), AX[1]) - angTo(M(q.v), AX[1]))[0];
-    // hình hộp vẽ theo hướng chuẩn: ba phương cạnh gần ba trục (ngang, đứng, xiên 45°)
+    S = all.filter((p) => p.spread <= best + 0.08).sort((p, q) => angTo(M(p.v), {x: 0, y: 1}) - angTo(M(q.v), {x: 0, y: 1}))[0];
+    // hình hộp chữ nhật vẽ theo hướng chuẩn: ba phương cạnh gần ba trục (ngang, đứng, xiên 45° lùi lên phải hoặc lên trái)
     const dirs = [M({x: S.base[1].x - S.base[0].x, y: S.base[1].y - S.base[0].y}), M({x: S.base[3].x - S.base[0].x, y: S.base[3].y - S.base[0].y}), M(S.v)];
     const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
-    const fit = perms.find((pm) => pm.every((ax, k) => angTo(dirs[k], AX[ax]) <= LIM));
-    if (fit) {
-      // đỉnh khuất của hình hộp chữ nhật đặt chuẩn là góc (x, y, z) nhỏ nhất; z dương hướng về người xem (vẽ xuống-trái)
-      const neg = dirs.map((d, k) => (fit[k] === 0 ? d.x < 0 : fit[k] === 1 ? d.y < 0 : d.x + d.y > 0));
+    for (const sx of [1, -1] as const) {
+      const fit = perms.find((pm) => pm.every((ax, k) => angTo(dirs[k], axes(sx)[ax]) <= LIM));
+      if (!fit) continue;
+      // đỉnh khuất của hình hộp đặt theo trục: ở phía sau (z nhỏ), dưới (y nhỏ), bên trái (x nhỏ) khi lùi lên phải / bên phải khi lùi lên trái;
+      // neg[k]: cạnh thứ k (từ đỉnh đầu của đáy) hướng về phía đỉnh khuất
+      const neg = dirs.map((d, k) => (fit[k] === 0 ? sx * d.x < 0 : fit[k] === 1 ? d.y < 0 : sx * d.x + d.y > 0));
       const code = S.hidden === null ? null : [S.hidden === 1 || S.hidden === 2, S.hidden === 2 || S.hidden === 3, true];
-      if (!code || code.every((c, k) => c === neg[k])) return null;
+      if (!code || code.every((c, k) => c === neg[k])) return sx === 1 ? null : {left: true};
     }
   }
   const v = M(S.v);
   const lv = Math.hypot(v.x, v.y);
   const B = S.base.map(M);
   // cạnh bên dựng thẳng theo một trục (lăng trụ đứng) khi phương vẽ gần trục đó và mặt chứa đỉnh khuất đúng là mặt ở phía sau
-  type Fit = {ax: number; ang: number; front: boolean};
-  const fits: Fit[] = AX.map((u, ax) => ({ax, ang: angTo(v, u), front: ax === 0 ? v.x > 0 : ax === 1 ? v.y > 0 : v.x + v.y < 0}));
-  const fit = fits.filter((f) => f.ang <= LIM && (S.hidden === null || !f.front)).sort((p, q) => p.ang - q.ang)[0];
+  // (mặt +x thấy được khi lùi lên phải, mặt −x khi lùi lên trái; mặt trên luôn thấy; mặt trước z lớn)
+  type Fit = {ax: number; sx: 1 | -1; ang: number; front: boolean};
+  const fits: Fit[] = ([1, -1] as const).flatMap((sx) => axes(sx).map((u, ax) => ({ax, sx, ang: angTo(v, u), front: ax === 0 ? sx * v.x > 0 : ax === 1 ? v.y > 0 : sx * v.x + v.y < 0})));
+  const fit = fits.filter((f) => f.ang <= LIM && (S.hidden === null || !f.front)).sort((p, q) => p.ang - q.ang || q.sx - p.sx)[0];
+  const sx = fit?.sx ?? 1;
+  const KXs = sx * PKX;
   let P: [number, number, number][];
   let wv: [number, number, number];
   if (fit?.ax === 0) {
     // đáy trong mặt phẳng x = const, cạnh bên theo trục x
     P = B.map((p) => {
-      const t = (B[0].x - p.x) / PKX;
+      const t = (B[0].x - p.x) / KXs;
       return [B[0].x, p.y + PKY * t, t];
     });
     wv = [Math.sign(v.x) * lv, 0, 0];
@@ -1216,22 +1224,23 @@ function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4
     // đáy nằm ngang (y = const), cạnh bên thẳng đứng
     P = B.map((p) => {
       const t = (B[0].y - p.y) / PKY;
-      return [p.x + PKX * t, B[0].y, t];
+      return [p.x + KXs * t, B[0].y, t];
     });
     wv = [0, Math.sign(v.y) * lv, 0];
   } else {
     // đáy trong mặt phẳng hình vẽ (z = 0): cạnh bên theo trục z (xiên 45°), hoặc xiên đúng như vẽ, mặt kia ở phía sau nếu có đỉnh khuất
     P = B.map((p) => [p.x, p.y, 0]);
-    const t = (fit ? (v.x + v.y > 0 ? -1 : 1) : S.hidden !== null || v.x + v.y > 0 ? -1 : 1) * 2 * lv;
-    wv = fit ? [0, 0, t] : [v.x + PKX * t, v.y + PKY * t, t];
+    const back = sx * v.x + v.y > 0;
+    const t = (fit ? (back ? -1 : 1) : S.hidden !== null || back ? -1 : 1) * 2 * lv;
+    wv = fit ? [0, 0, t] : [v.x + KXs * t, v.y + PKY * t, t];
   }
   const Q = P.map((p) => [p[0] + wv[0], p[1] + wv[1], p[2] + wv[2]] as [number, number, number]);
   // ABCD: mặt dưới khi cạnh bên gần phương đứng, ngược lại mặt ở phía trước; A ở góc dưới-trái, thứ tự ngược chiều kim đồng hồ
-  const depth = (ps: [number, number, number][]) => ps.reduce((s0, p) => s0 + PKX * p[0] + PKY * p[1] + p[2], 0);
-  const upright = angTo(v, AX[1]) <= Math.PI / 4;
+  const depth = (ps: [number, number, number][]) => ps.reduce((s0, p) => s0 + KXs * p[0] + PKY * p[1] + p[2], 0);
+  const upright = angTo(v, {x: 0, y: 1}) <= Math.PI / 4;
   const swap = upright ? v.y < 0 : depth(Q) > depth(P);
   let [lo, hi] = swap ? [Q, P] : [P, Q];
-  const pr = (p: [number, number, number]) => ({x: p[0] - PKX * p[2], y: p[1] - PKY * p[2]});
+  const pr = (p: [number, number, number]) => ({x: p[0] - KXs * p[2], y: p[1] - PKY * p[2]});
   const area = lo.reduce((s0, p, i) => {
     const [a, b] = [pr(p), pr(lo[(i + 1) % n])];
     return s0 + a.x * b.y - b.x * a.y;
@@ -1249,7 +1258,7 @@ function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4
   const bn = 'ABCD'.slice(0, n).split('');
   const names = [...bn, ...bn.map((x) => `${x}'`)];
   const coords = pts.map((p, i) => `${names[i]}(${num(p[0] - o[0])};${num(p[1] - o[1])};${num(p[2] - o[2])})`).join(', ');
-  return `${S.para ? 'hình hộp' : fit ? 'lăng trụ đứng' : 'lăng trụ'} ${bn.join('')}.${bn.map((x) => `${x}'`).join('')}, ${coords}`;
+  return `${S.para ? 'hình hộp' : fit ? 'lăng trụ đứng' : 'lăng trụ'} ${bn.join('')}.${bn.map((x) => `${x}'`).join('')}, ${coords}${sx === -1 ? ', vẽ lùi sang trái' : ''}`;
 }
 
 /** Hình phẳng nhận dạng từ nét vẽ tay → câu mô tả. */

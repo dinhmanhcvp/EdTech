@@ -133,6 +133,61 @@ describe('lăng trụ / hình hộp vẽ tay giữ đúng tính chất và dáng
   });
 });
 
+describe('vẽ lùi sang trái: hình biểu diễn lùi sang trái như người vẽ, vẫn đúng tính chất', () => {
+  /** đỉnh thấy được (còn ít nhất một cạnh nét liền) và đỉnh khuất của hình đã dựng */
+  const seenHidden = (sc: GeoScene) => {
+    const f = renderScene(sc);
+    const vis = (i: number) => f.edges.some((e) => (e.a === i || e.b === i) && !e.hidden);
+    return {seen: f.labels.filter((_, i) => vis(i)), hidden: f.labels.filter((_, i) => !vis(i))};
+  };
+
+  it('hình hộp chữ nhật vẽ lùi lên trái (mặt trước 3:2, đỉnh khuất góc sau-dưới-phải) → hình hộp chữ nhật lùi sang trái', () => {
+    const f = [P(300, 200), P(600, 200), P(600, 400), P(300, 400)];
+    const ul = (p: Pt) => P(p.x - 110, p.y - 100);
+    const ink = [line(f[0], f[1], f[2], f[3], f[0]), line(f[0], ul(f[0])), line(f[1], ul(f[1])), line(f[3], ul(f[3])), line(ul(f[3]), ul(f[0]), ul(f[1]))];
+    const {text, sc} = sceneOf(ink);
+    expect(text).toMatch(/^hình hộp chữ nhật ABCD\.A'B'C'D' có .*, vẽ lùi sang trái$/);
+    expect(sc.title).toBe("Hình hộp chữ nhật ABCD.A'B'C'D'");
+    expect(sc.view.sx).toBe(-1);
+    // ba cạnh tại A đôi một vuông góc
+    const e = (b: string) => sub(sc.pts[b], sc.pts.A);
+    expect(Math.abs(dot(e('B'), e('D'))) + Math.abs(dot(e('B'), e("A'"))) + Math.abs(dot(e('D'), e("A'")))).toBeLessThan(1e-9);
+    // trên bảng: cạnh lùi (AD) đi lên bên trái, đỉnh khuất là đỉnh sau-dưới-phải (C)
+    const [pa, pd] = projected(sc, ['A', 'D']);
+    expect(pd.x).toBeLessThan(pa.x);
+    expect(pd.y).toBeLessThan(pa.y);
+    expect(seenHidden(sc).hidden).toEqual(['C']);
+  });
+
+  it('lăng trụ cạnh bên vẽ sang phải, đỉnh mặt sau khuất: lăng trụ đứng nhìn lùi sang trái, hình chiếu trùng nét vẽ', () => {
+    const mx = (p: Pt) => P(700 - p.x, p.y);
+    const [A, B, C, D] = [P(580, 90), P(490, 320), P(520, 497), P(622, 402)].map(mx);
+    const v = P(400, 4);
+    const sh = (p: Pt) => P(p.x + v.x, p.y + v.y);
+    const ink = [line(A, B, C, D, A), line(A, sh(A)), line(B, sh(B)), line(C, sh(C)), line(sh(A), sh(B), sh(C))];
+    const {text, sc} = sceneOf(ink);
+    expect(text).toMatch(/^lăng trụ đứng ABCD\.A'B'C'D', .*, vẽ lùi sang trái$/);
+    expect(sc.view.sx).toBe(-1);
+    expect(lateralsEqual(sc, ['A', 'B', 'C', 'D'])).toBe(true);
+    const {seen, hidden} = seenHidden(sc);
+    expect(hidden).toHaveLength(1);
+    expect(sameShape([A, B, C, D, sh(A), sh(B), sh(C)], projected(sc, seen))).toBe(true);
+    expect(moved(sc)).toBeLessThan(0.03);
+  });
+
+  it('đề gõ thêm "vẽ lùi sang trái" / "nhìn từ bên trái" thì hình lùi sang trái; không ghi thì như cũ', () => {
+    const t = "Cho hình hộp chữ nhật ABCD.A'B'C'D' có AB = 3, AD = 2, AA' = 2";
+    const std = buildScene(t).scene!;
+    const left = buildScene(`${t}, vẽ lùi sang trái`).scene!;
+    expect(std.view.sx).toBeUndefined();
+    expect(left.view.sx).toBe(-1);
+    expect(left.pts).toEqual(std.pts);
+    expect(seenHidden(std).hidden).toEqual(['D']);
+    expect(seenHidden(left).hidden).toEqual(['C']);
+    expect(buildScene('hình chóp S.ABCD có đáy là hình vuông (nhìn từ bên trái)').scene!.view.sx).toBe(-1);
+  });
+});
+
 describe('đề gõ "lăng trụ ABCD.A\'B\'C\'D\'": dựng lăng trụ theo đáy của đề (trước đây bị bắt nhầm thành hình hộp xiên đáy bình hành)', () => {
   const box = (t: string) => buildScene(t).scene!;
   const v = (sc: GeoScene, a: string, b: string) => sub(sc.pts[b], sc.pts[a]);

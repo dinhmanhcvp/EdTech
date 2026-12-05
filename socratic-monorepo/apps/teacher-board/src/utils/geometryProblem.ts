@@ -1164,12 +1164,13 @@ function buildFigure(text: string, notes: string[]): Model | null {
 
   // ---- hình lập phương / hình hộp
   const box =
-    /(hình lập phương|hình hộp chữ nhật|hình hộp)\s*([A-Z]{4})\.([A-Z]'[A-Z]'[A-Z]'[A-Z]')/.exec(text) ??
-    /(hình lập phương|hình hộp chữ nhật|hình hộp)\s*([A-Z]{4})\.([A-Z]{4})/.exec(text) ??
+    /(hình lập phương|hình hộp chữ nhật|hình hộp đứng|hình hộp)\s*([A-Z]{4})\.([A-Z]'[A-Z]'[A-Z]'[A-Z]')/.exec(text) ??
+    /(hình lập phương|hình hộp chữ nhật|hình hộp đứng|hình hộp)\s*([A-Z]{4})\.([A-Z]{4})/.exec(text) ??
     (() => {
       const bare = /(?<![A-Za-z'.])([A-Z]{4})\.([A-Z]'[A-Z]'[A-Z]'[A-Z]')(?![A-Za-z'])/.exec(text);
-      if (!bare) return null;
-      const kind = /lập phương/.test(text) ? 'hình lập phương' : /chữ nhật/.test(text) ? 'hình hộp chữ nhật' : 'hình hộp';
+      // "lăng trụ (đứng / tứ giác đều) ABCD.A'B'C'D'": đáy là tứ giác bất kì theo đề (hình thang, hình thoi, hình vuông…), để nhánh lăng trụ dựng
+      if (!bare || (/lăng trụ/.test(text) && !/hộp|lập phương/.test(text))) return null;
+      const kind = /lập phương/.test(text) ? 'hình lập phương' : /chữ nhật/.test(text) ? 'hình hộp chữ nhật' : /hộp đứng/.test(text) ? 'hình hộp đứng' : 'hình hộp';
       return [bare[0], kind, bare[1], bare[2]] as unknown as RegExpExecArray;
     })();
   if (box) {
@@ -1177,16 +1178,20 @@ function buildFigure(text: string, notes: string[]): Model | null {
     const top = pointsIn(box[3]).length === 4 ? pointsIn(box[3]) : base.map((n) => `${n}'`);
     const isCube = box[1] === 'hình lập phương';
     const isRect = isCube || box[1] === 'hình hộp chữ nhật';
+    const upright = isRect || box[1] === 'hình hộp đứng';
+    // hình hộp (đứng): đáy theo đề nếu là hình bình hành / thoi / chữ nhật / vuông, mặc định hình bình hành
+    const bd = isRect ? null : describeBase(text, base).kind;
+    const baseKind: BaseKind = isRect ? 'rect' : bd === 'rhombus' || bd === 'rect' || bd === 'square' ? bd : 'para';
     const side = T.all;
     const w = isCube ? side ?? 1.6 : L(base[0], base[1]) ?? side ?? 1.8;
     const d = isCube ? w : L(base[0], base[3]) ?? side ?? w * 0.7;
     const h = isCube ? w : L(base[0], top[0]) ?? side ?? w * 0.9;
     const m = model(`${box[1][0].toUpperCase()}${box[1].slice(1)} ${base.join('')}.${top.join('')}`, 3);
-    const c = baseCoords({kind: isRect ? 'rect' : 'para'}, base, (a, b) => (key2(a, b) === key2(base[0], base[1]) ? w : key2(a, b) === key2(base[0], base[3]) ? d : undefined), undefined, T.angle);
+    const c = baseCoords({kind: baseKind}, base, (a, b) => (key2(a, b) === key2(base[0], base[1]) ? w : key2(a, b) === key2(base[0], base[3]) ? d : undefined), undefined, T.angle);
     const c3 = baseTo3D(c);
     base.forEach((n, i) => {
       put(m, n, c3[n]);
-      put(m, top[i], add(c3[n], isRect ? [0, h, 0] : [0.45 * w, h, -0.1 * w]));
+      put(m, top[i], add(c3[n], upright ? [0, h, 0] : [0.45 * w, h, -0.1 * w]));
     });
     m.edges.push(...cycle(base), ...cycle(top), ...base.map((n, i) => [n, top[i]] as [string, string]));
     m.faces.push(base, top, ...base.map((n, i) => [n, base[(i + 1) % 4], top[(i + 1) % 4], top[i]]));
@@ -1195,7 +1200,7 @@ function buildFigure(text: string, notes: string[]): Model | null {
   }
 
   // ---- lăng trụ
-  const pr = /lăng trụ[^A-Z]*([A-Z]{3,4})\.([A-Z]'(?:[A-Z]')+)/.exec(text) ?? (/(?<![A-Za-z'.])([A-Z]{3})\.([A-Z]'[A-Z]'[A-Z]')(?![A-Za-z'])/.exec(text) as RegExpExecArray | null);
+  const pr = /lăng trụ[^A-Z]*([A-Z]{3,4})\.([A-Z]'(?:[A-Z]')+)/.exec(text) ?? (/(?<![A-Za-z'.])([A-Z]{3,4})\.([A-Z]'[A-Z]'[A-Z]'(?:[A-Z]')?)(?![A-Za-z'])/.exec(text) as RegExpExecArray | null);
   if (pr) {
     const base = pointsIn(pr[1]);
     const top = pointsIn(pr[2]);
@@ -3457,6 +3462,14 @@ export function buildScene(raw00: string): SceneBuild {
     const is3D = coordsAre3D(coordSrc);
     if (m && (m.dim === 3) === is3D) {
       for (const [n, p] of coords) if (m.pts.has(n)) m.pts.set(n, p);
+      // điểm dựng theo một mặt (đỉnh chóp, đỉnh mặt trên lăng trụ / hình hộp): tính lại công thức theo tọa độ cho sẵn, nếu không lần kéo đầu tiên kéo điểm về chỗ của hình mẫu
+      for (const [n, d] of m.defs) {
+        if (d.k !== 'aff' || ![n, d.o, d.a, d.b].some((x) => coords.has(x))) continue;
+        const [O, A, B, P] = [d.o, d.a, d.b, n].map((x) => m!.pts.get(x));
+        if (!O || !A || !B || !P) continue;
+        const nd = affDef(d.o, d.a, d.b, O, A, B, P) as Extract<GeoDef, {k: 'aff'}>;
+        if ([nd.s, nd.t, nd.h].every(Number.isFinite)) m.defs.set(n, d.lock ? {...nd, lock: true} : nd);
+      }
       // đường tròn của hình gốc dựng theo đường kính: tính lại theo tọa độ cho sẵn (nếu không, đề vẽ thêm "đường tròn đường kính AB" sẽ ra hai đường tròn lệch nhau)
       for (const c of m.circles) {
         if ((c.of?.f !== 'diam' && c.of?.f !== 'circum') || !c.of.n.every((n) => m!.pts.has(n))) continue;

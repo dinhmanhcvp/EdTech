@@ -373,7 +373,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   /** nhãn "AI đã nhận ra …" nổi trên hình vừa chuyển từ nét vẽ, tự tắt sau ~2,6 s */
-  const [recogChip, setRecogChip] = useState<{ key: string; text: string; x: number; y: number } | null>(null);
+  const [recogChip, setRecogChip] = useState<{ key: string; text: string; x: number; y: number; side?: boolean } | null>(null);
 
   // Tự động phân loại intent: Trực quan hóa công thức hay Chấm bài học sinh
   const detectedLassoIntent: LassoIntentResult | null = useMemo(() => {
@@ -1897,9 +1897,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setInfoMessage(msg);
     setTimeout(() => setInfoMessage((cur) => (cur === msg ? null : cur)), ms);
   };
-  const announceRecognized = (text: string, x: number, y: number) => {
+  /** `side`: (x, y) là mép phải-giữa của hình → nhãn nằm bên phải hình (hình đặt ngay dưới chữ: nhãn ở trên sẽ đè lên chữ) */
+  const announceRecognized = (text: string, x: number, y: number, side = false) => {
     const key = `${Date.now()}-${text}`;
-    setRecogChip({ key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
+    setRecogChip(side ? { key, text, x: x + 12, y, side } : { key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
     setTimeout(() => setRecogChip((c) => (c?.key === key ? null : c)), 2600);
   };
   const flashError = (msg: string, ms = 3500) => {
@@ -1964,12 +1965,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     typesetDragRef.current = null;
   };
   // Đặt hình dựng từ đề lên bảng; `origin` = tọa độ bảng của góc trên-trái của hình gốc
-  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean } = {}) => {
-    const origin = at ?? { x: 450, y: 170 };
+  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean; topLeft?: boolean; underText?: boolean } = {}) => {
+    let origin = at ?? { x: 450, y: 170 };
     // vẽ đến hết phần k → các phần sau ẩn (nút a, b, c… ngay dưới hình để bật/tắt từng phần)
     if (upTo < scene.parts.length - 1) scene = showUpTo(scene, upTo);
     upTo = scene.parts.length - 1;
-    const L = layoutGeo(scene, upTo, origin);
+    let L = layoutGeo(scene, upTo, origin);
+    // hình đặt cạnh chữ vừa gõ: `at` là góc TRÊN-TRÁI của khung hình (hình cao, vd. tiếp tuyến cắt By ở xa, không vượt lên khỏi mép trên chỗ đặt)
+    if (opts.topLeft && at && (L.ay < at.y || L.ax < at.x)) {
+      origin = { x: origin.x + Math.max(0, at.x - L.ax), y: origin.y + Math.max(0, at.y - L.ay) };
+      L = layoutGeo(scene, upTo, origin);
+    }
     const id = `geo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const made: Stroke = {
       id,
@@ -1989,7 +1995,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setSelectedStrokes([]);
     setLassoLoop([]);
     // trang dựng trắng: không có gì để "nhận ra"
-    if (!opts.blank) announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
+    const label = `${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`;
+    if (opts.blank) return;
+    if (opts.underText && L.ax + L.w + 240 < 1200) announceRecognized(label, L.ax + L.w, L.ay + L.h / 2, true);
+    else announceRecognized(label, L.ax + L.w / 2, L.ay);
   };
   // hình đang được kéo xoay (id): trong lúc kéo khung của nó chỉ nới ra, nhả tay thì thu về vừa hình
   const spinRef = useRef<string | null>(null);
@@ -2570,9 +2579,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const val = d?.value.trim();
     if (!d || !val) return;
     // đề dài (dán nguyên bài): chữ nhỏ hơn, tự xuống dòng trong khung ~520 px thay vì một dòng dài hàng nghìn px nằm ngoài bảng
-    const long = val.length > TEXT_WRAP_MIN;
+    // chữ có công thức hiện bằng KaTeX (chữ nghiêng toán rộng hơn ~0,62 cỡ chữ/kí tự); một dòng không vừa bảng thì cũng xuống dòng
+    const oneLine = val.length * 30 * (looksMathy(val) ? 0.62 : 0.55);
+    const long = val.length > TEXT_WRAP_MIN || oneLine > 1180;
     const size = long ? 22 : 30;
-    const w = long ? TEXT_WRAP_W : Math.max(size, val.length * size * 0.55);
+    const w = long ? TEXT_WRAP_W : Math.max(size, oneLine);
     const h = long ? Math.ceil((val.length * size * 0.5) / w + 1) * size * 1.4 : size * 1.5;
     const x = Math.max(10, Math.min(d.x, 1190 - w));
     const y = Math.max(10, Math.min(d.y, 660 - h));
@@ -2588,7 +2599,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // đề hình học gõ/dán (kể cả đề ngắn như "tam giác ABC, AH vuông góc BC"): vẽ luôn hình bên cạnh (không bắt chọn rồi bấm Vẽ hình)
     {
       const hit = parseRichestGeometry([val]);
-      if (hit) insertGeoFigure(hit.scene, hit.scene.parts.length > 1 ? 0 : hit.scene.parts.length - 1, hit.src, { x: Math.min(x + w + 30, 700), y });
+      // chữ hẹp: hình bên phải chữ; chữ dài một dòng (đẩy hình ra ngoài mép phải) → hình ngay dưới chữ, không đè lên chữ
+      const right = x + w + 30;
+      if (hit) insertGeoFigure(hit.scene, hit.scene.parts.length > 1 ? 0 : hit.scene.parts.length - 1, hit.src, right <= 760 ? { x: right, y } : { x, y: y + h + 20 }, undefined, { topLeft: true, underText: right > 760 });
     }
   };
 
@@ -3928,7 +3941,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 key={recogChip.key}
                 data-testid="recognition-chip"
                 role="status"
-                className="absolute -translate-x-1/2 -translate-y-full -mt-1 px-3 py-1 rounded-full text-white text-xs font-semibold whitespace-nowrap shadow-lg bg-gradient-to-r from-blue-600 to-sky-500 animate-in fade-in zoom-in-95"
+                className={`absolute ${recogChip.side ? '-translate-y-1/2' : '-translate-x-1/2 -translate-y-full -mt-1'} px-3 py-1 rounded-full text-white text-xs font-semibold whitespace-nowrap shadow-lg bg-gradient-to-r from-blue-600 to-sky-500 animate-in fade-in zoom-in-95`}
                 style={{ left: `${(recogChip.x / 1200) * 100}%`, top: `${(recogChip.y / boardH) * 100}%` }}
               >
                 ✦ AI đã nhận ra: {recogChip.text}

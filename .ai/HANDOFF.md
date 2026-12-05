@@ -1,3 +1,10 @@
+# 2026-12-05 (16) — Khoanh đề VIẾT TAY rồi Vẽ hình: dựng từ đề, không nắn nét chữ thành "Hình vẽ tay" (`apps/teacher-board`)
+- **Lỗi:** viết tay "△ABC, AH ⊥ BC", AI đọc đúng, nhưng `handleDrawSelection` coi đề ngắn (≤ 80 kí tự) + có nét mực là "hình vẽ tay kèm nhãn ngắn" → đưa nét CHỮ cho `convertSketchToFigure`, từng chữ thành đoạn thẳng (P21…P32).
+- **Sửa:** `sketchSolid.looksLikeHandwriting` (≥ 4 nét, nét nào cũng < 30% đường chéo vùng: cỡ một chữ; hình vẽ tay luôn có cạnh dài cỡ cả hình). Chữ viết + AI đọc ra đề → `place` từ đề, giữ nguyên nét chữ, hình bên phải đề (đề rộng gần hết bảng thì đặt ngay dưới đề, nhãn nhận dạng bên phải hình). Chữ viết mà AI không đọc ra đề hình học: sau cùng mới thử nắn nét (đa giác nhiều cạnh vẽ từng nét ngắn vẫn chạy).
+- **Test:** `handwrittenProblemDraw.test.tsx` (21 nét chữ theo ảnh lỗi + AI giả lập → "Tam giác ABC" có H, không P21; phân loại chữ / tam giác kèm nhãn / hình hộp vẽ từng cạnh). Đã chạy thật trên bảng 3001 (Playwright, chặn `recognize-ink` trả đúng đề): giữ nét chữ, hình tam giác + đường cao AH bên phải.
+- **Kiểm tra:** tsc sạch; vitest teacher-board 261 tệp / 5660 ca.
+- **Còn mở:** chế độ Trực quan hình học (tự chuyển cụm nét vừa vẽ) chưa phân biệt chữ viết; viết đề khi đang bật chế độ này vẫn có thể bị nắn thành hình.
+
 # 2026-12-05 (15) — Nét vẽ tay → hình: góc hở / vẽ quá không còn tách điểm, thừa điểm (`apps/teacher-board`)
 - **Lỗi:** nét vẽ trên máy tính bảng thường hở hoặc vẽ quá ở góc 6–10% cỡ hình; `sketchFigure` chỉ gộp đầu mút trong 6% → một góc thành hai điểm. Nét vẽ quá qua góc làm đầu nét kia thành "điểm trên đoạn" (điểm thừa ở đầu nét vẽ quá), và điểm trên đoạn bị coi là dấu hiệu hình phẳng nên chặn luôn nhận dạng khối (lăng trụ / hình hộp vẽ không nét khuất ra "Tứ giác ABCD" + 6 điểm lẻ).
 - **Sửa (`utils/sketchFigure.ts`, `snapLooseCorners`):** sau khi gộp trong `rr`, đầu nét CỤT (một mình, không chạm giữa nét khác) gộp vào đầu nét gần nhất của nét khác khi khe < 10% cỡ hình, ≤ 45% độ dài cả hai nét, hai nét tạo góc rõ hoặc cùng một đường. Đầu nét chạm giữa cạnh (chân đường cao, kể cả sát đỉnh) không bị kéo đi.

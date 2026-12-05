@@ -592,6 +592,17 @@ export function dropFlatCorners(ring: SketchPt[], maxDeg: number): SketchPt[] {
   return ring;
 }
 
+/**
+ * Nét CHỮ VIẾT (đề viết tay như "△ABC, AH ⊥ BC"), không phải nét VẼ HÌNH: từ 4 nét trở lên và nét nào cũng chỉ cỡ một chữ so với cả vùng
+ * (< 30% đường chéo vùng). Hình vẽ tay luôn có cạnh dài cỡ cả hình, nhãn đỉnh viết kèm thì nhỏ.
+ */
+export function looksLikeHandwriting(ink: {points: {x: number; y: number}[]}[]): boolean {
+  const pts = ink.flatMap((q) => q.points);
+  if (ink.length < 4 || pts.length < 2) return false;
+  const box = (ps: {x: number; y: number}[]) => Math.hypot(Math.max(...ps.map((p) => p.x)) - Math.min(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y)) - Math.min(...ps.map((p) => p.y)));
+  return Math.max(...ink.map((q) => box(q.points))) < 0.3 * box(pts);
+}
+
 /** Các nét LỚN của hình (khung hình); bỏ nhãn đỉnh, dấu góc vuông, dấu bằng nhau… viết kèm. Không có nét nào đủ lớn thì giữ nguyên tất cả. */
 export function frameStrokes<T extends {points: {x: number; y: number}[]}>(ink: T[], ratio = 0.3): T[] {
   const side = (q: T) => Math.max(Math.max(...q.points.map((p) => p.x)) - Math.min(...q.points.map((p) => p.x)), Math.max(...q.points.map((p) => p.y)) - Math.min(...q.points.map((p) => p.y)));

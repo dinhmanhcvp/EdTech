@@ -5,7 +5,7 @@ import { Stroke, Point, filterEnclosedStrokes } from '../../utils/lassoGeometry'
 import { exportIsolatedWebp } from '../../utils/isolatedExporter';
 import { routeLocally, matchStemModel, makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES, type SolidKind } from '../../utils/localRouter';
 import { sketchFigure, placeOnInk, hasDashedLine } from '../../utils/sketchFigure';
-import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, recentSession, GEO_LIVE_IDLE_MS, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
+import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, looksLikeHandwriting, recentSession, GEO_LIVE_IDLE_MS, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
 import { buildSketchWire } from '../../utils/sketchWire';
 import { shapeFromBlueprint, solidWire, planeStats, VERTEX_LABELS } from '../../utils/inlineShape';
 import { drawConstructsOnCtx, evalConstructs } from '../../utils/planeConstruct';
@@ -3191,22 +3191,27 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const sources = [formulaInput, ai ? ai.lines.map((l) => l.text).join('\n') : '', ai ? ai.lines.map((l) => l.latex).join('\n') : '', typesetHint, instantResult ? instantResult.lines.map((l) => l.latex).join('\n') : ''].filter((x) => x && x.trim());
       return parseRichestGeometry(sources);
     };
+    // nét CHỮ VIẾT (đề viết tay "△ABC, AH ⊥ BC"), không phải nét vẽ hình: không đưa cho bộ nắn nét (từng chữ thành đoạn thẳng, "Hình vẽ tay")
+    const writing = !typesetHint && looksLikeHandwriting(ink);
     const place = (hit: { scene: GeoScene; src: string }) => {
       const bb = bboxOfStrokes(selectedStrokes);
       // khoanh nét VẼ TAY một hình (đề ngắn như "tam giác ABC", không phải đoạn chữ dài): thay chính các nét bằng hình dựng, không vẽ thêm một hình bên cạnh
-      const drawn = !typesetHint && shapeInk.length >= 1 && hit.src.length <= SKETCH_TEXT_MAX;
+      const drawn = !typesetHint && !writing && shapeInk.length >= 1 && hit.src.length <= SKETCH_TEXT_MAX;
+      // đề (gõ / viết tay) giữ nguyên: hình bên phải đề, đề rộng gần hết bảng thì đặt ngay dưới đề (không đè lên chữ)
+      const right = bb.x1 + 50;
+      const beside = right <= 820;
       insertGeoFigure(hit.scene, hit.scene.parts.length > 1 ? 0 : hit.scene.parts.length - 1, hit.src,
-        drawn ? { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) } : { x: Math.min(820, bb.x1 + 50), y: Math.max(20, bb.y0) },
-        drawn ? new Set(selectedStrokes.map((q) => q.id)) : undefined);
+        drawn ? { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) } : beside ? { x: right, y: Math.max(20, bb.y0) } : { x: Math.max(10, bb.x0), y: bb.y1 + 30 },
+        drawn ? new Set(selectedStrokes.map((q) => q.id)) : undefined, drawn || beside ? {} : { topLeft: true, underText: true });
       setFormulaInput('');
       setIsLoading(false);
       if (hit.scene.ignored.length > 0) flashError(`Đã vẽ hình; ${hit.scene.ignored.slice(0, 2).join(' · ')}`, 5000);
     };
     let hit = fromText(aiVisionResult);
     // chữ/đề dài (hoặc không có nét khung) → hình từ chữ ngay; còn nét vẽ tay + nhãn ngắn thì để bộ nhận dạng nét dưới đây giữ ĐÚNG hình người vẽ (tỉ lệ, vị trí)
-    if (hit && (typesetHint || shapeInk.length === 0 || hit.src.length > SKETCH_TEXT_MAX)) return place(hit);
+    if (hit && (typesetHint || writing || shapeInk.length === 0 || hit.src.length > SKETCH_TEXT_MAX)) return place(hit);
     // nét vẽ tay: khối trước (phân biệt hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng
-    if (!typesetHint && convertSketchToFigure(ink, selectedStrokes)) return;
+    if (!typesetHint && !writing && convertSketchToFigure(ink, selectedStrokes)) return;
     // có thể là chữ viết tay: chờ AI đọc (tối đa 9 giây) rồi thử lại
     if (hit) return place(hit);
     let ai: ConvertResult | null = null;
@@ -3215,6 +3220,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     hit = fromText(ai && ai.lines.length > 0 ? ai : aiVisionResult);
     if (hit) return place(hit);
+    // trông như chữ mà AI không đọc ra đề hình học (VD đa giác nhiều cạnh vẽ từng nét ngắn): cuối cùng mới thử nắn nét
+    if (writing && convertSketchToFigure(ink, selectedStrokes)) return;
     setIsLoading(false);
     flashError('Chưa nhận ra hình trong vùng khoanh. Khoanh trọn nét vẽ hình, tên hình kèm đỉnh (VD: S.ABCD) hoặc cả đề bài; nếu AI đọc sai chữ thì bấm Sửa chữ.');
   };

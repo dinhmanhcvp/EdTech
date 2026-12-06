@@ -16,6 +16,7 @@ import { looksLikeWords, matchViName } from '../../utils/viKeywords';
 import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
+import { attachInkToScene } from '../../utils/geoInkAttach';
 import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, problemTextForSolid, selectPartUpTo, setLabelOffset, showUpTo, togglePart } from '../../utils/geoTools';
 import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
 import { SKETCH_ACTIONS, SKETCH_EXTRA } from '../../utils/sketchActions';
@@ -471,6 +472,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [isGeometryLiveMode, setIsGeometryLiveMode] = useState<boolean>(initialGeometryLiveMode);
   const autoGeoTimerRef = useRef<NodeJS.Timeout | null>(null);
   const liveConvertRef = useRef<((ink: Stroke[], auto: boolean) => boolean) | null>(null);
+  /** nét vẽ thêm lên hình phẳng đã dựng: thành một phần của hình đó; trả các nét còn lại (chưa dùng) */
+  const liveAttachRef = useRef<((ink: Stroke[]) => Stroke[]) | null>(null);
   const strokesRef = useRef<Stroke[]>([]);
   useEffect(() => {
     strokesRef.current = strokes;
@@ -487,8 +490,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const convertLiveNow = (auto = false) => {
     if (autoGeoTimerRef.current) clearTimeout(autoGeoTimerRef.current);
     autoGeoTimerRef.current = null;
+    // nét vẽ THÊM lên hình đã dựng (đường cao, trung tuyến, đường tròn…) thành một phần của chính hình đó, không phải mực rời hay hình riêng
+    const session = recentSession(strokesRef.current.slice(-60).filter((s) => !s.typeset));
+    const rest = liveAttachRef.current?.(session) ?? session;
     // chỉ cụm nét vừa vẽ (chạm/gần nét cuối), không gom chữ viết cũ ở chỗ khác rồi xóa mất khi thay bằng hình
-    const recent = recentShapeCluster(recentSession(strokesRef.current.slice(-60).filter((s) => !s.typeset)));
+    const recent = recentShapeCluster(rest);
     // cùng đường nhận dạng với "Vẽ hình" của AI hub → hình giữ tính chất khi tương tác
     if (recent.length >= 1) liveConvertRef.current?.(recent, auto);
   };
@@ -3124,6 +3130,31 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     return false;
   };
   liveConvertRef.current = (ink, auto) => convertSketchToFigure(ink, ink, true, auto); // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
+  liveAttachRef.current = (ink) => {
+    let left = ink;
+    // hình phẳng dựng sẵn trên bảng, mới nhất trước; chỉ xét nét nằm trong/sát khung hình đó
+    const figs = strokesRef.current.filter((q) => q.shape?.geo?.scene.dim === 2 && q.typeset).reverse();
+    for (const fig of figs) {
+      if (left.length === 0) break;
+      const g = fig.shape!.geo!;
+      const [x0, y0] = [fig.points[0].x - 40, fig.points[0].y - 40];
+      const [x1, y1] = [fig.points[0].x + fig.typeset!.w + 40, fig.points[0].y + fig.typeset!.h + 40];
+      const near = left.filter((q) => q.points.length >= 2 && q.points.some((p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1));
+      if (near.length === 0) continue;
+      const r = attachInkToScene(g.scene, g.upTo, g.origin, near);
+      if (!r) continue;
+      const used = new Set(r.used.map((i) => near[i]));
+      const usedIds = new Set(r.used.map((i) => near[i].id).filter(Boolean));
+      saveToUndo();
+      // hình đang mở dụng cụ: đi qua lịch sử của nó (hoàn tác được, lần kéo/dụng cụ sau không ghi đè mất nét vừa thêm)
+      if (geoPanel?.mode === 'edit' && geoPanel.id === fig.id && geoCtl?.figureId === fig.id && geoCtl.applyScene) geoCtl.applyScene(r.scene);
+      else applyGeo(fig.id, r.scene, g.upTo);
+      setStrokes((prev) => prev.filter((q) => !used.has(q) && !(q.id && usedIds.has(q.id))));
+      left = left.filter((q) => !used.has(q));
+      flashInfo(`Đã thêm vào hình: ${r.notes.slice(-3).join('; ')}`);
+    }
+    return left;
+  };
 
   /**
    * Chức năng Vẽ hình: chạy ngay theo loại vùng khoanh.
@@ -4033,6 +4064,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   onDragPoint={geoPanel?.mode === 'edit' && geoPanel.id === s.id && geoCtl?.figureId === s.id ? (name, t, done) => geoCtl.setPointT(name, t, done) : undefined}
                   freePts={geoPanel?.mode === 'edit' && geoPanel.id === s.id && s.shape?.geo ? freePoints(s.shape.geo.scene) : undefined}
                   onDragFree={geoPanel?.mode === 'edit' && geoPanel.id === s.id && geoCtl?.figureId === s.id ? (name, dx, dy, done, start) => geoCtl.moveFree(name, dx, dy, done, start) : undefined}
+                  penThrough={isGeometryLiveMode && tool === 'PEN'}
                   partChips={s.shape?.geo ? partChips(s.shape.geo.scene) : undefined}
                   onCoach={s.shape?.geo && s.shape.geo.scene.dim === 2 && (s.shape.geo.source || s.shape.geo.fromInk) ? () => { setGeoPanel({ mode: 'edit', id: s.id }); setGeoCoachOpen(true); } : undefined}
                   labelOff={s.shape?.geo?.scene.labelOff}

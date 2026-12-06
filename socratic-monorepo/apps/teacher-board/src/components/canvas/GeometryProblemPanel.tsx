@@ -80,6 +80,8 @@ export interface GeoController {
   scene: GeoScene;
   /** áp một dụng cụ lên các điểm có tên (như chạm lần lượt các điểm) — để vẽ đường phụ do coach gợi ý */
   applyTool: (t: GeoTool, names: string[]) => void;
+  /** thay cảnh bằng cảnh tính ở ngoài (nét bút vẽ thêm lên hình ở chế độ Trực quan hình học), ghi một bước hoàn tác, giữ số phần đang hiện */
+  applyScene?: (scene: GeoScene) => void;
 }
 
 interface Props {
@@ -213,11 +215,26 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
   const freeBase = useRef<{name: string; at: V3; scene: GeoScene} | null>(null);
   curRef.current = cur;
 
+  // cảnh vừa gửi lên bảng; cảnh hình trên bảng đổi từ NGOÀI bảng này (hoàn tác/làm lại của bảng, sau khi nét bút vẽ thêm vào hình) thì theo
+  // cảnh đó — không thì lần kéo đỉnh / dụng cụ sau dựng tiếp từ cảnh cũ trong lịch sử ở đây, ghi đè lại thứ vừa hoàn tác
+  const emitted = useRef<GeoScene | undefined>(scene);
+  const emit = (sc: GeoScene, u: number) => {
+    emitted.current = sc;
+    onApply?.(sc, u);
+  };
+  useEffect(() => {
+    if (mode !== 'edit' || !scene || scene === emitted.current) return;
+    emitted.current = scene;
+    const h = [...hist.slice(0, at + 1), {scene, upTo: upTo ?? scene.parts.length - 1}].slice(-30);
+    setHist(h);
+    setAt(h.length - 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene]);
   const commit = (next: GeoScene, nextUpTo: number) => {
     const h = [...hist.slice(0, at + 1), {scene: next, upTo: nextUpTo}].slice(-30);
     setHist(h);
     setAt(h.length - 1);
-    onApply?.(next, nextUpTo);
+    emit(next, nextUpTo);
   };
   // đổi thuộc tính hiển thị của bước hiện tại tại chỗ (không thêm vào lịch sử): dùng khi kéo xoay hình để giữ mượt
   const patchScene = (p: Partial<GeoScene>) => {
@@ -226,7 +243,7 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
     const scene = {...c.scene, ...p};
     setHist((h) => h.map((x, i) => (i === at ? {...x, scene} : x)));
     curRef.current = {...c, scene};
-    onApply?.(scene, c.upTo);
+    emit(scene, c.upTo);
   };
   // hoạt họa mượt: nội suy một thuộc tính hiển thị (net, slice) theo từng khung hình
   const rafRef = useRef<number | null>(null);
@@ -272,7 +289,7 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
     const t = hist[i];
     if (!t) return;
     setAt(i);
-    onApply?.(t.scene, t.upTo);
+    emit(t.scene, t.upTo);
   };
 
   // nét tự vẽ bằng dụng cụ thuộc phần 0: luôn hiện, giữ nguyên khi bật/tắt các phần a, b, c
@@ -445,7 +462,7 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
           const h = [...hist.slice(0, at), {...hist[at], scene: b.scene}, {scene: next, upTo: c0.upTo}].slice(-30);
           setHist(h);
           setAt(h.length - 1);
-          onApply?.(next, c0.upTo);
+          emit(next, c0.upTo);
         } else patchScene({pts: next.pts, circles: next.circles, cons: next.cons, defs: next.defs});
       },
       hasHidden: (cur.scene.hiddenPts?.length ?? 0) > 0,
@@ -490,6 +507,7 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
       figureId,
       scene: cur.scene,
       applyTool: (t, names) => apply(t, names),
+      applyScene: (scene) => commit(scene, (curRef.current ?? cur).upTo),
       addRequirementText: (text) => {
         const before = cur.scene;
         const next = addRequirement(before, text.trim());

@@ -245,6 +245,9 @@ describe('cung tròn và cát tuyến vẽ tay', () => {
     expect(c.of?.f).toBe('semi');
     const [a, b, cc] = [nameAt(s, fig.anchors, Ap), nameAt(s, fig.anchors, Bp), nameAt(s, fig.anchors, Cp)];
     expect(s.defs![cc]?.k).toBe('onc');
+    // tên hình viết hoa chữ đầu, đường kính ghi theo thứ tự chữ cái (trước đây "nửa đường tròn đường kính BA")
+    expect(s.title).toMatch(/^Tam giác [A-Z]{3}, nửa đường tròn đường kính /);
+    expect(s.title.endsWith(`đường kính ${[a, b].sort().join('')}`)).toBe(true);
     const ang = (sc: GeoScene) => {
       const [u, v] = [[sc.pts[a][0] - sc.pts[cc][0], sc.pts[a][1] - sc.pts[cc][1]], [sc.pts[b][0] - sc.pts[cc][0], sc.pts[b][1] - sc.pts[cc][1]]];
       return Math.abs(u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]));

@@ -940,6 +940,11 @@ export const strokeTime = (s: {id?: string}): number | null => {
 
 /** Chế độ Trực quan hình học: dừng tay chừng này mới chuyển nét thành hình (để kịp vẽ đủ cả hình: đường cao, đường tròn, tiếp tuyến…). */
 export const GEO_LIVE_IDLE_MS = 2500;
+/**
+ * Chế độ Trực quan hình học: cụm nét nhỏ hơn chừng này (đơn vị bảng, bảng rộng 1200) là cỡ một chữ viết (O, D, △, nhãn đỉnh) — dừng tay không tự
+ * chuyển thành hình; hình vẽ trên bảng lớn hơn nhiều. Bấm "Thành hình" vẫn chuyển.
+ */
+export const GEO_LIVE_MIN_SIZE = 120;
 
 /**
  * Các nét của LẦN VẼ vừa rồi: đi ngược từ nét mới nhất, nét trước còn thuộc lần vẽ nếu kết thúc không quá `gapMs` trước nét sau nó.

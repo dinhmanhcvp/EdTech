@@ -58,6 +58,8 @@ export interface SketchFigure {
   planar: boolean;
   /** tứ giác lồi có hai đường chéo cắt nhau (không có đường tròn thì dễ lẫn với tứ diện vẽ không nét khuất) */
   quadDiag: boolean;
+  /** hình HỞ: không có đa giác kín, không có đường tròn / cung ("Hình vẽ tay": chùm đoạn thẳng, có thể chỉ là nét chữ) */
+  open: boolean;
 }
 
 /** Đường tròn trong một nét (khép kín, đều, cong đều) — cùng tiêu chí với nhận dạng đường tròn đơn. */
@@ -662,7 +664,7 @@ export function sketchFigure(strokes: SketchStrokeLike[]): SketchFigure | null {
         : kd.f === 'in'
           ? `đường tròn (${O}) nội tiếp ${kd.n.map(nm).join('')}`
           : kd.f === 'semi' || kd.f === 'diam'
-            ? `${kd.f === 'semi' ? 'nửa ' : ''}đường tròn đường kính ${nm(kd.s)}${nm(kd.e)}`
+            ? `${kd.f === 'semi' ? 'nửa ' : ''}đường tròn đường kính ${[nm(kd.s), nm(kd.e)].sort().join('')}`
             : kd.f === 'sector'
               ? `cung ${nm(kd.s)}${nm(kd.e)} tâm ${O}`
               : `đường tròn (${O})`;
@@ -670,7 +672,8 @@ export function sketchFigure(strokes: SketchStrokeLike[]): SketchFigure | null {
   });
   sc.circles = [...(sc.circles ?? []), ...circs];
   const bits = [ring ? `${POLY[ring.length - 3][0].toUpperCase()}${POLY[ring.length - 3].slice(1)} ${ring.map(nm).join('')}` : '', ...circs.map((c) => c.label)].filter(Boolean);
-  sc.title = bits.join(', ') || 'Hình vẽ tay';
+  const title = bits.join(', ');
+  sc.title = title ? title[0].toUpperCase() + title.slice(1) : 'Hình vẽ tay';
   sc.parts = [{label: '', text: sc.title}];
   // điểm tự do thứ tư, thứ năm… trên đường tròn ngoại tiếp: đặt đúng lên đường tròn (vẽ tay chỉ gần đúng) để kéo đỉnh giữ đồng viên
   const settle = (s0: GeoScene): GeoScene => {
@@ -724,7 +727,7 @@ export function sketchFigure(strokes: SketchStrokeLike[]): SketchFigure | null {
   const planar = circles.length > 0 || [...role.values()].some((r) => r.k === 'foot' || r.k === 'seg');
   // tứ giác lồi có hai đường chéo cắt nhau: hình phẳng, trừ khi người vẽ có nét đứt (nét khuất của tứ diện) — nơi gọi kiểm nét đứt
   const quadDiag = ring?.length === 4 && [...crossOf.values()].some(([l1, l2]) => diag(l1) && diag(l2));
-  return {scene: out, anchors, planar, quadDiag};
+  return {scene: out, anchors, planar, quadDiag, open: !ring && circles.length === 0};
 }
 
 /**

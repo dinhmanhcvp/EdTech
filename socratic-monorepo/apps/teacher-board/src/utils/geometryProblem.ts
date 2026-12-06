@@ -2642,7 +2642,12 @@ function addExtras(m: Model, text0: string): void {
           define(cn, mid, `${cn} là tâm đường tròn đường kính ${r[3]}`);
           setDef(cn, {k: 'calc', f: 'mid', n: [s[0], s[1]]});
         }
-        addCircle(mid, bp ? normalOf(bp) : ([0, 0, 1] as V3), len(sub(P(s[0])!, P(s[1])!)) / 2, `đường tròn đường kính ${r[3]}`, {f: 'diam', n: [s[0], s[1]]});
+        // "nửa đường tròn (O) đường kính AB" (đề kèm tọa độ, nửa đường tròn vẽ tay): cung bên trái hướng A→B như bộ dựng nửa đường tròn không tọa độ
+        // (trước đây bỏ qua chữ "nửa", ra đường tròn đủ vòng)
+        const semi = m.dim === 2 && /nửa\s*$/u.test(c.slice(0, r.index));
+        const n0 = m.circles.length;
+        addCircle(mid, bp ? normalOf(bp) : ([0, 0, 1] as V3), len(sub(P(s[0])!, P(s[1])!)) / 2, `${semi ? 'nửa ' : ''}đường tròn đường kính ${r[3]}`, semi ? {f: 'semi', n: [s[1], s[0]]} : {f: 'diam', n: [s[0], s[1]]});
+        if (semi && m.circles.length > n0) m.circles[n0].arc = {from: sub(P(s[1])!, mid), span: Math.PI};
         cutLines(c);
       }
       continue;
@@ -3523,6 +3528,11 @@ export function buildScene(raw00: string): SceneBuild {
     addExtras(m!, normalizeProblem(pt.text, lineCtx));
     drawNamedSegments(m!, pt.text);
   });
+  // đề chỉ có tọa độ điểm + đường tròn (đường tròn / nửa đường tròn vẽ tay kèm đường kính): tên hình theo đường tròn, không để "Hình trong mặt phẳng Oxy"
+  if (m.title === 'Hình trong mặt phẳng Oxy' && m.polys.length === 0 && m.circles.length > 0) {
+    const t = m.circles.map((c) => c.label).join(', ');
+    m.title = t[0].toUpperCase() + t.slice(1);
+  }
   // điểm có tên trong PHẦN ĐỀ (giả thiết) mà không dựng được: nói rõ tên điểm và mệnh đề chứa nó, để giáo viên sửa câu chữ (hình vẫn vẽ phần đã hiểu)
   if (m.dim === 2 || m.faces.length > 0) {
     const have = new Set([...m.order, ...[...m.merged.values()].flat()]);

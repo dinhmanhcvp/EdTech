@@ -6,7 +6,7 @@ import { Stroke, Point, filterEnclosedStrokes } from '../../utils/lassoGeometry'
 import { exportIsolatedWebp } from '../../utils/isolatedExporter';
 import { routeLocally, matchStemModel, makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES, type SolidKind } from '../../utils/localRouter';
 import { sketchFigure, placeOnInk, hasDashedLine } from '../../utils/sketchFigure';
-import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, looksLikeHandwriting, recentSession, GEO_LIVE_IDLE_MS, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
+import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, looksLikeHandwriting, recentSession, GEO_LIVE_IDLE_MS, GEO_LIVE_MIN_SIZE, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
 import { buildSketchWire } from '../../utils/sketchWire';
 import { shapeFromBlueprint, solidWire, planeStats, VERTEX_LABELS } from '../../utils/inlineShape';
 import { drawConstructsOnCtx, evalConstructs } from '../../utils/planeConstruct';
@@ -470,7 +470,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Chế độ trực quan hình học tự động: khi vẽ xong đa giác/khối 3D, tự biến nét vẽ thành mô hình tương tác tại chỗ
   const [isGeometryLiveMode, setIsGeometryLiveMode] = useState<boolean>(initialGeometryLiveMode);
   const autoGeoTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const liveConvertRef = useRef<((ink: Stroke[]) => boolean) | null>(null);
+  const liveConvertRef = useRef<((ink: Stroke[], auto: boolean) => boolean) | null>(null);
   const strokesRef = useRef<Stroke[]>([]);
   useEffect(() => {
     strokesRef.current = strokes;
@@ -480,14 +480,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (autoGeoTimerRef.current) clearTimeout(autoGeoTimerRef.current);
     };
   }, []);
-  /** Chế độ Trực quan: chuyển CẢ cụm nét của lần vẽ vừa rồi (các nét vẽ liền nhau, chạm/gần nhau) thành một hình. */
-  const convertLiveNow = () => {
+  /**
+   * Chế độ Trực quan: chuyển CẢ cụm nét của lần vẽ vừa rồi (các nét vẽ liền nhau, chạm/gần nhau) thành một hình.
+   * `auto`: do dừng tay (bộ hẹn giờ) — chữ viết, nét hở thì để nguyên; bấm "Thành hình" là yêu cầu rõ ràng nên chuyển như "Vẽ hình".
+   */
+  const convertLiveNow = (auto = false) => {
     if (autoGeoTimerRef.current) clearTimeout(autoGeoTimerRef.current);
     autoGeoTimerRef.current = null;
     // chỉ cụm nét vừa vẽ (chạm/gần nét cuối), không gom chữ viết cũ ở chỗ khác rồi xóa mất khi thay bằng hình
     const recent = recentShapeCluster(recentSession(strokesRef.current.slice(-60).filter((s) => !s.typeset)));
     // cùng đường nhận dạng với "Vẽ hình" của AI hub → hình giữ tính chất khi tương tác
-    if (recent.length >= 1) liveConvertRef.current?.(recent);
+    if (recent.length >= 1) liveConvertRef.current?.(recent, auto);
   };
   const isDraggingHoloRef = useRef(false);
   const holoDragStartRef = useRef<{ startX: number; startY: number; origX: number; origY: number }>({
@@ -1690,7 +1693,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (isGeometryLiveMode) {
         if (autoGeoTimerRef.current) clearTimeout(autoGeoTimerRef.current);
         // chờ vẽ ĐỦ cả hình: chỉ chuyển khi dừng tay GEO_LIVE_IDLE_MS (đặt bút xuống vẽ tiếp là hủy hẹn giờ), không chuyển ngay khi vừa khép một tam giác/đường tròn
-        autoGeoTimerRef.current = setTimeout(convertLiveNow, GEO_LIVE_IDLE_MS);
+        autoGeoTimerRef.current = setTimeout(() => convertLiveNow(true), GEO_LIVE_IDLE_MS);
       }
     } else if (tool === 'LASSO') {
       // Magic Lasso Vector Hit-testing (Forgiving: >=25% points OR >=30% BBox overlap + 24px pad)
@@ -3052,9 +3055,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * khối trước (hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng. Thay CHÍNH các nét bằng cảnh GeoScene (ràng buộc,
    * dụng cụ dựng, kéo đỉnh giữ tính chất) đặt đúng chỗ nét; chỉ khi không dựng được cảnh mới dùng hình mẫu cũ. Trả true nếu đã chuyển.
    */
-  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false): boolean => {
-    const shapeInk = frameStrokes(ink);
+  /**
+   * `auto`: chế độ Trực quan tự chuyển khi dừng tay — chữ viết (đề, nhãn ghi thêm), cụm nét cỡ một chữ (O, D, △) và hình hở (chùm đoạn không có
+   * đa giác kín / đường tròn, như nét chữ A, H, C) thì giữ nguyên nét, không nắn thành hình.
+   */
+  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false, auto = false): boolean => {
     const bb = bboxOfStrokes(replaced);
+    if (auto && (looksLikeHandwriting(ink) || Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0) < GEO_LIVE_MIN_SIZE)) return false;
+    const shapeInk = frameStrokes(ink);
     const ids = new Set(replaced.map((q) => q.id));
     const put = (text: string | null | undefined): boolean => {
       const built0 = text ? buildScene(text).scene : null;
@@ -3086,7 +3094,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const richFig = !!fig?.planar && (fig.scene.aux.length > 0 || (fig.scene.circles?.length ?? 0) > 1);
     if (circ && !bareCircle && !richFig && put(circ)) return true;
     const putFig = () => {
-      if (!fig) return false;
+      if (!fig || (auto && fig.open)) return false;
       const { scene, origin } = placeOnInk(fig.scene, fig.anchors);
       insertGeoFigure(scene, scene.parts.length - 1, scene.title, origin, ids, { fromInk: true, quiet: live });
       setFormulaInput('');
@@ -3115,7 +3123,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (bareCircle && put(circ)) return true;
     return false;
   };
-  liveConvertRef.current = (ink) => convertSketchToFigure(ink, ink, true); // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
+  liveConvertRef.current = (ink, auto) => convertSketchToFigure(ink, ink, true, auto); // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
 
   /**
    * Chức năng Vẽ hình: chạy ngay theo loại vùng khoanh.
@@ -4291,7 +4299,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               <button
                 type="button"
                 data-testid="geo-live-convert-now"
-                onClick={convertLiveNow}
+                onClick={() => convertLiveNow()}
                 className="ml-1 px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30 cursor-pointer transition"
                 title="Chuyển ngay các nét vừa vẽ thành hình"
               >

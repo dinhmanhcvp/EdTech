@@ -97,6 +97,9 @@ describe('trên bảng: hình vẽ sát góc trái trên', () => {
     });
     const chip = await screen.findByTestId('recognition-chip');
     expect(over(rectOf(chip), [PAGE])).toBe(false);
+    // dời ngang, giữ độ cao: dời xuống sẽ đè lên thanh tiêu đề của hình ngay bên dưới
+    expect(px(chip.style.top, /\+\s*(-?[\d.]+)px/)).toBe(0);
+    expect(px(chip.style.left, /\+\s*(-?[\d.]+)px/)).toBeGreaterThan(0);
     const head = screen.getByTestId('shape-header');
     expect(parseFloat(head.style.left)).toBeGreaterThan(0);
     expect(over(rectOf(head), [PAGE])).toBe(false);

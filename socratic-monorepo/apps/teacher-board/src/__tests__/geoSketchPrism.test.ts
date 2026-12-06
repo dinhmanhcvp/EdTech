@@ -125,11 +125,66 @@ describe('lăng trụ / hình hộp vẽ tay giữ đúng tính chất và dáng
     expect(sameShape(tri.map(up), projected(sc, ["A'", "B'", "C'"]))).toBe(true);
   });
 
-  it('hình hộp chữ nhật vẽ theo hướng chuẩn (ngang, đứng, xiên lên phải): vẫn dùng đề mẫu theo kích thước như cũ', () => {
-    const f = [P(100, 200), P(400, 200), P(400, 450), P(100, 450)];
-    const up = (p: Pt) => P(p.x + 120, p.y - 100);
-    const ink = [line(f[0], f[1], f[2], f[3], f[0]), line(f[0], up(f[0])), line(f[1], up(f[1])), line(f[2], up(f[2])), line(up(f[0]), up(f[1]), up(f[2]))];
-    expect(sceneOf(ink).text).toMatch(/^hình (hộp chữ nhật|lập phương) ABCD\.A'B'C'D'/);
+});
+
+describe('hình hộp chữ nhật vẽ tay kiểu sách giáo khoa: giữ đúng tỉ lệ ba kích thước đã vẽ', () => {
+  // mặt trước w×h (cạnh ngang, cạnh đứng), cạnh lùi (dx, dy); 7 đỉnh (đỉnh sau-dưới-trái khuất, không vẽ) hoặc đủ 8 đỉnh
+  const boxInk = (w: number, h: number, dx: number, dy: number, full = false) => {
+    const f = [P(200, 300), P(200 + w, 300), P(200 + w, 300 + h), P(200, 300 + h)];
+    const u = (p: Pt) => P(p.x + dx, p.y + dy);
+    const ink = [line(f[0], f[1], f[2], f[3], f[0]), line(f[0], u(f[0])), line(f[1], u(f[1])), line(f[2], u(f[2])), line(u(f[0]), u(f[1]), u(f[2]))];
+    if (full) ink.push(line(f[3], u(f[3])), line(u(f[2]), u(f[3]), u(f[0])));
+    return ink;
+  };
+  /** tỉ lệ trên bảng: cao / rộng và dài cạnh lùi / rộng */
+  const ratios = (sc: GeoScene) => {
+    const [a, b, d, a2] = projected(sc, ['A', 'B', 'D', "A'"]);
+    const w = Math.hypot(b.x - a.x, b.y - a.y);
+    return {h: Math.hypot(a2.x - a.x, a2.y - a.y) / w, d: Math.hypot(d.x - a.x, d.y - a.y) / w};
+  };
+  const rightAngles = (sc: GeoScene) => {
+    const e = (n: string) => sub(sc.pts[n], sc.pts.A);
+    return Math.abs(dot(e('B'), e('D'))) + Math.abs(dot(e('B'), e("A'"))) + Math.abs(dot(e('D'), e("A'")));
+  };
+
+  it.each([
+    ['mặt trước 3:2, cạnh lùi 45°', 300, 200, 120, -100],
+    ['mặt trước gần vuông 6:5 (trước đây thành hình lập phương)', 300, 250, 90, -90],
+    ['dẹt 10:3', 400, 120, 100, -80],
+    ['cao 1:2', 150, 300, 80, -80],
+  ])('%s: tỉ lệ cao / rộng / sâu trên bảng như hình vẽ, ba cạnh tại A vuông góc', (_n, w, h, dx, dy) => {
+    for (const full of [false, true]) {
+      const {text, sc} = sceneOf(boxInk(w, h, dx, dy, full));
+      expect(text).toMatch(/^hình hộp chữ nhật ABCD\.A'B'C'D' có AB = [\d.]+, AD = [\d.]+, AA' = [\d.]+$/);
+      expect(rightAngles(sc)).toBeLessThan(1e-9);
+      const r = ratios(sc);
+      expect(Math.abs(r.h - h / w)).toBeLessThan(0.04 * Math.max(1, h / w));
+      expect(Math.abs(r.d - Math.hypot(dx, dy) / w)).toBeLessThan(0.04);
+    }
+  });
+
+  it('cạnh lùi vẽ thoải (23°, không đúng 45°): vẫn là hình hộp chữ nhật, giữ tỉ lệ (bảng vẽ lại cạnh lùi 45°)', () => {
+    const {text, sc} = sceneOf(boxInk(300, 200, 140, -60));
+    expect(text).toMatch(/^hình hộp chữ nhật ABCD\.A'B'C'D' có /);
+    expect(rightAngles(sc)).toBeLessThan(1e-9);
+    const r = ratios(sc);
+    expect(Math.abs(r.h - 2 / 3)).toBeLessThan(0.03);
+    expect(Math.abs(r.d - Math.hypot(140, -60) / 300)).toBeLessThan(0.04);
+  });
+
+  it('mặt trước vuông: hình lập phương (cạnh lùi 45° hay 30° đều được)', () => {
+    expect(sceneOf(boxInk(220, 220, 90, -90)).text).toBe("hình lập phương ABCD.A'B'C'D' cạnh a");
+    expect(sceneOf(boxInk(220, 220, 130, -75, true)).text).toBe("hình lập phương ABCD.A'B'C'D' cạnh a");
+  });
+
+  it('vẽ lùi sang trái cũng giữ tỉ lệ đã vẽ', () => {
+    const f = [P(300, 200), P(600, 200), P(600, 400), P(300, 400)];
+    const ul = (p: Pt) => P(p.x - 110, p.y - 100);
+    const ink = [line(f[0], f[1], f[2], f[3], f[0]), line(f[0], ul(f[0])), line(f[1], ul(f[1])), line(f[3], ul(f[3])), line(ul(f[3]), ul(f[0]), ul(f[1]))];
+    const {sc} = sceneOf(ink);
+    const r = ratios(sc);
+    expect(Math.abs(r.h - 2 / 3)).toBeLessThan(0.03);
+    expect(Math.abs(r.d - Math.hypot(110, 100) / 300)).toBeLessThan(0.04);
   });
 });
 

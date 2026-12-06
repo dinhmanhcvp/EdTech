@@ -1905,11 +1905,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setRecogChip(side ? { key, text, x: x + 12, y, side } : { key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
     setTimeout(() => setRecogChip((c) => (c?.key === key ? null : c)), 2600);
   };
-  // nhãn nằm dưới thanh nổi (trang / thu phóng, tên bảng…) khi hình sát mép trên bảng: dời ra chỗ thấy được, trước khi vẽ (không nháy)
+  // nhãn nằm dưới thanh nổi (trang / thu phóng, tên bảng, thông báo…) khi hình sát mép trên bảng: dời ra chỗ thấy được, trước khi vẽ (không nháy);
+  // ưu tiên dời ngang — dời xuống sẽ đè lên thanh tiêu đề và nhãn đỉnh của hình ngay bên dưới
   useLayoutEffect(() => {
     const el = recogChipRef.current;
     if (!el || !recogChip) return;
-    const m = chromeShiftFor(el, { dx: recogChip.dx ?? 0, dy: recogChip.dy ?? 0 });
+    const m = chromeShiftFor(el, { dx: recogChip.dx ?? 0, dy: recogChip.dy ?? 0 }, 'x');
     if (Math.abs(m.dx - (recogChip.dx ?? 0)) > 0.5 || Math.abs(m.dy - (recogChip.dy ?? 0)) > 0.5) setRecogChip((c) => (c?.key === recogChip.key ? { ...c, dx: m.dx, dy: m.dy } : c));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recogChip?.key]);

@@ -1572,7 +1572,9 @@ function buildFigure(text: string, notes: string[]): Model | null {
     return m;
   }
   if (circ && !hasCoords && (!seg || circ.index < seg.index)) {
-    const O = circ[1] ?? circ[2] ?? circ[3];
+    // "đường tròn (C) tâm I(1;2)": (C) là tên đường tròn, tâm là I
+    const O0 = circ[1] ?? circ[2] ?? circ[3];
+    const O = new RegExp(`\\(\\s*${O0}\\s*\\)\\s*,?\\s*(?:có\\s*)?tâm\\s*(?:là\\s*)?([A-Z]'?)(?![A-Za-z'])`, 'u').exec(text)?.[1] ?? O0;
     // đường kính của CHÍNH đường tròn đề cho ("(O) đường kính AB", "nửa đường tròn tâm O đường kính AB"); "kẻ đường kính AK" về sau là điểm dựng thêm
     const dia =
       /(?:đường tròn|nửa)\s*(?:tâm\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)|[A-Z]'?)\s*,?\s*(?:có\s*)?(?:bán kính\s*[^,.;]*?\s*)?đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/u.exec(text) ??
@@ -1736,6 +1738,8 @@ export function sectionHits(edges: [string, string][], P: (n: string) => V3 | un
 export function expandCircleTalk(t: string): string {
   return t
     .replace(/\(\s*[A-Z]'?\s*khác[^)]*\)/gu, ' ')
+    // "đường tròn (O) đi qua (ba điểm) A, B, C": đường tròn ngoại tiếp ABC, tâm O
+    .replace(/đường tròn\s*\(\s*([A-Z]'?)\s*\)\s*(?:đi\s*)?qua\s*(?:ba\s*điểm\s*)?([A-Z]'?)\s*,\s*([A-Z]'?)\s*(?:,|và)\s*([A-Z]'?)(?![A-Za-z'(])/gu, '$1 là tâm đường tròn ngoại tiếp tam giác $2$3$4')
     .replace(/(?:[Cc]ác\s*)?tiếp tuyến\s*(?:với|của)?\s*(?:đường tròn\s*\(\s*[A-Z]'?\s*\)\s*)?tại\s*(?:các\s*)?(?:điểm\s*)?([A-Z]'?)\s*(?:,|và)\s*([A-Z]'?)\s*cắt\s*(?:đường thẳng\s*)?([A-Z]'?[A-Z]'?)\s*(?:theo thứ tự|lần lượt)?\s*tại\s*([A-Z]'?)\s*(?:,|và)\s*([A-Z]'?)(?![A-Za-z'])/gu, '$4 là giao tiếp tuyến tại $1 với $3; $5 là giao tiếp tuyến tại $2 với $3')
     .replace(/tiếp tuyến\s*(?:với|của)?\s*(?:đường tròn\s*\(\s*[A-Z]'?\s*\)\s*)?tại\s*(?:điểm\s*)?([A-Z]'?)\s*cắt\s*(?:đường thẳng\s*)?([A-Z]'?[A-Z]'?)\s*tại\s*([A-Z]'?)(?![A-Za-z'])/gu, '$3 là giao tiếp tuyến tại $1 với $2');
 }
@@ -1780,7 +1784,12 @@ function addExtras(m: Model, text0: string): void {
   const text = inferParallelSides(text0b);
   const P = (n: string) => m.pts.get(n);
   const has = (n: string) => m.pts.has(n);
-  const clauses = text.split(/[;\n]|,(?!\d)|\.(?![A-Z]|\d)|\s+và\s+/).map((s) => s.trim()).filter(Boolean);
+  // dấu ";" trong ngoặc ("đường tròn (O; 2)", tọa độ "M(4;0)") không tách mệnh đề: đổi thành "," liền số (dấu phẩy trước chữ số không tách)
+  const clauses = text
+    .replace(/\([^()]*\)/g, (g) => g.replace(/\s*;\s*/g, ','))
+    .split(/[;\n]|,(?!\d)|\.(?![A-Z]|\d)|\s+và\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
   const addAux = (a: string, b: string) => {
     if (a === b || !has(a) || !has(b)) return;
     const k = key2(a, b);
@@ -2608,7 +2617,8 @@ function addExtras(m: Model, text0: string): void {
     if ((r = /đường tròn\s*(?:tâm\s*([A-Z]'?)\s*(?:,|có)?\s*bán kính\s*(?:R\s*)?(?:=\s*)?|\(\s*([A-Z]'?)\s*[;,]\s*)([\d.,√a/()*+-]+)/u.exec(c)) && has(r[1] ?? r[2]) && !/đường kính/.test(c)) {
       const cen = r[1] ?? r[2];
       const rad = evalLength(r[3].replace(/[.,)]+$/, ''));
-      if (rad) addCircle(P(cen)!, ([0, 0, 1] as V3), rad, `đường tròn tâm ${cen}, bán kính ${+rad.toFixed(3)}`);
+      // tâm theo điểm (kéo tâm thì đường tròn đi theo, bán kính giữ nguyên)
+      if (rad) addCircle(P(cen)!, ([0, 0, 1] as V3), rad, `đường tròn tâm ${cen}, bán kính ${+rad.toFixed(3)}`, {f: 'cr', n: [cen]});
       continue;
     }
     // "tiếp tuyến AB, AC" kẻ từ A tới đường tròn vừa có: B, C là các tiếp điểm
@@ -3468,6 +3478,11 @@ export function buildScene(raw00: string): SceneBuild {
   if (coords.size > 0) {
     const is3D = coordsAre3D(coordSrc);
     if (m && (m.dim === 3) === is3D) {
+      // đường tròn có tâm tại một điểm được cho tọa độ ("đường tròn (C) tâm I(1;2)"): tâm theo điểm đó
+      for (const c of m.circles) {
+        const n = [...coords.keys()].find((k) => m!.pts.has(k) && near(m!.pts.get(k)!, c.center));
+        if (n) c.center = is3D ? coords.get(n)! : [coords.get(n)![0], coords.get(n)![1], 0];
+      }
       for (const [n, p] of coords) if (m.pts.has(n)) m.pts.set(n, p);
       // điểm dựng theo một mặt (đỉnh chóp, đỉnh mặt trên lăng trụ / hình hộp): tính lại công thức theo tọa độ cho sẵn, nếu không lần kéo đầu tiên kéo điểm về chỗ của hình mẫu
       for (const [n, d] of m.defs) {

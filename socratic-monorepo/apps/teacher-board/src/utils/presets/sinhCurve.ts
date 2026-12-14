@@ -14,8 +14,8 @@ export function membranePotential(ms: number, stim: number): number {
 }
 
 // ---- quang hợp theo cường độ ánh sáng (C3 bão hòa sớm, C4 muộn và cao hơn)
-const photo = (i: number, pmax: number, k: number, rd: number) => pmax * (1 - Math.exp(-i / k)) - rd;
-const compensation = (pmax: number, k: number, rd: number) => (rd >= pmax ? Infinity : -k * Math.log(1 - rd / pmax));
+export const photo = (i: number, pmax: number, k: number, rd: number) => pmax * (1 - Math.exp(-i / k)) - rd;
+export const compensation = (pmax: number, k: number, rd: number) => (rd >= pmax ? Infinity : -k * Math.log(1 - rd / pmax));
 
 // ---- kháng thể sau tiêm
 export function antibody(day: number, t2: number, boost: number): {first: number; total: number} {

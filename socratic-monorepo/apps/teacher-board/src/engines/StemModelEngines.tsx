@@ -6,6 +6,10 @@ import {fmtNum, compileExpr} from '../utils/mathExpr';
 import {defaultParam} from '../utils/graphModel';
 import {CHART_BG, CurvePath, RANGE_CLASS, rangeFill} from './visualKit';
 import {QLabel} from './LabelMode';
+import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
+import {MarkLayer} from './families/MarkLayer';
+import {marksOf} from '../utils/formulas';
+import type {Shape} from '../utils/presets/types';
 import {punnett, hardyWeinberg, parseLP, solveLP, cobweb, parseRecurrence, type GenotypeFreqs} from '../utils/stemModels';
 
 interface Props {
@@ -31,6 +35,8 @@ export const PunnettEngine: React.FC<Props> = ({blueprint}) => {
   const [f, setF] = useState(0.5);
   const [pick, setPick] = useState<string | null>(null);
   const res = useMemo(() => punnett(cross.p1, cross.p2, f), [cross.p1, cross.p2, f]);
+  const th = useTheory('ENGINE_PUNNETT');
+  const tctx = {p: {n1: res?.gametes1.length ?? 1, n2: res?.gametes2.length ?? 1, cells: res?.cells.flat().length ?? 1, f}, s: {}, t: 0};
   if (!res) return <div className="p-4 text-xs text-rose-600">Không đọc được phép lai.</div>;
   const colorOf = new Map(res.phenotypes.map((x, i) => [x.phenotype, PALETTE[i % PALETTE.length]]));
   const big = res.cells.length > 4;
@@ -102,6 +108,8 @@ export const PunnettEngine: React.FC<Props> = ({blueprint}) => {
         Kiểu gen: {res.genotypes.map((x) => `${x.genotype} ${pct(x.p)}`).join(' · ')}
       </div>
 
+      <div className="flex"><TheoryToggle state={th} /></div>
+      <TheoryPanel state={th} ctx={tctx} />
       {res.linkageAdjustable && (
         <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3">
           <Slider testid="punnett-f" label="Tần số hoán vị f" value={f} min={0} max={0.5} step={0.01} onChange={setF} fmt={(v) => `${Math.round(v * 100)}%`} />
@@ -130,6 +138,9 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
   const cur = {AA: p * p, Aa: 2 * p * q, aa: q * q};
   const cols = {AA: '#2459C9', Aa: '#6B4BC8', aa: '#E11D48'};
   const rows: [keyof GenotypeFreqs, string][] = [['AA', 'p²'], ['Aa', '2pq'], ['aa', 'q²']];
+  const th = useTheory('ENGINE_HARDY_WEINBERG');
+  const tctx = {p: {p, oAA: obs.AA, oAa: obs.Aa, oaa: obs.aa, op: hw.p, eq: hw.equilibrium ? 1 : 0}, s: {}, t: 0};
+  const tmarks = th.active ? marksOf<Shape>(th.th as never, th.active, tctx) : [];
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="hw-engine" data-p={fmtNum(hw.p, 4)} data-equilibrium={hw.equilibrium}>
       <div className="flex flex-wrap items-baseline gap-3">
@@ -161,6 +172,7 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
         {rows.map(([k]) => (
           <rect key={`o${k}`} x={sx(hw.p) - 5} y={sy(obs[k]) - 5} width="10" height="10" transform={`rotate(45 ${sx(hw.p)} ${sy(obs[k])})`} fill={cols[k]} opacity="0.85" />
         ))}
+        <MarkLayer marks={tmarks} />
       </svg>
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
         <Slider testid="hw-p" label="Tần số alen p(A)" value={p} min={0} max={1} step={0.01} onChange={setP} />
@@ -185,6 +197,8 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
           </tbody>
         </table>
         <p className="text-[11px] text-stone-500">◆ là số liệu giáo viên viết; ○ chạy theo thanh trượt. Cân bằng khi ◆ nằm trên đường cong tương ứng.</p>
+        <div className="flex"><TheoryToggle state={th} /></div>
+        <TheoryPanel state={th} ctx={tctx} />
       </div>
     </div>
   );
@@ -205,6 +219,7 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
   const pb = useMemo(() => parseLP(text), [text]);
   const sol = useMemo(() => (pb ? solveLP(pb) : null), [pb]);
   const [level, setLevel] = useState<number | null>(null);
+  const thLP = useTheory('ENGINE_LP');
   if (!pb || !sol) return <div className="p-4 text-xs text-rose-600">Không đọc được hệ bất phương trình.</div>;
   const obj = pb.objective;
   const W = 600;
@@ -250,6 +265,13 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
     return out;
   };
   const lvl = obj ? segment(obj.a, obj.b, c0 - obj.c0) : null;
+  const lpP: Record<string, number> = {rn: polyPts.length, vn: sol.vertices.length, has: obj ? 1 : 0, F0: c0, lv: lvl ? 1 : 0, best: sol.best ? 1 : 0};
+  polyPts.forEach((v, i) => { lpP[`rx${i}`] = sx(v.x); lpP[`ry${i}`] = sy(v.y); });
+  sol.vertices.forEach((v, i) => { lpP[`vx${i}`] = sx(v.x); lpP[`vy${i}`] = sy(v.y); });
+  if (lvl) { lpP.l1x = sx(lvl[0][0]); lpP.l1y = sy(lvl[0][1]); lpP.l2x = sx(lvl[1][0]); lpP.l2y = sy(lvl[1][1]); }
+  if (sol.best) { lpP.bx = sx(sol.best.x); lpP.by = sy(sol.best.y); lpP.bF = sol.best.value; }
+  const lpCtx = {p: lpP, s: {}, t: 0};
+  const lpMarks = thLP.active ? marksOf<Shape>(thLP.th as never, thLP.active, lpCtx) : [];
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="lp-engine" data-feasible={sol.feasible} data-unbounded={sol.unbounded} data-best={sol.best ? `${fmtNum(sol.best.x, 3)},${fmtNum(sol.best.y, 3)},${fmtNum(sol.best.value, 3)}` : ''} data-vertices={sol.vertices.length}>
       <div className="flex flex-wrap items-baseline gap-3">
@@ -296,6 +318,7 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
             </g>
           );
         })}
+        <MarkLayer marks={lpMarks} />
       </svg>
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-mono text-stone-700">
@@ -319,6 +342,8 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
         )}
         {obj && <p className="text-[11px] text-stone-500">Kéo đường mức: giá trị tối ưu đạt tại đỉnh cuối cùng mà đường mức còn chạm miền nghiệm.</p>}
       </div>
+      <div className="flex"><TheoryToggle state={thLP} /></div>
+      <TheoryPanel state={thLP} ctx={lpCtx} />
     </div>
   );
 };
@@ -332,6 +357,7 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
     return o;
   });
   const [x0, setX0] = useState(0.2);
+  const thCW = useTheory('ENGINE_COBWEB');
   const res = useMemo(() => cobweb(rec.expr, pv, x0, 60), [rec.expr, pv, x0]);
   const W = 460;
   const H = 400;
@@ -362,6 +388,11 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
   };
   const tone = res.behavior === 'converges' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : res.behavior === 'periodic' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
   const tail = res.orbit.slice(0, 40);
+  const cwP: Record<string, number> = {dx1: sx(lo), dy1: sy(lo), dx2: sx(hi), dy2: sy(hi), fn: res.fixedPoints.length, pn: Math.min(res.path.length, 120), x0x: sx(x0), x0y: sy(lo), behav: ['converges', 'periodic', 'chaotic', 'diverges'].indexOf(res.behavior) + 1, period: res.period ?? 0};
+  res.fixedPoints.forEach((q, i) => { cwP[`fx${i}`] = sx(q.x); cwP[`fy${i}`] = sy(q.x); });
+  res.path.slice(0, 120).forEach((q, i) => { cwP[`px${i}`] = sx(q.x); cwP[`py${i}`] = sy(q.y); });
+  const cwCtx = {p: cwP, s: {}, t: 0};
+  const cwMarks = thCW.active ? marksOf<Shape>(thCW.th as never, thCW.active, cwCtx) : [];
   const tmin = Math.min(...tail.filter(Number.isFinite), lo);
   const tmax = Math.max(...tail.filter(Number.isFinite), hi);
   return (
@@ -384,6 +415,7 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
             </circle>
           ))}
           <circle cx={sx(x0)} cy={sy(lo)} r="4" fill="#1D1B16" />
+          <MarkLayer marks={cwMarks} />
         </svg>
         <svg viewBox="0 0 300 240" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="cobweb-series">
           <text x="8" y="14" fontSize="10" fill="#78716C">xₙ theo n</text>
@@ -410,6 +442,8 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
         <Slider testid="cobweb-x0" label="Giá trị đầu x₀" value={x0} min={lo} max={hi} step={(hi - lo) / 200} onChange={setX0} />
         <p className="text-[11px] text-stone-500">Chấm xanh đặc: điểm bất động ổn định (|f′| &lt; 1). Chấm rỗng: không ổn định. Với hàm logistic, thử r = 2,8 → 3,2 → 3,5 → 3,9.</p>
       </div>
+      <div className="flex"><TheoryToggle state={thCW} /></div>
+      <TheoryPanel state={thCW} ctx={cwCtx} />
     </div>
   );
 };

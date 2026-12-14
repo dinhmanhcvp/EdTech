@@ -4,6 +4,10 @@ import React, {useMemo, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {fmtNum} from '../utils/mathExpr';
 import {Slider} from './StemModelEngines';
+import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
+import {MarkLayer} from './families/MarkLayer';
+import {marksOf} from '../utils/formulas';
+import type {Shape} from '../utils/presets/types';
 import {CHART_BG, CurvePath, SphereGrad, VisualDefs, useEased, usePrefersReducedMotion, useUid} from './visualKit';
 import {stomata, osmosis, operonLac, type CellType, type LacMutant} from '../utils/bioModels';
 import {
@@ -52,6 +56,9 @@ export const StomataEngine: React.FC<Props> = () => {
   const cx = 260;
   const turgorCol = `hsl(${140 - 40 * (1 - turgorE)}, ${45 + 25 * turgorE}%, ${70 - 22 * turgorE}%)`;
   const kDots = Math.round(r.potassium * 14);
+  const thS = useTheory('ENGINE_STOMATA');
+  const sCtx = {p: {ap: r.aperture, turgor: r.turgor, K: r.potassium, co2: r.co2Uptake, water: r.waterLoss, photo: r.photosynthesis, gap, cx, cy: 151}, s: {}, t: 0};
+  const sMarks = thS.active ? marksOf<Shape>(thS.th as never, thS.active, sCtx) : [];
   const label = {open: 'Mở rộng', narrow: 'Mở hẹp', closed: 'Đóng kín'}[r.state];
   const arrows = (n: number, down: boolean, color: string, x0: number) =>
     Array.from({length: n}, (_, i) => {
@@ -110,6 +117,7 @@ export const StomataEngine: React.FC<Props> = () => {
         <text x={cx + 78} y="262" fontSize="11" fill="#0891B2">H₂O thoát</text>
         <text x="14" y="288" fontSize="10.5" fill="#6D28D9">● K⁺ trong tế bào bảo vệ</text>
         <text x="190" y="288" fontSize="10.5" fill="#16A34A">● lục lạp</text>
+        <MarkLayer marks={sMarks} />
       </svg>
       <div className={`${card} flex flex-col gap-2`}>
         <Slider testid="stomata-light" label="Ánh sáng" value={light} min={0} max={100} step={1} onChange={setLight} fmt={(v) => `${v}%`} />
@@ -124,6 +132,8 @@ export const StomataEngine: React.FC<Props> = () => {
           ))}
         </div>
       </div>
+      <div className="flex"><TheoryToggle state={thS} /></div>
+      <TheoryPanel state={thS} ctx={sCtx} />
     </div>
   );
 };
@@ -147,6 +157,9 @@ export const OsmosisEngine: React.FC<Props> = ({blueprint}) => {
   const wallH = 130;
   const scale = type === 'plant' ? Math.max(0.35, r.volume) : Math.sqrt(Math.max(r.volume, 0.2));
   const burst = r.state === 'burst';
+  const thO = useTheory('ENGINE_OSMOSIS');
+  const oCtx = {p: {plant: type === 'plant' ? 1 : 0, cOut: c, cIn: r.cIn, piOut: r.piOut, piIn: r.piIn, vol: r.volume, turgor: r.turgor, plas: r.plasmolysis, flow: r.waterFlow === 'in' ? 1 : r.waterFlow === 'out' ? -1 : 0, burst: burst ? 1 : 0}, s: {}, t: 0};
+  const oMarks = thO.active ? marksOf<Shape>(thO.th as never, thO.active, oCtx) : [];
   const uid = useUid();
   const reduced = usePrefersReducedMotion();
   const scaleE = useEased(scale, 8); // tế bào co/trương mượt; trạng thái (vỡ, teo) vẫn lấy từ mô hình
@@ -223,7 +236,8 @@ export const OsmosisEngine: React.FC<Props> = ({blueprint}) => {
             );
           })}
           <text x="10" y="252" fontSize="11" fill={flowCol} fontWeight="700">{r.waterFlow === 'in' ? 'Nước đi vào tế bào' : r.waterFlow === 'out' ? 'Nước đi ra khỏi tế bào' : 'Không có dòng nước thực'}</text>
-        </svg>
+          <MarkLayer marks={oMarks} />
+      </svg>
         <svg viewBox="0 0 290 160" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="osmosis-chart">
           <text x="8" y="12" fontSize="10" fill="#78716C">Thể tích tương đối theo nồng độ NaCl ngoài (%)</text>
           <line x1="28" y1="130" x2="270" y2="130" stroke="#57534E" />
@@ -260,6 +274,8 @@ export const OsmosisEngine: React.FC<Props> = ({blueprint}) => {
         </div>
         <p className="text-[11px] text-stone-500">Π tính theo van 't Hoff cho NaCl (i = 1,86) ở 37 °C. Thử kéo từ 0,1 % lên 3 % với cả hai loại tế bào: vì sao thực vật không vỡ còn hồng cầu thì có?</p>
       </div>
+      <div className="flex"><TheoryToggle state={thO} /></div>
+      <TheoryPanel state={thO} ctx={oCtx} />
     </div>
   );
 };
@@ -425,6 +441,11 @@ export const BoxplotEngine: React.FC<Props> = ({blueprint}) => {
       setData(data.map((d, i) => (i === idx ? v : d)));
     }
   };
+  const thB = useTheory('ENGINE_BOXPLOT');
+  const bP: Record<string, number> = {n: stats.n, min: stats.min, q1: stats.q1, q2: stats.q2, q3: stats.q3, max: stats.max, iqr: stats.iqr, lowF: stats.lowFence, highF: stats.highFence, no: stats.outliers.length, s_min: sx(stats.min), s_q1: sx(stats.q1), s_q2: sx(stats.q2), s_q3: sx(stats.q3), s_max: sx(stats.max), s_lf: sx(stats.lowFence), s_hf: sx(stats.highFence)};
+  stats.outliers.forEach((o, i) => { bP[`ox${i}`] = sx(o); });
+  const bCtx = {p: bP, s: {}, t: 0};
+  const bMarks = thB.active ? marksOf<Shape>(thB.th as never, thB.active, bCtx) : [];
   const rows: [string, string][] = [
     ['n', stats.n ? String(stats.n) : '—'],
     ['Min', fmtNum(stats.min, 4)],
@@ -484,6 +505,7 @@ export const BoxplotEngine: React.FC<Props> = ({blueprint}) => {
           const out = v < stats.lowFence || v > stats.highFence;
           return <circle key={i} cx={sx(v)} cy={124 + (i % 3) * 7} r="3.2" fill={out ? '#E11D48' : '#2459C9'} opacity="0.75" />;
         })}
+        <MarkLayer marks={bMarks} />
       </svg>
       <div className="grid md:grid-cols-[1fr_1fr] gap-3">
         <div className={`${card} flex flex-col gap-2`}>
@@ -516,6 +538,8 @@ export const BoxplotEngine: React.FC<Props> = ({blueprint}) => {
           </tbody>
         </table>
       </div>
+      <div className="flex"><TheoryToggle state={thB} /></div>
+      <TheoryPanel state={thB} ctx={bCtx} />
     </div>
   );
 };
@@ -554,6 +578,15 @@ export const VariationTableEngine: React.FC<Props> = ({blueprint}) => {
     const dy = prev ? last.y - prev.y : 2;
     setTable({...table, points: [...table.points, {x: last.x + 2, y: last.y - dy}]});
   };
+  const thV = useTheory('ENGINE_VARIATION');
+  const vP: Record<string, number> = {n: err ? 0 : table.points.length, x0, y0: tx0, k: slope, hasTan: f && Math.abs(slope) < 1e3 ? 1 : 0, cx: sx(x0), cy: sy(tx0)};
+  table.points.forEach((q, i) => { vP[`px${i}`] = sx(q.x); vP[`py${i}`] = sy(q.y); vP[`xv${i}`] = q.x; vP[`yv${i}`] = q.y; vP[`kd${i}`] = kinds[i] === 'max' ? 1 : kinds[i] === 'min' ? 2 : 0; });
+  const stepS = f ? samples.filter((_, i) => i % 6 === 0) : [];
+  vP.sn = stepS.length;
+  stepS.forEach((q, j) => { vP[`sx${j}`] = sx(q.x); vP[`sy${j}`] = sy(Math.max(yLo - 5, Math.min(yHi + 5, q.y))); vP[`su${j}`] = f && f(q.x + 1e-3) > f(q.x - 1e-3) ? 1 : 0; });
+  if (f && Math.abs(slope) < 1e3) { vP.tx1 = sx(x0 - 1.5); vP.ty1 = sy(tx0 - 1.5 * slope); vP.tx2 = sx(x0 + 1.5); vP.ty2 = sy(tx0 + 1.5 * slope); }
+  const vCtx = {p: vP, s: {}, t: 0};
+  const vMarks = thV.active ? marksOf<Shape>(thV.th as never, thV.active, vCtx) : [];
   const cell = 'px-2 py-1.5 text-center border border-[#E5E3DC]';
   const inp = 'w-14 text-center bg-white border border-[#DCD9D0] rounded px-1 py-0.5 text-xs font-mono';
   return (
@@ -630,6 +663,7 @@ export const VariationTableEngine: React.FC<Props> = ({blueprint}) => {
               <text x={sx(p.x) + 9} y={sy(p.y) + (kinds[i] === 'max' ? -9 : 17)} fontSize="11" fontWeight="700" fill="#1D1B16">({fmtNum(p.x, 3)} ; {fmtNum(p.y, 3)})</text>
             </g>
           ))}
+          <MarkLayer marks={vMarks} />
         </svg>
       )}
       <div className={`${card} flex flex-col gap-1.5`}>
@@ -637,6 +671,8 @@ export const VariationTableEngine: React.FC<Props> = ({blueprint}) => {
         <p data-testid="vt-slope" className="text-xs font-mono text-stone-700">Hệ số góc k = f′(x₀) ≈ {fmtNum(Math.abs(slope) < 1e-3 ? 0 : slope, 3)} {Math.abs(slope) < 1e-2 ? '→ tiếp tuyến nằm ngang' : slope > 0 ? '→ hàm đồng biến tại đây' : '→ hàm nghịch biến tại đây'}</p>
         <p className="text-[11px] text-stone-500">Đồ thị được dựng sao cho đi qua các điểm cực trị với f′ = 0 và đơn điệu giữa chúng; hai nhánh ngoài là gợi ý hình dạng, không phải công thức duy nhất.</p>
       </div>
+      <div className="flex"><TheoryToggle state={thV} /></div>
+      <TheoryPanel state={thV} ctx={vCtx} />
     </div>
   );
 };

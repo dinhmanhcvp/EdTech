@@ -9,6 +9,9 @@ import {Slider} from '../StemModelEngines';
 import {Readouts} from './Controls';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {niceTicks} from '../../utils/presets/physKit';
+import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {ChartMarkLayer} from './ChartMarks';
+import {marksOf, type ChartMark} from '../../utils/formulas';
 
 const W = 560;
 const H = 300;
@@ -31,6 +34,9 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
   const sx = (x: number) => L + ((x - x0) / (x1 - x0)) * (W - L - R);
   const sy = (y: number) => H - B - ((y - y0) / (y1 - y0)) * (H - B - T);
   const xc = x0 + cur * (x1 - x0);
+  // "Lý thuyết": đại lượng chọn trong công thức → hình làm nổi trên đồ thị; ctx.t = giá trị x của con trỏ
+  const theory = useTheory(id);
+  const marks = theory.active ? marksOf<ChartMark>(theory.th as never, theory.active, {p: vals, s: {}, t: xc}) : [];
 
   const paths = useMemo(
     () =>
@@ -76,15 +82,21 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
         ))}
         <text x={(L + W - R) / 2} y={H - 6} fontSize="11" textAnchor="middle" fill="#57534E">{data.xLabel}</text>
         <text x={12} y={(T + H - B) / 2} fontSize="11" textAnchor="middle" fill="#57534E" transform={`rotate(-90 12 ${(T + H - B) / 2})`}>{data.yLabel}</text>
+        <g opacity={marks.length ? 0.4 : 1}>
         {data.curves.map((c, i) => (
           <CurvePath key={c.id} d={paths[i]} color={c.color} dashed={c.dashed ? '6 4' : undefined} testid={`curve-path-${c.id}`} />
         ))}
+        </g>
         <line x1={sx(xc)} y1={sy(y0)} x2={sx(xc)} y2={sy(y1)} stroke="#18181B" strokeDasharray="4 3" />
         {data.curves.map((c) => {
           const y = c.fn(xc, vals);
           return Number.isFinite(y) ? <circle key={c.id} cx={sx(xc)} cy={sy(Math.max(y0, Math.min(y1, y)))} r="5" fill="#fff" stroke={c.color} strokeWidth="2.5" /> : null;
         })}
+        {marks.length > 0 && (
+          <ChartMarkLayer marks={marks} sx={sx} sy={sy} x0={x0} x1={x1} y0={y0} y1={y1} pathOf={(cid) => paths[data.curves.findIndex((c) => c.id === cid)]} fn={(cid, x) => data.curves.find((c) => c.id === cid)?.fn(x, vals) ?? NaN} />
+        )}
       </svg>
+      <TheoryPanel state={theory} ctx={{p: vals, s: {}, t: xc}} />
 
       {data.strip && (
         <svg viewBox={`0 0 ${W} 46`} className="w-full" data-testid="curve-strip">
@@ -128,6 +140,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
         {data.readouts && <Readouts prefix="curve" items={data.readouts.map((r) => [r.label, r.value(vals)])} />}
         <LabelFooter labels={[data.xLabel, ...data.params.map((q) => `${q.label}${q.unit ? ` (${q.unit})` : ''}`), ...(data.readouts ?? []).map((r) => r.label)]} />
         </LabelSet>
+        <TheoryToggle state={theory} />
         {data.note && <p className="text-[11px] leading-relaxed text-[#5A5548]">{data.note}</p>}
       </div>
     </div>

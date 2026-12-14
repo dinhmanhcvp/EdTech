@@ -6,6 +6,9 @@ import {fmtNum} from '../../utils/mathExpr';
 import type {FeedbackData, P, Phase} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
+import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {ChartMarkLayer} from './ChartMarks';
+import {marksOf, type ChartMark} from '../../utils/formulas';
 
 const W = 560;
 const H = 250;
@@ -39,6 +42,10 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
   const sy = (y: number) => H - B - ((Math.min(v.yRange[1], Math.max(v.yRange[0], y)) - v.yRange[0]) / (v.yRange[1] - v.yRange[0])) * (H - B - T);
   const d = series.map((y, k) => `${k ? 'L' : 'M'}${sx(k).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
   const phase = phaseOf(series[i], v.band);
+  // "Lý thuyết": ctx.t = thời điểm con trỏ (theo đơn vị thời gian của mô hình); mark dùng x theo thời gian
+  const theory = useTheory(id);
+  const fctx = {p: vals, s: Object.fromEntries(Object.entries(on).map(([k, b]) => [k, b ? '1' : '0'])), t: i * data.dt};
+  const marks = theory.active ? marksOf<ChartMark>(theory.th as never, theory.active, fctx) : [];
   const st = data.states[phase];
   const peak = Math.max(...series);
   const fin = series[n];
@@ -64,10 +71,16 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
         <text x={(L + W - R) / 2} y={H - 6} fontSize="11" textAnchor="middle" fill="#57534E">thời gian ({data.timeUnit})</text>
         <text x={sx(data.eventAt / data.dt) + 4} y={T + 10} fontSize="10" fill="#B45309">{data.eventLabel}</text>
         <line x1={sx(data.eventAt / data.dt)} y1={T} x2={sx(data.eventAt / data.dt)} y2={H - B} stroke="#D97706" strokeDasharray="2 3" />
-        <CurvePath d={d} color="#2563EB" testid="feedback-curve" />
+        <g opacity={marks.length ? 0.4 : 1}>
+          <CurvePath d={d} color="#2563EB" testid="feedback-curve" />
+        </g>
         <line x1={sx(i)} y1={T} x2={sx(i)} y2={H - B} stroke="#18181B" strokeDasharray="4 3" />
         <circle cx={sx(i)} cy={sy(series[i])} r="5" fill="#fff" stroke="#2563EB" strokeWidth="2.5" />
+        {marks.length > 0 && (
+          <ChartMarkLayer marks={marks} sx={(x) => sx(x / data.dt)} sy={sy} x0={0} x1={data.tMax} y0={v.yRange[0]} y1={v.yRange[1]} pathOf={() => d} fn={(_cid, x) => series[Math.max(0, Math.min(n, Math.round(x / data.dt)))]} />
+        )}
       </svg>
+      <TheoryPanel state={theory} ctx={fctx} />
 
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-stone-700">
         <span>{v.label} lúc {i * data.dt} {data.timeUnit}: <b data-testid="feedback-now" className="font-mono text-[#1D1B16]">{fmtNum(series[i], 3)} {v.unit}</b></span>
@@ -108,6 +121,7 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
             </label>
           ))}
         </div>
+        <TheoryToggle state={theory} />
         {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
       </div>
     </div>

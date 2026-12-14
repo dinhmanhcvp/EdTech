@@ -1,6 +1,9 @@
 'use client';
 
 import {stageFill} from '../utils/canvasKit';
+import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
+import {marksOf} from '../utils/formulas';
+import type {CanvasMark} from '../utils/formulas';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {fmtNum} from '../utils/mathExpr';
@@ -21,6 +24,8 @@ import {
   getCrossSectionPresets,
   len,
   makeSolid,
+  surfaceArea,
+  volume,
   mulMM,
   mulMV,
   orthonormalize,
@@ -100,6 +105,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
   const solid: Solid = useMemo(() => makeSolid(kind, dims), [kind, dims]);
   const edges = useMemo(() => edgesOf(solid.faces), [solid]);
   const [root, setRoot] = useState(0);
+  const theory = useTheory('ENGINE_GEOMETRY');
   useEffect(() => setRoot(0), [kind, isHologram]);
   const plan = useMemo(() => planUnfold(solid, Math.min(root, solid.faces.length - 1)), [solid, root]);
 
@@ -1018,7 +1024,24 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
         22,
       );
     }
-  }, [size, solid, plan, edges, colors, mode, showLabels, fitR, selFace, pickBase, crossSection, sectionCtrlMode, threePts, allAuxPoints, showBaseDiagonals, showAltitude, showCircumSphere, showMidpoints, customSegments, connectMode, pendingFromId, kind]);
+    // "Lý thuyết": làm nổi mặt, cạnh, đỉnh, thiết diện theo hình chiếu của chính khung hình này (chỉ khi khối chưa khai triển)
+    if (theory.active && u < 0.02) {
+      const L: Record<string, number> = {nF: pfs.length};
+      pfs.forEach((f, i) => {
+        L[`f${i}n`] = f.poly.length;
+        L[`f${i}fr`] = f.front ? 1 : 0;
+        f.poly.forEach((q, k) => { L[`f${i}x${k}`] = q.x; L[`f${i}y${k}`] = q.y; });
+      });
+      const sec = isSectionMode && crossSection.valid && crossSection.vertices.length >= 3;
+      if (sec) {
+        L.ns = crossSection.vertices.length;
+        crossSection.vertices.forEach((v, k) => { const q = project(cam, v.pos3D, center); L[`sx${k}`] = q.x; L[`sy${k}`] = q.y; });
+      }
+      const p: Record<string, number> = {nV: solid.verts.length, nE: edges.length, nF: solid.faces.length, S: surfaceArea(solid), V: volume(solid), sec: sec ? 1 : 0};
+      if (sec) { p.secS = crossSection.area; p.secP = crossSection.perimeter; p.secN = crossSection.vertices.length; }
+      for (const m of marksOf<CanvasMark>(theory.th as never, theory.active, {p, s: {}, t: 0})) m(ctx, L);
+    }
+  }, [theory.active, size, solid, plan, edges, colors, mode, showLabels, fitR, selFace, pickBase, crossSection, sectionCtrlMode, threePts, allAuxPoints, showBaseDiagonals, showAltitude, showCircumSphere, showMidpoints, customSegments, connectMode, pendingFromId, kind]);
 
   const loop = useCallback(() => {
     raf.current = null;
@@ -1274,6 +1297,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
         <div className="text-[13px] font-semibold text-stone-800" data-testid="geo-title">
           {solid.title}
         </div>
+        <TheoryToggle state={theory} />
         <div className="flex items-center gap-1.5 text-[10px] font-mono text-stone-500" data-testid="geo-counts">
           <span data-testid="geo-stat-faces">{solid.faces.length} mặt</span>·<span data-testid="geo-stat-edges">{edges.length} cạnh</span>·<span data-testid="geo-stat-verts">{solid.verts.length} đỉnh</span>
         </div>
@@ -1818,6 +1842,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
           </div>
         ))}
       </div>
+      <TheoryPanel state={theory} ctx={{p: {nV: solid.verts.length, nE: edges.length, nF: solid.faces.length, S: surfaceArea(solid), V: volume(solid), sec: mode === 'section' && crossSection.valid ? 1 : 0, secS: crossSection.area, secP: crossSection.perimeter}, s: {}, t: 0}} />
     </div>
   );
 };

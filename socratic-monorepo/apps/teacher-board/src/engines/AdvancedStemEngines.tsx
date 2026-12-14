@@ -3,6 +3,10 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { SimulationBlueprint } from "@socratic/types";
 import { fmtNum } from "../utils/mathExpr";
+import { TheoryPanel, TheoryToggle, useTheory } from "./families/TheoryPanel";
+import { MarkLayer } from "./families/MarkLayer";
+import { marksOf } from "../utils/formulas";
+import type { Shape } from "../utils/presets/types";
 import { CurvePath, RANGE_CLASS, rangeFill, usePrefersReducedMotion } from "./visualKit";
 import {
   add3,
@@ -2596,6 +2600,25 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
   const eqPos = pToScreen(res.equilibrium);
   const initPos = pToScreen([x0, y0]);
 
+  const thLV = useTheory("ENGINE_LOTKA");
+  const gx = viewMode === "both" ? 290 : 30;
+  const gy = 20;
+  const showT = viewMode !== "phase";
+  const showP = viewMode !== "time";
+  const lvP: Record<string, number> = {
+    al: alpha, be: beta, ga: gamma, de: delta, x0, y0, T: res.periodApprox, eqx: res.equilibrium[0], eqy: res.equilibrium[1],
+    ex: eqPos[0] + gx, ey: eqPos[1] + gy, ix: initPos[0] + gx, iy: initPos[1] + gy, showT: showT ? 1 : 0, showP: showP ? 1 : 0,
+    px0: phaseOriginX + gx, py0: phaseOriginY + gy, pw: phaseW, ph: phaseH,
+  };
+  const tl = res.timeline.filter((_, i) => i % 4 === 0);
+  lvP.sn = tl.length;
+  tl.forEach((d, i) => { lvP[`tx${i}`] = tToX(d.t); lvP[`tp${i}`] = valToY(d.prey); lvP[`tq${i}`] = valToY(d.predator); });
+  const orb = res.phasePoints.filter((_, i) => i % 3 === 0);
+  lvP.pn = orb.length;
+  orb.forEach((q, i) => { const s = pToScreen(q); lvP[`ox${i}`] = s[0] + gx; lvP[`oy${i}`] = s[1] + gy; });
+  const lvCtx = { p: lvP, s: {}, t: 0 };
+  const lvMarks = thLV.active ? marksOf<Shape>(thLV.th as never, thLV.active, lvCtx) : [];
+
   return (
     <div
       className="p-4 flex flex-col gap-3"
@@ -2762,6 +2785,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
             </g>
           </g>
         )}
+        <MarkLayer marks={lvMarks} />
       </svg>
 
       <p className="text-xs text-stone-600 bg-stone-50 p-2.5 rounded-lg border border-stone-200">
@@ -2900,6 +2924,8 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
           </button>
         </div>
       </div>
+      <div className="flex"><TheoryToggle state={thLV} /></div>
+      <TheoryPanel state={thLV} ctx={lvCtx} />
     </div>
   );
 };

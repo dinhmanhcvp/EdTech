@@ -4,6 +4,10 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {fmtNum} from '../utils/mathExpr';
 import {Slider} from './StemModelEngines';
+import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
+import {MarkLayer} from './families/MarkLayer';
+import {marksOf} from '../utils/formulas';
+import type {Shape} from '../utils/presets/types';
 import {CHART_BG, GroundShadow, SphereGrad, VisualDefs, useEased, usePrefersReducedMotion, useUid} from './visualKit';
 import {
   along,
@@ -97,6 +101,13 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
     return x - Math.floor(x);
   };
   const carnotEta = 1 - Math.min(...pts.map((s) => s.T)) / Math.max(...pts.map((s) => s.T));
+  const th = useTheory('ENGINE_GAS');
+  const tctx = {
+    p: {n, V: cur.V, p: cur.p, T: cur.T, Th: Math.max(...pts.map((s) => s.T)), Tc: Math.min(...pts.map((s) => s.T)), gam: gamma, Wnet: stats.Wnet, Qin: stats.Qin, Qout: stats.Qout, eta: stats.eta, etaC: carnotEta, gx0: 44, gxk: 300 / Vmax, gy0: 200, gyk: 180 / pmax},
+    s: {d: path},
+    t: u,
+  };
+  const tmarks = th.active ? marksOf<Shape>(th.th as never, th.active, tctx) : [];
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="gas-engine" data-eta={stats.eta.toFixed(4)} data-wnet={stats.Wnet.toFixed(2)} data-cycle={mode} data-closure={stats.closureError.toExponential(1)}>
       <div className="flex flex-wrap items-center gap-2">
@@ -150,6 +161,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
           {procs.map((p, i) => <circle key={`c${i}`} cx={sx(p.from.V)} cy={sy(p.from.p)} r="3.4" fill="#1D1B16" />)}
           <circle cx={sx(cur.V)} cy={sy(cur.p)} r="6.5" fill="#E11D48" stroke="#fff" strokeWidth="2" data-testid="gas-point" />
           <text x="130" y="228" fontSize="10" fill={stats.Wnet >= 0 ? '#1D4ED8' : '#BE123C'}>{stats.Wnet >= 0 ? 'Chiều kim đồng hồ: khí sinh công' : 'Ngược chiều kim đồng hồ: nhận công'}</text>
+          <MarkLayer marks={tmarks} />
         </svg>
       </div>
       <table className="w-full text-xs font-mono rounded-2xl border border-[#1D1B16]/15 bg-white overflow-hidden" data-testid="gas-table">
@@ -182,6 +194,8 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
         {mode === 'carnot' && <Slider testid="gas-tc" label="Nhiệt độ nguồn lạnh" value={Tc} min={200} max={Math.max(Th - 50, 250)} step={10} onChange={setTc} fmt={(v) => `${v} K`} />}
         <Slider testid="gas-ratio" label={mode === 'otto' ? 'Tỉ số nén r' : 'Tỉ số V₂/V₁'} value={ratio} min={mode === 'otto' ? 2 : 1.5} max={mode === 'otto' ? 12 : 6} step={0.1} onChange={setRatio} fmt={(v) => fmtNum(v, 3)} />
         <p className="text-[11px] text-stone-500">Thử: tăng nhiệt độ nguồn nóng hoặc hạ nguồn lạnh thì η của Carnot tăng; không chu trình nào vượt η Carnot cùng hai nhiệt độ cực trị. Chạy chu trình tam giác theo hai chiều để thấy khí sinh công hay nhận công.</p>
+        <div className="flex"><TheoryToggle state={th} /></div>
+        <TheoryPanel state={th} ctx={tctx} />
       </div>
     </div>
   );
@@ -256,6 +270,9 @@ export const DoublePendulumEngine: React.FC<Props> = () => {
   const sepNow = Math.hypot(pa.x2 - pb.x2, pa.y2 - pb.y2);
   const drift = S.E0 !== 0 ? Math.abs(dpEnergy(S.A, P) - S.E0) / (2 * P.g * P.L1) : 0;
   const sepMax = Math.max(0.01, ...S.sep.map((p) => p[1]));
+  const thDp = useTheory('ENGINE_DOUBLE_PENDULUM');
+  const dpCtx = {p: {ox: X(0), oy: Y(0), ax1: X(pa.x1), ay1: Y(pa.y1), ax2: X(pa.x2), ay2: Y(pa.y2), bx2: X(pb.x2), by2: Y(pb.y2), th1: (S.A[0] * 180) / Math.PI, th2: (S.A[1] * 180) / Math.PI, L2, m2, damp, drift, sep: sepNow}, s: {}, t: S.t};
+  const dpMarks = thDp.active ? marksOf<Shape>(thDp.th as never, thDp.active, dpCtx) : [];
   const tMax = Math.max(5, S.t);
   const rod = (p: ReturnType<typeof dpPositions>, color: string, op: number, grad: string) => (
     <g opacity={op}>
@@ -289,6 +306,7 @@ export const DoublePendulumEngine: React.FC<Props> = () => {
           {rod(pb, '#F43F5E', 0.8, 'bobB')}
           {rod(pa, '#38BDF8', 0.95, 'bobA')}
           <circle cx={X(0)} cy={Y(0)} r="5" fill="#E2E8F0" stroke="#64748B" strokeWidth="1.5" />
+          <MarkLayer marks={dpMarks} />
         </svg>
         <svg viewBox="0 0 280 160" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="dp-chart">
           <text x="8" y="12" fontSize="10" fill="#78716C">Khoảng cách giữa hai quả nặng cuối (m)</text>
@@ -310,6 +328,8 @@ export const DoublePendulumEngine: React.FC<Props> = () => {
         <Slider testid="dp-m2" label="Khối lượng m₂/m₁" value={m2} min={0.2} max={3} step={0.1} onChange={setM2} fmt={(v) => fmtNum(v, 3)} />
         <Slider testid="dp-damp" label="Cản nhớt" value={damp} min={0} max={0.5} step={0.01} onChange={setDamp} fmt={(v) => fmtNum(v, 3)} />
         <p className="text-[11px] text-stone-500 font-mono">Sai số năng lượng (RK4): {(drift * 100).toExponential(1)} % · {damp === 0 ? 'bảo toàn năng lượng' : 'có cản: năng lượng giảm dần'}. Thử biên độ nhỏ rồi biên độ lớn: vì sao sai khác 0,001 rad ban đầu chỉ lớn lên ở trường hợp thứ hai?</p>
+        <div className="flex"><TheoryToggle state={thDp} /></div>
+        <TheoryPanel state={thDp} ctx={dpCtx} />
       </div>
     </div>
   );
@@ -361,6 +381,10 @@ export const CoriolisEngine: React.FC<Props> = () => {
   })();
   const fc = {x: vRot.y * Math.sign(omega || 1), y: -vRot.x * Math.sign(omega || 1)}; // vuông góc, bên phải khi ω > 0
   const dev = (path.deflection * 180) / Math.PI;
+  const thCo = useTheory('ENGINE_CORIOLIS');
+  const hasVec = frame === 'rot' && omega !== 0 && tt < path.tHit;
+  const coCtx = {p: {cx, cy, sc, R: R * sc, omega, v, aCor: path.aCor, tHit: path.tHit, dev, rot: frame === 'rot' ? 1 : 0, bx: X(ball.x), by: Y(ball.y), vx: X(ball.x) + vRot.x * 40, vy: Y(ball.y) - vRot.y * 40, fx: X(ball.x) + fc.x * 38, fy: Y(ball.y) - fc.y * 38, hasVec: hasVec ? 1 : 0}, s: {}, t: tt};
+  const coMarks = thCo.active ? marksOf<Shape>(thCo.th as never, thCo.active, coCtx) : [];
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="coriolis-engine" data-frame={frame} data-deflection={dev.toFixed(2)} data-acor={path.aCor.toFixed(3)}>
       <div className="flex flex-wrap items-center gap-2">
@@ -402,6 +426,7 @@ export const CoriolisEngine: React.FC<Props> = () => {
           <marker id="cva" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16A34A" /></marker>
           <marker id="cfa" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B4BC8" /></marker>
         </defs>
+        <MarkLayer marks={coMarks} />
         <text x="8" y="14" fontSize="10" fill="#57534E">ω = {fmtNum(omega, 3)} rad/s {omega >= 0 ? '(ngược chiều kim đồng hồ, như Bắc bán cầu nhìn từ trên cực)' : '(cùng chiều kim đồng hồ, như Nam bán cầu)'}</text>
       </svg>
       <div className={`${card} flex flex-col gap-2`}>
@@ -413,6 +438,8 @@ export const CoriolisEngine: React.FC<Props> = () => {
           ))}
         </div>
         <p className="text-[11px] text-stone-500">Trong hệ quán tính không có lực nào làm vật cong; trong hệ quay, vật cong vì có thêm "lực" quán tính Coriolis F = −2m(ω × v) vuông góc với vận tốc. Bắn nhanh hơn thì lệch ít hơn (thời gian ngắn hơn). Đảo dấu ω để thấy Nam bán cầu.</p>
+        <div className="flex"><TheoryToggle state={thCo} /></div>
+        <TheoryPanel state={thCo} ctx={coCtx} />
       </div>
     </div>
   );
@@ -444,6 +471,12 @@ export const FraunhoferEngine: React.FC<Props> = ({blueprint}) => {
   const color = wavelengthToRgb(lamE); // đổi λ: màu vân chuyển mượt, đường cong vẫn tính theo λ thật
   const uid = useUid();
   const strip = pts.filter((_, i) => i % 2 === 0);
+  const thFr = useTheory('ENGINE_FRAUNHOFER');
+  const inView = orders.filter((o) => Math.abs(o.s) <= smax);
+  const frP: Record<string, number> = {N, d, b, lam: lambda, smax, secondary, s1: lam / d, hw, nOrd: inView.length};
+  inView.forEach((o, i) => { frP[`o${i}`] = o.s; frP[`oi${i}`] = o.I; });
+  const frCtx = {p: frP, s: {}, t: 0};
+  const frMarks = thFr.active ? marksOf<Shape>(thFr.th as never, thFr.active, frCtx) : [];
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="fraunhofer-engine" data-n={N} data-secondary={secondary} data-orders={orders.length} data-missing={missing.length}>
       <div className="flex flex-wrap items-baseline gap-3">
@@ -473,6 +506,7 @@ export const FraunhoferEngine: React.FC<Props> = ({blueprint}) => {
             <text x={sx(o.s)} y={o.missing ? 160 : Math.max(16, sy(o.I) - 5)} fontSize="9.5" textAnchor="middle" fill={o.missing ? '#BE123C' : '#1D1B16'} fontWeight="700">{o.missing ? '✕' : o.m}</text>
           </g>
         ))}
+        <MarkLayer marks={frMarks} />
         {/* màn quan sát */}
         <rect x="20" y="205" width={W - 40} height="24" fill="#000" rx="3" />
         {strip.map((p, i) => <rect key={i} x={sx(p.s)} y="205" width={(W - 40) / strip.length + 0.6} height="24" fill={color} opacity={Math.min(1, Math.pow(p.I, 0.45))} />)}
@@ -488,6 +522,8 @@ export const FraunhoferEngine: React.FC<Props> = ({blueprint}) => {
         <Slider testid="fr-b" label="Độ rộng khe b" value={b} min={0.2} max={d} step={0.05} onChange={setB} fmt={(v) => `${fmtNum(v, 3)} μm`} />
         <Slider testid="fr-lambda" label="Bước sóng λ" value={lambda} min={380} max={780} step={5} onChange={setLambda} fmt={(v) => `${v} nm`} />
         <p className="text-[11px] text-stone-500">Đường cam đứt là đường bao nhiễu xạ một khe. Tăng N: cực đại chính hẹp lại (∝ 1/N) và có N − 2 cực đại phụ rất yếu ở giữa. Đặt d = 2b hoặc d = 3b: các bậc 2, 4… (hoặc 3, 6…) biến mất vì rơi đúng vào cực tiểu của đường bao.</p>
+        <div className="flex"><TheoryToggle state={thFr} /></div>
+        <TheoryPanel state={thFr} ctx={frCtx} />
       </div>
     </div>
   );

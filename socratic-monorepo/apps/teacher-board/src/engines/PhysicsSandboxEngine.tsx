@@ -11,6 +11,9 @@ import { formatCanvasMath } from '../utils/canvasMath';
 import { lensCase, principalRays, specialPoints, thinLensImage, type LensKind } from '../utils/thinLens';
 import { pendulumStartAngle } from '../utils/pendulumAngle';
 import { MathText } from '../components/ui/MathText';
+import { TheoryPanel, TheoryToggle, useTheory } from './families/TheoryPanel';
+import { marksOf, type CanvasMark } from '../utils/formulas';
+import { cVeil } from '../utils/formulas/canvasHl';
 
 interface Props {
   blueprint: SimulationBlueprint;
@@ -341,6 +344,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
     wPot: 0,
     wTotal: 0,
     isApex: false,
+    tNow: 0,
     deltaL: 0,
     deltaH: 0,
     hasDelta: false,
@@ -359,6 +363,11 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
     if (activeMode !== 'AUTO') return activeMode;
     return detectPhysicsModeFromFormula(blueprint.recognizedLatex || '', blueprint.templateId);
   }, [activeMode, blueprint.recognizedLatex, blueprint.templateId]);
+
+  // "Lý thuyết": công thức theo chế độ đang mở; đại lượng chọn được làm nổi ngay trên canvas ở cuối mỗi khung hình
+  const theory = useTheory(`PHYS_${currentMode}`);
+  const theoryRef = useRef<{th: typeof theory.th; active: string | null; p: Record<string, number>}>({th: null, active: null, p: {}});
+  theoryRef.current = {th: theory.th, active: theory.active, p: params};
 
   // Helper to draw laser-sharp vector arrows with glass readouts
   const drawVector = (
@@ -442,10 +451,21 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
     setupHiDpiCanvas(canvas, ctx, LW, LH);
 
     let animId: number;
+    // số đo hình học của khung hình hiện tại, do từng chế độ công bố cho lớp làm nổi của "Lý thuyết"
+    let live: Record<string, number> | null = null;
+    const paintTheory = () => {
+      const f = theoryRef.current;
+      if (!live || !f.th || !f.active) return;
+      const ms = marksOf<CanvasMark>(f.th as never, f.active, {p: f.p, s: {}, t: live.tl ?? 0});
+      if (!ms.length) return;
+      cVeil(ctx, LW, LH);
+      for (const m of ms) m(ctx, live);
+    };
 
     const renderLoop = () => {
       timeRef.current += 0.02;
       const t = timeRef.current;
+      live = null;
       ctx.clearRect(0, 0, LW, LH);
 
       if (!isHologram) {
@@ -516,6 +536,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const cy = tankTop + tankH / 2;
         const s1x = tankLeft + (tankW / 2) - sourceDist / 2;
         const s2x = tankLeft + (tankW / 2) + sourceDist / 2;
+        live = {kL: tankLeft, kT: tankTop, kW: tankW, kH: tankH, cy, s1x, s2x, lam: lambda, d: sourceDist, f: freq, dphi: deltaPhi, rL: 390, rR: 605, rT: 55, rB: 265, tl: t};
 
         // Render Wave Interference Field via Iso-phase Hyperbolic Fringes
         const kWave = (2 * Math.PI) / lambda;
@@ -771,6 +792,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         // Resonance operating point marker
         const curPx = plotLeft + ((omega - minW) / (maxW - minW)) * plotW;
         const curPy = plotBottom - (I / iMaxRes) * (plotH * 0.9);
+        live = {cx: leftCenterX, cy: leftCenterY, vs: vScale, R, Lh: L, Cf: C, w: omega, U, UR: U_R, UL: U_L, UC: U_C, I, Z, phi, plL: plotLeft, plB: plotBottom, plW: plotW, plH: plotH, px: curPx, py: curPy, iMax: iMaxRes, w0: omega0, mnW: minW, mxW: maxW, tl: t};
 
         drawPbrSphere(ctx, curPx, curPy, 6, isResonant ? '#D97706' : '#2459C9', '#FFFFFF');
 
@@ -820,6 +842,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const pivotY = 40 + pixelL * up;
         const bobX = pivotX + pixelL * Math.sin(theta);
         const bobY = pivotY + pixelL * Math.cos(theta);
+        live = {px: pivotX, py: pivotY, pl: pixelL, th: theta, om: omega, bx: bobX, by: bobY, Lm: L, g, m, tl: t};
 
         // Store comet motion trail (last 40 points)
         pendulumTrailRef.current.push({ x: bobX, y: bobY, alpha: 1.0 });
@@ -960,6 +983,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const half = Math.min(92, LH / 2 - 78);
         // vật và ảnh (phóng đại |k| lần) cùng nằm gọn trong chiều cao thấu kính
         const h = Math.min(h0, (half - 12) / sc / (finite ? Math.min(6, Math.max(1, Math.abs(img.k))) : 1));
+        live = {lx: lensX, ay: axisY, sc, f, d, h, dp: finite ? img.dp : 0, k: finite ? img.k : 0, real: img.real ? 1 : 0, fin: finite ? 1 : 0, half, tl: t};
 
         ctx.strokeStyle = '#94A3B8';
         ctx.lineWidth = 1.5;
@@ -1113,6 +1137,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const Pn = m * g * Math.cos(alpha);
         const Pt = m * g * Math.sin(alpha);
         const Fms = a > 0 ? mu * Pn : Pt;
+        live = {ox: originX, oy: originY, tx: topX, ty: topY, al: alpha, bx: blockX, by: blockY, cx: cxB, cy: cyB, kF, m, g, mu, a, Pn, Pt, Fms, tl: t};
         drawVector(ctx, cxB, cyB, cxB - ex * Pt * kF, cyB - ey * Pt * kF, '#94A3B8', 'P·sinα', true);
         drawVector(ctx, cxB, cyB, cxB - nx * Pn * kF, cyB - ny * Pn * kF, '#94A3B8', 'P·cosα', true);
         drawVector(ctx, cxB, cyB, cxB, cyB + m * g * kF, '#E11D48', 'P');
@@ -1247,10 +1272,13 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const wPot = 1.0 * g * Math.max(0, curYVal);
         const wTotal = wKin + wPot;
 
+        live = {sx: startX, gy: groundY, k: scale, a: alpha, v0, g, vx, vy0: v0 * Math.sin((alpha * Math.PI) / 180), tApex, tFl: tFlight, hMax, lMax, tl: tLoop, bx: curX, by: curY, bvy: curVy, kv: vScale, k0: Math.min(2.4, 110 / Math.max(v0, 1))};
+
         // Update HUD
         if (Math.floor(t * 40) % 4 === 0) {
           setHud((prev) => ({
             ...prev,
+            tNow: Number(tLoop.toFixed(3)),
             hMax: Number(hMax.toFixed(1)),
             lMax: Number(lMax.toFixed(1)),
             tFlight: Number(tFlight.toFixed(2)),
@@ -1264,6 +1292,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         }
       }
 
+      paintTheory();
       animId = requestAnimationFrame(renderLoop);
     };
 
@@ -1440,6 +1469,12 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
             : "rounded-2xl bg-[#FCFBF9] border border-[#E6E4DD] w-full object-contain shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)]"
         }
       />
+      {!isHologram && theory.th && (
+        <div className="mt-2 flex w-full flex-col gap-2">
+          <TheoryToggle state={theory} />
+          <TheoryPanel state={theory} ctx={{p: params, s: {}, t: hud.tNow}} />
+        </div>
+      )}
     </div>
   );
 };

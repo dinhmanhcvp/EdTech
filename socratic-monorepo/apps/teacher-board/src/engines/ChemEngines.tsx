@@ -4,6 +4,10 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {fmtNum} from '../utils/mathExpr';
 import {Slider} from './StemModelEngines';
+import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
+import {MarkLayer} from './families/MarkLayer';
+import {marksOf} from '../utils/formulas';
+import type {Shape} from '../utils/presets/types';
 import {CHART_BG, GroundShadow, SphereGrad, VisualDefs, useEased, usePrefersReducedMotion, useUid} from './visualKit';
 import {M3, mulMM, mulMV, orthonormalize, rotAxis, type V3 as SV3} from '../utils/solids';
 import {
@@ -115,7 +119,8 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
       items.push({z: c.z, node: <ellipse key={`l${i}`} data-testid="lone-pair" cx={c.x} cy={c.y} rx={Math.max(16, 34 * c.f * 0.9)} ry={15 * c.f} transform={`rotate(${ang} ${c.x} ${c.y})`} fill="#60A5FA" opacity="0.4" stroke="#2563EB" strokeDasharray="3 3" />});
     });
   }
-  if (showDipole && s3.polar) {
+  let dipEnd = {x: pc.x, y: pc.y};
+  if (s3.polar) {
     // vectơ lưỡng cực tổng: hướng về phía các nguyên tử âm điện hơn (tính lại từ liên kết)
     let d: SV3 = [0, 0, 0];
     s3.bonds.forEach(([, b]) => {
@@ -126,9 +131,20 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
       d = [d[0] + (p[0] / L) * delta, d[1] + (p[1] / L) * delta, d[2] + (p[2] / L) * delta];
     });
     const end = proj([d[0] * 0.8, d[1] * 0.8, d[2] * 0.8]);
-    items.push({z: 5, node: <g key="dip" data-testid="dipole"><line x1={pc.x} y1={pc.y} x2={end.x} y2={end.y} stroke="#C026D3" strokeWidth="4" markerEnd="url(#dip-arr)" /></g>});
+    dipEnd = end;
+    if (showDipole) items.push({z: 5, node: <g key="dip" data-testid="dipole"><line x1={pc.x} y1={pc.y} x2={end.x} y2={end.y} stroke="#C026D3" strokeWidth="4" markerEnd="url(#dip-arr)" /></g>});
   }
   items.sort((a, b) => a.z - b.z);
+  const thV = useTheory('ENGINE_VSEPR');
+  const vP: Record<string, number> = {X, E, polar: s3.polar ? 1 : 0, mu: s3.dipole, cx: pc.x, cy: pc.y, dx: dipEnd.x, dy: dipEnd.y};
+  const ligs = s3.atoms.filter((a) => a.kind === 'ligand');
+  vP.nL = ligs.length;
+  ligs.forEach((a, i) => { const q = proj(a.pos); vP[`lx${i}`] = q.x; vP[`ly${i}`] = q.y; });
+  vP.nP = s3.lone.length;
+  s3.lone.forEach((d, i) => { const q = proj([d[0] * 0.75, d[1] * 0.75, d[2] * 0.75]); vP[`px${i}`] = q.x; vP[`py${i}`] = q.y; });
+  const angleStr = mol.angle ? `${fmtNum(mol.angle, 4)}°` : s3.angles.map((a) => `${fmtNum(a, 4)}°`).join(' ; ');
+  const vCtx = {p: vP, s: {shape: s3.geometry.shape, hyb: s3.geometry.hybrid, angle: angleStr}, t: 0};
+  const vMarks = thV.active ? marksOf<Shape>(thV.th as never, thV.active, vCtx) : [];
   const angleText = mol.angle ? `${fmtNum(mol.angle, 4)}°` : s3.angles.map((a) => `${fmtNum(a, 4)}°`).join(' ; ');
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="vsepr-engine" data-formula={mol.formula} data-shape={s3.geometry.shape} data-polar={s3.polar} data-lone={E}>
@@ -181,6 +197,7 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
           </marker>
         </defs>
         {items.map((it) => it.node)}
+        <MarkLayer marks={vMarks} />
         <text x="10" y="322" fontSize="10.5" fill="#78716C">Kéo để xoay · {s3.geometry.shape}</text>
       </svg>
       <div className={`${card} grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-[11px]`}>
@@ -198,6 +215,8 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
           . {E > 0 ? 'Cặp electron riêng chiếm chỗ nhiều hơn cặp liên kết nên ép các góc liên kết nhỏ lại.' : ''}
         </div>
       </div>
+      <div className="flex"><TheoryToggle state={thV} /></div>
+      <TheoryPanel state={thV} ctx={vCtx} />
     </div>
   );
 };
@@ -260,6 +279,9 @@ export const LeChatelierEngine: React.FC<Props> = () => {
   const t1 = hist.length ? hist[hist.length - 1].t : 1;
   const hx = (t: number) => 14 + ((t - t0) / Math.max(t1 - t0, 1)) * 262;
   const hy = (c: number) => 112 - (c / cMax) * 92;
+  const thL = useTheory('ENGINE_LE_CHATELIER');
+  const lCtx = {p: {Kp: view.Kp, Q: Number.isFinite(view.Q) ? view.Q : 1e9, cNO2: view.cNO2, cN2O4: view.cN2O4, press: view.pressure, V, Tc, shift: view.shift === 'forward' ? 1 : view.shift === 'reverse' ? -1 : 0, py: pistonYe, gh: gasHe}, s: {}, t: 0};
+  const lMarks = thL.active ? marksOf<Shape>(thL.th as never, thL.active, lCtx) : [];
   const setVal = (nv: number, nt: number) => {
     setV(nv);
     setTc(nt);
@@ -327,6 +349,7 @@ export const LeChatelierEngine: React.FC<Props> = () => {
           )}
           {Tc < 5 && <text x="130" y="296" fontSize="12" fill="#0EA5E9">❄ bể nước đá</text>}
           <text x="14" y="292" fontSize="11" fill="#57534E">T = {Tc} °C</text>
+          <MarkLayer marks={lMarks} />
         </svg>
         <div className="flex flex-col gap-2">
           <svg viewBox="0 0 290 130" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="lc-chart">
@@ -361,6 +384,8 @@ export const LeChatelierEngine: React.FC<Props> = () => {
         </div>
         <p className="text-[11px] text-stone-500">Nén piston: màu đậm lên NGAY (nồng độ tăng), rồi nhạt dần khi cân bằng chuyển về N₂O₄ — nhưng vẫn đậm hơn lúc đầu. Đun nóng: cân bằng chuyển về NO₂ (chiều thu nhiệt). Kp(298 K) = {LC.Kp298} atm⁻¹.</p>
       </div>
+      <div className="flex"><TheoryToggle state={thL} /></div>
+      <TheoryPanel state={thL} ctx={lCtx} />
     </div>
   );
 };
@@ -421,6 +446,9 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
   const catOpE = useEased(0.45 + 0.35 * Math.min(1, st.cCathode), 8);
   const ionDots = (n: number, x0: number, color: string, key: string) =>
     Array.from({length: n}, (_, i) => <circle key={`${key}${i}`} cx={x0 + ((i * 37) % 70)} cy={150 + ((i * 53) % 60)} r="3.2" fill={color} opacity="0.8" />);
+  const thD = useTheory('ENGINE_DANIELL');
+  const dCtx = {p: {E0: cell.E0, E, cA: st.cAnode, cC: st.cCathode, dmA: st.dmAnode * 1000, dmC: st.dmCathode * 1000, aw: aTe, cw: cTe, closed: closed ? 1 : 0, E0a: cell.anode.E0, E0c: cell.cathode.E0}, s: {an: cell.anode.metal, cat: cell.cathode.metal}, t: st.t};
+  const dMarks = thD.active ? marksOf<Shape>(thD.th as never, thD.active, dCtx) : [];
   const nAn = Math.min(14, Math.round(4 + Math.log10(Math.max(st.cAnode, 1e-3) * 1000) * 3));
   const nCat = Math.min(14, Math.round(4 + Math.log10(Math.max(st.cCathode, 1e-3) * 1000) * 3));
   return (
@@ -488,6 +516,7 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
         <path d="M150,175 L150,110 Q150,100 160,100 L400,100 Q410,100 410,110 L410,175" fill="none" stroke="#FDE68A" strokeWidth="16" strokeLinecap="round" opacity="0.9" />
         <path d="M150,175 L150,110 Q150,100 160,100 L400,100 Q410,100 410,110 L410,175" fill="none" stroke="#B45309" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 5" />
         <text x="280" y="116" fontSize="10" textAnchor="middle" fill="#92400E">cầu muối KNO₃</text>
+        <MarkLayer marks={dMarks} />
         {closed && (
           <>
             <circle r="4" cx={reduced ? 280 : undefined} cy="101" fill="#7C3AED">{!reduced && <animate attributeName="cx" values="170;390" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.55 1" dur="2.2s" repeatCount="indefinite" />}</circle>
@@ -525,6 +554,8 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
         </div>
         <p className="text-[11px] text-stone-500">E = E° − (0,0592/2)·lg([{cell.anode.metal}²⁺]/[{cell.cathode.metal}²⁺]) ở 25 °C. Đóng mạch: {cell.anode.metal} tan, {cell.cathode.metal} bám vào, [{cell.anode.metal}²⁺] tăng, [{cell.cathode.metal}²⁺] giảm → E giảm dần. Cầu muối cho K⁺ sang cực dương và NO₃⁻ sang cực âm để trung hòa điện tích.</p>
       </div>
+      <div className="flex"><TheoryToggle state={thD} /></div>
+      <TheoryPanel state={thD} ctx={dCtx} />
     </div>
   );
 };

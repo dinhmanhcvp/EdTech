@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useMemo, useState} from 'react';
+import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {fmtNum} from '../../utils/mathExpr';
 import type {FeedbackData, P, Phase} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
@@ -27,6 +28,7 @@ const PHASE_NAME: Record<Phase, string> = {high: 'Cao hơn bình thường', low
 /** Hệ điều hòa ngược: biến được điều hòa theo thời gian + sơ đồ tiếp nhận → điều khiển → thực hiện → kết quả. */
 export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, data}) => {
   const [vals, setVals] = useState<P>(() => Object.fromEntries(data.params.map((q) => [q.key, q.value])));
+  useVoiceParams(id, data.params, (k, v) => setVals((x) => (x[k] === v ? x : {...x, [k]: v})));
   const [on, setOn] = useState<Record<string, boolean>>(() => Object.fromEntries(data.toggles.map((q) => [q.key, q.value])));
   const [ti, setTi] = useState(Math.round(data.eventAt / data.dt) + 20);
   const series = useMemo(() => data.simulate(vals, on), [data, vals, on]);

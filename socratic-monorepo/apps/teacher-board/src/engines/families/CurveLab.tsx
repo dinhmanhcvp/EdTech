@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useMemo, useState} from 'react';
+import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 
 import type {CurveData, P} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
@@ -24,6 +25,7 @@ const resolve = <V,>(v: V | ((p: P) => V), p: P): V => (typeof v === 'function' 
 export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) => {
   const [vals, setVals] = useState<P>(() => Object.fromEntries(data.params.map((q) => [q.key, q.value])));
   const [cur, setCur] = useState(0.35);
+  useVoiceParams(id, data.params, (k, v) => setVals((x) => (x[k] === v ? x : {...x, [k]: v})));
   const [x0, x1] = resolve(data.xRange, vals);
   const [y0, y1] = resolve(data.yRange, vals);
   const sx = (x: number) => L + ((x - x0) / (x1 - x0)) * (W - L - R);

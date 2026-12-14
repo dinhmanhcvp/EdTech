@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useMemo, useState} from 'react';
+import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import type {TrialData} from '../../utils/presets/types';
 import {CHART_BG} from '../visualKit';
 import {ControlPanel, initialP, initialS} from './Controls';
@@ -51,6 +52,8 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
     fn();
     reset(run.seed);
   };
+  // giọng nói đổi tham số như kéo tay: làm lại chuỗi thử để số liệu cũ không đứng cạnh tham số mới
+  useVoiceParams(id, data.sliders, (k, v) => p[k] !== v && change(() => setPs((x) => ({...x, [k]: v}))));
 
   // tần suất tích lũy của kết quả đang chọn, lấy mẫu ≤ 120 điểm
   const path = useMemo(() => {

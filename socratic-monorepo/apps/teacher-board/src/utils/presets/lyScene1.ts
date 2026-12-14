@@ -409,10 +409,10 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 300],
       sliders: [
-        {key: 'm1', label: 'Vật trái m₁', unit: 'kg', min: 0, max: 10, step: 0.5, value: 4},
-        {key: 'd1', label: 'Cách điểm tựa d₁', unit: 'm', min: 0.5, max: 4, step: 0.1, value: 2},
-        {key: 'm2', label: 'Vật phải m₂', unit: 'kg', min: 0, max: 10, step: 0.5, value: 2},
-        {key: 'd2', label: 'Cách điểm tựa d₂', unit: 'm', min: 0.5, max: 4, step: 0.1, value: 4},
+        {key: 'm1', label: 'Vật trái m₁', unit: 'kg', min: 0, max: 100, step: 0.5, value: 4},
+        {key: 'd1', label: 'Cách điểm tựa d₁', unit: 'm', min: 0.1, max: 4, step: 0.1, value: 2},
+        {key: 'm2', label: 'Vật phải m₂', unit: 'kg', min: 0, max: 100, step: 0.5, value: 2},
+        {key: 'd2', label: 'Cách điểm tựa d₂', unit: 'm', min: 0.1, max: 4, step: 0.1, value: 4},
       ],
       draw: (p) => {
         const M = p.m1 * G * p.d1 - p.m2 * G * p.d2;
@@ -439,8 +439,9 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         out.push(dot(cx, cy, 5, '#4A4F58'), dot(cx, cy, 2, '#E6E2D8'));
         const hang = (q: number[], m: number, col: string, lab: string) => {
           if (m <= 0) return;
-          const w = 22 + m * 2.2;
-          const h = 14 + m * 2.8;
+          const sz = Math.min(m, 20); // vật rất nặng (tới 100 kg) vẫn vừa khung: chỉ cỡ vẽ bị chặn, số kg ghi đúng
+          const w = 22 + sz * 2.2;
+          const h = 14 + sz * 2.8;
           out.push(ln(q[0], q[1] + 5, q[0], q[1] + 20, {stroke: '#4A4F58', w: 1.6}), ...mass(q[0], q[1] + 18, w, h, col), txt(q[0], q[1] + 46 + h, lab, {size: 11, bold: true}));
         };
         hang(l, p.m1, '#4F7BD9', `${f1(p.m1)} kg`);

@@ -63,6 +63,11 @@ import { packageFromLesson } from '../../utils/periodPackage';
 import { buildMicroLesson, type MicroLesson } from '../../utils/microLesson';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
+import { createVoiceBuild } from '../../utils/voice/voiceBuild';
+import { startStt } from '../../utils/voice/stt/manager';
+import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
+import { serverProvider, fetchSttStatus, peekSttStatus } from '../../utils/voice/stt/serverProvider';
+import type { SttErrorCode, SttProvider } from '../../utils/voice/stt/types';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
 import { ResourceViewer } from '../resources/ResourceViewer';
@@ -2885,11 +2890,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Voice-to-Blueprint Web Speech API Handler (v3.0)
   // Nhận giọng nói: một phiên mỗi lần chạm mic; chạm lại / đóng thẻ hỏi đáp thì DỪNG THẬT phiên đang nghe (không chỉ đổi nút).
   // Trình duyệt không có nhận giọng nói thì nói thẳng và mời gõ — không giả lập kết quả.
+  const openIdRef = useRef<string | undefined>(undefined);
+  openIdRef.current = activeBlueprint?.templateId;
   const recogRef = useRef<{ abort: () => void } | null>(null);
   const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceBuildRef = useRef<ReturnType<typeof createVoiceBuild> | null>(null);
   const stopVoice = (notice: string | null = null, ms = 4500) => {
     if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
     voiceTimerRef.current = null;
+    voiceBuildRef.current?.dispose();
     try {
       recogRef.current?.abort();
     } catch {
@@ -2900,69 +2909,110 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setVoiceNotice(notice);
     if (notice) setTimeout(() => setVoiceNotice((cur) => (cur === notice ? null : cur)), ms);
   };
+  // hỏi sẵn máy chủ có nhận giọng nói chuyên dụng không (chỉ khi có micro), để lần chạm mic đầu tiên quyết định được ngay không phải chờ mạng
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function') void fetchSttStatus();
+    return () => {
+      voiceBuildRef.current?.dispose();
+      try {
+        recogRef.current?.abort();
+      } catch {
+        /* đã dừng */
+      }
+    };
+  }, []);
+  const VOICE_ERRORS: Record<SttErrorCode, string> = {
+    'not-supported': 'Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
+    'not-allowed': 'Bảng chưa được phép dùng micro: chạm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi chạm mic lại.',
+    'no-speech': 'Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.',
+    network: 'Nhận giọng nói cần Internet; mạng đang chập chờn. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
+    'audio-capture': 'Không thấy micro nào trên máy này. Cắm micro hoặc gõ câu hỏi nhé.',
+    'server-unavailable': 'Nhận giọng nói chưa dùng được lúc này. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
+    other: 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
+  };
+  // Nói → dựng mô hình ngay lúc nói (đòn bẩy…): xem utils/voice/voiceBuild.ts. Lời không phải mô hình đi đường cũ: hỏi đáp hoặc Trực quan.
+  const deliverUtterance = (text: string) => {
+    stopVoice(`Đã nghe: "${text}"`, 2500);
+    if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
+      setVoiceQaQuery(text);
+      setVoiceQaNonce((n) => n + 1);
+      setIsVoiceQaOpen(true);
+      return;
+    }
+    // yêu cầu vẽ / mô phỏng: đóng thẻ hỏi đáp để thấy kết quả trên bảng
+    setIsVoiceQaOpen(false);
+    setFormulaInput(text);
+    setTimeout(() => void handleVisualize(text), 300);
+  };
   const handleVoiceDictation = () => {
     if (isVoiceListening) return stopVoice();
-    const SpeechRec = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
-    if (!SpeechRec) {
-      setIsVoiceQaOpen(true);
-      return stopVoice('Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
-    }
-    let recognition: any;
+    // Nhà cung cấp: máy chủ (khi đã biết là có) rồi Chrome. Đặt `stt_provider` = chrome | server trong localStorage để ép một bên.
+    let pref = 'auto';
     try {
-      recognition = new SpeechRec();
-    } catch (err) {
-      console.warn('SpeechRecognition initialization failed:', err);
-      return stopVoice('Không mở được micro trên bảng này. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
+      pref = (typeof window !== 'undefined' && window.localStorage.getItem('stt_provider')) || 'auto';
+    } catch {
+      /* localStorage bị chặn */
     }
-    recognition.lang = 'vi-VN';
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recogRef.current = recognition;
+    const hasMic = typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
+    const useServer = pref !== 'chrome' && hasMic && (pref === 'server' || peekSttStatus()?.available === true);
+    const providers: SttProvider[] = [...(useServer ? [serverProvider()] : []), chromeProvider()];
+    if (hasMic && pref !== 'chrome') void fetchSttStatus(); // làm tươi trạng thái cho lần sau
+
+    const token = { abort: () => sess?.stop() };
+    const live = () => recogRef.current === token;
+    let sess: { stop: () => void } | null = null;
+    let gotText = false;
+    const vb = createVoiceBuild({
+      getOpenId: () => openIdRef.current,
+      openTemplate: (id) => {
+        setIsVoiceQaOpen(false);
+        setActiveBlueprint(makePresetBlueprint(id));
+        setSelectedStrokes([]);
+        setLassoLoop([]);
+        setFormulaInput('');
+      },
+      banner: (t) => live() && setVoiceNotice(t),
+      deliver: (t) => live() && deliverUtterance(t),
+      finish: (n) => live() && n !== null && stopVoice(n, 6000),
+    });
+    voiceBuildRef.current?.dispose();
+    voiceBuildRef.current = vb;
+    vb.start();
+    recogRef.current = token;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC") hoặc yêu cầu vẽ (vd "Vẽ đồ thị sin 2x"). Chạm mic lần nữa để dừng.');
+    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") hoặc đọc đề (vd "đòn bẩy, cánh tay đòn 50 cm và 80 cm, hai vật 10 kg và 50 kg"). Chạm mic lần nữa để dừng.');
     // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
     voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
-
-    recognition.onresult = (event: any) => {
-      const text = String(event.results?.[0]?.[0]?.transcript ?? '').trim();
-      if (recogRef.current !== recognition) return;
-      stopVoice(text ? `Đã nghe: "${text}"` : null, 2500);
-      if (!text) return;
-      if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
-        setVoiceQaQuery(text);
-        setVoiceQaNonce((n) => n + 1);
-        setIsVoiceQaOpen(true);
-        return;
-      }
-      // yêu cầu vẽ / mô phỏng: đóng thẻ hỏi đáp để thấy kết quả trên bảng
-      setIsVoiceQaOpen(false);
-      setFormulaInput(text);
-      setTimeout(() => void handleVisualize(text), 300);
+    const heard = () => {
+      if (gotText) return;
+      gotText = true;
+      if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
     };
 
-    recognition.onerror = (e: any) => {
-      if (recogRef.current !== recognition) return;
-      const code = String(e?.error ?? '');
-      stopVoice(
-        code === 'not-allowed' || code === 'service-not-allowed'
-          ? 'Bảng chưa được phép dùng micro: chạm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi chạm mic lại.'
-          : code === 'no-speech'
-            ? 'Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'
-            : code === 'network'
-              ? 'Nhận giọng nói cần Internet; mạng đang chập chờn. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.'
-              : code === 'audio-capture'
-                ? 'Không thấy micro nào trên máy này. Cắm micro hoặc gõ câu hỏi nhé.'
-                : code === 'aborted'
-                  ? null
-                  : 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
-        6000,
-      );
-    };
-    recognition.onend = () => {
-      if (recogRef.current !== recognition) return;
-      stopVoice(null);
-    };
-    recognition.start();
+    sess = startStt(providers, {
+      onPartial: (t) => {
+        if (!live()) return;
+        if (t.trim()) heard();
+        vb.partial(t);
+      },
+      onFinal: (t) => {
+        if (!live()) return;
+        if (t.trim()) heard();
+        vb.final(t);
+      },
+      onFallback: () => live() && setVoiceNotice('Nhận giọng nói chuyên dụng chưa dùng được, chuyển sang nhận giọng nói của trình duyệt…'),
+      onError: (code) => {
+        if (!live()) return;
+        if (code === 'not-supported') setIsVoiceQaOpen(true);
+        stopVoice(VOICE_ERRORS[code] ?? VOICE_ERRORS.other, 6000);
+      },
+      onEnd: () => {
+        if (!live()) return;
+        vb.end();
+        if (live()) stopVoice(null);
+      },
+    });
   };
 
   // On-demand AI Magic Lasso Compiler

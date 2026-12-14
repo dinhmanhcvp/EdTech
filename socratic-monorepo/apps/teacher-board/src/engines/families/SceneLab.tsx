@@ -1,6 +1,7 @@
 'use client';
 
 import React, {Suspense, useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import type {SceneData, Shape} from '../../utils/presets/types';
 import {BTN, ControlPanel, PANEL, Readouts, initialP, initialS} from './Controls';
 import {LabelFooter, LabelSet} from '../LabelMode';
@@ -285,6 +286,8 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   };
   /** thời gian đưa cho hình và số đọc: liên tục qua các vòng lặp */
   const tt = tm?.loop ? t + lap * tm.max : t;
+  // giọng nói đặt số: cùng đường kẹp thang như thao tác kéo trong cảnh
+  useVoiceParams(id, undefined, onSet);
   const shapes = useMemo(() => data.draw(p, tt, s), [data, p, tt, s]);
   const [vw, vh] = data.viewBox;
 

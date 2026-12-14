@@ -7,6 +7,9 @@ import {initialP, initialS} from '../engines/families/Controls';
 import type {ChartMark, TrialMark} from '../utils/formulas';
 import {ENGINE_CTX as CTX1} from '../utils/formulas/engines1';
 import {ENGINE_GRAPH_CTX, ENGINE_RIEMANN_CTX, ENGINE_GEOMETRY_CTX, ENGINE_MATHPLOT_CTX} from '../utils/formulas/engines2';
+import {ENGINE16_CTX as CTX16} from '../utils/formulas/engines16';
+import {ENGINE17_CTX} from '../utils/formulas/engines17';
+const ENGINE16_CTX = {...CTX16, ...ENGINE17_CTX};
 import {ENGINE15_CTX} from '../utils/formulas/engines15';
 import {ENGINE14_CTX} from '../utils/formulas/engines14';
 import {ENGINE13_CTX} from '../utils/formulas/engines13';
@@ -189,7 +192,7 @@ describe('công thức: FEEDBACK_SYSTEM và TRIAL_LAB', () => {
 describe('công thức: engine lõi vẽ canvas', () => {
   const noop = new Proxy({}, {get: (_t, k) => (k === 'measureText' ? () => ({width: 40}) : () => undefined), set: () => true}) as unknown as CanvasRenderingContext2D;
   for (const [id, th] of Object.entries(THEORIES)) {
-    if (PRESETS[id] || ENGINE_CTX[id] || id === 'ENGINE_GRAPH' || id === 'ENGINE_RIEMANN' || id === 'ENGINE_GEOMETRY' || id === 'ENGINE_MATHPLOT') continue;
+    if (PRESETS[id] || ENGINE_CTX[id] || id === 'ENGINE_GRAPH' || id === 'ENGINE_RIEMANN' || id === 'ENGINE_GEOMETRY' || id === 'ENGINE_MATHPLOT' || id in ENGINE16_CTX) continue;
     it(`${id}: hình làm nổi chạy được trên canvas`, () => {
       const L = new Proxy({} as Record<string, number>, {get: (_t, k) => (k === 'a' ? 45 : 7)});
       for (const fn of Object.values(th.marks)) {
@@ -222,7 +225,7 @@ describe('công thức: engine React có trạng thái riêng (SVG/DOM)', () => 
   }
 });
 
-describe.each([['ENGINE_GRAPH', ENGINE_GRAPH_CTX], ['ENGINE_RIEMANN', ENGINE_RIEMANN_CTX], ['ENGINE_GEOMETRY', ENGINE_GEOMETRY_CTX], ['ENGINE_MATHPLOT', ENGINE_MATHPLOT_CTX]] as const)('công thức: %s (canvas, chạy trên canvas giả)', (id, CTXS) => {
+describe.each([['ENGINE_GRAPH', ENGINE_GRAPH_CTX], ['ENGINE_RIEMANN', ENGINE_RIEMANN_CTX], ['ENGINE_GEOMETRY', ENGINE_GEOMETRY_CTX], ['ENGINE_MATHPLOT', ENGINE_MATHPLOT_CTX], ...Object.entries(ENGINE16_CTX)] as const)('công thức: %s (canvas, chạy trên canvas giả)', (id, CTXS) => {
   const noop = new Proxy({}, {get: (_t, k) => (k === 'measureText' ? () => ({width: 40}) : () => undefined), set: () => true}) as unknown as CanvasRenderingContext2D;
   it('giá trị hữu hạn, hình làm nổi chạy được và có ở ít nhất một trạng thái', () => {
     const th = THEORIES[id];

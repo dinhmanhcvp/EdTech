@@ -7,6 +7,7 @@ import {initialP, initialS} from '../engines/families/Controls';
 import type {ChartMark, TrialMark} from '../utils/formulas';
 import {ENGINE_CTX as CTX1} from '../utils/formulas/engines1';
 import {ENGINE_GRAPH_CTX, ENGINE_RIEMANN_CTX, ENGINE_GEOMETRY_CTX, ENGINE_MATHPLOT_CTX} from '../utils/formulas/engines2';
+import {ENGINE11_CTX} from '../utils/formulas/engines11';
 import {ENGINE10_CTX} from '../utils/formulas/engines10';
 import {ENGINE9_CTX} from '../utils/formulas/engines9';
 import {ENGINE8_CTX} from '../utils/formulas/engines8';
@@ -15,7 +16,7 @@ import {ENGINE6_CTX} from '../utils/formulas/engines6';
 import {ENGINE5_CTX} from '../utils/formulas/engines5';
 import {ENGINE4_CTX} from '../utils/formulas/engines4';
 import {ENGINE3_CTX} from '../utils/formulas/engines3';
-const ENGINE_CTX: Record<string, FCtx[]> = {...CTX1, ...ENGINE3_CTX, ...ENGINE4_CTX, ...ENGINE5_CTX, ...ENGINE6_CTX, ...ENGINE7_CTX, ...ENGINE8_CTX, ...ENGINE9_CTX, ...ENGINE10_CTX};
+const ENGINE_CTX: Record<string, FCtx[]> = {...CTX1, ...ENGINE3_CTX, ...ENGINE4_CTX, ...ENGINE5_CTX, ...ENGINE6_CTX, ...ENGINE7_CTX, ...ENGINE8_CTX, ...ENGINE9_CTX, ...ENGINE10_CTX, ...ENGINE11_CTX};
 import {EXEMPT_THEORY, PENDING_THEORY} from '../utils/formulas/exempt';
 
 /**

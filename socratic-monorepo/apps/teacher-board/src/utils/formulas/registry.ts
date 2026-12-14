@@ -12,6 +12,7 @@ import {ENGINE7_THEORIES} from './engines7';
 import {ENGINE8_THEORIES} from './engines8';
 import {ENGINE9_THEORIES} from './engines9';
 import {ENGINE10_THEORIES} from './engines10';
+import {ENGINE11_THEORIES} from './engines11';
 import {LY1_THEORIES} from './ly1';
 import {LY2_THEORIES} from './ly2';
 import {LY3_THEORIES} from './ly3';
@@ -46,6 +47,7 @@ export const THEORIES: Record<string, Theory<any>> = {
   ...ENGINE8_THEORIES,
   ...ENGINE9_THEORIES,
   ...ENGINE10_THEORIES,
+  ...ENGINE11_THEORIES,
   ...LY1_THEORIES,
   ...LY2_THEORIES,
   ...LY3_THEORIES,

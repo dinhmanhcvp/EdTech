@@ -2104,6 +2104,10 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
     [cyanide, dnp, o2Level]
   );
 
+  const thE = useTheory("ENGINE_ETC");
+  const eCtx = { p: { pmf: res.pmfMv, atp: res.atpRate, ims: res.imsPh, mat: res.matrixPh, cn: cyanide ? 1 : 0, dnp: dnp ? 1 : 0, o2: o2Level }, s: {}, t: 0 };
+  const eMarks = thE.active ? marksOf<Shape>(thE.th as never, thE.active, eCtx) : [];
+
   const reducedMotion = usePrefersReducedMotion();
   useEffect(() => {
     if (res.rotorSpeed <= 0 || reducedMotion) return;
@@ -2492,6 +2496,7 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
             ADP + Pi → ATP ⚡
           </text>
         </g>
+        <MarkLayer marks={eMarks} />
       </svg>
 
       <p className="text-sm text-stone-700 bg-stone-100 p-2.5 rounded-lg border border-stone-200">
@@ -2551,6 +2556,8 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
           </button>
         </div>
       </div>
+      <div className="flex"><TheoryToggle state={thE} /></div>
+      <TheoryPanel state={thE} ctx={eCtx} />
     </div>
   );
 };

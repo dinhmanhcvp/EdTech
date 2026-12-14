@@ -1792,6 +1792,14 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
 
   const cPoints = res.carbons.map(([x, y]) => [ox + x * scale, oy + y * scale]);
   const polyPoints = cPoints.map(([x, y]) => `${x},${y}`).join(" ");
+  const thY = useTheory("ENGINE_CYCLOHEXANE");
+  const yP: Record<string, number> = { E: res.energyKj, nc: cPoints.length, na: showAxial ? res.axialBonds.length : 0, ne: showEquatorial ? res.equatorialBonds.length : 0 };
+  cPoints.forEach(([x, y], k) => { yP[`cx${k}`] = x; yP[`cy${k}`] = y; });
+  const putB = (key: string, list: [number[], number[]][], on: boolean) => { if (on) list.forEach(([c, h], k) => { yP[`${key}${k}x1`] = ox + c[0] * scale; yP[`${key}${k}y1`] = oy + c[1] * scale; yP[`${key}${k}x2`] = ox + h[0] * scale; yP[`${key}${k}y2`] = oy + h[1] * scale; }); };
+  putB("ax", res.axialBonds as [number[], number[]][], showAxial);
+  putB("ex", res.equatorialBonds as [number[], number[]][], showEquatorial);
+  const yCtx = { p: yP, s: {}, t: 0 };
+  const yMarks = thY.active ? marksOf<Shape>(thY.th as never, thY.active, yCtx) : [];
 
   return (
     <div
@@ -2008,6 +2016,7 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
             Xích đạo (equatorial - e)
           </text>
         </g>
+        <MarkLayer marks={yMarks} />
       </svg>
 
       <p className="text-sm text-stone-700 bg-stone-100 p-2.5 rounded-lg border border-stone-200">
@@ -2088,6 +2097,8 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
           </label>
         </div>
       </div>
+      <div className="flex"><TheoryToggle state={thY} /></div>
+      <TheoryPanel state={thY} ctx={yCtx} />
     </div>
   );
 };

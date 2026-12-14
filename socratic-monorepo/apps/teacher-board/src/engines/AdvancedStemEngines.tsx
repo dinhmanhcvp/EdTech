@@ -5,6 +5,7 @@ import type { SimulationBlueprint } from "@socratic/types";
 import { fmtNum } from "../utils/mathExpr";
 import { TheoryPanel, TheoryToggle, useTheory } from "./families/TheoryPanel";
 import { MarkLayer } from "./families/MarkLayer";
+import { Marks3D } from "./families/Marks3D";
 import { marksOf } from "../utils/formulas";
 import type { Shape } from "../utils/presets/types";
 import { CurvePath, RANGE_CLASS, rangeFill, usePrefersReducedMotion } from "./visualKit";
@@ -257,6 +258,14 @@ export const OxyzEngine: React.FC<Props> = ({ blueprint }) => {
   const cMax = Math.max(3, Math.ceil(Math.max(...center.map(Math.abs))));
   const setCoord = (i: number, v: number) =>
     setCenter((c) => c.map((x, j) => (j === i ? v : x)) as Vec3);
+  const thX = useTheory("ENGINE_OXYZ");
+  const nn = Math.hypot(...normal) || 1;
+  const oxP: Record<string, number> = {
+    R: radius, d: r?.distance ?? 0, r: r?.sectionRadius ?? 0, rel: r ? { circle: 0, tangent: 1, disjoint: 2 }[r.relation] : 2,
+    A: normal[0], B: normal[1], C: normal[2], D: offset, nn, cx: center[0], cy: center[1], cz: center[2],
+    hx: r?.foot[0] ?? 0, hy: r?.foot[1] ?? 0, hz: r?.foot[2] ?? 0,
+  };
+  const oxCtx = { p: oxP, s: {}, t: 0 };
   return (
     <div
       className="p-4 flex flex-col gap-3"
@@ -370,6 +379,17 @@ export const OxyzEngine: React.FC<Props> = ({ blueprint }) => {
                     </text>
                   </g>
                 ))}
+                <Marks3D
+                  p={p}
+                  th={thX}
+                  base={oxP}
+                  pts={{ I: center, H: r.foot, N: add3(r.foot, mul3(normal, 1.2 / nn)) }}
+                  rings={{
+                    sph: ring(center, [1, 0, 0], [0, 1, 0], radius, 48),
+                    ...(r.relation === "circle" ? { sec: ring(r.foot, r.u, r.v, r.sectionRadius, 48) } : {}),
+                    pl: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => add3(r.foot, add3(mul3(r.u, a * radius * 1.4), mul3(r.v, b * radius * 1.4)))),
+                  }}
+                />
               </>
             )}
           </Scene>
@@ -476,6 +496,8 @@ export const OxyzEngine: React.FC<Props> = ({ blueprint }) => {
         IH vuông góc (P); r² = R² − IH² khi mặt phẳng cắt mặt cầu. Các đường
         tròn xanh là khung dây mặt cầu.
       </p>
+      <div className="flex"><TheoryToggle state={thX} /></div>
+      <TheoryPanel state={thX} ctx={oxCtx} />
     </div>
   );
 };
@@ -508,6 +530,14 @@ export const RevolutionEngine: React.FC<Props> = ({ blueprint }) => {
         ...r.disks.map((p) => p.radius),
       )
     : 1;
+  const thR = useTheory("ENGINE_REVOLUTION");
+  const rvP: Record<string, number> = { n, a, b, dx: (b - a) / n, V: r?.volume ?? 0, I: r?.reference ?? 0, err: r?.error ?? 0, angle, rmax };
+  r?.disks.forEach((d, k) => { rvP[`r${k}`] = d.radius; });
+  const prof = r ? r.profile.filter((_, k, arr) => k % Math.max(1, Math.floor(arr.length / 60)) === 0) : [];
+  rvP.pn = prof.length;
+  prof.forEach(([x, y], k) => { rvP[`px${k}`] = 35 + ((x - a) / (b - a || 1)) * 450; rvP[`py${k}`] = 125 - (y / rmax) * 90; });
+  const rvCtx = { p: rvP, s: {}, t: 0 };
+  const rvMarks = thR.active ? marksOf<Shape>(thR.th as never, thR.active, rvCtx) : [];
   return (
     <div
       className="p-4 flex flex-col gap-3"
@@ -601,6 +631,7 @@ export const RevolutionEngine: React.FC<Props> = ({ blueprint }) => {
             <text x="420" y="146" fontSize="13">
               b = {F(b)}
             </text>
+            <MarkLayer marks={rvMarks} />
           </svg>
           <Facts
             items={[
@@ -672,6 +703,8 @@ export const RevolutionEngine: React.FC<Props> = ({ blueprint }) => {
         Bán kính là |f(x)|. Tổng đĩa tính cho vòng quay đủ 360°; θ chỉ thay đổi
         phần quét hiển thị. Tích phân tham chiếu là xấp xỉ số cho hàm liên tục.
       </p>
+      <div className="flex"><TheoryToggle state={thR} /></div>
+      <TheoryPanel state={thR} ctx={rvCtx} />
     </div>
   );
 };
@@ -781,6 +814,27 @@ export const DynamicGeometryEngine: React.FC<Props> = ({ blueprint }) => {
       area,
     };
   }, [vertices]);
+  const thD = useTheory("ENGINE_DYNGEO");
+  const dgP: Record<string, number> = { ok: centers ? 1 : 0, hasPolar: layers.polar && polar ? 1 : 0, hasInv: layers.inverse && inv ? 1 : 0, k, S: triMetrics.area, Rv: centers?.radius ?? 0, rv: centers?.inradius ?? 0 };
+  [...vertices, point].forEach((v, q) => { const s = xy(v); dgP[`${"ABCP"[q]}x`] = s[0]; dgP[`${"ABCP"[q]}y`] = s[1]; });
+  vertices.forEach((_, q) => {
+    const m = xy(midpoints[q]), f = xy(altitudeFeet[q]);
+    dgP[`mx${q}`] = m[0]; dgP[`my${q}`] = m[1]; dgP[`fx${q}`] = f[0]; dgP[`fy${q}`] = f[1];
+  });
+  if (centers) {
+    for (const [nm, v] of [["O", centers.o], ["G", centers.g], ["H", centers.h], ["I", centers.inc]] as [string, Point2][]) { const s = xy(v); dgP[`${nm}x`] = s[0]; dgP[`${nm}y`] = s[1]; }
+    const nc = xy([(centers.o[0] + centers.h[0]) / 2, (centers.o[1] + centers.h[1]) / 2]);
+    dgP.Nx = nc[0]; dgP.Ny = nc[1]; dgP.Rpx = centers.radius * 42; dgP.rpx = centers.inradius * 42; dgP.Nrpx = (centers.radius * 42) / 2;
+    dgP.gXv = centers.g[0]; dgP.gYv = centers.g[1];
+  }
+  if (inv) { const s = xy(inv); dgP.Qx = s[0]; dgP.Qy = s[1]; }
+  if (polar) {
+    const e1 = xy([polar.foot[0] + 10 * polar.direction[0], polar.foot[1] + 10 * polar.direction[1]]);
+    const e2 = xy([polar.foot[0] - 10 * polar.direction[0], polar.foot[1] - 10 * polar.direction[1]]);
+    dgP.ax1 = e1[0]; dgP.ay1 = e1[1]; dgP.ax2 = e2[0]; dgP.ay2 = e2[1];
+  }
+  const dgCtx = { p: dgP, s: {}, t: 0 };
+  const dgMarks = thD.active ? marksOf<Shape>(thD.th as never, thD.active, dgCtx) : [];
   return (
     <div
       className="p-4 flex flex-col gap-3"
@@ -1001,6 +1055,7 @@ export const DynamicGeometryEngine: React.FC<Props> = ({ blueprint }) => {
             </>
           )}
         </g>
+        <MarkLayer marks={dgMarks} />
         {[...vertices, point].map((v, i) => (
           <g
             key={i}
@@ -1181,6 +1236,8 @@ export const DynamicGeometryEngine: React.FC<Props> = ({ blueprint }) => {
         Kéo A, B, C và P. O: ngoại tâm; I: nội tâm; G: trọng tâm; H: trực tâm.
         Đối cực: Pₓx + Pᵧy = 4; nghịch đảo: OP·OP′ = k (độc lập với R).
       </p>
+      <div className="flex"><TheoryToggle state={thD} /></div>
+      <TheoryPanel state={thD} ctx={dgCtx} />
     </div>
   );
 };
@@ -1195,6 +1252,12 @@ export const CrystalLatticeEngine: React.FC<Props> = ({ blueprint }) => {
   const [plane, setPlane] = useState<MillerPlane | "none">("none");
   const [hole, setHole] = useState(false);
   const r = lattice(kind, radius);
+  const thL = useTheory("ENGINE_LATTICE");
+  const ltP: Record<string, number> = {
+    kind: { SC: 0, BCC: 1, FCC: 2 }[kind], atoms: r.atoms, a: r.edge, R: radius, eta: r.packing, cn: r.coordination,
+    plane: plane === "none" ? 0 : { "100": 1, "110": 2, "111": 3 }[plane], hole: hole && kind === "FCC" ? 1 : 0,
+  };
+  const ltCtx = { p: ltP, s: {}, t: 0 };
   return (
     <div
       className="p-4 flex flex-col gap-3"
@@ -1260,6 +1323,13 @@ export const CrystalLatticeEngine: React.FC<Props> = ({ blueprint }) => {
                   </text>
                 </g>
               )}
+              <Marks3D
+                p={p}
+                th={thL}
+                base={ltP}
+                pts={{ ...Object.fromEntries(r.sites.map((v, i) => [`s${i}`, center(v)])), hole: [0, 0, 0] as Vec3 }}
+                rings={plane !== "none" ? { pl: MILLER_VERTICES[plane].map(center) } : {}}
+              />
             </>
           );
         }}
@@ -1333,6 +1403,8 @@ export const CrystalLatticeEngine: React.FC<Props> = ({ blueprint }) => {
         Hình hiển thị toàn quả cầu tại các tâm; phần nằm ngoài ô thuộc ô lân
         cận. Mặt Miller là mặt hình học, không phải hình cắt bỏ nguyên tử.
       </p>
+      <div className="flex"><TheoryToggle state={thL} /></div>
+      <TheoryPanel state={thL} ctx={ltCtx} />
     </div>
   );
 };

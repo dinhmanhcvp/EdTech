@@ -4,6 +4,9 @@ import React, {Suspense, useEffect, useRef, useState} from 'react';
 import type {ProcessData, ProcessFrame, ProcessItem} from '../../utils/presets/types';
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL, renderShape} from './SceneLab';
+import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {marksOf} from '../../utils/formulas';
+import type {FlowMark} from '../../utils/formulas/engines18';
 
 /** Chuỗi bước có bản 3D thật; bản SVG luôn còn làm dự phòng. */
 export const PROCESS_3D = new Set(['BIO_MITOSIS']);
@@ -27,6 +30,14 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
     if (has3d && canWebGL()) setIn3d(true);
   }, [has3d]);
   const last = data.steps.length - 1;
+  // Công thức liên quan: chạm đại lượng thì nhảy tới bước có hình đó và khoanh các vật liên quan
+  const thP = useTheory(id);
+  const hl = thP.active && thP.th ? marksOf<FlowMark>(thP.th as never, thP.active, {p: {}, s: {}, t: step}) : [];
+  const hlIds = new Set(hl.flatMap((q) => q.ids));
+  useEffect(() => {
+    const at = hl.find((q) => q.step !== undefined)?.step;
+    if (at !== undefined) setStep(at);
+  }, [thP.active]); // eslint-disable-line react-hooks/exhaustive-deps
   const swipe = useRef<number | null>(null);
 
   useEffect(() => {
@@ -94,6 +105,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
               style={{transform: `translate(${x}px, ${y}px)${rot ? ` rotate(${rot}deg)` : ''}${sc !== 1 ? ` scale(${sc})` : ''}`, transformOrigin: '0 0', opacity: f ? f.o : 0, transition: trans}}
               pointerEvents="none"
             >
+              {hlIds.has(it.id) && f && <circle r={Math.max(18, (it.r ?? 0) + 8, Math.min(60, Math.max(w, h) / 2 + 8))} cx={it.kind === 'rect' || it.kind === 'pill' ? w / 2 : 0} cy={it.kind === 'rect' || it.kind === 'pill' ? h / 2 : 0} fill="none" stroke="#D9481C" strokeWidth="3" strokeDasharray="6 4" data-testid="process-hl" />}
               {it.kind === 'circle' && <circle r={it.r ?? 10} fill={fill} stroke={it.stroke} strokeWidth="2" style={{filter: 'drop-shadow(0 2px 2px rgba(29,27,22,.18))'}} />}
               {(it.kind === 'rect' || it.kind === 'pill') && <rect width={w} height={h} rx={it.kind === 'pill' ? h / 2.4 : 6} fill={fill} stroke={it.stroke} strokeWidth="2" style={{filter: 'drop-shadow(0 2px 2px rgba(29,27,22,.18))'}} />}
               {it.kind === 'shapes' && shapes?.map((sh, i) => renderShape(sh, i))}
@@ -143,6 +155,8 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
           </li>
         ))}
       </ol>
+      <div className="flex"><TheoryToggle state={thP} /></div>
+      <TheoryPanel state={thP} ctx={{p: {}, s: {}, t: step}} />
       {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
     </div>
   );

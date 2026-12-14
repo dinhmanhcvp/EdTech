@@ -2,6 +2,9 @@
 
 import React, {useMemo, useState} from 'react';
 import type {TableData} from '../../utils/presets/types';
+import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {marksOf} from '../../utils/formulas';
+import type {FlowMark} from '../../utils/formulas/engines18';
 
 const lerp = (a: number, b: number, t: number) => Math.round(a + (b - a) * t);
 /** Thang màu trắng ấm → xanh đậm */
@@ -19,6 +22,9 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
     return vals.length ? ([Math.min(...vals), Math.max(...vals)] as const) : null;
   }, [colorBy, data.cells]);
   const cell = data.cells.find((c) => c.id === sel) ?? null;
+  // Công thức liên quan: chạm đại lượng thì khoanh các ô liên quan
+  const thT = useTheory(id);
+  const hlSet = useMemo(() => new Set(thT.active && thT.th ? marksOf<FlowMark>(thT.th as never, thT.active, {p: {}, s: {}, t: 0}).flatMap((q) => q.ids) : []), [thT.active, thT.th]);
   const fill = (id: string): string => {
     const c = data.cells.find((x) => x.id === id)!;
     if (colorBy === 'group' || !range) return groupColor.get(c.group) ?? '#F5F5F4';
@@ -50,7 +56,8 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
               aria-pressed={sel === c.id}
               onClick={() => setSel((x) => (x === c.id ? null : c.id))}
               style={{gridRow: c.row + 1, gridColumn: c.col + 1, background: fill(c.id)}}
-              className={`rounded-md border px-0.5 py-1 text-center leading-tight ${sel === c.id ? 'border-stone-900 ring-2 ring-stone-900' : 'border-stone-200'}`}
+              data-hl={hlSet.has(c.id) ? '1' : undefined}
+              className={`rounded-md border px-0.5 py-1 text-center leading-tight ${sel === c.id ? 'border-stone-900 ring-2 ring-stone-900' : hlSet.has(c.id) ? 'border-[#D9481C] ring-2 ring-[#D9481C]' : 'border-stone-200'}`}
               title={c.title}
             >
               <span className={`block font-bold text-stone-900 ${data.dense ? 'text-[11px]' : 'text-sm'}`}>{c.label}</span>
@@ -59,6 +66,9 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
           ))}
         </div>
       </div>
+
+      <div className="flex"><TheoryToggle state={thT} /></div>
+      <TheoryPanel state={thT} ctx={{p: {}, s: {}, t: 0}} />
 
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-stone-600" data-testid="table-legend">
         {data.groups.map((g) => (

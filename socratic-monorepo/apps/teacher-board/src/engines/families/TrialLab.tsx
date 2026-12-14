@@ -88,7 +88,7 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
           Làm lại
         </button>
         <span className="ml-auto text-xs text-stone-600">
-          Đã thử <b data-testid="trial-count" className="font-mono">{n}</b> {data.unit}
+          Đã thử <b data-testid="trial-count" data-lit={lit('count') || undefined} className={`font-mono ${lit('count') ? 'rounded bg-amber-300 px-1 ring-4 ring-amber-400' : ''}`}>{n}</b> {data.unit}
         </span>
       </div>
 

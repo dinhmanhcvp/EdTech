@@ -9,6 +9,7 @@ import {ENGINE_CTX as CTX1} from '../utils/formulas/engines1';
 import {ENGINE_GRAPH_CTX, ENGINE_RIEMANN_CTX, ENGINE_GEOMETRY_CTX, ENGINE_MATHPLOT_CTX} from '../utils/formulas/engines2';
 import {ENGINE16_CTX as CTX16} from '../utils/formulas/engines16';
 import {ENGINE17_CTX} from '../utils/formulas/engines17';
+import {ENGINE18_THEORIES} from '../utils/formulas/engines18';
 const ENGINE16_CTX = {...CTX16, ...ENGINE17_CTX};
 import {ENGINE15_CTX} from '../utils/formulas/engines15';
 import {ENGINE14_CTX} from '../utils/formulas/engines14';
@@ -243,4 +244,24 @@ describe.each([['ENGINE_GRAPH', ENGINE_GRAPH_CTX], ['ENGINE_RIEMANN', ENGINE_RIE
     }
     expect(Object.keys(th.marks).filter((m) => !seen.has(m))).toEqual([]);
   });
+});
+
+describe('công thức: ANATOMY_FLOW, PROCESS_STEPS, TABLE_LAB (mã làm nổi phải có trong dữ liệu)', () => {
+  for (const [id, th] of Object.entries(ENGINE18_THEORIES)) {
+    it(`${id}: mọi mã bộ phận/vật/ô và bước đều có thật`, () => {
+      const spec = PRESETS[id] as {family: string; data: any};
+      expect(spec, `${id} không có trong PRESETS`).toBeDefined();
+      const d = spec.data;
+      const have = new Set<string>(spec.family === 'ANATOMY_FLOW' ? d.parts.map((x: {id: string}) => x.id) : spec.family === 'PROCESS_STEPS' ? d.items.map((x: {id: string}) => x.id) : d.cells.map((x: {id: string}) => x.id));
+      for (const [k, fn] of Object.entries(th.marks)) {
+        const out = fn({p: {}, s: {}, t: 0});
+        expect(out.length, `${id}.${k} rỗng`).toBeGreaterThan(0);
+        for (const mk of out) {
+          expect(mk.ids.length).toBeGreaterThan(0);
+          for (const q of mk.ids) expect(have.has(q), `${id}.${k}: không có "${q}"`).toBe(true);
+          if (mk.step !== undefined) expect(mk.step >= 0 && mk.step < (d.steps?.length ?? 0), `${id}.${k}: bước ${mk.step}`).toBe(true);
+        }
+      }
+    });
+  }
 });

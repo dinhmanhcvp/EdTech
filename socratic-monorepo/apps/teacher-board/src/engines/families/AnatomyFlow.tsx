@@ -7,6 +7,9 @@ import {DETAIL_OF, SYSTEM_OF} from '../../utils/presets/organAtlas';
 import {ORGAN_DETAIL} from '../../utils/presets/organDetail';
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL} from './SceneLab';
+import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {marksOf} from '../../utils/formulas';
+import type {FlowMark} from '../../utils/formulas/engines18';
 
 /** Sơ đồ có bản 3D thật (chạm chọn bộ phận); bản SVG luôn còn làm dự phòng. */
 export const ANATOMY_3D = new Set(['BIO_HEART_CIRCULATION', 'BIO_EUKARYOTE_CELL', 'BIO_FLOWER_STRUCTURE', 'BIO_DIGESTIVE_SYSTEM', 'BIO_RESPIRATORY_SYSTEM', 'BIO_EAR_HEARING', 'BIO_NEPHRON', 'BIO_SENSE_ORGANS', 'BIO_SKELETON', 'BIO_BRAIN', 'BIO_HUMAN_BODY', 'BIO_MUSCLES', 'BIO_CIRCULATION_BODY', 'BIO_NERVOUS_BODY', 'BIO_NERVOUS_SYSTEM', 'BIO_BODY_SYSTEMS']);
@@ -130,6 +133,14 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
   };
   const [vw, vh] = data.viewBox;
   const part = data.parts.find((x) => x.id === sel) ?? null;
+  // Công thức liên quan: chạm một đại lượng thì chọn bộ phận tương ứng (tô nổi, thẻ chú giải) như khi chạm vào hình
+  const thA = useTheory(id);
+  useEffect(() => {
+    if (!thA.active || !thA.th) return;
+    const ids = marksOf<FlowMark>(thA.th as never, thA.active, {p: {}, s: {}, t: 0}).flatMap((q) => q.ids);
+    const hit = ids.find((x) => data.parts.some((q) => q.id === x));
+    if (hit) setSel(hit);
+  }, [thA.active]); // eslint-disable-line react-hooks/exhaustive-deps
   const flowId = `${id}-flow`;
   // trạng thái cho cảnh 3D: tên ngắn (L:), tên đủ (T:), mô tả (B:) và bảng (F:) của từng bộ phận để cảnh dựng thẻ chú giải nổi
   const state3d = React.useMemo(
@@ -214,6 +225,8 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
         <p className="sr-only" aria-live="polite" data-testid="anatomy-info">
           {part ? `${part.title}. ${part.body}` : ''}
         </p>
+        <div className="flex"><TheoryToggle state={thA} /></div>
+        <TheoryPanel state={thA} ctx={{p: {}, s: {sel: sel ?? ''}, t: 0}} />
         {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
       </div>
     );
@@ -364,6 +377,8 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
             <p className="text-xs text-stone-500">Chạm một bộ phận trên hình để xem chi tiết.</p>
           )}
         </div>
+        <div className="flex"><TheoryToggle state={thA} /></div>
+        <TheoryPanel state={thA} ctx={{p: {}, s: {sel: sel ?? ''}, t: 0}} />
         {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
       </div>
       </div>

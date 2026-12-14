@@ -300,6 +300,9 @@ export const OperonLacEngine: React.FC<Props> = ({blueprint}) => {
   const ezY = useEased(r.enzymes.lacY, 8);
   const ezA = useEased(r.enzymes.lacA, 8);
   const mrnaLen = Math.round(exprE * 236);
+  const thL = useTheory('ENGINE_LAC');
+  const lCtx = {p: {glu: glucose ? 1 : 0, lac: lactose ? 1 : 0, mut: ['none', 'lacI-', 'lacOc', 'cap-'].indexOf(mutant), bound: r.repressorBound ? 1 : 0, allo: r.allolactose ? 1 : 0, cap: r.capActive ? 1 : 0, expr: r.expression}, s: {}, t: 0};
+  const lMarks = thL.active ? marksOf<Shape>(thL.th as never, thL.active, lCtx) : [];
   const polStill = {transcribing: 260, weak: 180, blocked: 140, none: 140}[r.rnaPol as string] ?? 140; // giảm chuyển động: RNA pol đứng yên ở vị trí đặc trưng
   const toggle = (on: boolean, set: (b: boolean) => void, label: string, color: string, id: string) => (
     <button data-testid={id} onClick={() => set(!on)} className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${on ? 'text-white border-transparent' : 'bg-white text-stone-600 border-[#DCD9D0]'}`} style={on ? {background: color} : undefined}>
@@ -407,11 +410,14 @@ export const OperonLacEngine: React.FC<Props> = ({blueprint}) => {
         <text x="28" y="262" fontSize="10.5" fill="#57534E">Phân giải lactose</text>
         <rect x="28" y="268" width="180" height="8" rx="4" fill="#E7E5E4" />
         <rect x="28" y="268" width={180 * brkE} height="8" rx="4" fill="#2459C9" />
+        <MarkLayer marks={lMarks} />
       </svg>
       <div className={`${card} flex flex-col gap-1.5`}>
         <p data-testid="lac-explanation" className="text-xs text-stone-800">{r.explanation}</p>
         <p className="text-[11px] text-stone-500">Kéo qua 4 tổ hợp glucose/lactose và thử các đột biến. Khi có cả hai loại đường, vi khuẩn dùng loại nào trước, và vì sao?</p>
       </div>
+      <div className="flex"><TheoryToggle state={thL} /></div>
+      <TheoryPanel state={thL} ctx={lCtx} />
     </div>
   );
 };

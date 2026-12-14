@@ -1349,6 +1349,9 @@ export const CrystalFieldEngine: React.FC<Props> = ({ blueprint }) => {
     crossover: "Δ = P: hai cấu hình đồng năng lượng",
   }[r.spin];
   const y = (energy: number) => 150 - energy * 48;
+  const thC = useTheory("ENGINE_CFT");
+  const cCtx = { p: { d, delta, P: pairing, tg: r.t, eg: r.e, unp: r.unpaired, cfse: r.cfse, mu: r.moment, yEg: y(0.6 * delta), yT: y(-0.4 * delta), spin: { fixed: 0, high: 1, low: 2, crossover: 3 }[r.spin] }, s: {}, t: 0 };
+  const cMarks = thC.active ? marksOf<Shape>(thC.th as never, thC.active, cCtx) : [];
   return (
     <div
       className="p-4 flex flex-col gap-3"
@@ -1441,6 +1444,7 @@ export const CrystalFieldEngine: React.FC<Props> = ({ blueprint }) => {
           <text x="12" y="280" fontSize="13" fill="#57534E">
             d{d}: t₂g {r.t} e⁻; e_g {r.e} e⁻
           </text>
+          <MarkLayer marks={cMarks} />
         </svg>
       </div>
       <p className="font-semibold text-sm text-[#1D1B16]" data-testid="cft-spin">
@@ -1533,6 +1537,8 @@ export const CrystalFieldEngine: React.FC<Props> = ({ blueprint }) => {
         tương đối. Các giá trị mẫu minh họa trường yếu/mạnh, không phải phổ thực
         nghiệm. Không suy màu dung dịch chỉ từ Δ.
       </p>
+      <div className="flex"><TheoryToggle state={thC} /></div>
+      <TheoryPanel state={thC} ctx={cCtx} />
     </div>
   );
 };

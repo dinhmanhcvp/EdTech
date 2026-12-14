@@ -2964,6 +2964,9 @@ export const CellSignalingEngine: React.FC<Props> = ({ blueprint }) => {
     [ligand, apoptosis]
   );
 
+  const thG = useTheory("ENGINE_SIGNAL");
+  const gCtx = { p: { lig: ligand && !apoptosis ? 1 : 0, apo: apoptosis ? 1 : 0, gpcr: res.gpcrActive ? 1 : 0, ga: res.gAlphaActive ? 1 : 0, camp: res.campLevel, pka: res.pkaActive ? 1 : 0, casp: res.caspaseCascade ? 1 : 0 }, s: {}, t: 0 };
+  const gMarks = thG.active ? marksOf<Shape>(thG.th as never, thG.active, gCtx) : [];
   return (
     <div
       className="p-4 flex flex-col gap-3"
@@ -3282,6 +3285,7 @@ export const CellSignalingEngine: React.FC<Props> = ({ blueprint }) => {
             </g>
           )}
         </g>
+        <MarkLayer marks={gMarks} />
       </svg>
 
       <p className="text-sm text-stone-700 bg-stone-100 p-2.5 rounded-lg border border-stone-200">
@@ -3342,6 +3346,8 @@ export const CellSignalingEngine: React.FC<Props> = ({ blueprint }) => {
           </button>
         </div>
       </div>
+      <div className="flex"><TheoryToggle state={thG} /></div>
+      <TheoryPanel state={thG} ctx={gCtx} />
     </div>
   );
 };

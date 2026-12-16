@@ -7,6 +7,7 @@ import {StageBackdrop, canWebGL, renderShape} from './SceneLab';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {marksOf} from '../../utils/formulas';
 import type {FlowMark} from '../../utils/formulas/engines18';
+import {useVoiceSteps} from '../../utils/voice/useVoiceParams';
 
 /** Chuỗi bước có bản 3D thật; bản SVG luôn còn làm dự phòng. */
 export const PROCESS_3D = new Set(['BIO_MITOSIS']);
@@ -30,6 +31,8 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
     if (has3d && canWebGL()) setIn3d(true);
   }, [has3d]);
   const last = data.steps.length - 1;
+  // nói "bước 3", "bước tiếp", "tự chạy"… (utils/voice/speechSteps.ts)
+  useVoiceSteps(id, step, last, setStep, setPlaying);
   // Công thức liên quan: chạm đại lượng thì nhảy tới bước có hình đó và khoanh các vật liên quan
   const thP = useTheory(id);
   const hl = thP.active && thP.th ? marksOf<FlowMark>(thP.th as never, thP.active, {p: {}, s: {}, t: step}) : [];

@@ -10,7 +10,8 @@
  */
 import {PRESETS} from '../presets';
 import {fold, scanQuantities, type Dim, type Quantity} from './viNumber';
-import {controlsOf, detectPreset, interpretGeneric} from './speechGeneric';
+import {controlsOf, detectPresetMatch, interpretGeneric, isOwnLabel} from './speechGeneric';
+import {interpretSteps, stepsOf} from './speechSteps';
 
 export interface SpeechResult {
   templateId: string;
@@ -92,8 +93,17 @@ export function interpretSpeech(transcript: string, assumeId?: string): SpeechRe
   if (!model) {
     // mô hình khác: suy ra từ nhãn + đơn vị của thanh trượt (speechGeneric.ts); câu hỏi thì để đường Hỏi đáp
     if (QUESTION.test(folded) || FUNCTION_EXPR.test(folded.replace(/²/g, '^'))) return null;
-    const named = detectPreset(transcript);
-    const id = named ?? (assumeId && controlsOf(assumeId).length ? assumeId : null);
+    const hit = detectPresetMatch(transcript);
+    // mô hình chuỗi bước (nói tên, hoặc đang mở): lệnh bước / tự chạy (speechSteps.ts)
+    const openSteps = assumeId ? stepsOf(assumeId) : null;
+    // chữ trùng tên mô hình khác nhưng nằm trong tiêu đề một bước của mô hình chuỗi bước đang mở: là tên bước
+    const ownStep = !!hit && !!openSteps && hit.id !== assumeId && openSteps.some((st) => fold(st.title).includes(hit.match.trim()));
+    const stepsId = hit && !ownStep && stepsOf(hit.id) ? hit.id : (!hit || ownStep) && openSteps ? assumeId! : null;
+    if (stepsId) return interpretSteps(transcript, stepsId) ?? (hit ? {templateId: stepsId, params: {}, heard: [], warnings: [], complete: false} : null);
+    const openHasSliders = !!assumeId && controlsOf(assumeId).length > 0;
+    // tên mô hình khác trùng nhãn thanh trượt của mô hình đang mở: đó là nhãn, không phải lệnh đổi mô hình
+    const named = hit && !ownStep && !(openHasSliders && hit.id !== assumeId && isOwnLabel(assumeId!, hit.match)) ? hit.id : null;
+    const id = named ?? (openHasSliders ? assumeId! : null);
     if (!id) return null;
     // vừa nói tên mô hình có thanh trượt, chưa có số: mở ngay để thầy cô thấy mô hình xuất hiện trước khi đọc số
     return interpretGeneric(transcript, id) ?? (named && controlsOf(named).length ? {templateId: named, params: {}, heard: [], warnings: [], complete: false} : null);

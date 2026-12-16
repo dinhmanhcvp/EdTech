@@ -32,3 +32,36 @@ export function useVoiceParams(id: string, controls: Range[] | undefined, set: (
     [id],
   );
 }
+
+/**
+ * Mô hình chuỗi bước nghe lệnh giọng nói (speechSteps.ts): `step` tuyệt đối, `stepRel` tương đối so với mốc, `play` 1/0.
+ * Mốc = bước đang hiện lúc nhận lệnh đầu tiên của một lần bật mic (epoch của cầu nối đổi thì lấy mốc lại).
+ */
+export function useVoiceSteps(id: string, step: number, last: number, setStep: (s: number) => void, setPlaying: (on: boolean) => void): void {
+  const cur = useRef(step);
+  cur.current = step;
+  const fns = useRef({setStep, setPlaying, last});
+  fns.current = {setStep, setPlaying, last};
+  useEffect(() => {
+    let seen = -1;
+    let base = 0;
+    let merged: Record<string, number> = {};
+    return voiceParamBus.subscribe(id, (vals, epoch) => {
+      if (epoch !== seen) {
+        seen = epoch;
+        base = cur.current;
+        merged = {};
+      }
+      merged = {...merged, ...vals};
+      const {setStep: ss, setPlaying: sp, last: n} = fns.current;
+      if ('step' in vals || 'stepRel' in vals) {
+        ss(Math.min(n, Math.max(0, (merged.step ?? base) + (merged.stepRel ?? 0))));
+        if (!('play' in vals)) sp(false); // đi tới bước cụ thể thì thôi tự chạy
+      }
+      if ('play' in vals) {
+        if (vals.play === 1 && cur.current >= n && !('step' in vals || 'stepRel' in vals)) ss(0); // như nút "Tự chạy": đang ở cuối thì chạy lại từ đầu
+        sp(vals.play === 1);
+      }
+    });
+  }, [id]);
+}

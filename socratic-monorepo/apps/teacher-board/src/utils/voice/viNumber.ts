@@ -5,6 +5,7 @@
  * "số + đơn vị" kèm vị trí từ, để lớp trên (speechModels) gán vai theo thứ tự và từ chỉ bên ("trái", "phải"…).
  * Chỉ nhận con số ĐỨNG NGAY TRƯỚC một đơn vị: "hai vật" (đếm vật) không phải đại lượng, "50 cm" là đại lượng.
  */
+import {applyCorrections} from './corrections';
 
 export type Dim = 'length' | 'mass';
 export type Unit = 'mm' | 'cm' | 'm' | 'g' | 'kg';
@@ -141,33 +142,45 @@ export function metreFraction(tokens: string[], end: number, isUnitAt: (i: numbe
   return {add: num.value / 10 ** (String(num.value).length + zeros), end: num.end};
 }
 
+/** số + đơn vị tại i (đơn vị có thể thiếu: `unit` undefined); "hai mét rưỡi" = 2,5 m, "một mét hai" = 1,2 m */
+function quantityAt(tokens: string[], i: number): {value: number; unit?: Unit; numEnd: number; end: number} | null {
+  const num = parseNumberAt(tokens, i);
+  if (!num) return null;
+  const unit = unitWord(tokens, num.end);
+  if (!unit) return {value: num.value, numEnd: num.end, end: num.end};
+  let value = num.value;
+  let end = num.end + 1;
+  if (tokens[end] === 'ruoi') {
+    value += 0.5;
+    end++;
+  } else if (unit === 'm') {
+    const fr = metreFraction(tokens, end, (j) => !!unitWord(tokens, j));
+    if (fr) {
+      value += fr.add;
+      end = fr.end;
+    }
+  }
+  return {value, unit, numEnd: num.end, end};
+}
+
 /**
- * Tìm mọi "số + đơn vị". "hai mét rưỡi" = 2,5 m. Số nằm ngay sát trước đơn vị; phần thừa phía trước bị bỏ qua.
+ * Tìm mọi "số + đơn vị". Số nằm ngay sát trước đơn vị; phần thừa phía trước bị bỏ qua.
  * Hai lần quét bắt đầu ở hai vị trí khác nhau của cùng một cụm số ("hai mươi lăm cm") chỉ ra MỘT đại lượng (lần đầu đã ăn hết cụm).
+ * Lời tự sửa ("10 kg à nhầm 12 kg") được xử lý trước (corrections.ts): `tokens` trả về là dãy từ ĐÃ sửa.
  */
 export function scanQuantities(text: string): {tokens: string[]; quantities: Quantity[]} {
-  const tokens = tokenize(text);
+  const tokens = applyCorrections(tokenize(text), (t, i) => {
+    const q = quantityAt(t, i);
+    return q && {numEnd: q.numEnd, end: q.end, fam: q.unit ? UNITS[q.unit].dim : null};
+  });
   const quantities: Quantity[] = [];
   let i = 0;
   while (i < tokens.length) {
-    const num = parseNumberAt(tokens, i);
-    const unit = num ? unitWord(tokens, num.end) : undefined;
-    if (num && unit) {
-      let value = num.value;
-      let end = num.end + 1;
-      if (tokens[end] === 'ruoi') {
-        value += 0.5;
-        end++;
-      } else if (unit === 'm') {
-        const fr = metreFraction(tokens, end, (j) => !!unitWord(tokens, j));
-        if (fr) {
-          value += fr.add;
-          end = fr.end;
-        }
-      }
-      const {dim, k} = UNITS[unit];
-      quantities.push({value, unit, dim, si: Number((value * k).toPrecision(12)), at: i, end});
-      i = end;
+    const q = quantityAt(tokens, i);
+    if (q?.unit) {
+      const {dim, k} = UNITS[q.unit];
+      quantities.push({value: q.value, unit: q.unit, dim, si: Number((q.value * k).toPrecision(12)), at: i, end: q.end});
+      i = q.end;
     } else i++;
   }
   return {tokens, quantities};

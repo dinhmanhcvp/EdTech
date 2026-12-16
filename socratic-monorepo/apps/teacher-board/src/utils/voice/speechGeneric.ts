@@ -11,7 +11,8 @@
  */
 import {PRESETS} from '../presets';
 import {fold, metreFraction, parseNumberAt, tokenize} from './viNumber';
-import {canonSliderUnit, convert, matchUnitAt, unitFamily} from './units';
+import {canonSliderUnit, convert, matchUnitAt, modelUnit, unitFamily} from './units';
+import {applyCorrections} from './corrections';
 
 export interface Control {
   key: string;
@@ -43,6 +44,7 @@ const STOP = new Set(['cua', 'va', 'hoac', 'khi', 'la', 'voi', 'tu', 'trong', 'n
 const normalize = (s: string) =>
   s
     .replace(/[µμ]C/g, ' uc ')
+    .replace(/[µμ]F/g, ' uf ')
     .replace(/[µμ]m/g, ' micro met ')
     .replace(/°/g, ' do ')
     .replace(/Ω/g, ' om ')
@@ -77,19 +79,27 @@ function mergeKeys(toks: string[], keys: Set<string>): string[] {
   return out;
 }
 
-/** tên mô hình nói trong lời (từ khóa của preset, đã bỏ dấu) */
-export function detectPreset(text: string): string | null {
+/** tên mô hình nói trong lời (từ khóa của preset, đã bỏ dấu) và chữ đã khớp */
+export function detectPresetMatch(text: string): {id: string; match: string} | null {
   const t = fold(text);
-  let best: string | null = null;
+  let best: {id: string; match: string} | null = null;
   let at = Infinity;
   for (const [id, spec] of Object.entries(PRESETS)) {
     const m = spec.keywords.exec(t);
     if (m && m.index < at) {
       at = m.index;
-      best = id;
+      best = {id, match: m[0]};
     }
   }
   return best;
+}
+
+export const detectPreset = (text: string): string | null => detectPresetMatch(text)?.id ?? null;
+
+/** chữ khớp tên mô hình khác thực ra là nhãn thanh trượt của mô hình đang mở ("bước sóng" khi đang mở giao thoa Young) */
+export function isOwnLabel(id: string, match: string): boolean {
+  const m = fold(match).trim();
+  return m.length >= 3 && controlsOf(id).some((c) => fold(c.label).includes(m));
 }
 
 interface Mention {
@@ -97,35 +107,45 @@ interface Mention {
   unit: string | null; // mã chuẩn
   at: number;
   end: number;
+  numEnd: number;
+}
+
+/** một lời nhắc số tại i (null: không có số); đơn vị chỉ nhận khi thuộc họ đơn vị của mô hình */
+function mentionAt(tokens: string[], i: number, families: Set<string>): Mention | null {
+  const num = parseNumberAt(tokens, i);
+  if (!num) return null;
+  let value = num.value;
+  if (i > 0 && (tokens[i - 1] === 'am' || tokens[i - 1] === 'tru')) value = -value; // "âm 10", "trừ 10"
+  let end = num.end;
+  // chỉ xét đơn vị thuộc họ mô hình này có thanh trượt; đơn vị khác coi là chữ thường ("bậc hai a")
+  const allow = (c: string) => families.has(unitFamily(modelUnit(c, families)) ?? '');
+  let u = matchUnitAt(tokens, end, allow);
+  if (u) u = {...u, canon: modelUnit(u.canon, families)};
+  if (u) end += u.len;
+  if (u && tokens[end] === 'ruoi') {
+    value += 0.5;
+    end++;
+  } else if (u && u.canon === 'm') {
+    const fr = metreFraction(tokens, end, (j) => !!matchUnitAt(tokens, j, allow));
+    if (fr) {
+      value += fr.add;
+      end = fr.end;
+    }
+  }
+  return {value, unit: u ? u.canon : null, at: i, end, numEnd: num.end};
 }
 
 function mentionsOf(tokens: string[], families: Set<string>): Mention[] {
   const out: Mention[] = [];
   let i = 0;
   while (i < tokens.length) {
-    const num = parseNumberAt(tokens, i);
-    if (!num) {
+    const m = mentionAt(tokens, i, families);
+    if (!m) {
       i++;
       continue;
     }
-    let value = num.value;
-    if (i > 0 && (tokens[i - 1] === 'am' || tokens[i - 1] === 'tru')) value = -value; // "âm 10", "trừ 10"
-    let end = num.end;
-    let u = matchUnitAt(tokens, end);
-    if (u && !families.has(unitFamily(u.canon) ?? '')) u = null; // đơn vị mô hình này không có thanh trượt nào dùng: coi là chữ thường ("bậc hai a")
-    if (u) end += u.len;
-    if (u && tokens[end] === 'ruoi') {
-      value += 0.5;
-      end++;
-    } else if (u && u.canon === 'm') {
-      const fr = metreFraction(tokens, end, (j) => !!matchUnitAt(tokens, j));
-      if (fr) {
-        value += fr.add;
-        end = fr.end;
-      }
-    }
-    out.push({value, unit: u ? u.canon : null, at: i, end});
-    i = Math.max(end, i + 1);
+    out.push(m);
+    i = Math.max(m.end, i + 1);
   }
   return out;
 }
@@ -143,10 +163,14 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
       if (/^[a-z]{1,3}$/.test(t) && /^\d+$/.test(w.seq[i + 1] ?? '')) keys.add(t + w.seq[i + 1]);
     });
   const words = raws.map((w) => ({...w, seq: mergeKeys(w.seq, keys)}));
-  const tokens = mergeKeys(tokenize(normalize(transcript)), keys);
+  const families = new Set(ctls.map((c) => unitFamily(canonSliderUnit(c.unit) ?? '') ?? '').filter(Boolean));
+  // lời tự sửa ("khối lượng 10 kg à nhầm 12 kg"): số mới thế chỗ số cũ trước khi gán (corrections.ts)
+  const tokens = applyCorrections(mergeKeys(tokenize(normalize(transcript)), keys), (t, i) => {
+    const m = mentionAt(t, i, families);
+    return m && {numEnd: m.numEnd, end: m.end, fam: m.unit ? unitFamily(m.unit) : null};
+  });
   // "năm" (5) trong "Ngày trong năm", "sâu" (6) trong "cắm sâu": một từ số đơn lẻ, không đơn vị, trùng chữ của nhãn thì là chữ của nhãn, không phải số
   const labelVocab = new Set(words.flatMap((w) => w.seq)); // gồm cả từ nối như "sau": "cắm sâu" không phải số 6
-  const families = new Set(ctls.map((c) => unitFamily(canonSliderUnit(c.unit) ?? '') ?? '').filter(Boolean));
   // số thứ tự nằm trong nhãn ("bước 2", "bước hai") là chữ của nhãn, giá trị là số đứng sau nó
   const isLabelDigit = (m: Mention) =>
     !m.unit &&
@@ -223,7 +247,8 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
       if (cv === null) continue;
       v = cv;
     }
-    const label = `${shortLabel(c)} = ${f(m.value)}${m.unit ? ' ' + (c.unit ?? '') : c.unit ? ' ' + c.unit : ''}`.trim();
+    // ghi số ĐÃ đổi về đơn vị thanh trượt (số được áp), không ghép số nói với đơn vị của thanh trượt ("500 nm" ≠ "500 m")
+    const label = `${shortLabel(c)} = ${f(v)}${c.unit ? ' ' + c.unit : ''}`.trim();
     if (v < c.min - 1e-9 || v > c.max + 1e-9) {
       warnings.push(`${label} nằm ngoài thang ${f(c.min)}–${f(c.max)}${c.unit ? ' ' + c.unit : ''} của mô hình nên chưa áp.`);
       continue;

@@ -252,7 +252,8 @@ export function interpretTable(transcript: string, id: string): PickResult | nul
   const homograph = (h: {at: number; end: number; name: string}) =>
     !!plain && h.end - h.at === 1 && t[h.at].length <= 2 && !h.name.normalize('NFC').toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).every((w) => plain.has(w)); // "Gà", "Đỏ" có dấu sẵn: vẫn khớp
   swallowName(t, cmds, names);
-  for (const h of nameHits(t, names)) if (!within(h, cmds) && !homograph(h)) cmds.push({at: h.at, end: h.end, k: 'cell', v: h.idx, say: d.cells[h.idx].title});
+  const upper = new Set((transcript.match(/(?<![\p{L}])[A-Z]{3,4}(?![\p{L}])/gu) ?? []).map((w) => w.toLowerCase()));
+  for (const h of nameHits(t, names, upper)) if (!within(h, cmds) && !homograph(h)) cmds.push({at: h.at, end: h.end, k: 'cell', v: h.idx, say: d.cells[h.idx].title});
   cmds.sort((a, b) => a.at - b.at);
 
   const params: Record<string, number> = {};

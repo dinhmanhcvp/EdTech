@@ -70,6 +70,18 @@ const CASES: Case[] = [
   ['bỏ tô màu đi', 'CHEM_PERIODIC_TABLE', 'CHEM_PERIODIC_TABLE', {color: 0}],
   ['có ba bạn chưa nộp bài', 'CHEM_PERIODIC_TABLE', null],
   ['bạn Na lên bảng', 'CHEM_PERIODIC_TABLE', null],
+  // đợt 3: chữ Hy Lạp đọc thành lời, câu hỏi đuôi, mã viết hoa không từ dẫn
+  ['khe Young nhé, cho lambda bằng 0,5 micro mét', undefined, 'PHYS_YOUNG_INTERFERENCE', {lam: 500}],
+  ['giao thoa khe Young, bước sóng chừng 600 nano mét, khoảng cách hai khe 1 mi li mét', undefined, 'PHYS_YOUNG_INTERFERENCE', {lam: 600, a: 1}],
+  ['tụ điện có điện dung tầm hai mươi mi crô fa ra nhé các em', undefined, 'PHYS_CAPACITOR', {C: 20}],
+  ['cái này 5 cm hay 6 cm nhỉ', 'PHYS_SHM', null],
+  ['biên độ 5 cm phải không các em', 'PHYS_SHM', null],
+  ['biên độ năm, chu kì hai', 'PHYS_SHM', 'PHYS_SHM', {A: 5, T: 2}],
+  ['bài 2 trang 15', 'PHYS_SHM', null],
+  ['tim đập 70 lần một phút', 'BIO_HEART_CIRCULATION', null],
+  ['chọn tâm nhĩ phải, à nhầm, tâm nhĩ trái', 'BIO_HEART_CIRCULATION', 'BIO_HEART_CIRCULATION', {part: 9}],
+  ['chọn nhôm, à không, chọn magie', 'CHEM_PERIODIC_TABLE', 'CHEM_PERIODIC_TABLE', {cell: 12}],
+  ['không phải AUG mà là UGA', 'BIO_GENETIC_CODE_TABLE', 'BIO_GENETIC_CODE_TABLE', {cell: 15}],
 ];
 
 describe('câu nói tự nhiên (chữ đệm, thông tin thừa)', () => {
@@ -82,5 +94,12 @@ describe('câu nói tự nhiên (chữ đệm, thông tin thừa)', () => {
     expect(r?.templateId).toBe(id);
     expect(r!.params).toMatchObject(params!);
     expect(r!.warnings).toEqual([]);
+  });
+
+  it('nói tên mô hình kèm số không khớp thanh trượt nào: báo mô hình chỉnh được gì', () => {
+    const r = interpretSpeech('cho em một con lắc lò xo, khối lượng 200 gam, độ cứng 50 niu tơn trên mét');
+    expect(r?.templateId).toBe('PHYS_SHM');
+    expect(r!.params).toEqual({});
+    expect(r!.warnings.join(' ')).toMatch(/chỉnh được: Biên độ A \(cm\), Chu kì T \(s\)/);
   });
 });

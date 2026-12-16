@@ -41,6 +41,25 @@ const SUB: Record<string, string> = {'₀': '0', '₁': '1', '₂': '2', '₃': 
 const GREEK: Record<string, string> = {'λ': 'lam', 'μ': 'mu', 'ρ': 'rho', 'α': 'alpha', 'φ': 'phi', 'ε': 'epsilon', 'ω': 'omega', 'θ': 'theta', 'β': 'beta', 'γ': 'gamma', 'Δ': 'delta', 'δ': 'delta'};
 const STOP = new Set(['cua', 'va', 'hoac', 'khi', 'la', 'voi', 'tu', 'trong', 'ngoai', 'cho', 'theo', 'mot', 'cac', 'so', 'tren', 'duoi', 'o', 'tai', 'ban', 'dau', 'toi', 'den', 'sau', 'truoc']);
 
+/** chữ Hy Lạp đọc thành lời ("lambda", "lăm đa", "an pha", "ô mê ga") → cùng mã với ký hiệu trong nhãn */
+const SPOKEN_GREEK: [string[], string][] = [
+  [['lambda'], 'lam'], [['lamda'], 'lam'], [['lam', 'da'], 'lam'], [['lam', 'bda'], 'lam'],
+  [['anpha'], 'alpha'], [['an', 'pha'], 'alpha'], [['omega'], 'omega'], [['o', 'me', 'ga'], 'omega'],
+  [['denta'], 'delta'], [['den', 'ta'], 'delta'], [['be', 'ta'], 'beta'], [['gam', 'ma'], 'gamma'], [['ga', 'ma'], 'gamma'],
+  [['muy'], 'mu'], [['te', 'ta'], 'theta'], [['teta'], 'theta'], [['ep', 'xi', 'lon'], 'epsilon'],
+];
+const spokenGreek = (t: string[]): string[] => {
+  const out: string[] = [];
+  for (let i = 0; i < t.length; ) {
+    const hit = SPOKEN_GREEK.find(([p]) => p.every((w, k) => t[i + k] === w));
+    if (hit) {
+      out.push(hit[1]);
+      i += hit[0].length;
+    } else out.push(t[i++]);
+  }
+  return out;
+};
+
 const normalize = (s: string) =>
   s
     .replace(/[µμ]C/g, ' uc ')
@@ -175,7 +194,7 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
   const words = raws.map((w) => ({...w, seq: mergeKeys(w.seq, keys)}));
   const families = new Set(ctls.map((c) => unitFamily(canonSliderUnit(c.unit) ?? '') ?? '').filter(Boolean));
   // lời tự sửa ("khối lượng 10 kg à nhầm 12 kg"): số mới thế chỗ số cũ trước khi gán (corrections.ts)
-  const tokens = applyCorrections(mergeKeys(tokenize(normalize(transcript)), keys), (t, i) => {
+  const tokens = applyCorrections(mergeKeys(spokenGreek(tokenize(normalize(transcript))), keys), (t, i) => {
     const m = mentionAt(t, i, families);
     return m && {numEnd: m.numEnd, end: m.end, fam: m.unit ? unitFamily(m.unit) : null};
   });

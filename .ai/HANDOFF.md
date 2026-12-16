@@ -1,3 +1,12 @@
+# 2026-12-16 (6) — Nói tự nhiên, đợt 3 (`utils/voice`, thêm 12 ca vào `voiceNatural.test.ts`)
+- Thử khoảng 30 câu nữa: nhiều mô hình có thanh trượt (Young, tụ, enzyme, sóng), câu hỏi đuôi, lời tự sửa ở giải phẫu/bảng tra. Lỗi đã sửa:
+  - "lambda bằng 0,5 micro mét" rơi vào thanh "khoảng cách hai khe a": chữ Hy Lạp đọc thành lời ("lambda", "lăm đa", "an pha", "ô mê ga", "đen ta", "bê ta", "ga ma", "muy", "tê ta") đổi về cùng mã với ký hiệu trong nhãn (`spokenGreek`, speechGeneric.ts) → λ = 500 nm.
+  - "cái này 5 cm hay 6 cm nhỉ" đặt A = 6 → câu hỏi đuôi "nhỉ" (chỉ khi có dấu, vì bỏ dấu trùng "nhĩ"), "phải không / đúng không" ở cuối câu là câu hỏi (`isQuestion`).
+  - "không phải AUG mà là UGA" không ra gì: mã viết HOA 3–4 chữ trong câu máy nghe trả về coi như đã có từ dẫn (`nameHits(…, cued)`); tên 2 chữ ("Na") vẫn cần từ dẫn vì trùng tên người ("bạn Na lên bảng").
+  - Nói tên mô hình kèm số mà không số nào khớp thanh trượt ("con lắc lò xo, khối lượng 200 gam, độ cứng 50 N/m") trước đây mở mô hình mà không nói gì → nay kèm cảnh báo "Mô hình này chỉnh được: Biên độ A (cm), Chu kì T (s), …".
+- Không phải lỗi bộ hiểu câu: "con lắc đơn", "ném ngang", "ném xiên", "quang hợp + lux", "khí lý tưởng" chưa có mô hình có thanh trượt (chỉ có bài thí nghiệm cần chữ "thí nghiệm …") → để đường Hỏi đáp như cũ. "Bước sóng 2 cm" với sóng cơ (thang 1–4 m) báo ngoài thang là đúng.
+- Kiểm: vitest 283 tệp / 6441 ca xanh; tsc sạch; `next build` sạch. Giọng thật chưa thử.
+
 # 2026-12-16 (5) — Nói tự nhiên, đợt 2 (`utils/voice`, thêm 23 câu vào `voiceNatural.test.ts`)
 - Thêm khoảng 80 câu (tăng/giảm, "mỗi bên", trái nghĩa, câu đi lại trong lớp). Lỗi đã sửa:
   - "giảm biên độ xuống còn 2 phân" (đang mở con lắc) nhảy sang mô hình TAI vì "xuống còn" bỏ dấu = "xương con" (từ khóa mô hình tai). `detectPresetMatch` (speechGeneric.ts): câu có dấu mà đoạn khớp chứa "xuống/tại/tải" thì không phải tên mô hình (`NOT_NAME`; KHÔNG có "tái": "DNA tái tổ hợp").

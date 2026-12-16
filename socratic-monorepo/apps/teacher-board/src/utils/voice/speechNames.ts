@@ -67,7 +67,8 @@ export function joinLetters(t: string[], known: Set<string>): string[] {
 /** từ dẫn ngay trước tên ký hiệu, cho phép "là/bằng" xen giữa: "ký hiệu là Fe" */
 const cueBefore = (t: string[], i: number) => CUE.has(t[i - 1] ?? '') || ((t[i - 1] === 'la' || t[i - 1] === 'bang') && CUE.has(t[i - 2] ?? ''));
 
-export function nameHits(t: string[], items: string[][]): NameHit[] {
+/** `cued`: từ coi như đã có từ dẫn (mã viết HOA 3–4 chữ mà máy nghe trả nguyên dạng: "UGA") */
+export function nameHits(t: string[], items: string[][], cued?: Set<string>): NameHit[] {
   const out: NameHit[] = [];
   items.forEach((names, idx) => {
     let best: NameHit | null = null;
@@ -84,7 +85,7 @@ export function nameHits(t: string[], items: string[][]): NameHit[] {
           let k = 0;
           while (t[i + k] !== undefined && t[i + k] === tt[j + k]) k++;
           // tên ký hiệu chỉ nhận khi khớp TRỌN và có từ dẫn ngay trước
-          if (sym && (k !== tt.length || j !== 0 || !cueBefore(t, i))) continue;
+          if (sym && (k !== tt.length || j !== 0 || !(cueBefore(t, i) || cued?.has(t[i])))) continue;
           if (k > bestLen) {
             bestLen = k;
             bestAt = i;

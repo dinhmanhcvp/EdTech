@@ -91,7 +91,9 @@ function sliderSpec(templateId: string, key: string): {min: number; max: number;
 /** câu hỏi / yêu cầu tính: khi chỉ dựa vào mô hình đang mở (không nghe tên mô hình) thì để đường Hỏi đáp xử lý, không nuốt thành tham số */
 /** có biểu thức hàm số cụ thể ("y = x² − 4x + 3", "f(x)", "x bình", "2x"): thuộc đường vẽ đồ thị, không phải mô hình mẫu có thanh trượt */
 const FUNCTION_EXPR = /\by\s*(?:=|bang\b)|\bf\s*\(\s*x|x\s*(?:²|\^|binh\b|mu\b)|\d\s*x\b/;
-const QUESTION_BASE = /\?|bao nhieu|tai sao|vi sao|la gi|nhu the nao|giai thich|chung minh/;
+const QUESTION_BASE = /\?|bao nhieu|tai sao|vi sao|la gi|nhu the nao|giai thich|chung minh|(?:phai|dung) khong\s*$|(?:phai|dung) khong (?:cac em|em|nhi|nao)/;
+/** "5 cm hay 6 cm nhỉ": chữ "nhỉ" chỉ nhận được khi có dấu (bỏ dấu trùng "nhĩ" của tâm nhĩ) */
+const ASK_TAIL = /(?<![\p{L}])nhỉ(?![\p{L}])/u;
 /** "tính"/"tìm" khi chữ KHÔNG dấu: không phân biệt được với "tĩnh", "tinh", "tim", "tím" nên dùng luật cũ */
 const ASK_FOLDED = /(?<!ve |hoat |thuoc |dac |ban |co |bien )tinh(?! chat| the| dien| nang| toan| tien| huong| cam)|tim /;
 /** chữ CÓ dấu (máy nhận giọng trả về có dấu): chỉ "tính" (không phải "tĩnh mạch", "thủy tinh", "tinh tinh") và "tìm" (không phải "tim", "tím") */
@@ -101,12 +103,13 @@ const ASK_RAW =
 const isQuestion = (raw: string, folded: string): boolean => {
   if (QUESTION_BASE.test(folded)) return true;
   const r = raw.normalize('NFC').toLowerCase();
+  if (ASK_TAIL.test(r)) return true;
   return MARKED.test(r) ? ASK_RAW.test(r) : ASK_FOLDED.test(folded);
 };
 /** câu chỉ "hỏi" vì chữ "tìm" ("các em tìm cho cô natri"): với mô hình chọn mục (bộ phận, ô) đó là lệnh chọn, không phải câu hỏi */
 const onlyFind = (raw: string, folded: string): boolean => {
-  if (QUESTION_BASE.test(folded)) return false;
   const r = raw.normalize('NFC').toLowerCase();
+  if (QUESTION_BASE.test(folded) || ASK_TAIL.test(r)) return false;
   const marked = MARKED.test(r);
   const noFind = marked ? r.replace(/(?<![\p{L}])tìm(?![\p{L}])/gu, ' ') : folded.replace(/\btim\b/g, ' ');
   return !(marked ? ASK_RAW.test(noFind) : ASK_FOLDED.test(noFind + ' '));
@@ -145,7 +148,12 @@ export function interpretSpeech(transcript: string, assumeId?: string): SpeechRe
     const id = named ?? (openHasSliders ? assumeId! : null);
     if (!id) return null;
     // vừa nói tên mô hình có thanh trượt, chưa có số: mở ngay để thầy cô thấy mô hình xuất hiện trước khi đọc số
-    return interpretGeneric(transcript, id) ?? (named && controlsOf(named).length ? {templateId: named, params: {}, heard: [], warnings: [], complete: false} : null);
+    const g = interpretGeneric(transcript, id);
+    if (g && (Object.keys(g.params).length || g.warnings.length || !named)) return g;
+    if (!named || !controlsOf(named).length) return g;
+    // nói tên mô hình kèm số mà không số nào khớp thanh trượt ("khối lượng 200 gam, độ cứng 50 N/m" với con lắc chỉ có A, T): nói rõ chỉnh được gì
+    const hint = /\d/.test(transcript) ? [`Mô hình này chỉnh được: ${controlsOf(named).map((c) => c.label + (c.unit ? ` (${c.unit})` : '')).join(', ')}.`] : [];
+    return {templateId: named, params: {}, heard: [], warnings: hint, complete: false};
   }
 
   const {tokens, quantities} = scanQuantities(transcript);

@@ -3,7 +3,8 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { SimulationBlueprint, SimParamConfig, CurriculumLevel } from '@socratic/types';
-import { RotateCcw, FileText, CheckCircle2, Sparkles } from 'lucide-react';
+import { RotateCcw, FileText, CheckCircle2, Sparkles, Mic, MicOff } from 'lucide-react';
+import { voiceCapable, voiceHint } from '../../utils/voice/voiceHints';
 // các engine nạp theo nhu cầu (mỗi engine một gói), tách khỏi gói tải lần đầu của bảng
 import { MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById } from '../../engines/lazyEngines';
 import { LabelModeProvider } from '../../engines/LabelMode';
@@ -43,6 +44,9 @@ export interface SimulationWidgetProps {
   onGripPointerDown?: (e: React.PointerEvent) => void;
   onGripPointerMove?: (e: React.PointerEvent) => void;
   onGripPointerUp?: (e: React.PointerEvent) => void;
+  /** bảng: bật/tắt nghe giọng nói cho mô hình này ("bước tiếp", "biên độ 4 cm"…); chỉ hiện nút khi mô hình nghe được lệnh */
+  onVoice?: () => void;
+  voiceListening?: boolean;
 }
 
 function deriveParametersForFormula(
@@ -388,8 +392,13 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   onGripPointerDown,
   onGripPointerMove,
   onGripPointerUp,
+  onVoice,
+  voiceListening = false,
 }) => {
   const isHolo = displayMode === 'HOLOGRAM';
+  // micro trên thanh mô hình: chỉ ở bảng giáo viên, chỉ với mô hình nghe được lệnh (utils/voice/voiceHints.ts)
+  const showMic = !!onVoice && !student && !lab && voiceCapable(blueprint.templateId);
+  const micTitle = voiceListening ? 'Đang nghe — chạm để dừng' : `Nói lệnh cho mô hình: ${showMic ? voiceHint(blueprint.templateId) : ''}`;
   const AdvancedEngine = Object.prototype.hasOwnProperty.call(ADVANCED_TEMPLATES, blueprint.templateId);
   const isPresetTemplate = Object.prototype.hasOwnProperty.call(PRESETS, blueprint.templateId);
   const movedToLab = !lab && isLabTemplate(blueprint.templateId);
@@ -683,6 +692,22 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
               <span>Gợi ý Socratic</span>
             </button>
+
+            {showMic && (
+              <button
+                type="button"
+                data-testid="sim-voice-btn"
+                aria-pressed={voiceListening}
+                onClick={onVoice}
+                className={`flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-medium shadow-sm transition cursor-pointer ${
+                  voiceListening ? 'bg-rose-50 text-rose-700 border-rose-300 animate-pulse' : 'bg-white text-rose-600 border-[#DCD9D0] hover:bg-rose-50'
+                }`}
+                title={micTitle}
+              >
+                {voiceListening ? <MicOff className="w-3 h-3" /> : <Mic className="w-3 h-3" />}
+                <span>{voiceListening ? 'Đang nghe' : 'Nói lệnh'}</span>
+              </button>
+            )}
 
             {/* Reset button */}
             <button
@@ -1198,6 +1223,19 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                 <button data-testid="holo-zoom-in" type="button" onClick={() => onScaleChange(Math.min(2.0, Number((holoScale + 0.1).toFixed(2))))} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 font-bold cursor-pointer" title="Phóng to">+</button>
                 <span className="w-px h-4 bg-stone-200 mx-0.5" />
               </>
+            )}
+            {showMic && (
+              <button
+                type="button"
+                data-testid="holo-ctx-voice-btn"
+                aria-pressed={voiceListening}
+                onClick={onVoice}
+                className={`w-6 h-6 rounded-full flex items-center justify-center cursor-pointer ${voiceListening ? 'bg-rose-100 text-rose-600 animate-pulse' : 'hover:bg-rose-50 text-rose-600'}`}
+                title={micTitle}
+                aria-label={voiceListening ? 'Dừng nghe' : 'Nói lệnh cho mô hình'}
+              >
+                {voiceListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+              </button>
             )}
             <button type="button" data-testid="holo-ctx-socratic-btn" onClick={() => setShowSocratic((v) => !v)} className={`w-6 h-6 rounded-full text-[12px] font-bold cursor-pointer ${showSocratic ? 'bg-amber-100 text-amber-700' : 'hover:bg-stone-100 text-stone-700'}`} title="Câu hỏi gợi mở Socratic">?</button>
             <button type="button" data-testid="holo-ctx-reset-btn" onClick={handleReset} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 flex items-center justify-center cursor-pointer" title="Đặt lại thông số gốc"><RotateCcw className="w-3.5 h-3.5" /></button>

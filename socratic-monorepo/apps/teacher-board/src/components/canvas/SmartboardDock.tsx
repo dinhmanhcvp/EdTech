@@ -817,12 +817,10 @@ export const AiFab: React.FC<AiFabProps> = ({
       testid: 'ai-fab-voice',
       aliasTestId: 'radial-action-voice',
       label: listening ? 'Đang nghe…' : 'Giọng nói',
-      hint: 'Đọc công thức hoặc hỏi đáp AI bằng giọng nói',
+      hint: 'Đọc đề để dựng mô hình ngay lúc nói, ra lệnh cho mô hình đang mở, hoặc hỏi đáp AI',
       icon: listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />,
-      run: () => {
-        onVoice();
-        onAskQa?.();
-      },
+      // bên gọi quyết định có mở kèm thẻ Hỏi đáp không (mô hình đang mở nghe lệnh thì không mở thẻ đè lên)
+      run: onVoice,
       tone: listening ? 'text-rose-600 animate-pulse' : 'text-rose-600',
       activeTone: 'bg-rose-50 text-rose-700 ring-1 ring-rose-300',
       badge: undefined,

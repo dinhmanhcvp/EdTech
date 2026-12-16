@@ -64,6 +64,7 @@ import { buildMicroLesson, type MicroLesson } from '../../utils/microLesson';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
 import { createVoiceBuild } from '../../utils/voice/voiceBuild';
+import { voiceCapable, voiceHint } from '../../utils/voice/voiceHints';
 import { startStt } from '../../utils/voice/stt/manager';
 import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
 import { serverProvider, fetchSttStatus, peekSttStatus } from '../../utils/voice/stt/serverProvider';
@@ -2944,8 +2945,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setFormulaInput(text);
     setTimeout(() => void handleVisualize(text), 300);
   };
-  const handleVoiceDictation = () => {
+  // `from`: 'hub' = nút Giọng nói của vòng AI (bảng chưa có mô hình nghe lệnh thì mở kèm thẻ Hỏi đáp như trước),
+  // 'model' = micro trên thanh mô hình, 'card' = micro trong thẻ Hỏi đáp. Mô hình đang mở nghe được lệnh thì KHÔNG mở thẻ đè lên nó.
+  const handleVoiceDictation = (from: 'hub' | 'model' | 'card' = 'card') => {
     if (isVoiceListening) return stopVoice();
+    const openId = openIdRef.current;
+    const modelCmd = voiceCapable(openId);
+    if (from === 'hub' && !modelCmd) setIsVoiceQaOpen(true);
+    if (from === 'model') setIsVoiceQaOpen(false);
     // Nhà cung cấp: máy chủ (khi đã biết là có) rồi Chrome. Đặt `stt_provider` = chrome | server trong localStorage để ép một bên.
     let pref = 'auto';
     try {
@@ -2980,7 +2987,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     vb.start();
     recogRef.current = token;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") hoặc đọc đề (vd "đòn bẩy, cánh tay đòn 50 cm và 80 cm, hai vật 10 kg và 50 kg"). Chạm mic lần nữa để dừng.');
+    setVoiceNotice(
+      modelCmd && openId
+        ? `Đang nghe lệnh cho “${PRESETS[openId]?.title ?? openId}”: ${voiceHint(openId)}. Đọc đề khác thì mở mô hình khác. Chạm mic lần nữa để dừng.`
+        : 'Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") hoặc đọc đề (vd "đòn bẩy, cánh tay đòn 50 cm và 80 cm, hai vật 10 kg và 50 kg"). Chạm mic lần nữa để dừng.',
+    );
     // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
     voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
     const heard = () => {
@@ -4424,6 +4435,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 key={`${activeBlueprint.templateId}|${activeBlueprint.recognizedLatex}|holo`}
                 blueprint={activeBlueprint}
                 displayMode="HOLOGRAM"
+                onVoice={() => handleVoiceDictation('model')}
+                voiceListening={isVoiceListening}
                 onToggleDisplayMode={() => setDisplayMode('DOCK')}
                 holoScale={holoScale}
                 onScaleChange={setHoloScale}
@@ -4574,6 +4587,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 key={`${activeBlueprint.templateId}|${activeBlueprint.recognizedLatex}|${(activeBlueprint.expressions || []).join('|')}`}
                 blueprint={activeBlueprint}
                 displayMode="DOCK"
+                onVoice={() => handleVoiceDictation('model')}
+                voiceListening={isVoiceListening}
                 onToggleDisplayMode={() => setDisplayMode('HOLOGRAM')}
                 remoteParams={mergedRemoteParams}
                 onParamChange={(k, v) => {
@@ -4695,7 +4710,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           }
         }}
         onLasso={() => setTool('LASSO')}
-        onVoice={handleVoiceDictation}
+        onVoice={() => handleVoiceDictation('hub')}
         onAskQa={() => setIsVoiceQaOpen(true)}
         geo={geoPanel?.mode === 'edit' && geoStroke ? geoCtl : null}
         onGeoNew={() => setGeoPanel({ mode: 'new' })}
@@ -4806,7 +4821,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         initialQuery={voiceQaQuery}
         autoAskNonce={voiceQaNonce}
         isListening={isVoiceListening}
-        onStartVoice={handleVoiceDictation}
+        onStartVoice={() => handleVoiceDictation('card')}
         onClose={() => {
           setIsVoiceQaOpen(false);
           if (isVoiceListening) stopVoice();

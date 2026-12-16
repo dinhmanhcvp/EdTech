@@ -102,7 +102,14 @@ describe('giọng nói trên giao diện chính của bảng', () => {
     const d = render(<SimulationWidget blueprint={makePresetBlueprint('PHYS_SHM')} onVoice={on} />);
     expect(d.getByTestId('sim-voice-btn').textContent).toContain('Nói lệnh');
     cleanup();
-    for (const id of ['BIO_DIGESTIVE_SYSTEM', 'BIO_GENETIC_CODE_TABLE', 'PHYS_LAB_SAFETY']) {
+    // giải phẫu và bảng tra nghe lệnh (chọn bộ phận / ô); bài thực hành (bench) thì chưa
+    for (const id of ['BIO_DIGESTIVE_SYSTEM', 'BIO_GENETIC_CODE_TABLE']) {
+      expect(voiceCapable(id)).toBe(true);
+      const y = render(<SimulationWidget blueprint={makePresetBlueprint(id)} displayMode="HOLOGRAM" onVoice={on} />);
+      expect(y.getByTestId('holo-ctx-voice-btn')).toBeTruthy();
+      cleanup();
+    }
+    for (const id of ['PHYS_LAB_SAFETY']) {
       expect(voiceCapable(id)).toBe(false);
       const x = render(<SimulationWidget blueprint={makePresetBlueprint(id)} displayMode="HOLOGRAM" onVoice={on} />);
       expect(x.queryByTestId('holo-ctx-voice-btn')).toBeNull();
@@ -110,5 +117,22 @@ describe('giọng nói trên giao diện chính của bảng', () => {
     }
     const s = render(<SimulationWidget blueprint={makePresetBlueprint('PHYS_SHM')} displayMode="HOLOGRAM" onVoice={on} student />);
     expect(s.queryByTestId('holo-ctx-voice-btn')).toBeNull();
+  });
+
+  it('giải phẫu và bảng tra trên bảng: nói tên mô hình rồi tên bộ phận / ô; micro trên mô hình ra lệnh tiếp', () => {
+    const {say} = mountBoard();
+    fireEvent.click(screen.getByTestId('ai-fab-voice'));
+    say('hệ tiêu hóa, cho xem gan');
+    expect(screen.getByTestId('anatomy-flow').getAttribute('data-selected')).toBe('liver');
+    expect(screen.queryByTestId('board-ask-card')).toBeNull();
+    fireEvent.click(micBtn()); // dừng
+    fireEvent.click(micBtn()); // phiên mới: gợi ý lệnh giải phẫu
+    expect(screen.getByTestId('voice-notice-banner').textContent).toContain('tên bộ phận');
+    say('dạ dày');
+    expect(screen.getByTestId('anatomy-flow').getAttribute('data-selected')).toBe('stomach');
+    // đổi sang bảng tuần hoàn bằng giọng, chọn ô và tô màu
+    say('dạ dày. bảng tuần hoàn, nguyên tố sắt, tô theo độ âm điện');
+    expect(screen.getByTestId('table-lab').getAttribute('data-selected')).toBe('Fe');
+    expect(screen.getByTestId('table-lab').getAttribute('data-colorby')).toBe('en');
   });
 });

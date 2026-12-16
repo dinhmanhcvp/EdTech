@@ -5,6 +5,7 @@ import type {AnatomyData} from '../../utils/presets/types';
 import {PRESETS} from '../../utils/presets';
 import {DETAIL_OF, SYSTEM_OF} from '../../utils/presets/organAtlas';
 import {ORGAN_DETAIL} from '../../utils/presets/organDetail';
+import {useVoiceCommands} from '../../utils/voice/useVoiceParams';
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL} from './SceneLab';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
@@ -175,6 +176,36 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
     setTour(n);
     setSel(data.tour[n]);
   };
+
+  // nói lệnh (utils/voice/speechPick.ts): chọn bộ phận theo tên, "đi theo", "bộ phận tiếp", ẩn/hiện nhóm, tách rời
+  const tourBase = useRef<number | null>(null);
+  useVoiceCommands(id, (vals, m, fresh) => {
+    if (fresh) tourBase.current = tour;
+    const doPart = () => {
+      setTour(null);
+      setSel(m.part ? data.parts[m.part - 1]?.id ?? null : null);
+    };
+    const doTour = () => {
+      const list = data.tour;
+      if (!list?.length) return;
+      // "đi theo" bắt đầu lại từ bộ phận đầu; chỉ "tiếp" thì đi tiếp từ chỗ đang đứng lúc bật mic
+      const from = m.tourN ? 0 : tourBase.current === null ? -1 : tourBase.current;
+      const n = (((from + (m.tourNext ?? 0)) % list.length) + list.length) % list.length;
+      setTour(n);
+      setSel(list[n]);
+    };
+    const part = 'partN' in vals;
+    const tourCmd = 'tourN' in vals || 'tourNext' in vals;
+    if (part && tourCmd) ((m.partAt ?? 0) > (m.tourAt ?? 0) ? [doTour, doPart] : [doPart, doTour]).forEach((f) => f());
+    else if (part) doPart();
+    else if (tourCmd) doTour();
+    if ('explode' in vals) setExplode(vals.explode ? 0.6 : 0);
+    const groups = atlas?.groups ?? [];
+    for (const [k, v] of Object.entries(vals)) {
+      const g = /^g(\d+)$/.exec(k) && groups[Number(k.slice(1))];
+      if (g) setHide((h) => (v ? h.filter((x) => x !== g.id) : h.includes(g.id) ? h : [...h, g.id]));
+    }
+  });
 
   const tourLabel = `▶ Đi theo ${data.flow ? data.flow.label.toLowerCase().replace('đường đi của ', '') : 'từng bộ phận'}`;
   const viewToggles = has3d && (

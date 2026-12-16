@@ -9,7 +9,8 @@
  *   `play` = 1/0 theo lệnh chạy/dừng sau cùng. Bên nhận (ProcessSteps) tính bước = (step ?? bước lúc bắt đầu nghe) + stepRel.
  */
 import {PRESETS} from '../presets';
-import {fold, parseNumberAt} from './viNumber';
+import {parseNumberAt} from './viNumber';
+import {nameHits, phraseAt, words} from './speechNames';
 
 export interface StepsResult {
   templateId: string;
@@ -24,21 +25,6 @@ export function stepsOf(id: string): {title: string}[] | null {
   const p = PRESETS[id];
   return p?.family === 'PROCESS_STEPS' ? (p.data as {steps: {title: string}[]}).steps : null;
 }
-
-const SUB: Record<string, string> = {'₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', '⁺': '', '⁻': ''};
-/** chữ → dãy từ: bỏ dấu, tách chữ và số dính nhau ("SO₂" → "so 2", "so2" → "so 2") */
-// "sau" (không dấu: phía sau) khác "sáu" (số 6) — phải tách TRƯỚC khi bỏ dấu, kẻo "bước sau" thành "bước 6"
-const words = (s: string): string[] =>
-  fold(s.replace(/[₀-₉⁺⁻]/g, (c) => SUB[c] ?? '').replace(/(^|[^\p{L}])sau(?=$|[^\p{L}])/giu, '$1 sauu '))
-    .replace(/([a-z])(\d)/g, '$1 $2')
-    .replace(/(\d)([a-z])/g, '$1 $2')
-    .replace(/[^a-z0-9,\s]/g, ' ')
-    .split(/\s+/)
-    .map((w) => w.replace(/^,+|,+$/g, ''))
-    .filter(Boolean);
-
-/** từ quá chung, không đủ để nhận ra một bước */
-const WEAK = new Set(['va', 'cua', 'la', 'cac', 'mot', 'thanh', 'bang', 'tu', 'voi', 'cho', 'trong', 'o', 'tao', 'buoc', 'de', 'khi', 'hai']);
 
 interface Cmd {
   at: number;
@@ -61,38 +47,11 @@ const LAST = [['buoc', 'cuoi', 'cung'], ['buoc', 'cuoi']];
 
 const MOVE_VERB = new Set(['lui lai', 'lui', 'quay lai', 'tro lai', 'sang buoc', 'qua buoc']);
 
-const at = (t: string[], i: number, list: string[][]): number => {
-  for (const p of list) if (p.every((w, k) => t[i + k] === w)) return p.length;
-  return 0;
-};
+const at = phraseAt;
 
-/** lệnh theo tên bước: đoạn liền dài nhất trùng tiêu đề, đủ mạnh (≥ 2 từ có nghĩa và ≥ nửa tiêu đề, hoặc cả tiêu đề) */
-function titleHits(t: string[], steps: {title: string}[]): Cmd[] {
-  const out: Cmd[] = [];
-  steps.forEach((s, idx) => {
-    const tt = words(s.title);
-    const strong = tt.filter((w) => !WEAK.has(w)).length;
-    if (!strong) return;
-    let bestLen = 0;
-    let bestAt = -1;
-    for (let i = 0; i < t.length; i++)
-      for (let j = 0; j < tt.length; j++) {
-        let k = 0;
-        while (t[i + k] !== undefined && t[i + k] === tt[j + k]) k++;
-        if (k > bestLen) {
-          bestLen = k;
-          bestAt = i;
-        }
-      }
-    if (bestAt < 0) return;
-    const run = t.slice(bestAt, bestAt + bestLen);
-    const runStrong = run.filter((w) => !WEAK.has(w) && !/^\d+$/.test(w)).length;
-    if (bestLen === tt.length ? runStrong >= 1 : runStrong >= 2 && bestLen * 2 >= tt.length)
-      out.push({at: bestAt, end: bestAt + bestLen, kind: 'abs', v: idx, say: s.title, score: (bestLen / tt.length) * 10 + bestLen});
-  });
-  // "Trứng" và "Ấu trùng (sâu)" cùng khớp chữ "trung": đoạn chồng nhau thì chỉ giữ tiêu đề khớp trọn vẹn / dài hơn
-  return out.filter((a) => !out.some((b) => b !== a && b.at < a.end! && a.at < b.end! && (b.score! > a.score! || (b.score === a.score && b.v < a.v))));
-}
+/** lệnh theo tên bước (speechNames.ts) */
+const titleHits = (t: string[], steps: {title: string}[]): Cmd[] =>
+  nameHits(t, steps.map((s) => [s.title])).map((h) => ({at: h.at, end: h.end, kind: 'abs', v: h.idx, say: steps[h.idx].title, score: h.score}));
 
 export function interpretSteps(transcript: string, id: string): StepsResult | null {
   const steps = stepsOf(id);

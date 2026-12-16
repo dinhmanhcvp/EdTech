@@ -65,3 +65,25 @@ export function useVoiceSteps(id: string, step: number, last: number, setStep: (
     });
   }, [id]);
 }
+
+/**
+ * Mô hình nghe LỆNH (giải phẫu, bảng tra — speechPick.ts): mỗi nhịp nhận phần ĐỔI (`vals`) và trạng thái gộp của lần bật mic này
+ * (`merged`, xóa khi epoch đổi). Bên dùng làm theo các bộ đếm `…N` đổi trong `vals`.
+ */
+export function useVoiceCommands(id: string, on: (vals: Record<string, number>, merged: Record<string, number>, fresh: boolean) => void): void {
+  const fn = useRef(on);
+  fn.current = on;
+  useEffect(() => {
+    let seen = -1;
+    let merged: Record<string, number> = {};
+    return voiceParamBus.subscribe(id, (vals, epoch) => {
+      const fresh = epoch !== seen;
+      if (fresh) {
+        seen = epoch;
+        merged = {};
+      }
+      merged = {...merged, ...vals};
+      fn.current(vals, merged, fresh);
+    });
+  }, [id]);
+}

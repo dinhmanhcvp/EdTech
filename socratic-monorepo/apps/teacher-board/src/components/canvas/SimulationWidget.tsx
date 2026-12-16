@@ -396,6 +396,37 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   voiceListening = false,
 }) => {
   const isHolo = displayMode === 'HOLOGRAM';
+  // Mô hình nổi cao (giải phẫu 3D, tập bản đồ): thanh nhỏ dưới mô hình (micro, thu phóng, đóng) rơi xuống dưới thanh công cụ của bảng
+  // hoặc ra ngoài màn hình nên không bấm được. Đo vị trí thật rồi đẩy thanh lên vừa đủ (đè lên phần dưới mô hình, vẫn bấm được).
+  const holoBarRef = useRef<HTMLDivElement>(null);
+  const [holoBarLift, setHoloBarLift] = useState(0);
+  const holoBarLiftRef = useRef(0);
+  useEffect(() => {
+    if (!isHolo) return;
+    const measure = () => {
+      const el = holoBarRef.current;
+      if (!el || typeof window === 'undefined') return;
+      const r = el.getBoundingClientRect();
+      if (!r.height) return;
+      const scale = r.height / (el.offsetHeight || r.height) || 1;
+      const baseBottom = r.bottom + (holoBarLiftRef.current * scale); // vị trí khi chưa đẩy
+      let limit = window.innerHeight - 8;
+      const tb = document.querySelector('[data-testid="smartboard-toolbar"]')?.getBoundingClientRect();
+      if (tb && tb.height && r.right > tb.left && r.left < tb.right) limit = Math.min(limit, tb.top - 8);
+      const lift = Math.max(0, Math.ceil((baseBottom - limit) / scale));
+      if (Math.abs(lift - holoBarLiftRef.current) > 1) {
+        holoBarLiftRef.current = lift;
+        setHoloBarLift(lift);
+      }
+    };
+    measure();
+    const t = window.setInterval(measure, 400); // mô hình đổi cỡ / bị kéo / thu phóng
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener('resize', measure);
+    };
+  }, [isHolo]);
   // micro trên thanh mô hình: chỉ ở bảng giáo viên, chỉ với mô hình nghe được lệnh (utils/voice/voiceHints.ts)
   const showMic = !!onVoice && !student && !lab && voiceCapable(blueprint.templateId);
   const micTitle = voiceListening ? 'Đang nghe — chạm để dừng' : `Nói lệnh cho mô hình: ${showMic ? voiceHint(blueprint.templateId) : ''}`;
@@ -1182,7 +1213,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
 
       {/* Thanh nhỏ duy nhất dưới mô phỏng (giống bảng thông minh): kéo, thu phóng, gợi ý, đặt lại, nửa bảng, xóa */}
       {isHolo && (
-        <div className="relative flex justify-center pt-1 pb-0.5 select-none">
+        <div ref={holoBarRef} className="relative z-30 flex justify-center pt-1 pb-0.5 select-none" style={holoBarLift ? {transform: `translateY(-${holoBarLift}px)`} : undefined} data-lift={holoBarLift || undefined}>
           {showSocratic && (
             <div
               data-testid="socratic-content"

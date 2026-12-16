@@ -12,6 +12,17 @@ import {PRESETS} from '../presets';
 import {fold, scanQuantities, type Dim, type Quantity} from './viNumber';
 import {controlsOf, detectPresetMatch, interpretGeneric, isOwnLabel} from './speechGeneric';
 import {interpretSteps, stepsOf} from './speechSteps';
+import {anatomyOf, interpretAnatomy, interpretTable, ownsPhrase, tableOf} from './speechPick';
+
+/** bộ hiểu lệnh của mô hình không có thanh trượt mà nghe lệnh được; null nếu không phải */
+export function commandInterpreter(id: string): ((t: string, id: string) => SpeechResult | null) | null {
+  if (stepsOf(id)) return interpretSteps;
+  if (anatomyOf(id)) return interpretAnatomy;
+  if (tableOf(id)) return interpretTable;
+  return null;
+}
+const ownsName = (id: string, match: string) =>
+  (stepsOf(id) ?? []).some((st) => fold(st.title).includes(match.trim())) || ownsPhrase(id, match);
 
 export interface SpeechResult {
   templateId: string;
@@ -79,7 +90,19 @@ function sliderSpec(templateId: string, key: string): {min: number; max: number;
 /** câu hỏi / yêu cầu tính: khi chỉ dựa vào mô hình đang mở (không nghe tên mô hình) thì để đường Hỏi đáp xử lý, không nuốt thành tham số */
 /** có biểu thức hàm số cụ thể ("y = x² − 4x + 3", "f(x)", "x bình", "2x"): thuộc đường vẽ đồ thị, không phải mô hình mẫu có thanh trượt */
 const FUNCTION_EXPR = /\by\s*(?:=|bang\b)|\bf\s*\(\s*x|x\s*(?:²|\^|binh\b|mu\b)|\d\s*x\b/;
-const QUESTION = /\?|bao nhieu|tai sao|vi sao|la gi|nhu the nao|(?<!ve |hoat |thuoc |dac |ban |co |bien )tinh(?! chat| the| dien| nang| toan| tien| huong| cam)|giai thich|chung minh|tim /;
+const QUESTION_BASE = /\?|bao nhieu|tai sao|vi sao|la gi|nhu the nao|giai thich|chung minh/;
+/** "tính"/"tìm" khi chữ KHÔNG dấu: không phân biệt được với "tĩnh", "tinh", "tim", "tím" nên dùng luật cũ */
+const ASK_FOLDED = /(?<!ve |hoat |thuoc |dac |ban |co |bien )tinh(?! chat| the| dien| nang| toan| tien| huong| cam)|tim /;
+/** chữ CÓ dấu (máy nhận giọng trả về có dấu): chỉ "tính" (không phải "tĩnh mạch", "thủy tinh", "tinh tinh") và "tìm" (không phải "tim", "tím") */
+const ASK_RAW =
+  /(?<![\p{L}])(?<!(?:hoạt|thuộc|đặc|bản|cơ|biến|giới|cá|độc|dẻo|đàn|quán|tuyến|lưỡng|khả|trung|thuần|chủ|ác|cảm|dương|nhạy|kiềm|từ) )tính(?![\p{L}])(?! (?:chất|thể|điện|năng|toán|tiền|hướng|cảm|khử|oxi|dẫn|trạng|cách|từ|kiềm))|(?<![\p{L}])tìm(?![\p{L}])/iu;
+const MARKED = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+/** câu hỏi / yêu cầu tính: để đường Hỏi đáp xử lý */
+const isQuestion = (raw: string, folded: string): boolean => {
+  if (QUESTION_BASE.test(folded)) return true;
+  const r = raw.normalize('NFC').toLowerCase();
+  return MARKED.test(r) ? ASK_RAW.test(r) : ASK_FOLDED.test(folded);
+};
 
 /**
  * `assumeId`: mô hình đang mở trên bảng. Chưa nghe tên mô hình mà trên bảng đang mở đúng mô hình đó thì vẫn hiểu các số mới
@@ -89,17 +112,17 @@ export function interpretSpeech(transcript: string, assumeId?: string): SpeechRe
   const folded = fold(transcript);
   let model = SPEECH_MODELS.find((m) => m.detect(folded));
   const detectedByName = !!model;
-  if (!model && assumeId && !QUESTION.test(folded)) model = SPEECH_MODELS.find((m) => m.id === assumeId);
+  if (!model && assumeId && !isQuestion(transcript, folded)) model = SPEECH_MODELS.find((m) => m.id === assumeId);
   if (!model) {
     // mô hình khác: suy ra từ nhãn + đơn vị của thanh trượt (speechGeneric.ts); câu hỏi thì để đường Hỏi đáp
-    if (QUESTION.test(folded) || FUNCTION_EXPR.test(folded.replace(/²/g, '^'))) return null;
+    if (isQuestion(transcript, folded) || FUNCTION_EXPR.test(folded.replace(/²/g, '^'))) return null;
     const hit = detectPresetMatch(transcript);
-    // mô hình chuỗi bước (nói tên, hoặc đang mở): lệnh bước / tự chạy (speechSteps.ts)
-    const openSteps = assumeId ? stepsOf(assumeId) : null;
-    // chữ trùng tên mô hình khác nhưng nằm trong tiêu đề một bước của mô hình chuỗi bước đang mở: là tên bước
-    const ownStep = !!hit && !!openSteps && hit.id !== assumeId && openSteps.some((st) => fold(st.title).includes(hit.match.trim()));
-    const stepsId = hit && !ownStep && stepsOf(hit.id) ? hit.id : (!hit || ownStep) && openSteps ? assumeId! : null;
-    if (stepsId) return interpretSteps(transcript, stepsId) ?? (hit ? {templateId: stepsId, params: {}, heard: [], warnings: [], complete: false} : null);
+    // mô hình nghe LỆNH (chuỗi bước, giải phẫu, bảng tra): nói tên mô hình hoặc đang mở
+    const openCmd = assumeId ? commandInterpreter(assumeId) : null;
+    // chữ trùng tên mô hình khác nhưng là tên một mục (bước, bộ phận, ô) của mô hình đang mở: là tên mục, không đổi mô hình
+    const ownStep = !!hit && !!openCmd && hit.id !== assumeId && ownsName(assumeId!, hit.match);
+    const cmdId = hit && !ownStep && commandInterpreter(hit.id) ? hit.id : (!hit || ownStep) && openCmd ? assumeId! : null;
+    if (cmdId) return commandInterpreter(cmdId)!(transcript, cmdId) ?? (hit && !ownStep ? {templateId: cmdId, params: {}, heard: [], warnings: [], complete: false} : null);
     const openHasSliders = !!assumeId && controlsOf(assumeId).length > 0;
     // tên mô hình khác trùng nhãn thanh trượt của mô hình đang mở: đó là nhãn, không phải lệnh đổi mô hình
     const named = hit && !ownStep && !(openHasSliders && hit.id !== assumeId && isOwnLabel(assumeId!, hit.match)) ? hit.id : null;

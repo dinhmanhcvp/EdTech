@@ -3,6 +3,7 @@
 import React, {useMemo, useState} from 'react';
 import type {TableData} from '../../utils/presets/types';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {useVoiceCommands} from '../../utils/voice/useVoiceParams';
 import {marksOf} from '../../utils/formulas';
 import type {FlowMark} from '../../utils/formulas/engines18';
 
@@ -22,6 +23,11 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
     return vals.length ? ([Math.min(...vals), Math.max(...vals)] as const) : null;
   }, [colorBy, data.cells]);
   const cell = data.cells.find((c) => c.id === sel) ?? null;
+  // nói lệnh (utils/voice/speechPick.ts): chọn ô theo tên / kí hiệu / số hiệu, "bỏ chọn", "tô theo …"
+  useVoiceCommands(id, (vals, m) => {
+    if ('cellN' in vals) setSel(m.cell ? data.cells[m.cell - 1]?.id ?? null : null);
+    if ('colorN' in vals) setColorBy(m.color ? numeric[m.color - 1]?.key ?? 'group' : 'group');
+  });
   // Công thức liên quan: chạm đại lượng thì khoanh các ô liên quan
   const thT = useTheory(id);
   const hlSet = useMemo(() => new Set(thT.active && thT.th ? marksOf<FlowMark>(thT.th as never, thT.active, {p: {}, s: {}, t: 0}).flatMap((q) => q.ids) : []), [thT.active, thT.th]);

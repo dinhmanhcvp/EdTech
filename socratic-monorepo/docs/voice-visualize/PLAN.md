@@ -45,6 +45,6 @@ Bước 1–9 đã làm cho đòn bẩy (2026-12-13) và mở rộng sang mọi 
 ## Chưa làm / không đảm bảo
 - Số liệu độ chính xác tiếng Việt của Soniox/Chirp là của nhà cung cấp; chưa có phép đo độc lập → bước 8 mới là căn cứ.
 - Mô hình có thanh trượt (87 mô hình: SCENE_LAB, CURVE_LAB, FEEDBACK_SYSTEM, TRIAL_LAB) nhận số bằng `speechGeneric.ts`, tự suy ra từ nhãn + đơn vị của thanh trượt (không cần viết tay từng mô hình); đòn bẩy giữ riêng vì có từ chỉ bên trái/phải. Thêm mô hình có thanh trượt mới thì được nhận tự động, `voiceGeneric.test.ts` kiểm cả vòng nói-đọc-áp cho từng mô hình.
-- Chuỗi bước (PROCESS_STEPS, 13 mô hình) nói được từ 2026-12-16: "bước 3", tên bước, "bước tiếp/trước", "tự chạy/tạm dừng" (`speechSteps.ts`). Họ còn lại không có thanh trượt (PHYS_BENCH, CHEM_BENCH, ANATOMY_FLOW, TABLE_LAB: 110 mô hình) chỉ mở theo tên qua đường cũ; điều khiển của chúng (dụng cụ, chọn bộ phận/nguyên tố, công tắc) chưa nói được.
+- Chuỗi bước (PROCESS_STEPS, 13 mô hình) nói được từ 2026-12-16: "bước 3", tên bước, "bước tiếp/trước", "tự chạy/tạm dừng" (`speechSteps.ts`). Giải phẫu (ANATOMY_FLOW, 21) và bảng tra (TABLE_LAB, 6) nói được từ 2026-12-16 (`speechPick.ts`: chọn bộ phận/ô theo tên, đi theo, ẩn/hiện nhóm, tô màu). Còn PHYS_BENCH, CHEM_BENCH (85 bài thực hành) chỉ mở theo tên; dụng cụ, công tắc chưa nói được.
 - Lời tự sửa ("10 kg à nhầm 12 kg", "12 kg chứ không phải 10 kg") hiểu được từ 2026-12-16 (`corrections.ts`).
 - Cấu hình thật (`SONIOX_API_KEY` trên Render, `NEXT_PUBLIC_BACKEND_URL` đã có) do thầy đặt; chưa thử trên bảng Android thật.

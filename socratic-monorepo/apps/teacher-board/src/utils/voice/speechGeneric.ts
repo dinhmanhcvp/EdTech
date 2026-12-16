@@ -80,12 +80,19 @@ function mergeKeys(toks: string[], keys: Set<string>): string[] {
 }
 
 /** tên mô hình nói trong lời (từ khóa của preset, đã bỏ dấu) và chữ đã khớp */
+/** chữ có dấu mà bỏ dấu thì trùng từ khóa tên mô hình: "giảm xuống còn 2" ≠ "xương con", "tại giữa" ≠ "tai giữa" */
+const NOT_NAME = new Set(['xuống', 'tại', 'tải']);
+
 export function detectPresetMatch(text: string): {id: string; match: string} | null {
-  const t = fold(text);
+  // NFC: mỗi chữ có dấu là MỘT ký tự, bỏ dấu không đổi độ dài → vị trí khớp trên chữ bỏ dấu dùng được cho chữ gốc
+  const raw = text.normalize('NFC').toLowerCase();
+  const t = fold(raw);
+  const sameLen = t.length === raw.length;
   let best: {id: string; match: string} | null = null;
   let at = Infinity;
   for (const [id, spec] of Object.entries(PRESETS)) {
     const m = spec.keywords.exec(t);
+    if (m && sameLen && raw.slice(m.index, m.index + m[0].length).split(/[^\p{L}]+/u).some((w) => NOT_NAME.has(w))) continue;
     if (m && m.index < at) {
       at = m.index;
       best = {id, match: m[0]};
@@ -153,6 +160,9 @@ function mentionsOf(tokens: string[], families: Set<string>): Mention[] {
 const f = (n: number) => String(Number(n.toPrecision(6))).replace('.', ',');
 const shortLabel = (c: Control) => c.label.replace(/\([^)]*\)/g, '').trim().replace(/\s+/g, ' ');
 
+/** từ trái nghĩa trong nhãn: lời nói có từ kia thì không phải nhãn này */
+const OPPOSITE: Record<string, string> = {trong: 'ngoai', ngoai: 'trong', trai: 'phai', phai: 'trai', tren: 'duoi', duoi: 'tren'};
+
 export function interpretGeneric(transcript: string, id: string): GenericResult | null {
   const ctls = controlsOf(id);
   if (!ctls.length) return null;
@@ -188,6 +198,7 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
   const leftover: Mention[] = [];
   const warnings: string[] = [];
 
+  const vetoed = new Map<Mention, Set<string>>();
   // 1) theo nhãn
   ms.forEach((m, i) => {
     const prevEnd = i ? ms[i - 1].end : 0;
@@ -197,6 +208,11 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
     let bestScore = 0;
     ctls.forEach((c, k) => {
       const w = words[k];
+      // nhãn có "trong" mà lời nói "ngoài" (hoặc trái/phải …): không phải thanh này
+      if (w.seq.some((x) => OPPOSITE[x] && win.includes(OPPOSITE[x]) && !win.includes(x))) {
+        vetoed.set(m, new Set([...(vetoed.get(m) ?? []), c.key]));
+        return;
+      }
       let s = w.words.filter((x) => win.includes(x)).length;
       if (w.keyTok.length >= 1 && win.includes(w.keyTok)) s += 3;
       // cả cụm nhãn nói liền ("a hoành độ", "a x") là bằng chứng mạnh nhất, nhất là khi nhãn chỉ có chữ đơn
@@ -214,6 +230,8 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
     const cu = canonSliderUnit(c.unit);
     if (m.unit && cu && !unitFamily(m.unit)) return leftover.push(m);
     if (m.unit && cu && convert(1, m.unit, cu) === null) {
+      // chỉ trùng MỘT chữ của nhãn ("điện trở ngoài 4 Ω" chạm chữ "điện" của "Suất điện động"): chưa phải nói nhãn, xét theo đơn vị
+      if (bestScore <= 1) return leftover.push(m);
       warnings.push(`${shortLabel(c)}: đơn vị ${m.unit} không khớp ${c.unit}, bỏ qua.`);
       return;
     }
@@ -232,10 +250,13 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
     if (!free.length) continue;
     const take = list.slice(-free.length);
     if (list.length > free.length) warnings.push(`Nghe thấy ${list.length} số cùng loại, chỉ lấy ${free.length} số nói sau cùng.`);
-    take.forEach((m, k) => {
-      assigned.set(free[k].key, m);
+    for (const m of take) {
+      // "điện trở NGOÀI 4 Ω": không rơi vào thanh "Điện trở TRONG"
+      const c = free.find((x) => !assigned.has(x.key) && !vetoed.get(m)?.has(x.key)) ?? free.find((x) => !assigned.has(x.key));
+      if (!c) continue;
+      assigned.set(c.key, m);
       byUnit.add(m);
-    });
+    }
   }
 
   // 3) đổi đơn vị, kiểm thang, làm tròn

@@ -145,7 +145,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     engine: 'PHYSICS',
     title: 'Mạch điện một chiều: định luật Ohm cho toàn mạch',
     question: 'Trước khi đổi cách mắc: em đoán mắc song song thì dòng mạch chính tăng hay giảm? Sau khi thử: ghi I và U hai cực em đọc được khi nối tiếp và song song. Bạn em nói "hiệu điện thế hai cực pin luôn bằng suất điện động" — số liệu nào của em bác bỏ, và khi nào câu đó mới đúng?',
-    keywords: /dinh luat ohm|ohm cho toan mach|suat dien dong|dien tro trong cua nguon|mach noi tiep|mach song song|cong suat tieu thu|hieu suat cua nguon/,
+    keywords: /dinh luat ohm|ohm cho toan mach|mach dien(?: mot chieu| kin)?(?!.*(?:xoay chieu|tu dien|cam ung|cuon cam|ban dan|dien phan))|suat dien dong|dien tro trong cua nguon|mach noi tiep|mach song song|cong suat tieu thu|hieu suat cua nguon/,
     examples: ['định luật Ohm cho toàn mạch', 'suất điện động và điện trở trong', 'mạch nối tiếp và song song'],
     data: {
       viewBox: [560, 320],

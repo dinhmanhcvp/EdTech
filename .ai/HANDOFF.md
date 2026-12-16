@@ -1,3 +1,13 @@
+# 2026-12-16 (5) — Nói tự nhiên, đợt 2 (`utils/voice`, thêm 23 câu vào `voiceNatural.test.ts`)
+- Thêm khoảng 80 câu (tăng/giảm, "mỗi bên", trái nghĩa, câu đi lại trong lớp). Lỗi đã sửa:
+  - "giảm biên độ xuống còn 2 phân" (đang mở con lắc) nhảy sang mô hình TAI vì "xuống còn" bỏ dấu = "xương con" (từ khóa mô hình tai). `detectPresetMatch` (speechGeneric.ts): câu có dấu mà đoạn khớp chứa "xuống/tại/tải" thì không phải tên mô hình (`NOT_NAME`; KHÔNG có "tái": "DNA tái tổ hợp").
+  - Đòn bẩy: "mỗi bên 5 kg", "mỗi vật …", "hai bên/hai vật ĐỀU …" → cả hai bên (cần "đều" khi nói "hai bên" để "hai vật lần lượt là 10 kg với 50 kg" nói dở không đổi vai). "lần lượt 30 và 60 cm": số trơ trước "và/với/hoặc + số có đơn vị" mượn đơn vị (`scanQuantities`).
+  - Mạch một chiều: "mạch điện" (không kèm xoay chiều/tụ/cảm ứng/cuộn cảm/bán dẫn/điện phân) mở PHYS_DC_CIRCUIT. "điện trở NGOÀI 4 Ω" từng rơi vào "Điện trở TRONG r": nhãn có từ trái nghĩa với lời nói (trong/ngoài, trái/phải, trên/dưới) bị loại cả khi gán theo nhãn lẫn theo đơn vị; số chỉ chạm MỘT chữ của nhãn mà sai đơn vị thì xét theo đơn vị thay vì báo "đơn vị không khớp". Còn mơ hồ: "điện trở 3 ôm" trơn → r (thanh Ω đầu tiên).
+  - Bước: "lùi lại hai bước", "tiến thêm 2 bước nữa", "đi tiếp 2 bước" → ±N (`moveBy`, số lớn hơn số bước vẫn nhận, bên nhận chặn). "lùi xuống/ra/vào …" (đi lại trong lớp) không phải lệnh.
+  - Giải phẫu: "bỏ chọn cái gan" từng CHỌN gan → tên ngay sau lệnh bỏ chọn thuộc lệnh đó (`swallowName`, cả bảng tra: "hủy chọn ô natri"). "hiện hết/tất cả (các xương)" → hiện mọi nhóm. Tên nhóm ngắn: "đầu", "chi trên", "tay", "chân", "hộp sọ" (`GROUP_ALIAS`).
+  - Bảng tra: "bỏ/tắt tô màu" → về tô theo nhóm; "khối lượng nguyên tử" = Nguyên tử khối, "bán kính" (`PROP_ALIAS`).
+- Kiểm: vitest 283 tệp / 6429 ca xanh; tsc sạch; `next build` sạch. Giọng thật chưa thử.
+
 # 2026-12-16 (4) — Nói tự nhiên: chữ đệm, thông tin thừa (`utils/voice`, kiểm `__tests__/voiceNatural.test.ts`)
 - Người dùng: "thử những câu tự nhiên kiểu như người nói, những thông tin thừa, từ thừa để test và sửa lỗi". Thử khoảng 80 câu kiểu lớp học ("ờ các em chú ý nhé…", "tầm", "khoảng chừng", "cái", "giúp cô", chuyện ngoài lề), sửa các lỗi sau:
   - "chu kì tầm 1,5 s" ra T = 8 s: "tầm" bỏ dấu thành "tam" = tám. `parseNumberAt` (viNumber.ts): một chữ số đứng ngay trước một số viết bằng chữ số ("tầm 1,5", "năm 2024") không phải số; riêng "tầm" trước một chữ số khác ("tầm ba mét") cũng vậy. "ba hai" vẫn đọc là 3 như cũ.

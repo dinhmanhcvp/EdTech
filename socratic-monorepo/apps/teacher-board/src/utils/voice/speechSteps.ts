@@ -38,6 +38,8 @@ interface Cmd {
 }
 
 const PREV = [['buoc', 'truoc'], ['lui', 'lai'], ['lui'], ['quay', 'lai'], ['tro', 'lai']];
+/** "lùi xuống bàn dưới", "lùi ra sau": đi lại trong lớp, không phải lệnh bước */
+const NOT_STEP_AFTER = new Set(['xuong', 'ra', 'vao', 'sauu', 'ghe', 'ban']);
 const NEXT = [['buoc', 'tiep', 'theo'], ['buoc', 'tiep'], ['buoc', 'sauu'], ['buoc', 'ke', 'tiep'], ['tiep', 'theo'], ['sang', 'buoc'], ['qua', 'buoc'], ['tiep', 'di']];
 // không có "phát" (phát triển, phát sinh) và "dừng" đơn lẻ (= "dùng" khi bỏ dấu)
 const PLAY = [['tu', 'chay'], ['chay', 'tu', 'dong'], ['cho', 'chay'], ['phat', 'tu', 'dong'], ['chay']];
@@ -59,6 +61,18 @@ const numAfter = (t: string[], k: number) => {
   return k;
 };
 
+/** "lùi (lại) 2 bước", "tiến (thêm/lên) hai bước (nữa)", "đi tiếp 2 bước": ±N bước (`n`: số từ đã dùng) */
+const moveBy = (t: string[], i: number): {n: number; v: number} | null => {
+  const sign = t[i] === 'lui' ? -1 : t[i] === 'tien' || (t[i] === 'di' && t[i + 1] === 'tiep') ? 1 : 0;
+  if (!sign) return null;
+  let k = i + 1;
+  while (['lai', 'them', 'len', 'tiep', 've'].includes(t[k]) && k < i + 3) k++;
+  const num = parseNumberAt(t, k);
+  // số lớn hơn số bước: vẫn đi (bên nhận chặn ở bước đầu/cuối)
+  if (!num || t[num.end] !== 'buoc' || !Number.isInteger(num.value) || num.value < 1 || num.value > 99) return null;
+  return {n: num.end + 1 + (t[num.end + 1] === 'nua' ? 1 : 0) - i, v: sign * num.value};
+};
+
 export function interpretSteps(transcript: string, id: string): StepsResult | null {
   const steps = stepsOf(id);
   if (!steps) return null;
@@ -68,7 +82,11 @@ export function interpretSteps(transcript: string, id: string): StepsResult | nu
   const warnings: string[] = [];
   for (let i = 0; i < t.length; ) {
     let n: number;
-    if ((n = at(t, i, FIRST))) cmds.push({at: i, kind: 'abs', v: 0, say: 'bước 1'});
+    const mv = moveBy(t, i);
+    if (mv) {
+      n = mv.n;
+      cmds.push({at: i, kind: 'rel', v: mv.v, say: mv.v < 0 ? `lùi ${-mv.v} bước` : `tiến ${mv.v} bước`});
+    } else if ((n = at(t, i, FIRST))) cmds.push({at: i, kind: 'abs', v: 0, say: 'bước 1'});
     else if ((n = at(t, i, LAST))) cmds.push({at: i, kind: 'abs', v: last, say: `bước ${last + 1}`});
     else if (t[i] === 'buoc' && parseNumberAt(t, numAfter(t, i + 1))) {
       const num = parseNumberAt(t, numAfter(t, i + 1))!;
@@ -77,8 +95,9 @@ export function interpretSteps(transcript: string, id: string): StepsResult | nu
       else warnings.push(`Mô hình chỉ có ${steps.length} bước, không có bước ${String(num.value).replace('.', ',')}.`);
     } else if ((t[i] === 'sang' || t[i] === 'qua' || t[i] === 'toi' || t[i] === 'den') && t[i + 1] === 'buoc' && parseNumberAt(t, numAfter(t, i + 2))) {
       n = 1; // "sang bước 3": để "bước 3" đọc ở vòng sau
-    } else if ((n = at(t, i, PREV))) cmds.push({at: i, kind: 'rel', v: -1, say: 'lùi một bước'});
-    else if ((n = at(t, i, NEXT))) cmds.push({at: i, kind: 'rel', v: 1, say: 'bước tiếp'});
+    } else if ((n = at(t, i, PREV))) {
+      if (!NOT_STEP_AFTER.has(t[i + n] ?? '')) cmds.push({at: i, kind: 'rel', v: -1, say: 'lùi một bước'});
+    } else if ((n = at(t, i, NEXT))) cmds.push({at: i, kind: 'rel', v: 1, say: 'bước tiếp'});
     else if ((n = at(t, i, STOP))) cmds.push({at: i, kind: 'play', v: 0, say: 'dừng'});
     else if ((n = at(t, i, PLAY))) cmds.push({at: i, kind: 'play', v: 1, say: 'tự chạy'});
     // "quay lại bước trước", "sang bước tiếp theo" là MỘT lệnh: động từ dời bước + cụm chỉ bước nói liền nhau gộp làm một

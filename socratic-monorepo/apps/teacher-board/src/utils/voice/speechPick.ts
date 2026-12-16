@@ -60,6 +60,10 @@ function cellNames(c: TableData['cells'][number]): string[] {
   return names.filter((x) => x && !/^[-\d\s,.]+$/.test(x));
 }
 
+/** về màu mặc định (theo nhóm): "bỏ tô màu", "tắt màu" */
+const UNCOLOR = [['bo', 'to', 'mau'], ['tat', 'to', 'mau'], ['bo', 'mau'], ['tat', 'mau'], ['khong', 'to', 'mau']];
+/** cách gọi khác của thuộc tính tô màu */
+const PROP_ALIAS: Record<string, string[]> = {mass: ['khối lượng nguyên tử', 'khối lượng'], r: ['bán kính'], en: ['độ âm điện']};
 const DESELECT = [['bo', 'chon'], ['huy', 'chon'], ['khong', 'chon', 'gi']];
 const TOUR = [['di', 'theo'], ['bat', 'dau', 'di'], ['dan', 'duong']];
 const NEXT = [['bo', 'phan', 'tiep', 'theo'], ['bo', 'phan', 'tiep'], ['bo', 'phan', 'ke', 'tiep'], ['tiep', 'theo'], ['ke', 'tiep']];
@@ -76,6 +80,8 @@ const splitAt = (t: string[], i: number): {n: number; v: number} | null => {
 };
 /** chữ đệm giữa "ẩn/hiện" và tên nhóm: "ẩn cái lồng ngực", "hiện hết các xương chi trên" */
 const GROUP_FILL = new Set(['cai', 'cac', 'phan', 'het', 'nhom', 'toan', 'nhung', 'tat', 'ca', 'luon', 'giup', 'di', 'lai', 'ra', 'len']);
+/** tên thường gọi của nhóm xương */
+const GROUP_ALIAS: Record<string, string[]> = {'xuong chi tren': ['tay', 'hai tay', 'xương tay'], 'xuong chi duoi': ['chân', 'hai chân', 'xương chân'], 'xuong dau': ['hộp sọ', 'xương sọ']};
 /** "ẩn cột sống với lồng ngực", "hiện xương chi trên và chi dưới": nhiều nhóm sau cùng một động từ */
 const AND = new Set(['voi', 'va', 'cung', 'roi', 'ca']);
 const HIDE = new Set(['an', 'tat', 'giau', 'bo']);
@@ -91,6 +97,18 @@ interface Cmd {
 
 const done = (templateId: string, params: Record<string, number>, heard: string[], warnings: string[]): PickResult | null =>
   Object.keys(params).length || warnings.length ? {templateId, params, heard, warnings, complete: false} : null;
+
+const OFF_FILL = new Set(['o', 'nguyen', 'to', 'bo', 'ba', 'cua']);
+/** "bỏ chọn cái gan đi": tên ngay sau lệnh bỏ chọn là của lệnh bỏ chọn (không chọn lại gan) */
+const swallowName = (t: string[], cmds: Cmd[], items: string[][]) => {
+  for (const c of cmds) {
+    if (c.k !== 'off') continue;
+    let k = c.end;
+    while ((GROUP_FILL.has(t[k] ?? '') || OFF_FILL.has(t[k] ?? '')) && k < c.end + 3) k++;
+    const h = nameHits(t.slice(k, k + 8), items).find((x) => x.at === 0);
+    if (h) c.end = k + h.end;
+  }
+};
 
 const within = (c: {at: number; end: number}, cmds: Cmd[]) => cmds.some((x) => x.at < c.end && c.at < x.end);
 
@@ -116,11 +134,18 @@ export function interpretAnatomy(transcript: string, id: string): PickResult | n
   // ẩn / hiện nhóm (tập bản đồ): động từ rồi tên nhóm ngay sau; mỗi lần nói là một lệnh ("ẩn cột sống rồi hiện cột sống")
   if (d.atlas) {
     const groups = d.atlas.groups;
-    const gnames = groups.map((g) => [g.label, g.label.replace(/\([^)]*\)/g, '')]);
+    // "ẩn đầu" = "ẩn xương đầu": nhãn bỏ chữ "Xương" đầu
+    const gnames = groups.map((g) => [g.label, g.label.replace(/\([^)]*\)/g, ''), g.label.replace(/^xương\s+/i, ''), ...(GROUP_ALIAS[fold(g.label)] ?? [])]);
     t.forEach((w, i) => {
       if (!HIDE.has(w) && !SHOW.has(w)) return;
       let s0 = i + 1;
       while (GROUP_FILL.has(t[s0]) && s0 < i + 4) s0++;
+      // "hiện hết các xương lên", "hiện tất cả": mọi nhóm (không kèm tên nhóm)
+      const lead = t.slice(i + 1, s0).join(' ');
+      if (SHOW.has(w) && /\b(?:het|tat ca|toan bo)\b/.test(lead) && !nameHits(t.slice(s0, s0 + 8), gnames).some((x) => x.at === 0)) {
+        if (!within({at: i, end: s0}, cmds)) groups.forEach((_, gi) => cmds.push({at: i, end: s0, k: 'group', v: 1 + 2 * gi, say: gi ? '' : 'hiện tất cả các nhóm'}));
+        return;
+      }
       for (let first = true; ; first = false) {
         const h = nameHits(t.slice(s0, s0 + 8), gnames).find((x) => x.at === 0);
         if (!h || within({at: first ? i : s0, end: s0 + h.end}, cmds)) return;
@@ -134,7 +159,9 @@ export function interpretAnatomy(transcript: string, id: string): PickResult | n
     });
   }
   // bộ phận theo tên (không chồng lên lệnh khác)
-  for (const h of nameHits(t, d.parts.map((p) => [p.label, p.title, ...p.label.split(',').map((x) => x.trim())]))) {
+  const partNames = d.parts.map((p) => [p.label, p.title, ...p.label.split(',').map((x) => x.trim())]);
+  swallowName(t, cmds, partNames);
+  for (const h of nameHits(t, partNames)) {
     if (!within(h, cmds)) cmds.push({at: h.at, end: h.end, k: 'part', v: h.idx, say: d.parts[h.idx].label});
   }
   cmds.sort((a, b) => a.at - b.at);
@@ -171,7 +198,7 @@ export function interpretAnatomy(transcript: string, id: string): PickResult | n
   if (next) heard.push(`bộ phận tiếp × ${next}`);
   const ex = lastOf('explode');
   if (ex) heard.push(ex.say);
-  for (const c of cmds.filter((x) => x.k === 'group')) heard.push(c.say);
+  for (const c of cmds.filter((x) => x.k === 'group' && x.say)) heard.push(c.say);
   return done(id, params, heard, []);
 }
 
@@ -185,8 +212,9 @@ export function interpretTable(transcript: string, id: string): PickResult | nul
   const cmds: Cmd[] = [];
   const warnings: string[] = [];
   for (let i = 0; i < t.length; ) {
-    let n = phraseAt(t, i, DESELECT);
-    if (n) cmds.push({at: i, end: i + n, k: 'off', v: 0, say: 'bỏ chọn'});
+    let n = phraseAt(t, i, UNCOLOR);
+    if (n) cmds.push({at: i, end: i + n, k: 'color', v: 0, say: 'tô theo nhóm'});
+    else if ((n = phraseAt(t, i, DESELECT))) cmds.push({at: i, end: i + n, k: 'off', v: 0, say: 'bỏ chọn'});
     // tô màu: "tô (màu) theo …" / "xếp theo …" / "màu theo …"
     else if ((t[i] === 'to' || t[i] === 'mau' || t[i] === 'xep') && t.slice(i + 1, i + 3).includes('theo')) {
       const from = t.indexOf('theo', i + 1) + 1;
@@ -194,7 +222,7 @@ export function interpretTable(transcript: string, id: string): PickResult | nul
       if (rest[0] === 'nhom' || rest[0] === 'loai') cmds.push({at: i, end: from + 1, k: 'color', v: 0, say: 'tô theo nhóm'});
       else {
         const numeric = d.propDefs.filter((p) => p.numeric);
-        const h = nameHits(rest, numeric.map((p) => [p.label, p.label.replace(/\([^)]*\)/g, '')]))[0];
+        const h = nameHits(rest, numeric.map((p) => [p.label, p.label.replace(/\([^)]*\)/g, ''), ...(PROP_ALIAS[p.key] ?? [])]))[0];
         if (h && h.at <= 1) {
           cmds.push({at: i, end: from + h.end, k: 'color', v: h.idx + 1, say: `tô theo ${numeric[h.idx].label}`});
           n = from + h.end - i;
@@ -223,6 +251,7 @@ export function interpretTable(transcript: string, id: string): PickResult | nul
   const plain = MARKED.test(raw) ? new Set(raw.split(/[^\p{L}\p{N}]+/u)) : null;
   const homograph = (h: {at: number; end: number; name: string}) =>
     !!plain && h.end - h.at === 1 && t[h.at].length <= 2 && !h.name.normalize('NFC').toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).every((w) => plain.has(w)); // "Gà", "Đỏ" có dấu sẵn: vẫn khớp
+  swallowName(t, cmds, names);
   for (const h of nameHits(t, names)) if (!within(h, cmds) && !homograph(h)) cmds.push({at: h.at, end: h.end, k: 'cell', v: h.idx, say: d.cells[h.idx].title});
   cmds.sort((a, b) => a.at - b.at);
 

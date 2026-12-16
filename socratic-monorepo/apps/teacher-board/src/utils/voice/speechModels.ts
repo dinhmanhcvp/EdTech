@@ -176,7 +176,13 @@ export function interpretSpeech(transcript: string, assumeId?: string): SpeechRe
 
     const taken = new Map<Slot, Quantity>();
     const free: Quantity[] = [];
-    for (const q of qs) {
+    // "mỗi bên 5 kg", "hai bên đều cách điểm tựa 40 cm": một số cho cả hai bên ("hai vật lần lượt là 10 kg …" thì không)
+    const both = (q: Quantity) => {
+      const w = ` ${tokens.slice(Math.max(0, q.at - 6), q.at).join(' ')} `;
+      return / moi (?:ben|vat) /.test(w) || (/ (?:hai|ca hai) (?:ben|vat) /.test(w) && / deu /.test(w));
+    };
+    if (qs.length === 1 && slots.length > 1 && both(qs[0])) for (const s of slots) taken.set(s, qs[0]);
+    else for (const q of qs) {
       const side = sideFor.get(q);
       const slot = side ? slots.find((s) => s.side === side && !taken.has(s)) : undefined;
       if (slot) taken.set(slot, q);

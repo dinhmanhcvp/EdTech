@@ -173,6 +173,8 @@ function quantityAt(tokens: string[], i: number): {value: number; unit?: Unit; n
  * Hai lần quét bắt đầu ở hai vị trí khác nhau của cùng một cụm số ("hai mươi lăm cm") chỉ ra MỘT đại lượng (lần đầu đã ăn hết cụm).
  * Lời tự sửa ("10 kg à nhầm 12 kg") được xử lý trước (corrections.ts): `tokens` trả về là dãy từ ĐÃ sửa.
  */
+const LIST_JOIN = new Set(['va', 'voi', 'hoac']);
+
 export function scanQuantities(text: string): {tokens: string[]; quantities: Quantity[]} {
   const tokens = applyCorrections(tokenize(text), (t, i) => {
     const q = quantityAt(t, i);
@@ -181,7 +183,12 @@ export function scanQuantities(text: string): {tokens: string[]; quantities: Qua
   const quantities: Quantity[] = [];
   let i = 0;
   while (i < tokens.length) {
-    const q = quantityAt(tokens, i);
+    let q = quantityAt(tokens, i);
+    // "lần lượt 30 và 60 cm": số trơ đứng ngay trước "và + số có đơn vị" mượn đơn vị đó
+    if (q && !q.unit && LIST_JOIN.has(tokens[q.end] ?? '')) {
+      const nx = quantityAt(tokens, q.end + 1);
+      if (nx?.unit) q = {...q, unit: nx.unit};
+    }
     if (q?.unit) {
       const {dim, k} = UNITS[q.unit];
       quantities.push({value: q.value, unit: q.unit, dim, si: Number((q.value * k).toPrecision(12)), at: i, end: q.end});

@@ -88,7 +88,8 @@ export function parseNumberAt(tokens: string[], i: number): {value: number; end:
     if (w in DIGIT) {
       if (pending !== null) break; // hai chữ số liền nhau: không gộp
       pending = DIGIT[w];
-    } else if (w === 'muoi') {
+    } else if (w === 'muoi' || (w === 'chuc' && pending !== null)) {
+      // "hai mươi", "hai chục" (= 20; "mấy chục" không phải số)
       cur += (pending ?? 1) * 10;
       pending = null;
     } else if (w === 'tram') {
@@ -104,6 +105,10 @@ export function parseNumberAt(tokens: string[], i: number): {value: number; end:
     any = true;
   }
   if (!any) return null;
+  // một chữ số đứng trơ trọi ngay trước một số viết bằng chữ số là chữ đệm: "tầm 1,5 s" ("tầm" = "tám"), "năm 2024";
+  // "tầm ba mét" cũng vậy ("tám ba" gần như không ai nói). Số thật nằm ở từ sau.
+  const next = tokens[j] ?? '';
+  if (j === i + 1 && pending !== null && (isLiteral(next) || (tokens[i] === 'tam' && next in DIGIT))) return null;
   let value = total + cur + (pending ?? 0);
   // phần thập phân: "hai phẩy năm", "không chấm hai lăm" — đọc từng chữ số
   if ((tokens[j] === 'phay' || tokens[j] === 'cham') && tokens[j + 1] in DIGIT) {

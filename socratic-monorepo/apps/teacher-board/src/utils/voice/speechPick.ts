@@ -14,7 +14,7 @@
 import {PRESETS} from '../presets';
 import type {AnatomyData, TableData} from '../presets/types';
 import {fold, parseNumberAt} from './viNumber';
-import {joinLetters, nameHits, phraseAt, words} from './speechNames';
+import {MARKED, joinLetters, nameHits, phraseAt, words} from './speechNames';
 
 export interface PickResult {
   templateId: string;
@@ -65,6 +65,19 @@ const TOUR = [['di', 'theo'], ['bat', 'dau', 'di'], ['dan', 'duong']];
 const NEXT = [['bo', 'phan', 'tiep', 'theo'], ['bo', 'phan', 'tiep'], ['bo', 'phan', 'ke', 'tiep'], ['tiep', 'theo'], ['ke', 'tiep']];
 const EXPLODE = [['tach', 'roi'], ['tach', 'ra'], ['tach', 'cac', 'bo', 'phan']];
 const JOIN = [['ghep', 'lai'], ['lap', 'lai'], ['gop', 'lai']];
+/** "tách các xương ra", "ghép hết lại": động từ … tiểu từ, cách nhau tối đa 3 từ (không chứa động từ khác) */
+const SPLIT_VERB: [string, string[], number][] = [['tach', ['ra', 'roi'], 1], ['ghep', ['lai'], 0], ['gop', ['lai'], 0], ['lap', ['lai'], 0]];
+const splitAt = (t: string[], i: number): {n: number; v: number} | null => {
+  for (const [verb, tails, v] of SPLIT_VERB) {
+    if (t[i] !== verb) continue;
+    for (let k = i + 2; k <= i + 4 && k < t.length; k++) if (tails.includes(t[k])) return {n: k - i + 1, v};
+  }
+  return null;
+};
+/** chữ đệm giữa "ẩn/hiện" và tên nhóm: "ẩn cái lồng ngực", "hiện hết các xương chi trên" */
+const GROUP_FILL = new Set(['cai', 'cac', 'phan', 'het', 'nhom', 'toan', 'nhung', 'tat', 'ca', 'luon', 'giup', 'di', 'lai', 'ra', 'len']);
+/** "ẩn cột sống với lồng ngực", "hiện xương chi trên và chi dưới": nhiều nhóm sau cùng một động từ */
+const AND = new Set(['voi', 'va', 'cung', 'roi', 'ca']);
 const HIDE = new Set(['an', 'tat', 'giau', 'bo']);
 const SHOW = new Set(['hien', 'bat', 'mo']);
 
@@ -88,11 +101,16 @@ export function interpretAnatomy(transcript: string, id: string): PickResult | n
   const cmds: Cmd[] = [];
   for (let i = 0; i < t.length; ) {
     let n: number;
+    let sp: {n: number; v: number} | null;
     if ((n = phraseAt(t, i, DESELECT))) cmds.push({at: i, end: i + n, k: 'off', v: 0, say: 'bỏ chọn'});
     else if (d.tour?.length && (n = phraseAt(t, i, NEXT))) cmds.push({at: i, end: i + n, k: 'next', v: 1, say: 'bộ phận tiếp'});
     else if (d.tour?.length && (n = phraseAt(t, i, TOUR))) cmds.push({at: i, end: i + n, k: 'tour', v: 1, say: 'đi theo từng bộ phận'});
     else if (d.atlas && (n = phraseAt(t, i, EXPLODE))) cmds.push({at: i, end: i + n, k: 'explode', v: 1, say: 'tách rời'});
     else if (d.atlas && (n = phraseAt(t, i, JOIN))) cmds.push({at: i, end: i + n, k: 'explode', v: 0, say: 'ghép lại'});
+    else if (d.atlas && (sp = splitAt(t, i))) {
+      n = sp.n;
+      cmds.push({at: i, end: i + n, k: 'explode', v: sp.v, say: sp.v ? 'tách rời' : 'ghép lại'});
+    }
     i += n || 1;
   }
   // ẩn / hiện nhóm (tập bản đồ): động từ rồi tên nhóm ngay sau; mỗi lần nói là một lệnh ("ẩn cột sống rồi hiện cột sống")
@@ -101,9 +119,18 @@ export function interpretAnatomy(transcript: string, id: string): PickResult | n
     const gnames = groups.map((g) => [g.label, g.label.replace(/\([^)]*\)/g, '')]);
     t.forEach((w, i) => {
       if (!HIDE.has(w) && !SHOW.has(w)) return;
-      const h = nameHits(t.slice(i + 1, i + 9), gnames).find((x) => x.at === 0);
-      if (!h || within({at: i, end: i + 1 + h.end}, cmds)) return;
-      cmds.push({at: i, end: i + 1 + h.end, k: 'group', v: (HIDE.has(w) ? 0 : 1) + 2 * h.idx, say: `${HIDE.has(w) ? 'ẩn' : 'hiện'} ${groups[h.idx].label}`});
+      let s0 = i + 1;
+      while (GROUP_FILL.has(t[s0]) && s0 < i + 4) s0++;
+      for (let first = true; ; first = false) {
+        const h = nameHits(t.slice(s0, s0 + 8), gnames).find((x) => x.at === 0);
+        if (!h || within({at: first ? i : s0, end: s0 + h.end}, cmds)) return;
+        cmds.push({at: first ? i : s0, end: s0 + h.end, k: 'group', v: (HIDE.has(w) ? 0 : 1) + 2 * h.idx, say: `${HIDE.has(w) ? 'ẩn' : 'hiện'} ${groups[h.idx].label}`});
+        // "… với / và (cả) <nhóm khác>": cùng động từ
+        let k = s0 + h.end;
+        if (!AND.has(t[k] ?? '')) return;
+        while ((AND.has(t[k] ?? '') || GROUP_FILL.has(t[k] ?? '')) && k < s0 + h.end + 3) k++;
+        s0 = k;
+      }
     });
   }
   // bộ phận theo tên (không chồng lên lệnh khác)
@@ -178,7 +205,9 @@ export function interpretTable(transcript: string, id: string): PickResult | nul
     // "số hiệu (nguyên tử) 26", "Z bằng 26", "nguyên tố số 26"
     else if (d.propDefs.some((p) => p.key === 'z')) {
       const lead = phraseAt(t, i, [['so', 'hieu', 'nguyen', 'tu'], ['so', 'hieu'], ['z', 'bang'], ['nguyen', 'to', 'so'], ['z']]);
-      const num = lead ? parseNumberAt(t, i + lead) : null;
+      let k = i + lead;
+      while (lead && (t[k] === 'la' || t[k] === 'bang') && k < i + lead + 2) k++; // "số hiệu (nguyên tử) là / bằng 8"
+      const num = lead ? parseNumberAt(t, k) : null;
       if (num && Number.isInteger(num.value)) {
         const k = d.cells.findIndex((c) => c.props?.z === num.value);
         if (k >= 0) cmds.push({at: i, end: num.end, k: 'cell', v: k, say: d.cells[k].title});
@@ -188,7 +217,13 @@ export function interpretTable(transcript: string, id: string): PickResult | nul
     }
     i += n || 1;
   }
-  for (const h of nameHits(t, names)) if (!within(h, cmds)) cmds.push({at: h.at, end: h.end, k: 'cell', v: h.idx, say: d.cells[h.idx].title});
+  // tên 1–2 chữ trùng chữ Việt khác dấu: máy nghe trả "có" (≠ Co), "bỏ" (≠ Bo) — câu có dấu mà tên ô không xuất hiện
+  // đúng nguyên dạng (kể cả dấu) thì đó là chữ thường, không phải tên ô
+  const raw = transcript.normalize('NFC').toLowerCase();
+  const plain = MARKED.test(raw) ? new Set(raw.split(/[^\p{L}\p{N}]+/u)) : null;
+  const homograph = (h: {at: number; end: number; name: string}) =>
+    !!plain && h.end - h.at === 1 && t[h.at].length <= 2 && !h.name.normalize('NFC').toLowerCase().split(/[^\p{L}]+/u).filter(Boolean).every((w) => plain.has(w)); // "Gà", "Đỏ" có dấu sẵn: vẫn khớp
+  for (const h of nameHits(t, names)) if (!within(h, cmds) && !homograph(h)) cmds.push({at: h.at, end: h.end, k: 'cell', v: h.idx, say: d.cells[h.idx].title});
   cmds.sort((a, b) => a.at - b.at);
 
   const params: Record<string, number> = {};

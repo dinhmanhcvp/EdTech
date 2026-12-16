@@ -1,3 +1,16 @@
+# 2026-12-16 (4) — Nói tự nhiên: chữ đệm, thông tin thừa (`utils/voice`, kiểm `__tests__/voiceNatural.test.ts`)
+- Người dùng: "thử những câu tự nhiên kiểu như người nói, những thông tin thừa, từ thừa để test và sửa lỗi". Thử khoảng 80 câu kiểu lớp học ("ờ các em chú ý nhé…", "tầm", "khoảng chừng", "cái", "giúp cô", chuyện ngoài lề), sửa các lỗi sau:
+  - "chu kì tầm 1,5 s" ra T = 8 s: "tầm" bỏ dấu thành "tam" = tám. `parseNumberAt` (viNumber.ts): một chữ số đứng ngay trước một số viết bằng chữ số ("tầm 1,5", "năm 2024") không phải số; riêng "tầm" trước một chữ số khác ("tầm ba mét") cũng vậy. "ba hai" vẫn đọc là 3 như cũ.
+  - "hai chục mét" ra 2 m → nay đọc "chục" = ×10 (chỉ khi có chữ số đứng trước; "mấy chục" không phải số).
+  - "bước số 3" không hiểu → "bước (thứ|số) N" (speechSteps.ts `numAfter`).
+  - Giải phẫu: "ẩn cái lồng ngực đi", "hiện lại cái lồng ngực lên" không ăn → cho chữ đệm giữa động từ và tên nhóm (`GROUP_FILL`); "ẩn cột sống với lồng ngực" → hai nhóm; "tách các xương ra", "ghép tất cả lại" → động từ … tiểu từ cách nhau tối đa 3 từ.
+  - Bảng tra: "các em tìm cho cô nguyên tố natri" bị coi là câu hỏi ("tìm") → với mô hình lệnh, câu chỉ "hỏi" vì chữ "tìm" vẫn nhận nếu ra lệnh CHỌN ô/bộ phận (`onlyFind`, speechModels.ts); "tìm xem nguyên tố nào nhẹ nhất", "tính giúp cô…" vẫn là câu hỏi.
+  - "nguyên tố có số hiệu nguyên tử bằng 8" chọn nhầm Co (27) → "số hiệu (nguyên tử) là/bằng N"; câu có dấu mà tên ô 1–2 chữ không xuất hiện đúng nguyên dạng ("có" ≠ "Co", "bỏ" ≠ "Bo") thì không chọn (tên có dấu sẵn như "Gà", "Đỏ" vẫn khớp). Từ dẫn tên kí hiệu cho phép "là/bằng" xen giữa: "kí hiệu là Fe".
+  - "tầm 3 giờ chiều mình nghỉ" khi đang mở con lắc → cảnh báo "Chu kì 10800 s ngoài thang": số chỉ gán nhờ đơn vị (không nghe nhãn) mà ngoài thang thì bỏ qua im lặng (speechGeneric.ts); có nhãn thì vẫn cảnh báo như cũ.
+  - `MARKED` (chữ có dấu) chuyển sang speechNames.ts để speechPick dùng chung.
+- Không đổi: thứ tự ưu tiên mô hình, bus, giao diện. "Biên độ khoảng 7 đến 8 cm" lấy 7 (số đầu của khoảng) — để nguyên. "So sánh kali với natri" chọn ô nói sau cùng (natri).
+- Kiểm: `voiceNatural.test.ts` (33 câu, gồm câu ngoài lề phải ra rỗng). vitest 283 tệp / 6406 ca xanh; tsc sạch; `next build` sạch. Giọng thật chưa thử.
+
 # 2026-12-16 (3) — Nói lệnh cho mô hình GIẢI PHẪU (ANATOMY_FLOW, 21) và BẢNG TRA (TABLE_LAB, 6) (`utils/voice/speechPick.ts`)
 - Giải phẫu: nói tên bộ phận (nhãn, tiêu đề, từng mảnh nhãn) → chọn (tô nổi, thẻ chú giải, cả bản 3D); "bỏ chọn"; "đi theo" (bắt đầu lại từ bộ phận đầu), "bộ phận tiếp"/"tiếp theo" (từ chỗ đang đứng lúc bật mic); tập bản đồ 3D: "ẩn/tắt/giấu/bỏ <nhóm>", "hiện/bật/mở <nhóm>" (mỗi lần nói là một lệnh), "tách rời"/"ghép lại" (thanh Tách rời 0,6 / 0). Lệnh chọn và lệnh đi theo cùng đổi trong một nhịp thì lệnh nói sau thắng (`partAt`/`tourAt`).
 - Bảng tra: nói tên ô — nhãn, tiêu đề, mảnh tiêu đề, tên IUPAC ("sodium"), tên SGK tiếng Việt của nguyên tố (bảng `ELEMENT_VI`: "natri", "sắt", "lưu huỳnh", "kẽm"…, ion "sắt 3"/"sắt ba"), "số hiệu 26"/"Z bằng 26"/"nguyên tố số 26"; mã đọc rời từng chữ ("bộ ba U G G" → UGG); amino acid → bộ ba đầu + báo "N bộ ba cùng mã hóa"; "tô (màu) theo <thuộc tính số>" / "tô theo nhóm"; "bỏ chọn".

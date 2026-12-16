@@ -53,6 +53,12 @@ const at = phraseAt;
 const titleHits = (t: string[], steps: {title: string}[]): Cmd[] =>
   nameHits(t, steps.map((s) => [s.title])).map((h) => ({at: h.at, end: h.end, kind: 'abs', v: h.idx, say: steps[h.idx].title, score: h.score}));
 
+/** "bước 3", "bước thứ 3", "bước số 3", "bước thứ số 3": vị trí của con số */
+const numAfter = (t: string[], k: number) => {
+  while ((t[k] === 'thu' || t[k] === 'so') && k < t.length) k++;
+  return k;
+};
+
 export function interpretSteps(transcript: string, id: string): StepsResult | null {
   const steps = stepsOf(id);
   if (!steps) return null;
@@ -64,13 +70,12 @@ export function interpretSteps(transcript: string, id: string): StepsResult | nu
     let n: number;
     if ((n = at(t, i, FIRST))) cmds.push({at: i, kind: 'abs', v: 0, say: 'bước 1'});
     else if ((n = at(t, i, LAST))) cmds.push({at: i, kind: 'abs', v: last, say: `bước ${last + 1}`});
-    else if (t[i] === 'buoc' && (parseNumberAt(t, i + 1) || (t[i + 1] === 'thu' && parseNumberAt(t, i + 2)))) {
-      const k = t[i + 1] === 'thu' ? i + 2 : i + 1;
-      const num = parseNumberAt(t, k)!;
+    else if (t[i] === 'buoc' && parseNumberAt(t, numAfter(t, i + 1))) {
+      const num = parseNumberAt(t, numAfter(t, i + 1))!;
       n = num.end - i;
       if (Number.isInteger(num.value) && num.value >= 1 && num.value <= steps.length) cmds.push({at: i, kind: 'abs', v: num.value - 1, say: `bước ${num.value}`});
       else warnings.push(`Mô hình chỉ có ${steps.length} bước, không có bước ${String(num.value).replace('.', ',')}.`);
-    } else if ((t[i] === 'sang' || t[i] === 'qua' || t[i] === 'toi' || t[i] === 'den') && t[i + 1] === 'buoc' && (parseNumberAt(t, i + 2) || t[i + 2] === 'thu')) {
+    } else if ((t[i] === 'sang' || t[i] === 'qua' || t[i] === 'toi' || t[i] === 'den') && t[i + 1] === 'buoc' && parseNumberAt(t, numAfter(t, i + 2))) {
       n = 1; // "sang bước 3": để "bước 3" đọc ở vòng sau
     } else if ((n = at(t, i, PREV))) cmds.push({at: i, kind: 'rel', v: -1, say: 'lùi một bước'});
     else if ((n = at(t, i, NEXT))) cmds.push({at: i, kind: 'rel', v: 1, say: 'bước tiếp'});

@@ -13,6 +13,7 @@ import {fold, scanQuantities, type Dim, type Quantity} from './viNumber';
 import {controlsOf, detectPresetMatch, interpretGeneric, isOwnLabel} from './speechGeneric';
 import {interpretSteps, stepsOf} from './speechSteps';
 import {anatomyOf, interpretAnatomy, interpretTable, ownsPhrase, tableOf} from './speechPick';
+import {MARKED} from './speechNames';
 
 /** bộ hiểu lệnh của mô hình không có thanh trượt mà nghe lệnh được; null nếu không phải */
 export function commandInterpreter(id: string): ((t: string, id: string) => SpeechResult | null) | null {
@@ -96,13 +97,21 @@ const ASK_FOLDED = /(?<!ve |hoat |thuoc |dac |ban |co |bien )tinh(?! chat| the| 
 /** chữ CÓ dấu (máy nhận giọng trả về có dấu): chỉ "tính" (không phải "tĩnh mạch", "thủy tinh", "tinh tinh") và "tìm" (không phải "tim", "tím") */
 const ASK_RAW =
   /(?<![\p{L}])(?<!(?:hoạt|thuộc|đặc|bản|cơ|biến|giới|cá|độc|dẻo|đàn|quán|tuyến|lưỡng|khả|trung|thuần|chủ|ác|cảm|dương|nhạy|kiềm|từ) )tính(?![\p{L}])(?! (?:chất|thể|điện|năng|toán|tiền|hướng|cảm|khử|oxi|dẫn|trạng|cách|từ|kiềm))|(?<![\p{L}])tìm(?![\p{L}])/iu;
-const MARKED = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
 /** câu hỏi / yêu cầu tính: để đường Hỏi đáp xử lý */
 const isQuestion = (raw: string, folded: string): boolean => {
   if (QUESTION_BASE.test(folded)) return true;
   const r = raw.normalize('NFC').toLowerCase();
   return MARKED.test(r) ? ASK_RAW.test(r) : ASK_FOLDED.test(folded);
 };
+/** câu chỉ "hỏi" vì chữ "tìm" ("các em tìm cho cô natri"): với mô hình chọn mục (bộ phận, ô) đó là lệnh chọn, không phải câu hỏi */
+const onlyFind = (raw: string, folded: string): boolean => {
+  if (QUESTION_BASE.test(folded)) return false;
+  const r = raw.normalize('NFC').toLowerCase();
+  const marked = MARKED.test(r);
+  const noFind = marked ? r.replace(/(?<![\p{L}])tìm(?![\p{L}])/gu, ' ') : folded.replace(/\btim\b/g, ' ');
+  return !(marked ? ASK_RAW.test(noFind) : ASK_FOLDED.test(noFind + ' '));
+};
+const PICKED = ['part', 'cell'];
 
 /**
  * `assumeId`: mô hình đang mở trên bảng. Chưa nghe tên mô hình mà trên bảng đang mở đúng mô hình đó thì vẫn hiểu các số mới
@@ -115,14 +124,21 @@ export function interpretSpeech(transcript: string, assumeId?: string): SpeechRe
   if (!model && assumeId && !isQuestion(transcript, folded)) model = SPEECH_MODELS.find((m) => m.id === assumeId);
   if (!model) {
     // mô hình khác: suy ra từ nhãn + đơn vị của thanh trượt (speechGeneric.ts); câu hỏi thì để đường Hỏi đáp
-    if (isQuestion(transcript, folded) || FUNCTION_EXPR.test(folded.replace(/²/g, '^'))) return null;
+    const asking = isQuestion(transcript, folded);
+    if ((asking && !onlyFind(transcript, folded)) || FUNCTION_EXPR.test(folded.replace(/²/g, '^'))) return null;
     const hit = detectPresetMatch(transcript);
     // mô hình nghe LỆNH (chuỗi bước, giải phẫu, bảng tra): nói tên mô hình hoặc đang mở
     const openCmd = assumeId ? commandInterpreter(assumeId) : null;
     // chữ trùng tên mô hình khác nhưng là tên một mục (bước, bộ phận, ô) của mô hình đang mở: là tên mục, không đổi mô hình
     const ownStep = !!hit && !!openCmd && hit.id !== assumeId && ownsName(assumeId!, hit.match);
     const cmdId = hit && !ownStep && commandInterpreter(hit.id) ? hit.id : (!hit || ownStep) && openCmd ? assumeId! : null;
-    if (cmdId) return commandInterpreter(cmdId)!(transcript, cmdId) ?? (hit && !ownStep ? {templateId: cmdId, params: {}, heard: [], warnings: [], complete: false} : null);
+    if (cmdId) {
+      const r = commandInterpreter(cmdId)!(transcript, cmdId);
+      // "tìm …": chỉ nhận khi đúng là chọn một mục
+      if (asking) return r && PICKED.some((k) => k in r.params) ? r : null;
+      return r ?? (hit && !ownStep ? {templateId: cmdId, params: {}, heard: [], warnings: [], complete: false} : null);
+    }
+    if (asking) return null;
     const openHasSliders = !!assumeId && controlsOf(assumeId).length > 0;
     // tên mô hình khác trùng nhãn thanh trượt của mô hình đang mở: đó là nhãn, không phải lệnh đổi mô hình
     const named = hit && !ownStep && !(openHasSliders && hit.id !== assumeId && isOwnLabel(assumeId!, hit.match)) ? hit.id : null;

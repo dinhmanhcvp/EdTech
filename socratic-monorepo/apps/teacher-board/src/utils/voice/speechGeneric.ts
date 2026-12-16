@@ -222,6 +222,7 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
 
   // 2) theo đơn vị: nhóm theo họ đơn vị, lấy các số nói sau cùng cho các thanh trượt còn trống
   const byFam = new Map<string, Mention[]>();
+  const byUnit = new Set<Mention>(); // gán chỉ nhờ đơn vị, không nghe nhãn
   for (const m of leftover) {
     const fam = m.unit ? unitFamily(m.unit) : null;
     if (fam) byFam.set(fam, [...(byFam.get(fam) ?? []), m]);
@@ -231,7 +232,10 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
     if (!free.length) continue;
     const take = list.slice(-free.length);
     if (list.length > free.length) warnings.push(`Nghe thấy ${list.length} số cùng loại, chỉ lấy ${free.length} số nói sau cùng.`);
-    take.forEach((m, k) => assigned.set(free[k].key, m));
+    take.forEach((m, k) => {
+      assigned.set(free[k].key, m);
+      byUnit.add(m);
+    });
   }
 
   // 3) đổi đơn vị, kiểm thang, làm tròn
@@ -250,6 +254,8 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
     // ghi số ĐÃ đổi về đơn vị thanh trượt (số được áp), không ghép số nói với đơn vị của thanh trượt ("500 nm" ≠ "500 m")
     const label = `${shortLabel(c)} = ${f(v)}${c.unit ? ' ' + c.unit : ''}`.trim();
     if (v < c.min - 1e-9 || v > c.max + 1e-9) {
+      // không nghe nhãn mà số lại ngoài thang: thường là chuyện ngoài lề ("tầm 3 giờ chiều mình nghỉ"), bỏ qua im lặng
+      if (byUnit.has(m)) continue;
       warnings.push(`${label} nằm ngoài thang ${f(c.min)}–${f(c.max)}${c.unit ? ' ' + c.unit : ''} của mô hình nên chưa áp.`);
       continue;
     }

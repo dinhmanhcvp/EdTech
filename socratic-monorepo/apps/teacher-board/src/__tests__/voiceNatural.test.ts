@@ -1,0 +1,62 @@
+/**
+ * Câu nói tự nhiên của thầy cô: chữ đệm ("ờ", "nhé", "tầm", "khoảng", "cái"), thông tin thừa, nói vòng.
+ * Mỗi dòng: câu, mô hình đang mở (nếu có), mô hình + tham số mong đợi (null = không phải lệnh).
+ */
+import {describe, expect, it} from 'vitest';
+import {interpretSpeech} from '../utils/voice/speechModels';
+
+type Case = [string, string | undefined, string | null, Record<string, number>?];
+
+const CASES: Case[] = [
+  // thanh trượt: chữ đệm trước số ("tầm" đọc như "tám"), "chục"
+  ['con lắc lò xo dao động với biên độ khoảng chừng 6 cm, chu kì tầm 1,5 s', undefined, 'PHYS_SHM', {A: 6, T: 1.5}],
+  ['ờm, con lắc lò xo nha, biên độ cỡ chừng năm phân, chu kỳ khoảng hai giây rưỡi', undefined, 'PHYS_SHM', {A: 5, T: 2.5}],
+  ['ờ biên độ tầm tám phân', 'PHYS_SHM', 'PHYS_SHM', {A: 8}],
+  ['chu kì tầm ba giây', 'PHYS_SHM', 'PHYS_SHM', {T: 3}],
+  ['rơi tự do nhé, thả viên bi ở độ cao chừng hai chục mét', undefined, 'PHYS_FREE_FALL', {h: 20}],
+  ['rơi tự do, độ cao, ừm, để cô nghĩ đã, khoảng ba chục mét', undefined, 'PHYS_FREE_FALL', {h: 30}],
+  ['ờ các em chú ý nhé, bây giờ cô có một cái đòn bẩy, à, cánh tay đòn bên trái dài khoảng 50 cm, bên phải thì 80 cm nhé, rồi treo hai vật nặng lần lượt là 10 kg với 50 kg', undefined, 'PHYS_MOMENT_LEVER', {d1: 0.5, d2: 0.8, m1: 10, m2: 50}],
+  ['đòn bẩy nhé, ờ vật bên trái 10 kg, cách điểm tựa ừm 20 phân', undefined, 'PHYS_MOMENT_LEVER', {d1: 0.2, m1: 10}],
+  ['mạch điện một chiều có nguồn suất điện động 12 vôn, điện trở trong 1 ôm, mạch ngoài 5 ôm', undefined, 'PHYS_DC_CIRCUIT', {E: 12, r: 1, R1: 5}],
+  // chuyện ngoài lề khi đang mở mô hình
+  ['tầm 3 giờ chiều mình nghỉ', 'PHYS_SHM', null],
+  ['năm 2024 các em thi tốt nhé', 'PHYS_SHM', null],
+  ['hôm nay là ngày 16', 'PHYS_SHM', null],
+  ['các em tính giúp cô vận tốc cực đại', 'PHYS_SHM', null],
+  ['tìm giá trị của chu kì', 'PHYS_SHM', null],
+  // chuỗi bước
+  ['bước số 3', 'CHEM_INDUSTRIAL_PROCESS', 'CHEM_INDUSTRIAL_PROCESS', {step: 2, stepRel: 0}],
+  ['ờ chuyển sang bước thứ tư đi em', 'CHEM_INDUSTRIAL_PROCESS', 'CHEM_INDUSTRIAL_PROCESS', {step: 3, stepRel: 0}],
+  ['à khoan, quay lại bước trước một chút', 'CHEM_INDUSTRIAL_PROCESS', 'CHEM_INDUSTRIAL_PROCESS', {stepRel: -1}],
+  ['bạn nào lên bảng làm bài 3 nào', 'CHEM_INDUSTRIAL_PROCESS', null],
+  // giải phẫu: chữ đệm giữa động từ và tên nhóm, "tách … ra", nhiều nhóm
+  ['giờ ẩn cái lồng ngực đi cho dễ nhìn', 'BIO_SKELETON', 'BIO_SKELETON', {g2: 0}],
+  ['được rồi giờ hiện lại cái lồng ngực lên', 'BIO_SKELETON', 'BIO_SKELETON', {g2: 1}],
+  ['ẩn hết cột sống với lồng ngực đi', 'BIO_SKELETON', 'BIO_SKELETON', {g1: 0, g2: 0}],
+  ['tách các xương ra xem nào', 'BIO_SKELETON', 'BIO_SKELETON', {explode: 1}],
+  ['ghép tất cả lại như cũ', 'BIO_SKELETON', 'BIO_SKELETON', {explode: 0}],
+  ['bấm vào cái xương đùi giúp cô', 'BIO_SKELETON', 'BIO_SKELETON', {part: 31, partN: 1}],
+  ['cái này là ruột non hả, à không, ruột già', 'BIO_DIGESTIVE_SYSTEM', 'BIO_DIGESTIVE_SYSTEM', {part: 8}],
+  ['2 bạn bàn cuối', 'BIO_DIGESTIVE_SYSTEM', null],
+  // bảng tra: "tìm cho cô" là lệnh chọn; "có" không phải Co
+  ['các em tìm cho cô nguyên tố natri', 'CHEM_PERIODIC_TABLE', 'CHEM_PERIODIC_TABLE', {cell: 11}],
+  ['tìm giúp cô nguyên tố có ký hiệu là Fe', 'CHEM_PERIODIC_TABLE', 'CHEM_PERIODIC_TABLE', {cell: 26}],
+  ['nguyên tố có số hiệu nguyên tử bằng 8', 'CHEM_PERIODIC_TABLE', 'CHEM_PERIODIC_TABLE', {cell: 8}],
+  ['cho cô xem nguyên tố sắt, sắt có số hiệu là 26', 'CHEM_PERIODIC_TABLE', 'CHEM_PERIODIC_TABLE', {cell: 26}],
+  ['nguyên tố có độ âm điện lớn nhất là nguyên tố nào', 'CHEM_PERIODIC_TABLE', null],
+  ['cô có một câu hỏi, các em tìm xem nguyên tố nào nhẹ nhất', 'CHEM_PERIODIC_TABLE', null],
+  ['các em trật tự', 'CHEM_PERIODIC_TABLE', null],
+];
+
+describe('câu nói tự nhiên (chữ đệm, thông tin thừa)', () => {
+  it.each(CASES)('%s', (text, open, id, params) => {
+    const r = interpretSpeech(text, open);
+    if (id === null) {
+      expect(r?.params ?? {}).toEqual({});
+      return;
+    }
+    expect(r?.templateId).toBe(id);
+    expect(r!.params).toMatchObject(params!);
+    expect(r!.warnings).toEqual([]);
+  });
+});

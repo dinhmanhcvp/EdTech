@@ -17,7 +17,7 @@ import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
 import { attachInkToScene } from '../../utils/geoInkAttach';
-import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, problemTextForSolid, selectPartUpTo, setLabelOffset, showUpTo, togglePart } from '../../utils/geoTools';
+import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, selectPartUpTo, setLabelOffset, sketchSolidTitle, showUpTo, solidFigureFromSketch, togglePart, type SolidFigure } from '../../utils/geoTools';
 import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
 import { SKETCH_ACTIONS, SKETCH_EXTRA } from '../../utils/sketchActions';
 import { type Subject, SUBJECT_LABEL } from '../../utils/subjectContext';
@@ -781,7 +781,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         } else if (solidSk && solidSk.confidence >= 0.72) {
           if (alive) {
             setInstantResult(null);
-            setFormulaInput((prev) => (!prev.trim() ? SOLID_TITLES[solidSk.kind] : prev));
+            // nhãn = tên hình SẼ dựng ra (cùng đường với Vẽ hình), không phải tên loại khối cố định
+            setFormulaInput((prev) => (!prev.trim() ? sketchSolidTitle(solidSk) ?? SOLID_TITLES[solidSk.kind] : prev));
           }
         } else if (planeSk && planeSk.confidence >= 0.78) {
           if (alive) {
@@ -3052,10 +3053,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const isSolid = bp.templateId === 'GEO_SOLID';
       const bw = bb.x1 - bb.x0;
       const bh = bb.y1 - bb.y0;
-      // Khối vẽ tay: giữ đúng hình người vẽ (nắn thẳng + nối đỉnh), khung ôm sát nét; chỉ khi không có đồ thị nét mới dùng khối mẫu
+      // Khối vẽ tay: theo dáng người vẽ nhưng là hình chiếu của KHỐI THẬT (cạnh song song, bằng nhau; thêm đỉnh/cạnh khuất), khung ôm sát nét.
+      // Nét không khớp phép chiếu nào của khối → khối mẫu (đúng tính chất) thay vì giữ nét tay méo dưới tên khối.
       const sketchGraph = isSolid ? (bp.meta?.sketch as SketchWireGraph | undefined) : undefined;
+      const fittedWire = sketchGraph && bw >= 20 && bh >= 20 && bp.meta?.solid ? buildSketchWire(bp.meta.solid as SolidKind, bp.meta.dims as Record<string, number> | undefined, sketchGraph, { x: 0, y: 0 }) : null;
       const PAD = 28;
-      const keepDrawn = !!sketchGraph && bw >= 20 && bh >= 20;
+      const keepDrawn = !!fittedWire?.fitted;
       const side = Math.max(bw, bh, 170);
       const sw = keepDrawn ? bw + 2 * PAD : isSolid ? side : Math.max(bw, 110);
       const sh = keepDrawn ? bh + 2 * PAD : isSolid ? side : Math.max(bh, 110);
@@ -3063,8 +3066,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (shape) {
         const ax = keepDrawn ? Math.max(0, Math.min(1200 - sw, bb.x0 - PAD)) : Math.max(0, Math.min(1200 - sw, centerX - sw / 2));
         const ay = keepDrawn ? Math.max(0, Math.min(boardHRef.current - sh, bb.y0 - PAD)) : Math.max(0, Math.min(boardHRef.current - sh, centerY - sh / 2));
-        if (keepDrawn && shape.solid) {
-          shape.sketch = buildSketchWire(shape.solid.kind as SolidKind, shape.solid.dims, sketchGraph!, {x: ax, y: ay});
+        if (keepDrawn && shape.solid && fittedWire) {
+          shape.sketch = { ...fittedWire, verts: fittedWire.verts.map((v) => ({ x: v.x - ax, y: v.y - ay })) };
         }
         const ids = new Set(strokesToTransform.map((s) => s.id));
         const inkColor = strokesToTransform[0].color || '#18181B';
@@ -3106,6 +3109,26 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     [strokes],
   );
 
+  /** Đề dựng hình (kèm góc nhìn xoay tự do nếu có) → hình dựng THAY các nét `replaced`, đúng chỗ, đúng cỡ nét vẽ. */
+  const putSketchFigure = (text: string | null | undefined, replaced: Stroke[], live: boolean, rot?: SolidFigure['rot']): boolean => {
+    const built0 = text ? buildScene(text).scene : null;
+    if (!built0) return false;
+    const bb = bboxOfStrokes(replaced);
+    const built = fitSceneToBox(rot && built0.dim === 3 ? { ...built0, rot } : built0, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
+    insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, new Set(replaced.map((q) => q.id)), { fromInk: true, quiet: live });
+    setFormulaInput('');
+    setIsLoading(false);
+    return true;
+  };
+  /**
+   * Khối vẽ tay đã nhận ra → hình dựng ĐÚNG loại khối đó (hình hộp chữ nhật: ba cạnh tại một đỉnh vuông góc…), giữ dáng/tỉ lệ người vẽ.
+   * Chỉ khi không dựng được cảnh mới dùng hình tại chỗ cũ (đã nắn về hình chiếu của khối thật, không giữ nguyên đỉnh nét tay).
+   */
+  const putSolidSketch = (sk: { kind: SolidKind; dims: { a?: number; b?: number; c?: number; h?: number }; wire?: SketchWireGraph }, ink: Stroke[], replaced: Stroke[], live: boolean): void => {
+    const fig = solidFigureFromSketch(sk.kind, sk.dims, sk.wire);
+    if (fig && putSketchFigure(fig.text, replaced, live, fig.rot)) return;
+    transformStrokesToGeometryInPlace(ink, makeSolidBlueprint(sk.kind, sk.dims, sk.wire));
+  };
   /**
    * MỘT đường nhận dạng nét vẽ tay → hình dựng, dùng chung cho "Vẽ hình" (AI hub) và chế độ Trực quan hình học của nút Hình:
    * khối trước (hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng. Thay CHÍNH các nét bằng cảnh GeoScene (ràng buộc,
@@ -3120,15 +3143,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (auto && (looksLikeHandwriting(ink) || Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0) < GEO_LIVE_MIN_SIZE)) return false;
     const shapeInk = frameStrokes(ink);
     const ids = new Set(replaced.map((q) => q.id));
-    const put = (text: string | null | undefined): boolean => {
-      const built0 = text ? buildScene(text).scene : null;
-      if (!built0) return false;
-      const built = fitSceneToBox(built0, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
-      insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, ids, { fromInk: true, quiet: live });
-      setFormulaInput('');
-      setIsLoading(false);
-      return true;
-    };
+    const put = (text: string | null | undefined): boolean => putSketchFigure(text, replaced, live);
     // khối tròn xoay vẽ tay (trụ, nón, cầu) và elip: trước đây không nhận ra
     const rd = detectRoundSketch(shapeInk);
     if (rd?.kind === 'ellipse') {
@@ -3164,14 +3179,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (ink.length >= 1) {
       const sk = detectSolidSketch(shapeInk);
       if (sk && sk.confidence >= 0.7) {
-        if (!put(problemTextForSolid(sk.kind, sk.dims, sk.wire))) transformStrokesToGeometryInPlace(ink, makeSolidBlueprint(sk.kind, sk.dims, sk.wire));
+        putSolidSketch(sk, ink, replaced, live);
         return true;
       }
     }
     if (shapeInk.length >= 1 && shapeInk.length <= 8) {
       const pl = detectPlaneShapeFromStrokes(shapeInk);
       if (pl && pl.confidence >= 0.78) {
-        if (!put(planeTextWithCoords(pl.kind, pl.vertices2D))) transformStrokesToGeometryInPlace(ink, makePlaneGeometryBlueprint(pl));
+        if (!put(planeTextWithCoords(pl.kind, pl.vertices2D, pl.title))) transformStrokesToGeometryInPlace(ink, makePlaneGeometryBlueprint(pl));
         return true;
       }
     }
@@ -3673,7 +3688,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           onApply={applyConvert}
           onVisualizeLocal={(bp) => {
             const ink = convertCtx?.source && convertCtx.source.length > 0 ? convertCtx.source : selectedStrokes;
-            if (ink && ink.length > 0 && (bp.engine === 'GEOMETRY' || bp.templateId === 'MATH_DYNAMIC_GEOMETRY')) {
+            const solidMeta = bp.templateId === 'GEO_SOLID' ? (bp.meta as { solid?: SolidKind; dims?: Record<string, number>; sketch?: SketchWireGraph } | undefined) : undefined;
+            if (ink && ink.length > 0 && solidMeta?.solid && solidMeta.sketch) {
+              // "Dựng khối 3D" từ nét vẽ: cùng đường với Vẽ hình (hình hộp chữ nhật thật, giữ dáng nét), không giữ nguyên đỉnh nét tay
+              putSolidSketch({ kind: solidMeta.solid, dims: solidMeta.dims ?? {}, wire: solidMeta.sketch }, ink, ink, false);
+            } else if (ink && ink.length > 0 && (bp.engine === 'GEOMETRY' || bp.templateId === 'MATH_DYNAMIC_GEOMETRY')) {
               transformStrokesToGeometryInPlace(ink, bp);
             } else {
               if (ink && ink.length > 0) {

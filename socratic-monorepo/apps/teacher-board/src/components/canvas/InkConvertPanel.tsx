@@ -17,6 +17,7 @@ import {
 import {MathView} from '../common/MathView';
 import {detectSolidSketch, detectPlaneShapeFromStrokes} from '../../utils/sketchSolid';
 import {makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES} from '../../utils/localRouter';
+import {sketchSolidTitle} from '../../utils/geoTools';
 import {detectSubject, SUBJECT_LABEL, type Subject} from '../../utils/subjectContext';
 import {findAmbiguousTokens, swapTokenInFormula} from '../../utils/ocrConfusions';
 import type {SimulationBlueprint} from '@socratic/types';
@@ -97,6 +98,8 @@ export const InkConvertPanel: React.FC<InkConvertPanelProps> = ({
   const [selectedSubj, setSelectedSubj] = useState<Subject | null>(initialSubject);
   const src = useMemo(() => sourceStrokes(source), [source]);
   const sketch = useMemo(() => (editing ? null : detectSolidSketch(src.map((x) => ({points: x.points})))), [src, editing]);
+  // tên hình SẼ dựng ra (hình hộp chữ nhật / lăng trụ / chóp có cạnh vuông góc đáy…), không phải tên loại khối cố định
+  const sketchTitle = useMemo(() => (sketch ? sketchSolidTitle(sketch) ?? SOLID_TITLES[sketch.kind] : ''), [sketch]);
   const planeSketch = useMemo(
     () => (editing || sketch || src.length < 1 || src.length > 4 ? null : detectPlaneShapeFromStrokes(src.map((x) => ({points: x.points})))),
     [src, editing, sketch],
@@ -515,7 +518,7 @@ ${joinedText}`), [joinedLatex, joinedText]);
           {sketch && sketch.confidence >= 0.7 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2" data-testid="ink-convert-sketch">
               <span className="text-xs text-emerald-900">
-                Nét vẽ giống <b>{SOLID_TITLES[sketch.kind]}</b> ({sketch.note}).
+                Nét vẽ giống <b>{sketchTitle}</b> ({sketch.note}).
               </span>
               <button
                 data-testid="ink-convert-sketch-build"

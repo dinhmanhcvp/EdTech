@@ -8,7 +8,7 @@ import {inferCons, solveDragNatural, type Cons, type P2} from './geoConstraints'
 import {appendPart, buildScene, lineIntersect, makeProjector, modelFromScene, partShown, renderScene, sceneFromModel, type GeoDef, type GeoScene} from './geometryProblem';
 import {clampLabelOffset} from './geoLabels';
 import type {ShapeMeta} from './lassoGeometry';
-import {snapPlane, type PlaneConstraintKind} from './planeConstraints';
+import {snapPlane, snapRegularPolygon, snapTrapezoid, type PlaneConstraintKind} from './planeConstraints';
 import {detectCircleSketch, detectPlaneShapeFromStrokes, fitCircle, frameStrokes, type SketchRound, type SketchStrokeLike} from './sketchSolid';
 
 const NAMES = 'MNPQRTUVWXYZHKIJEFGL'.split('');
@@ -1029,10 +1029,37 @@ export function toTikz(sc: GeoScene, upTo: number): string {
 // ------------------------------------------------------------------ nét vẽ tay đã nhận dạng → đề dựng hình (để có đủ dụng cụ của tầng 2)
 const fmtDim = (v: number | undefined, d = 2) => `${+(v && v > 0 ? v : d).toFixed(1)}`;
 
+/** Hình dựng của một khối vẽ tay: đề cho bộ dựng hình + góc nhìn xoay tự do (phép chiếu vuông góc) khi hình vẽ không theo góc SGK. */
+export interface SolidFigure {
+  text: string;
+  rot?: {yaw: number; pitch: number};
+}
+
+type SolidWireIn = {verts: {x: number; y: number}[]; edges: [number, number][]};
+
 /** Khối nhận dạng từ nét vẽ tay → câu mô tả mà bộ dựng hình hiểu; null nếu chưa có hình dựng tương ứng (bát diện, lăng trụ lục giác…). */
-export function problemTextForSolid(kind: string, dims: {a?: number; b?: number; c?: number; h?: number} = {}, wire?: {verts: {x: number; y: number}[]; edges: [number, number][]}): string | null {
-  const drawn = wire ? solidTextFromWire(kind, wire) : null;
+export function problemTextForSolid(kind: string, dims: {a?: number; b?: number; c?: number; h?: number} = {}, wire?: SolidWireIn): string | null {
+  return solidFigureFromSketch(kind, dims, wire)?.text ?? null;
+}
+
+/**
+ * Khối vẽ tay → hình dựng ĐÚNG loại khối đã nhận ra (hình hộp chữ nhật thì ba cạnh tại một đỉnh vuông góc, cạnh đối song song bằng nhau…),
+ * giữ dáng và tỉ lệ người vẽ khi được: góc SGK nếu hình vẽ theo phép chiếu xiên, ngược lại góc nhìn xoay tự do khớp hình vẽ (`rot`).
+ */
+export function solidFigureFromSketch(kind: string, dims: {a?: number; b?: number; c?: number; h?: number} = {}, wire?: SolidWireIn): SolidFigure | null {
+  const drawn = wire ? solidFigureFromWire(kind, wire) : null;
   if (drawn) return drawn;
+  const text = templateSolidText(kind, dims);
+  return text ? {text} : null;
+}
+
+/** Tên hình sẽ dựng ra từ khối vẽ tay (cùng đường với `solidFigureFromSketch`): nhãn nhận dạng luôn khớp hình dựng; null nếu không dựng được cảnh. */
+export function sketchSolidTitle(sk: {kind: string; dims?: {a?: number; b?: number; c?: number; h?: number}; wire?: SolidWireIn}): string | null {
+  const fig = solidFigureFromSketch(sk.kind, sk.dims ?? {}, sk.wire);
+  return fig ? buildScene(fig.text).scene?.title ?? null : null;
+}
+
+function templateSolidText(kind: string, dims: {a?: number; b?: number; c?: number; h?: number}): string | null {
   switch (kind) {
     case 'cube':
       return "hình lập phương ABCD.A'B'C'D' cạnh a";
@@ -1053,7 +1080,13 @@ export function problemTextForSolid(kind: string, dims: {a?: number; b?: number;
  * Chóp / lăng trụ vẽ tay → đề GIỮ dáng người vẽ (không thay bằng hình mẫu "đều"): đỉnh chóp vẽ thẳng đứng trên một đỉnh đáy → cạnh bên
  * vuông góc đáy tại đỉnh đó; chiều cao (chóp, lăng trụ) theo tỉ lệ với cạnh đáy trên hình vẽ. Tọa độ màn hình: y hướng xuống.
  */
-function solidTextFromWire(kind: string, w: {verts: {x: number; y: number}[]; edges: [number, number][]}): string | null {
+function solidFigureFromWire(kind: string, w: SolidWireIn): SolidFigure | null {
+  if (kind === 'box' || kind === 'cube') return prismFigureFromWire(w, 4, true);
+  const text = solidTextFromWire(kind, w);
+  return text ? {text} : null;
+}
+
+function solidTextFromWire(kind: string, w: SolidWireIn): string | null {
   const V = w.verts;
   const deg = V.map((_, i) => w.edges.filter((e) => e.includes(i)).length);
   const r1 = (x: number) => `${+x.toFixed(1)}`.replace('.', ',');
@@ -1079,8 +1112,8 @@ function solidTextFromWire(kind: string, w: {verts: {x: number; y: number}[]; ed
     const h = Math.min(6, Math.max(0.6, ((baseY - top.y) / width) * a * 0.9));
     return kind === 'pyramid4' ? `hình chóp tứ giác đều S.ABCD cạnh đáy ${a}, chiều cao ${r1(h)}` : `hình chóp tam giác đều S.ABC cạnh đáy ${a}, chiều cao ${r1(h)}`;
   }
-  if (kind === 'box' || kind === 'cube') return prismTextFromWire(w, 4);
-  const drawn = kind === 'prism3' ? prismTextFromWire(w, 3) : null;
+  if (kind === 'box' || kind === 'cube') return prismFigureFromWire(w, 4, true)?.text ?? null;
+  const drawn = kind === 'prism3' ? prismFigureFromWire(w, 3, false)?.text ?? null : null;
   if (drawn) return drawn;
   if (kind === 'prism3' && V.length === 6) {
     // cạnh bên: 3 cạnh gần song song cùng hướng (dài nhất theo phương chung); chiều cao theo tỉ lệ với bề ngang đáy
@@ -1161,15 +1194,257 @@ function wirePrisms(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4): Wire
   return out;
 }
 
+// ------------------------------------------------------------------ hình hộp chữ nhật vẽ tay → hình hộp chữ nhật THẬT (không phải nét tay nắn thẳng)
+const PERMS3 = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+const RAD = Math.PI / 180;
+const angLine = (p: WP, u: WP) => Math.acos(Math.min(1, Math.abs(p.x * u.x + p.y * u.y) / (Math.hypot(p.x, p.y) * Math.hypot(u.x, u.y) || 1)));
+const rot2 = (d: WP, a: number): WP => ({x: d.x * Math.cos(a) - d.y * Math.sin(a), y: d.x * Math.sin(a) + d.y * Math.cos(a)});
+
+/** Gauss chọn trụ cho hệ n×n; null nếu suy biến. */
+function solveN(A: number[][], b: number[]): number[] | null {
+  const n = b.length;
+  const M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-9) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+
+/**
+ * Hình hộp khớp nhất (bình phương tối thiểu) các đỉnh ĐÃ VẼ của cấu trúc lăng trụ tứ giác S: đỉnh (i, j, k) = O + i·u + j·v + k·w
+ * (u: đỉnh đáy 0→1, v: 0→3, w: cạnh bên). `rms`: sai lệch trung bình của nét tay so với hình hộp đó.
+ */
+function fitParallelepiped(S: WirePrism): {u: WP; v: WP; w: WP; rms: number} | null {
+  const bits = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const rows: {a: number[]; p: WP}[] = [];
+  S.base.forEach((p, i) => rows.push({a: [1, bits[i][0], bits[i][1], 0], p}));
+  S.top.forEach((p, i) => {
+    if (i !== S.hidden) rows.push({a: [1, bits[i][0], bits[i][1], 1], p});
+  });
+  const AtA = [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => rows.reduce((s0, q) => s0 + q.a[r] * q.a[c], 0)));
+  const sx = solveN(AtA, [0, 1, 2, 3].map((r) => rows.reduce((s0, q) => s0 + q.a[r] * q.p.x, 0)));
+  const sy = solveN(AtA, [0, 1, 2, 3].map((r) => rows.reduce((s0, q) => s0 + q.a[r] * q.p.y, 0)));
+  if (!sx || !sy) return null;
+  const se = rows.reduce((s0, q) => {
+    const x = q.a.reduce((t, a, k) => t + a * sx[k], 0);
+    const y = q.a.reduce((t, a, k) => t + a * sy[k], 0);
+    return s0 + (x - q.p.x) ** 2 + (y - q.p.y) ** 2;
+  }, 0);
+  return {u: {x: sx[1], y: sy[1]}, v: {x: sx[2], y: sy[2]}, w: {x: sx[3], y: sy[3]}, rms: Math.sqrt(se / rows.length)};
+}
+
+/** Đề hình hộp chữ nhật / lập phương theo ba độ dài thật (AB, AD, AA'); lập phương khi ba cạnh chênh ≤ `cubeTol`. */
+function boxText(ab: number, ad: number, aa: number, left: boolean, cubeTol: number): string {
+  const L = [ab, ad, aa];
+  const tail = left ? ', vẽ lùi sang trái' : '';
+  if (Math.max(...L) / Math.max(1e-9, Math.min(...L)) <= cubeTol) return `hình lập phương ABCD.A'B'C'D' cạnh a${tail}`;
+  const k3 = 3 / Math.max(...L);
+  const f1 = (x: number) => `${Math.max(0.3, +(x * k3).toFixed(1))}`;
+  return `hình hộp chữ nhật ABCD.A'B'C'D' có AB = ${f1(ab)}, AD = ${f1(ad)}, AA' = ${f1(aa)}${tail}`;
+}
+
+/**
+ * Hình hộp vẽ kiểu sách giáo khoa (chiếu xiên): ba phương ngang, đứng, xiên lùi lên phải 10°–80° (hoặc lên trái 100°–170°) → đề hình hộp chữ nhật
+ * theo số đo trên hình vẽ (cạnh lùi vẽ rút ngắn một nửa). `dirs`: ba cạnh tại một đỉnh (y hướng lên); `code[k]`: đỉnh khuất nằm ở đầu kia cạnh k.
+ */
+function sgkBoxText(dirs: WP[], code: boolean[] | null): string | null {
+  const lineDeg = (d: WP) => ((Math.atan2(d.y, d.x) * 180) / Math.PI + 180) % 180;
+  const AXH = 15 * RAD;
+  for (const sx of [1, -1] as const) {
+    const ok = (d: WP, ax: number) => (ax === 0 ? angLine(d, {x: 1, y: 0}) <= AXH : ax === 1 ? angLine(d, {x: 0, y: 1}) <= AXH : sx === 1 ? lineDeg(d) >= 10 && lineDeg(d) <= 80 : lineDeg(d) >= 100 && lineDeg(d) <= 170);
+    const fit = PERMS3.find((pm) => pm.every((ax, k) => ok(dirs[k], ax)));
+    if (!fit) continue;
+    // đỉnh khuất của hình hộp đặt theo trục: ở phía sau (z nhỏ), dưới (y nhỏ), bên trái (x nhỏ) khi lùi lên phải / bên phải khi lùi lên trái;
+    // neg[k]: cạnh thứ k (từ đỉnh đầu của đáy) hướng về phía đỉnh khuất
+    const neg = dirs.map((d, k) => (fit[k] === 0 ? sx * d.x < 0 : fit[k] === 1 ? d.y < 0 : sx * d.x + d.y > 0));
+    if (code && !code.every((c, k) => c === neg[k])) continue;
+    // số đo thật: cạnh ngang (AB), cạnh đứng (AA') đúng như vẽ; cạnh lùi (AD) gấp đôi độ dài vẽ (phép chiếu xiên rút ngắn một nửa)
+    const [ab, aa, ad] = [0, 1, 2].map((ax) => {
+      const k = fit.indexOf(ax);
+      return Math.hypot(dirs[k].x, dirs[k].y) / (ax === 2 ? 0.5 : 1);
+    });
+    // lập phương: mặt trước vuông (lệch ≤ 12%), cạnh lùi xấp xỉ cạnh (người vẽ rút ngắn chiều sâu không đều nên cho rộng)
+    const side = (ab + aa) / 2;
+    const left = sx === -1;
+    if (Math.max(ab, aa) / Math.min(ab, aa) <= 1.12 && ad / side >= 0.65 && ad / side <= 1.5) return `hình lập phương ABCD.A'B'C'D' cạnh a${left ? ', vẽ lùi sang trái' : ''}`;
+    return boxText(ab, ad, aa, left, 1);
+  }
+  return null;
+}
+
+/** Hướng trên hình (y lên) và độ sâu (+ về phía người xem) của trục tọa độ `ax` khi xoay tự do (yaw, pitch): cùng phép quay với `makeProjector`. */
+function axisView(ax: number, yaw: number, pitch: number): {x: number; y: number; z: number} {
+  const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+  const p = [ax === 0 ? 1 : 0, ax === 1 ? 1 : 0, ax === 2 ? 1 : 0];
+  const x1 = p[0] * cy + p[2] * sy;
+  const z1 = -p[0] * sy + p[2] * cy;
+  return {x: x1, y: p[1] * cp - z1 * sp, z: p[1] * sp + z1 * cp};
+}
+
+interface OrthoBoxFit {
+  yaw: number;
+  pitch: number;
+  roll: number;
+  /** trục tọa độ (0 = x: AB, 1 = y: AA', 2 = z: AD) ứng với cạnh vẽ thứ k */
+  pm: number[];
+  /** độ dài thật của cạnh vẽ thứ k */
+  len: number[];
+  /** sai lệch hướng lớn nhất (rad) giữa cạnh vẽ và cạnh của hình hộp chữ nhật dựng ra */
+  max: number;
+  score: number;
+}
+
+/**
+ * Hình hộp CHỮ NHẬT nào, nhìn theo phép chiếu vuông góc (xoay tự do của bảng: cạnh đứng luôn đứng), cho đúng ba hướng cạnh đã vẽ (đẳng cự, nhìn chếch,
+ * "hai điểm tụ"…). Hình vẽ nghiêng cả khối thì dựng thẳng lại (`roll`). Giữ đúng đỉnh khuất người vẽ bỏ trống; không biết thì nhìn từ trên xuống.
+ */
+function orthoBoxFit(dirs: WP[], code: boolean[] | null): OrthoBoxFit | null {
+  const dl = dirs.map((d) => Math.hypot(d.x, d.y));
+  const evalAt = (roll: number, yaw: number, pitch: number, pm: number[]): OrthoBoxFit | null => {
+    if (Math.abs(pitch) > 85 * RAD || Math.abs(roll) > 40 * RAD) return null;
+    let err = 0;
+    let max = 0;
+    const len: number[] = [];
+    for (let k = 0; k < 3; k++) {
+      const d = rot2(dirs[k], -roll);
+      const u = axisView(pm[k], yaw, pitch);
+      const lu = Math.hypot(u.x, u.y);
+      // trục gần như chĩa vào mắt người xem: cạnh đó phải dài vô lí mới hiện ra như vẽ
+      if (lu < 0.22) return null;
+      const c = (d.x * u.x + d.y * u.y) / (lu * dl[k]);
+      const ang = Math.acos(Math.min(1, Math.abs(c)));
+      err += ang * ang;
+      max = Math.max(max, ang);
+      len.push(dl[k] / lu);
+      // cạnh k đi ra xa người xem → đỉnh khuất ở đầu kia cạnh đó
+      if (code && code[k] !== ((c >= 0 ? 1 : -1) * u.z < 0)) return null;
+    }
+    return {yaw, pitch, roll, pm, len, max, score: err + 0.15 * roll * roll + (!code && pitch < 0 ? 1e-3 : 0)};
+  };
+  const seeds: OrthoBoxFit[] = [];
+  for (const pm of PERMS3)
+    for (let r = -36; r <= 36; r += 6)
+      for (let y = -180; y < 180; y += 6)
+        for (let p = -84; p <= 84; p += 6) {
+          const f = evalAt(r * RAD, y * RAD, p * RAD, pm);
+          if (f) seeds.push(f);
+        }
+  seeds.sort((a, b) => a.score - b.score);
+  let best: OrthoBoxFit | null = null;
+  for (const s0 of seeds.slice(0, 8)) {
+    let cur = s0;
+    for (let step = 3 * RAD; step > 0.02 * RAD; ) {
+      let moved = false;
+      for (const key of ['roll', 'yaw', 'pitch'] as const)
+        for (const sg of [1, -1]) {
+          const q = {roll: cur.roll, yaw: cur.yaw, pitch: cur.pitch};
+          q[key] += sg * step;
+          const f = evalAt(q.roll, q.yaw, q.pitch, cur.pm);
+          if (f && f.score < cur.score - 1e-12) {
+            cur = f;
+            moved = true;
+          }
+        }
+      if (!moved) step /= 2;
+    }
+    if (!best || cur.score < best.score) best = cur;
+  }
+  return best;
+}
+
+/**
+ * Kết quả khớp → đề "hình hộp chữ nhật ABCD.A'B'C'D' có AB, AD, AA'" (lập phương khi ba cạnh thật chênh ≤ 15%) + góc nhìn `rot`.
+ * Hình hộp có bốn cách đặt tên ABCD trên mặt đáy (quay 90° quanh trục đứng, đổi AB ↔ AD) cho cùng một hình: chọn cách để A ở góc trước, bên trái.
+ */
+function orthoBoxFigure(o: OrthoBoxFit): SolidFigure {
+  const L = [0, 1, 2].map((ax) => o.len[o.pm.indexOf(ax)]);
+  const cube = Math.max(...L) / Math.min(...L) <= 1.15;
+  const outline = (yaw: number, a: number, b: number) => {
+    const [X, Y, Z] = [0, 1, 2].map((ax) => axisView(ax, yaw, o.pitch));
+    // (i, j, k) = (AB, AD, AA'): thứ tự A B C D A' B' C' D' như bộ dựng hình (AB theo +x, AD theo −z, AA' theo +y)
+    const fixed = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]].map(([i, j, k]) => ({
+      x: i * a * X.x - j * b * Z.x + k * L[1] * Y.x,
+      y: i * a * X.y - j * b * Z.y + k * L[1] * Y.y,
+    }));
+    const c = {x: fixed.reduce((s0, p) => s0 + p.x, 0) / 8, y: fixed.reduce((s0, p) => s0 + p.y, 0) / 8};
+    return {pts: fixed.map((p) => ({x: p.x - c.x, y: p.y - c.y})), X, Z};
+  };
+  const ref = outline(o.yaw, L[0], L[2]).pts;
+  const size = Math.max(...ref.map((p) => Math.hypot(p.x, p.y)), 1e-9);
+  let pick = {yaw: o.yaw, a: L[0], b: L[2], score: Infinity};
+  for (let q = 0; q < 4; q++) {
+    const yaw = o.yaw + (q * Math.PI) / 2;
+    const [a, b] = q % 2 ? [L[2], L[0]] : [L[0], L[2]];
+    const ol = outline(yaw, a, b);
+    // cùng một hình trên bảng (chỉ đổi tên đỉnh)
+    if (!ol.pts.every((p) => ref.some((r) => Math.hypot(r.x - p.x, r.y - p.y) <= 1e-6 * size))) continue;
+    // A ở góc trước: mặt bên trái (pháp tuyến −x) và mặt trước (+z) đều thấy; rồi A càng ở bên trái càng tốt
+    const front = (-ol.X.z > 1e-9 ? 0 : 1) + (ol.Z.z > 1e-9 ? 0 : 1);
+    const score = front * 10 + ol.pts[0].x / size;
+    if (score < pick.score) pick = {yaw, a, b, score};
+  }
+  const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+  const text = cube ? "hình lập phương ABCD.A'B'C'D' cạnh a" : boxText(pick.a, pick.b, L[1], false, 1);
+  return {text, rot: {yaw: +wrap(pick.yaw).toFixed(4), pitch: +o.pitch.toFixed(4)}};
+}
+
+/** Hình hộp vẽ tay không khớp góc nhìn nào: vẫn dựng hình hộp chữ nhật (góc SGK), cạnh đứng nhất là AA', ngang nhất là AB, còn lại là cạnh lùi AD. */
+function looseBoxText(dirs: WP[]): string {
+  const dl = dirs.map((d) => Math.hypot(d.x, d.y));
+  const kv = [0, 1, 2].sort((i, j) => angLine(dirs[i], {x: 0, y: 1}) - angLine(dirs[j], {x: 0, y: 1}))[0];
+  const kh = [0, 1, 2].filter((k) => k !== kv).sort((i, j) => angLine(dirs[i], {x: 1, y: 0}) - angLine(dirs[j], {x: 1, y: 0}))[0];
+  const kd = 3 - kv - kh;
+  const left = dirs[kd].x * dirs[kd].y < 0;
+  return boxText(dl[kh], 2 * dl[kd], dl[kv], left, 1.12);
+}
+
+/**
+ * Ba cạnh tại một đỉnh của hình hộp vẽ tay (y hướng lên) → hình hộp chữ nhật / lập phương THẬT, giữ dáng người vẽ:
+ * (1) góc SGK như vẽ; (2) phép chiếu vuông góc với góc nhìn xoay tự do (đẳng cự, nhìn chếch, cả hình vẽ nghiêng); (3) góc SGK sau khi dựng thẳng
+ * hình vẽ nghiêng; (4) không khớp gì: góc SGK, số đo theo độ dài nét.
+ */
+function rectBoxFigure(dirs: WP[], code: boolean[] | null): SolidFigure | null {
+  if (dirs.some((d) => !(Math.hypot(d.x, d.y) > 1e-6))) return null;
+  const sgk = sgkBoxText(dirs, code);
+  if (sgk) return {text: sgk};
+  const o = orthoBoxFit(dirs, code);
+  const orthoOk = !!o && o.max <= 10 * RAD;
+  // hình vẽ kiểu SGK nhưng cả hình nghiêng: dựng thẳng lại (cùng thang điểm với phép chiếu vuông góc: lệch trục² + 0,15·góc nghiêng²)
+  let tilted: {text: string; score: number} | null = null;
+  for (let r = -30; r <= 30; r += 0.5) {
+    const d = dirs.map((x) => rot2(x, -r * RAD));
+    const t = sgkBoxText(d, code);
+    if (!t) continue;
+    const e = Math.max(Math.min(...d.map((x) => angLine(x, {x: 1, y: 0}))), Math.min(...d.map((x) => angLine(x, {x: 0, y: 1}))));
+    const score = e * e + 0.15 * (r * RAD) ** 2;
+    if (!tilted || score < tilted.score) tilted = {text: t, score};
+  }
+  // hòa thì ưu tiên góc SGK (hình biểu diễn quen thuộc của sách); hình đẳng cự / nhìn chếch không cần dựng thẳng thì phép chiếu vuông góc thắng rõ
+  if (tilted && (!orthoOk || tilted.score <= o!.score + 0.005)) return {text: tilted.text};
+  if (orthoOk) return orthoBoxFigure(o!);
+  return {text: looseBoxText(dirs)};
+}
+
 /**
  * Hình hộp / lăng trụ (đáy tam giác, tứ giác) vẽ tay → đề kèm TỌA ĐỘ không gian dựng lại ĐÚNG hình đã vẽ (cùng hình chiếu trên bảng): đáy giữ
  * dạng người vẽ (không ép thành hình chữ nhật / tam giác đều), cạnh bên song song và bằng nhau, đỉnh khuất đúng đỉnh người vẽ bỏ trống.
  * - cạnh bên vẽ theo phương ngang / đứng / xiên 45° (khớp phương khuất đúng) → lăng trụ đứng (cạnh bên vuông góc đáy), ngược lại → lăng trụ xiên;
  * - đáy là hình bình hành → hình hộp; hình hộp chữ nhật vẽ kiểu sách giáo khoa (mặt trước cạnh ngang + đứng, cạnh lùi xiên lên phải / trái)
  *   → đề "hình hộp chữ nhật / lập phương" theo số đo trên hình vẽ.
+ * - `rectBox` (bộ nhận dạng đã gọi là hình hộp chữ nhật / lập phương): hình vẽ khớp một hình hộp (sai số nét tay ≤ 16% cạnh ngắn nhất, không phải
+ *   lăng trụ cố ý) thì LUÔN dựng hình hộp
+ *   chữ nhật / lập phương thật (`rectBoxFigure`), không còn "hình hộp" tổng quát lấy nguyên tọa độ nét tay (đáy hình bình hành, không vuông).
  * null: không tách được cấu trúc lăng trụ (dùng đề mẫu như cũ).
  */
-function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4): string | null {
+function prismFigureFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4, rectBox: boolean): SolidFigure | null {
   const all = wirePrisms(w, n);
   if (!all.length) return null;
   const angTo = (p: WP, u: WP) => Math.acos(Math.min(1, Math.abs(p.x * u.x + p.y * u.y) / (Math.hypot(p.x, p.y) * Math.hypot(u.x, u.y) || 1)));
@@ -1178,6 +1453,27 @@ function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4
   // ba trục trên hình chiếu: ngang, đứng, xiên 45° (lùi lên phải khi sx = 1, lùi lên trái khi sx = −1: bảng vẽ được cả hai hướng)
   const axes = (sx: 1 | -1): WP[] => [{x: 1, y: 0}, {x: 0, y: 1}, {x: sx * Math.SQRT1_2, y: Math.SQRT1_2}];
   const LIM = (20 * Math.PI) / 180;
+  if (n === 4 && rectBox) {
+    // hình hộp vẽ tay (kể cả nét lệch: cạnh lùi dài ngắn khác nhau, mặt trước hơi méo): khớp bình phương tối thiểu một hình hộp O + i·u + j·v + k·w.
+    // Lăng trụ CỐ Ý (đáy tứ giác bất kì, cạnh bên song song bằng nhau): khớp lăng trụ (đáy tự do + một véc-tơ cạnh bên) tốt hơn hẳn khớp hình hộp
+    // (tỉ số sai số ≤ 0,4 trên hình vẽ thật; nét ẩu của hình hộp cho ≥ 0,7 vì sai lệch rải đều mọi cạnh) → giữ lăng trụ như người vẽ.
+    const fits = all.map((S) => ({S, f: fitParallelepiped(S)})).filter((x): x is {S: WirePrism; f: NonNullable<ReturnType<typeof fitParallelepiped>>} => !!x.f);
+    const best = fits.sort((p, q) => p.f.rms - q.f.rms)[0];
+    const edge = best ? Math.min(...[best.f.u, best.f.v, best.f.w].map((q) => Math.hypot(q.x, q.y))) : 0;
+    const prismRms = (S: WirePrism) => {
+      const lat = S.top.flatMap((t, i) => (i === S.hidden ? [] : [{x: t.x - S.base[i].x, y: t.y - S.base[i].y}]));
+      const m = {x: lat.reduce((s0, q) => s0 + q.x, 0) / lat.length, y: lat.reduce((s0, q) => s0 + q.y, 0) / lat.length};
+      return Math.sqrt(lat.reduce((s0, q) => s0 + (q.x - m.x) ** 2 + (q.y - m.y) ** 2, 0) / (S.base.length + lat.length));
+    };
+    const rel = best && edge > 1e-6 ? best.f.rms / edge : Infinity;
+    const deliberatePrism = !!best && rel > 0.04 && Math.min(...all.map(prismRms)) < 0.55 * best.f.rms;
+    if (best && rel <= 0.16 && !deliberatePrism) {
+      const S = best.S;
+      const code = S.hidden === null ? null : [S.hidden === 1 || S.hidden === 2, S.hidden === 2 || S.hidden === 3, true];
+      const fig = rectBoxFigure([M(best.f.u), M(best.f.v), M(best.f.w)], code);
+      if (fig) return fig;
+    }
+  }
   // lăng trụ có đáy không phải hình bình hành: chỉ một cặp mặt tịnh tiến thật (cặp mặt bên cũng có thể lọt ngưỡng khi đáy gần hình bình hành → lấy cặp lệch ít nhất)
   const prisms = all.filter((p) => !p.para && p.spread <= 0.2).sort((p, q) => p.spread - q.spread);
   let S: WirePrism;
@@ -1186,37 +1482,12 @@ function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4
     // hình hộp: mọi cặp mặt đều tịnh tiến → đáy là cặp có cạnh bên gần phương đứng nhất (AA' đứng, quy ước sách giáo khoa)
     const best = Math.min(...all.map((p) => p.spread));
     S = all.filter((p) => p.spread <= best + 0.08).sort((p, q) => angTo(M(p.v), {x: 0, y: 1}) - angTo(M(q.v), {x: 0, y: 1}))[0];
-    // hình hộp chữ nhật vẽ kiểu sách giáo khoa: mặt trước có cạnh ngang và cạnh đứng, cạnh lùi xiên lên phải (hoặc lên trái) góc bất kì 10°–80°
-    // (sách vẽ 30°–45°; bảng vẽ lại cạnh lùi đúng 45°, rút ngắn một nửa) → đề "hình hộp chữ nhật" theo số đo trên hình vẽ
+    // hình hộp chữ nhật vẽ kiểu sách giáo khoa → đề "hình hộp chữ nhật" theo số đo trên hình vẽ
     const avg = (p: WP, q: WP): WP => ({x: (p.x + q.x) / 2, y: (p.y + q.y) / 2});
     const d2 = (i: number, j: number) => ({x: S.base[j].x - S.base[i].x, y: S.base[j].y - S.base[i].y});
-    const dirs = [M(avg(d2(0, 1), d2(3, 2))), M(avg(d2(0, 3), d2(1, 2))), M(S.v)];
-    const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
-    const lineDeg = (d: WP) => ((Math.atan2(d.y, d.x) * 180) / Math.PI + 180) % 180;
-    const AXH = (15 * Math.PI) / 180;
-    for (const sx of [1, -1] as const) {
-      const ok = (d: WP, ax: number) => (ax === 0 ? angTo(d, {x: 1, y: 0}) <= AXH : ax === 1 ? angTo(d, {x: 0, y: 1}) <= AXH : sx === 1 ? lineDeg(d) >= 10 && lineDeg(d) <= 80 : lineDeg(d) >= 100 && lineDeg(d) <= 170);
-      const fit = perms.find((pm) => pm.every((ax, k) => ok(dirs[k], ax)));
-      if (!fit) continue;
-      // đỉnh khuất của hình hộp đặt theo trục: ở phía sau (z nhỏ), dưới (y nhỏ), bên trái (x nhỏ) khi lùi lên phải / bên phải khi lùi lên trái;
-      // neg[k]: cạnh thứ k (từ đỉnh đầu của đáy) hướng về phía đỉnh khuất
-      const neg = dirs.map((d, k) => (fit[k] === 0 ? sx * d.x < 0 : fit[k] === 1 ? d.y < 0 : sx * d.x + d.y > 0));
-      const code = S.hidden === null ? null : [S.hidden === 1 || S.hidden === 2, S.hidden === 2 || S.hidden === 3, true];
-      if (code && !code.every((c, k) => c === neg[k])) continue;
-      // số đo thật: cạnh ngang (AB), cạnh đứng (AA') đúng như vẽ; cạnh lùi (AD) gấp đôi độ dài vẽ (phép chiếu xiên rút ngắn một nửa)
-      const L = [0, 1, 2].map((ax) => {
-        const k = fit.indexOf(ax);
-        return Math.hypot(dirs[k].x, dirs[k].y) / (ax === 2 ? 0.5 : 1);
-      });
-      const [ab, aa, ad] = L;
-      const left = sx === -1 ? ', vẽ lùi sang trái' : '';
-      // lập phương: mặt trước vuông (lệch ≤ 12%), cạnh lùi xấp xỉ cạnh (người vẽ rút ngắn chiều sâu không đều nên cho rộng)
-      const side = (ab + aa) / 2;
-      if (Math.max(ab, aa) / Math.min(ab, aa) <= 1.12 && ad / side >= 0.65 && ad / side <= 1.5) return `hình lập phương ABCD.A'B'C'D' cạnh a${left}`;
-      const k3 = 3 / Math.max(...L);
-      const f1 = (x: number) => `${Math.max(0.3, +(x * k3).toFixed(1))}`;
-      return `hình hộp chữ nhật ABCD.A'B'C'D' có AB = ${f1(ab)}, AD = ${f1(ad)}, AA' = ${f1(aa)}${left}`;
-    }
+    const code = S.hidden === null ? null : [S.hidden === 1 || S.hidden === 2, S.hidden === 2 || S.hidden === 3, true];
+    const sgk = sgkBoxText([M(avg(d2(0, 1), d2(3, 2))), M(avg(d2(0, 3), d2(1, 2))), M(S.v)], code);
+    if (sgk) return {text: sgk};
   }
   const v = M(S.v);
   const lv = Math.hypot(v.x, v.y);
@@ -1275,7 +1546,7 @@ function prismTextFromWire(w: {verts: WP[]; edges: [number, number][]}, n: 3 | 4
   const bn = 'ABCD'.slice(0, n).split('');
   const names = [...bn, ...bn.map((x) => `${x}'`)];
   const coords = pts.map((p, i) => `${names[i]}(${num(p[0] - o[0])};${num(p[1] - o[1])};${num(p[2] - o[2])})`).join(', ');
-  return `${S.para ? 'hình hộp' : fit ? 'lăng trụ đứng' : 'lăng trụ'} ${bn.join('')}.${bn.map((x) => `${x}'`).join('')}, ${coords}${sx === -1 ? ', vẽ lùi sang trái' : ''}`;
+  return {text: `${S.para ? 'hình hộp' : fit ? 'lăng trụ đứng' : 'lăng trụ'} ${bn.join('')}.${bn.map((x) => `${x}'`).join('')}, ${coords}${sx === -1 ? ', vẽ lùi sang trái' : ''}`};
 }
 
 /** Hình phẳng nhận dạng từ nét vẽ tay → câu mô tả. */
@@ -1320,28 +1591,32 @@ const SNAP_KINDS = new Set(['triangle_equilateral', 'triangle_right', 'triangle_
  * Hình phẳng nhận dạng từ nét vẽ tay → đề kèm TỌA ĐỘ các đỉnh đúng như người vẽ (đã khớp ràng buộc: góc vuông, cạnh bằng nhau, song song).
  * Kết quả vẫn là cảnh GeoScene (kéo đỉnh giữ tính chất, có dụng cụ dựng) nhưng giữ tỉ lệ và hướng của hình đã vẽ, không phải hình mẫu mặc định.
  * `v2`: đỉnh theo chu trình, y hướng lên (như `SketchPlaneShape.vertices2D`). Đỉnh góc vuông / đỉnh cân được đặt làm A để khớp lời mô tả.
- * Hình thang chỉ dùng tọa độ khi tìm được cặp cạnh song song (đặt làm AB ∥ CD); không chắc thì trả đề không tọa độ.
+ * Hình thang chỉ dùng tọa độ khi tìm được cặp cạnh song song (đặt làm AB ∥ CD, nắn cho song song THẬT); không chắc thì trả đề không tọa độ.
+ * `title` (tên bộ nhận dạng đã báo, VD "Tam giác vuông cân ABC", "Ngũ giác đều ABCDE"): hình dựng giữ đúng tính chất trong tên đó
+ * (hai cạnh góc vuông bằng nhau; đa giác đều) — trước đây chỉ nắn theo `kind` nên tên nói "vuông cân"/"đều" mà hình thì không.
  */
-export function planeTextWithCoords(kind: string, v2: [number, number][]): string | null {
-  const base = problemTextForPlane(kind);
-  if (!base) return null;
+export function planeTextWithCoords(kind: string, v2: [number, number][], title = ''): string | null {
+  const legsEqual = kind === 'triangle_right' && /vuông cân/.test(title);
+  const regular = /^(pentagon|hexagon|heptagon|octagon)$/.test(kind) && /đều/.test(title);
+  const base0 = problemTextForPlane(kind);
+  if (!base0) return null;
+  const base = legsEqual ? 'tam giác ABC vuông cân tại A' : regular ? base0.replace(/giác /, 'giác đều ') : base0;
   const letters = base.match(/\b[A-Z]{3,8}\b/)?.[0];
   if (!letters || v2.length !== letters.length || v2.some((p) => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) return base;
   let verts = v2.map(([x, y]) => ({x, y}));
   let first = 0;
   if (SNAP_KINDS.has(kind)) {
-    const st = snapPlane(kind as PlaneConstraintKind, verts);
+    const st = snapPlane(kind as PlaneConstraintKind, verts, {legsEqual});
     verts = st.verts;
     first = st.right ?? st.apex ?? 0;
+  } else if (regular) {
+    verts = snapRegularPolygon(verts);
   } else if (kind === 'trapezoid' && verts.length === 4) {
-    const par = (i: number) => {
-      const a = sub2(verts[(i + 1) % 4], verts[i]);
-      const b = sub2(verts[(i + 3) % 4], verts[(i + 2) % 4]);
-      return Math.abs(a.x * b.y - a.y * b.x) / (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y) || 1);
-    };
-    const [s0, s1] = [par(0), par(1)];
-    if (Math.min(s0, s1) > 0.2) return base;
-    first = s0 <= s1 ? 0 : 1;
+    // nét tay chỉ gần song song: nắn cạnh đáy kia cho song song THẬT; không tìm được cặp song song thì đề không tọa độ
+    const tz = snapTrapezoid(verts);
+    if (!tz) return base;
+    verts = tz.verts;
+    first = tz.first;
   }
   verts = verts.map((_, i) => verts[(first + i) % verts.length]);
   const minX = Math.min(...verts.map((p) => p.x));
@@ -1727,15 +2002,23 @@ export function circleFigureText(strokes: SketchStrokeLike[]): string | null {
 
 /** Đổi tỉ lệ khung vẽ của cảnh để hình dựng có cỡ bằng khung `w × h` (px bảng) của nét vẽ tay; giữ nguyên tỉ lệ hình. */
 export function fitSceneToBox(sc: GeoScene, w: number, h: number): GeoScene {
-  if (!(w > 20 || h > 20) || sc.rot) return sc;
-  const f = renderScene(sc);
-  const xs = [...f.verts.map((v) => v.x), ...f.curves.flatMap((c) => c.pts.map((p) => p.x))];
-  const ys = [...f.verts.map((v) => v.y), ...f.curves.flatMap((c) => c.pts.map((p) => p.y))];
-  const [fw, fh] = [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-  const s = Math.min(fw > 1 ? w / fw : Infinity, fh > 1 ? h / fh : Infinity);
+  if (!(w > 20 || h > 20)) return sc;
+  const extent = (s0: GeoScene) => {
+    const f = renderScene(s0);
+    const xs = [...f.verts.map((v) => v.x), ...f.curves.flatMap((c) => c.pts.map((p) => p.x))];
+    const ys = [...f.verts.map((v) => v.y), ...f.curves.flatMap((c) => c.pts.map((p) => p.y))];
+    return {x0: Math.min(...xs), y0: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)};
+  };
+  const e = extent(sc);
+  const s = Math.min(e.w > 1 ? w / e.w : Infinity, e.h > 1 ? h / e.h : Infinity);
   if (!Number.isFinite(s) || s <= 0) return sc;
   const k = Math.min(3, Math.max(0.35, s));
-  return {...sc, view: {...sc.view, k: (sc.view.k || 1) * k}};
+  const out: GeoScene = {...sc, view: {...sc.view, k: (sc.view.k || 1) * k}};
+  if (!sc.rot) return out;
+  // xoay tự do (hình hộp vẽ đẳng cự / nhìn chếch): khung xoay lấy tâm theo hình chiếu xiên → dời gốc để góc trên-trái của hình đúng chỗ nét vẽ
+  const e2 = extent(out);
+  if (!Number.isFinite(e2.x0) || !Number.isFinite(e2.y0)) return out;
+  return {...out, view: {...out.view, bx: out.view.bx + e2.x0 / out.view.k, by: out.view.by + e2.y0 / out.view.k}};
 }
 
 /**

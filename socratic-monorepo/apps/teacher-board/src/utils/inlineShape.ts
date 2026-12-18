@@ -5,7 +5,7 @@
  */
 import type {ShapeMeta} from './lassoGeometry';
 import type {SolidKind} from './localRouter';
-import {snapPlane} from './planeConstraints';
+import {snapPlane, snapRegularPolygon, snapTrapezoid} from './planeConstraints';
 import {makeSolid, edgesOf, faceNormal, mulMV, mulMM, rotAxis, project, type M3, type V3} from './solids';
 
 export interface P2 {
@@ -130,6 +130,9 @@ export function shapeFromBlueprint(bp: {templateId: string; meta?: Record<string
     let verts = fitPlaneVertices(m.vertices2D, w, h);
     // nét vẽ tay chỉ gần đúng: khớp đúng ràng buộc (góc vuông, cạnh bằng nhau, song song) để kéo đỉnh sau đó giữ được tính chất
     if (SNAPPABLE.has(m.planeKind)) verts = snapPlane(m.planeKind, verts, {legsEqual: /vuông cân/.test(title)}).verts;
+    // tên nói "đều" (ngũ/lục… giác đều) hay "hình thang" thì hình phải đúng như tên: đa giác đều thật, hai đáy song song thật
+    else if (/^(pentagon|hexagon|heptagon|octagon)$/.test(m.planeKind) && /đều/.test(title)) verts = snapRegularPolygon(verts);
+    else if (m.planeKind === 'trapezoid') verts = snapTrapezoid(verts)?.verts ?? verts;
     return {kind: 'plane', title, plane: {verts, euler: false}};
   }
   return null;

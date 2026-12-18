@@ -2893,7 +2893,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Trình duyệt không có nhận giọng nói thì nói thẳng và mời gõ — không giả lập kết quả.
   const openIdRef = useRef<string | undefined>(undefined);
   openIdRef.current = activeBlueprint?.templateId;
-  const recogRef = useRef<{ abort: () => void } | null>(null);
+  const recogRef = useRef<{ abort: () => void; finish?: () => void } | null>(null);
   const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const voiceBuildRef = useRef<ReturnType<typeof createVoiceBuild> | null>(null);
   const stopVoice = (notice: string | null = null, ms = 4500) => {
@@ -2946,7 +2946,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setTimeout(() => void handleVisualize(text), 300);
   };
   const handleVoiceDictation = () => {
-    if (isVoiceListening) return stopVoice();
+    // chạm mic khi đang nghe = "tôi nói xong": chốt nốt lời vừa nói rồi dùng nó (trước đây dừng ngay và VỨT lời vừa nói).
+    // Chạm lần nữa trong lúc đang chốt thì dừng hẳn.
+    if (isVoiceListening) {
+      const tok = recogRef.current;
+      return tok?.finish ? tok.finish() : stopVoice();
+    }
     // Nhà cung cấp: máy chủ (khi đã biết là có) rồi Chrome. Đặt `stt_provider` = chrome | server trong localStorage để ép một bên.
     let pref = 'auto';
     try {
@@ -2959,9 +2964,26 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const providers: SttProvider[] = [...(useServer ? [serverProvider()] : []), chromeProvider()];
     if (hasMic && pref !== 'chrome') void fetchSttStatus(); // làm tươi trạng thái cho lần sau
 
-    const token = { abort: () => sess?.stop() };
+    let finishing = false;
+    const token = {
+      abort: () => sess?.stop(),
+      finish: () => {
+        if (finishing || !sess) return stopVoice();
+        finishing = true;
+        if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+        setVoiceNotice('Đang chốt lời vừa nói…');
+        // nhà cung cấp trả nốt chữ rồi onEnd → vb.end(): lời thường đi Hỏi đáp/Trực quan, mô hình thì báo đã hiểu gì.
+        // Dự phòng: quá 4 giây chưa xong thì dùng chữ đang có.
+        voiceTimerRef.current = setTimeout(() => {
+          if (!live()) return;
+          vb.end();
+          if (live()) stopVoice(null);
+        }, 4000);
+        sess.finish ? sess.finish() : (vb.end(), live() && stopVoice(null));
+      },
+    };
     const live = () => recogRef.current === token;
-    let sess: { stop: () => void } | null = null;
+    let sess: { stop: () => void; finish?: () => void } | null = null;
     let gotText = false;
     const vb = createVoiceBuild({
       getOpenId: () => openIdRef.current,
@@ -2981,7 +3003,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     vb.start();
     recogRef.current = token;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") hoặc đọc đề (vd "đòn bẩy, cánh tay đòn 50 cm và 80 cm, hai vật 10 kg và 50 kg"). Chạm mic lần nữa để dừng.');
+    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") hoặc đọc đề (vd "đòn bẩy, cánh tay đòn 50 cm và 80 cm, hai vật 10 kg và 50 kg"). Nói xong thì chạm mic lần nữa (hoặc ngừng nói 2 giây).');
     // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
     voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
     const heard = () => {

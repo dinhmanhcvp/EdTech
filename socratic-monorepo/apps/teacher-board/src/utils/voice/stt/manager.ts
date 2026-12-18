@@ -54,5 +54,21 @@ export function startStt(providers: SttProvider[], h: SttHandlers): SttSession {
         /* đã dừng */
       }
     },
+    // chốt nốt chữ rồi kết thúc (onEnd); nhà cung cấp không hỗ trợ thì kết thúc ngay với chữ đang có
+    finish() {
+      if (stopped) return;
+      if (current?.finish) current.finish();
+      else {
+        const s = current;
+        gen++;
+        stopped = true;
+        try {
+          s?.stop();
+        } catch {
+          /* đã dừng */
+        }
+        h.onEnd();
+      }
+    },
   };
 }

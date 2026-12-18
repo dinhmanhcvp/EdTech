@@ -19,9 +19,11 @@ export class TranscriptBuffer {
     else this.finals.push(t);
   }
 
-  /** toàn bộ chữ đang có (đã chốt + tạm) */
+  /** toàn bộ chữ đang có (đã chốt + tạm). Chrome Android có khi gửi chữ tạm gồm cả đoạn vừa chốt ("đòn bẩy" + tạm "đòn bẩy có…"): không lặp. */
   text(): string {
-    return [...this.finals, this.interim].filter(Boolean).join(' ');
+    const last = this.finals[this.finals.length - 1];
+    const finals = last !== undefined && this.interim && this.interim.startsWith(last) ? this.finals.slice(0, -1) : this.finals;
+    return [...finals, this.interim].filter(Boolean).join(' ');
   }
 
   /** chỉ phần đã chốt */

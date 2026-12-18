@@ -17,7 +17,13 @@ export interface SttHandlers {
 }
 
 export interface SttSession {
+  /** dừng NGAY, bỏ mọi chữ chưa tới */
   stop(): void;
+  /**
+   * thầy cô chạm mic để dừng: ngừng thu, đợi nhà cung cấp trả nốt chữ đã nói (chữ chốt cuối) rồi `onEnd()`. Không có thì nơi gọi dùng chữ đang có.
+   * Trước đây chạm dừng = `stop()`: lời vừa nói bị vứt, lời không phải tên mô hình không bao giờ được chuyển đi.
+   */
+  finish?(): void;
 }
 
 export type SttProviderId = 'server' | 'chrome';

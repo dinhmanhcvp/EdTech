@@ -94,7 +94,9 @@ describe('createVoiceBuild', () => {
     vi.advanceTimersByTime(999);
     expect(log.some((l) => l.startsWith('deliver'))).toBe(false);
     vi.advanceTimersByTime(2);
-    expect(log).toEqual(['deliver:tính cạnh BC', 'finish:null']);
+    expect(log.filter((l) => !l.startsWith('banner'))).toEqual(['deliver:tính cạnh BC', 'finish:null']);
+    // trong lúc nghe, dải thông báo hiện chữ đang nghe (cả lời thường)
+    expect(log).toContain('banner:Đang nghe: “tính cạnh BC”');
   });
 
   it('Chrome gửi chữ chốt kèm partial rỗng cùng một sự kiện: hẹn giờ giao đường cũ vẫn chạy', () => {
@@ -102,7 +104,7 @@ describe('createVoiceBuild', () => {
     vb.final('tính cạnh BC');
     vb.partial('');
     vi.advanceTimersByTime(1001);
-    expect(log).toEqual(['deliver:tính cạnh BC', 'finish:null']);
+    expect(log.filter((l) => !l.startsWith('banner'))).toEqual(['deliver:tính cạnh BC', 'finish:null']);
   });
 
   it('chữ chốt không phải mô hình nhưng sau đó nói "đòn bẩy" kịp lúc: dựng mô hình, không giao đường cũ', () => {
@@ -169,5 +171,43 @@ describe('createVoiceBuild', () => {
     expect(log.at(-1)).toContain('ngoài thang');
     vi.advanceTimersByTime(1100);
     expect(log.find((l) => l.startsWith('finish'))).toContain('ngoài thang');
+  });
+
+  // ---- nghe trên điện thoại (2026-12-18): lời thường không bị cắt, không bị vứt
+  it('nhận giọng qua máy chủ chỉ gửi chữ TẠM (toàn bộ chữ): lời thường vẫn tự giao đi sau khi ngừng nói (trước đây treo tới lúc chạm dừng rồi bị vứt)', () => {
+    const {vb, log} = setup({idleMs: 2000});
+    vb.partial('vẽ đồ thị');
+    vi.advanceTimersByTime(800);
+    vb.partial('vẽ đồ thị hàm số y bằng sin x');
+    vi.advanceTimersByTime(1999);
+    expect(log.some((l) => l.startsWith('deliver'))).toBe(false);
+    vi.advanceTimersByTime(2);
+    expect(log.filter((l) => !l.startsWith('banner'))).toEqual(['deliver:vẽ đồ thị hàm số y bằng sin x', 'finish:null']);
+  });
+
+  it('ngắt nghỉ giữa câu (Chrome chốt từng mẩu) dưới 2,2 giây: không cắt câu, giao cả câu', () => {
+    const {vb, log} = setup();
+    vb.final('cho tam giác ABC vuông tại A');
+    vi.advanceTimersByTime(1800); // trước đây 1,2 giây là đã giao nửa câu
+    vb.partial('đường cao AH');
+    vb.final('đường cao AH');
+    vi.advanceTimersByTime(2300);
+    expect(log.filter((l) => l.startsWith('deliver'))).toEqual(['deliver:cho tam giác ABC vuông tại A đường cao AH']);
+  });
+
+  it('chạm dừng (end) khi đang nói dở lời thường: giao NGAY toàn bộ chữ, kể cả chữ tạm', () => {
+    const {vb, log} = setup();
+    vb.final('tính');
+    vb.partial('độ dài cạnh BC');
+    vb.end();
+    expect(log.filter((l) => l.startsWith('deliver'))).toEqual(['deliver:tính độ dài cạnh BC']);
+  });
+
+  it('chạm dừng khi đã dựng mô hình: kết thúc kèm lời báo đã hiểu gì', () => {
+    const {vb, log} = setup();
+    vb.partial('đòn bẩy 50 cm 80 cm 10 kg 50 kg');
+    vb.end();
+    expect(log.find((l) => l.startsWith('finish:'))).toMatch(/^finish:Đã dựng/);
+    expect(log.some((l) => l.startsWith('deliver'))).toBe(false);
   });
 });

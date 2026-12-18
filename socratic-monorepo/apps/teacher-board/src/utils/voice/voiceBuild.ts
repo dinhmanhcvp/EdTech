@@ -4,7 +4,9 @@
  *
  * - Mỗi lần chữ đổi: chạy lại `interpretSpeech` trên TOÀN BỘ chữ của lần nghe; chỉ đẩy phần SỐ ĐỔI so với lần đẩy trước
  *   (thầy cô kéo tay thanh trượt xong không bị ghi đè lại bởi số cũ).
- * - Chưa nhận ra mô hình nào: giữ lại chữ chốt; im `idleMs` sau chữ chốt cuối mà vẫn không phải mô hình → trả cho đường cũ (hỏi đáp / Trực quan).
+ * - Chưa nhận ra mô hình nào: chữ không ĐỔI trong `idleMs` (tính cả chữ tạm, không chỉ chữ chốt) mà vẫn không phải mô hình → trả TOÀN BỘ chữ cho
+ *   đường cũ (hỏi đáp / Trực quan). Trước đây chỉ tính từ chữ chốt: nhận giọng qua máy chủ (chỉ gửi chữ tạm tới lúc dừng) không bao giờ tự chốt,
+ *   còn Chrome thì cắt câu sau 1,2 giây ngắt nghỉ.
  * - Đã dựng mô hình: im `quietMs` thì tự kết thúc lần nghe, kèm lời báo những gì đã hiểu.
  */
 import {PRESETS} from '../presets';
@@ -36,7 +38,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   const publish = deps.publish ?? ((id, p) => voiceParamBus.publish(id, p));
   const quietMs = deps.quietMs ?? 5000;
   const patientMs = deps.patientMs ?? 15000;
-  const idleMs = deps.idleMs ?? 1200;
+  const idleMs = deps.idleMs ?? 2200;
   let published: Record<string, number> = {};
   let requestedId: string | null = null;
   let last: ReturnType<typeof interpretSpeech> = null;
@@ -56,11 +58,34 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     return `Đã dựng: ${title}${last.heard.length ? ' — ' + last.heard.join(' · ') : ''}`;
   };
 
+  let seen = '';
+  /** chữ đổi mà chưa thành mô hình: đếm lại thời gian im từ lúc này */
+  const armIdle = () => {
+    if (last || !buf.text()) return;
+    if (idle) clearTimeout(idle);
+    idle = setTimeout(() => {
+      if (done || last) return;
+      done = true;
+      deps.deliver(buf.text());
+      deps.finish(null);
+    }, idleMs);
+  };
+
   const update = () => {
     if (done) return;
-    const r = interpretSpeech(buf.text(), deps.getOpenId());
+    const text = buf.text();
+    const changed = text !== seen;
+    seen = text;
+    const r = interpretSpeech(text, deps.getOpenId());
     last = r;
-    if (!r) return;
+    if (!r) {
+      if (changed) {
+        armIdle();
+        // lời thường cũng hiện chữ đang nghe (trước đây im lặng tới lúc giao đi: trên điện thoại tưởng mic không nghe)
+        if (text) deps.banner(`Đang nghe: “${clip(text)}”`);
+      }
+      return;
+    }
     if (idle) clearTimeout(idle);
     idle = null;
     if (requestedId !== r.templateId) {
@@ -93,14 +118,10 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       requestedId = null;
       last = null;
       done = false;
+      seen = '';
     },
     partial(text: string) {
       if (done) return;
-      if (text.trim()) {
-        // có tiếng nói mới: chờ tiếp (partial rỗng đi kèm chữ chốt không được hủy hẹn giờ)
-        if (idle) clearTimeout(idle);
-        idle = null;
-      }
       buf.setInterim(text);
       update();
     },
@@ -108,23 +129,18 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       if (done) return;
       buf.addFinal(text);
       update();
-      if (!last && buf.finalText()) {
-        if (idle) clearTimeout(idle); // mẩu chốt mới: tính lại từ lúc này
-        idle = setTimeout(() => {
-          if (done || last) return;
-          done = true;
-          deps.deliver(buf.finalText());
-          deps.finish(null);
-        }, idleMs);
-      }
     },
-    /** nhà cung cấp kết thúc/được dừng: nếu còn chữ chốt chưa mô hình nào nhận thì trả đường cũ ngay */
+    /**
+     * nhà cung cấp kết thúc / thầy cô chạm dừng: lời chưa mô hình nào nhận thì trả đường cũ NGAY (không vứt);
+     * đã dựng mô hình thì kết thúc kèm lời báo đã hiểu gì.
+     */
     end() {
       if (done) return;
       const wasModel = !!last;
       clearTimers();
       done = true;
       if (!wasModel && buf.text()) deps.deliver(buf.text());
+      else if (wasModel) deps.finish(summary() + (last!.warnings.length ? ' — ' + last!.warnings.join(' ') : ''));
     },
     dispose() {
       done = true;

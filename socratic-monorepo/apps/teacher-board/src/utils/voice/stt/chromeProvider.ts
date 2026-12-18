@@ -1,6 +1,6 @@
 import type {SttErrorCode, SttHandlers, SttProvider, SttSession} from './types';
 
-/** Nhận giọng nói có sẵn của Chrome/Edge. Miễn phí, là đường lui của mọi nhà cung cấp khác. */
+/** Nhận giọng nói có sẵn của Chrome/Edge/Safari. Miễn phí, là đường lui của mọi nhà cung cấp khác. */
 export const chromeSupported = (win: any = typeof window !== 'undefined' ? window : undefined): boolean => !!(win && (win.SpeechRecognition || win.webkitSpeechRecognition));
 
 const ERRORS: Record<string, SttErrorCode | null> = {
@@ -11,6 +11,9 @@ const ERRORS: Record<string, SttErrorCode | null> = {
   'audio-capture': 'audio-capture',
   aborted: null,
 };
+
+/** chạm dừng mà trình duyệt không trả nốt chữ trong chừng này thì kết thúc với chữ đang có */
+export const FINISH_WAIT_MS = 2000;
 
 export function chromeProvider(win: any = typeof window !== 'undefined' ? window : undefined): SttProvider {
   return {
@@ -34,11 +37,15 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
       rec.maxAlternatives = 1;
 
       let active = true;
-      let gotResult = false;
+      let finishing = false;
+      let finishTimer: ReturnType<typeof setTimeout> | null = null;
       let startedAt = 0;
       let quick = 0;
+      /** kết quả đã CHỐT của lần chạy hiện tại (theo chỉ số), để không báo lại một đoạn chốt hai lần */
+      let emitted = new Set<number>();
       const begin = () => {
         startedAt = Date.now();
+        emitted = new Set();
         try {
           rec.start();
         } catch {
@@ -47,22 +54,35 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
       };
       const stopAll = () => {
         active = false;
+        if (finishTimer) clearTimeout(finishTimer);
+        finishTimer = null;
         try {
           rec.abort();
         } catch {
           /* phiên đã kết thúc */
         }
       };
+      const endNow = () => {
+        if (!active) return;
+        stopAll();
+        h.onEnd();
+      };
 
       rec.onresult = (e: any) => {
         if (!active) return;
-        gotResult = true;
+        // Đọc TẤT CẢ kết quả (không chỉ từ resultIndex): Chrome Android hay gửi lại kết quả cũ với resultIndex = 0, hoặc nhảy chỉ số.
+        // Đoạn đã chốt báo đúng một lần theo chỉ số; đoạn tạm gom từ mọi kết quả chưa chốt.
         let interim = '';
-        for (let i = e.resultIndex ?? 0; i < (e.results?.length ?? 0); i++) {
+        const n = e.results?.length ?? 0;
+        for (let i = 0; i < n; i++) {
           const r = e.results[i];
           const t = String(r?.[0]?.transcript ?? '');
-          if (r?.isFinal) h.onFinal(t);
-          else interim += t;
+          if (r?.isFinal) {
+            if (!emitted.has(i)) {
+              emitted.add(i);
+              h.onFinal(t);
+            }
+          } else interim += (interim && t && !/^\s/.test(t) ? ' ' : '') + t;
         }
         h.onPartial(interim);
       };
@@ -71,12 +91,16 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
         const raw = String(e?.error ?? '');
         const code = raw in ERRORS ? ERRORS[raw] : 'other';
         if (code === null) return;
-        if (code === 'no-speech' && gotResult) return; // nghỉ giữa chừng là bình thường: onend sẽ nghe tiếp
+        // im lặng một lúc (kể cả trước câu đầu: điện thoại báo "no-speech" chỉ sau vài giây) là bình thường: onend sẽ nghe tiếp.
+        // Bảng tự dừng khi quá lâu không nghe được gì (hẹn giờ ở nơi gọi).
+        if (code === 'no-speech') return;
+        if (finishing) return endNow();
         stopAll();
         h.onError(code);
       };
       rec.onend = () => {
         if (!active) return;
+        if (finishing) return endNow();
         // Chrome tự ngắt khi im lặng: nghe tiếp, nhưng ngắt dồn dập ngay sau khi mở (lỗi micro ngầm) thì dừng hẳn
         quick = Date.now() - startedAt < 400 ? quick + 1 : 0;
         if (quick >= 3) {
@@ -91,6 +115,17 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
         stop() {
           if (!active) return;
           stopAll();
+        },
+        finish() {
+          if (!active || finishing) return;
+          finishing = true;
+          // stop() (không phải abort): trình duyệt chốt nốt chữ đang nghe rồi mới onend
+          try {
+            rec.stop();
+          } catch {
+            return endNow();
+          }
+          finishTimer = setTimeout(endNow, FINISH_WAIT_MS);
         },
       };
     },

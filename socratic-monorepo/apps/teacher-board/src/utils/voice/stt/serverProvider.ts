@@ -53,6 +53,8 @@ export interface ServerDeps {
   capture?: CaptureFn;
   status?: () => Promise<SttStatus>;
   readyTimeoutMs?: number;
+  /** chạm dừng: chờ máy chủ trả chữ chốt cuối tối đa chừng này */
+  finishWaitMs?: number;
 }
 
 const wsUrl = (base: string) => base.replace(/^http/i, 'ws') + '/ws/stt';
@@ -70,11 +72,15 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
       let cap: MicCapture | null = null;
       let ready = false;
       let readyTimer: ReturnType<typeof setTimeout> | null = null;
+      let finishing = false;
+      let finishTimer: ReturnType<typeof setTimeout> | null = null;
       const queue: ArrayBuffer[] = [];
 
       const cleanup = (graceful: boolean) => {
         if (readyTimer) clearTimeout(readyTimer);
         readyTimer = null;
+        if (finishTimer) clearTimeout(finishTimer);
+        finishTimer = null;
         try {
           cap?.stop();
         } catch {
@@ -96,11 +102,19 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
         if (stopped) return;
         stopped = true;
         cleanup(false);
-        h.onError(code);
+        // đang chốt (thầy cô đã chạm dừng) mà đường truyền đóng/lỗi: kết thúc êm với chữ đã có, không báo lỗi
+        if (finishing) h.onEnd();
+        else h.onError(code);
+      };
+      const endOk = () => {
+        if (stopped) return;
+        stopped = true;
+        cleanup(false);
+        h.onEnd();
       };
 
       const send = (pcm: Int16Array) => {
-        if (stopped) return;
+        if (stopped || finishing) return;
         const buf = pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer;
         if (ready && ws && ws.readyState === 1) ws.send(buf);
         else {
@@ -137,17 +151,13 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
           } else if (m.type === 'partial') h.onPartial(String(m.text ?? ''));
           else if (m.type === 'final') h.onFinal(String(m.text ?? ''));
           else if (m.type === 'error') fail(SERVER_CODES[String(m.code)] ?? 'server-unavailable');
-          else if (m.type === 'end') {
-            stopped = true;
-            cleanup(false);
-            h.onEnd();
-          }
+          else if (m.type === 'end') endOk();
         };
         ws.onerror = () => fail(ready ? 'network' : 'server-unavailable');
         ws.onclose = () => fail(ready ? 'network' : 'server-unavailable');
         try {
           const c = await capture(send);
-          if (stopped) {
+          if (stopped || finishing) {
             c.stop();
             return;
           }
@@ -162,6 +172,24 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
           if (stopped) return;
           stopped = true;
           cleanup(true);
+        },
+        finish() {
+          if (stopped || finishing) return;
+          finishing = true;
+          // ngừng thu ngay rồi xin máy chủ chốt nốt chữ (máy chủ trả `final` + `end`)
+          try {
+            cap?.stop();
+          } catch {
+            /* đã dừng */
+          }
+          cap = null;
+          if (!ws || !ready || ws.readyState !== 1) return endOk(); // chưa nối xong: không còn gì để chốt
+          try {
+            ws.send(JSON.stringify({type: 'stop'}));
+          } catch {
+            return endOk();
+          }
+          finishTimer = setTimeout(endOk, deps.finishWaitMs ?? 3500);
         },
       };
     },

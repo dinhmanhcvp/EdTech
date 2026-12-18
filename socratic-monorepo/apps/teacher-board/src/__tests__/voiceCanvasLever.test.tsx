@@ -19,6 +19,7 @@ function mountWithFakeSpeech() {
   (window as any).webkitSpeechRecognition = class {
     abort = vi.fn();
     start = vi.fn();
+    stop = vi.fn();
     constructor() {
       inst.push(this);
     }
@@ -60,15 +61,42 @@ describe('nói đề đòn bẩy trên bảng → mô hình dựng ngay lúc nó
     act(() => inst[0].onresult({resultIndex: 0, results: [res('tính cạnh BC', true)]}));
     expect(inst[0].abort).not.toHaveBeenCalled(); // còn chờ xem thầy cô nói tiếp không
     act(() => void vi.advanceTimersByTime(1300));
+    expect(inst[0].abort).not.toHaveBeenCalled(); // ngắt nghỉ ngắn giữa câu không cắt câu (trước đây 1,2 giây là giao)
+    act(() => void vi.advanceTimersByTime(1000));
     expect(inst[0].abort).toHaveBeenCalled();
     expect(screen.getByTestId('voice-notice-banner').textContent).toContain('Đã nghe: "tính cạnh BC"');
   });
 
-  it('chạm mic lần nữa dừng thật, chữ về sau không dựng gì', () => {
+  it('chạm mic hai lần (đang chốt thì chạm nữa) dừng thật, chữ về sau không dựng gì', () => {
     const inst = mountWithFakeSpeech();
     fireEvent.click(screen.getByTestId('board-ask-mic'));
-    expect(inst[0].abort).toHaveBeenCalled();
+    expect(inst[0].stop).toHaveBeenCalled(); // lần 1: chốt nốt lời
+    fireEvent.click(screen.getByTestId('board-ask-mic'));
+    expect(inst[0].abort).toHaveBeenCalled(); // lần 2: dừng hẳn
     act(() => inst[0].onresult({resultIndex: 0, results: [res('đòn bẩy 10 kg', true)]}));
     expect(screen.queryByTestId('scene-lab')).toBeNull();
+  });
+
+  it('nói xong chạm mic: chữ vừa nói (cả chữ tạm) được chốt và dùng, không bị vứt (lỗi khi thử trên điện thoại)', () => {
+    vi.useFakeTimers();
+    const inst = mountWithFakeSpeech();
+    act(() => inst[0].onresult({resultIndex: 0, results: [res('tính cạnh', false)]}));
+    expect(screen.getByTestId('voice-notice-banner').textContent).toContain('tính cạnh');
+    fireEvent.click(screen.getByTestId('board-ask-mic'));
+    expect(inst[0].stop).toHaveBeenCalled();
+    expect(inst[0].abort).not.toHaveBeenCalled();
+    // trình duyệt trả chữ chốt rồi kết thúc
+    act(() => inst[0].onresult({resultIndex: 0, results: [res('tính cạnh BC', true)]}));
+    act(() => inst[0].onend());
+    expect(screen.getByTestId('voice-notice-banner').textContent).toContain('Đã nghe: "tính cạnh BC"');
+  });
+
+  it('chạm mic mà trình duyệt không trả nốt chữ: sau tối đa 2 giây dùng chữ đang có', () => {
+    vi.useFakeTimers();
+    const inst = mountWithFakeSpeech();
+    act(() => inst[0].onresult({resultIndex: 0, results: [res('tính góc A', false)]}));
+    fireEvent.click(screen.getByTestId('board-ask-mic'));
+    act(() => void vi.advanceTimersByTime(2100));
+    expect(screen.getByTestId('voice-notice-banner').textContent).toContain('Đã nghe: "tính góc A"');
   });
 });

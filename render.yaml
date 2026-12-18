@@ -76,3 +76,7 @@ services:
         sync: false
       - key: GEMINI_API_KEYS
         sync: false
+      # Nhận giọng nói chuyên dụng (Soniox) cho "nói → trực quan": khóa chỉ nằm ở máy chủ này, bảng nối qua WebSocket /ws/stt.
+      # Không đặt = bảng dùng nhận giọng của trình duyệt. Nhập tay trong Dashboard. Trần chi phí: STT_MAX_CONCURRENT, STT_MAX_SESSION_S, STT_DAILY_MINUTES.
+      - key: SONIOX_API_KEY
+        sync: false

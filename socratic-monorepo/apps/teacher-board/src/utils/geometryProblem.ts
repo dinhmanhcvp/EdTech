@@ -523,6 +523,15 @@ interface BaseDesc {
 }
 type P2 = [number, number];
 
+/** Tên tam giác nói đúng loại đã dựng (trước đây luôn là "Tam giác ABC", kể cả tam giác vuông / cân / đều vẽ tay hay gõ đề). */
+function triangleTitle(nm: string, desc: BaseDesc): string {
+  const at = desc.at && nm.includes(desc.at) ? desc.at : nm[0];
+  if (desc.kind === 'tri_eq') return `Tam giác đều ${nm}`;
+  if (desc.kind === 'tri_right') return `Tam giác ${nm} vuông${desc.iso ? ' cân' : ''} tại ${at}`;
+  if (desc.kind === 'tri_iso') return `Tam giác ${nm} cân tại ${at}`;
+  return `Tam giác ${nm}`;
+}
+
 function describeBase(text: string, names: string[]): BaseDesc {
   const n = names.length;
   const nm = names.join('');
@@ -1513,7 +1522,7 @@ function buildFigure(text: string, notes: string[]): Model | null {
         if (a && b && a !== b && d2(r0, a) >= d2(r0, b)) [c[a], c[b]] = [[c[a][0] ? d2(r0, b) : 0, c[a][1] ? d2(r0, b) : 0], [c[b][0] ? d2(r0, a) : 0, c[b][1] ? d2(r0, a) : 0]];
       }
     }
-    const m = model(useQuad ? `${quad![1][0].toUpperCase()}${quad![1].slice(1)} ${names.join('')}` : `Tam giác ${names.join('')}`, 2);
+    const m = model(useQuad ? `${quad![1][0].toUpperCase()}${quad![1].slice(1)} ${names.join('')}` : triangleTitle(names.join(''), desc), 2);
     names.forEach((n) => put(m, n, [c[n][0], c[n][1], 0]));
     m.edges.push(...cycle(names));
     return m;
@@ -2882,6 +2891,8 @@ export interface GeoScene {
   cons?: import('./geoConstraints').Cons[];
   /** xoay tự do (phép chiếu trực giao); không có = góc chuẩn SGK (chiếu xiên cố định) */
   rot?: {yaw: number; pitch: number};
+  /** nghiêng cả hình trên bảng (rad, ngược chiều kim đồng hồ) quanh tâm hình: hình vẽ tay nghiêng giữ đúng độ nghiêng; áp cho cả góc SGK lẫn xoay tự do */
+  roll?: number;
   /** tô màu từng mặt của khối */
   colors?: boolean;
   /** các phần của đề đang ẨN (bật/tắt từng phần a, b, c…); phần 0 luôn hiện. Nét tự vẽ thêm bằng dụng cụ thuộc phần 0 nên không mất khi bật/tắt */
@@ -2982,13 +2993,20 @@ export function makeProjector(sc: GeoScene, m: Model = modelFromScene(sc)) {
     }));
     return Number.isFinite(c.x) && Number.isFinite(c.y) && rr > 1e-6 && Number.isFinite(rr) ? {k: rr / R0, cx: c.x, cy: c.y} : {k: 300 / (2.2 * R0), cx: 150, cy: 150};
   })();
+  // nghiêng cả hình quanh tâm khung (cùng tâm cho góc SGK và xoay tự do); y màn hình hướng xuống nên quay ngược chiều kim đồng hồ là −roll
+  const roll = m.dim === 3 && sc.roll ? sc.roll : 0;
+  const [rc, rs] = [Math.cos(roll), Math.sin(roll)];
+  const tilt = (x: number, y: number) => (roll ? {x: frame.cx + (x - frame.cx) * rc + (y - frame.cy) * rs, y: frame.cy - (x - frame.cx) * rs + (y - frame.cy) * rc} : {x, y});
   const pv = (p: V3) => {
+    let q2: {x: number; y: number};
     if (rot) {
       const q = rotate(sub(p, cen0));
-      return {x: Math.round((frame.cx + frame.k * q[0]) * 10) / 10, y: Math.round((frame.cy - frame.k * q[1]) * 10) / 10};
+      q2 = tilt(frame.cx + frame.k * q[0], frame.cy - frame.k * q[1]);
+    } else {
+      const r = rawProject(m, p);
+      q2 = tilt((r.x - v.bx) * v.k, (r.y - v.by) * v.k);
     }
-    const r = rawProject(m, p);
-    return {x: Math.round((r.x - v.bx) * v.k * 10) / 10, y: Math.round((r.y - v.by) * v.k * 10) / 10};
+    return {x: Math.round(q2.x * 10) / 10, y: Math.round(q2.y * 10) / 10};
   };
   return {pv, cen0, basePts, rot, rotate, R0, frame};
 }
@@ -3023,9 +3041,13 @@ function renderNet(sc: GeoScene, t: number): DrawnFigure | null {
   const P0 = makeProjector(sc);
   const F = P0.frame;
   const k = (F.k * P0.R0) / R;
+  // hình đang nghiêng (roll) dựng thẳng dần khi mở lưới
+  const roll = (sc.roll ?? 0) * (1 - t);
+  const [rc, rs] = [Math.cos(roll), Math.sin(roll)];
   const proj = (p: V3) => {
     const q = rotYP(sub(p, center), yaw, pitch);
-    return {x: Math.round((F.cx + k * q[0]) * 10) / 10, y: Math.round((F.cy - k * q[1]) * 10) / 10, z: q[2]};
+    const [qx, qy] = [k * (q[0] * rc - q[1] * rs), k * (q[0] * rs + q[1] * rc)];
+    return {x: Math.round((F.cx + qx) * 10) / 10, y: Math.round((F.cy - qy) * 10) / 10, z: q[2]};
   };
   const order = st.faces
     .map((f, i) => ({f, i, z: f.pts.reduce((s, p) => s + proj(p).z, 0) / f.pts.length}))
@@ -3606,6 +3628,11 @@ export function appendPart(sc: GeoScene, text: string, label?: string): GeoScene
   else next.ignored = [...sc.ignored, ...m.ignored];
   next.notes = [...sc.notes, ...m.notes];
   if (sc.labelOff) next.labelOff = sc.labelOff;
+  // thêm yêu cầu (bằng chữ, dụng cụ thiết diện…) không được làm mất cách xem hình: góc xoay / độ nghiêng khớp nét vẽ tay, tô màu mặt,
+  // ẩn nét khuất, tên/điểm/phần đang ẩn, số đo đã ghim (trước đây hình nhảy về góc SGK, mất độ nghiêng sau mỗi lần thêm)
+  for (const k of ['rot', 'roll', 'colors', 'hideHidden', 'hiddenLabels', 'hiddenPts', 'hiddenParts', 'measures', 'rigid', 'slice'] as const) {
+    if (sc[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(sc[k]));
+  }
   return next;
 }
 

@@ -17,7 +17,7 @@ import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
 import { attachInkToScene } from '../../utils/geoInkAttach';
-import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, selectPartUpTo, setLabelOffset, sketchSolidTitle, showUpTo, solidFigureFromSketch, togglePart, type SolidFigure } from '../../utils/geoTools';
+import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, selectPartUpTo, setLabelOffset, sketchPlaneTitle, sketchSolidTitle, showUpTo, solidFigureFromSketch, togglePart, type SolidFigure } from '../../utils/geoTools';
 import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
 import { SKETCH_ACTIONS, SKETCH_EXTRA } from '../../utils/sketchActions';
 import { type Subject, SUBJECT_LABEL } from '../../utils/subjectContext';
@@ -787,7 +787,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         } else if (planeSk && planeSk.confidence >= 0.78) {
           if (alive) {
             setInstantResult(null);
-            setFormulaInput((prev) => (!prev.trim() ? planeSk.title : prev));
+            setFormulaInput((prev) => (!prev.trim() ? sketchPlaneTitle(planeSk) ?? planeSk.title : prev));
           }
         } else {
           const res = localTry;
@@ -3109,12 +3109,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     [strokes],
   );
 
-  /** Đề dựng hình (kèm góc nhìn xoay tự do nếu có) → hình dựng THAY các nét `replaced`, đúng chỗ, đúng cỡ nét vẽ. */
-  const putSketchFigure = (text: string | null | undefined, replaced: Stroke[], live: boolean, rot?: SolidFigure['rot']): boolean => {
+  /** Đề dựng hình (kèm góc nhìn xoay tự do / độ nghiêng nếu có) → hình dựng THAY các nét `replaced`, đúng chỗ, đúng cỡ nét vẽ. */
+  const putSketchFigure = (text: string | null | undefined, replaced: Stroke[], live: boolean, view: Pick<SolidFigure, 'rot' | 'roll'> = {}): boolean => {
     const built0 = text ? buildScene(text).scene : null;
     if (!built0) return false;
     const bb = bboxOfStrokes(replaced);
-    const built = fitSceneToBox(rot && built0.dim === 3 ? { ...built0, rot } : built0, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
+    const viewed = built0.dim === 3 ? { ...built0, ...(view.rot ? { rot: view.rot } : {}), ...(view.roll ? { roll: view.roll } : {}) } : built0;
+    const built = fitSceneToBox(viewed, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
     insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, new Set(replaced.map((q) => q.id)), { fromInk: true, quiet: live });
     setFormulaInput('');
     setIsLoading(false);
@@ -3126,7 +3127,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    */
   const putSolidSketch = (sk: { kind: SolidKind; dims: { a?: number; b?: number; c?: number; h?: number }; wire?: SketchWireGraph }, ink: Stroke[], replaced: Stroke[], live: boolean): void => {
     const fig = solidFigureFromSketch(sk.kind, sk.dims, sk.wire);
-    if (fig && putSketchFigure(fig.text, replaced, live, fig.rot)) return;
+    if (fig && putSketchFigure(fig.text, replaced, live, fig)) return;
     transformStrokesToGeometryInPlace(ink, makeSolidBlueprint(sk.kind, sk.dims, sk.wire));
   };
   /**

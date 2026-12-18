@@ -376,7 +376,30 @@ export function detectSolidFromStrokes(strokes: SketchStrokeLike[]): SketchSolid
 export function detectSolidSketch(strokes: SketchStrokeLike[]): SketchSolid | null {
   if (strokes.length === 0) return null;
   const r = detectSolidFromStrokes(strokes);
-  return r && (strokes.length >= 4 || r.confidence >= 0.9) ? r : null;
+  return r && (strokes.length >= 4 || r.confidence >= 0.9 || clearBoxStructure(r)) ? r : null;
+}
+
+/**
+ * Hình hộp vẽ bằng ít nét liền (mặt trước một nét, mặt trên một nét…, chỉ vẽ ba mặt thấy được: 7 đỉnh 9 cạnh) — trước đây bị bỏ vì sợ nhầm chữ viết liền.
+ * Nhận khi cấu trúc hình hộp rõ tới mức chữ viết không có: 7 đỉnh 9 cạnh hoặc 8 đỉnh 12 cạnh, các cạnh chia ĐÚNG ba phương song song, mỗi phương
+ * cùng số cạnh (3 hoặc 4), các cạnh cùng phương dài gần bằng nhau, cạnh ngắn nhất không quá ngắn so với cạnh dài nhất.
+ */
+function clearBoxStructure(r: SketchSolid): boolean {
+  if ((r.kind !== 'box' && r.kind !== 'cube') || !r.wire) return false;
+  const {verts, edges} = r.wire;
+  const per = verts.length === 7 && edges.length === 9 ? 3 : verts.length === 8 && edges.length === 12 ? 4 : 0;
+  if (!per) return false;
+  const groups = directionGroups({verts, edges});
+  if (groups.length !== 3 || groups.some((g) => g.n !== per)) return false;
+  // từng phương: các cạnh dài gần bằng nhau (cạnh đối của hình bình hành)
+  const lens = edges.map(([a, b]) => ({len: dist(verts[a], verts[b]), ang: (Math.atan2(verts[b].y - verts[a].y, verts[b].x - verts[a].x) + Math.PI) % Math.PI}));
+  const near = (a: number, b: number) => Math.min(Math.abs(a - b), Math.PI - Math.abs(a - b)) < (13 * Math.PI) / 180;
+  for (const g of groups) {
+    const ls = lens.filter((e) => near(e.ang, g.ang)).map((e) => e.len);
+    if (ls.length !== per || Math.max(...ls) / Math.min(...ls) > 1.6) return false;
+  }
+  const all = lens.map((e) => e.len);
+  return Math.max(...all) / Math.min(...all) <= 6;
 }
 
 export type PlaneShapeKind =

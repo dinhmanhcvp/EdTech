@@ -78,7 +78,7 @@ describe('Trực quan hình học: chữ viết không bị nắn thành hình',
 
   it('tam giác, đường tròn có đường kính cỡ hình: vẫn tự thành hình', async () => {
     await drawThenPause([[[400, 150], [300, 320], [520, 320], [400, 150]]]);
-    expect(figures()).toEqual(['Tam giác ABC']);
+    expect(figures()).toEqual(['Tam giác ABC cân tại A']);
     await drawThenPause([ell(800, 300, 130, 130), [[670, 300], [930, 300]]]);
     expect(figures()).toHaveLength(2);
     expect(figures()[1]).toMatch(/^Đường tròn/);

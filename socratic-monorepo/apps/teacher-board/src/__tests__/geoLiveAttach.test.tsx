@@ -43,14 +43,15 @@ describe('Trực quan hình học: vẽ thêm bằng bút lên hình đã chuy�
   afterEach(() => vi.restoreAllMocks());
 
   it('tam giác rồi đường cao từ đỉnh trên xuống cạnh đáy: thêm chân đường cao H vào chính hình, không thành hình riêng', async () => {
+    // tam giác vẽ gần cân (AB ≈ AC, lệch 5%): nắn thành tam giác cân và tên nói đúng như vậy
     await drawThenPause([[[400, 150], [300, 320], [520, 320], [400, 150]]]);
-    expect(figures()).toEqual(['Tam giác ABC']);
+    expect(figures()).toEqual(['Tam giác ABC cân tại A']);
     expect(names()).toEqual(['A', 'B', 'C']);
     expect(edges()).toBe(3);
     // bút đi xuyên tay cầm đỉnh (không kéo méo hình khi nét bắt đầu ở đỉnh)
     for (const h of screen.queryAllByTestId('geo-free-point')) expect((h as HTMLElement).style.pointerEvents).toBe('none');
     await drawThenPause([[[401, 152], [400, 319]]]);
-    expect(figures()).toEqual(['Tam giác ABC']);
+    expect(figures()).toEqual(['Tam giác ABC cân tại A']);
     expect(names()).toEqual(['A', 'B', 'C', 'H']);
     expect(edges()).toBe(4);
     expect(screen.getByText(/Đã thêm vào hình: đường cao AH/)).toBeTruthy();
@@ -58,11 +59,11 @@ describe('Trực quan hình học: vẽ thêm bằng bút lên hình đã chuy�
 
   it('trung tuyến từ B tới giữa AC rồi trung tuyến từ C tới giữa AB: trung điểm M, N và trọng tâm là điểm của hình', async () => {
     await drawThenPause([[[400, 150], [300, 320], [520, 320], [400, 150]]]);
-    expect(figures()).toEqual(['Tam giác ABC']);
+    expect(figures()).toEqual(['Tam giác ABC cân tại A']);
     await drawThenPause([[[302, 318], [460, 235]]]);
     expect(names()).toEqual(['A', 'B', 'C', 'M']);
     await drawThenPause([[[518, 318], [350, 235]]]);
-    expect(figures()).toEqual(['Tam giác ABC']);
+    expect(figures()).toEqual(['Tam giác ABC cân tại A']);
     expect(names()).toEqual(['A', 'B', 'C', 'I', 'M', 'N']);
   });
 

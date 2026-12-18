@@ -40,6 +40,8 @@ export interface GeoController {
   /** hình khối (3D): góc nhìn hiện tại; null = góc chuẩn SGK (chiếu xiên cố định) */
   is3D: boolean;
   rot: {yaw: number; pitch: number} | null;
+  /** hình đang nghiêng (rad; 0 = đứng thẳng): giữ độ nghiêng của hình vẽ tay */
+  roll?: number;
   /** đặt góc xoay (kéo tay): cập nhật tại chỗ, không thêm bước hoàn tác */
   setRot: (yaw: number, pitch: number) => void;
   /** về góc chuẩn SGK */
@@ -435,8 +437,10 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
       hideHidden: !!cur.scene.hideHidden,
       is3D: cur.scene.dim === 3,
       rot: cur.scene.rot ?? null,
+      roll: cur.scene.roll ?? 0,
       setRot: (yaw, pitch) => patchScene({rot: {yaw, pitch}}),
-      resetView: () => commit({...cur.scene, rot: undefined}, cur.upTo),
+      // Góc SGK: về hình biểu diễn chuẩn (chiếu xiên, đứng thẳng) — bỏ cả xoay tự do lẫn độ nghiêng của hình vẽ tay
+      resetView: () => commit({...cur.scene, rot: undefined, roll: undefined}, cur.upTo),
       colors: !!cur.scene.colors,
       toggleColors: () => commit({...cur.scene, colors: !cur.scene.colors}, cur.upTo),
       measureSolid: () => setInfo(solidStats(cur.scene)),

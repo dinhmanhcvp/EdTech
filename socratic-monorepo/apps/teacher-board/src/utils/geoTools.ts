@@ -1033,7 +1033,12 @@ const fmtDim = (v: number | undefined, d = 2) => `${+(v && v > 0 ? v : d).toFixe
 export interface SolidFigure {
   text: string;
   rot?: {yaw: number; pitch: number};
+  /** cả hình người vẽ nghiêng (rad, ngược chiều kim đồng hồ): hình dựng nghiêng đúng như vậy (`GeoScene.roll`) */
+  roll?: number;
 }
+
+/** nghiêng dưới 3° coi là run tay: dựng thẳng */
+const keepRoll = (r: number) => (Math.abs(r) >= 3 * (Math.PI / 180) ? {roll: +r.toFixed(4)} : {});
 
 type SolidWireIn = {verts: {x: number; y: number}[]; edges: [number, number][]};
 
@@ -1057,6 +1062,12 @@ export function solidFigureFromSketch(kind: string, dims: {a?: number; b?: numbe
 export function sketchSolidTitle(sk: {kind: string; dims?: {a?: number; b?: number; c?: number; h?: number}; wire?: SolidWireIn}): string | null {
   const fig = solidFigureFromSketch(sk.kind, sk.dims ?? {}, sk.wire);
   return fig ? buildScene(fig.text).scene?.title ?? null : null;
+}
+
+/** Tên hình sẽ dựng ra từ hình phẳng vẽ tay (cùng đường với Vẽ hình: `planeTextWithCoords`); null nếu không dựng được cảnh. */
+export function sketchPlaneTitle(pl: {kind: string; title: string; vertices2D: [number, number][]}): string | null {
+  const text = planeTextWithCoords(pl.kind, pl.vertices2D, pl.title);
+  return text ? buildScene(text).scene?.title ?? null : null;
 }
 
 function templateSolidText(kind: string, dims: {a?: number; b?: number; c?: number; h?: number}): string | null {
@@ -1308,7 +1319,8 @@ interface OrthoBoxFit {
  */
 function orthoBoxFit(dirs: WP[], code: boolean[] | null): OrthoBoxFit | null {
   const dl = dirs.map((d) => Math.hypot(d.x, d.y));
-  const evalAt = (roll: number, yaw: number, pitch: number, pm: number[]): OrthoBoxFit | null => {
+  // `w`: phạt độ nghiêng (chỉ để chọn cách hiểu khi hòa; tinh chỉnh lần cuối gần như không phạt để độ nghiêng đúng như vẽ)
+  const evalAt = (roll: number, yaw: number, pitch: number, pm: number[], w = 0.15): OrthoBoxFit | null => {
     if (Math.abs(pitch) > 85 * RAD || Math.abs(roll) > 40 * RAD) return null;
     let err = 0;
     let max = 0;
@@ -1327,7 +1339,7 @@ function orthoBoxFit(dirs: WP[], code: boolean[] | null): OrthoBoxFit | null {
       // cạnh k đi ra xa người xem → đỉnh khuất ở đầu kia cạnh đó
       if (code && code[k] !== ((c >= 0 ? 1 : -1) * u.z < 0)) return null;
     }
-    return {yaw, pitch, roll, pm, len, max, score: err + 0.15 * roll * roll + (!code && pitch < 0 ? 1e-3 : 0)};
+    return {yaw, pitch, roll, pm, len, max, score: err + w * roll * roll + (!code && pitch < 0 ? 1e-3 : 0)};
   };
   const seeds: OrthoBoxFit[] = [];
   for (const pm of PERMS3)
@@ -1338,16 +1350,15 @@ function orthoBoxFit(dirs: WP[], code: boolean[] | null): OrthoBoxFit | null {
           if (f) seeds.push(f);
         }
   seeds.sort((a, b) => a.score - b.score);
-  let best: OrthoBoxFit | null = null;
-  for (const s0 of seeds.slice(0, 8)) {
+  const descend = (s0: OrthoBoxFit, w: number, step0: number) => {
     let cur = s0;
-    for (let step = 3 * RAD; step > 0.02 * RAD; ) {
+    for (let step = step0; step > 0.02 * RAD; ) {
       let moved = false;
       for (const key of ['roll', 'yaw', 'pitch'] as const)
         for (const sg of [1, -1]) {
           const q = {roll: cur.roll, yaw: cur.yaw, pitch: cur.pitch};
           q[key] += sg * step;
-          const f = evalAt(q.roll, q.yaw, q.pitch, cur.pm);
+          const f = evalAt(q.roll, q.yaw, q.pitch, cur.pm, w);
           if (f && f.score < cur.score - 1e-12) {
             cur = f;
             moved = true;
@@ -1355,9 +1366,18 @@ function orthoBoxFit(dirs: WP[], code: boolean[] | null): OrthoBoxFit | null {
         }
       if (!moved) step /= 2;
     }
+    return cur;
+  };
+  let best: OrthoBoxFit | null = null;
+  for (const s0 of seeds.slice(0, 8)) {
+    const cur = descend(s0, 0.15, 3 * RAD);
     if (!best || cur.score < best.score) best = cur;
   }
-  return best;
+  if (!best) return null;
+  // cách hiểu đã chọn (điểm có phạt nghiêng): tinh chỉnh lại gần như không phạt để độ nghiêng và góc nhìn đúng như hình vẽ
+  const start = evalAt(best.roll, best.yaw, best.pitch, best.pm, 1e-4);
+  const fine = start ? descend(start, 1e-4, 2 * RAD) : null;
+  return fine && fine.max <= best.max + 1e-9 ? {...fine, score: best.score} : best;
 }
 
 /**
@@ -1393,7 +1413,7 @@ function orthoBoxFigure(o: OrthoBoxFit): SolidFigure {
   }
   const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
   const text = cube ? "hình lập phương ABCD.A'B'C'D' cạnh a" : boxText(pick.a, pick.b, L[1], false, 1);
-  return {text, rot: {yaw: +wrap(pick.yaw).toFixed(4), pitch: +o.pitch.toFixed(4)}};
+  return {text, rot: {yaw: +wrap(pick.yaw).toFixed(4), pitch: +o.pitch.toFixed(4)}, ...keepRoll(o.roll)};
 }
 
 /** Hình hộp vẽ tay không khớp góc nhìn nào: vẫn dựng hình hộp chữ nhật (góc SGK), cạnh đứng nhất là AA', ngang nhất là AB, còn lại là cạnh lùi AD. */
@@ -1408,8 +1428,8 @@ function looseBoxText(dirs: WP[]): string {
 
 /**
  * Ba cạnh tại một đỉnh của hình hộp vẽ tay (y hướng lên) → hình hộp chữ nhật / lập phương THẬT, giữ dáng người vẽ:
- * (1) góc SGK như vẽ; (2) phép chiếu vuông góc với góc nhìn xoay tự do (đẳng cự, nhìn chếch, cả hình vẽ nghiêng); (3) góc SGK sau khi dựng thẳng
- * hình vẽ nghiêng; (4) không khớp gì: góc SGK, số đo theo độ dài nét.
+ * (1) góc SGK như vẽ; (2) phép chiếu vuông góc với góc nhìn xoay tự do (đẳng cự, nhìn chếch); (3) góc SGK cho hình vẽ cả khối nghiêng;
+ * (4) không khớp gì: góc SGK, số đo theo độ dài nét. Hình vẽ nghiêng (2, 3) giữ đúng độ nghiêng qua `roll`.
  */
 function rectBoxFigure(dirs: WP[], code: boolean[] | null): SolidFigure | null {
   if (dirs.some((d) => !(Math.hypot(d.x, d.y) > 1e-6))) return null;
@@ -1417,18 +1437,25 @@ function rectBoxFigure(dirs: WP[], code: boolean[] | null): SolidFigure | null {
   if (sgk) return {text: sgk};
   const o = orthoBoxFit(dirs, code);
   const orthoOk = !!o && o.max <= 10 * RAD;
-  // hình vẽ kiểu SGK nhưng cả hình nghiêng: dựng thẳng lại (cùng thang điểm với phép chiếu vuông góc: lệch trục² + 0,15·góc nghiêng²)
-  let tilted: {text: string; score: number} | null = null;
+  // hình vẽ kiểu SGK nhưng cả hình nghiêng: góc SGK nghiêng đúng như vẽ (cùng thang điểm với phép chiếu vuông góc: lệch trục² + 0,15·góc nghiêng²)
+  let tilted: {text: string; score: number; roll: number; e: number} | null = null;
   for (let r = -30; r <= 30; r += 0.5) {
     const d = dirs.map((x) => rot2(x, -r * RAD));
     const t = sgkBoxText(d, code);
     if (!t) continue;
     const e = Math.max(Math.min(...d.map((x) => angLine(x, {x: 1, y: 0}))), Math.min(...d.map((x) => angLine(x, {x: 0, y: 1}))));
     const score = e * e + 0.15 * (r * RAD) ** 2;
-    if (!tilted || score < tilted.score) tilted = {text: t, score};
+    if (!tilted || score < tilted.score) tilted = {text: t, score, roll: r * RAD, e};
   }
+  // độ nghiêng của hình: góc làm hai phương ngang, đứng của mặt trước thẳng nhất (không phạt), trong vùng cách hiểu SGK đã chọn
+  if (tilted)
+    for (let r = -30; r <= 30; r += 0.25) {
+      const d = dirs.map((x) => rot2(x, -r * RAD));
+      const e = Math.max(Math.min(...d.map((x) => angLine(x, {x: 1, y: 0}))), Math.min(...d.map((x) => angLine(x, {x: 0, y: 1}))));
+      if (e < tilted.e - 1e-9 && sgkBoxText(d, code) === tilted.text) tilted = {...tilted, roll: r * RAD, e};
+    }
   // hòa thì ưu tiên góc SGK (hình biểu diễn quen thuộc của sách); hình đẳng cự / nhìn chếch không cần dựng thẳng thì phép chiếu vuông góc thắng rõ
-  if (tilted && (!orthoOk || tilted.score <= o!.score + 0.005)) return {text: tilted.text};
+  if (tilted && (!orthoOk || tilted.score <= o!.score + 0.005)) return {text: tilted.text, ...keepRoll(tilted.roll)};
   if (orthoOk) return orthoBoxFigure(o!);
   return {text: looseBoxText(dirs)};
 }
@@ -2014,8 +2041,8 @@ export function fitSceneToBox(sc: GeoScene, w: number, h: number): GeoScene {
   if (!Number.isFinite(s) || s <= 0) return sc;
   const k = Math.min(3, Math.max(0.35, s));
   const out: GeoScene = {...sc, view: {...sc.view, k: (sc.view.k || 1) * k}};
-  if (!sc.rot) return out;
-  // xoay tự do (hình hộp vẽ đẳng cự / nhìn chếch): khung xoay lấy tâm theo hình chiếu xiên → dời gốc để góc trên-trái của hình đúng chỗ nét vẽ
+  if (!sc.rot && !sc.roll) return out;
+  // xoay tự do / nghiêng (hình hộp vẽ đẳng cự, nhìn chếch, cả hình nghiêng): khung lấy tâm theo hình chiếu xiên → dời gốc để góc trên-trái của hình đúng chỗ nét vẽ
   const e2 = extent(out);
   if (!Number.isFinite(e2.x0) || !Number.isFinite(e2.y0)) return out;
   return {...out, view: {...out.view, bx: out.view.bx + e2.x0 / out.view.k, by: out.view.by + e2.y0 / out.view.k}};

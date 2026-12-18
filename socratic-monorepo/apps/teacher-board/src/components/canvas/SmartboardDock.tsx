@@ -987,7 +987,8 @@ export const AiFab: React.FC<AiFabProps> = ({
       back,
       ...(geo.is3D
         ? [
-            sub('orbit', geo.rot ? 'Góc SGK' : 'Xoay tự do', geo.rot ? 'Về góc nhìn chuẩn sách giáo khoa (chiếu xiên, song song giữ song song)' : 'Bật xoay 3D: kéo ngón tay trên hình để xoay, cạnh khuất tự thành nét đứt', <Box className="w-4 h-4" />, () => (geo.rot ? geo.resetView() : geo.setRot(DEFAULT_ORBIT.yaw, DEFAULT_ORBIT.pitch)), {keep: true, highlight: !!geo.rot}),
+            // hình đang xoay tự do hoặc đang nghiêng (giữ độ nghiêng của nét vẽ tay): nút đưa về góc SGK đứng thẳng
+            sub('orbit', geo.rot || geo.roll ? 'Góc SGK' : 'Xoay tự do', geo.rot || geo.roll ? 'Về góc nhìn chuẩn sách giáo khoa (chiếu xiên, đứng thẳng, song song giữ song song)' : 'Bật xoay 3D: kéo ngón tay trên hình để xoay, cạnh khuất tự thành nét đứt', <Box className="w-4 h-4" />, () => (geo.rot || geo.roll ? geo.resetView() : geo.setRot(DEFAULT_ORBIT.yaw, DEFAULT_ORBIT.pitch)), {keep: true, highlight: !!geo.rot || !!geo.roll}),
             sub('colors', geo.colors ? 'Bỏ màu mặt' : 'Tô màu mặt', 'Tô màu từng mặt của khối để phân biệt các mặt', <Palette className="w-4 h-4" />, () => geo.toggleColors(), {keep: true, highlight: geo.colors}),
           ]
         : []),

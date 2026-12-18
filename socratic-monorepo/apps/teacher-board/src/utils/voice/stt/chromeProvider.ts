@@ -52,19 +52,21 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
           /* đã chạy rồi: bỏ qua */
         }
       };
-      const stopAll = () => {
+      const stopAll = (abort = true) => {
         active = false;
         if (finishTimer) clearTimeout(finishTimer);
         finishTimer = null;
+        if (!abort) return;
         try {
           rec.abort();
         } catch {
           /* phiên đã kết thúc */
         }
       };
-      const endNow = () => {
+      /** `ended`: trình duyệt đã tự kết thúc (onend) — không cần abort */
+      const endNow = (ended = false) => {
         if (!active) return;
-        stopAll();
+        stopAll(!ended);
         h.onEnd();
       };
 
@@ -100,7 +102,7 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
       };
       rec.onend = () => {
         if (!active) return;
-        if (finishing) return endNow();
+        if (finishing) return endNow(true);
         // Chrome tự ngắt khi im lặng: nghe tiếp, nhưng ngắt dồn dập ngay sau khi mở (lỗi micro ngầm) thì dừng hẳn
         quick = Date.now() - startedAt < 400 ? quick + 1 : 0;
         if (quick >= 3) {
@@ -125,7 +127,7 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
           } catch {
             return endNow();
           }
-          finishTimer = setTimeout(endNow, FINISH_WAIT_MS);
+          finishTimer = setTimeout(() => endNow(), FINISH_WAIT_MS);
         },
       };
     },

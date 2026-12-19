@@ -25,6 +25,8 @@ export interface ConvertLine {
   /** vị trí trên-dưới của dòng trong ảnh gửi AI (tỉ lệ 0..1), nếu AI trả */
   y0?: number;
   y1?: number;
+  /** bộ nhận dạng cục bộ, dòng phẳng: từng ký hiệu + nét của nó (học mẫu nét riêng khi giáo viên sửa) */
+  symbols?: { ch: string; strokes: { x: number; y: number }[][] }[];
 }
 
 export interface ConvertResult {
@@ -63,7 +65,7 @@ const fromLocal = (r: InkRecognition): ConvertResult => ({
   engine: 'local',
   confidence: r.confidence,
   ms: r.ms,
-  lines: r.lines.map((l: RecognizedLine) => ({ text: l.text, latex: l.latex, confidence: l.confidence, valid: l.valid, bbox: l.bbox, alternatives: l.alternatives })),
+  lines: r.lines.map((l: RecognizedLine) => ({ text: l.text, latex: l.latex, confidence: l.confidence, valid: l.valid, bbox: l.bbox, alternatives: l.alternatives, ...(l.symbols ? { symbols: l.symbols } : {}) })),
 });
 
 /** Nhận dạng cục bộ, chạy đồng bộ. */

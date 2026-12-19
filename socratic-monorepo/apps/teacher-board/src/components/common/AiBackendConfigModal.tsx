@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { getQualityLevel, setQualityLevel, type QualityLevel } from '../../utils/qualityEvents';
+import { forgetPersonal, personalStats } from '../../utils/personalLearning';
 import {
   Activity,
   AlertTriangle,
@@ -69,8 +70,12 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
   const [showKey, setShowKey] = useState(false);
   const [savedKeyCount, setSavedKeyCount] = useState(0);
   const [qualityLevel, setQualityLevelState] = useState<QualityLevel>('basic');
+  const [learned, setLearned] = useState({ glyphs: 0, routes: 0 });
   useEffect(() => {
-    if (isOpen) setQualityLevelState(getQualityLevel());
+    if (isOpen) {
+      setQualityLevelState(getQualityLevel());
+      setLearned(personalStats());
+    }
   }, [isOpen]);
 
   useEffect(() => {
@@ -408,6 +413,25 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
           ))}
           <p className="text-[11px] text-stone-500">Không bao giờ gửi tên học sinh, ảnh vở hay nét bút. Đổi lúc nào cũng được, áp dụng ngay.</p>
         </fieldset>
+
+        {/* Bảng học theo từng giáo viên, chỉ trên máy này (utils/personalLearning.ts) */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 p-3 text-xs text-stone-700" data-testid="personal-learning">
+          <span>
+            <b className="font-semibold">Bảng đã học theo thầy cô</b> (chỉ lưu trên máy này): {learned.glyphs} mẫu chữ viết, {learned.routes} lựa chọn mô hình.
+          </span>
+          <button
+            type="button"
+            data-testid="personal-forget"
+            disabled={!learned.glyphs && !learned.routes}
+            onClick={() => {
+              forgetPersonal();
+              setLearned(personalStats());
+            }}
+            className="shrink-0 rounded-lg border border-stone-200 px-2.5 py-1 font-semibold text-stone-600 hover:bg-stone-50 disabled:opacity-40"
+          >
+            Quên hết
+          </button>
+        </div>
 
         {/* Phần kỹ thuật: thu gọn, dành cho người cài đặt */}
         <details className="rounded-xl border border-stone-200 bg-stone-50/60" data-testid="ai-config-advanced">

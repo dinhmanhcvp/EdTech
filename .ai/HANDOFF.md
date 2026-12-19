@@ -1,3 +1,19 @@
+# 2026-12-19 (15) — Q2 bảng học theo từng giáo viên (`apps/teacher-board`)
+- `utils/personalLearning.ts` (localStorage `personal_learning:<mã giáo viên | local>`):
+  - V2 `learnFromCorrection(symbols, typed)`: khớp từng ký hiệu bộ đọc trên máy với chữ gõ ở ô Sửa chữ; ký hiệu sai thành mẫu nét riêng (≤ 4 mẫu / ký tự, ≤ 150 mẫu).
+  - V4 `rememberRoute` / `preferredRoute` (khóa câu `routeKey`: bỏ dấu, bỏ LaTeX).
+  - `forgetPersonal`, `personalStats`.
+- `inkRecognizer`:
+  - `setPersonalGlyphs`, `glyphCloud`; `classify` so thêm mẫu riêng, thưởng 0,05.
+  - `RecognizedLine.symbols` cho dòng phẳng (`solveLine` trả `chars`). `ConvertLine.symbols` qua `fromLocal`.
+- `SmartboardCanvas`:
+  - `noteInkRead` học khi bộ đọc trên máy đọc sai một dòng.
+  - `syncPersonalGlyphs()` khi mở bảng.
+  - `handleVisualize` mở thẳng mô hình đã nhớ (`via: 'personal'`).
+  - `RoutePickChip` ("Không phải mô hình này?", `components/canvas/RoutePickChip.tsx`, `rankModels`) hiện sau mỗi lần tự chọn mô phỏng. Chọn lại thì nhớ, và ghi sự kiện `route` `ok: false`, `meta {via: 'repick', from, to}` cho V4 phía máy chủ.
+- Hộp Cài đặt AI: "Bảng đã học theo thầy cô" + nút Quên hết.
+- Test `__tests__/personalLearning.test.tsx`. README ux-board mục Q2.
+
 # 2026-12-19 (14) — Mã giáo viên 6 chữ số + bàn phím số, demo 000000
 - `store/console_db.py`: `CODE_DIGITS = 6`, `normalize_board_code` chỉ giữ số (có chữ cái → rỗng), `valid_board_code`; mã sinh ngẫu nhiên bỏ mã dễ đoán (≤ 2 chữ số khác nhau, dãy 0123…/9876…).
 - `routers/console.py`: 5 lần sai / 15 phút / IP (429), thông báo kèm số lần còn lại; > 300 lần sai / 15 phút toàn máy chủ → mỗi lần thử ngủ 1 giây.

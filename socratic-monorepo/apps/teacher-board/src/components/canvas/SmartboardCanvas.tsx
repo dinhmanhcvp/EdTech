@@ -64,6 +64,8 @@ import { packageFromLesson } from '../../utils/periodPackage';
 import { buildMicroLesson, type MicroLesson } from '../../utils/microLesson';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
+import { learnFromCorrection, preferredRoute, rememberRoute, syncPersonalGlyphs } from '../../utils/personalLearning';
+import { RoutePickChip } from './RoutePickChip';
 import { createVoiceBuild } from '../../utils/voice/voiceBuild';
 import { startStt } from '../../utils/voice/stt/manager';
 import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
@@ -2035,7 +2037,27 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (!read || selectedStrokes.every((s) => s.typeset)) return;
     const typed = formulaInput.trim();
     const fixed = !!typed && typed.replace(/\s+/g, '') !== read.replace(/\s+/g, '');
-    qlog({ kind: 'ink_read', ok: !fixed, text: fixed ? read : undefined, alt: fixed ? typed : undefined, meta: { engine: aiVisionResult ? 'ai' : 'local' } });
+    // bộ đọc trên máy đọc sai và giáo viên gõ lại: học mẫu nét riêng của giáo viên này (chỉ khi một dòng, khớp được từng ký tự)
+    const learned = fixed && !aiVisionResult && instantResult?.lines.length === 1 ? learnFromCorrection(instantResult.lines[0].symbols, typed) : 0;
+    qlog({ kind: 'ink_read', ok: !fixed, text: fixed ? read : undefined, alt: fixed ? typed : undefined, meta: { engine: aiVisionResult ? 'ai' : 'local', learned } });
+    if (learned > 0) flashInfo(`Bảng đã nhớ cách viết của thầy cô (${learned} ký hiệu); lần sau sẽ đọc đúng hơn.`, 3500);
+  };
+  // mẫu nét riêng của giáo viên đang mở bảng: nạp vào bộ đọc khi bảng mở
+  useEffect(() => {
+    syncPersonalGlyphs();
+  }, []);
+  // "Không phải mô hình này?": câu vừa được chọn mô phỏng tự động, để giáo viên chọn lại (và bảng nhớ lựa chọn đó)
+  const [routePick, setRoutePick] = useState<{ query: string; from: string; at: number } | null>(null);
+  const offerRoutePick = (query: string, tpl: string) => {
+    if (query.trim()) setRoutePick({ query: query.trim(), from: tpl, at: Date.now() });
+  };
+  const pickOtherModel = (id: string) => {
+    if (!routePick || !PRESETS[id]) return;
+    rememberRoute(routePick.query, id);
+    qlog({ kind: 'route', ok: false, text: routePick.query, meta: { via: 'repick', from: routePick.from, to: id } });
+    setActiveBlueprint(makePresetBlueprint(id));
+    setRoutePick(null);
+    flashInfo('Đã đổi mô hình. Lần sau viết câu này, bảng mở luôn mô hình thầy cô vừa chọn.', 3500);
   };
   // hình đang được kéo xoay (id): trong lúc kéo khung của nó chỉ nới ra, nhả tay thì thu về vừa hình
   const spinRef = useRef<string | null>(null);
@@ -3456,11 +3478,25 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       }
     }
 
+    // giáo viên này đã từng chọn lại mô hình cho đúng câu này: mở thẳng mô hình đó
+    const remembered = !overrideHint && effectiveHint ? preferredRoute(effectiveHint) : null;
+    if (remembered && PRESETS[remembered]) {
+      qlog({ kind: 'route', ok: true, meta: { via: 'personal', tpl: remembered } });
+      setActiveBlueprint(makePresetBlueprint(remembered));
+      offerRoutePick(effectiveHint, remembered);
+      setSelectedStrokes([]);
+      setLassoLoop([]);
+      setFormulaInput('');
+      setIsLoading(false);
+      return;
+    }
+
     // 0. Chữ tiếng Việt gọi tên một mô phỏng: mở thẳng (không cho nét chữ bị nhầm thành khối hình)
     if (!overrideHint && !typesetHint && namedWords && effectiveHint && looksLikeWords(effectiveHint)) {
       const wordBp = matchInstantStemBlueprint(effectiveHint);
       if (wordBp) {
         qlog({ kind: 'route', ok: true, meta: { via: 'words', tpl: wordBp.templateId } });
+        offerRoutePick(effectiveHint, wordBp.templateId);
         setActiveBlueprint(wordBp);
         setSelectedStrokes([]);
         setLassoLoop([]);
@@ -3474,6 +3510,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const instantBp = matchInstantStemBlueprint(effectiveHint);
     if (instantBp) {
       qlog({ kind: 'route', ok: true, meta: { via: 'instant', tpl: instantBp.templateId } });
+      offerRoutePick(effectiveHint, instantBp.templateId);
       setActiveBlueprint(instantBp);
       setSelectedStrokes([]);
       setLassoLoop([]);
@@ -3598,6 +3635,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const isLowConfidence = isAiVisionUsed && conf < 0.80;
 
       qlog({ kind: 'route', ok: true, meta: { via: 'server', tpl: finalBp.templateId, low: isLowConfidence } });
+      offerRoutePick(effectiveHint || formula, finalBp.templateId);
       if (isLowConfidence) {
         setPendingBlueprint(finalBp);
         setReviewFormula(formula);
@@ -3620,6 +3658,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const offlineBp = matchInstantStemBlueprint(effectiveHint);
       // máy chủ lỗi và không khớp mô hình nào trên máy: rơi về đồ thị mặc định = chưa có mô hình cho câu này
       qlog({ kind: 'route', ok: !!offlineBp, text: offlineBp ? undefined : effectiveHint, meta: { via: 'offline', ...(offlineBp ? { tpl: offlineBp.templateId } : {}) } });
+      offerRoutePick(effectiveHint, offlineBp?.templateId ?? 'MATH_FUNC_2D');
       const fallbackBp = offlineBp || {
         engine: 'MATH',
         templateId: 'MATH_FUNC_2D',
@@ -3724,6 +3763,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       data-testid="smartboard-container"
       className="relative w-full min-h-screen bg-[#F8F7F4] text-[#18181B] flex flex-col items-center justify-start p-0 select-none"
     >
+      {routePick && activeBlueprint && activeBlueprint.templateId === routePick.from && (
+        <RoutePickChip query={routePick.query} from={routePick.from} onPick={pickOtherModel} onDismiss={() => setRoutePick(null)} />
+      )}
       {/* CHỮ VIẾT TAY → CÔNG THỨC CHUẨN */}
       {convertCtx && (
         <InkConvertPanel

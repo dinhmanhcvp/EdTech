@@ -46,6 +46,8 @@ export interface RecognizedLine {
   valid: boolean; // biểu thức phân tích được bằng mathExpr
   bbox: {x0: number; y0: number; x1: number; y1: number};
   alternatives: {latex: string; text: string; confidence: number}[];
+  /** dòng phẳng (không mũ, phân số, căn): từng ký hiệu đã chọn kèm nét của nó, để học mẫu nét riêng khi giáo viên sửa chữ */
+  symbols?: {ch: string; strokes: Pt[][]}[];
 }
 
 export interface InkRecognition {
@@ -284,6 +286,23 @@ function rotateCloud(q: Float32Array, angle: number): Float32Array {
 }
 
 /** Ứng viên ký tự cho một ký hiệu (tối đa k ký tự khác nhau, điểm thấp = giống hơn). */
+// ------------------------------------------------------------------ mẫu nét riêng của giáo viên (vòng quay V2)
+/** Một mẫu nét học từ lần giáo viên sửa chữ: ký tự đúng + đám điểm chuẩn hóa (cùng cách tính với mẫu phông). */
+export interface PersonalGlyph {
+  c: string;
+  pts: number[];
+}
+let PERSONAL: {c: string; pts: Float32Array}[] = [];
+/** Mẫu riêng được ưu tiên hơn mẫu phông một chút: nét của chính người này viết, đã được họ xác nhận là ký tự nào. */
+const PERSONAL_BONUS = 0.05;
+export function setPersonalGlyphs(list: PersonalGlyph[]): void {
+  PERSONAL = list.filter((g) => g && typeof g.c === 'string' && Array.isArray(g.pts) && g.pts.length >= 8).map((g) => ({c: g.c, pts: Float32Array.from(g.pts)}));
+}
+/** Đám điểm chuẩn hóa của một ký hiệu (để lưu làm mẫu riêng). */
+export function glyphCloud(strokes: Pt[][]): number[] {
+  return Array.from(symbolCloud(deslant(strokes)).pts, (v) => Math.round(v * 1000) / 1000);
+}
+
 export function classify(strokes: Pt[][], k = 6): Candidate[] {
   const q = symbolCloud(deslant(strokes));
   // Nét bút trên bảng thường nghiêng theo cổ tay. So khớp thêm hai góc nhỏ
@@ -314,6 +333,12 @@ export function classify(strokes: Pt[][], k = 6): Candidate[] {
       ? baseCost
       : Math.min(baseCost, chamfer(qVariants[1], t.pts, limit), chamfer(qVariants[2], t.pts, limit))) + arPen;
     if (c < 9 && (cur === undefined || c < cur)) best.set(t.c, c);
+  }
+  // mẫu nét riêng của giáo viên đang dùng bảng
+  for (const g of PERSONAL) {
+    const cur = best.get(g.c);
+    const c = Math.max(0, chamfer(qVariants[0], g.pts, cur === undefined ? 9 : cur + PERSONAL_BONUS) - PERSONAL_BONUS);
+    if (c < 9 && (cur === undefined || c < cur)) best.set(g.c, c);
   }
   // nét đứng thẳng, hẹp (có thể kèm cờ nhỏ ở đỉnh): "1" / "l" / "|" — mẫu phông hay thua dấu ngoặc ở trường hợp này
   if (strokes.length === 1 && isVerticalStem(strokes[0])) {
@@ -881,8 +906,8 @@ const FUNC_WORDS = ['sin', 'cos', 'tan', 'cot', 'log', 'lim', 'exp', 'ln'];
 export interface LineOutcome {
   nodes: Node[];
   syms: Sym[];
-  best: {latex: string; text: string; cost: number; valid: boolean};
-  alts: {latex: string; text: string; cost: number; valid: boolean}[];
+  best: {latex: string; text: string; cost: number; valid: boolean; chars: string[]};
+  alts: {latex: string; text: string; cost: number; valid: boolean; chars: string[]}[];
 }
 
 function isValidMath(latex: string): boolean {
@@ -934,12 +959,12 @@ function solveLine(nodes: Node[], width = 64): LineOutcome {
     const r = render(nodes, pick);
     const polishedLatex = polishMathLatex(r.latex);
     const valid = isValidMath(polishedLatex);
-    return {latex: polishedLatex, text: r.text, cost: b.cost + (valid ? -0.15 : 0.35 + 0.02 * ls.length), valid};
+    return {latex: polishedLatex, text: r.text, cost: b.cost + (valid ? -0.15 : 0.35 + 0.02 * ls.length), valid, chars: ls.map((s) => pick.get(s.id) ?? '')};
   });
   outs.sort((a, b) => a.cost - b.cost);
   const seen = new Set<string>();
   const uniq = outs.filter((o) => (seen.has(o.latex) ? false : (seen.add(o.latex), true)));
-  return {nodes, syms: ls, best: uniq[0] ?? {latex: '', text: '', cost: 9, valid: false}, alts: uniq.slice(1, 4)};
+  return {nodes, syms: ls, best: uniq[0] ?? {latex: '', text: '', cost: 9, valid: false, chars: []}, alts: uniq.slice(1, 4)};
 }
 
 // ------------------------------------------------------------------ tách dòng
@@ -1050,6 +1075,7 @@ export function recognizeInk(strokesIn: InkStrokeLike[]): InkRecognition {
       valid: out.best.valid,
       bbox: lv.b,
       alternatives: out.alts.map(alt),
+      ...(lv.nodes.every((nd) => nd.t === 'sym') && out.best.chars.length === out.syms.length ? {symbols: out.syms.map((sy, i) => ({ch: out.best.chars[i], strokes: sy.strokes}))} : {}),
     };
   });
   return {

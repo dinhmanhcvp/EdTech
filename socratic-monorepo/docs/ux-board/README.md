@@ -1332,3 +1332,17 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - Mã demo `000000` (máy chủ tự tạo tài khoản mẫu `co_minhanh`).
 - **Đã thử trên bảng 1440 px:** mã sai → "Mã không đúng…"; nút mã demo → bảng mở, góc dưới phải hiện "Cô Minh Anh (tài khoản mẫu)"; tải lại trang vẫn mở; `/xem` không bị hỏi mã.
 - **Kiểm thử:** `teacherCodeGate.test.tsx`, `boardCode.test.tsx` (console), `tests/test_board_code.py`.
+
+## Q2. Bảng học theo từng giáo viên ngay trên máy
+
+- **Vấn đề:** cùng một giáo viên viết "//" kiểu dựng đứng, lần nào bảng cũng đọc sai và lần nào cũng phải bấm Sửa chữ. Bảng mở nhầm mô phỏng thì lần sau vẫn mở nhầm.
+- **Sửa:**
+  - **Nhớ nét viết:** bấm *Sửa chữ* và gõ lại đúng thì bảng lưu nét của ký hiệu bị đọc sai làm mẫu riêng của giáo viên đó, kèm câu "Bảng đã nhớ cách viết của thầy cô". Lần sau bộ đọc ưu tiên mẫu này. Chỉ học khi khớp được từng ký tự, nên không học bừa.
+  - **Nhớ mô phỏng:** sau mỗi lần bảng tự chọn mô phỏng có nút **Không phải mô hình này?**: gợi ý mô hình gần với câu đã viết, kèm ô tìm. Chọn mô hình khác thì bảng mở ngay, và lần sau viết đúng câu đó là mở luôn mô hình đã chọn. Lựa chọn này cũng ghi một sự kiện chất lượng để đội phát triển sửa bộ chọn chung.
+  - Mọi thứ bảng học **chỉ lưu trên máy**, tách theo mã giáo viên đang mở bảng. Hộp Cài đặt AI hiện số mẫu đã học, có nút **Quên hết**.
+- **Kiểm thử:** `personalLearning.test.tsx`:
+  - nét lạ sau một lần sửa thì đọc ra đúng ký tự;
+  - chỉ học khi khớp vị trí;
+  - mẫu tách theo giáo viên;
+  - nhớ mô hình theo câu (bỏ dấu, bỏ LaTeX);
+  - trên bảng, chọn lại mô hình thì lần sau mở thẳng.

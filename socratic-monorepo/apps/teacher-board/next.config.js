@@ -26,6 +26,8 @@ const nextConfig = {
   reactStrictMode: false,
   poweredByHeader: false,
   transpilePackages: ['@socratic/types', '@socratic/ui'],
+  // phiên bản bảng gắn vào sự kiện chất lượng (so trước / sau một cải tiến): mã commit trên Vercel, 'dev' khi chạy máy
+  env: {NEXT_PUBLIC_BOARD_VERSION: (process.env.VERCEL_GIT_COMMIT_SHA || process.env.BOARD_VERSION || 'dev').slice(0, 7)},
   // Trình duyệt gọi THẲNG máy chủ AI (một chặng, không qua proxy của Vercel, không bị giới hạn 30 giây của rewrite);
   // Lớp học BYOD dùng WebSocket nên bắt buộc nối thẳng (Vercel không chuyển tiếp WebSocket).
   // NEXT_PUBLIC_ASSET_V: mã phiên bản gắn vào địa chỉ mô hình 3D (`?v=`) để CDN và trình duyệt giữ mô hình lâu (immutable) mà vẫn lấy bản mới sau mỗi lần deploy.

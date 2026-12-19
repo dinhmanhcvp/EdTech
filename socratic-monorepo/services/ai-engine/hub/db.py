@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS privacy_acks (teacher_id TEXT PRIMARY KEY, version TE
 CREATE TABLE IF NOT EXISTS audit_log (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, detail TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS pilot_events (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, task TEXT NOT NULL, ms INTEGER NOT NULL, ok INTEGER NOT NULL, meta TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS pilot_feedback (id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, page TEXT NOT NULL, rating INTEGER, text TEXT NOT NULL, at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS quality_events (id TEXT PRIMARY KEY, source TEXT NOT NULL, actor TEXT NOT NULL, kind TEXT NOT NULL, ok INTEGER NOT NULL, ver TEXT NOT NULL, subj TEXT NOT NULL, meta TEXT NOT NULL, text TEXT NOT NULL, alt TEXT NOT NULL, at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_quality_kind ON quality_events (kind, at);
+CREATE INDEX IF NOT EXISTS idx_quality_actor ON quality_events (actor, at);
 CREATE TABLE IF NOT EXISTS library_reviews (item_id TEXT NOT NULL, teacher_id TEXT NOT NULL, fingerprint TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT NOT NULL, at REAL NOT NULL, PRIMARY KEY (item_id, teacher_id));
 CREATE TABLE IF NOT EXISTS practice_items (id TEXT PRIMARY KEY, student_id TEXT NOT NULL, session_id TEXT NOT NULL, kc_id TEXT NOT NULL, kc_label TEXT NOT NULL, source TEXT NOT NULL, ref TEXT, question TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, score REAL, done INTEGER NOT NULL DEFAULT 0, first_score REAL, box INTEGER NOT NULL DEFAULT 0, review_at REAL, round INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, answered_at REAL);
 CREATE INDEX IF NOT EXISTS idx_practice_student ON practice_items (student_id, created_at);

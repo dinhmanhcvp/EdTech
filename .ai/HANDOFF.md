@@ -1,9 +1,55 @@
+# 2026-12-19 (15) — Q2 bảng học theo từng giáo viên (`apps/teacher-board`)
+- `utils/personalLearning.ts` (localStorage `personal_learning:<mã giáo viên | local>`):
+  - V2 `learnFromCorrection(symbols, typed)`: khớp từng ký hiệu bộ đọc trên máy với chữ gõ ở ô Sửa chữ; ký hiệu sai thành mẫu nét riêng (≤ 4 mẫu / ký tự, ≤ 150 mẫu).
+  - V4 `rememberRoute` / `preferredRoute` (khóa câu `routeKey`: bỏ dấu, bỏ LaTeX).
+  - `forgetPersonal`, `personalStats`.
+- `inkRecognizer`:
+  - `setPersonalGlyphs`, `glyphCloud`; `classify` so thêm mẫu riêng, thưởng 0,05.
+  - `RecognizedLine.symbols` cho dòng phẳng (`solveLine` trả `chars`). `ConvertLine.symbols` qua `fromLocal`.
+- `SmartboardCanvas`:
+  - `noteInkRead` học khi bộ đọc trên máy đọc sai một dòng.
+  - `syncPersonalGlyphs()` khi mở bảng.
+  - `handleVisualize` mở thẳng mô hình đã nhớ (`via: 'personal'`).
+  - `RoutePickChip` ("Không phải mô hình này?", `components/canvas/RoutePickChip.tsx`, `rankModels`) hiện sau mỗi lần tự chọn mô phỏng. Chọn lại thì nhớ, và ghi sự kiện `route` `ok: false`, `meta {via: 'repick', from, to}` cho V4 phía máy chủ.
+- Hộp Cài đặt AI: "Bảng đã học theo thầy cô" + nút Quên hết.
+- Test `__tests__/personalLearning.test.tsx`. README ux-board mục Q2.
+
+# 2026-12-19 (14) — Mã giáo viên 6 chữ số + bàn phím số, demo 000000
+- `store/console_db.py`: `CODE_DIGITS = 6`, `normalize_board_code` chỉ giữ số (có chữ cái → rỗng), `valid_board_code`; mã sinh ngẫu nhiên bỏ mã dễ đoán (≤ 2 chữ số khác nhau, dãy 0123…/9876…).
+- `routers/console.py`: 5 lần sai / 15 phút / IP (429), thông báo kèm số lần còn lại; > 300 lần sai / 15 phút toàn máy chủ → mỗi lần thử ngủ 1 giây.
+- `TeacherCodeGate`: 6 ô số + bàn phím 3×4 (1–9, Xóa, 0, ⌫), đủ 6 số tự gửi, gõ bàn phím thật / dán mã được, sai thì rung và xóa. Keyframe `codeShake` đặt bằng `<style>` trong component (không sửa globals.css).
+- Demo: mặc định ngoài production và `render.yaml` `DEMO_BOARD_CODE=000000`; `.env.example` bảng `NEXT_PUBLIC_DEMO_BOARD_CODE=000000`.
+
+# 2026-12-19 (13) — Mã giáo viên vào bảng + tài khoản demo + tài liệu deploy (`services/ai-engine`, `apps/teacher-board`, `apps/teacher-console`)
+- Máy chủ: bảng `board_codes`, `board_access` trong `store/console_db.py` (`set_board_code`, `teacher_by_board_code`, `create_board_access`, `ensure_demo_teacher`…); route trong `routers/console.py` (unlock / access / lock / console board-code, chặn dò mã theo IP); `main._seed_demo_teacher` lúc khởi động. Test `tests/test_board_code.py`.
+- Bảng:
+  - `utils/teacherAccess.ts`: phiên 30 ngày ở `localStorage['board_access']`; mất mạng dùng phiên còn hạn.
+  - `components/common/TeacherCodeGate.tsx` bọc `app/page.tsx` và `app/lab/page.tsx` (default export đổi thành wrapper; component cũ vẫn trong tệp).
+  - Cổng tắt trong vitest trừ khi `GATE_TEST=1`; tắt khi chạy bằng `NEXT_PUBLIC_REQUIRE_TEACHER_CODE=0`; nút mã demo theo `NEXT_PUBLIC_DEMO_BOARD_CODE`.
+  - Test `teacherCodeGate.test.tsx`.
+- Console: `components/BoardCodeCard.tsx` trên trang `/pair`; `api.boardCode`/`newBoardCode`. Test `boardCode.test.tsx`.
+- Demo: `render.yaml` thêm `DEMO_BOARD_CODE`, `DEMO_TEACHER_PASSWORD` (sync: false). `.env.example` của bảng có `NEXT_PUBLIC_DEMO_BOARD_CODE=000000`. `tools/demo-seed` in mã vào bảng vào ACCOUNT.md. DEPLOY.md mục 3b.
+- Chưa làm: máy chủ CHƯA bắt buộc `X-Board-Access` cho các API AI của bảng (cổng hiện ở giao diện). Muốn chặn gọi thẳng API thì thêm dependency `board_access` vào các route AI tốn khóa.
+
+# 2026-12-19 (12) — Q1 sự kiện chất lượng của bảng (`services/ai-engine`, `apps/teacher-board`, `apps/teacher-console`)
+- Ý tưởng và lộ trình: `socratic-monorepo/docs/ideas/VONG_QUAY_SU_DUNG.md` (cùng thư mục có `TU_THEM_MO_HINH_TRUC_QUAN.md`, `AGENT_DUNG_MO_HINH.md`).
+- Máy chủ: bảng `quality_events` (`hub/db.py`), `hub/quality.py` (lọc chữ, băm mã máy, hạn mức, báo cáo), `routers/hub_quality.py`. API ở INTERFACES.md mục "Chất lượng bảng (Q1)". Test `tests/test_hub_quality.py`.
+- Bảng:
+  - `utils/qualityEvents.ts`: hàng đợi, gửi lô 20 giây / khi đóng trang, mức `off|basic|full` lưu `localStorage['quality_level']`, mặc định `basic` (không có chữ).
+  - `SmartboardCanvas`: `qlog()` ghi `geo_draw` (vẽ được / bỏ sót phần đề / không nhận ra), `geo_req` (thêm yêu cầu vào hình), `ink_read` (`noteInkRead`: chữ gõ ở ô Sửa chữ khác chữ máy đọc = cặp sửa), `route` (words / instant / server / offline).
+  - Công tắc 3 mức ở `AiBackendConfigModal` (`quality-consent`).
+  - Phiên bản: `NEXT_PUBLIC_BOARD_VERSION` (7 ký tự commit Vercel, 'dev' khi chạy máy) đặt trong `next.config.js`.
+  - Test `__tests__/qualityEvents.test.tsx`.
+- Console: trang `/chat-luong` (tỉ lệ thành công theo việc và phiên bản; link từ `/pilot`). Test `qualityPage.test.tsx`.
+- Việc tiếp (Q2+): học mẫu nét theo giáo viên, bổ sung từ khóa từ hành vi, hộp việc cải tiến. Báo cáo quản trị: `curl -H "X-Admin-Token: …" $API/api/v1/hub/quality/report/all`.
+
 # 2026-12-18 (4) — `/voice-bench` đo được nhận giọng nói trên điện thoại (`apps/teacher-board/src/app/voice-bench`, `utils/voice/benchScore.ts`, `benchReport.ts`)
 - **Vì sao:** người dùng muốn đo độ chính xác giọng nói bằng `/voice-bench` trên điện thoại. Trang cũ chỉ chấm SỐ của 20 câu đòn bẩy (không đo chữ nghe đúng bao nhiêu), nút "Dừng" vứt chữ vừa nói (cùng lỗi mục (3)), tự dừng ngay khi đủ số, gọi bộ nhận giọng của Safari là "Chrome", tải lại trang mất kết quả.
 - **Làm:** `benchScore.wordScore(mẫu, nghe)` → tỉ lệ lỗi từ có dấu và bỏ dấu (`benchTokens`: chữ thường, bỏ dấu câu/gạch nối, số đọc hay viết → chữ số, đơn vị đọc dài/viết tắt → một mã, "N/m" = "trên"; chỉ đổi thành số khi từ GỐC có dấu là từ chỉ số — "tam giác", "đòn bẩy", "hội tụ" không thành 8/7/4). Bộ 12 câu trên lớp `GENERAL_SENTENCES` (vẽ đồ thị, hình học, đề Lí/Hóa/Sinh, câu hỏi) + 20 câu đòn bẩy cũ (chấm thêm số). `benchReport.ts`: `benchSummary` (lỗi từ theo trọng số số từ, đúng số, trung vị thời gian tới chữ đầu), `benchReport` (bản chữ kèm thiết bị + trạng thái máy chủ, từng câu mẫu/nghe). Trang: chọn bộ câu, ngừng nói 2,5 s hoặc "Xong" là chốt (`finish()`, không vứt chữ), tự sang câu chưa đọc, "Đọc lại", lưu `localStorage['voice_bench_rows']`, "Chép kết quả" / "Gửi kết quả" (`navigator.share`), nút Soniox khóa khi máy chủ chưa bật, nhãn "Trình duyệt (Chrome/Safari)" theo thiết bị. `chromeProvider`: trình duyệt đã tự kết thúc thì không `abort()` thừa.
 - **Test:** `voiceBench.test.ts` +6 ca (cách viết cùng nghĩa = đúng, từ thường không thành số, lỗi dấu tách riêng, đếm thiếu/thừa, 12 câu chấm được, tổng hợp + bản chữ); `voiceBenchPage.test.tsx` 3 ca (jsdom: im 2,5 s → `stop()` không `abort()`, lỗi 0%, sang câu 2, lưu máy, dòng nghe xóa; "Xong" giữa chừng dùng chữ tạm; tải lại còn kết quả, Soniox khóa). Trang thật localhost:3001 giả lập Pixel 7 và iPhone 13 (bộ nhận giọng giả, vì Chromium ở đây không có dịch vụ nhận giọng): 3 câu tự chốt, tự sang câu, một từ mất dấu / 15 từ → lỗi 7%, bỏ dấu 0%. Ghi chú thử: Chromium mới có sẵn `SpeechRecognition` không tiền tố — bộ giả phải gán cả hai tên.
 - **Kiểm tra:** tsc sạch; vitest teacher-board 282 tệp / 6333 ca.
 - **Chưa làm:** số đo thật phải do người dùng đọc trên điện thoại (máy này không có giọng thật); cần bản đã triển khai (Vercel) có trang này.
+
 
 # 2026-12-18 (3) — Nói → trực quan: thử mic trên điện thoại "không nghe được mấy" — sửa phía bảng (`apps/teacher-board/src/utils/voice`, `SmartboardCanvas`)
 - **Lỗi tìm ra (đều ở phía bảng, không phải do nhà cung cấp nhận giọng):**

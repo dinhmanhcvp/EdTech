@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useEffect, useState} from 'react';
+import Link from 'next/link';
 import {ErrorNote, Shell} from '../../components/Shell';
 import {HubError, hubFetch} from '../../lib/hub';
 
@@ -17,6 +18,7 @@ function Pilot() {
     <div className="flex max-w-3xl flex-col gap-4">
       <h1 className="font-serif text-2xl font-medium tracking-tight">Số liệu thử nghiệm của tôi</h1>
       <p className="text-sm text-stone-600">Hệ thống chỉ ghi thời gian thầy cô làm từng việc (không ghi bài làm hay tên học sinh) để so với cách làm thủ công. Góp ý qua nút "Góp ý" ở góc màn hình.</p>
+      <p className="text-xs text-stone-500">Bảng thành công bao nhiêu ở từng việc: <Link href="/chat-luong" className="underline">Chất lượng bảng</Link>.</p>
       <ErrorNote error={error} />
       {r && (
         <table data-testid="pilot-table" className="rounded-2xl bg-white text-sm shadow-card">

@@ -97,6 +97,9 @@ async function call<T>(method: string, path: string, body?: unknown, fetchImpl: 
 
 type Auth = {token: string; teacher: Teacher};
 
+/** Mã giáo viên vào bảng: máy chủ chỉ giữ bản băm nên chỉ xem được 2 ký tự cuối; mã đầy đủ chỉ hiện lúc vừa tạo. */
+export interface BoardCodeInfo {hasCode: boolean; hint: string | null; createdAt: number | null}
+
 export const api = {
   register: (username: string, password: string, display_name: string, invite_code = '') => call<Auth>('POST', '/api/v1/console/register', {username, password, display_name, invite_code}),
   login: (username: string, password: string) => call<Auth>('POST', '/api/v1/console/login', {username, password}),
@@ -124,6 +127,8 @@ export const api = {
   /** null khi tiết chưa có gói (chưa dạy, hoặc gói bị xóa) */
   periodPackage: (id: string) => call<PeriodPackage>('GET', `/api/v1/console/periods/${id}/package`).catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e))),
   /** Điện thoại nhận bảng đang hiện mã chờ (QR) cho một tiết: tiết tự bắt đầu, bảng tự nạp chuẩn bị. */
+  boardCode: () => call<BoardCodeInfo>('GET', '/api/v1/console/board-code'),
+  newBoardCode: () => call<BoardCodeInfo & {code: string}>('POST', '/api/v1/console/board-code'),
   claimBoard: (code: string, periodId: string) => call<{ok: boolean; roomId: string; period: Period}>('POST', '/api/v1/console/board-claim', {code, period_id: periodId}),
   simCatalog: () => call<{sims: SimEntry[]}>('GET', '/api/v1/console/sim-catalog').then((r) => r.sims),
 };

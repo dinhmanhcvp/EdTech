@@ -63,6 +63,7 @@ from routers.hub_library import router as hub_library_router
 from routers.hub_desk import router as hub_desk_router
 from routers.hub_privacy import router as hub_privacy_router
 from routers.hub_pilot import router as hub_pilot_router
+from routers.hub_quality import router as hub_quality_router
 from routers.hub_practice import router as hub_practice_router
 from routers.lesson import router as lesson_router
 from routers.stt_ws import router as stt_router
@@ -117,10 +118,29 @@ app.include_router(lesson_router)
 app.include_router(stt_router)
 
 # Trục tam giác (portal giáo viên · bảng · Socratic app): xem docs/superpowers/specs/2026-10-29-tam-giac-he-thong-design.md
+def _seed_demo_teacher() -> None:
+    """DEMO_BOARD_CODE: tạo sẵn tài khoản giáo viên demo có mã vào bảng (CSDL Render bản Free mất khi khởi động lại nên tạo lại mỗi lần).
+    Tài khoản: DEMO_TEACHER_USERNAME / DEMO_TEACHER_PASSWORD (mặc định co_minhanh / Demo-2026-kesach như tools/demo-seed). Trường dùng thật: KHÔNG đặt DEMO_BOARD_CODE."""
+    # chạy trên máy (không phải production) thì luôn có mã demo 000000 để thử ngay; production phải đặt rõ DEMO_BOARD_CODE
+    code = os.getenv("DEMO_BOARD_CODE", "").strip() or ("" if is_production() else "000000")
+    if not code:
+        return
+    try:
+        from store.console_db import db as console_db
+
+        # mặc định trùng tài khoản mẫu của tools/demo-seed (content.py), để script nạp dữ liệu mẫu đăng nhập được và mã mở đúng tài khoản có dữ liệu
+        user = os.getenv("DEMO_TEACHER_USERNAME", "").strip() or "co_minhanh"
+        pw = os.getenv("DEMO_TEACHER_PASSWORD", "").strip() or "Demo-2026-kesach"
+        console_db().ensure_demo_teacher(code, username=user, display_name="Cô Minh Anh (tài khoản mẫu)", password=pw if len(pw) >= 8 else None)
+    except Exception as e:  # không làm hỏng khởi động vì tài khoản demo
+        print(f"[demo] không tạo được giáo viên demo: {e}")
+
+
 @app.on_event("startup")
 def _startup_hub() -> None:
     # khi khởi động, không phải lúc import: pytest import main mà không được seed vào DB thật (bảng hub vẫn tự tạo khi cần)
     init_hub_db()
+    _seed_demo_teacher()
     try:  # hạn lưu ảnh vở (PHOTO_RETENTION_DAYS): xóa ảnh quá hạn mỗi lần máy chủ khởi động
         from hub import privacy
 
@@ -144,6 +164,7 @@ app.include_router(hub_library_router)
 app.include_router(hub_desk_router)
 app.include_router(hub_privacy_router)
 app.include_router(hub_pilot_router)
+app.include_router(hub_quality_router)
 app.include_router(hub_practice_router)
 
 from fastapi.responses import Response, JSONResponse

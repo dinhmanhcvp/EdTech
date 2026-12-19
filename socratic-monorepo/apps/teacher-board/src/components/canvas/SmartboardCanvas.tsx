@@ -16,6 +16,7 @@ import { looksLikeWords, matchViName } from '../../utils/viKeywords';
 import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
+import { logQuality, type QualityEvent } from '../../utils/qualityEvents';
 import { attachInkToScene } from '../../utils/geoInkAttach';
 import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, selectPartUpTo, setLabelOffset, sketchPlaneTitle, sketchSolidTitle, showUpTo, solidFigureFromSketch, togglePart, type SolidFigure } from '../../utils/geoTools';
 import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
@@ -63,6 +64,8 @@ import { packageFromLesson } from '../../utils/periodPackage';
 import { buildMicroLesson, type MicroLesson } from '../../utils/microLesson';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
+import { learnFromCorrection, preferredRoute, rememberRoute, syncPersonalGlyphs } from '../../utils/personalLearning';
+import { RoutePickChip } from './RoutePickChip';
 import { createVoiceBuild } from '../../utils/voice/voiceBuild';
 import { startStt } from '../../utils/voice/stt/manager';
 import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
@@ -2026,6 +2029,36 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (opts.underText && L.ax + L.w + 240 < 1200) announceRecognized(label, L.ax + L.w, L.ay + L.h / 2, true);
     else announceRecognized(label, L.ax + L.w / 2, L.ay);
   };
+  // sự kiện chất lượng (Q1): môn đang khóa + loại việc; chữ chỉ gửi khi giáo viên bật mức "kèm nội dung"
+  const qlog = (ev: Omit<QualityEvent, 'subj'>) => logQuality({ ...ev, subj: subjectLock ?? undefined });
+  // chữ viết tay máy đã đọc (AI hoặc bộ đọc trên máy) và chữ giáo viên gõ sửa ở ô "Sửa chữ": cặp đọc sai → chữ đúng
+  const noteInkRead = () => {
+    const read = (aiVisionResult ?? instantResult)?.lines.map((l) => l.latex).join(' \\ ').trim() || '';
+    if (!read || selectedStrokes.every((s) => s.typeset)) return;
+    const typed = formulaInput.trim();
+    const fixed = !!typed && typed.replace(/\s+/g, '') !== read.replace(/\s+/g, '');
+    // bộ đọc trên máy đọc sai và giáo viên gõ lại: học mẫu nét riêng của giáo viên này (chỉ khi một dòng, khớp được từng ký tự)
+    const learned = fixed && !aiVisionResult && instantResult?.lines.length === 1 ? learnFromCorrection(instantResult.lines[0].symbols, typed) : 0;
+    qlog({ kind: 'ink_read', ok: !fixed, text: fixed ? read : undefined, alt: fixed ? typed : undefined, meta: { engine: aiVisionResult ? 'ai' : 'local', learned } });
+    if (learned > 0) flashInfo(`Bảng đã nhớ cách viết của thầy cô (${learned} ký hiệu); lần sau sẽ đọc đúng hơn.`, 3500);
+  };
+  // mẫu nét riêng của giáo viên đang mở bảng: nạp vào bộ đọc khi bảng mở
+  useEffect(() => {
+    syncPersonalGlyphs();
+  }, []);
+  // "Không phải mô hình này?": câu vừa được chọn mô phỏng tự động, để giáo viên chọn lại (và bảng nhớ lựa chọn đó)
+  const [routePick, setRoutePick] = useState<{ query: string; from: string; at: number } | null>(null);
+  const offerRoutePick = (query: string, tpl: string) => {
+    if (query.trim()) setRoutePick({ query: query.trim(), from: tpl, at: Date.now() });
+  };
+  const pickOtherModel = (id: string) => {
+    if (!routePick || !PRESETS[id]) return;
+    rememberRoute(routePick.query, id);
+    qlog({ kind: 'route', ok: false, text: routePick.query, meta: { via: 'repick', from: routePick.from, to: id } });
+    setActiveBlueprint(makePresetBlueprint(id));
+    setRoutePick(null);
+    flashInfo('Đã đổi mô hình. Lần sau viết câu này, bảng mở luôn mô hình thầy cô vừa chọn.', 3500);
+  };
   // hình đang được kéo xoay (id): trong lúc kéo khung của nó chỉ nới ra, nhả tay thì thu về vừa hình
   const spinRef = useRef<string | null>(null);
   const relayoutGeo = (q: Stroke): Stroke => {
@@ -2063,9 +2096,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         setFormulaInput('');
         flashInfo(`Đã thêm vào hình: ${res.notes.slice(-3).join('; ')}`);
         if (res.ignored.length > 0) setTimeout(() => flashError(res.ignored.slice(0, 2).join(' · '), 5000), 300);
+        qlog({ kind: 'geo_req', ok: res.ignored.length === 0, text: res.ignored.length ? src : undefined, meta: { ignored: res.ignored.length } });
         return;
       }
     }
+    qlog({ kind: 'geo_req', ok: false, text: pend.sources[0] });
     flashError('Chưa hiểu yêu cầu này. Thử viết rõ hơn, VD: "vẽ đường tròn ngoại tiếp tam giác ABC", "gọi M là trung điểm SC".');
   }, [geoCtl]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -3252,6 +3287,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    */
   const handleDrawSelection = async () => {
     if (selectedStrokes.length === 0) return;
+    noteInkRead();
     setIsLoading(true);
     setErrorMessage(null);
     const typesetHint = selectedStrokes
@@ -3308,6 +3344,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             setIsLoading(false);
             flashInfo(`Đã thêm vào hình: ${res.notes.slice(-3).join('; ')}`);
             if (res.ignored.length > 0) setTimeout(() => flashError(res.ignored.slice(0, 2).join(' · '), 5000), 300);
+            qlog({ kind: 'geo_req', ok: res.ignored.length === 0, text: res.ignored.length ? src : undefined, meta: { ignored: res.ignored.length } });
             return true;
           }
         }
@@ -3344,12 +3381,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       setFormulaInput('');
       setIsLoading(false);
       if (hit.scene.ignored.length > 0) flashError(`Đã vẽ hình; ${hit.scene.ignored.slice(0, 2).join(' · ')}`, 5000);
+      // vẽ được nhưng bỏ sót phần đề = chưa hiểu trọn: tính là thất bại để gom câu cần sửa bộ đọc
+      qlog({ kind: 'geo_draw', ok: hit.scene.ignored.length === 0, text: hit.scene.ignored.length ? hit.src : undefined, meta: { ignored: hit.scene.ignored.length, dim: hit.scene.dim, via: 'text' } });
     };
     let hit = fromText(aiVisionResult);
     // chữ/đề dài (hoặc không có nét khung) → hình từ chữ ngay; còn nét vẽ tay + nhãn ngắn thì để bộ nhận dạng nét dưới đây giữ ĐÚNG hình người vẽ (tỉ lệ, vị trí)
     if (hit && (typesetHint || writing || shapeInk.length === 0 || hit.src.length > SKETCH_TEXT_MAX)) return place(hit);
     // nét vẽ tay: khối trước (phân biệt hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng
-    if (!typesetHint && !writing && convertSketchToFigure(ink, selectedStrokes)) return;
+    if (!typesetHint && !writing && convertSketchToFigure(ink, selectedStrokes)) {
+      qlog({ kind: 'geo_draw', ok: true, meta: { via: 'sketch', strokes: ink.length } });
+      return;
+    }
     // có thể là chữ viết tay: chờ AI đọc (tối đa 9 giây) rồi thử lại
     if (hit) return place(hit);
     let ai: ConvertResult | null = null;
@@ -3361,6 +3403,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // trông như chữ mà AI không đọc ra đề hình học (VD đa giác nhiều cạnh vẽ từng nét ngắn): cuối cùng mới thử nắn nét
     if (writing && convertSketchToFigure(ink, selectedStrokes)) return;
     setIsLoading(false);
+    qlog({ kind: 'geo_draw', ok: false, text: [formulaInput, typesetHint, (ai ?? aiVisionResult)?.lines.map((l) => l.text).join('\n') ?? ''].filter((x) => x && x.trim()).join(' | '), meta: { strokes: ink.length, frames: shapeInk.length } });
     flashError('Chưa nhận ra hình trong vùng khoanh. Khoanh trọn nét vẽ hình, tên hình kèm đỉnh (VD: S.ABCD) hoặc cả đề bài; nếu AI đọc sai chữ thì bấm Sửa chữ.');
   };
 
@@ -3377,6 +3420,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   const handleVisualize = async (overrideHint?: string) => {
     if (selectedStrokes.length === 0 && !overrideHint) return;
+    if (!overrideHint) noteInkRead();
     setIsLoading(true);
     setErrorMessage(null);
 
@@ -3434,10 +3478,25 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       }
     }
 
+    // giáo viên này đã từng chọn lại mô hình cho đúng câu này: mở thẳng mô hình đó
+    const remembered = !overrideHint && effectiveHint ? preferredRoute(effectiveHint) : null;
+    if (remembered && PRESETS[remembered]) {
+      qlog({ kind: 'route', ok: true, meta: { via: 'personal', tpl: remembered } });
+      setActiveBlueprint(makePresetBlueprint(remembered));
+      offerRoutePick(effectiveHint, remembered);
+      setSelectedStrokes([]);
+      setLassoLoop([]);
+      setFormulaInput('');
+      setIsLoading(false);
+      return;
+    }
+
     // 0. Chữ tiếng Việt gọi tên một mô phỏng: mở thẳng (không cho nét chữ bị nhầm thành khối hình)
     if (!overrideHint && !typesetHint && namedWords && effectiveHint && looksLikeWords(effectiveHint)) {
       const wordBp = matchInstantStemBlueprint(effectiveHint);
       if (wordBp) {
+        qlog({ kind: 'route', ok: true, meta: { via: 'words', tpl: wordBp.templateId } });
+        offerRoutePick(effectiveHint, wordBp.templateId);
         setActiveBlueprint(wordBp);
         setSelectedStrokes([]);
         setLassoLoop([]);
@@ -3450,6 +3509,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // 3. Định tuyến tức thì cục bộ (< 25ms, 0 API): nhận ra ngay công thức STEM và đồ thị mà không cần chờ mạng
     const instantBp = matchInstantStemBlueprint(effectiveHint);
     if (instantBp) {
+      qlog({ kind: 'route', ok: true, meta: { via: 'instant', tpl: instantBp.templateId } });
+      offerRoutePick(effectiveHint, instantBp.templateId);
       setActiveBlueprint(instantBp);
       setSelectedStrokes([]);
       setLassoLoop([]);
@@ -3573,6 +3634,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       );
       const isLowConfidence = isAiVisionUsed && conf < 0.80;
 
+      qlog({ kind: 'route', ok: true, meta: { via: 'server', tpl: finalBp.templateId, low: isLowConfidence } });
+      offerRoutePick(effectiveHint || formula, finalBp.templateId);
       if (isLowConfidence) {
         setPendingBlueprint(finalBp);
         setReviewFormula(formula);
@@ -3592,7 +3655,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       setErrorMessage(`Lỗi nhận diện (${err?.message || 'Không kết nối được server'}). Đã kích hoạt mô phỏng offline.`);
 
       // Comprehensive fallback heuristics: dynamically map ANY written formula to its exact knowledge visualizer
-      const fallbackBp = matchInstantStemBlueprint(effectiveHint) || {
+      const offlineBp = matchInstantStemBlueprint(effectiveHint);
+      // máy chủ lỗi và không khớp mô hình nào trên máy: rơi về đồ thị mặc định = chưa có mô hình cho câu này
+      qlog({ kind: 'route', ok: !!offlineBp, text: offlineBp ? undefined : effectiveHint, meta: { via: 'offline', ...(offlineBp ? { tpl: offlineBp.templateId } : {}) } });
+      offerRoutePick(effectiveHint, offlineBp?.templateId ?? 'MATH_FUNC_2D');
+      const fallbackBp = offlineBp || {
         engine: 'MATH',
         templateId: 'MATH_FUNC_2D',
         recognizedLatex: effectiveHint || 'y = 2x + 1',
@@ -3696,6 +3763,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       data-testid="smartboard-container"
       className="relative w-full min-h-screen bg-[#F8F7F4] text-[#18181B] flex flex-col items-center justify-start p-0 select-none"
     >
+      {routePick && activeBlueprint && activeBlueprint.templateId === routePick.from && (
+        <RoutePickChip query={routePick.query} from={routePick.from} onPick={pickOtherModel} onDismiss={() => setRoutePick(null)} />
+      )}
       {/* CHỮ VIẾT TAY → CÔNG THỨC CHUẨN */}
       {convertCtx && (
         <InkConvertPanel

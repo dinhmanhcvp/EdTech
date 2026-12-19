@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { getQualityLevel, setQualityLevel, type QualityLevel } from '../../utils/qualityEvents';
+import { forgetPersonal, personalStats } from '../../utils/personalLearning';
 import {
   Activity,
   AlertTriangle,
@@ -67,6 +69,14 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [savedKeyCount, setSavedKeyCount] = useState(0);
+  const [qualityLevel, setQualityLevelState] = useState<QualityLevel>('basic');
+  const [learned, setLearned] = useState({ glyphs: 0, routes: 0 });
+  useEffect(() => {
+    if (isOpen) {
+      setQualityLevelState(getQualityLevel());
+      setLearned(personalStats());
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -372,6 +382,55 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
           <p className="text-[11px] text-stone-500">
             Khóa được lưu trên trình duyệt của máy này và gửi tới máy chủ AI của bảng. Đang chiếu cho lớp thì đừng bấm “Hiện”.
           </p>
+        </div>
+
+        {/* Góp dữ liệu để cải thiện bảng (sự kiện chất lượng, docs/ideas/VONG_QUAY_SU_DUNG.md) */}
+        <fieldset className="rounded-xl border border-stone-200 p-3 flex flex-col gap-1.5" data-testid="quality-consent">
+          <legend className="px-1 text-xs font-semibold text-stone-700">Góp dữ liệu để cải thiện bảng</legend>
+          {([
+            ['basic', 'Ẩn danh (mặc định)', 'Chỉ ghi việc nào thành công hay chưa (vẽ hình, đọc chữ, chọn mô phỏng). Không có chữ, không có tên.'],
+            ['full', 'Ẩn danh, kèm nội dung', 'Thêm đề / câu bảng chưa hiểu và chữ thầy cô đã sửa, để sửa đúng lỗi đó. Đã lọc email, số điện thoại.'],
+            ['off', 'Không góp', 'Bảng không gửi gì.'],
+          ] as [QualityLevel, string, string][]).map(([v, label, hint]) => (
+            <label key={v} className="flex items-start gap-2 text-xs text-stone-700 cursor-pointer">
+              <input
+                type="radio"
+                name="quality-level"
+                value={v}
+                data-testid={`quality-level-${v}`}
+                checked={qualityLevel === v}
+                onChange={() => {
+                  setQualityLevel(v);
+                  setQualityLevelState(v);
+                }}
+                className="mt-0.5 accent-violet-600"
+              />
+              <span>
+                <b className="font-semibold">{label}</b>
+                <span className="block text-[11px] text-stone-500">{hint}</span>
+              </span>
+            </label>
+          ))}
+          <p className="text-[11px] text-stone-500">Không bao giờ gửi tên học sinh, ảnh vở hay nét bút. Đổi lúc nào cũng được, áp dụng ngay.</p>
+        </fieldset>
+
+        {/* Bảng học theo từng giáo viên, chỉ trên máy này (utils/personalLearning.ts) */}
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 p-3 text-xs text-stone-700" data-testid="personal-learning">
+          <span>
+            <b className="font-semibold">Bảng đã học theo thầy cô</b> (chỉ lưu trên máy này): {learned.glyphs} mẫu chữ viết, {learned.routes} lựa chọn mô hình.
+          </span>
+          <button
+            type="button"
+            data-testid="personal-forget"
+            disabled={!learned.glyphs && !learned.routes}
+            onClick={() => {
+              forgetPersonal();
+              setLearned(personalStats());
+            }}
+            className="shrink-0 rounded-lg border border-stone-200 px-2.5 py-1 font-semibold text-stone-600 hover:bg-stone-50 disabled:opacity-40"
+          >
+            Quên hết
+          </button>
         </div>
 
         {/* Phần kỹ thuật: thu gọn, dành cho người cài đặt */}

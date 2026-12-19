@@ -6,6 +6,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {CheckCircle2, Circle, MonitorSmartphone, Plus} from 'lucide-react';
 import {ErrorNote, Shell, useConsole} from '../../components/Shell';
+import {BoardCodeCard} from '../../components/BoardCodeCard';
 import {ApiError, api} from '../../lib/api';
 import {readiness, scheduleLabel, teachable} from '../../lib/periods';
 
@@ -102,6 +103,7 @@ function Pair() {
           <button data-testid="claim-quick" disabled={code.length !== 6 || !!busy} onClick={() => void quick()} className="flex items-center gap-1 rounded-lg border border-brand-300 px-3 py-2 font-semibold text-brand-700 disabled:opacity-40"><Plus className="h-4 w-4" /> Bắt đầu</button>
         </div>
       </section>
+      <BoardCodeCard />
     </div>
   );
 }

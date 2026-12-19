@@ -1,3 +1,14 @@
+# 2026-12-19 (13) — Mã giáo viên vào bảng + tài khoản demo + tài liệu deploy (`services/ai-engine`, `apps/teacher-board`, `apps/teacher-console`)
+- Máy chủ: bảng `board_codes`, `board_access` trong `store/console_db.py` (`set_board_code`, `teacher_by_board_code`, `create_board_access`, `ensure_demo_teacher`…); route trong `routers/console.py` (unlock / access / lock / console board-code, chặn dò mã theo IP); `main._seed_demo_teacher` lúc khởi động. Test `tests/test_board_code.py`.
+- Bảng:
+  - `utils/teacherAccess.ts`: phiên 30 ngày ở `localStorage['board_access']`; mất mạng dùng phiên còn hạn.
+  - `components/common/TeacherCodeGate.tsx` bọc `app/page.tsx` và `app/lab/page.tsx` (default export đổi thành wrapper; component cũ vẫn trong tệp).
+  - Cổng tắt trong vitest trừ khi `GATE_TEST=1`; tắt khi chạy bằng `NEXT_PUBLIC_REQUIRE_TEACHER_CODE=0`; nút mã demo theo `NEXT_PUBLIC_DEMO_BOARD_CODE`.
+  - Test `teacherCodeGate.test.tsx`.
+- Console: `components/BoardCodeCard.tsx` trên trang `/pair`; `api.boardCode`/`newBoardCode`. Test `boardCode.test.tsx`.
+- Demo: `render.yaml` thêm `DEMO_BOARD_CODE`, `DEMO_TEACHER_PASSWORD` (sync: false). `.env.example` của bảng có `NEXT_PUBLIC_DEMO_BOARD_CODE=DEMO-2026`. `tools/demo-seed` in mã vào bảng vào ACCOUNT.md. DEPLOY.md mục 3b.
+- Chưa làm: máy chủ CHƯA bắt buộc `X-Board-Access` cho các API AI của bảng (cổng hiện ở giao diện). Muốn chặn gọi thẳng API thì thêm dependency `board_access` vào các route AI tốn khóa.
+
 # 2026-12-19 (12) — Q1 sự kiện chất lượng của bảng (`services/ai-engine`, `apps/teacher-board`, `apps/teacher-console`)
 - Ý tưởng và lộ trình: `socratic-monorepo/docs/ideas/VONG_QUAY_SU_DUNG.md` (cùng thư mục có `TU_THEM_MO_HINH_TRUC_QUAN.md`, `AGENT_DUNG_MO_HINH.md`).
 - Máy chủ: bảng `quality_events` (`hub/db.py`), `hub/quality.py` (lọc chữ, băm mã máy, hạn mức, báo cáo), `routers/hub_quality.py`. API ở INTERFACES.md mục "Chất lượng bảng (Q1)". Test `tests/test_hub_quality.py`.

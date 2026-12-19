@@ -2,6 +2,7 @@
 
 import React, {useEffect, useState} from 'react';
 import {HandsLab} from '../../engines/families/HandsLab';
+import {TeacherCodeGate} from '../../components/common/TeacherCodeGate';
 import {fold} from '../../utils/presets';
 import {SUBJECTS, type SubjectId} from '../../utils/lab/hands/sims/catalog';
 import {KINDS, LAB_ALIAS, LESSONS, LESSON_BY_ID} from '../../engines/families/labLessons';
@@ -9,7 +10,7 @@ import {KINDS, LAB_ALIAS, LESSONS, LESSON_BY_ID} from '../../engines/families/la
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2B544]';
 
 /** Phòng thực hành ảo: trang riêng, tách khỏi bảng viết. Mọi bài là phòng 3D điều khiển bằng tay phủ kín màn hình. Bảng chọn bài: tab theo môn, ô tìm, hai nhóm bài; `/lab?bai=<mã>` mở thẳng một bài; thêm `&nhung=1` (app học sinh nhúng) thì giữ tên bài nhưng bỏ nút đổi bài. */
-export default function LabPage() {
+function LabPageInner() {
   const [exp, setExp] = useState<string>('three-phase');
   const [open, setOpen] = useState(false);
   const [subject, setSubject] = useState<SubjectId>('kt');
@@ -123,5 +124,13 @@ export default function LabPage() {
         )}
       </nav>
     </main>
+  );
+}
+
+export default function LabPage() {
+  return (
+    <TeacherCodeGate>
+      <LabPageInner />
+    </TeacherCodeGate>
   );
 }

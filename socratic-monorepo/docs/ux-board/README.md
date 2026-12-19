@@ -1320,3 +1320,15 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - Không bao giờ gửi tên học sinh, ảnh hay nét bút.
   - Console có trang **Chất lượng bảng** (`/chat-luong`): tỉ lệ thành công từng việc theo phiên bản, để thấy một bản sửa có làm bảng tốt lên thật không.
 - **Kiểm thử:** `qualityEvents.test.tsx` (mức góp, lọc chữ, gửi lô, mất mạng, gắn vào luồng vẽ hình và chọn mô phỏng), `qualityPage.test.tsx`, `tests/test_hub_quality.py`.
+
+## Q1b. Vào bảng phải nhập mã giáo viên
+
+- **Yêu cầu:** web bảng chỉ mở khi nhập mã của một giáo viên (liên kết tài khoản trong CSDL); có sẵn mã demo.
+- **Làm:**
+  - Màn hình **Mã giáo viên** trước trang bảng và `/lab`. Mã sai báo lỗi rõ. Bảng nhớ phiên 30 ngày, mất mạng vẫn mở được.
+  - Nút tên giáo viên ở góc dưới phải để khóa bảng hoặc đổi giáo viên.
+  - Trang quản lý → Nhận bảng có thẻ **Mã vào bảng**: tạo mã, quên thì tạo mã mới (mã cũ hết hiệu lực).
+  - Trang học sinh (`/xem`, `/join`) không hỏi mã.
+  - Mã demo `DEMO-2026` (máy chủ tự tạo tài khoản mẫu `co_minhanh`).
+- **Đã thử trên bảng 1440 px:** mã sai → "Mã không đúng…"; nút mã demo → bảng mở, góc dưới phải hiện "Cô Minh Anh (tài khoản mẫu)"; tải lại trang vẫn mở; `/xem` không bị hỏi mã.
+- **Kiểm thử:** `teacherCodeGate.test.tsx`, `boardCode.test.tsx` (console), `tests/test_board_code.py`.

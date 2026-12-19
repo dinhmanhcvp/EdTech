@@ -26,6 +26,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 SESSION_TTL_S = 14 * 24 * 3600
+BOARD_ACCESS_TTL_S = 30 * 24 * 3600
+# mã giáo viên vào bảng: 8 ký tự dễ đọc trên bảng (bỏ 0/O, 1/I/L), hiển thị XXXX-XXXX; mã demo đặt bằng biến môi trường có thể là 4–16 chữ/số
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{3,32}$")
 MIN_PASSWORD = 8
 MAX_LESSON_BYTES = 8 * 1024 * 1024
@@ -59,6 +62,11 @@ CREATE INDEX IF NOT EXISTS idx_classes_teacher ON classes(teacher_id);
 CREATE INDEX IF NOT EXISTS idx_lessons_teacher ON lessons(teacher_id);
 CREATE INDEX IF NOT EXISTS idx_periods_teacher ON periods(teacher_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_periods_board ON periods(board_token_hash);
+CREATE TABLE IF NOT EXISTS board_codes (
+  teacher_id TEXT PRIMARY KEY REFERENCES teachers(id) ON DELETE CASCADE, code_hash TEXT NOT NULL UNIQUE, hint TEXT NOT NULL, created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS board_access (
+  token_hash TEXT PRIMARY KEY, teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE, created_at REAL NOT NULL, expires_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_board_access_teacher ON board_access(teacher_id);
 """
 
 
@@ -76,6 +84,22 @@ def _hash_pw(password: str, salt: bytes) -> bytes:
 
 def _sha(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def normalize_board_code(code: Any) -> str:
+    """Bỏ dấu gạch / khoảng trắng, viết hoa: "ab3k-29qm" = "AB3K29QM"."""
+    return re.sub(r"[^A-Za-z0-9]", "", str(code or "")).upper()[:16]
+
+
+def _code_hash(code: str) -> str:
+    # có "muối" của máy chủ: lộ CSDL không dò ngược được mã bằng cách thử hết
+    pepper = os.getenv("BOARD_CODE_PEPPER") or os.getenv("STUDENT_CONTEXT_SECRET") or "socratic-board-code"
+    return hmac.new(pepper.encode(), normalize_board_code(code).encode(), hashlib.sha256).hexdigest()
+
+
+def format_board_code(code: str) -> str:
+    c = normalize_board_code(code)
+    return f"{c[:4]}-{c[4:]}" if len(c) == 8 else c
 
 
 def _clip(v: Any, n: int) -> str:
@@ -186,6 +210,70 @@ class ConsoleDB:
 
     def delete_session(self, token: str) -> None:
         self._run("DELETE FROM sessions WHERE token_hash=?", (_sha(token or ""),))
+
+    # ------------------------------------------------------------------ mã giáo viên vào bảng
+    def set_board_code(self, teacher_id: str, code: Optional[str] = None, now: Optional[float] = None) -> str:
+        """Đặt (hoặc sinh) mã vào bảng của giáo viên. Mã cũ hết hiệu lực, mọi bảng đang mở bằng mã cũ phải nhập lại."""
+        now = now if now is not None else time.time()
+        if code is None:
+            for _ in range(20):
+                code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+                if not self._one("SELECT 1 FROM board_codes WHERE code_hash=?", (_code_hash(code),)):
+                    break
+        c = normalize_board_code(code)
+        if not 4 <= len(c) <= 16:
+            raise StoreError("invalid", "Mã cần 4–16 chữ hoặc số.")
+        other = self._one("SELECT teacher_id FROM board_codes WHERE code_hash=?", (_code_hash(c),))
+        if other and other["teacher_id"] != teacher_id:
+            raise StoreError("exists", "Mã này đã được dùng.")
+        self._run("INSERT INTO board_codes(teacher_id,code_hash,hint,created_at) VALUES(?,?,?,?) "
+                  "ON CONFLICT(teacher_id) DO UPDATE SET code_hash=excluded.code_hash, hint=excluded.hint, created_at=excluded.created_at",
+                  (teacher_id, _code_hash(c), c[-2:], now))
+        self._run("DELETE FROM board_access WHERE teacher_id=?", (teacher_id,))
+        return format_board_code(c)
+
+    def board_code_info(self, teacher_id: str) -> Dict[str, Any]:
+        r = self._one("SELECT hint, created_at FROM board_codes WHERE teacher_id=?", (teacher_id,))
+        return {"hasCode": bool(r), "hint": r["hint"] if r else None, "createdAt": r["created_at"] if r else None}
+
+    def teacher_by_board_code(self, code: str) -> Optional[Dict[str, Any]]:
+        c = normalize_board_code(code)
+        if not 4 <= len(c) <= 16:
+            return None
+        r = self._one("SELECT teacher_id FROM board_codes WHERE code_hash=?", (_code_hash(c),))
+        return self.teacher(r["teacher_id"]) if r else None
+
+    def create_board_access(self, teacher_id: str, now: Optional[float] = None) -> Dict[str, Any]:
+        now = now if now is not None else time.time()
+        token = secrets.token_urlsafe(32)
+        self._run("INSERT INTO board_access(token_hash,teacher_id,created_at,expires_at) VALUES(?,?,?,?)", (_sha(token), teacher_id, now, now + BOARD_ACCESS_TTL_S))
+        self._run("DELETE FROM board_access WHERE expires_at < ?", (now,))
+        return {"token": token, "expiresAt": now + BOARD_ACCESS_TTL_S}
+
+    def board_access_teacher(self, token: str, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+        if not token:
+            return None
+        now = now if now is not None else time.time()
+        r = self._one("SELECT teacher_id FROM board_access WHERE token_hash=? AND expires_at>?", (_sha(token), now))
+        return self.teacher(r["teacher_id"]) if r else None
+
+    def delete_board_access(self, token: str) -> None:
+        self._run("DELETE FROM board_access WHERE token_hash=?", (_sha(token or ""),))
+
+    def ensure_demo_teacher(self, code: str, username: str = "giaovien_demo", display_name: str = "Giáo viên demo", password: Optional[str] = None) -> Dict[str, Any]:
+        """Tài khoản demo có sẵn mã vào bảng (đặt bằng DEMO_BOARD_CODE). Chạy lại nhiều lần không tạo trùng."""
+        r = self._one("SELECT id FROM teachers WHERE username_lc=?", (username.lower(),))
+        if r:
+            t = self.teacher(r["id"])
+            if password:
+                salt = secrets.token_bytes(16)
+                self._run("UPDATE teachers SET pw_salt=?, pw_hash=? WHERE id=?", (salt, _hash_pw(password, salt), r["id"]))
+        else:
+            t = self.register(username, display_name, password or secrets.token_urlsafe(18))
+        current = self._one("SELECT code_hash FROM board_codes WHERE teacher_id=?", (t["id"],))
+        if not current or current["code_hash"] != _code_hash(code):
+            self.set_board_code(t["id"], code)
+        return t  # type: ignore[return-value]
 
     # ------------------------------------------------------------------ lớp học
     def _class_row(self, r: sqlite3.Row) -> Dict[str, Any]:

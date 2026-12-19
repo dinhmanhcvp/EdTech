@@ -190,6 +190,14 @@ def seed() -> dict:
         if e.status not in (409, 422):
             raise
     token = call("POST", "/api/v1/console/login", {"username": TEACHER["username"], "password": TEACHER["password"]})["token"]
+    # mã giáo viên vào bảng: máy chủ đặt sẵn khi có DEMO_BOARD_CODE (chạy trên máy: DEMO-2026); chưa có thì tạo mã mới
+    board_code = None
+    try:
+        if not call("GET", "/api/v1/console/board-code", token=token)["hasCode"]:
+            board_code = call("POST", "/api/v1/console/board-code", token=token)["code"]
+            say(f"+ mã vào bảng: {board_code}")
+    except ApiError:
+        pass
 
     # lớp + học sinh
     existing = {c["name"]: c for c in call("GET", "/api/v1/console/classes", token=token)["classes"]}
@@ -271,7 +279,7 @@ def seed() -> dict:
             continue
         taught(token, spec, classes[spec["class"]], lessons[spec["lesson"]], res[spec["resource"]], k)
         say(f"+ tiết đã dạy có bài làm: {spec['title']}")
-    return {"token": token, "classes": classes}
+    return {"token": token, "classes": classes, "boardCode": board_code}
 
 
 def taught(token: str, spec: dict, cls: dict, lesson_id: str, assignment_id: str, k: int):
@@ -313,6 +321,7 @@ def write_account(state: dict):
         "",
         f"- Trang quản lý: {CONSOLE_APP}  ·  Bảng: {BOARD_APP}  ·  App học sinh: {STUDENT_APP}  ·  Máy chủ AI: {API}",
         f"- Đăng nhập: `{TEACHER['username']}` / `{TEACHER['password']}`  ({TEACHER['display_name']})",
+        f"- Mã giáo viên vào bảng: `{state.get('boardCode') or 'DEMO_BOARD_CODE của máy chủ (chạy trên máy: DEMO-2026)'}` (đổi ở trang quản lý → Nhận bảng → Mã vào bảng)",
         "",
         "## Lớp, mã vào app học sinh và link phụ huynh",
     ]

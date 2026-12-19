@@ -120,6 +120,67 @@ def me(t: Dict[str, Any] = Depends(current_teacher)):
     return {"teacher": t}
 
 
+# ------------------------------------------------------------------ mã giáo viên vào bảng
+# Bảng (web) chỉ mở khi nhập đúng mã của một giáo viên. Mã đổi ở trang quản lý; đổi mã thì mọi bảng đang mở bằng mã cũ phải nhập lại.
+_UNLOCK_FAILS: Dict[str, List[float]] = {}
+UNLOCK_MAX_FAILS = 10
+UNLOCK_WINDOW_S = 600
+
+
+def _client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return (fwd.split(",")[0].strip() if fwd else "") or (request.client.host if request.client else "?")
+
+
+class UnlockBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(max_length=40)
+
+
+@router.post("/api/v1/board/unlock")
+def board_unlock(body: UnlockBody, request: Request):
+    ip, now = _client_ip(request), time.time()
+    fails = [t for t in _UNLOCK_FAILS.get(ip, []) if now - t < UNLOCK_WINDOW_S]
+    if len(fails) >= UNLOCK_MAX_FAILS:
+        raise HTTPException(status_code=429, detail="Nhập sai nhiều lần. Thử lại sau ít phút.")
+    t = db().teacher_by_board_code(body.code)
+    if not t:
+        _UNLOCK_FAILS[ip] = fails + [now]
+        raise HTTPException(status_code=401, detail="Mã không đúng. Xem mã ở trang quản lý → Mã vào bảng.")
+    _UNLOCK_FAILS.pop(ip, None)
+    acc = db().create_board_access(t["id"])
+    return {"token": acc["token"], "expiresAt": acc["expiresAt"], "teacher": {"id": t["id"], "display_name": t["display_name"]}}
+
+
+def board_access(x_board_access: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    t = db().board_access_teacher(x_board_access or "")
+    if not t:
+        raise HTTPException(status_code=401, detail="Cần nhập mã giáo viên.")
+    return t
+
+
+@router.get("/api/v1/board/access")
+def board_access_check(t: Dict[str, Any] = Depends(board_access)):
+    return {"teacher": {"id": t["id"], "display_name": t["display_name"]}}
+
+
+@router.post("/api/v1/board/lock")
+def board_lock(x_board_access: Optional[str] = Header(default=None)):
+    db().delete_board_access(x_board_access or "")
+    return {"ok": True}
+
+
+@router.get("/api/v1/console/board-code")
+def board_code_info(t: Dict[str, Any] = Depends(current_teacher)):
+    return db().board_code_info(t["id"])
+
+
+@router.post("/api/v1/console/board-code")
+def board_code_new(t: Dict[str, Any] = Depends(current_teacher)):
+    code = db().set_board_code(t["id"])
+    return {"code": code, **db().board_code_info(t["id"])}
+
+
 # ------------------------------------------------------------------ lớp học
 @router.get("/api/v1/console/classes")
 def classes(t: Dict[str, Any] = Depends(current_teacher)):

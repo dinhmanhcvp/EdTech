@@ -7,8 +7,9 @@ import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
 import { Sparkles, QrCode, ExternalLink, Maximize2, Minimize2, Monitor, ChevronDown, ChevronUp } from 'lucide-react';
 import { studentAppUrl } from '../utils/apiBase';
 import { consoleBase } from '../utils/boardSession';
+import { TeacherCodeGate } from '../components/common/TeacherCodeGate';
 
-export default function UnifiedPlatformPage() {
+function UnifiedPlatformPage() {
 
   const [activeMode, setActiveMode] = useState<'BOARD' | 'SOCRATIC' | 'ANALYTICS'>('BOARD');
   const [curriculumLevel, setCurriculumLevel] = useState<CurriculumLevel>('THPT_STANDARD');
@@ -387,5 +388,14 @@ export default function UnifiedPlatformPage() {
       </div>
 
     </main>
+  );
+}
+
+// Vào bảng phải nhập mã giáo viên (utils/teacherAccess.ts)
+export default function BoardPage() {
+  return (
+    <TeacherCodeGate>
+      <UnifiedPlatformPage />
+    </TeacherCodeGate>
   );
 }

@@ -57,6 +57,12 @@ services:
       #   value: /var/data/console.db
       # - key: STUDENT_CONTEXT_DB
       #   value: /var/data/student_context.sqlite3
+      # Mã giáo viên vào bảng cho tài khoản demo (bảng web hỏi mã trước khi mở). Máy chủ tự tạo tài khoản co_minhanh
+      # (mật khẩu DEMO_TEACHER_PASSWORD, mặc định Demo-2026-kesach) gắn mã này mỗi lần khởi động. Trường dùng thật: để trống.
+      - key: DEMO_BOARD_CODE
+        sync: false
+      - key: DEMO_TEACHER_PASSWORD
+        sync: false
       # Khóa quản trị để ghi khóa AI qua API (mặc định tắt trên bản công khai). Render tự sinh giá trị ngẫu nhiên.
       - key: ADMIN_TOKEN
         generateValue: true

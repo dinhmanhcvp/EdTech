@@ -29,12 +29,15 @@ def status():
 
 
 @router.post("/events")
-def events(req: Events, x_board_token: Optional[str] = Header(default=None)):
+def events(req: Events, x_board_token: Optional[str] = Header(default=None), x_board_access: Optional[str] = Header(default=None)):
     if not quality.enabled():
         return {"recorded": 0}
     period = console_db().period_by_board(x_board_token) if x_board_token else None
+    opened = console_db().board_access_teacher(x_board_access) if (x_board_access and not period) else None
     if period:
         source, actor = "teacher", f"t_{period['teacher_id']}"
+    elif opened:
+        source, actor = "teacher", f"t_{opened['id']}"
     elif len(req.device) >= 16:
         source, actor = "device", quality.actor_of_device(req.device)
     else:

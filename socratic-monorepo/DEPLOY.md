@@ -107,11 +107,29 @@ Lệnh cài đặt/build đã nằm trong `vercel.json`, không cần sửa. Bi�
 
 > Build sẽ **dừng ngay với thông báo rõ** nếu thiếu `BACKEND_URL` hoặc nếu có biến `NEXT_PUBLIC_GEMINI_API_KEY` (biến `NEXT_PUBLIC_*` bị nhúng vào mã gửi cho mọi người truy cập nên lộ khóa). Khóa AI chỉ đặt trên Render.
 
+## 3b. Mã giáo viên vào bảng và tài khoản demo
+
+Bảng (`/` và `/lab`) hỏi **mã giáo viên** trước khi mở; trang học sinh (`/xem`, `/join`, `/demo`, `/pitch`) không hỏi.
+
+- Mỗi giáo viên tạo mã ở **trang quản lý → Nhận bảng → Mã vào bảng** (dạng `AB3K-29QM`, không có 0/O/1/I/L dễ nhầm). Máy chủ chỉ giữ bản băm nên mã đầy đủ chỉ hiện lúc vừa tạo; quên mã thì tạo mã mới, mã cũ hết hiệu lực và bảng đang mở bằng mã cũ phải nhập lại.
+- Bảng nhớ phiên 30 ngày trên máy (mất mạng giữa giờ vẫn dùng được). Nút tên giáo viên ở góc dưới phải = **khóa bảng / đổi giáo viên**. Nhập sai 10 lần trong 10 phút từ một địa chỉ → chặn tạm (429).
+- **Tài khoản demo** (đặt trên Render, *Environment*):
+
+  | Biến | Gợi ý | Ghi chú |
+  |---|---|---|
+  | `DEMO_BOARD_CODE` | `DEMO-2026` | Máy chủ tự tạo tài khoản `co_minhanh` gắn mã này mỗi lần khởi động (CSDL gói Free mất khi ngủ dậy nên tạo lại tự động). **Trường dùng thật: để trống** |
+  | `DEMO_TEACHER_PASSWORD` | `Demo-2026-kesach` (mặc định) | Mật khẩu đăng nhập trang quản lý của `co_minhanh`; trùng `tools/demo-seed` để nạp dữ liệu mẫu được |
+
+  Muốn có cả lớp, giáo án, bài nộp mẫu: `python tools/demo-seed/seed_demo_account.py --api https://<tên>.onrender.com` (ghi `tools/demo-seed/ACCOUNT.md`).
+- **Trên Vercel (dự án bảng)**, tùy chọn: `NEXT_PUBLIC_DEMO_BOARD_CODE=DEMO-2026` hiện nút "Dùng thử bằng mã demo" ngay trên màn hình nhập mã (mã sẽ công khai cho ai vào link). `NEXT_PUBLIC_REQUIRE_TEACHER_CODE=0` tắt hẳn cổng mã (chỉ cho bản trình diễn không có máy chủ). Đổi biến `NEXT_PUBLIC_*` phải **Redeploy**.
+- Chạy trên máy (`npm run dev` + `npm run dev:ai`, không phải production): máy chủ tự có mã `DEMO-2026`.
+
 ## 4. Nối hai bên rồi kiểm tra
 
 1. Quay lại Render → *Environment* → `CORS_ORIGINS` = `https://socratic-board.vercel.app,https://socratic-console.vercel.app,https://socratic-student.vercel.app` (địa chỉ thật của bạn) và `STUDENT_APP_URL` = địa chỉ app học sinh → lưu. (Trước bước này, mọi `*.vercel.app` vẫn gọi được nhờ `CORS_ORIGIN_REGEX`; dùng tên miền riêng thì bắt buộc đặt biến này.)
 2. Kiểm tra theo thứ tự:
    - [ ] `…onrender.com/health` → `healthy`.
+   - [ ] Mở `socratic-board.vercel.app` → hiện ô **Mã giáo viên**; nhập `DEMO_BOARD_CODE` (hoặc mã tạo ở trang quản lý) → bảng mở, góc dưới phải hiện tên giáo viên.
    - [ ] Mở `socratic-board.vercel.app`; góc trên phải **không** hiện lỗi đỏ; thanh trạng thái (nếu bật) báo sẵn sàng.
    - [ ] Viết `y = x^2 - 3` → khoanh → **Trực quan hóa** → đồ thị hiện. (Lần đầu có thể chờ vài giây nếu Render đang ngủ.)
    - [ ] **AI → Vẽ hình → Từ đề bài**: dán Đề 1 trong `docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md` → vẽ được.

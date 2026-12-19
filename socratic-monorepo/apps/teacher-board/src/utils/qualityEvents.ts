@@ -11,6 +11,7 @@
  */
 import {apiBase} from './apiBase';
 import {loadSession} from './boardSession';
+import {accessHeader} from './teacherAccess';
 
 export type QualityKind = 'geo_draw' | 'geo_req' | 'ink_read' | 'route';
 export type QualityLevel = 'off' | 'basic' | 'full';
@@ -106,7 +107,7 @@ export async function flushQuality(): Promise<number> {
   }
   const batch = queue.splice(0, BATCH);
   const tok = loadSession()?.boardToken || '';
-  const headers: Record<string, string> = {'Content-Type': 'application/json', ...(tok ? {'X-Board-Token': tok} : {})};
+  const headers: Record<string, string> = {'Content-Type': 'application/json', ...accessHeader(), ...(tok ? {'X-Board-Token': tok} : {})};
   const body = JSON.stringify({level, device: deviceId(), events: batch.map((e) => ({...e, ver: version()}))});
   try {
     if (sender) await sender(body, headers);

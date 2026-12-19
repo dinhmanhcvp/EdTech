@@ -13,21 +13,21 @@ beforeEach(() => vi.clearAllMocks());
 describe('Mã vào bảng (trang quản lý)', () => {
   it('chưa có mã: tạo mã, hiện mã đầy đủ một lần', async () => {
     api.boardCode.mockResolvedValue({hasCode: false, hint: null, createdAt: null});
-    api.newBoardCode.mockResolvedValue({code: 'AB3K-29QM', hasCode: true, hint: 'QM', createdAt: 1});
+    api.newBoardCode.mockResolvedValue({code: '482913', hasCode: true, hint: '13', createdAt: 1});
     render(<BoardCodeCard />);
     fireEvent.click(await screen.findByTestId('board-code-make'));
-    expect(await screen.findByTestId('board-code-fresh')).toHaveTextContent('AB3K-29QM');
+    expect(await screen.findByTestId('board-code-fresh')).toHaveTextContent('482913');
   });
   it('đã có mã: chỉ thấy 2 ký tự cuối; tạo mã mới phải xác nhận', async () => {
-    api.boardCode.mockResolvedValue({hasCode: true, hint: 'QM', createdAt: 1});
-    api.newBoardCode.mockResolvedValue({code: 'ZX9P-44RT', hasCode: true, hint: 'RT', createdAt: 2});
+    api.boardCode.mockResolvedValue({hasCode: true, hint: '13', createdAt: 1});
+    api.newBoardCode.mockResolvedValue({code: '730165', hasCode: true, hint: '65', createdAt: 2});
     render(<BoardCodeCard />);
-    expect(await screen.findByTestId('board-code-hint')).toHaveTextContent('…QM');
+    expect(await screen.findByTestId('board-code-hint')).toHaveTextContent('…13');
     expect(screen.queryByTestId('board-code-make')).toBeNull();
     fireEvent.click(screen.getByTestId('board-code-renew'));
     expect(screen.getByText(/Mã cũ sẽ hết hiệu lực/)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('board-code-make'));
     await waitFor(() => expect(api.newBoardCode).toHaveBeenCalledTimes(1));
-    expect(await screen.findByTestId('board-code-fresh')).toHaveTextContent('ZX9P-44RT');
+    expect(await screen.findByTestId('board-code-fresh')).toHaveTextContent('730165');
   });
 });

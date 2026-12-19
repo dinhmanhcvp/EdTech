@@ -123,9 +123,13 @@ def me(t: Dict[str, Any] = Depends(current_teacher)):
 
 # ------------------------------------------------------------------ mã giáo viên vào bảng
 # Bảng (web) chỉ mở khi nhập đúng mã của một giáo viên. Mã đổi ở trang quản lý; đổi mã thì mọi bảng đang mở bằng mã cũ phải nhập lại.
+# Mã 6 số = 1 triệu khả năng: mỗi địa chỉ IP chỉ được sai 5 lần / 15 phút, và toàn máy chủ quá 300 lần sai / 15 phút thì
+# mọi lần thử bị chậm lại (chống dò bằng nhiều IP). Phiên bảng đã mở không bị ảnh hưởng.
 _UNLOCK_FAILS: Dict[str, List[float]] = {}
-UNLOCK_MAX_FAILS = 10
-UNLOCK_WINDOW_S = 600
+_UNLOCK_ALL: List[float] = []
+UNLOCK_MAX_FAILS = 5
+UNLOCK_WINDOW_S = 900
+UNLOCK_GLOBAL_MAX = 300
 
 
 def _client_ip(request: Request) -> str:
@@ -135,19 +139,27 @@ def _client_ip(request: Request) -> str:
 
 class UnlockBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    code: str = Field(max_length=40)
+    code: str = Field(max_length=20)
 
 
 @router.post("/api/v1/board/unlock")
 def board_unlock(body: UnlockBody, request: Request):
     ip, now = _client_ip(request), time.time()
     fails = [t for t in _UNLOCK_FAILS.get(ip, []) if now - t < UNLOCK_WINDOW_S]
+    _UNLOCK_ALL[:] = [t for t in _UNLOCK_ALL if now - t < UNLOCK_WINDOW_S]
     if len(fails) >= UNLOCK_MAX_FAILS:
-        raise HTTPException(status_code=429, detail="Nhập sai nhiều lần. Thử lại sau ít phút.")
+        raise HTTPException(status_code=429, detail="Nhập sai nhiều lần. Thử lại sau 15 phút.")
+    if len(_UNLOCK_ALL) >= UNLOCK_GLOBAL_MAX:
+        time.sleep(1.0)  # đang bị dò từ nhiều nơi: làm chậm mọi lần thử
     t = db().teacher_by_board_code(body.code)
     if not t:
         _UNLOCK_FAILS[ip] = fails + [now]
-        raise HTTPException(status_code=401, detail="Mã không đúng. Xem mã ở trang quản lý → Mã vào bảng.")
+        _UNLOCK_ALL.append(now)
+        if len(_UNLOCK_FAILS) > 10_000:  # không để bộ nhớ phình khi bị dò bằng nhiều IP
+            for k in [k for k, v in _UNLOCK_FAILS.items() if not v or now - v[-1] >= UNLOCK_WINDOW_S]:
+                _UNLOCK_FAILS.pop(k, None)
+        left = UNLOCK_MAX_FAILS - len(fails) - 1
+        raise HTTPException(status_code=401, detail=f"Mã không đúng (còn {left} lần thử). Xem mã ở trang quản lý → Nhận bảng → Mã vào bảng." if left > 0 else "Mã không đúng. Đã hết lượt thử, chờ 15 phút.")
     _UNLOCK_FAILS.pop(ip, None)
     acc = db().create_board_access(t["id"])
     return {"token": acc["token"], "expiresAt": acc["expiresAt"], "teacher": {"id": t["id"], "display_name": t["display_name"]}}

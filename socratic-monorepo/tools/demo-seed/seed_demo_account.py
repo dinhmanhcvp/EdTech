@@ -190,7 +190,7 @@ def seed() -> dict:
         if e.status not in (409, 422):
             raise
     token = call("POST", "/api/v1/console/login", {"username": TEACHER["username"], "password": TEACHER["password"]})["token"]
-    # mã giáo viên vào bảng: máy chủ đặt sẵn khi có DEMO_BOARD_CODE (chạy trên máy: DEMO-2026); chưa có thì tạo mã mới
+    # mã giáo viên vào bảng: máy chủ đặt sẵn khi có DEMO_BOARD_CODE (chạy trên máy: 000000); chưa có thì tạo mã mới
     board_code = None
     try:
         if not call("GET", "/api/v1/console/board-code", token=token)["hasCode"]:
@@ -321,7 +321,7 @@ def write_account(state: dict):
         "",
         f"- Trang quản lý: {CONSOLE_APP}  ·  Bảng: {BOARD_APP}  ·  App học sinh: {STUDENT_APP}  ·  Máy chủ AI: {API}",
         f"- Đăng nhập: `{TEACHER['username']}` / `{TEACHER['password']}`  ({TEACHER['display_name']})",
-        f"- Mã giáo viên vào bảng: `{state.get('boardCode') or 'DEMO_BOARD_CODE của máy chủ (chạy trên máy: DEMO-2026)'}` (đổi ở trang quản lý → Nhận bảng → Mã vào bảng)",
+        f"- Mã giáo viên vào bảng: `{state.get('boardCode') or 'DEMO_BOARD_CODE của máy chủ (chạy trên máy: 000000)'}` (đổi ở trang quản lý → Nhận bảng → Mã vào bảng)",
         "",
         "## Lớp, mã vào app học sinh và link phụ huynh",
     ]

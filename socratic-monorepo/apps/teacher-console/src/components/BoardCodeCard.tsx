@@ -39,10 +39,10 @@ export function BoardCodeCard() {
       <h2 className="flex items-center gap-2 text-sm font-semibold text-stone-800">
         <KeyRound className="h-4 w-4 text-brand-600" /> Mã vào bảng
       </h2>
-      <p className="text-xs text-stone-600">Mở bảng ở lớp (trình duyệt) phải nhập mã này. Mỗi giáo viên một mã riêng; đổi mã thì các bảng đang mở bằng mã cũ phải nhập lại.</p>
+      <p className="text-xs text-stone-600">Mở bảng ở lớp (trình duyệt) phải bấm 6 số này trên bàn phím số của bảng. Mỗi giáo viên một mã riêng; đổi mã thì các bảng đang mở bằng mã cũ phải nhập lại.</p>
       {fresh ? (
         <div className="flex flex-col items-center gap-1 rounded-xl bg-brand-50 p-3">
-          <span data-testid="board-code-fresh" className="font-mono text-3xl font-bold tracking-[0.2em] text-stone-900">{fresh}</span>
+          <span data-testid="board-code-fresh" aria-label={fresh} className="font-mono text-4xl font-bold tracking-[0.3em] tabular-nums text-stone-900">{fresh}</span>
           <span className="text-xs text-stone-600">Ghi lại mã này: vì an toàn, trang sẽ không hiện lại đầy đủ.</span>
         </div>
       ) : info?.hasCode ? (

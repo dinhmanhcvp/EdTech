@@ -27,8 +27,8 @@ from typing import Any, Dict, List, Optional
 
 SESSION_TTL_S = 14 * 24 * 3600
 BOARD_ACCESS_TTL_S = 30 * 24 * 3600
-# mã giáo viên vào bảng: 8 ký tự dễ đọc trên bảng (bỏ 0/O, 1/I/L), hiển thị XXXX-XXXX; mã demo đặt bằng biến môi trường có thể là 4–16 chữ/số
-CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+# mã giáo viên vào bảng: đúng 6 chữ số (bấm trên bàn phím số của bảng). Không gian mã nhỏ (1 triệu) nên máy chủ chặn dò chặt (routers/console.py)
+CODE_DIGITS = 6
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{3,32}$")
 MIN_PASSWORD = 8
 MAX_LESSON_BYTES = 8 * 1024 * 1024
@@ -93,8 +93,15 @@ def _sha(token: str) -> str:
 
 
 def normalize_board_code(code: Any) -> str:
-    """Bỏ dấu gạch / khoảng trắng, viết hoa: "ab3k-29qm" = "AB3K29QM"."""
-    return re.sub(r"[^A-Za-z0-9]", "", str(code or "")).upper()[:16]
+    """Chỉ giữ chữ số: "123 456" = "123-456" = "123456". Có chữ cái thì không hợp lệ (trả chuỗi rỗng)."""
+    raw = str(code or "")
+    if re.search(r"[A-Za-z]", raw):
+        return ""
+    return re.sub(r"\D", "", raw)[:CODE_DIGITS + 1]
+
+
+def valid_board_code(code: str) -> bool:
+    return len(code) == CODE_DIGITS and code.isdigit()
 
 
 def _code_hash(code: str) -> str:
@@ -104,8 +111,7 @@ def _code_hash(code: str) -> str:
 
 
 def format_board_code(code: str) -> str:
-    c = normalize_board_code(code)
-    return f"{c[:4]}-{c[4:]}" if len(c) == 8 else c
+    return normalize_board_code(code)
 
 
 def _clip(v: Any, n: int) -> str:
@@ -263,13 +269,16 @@ class ConsoleDB:
         """Đặt (hoặc sinh) mã vào bảng của giáo viên. Mã cũ hết hiệu lực, mọi bảng đang mở bằng mã cũ phải nhập lại."""
         now = now if now is not None else time.time()
         if code is None:
-            for _ in range(20):
-                code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+            for _ in range(50):
+                code = f"{secrets.randbelow(10 ** CODE_DIGITS):0{CODE_DIGITS}d}"
+                # bỏ mã quá dễ đoán (000000, 123456, 111111…): dành cho demo / không cấp cho giáo viên
+                if len(set(code)) <= 2 or code in "01234567890" or code in "09876543210":
+                    continue
                 if not self._one("SELECT 1 FROM board_codes WHERE code_hash=?", (_code_hash(code),)):
                     break
         c = normalize_board_code(code)
-        if not 4 <= len(c) <= 16:
-            raise StoreError("invalid", "Mã cần 4–16 chữ hoặc số.")
+        if not valid_board_code(c):
+            raise StoreError("invalid", f"Mã cần đúng {CODE_DIGITS} chữ số.")
         other = self._one("SELECT teacher_id FROM board_codes WHERE code_hash=?", (_code_hash(c),))
         if other and other["teacher_id"] != teacher_id:
             raise StoreError("exists", "Mã này đã được dùng.")
@@ -285,7 +294,7 @@ class ConsoleDB:
 
     def teacher_by_board_code(self, code: str) -> Optional[Dict[str, Any]]:
         c = normalize_board_code(code)
-        if not 4 <= len(c) <= 16:
+        if not valid_board_code(c):
             return None
         r = self._one("SELECT teacher_id FROM board_codes WHERE code_hash=?", (_code_hash(c),))
         return self.teacher(r["teacher_id"]) if r else None

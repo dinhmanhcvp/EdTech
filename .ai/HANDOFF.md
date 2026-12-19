@@ -1,3 +1,9 @@
+# 2026-12-19 (14) — Mã giáo viên 6 chữ số + bàn phím số, demo 000000
+- `store/console_db.py`: `CODE_DIGITS = 6`, `normalize_board_code` chỉ giữ số (có chữ cái → rỗng), `valid_board_code`; mã sinh ngẫu nhiên bỏ mã dễ đoán (≤ 2 chữ số khác nhau, dãy 0123…/9876…).
+- `routers/console.py`: 5 lần sai / 15 phút / IP (429), thông báo kèm số lần còn lại; > 300 lần sai / 15 phút toàn máy chủ → mỗi lần thử ngủ 1 giây.
+- `TeacherCodeGate`: 6 ô số + bàn phím 3×4 (1–9, Xóa, 0, ⌫), đủ 6 số tự gửi, gõ bàn phím thật / dán mã được, sai thì rung và xóa. Keyframe `codeShake` đặt bằng `<style>` trong component (không sửa globals.css).
+- Demo: mặc định ngoài production và `render.yaml` `DEMO_BOARD_CODE=000000`; `.env.example` bảng `NEXT_PUBLIC_DEMO_BOARD_CODE=000000`.
+
 # 2026-12-19 (13) — Mã giáo viên vào bảng + tài khoản demo + tài liệu deploy (`services/ai-engine`, `apps/teacher-board`, `apps/teacher-console`)
 - Máy chủ: bảng `board_codes`, `board_access` trong `store/console_db.py` (`set_board_code`, `teacher_by_board_code`, `create_board_access`, `ensure_demo_teacher`…); route trong `routers/console.py` (unlock / access / lock / console board-code, chặn dò mã theo IP); `main._seed_demo_teacher` lúc khởi động. Test `tests/test_board_code.py`.
 - Bảng:
@@ -6,7 +12,7 @@
   - Cổng tắt trong vitest trừ khi `GATE_TEST=1`; tắt khi chạy bằng `NEXT_PUBLIC_REQUIRE_TEACHER_CODE=0`; nút mã demo theo `NEXT_PUBLIC_DEMO_BOARD_CODE`.
   - Test `teacherCodeGate.test.tsx`.
 - Console: `components/BoardCodeCard.tsx` trên trang `/pair`; `api.boardCode`/`newBoardCode`. Test `boardCode.test.tsx`.
-- Demo: `render.yaml` thêm `DEMO_BOARD_CODE`, `DEMO_TEACHER_PASSWORD` (sync: false). `.env.example` của bảng có `NEXT_PUBLIC_DEMO_BOARD_CODE=DEMO-2026`. `tools/demo-seed` in mã vào bảng vào ACCOUNT.md. DEPLOY.md mục 3b.
+- Demo: `render.yaml` thêm `DEMO_BOARD_CODE`, `DEMO_TEACHER_PASSWORD` (sync: false). `.env.example` của bảng có `NEXT_PUBLIC_DEMO_BOARD_CODE=000000`. `tools/demo-seed` in mã vào bảng vào ACCOUNT.md. DEPLOY.md mục 3b.
 - Chưa làm: máy chủ CHƯA bắt buộc `X-Board-Access` cho các API AI của bảng (cổng hiện ở giao diện). Muốn chặn gọi thẳng API thì thêm dependency `board_access` vào các route AI tốn khóa.
 
 # 2026-12-19 (12) — Q1 sự kiện chất lượng của bảng (`services/ai-engine`, `apps/teacher-board`, `apps/teacher-console`)

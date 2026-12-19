@@ -111,18 +111,18 @@ Lệnh cài đặt/build đã nằm trong `vercel.json`, không cần sửa. Bi�
 
 Bảng (`/` và `/lab`) hỏi **mã giáo viên** trước khi mở; trang học sinh (`/xem`, `/join`, `/demo`, `/pitch`) không hỏi.
 
-- Mỗi giáo viên tạo mã ở **trang quản lý → Nhận bảng → Mã vào bảng** (dạng `AB3K-29QM`, không có 0/O/1/I/L dễ nhầm). Máy chủ chỉ giữ bản băm nên mã đầy đủ chỉ hiện lúc vừa tạo; quên mã thì tạo mã mới, mã cũ hết hiệu lực và bảng đang mở bằng mã cũ phải nhập lại.
-- Bảng nhớ phiên 30 ngày trên máy (mất mạng giữa giờ vẫn dùng được). Nút tên giáo viên ở góc dưới phải = **khóa bảng / đổi giáo viên**. Nhập sai 10 lần trong 10 phút từ một địa chỉ → chặn tạm (429).
+- Mỗi giáo viên tạo mã ở **trang quản lý → Nhận bảng → Mã vào bảng** (6 chữ số, bấm trên bàn phím số của bảng; máy chủ không cấp mã quá dễ đoán như 111111, 123456). Máy chủ chỉ giữ bản băm nên mã đầy đủ chỉ hiện lúc vừa tạo; quên mã thì tạo mã mới, mã cũ hết hiệu lực và bảng đang mở bằng mã cũ phải nhập lại.
+- Bảng nhớ phiên 30 ngày trên máy (mất mạng giữa giờ vẫn dùng được). Nút tên giáo viên ở góc dưới phải = **khóa bảng / đổi giáo viên**. Mỗi địa chỉ chỉ được sai 5 lần / 15 phút (429); toàn máy chủ quá 300 lần sai / 15 phút thì mọi lần thử bị làm chậm 1 giây (chống dò bằng nhiều IP).
 - **Tài khoản demo** (đặt trên Render, *Environment*):
 
   | Biến | Gợi ý | Ghi chú |
   |---|---|---|
-  | `DEMO_BOARD_CODE` | `DEMO-2026` | Máy chủ tự tạo tài khoản `co_minhanh` gắn mã này mỗi lần khởi động (CSDL gói Free mất khi ngủ dậy nên tạo lại tự động). **Trường dùng thật: để trống** |
+  | `DEMO_BOARD_CODE` | `000000` | Máy chủ tự tạo tài khoản `co_minhanh` gắn mã này mỗi lần khởi động (CSDL gói Free mất khi ngủ dậy nên tạo lại tự động). **Trường dùng thật: để trống** |
   | `DEMO_TEACHER_PASSWORD` | `Demo-2026-kesach` (mặc định) | Mật khẩu đăng nhập trang quản lý của `co_minhanh`; trùng `tools/demo-seed` để nạp dữ liệu mẫu được |
 
   Muốn có cả lớp, giáo án, bài nộp mẫu: `python tools/demo-seed/seed_demo_account.py --api https://<tên>.onrender.com` (ghi `tools/demo-seed/ACCOUNT.md`).
-- **Trên Vercel (dự án bảng)**, tùy chọn: `NEXT_PUBLIC_DEMO_BOARD_CODE=DEMO-2026` hiện nút "Dùng thử bằng mã demo" ngay trên màn hình nhập mã (mã sẽ công khai cho ai vào link). `NEXT_PUBLIC_REQUIRE_TEACHER_CODE=0` tắt hẳn cổng mã (chỉ cho bản trình diễn không có máy chủ). Đổi biến `NEXT_PUBLIC_*` phải **Redeploy**.
-- Chạy trên máy (`npm run dev` + `npm run dev:ai`, không phải production): máy chủ tự có mã `DEMO-2026`.
+- **Trên Vercel (dự án bảng)**, tùy chọn: `NEXT_PUBLIC_DEMO_BOARD_CODE=000000` hiện nút "Dùng thử bằng mã demo" ngay trên màn hình nhập mã (mã sẽ công khai cho ai vào link). `NEXT_PUBLIC_REQUIRE_TEACHER_CODE=0` tắt hẳn cổng mã (chỉ cho bản trình diễn không có máy chủ). Đổi biến `NEXT_PUBLIC_*` phải **Redeploy**.
+- Chạy trên máy (`npm run dev` + `npm run dev:ai`, không phải production): máy chủ tự có mã `000000`.
 
 ## 4. Nối hai bên rồi kiểm tra
 

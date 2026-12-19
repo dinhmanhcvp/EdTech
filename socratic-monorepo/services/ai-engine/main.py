@@ -121,8 +121,8 @@ app.include_router(stt_router)
 def _seed_demo_teacher() -> None:
     """DEMO_BOARD_CODE: tạo sẵn tài khoản giáo viên demo có mã vào bảng (CSDL Render bản Free mất khi khởi động lại nên tạo lại mỗi lần).
     Tài khoản: DEMO_TEACHER_USERNAME / DEMO_TEACHER_PASSWORD (mặc định co_minhanh / Demo-2026-kesach như tools/demo-seed). Trường dùng thật: KHÔNG đặt DEMO_BOARD_CODE."""
-    # chạy trên máy (không phải production) thì luôn có mã demo DEMO-2026 để thử ngay; production phải đặt rõ DEMO_BOARD_CODE
-    code = os.getenv("DEMO_BOARD_CODE", "").strip() or ("" if is_production() else "DEMO-2026")
+    # chạy trên máy (không phải production) thì luôn có mã demo 000000 để thử ngay; production phải đặt rõ DEMO_BOARD_CODE
+    code = os.getenv("DEMO_BOARD_CODE", "").strip() or ("" if is_production() else "000000")
     if not code:
         return
     try:

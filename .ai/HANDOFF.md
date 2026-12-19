@@ -1,3 +1,20 @@
+# 2026-12-19 (16) — Nói → mô hình khớp thực tế: đòn bẩy, lò xo, sông, tròn, con lắc Newton, cảm ứng (`apps/teacher-board`)
+- **Đòn bẩy** (lỗi giáo viên báo: "50 cm / 80 cm" mà vật treo sát giữa):
+  - 2D `lyScene1.leverGeometry` / `leverMassSize`: thanh dài đúng d₁ + d₂, tỉ lệ tự chọn, giá đỡ là cột sau thanh, có kích thước d₁/d₂, góc nghiêng dừng khi quả cân chạm sàn.
+  - 3D `scene3dExtra.lever3dLayout` / `lever3dAngle` + `Scenes3DBlender.leverScene`: dời / co thanh GLB theo hai cánh tay đòn (giá đứng ở điểm tựa); kéo vật đổi d theo `u`.
+- **Giọng nói** (`speechGeneric.deriveFromOthers`):
+  - số có đơn vị mà mô hình không có thanh trượt thì suy ra chu kì / tần số còn trống: T = 2π√(m/k), T = 1/f, T = 2π√(l/g) (con lắc đơn), T = 2πr/v, f = 1/T;
+  - còn lại cảnh báo "Mô hình này không có …: bỏ qua …";
+  - chỉ xét số viết bằng chữ số ("tự do" ≠ "tư độ").
+  - `PHYS_SHM` T min 0,1 s (bước 0,05); keyword "chuyển động tròn" không cần "đều".
+- **Hình theo số thật / trong khung:**
+  - `PHYS_SPRING_HOOKE`: 400 px/m, ghi Δl thật, "(hình thu nhỏ)", cỡ quả cân theo căn bậc ba.
+  - `PHYS_RELATIVE_VELOCITY`: tỉ lệ xét cả bề rộng sông và mũi tên dòng nước.
+  - `PHYS_CIRCULAR_MOTION`: 2D 65 px/m + thước 1 m; 3D 0,75 đơn vị/m.
+  - `PHYS_NEWTON_CRADLE`: camera co theo L.
+  - `PHYS_EM_INDUCTION`: khung theo √S.
+- Test `__tests__/voiceRealism.test.ts`. Công cụ quét (không commit): kéo mọi thanh trượt SCENE_LAB tới min / max, đo tràn khung, hình không đổi, hình bão hòa. Còn lại hợp lệ: thanh chỉ dùng ở chế độ khác, chỉ đổi số đọc, quỹ đạo / đường thẳng cố ý vượt khung (tán xạ α, Lorentz v lớn, đường thẳng Oxy).
+
 # 2026-12-19 (15) — Q2 bảng học theo từng giáo viên (`apps/teacher-board`)
 - `utils/personalLearning.ts` (localStorage `personal_learning:<mã giáo viên | local>`):
   - V2 `learnFromCorrection(symbols, typed)`: khớp từng ký hiệu bộ đọc trên máy với chữ gõ ở ô Sửa chữ; ký hiệu sai thành mẫu nét riêng (≤ 4 mẫu / ký tự, ≤ 150 mẫu).

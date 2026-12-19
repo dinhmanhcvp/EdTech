@@ -131,6 +131,64 @@ function mentionsOf(tokens: string[], families: Set<string>): Mention[] {
 }
 
 const f = (n: number) => String(Number(n.toPrecision(6))).replace('.', ',');
+const f3 = (n: number) => String(Number(n.toPrecision(3))).replace('.', ',');
+
+/** mọi họ đơn vị nhận ra được (để thấy cả số mà mô hình không có thanh trượt) */
+const ALL_FAMILIES = new Set(['length', 'mass', 'time', 'speed', 'accel', 'force', 'springk', 'freq', 'volt', 'amp', 'ohm', 'angle', 'kelvin', 'charge', 'mT', 'tesla', 'MeV', 'kcal', 'percent', 'density']);
+const FAMILY_NAME: Record<string, string> = {length: 'độ dài', mass: 'khối lượng', time: 'thời gian', speed: 'vận tốc', accel: 'gia tốc', force: 'lực', springk: 'độ cứng lò xo', freq: 'tần số', volt: 'hiệu điện thế', amp: 'cường độ dòng điện', ohm: 'điện trở', angle: 'góc', kelvin: 'nhiệt độ', charge: 'điện tích', mT: 'cảm ứng từ', tesla: 'cảm ứng từ', percent: 'phần trăm', density: 'khối lượng riêng'};
+const SI: Record<string, string> = {length: 'm', mass: 'kg', time: 's', speed: 'mps', freq: 'Hz', springk: 'npm'};
+const GRAV = 9.8;
+const SHOW_UNIT: Record<string, string> = {npm: 'N/m', mps: 'm/s', kmh: 'km/h', mps2: 'm/s²', deg: '°', ohm: 'Ω', um: 'µm', uC: 'µC', kgm3: 'kg/m³', pct: '%', min: 'phút', hour: 'giờ', day: 'ngày'};
+
+/**
+ * Số có đơn vị mà mô hình không có thanh trượt cùng loại: dùng công thức vật lí để điền thanh trượt còn trống (chu kì / tần số),
+ * số không dùng được thì báo (trước đây bị bỏ lặng lẽ: "con lắc lò xo 200 g, k = 50 N/m" giữ nguyên T = 2 s mặc định).
+ */
+function deriveFromOthers(transcript: string, tokens: string[], ctls: Control[], assigned: Map<string, Mention>, families: Set<string>) {
+  const set: {key: string; mention: Mention}[] = [];
+  const notes = new Map<string, string>();
+  const warnings: string[] = [];
+  // chỉ số đọc ra chữ số ("200 g"): từ số đơn lẻ dễ trùng chữ thường ("tự do" = "tư độ" → 4°)
+  const foreign = mentionsOf(tokens, ALL_FAMILIES).filter((m) => m.unit && /\d/.test(tokens[m.at]) && !families.has(unitFamily(m.unit) ?? '') && unitFamily(m.unit));
+  if (!foreign.length) return {set, notes, warnings};
+  const folded = fold(transcript);
+  const si = (fam: string): number | null => {
+    const m = [...foreign].reverse().find((x) => unitFamily(x.unit!) === fam);
+    return m ? convert(m.value, m.unit!, SI[fam]) : null;
+  };
+  const used = new Set<string>();
+  const slot = (re: RegExp, unit: string) => ctls.find((c) => !assigned.has(c.key) && canonSliderUnit(c.unit) === unit && re.test(fold(c.label)));
+  const put = (c: Control, valueInSliderUnit: number, why: string, fams: string[]) => {
+    set.push({key: c.key, mention: {value: valueInSliderUnit, unit: canonSliderUnit(c.unit), at: -1, end: -1}});
+    notes.set(c.key, why);
+    fams.forEach((x) => used.add(x));
+  };
+  // chu kì còn trống
+  const Tc = slot(/chu ki|\bt\b/, 's');
+  if (Tc) {
+    const m = si('mass');
+    const k = si('springk');
+    const fq = si('freq');
+    const l = si('length');
+    const v = si('speed');
+    const r = ctls.find((c) => canonSliderUnit(c.unit) && unitFamily(canonSliderUnit(c.unit)!) === 'length' && assigned.has(c.key) && /ban kinh|\br\b/.test(fold(c.label)));
+    const rVal = r ? convert(assigned.get(r.key)!.value, assigned.get(r.key)!.unit ?? canonSliderUnit(r.unit)!, 'm') : null;
+    if (m && k && m > 0 && k > 0) put(Tc, 2 * Math.PI * Math.sqrt(m / k), `từ m = ${f3(m)} kg, k = ${f3(k)} N/m: T = 2π√(m/k)`, ['mass', 'springk']);
+    else if (fq && fq > 0) put(Tc, 1 / fq, `từ f = ${f3(fq)} Hz: T = 1/f`, ['freq']);
+    else if (l && l > 0 && /con lac don|day treo|chieu dai day/.test(folded) && !families.has('length')) put(Tc, 2 * Math.PI * Math.sqrt(l / GRAV), `từ l = ${f3(l)} m: T = 2π√(l/g)`, ['length']);
+    else if (v && v > 0 && rVal && rVal > 0) put(Tc, (2 * Math.PI * rVal) / v, `từ r = ${f3(rVal)} m, v = ${f3(v)} m/s: T = 2πr/v`, ['speed']);
+  }
+  // tần số còn trống, nói chu kì
+  const Fc = slot(/tan so|\bf\b/, 'Hz');
+  if (Fc) {
+    const T = si('time');
+    if (T && T > 0) put(Fc, 1 / T, `từ T = ${f3(T)} s: f = 1/T`, ['time']);
+  }
+  const ignored = foreign.filter((m) => !used.has(unitFamily(m.unit!)!));
+  const fams = [...new Set(ignored.map((m) => unitFamily(m.unit!)!))];
+  if (fams.length) warnings.push(`Mô hình này không có ${fams.map((x) => FAMILY_NAME[x] ?? x).join(', ')}: bỏ qua ${ignored.map((m) => `${f(m.value)} ${SHOW_UNIT[m.unit!] ?? m.unit}`).join(', ')}.`);
+  return {set, notes, warnings};
+}
 const shortLabel = (c: Control) => c.label.replace(/\([^)]*\)/g, '').trim().replace(/\s+/g, ' ');
 
 export function interpretGeneric(transcript: string, id: string): GenericResult | null {
@@ -210,6 +268,12 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
     take.forEach((m, k) => assigned.set(free[k].key, m));
   }
 
+  // 2b) đại lượng mô hình KHÔNG có thanh trượt (khối lượng, độ cứng, tần số…) không được bỏ lặng lẽ: suy ra thanh trượt còn trống
+  //     bằng công thức vật lí (T = 2π√(m/k), T = 2π√(l/g), T = 1/f, T = 2πr/v), còn lại thì báo rõ là mô hình không dùng
+  const derived = deriveFromOthers(transcript, tokens, ctls, assigned, families);
+  for (const d of derived.set) assigned.set(d.key, d.mention);
+  warnings.push(...derived.warnings);
+
   // 3) đổi đơn vị, kiểm thang, làm tròn
   const params: Record<string, number> = {};
   const heard: string[] = [];
@@ -223,7 +287,8 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
       if (cv === null) continue;
       v = cv;
     }
-    const label = `${shortLabel(c)} = ${f(m.value)}${m.unit ? ' ' + (c.unit ?? '') : c.unit ? ' ' + c.unit : ''}`.trim();
+    const why = derived.notes.get(c.key);
+    const label = `${shortLabel(c)} = ${f(m.value)}${m.unit ? ' ' + (c.unit ?? '') : c.unit ? ' ' + c.unit : ''}${why ? ` (${why})` : ''}`.trim();
     if (v < c.min - 1e-9 || v > c.max + 1e-9) {
       warnings.push(`${label} nằm ngoài thang ${f(c.min)}–${f(c.max)}${c.unit ? ' ' + c.unit : ''} của mô hình nên chưa áp.`);
       continue;

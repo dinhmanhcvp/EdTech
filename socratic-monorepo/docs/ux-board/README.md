@@ -1346,3 +1346,23 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - mẫu tách theo giáo viên;
   - nhớ mô hình theo câu (bỏ dấu, bỏ LaTeX);
   - trên bảng, chọn lại mô hình thì lần sau mở thẳng.
+
+## V1. Nói đề → mô hình phải khớp thực tế (đòn bẩy và các mô hình tương tự)
+
+- **Người dùng gặp:** nói "cánh tay đòn bên trái 50 cm, bên phải 80 cm, bên trái treo 10 kg, bên phải treo 50 kg". Bảng hiểu đúng số, nhưng hai vật treo **sát giữa thanh**, không ở hai đầu.
+- **Nguyên nhân:** cả bản 2D lẫn 3D (chế độ mở mặc định) vẽ thanh dài cố định 8,8 m với 1 m = 1 đơn vị, nên 50 cm và 80 cm nằm sát điểm tựa. Thanh nghiêng thì quả cân có thể xuyên sàn.
+- **Sửa đòn bẩy:**
+  - thanh dài đúng d₁ + d₂ (tỉ lệ tự chọn), hai vật treo ở hai đầu, giá đỡ đứng đúng điểm tựa (lệch khi hai bên dài khác nhau), ghi d₁ / d₂ bằng cm hoặc m;
+  - đầu nặng hạ xuống tới khi quả cân chạm sàn thì dừng, kèm chữ "đầu nặng hơn đã chạm sàn";
+  - cỡ quả cân theo căn bậc ba khối lượng, nên 50 kg to rõ hơn 10 kg.
+- **Quét tìm lỗi tương tự:** kéo mọi thanh trượt của mọi mô hình SCENE_LAB tới min / max để tìm hình tràn khung, hình không đổi theo số, hình "bão hòa". Đã sửa:
+  - **Lò xo ghép:** đổi k₂ hầu như không thấy khác, quả cân 5 kg tràn khung. Nay 400 px/m, ghi Δl thật (29,4 cm và 13,1 cm), giãn quá dài thì "(hình thu nhỏ)".
+  - **Thuyền qua sông:** sông 200 m tràn khung, mất bờ bên kia; dòng xiết thì mũi tên tràn mép.
+  - **Chuyển động tròn:** r = 2 m tràn khung (cả 2D lẫn 3D); thêm thước 1 m.
+  - **Con lắc Newton:** dây 60 cm thì đế tràn khung.
+  - **Cảm ứng điện từ:** khung dây không đổi cỡ theo diện tích S.
+- **Sửa giọng nói:** số có đơn vị mà mô hình không có thanh trượt trước đây bị bỏ lặng lẽ (ví dụ "con lắc lò xo 200 g, k = 50 N/m" vẫn để T = 2 s). Nay:
+  - suy ra bằng công thức: T = 2π√(m/k) ≈ 0,40 s, T = 1/f, T = 2π√(l/g), T = 2πr/v;
+  - không dùng được thì báo rõ;
+  - "rơi tự do" không bị hiểu thành "tư độ".
+- **Kiểm thử:** `voiceRealism.test.ts`, 17 ca.

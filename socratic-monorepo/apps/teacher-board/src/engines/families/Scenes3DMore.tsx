@@ -236,7 +236,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
         circle.visible = isC;
         sky.visible = !isC;
         if (isC) {
-          const R = 1.2 * p.r;
+          // tỉ lệ cố định để bán kính lớn nhất của thanh trượt (2 m) vẫn nằm trong khung (trước 1,2 đơn vị/m: r = 2 m tràn khung)
+          const R = 0.75 * p.r;
           const w = (2 * Math.PI) / p.T;
           const ang = w * t;
           const v = w * p.r;

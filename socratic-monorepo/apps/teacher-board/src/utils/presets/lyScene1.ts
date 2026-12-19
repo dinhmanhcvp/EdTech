@@ -157,6 +157,49 @@ function measureInstrument(raw: number, res: number): Shape[] {
 /** góc dây treo so với phương thẳng đứng mà dây còn căng được (thanh trượt góc dùng chung với bài tổng hợp lực nên chạy tới 180°) */
 const hangAngle = (a: number) => Math.max(5, Math.min(85, a));
 
+
+// ---------------------------------------------------------------- đòn bẩy: bố cục theo đúng hai cánh tay đòn
+const LEVER_STRING = 20;
+const lenLabel = (d: number) => (d < 1 ? `${f1(d * 100)} cm` : `${f2(d)} m`);
+/** cỡ vẽ quả cân theo căn bậc ba khối lượng (thể tích ∝ m): 50 kg trông to hơn rõ 10 kg nhưng 100 kg vẫn vừa khung */
+export const leverMassSize = (m: number) => {
+  const c = Math.cbrt(Math.max(0, m));
+  return {w: 16 + 12 * c, h: 12 + 12 * c};
+};
+/**
+ * Hình học đòn bẩy: thanh dài đúng d₁ + d₂ (thêm chút đầu thừa), điểm tựa lệch theo hai cánh tay đòn, tỉ lệ px/m tự chọn để thanh
+ * chiếm bề ngang khung. Thanh nghiêng theo moment thực nhưng dừng khi đầu nặng làm quả cân chạm sàn (không xuyên đất).
+ */
+export function leverGeometry(p: Record<string, number>) {
+  const M = p.m1 * G * p.d1 - p.m2 * G * p.d2;
+  const extra = Math.max(0.05 * (p.d1 + p.d2), 0.01);
+  const left = p.d1 + extra;
+  const right = p.d2 + extra;
+  const size1 = leverMassSize(p.m1);
+  const size2 = leverMassSize(p.m2);
+  // chừa nửa bề rộng quả cân ở hai mép để vật không tràn khung
+  const margin = 24 + Math.max(size1.w, size2.w) / 2;
+  const k = (560 - 2 * margin) / (left + right);
+  const cx = margin + left * k;
+  const cy = 112;
+  const groundY = 262;
+  let ang = -Math.max(-18, Math.min(18, M / 8)); // y màn hình hướng xuống: bên nặng hơn (M > 0, trái) hạ xuống
+  const bottom = (a: number) => {
+    const s = Math.sin(rad(a));
+    const yl = cy - p.d1 * k * s + LEVER_STRING + size1.h + 8;
+    const yr = cy + p.d2 * k * s + LEVER_STRING + size2.h + 8;
+    return Math.max(p.m1 > 0 ? yl : 0, p.m2 > 0 ? yr : 0);
+  };
+  let resting = false;
+  while (Math.abs(ang) > 0.05 && bottom(ang) > groundY - 2) {
+    ang *= 0.95;
+    resting = true;
+  }
+  const steps = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
+  const tick = steps.find((st) => st * k >= 9) ?? 1;
+  return {M, left, right, k, cx, cy, ang, groundY, tick, size1, size2, resting};
+}
+
 export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
   PHYS_KINEMATICS_1D: {
     family: 'SCENE_LAB',
@@ -246,7 +289,11 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
       time: {max: 10, label: 'Tiến trình qua sông (rút gọn)', unit: 's'},
       draw: (p, t) => {
         const d = boatDynamics(p.vb, p.vr, p.th, p.W);
-        const k = Math.min(1.5, 400 / Math.max(Math.abs(d.drift), p.W));
+        // tỉ lệ chung cho cả hai chiều, chọn để sông (chiều dọc, 230 px) và quãng trôi (chiều ngang, 420 px) đều nằm trong khung;
+        // trước đây chỉ xét chiều ngang nên sông rộng 200 m tràn khỏi khung, không thấy bờ bên kia
+        // chừa chỗ cho mũi tên vận tốc dòng nước ở mép phải
+        const sv = Math.min(9, 60 / Math.max(p.vb, p.vr, 1));
+        const k = Math.min(1.5, 230 / p.W, (400 - p.vr * sv) / Math.max(Math.abs(d.drift), 1));
         const y0 = 270;
         const y1 = y0 - p.W * k;
         const x0 = 90;
@@ -269,7 +316,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         out.push(ln(x0, y0, Math.max(40, Math.min(520, x0 + d.drift * k)), y1, {stroke: C.grey, dash: '5 4', w: 1.4}), ln(x0, y0, x0, y1, {stroke: C.grey, dash: '2 4', w: 1}));
         out.push(box(x0 - 9, y0 - 2, 18, 8, WOOD), box(x0 - 9, y1 - 6, 18, 8, WOOD), txt(x0 - 14, y0 + 13, 'bến A', {size: 10, anchor: 'end'}), txt(x0 - 14, y1 - 6, 'bến đối diện', {size: 10, anchor: 'end'}));
         out.push(...boatTop(bx, by, Math.atan2(-p.vb * Math.cos(rad(p.th)), p.vb * Math.sin(rad(p.th))), 30));
-        const s = 9;
+        const s = sv;
         const vbx = p.vb * Math.sin(rad(p.th)) * s;
         const vby = -p.vb * Math.cos(rad(p.th)) * s;
         out.push(arrow(bx, by, bx + vbx, by + vby, C.blue, 2.4), arrow(bx, by, bx + p.vr * s, by, C.purple, 2.4), arrow(bx, by, bx + vbx + p.vr * s, by + vby, C.red, 3));
@@ -415,38 +462,50 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'd2', label: 'Cách điểm tựa d₂', unit: 'm', min: 0.1, max: 4, step: 0.1, value: 4},
       ],
       draw: (p) => {
-        const M = p.m1 * G * p.d1 - p.m2 * G * p.d2;
-        const ang = -Math.max(-18, Math.min(18, M / 8)); // y màn hình hướng xuống: bên nặng hơn (M > 0, trái) phải hạ xuống
-        const cx = 280;
-        const cy = 110;
-        const k = 55;
-        const r = (d: number) => [cx + d * k * Math.cos(rad(ang)), cy + d * k * Math.sin(rad(ang))];
-        const L = r(-4.4);
-        const R = r(4.4);
-        const l = r(-p.d1);
-        const rr = r(p.d2);
-        // thanh gỗ có vạch chia mỗi 0,5 m đặt trên giá đỡ; quả cân TREO thẳng đứng dưới thanh (dây luôn theo phương trọng lực dù thanh nghiêng)
+        // thanh vẽ ĐÚNG theo hai cánh tay đòn đã cho: hai vật treo ở hai đầu (cách điểm tựa d₁, d₂), tỉ lệ tự co giãn theo độ dài;
+        // trước đây thanh luôn dài 8,8 m nên "50 cm, 80 cm" thành hai vật treo sát giữa thanh
+        const g = leverGeometry(p);
+        const {cx, cy, k, ang, groundY} = g;
         const ux = Math.cos(rad(ang));
         const uy = Math.sin(rad(ang));
-        const out: Shape[] = [...groundShadow(cx, cy + 124, 44, 5), poly([[cx, cy + 4], [cx - 22, cy + 118], [cx + 22, cy + 118]], {fill: '#8E96A1', grad: ['#C9CED6', '#7D8591'], stroke: '#4A4F58', w: 1.2}), {t: 'rect', x: cx - 40, y: cy + 116, w: 80, h: 8, rx: 2, fill: '#4A4F58', grad: ['#6F7783', '#3D424A']}];
+        const r = (d: number) => [cx + d * k * ux, cy + d * k * uy];
+        const L = r(-g.left);
+        const R = r(g.right);
+        const out: Shape[] = [...groundShadow(cx, groundY + 6, 40, 5)];
+        // giá đỡ: cột đứng PHÍA SAU thanh, chốt quay ở điểm tựa (vật treo gần điểm tựa không đâm vào giá)
+        out.push({t: 'rect', x: cx - 4, y: cy, w: 8, h: groundY - cy, rx: 2, fill: '#8E96A1', grad: ['#7D8591', '#C9CED6', '#7D8591'], gdir: 'h'});
+        out.push({t: 'rect', x: cx - 38, y: groundY - 8, w: 76, h: 9, rx: 2, fill: '#4A4F58', grad: ['#6F7783', '#3D424A']});
+        out.push(ln(40, groundY + 1, 520, groundY + 1, {stroke: '#CFC9BC', w: 1.5}));
         out.push(poly([[L[0] + uy * 6, L[1] - ux * 6], [R[0] + uy * 6, R[1] - ux * 6], [R[0] - uy * 6, R[1] + ux * 6], [L[0] - uy * 6, L[1] + ux * 6]], {fill: WOOD, grad: [shadeHex(WOOD, 0.35), WOOD, shadeHex(WOOD, -0.3)], stroke: shadeHex(WOOD, -0.5), w: 1}));
-        for (let d = -4; d <= 4; d += 0.5) {
+        // vạch chia theo bước dễ đọc (1 cm … 1 m) tùy độ dài thanh
+        for (let d = -Math.floor(g.left / g.tick) * g.tick; d <= g.right + 1e-9; d += g.tick) {
           const q = r(d);
-          const major = Number.isInteger(d);
-          out.push(ln(q[0] + uy * 6, q[1] - ux * 6, q[0] + uy * (major ? 0 : 3), q[1] - ux * (major ? 0 : 3), {stroke: '#5A3F1E', w: major ? 1.2 : 0.8}));
-          if (major && d !== 0) out.push(txt(q[0] + uy * 17, q[1] - ux * 17 + 3, String(Math.abs(d)), {size: 10, fill: '#78716C'}));
+          const major = Math.abs(Math.round(d / g.tick) % 5) === 0;
+          out.push(ln(q[0] + uy * 6, q[1] - ux * 6, q[0] + uy * (major ? 0 : 3), q[1] - ux * (major ? 0 : 3), {stroke: '#5A3F1E', w: major ? 1.2 : 0.7}));
         }
         out.push(dot(cx, cy, 5, '#4A4F58'), dot(cx, cy, 2, '#E6E2D8'));
-        const hang = (q: number[], m: number, col: string, lab: string) => {
-          if (m <= 0) return;
-          const sz = Math.min(m, 20); // vật rất nặng (tới 100 kg) vẫn vừa khung: chỉ cỡ vẽ bị chặn, số kg ghi đúng
-          const w = 22 + sz * 2.2;
-          const h = 14 + sz * 2.8;
-          out.push(ln(q[0], q[1] + 5, q[0], q[1] + 20, {stroke: '#4A4F58', w: 1.6}), ...mass(q[0], q[1] + 18, w, h, col), txt(q[0], q[1] + 46 + h, lab, {size: 11, bold: true}));
+        // kích thước d₁, d₂ ghi phía trên thanh
+        const dimLine = (a: number, b: number, lab: string, col: string) => {
+          const pa = r(a);
+          const pb = r(b);
+          const off = 22;
+          const A = [pa[0] + uy * off, pa[1] - ux * off];
+          const B = [pb[0] + uy * off, pb[1] - ux * off];
+          out.push(ln(A[0], A[1], B[0], B[1], {stroke: col, w: 1.2}), ln(A[0], A[1] - 4, A[0], A[1] + 4, {stroke: col, w: 1.2}), ln(B[0], B[1] - 4, B[0], B[1] + 4, {stroke: col, w: 1.2}));
+          out.push(txt((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - 6, lab, {size: 11, bold: true, fill: col}));
         };
-        hang(l, p.m1, '#4F7BD9', `${f1(p.m1)} kg`);
-        hang(rr, p.m2, BRASS, `${f1(p.m2)} kg`);
-        out.push(txt(cx, 30, Math.abs(M) < 0.05 ? 'CÂN BẰNG' : M > 0 ? 'quay ngược chiều kim đồng hồ' : 'quay cùng chiều kim đồng hồ', {size: 13, bold: true, fill: Math.abs(M) < 0.05 ? C.green : C.red}));
+        dimLine(-p.d1, 0, `d₁ = ${lenLabel(p.d1)}`, '#2459C9');
+        dimLine(0, p.d2, `d₂ = ${lenLabel(p.d2)}`, '#8A5A12');
+        const hang = (q: number[], m: number, sz: {w: number; h: number}, col: string, lab: string) => {
+          if (m <= 0) return;
+          // số kg ghi trên thân quả cân (quả cân chạm sàn thì chữ đặt dưới sẽ đè vạch sàn)
+          out.push(ln(q[0], q[1] + 5, q[0], q[1] + LEVER_STRING, {stroke: '#4A4F58', w: 1.6}), ...mass(q[0], q[1] + LEVER_STRING - 2, sz.w, sz.h, col), txt(q[0], q[1] + LEVER_STRING + sz.h * 0.62 + 4, lab, {size: sz.w < 40 ? 9.5 : 11, bold: true}));
+        };
+        hang(r(-p.d1), p.m1, g.size1, '#4F7BD9', `${f1(p.m1)} kg`);
+        hang(r(p.d2), p.m2, g.size2, BRASS, `${f1(p.m2)} kg`);
+        const M = g.M;
+        out.push(txt(280, 24, Math.abs(M) < 0.05 ? 'CÂN BẰNG' : M > 0 ? 'quay ngược chiều kim đồng hồ' : 'quay cùng chiều kim đồng hồ', {size: 13, bold: true, fill: Math.abs(M) < 0.05 ? C.green : C.red}));
+        if (g.resting) out.push(txt(280, 42, 'đầu nặng hơn đã chạm sàn', {size: 10.5, fill: '#78716C'}));
         return out;
       },
       readouts: [
@@ -528,7 +587,12 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
       ],
       draw: (p, _t, s) => {
         const keq = springEq(s.mode, p.k1, p.k2);
-        const ext = Math.min(170, ((p.m * G) / keq) * 160);
+        // 400 px cho 1 m: đổi k hay m thấy rõ độ giãn khác nhau (trước 160 px/m, k₂ 50 hay 300 N/m trông như nhau);
+        // giãn quá dài thì vẽ thu nhỏ nhưng ghi số thật và báo "hình thu nhỏ", không chặn lặng lẽ
+        const PX = 400;
+        const real = (p.m * G) / keq;
+        const ext = Math.min(140, real * PX);
+        let clipped = real * PX > 140;
         const top = 36;
         // giá treo, lò xo cuộn bằng thép, quả cân có móc; thước bên phải đo độ giãn từ vạch "chưa treo vật"
         const out: Shape[] = [...beam(160, 400, top, 10)];
@@ -539,19 +603,24 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         } else if (s.mode === 'parallel') {
           out.push(...coil(240, top, 240, bottom, 9, 10), ...coil(320, top, 320, bottom, 9, 10), {t: 'rect', x: 226, y: bottom - 3, w: 108, h: 6, rx: 2, fill: STEEL, grad: ['#C9CED6', '#6F7783']});
         } else {
-          const e1 = ((p.m * G) / p.k1) * 160;
-          const e2 = ((p.m * G) / p.k2) * 160;
-          const mid = top + 50 + Math.min(120, e1);
-          bottom = mid + 50 + Math.min(120, e2);
+          const e1 = ((p.m * G) / p.k1) * PX;
+          const e2 = ((p.m * G) / p.k2) * PX;
+          clipped = e1 > 60 || e2 > 60;
+          const mid = top + 50 + Math.min(60, e1);
+          bottom = mid + 50 + Math.min(60, e2);
           rest = top + 100;
           out.push(...coil(280, top, 280, mid, 6, 11), ...coil(280, mid, 280, bottom, 6, 11, '#B08D57'), dot(280, mid, 3.5, '#4A4F58'));
         }
-        const mw = 30 + p.m * 5;
-        const mh = 20 + p.m * 5;
+        // cỡ quả cân theo căn bậc ba khối lượng (như đòn bẩy): 5 kg không còn tràn khung
+        const {w: mw, h: mh} = leverMassSize(p.m * 2);
         out.push(...mass(280, bottom - 2, mw, mh, BRASS, `${f1(p.m)} kg`));
-        out.push(arrow(280 + mw / 2 + 14, bottom + 14, 280 + mw / 2 + 14, bottom + 14 + Math.min(60, p.m * G * 1.2), C.red, 2.4), txt(280 + mw / 2 + 26, bottom + 30, 'P', {size: 12, fill: C.red, bold: true}));
+        out.push(arrow(280 + mw / 2 + 14, bottom + 14, 280 + mw / 2 + 14, bottom + 14 + Math.min(40, p.m * G * 1.2), C.red, 2.4), txt(280 + mw / 2 + 26, bottom + 30, 'P', {size: 12, fill: C.red, bold: true}));
         out.push(ln(380, rest, 440, rest, {stroke: C.grey, dash: '3 3', w: 1}), txt(444, rest + 4, 'chưa treo', {size: 10, fill: C.grey, anchor: 'start'}));
-        if (bottom - rest > 6) out.push(ln(410, rest, 410, bottom, {stroke: C.orange, w: 1.6}), ln(403, bottom, 417, bottom, {stroke: C.orange, w: 1.6}), txt(418, (rest + bottom) / 2 + 4, 'Δl', {size: 12, fill: C.orange, bold: true, anchor: 'start'}));
+        const dl = s.mode === 'series' ? (p.m * G) / p.k1 + (p.m * G) / p.k2 : real;
+        const dlText = `Δl = ${dl < 1 ? `${f1(dl * 100)} cm` : `${f2(dl)} m`}`;
+        if (bottom - rest > 6) out.push(ln(410, rest, 410, bottom, {stroke: C.orange, w: 1.6}), ln(403, bottom, 417, bottom, {stroke: C.orange, w: 1.6}), txt(418, (rest + bottom) / 2 + 4, dlText, {size: 12, fill: C.orange, bold: true, anchor: 'start'}));
+        else out.push(txt(418, rest + 16, dlText, {size: 12, fill: C.orange, bold: true, anchor: 'start'}));
+        if (clipped) out.push(txt(418, (rest + bottom) / 2 + 20, '(hình thu nhỏ)', {size: 10, fill: C.grey, anchor: 'start'}));
         return out;
       },
       readouts: [
@@ -743,7 +812,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     engine: 'PHYSICS',
     title: 'Chuyển động tròn đều, lực hướng tâm và vệ tinh',
     question: 'Trước khi đổi bán kính quỹ đạo: em đoán vệ tinh ở cao hơn quay nhanh hay chậm hơn? Sau khi thử: ghi chu kì và tốc độ em đọc được ở hai độ cao. Bạn em nói "vật quay tròn đều không có gia tốc vì tốc độ không đổi" — số liệu gia tốc hướng tâm của em bác bỏ thế nào?',
-    keywords: /chuyen dong tron deu|luc huong tam|gia toc huong tam|toc do goc|ve tinh nhan tao|toc do vu tru/,
+    keywords: /chuyen dong tron(?: deu)?|luc huong tam|gia toc huong tam|toc do goc|ve tinh nhan tao|toc do vu tru/,
     examples: ['chuyển động tròn đều', 'lực hướng tâm', 'gia tốc hướng tâm', 'vệ tinh nhân tạo'],
     data: {
       viewBox: [560, 320],
@@ -758,7 +827,9 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
       draw: (p, t, s) => {
         const out: Shape[] = [];
         if (s.mode === 'circle') {
-          const R = 100 * p.r;
+          // tỉ lệ cố định theo bán kính lớn nhất của thanh trượt (2 m vừa khung): r lớn vẫn nằm trong khung, r khác nhau vẫn so được
+          const PXM = 65;
+          const R = PXM * p.r;
           const w = (2 * Math.PI) / p.T;
           const ang = w * t;
           const cx = 280;
@@ -766,7 +837,9 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const x = cx + R * Math.cos(ang);
           const y = cy - R * Math.sin(ang);
           const v = w * p.r;
-          out.push(ring(cx, cy, R, C.light, 1.5), ln(cx, cy, x, y, {stroke: C.ink, w: 1.4}), dot(cx, cy, 3), dot(x, y, 9, C.blue));
+          out.push(ring(cx, cy, R, C.light, 1.5), ln(cx, cy, x, y, {stroke: C.ink, w: 1.4}), dot(cx, cy, 3), dot(x, y, Math.min(9, 4 + R / 12), C.blue));
+          // thước tỉ lệ 1 m
+          out.push(ln(40, 300, 40 + PXM, 300, {stroke: C.grey, w: 1.6}), ln(40, 295, 40, 305, {stroke: C.grey, w: 1.2}), ln(40 + PXM, 295, 40 + PXM, 305, {stroke: C.grey, w: 1.2}), txt(40 + PXM / 2, 293, '1 m', {size: 10, fill: C.grey}));
           out.push(arrow(x, y, x - Math.sin(ang) * Math.min(80, v * 14), y - Math.cos(ang) * Math.min(80, v * 14), C.green, 2.6), arrow(x, y, x + (cx - x) * Math.min(0.6, ((v * v) / p.r) * 0.05), y + (cy - y) * Math.min(0.6, ((v * v) / p.r) * 0.05), C.red, 2.6));
           out.push(txt(x - Math.sin(ang) * Math.min(80, v * 14) + 8, y - Math.cos(ang) * Math.min(80, v * 14), 'v⃗', {fill: C.green, bold: true}), txt(x + (cx - x) * 0.3, y + (cy - y) * 0.3 - 8, 'a⃗ht', {fill: C.red, bold: true}));
         } else {
@@ -799,7 +872,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 340],
       sliders: [
         {key: 'A', label: 'Biên độ A', unit: 'cm', min: 1, max: 10, step: 0.5, value: 6},
-        {key: 'T', label: 'Chu kì T', unit: 's', min: 0.5, max: 4, step: 0.1, value: 2},
+        {key: 'T', label: 'Chu kì T', unit: 's', min: 0.1, max: 4, step: 0.05, value: 2},
         {key: 'phi', label: 'Pha ban đầu φ', unit: '°', min: -180, max: 180, step: 15, value: 0},
         {key: 'b', label: 'Hệ số tắt dần', min: 0, max: 0.5, step: 0.05, value: 0},
       ],

@@ -270,8 +270,9 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
       ],
       time: {max: 20, loop: false, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (p, t) => {
-        const cam: Cam = {az: p.az, el: 12, cx: 280, cy: 70, s: 150};
         const L = p.L / 40; // đơn vị thế giới
+        // tỉ lệ co theo chiều dài dây: dây 60 cm thì cả giá (tới đế + tấm kê) vẫn nằm trong khung 340 px (trước đây đế tràn khỏi khung)
+        const cam: Cam = {az: p.az, el: 12, cx: 280, cy: 70, s: Math.min(150, 240 / (L + 0.55))};
         const T = 2 * Math.PI * Math.sqrt(p.L / 100 / 9.8) * 1.6; // hơi chậm hơn thực tế cho dễ quan sát
         const ang = cradleAngles(Math.round(p.n), p.th0, T, t, p.loss);
         const out: Shape[] = [];

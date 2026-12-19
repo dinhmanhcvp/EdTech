@@ -450,7 +450,8 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         out.push(txt(90, 38, 'B', {fill: C.blue, bold: true}));
         const cx = 90;
         const cy = 160;
-        const hl = 55;
+        // nửa cạnh khung theo đúng diện tích S (khung vuông cạnh √S): S lớn thì khung to (trước đây khung luôn một cỡ)
+        const hl = 2.75 * Math.sqrt(p.S);
         out.push(ln(cx - hl * Math.sin(th), cy - hl * Math.cos(th), cx + hl * Math.sin(th), cy + hl * Math.cos(th), {stroke: C.orange, w: 6}), dot(cx, cy, 4));
         out.push(txt(90, 235, 'khung dây (nhìn từ trên)', {size: 10, fill: C.grey}));
         out.push(...miniGraph(180, 20, 360, 130, phi, 0, 2, C.blue, 'Φ(t)', t), ...miniGraph(180, 175, 360, 130, e, 0, 2, C.red, 'e(t)', t));

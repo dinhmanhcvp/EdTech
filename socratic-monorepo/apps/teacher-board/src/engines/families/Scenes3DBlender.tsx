@@ -3,7 +3,7 @@ import {f1, f2, seeded} from '../../utils/presets/sceneKit';
 import {CELLS, anodeLitres, molElectrons, productMass} from '../../utils/presets/hoaScene2';
 import {G} from '../../utils/presets/lyScene1';
 import {chainPopulation, effectiveK} from '../../utils/presets/lyScene2';
-import {DEPTH_UNIT, WATER_TOP, WIRE_BLACK, WIRE_RED, gaugeDeg, gaugeKPa, leverAngleDeg, neutronCount, polyAt, submerged} from '../../utils/presets/scene3dExtra';
+import {DEPTH_UNIT, WATER_TOP, WIRE_BLACK, WIRE_RED, gaugeDeg, gaugeKPa, lever3dAngle, lever3dLayout, neutronCount, polyAt, submerged} from '../../utils/presets/scene3dExtra';
 import {glassify, loadModel, partOf, type Skin} from './labParts';
 import {setLine, type Kit, type SceneDef} from './Stage3D';
 import {V, group, swarm} from './Scenes3DMore';
@@ -38,8 +38,14 @@ const leverScene: SceneDef = {
     const hang = [group(k), group(k)];
     hang.forEach((h) => barG.add(h));
     let paints: Skin[] = [];
+    // thanh gỗ: dời / co giãn theo hai cánh tay đòn (lever3dLayout); giá đỡ đứng yên ở điểm tựa
+    let barObj: THREE.Object3D | null = null;
+    let barHalf = 4.4;
     withLib(k, (get) => {
       const bar = get('LeverBar');
+      barObj = bar.obj;
+      const bb = new THREE.Box3().setFromObject(bar.obj);
+      if (Number.isFinite(bb.max.x - bb.min.x) && bb.max.x > bb.min.x) barHalf = (bb.max.x - bb.min.x) / 2;
       const frame = get('LeverFrame');
       k.scene.add(frame.obj);
       barG.add(bar.obj);
@@ -54,7 +60,7 @@ const leverScene: SceneDef = {
       g.position.set(0, -1.05, 0);
       h.add(g);
       // kéo quả cân dọc thanh: khoảng cách tới điểm tựa là d₁ (trái) hoặc d₂ (phải)
-      k.drag(h, {onMove: (pt) => k.set(i ? 'd2' : 'd1', clamp(i ? barG.worldToLocal(pt.clone()).x : -barG.worldToLocal(pt.clone()).x, 0.5, 4))});
+      k.drag(h, {onMove: (pt) => k.set(i ? 'd2' : 'd1', clamp((i ? barG.worldToLocal(pt.clone()).x : -barG.worldToLocal(pt.clone()).x) / lay.u, 0.1, 4))});
     });
     const tags = [k.label('', '#2459C9'), k.label('', '#D9481C')];
     const dTag = [k.label('', undefined, true), k.label('', undefined, true)];
@@ -62,20 +68,27 @@ const leverScene: SceneDef = {
     k.scene.add(grav[0].obj, grav[1].obj);
     let cur = 0;
     const w = new THREE.Vector3();
+    const scaleOf = (m: number) => 0.65 + 0.55 * Math.cbrt(m / 10);
+    let lay = lever3dLayout(2, 4);
     return ({p}) => {
-      const target = leverAngleDeg(p.m1, p.d1, p.m2, p.d2);
+      lay = lever3dLayout(p.d1, p.d2);
+      if (barObj) {
+        barObj.scale.x = 4.2 / barHalf;
+        barObj.position.x = lay.shift;
+      }
+      const target = lever3dAngle(p.m1, p.d1, p.m2, p.d2, barG.position.y, (m) => 1.3 * scaleOf(m));
       cur += (target - cur) * 0.12;
       barG.rotation.z = rad(cur);
-      const items = [{m: p.m1, d: -p.d1}, {m: p.m2, d: p.d2}];
-      items.forEach(({m, d}, i) => {
-        const s = 0.65 + 0.55 * Math.cbrt(m / 10);
+      const items = [{m: p.m1, d: -p.d1, x: lay.x1}, {m: p.m2, d: p.d2, x: lay.x2}];
+      items.forEach(({m, d, x}, i) => {
+        const s = scaleOf(m);
         const h = hang[i];
         h.visible = m > 0;
-        h.position.set(d, 0, 0);
+        h.position.set(x, 0, 0);
         h.rotation.z = -rad(cur); // quả cân luôn treo thẳng đứng
         h.scale.setScalar(s);
-        tags[i](m > 0 ? V(d, -1.55 * s, 0) : null, barG, `m${i ? '₂' : '₁'} = ${f1(m)} kg`);
-        dTag[i](V(d / 2, 0.32, 0), barG, `d${i ? '₂' : '₁'} = ${f1(Math.abs(d))} m`);
+        tags[i](m > 0 ? V(x, -1.55 * s, 0) : null, barG, `m${i ? '₂' : '₁'} = ${f1(m)} kg`);
+        dTag[i](V(x / 2, 0.32, 0), barG, `d${i ? '₂' : '₁'} = ${Math.abs(d) < 1 ? `${f1(Math.abs(d) * 100)} cm` : `${f2(Math.abs(d))} m`}`);
         if (m > 0) {
           w.set(0, -0.95 * s, 0);
           h.localToWorld(w);

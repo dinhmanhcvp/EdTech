@@ -116,6 +116,30 @@ export function turnDeg(track: V3[]): number {
 // ------------------------------------------------------------------ cảnh dựng bằng Blender (board-parts.glb)
 /** Góc nghiêng thanh đòn bẩy (độ, dương = đầu trái hạ xuống): M = (m₁d₁ − m₂d₂)g, cùng hệ số /8 và giới hạn ±18° với bản 2D. */
 export const leverAngleDeg = (m1: number, d1: number, m2: number, d2: number): number => Math.max(-18, Math.min(18, ((m1 * d1 - m2 * d2) * 9.8) / 8));
+/**
+ * Bố cục đòn bẩy 3D theo đúng hai cánh tay đòn: `u` đơn vị cảnh cho 1 m (thanh luôn dài ~ 2·HALF), hai vật treo ở HAI ĐẦU thanh,
+ * thanh dời sang `shift` để điểm tựa (gốc toạ độ, chỗ giá đỡ) cách hai đầu đúng d₁ : d₂. Trước đây 1 m = 1 đơn vị trên thanh 8,8
+ * đơn vị nên "50 cm, 80 cm" thành hai vật treo sát giữa thanh.
+ */
+export const LEVER3D_HALF = 4.2;
+export function lever3dLayout(d1: number, d2: number) {
+  const e = Math.max(0.05 * (d1 + d2), 0.01);
+  const u = (2 * LEVER3D_HALF) / (d1 + d2 + 2 * e);
+  return {u, shift: ((d2 - d1) / 2) * u, x1: -d1 * u, x2: d2 * u};
+}
+/** Góc nghiêng 3D: theo moment, nhưng dừng khi quả cân ở đầu thấp chạm sàn (y = 0). `pivotY`: độ cao điểm tựa; `drop`: quả cân thò dưới thanh. */
+export function lever3dAngle(m1: number, d1: number, m2: number, d2: number, pivotY: number, drop: (m: number) => number): number {
+  const {x1, x2} = lever3dLayout(d1, d2);
+  let a = leverAngleDeg(m1, d1, m2, d2);
+  const low = (deg: number) => {
+    const s = Math.sin((deg * Math.PI) / 180);
+    const y1 = m1 > 0 ? pivotY + x1 * s - drop(m1) : Infinity;
+    const y2 = m2 > 0 ? pivotY + x2 * s - drop(m2) : Infinity;
+    return Math.min(y1, y2);
+  };
+  while (Math.abs(a) > 0.05 && low(a) < 0.03) a *= 0.95;
+  return a;
+}
 /** Mực chìm của khối cạnh 1 trong chất lỏng: nổi thì ngập rho_vật/rho, chìm thì ngập hết. */
 export const submerged = (rho: number, rhoO: number): number => Math.min(1, rhoO / rho);
 export const WATER_TOP = 2.7;

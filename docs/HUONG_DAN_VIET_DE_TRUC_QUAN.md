@@ -2,6 +2,16 @@
 
 Tài liệu này dành cho giáo viên và người thao tác bảng. Mỗi mục dưới đây có **câu viết mẫu** (trong dấu `...`) đã được kiểm tự động bằng `src/__tests__/guideExamples.test.ts`: câu nào ghi ở đây mà không mở đúng mô phỏng thì bài kiểm tra sẽ báo lỗi. Danh sách trình diễn ngắn gọn hơn nằm ở `docs/KICH_BAN_LIVE_DEMO.md`.
 
+## Có gì mới (tháng 12/2026)
+
+- **Vào bảng bằng mã giáo viên 6 số**, có bàn phím số trên màn hình; mã thử: `000000` (mục 1.4).
+- **Hình học gõ ngắn bằng ký hiệu** tự vẽ ngay: "tam giác ABC AH vuông góc BC", "MN//BC", `\triangle{ABC}` (mục 2.2).
+- **Viết tay "//"** được đọc là song song; bấm **Sửa chữ** để bảng học nét viết riêng của thầy cô (mục 2.2, mục 8).
+- **Giọng nói** gán số đúng chỗ hơn: đòn bẩy nói "bên trái / bên phải", bảng tự suy chu kì từ m và k…, số không dùng được thì báo (mục 1.2).
+- **Mở sai mô hình?** Bấm **Không phải mô hình này?** để chọn lại; bảng nhớ cho lần sau (mục 1.3).
+- **Mô hình 3D đúng tỉ lệ và luôn nằm trong khung**: đòn bẩy, lò xo, vệ tinh, chuyển động tròn… (mục 1.3).
+- **Góp dữ liệu ẩn danh** để bảng tốt dần lên, chọn mức ở hộp Cài đặt AI (mục 1.5).
+
 ## 1. Cách dùng chung
 
 1. Viết (bằng bút) hoặc gõ (công cụ **Chèn chữ**, hoặc ô công thức trong thanh khoanh vùng).
@@ -20,7 +30,7 @@ Các điểm cần nhớ:
 - **Khóa có hạn mức:** khi Gemini hết lượt, bảng chạy bằng bộ nhận dạng offline; công thức đơn giản vẫn đọc được, chữ tay tiếng Việt thì không.
 - **Quay video:** thêm `?clean=1` vào địa chỉ trang (`http://localhost:3001/?clean=1`) để ẩn thanh chẩn đoán ở góc phải.
 
-### Nhãn đại lượng: Kí hiệu hay Chữ
+### 1.1. Nhãn đại lượng: Kí hiệu hay Chữ
 
 Mỗi mô phỏng có nút **Kí hiệu / Chữ** ngay dưới bảng điều khiển (nhớ lựa chọn trên máy):
 
@@ -30,7 +40,43 @@ Mỗi mô phỏng có nút **Kí hiệu / Chữ** ngay dưới bảng điều kh
 - **Phân biệt được kí hiệu giống nhau:** trong cùng một mô phỏng, hai đại lượng trùng kí hiệu (*P* trọng lượng và *P* công suất, *T* nhiệt độ và *T* chu kì…) tự giữ chữ; hai nhãn rút gọn ra cùng chuỗi cũng giữ nguyên văn.
 - Muốn thêm kí hiệu cho môn mới: sửa bảng trong `utils/quantityLabel.ts`; nhãn dài đặc biệt có bản gọn viết tay ở `utils/quantityLabelOverrides.ts`.
 
+### 1.2. Nói bằng giọng để dựng và chỉnh mô hình
+
+Bấm **Giọng nói** trên thanh công cụ (nhãn đổi thành **Đang nghe…**), nói cả câu có tên mô hình và số liệu. Bảng mở mô hình rồi đặt từng thanh trượt theo lời nói.
+
+- **Cách bảng gán số:** số đứng ngay sau **tên đại lượng** thì gán vào đại lượng đó ("khối lượng treo 2 kg", "điện trở R1 20 ôm"). Số không có tên thì gán theo **đơn vị** (kg vào khối lượng, cm vào chiều dài…); nhiều đại lượng cùng đơn vị thì theo thứ tự nói. Nói lại cùng một đại lượng thì lần nói sau thắng, nên tự sửa được ngay trong câu.
+- **Đòn bẩy:** nói rõ bên, ví dụ "đòn bẩy, cánh tay đòn bên trái 50 cm, bên phải 80 cm, bên trái treo vật 10 kg, bên phải treo vật 50 kg". Hai vật treo **ở hai đầu** thanh, thanh dài đúng d₁ + d₂, nghiêng theo moment và chạm đất thì dừng (cả 2D và 3D).
+- **Đại lượng suy ra:** mô hình có thanh trượt chu kì mà thầy cô nói đại lượng khác thì bảng tự tính: con lắc lò xo "200 g, k = 50 N/m" → T = 2π√(m/k); "tần số 2 Hz" → T = 1/f; con lắc đơn "dây dài 1 m" → T = 2π√(l/g); chuyển động tròn "bán kính 2 m, tốc độ 4 m/s" → T = 2πr/v. Dòng ghi chú dưới mô hình nói rõ đã tính thế nào.
+- **Số không dùng được thì báo, không đoán:** ví dụ "Mô hình này không có nhiệt độ: bỏ qua 30 °C". Số không có đơn vị và không có tên đại lượng thì bị bỏ.
+- Nói số bằng chữ ("hai mươi", "một phẩy năm") hay chữ số đều được; "rơi tự do" không còn bị hiểu nhầm thành số.
+- Số nằm ngoài thang của thanh trượt thì chưa áp và có cảnh báo, ví dụ "… nằm ngoài thang 0,1–5 s của mô hình nên chưa áp".
+
+### 1.3. Mô hình mở ra: 2D, 3D và khi bảng chọn sai
+
+- **Không phải mô hình này?** Nút này hiện cạnh mô phỏng bảng vừa tự chọn. Bấm vào, chọn mô hình đúng: bảng mở mô hình đó và **nhớ lựa chọn trên máy, theo từng giáo viên**. Lần sau viết cùng câu thì mở thẳng mô hình đã chọn.
+- **Nút 2D / 3D:** 46 mô hình có bản 3D (đòn bẩy, lò xo, rơi tự do, máy Atwood, vệ tinh, con lắc Newton, cảm ứng điện từ, phân tử…). Chạm một đại lượng trong công thức khi đang xem 3D thì bảng tự về 2D (lớp làm nổi chỉ vẽ trên hình 2D).
+- **Đúng tỉ lệ với số liệu:** kéo thanh trượt thì hình đổi theo thực tế: đòn bẩy dài ra hoặc ngắn lại và mũi tên trọng lực tỉ lệ P₁ : P₂; lò xo dãn đúng Δl (khi dãn quá dài so với giá thì ghi "hình thu nhỏ" và vẫn hiện số thật); quỹ đạo vệ tinh vẽ đúng tỉ lệ với Trái Đất (riêng vệ tinh được phóng to để dễ thấy); bề ngang sông, bán kính quỹ đạo tròn có thước đo 1 m.
+- **Luôn nằm trong khung:** khi mở và sau mỗi lần đổi số, khung nhìn 3D tự lùi ra nếu vật vượt khỏi màn hình, rồi về lại khi vật nhỏ lại. Khi thầy cô tự xoay hoặc thu phóng thì bảng thôi tự chỉnh. Một số cảnh cố ý rộng hơn màn hình (sóng điện từ, mùa trên Trái Đất, mặt bậc hai, điện trường, từ trường, tán xạ α) không tự lùi.
+
+### 1.4. Vào bảng bằng mã giáo viên
+
+- Mở bảng thì hiện ô nhập **mã 6 số** và bàn phím số (bấm chuột, chạm hoặc gõ phím đều được). Mã thử: `000000`.
+- Mỗi giáo viên có mã riêng, xem và đổi ở trang console (thẻ **Mã vào bảng**; đổi mã thì các bảng đang mở bằng mã cũ phải nhập lại). Mã gắn với tài khoản, nên bài, lớp và phần bảng đã học (nét viết, lựa chọn mô hình) là của đúng người đó.
+- Bảng nhớ phiên trên máy; mất mạng vẫn mở được bằng phiên đã lưu. Bấm tên giáo viên ở góc bảng để **khóa bảng** hoặc **đổi giáo viên**.
+
+### 1.5. Góp dữ liệu để cải thiện bảng
+
+Trong hộp **Cài đặt AI**, mục **Góp dữ liệu để cải thiện bảng** có ba mức:
+
+- **Ẩn danh (mặc định):** chỉ ghi việc nào thành công hay chưa (vẽ hình, đọc chữ, chọn mô phỏng). Không có chữ, không có tên.
+- **Ẩn danh, kèm nội dung:** thêm đề hoặc câu bảng chưa hiểu và chữ thầy cô đã sửa, để sửa đúng lỗi đó. Email và số điện thoại được lọc trước khi gửi.
+- **Không góp:** bảng không gửi gì.
+
+Ở mọi mức, bảng không gửi tên học sinh, ảnh hay nét bút. Phần học riêng (nét viết, lựa chọn mô hình) chỉ nằm trên máy.
+
 ## 2. Hình học: vẽ nháp, bảng thay bằng hình chuẩn tại chỗ
+
+### 2.1. Vẽ tay
 
 Không qua hologram: các nét tay thô được **nắn thẳng và nối lại tại đúng các đỉnh bạn vẽ**, ngay vị trí vẽ. Hình giữ nguyên dáng và tỉ lệ của bạn (hộp dẹt vẫn dẹt, tam giác lệch vẫn lệch); bảng **không** thay bằng một hình mẫu có sẵn.
 
@@ -42,7 +88,18 @@ Không qua hologram: các nét tay thô được **nắn thẳng và nối lại
 - Trên mỗi hình: ⠿ di chuyển, ⤢ mở mô phỏng đầy đủ (khai triển, cắt thiết diện, mặt cầu, đường cao), ✕ xóa.
 - Cũng có thể **gõ tên khối** (xem `GEO_SOLID` bên dưới).
 
-### Vẽ hình từ đề dài (hình phẳng và đường tròn)
+### 2.2. Gõ ngắn bằng ký hiệu: hình tự hiện
+
+Không cần viết thành đề đầy đủ. Gõ (Chèn chữ) hoặc viết tay một dòng ngắn: hình tự vẽ ngay khi gõ xong; khoanh rồi bấm **Trực quan hóa** cũng ra hình.
+
+- Vuông góc: "tam giác ABC, AH vuông góc BC" · "AH ⊥ BC" (H tự đặt trên BC).
+- Song song: "tam giác ABC, MN // BC" (M, N tự đặt trên hai cạnh còn lại) · "MN ∥ BC".
+- Không cần chữ "tam giác": "ABC, AH ⊥ BC" vẫn hiểu là tam giác ABC.
+- Viết kiểu LaTeX cũng được: `\triangle{ABC}`, `\text{...}`, `\perp`, `\parallel`; chữ "vs" đọc như "với".
+- Phân giác: "AD là tia phân giác của góc A".
+- **Viết tay "//"**: hai gạch chéo song song được đọc là ký hiệu song song. Nếu bảng đọc sai một ký hiệu, bấm **Sửa chữ** và gõ lại đúng: bảng lưu nét đó thành **mẫu riêng của thầy cô**, lần sau đọc đúng (chỉ lưu trên máy).
+
+### 2.3. Vẽ hình từ đề dài (hình phẳng và đường tròn)
 
 Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng giữa câu, có ký hiệu ⊥, góc, △), khoanh rồi **Trực quan hóa**. Bộ dựng đọc theo từng câu và dựng đủ điểm:
 
@@ -1157,6 +1214,9 @@ Các mã dưới đây có trong kiểu dữ liệu (`packages/types`) hoặc ba
 - Thử **gõ** câu thay vì viết tay, nhất là chữ tiếng Việt.
 - Nhớ thêm từ khóa tên mô phỏng vào câu: "thấu kính f = 100" tốt hơn "f = 100".
 - Câu gồm nhiều ý khác nhau thì tách thành từng lần khoanh.
+- Bảng tự chọn sai mô hình: bấm **Không phải mô hình này?** và chọn lại; bảng nhớ cho lần sau (mục 1.3).
+- Bảng đọc sai chữ viết tay: bấm **Sửa chữ**, gõ đúng; bảng học nét viết của thầy cô.
+- Nói bằng giọng mà số không vào đúng chỗ: nói kèm tên đại lượng ngay trước số ("bên trái 50 cm", "độ cứng 50 N/m") và xem dòng cảnh báo dưới mô hình.
 
 ## 9. Vẽ hình từ đề bài hình học
 

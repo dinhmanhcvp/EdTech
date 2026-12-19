@@ -1,3 +1,8 @@
+# 2026-12-19 (18) — Cập nhật `docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md` (+ PDF dựng lại)
+- Thêm mục "Có gì mới" ở đầu, và các mục 1.2 Giọng nói (gán số theo nhãn/đơn vị, đòn bẩy trái/phải, đại lượng suy ra, cảnh báo), 1.3 2D/3D + "Không phải mô hình này?" + đúng tỉ lệ + tự vừa khung, 1.4 Mã vào bảng 6 số (demo `000000`), 1.5 Góp dữ liệu (3 mức), 2.2 Gõ ngắn bằng ký hiệu (⊥, //, `\triangle{ABC}`, "//" viết tay, Sửa chữ học nét riêng); mục 8 thêm 3 dòng.
+- Tiêu đề mới không theo dạng `### MÃ —` nên `guideExamples` / `presetRegistry` không đọc; hai test vẫn qua (1451).
+- PDF dựng lại: pandoc → HTML → Chromium (Playwright) `page.pdf` A4, 49 trang (trước 38 trang, cũng in từ HeadlessChrome).
+
 # 2026-12-19 (17) — Bản 3D: quét toàn bộ 46 cảnh, sửa cho khớp thực tế và nằm trong khung (`apps/teacher-board`)
 - **Công cụ quét** (scratchpad, không commit): mở `/xem?id=<mã>` → bấm 3D → đặt từng thanh trượt min / max → chiếu hộp bao mesh qua `window.__stage` (chỉ có ở dev) → đo phần tràn khung + chụp ảnh.
 - **`Stage3D` thêm `autoFit`** (prop; `Scenes3D` bật cho mọi mô hình trực quan trừ `NO_FIT`: sóng điện từ, mùa, mặt bậc hai, điện trường, tán xạ α, từ trường):

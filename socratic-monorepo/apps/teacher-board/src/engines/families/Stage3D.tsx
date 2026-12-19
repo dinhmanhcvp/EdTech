@@ -187,6 +187,11 @@ export interface SceneDef {
   night?: boolean;
   /** sàn hứng bóng đổ; máy quay không chui xuống dưới sàn */
   floor?: boolean;
+  /**
+   * Tự lùi máy quay khi vật thể đặc tràn khung (chuỗi polime dài, nguyên tử nhiều lớp, vectơ dài, máy Atwood…), rồi về lại góc nhìn
+   * chuẩn khi vật nhỏ lại. Chỉ chạy khi nơi dùng Stage3D bật `autoFit`; `false` ở đây để tắt riêng cho cảnh cố ý vượt khung.
+   */
+  autoFit?: boolean;
   /** bỏ lưới sàn (vật thể lơ lửng: cơ quan, tế bào) */
   noGrid?: boolean;
   /** phòng thực hành ảo: nền tối, góc nhìn rộng, không lưới; cảnh tự dựng phòng (`labRoom`) */
@@ -278,7 +283,10 @@ export function nearestHiddenLabel(items: {text: string; x: number; y: number}[]
   return best;
 }
 
-export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onHover?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; tall?: boolean; frameClass?: string}> = ({def, p, t, s, onFail, onPick, onHover, onSet, fill, tall, frameClass}) => {
+export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onHover?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; tall?: boolean; frameClass?: string; autoFit?: boolean}> = ({def, p, t, s, onFail, onPick, onHover, onSet, fill, tall, frameClass, autoFit: fitProp}) => {
+  /** tự lùi máy quay cho vật vừa khung (mô hình trực quan của bảng bật; phòng thí nghiệm /lab không) */
+  const fitOn = useRef(!!fitProp);
+  fitOn.current = !!fitProp;
   /** bộ phận đang nằm dưới con trỏ (chỉ báo khi đổi): cho tập bản đồ giải phẫu tô sáng và hiện tên khi rê qua */
   const hovRef = useRef<string | null>(null);
   const hovAt = useRef(0);
@@ -860,6 +868,77 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         setOp(L, '1');
       });
     };
+    // ---- tự lùi máy quay cho vừa khung (chỉ khi nơi dùng bật `autoFit`: các mô hình trực quan của bảng; xem SceneDef.autoFit)
+    let fitKey = '';
+    let fitUntil = performance.now() + 3500; // lúc mở cảnh: mô hình Blender còn đang nạp
+    let userZoomed = false;
+    controls.addEventListener('start', () => {
+      userZoomed = true;
+      fitUntil = 0;
+    });
+    const fitCorner = new THREE.Vector3();
+    const fitA = new THREE.Vector3();
+    /**
+     * Mức tràn khung của VẬT THỂ ĐẶC (mesh) đang hiện: ≤ 1 là nằm trong lề, > 1 là tràn (= tỉ lệ khoảng cách cần lùi).
+     * Bỏ qua nét (đường sức, quỹ đạo, tia sáng: cố ý kéo dài), sàn / lưới / bầu trời, bóng đổ, vỏ gần như trong suốt.
+     */
+    const overflowFactor = (): number => {
+      const W = renderer.domElement.clientWidth || 560;
+      const H = renderer.domElement.clientHeight || 340;
+      const m = 12;
+      const c = controls.target.clone().project(camera);
+      const cx = ((c.x + 1) / 2) * W;
+      const cy = ((1 - c.y) / 2) * H;
+      let k = 0;
+      const visible = (o: THREE.Object3D) => {
+        for (let x: THREE.Object3D | null = o; x; x = x.parent) if (!x.visible) return false;
+        return true;
+      };
+      scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry || o.userData.noFit || !visible(o)) return;
+        const mat = mesh.material as THREE.Material & {opacity?: number};
+        if (!Array.isArray(mat) && ((mat as THREE.ShadowMaterial).isShadowMaterial || (mat.transparent && (mat.opacity ?? 1) < 0.15))) return;
+        const g = mesh.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        const bb = g.boundingBox!;
+        if (!Number.isFinite(bb.min.x)) return;
+        fitA.set(bb.min.x, bb.min.y, bb.min.z).applyMatrix4(o.matrixWorld);
+        fitCorner.set(bb.max.x, bb.max.y, bb.max.z).applyMatrix4(o.matrixWorld);
+        if (fitA.distanceTo(fitCorner) > 22) return; // sàn, phông, bầu trời
+        for (let i = 0; i < 8; i++) {
+          fitCorner.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(o.matrixWorld);
+          if (fitCorner.distanceTo(camera.position) < camera.near * 4) continue;
+          fitCorner.project(camera);
+          if (fitCorner.z >= 1 || fitCorner.z <= -1) continue;
+          const x = ((fitCorner.x + 1) / 2) * W;
+          const y = ((1 - fitCorner.y) / 2) * H;
+          if (x < cx) k = Math.max(k, (cx - x) / Math.max(20, cx - m));
+          else k = Math.max(k, (x - cx) / Math.max(20, W - m - cx));
+          if (y < cy) k = Math.max(k, (cy - y) / Math.max(20, cy - m));
+          else k = Math.max(k, (y - cy) / Math.max(20, H - m - cy));
+        }
+      });
+      return k;
+    };
+    const autoFit = (view: {p: Record<string, number>; s: Record<string, string>}) => {
+      if (!fitOn.current || def.autoFit === false) return;
+      const key = JSON.stringify([view.p, view.s]);
+      if (key !== fitKey) {
+        fitKey = key;
+        // 1,5 s sau mỗi lần đổi số (tính theo thời gian: máy yếu chỉ ~10 khung/giây)
+        fitUntil = Math.max(fitUntil, performance.now() + 1500);
+        userZoomed = false;
+      }
+      if (performance.now() > fitUntil || userZoomed) return;
+      const d = camera.position.distanceTo(controls.target);
+      const k = overflowFactor();
+      if (!(k > 0)) return;
+      // tràn thì lùi ra; nhỏ lại thì tiến về khoảng nhìn chuẩn (không gần hơn def.dist)
+      const want = Math.min(controls.maxDistance, k > 1 ? d * k * 1.04 : k < 0.85 && d > def.dist * 1.01 ? Math.max(def.dist, d * k * 1.08) : d);
+      if (Math.abs(want - d) / d > 0.01) camera.position.sub(controls.target).multiplyScalar(1 + ((want - d) / d) * 0.4).add(controls.target);
+    };
+
     const frame = () => {
       raf = requestAnimationFrame(frame);
       const tnow = performance.now();
@@ -886,6 +965,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       }
       controls.update();
       scene.updateMatrixWorld();
+      autoFit(view);
       if (post) post.render();
       else renderer.render(scene, camera);
       drawn = true;

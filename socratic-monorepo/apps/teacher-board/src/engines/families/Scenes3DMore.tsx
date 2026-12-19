@@ -259,17 +259,20 @@ export const MORE_SCENES: Record<string, SceneDef> = {
         } else {
           lv(null);
           la(null);
-          // bán kính hiển thị nén (căn bậc hai) để cả quỹ đạo thấp lẫn địa tĩnh đều nằm trong khung
+          // ĐÚNG TỈ LỆ: bán kính quỹ đạo / bán kính Trái Đất = (6371 + h) / 6371 (địa tĩnh ≈ 6,6). Trước đây nén theo căn bậc hai
+          // (địa tĩnh chỉ còn 3,4) — sai thực tế. Cả hệ Trái Đất + quỹ đạo co lại cho vừa khung thay vì bóp méo khoảng cách.
           const Rr = (6371 + p.hk) / 6371;
-          const R = 1 + Math.sqrt(Rr - 1);
+          const R = Rr;
+          sky.scale.setScalar(Math.min(1, 2.3 / R));
           const ang = ((2 * Math.PI) / 12) * t * (1.5 / orbitPeriodH(p.hk));
           const at = (u: number) => [R * Math.cos(u), 0, -R * Math.sin(u)];
           sat.position.set(...(at(ang) as [number, number, number]));
           sat.lookAt(0, 0, 0);
           setLine(ring, Array.from({length: 97}, (_, i) => at((2 * Math.PI * i) / 96)).flat());
           setLine(trail, Array.from({length: 41}, (_, i) => at(ang - i * 0.03)).flat());
-          ls(sat.position.clone().add(o.set(0, 0.25, 0)));
-          k.caption(`Độ cao ${p.hk} km: v = ${f2(orbitSpeed(p.hk) / 1000)} km/s · T = ${f2(orbitPeriodH(p.hk))} giờ\nTrái Đất bán kính 6371 km; ${MORE_CAMERA_NOTE}`);
+          sky.updateMatrixWorld(true);
+          ls(sat.getWorldPosition(o).add(V(0, 0.25, 0)));
+          k.caption(`Độ cao ${p.hk} km: v = ${f2(orbitSpeed(p.hk) / 1000)} km/s · T = ${f2(orbitPeriodH(p.hk))} giờ\nTrái Đất bán kính 6371 km; quỹ đạo vẽ đúng tỉ lệ với Trái Đất (vệ tinh phóng to để dễ thấy)`);
         }
       };
     },

@@ -1,3 +1,21 @@
+# 2026-12-19 (17) — Bản 3D: quét toàn bộ 46 cảnh, sửa cho khớp thực tế và nằm trong khung (`apps/teacher-board`)
+- **Công cụ quét** (scratchpad, không commit): mở `/xem?id=<mã>` → bấm 3D → đặt từng thanh trượt min / max → chiếu hộp bao mesh qua `window.__stage` (chỉ có ở dev) → đo phần tràn khung + chụp ảnh.
+- **`Stage3D` thêm `autoFit`** (prop; `Scenes3D` bật cho mọi mô hình trực quan trừ `NO_FIT`: sóng điện từ, mùa, mặt bậc hai, điện trường, tán xạ α, từ trường):
+  - tự lùi máy quay khi vật thể đặc (mesh) tràn khung, tự tiến về `def.dist` khi vật nhỏ lại;
+  - chạy 3,5 s lúc mở và 1,5 s sau mỗi lần đổi số / chế độ, tính theo thời gian;
+  - người dùng tự xoay / phóng thì dừng;
+  - bỏ qua nét (đường sức, quỹ đạo), sàn, bóng, vỏ trong suốt, và vật có `userData.noFit`.
+  - `/lab` không bật.
+- **Đòn bẩy 3D:**
+  - `lever3dLayout`: cả giá + thanh dời `-shift`, nên giữa thanh luôn ở giữa khung.
+  - Mũi tên trọng lực đặt ở trọng tâm, tỉ lệ P₁ : P₂, tối đa 1,6 đơn vị, không xuyên sàn.
+- **Lò xo 3D:** ghép nối tiếp chặn mỗi lò xo 1,7 đơn vị (trước hai lò xo mềm kéo vật xuyên sàn); chú thích báo "hình vẽ thu nhỏ".
+- **Vệ tinh:** quỹ đạo đúng tỉ lệ (địa tĩnh 6,6 R⊕, trước nén còn 3,4); cả hệ co lại cho vừa khung.
+- **Chuyển động tròn 3D:** 0,75 đơn vị/m.
+- **Vectơ 3D:** co cả hệ theo vectơ dài nhất ([a, b] tới ~32).
+- **Nguyên tử:** `dist` 13 (lớp M, N bị cắt).
+- **Ống rơi tự do / máy Atwood:** `aimAt` dời điểm nhìn lên giữa vật cao.
+
 # 2026-12-19 (16) — Nói → mô hình khớp thực tế: đòn bẩy, lò xo, sông, tròn, con lắc Newton, cảm ứng (`apps/teacher-board`)
 - **Đòn bẩy** (lỗi giáo viên báo: "50 cm / 80 cm" mà vật treo sát giữa):
   - 2D `lyScene1.leverGeometry` / `leverMassSize`: thanh dài đúng d₁ + d₂, tỉ lệ tự chọn, giá đỡ là cột sau thanh, có kích thước d₁/d₂, góc nghiêng dừng khi quả cân chạm sàn.

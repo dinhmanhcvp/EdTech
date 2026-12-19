@@ -26,7 +26,8 @@ const OUTER = '#FF8A4C';
 const INNER = '#5FA8FF';
 const atomScene: SceneDef = {
   night: true,
-  dist: 9.5,
+  // lớp ngoài cùng bán kính 3,35 (lớp N): lùi máy quay để cả bốn lớp nằm trong khung (trước 9,5 thì lớp M, N bị cắt)
+  dist: 13,
   orbit: () => [24, 20],
   setup: (k) => {
     nightLights(k);

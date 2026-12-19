@@ -40,6 +40,14 @@ function trackRig(k: Kit, n: number, colors: string[]) {
 }
 const trackCam = {floor: true, dist: 15, target: [0, 0.9, 0] as [number, number, number], orbit: () => [8, 16] as [number, number]};
 
+// vật cao (ống rơi tự do, máy Atwood): dời điểm nhìn lên giữa vật, máy quay đi theo (Stage3D tự lùi cho vừa khung)
+const aimAt = (k: Kit, y: number) => {
+  const dy = y - k.controls.target.y;
+  if (Math.abs(dy) < 1e-3) return;
+  k.controls.target.y += dy;
+  k.camera.position.y += dy;
+};
+
 // ------------------------------------------------------------------ động học (đệm khí) và rơi tự do (ống chân không)
 const kinematicsScene: SceneDef = {
   ...trackCam,
@@ -60,6 +68,7 @@ const kinematicsScene: SceneDef = {
     const tag = k.label('', '#2459C9');
     return ({p, t, s}) => {
       const fall = s.m === 'fall';
+      aimAt(k, fall ? 3.4 : trackCam.target[1]);
       track.visible = !fall;
       carts[0].visible = !fall;
       tube.visible = fall;
@@ -115,6 +124,7 @@ const newtonScene: SceneDef = {
     const tags = [k.label('', '#2459C9'), k.label('', '#D9481C')];
     return ({p, t, s}) => {
       const isCart = s.mode === 'cart';
+      aimAt(k, isCart ? trackCam.target[1] : 3.3);
       track.visible = carts[0].visible = isCart;
       stand.visible = pulley.visible = masses[0].visible = masses[1].visible = ropes.visible = !isCart;
       pull.obj.visible = fric.obj.visible = gF.visible = gM.visible = isCart;
@@ -260,7 +270,15 @@ const springScene: SceneDef = {
       const keq = springEq(s.mode, p.k1, p.k2);
       cur.mode = s.mode;
       cur.keq = keq;
-      const e = (F: number, kk: number) => clamp((F / kk) * 3, 0, 3.4);
+      // 3 đơn vị cảnh / 1 m; tổng độ giãn vẽ không quá 3,4 (giá cao ~6,8): ghép nối tiếp chia đôi mức chặn cho từng lò xo
+      // (trước mỗi lò xo được 3,4 → hai lò xo mềm kéo quả nặng xuyên sàn). Bị chặn thì ghi rõ "hình thu nhỏ".
+      const MAXE = s.mode === 'series' ? 1.7 : 3.4;
+      let clipped = false;
+      const e = (F: number, kk: number) => {
+        const raw = (F / kk) * 3;
+        if (raw > MAXE) clipped = true;
+        return clamp(raw, 0, MAXE);
+      };
       const F = p.m * G;
       let bottom: number;
       bar.visible = joint.visible = false;
@@ -297,7 +315,7 @@ const springScene: SceneDef = {
       mass.scale.setScalar(0.6 + 0.5 * Math.cbrt(p.m / 5));
       f.set(V(1.1, bottom - 0.5, 0), V(1.1, bottom - 0.5 - Math.min(1.6, p.m * 0.3), 0));
       tag(V(0.2, bottom - 1.3, 0), undefined, `${f1(p.m)} kg · Δl = ${f2(F / keq)} m`);
-      k.caption(`k tương đương = ${f1(keq)} N/m · F = P = ${f2(F)} N\nĐộ giãn Δl = F/k = ${f2((F / keq) * 100)} cm (thước bên trái giá)`);
+      k.caption(`k tương đương = ${f1(keq)} N/m · F = P = ${f2(F)} N\nĐộ giãn Δl = F/k = ${f2((F / keq) * 100)} cm${clipped ? ' — dài hơn giá nên hình vẽ thu nhỏ' : ' (thước bên trái giá)'}`);
     };
   },
 };

@@ -1366,3 +1366,22 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
   - không dùng được thì báo rõ;
   - "rơi tự do" không bị hiểu thành "tư độ".
 - **Kiểm thử:** `voiceRealism.test.ts`, 17 ca.
+
+## V2. Bản 3D cũng phải khớp thực tế (quét toàn bộ 46 cảnh 3D)
+
+- **Cách quét:** mở từng mô hình ở chế độ 3D, đặt từng thanh trượt về nhỏ nhất và lớn nhất, đo phần vật thể chiếu ra ngoài khung và chụp ảnh từng trường hợp.
+- **Lỗi tìm thấy và đã sửa:**
+  - **Đòn bẩy 3D:**
+    - một bên rất ngắn (10 cm) thì thanh trôi ra ngoài khung;
+    - quả 100 kg có mũi tên trọng lực dài xuyên đáy khung.
+    - Nay giữa thanh luôn ở giữa khung. Mũi tên đặt ở trọng tâm vật, dài theo tỉ lệ P₁ : P₂ và không xuyên sàn.
+  - **Lò xo 3D ghép nối tiếp:** hai lò xo mềm kéo quả nặng xuyên xuống dưới sàn. Nay tổng độ giãn vẽ không vượt chiều cao giá, chú thích ghi "hình vẽ thu nhỏ" khi phải thu.
+  - **Vệ tinh:** quỹ đạo không theo tỉ lệ thật (địa tĩnh 6,6 bán kính Trái Đất chỉ vẽ 3,4). Nay đúng tỉ lệ, cả hệ co lại cho vừa khung.
+  - **Chuyển động tròn 3D:** r = 2 m thì quả cầu ra ngoài khung.
+  - **Vectơ 3D:** vectơ tích có hướng [a, b] dài vượt khung. Nay cả hệ co theo vectơ dài nhất, giữ đúng tỉ lệ giữa các vectơ.
+  - **Cấu tạo nguyên tử:** lớp M, N bị cắt.
+  - **Máy Atwood, ống rơi tự do:** ròng rọc và đỉnh ống ở ngoài khung.
+  - **Chuỗi polime dài:** tràn mép phải.
+- **Sửa chung:** khung 3D của các mô hình trực quan **tự lùi máy quay** khi vật thể tràn khung, cả lúc mới mở lẫn sau mỗi lần đổi số hay đổi chế độ, rồi trở lại góc nhìn chuẩn khi vật nhỏ lại. Thầy cô tự xoay hay phóng thì máy quay theo thầy cô.
+  - Không áp cho cảnh cố ý vượt khung: đường sức, quỹ đạo hạt, mặt phẳng trường, mặt bậc hai.
+  - Không áp cho phòng thí nghiệm `/lab`.

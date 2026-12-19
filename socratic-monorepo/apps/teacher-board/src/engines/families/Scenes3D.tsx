@@ -282,6 +282,10 @@ const CORE: Record<string, SceneDef> = {
         par.setPts([[0, 0, 0], a, sum, b]);
         setLine(edge, [0, 0, 0, ...a, ...sum, ...b, 0, 0, 0]);
         const show = p.cross === 1 && len3(c) > 0;
+        // co cả hệ (trục + vectơ) theo vectơ dài nhất: [a, b] có thể dài tới ~32 nên trước đây vượt khỏi khung dù lùi máy quay;
+        // co đều nên tỉ lệ giữa các vectơ vẫn đúng
+        const longest = Math.max(5, len3(a), len3(b), len3(sum), show ? len3(c) : 0);
+        g.scale.setScalar(0.4 * Math.min(1, 6 / longest));
         vc.set(O, show ? Cc : O);
         putAxes();
         la(A, g);
@@ -403,5 +407,7 @@ export function glowingSun(radius: number): {sun: THREE.Mesh; halo: THREE.Sprite
 
 export const SCENES: Record<string, SceneDef> = {...CORE, ...MORE_SCENES, ...BIO_SCENES, ...EXTRA_SCENES, ...BLENDER_SCENES, ...BLENDER2_SCENES, ...BLENDER3_SCENES, ...BLENDER4_SCENES, ...FALL_SCENES};
 
-const Scene3D: React.FC<{id: string; p: P; t: number; s: S; onFail: () => void; onSet?: (key: string, value: number | string) => void}> = ({id, ...rest}) => <Stage3D def={SCENES[id]} {...rest} />;
+// cảnh cố ý có vật lớn vượt khung (mặt phẳng trường, mặt bậc hai, quỹ đạo quanh Mặt Trời…): không tự lùi máy quay
+const NO_FIT = new Set(['PHYS_EM_WAVE_3D', 'PHYS_EARTH_SEASONS', 'MATH_QUADRIC_SURFACES', 'PHYS_ELECTRIC_FIELD', 'PHYS_ALPHA_SCATTERING', 'PHYS_MAGNETIC_FIELD']);
+const Scene3D: React.FC<{id: string; p: P; t: number; s: S; onFail: () => void; onSet?: (key: string, value: number | string) => void}> = ({id, ...rest}) => <Stage3D def={SCENES[id]} autoFit={!NO_FIT.has(id)} {...rest} />;
 export default Scene3D;

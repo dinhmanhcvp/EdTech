@@ -40,6 +40,7 @@ const leverScene: SceneDef = {
     let paints: Skin[] = [];
     // thanh gỗ: dời / co giãn theo hai cánh tay đòn (lever3dLayout); giá đỡ đứng yên ở điểm tựa
     let barObj: THREE.Object3D | null = null;
+    let frameObj: THREE.Object3D | null = null;
     let barHalf = 4.4;
     withLib(k, (get) => {
       const bar = get('LeverBar');
@@ -47,6 +48,7 @@ const leverScene: SceneDef = {
       const bb = new THREE.Box3().setFromObject(bar.obj);
       if (Number.isFinite(bb.max.x - bb.min.x) && bb.max.x > bb.min.x) barHalf = (bb.max.x - bb.min.x) / 2;
       const frame = get('LeverFrame');
+      frameObj = frame.obj;
       k.scene.add(frame.obj);
       barG.add(bar.obj);
       paints = [get('Weight'), get('Weight')];
@@ -76,6 +78,9 @@ const leverScene: SceneDef = {
         barObj.scale.x = 4.2 / barHalf;
         barObj.position.x = lay.shift;
       }
+      // cả giá lẫn thanh dời ngược `shift`: giữa thanh luôn ở giữa khung nhìn (một bên rất ngắn thì thanh không trôi ra ngoài khung)
+      barG.position.x = -lay.shift;
+      if (frameObj) frameObj.position.x = -lay.shift;
       const target = lever3dAngle(p.m1, p.d1, p.m2, p.d2, barG.position.y, (m) => 1.3 * scaleOf(m));
       cur += (target - cur) * 0.12;
       barG.rotation.z = rad(cur);
@@ -90,9 +95,12 @@ const leverScene: SceneDef = {
         tags[i](m > 0 ? V(x, -1.55 * s, 0) : null, barG, `m${i ? '₂' : '₁'} = ${f1(m)} kg`);
         dTag[i](V(x / 2, 0.32, 0), barG, `d${i ? '₂' : '₁'} = ${Math.abs(d) < 1 ? `${f1(Math.abs(d) * 100)} cm` : `${f2(Math.abs(d))} m`}`);
         if (m > 0) {
-          w.set(0, -0.95 * s, 0);
+          // mũi tên trọng lực đặt ở trọng tâm quả cân, tỉ lệ đúng P₁ : P₂, dài nhất 1,6 đơn vị và không xuyên sàn
+          // (trước: từ đáy vật, 0,09 đơn vị/kg → 100 kg đâm thủng đáy khung)
+          w.set(0, -0.6 * s, 0);
           h.localToWorld(w);
-          grav[i].set(w, w.clone().add(V(0, -(0.25 + 0.09 * m), 0)));
+          const len = Math.min(Math.max(0.2, (1.6 * m) / Math.max(p.m1, p.m2, 1e-9)), Math.max(0.3, w.y + 0.15));
+          grav[i].set(w, w.clone().add(V(0, -len, 0)));
         } else grav[i].set(V(), V());
       });
       const M1 = p.m1 * G * p.d1;

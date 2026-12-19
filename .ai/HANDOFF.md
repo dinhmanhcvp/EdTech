@@ -1,3 +1,15 @@
+# 2026-12-19 (12) — Q1 sự kiện chất lượng của bảng (`services/ai-engine`, `apps/teacher-board`, `apps/teacher-console`)
+- Ý tưởng và lộ trình: `socratic-monorepo/docs/ideas/VONG_QUAY_SU_DUNG.md` (cùng thư mục có `TU_THEM_MO_HINH_TRUC_QUAN.md`, `AGENT_DUNG_MO_HINH.md`).
+- Máy chủ: bảng `quality_events` (`hub/db.py`), `hub/quality.py` (lọc chữ, băm mã máy, hạn mức, báo cáo), `routers/hub_quality.py`. API ở INTERFACES.md mục "Chất lượng bảng (Q1)". Test `tests/test_hub_quality.py`.
+- Bảng:
+  - `utils/qualityEvents.ts`: hàng đợi, gửi lô 20 giây / khi đóng trang, mức `off|basic|full` lưu `localStorage['quality_level']`, mặc định `basic` (không có chữ).
+  - `SmartboardCanvas`: `qlog()` ghi `geo_draw` (vẽ được / bỏ sót phần đề / không nhận ra), `geo_req` (thêm yêu cầu vào hình), `ink_read` (`noteInkRead`: chữ gõ ở ô Sửa chữ khác chữ máy đọc = cặp sửa), `route` (words / instant / server / offline).
+  - Công tắc 3 mức ở `AiBackendConfigModal` (`quality-consent`).
+  - Phiên bản: `NEXT_PUBLIC_BOARD_VERSION` (7 ký tự commit Vercel, 'dev' khi chạy máy) đặt trong `next.config.js`.
+  - Test `__tests__/qualityEvents.test.tsx`.
+- Console: trang `/chat-luong` (tỉ lệ thành công theo việc và phiên bản; link từ `/pilot`). Test `qualityPage.test.tsx`.
+- Việc tiếp (Q2+): học mẫu nét theo giáo viên, bổ sung từ khóa từ hành vi, hộp việc cải tiến. Báo cáo quản trị: `curl -H "X-Admin-Token: …" $API/api/v1/hub/quality/report/all`.
+
 # 2026-12-05 (11) — H5 viết tay "//" không còn ra "||" (`apps/teacher-board`, `services/ai-engine`)
 - `utils/inkRecognizer.ts`:
   - `straightSlant` đo độ nghiêng trước khi dựng thẳng (deslant).

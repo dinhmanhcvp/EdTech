@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { getQualityLevel, setQualityLevel, type QualityLevel } from '../../utils/qualityEvents';
 import {
   Activity,
   AlertTriangle,
@@ -67,6 +68,10 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [savedKeyCount, setSavedKeyCount] = useState(0);
+  const [qualityLevel, setQualityLevelState] = useState<QualityLevel>('basic');
+  useEffect(() => {
+    if (isOpen) setQualityLevelState(getQualityLevel());
+  }, [isOpen]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -373,6 +378,36 @@ export const AiBackendConfigModal: React.FC<AiBackendConfigModalProps> = ({
             Khóa được lưu trên trình duyệt của máy này và gửi tới máy chủ AI của bảng. Đang chiếu cho lớp thì đừng bấm “Hiện”.
           </p>
         </div>
+
+        {/* Góp dữ liệu để cải thiện bảng (sự kiện chất lượng, docs/ideas/VONG_QUAY_SU_DUNG.md) */}
+        <fieldset className="rounded-xl border border-stone-200 p-3 flex flex-col gap-1.5" data-testid="quality-consent">
+          <legend className="px-1 text-xs font-semibold text-stone-700">Góp dữ liệu để cải thiện bảng</legend>
+          {([
+            ['basic', 'Ẩn danh (mặc định)', 'Chỉ ghi việc nào thành công hay chưa (vẽ hình, đọc chữ, chọn mô phỏng). Không có chữ, không có tên.'],
+            ['full', 'Ẩn danh, kèm nội dung', 'Thêm đề / câu bảng chưa hiểu và chữ thầy cô đã sửa, để sửa đúng lỗi đó. Đã lọc email, số điện thoại.'],
+            ['off', 'Không góp', 'Bảng không gửi gì.'],
+          ] as [QualityLevel, string, string][]).map(([v, label, hint]) => (
+            <label key={v} className="flex items-start gap-2 text-xs text-stone-700 cursor-pointer">
+              <input
+                type="radio"
+                name="quality-level"
+                value={v}
+                data-testid={`quality-level-${v}`}
+                checked={qualityLevel === v}
+                onChange={() => {
+                  setQualityLevel(v);
+                  setQualityLevelState(v);
+                }}
+                className="mt-0.5 accent-violet-600"
+              />
+              <span>
+                <b className="font-semibold">{label}</b>
+                <span className="block text-[11px] text-stone-500">{hint}</span>
+              </span>
+            </label>
+          ))}
+          <p className="text-[11px] text-stone-500">Không bao giờ gửi tên học sinh, ảnh vở hay nét bút. Đổi lúc nào cũng được, áp dụng ngay.</p>
+        </fieldset>
 
         {/* Phần kỹ thuật: thu gọn, dành cho người cài đặt */}
         <details className="rounded-xl border border-stone-200 bg-stone-50/60" data-testid="ai-config-advanced">

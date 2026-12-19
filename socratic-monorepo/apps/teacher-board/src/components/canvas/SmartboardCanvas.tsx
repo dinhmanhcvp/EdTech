@@ -15,6 +15,7 @@ import { looksLikeWords, matchViName } from '../../utils/viKeywords';
 import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
+import { logQuality, type QualityEvent } from '../../utils/qualityEvents';
 import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, problemTextForSolid, selectPartUpTo, setLabelOffset, showUpTo, togglePart } from '../../utils/geoTools';
 import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
 import { SKETCH_ACTIONS, SKETCH_EXTRA } from '../../utils/sketchActions';
@@ -1988,6 +1989,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // trang dựng trắng: không có gì để "nhận ra"
     if (!opts.blank) announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
   };
+  // sự kiện chất lượng (Q1): môn đang khóa + loại việc; chữ chỉ gửi khi giáo viên bật mức "kèm nội dung"
+  const qlog = (ev: Omit<QualityEvent, 'subj'>) => logQuality({ ...ev, subj: subjectLock ?? undefined });
+  // chữ viết tay máy đã đọc (AI hoặc bộ đọc trên máy) và chữ giáo viên gõ sửa ở ô "Sửa chữ": cặp đọc sai → chữ đúng
+  const noteInkRead = () => {
+    const read = (aiVisionResult ?? instantResult)?.lines.map((l) => l.latex).join(' \\ ').trim() || '';
+    if (!read || selectedStrokes.every((s) => s.typeset)) return;
+    const typed = formulaInput.trim();
+    const fixed = !!typed && typed.replace(/\s+/g, '') !== read.replace(/\s+/g, '');
+    qlog({ kind: 'ink_read', ok: !fixed, text: fixed ? read : undefined, alt: fixed ? typed : undefined, meta: { engine: aiVisionResult ? 'ai' : 'local' } });
+  };
   // hình đang được kéo xoay (id): trong lúc kéo khung của nó chỉ nới ra, nhả tay thì thu về vừa hình
   const spinRef = useRef<string | null>(null);
   const relayoutGeo = (q: Stroke): Stroke => {
@@ -2025,9 +2036,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         setFormulaInput('');
         flashInfo(`Đã thêm vào hình: ${res.notes.slice(-3).join('; ')}`);
         if (res.ignored.length > 0) setTimeout(() => flashError(res.ignored.slice(0, 2).join(' · '), 5000), 300);
+        qlog({ kind: 'geo_req', ok: res.ignored.length === 0, text: res.ignored.length ? src : undefined, meta: { ignored: res.ignored.length } });
         return;
       }
     }
+    qlog({ kind: 'geo_req', ok: false, text: pend.sources[0] });
     flashError('Chưa hiểu yêu cầu này. Thử viết rõ hơn, VD: "vẽ đường tròn ngoại tiếp tam giác ABC", "gọi M là trung điểm SC".');
   }, [geoCtl]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -3060,6 +3073,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    */
   const handleDrawSelection = async () => {
     if (selectedStrokes.length === 0) return;
+    noteInkRead();
     setIsLoading(true);
     setErrorMessage(null);
     const typesetHint = selectedStrokes
@@ -3116,6 +3130,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             setIsLoading(false);
             flashInfo(`Đã thêm vào hình: ${res.notes.slice(-3).join('; ')}`);
             if (res.ignored.length > 0) setTimeout(() => flashError(res.ignored.slice(0, 2).join(' · '), 5000), 300);
+            qlog({ kind: 'geo_req', ok: res.ignored.length === 0, text: res.ignored.length ? src : undefined, meta: { ignored: res.ignored.length } });
             return true;
           }
         }
@@ -3147,12 +3162,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       setFormulaInput('');
       setIsLoading(false);
       if (hit.scene.ignored.length > 0) flashError(`Đã vẽ hình; ${hit.scene.ignored.slice(0, 2).join(' · ')}`, 5000);
+      // vẽ được nhưng bỏ sót phần đề = chưa hiểu trọn: tính là thất bại để gom câu cần sửa bộ đọc
+      qlog({ kind: 'geo_draw', ok: hit.scene.ignored.length === 0, text: hit.scene.ignored.length ? hit.src : undefined, meta: { ignored: hit.scene.ignored.length, dim: hit.scene.dim, via: 'text' } });
     };
     let hit = fromText(aiVisionResult);
     // chữ/đề dài (hoặc không có nét khung) → hình từ chữ ngay; còn nét vẽ tay + nhãn ngắn thì để bộ nhận dạng nét dưới đây giữ ĐÚNG hình người vẽ (tỉ lệ, vị trí)
     if (hit && (typesetHint || shapeInk.length === 0 || hit.src.length > SKETCH_TEXT_MAX)) return place(hit);
     // nét vẽ tay: khối trước (phân biệt hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng
-    if (!typesetHint && convertSketchToFigure(ink, selectedStrokes)) return;
+    if (!typesetHint && convertSketchToFigure(ink, selectedStrokes)) {
+      qlog({ kind: 'geo_draw', ok: true, meta: { via: 'sketch', strokes: ink.length } });
+      return;
+    }
     // có thể là chữ viết tay: chờ AI đọc (tối đa 9 giây) rồi thử lại
     if (hit) return place(hit);
     let ai: ConvertResult | null = null;
@@ -3162,6 +3182,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     hit = fromText(ai && ai.lines.length > 0 ? ai : aiVisionResult);
     if (hit) return place(hit);
     setIsLoading(false);
+    qlog({ kind: 'geo_draw', ok: false, text: [formulaInput, typesetHint, (ai ?? aiVisionResult)?.lines.map((l) => l.text).join('\n') ?? ''].filter((x) => x && x.trim()).join(' | '), meta: { strokes: ink.length, frames: shapeInk.length } });
     flashError('Chưa nhận ra hình trong vùng khoanh. Khoanh trọn nét vẽ hình, tên hình kèm đỉnh (VD: S.ABCD) hoặc cả đề bài; nếu AI đọc sai chữ thì bấm Sửa chữ.');
   };
 
@@ -3178,6 +3199,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   const handleVisualize = async (overrideHint?: string) => {
     if (selectedStrokes.length === 0 && !overrideHint) return;
+    if (!overrideHint) noteInkRead();
     setIsLoading(true);
     setErrorMessage(null);
 
@@ -3239,6 +3261,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (!overrideHint && !typesetHint && namedWords && effectiveHint && looksLikeWords(effectiveHint)) {
       const wordBp = matchInstantStemBlueprint(effectiveHint);
       if (wordBp) {
+        qlog({ kind: 'route', ok: true, meta: { via: 'words', tpl: wordBp.templateId } });
         setActiveBlueprint(wordBp);
         setSelectedStrokes([]);
         setLassoLoop([]);
@@ -3251,6 +3274,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // 3. Định tuyến tức thì cục bộ (< 25ms, 0 API): nhận ra ngay công thức STEM và đồ thị mà không cần chờ mạng
     const instantBp = matchInstantStemBlueprint(effectiveHint);
     if (instantBp) {
+      qlog({ kind: 'route', ok: true, meta: { via: 'instant', tpl: instantBp.templateId } });
       setActiveBlueprint(instantBp);
       setSelectedStrokes([]);
       setLassoLoop([]);
@@ -3374,6 +3398,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       );
       const isLowConfidence = isAiVisionUsed && conf < 0.80;
 
+      qlog({ kind: 'route', ok: true, meta: { via: 'server', tpl: finalBp.templateId, low: isLowConfidence } });
       if (isLowConfidence) {
         setPendingBlueprint(finalBp);
         setReviewFormula(formula);
@@ -3393,7 +3418,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       setErrorMessage(`Lỗi nhận diện (${err?.message || 'Không kết nối được server'}). Đã kích hoạt mô phỏng offline.`);
 
       // Comprehensive fallback heuristics: dynamically map ANY written formula to its exact knowledge visualizer
-      const fallbackBp = matchInstantStemBlueprint(effectiveHint) || {
+      const offlineBp = matchInstantStemBlueprint(effectiveHint);
+      // máy chủ lỗi và không khớp mô hình nào trên máy: rơi về đồ thị mặc định = chưa có mô hình cho câu này
+      qlog({ kind: 'route', ok: !!offlineBp, text: offlineBp ? undefined : effectiveHint, meta: { via: 'offline', ...(offlineBp ? { tpl: offlineBp.templateId } : {}) } });
+      const fallbackBp = offlineBp || {
         engine: 'MATH',
         templateId: 'MATH_FUNC_2D',
         recognizedLatex: effectiveHint || 'y = 2x + 1',

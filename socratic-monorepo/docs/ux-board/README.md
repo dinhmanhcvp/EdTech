@@ -1307,3 +1307,16 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
 - **Kiểm thử:**
   - `inkRecognizer.test.ts`, mục H5: các độ nghiêng, nét rung, ngữ cảnh MN //, hai nét đứng không gộp.
   - `test_recognize_ink.py::test_prompt_keeps_handwritten_parallel_slashes`.
+
+## Q1. Bảng ghi lại lúc mình làm được và lúc chưa làm được (càng dùng càng tốt)
+
+- **Vấn đề:** bảng biết lúc mình thất bại ("Chưa nhận ra hình…", "Chưa hiểu yêu cầu…", phần đề không vẽ được, giáo viên phải bấm Sửa chữ, câu không khớp mô phỏng nào) nhưng không ghi lại gì, nên không biết sửa chỗ nào trước.
+- **Sửa:**
+  - Mỗi việc vẽ hình, thêm yêu cầu vào hình, đọc chữ viết tay, chọn mô phỏng ghi một sự kiện nhỏ (thành công hay chưa, phiên bản, môn, vài số đếm) và gửi theo lô lên hub.
+  - Giáo viên chọn mức ở hộp Cài đặt AI:
+    - *Ẩn danh* (mặc định): không có chữ;
+    - *Kèm nội dung*: thêm đề hoặc câu bảng chưa hiểu và chữ đã sửa, đã lọc email, số điện thoại, đường dẫn;
+    - *Không góp*.
+  - Không bao giờ gửi tên học sinh, ảnh hay nét bút.
+  - Console có trang **Chất lượng bảng** (`/chat-luong`): tỉ lệ thành công từng việc theo phiên bản, để thấy một bản sửa có làm bảng tốt lên thật không.
+- **Kiểm thử:** `qualityEvents.test.tsx` (mức góp, lọc chữ, gửi lô, mất mạng, gắn vào luồng vẽ hình và chọn mô phỏng), `qualityPage.test.tsx`, `tests/test_hub_quality.py`.

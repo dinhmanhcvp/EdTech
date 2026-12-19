@@ -10,6 +10,7 @@ Nghiệp vụ lưu trữ nằm ở store/console_db.py; đây chỉ là lớp HT
 """
 import json
 import os
+import re
 import secrets
 import time
 from functools import lru_cache
@@ -408,7 +409,14 @@ async def finish_period(tid: str, pid: str) -> Dict[str, Any]:
         cw.manager.close(room.id)
     for k in [k for k, v in _PAIR.items() if v["pid"] == pid]:
         _PAIR.pop(k, None)
-    return db().end_period(tid, pid, submissions=subs)
+    ended = db().end_period(tid, pid, submissions=subs)
+    # tiết đã dạy (có bắt đầu) luôn có gói: bảng chưa gửi thì đóng gói tối thiểu (tên tiết, kiến thức của giáo án, trang bảng đã chụp)
+    if p.get("started_at"):
+        try:
+            _build_package(tid, pid, p, PackageBody(), "auto")
+        except StoreError:
+            pass
+    return ended
 
 
 @router.post("/api/v1/console/periods/{pid}/end")
@@ -541,9 +549,7 @@ def _board_payload(tid: str, pid: str, ctx: Dict[str, Any], room: Any, board_tok
 
 def _board_prep(teacher: Dict[str, Any], p: Dict[str, Any]) -> Dict[str, Any]:
     """Những gì giáo viên chuẩn bị cho tiết, đọc lúc ghép (mục đã bị xóa thì bỏ qua). Giáo án gửi bản đã bỏ đáp án."""
-    from hub import plans
     from hub.assignments import store
-    from hub.schemas import strip_answers
 
     titles = {s["id"]: s["title"] for s in sim_catalog()}
     out: Dict[str, Any] = {"resources": [], "sims": [{"id": s, "title": titles[s]} for s in p.get("sims", []) if s in titles], "plan": None}
@@ -558,13 +564,24 @@ def _board_prep(teacher: Dict[str, Any], p: Dict[str, Any]) -> Dict[str, Any]:
         out["resources"].append({"id": aid, "title": a["title"], "kind": a["kind"], "pageCount": len(a["pages"])})
     if p.get("plan_id"):
         try:
-            plan = plans.owned_plan(htid, p["plan_id"])
-            out["plan"] = {"id": plan["id"], "version": plan["version"], "body": strip_answers(plan["body"])}
-            out["simTitles"] = {i["templateId"]: titles.get(i["templateId"], i["templateId"])
-                                for s in plan["body"]["sections"] for i in s["items"] if i["type"] == "sim"}
+            out.update(_plan_for_board(htid, p["plan_id"], titles))
         except KeyError:
             pass
     return out
+
+
+def _plan_for_board(htid: str, plan_id: str, titles: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Giáo án gửi lên bảng: bản đã bỏ đáp án + tên các mô phỏng trong giáo án. KeyError nếu không phải của giáo viên này."""
+    from hub import plans
+    from hub.schemas import strip_answers
+
+    titles = titles if titles is not None else {s["id"]: s["title"] for s in sim_catalog()}
+    plan = plans.owned_plan(htid, plan_id)
+    return {
+        "plan": {"id": plan["id"], "version": plan["version"], "body": strip_answers(plan["body"])},
+        "simTitles": {i["templateId"]: titles.get(i["templateId"], i["templateId"])
+                      for s in plan["body"]["sections"] for i in s["items"] if i["type"] == "sim"},
+    }
 
 
 def board_period(x_board_token: Optional[str] = Header(default=None)) -> Dict[str, Any]:
@@ -614,3 +631,156 @@ def board_save_lesson(body: LessonBody, p: Dict[str, Any] = Depends(board_period
     except StoreError as e:
         raise _fail(e)
     return {"id": les["id"], "title": les["title"], "page_count": les["page_count"]}
+
+
+# ---- bảng đã ghép đọc kho của CHÍNH giáo viên dạy tiết: bài soạn (bảng đã lưu) và giáo án
+@router.get("/api/v1/board/lessons")
+def board_lessons(p: Dict[str, Any] = Depends(board_period)):
+    return {"lessons": db().list_lessons(p["teacher_id"])}
+
+
+@router.get("/api/v1/board/lessons/{lid}")
+def board_lesson_get(lid: str, p: Dict[str, Any] = Depends(board_period)):
+    les = db().get_lesson(p["teacher_id"], lid)
+    if not les:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài.")
+    return les
+
+
+@router.put("/api/v1/board/lessons/{lid}")
+def board_lesson_update(lid: str, body: LessonBody, p: Dict[str, Any] = Depends(board_period)):
+    if not db().get_lesson(p["teacher_id"], lid):
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài.")
+    try:
+        les = db().save_lesson(p["teacher_id"], body.title, body.folder, body.pages, lid=lid)
+    except StoreError as e:
+        raise _fail(e)
+    return {"id": les["id"], "title": les["title"], "page_count": les["page_count"]}
+
+
+def _board_hub_teacher(p: Dict[str, Any]) -> str:
+    t = db().teacher(p["teacher_id"])
+    if not t:
+        raise HTTPException(status_code=410, detail="Tiết đã kết thúc hoặc bảng đã được ghép sang tiết khác.")
+    return _hub_teacher(t)
+
+
+@router.get("/api/v1/board/plans")
+def board_plans(p: Dict[str, Any] = Depends(board_period)):
+    from hub import plans
+
+    return {"plans": plans.list_plans(_board_hub_teacher(p)), "current": p.get("plan_id") or None}
+
+
+@router.get("/api/v1/board/plans/{plan_id}")
+def board_plan_get(plan_id: str, p: Dict[str, Any] = Depends(board_period)):
+    """Giáo án (đã bỏ đáp án) để bảng dựng trang / đặt từng mục; chỉ giáo án của giáo viên dạy tiết."""
+    try:
+        return _plan_for_board(_board_hub_teacher(p), plan_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Không tìm thấy giáo án.")
+
+
+# ---- gói tiết: dữ liệu trong tiết đóng gói theo giáo viên (mở lại buổi sau) và theo lớp (luyện tập của học sinh bám tiết vừa học)
+_GENERIC = {"hình phẳng", "khối hình học", "công thức", "mô phỏng"}
+
+
+def _slug(label: str) -> str:
+    from hub import library
+
+    return library.slug(label)[:80] or "chu-de"
+
+
+def _plan_kcs(htid: str, plan_id: Optional[str]) -> List[Dict[str, str]]:
+    """Mã kiến thức thật của giáo án (cùng mã BKT với bài giao / luyện tập)."""
+    if not plan_id:
+        return []
+    from hub import plans
+
+    try:
+        body = plans.owned_plan(htid, plan_id)["body"]
+    except KeyError:
+        return []
+    return [{"id": kc["id"], "label": kc["label"], "source": "plan"} for sec in body.get("sections", []) for kc in sec.get("kcs", [])
+            if isinstance(kc, dict) and kc.get("id") and kc.get("label")]
+
+
+def _derive_topics(title: str, outline: List[Dict[str, Any]], plan_kcs: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """Chủ đề của tiết: kiến thức trong giáo án trước; sau đó tên tiết, tên phần và mô phỏng đã mở (chữ thật, không phải công thức)."""
+    out = list(plan_kcs)
+    labels = [title] + [sec.get("title", "") for sec in outline] + [m.get("label", "") for sec in outline for m in sec.get("moments", []) if m.get("kind") == "sim"]
+    for lab in labels:
+        # "Tiết 11: Ném ngang", "Bài 3 - Định luật Ohm" → chủ đề là phần sau
+        lab = re.sub(r"^\s*(?:tiết|bài|buổi|chương|phần)\s*\d+\s*[:.\-–]\s*", "", (lab or "").strip(), flags=re.IGNORECASE).strip()
+        letters = sum(ch.isalpha() for ch in lab)
+        if len(lab) < 4 or letters < 0.6 * len(lab.replace(" ", "")) or lab.lower() in _GENERIC or "\\" in lab:
+            continue
+        out.append({"id": _slug(lab), "label": lab[:120], "source": "board"})
+    seen, uniq = set(), []
+    for t in out:
+        if t["id"] not in seen:
+            seen.add(t["id"])
+            uniq.append(t)
+    return uniq[:16]
+
+
+class PackageBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    title: str = Field(default="", max_length=200)
+    outline: List[Dict[str, Any]] = Field(default_factory=list, max_length=40)
+    stats: Dict[str, Any] = Field(default_factory=dict)
+    plan_id: Optional[str] = Field(default=None, max_length=80)
+    pages: Optional[List[List[Dict[str, Any]]]] = None
+
+
+def _build_package(tid: str, pid: str, period: Dict[str, Any], body: PackageBody, source: str) -> Dict[str, Any]:
+    from store.console_db import _outline
+
+    teacher = db().teacher(tid)
+    plan_id = body.plan_id or period.get("plan_id")
+    outline = _outline(body.outline)
+    kcs = _plan_kcs(_hub_teacher(teacher), plan_id) if teacher else []
+    title = body.title.strip() or period["title"]
+    return db().save_package(tid, pid, {"title": title, "outline": outline, "stats": body.stats, "plan_id": plan_id,
+                                        "topics": _derive_topics(title, outline, kcs)}, source=source)
+
+
+@router.put("/api/v1/board/package")
+def board_package(body: PackageBody, p: Dict[str, Any] = Depends(board_period)):
+    """Bảng đóng gói tiết đang dạy (dàn bài Vi bài giảng, số liệu, giáo án đang mở; trang bảng nếu gửi kèm). Gọi lại thì đè."""
+    try:
+        if body.pages:
+            db().save_snapshot(p["id"], body.pages)
+        pkg = _build_package(p["teacher_id"], p["id"], p, body, "board")
+    except StoreError as e:
+        raise _fail(e)
+    return {k: pkg[k] for k in ("period_id", "title", "topics", "updated_at")}
+
+
+@router.get("/api/v1/board/packages")
+def board_packages(p: Dict[str, Any] = Depends(board_period)):
+    """Các tiết đã đóng gói của CHÍNH giáo viên dạy tiết này (cùng lớp đứng trước), trừ tiết đang dạy."""
+    items = [x for x in db().list_packages(p["teacher_id"]) if x["period_id"] != p["id"]]
+    items.sort(key=lambda x: (x["class_id"] != p.get("class_id") or not p.get("class_id"), -(x["started_at"] or x["created_at"])))
+    return {"packages": items, "classId": p.get("class_id")}
+
+
+@router.get("/api/v1/board/packages/{period_id}")
+def board_package_get(period_id: str, p: Dict[str, Any] = Depends(board_period)):
+    pkg = db().get_package(p["teacher_id"], period_id, with_pages=True)
+    if not pkg:
+        raise HTTPException(status_code=404, detail="Không tìm thấy gói tiết.")
+    return pkg
+
+
+@router.get("/api/v1/console/packages")
+def console_packages(class_id: Optional[str] = None, t: Dict[str, Any] = Depends(current_teacher)):
+    return {"packages": db().list_packages(t["id"], class_id=class_id or None)}
+
+
+@router.get("/api/v1/console/periods/{pid}/package")
+def console_package(pid: str, t: Dict[str, Any] = Depends(current_teacher)):
+    pkg = db().get_package(t["id"], pid)
+    if not pkg:
+        raise HTTPException(status_code=404, detail="Tiết này chưa có gói.")
+    return pkg

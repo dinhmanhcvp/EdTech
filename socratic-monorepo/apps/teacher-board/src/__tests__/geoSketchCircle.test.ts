@@ -108,12 +108,23 @@ describe('đường tròn vẽ tay', () => {
       const t = circleFigureText([arc, seg(P(178, 251), P(421, 249))]);
       expect(t, `up=${up}`).toMatch(/nửa đường tròn \(O\) đường kính AB/);
       const s = scene(t);
-      // điểm giữa cung vẽ ra (renderScene, y màn hình xuống) cùng phía với cung tay
+      // NỬA đường tròn (trước đây đề kèm tọa độ dựng ra đường tròn đủ vòng, tên "Hình trong mặt phẳng Oxy")
+      expect(s.title).toBe('Nửa đường tròn đường kính AB');
+      expect(s.circles).toHaveLength(1);
+      expect(s.circles![0].of?.f).toBe('semi');
+      // cung vẽ ra (renderScene, y màn hình xuống) cả ở một phía AB, đúng phía của cung tay
       const f = renderScene(s);
       const ys = f.curves.flatMap((c) => c.pts.map((p) => p.y));
-      const yA = f.verts[s.order.indexOf('A')].y;
+      const yA = f.verts[f.labels.indexOf('A')].y;
+      expect(Math.min(Math.max(...ys) - yA, yA - Math.min(...ys)), `up=${up}`).toBeLessThan(0.05 * (Math.max(...ys) - Math.min(...ys)));
       const arcBelow = Math.max(...ys) - yA > yA - Math.min(...ys);
       expect(arcBelow, `up=${up}`).toBe(!up);
     }
+  });
+
+  it('đường tròn vẽ kèm đường kính: tên hình là "Đường tròn đường kính AB" (không phải "Hình trong mặt phẳng Oxy")', () => {
+    const s = scene(circleFigureText([handCircle(300, 250, 120, 1, 0.02), seg(P(300, 130), P(300, 370))]));
+    expect(s.title).toBe('Đường tròn đường kính AB');
+    expect(s.circles![0].of?.f).toBe('diam');
   });
 });

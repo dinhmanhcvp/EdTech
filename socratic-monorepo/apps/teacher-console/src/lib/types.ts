@@ -94,6 +94,18 @@ export interface StartResult {
   period: Period;
 }
 
+/** Gói tiết (bảng đóng gói dữ liệu trong tiết): mở lại trên bảng buổi sau; chủ đề thành mục "Theo tiết vừa học" trong app học sinh. */
+export interface PeriodPackage {
+  period_id: string;
+  title: string;
+  outline: {title: string; moments: {kind: 'formula' | 'plane' | 'solid' | 'sim'; label: string; detail?: string; t: number}[]}[];
+  topics: {id: string; label: string; source: 'plan' | 'board'}[];
+  stats: Record<string, number>;
+  source: 'board' | 'auto';
+  has_pages: boolean;
+  updated_at: number;
+}
+
 export interface PeriodRecord {
   period: Period;
   pages: unknown[][] | null;

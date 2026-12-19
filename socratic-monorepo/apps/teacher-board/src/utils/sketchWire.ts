@@ -1,10 +1,11 @@
 /**
- * Hình khối giữ nguyên theo nét người vẽ: các đỉnh và cạnh lấy từ nét vẽ (đã nắn thẳng, nối đỉnh), KHÔNG thay bằng mẫu 3D.
- * Mẫu 3D chỉ dùng để (1) đặt tên đỉnh A, B, C… A', B'… và (2) đoán cạnh nào bị khuất để vẽ nét đứt:
+ * Hình khối tại chỗ (đường dự phòng khi không dựng được cảnh GeoScene, VD bát diện, lăng trụ lục giác) theo DÁNG nét người vẽ nhưng ĐÚNG tính chất khối:
  *  - ghép đồ thị nét vẽ vào đồ thị của khối mẫu (đỉnh nào ứng đỉnh nào),
  *  - ước lượng phép chiếu song song (affine 3D → 2D) khớp nhất với các đỉnh đã vẽ,
- *  - từ hướng nhìn suy ra mặt nào thấy, cạnh nào chỉ nằm giữa các mặt khuất.
- * Không khớp được (vẽ phối cảnh quá lệch, thiếu nhiều nét…) thì mọi cạnh để nét liền, nhãn theo thứ tự.
+ *  - đỉnh = hình chiếu của khối mẫu qua phép chiếu đó (cạnh song song, bằng nhau như khối thật; nét tay lệch được nắn lại), thêm đỉnh/cạnh khuất
+ *    người vẽ bỏ trống; từ hướng nhìn suy ra mặt nào thấy, cạnh nào chỉ nằm giữa các mặt khuất (nét đứt).
+ * Trước đây giữ nguyên đỉnh nét tay (chỉ nắn thẳng) nên "hình hộp chữ nhật" vẽ ra vẫn là nét tay méo.
+ * Không khớp được (vẽ phối cảnh quá lệch, thiếu nhiều nét…) thì trả nét đã nắn với `fitted: false` (nơi gọi dùng khối mẫu thay vì nét tay).
  */
 import {centroid, cross, dot, edgesOf, faceNormal, makeSolid, type SolidDims, type V3} from './solids';
 import type {SolidKind} from './localRouter';
@@ -141,7 +142,13 @@ export function buildSketchWire(kind: SolidKind, dims: SolidDims | undefined, gr
   const r2: V3 = [fit.rows[1][0], fit.rows[1][1], fit.rows[1][2]];
   const d = cross(r1, r2);
   const dl = Math.hypot(d[0], d[1], d[2]);
-  if (dl < 1e-9) return {...plain, labels: fit.map.map((t) => solid.labels[t] ?? ''), fitted: true};
+  // đỉnh = hình chiếu của khối thật (đủ m đỉnh, kể cả đỉnh khuất người vẽ bỏ trống)
+  const projVerts = solid.verts.map((v) => ({
+    x: fit.rows[0][0] * v[0] + fit.rows[0][1] * v[1] + fit.rows[0][2] * v[2] + fit.rows[0][3],
+    y: fit.rows[1][0] * v[0] + fit.rows[1][1] * v[1] + fit.rows[1][2] * v[2] + fit.rows[1][3],
+  }));
+  const solidOnly: SketchWire = {verts: projVerts, edges: tEdges.map(([a, b]) => ({a, b, hidden: false})), labels: solid.labels.map((l) => l ?? ''), fitted: true};
+  if (dl < 1e-9) return solidOnly;
 
   const normals = solid.faces.map((f) => faceNormal(solid.verts, f));
   const screenY = (v: V3) => fit.rows[1][0] * v[0] + fit.rows[1][1] * v[1] + fit.rows[1][2] * v[2] + fit.rows[1][3];
@@ -160,16 +167,11 @@ export function buildSketchWire(kind: SolidKind, dims: SolidDims | undefined, gr
       visible = vis;
     }
   }
-  if (!visible) return {...plain, labels: fit.map.map((t) => solid.labels[t] ?? ''), fitted: true};
+  if (!visible) return solidOnly;
 
   const hiddenTemplate = (ta: number, tb: number) => {
     const faces = solid.faces.map((f, i) => ({f, i})).filter(({f}) => f.includes(ta) && f.includes(tb));
     return faces.length > 0 && !faces.some(({i}) => visible![i]);
   };
-  return {
-    verts,
-    edges: graph.edges.map(([a, b]) => ({a, b, hidden: hiddenTemplate(fit.map[a], fit.map[b])})),
-    labels: fit.map.map((t) => solid.labels[t] ?? ''),
-    fitted: true,
-  };
+  return {...solidOnly, edges: tEdges.map(([a, b]) => ({a, b, hidden: hiddenTemplate(a, b)}))};
 }

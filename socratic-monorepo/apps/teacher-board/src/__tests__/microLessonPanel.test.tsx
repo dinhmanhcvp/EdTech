@@ -153,3 +153,27 @@ describe('MicroLessonPanel · gửi cho học sinh', () => {
     expect(screen.queryByTestId('micro-lesson-publish-error')).toBeNull();
   });
 });
+
+describe('MicroLessonPanel: gói tiết (bảng đã ghép)', () => {
+  it('chưa ghép thì không có nút; đã ghép thì lưu gói với tên đã sửa và báo chủ đề', async () => {
+    const {unmount} = render(<MicroLessonPanel getJournal={() => journal(EVENTS)} />);
+    fireEvent.click(screen.getByTestId('micro-lesson-open'));
+    expect(screen.queryByTestId('micro-lesson-package')).toBeNull();
+    unmount();
+    const onSavePackage = vi.fn().mockResolvedValue({ok: true, text: 'Đã lưu gói tiết “Hàm số bậc hai”.'});
+    render(<MicroLessonPanel getJournal={() => journal(EVENTS)} onSavePackage={onSavePackage} />);
+    fireEvent.click(screen.getByTestId('micro-lesson-open'));
+    fireEvent.change(screen.getByTestId('micro-lesson-title'), {target: {value: 'Hàm số bậc hai'}});
+    fireEvent.click(screen.getByTestId('micro-lesson-package'));
+    expect((await screen.findByTestId('micro-lesson-package-ok')).textContent).toContain('Hàm số bậc hai');
+    expect(onSavePackage.mock.calls[0][0]).toBe('Hàm số bậc hai');
+    expect(onSavePackage.mock.calls[0][1].sections.length).toBeGreaterThan(0);
+  });
+
+  it('lưu lỗi: báo lỗi, không vỡ', async () => {
+    render(<MicroLessonPanel getJournal={() => journal(EVENTS)} onSavePackage={vi.fn().mockResolvedValue({ok: false, text: 'Tiết đã kết thúc'})} />);
+    fireEvent.click(screen.getByTestId('micro-lesson-open'));
+    fireEvent.click(screen.getByTestId('micro-lesson-package'));
+    expect((await screen.findByTestId('micro-lesson-package-error')).textContent).toContain('Tiết đã kết thúc');
+  });
+});

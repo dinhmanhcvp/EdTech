@@ -294,7 +294,9 @@ function boxDims(g: Graph): {kind: 'cube' | 'box'; dims: {a?: number; b?: number
   const lens = oblique ? [w, dep, h] : g3.map((x) => x.len);
   const ratio = Math.max(...lens) / Math.max(1e-6, Math.min(...lens));
   // hình chiếu xiên đã hiệu chỉnh độ rút ngắn chiều sâu → so sánh chặt; xoay tùy ý thì ba cạnh vốn rút ngắn khác nhau → chỉ coi là hộp khi chênh rất lớn
-  if (ratio < (oblique ? 1.55 : 2.4)) return {kind: 'cube', dims: {a: 2}};
+  // hình chiếu xiên: mặt trước hiện đúng hình dạng thật → mặt trước rõ là hình chữ nhật (lệch ≥ 25%) thì là hình hộp chữ nhật dù chiều sâu khó đoán
+  const front = Math.max(w, h) / Math.max(1e-6, Math.min(w, h));
+  if (ratio < (oblique ? 1.55 : 2.4) && !(oblique && front >= 1.25)) return {kind: 'cube', dims: {a: 2}};
   const s = 3 / Math.max(...lens);
   const dims = oblique
     ? {a: clamp(+(w * s).toFixed(1), 1, 5), b: clamp(+(dep * s).toFixed(1), 1, 5), c: clamp(+(h * s).toFixed(1), 1, 5)}
@@ -374,7 +376,30 @@ export function detectSolidFromStrokes(strokes: SketchStrokeLike[]): SketchSolid
 export function detectSolidSketch(strokes: SketchStrokeLike[]): SketchSolid | null {
   if (strokes.length === 0) return null;
   const r = detectSolidFromStrokes(strokes);
-  return r && (strokes.length >= 4 || r.confidence >= 0.9) ? r : null;
+  return r && (strokes.length >= 4 || r.confidence >= 0.9 || clearBoxStructure(r)) ? r : null;
+}
+
+/**
+ * Hình hộp vẽ bằng ít nét liền (mặt trước một nét, mặt trên một nét…, chỉ vẽ ba mặt thấy được: 7 đỉnh 9 cạnh) — trước đây bị bỏ vì sợ nhầm chữ viết liền.
+ * Nhận khi cấu trúc hình hộp rõ tới mức chữ viết không có: 7 đỉnh 9 cạnh hoặc 8 đỉnh 12 cạnh, các cạnh chia ĐÚNG ba phương song song, mỗi phương
+ * cùng số cạnh (3 hoặc 4), các cạnh cùng phương dài gần bằng nhau, cạnh ngắn nhất không quá ngắn so với cạnh dài nhất.
+ */
+function clearBoxStructure(r: SketchSolid): boolean {
+  if ((r.kind !== 'box' && r.kind !== 'cube') || !r.wire) return false;
+  const {verts, edges} = r.wire;
+  const per = verts.length === 7 && edges.length === 9 ? 3 : verts.length === 8 && edges.length === 12 ? 4 : 0;
+  if (!per) return false;
+  const groups = directionGroups({verts, edges});
+  if (groups.length !== 3 || groups.some((g) => g.n !== per)) return false;
+  // từng phương: các cạnh dài gần bằng nhau (cạnh đối của hình bình hành)
+  const lens = edges.map(([a, b]) => ({len: dist(verts[a], verts[b]), ang: (Math.atan2(verts[b].y - verts[a].y, verts[b].x - verts[a].x) + Math.PI) % Math.PI}));
+  const near = (a: number, b: number) => Math.min(Math.abs(a - b), Math.PI - Math.abs(a - b)) < (13 * Math.PI) / 180;
+  for (const g of groups) {
+    const ls = lens.filter((e) => near(e.ang, g.ang)).map((e) => e.len);
+    if (ls.length !== per || Math.max(...ls) / Math.min(...ls) > 1.6) return false;
+  }
+  const all = lens.map((e) => e.len);
+  return Math.max(...all) / Math.min(...all) <= 6;
 }
 
 export type PlaneShapeKind =
@@ -590,6 +615,17 @@ export function dropFlatCorners(ring: SketchPt[], maxDeg: number): SketchPt[] {
     ring.splice(k, 1);
   }
   return ring;
+}
+
+/**
+ * Nét CHỮ VIẾT (đề viết tay như "△ABC, AH ⊥ BC"), không phải nét VẼ HÌNH: từ 4 nét trở lên và nét nào cũng chỉ cỡ một chữ so với cả vùng
+ * (< 30% đường chéo vùng). Hình vẽ tay luôn có cạnh dài cỡ cả hình, nhãn đỉnh viết kèm thì nhỏ.
+ */
+export function looksLikeHandwriting(ink: {points: {x: number; y: number}[]}[]): boolean {
+  const pts = ink.flatMap((q) => q.points);
+  if (ink.length < 4 || pts.length < 2) return false;
+  const box = (ps: {x: number; y: number}[]) => Math.hypot(Math.max(...ps.map((p) => p.x)) - Math.min(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y)) - Math.min(...ps.map((p) => p.y)));
+  return Math.max(...ink.map((q) => box(q.points))) < 0.3 * box(pts);
 }
 
 /** Các nét LỚN của hình (khung hình); bỏ nhãn đỉnh, dấu góc vuông, dấu bằng nhau… viết kèm. Không có nét nào đủ lớn thì giữ nguyên tất cả. */
@@ -927,6 +963,11 @@ export const strokeTime = (s: {id?: string}): number | null => {
 
 /** Chế độ Trực quan hình học: dừng tay chừng này mới chuyển nét thành hình (để kịp vẽ đủ cả hình: đường cao, đường tròn, tiếp tuyến…). */
 export const GEO_LIVE_IDLE_MS = 2500;
+/**
+ * Chế độ Trực quan hình học: cụm nét nhỏ hơn chừng này (đơn vị bảng, bảng rộng 1200) là cỡ một chữ viết (O, D, △, nhãn đỉnh) — dừng tay không tự
+ * chuyển thành hình; hình vẽ trên bảng lớn hơn nhiều. Bấm "Thành hình" vẫn chuyển.
+ */
+export const GEO_LIVE_MIN_SIZE = 120;
 
 /**
  * Các nét của LẦN VẼ vừa rồi: đi ngược từ nét mới nhất, nét trước còn thuộc lần vẽ nếu kết thúc không quá `gapMs` trước nét sau nó.

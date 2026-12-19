@@ -1,7 +1,8 @@
 'use client';
 
 import {inferCons, solveDragNatural, type Cons, type P2 as P2g} from '../../utils/geoConstraints';
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {chromeShiftFor} from '../../utils/boardChrome';
 import type {ShapeMeta, Stroke} from '../../utils/lassoGeometry';
 import {VERTEX_LABELS, planeStats, solidWire, triangleCenters, type P2} from '../../utils/inlineShape';
 import type {SolidKind} from '../../utils/localRouter';
@@ -48,6 +49,8 @@ interface Props {
   /** đỉnh kéo TỰ DO (hình phẳng, giữ tính chất): dx, dy = độ dời con trỏ so với lúc bắt đầu kéo (px cục bộ) */
   freePts?: string[];
   onDragFree?: (name: string, dx: number, dy: number, done: boolean, start: boolean) => void;
+  /** chế độ Trực quan hình học + bút: nét bút đi XUYÊN tay cầm điểm để vẽ thêm lên hình (đường cao, trung tuyến…); kéo đỉnh bằng dụng cụ Chọn */
+  penThrough?: boolean;
 }
 
 const fmt = (v: number) => v.toFixed(1).replace('.', ',');
@@ -57,7 +60,7 @@ const midOf = (a: P2, b: P2): P2 => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
 const planePts = (vs: {x: number; y: number}[]): Record<string, P2g> => Object.fromEntries(vs.map((v, i) => [`v${i}`, [v.x, v.y] as P2g]));
 const ringEdges = (n: number): [string, string][] => Array.from({length: n}, (_, i) => [`v${i}`, `v${(i + 1) % n}`]);
 
-export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChange, onDelete, onOpenFull, onMoveStart, onMove, onMoveEnd, onInteractStart, pickMode, pickedNames, onPickPoint, onPickEdge, onPlace, onOpenTools, onRotate, onRotateEnd, rotation, partChips, onTogglePart, onCoach, labelOff, onMoveLabel, dragPoints, onDragPoint, freePts, onDragFree}) => {
+export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChange, onDelete, onOpenFull, onMoveStart, onMove, onMoveEnd, onInteractStart, pickMode, pickedNames, onPickPoint, onPickEdge, onPlace, onOpenTools, onRotate, onRotateEnd, rotation, partChips, onTogglePart, onCoach, labelOff, onMoveLabel, dragPoints, onDragPoint, freePts, onDragFree, penThrough}) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const s = stroke.shape!;
   const t = stroke.typeset!;
@@ -176,6 +179,16 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
     // chạm nhẹ (không kéo) vào đỉnh khi đang ở chế độ dựng hình → hiện các phép dựng từ đỉnh đó
     if (d && !d.started && d.kind === 'vertex' && build && s.kind === 'plane') setMenu({kind: 'v', i: d.i});
   };
+
+  // thanh tiêu đề (kéo, tên hình, dụng cụ, xóa) nằm trên hình: hình sát mép trên bảng thì thanh nổi (trang / thu phóng…) che mất → dời sang bên
+  const headRef = useRef<HTMLDivElement>(null);
+  const [head, setHead] = useState({dx: 0, dy: 0});
+  useLayoutEffect(() => {
+    const el = headRef.current;
+    if (!el) return;
+    const m = chromeShiftFor(el, head, 'x');
+    if (Math.abs(m.dx - head.dx) > 0.5 || Math.abs(m.dy - head.dy) > 0.5) setHead(m);
+  });
 
   const sw = Math.max(2.2, stroke.width || 3);
   return (
@@ -461,7 +474,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                           cy={P0.y}
                           r={15}
                           fill="transparent"
-                          style={{pointerEvents: 'auto', cursor: 'grab', touchAction: 'none'}}
+                          style={{pointerEvents: penThrough ? 'none' : 'auto', cursor: 'grab', touchAction: 'none'}}
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -504,7 +517,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                           cy={P0.y}
                           r={15}
                           fill="transparent"
-                          style={{pointerEvents: 'auto', cursor: 'grab', touchAction: 'none'}}
+                          style={{pointerEvents: penThrough ? 'none' : 'auto', cursor: 'grab', touchAction: 'none'}}
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -695,7 +708,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                       cy={p.y + off.y}
                       r={10}
                       fill="transparent"
-                      style={{pointerEvents: 'auto', cursor: 'move', touchAction: 'none'}}
+                      style={{pointerEvents: penThrough ? 'none' : 'auto', cursor: 'move', touchAction: 'none'}}
                       onPointerDown={(e) => {
                         e.stopPropagation();
                         (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
@@ -809,8 +822,10 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
           )}
         </svg>
         <div
-          className="pointer-events-auto absolute left-0 flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-40 hover:opacity-100 transition-opacity"
-          style={{top: -26, fontSize: 11, whiteSpace: 'nowrap'}}
+          ref={headRef}
+          data-testid="shape-header"
+          className="pointer-events-auto absolute flex items-center gap-px rounded-md bg-white/90 border border-[#DCD9D0] shadow-sm opacity-40 hover:opacity-100 transition-opacity"
+          style={{left: head.dx, top: -26 + head.dy, fontSize: 11, whiteSpace: 'nowrap'}}
         >
           <span
             data-testid="shape-grip"
@@ -938,7 +953,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
         )}
         {s.kind === 'solid' && (
           <div data-testid="shape-caption" className="absolute left-0 text-[11px] leading-snug text-stone-500 pointer-events-none" style={{top: h * boardScale + ((partChips && partChips.length > 0) || onCoach ? 46 : 26), width: Math.max(w * boardScale, 200)}}>
-            {sk?.fixed ? (pickMode ? (pickMode === 'edge' ? 'Chạm vào cạnh để đặt điểm' : pickMode === 'place' ? 'Chạm vào chỗ trống để đặt điểm' : 'Chạm vào điểm để chọn') : (s.geo?.fromInk ? 'Kéo đỉnh để chỉnh · ✎ Dụng cụ: thêm điểm, đoạn' : !s.geo?.source ? 'Dựng tự do · chạm AI → Dựng để chọn dụng cụ · Esc: thôi dụng cụ' : (s.geo.scene.dim === 3 ? 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, thiết diện' : 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, đường tròn'))) : sk ? 'Hình giữ đúng nét bạn vẽ · nét đứt: cạnh khuất · kéo đỉnh để chỉnh · ⤢ mở mô hình 3D để xoay' : 'Nét liền: cạnh thấy · nét đứt: cạnh khuất · kéo vòng xoay để xoay khối'}
+            {sk?.fixed ? (pickMode ? (pickMode === 'edge' ? 'Chạm vào cạnh để đặt điểm' : pickMode === 'place' ? 'Chạm vào chỗ trống để đặt điểm' : 'Chạm vào điểm để chọn') : penThrough && s.geo?.scene.dim === 2 ? 'Vẽ thêm bằng bút: nét nối vào hình (đường cao, trung tuyến, đường tròn…) · dụng cụ Chọn: kéo đỉnh' : (s.geo?.fromInk ? 'Kéo đỉnh để chỉnh · ✎ Dụng cụ: thêm điểm, đoạn' : !s.geo?.source ? 'Dựng tự do · chạm AI → Dựng để chọn dụng cụ · Esc: thôi dụng cụ' : (s.geo.scene.dim === 3 ? 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, thiết diện' : 'Hình dựng từ đề · ✎ Dụng cụ: thêm điểm, đoạn, đường tròn'))) : sk ? 'Hình giữ đúng nét bạn vẽ · nét đứt: cạnh khuất · kéo đỉnh để chỉnh · ⤢ mở mô hình 3D để xoay' : 'Nét liền: cạnh thấy · nét đứt: cạnh khuất · kéo vòng xoay để xoay khối'}
           </div>
         )}
       </div>

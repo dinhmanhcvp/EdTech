@@ -4,6 +4,9 @@ import {stageFill} from '../utils/canvasKit';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {MathView} from '../components/common/MathView';
+import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
+import {marksOf} from '../utils/formulas';
+import type {CanvasMark} from '../utils/formulas';
 import {fmtNum} from '../utils/mathExpr';
 import {
   FN_COLORS,
@@ -164,6 +167,9 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cfns, pv, opt, size.w, size.h, viewRef.current.cx, viewRef.current.sx]);
 
+  // "Lý thuyết": công thức theo chế độ (nghiệm, giao điểm, cực trị, tiếp tuyến, diện tích); số đo gửi vào ctx.p
+  const theory = useTheory('ENGINE_GRAPH');
+  const hitNow = useMemo(() => (hover ? nearestOnCurves(cfns, pv, viewRef.current, size.w, size.h, hover.px, hover.py) : null), [hover, cfns, pv, size.w, size.h]);
   const shade = useMemo(() => {
     if (!opt.shade) return null;
     const ex = cfns.map((f, i) => ({f, i})).filter(({f}) => f.kind === 'explicit' && f.visible && f.compiled);
@@ -172,6 +178,16 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
     return r ? {...r, i: ex[0].i, j: ex[1].i} : null;
   }, [cfns, pv, opt.shade]);
 
+  const tctx = useMemo(() => {
+    const p: Record<string, number> = {n: Math.min(specials.length, 30), has: hitNow ? 1 : 0, sh: shade ? 1 : 0};
+    specials.slice(0, 30).forEach((q, i) => {
+      p[`x${i}`] = q.x; p[`y${i}`] = q.y; p[`k${i}`] = q.kind === 'intersection' ? 1 : q.kind === 'zero' ? 2 : q.kind === 'max' ? 3 : 4;
+    });
+    if (hitNow) { p.hx = hitNow.x; p.hy = hitNow.y; p.hk = hitNow.slope; }
+    if (shade) { p.a = shade.a; p.b = shade.b; p.area = shade.area; }
+    return {p, s: {}, t: 0};
+  }, [specials, hitNow, shade]);
+  const tmarks = useMemo(() => (theory.active ? marksOf<CanvasMark>(theory.th as never, theory.active, tctx) : []), [theory.th, theory.active, tctx]);
   // ---------------------------------------------------------------- vẽ
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -413,7 +429,13 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
         ctx.fillText(`(${fmtNum(wp.x, 2)} ; ${fmtNum(wp.y, 2)})`, Math.min(w - 96, hover.px + 10), Math.max(14, hover.py - 8));
       }
     }
-  }, [size, cfns, pv, specials, shade, pins, hover, opt.tangent, isHologram, darkBoard]);
+    if (tmarks.length) {
+      const o = toScreen(v, w, h, 0, 0);
+      const u = toScreen(v, w, h, 1, 1);
+      const L = {w, h, ox: o.px, oy: o.py, kx: u.px - o.px, ky: u.py - o.py};
+      tmarks.forEach((m) => m(ctx, L));
+    }
+  }, [size, cfns, pv, specials, shade, pins, hover, opt.tangent, isHologram, darkBoard, tmarks]);
 
   const requestDraw = useCallback(() => {
     dirty.current = true;
@@ -568,6 +590,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
           {chip('extrema', 'Cực trị')}
           {chip('tangent', 'Tiếp tuyến')}
           {chip('shade', 'Diện tích')}
+          <TheoryToggle state={theory} />
           <button
             type="button"
             data-testid="graph-toggle-darkboard"
@@ -669,6 +692,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
           </div>
         )}
       </div>
+      <TheoryPanel state={theory} ctx={tctx} />
     </div>
   );
 };

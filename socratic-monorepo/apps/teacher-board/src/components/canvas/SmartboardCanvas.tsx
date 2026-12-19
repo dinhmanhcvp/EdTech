@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react';
+import { chromeShiftFor } from '../../utils/boardChrome';
 import { Stroke, Point, filterEnclosedStrokes } from '../../utils/lassoGeometry';
 import { exportIsolatedWebp } from '../../utils/isolatedExporter';
 import { routeLocally, matchStemModel, makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES, type SolidKind } from '../../utils/localRouter';
 import { sketchFigure, placeOnInk, hasDashedLine } from '../../utils/sketchFigure';
-import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, recentSession, GEO_LIVE_IDLE_MS, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
+import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, looksLikeHandwriting, recentSession, GEO_LIVE_IDLE_MS, GEO_LIVE_MIN_SIZE, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
 import { buildSketchWire } from '../../utils/sketchWire';
 import { shapeFromBlueprint, solidWire, planeStats, VERTEX_LABELS } from '../../utils/inlineShape';
 import { drawConstructsOnCtx, evalConstructs } from '../../utils/planeConstruct';
@@ -16,7 +17,8 @@ import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
 import { logQuality, type QualityEvent } from '../../utils/qualityEvents';
-import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, problemTextForSolid, selectPartUpTo, setLabelOffset, showUpTo, togglePart } from '../../utils/geoTools';
+import { attachInkToScene } from '../../utils/geoInkAttach';
+import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, selectPartUpTo, setLabelOffset, sketchPlaneTitle, sketchSolidTitle, showUpTo, solidFigureFromSketch, togglePart, type SolidFigure } from '../../utils/geoTools';
 import { recognizeSketch, type SketchKind } from '../../utils/sketchGestures';
 import { SKETCH_ACTIONS, SKETCH_EXTRA } from '../../utils/sketchActions';
 import { type Subject, SUBJECT_LABEL } from '../../utils/subjectContext';
@@ -57,8 +59,16 @@ import { toBoardStrokes, type Submission } from '../../utils/submissionInk';
 import { PairPanel } from './PairPanel';
 import { ResourcePanel } from '../resources/ResourcePanel';
 import { PrepPanel } from './PrepPanel';
+import { ConsoleLibraryPanel } from './ConsoleLibraryPanel';
+import { packageFromLesson } from '../../utils/periodPackage';
+import { buildMicroLesson, type MicroLesson } from '../../utils/microLesson';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
+import { createVoiceBuild } from '../../utils/voice/voiceBuild';
+import { startStt } from '../../utils/voice/stt/manager';
+import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
+import { serverProvider, fetchSttStatus, peekSttStatus } from '../../utils/voice/stt/serverProvider';
+import type { SttErrorCode, SttProvider } from '../../utils/voice/stt/types';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
 import { ResourceViewer } from '../resources/ResourceViewer';
@@ -67,7 +77,7 @@ import { firstImage, fitOnBoard, loadImageFile } from '../../utils/imageIntake';
 import { ERASER_SIZES, eraseInZone, rectOf, zoneAt, type EraserKind } from '../../utils/eraser';
 import { createBoardImageLoader } from '../../utils/boardImages';
 import type { InkStroke } from '../../utils/hubBoard';
-import { SessionError, hasPrep, lessonContext, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardSession, type PairResult, type PrepPlanItem } from '../../utils/boardSession';
+import { EMPTY_PREP, SessionError, lessonContext, savePackage, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardPrep, type BoardSession, type PairResult, type PrepPlanItem } from '../../utils/boardSession';
 import { coverCount, coverLines, hiddenCovers, hideAllCovers, makeCovers, revealNext, setCoverHidden } from '../../utils/answerCover';
 import { useBoardJournal } from '../../hooks/useBoardJournal';
 import { findAmbiguousTokens } from '../../utils/ocrConfusions';
@@ -371,7 +381,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   /** nhãn "AI đã nhận ra …" nổi trên hình vừa chuyển từ nét vẽ, tự tắt sau ~2,6 s */
-  const [recogChip, setRecogChip] = useState<{ key: string; text: string; x: number; y: number } | null>(null);
+  const [recogChip, setRecogChip] = useState<{ key: string; text: string; x: number; y: number; side?: boolean; dx?: number; dy?: number } | null>(null);
+  const recogChipRef = useRef<HTMLDivElement>(null);
 
   // Tự động phân loại intent: Trực quan hóa công thức hay Chấm bài học sinh
   const detectedLassoIntent: LassoIntentResult | null = useMemo(() => {
@@ -466,7 +477,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Chế độ trực quan hình học tự động: khi vẽ xong đa giác/khối 3D, tự biến nét vẽ thành mô hình tương tác tại chỗ
   const [isGeometryLiveMode, setIsGeometryLiveMode] = useState<boolean>(initialGeometryLiveMode);
   const autoGeoTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const liveConvertRef = useRef<((ink: Stroke[]) => boolean) | null>(null);
+  const liveConvertRef = useRef<((ink: Stroke[], auto: boolean) => boolean) | null>(null);
+  /** nét vẽ thêm lên hình phẳng đã dựng: thành một phần của hình đó; trả các nét còn lại (chưa dùng) */
+  const liveAttachRef = useRef<((ink: Stroke[]) => Stroke[]) | null>(null);
   const strokesRef = useRef<Stroke[]>([]);
   useEffect(() => {
     strokesRef.current = strokes;
@@ -476,14 +489,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (autoGeoTimerRef.current) clearTimeout(autoGeoTimerRef.current);
     };
   }, []);
-  /** Chế độ Trực quan: chuyển CẢ cụm nét của lần vẽ vừa rồi (các nét vẽ liền nhau, chạm/gần nhau) thành một hình. */
-  const convertLiveNow = () => {
+  /**
+   * Chế độ Trực quan: chuyển CẢ cụm nét của lần vẽ vừa rồi (các nét vẽ liền nhau, chạm/gần nhau) thành một hình.
+   * `auto`: do dừng tay (bộ hẹn giờ) — chữ viết, nét hở thì để nguyên; bấm "Thành hình" là yêu cầu rõ ràng nên chuyển như "Vẽ hình".
+   */
+  const convertLiveNow = (auto = false) => {
     if (autoGeoTimerRef.current) clearTimeout(autoGeoTimerRef.current);
     autoGeoTimerRef.current = null;
+    // nét vẽ THÊM lên hình đã dựng (đường cao, trung tuyến, đường tròn…) thành một phần của chính hình đó, không phải mực rời hay hình riêng
+    const session = recentSession(strokesRef.current.slice(-60).filter((s) => !s.typeset));
+    const rest = liveAttachRef.current?.(session) ?? session;
     // chỉ cụm nét vừa vẽ (chạm/gần nét cuối), không gom chữ viết cũ ở chỗ khác rồi xóa mất khi thay bằng hình
-    const recent = recentShapeCluster(recentSession(strokesRef.current.slice(-60).filter((s) => !s.typeset)));
+    const recent = recentShapeCluster(rest);
     // cùng đường nhận dạng với "Vẽ hình" của AI hub → hình giữ tính chất khi tương tác
-    if (recent.length >= 1) liveConvertRef.current?.(recent);
+    if (recent.length >= 1) liveConvertRef.current?.(recent, auto);
   };
   const isDraggingHoloRef = useRef(false);
   const holoDragStartRef = useRef<{ startX: number; startY: number; origX: number; origY: number }>({
@@ -763,12 +782,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         } else if (solidSk && solidSk.confidence >= 0.72) {
           if (alive) {
             setInstantResult(null);
-            setFormulaInput((prev) => (!prev.trim() ? SOLID_TITLES[solidSk.kind] : prev));
+            // nhãn = tên hình SẼ dựng ra (cùng đường với Vẽ hình), không phải tên loại khối cố định
+            setFormulaInput((prev) => (!prev.trim() ? sketchSolidTitle(solidSk) ?? SOLID_TITLES[solidSk.kind] : prev));
           }
         } else if (planeSk && planeSk.confidence >= 0.78) {
           if (alive) {
             setInstantResult(null);
-            setFormulaInput((prev) => (!prev.trim() ? planeSk.title : prev));
+            setFormulaInput((prev) => (!prev.trim() ? sketchPlaneTitle(planeSk) ?? planeSk.title : prev));
           }
         } else {
           const res = localTry;
@@ -1686,7 +1706,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (isGeometryLiveMode) {
         if (autoGeoTimerRef.current) clearTimeout(autoGeoTimerRef.current);
         // chờ vẽ ĐỦ cả hình: chỉ chuyển khi dừng tay GEO_LIVE_IDLE_MS (đặt bút xuống vẽ tiếp là hủy hẹn giờ), không chuyển ngay khi vừa khép một tam giác/đường tròn
-        autoGeoTimerRef.current = setTimeout(convertLiveNow, GEO_LIVE_IDLE_MS);
+        autoGeoTimerRef.current = setTimeout(() => convertLiveNow(true), GEO_LIVE_IDLE_MS);
       }
     } else if (tool === 'LASSO') {
       // Magic Lasso Vector Hit-testing (Forgiving: >=25% points OR >=30% BBox overlap + 24px pad)
@@ -1895,11 +1915,21 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setInfoMessage(msg);
     setTimeout(() => setInfoMessage((cur) => (cur === msg ? null : cur)), ms);
   };
-  const announceRecognized = (text: string, x: number, y: number) => {
+  /** `side`: (x, y) là mép phải-giữa của hình → nhãn nằm bên phải hình (hình đặt ngay dưới chữ: nhãn ở trên sẽ đè lên chữ) */
+  const announceRecognized = (text: string, x: number, y: number, side = false) => {
     const key = `${Date.now()}-${text}`;
-    setRecogChip({ key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
+    setRecogChip(side ? { key, text, x: x + 12, y, side } : { key, text, x, y: Math.max(y - 30, 30) }); // trên thanh tiêu đề của hình, không đè lên
     setTimeout(() => setRecogChip((c) => (c?.key === key ? null : c)), 2600);
   };
+  // nhãn nằm dưới thanh nổi (trang / thu phóng, tên bảng, thông báo…) khi hình sát mép trên bảng: dời ra chỗ thấy được, trước khi vẽ (không nháy);
+  // ưu tiên dời ngang — dời xuống sẽ đè lên thanh tiêu đề và nhãn đỉnh của hình ngay bên dưới
+  useLayoutEffect(() => {
+    const el = recogChipRef.current;
+    if (!el || !recogChip) return;
+    const m = chromeShiftFor(el, { dx: recogChip.dx ?? 0, dy: recogChip.dy ?? 0 }, 'x');
+    if (Math.abs(m.dx - (recogChip.dx ?? 0)) > 0.5 || Math.abs(m.dy - (recogChip.dy ?? 0)) > 0.5) setRecogChip((c) => (c?.key === recogChip.key ? { ...c, dx: m.dx, dy: m.dy } : c));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recogChip?.key]);
   const flashError = (msg: string, ms = 3500) => {
     setErrorMessage(msg);
     setTimeout(() => setErrorMessage((cur) => (cur === msg ? null : cur)), ms);
@@ -1962,12 +1992,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     typesetDragRef.current = null;
   };
   // Đặt hình dựng từ đề lên bảng; `origin` = tọa độ bảng của góc trên-trái của hình gốc
-  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean } = {}) => {
-    const origin = at ?? { x: 450, y: 170 };
+  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean; topLeft?: boolean; underText?: boolean } = {}) => {
+    let origin = at ?? { x: 450, y: 170 };
     // vẽ đến hết phần k → các phần sau ẩn (nút a, b, c… ngay dưới hình để bật/tắt từng phần)
     if (upTo < scene.parts.length - 1) scene = showUpTo(scene, upTo);
     upTo = scene.parts.length - 1;
-    const L = layoutGeo(scene, upTo, origin);
+    let L = layoutGeo(scene, upTo, origin);
+    // hình đặt cạnh chữ vừa gõ: `at` là góc TRÊN-TRÁI của khung hình (hình cao, vd. tiếp tuyến cắt By ở xa, không vượt lên khỏi mép trên chỗ đặt)
+    if (opts.topLeft && at && (L.ay < at.y || L.ax < at.x)) {
+      origin = { x: origin.x + Math.max(0, at.x - L.ax), y: origin.y + Math.max(0, at.y - L.ay) };
+      L = layoutGeo(scene, upTo, origin);
+    }
     const id = `geo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     const made: Stroke = {
       id,
@@ -1987,7 +2022,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setSelectedStrokes([]);
     setLassoLoop([]);
     // trang dựng trắng: không có gì để "nhận ra"
-    if (!opts.blank) announceRecognized(`${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`, L.ax + L.w / 2, L.ay);
+    const label = `${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`;
+    if (opts.blank) return;
+    if (opts.underText && L.ax + L.w + 240 < 1200) announceRecognized(label, L.ax + L.w, L.ay + L.h / 2, true);
+    else announceRecognized(label, L.ax + L.w / 2, L.ay);
   };
   // sự kiện chất lượng (Q1): môn đang khóa + loại việc; chữ chỉ gửi khi giáo viên bật mức "kèm nội dung"
   const qlog = (ev: Omit<QualityEvent, 'subj'>) => logQuality({ ...ev, subj: subjectLock ?? undefined });
@@ -2407,6 +2445,44 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     resetPageState();
   };
   // ------------------------------------------------------------ điều khiển từ điện thoại giáo viên (trang quản lý)
+  // gói tiết: dàn bài Vi bài giảng + trang bảng + giáo án đang mở, lưu theo giáo viên dạy tiết (mở lại buổi sau, dữ liệu luyện tập của lớp)
+  const savePeriodPackage = async (title: string, lesson: MicroLesson): Promise<{ ok: boolean; text: string }> => {
+    if (!session) return { ok: false, text: 'Bảng chưa ghép với tiết nào.' };
+    try {
+      const pages = withCurrentPage();
+      const r = await savePackage(session.boardToken, { ...packageFromLesson(lesson, { title: title || session.title, planId: session.prep?.plan?.id, pageCount: pages.length }), pages });
+      const topics = r.topics.slice(0, 4).map((t) => t.label).join(', ');
+      return { ok: true, text: `Đã lưu gói tiết “${r.title}” vào trang quản lý${topics ? ` · chủ đề cho lớp luyện: ${topics}` : ''}.` };
+    } catch (e) {
+      return { ok: false, text: e instanceof SessionError ? e.message : 'Không lưu được gói tiết.' };
+    }
+  };
+  // tự đóng gói mỗi phút khi bảng có nội dung mới (trang bảng đi theo ảnh chụp 10 giây, ở đây chỉ gửi dàn bài)
+  const pkgCount = useRef(-1);
+  const journalCount = useRef(journal.eventCount);
+  journalCount.current = journal.eventCount;
+  useEffect(() => {
+    if (!session) return;
+    pkgCount.current = -1;
+    const id = window.setInterval(() => {
+      if (journalCount.current === pkgCount.current) return;
+      const lesson = buildMicroLesson(journal.snapshot());
+      if (!lesson) return;
+      const at = journalCount.current;
+      void savePackage(session.boardToken, packageFromLesson(lesson, { title: session.title, planId: session.prep?.plan?.id }))
+        .then(() => (pkgCount.current = at))
+        .catch(() => undefined);
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [session]); // eslint-disable-line react-hooks/exhaustive-deps
+  // giáo viên chọn giáo án khác ngay trên bảng (ngăn Chuẩn bị bài giảng): thay giáo án của phiên, giữ tài nguyên / mô phỏng của tiết
+  const choosePlan = (p: Pick<BoardPrep, 'plan' | 'simTitles'>) => {
+    if (!session || !p.plan) return;
+    const next: BoardSession = { ...session, prep: { ...(session.prep ?? EMPTY_PREP), plan: p.plan, simTitles: p.simTitles } };
+    storeSession(next);
+    setSession(next);
+    flashInfo(`Đã mở giáo án “${p.plan.body.title}”. Bấm “Dựng cả giáo án thành trang bảng” hoặc đưa từng mục lên bảng.`, 5000);
+  };
   const placePlanItem = (item: PrepPlanItem) => {
     const add = itemStrokes(item, pageContentBottom(strokes));
     if (!add.length) return;
@@ -2542,9 +2618,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const val = d?.value.trim();
     if (!d || !val) return;
     // đề dài (dán nguyên bài): chữ nhỏ hơn, tự xuống dòng trong khung ~520 px thay vì một dòng dài hàng nghìn px nằm ngoài bảng
-    const long = val.length > TEXT_WRAP_MIN;
+    // chữ có công thức hiện bằng KaTeX (chữ nghiêng toán rộng hơn ~0,62 cỡ chữ/kí tự); một dòng không vừa bảng thì cũng xuống dòng
+    const oneLine = val.length * 30 * (looksMathy(val) ? 0.62 : 0.55);
+    const long = val.length > TEXT_WRAP_MIN || oneLine > 1180;
     const size = long ? 22 : 30;
-    const w = long ? TEXT_WRAP_W : Math.max(size, val.length * size * 0.55);
+    const w = long ? TEXT_WRAP_W : Math.max(size, oneLine);
     const h = long ? Math.ceil((val.length * size * 0.5) / w + 1) * size * 1.4 : size * 1.5;
     const x = Math.max(10, Math.min(d.x, 1190 - w));
     const y = Math.max(10, Math.min(d.y, 660 - h));
@@ -2560,7 +2638,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // đề hình học gõ/dán (kể cả đề ngắn như "tam giác ABC, AH vuông góc BC"): vẽ luôn hình bên cạnh (không bắt chọn rồi bấm Vẽ hình)
     {
       const hit = parseRichestGeometry([val]);
-      if (hit) insertGeoFigure(hit.scene, hit.scene.parts.length > 1 ? 0 : hit.scene.parts.length - 1, hit.src, { x: Math.min(x + w + 30, 700), y });
+      // chữ hẹp: hình bên phải chữ; chữ dài một dòng (đẩy hình ra ngoài mép phải) → hình ngay dưới chữ, không đè lên chữ
+      const right = x + w + 30;
+      if (hit) insertGeoFigure(hit.scene, hit.scene.parts.length > 1 ? 0 : hit.scene.parts.length - 1, hit.src, right <= 760 ? { x: right, y } : { x, y: y + h + 20 }, undefined, { topLeft: true, underText: right > 760 });
     }
   };
 
@@ -2824,11 +2904,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Voice-to-Blueprint Web Speech API Handler (v3.0)
   // Nhận giọng nói: một phiên mỗi lần chạm mic; chạm lại / đóng thẻ hỏi đáp thì DỪNG THẬT phiên đang nghe (không chỉ đổi nút).
   // Trình duyệt không có nhận giọng nói thì nói thẳng và mời gõ — không giả lập kết quả.
-  const recogRef = useRef<{ abort: () => void } | null>(null);
+  const openIdRef = useRef<string | undefined>(undefined);
+  openIdRef.current = activeBlueprint?.templateId;
+  const recogRef = useRef<{ abort: () => void; finish?: () => void } | null>(null);
   const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const voiceBuildRef = useRef<ReturnType<typeof createVoiceBuild> | null>(null);
   const stopVoice = (notice: string | null = null, ms = 4500) => {
     if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
     voiceTimerRef.current = null;
+    voiceBuildRef.current?.dispose();
     try {
       recogRef.current?.abort();
     } catch {
@@ -2839,69 +2923,132 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setVoiceNotice(notice);
     if (notice) setTimeout(() => setVoiceNotice((cur) => (cur === notice ? null : cur)), ms);
   };
-  const handleVoiceDictation = () => {
-    if (isVoiceListening) return stopVoice();
-    const SpeechRec = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
-    if (!SpeechRec) {
+  // hỏi sẵn máy chủ có nhận giọng nói chuyên dụng không (chỉ khi có micro), để lần chạm mic đầu tiên quyết định được ngay không phải chờ mạng
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function') void fetchSttStatus();
+    return () => {
+      voiceBuildRef.current?.dispose();
+      try {
+        recogRef.current?.abort();
+      } catch {
+        /* đã dừng */
+      }
+    };
+  }, []);
+  const VOICE_ERRORS: Record<SttErrorCode, string> = {
+    'not-supported': 'Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
+    'not-allowed': 'Bảng chưa được phép dùng micro: chạm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi chạm mic lại.',
+    'no-speech': 'Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.',
+    network: 'Nhận giọng nói cần Internet; mạng đang chập chờn. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
+    'audio-capture': 'Không thấy micro nào trên máy này. Cắm micro hoặc gõ câu hỏi nhé.',
+    'server-unavailable': 'Nhận giọng nói chưa dùng được lúc này. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
+    other: 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
+  };
+  // Nói → dựng mô hình ngay lúc nói (đòn bẩy…): xem utils/voice/voiceBuild.ts. Lời không phải mô hình đi đường cũ: hỏi đáp hoặc Trực quan.
+  const deliverUtterance = (text: string) => {
+    stopVoice(`Đã nghe: "${text}"`, 2500);
+    if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
+      setVoiceQaQuery(text);
+      setVoiceQaNonce((n) => n + 1);
       setIsVoiceQaOpen(true);
-      return stopVoice('Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
+      return;
     }
-    let recognition: any;
+    // yêu cầu vẽ / mô phỏng: đóng thẻ hỏi đáp để thấy kết quả trên bảng
+    setIsVoiceQaOpen(false);
+    setFormulaInput(text);
+    setTimeout(() => void handleVisualize(text), 300);
+  };
+  const handleVoiceDictation = () => {
+    // chạm mic khi đang nghe = "tôi nói xong": chốt nốt lời vừa nói rồi dùng nó (trước đây dừng ngay và VỨT lời vừa nói).
+    // Chạm lần nữa trong lúc đang chốt thì dừng hẳn.
+    if (isVoiceListening) {
+      const tok = recogRef.current;
+      return tok?.finish ? tok.finish() : stopVoice();
+    }
+    // Nhà cung cấp: máy chủ (khi đã biết là có) rồi Chrome. Đặt `stt_provider` = chrome | server trong localStorage để ép một bên.
+    let pref = 'auto';
     try {
-      recognition = new SpeechRec();
-    } catch (err) {
-      console.warn('SpeechRecognition initialization failed:', err);
-      return stopVoice('Không mở được micro trên bảng này. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.', 6000);
+      pref = (typeof window !== 'undefined' && window.localStorage.getItem('stt_provider')) || 'auto';
+    } catch {
+      /* localStorage bị chặn */
     }
-    recognition.lang = 'vi-VN';
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recogRef.current = recognition;
+    const hasMic = typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
+    const useServer = pref !== 'chrome' && hasMic && (pref === 'server' || peekSttStatus()?.available === true);
+    const providers: SttProvider[] = [...(useServer ? [serverProvider()] : []), chromeProvider()];
+    if (hasMic && pref !== 'chrome') void fetchSttStatus(); // làm tươi trạng thái cho lần sau
+
+    let finishing = false;
+    const token = {
+      abort: () => sess?.stop(),
+      finish: () => {
+        if (finishing || !sess) return stopVoice();
+        finishing = true;
+        if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+        setVoiceNotice('Đang chốt lời vừa nói…');
+        // nhà cung cấp trả nốt chữ rồi onEnd → vb.end(): lời thường đi Hỏi đáp/Trực quan, mô hình thì báo đã hiểu gì.
+        // Dự phòng: quá 4 giây chưa xong thì dùng chữ đang có.
+        voiceTimerRef.current = setTimeout(() => {
+          if (!live()) return;
+          vb.end();
+          if (live()) stopVoice(null);
+        }, 4000);
+        sess.finish ? sess.finish() : (vb.end(), live() && stopVoice(null));
+      },
+    };
+    const live = () => recogRef.current === token;
+    let sess: { stop: () => void; finish?: () => void } | null = null;
+    let gotText = false;
+    const vb = createVoiceBuild({
+      getOpenId: () => openIdRef.current,
+      openTemplate: (id) => {
+        setIsVoiceQaOpen(false);
+        setActiveBlueprint(makePresetBlueprint(id));
+        setSelectedStrokes([]);
+        setLassoLoop([]);
+        setFormulaInput('');
+      },
+      banner: (t) => live() && setVoiceNotice(t),
+      deliver: (t) => live() && deliverUtterance(t),
+      finish: (n) => live() && n !== null && stopVoice(n, 6000),
+    });
+    voiceBuildRef.current?.dispose();
+    voiceBuildRef.current = vb;
+    vb.start();
+    recogRef.current = token;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC") hoặc yêu cầu vẽ (vd "Vẽ đồ thị sin 2x"). Chạm mic lần nữa để dừng.');
+    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") hoặc đọc đề (vd "đòn bẩy, cánh tay đòn 50 cm và 80 cm, hai vật 10 kg và 50 kg"). Nói xong thì chạm mic lần nữa (hoặc ngừng nói 2 giây).');
     // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
     voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
-
-    recognition.onresult = (event: any) => {
-      const text = String(event.results?.[0]?.[0]?.transcript ?? '').trim();
-      if (recogRef.current !== recognition) return;
-      stopVoice(text ? `Đã nghe: "${text}"` : null, 2500);
-      if (!text) return;
-      if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
-        setVoiceQaQuery(text);
-        setVoiceQaNonce((n) => n + 1);
-        setIsVoiceQaOpen(true);
-        return;
-      }
-      // yêu cầu vẽ / mô phỏng: đóng thẻ hỏi đáp để thấy kết quả trên bảng
-      setIsVoiceQaOpen(false);
-      setFormulaInput(text);
-      setTimeout(() => void handleVisualize(text), 300);
+    const heard = () => {
+      if (gotText) return;
+      gotText = true;
+      if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
     };
 
-    recognition.onerror = (e: any) => {
-      if (recogRef.current !== recognition) return;
-      const code = String(e?.error ?? '');
-      stopVoice(
-        code === 'not-allowed' || code === 'service-not-allowed'
-          ? 'Bảng chưa được phép dùng micro: chạm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi chạm mic lại.'
-          : code === 'no-speech'
-            ? 'Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'
-            : code === 'network'
-              ? 'Nhận giọng nói cần Internet; mạng đang chập chờn. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.'
-              : code === 'audio-capture'
-                ? 'Không thấy micro nào trên máy này. Cắm micro hoặc gõ câu hỏi nhé.'
-                : code === 'aborted'
-                  ? null
-                  : 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
-        6000,
-      );
-    };
-    recognition.onend = () => {
-      if (recogRef.current !== recognition) return;
-      stopVoice(null);
-    };
-    recognition.start();
+    sess = startStt(providers, {
+      onPartial: (t) => {
+        if (!live()) return;
+        if (t.trim()) heard();
+        vb.partial(t);
+      },
+      onFinal: (t) => {
+        if (!live()) return;
+        if (t.trim()) heard();
+        vb.final(t);
+      },
+      onFallback: () => live() && setVoiceNotice('Nhận giọng nói chuyên dụng chưa dùng được, chuyển sang nhận giọng nói của trình duyệt…'),
+      onError: (code) => {
+        if (!live()) return;
+        if (code === 'not-supported') setIsVoiceQaOpen(true);
+        stopVoice(VOICE_ERRORS[code] ?? VOICE_ERRORS.other, 6000);
+      },
+      onEnd: () => {
+        if (!live()) return;
+        vb.end();
+        if (live()) stopVoice(null);
+      },
+    });
   };
 
   // On-demand AI Magic Lasso Compiler
@@ -2941,10 +3088,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const isSolid = bp.templateId === 'GEO_SOLID';
       const bw = bb.x1 - bb.x0;
       const bh = bb.y1 - bb.y0;
-      // Khối vẽ tay: giữ đúng hình người vẽ (nắn thẳng + nối đỉnh), khung ôm sát nét; chỉ khi không có đồ thị nét mới dùng khối mẫu
+      // Khối vẽ tay: theo dáng người vẽ nhưng là hình chiếu của KHỐI THẬT (cạnh song song, bằng nhau; thêm đỉnh/cạnh khuất), khung ôm sát nét.
+      // Nét không khớp phép chiếu nào của khối → khối mẫu (đúng tính chất) thay vì giữ nét tay méo dưới tên khối.
       const sketchGraph = isSolid ? (bp.meta?.sketch as SketchWireGraph | undefined) : undefined;
+      const fittedWire = sketchGraph && bw >= 20 && bh >= 20 && bp.meta?.solid ? buildSketchWire(bp.meta.solid as SolidKind, bp.meta.dims as Record<string, number> | undefined, sketchGraph, { x: 0, y: 0 }) : null;
       const PAD = 28;
-      const keepDrawn = !!sketchGraph && bw >= 20 && bh >= 20;
+      const keepDrawn = !!fittedWire?.fitted;
       const side = Math.max(bw, bh, 170);
       const sw = keepDrawn ? bw + 2 * PAD : isSolid ? side : Math.max(bw, 110);
       const sh = keepDrawn ? bh + 2 * PAD : isSolid ? side : Math.max(bh, 110);
@@ -2952,8 +3101,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (shape) {
         const ax = keepDrawn ? Math.max(0, Math.min(1200 - sw, bb.x0 - PAD)) : Math.max(0, Math.min(1200 - sw, centerX - sw / 2));
         const ay = keepDrawn ? Math.max(0, Math.min(boardHRef.current - sh, bb.y0 - PAD)) : Math.max(0, Math.min(boardHRef.current - sh, centerY - sh / 2));
-        if (keepDrawn && shape.solid) {
-          shape.sketch = buildSketchWire(shape.solid.kind as SolidKind, shape.solid.dims, sketchGraph!, {x: ax, y: ay});
+        if (keepDrawn && shape.solid && fittedWire) {
+          shape.sketch = { ...fittedWire, verts: fittedWire.verts.map((v) => ({ x: v.x - ax, y: v.y - ay })) };
         }
         const ids = new Set(strokesToTransform.map((s) => s.id));
         const inkColor = strokesToTransform[0].color || '#18181B';
@@ -2995,24 +3144,42 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     [strokes],
   );
 
+  /** Đề dựng hình (kèm góc nhìn xoay tự do / độ nghiêng nếu có) → hình dựng THAY các nét `replaced`, đúng chỗ, đúng cỡ nét vẽ. */
+  const putSketchFigure = (text: string | null | undefined, replaced: Stroke[], live: boolean, view: Pick<SolidFigure, 'rot' | 'roll'> = {}): boolean => {
+    const built0 = text ? buildScene(text).scene : null;
+    if (!built0) return false;
+    const bb = bboxOfStrokes(replaced);
+    const viewed = built0.dim === 3 ? { ...built0, ...(view.rot ? { rot: view.rot } : {}), ...(view.roll ? { roll: view.roll } : {}) } : built0;
+    const built = fitSceneToBox(viewed, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
+    insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, new Set(replaced.map((q) => q.id)), { fromInk: true, quiet: live });
+    setFormulaInput('');
+    setIsLoading(false);
+    return true;
+  };
+  /**
+   * Khối vẽ tay đã nhận ra → hình dựng ĐÚNG loại khối đó (hình hộp chữ nhật: ba cạnh tại một đỉnh vuông góc…), giữ dáng/tỉ lệ người vẽ.
+   * Chỉ khi không dựng được cảnh mới dùng hình tại chỗ cũ (đã nắn về hình chiếu của khối thật, không giữ nguyên đỉnh nét tay).
+   */
+  const putSolidSketch = (sk: { kind: SolidKind; dims: { a?: number; b?: number; c?: number; h?: number }; wire?: SketchWireGraph }, ink: Stroke[], replaced: Stroke[], live: boolean): void => {
+    const fig = solidFigureFromSketch(sk.kind, sk.dims, sk.wire);
+    if (fig && putSketchFigure(fig.text, replaced, live, fig)) return;
+    transformStrokesToGeometryInPlace(ink, makeSolidBlueprint(sk.kind, sk.dims, sk.wire));
+  };
   /**
    * MỘT đường nhận dạng nét vẽ tay → hình dựng, dùng chung cho "Vẽ hình" (AI hub) và chế độ Trực quan hình học của nút Hình:
    * khối trước (hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng. Thay CHÍNH các nét bằng cảnh GeoScene (ràng buộc,
    * dụng cụ dựng, kéo đỉnh giữ tính chất) đặt đúng chỗ nét; chỉ khi không dựng được cảnh mới dùng hình mẫu cũ. Trả true nếu đã chuyển.
    */
-  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false): boolean => {
-    const shapeInk = frameStrokes(ink);
+  /**
+   * `auto`: chế độ Trực quan tự chuyển khi dừng tay — chữ viết (đề, nhãn ghi thêm), cụm nét cỡ một chữ (O, D, △) và hình hở (chùm đoạn không có
+   * đa giác kín / đường tròn, như nét chữ A, H, C) thì giữ nguyên nét, không nắn thành hình.
+   */
+  const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false, auto = false): boolean => {
     const bb = bboxOfStrokes(replaced);
+    if (auto && (looksLikeHandwriting(ink) || Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0) < GEO_LIVE_MIN_SIZE)) return false;
+    const shapeInk = frameStrokes(ink);
     const ids = new Set(replaced.map((q) => q.id));
-    const put = (text: string | null | undefined): boolean => {
-      const built0 = text ? buildScene(text).scene : null;
-      if (!built0) return false;
-      const built = fitSceneToBox(built0, bb.x1 - bb.x0, bb.y1 - bb.y0); // giữ đúng cỡ hình người vẽ
-      insertGeoFigure(built, built.parts.length > 1 ? 0 : built.parts.length - 1, text!, { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) }, ids, { fromInk: true, quiet: live });
-      setFormulaInput('');
-      setIsLoading(false);
-      return true;
-    };
+    const put = (text: string | null | undefined): boolean => putSketchFigure(text, replaced, live);
     // khối tròn xoay vẽ tay (trụ, nón, cầu) và elip: trước đây không nhận ra
     const rd = detectRoundSketch(shapeInk);
     if (rd?.kind === 'ellipse') {
@@ -3034,7 +3201,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const richFig = !!fig?.planar && (fig.scene.aux.length > 0 || (fig.scene.circles?.length ?? 0) > 1);
     if (circ && !bareCircle && !richFig && put(circ)) return true;
     const putFig = () => {
-      if (!fig) return false;
+      if (!fig || (auto && fig.open)) return false;
       const { scene, origin } = placeOnInk(fig.scene, fig.anchors);
       insertGeoFigure(scene, scene.parts.length - 1, scene.title, origin, ids, { fromInk: true, quiet: live });
       setFormulaInput('');
@@ -3048,14 +3215,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (ink.length >= 1) {
       const sk = detectSolidSketch(shapeInk);
       if (sk && sk.confidence >= 0.7) {
-        if (!put(problemTextForSolid(sk.kind, sk.dims, sk.wire))) transformStrokesToGeometryInPlace(ink, makeSolidBlueprint(sk.kind, sk.dims, sk.wire));
+        putSolidSketch(sk, ink, replaced, live);
         return true;
       }
     }
     if (shapeInk.length >= 1 && shapeInk.length <= 8) {
       const pl = detectPlaneShapeFromStrokes(shapeInk);
       if (pl && pl.confidence >= 0.78) {
-        if (!put(planeTextWithCoords(pl.kind, pl.vertices2D))) transformStrokesToGeometryInPlace(ink, makePlaneGeometryBlueprint(pl));
+        if (!put(planeTextWithCoords(pl.kind, pl.vertices2D, pl.title))) transformStrokesToGeometryInPlace(ink, makePlaneGeometryBlueprint(pl));
         return true;
       }
     }
@@ -3063,7 +3230,32 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (bareCircle && put(circ)) return true;
     return false;
   };
-  liveConvertRef.current = (ink) => convertSketchToFigure(ink, ink, true); // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
+  liveConvertRef.current = (ink, auto) => convertSketchToFigure(ink, ink, true, auto); // bộ hẹn giờ của chế độ trực quan gọi bản mới nhất, không giữ state cũ
+  liveAttachRef.current = (ink) => {
+    let left = ink;
+    // hình phẳng dựng sẵn trên bảng, mới nhất trước; chỉ xét nét nằm trong/sát khung hình đó
+    const figs = strokesRef.current.filter((q) => q.shape?.geo?.scene.dim === 2 && q.typeset).reverse();
+    for (const fig of figs) {
+      if (left.length === 0) break;
+      const g = fig.shape!.geo!;
+      const [x0, y0] = [fig.points[0].x - 40, fig.points[0].y - 40];
+      const [x1, y1] = [fig.points[0].x + fig.typeset!.w + 40, fig.points[0].y + fig.typeset!.h + 40];
+      const near = left.filter((q) => q.points.length >= 2 && q.points.some((p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1));
+      if (near.length === 0) continue;
+      const r = attachInkToScene(g.scene, g.upTo, g.origin, near);
+      if (!r) continue;
+      const used = new Set(r.used.map((i) => near[i]));
+      const usedIds = new Set(r.used.map((i) => near[i].id).filter(Boolean));
+      saveToUndo();
+      // hình đang mở dụng cụ: đi qua lịch sử của nó (hoàn tác được, lần kéo/dụng cụ sau không ghi đè mất nét vừa thêm)
+      if (geoPanel?.mode === 'edit' && geoPanel.id === fig.id && geoCtl?.figureId === fig.id && geoCtl.applyScene) geoCtl.applyScene(r.scene);
+      else applyGeo(fig.id, r.scene, g.upTo);
+      setStrokes((prev) => prev.filter((q) => !used.has(q) && !(q.id && usedIds.has(q.id))));
+      left = left.filter((q) => !used.has(q));
+      flashInfo(`Đã thêm vào hình: ${r.notes.slice(-3).join('; ')}`);
+    }
+    return left;
+  };
 
   /**
    * Chức năng Vẽ hình: chạy ngay theo loại vùng khoanh.
@@ -3152,13 +3344,18 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const sources = [formulaInput, ai ? ai.lines.map((l) => l.text).join('\n') : '', ai ? ai.lines.map((l) => l.latex).join('\n') : '', typesetHint, instantResult ? instantResult.lines.map((l) => l.latex).join('\n') : ''].filter((x) => x && x.trim());
       return parseRichestGeometry(sources);
     };
+    // nét CHỮ VIẾT (đề viết tay "△ABC, AH ⊥ BC"), không phải nét vẽ hình: không đưa cho bộ nắn nét (từng chữ thành đoạn thẳng, "Hình vẽ tay")
+    const writing = !typesetHint && looksLikeHandwriting(ink);
     const place = (hit: { scene: GeoScene; src: string }) => {
       const bb = bboxOfStrokes(selectedStrokes);
       // khoanh nét VẼ TAY một hình (đề ngắn như "tam giác ABC", không phải đoạn chữ dài): thay chính các nét bằng hình dựng, không vẽ thêm một hình bên cạnh
-      const drawn = !typesetHint && shapeInk.length >= 1 && hit.src.length <= SKETCH_TEXT_MAX;
+      const drawn = !typesetHint && !writing && shapeInk.length >= 1 && hit.src.length <= SKETCH_TEXT_MAX;
+      // đề (gõ / viết tay) giữ nguyên: hình bên phải đề, đề rộng gần hết bảng thì đặt ngay dưới đề (không đè lên chữ)
+      const right = bb.x1 + 50;
+      const beside = right <= 820;
       insertGeoFigure(hit.scene, hit.scene.parts.length > 1 ? 0 : hit.scene.parts.length - 1, hit.src,
-        drawn ? { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) } : { x: Math.min(820, bb.x1 + 50), y: Math.max(20, bb.y0) },
-        drawn ? new Set(selectedStrokes.map((q) => q.id)) : undefined);
+        drawn ? { x: Math.max(10, bb.x0), y: Math.max(10, bb.y0) } : beside ? { x: right, y: Math.max(20, bb.y0) } : { x: Math.max(10, bb.x0), y: bb.y1 + 30 },
+        drawn ? new Set(selectedStrokes.map((q) => q.id)) : undefined, drawn || beside ? {} : { topLeft: true, underText: true });
       setFormulaInput('');
       setIsLoading(false);
       if (hit.scene.ignored.length > 0) flashError(`Đã vẽ hình; ${hit.scene.ignored.slice(0, 2).join(' · ')}`, 5000);
@@ -3167,9 +3364,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     };
     let hit = fromText(aiVisionResult);
     // chữ/đề dài (hoặc không có nét khung) → hình từ chữ ngay; còn nét vẽ tay + nhãn ngắn thì để bộ nhận dạng nét dưới đây giữ ĐÚNG hình người vẽ (tỉ lệ, vị trí)
-    if (hit && (typesetHint || shapeInk.length === 0 || hit.src.length > SKETCH_TEXT_MAX)) return place(hit);
+    if (hit && (typesetHint || writing || shapeInk.length === 0 || hit.src.length > SKETCH_TEXT_MAX)) return place(hit);
     // nét vẽ tay: khối trước (phân biệt hộp chữ nhật / lập phương theo tỉ lệ cạnh), rồi đa giác phẳng
-    if (!typesetHint && convertSketchToFigure(ink, selectedStrokes)) {
+    if (!typesetHint && !writing && convertSketchToFigure(ink, selectedStrokes)) {
       qlog({ kind: 'geo_draw', ok: true, meta: { via: 'sketch', strokes: ink.length } });
       return;
     }
@@ -3181,6 +3378,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     hit = fromText(ai && ai.lines.length > 0 ? ai : aiVisionResult);
     if (hit) return place(hit);
+    // trông như chữ mà AI không đọc ra đề hình học (VD đa giác nhiều cạnh vẽ từng nét ngắn): cuối cùng mới thử nắn nét
+    if (writing && convertSketchToFigure(ink, selectedStrokes)) return;
     setIsLoading(false);
     qlog({ kind: 'geo_draw', ok: false, text: [formulaInput, typesetHint, (ai ?? aiVisionResult)?.lines.map((l) => l.text).join('\n') ?? ''].filter((x) => x && x.trim()).join(' | '), meta: { strokes: ink.length, frames: shapeInk.length } });
     flashError('Chưa nhận ra hình trong vùng khoanh. Khoanh trọn nét vẽ hình, tên hình kèm đỉnh (VD: S.ABCD) hoặc cả đề bài; nếu AI đọc sai chữ thì bấm Sửa chữ.');
@@ -3540,7 +3739,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           onApply={applyConvert}
           onVisualizeLocal={(bp) => {
             const ink = convertCtx?.source && convertCtx.source.length > 0 ? convertCtx.source : selectedStrokes;
-            if (ink && ink.length > 0 && (bp.engine === 'GEOMETRY' || bp.templateId === 'MATH_DYNAMIC_GEOMETRY')) {
+            const solidMeta = bp.templateId === 'GEO_SOLID' ? (bp.meta as { solid?: SolidKind; dims?: Record<string, number>; sketch?: SketchWireGraph } | undefined) : undefined;
+            if (ink && ink.length > 0 && solidMeta?.solid && solidMeta.sketch) {
+              // "Dựng khối 3D" từ nét vẽ: cùng đường với Vẽ hình (hình hộp chữ nhật thật, giữ dáng nét), không giữ nguyên đỉnh nét tay
+              putSolidSketch({ kind: solidMeta.solid, dims: solidMeta.dims ?? {}, wire: solidMeta.sketch }, ink, ink, false);
+            } else if (ink && ink.length > 0 && (bp.engine === 'GEOMETRY' || bp.templateId === 'MATH_DYNAMIC_GEOMETRY')) {
               transformStrokesToGeometryInPlace(ink, bp);
             } else {
               if (ink && ink.length > 0) {
@@ -3786,7 +3989,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         </div>
       )}
       {/* Thông báo nổi trên bảng (không chen vào luồng trang): trước đây mỗi thông báo đẩy cả bảng xuống ~42px giữa lúc đang dạy */}
-      <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[60] w-[min(1000px,calc(100vw-940px))] min-w-[320px] flex flex-col gap-2 pointer-events-none" data-testid="board-notices">
+      <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[60] w-[min(1000px,calc(100vw-940px))] min-w-[320px] flex flex-col gap-2 pointer-events-none" data-testid="board-notices" data-board-chrome="">
       {infoMessage && (
         <div data-testid="info-toast" className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm animate-in fade-in">
           <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
@@ -3913,10 +4116,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             {recogChip && (
               <div
                 key={recogChip.key}
+                ref={recogChipRef}
                 data-testid="recognition-chip"
                 role="status"
-                className="absolute -translate-x-1/2 -translate-y-full -mt-1 px-3 py-1 rounded-full text-white text-xs font-semibold whitespace-nowrap shadow-lg bg-gradient-to-r from-blue-600 to-sky-500 animate-in fade-in zoom-in-95"
-                style={{ left: `${(recogChip.x / 1200) * 100}%`, top: `${(recogChip.y / boardH) * 100}%` }}
+                className={`absolute ${recogChip.side ? '-translate-y-1/2' : '-translate-x-1/2 -translate-y-full -mt-1'} px-3 py-1 rounded-full text-white text-xs font-semibold whitespace-nowrap shadow-lg bg-gradient-to-r from-blue-600 to-sky-500 animate-in fade-in zoom-in-95`}
+                style={{ left: `calc(${(recogChip.x / 1200) * 100}% + ${recogChip.dx ?? 0}px)`, top: `calc(${(recogChip.y / boardH) * 100}% + ${recogChip.dy ?? 0}px)` }}
               >
                 ✦ AI đã nhận ra: {recogChip.text}
               </div>
@@ -3980,6 +4184,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                   onDragPoint={geoPanel?.mode === 'edit' && geoPanel.id === s.id && geoCtl?.figureId === s.id ? (name, t, done) => geoCtl.setPointT(name, t, done) : undefined}
                   freePts={geoPanel?.mode === 'edit' && geoPanel.id === s.id && s.shape?.geo ? freePoints(s.shape.geo.scene) : undefined}
                   onDragFree={geoPanel?.mode === 'edit' && geoPanel.id === s.id && geoCtl?.figureId === s.id ? (name, dx, dy, done, start) => geoCtl.moveFree(name, dx, dy, done, start) : undefined}
+                  penThrough={isGeometryLiveMode && tool === 'PEN'}
                   partChips={s.shape?.geo ? partChips(s.shape.geo.scene) : undefined}
                   onCoach={s.shape?.geo && s.shape.geo.scene.dim === 2 && (s.shape.geo.source || s.shape.geo.fromInk) ? () => { setGeoPanel({ mode: 'edit', id: s.id }); setGeoCoachOpen(true); } : undefined}
                   labelOff={s.shape?.geo?.scene.labelOff}
@@ -4150,14 +4355,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           )}
 
           <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
-          <MicroLessonPanel getJournal={journal.snapshot} />
-          <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled={!session} />
+          <MicroLessonPanel getJournal={journal.snapshot} onSavePackage={session ? savePeriodPackage : undefined} />
+          {session ? (
+            <ConsoleLibraryPanel token={session.boardToken} defaultFolder={session.classInfo?.name ?? ''} getPages={withCurrentPage} loadPages={loadLessonPages} />
+          ) : (
+            <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled />
+          )}
           <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
           <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} onPlace={placeProblems} />
           <ResourcePanel paired={!!session} onOpen={setViewerId} />
-          {hasPrep(session?.prep) && (
+          {session && (
             <PrepPanel
-              prep={session.prep}
+              prep={session.prep ?? EMPTY_PREP}
+              token={session.boardToken}
+              onChoosePlan={choosePlan}
               onOpenResource={setViewerId}
               onOpenSim={openPrepSim}
               onPlaceItem={placePlanItem}
@@ -4232,6 +4443,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           {isGeometryLiveMode && (
             <div
               data-testid="geo-live-mode-badge"
+              data-board-chrome=""
               className="absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3.5 py-1.5 whitespace-nowrap rounded-full bg-blue-600/95 backdrop-blur-md text-white text-xs font-semibold shadow-lg border border-blue-400/40 animate-in fade-in"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
@@ -4239,7 +4451,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               <button
                 type="button"
                 data-testid="geo-live-convert-now"
-                onClick={convertLiveNow}
+                onClick={() => convertLiveNow()}
                 className="ml-1 px-2 py-0.5 rounded-full bg-white/20 hover:bg-white/30 cursor-pointer transition"
                 title="Chuyển ngay các nét vừa vẽ thành hình"
               >

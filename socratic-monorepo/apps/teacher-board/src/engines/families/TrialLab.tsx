@@ -1,9 +1,12 @@
 'use client';
 
 import React, {useMemo, useState} from 'react';
+import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import type {TrialData} from '../../utils/presets/types';
 import {CHART_BG} from '../visualKit';
 import {ControlPanel, initialP, initialS} from './Controls';
+import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {marksOf, type TrialMark} from '../../utils/formulas';
 
 /** Bộ sinh số giả ngẫu nhiên có hạt giống: cùng hạt giống cho cùng chuỗi thử (kiểm thử được). */
 export function mulberry32(seed: number): () => number {
@@ -51,6 +54,8 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
     fn();
     reset(run.seed);
   };
+  // giọng nói đổi tham số như kéo tay: làm lại chuỗi thử để số liệu cũ không đứng cạnh tham số mới
+  useVoiceParams(id, data.sliders, (k, v) => p[k] !== v && change(() => setPs((x) => ({...x, [k]: v}))));
 
   // tần suất tích lũy của kết quả đang chọn, lấy mẫu ≤ 120 điểm
   const path = useMemo(() => {
@@ -65,6 +70,11 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
     return d;
   }, [run.seq, n, sel]);
   const ty = H - 24 - (theory[sel] ?? 0) * (H - 40);
+  // "Lý thuyết": ctx.t = số lần đã thử; mark chọn thanh / vạch lí thuyết / đường tần suất
+  const th = useTheory(id);
+  const tctx = {p, s, t: n};
+  const marks = th.active ? marksOf<TrialMark>(th.th as never, th.active, tctx) : [];
+  const lit = (k: TrialMark['k'], i?: number) => marks.some((m) => m.k === k && (i === undefined || (m as {i?: number}).i === i));
 
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="trial-lab" data-preset={id} data-trials={n}>
@@ -78,7 +88,7 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
           Làm lại
         </button>
         <span className="ml-auto text-xs text-stone-600">
-          Đã thử <b data-testid="trial-count" className="font-mono">{n}</b> {data.unit}
+          Đã thử <b data-testid="trial-count" data-lit={lit('count') || undefined} className={`font-mono ${lit('count') ? 'rounded bg-amber-300 px-1 ring-4 ring-amber-400' : ''}`}>{n}</b> {data.unit}
         </span>
       </div>
 
@@ -86,11 +96,11 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
         {outs.map((o, i) => {
           const f = n ? counts[i] / n : 0;
           return (
-            <button key={o.label} type="button" onClick={() => setPick(i)} data-testid={`trial-bar-${i}`} data-count={counts[i]} aria-pressed={i === sel} className={`flex items-center gap-2 text-left text-xs ${i === sel ? 'font-semibold' : ''}`}>
+            <button key={o.label} type="button" onClick={() => setPick(i)} data-lit={lit('bar', i) || undefined} data-testid={`trial-bar-${i}`} data-count={counts[i]} aria-pressed={i === sel} className={`flex items-center gap-2 text-left text-xs ${i === sel ? 'font-semibold' : ''}`}>
               <span className="w-40 shrink-0 text-stone-700">{o.label}</span>
-              <span className="relative h-4 flex-1 rounded bg-stone-100">
-                <span className="absolute inset-y-0 left-0 rounded" style={{width: `${100 * f}%`, background: o.color}} />
-                <span className="absolute inset-y-[-2px] w-0.5 bg-stone-900" style={{left: `${100 * (theory[i] ?? 0)}%`}} title="xác suất lí thuyết" />
+              <span className={`relative h-4 flex-1 rounded bg-stone-100 ${lit('bar', i) ? 'ring-4 ring-amber-400/80' : ''}`}>
+                <span className={`absolute inset-y-0 left-0 rounded ${lit('freq', i) ? 'ring-4 ring-amber-400' : ''}`} style={{width: `${100 * f}%`, background: o.color}} />
+                <span className={`absolute inset-y-[-2px] w-0.5 bg-stone-900 ${lit('theory', i) ? 'outline outline-[5px] outline-amber-400' : ''}`} style={{left: `${100 * (theory[i] ?? 0)}%`}} title="xác suất lí thuyết" />
               </span>
               <span className="w-28 shrink-0 font-mono tabular-nums">
                 <span data-testid={`trial-freq-${i}`}>{pct(f)}</span> / <span data-testid={`trial-theory-${i}`}>{pct(theory[i] ?? 0)}</span>
@@ -111,7 +121,9 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
         {path && <path d={path} fill="none" stroke={outs[sel]?.color ?? '#2563EB'} strokeWidth="2.2" data-testid="trial-path" />}
       </svg>
 
+      <TheoryPanel state={th} ctx={tctx} />
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
+        <TheoryToggle state={th} />
         <ControlPanel prefix="trial" c={data} p={p} s={s} setP={(k, v) => change(() => setPs((x) => ({...x, [k]: v})))} setS={(k, v) => change(() => setSs((x) => ({...x, [k]: v})))} />
         {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
       </div>

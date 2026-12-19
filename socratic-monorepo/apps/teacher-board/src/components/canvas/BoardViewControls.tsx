@@ -27,7 +27,7 @@ const btn = 'inline-flex items-center justify-center w-8 h-8 rounded-lg text-sto
 
 /** Thanh nhỏ góc trái dưới như các bảng trắng trực tuyến: trang, thu phóng, vừa khung, toàn màn hình. */
 export const BoardViewControls: React.FC<Props> = (p) => (
-  <div data-testid="board-view-controls" className="fixed top-3 left-3 z-40 flex items-center gap-1.5 select-none">
+  <div data-testid="board-view-controls" data-board-chrome="" className="fixed top-3 left-3 z-40 flex items-center gap-1.5 select-none">
     <div className="flex items-center gap-0.5 px-1.5 py-1 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E6E4DD] shadow-[0_6px_24px_-8px_rgba(20,20,19,0.25)]">
       <button data-testid="page-prev" className={btn} onClick={p.onPrevPage} disabled={p.page <= 0} title="Trang trước">
         <ChevronLeft className="w-4 h-4" />

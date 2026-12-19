@@ -61,6 +61,9 @@ export function parsePrep(d: any): BoardPrep {
   };
 }
 
+/** tiết không soạn trước gì: ngăn Chuẩn bị vẫn mở để chọn giáo án */
+export const EMPTY_PREP: BoardPrep = {resources: [], sims: [], plan: null, simTitles: {}};
+
 export const hasPrep = (p: BoardPrep | undefined): p is BoardPrep => !!p && (p.resources.length > 0 || p.sims.length > 0 || !!p.plan);
 
 export interface PairResult {
@@ -177,6 +180,64 @@ export async function saveLessonToConsole(token: string, title: string, folder: 
   }
   if (!res.ok) throw fail(res, res.status === 410 ? 'Tiết đã kết thúc, không lưu được.' : res.status === 413 ? 'Bài quá lớn để lưu.' : `Máy chủ trả lỗi ${res.status}.`, res.status === 410 ? undefined : await detailOf(res));
   return res.json();
+}
+
+/** Gọi /api/v1/board/* bằng mã bảng; 410 = tiết đã kết thúc (bảng phải tự dọn). */
+async function boardCall<T>(token: string, method: string, path: string, body?: unknown, fetchImpl: typeof fetch = fetch): Promise<T> {
+  let res: Response;
+  try {
+    const headers: Record<string, string> = {'X-Board-Token': token};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    res = await fetchImpl(`${apiBase()}/api/v1/board${path}`, {method, headers, body: body === undefined ? undefined : JSON.stringify(body)});
+  } catch {
+    throw new SessionError('Không kết nối được máy chủ.');
+  }
+  if (!res.ok) throw fail(res, res.status === 410 ? 'Tiết đã kết thúc hoặc bảng đã được ghép sang tiết khác.' : res.status === 413 ? 'Bài quá lớn để lưu.' : `Máy chủ trả lỗi ${res.status}.`, res.status === 410 ? undefined : await detailOf(res));
+  return (await res.json()) as T;
+}
+
+/** Bài soạn trong kho của giáo viên dạy tiết (trang quản lý → Bài soạn). */
+export interface ConsoleLessonMeta {id: string; title: string; folder: string; page_count: number; stroke_count: number; created_at: number; updated_at: number}
+
+export const listConsoleLessons = async (token: string, fetchImpl: typeof fetch = fetch): Promise<ConsoleLessonMeta[]> =>
+  (await boardCall<{lessons: ConsoleLessonMeta[]}>(token, 'GET', '/lessons', undefined, fetchImpl)).lessons ?? [];
+
+export async function getConsoleLesson(token: string, id: string, fetchImpl: typeof fetch = fetch): Promise<ConsoleLessonMeta & {pages: Stroke[][]}> {
+  const r = await boardCall<ConsoleLessonMeta & {pages: unknown}>(token, 'GET', `/lessons/${encodeURIComponent(id)}`, undefined, fetchImpl);
+  return {...r, pages: cleanPages(r.pages)};
+}
+
+export const updateConsoleLesson = (token: string, id: string, title: string, folder: string, pages: Stroke[][], fetchImpl: typeof fetch = fetch) =>
+  boardCall<{id: string; title: string; page_count: number}>(token, 'PUT', `/lessons/${encodeURIComponent(id)}`, {title, folder, pages}, fetchImpl);
+
+/** Giáo án của giáo viên dạy tiết (trang quản lý → Giáo án); current = giáo án gắn với tiết. */
+export interface PlanMeta {id: string; title: string; subject: string; currentVersion: number}
+export const listPlans = (token: string, fetchImpl: typeof fetch = fetch) => boardCall<{plans: PlanMeta[]; current: string | null}>(token, 'GET', '/plans', undefined, fetchImpl);
+
+/** Một giáo án (đã bỏ đáp án) dạng phần chuẩn bị của tiết: chỉ có plan + simTitles. */
+export async function getPlanPrep(token: string, id: string, fetchImpl: typeof fetch = fetch): Promise<Pick<BoardPrep, 'plan' | 'simTitles'>> {
+  const {plan, simTitles} = parsePrep(await boardCall<unknown>(token, 'GET', `/plans/${encodeURIComponent(id)}`, undefined, fetchImpl));
+  return {plan, simTitles};
+}
+
+/** Gói tiết: dàn bài Vi bài giảng + số liệu + giáo án đang mở của tiết đang dạy (máy chủ suy ra chủ đề cho luyện tập của lớp). */
+export interface PackageOutlineSection {title: string; moments: {kind: string; label: string; detail?: string; t: number}[]}
+export interface PackageInput {title: string; outline: PackageOutlineSection[]; stats: Record<string, number>; plan_id?: string | null; pages?: Stroke[][]}
+export interface PackageTopic {id: string; label: string; source: 'plan' | 'board'}
+export interface PackageMeta {
+  period_id: string; class_id: string | null; class_name: string | null; title: string; topics: PackageTopic[]; stats: Record<string, number>;
+  sections: number; started_at: number | null; ended_at: number | null; status: string; has_pages: boolean; source: 'board' | 'auto'; updated_at: number;
+}
+
+export const savePackage = (token: string, body: PackageInput, fetchImpl: typeof fetch = fetch) =>
+  boardCall<{period_id: string; title: string; topics: PackageTopic[]; updated_at: number}>(token, 'PUT', '/package', body, fetchImpl);
+
+export const listPackages = async (token: string, fetchImpl: typeof fetch = fetch): Promise<PackageMeta[]> =>
+  (await boardCall<{packages: PackageMeta[]}>(token, 'GET', '/packages', undefined, fetchImpl)).packages ?? [];
+
+export async function getPackage(token: string, periodId: string, fetchImpl: typeof fetch = fetch): Promise<{title: string; outline: PackageOutlineSection[]; topics: PackageTopic[]; pages: Stroke[][]}> {
+  const r = await boardCall<{title: string; outline: PackageOutlineSection[]; topics: PackageTopic[]; pages: unknown}>(token, 'GET', `/packages/${encodeURIComponent(periodId)}`, undefined, fetchImpl);
+  return {title: r.title, outline: Array.isArray(r.outline) ? r.outline : [], topics: Array.isArray(r.topics) ? r.topics : [], pages: cleanPages(r.pages)};
 }
 
 /** Ngữ cảnh tiết/lớp gửi kèm câu hỏi AI để câu trả lời đúng mức độ (không có thì bỏ). */

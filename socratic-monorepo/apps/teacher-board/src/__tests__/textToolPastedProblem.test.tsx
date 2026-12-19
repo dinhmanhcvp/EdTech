@@ -45,6 +45,15 @@ describe('công cụ Chữ: dán đề dài', () => {
     expect(screen.queryByTestId('inline-shape')).toBeNull();
   });
 
+  it('đề ngắn có kí hiệu toán nhưng một dòng KaTeX không vừa bảng: xuống dòng (không tràn mép phải), vẫn vẽ hình', async () => {
+    render(<SmartboardCanvas />);
+    const input = await openTextInput();
+    fireEvent.change(input, {target: {value: 'Cho hình thang cân ABCD (AB // CD, AB < CD), các đường cao AH, BK.'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(await screen.findByTestId('typeset-wrapped')).toBeInTheDocument();
+    expect(screen.getByTestId('inline-shape')).toHaveAttribute('data-title', 'Hình thang cân ABCD');
+  });
+
   it('dán có xuống dòng: đổi thành khoảng trắng, không dính từ', async () => {
     render(<SmartboardCanvas />);
     const input = await openTextInput();

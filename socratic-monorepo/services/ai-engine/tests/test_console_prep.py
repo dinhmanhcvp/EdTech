@@ -110,3 +110,37 @@ def test_giao_an_co_thoi_luong_ghi_chu_rieng_va_xoa_mem(client):
     code = client.post(f"/api/v1/console/periods/{p['id']}/start", headers=h).json()["pairCode"]
     sec = client.post("/api/v1/board/pair", json={"code": code}).json()["prep"]["plan"]["body"]["sections"][0]
     assert sec["minutes"] == 10 and "note" not in sec
+
+
+def test_board_reads_own_teacher_lessons_and_plans(client):
+    """Bảng đã ghép mở được bài soạn và mọi giáo án của CHÍNH giáo viên dạy tiết (không phải của người khác); giáo án không có đáp án."""
+    lan, nam = console_login(client, "co_lan"), console_login(client, "thay_nam")
+    pages = [[{"id": "a", "points": [{"x": 1, "y": 2}], "color": "#111", "width": 3}]]
+    lid = client.post("/api/v1/console/lessons", json={"title": "Hàm số bậc hai", "folder": "Toán 10", "pages": pages}, headers=lan).json()["id"]
+    nam_lesson = client.post("/api/v1/console/lessons", json={"title": "Của Nam", "pages": pages}, headers=nam).json()["id"]
+    plan_id, nam_plan = _plan(client, lan), _plan(client, nam)
+    p = client.post("/api/v1/console/periods", json={"title": "Tiết 7"}, headers=lan).json()
+    code = client.post(f"/api/v1/console/periods/{p['id']}/start", headers=lan).json()["pairCode"]
+    hb = {"X-Board-Token": client.post("/api/v1/board/pair", json={"code": code}).json()["boardToken"]}
+
+    assert [x["title"] for x in client.get("/api/v1/board/lessons", headers=hb).json()["lessons"]] == ["Hàm số bậc hai"]
+    assert client.get(f"/api/v1/board/lessons/{lid}", headers=hb).json()["pages"] == pages
+    assert client.get(f"/api/v1/board/lessons/{nam_lesson}", headers=hb).status_code == 404
+    new_pages = pages + pages
+    r = client.put(f"/api/v1/board/lessons/{lid}", json={"title": "Hàm số bậc hai (2)", "folder": "Toán 10", "pages": new_pages}, headers=hb)
+    assert r.status_code == 200 and r.json()["page_count"] == 2
+    assert client.get(f"/api/v1/console/lessons/{lid}", headers=lan).json()["title"] == "Hàm số bậc hai (2)"
+    assert client.put(f"/api/v1/board/lessons/{nam_lesson}", json={"title": "x", "pages": pages}, headers=hb).status_code == 404
+
+    listed = client.get("/api/v1/board/plans", headers=hb).json()
+    assert [x["id"] for x in listed["plans"]] == [plan_id] and listed["current"] is None
+    got = client.get(f"/api/v1/board/plans/{plan_id}", headers=hb).json()
+    items = [i for s in got["plan"]["body"]["sections"] for i in s["items"]]
+    assert items and not any("answer" in i or "correct" in i for i in items)
+    assert isinstance(got["simTitles"], dict)
+    assert client.get(f"/api/v1/board/plans/{nam_plan}", headers=hb).status_code == 404
+
+    for path in ("/api/v1/board/lessons", "/api/v1/board/plans", f"/api/v1/board/plans/{plan_id}"):
+        assert client.get(path, headers={"X-Board-Token": "sai"}).status_code == 410
+    client.post(f"/api/v1/console/periods/{p['id']}/end", headers=lan)
+    assert client.get("/api/v1/board/lessons", headers=hb).status_code == 410

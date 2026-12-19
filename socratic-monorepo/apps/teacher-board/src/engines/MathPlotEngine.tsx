@@ -2,6 +2,9 @@
 'use client';
 
 import {stageFill} from '../utils/canvasKit';
+import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
+import {marksOf} from '../utils/formulas';
+import type {CanvasMark} from '../utils/formulas';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { setupHiDpiCanvas } from './visualKit';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
@@ -27,6 +30,8 @@ export interface EvaluatedFunction {
   yLabel: string;
   curveTitle: string;
   shaded?: boolean;
+  /** số đo cho "Lý thuyết": kind 1 dao động, 2 hàm lượng giác, 3 đa thức, 4 nguyên hàm */
+  info?: Record<string, number>;
 }
 
 /**
@@ -88,6 +93,7 @@ export function compileFormulaToFunction(
       xLabel: 'x',
       yLabel: 'y = ∫ f(x) dx',
       curveTitle: `F(x) = x^${antiderivativePower}/${denominator} + C`,
+      info: {kind: 4, C},
       shaded: true,
     };
   }
@@ -124,6 +130,7 @@ export function compileFormulaToFunction(
       xMax: 4,
       xLabel: 't (giây)',
       yLabel: 'x (cm)',
+      info: {kind: 1, A, w: omega, phi, cos: isSin ? 0 : 1},
       curveTitle: `x(t) = ${A} ${isSin ? 'sin' : 'cos'}(${Number((omega / Math.PI).toFixed(1))}π t + ${Number((phi / Math.PI).toFixed(2))}π)`,
       shaded: false,
     };
@@ -156,6 +163,7 @@ export function compileFormulaToFunction(
       xLabel: 'x (rad)',
       yLabel: 'y',
       curveTitle: `y = ${A} ${isCos ? 'cos' : 'sin'}(${omega}x)`,
+      info: {kind: 2, A, w: omega, phi, D, cos: isCos ? 1 : 0},
       shaded: true,
     };
   }
@@ -194,6 +202,7 @@ export function compileFormulaToFunction(
     xMax: 6,
     xLabel: 'x',
     yLabel: 'y',
+    info: {kind: 3},
     curveTitle:
       a !== 0
         ? `y = ${a}x³ + ${b}x² + ${c}x + ${d}`
@@ -211,6 +220,12 @@ export const MathPlotEngine: React.FC<Props> = ({
   isHologram = false,
 }: Props) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // "Lý thuyết" (chỉ ở chế độ tổng Riemann): số đo của khung hình hiện tại do vòng vẽ công bố
+  const [riem, setRiem] = useState<Record<string, number> | null>(null);
+  const [mp, setMp] = useState<Record<string, number> | null>(null);
+  const theory = useTheory(riem ? 'ENGINE_RIEMANN' : 'ENGINE_MATHPLOT');
+  const theoryRef = useRef(theory);
+  theoryRef.current = theory;
 
   // 60FPS Canvas is ALWAYS the default: slider drags must repaint locally with 0 network calls.
   // Python Neon (SymPy/Matplotlib) is an opt-in snapshot, fetched only when the user selects it,
@@ -479,6 +494,14 @@ export const MathPlotEngine: React.FC<Props> = ({
       const exactIntegral = antiDeriv(xB) - antiDeriv(xA);
       const absError = Math.abs(riemannSum - exactIntegral);
 
+      const live: Record<string, number> = {n: N, A: xA, B: xB, dx, S: riemannSum, I: exactIntegral, err: absError};
+      for (let i = 0; i < N; i++) live[`y${i}`] = compiled.evalFn(xA + (i + 0.5) * dx);
+      setRiem((prev) => (prev && Object.keys(live).every((k) => prev[k] === live[k]) && Object.keys(prev).length === Object.keys(live).length ? prev : live));
+      const th = theoryRef.current;
+      if (th.active) {
+        for (const m of marksOf<CanvasMark>(th.th as never, th.active, {p: live, s: {}, t: 0})) m(ctx, {ox: originX, oy: originY, sc: scale, w: width, h: height});
+      }
+
       // Floating Riemann Telemetry Glass Badge
       ctx.save();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
@@ -690,6 +713,18 @@ export const MathPlotEngine: React.FC<Props> = ({
       ctx.fillText(formatCanvasMath(`Taylor bậc ${taylorN}`), width - 110, 45);
     }
 
+    // "Lý thuyết" cho các chế độ không phải tổng Riemann: công bố số đo và vẽ hình làm nổi
+    if (compiled.info && !isRiemannMode) {
+      const kind = compiled.info.kind;
+      const live2: Record<string, number> = {...compiled.info, x0, y0: compiled.evalFn(x0), k: compiled.evalSlope(x0)};
+      if (!Number.isFinite(live2.y0) || !Number.isFinite(live2.k)) { live2.y0 = 0; live2.k = 0; }
+      setMp((prev) => (prev && Object.keys(live2).length === Object.keys(prev).length && Object.keys(live2).every((q) => prev[q] === live2[q]) ? prev : live2));
+      const th2 = theoryRef.current;
+      if (th2.active && kind) for (const m of marksOf<CanvasMark>(th2.th as never, th2.active, {p: live2, s: {}, t: 0})) m(ctx, {ox: originX, oy: originY, sc: scale, w: width, h: height});
+    } else if (!isRiemannMode) setMp(null);
+    if (isRiemannMode) setMp(null);
+    else setRiem(null);
+
     // 7. Curve Label Badge with Real-Time Delta (Porcelain Daylight Card)
     const badgeW = hasParamDelta ? 320 : 270;
     const badgeH = hasParamDelta ? 62 : 48;
@@ -745,7 +780,7 @@ export const MathPlotEngine: React.FC<Props> = ({
       ctx.fillText(formatCanvasMath(`${deltaSummary || 'Đã hiệu chỉnh thông số'}`), 25, 66);
     }
     ctx.restore();
-  }, [blueprint, params]);
+  }, [blueprint, params, theory.active]);
 
   return (
     <div className="flex flex-col items-center w-full max-w-[620px] gap-2">
@@ -822,6 +857,9 @@ export const MathPlotEngine: React.FC<Props> = ({
           </div>
         )}
 
+        {(riem || mp) && (
+          <div className="absolute right-2 top-2 z-10"><TheoryToggle state={theory} /></div>
+        )}
         {/* HTML5 Canvas View (Always kept in DOM for high performance & unit tests) */}
         <canvas
           ref={canvasRef}
@@ -832,6 +870,7 @@ export const MathPlotEngine: React.FC<Props> = ({
           }`}
         />
       </div>
+      {(riem || mp) && <TheoryPanel state={theory} ctx={{p: (riem ?? mp)!, s: {}, t: 0}} />}
     </div>
   );
 };

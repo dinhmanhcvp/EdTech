@@ -212,7 +212,20 @@ export function runCircleLore(api: LoreApi, sentences: string[], st: State): num
     if (c && oP && (r = new RegExp(String.raw`(?:${N}\s*là\s*điểm\s*chính\s*giữa\s*(?:của\s*)?|điểm\s*chính\s*giữa\s*${N}\s*của\s*)cung\s*(nhỏ|lớn)?\s*([A-Z])([A-Z])\s*(nhỏ|lớn)?`, 'u').exec(s) ?? null) && !has(r[1] ?? r[2]) && has(r[4]) && has(r[5])) {
       const nm = r[1] ?? r[2];
       const f = (r[3] ?? r[6]) === 'lớn' ? -1 : 1;
-      mk(nm, add(oP, mul(norm(sub(mul(add(P(r[4])!, P(r[5])!), 0.5), oP)), c.r * f)), `${nm} là điểm chính giữa cung ${r[4]}${r[5]}`, {k: 'rad', o: o!, ...rad(c), mode: 'mid', a: r[4], b: r[5], f});
+      const [A0, B0] = [P(r[4])!, P(r[5])!];
+      const toMid = sub(mul(add(A0, B0), 0.5), oP);
+      if (len(toMid) < 1e-6 * c.r) {
+        // AB là đường kính (trung điểm AB trùng tâm): điểm chính giữa nằm trên đường kính vuông góc AB, về phía cung đã vẽ (nửa đường tròn)
+        const n = norm([-(B0[1] - A0[1]), B0[0] - A0[0], 0] as V3);
+        let g = 1;
+        if (c.arc) {
+          const v = sub(c.arc.from, c.center);
+          const h = c.arc.span / 2;
+          const mid: V3 = [v[0] * Math.cos(h) - v[1] * Math.sin(h), v[0] * Math.sin(h) + v[1] * Math.cos(h), 0];
+          g = mid[0] * n[0] + mid[1] * n[1] >= 0 ? 1 : -1;
+        }
+        mk(nm, add(oP, mul(n, c.r * g)), `${nm} là điểm chính giữa cung ${r[4]}${r[5]}`, {k: 'rad', o: o!, ...rad(c), mode: 'perp', a: r[4], b: r[5], f: g});
+      } else mk(nm, add(oP, mul(norm(toMid), c.r * f)), `${nm} là điểm chính giữa cung ${r[4]}${r[5]}`, {k: 'rad', o: o!, ...rad(c), mode: 'mid', a: r[4], b: r[5], f});
       if (has(nm)) markLoose(nm);
     }
 
@@ -394,6 +407,30 @@ export function runCircleLore(api: LoreApi, sentences: string[], st: State): num
       const t = 1 + (k ?? 0.55);
       mk(r[3], add(P(r[1])!, mul(sub(P(r[1])!, P(r[2])!), t - 1)), `${r[3]} thuộc tia đối của tia ${r[1]}${r[2]}`, k !== null ? {k: 'seg', a: r[2], b: r[1], t, fix: true} : {k: 'seg', a: r[2], b: r[1], t});
       if (has(r[3])) addAux(r[1], r[3]);
+    }
+
+    // ---- "trên tia AB lấy (hai) điểm C(, D)", "lấy điểm C trên tia AB", "C thuộc tia AB" (+ "sao cho AC = 2cm" / "AC = 2AB" / "AC = AD"):
+    // điểm trên tia AB, có thể ra ngoài đoạn AB
+    const LST = "((?:[A-Z]'?\\s*(?:,|và)\\s*)*[A-Z]'?)(?![A-Za-z'])";
+    const rayHits: [string, string, string[], string][] = [
+      ...[...s.matchAll(new RegExp(`(?:Trên|trên)\\s*tia\\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])\\s*,?\\s*(?:lấy|chọn)\\s*(?:hai\\s*|ba\\s*|các\\s*)?(?:điểm\\s*)?${LST}`, 'gu'))].map((q): [string, string, string[], string] => [q[1], q[2], q[3].match(/[A-Z]'?/g) ?? [], q[0]]),
+      ...[...s.matchAll(new RegExp(`(?<![\\p{L}A-Z'])(?:(?:lấy|chọn)\\s*)?(?:hai\\s*|ba\\s*|các\\s*)?(?:điểm\\s*)?${LST}\\s*(?:thuộc|nằm trên|trên)\\s*tia\\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])`, 'gu'))].map((q): [string, string, string[], string] => [q[2], q[3], q[1].match(/[A-Z]'?/g) ?? [], q[0]]),
+    ];
+    for (const [a0, b0, xs, said] of rayHits) {
+      if (!has(a0) || !has(b0)) continue;
+      const base = len(sub(P(b0)!, P(a0)!));
+      const tail = `${s.slice(s.indexOf(said))} ; ${sentences.join(' ; ')}`;
+      xs.filter((x) => !has(x)).forEach((x0, i) => {
+        // độ dài cho bằng số ("AC = 2cm"): cùng đơn vị với hình (đoạn gốc AB = 6 cm dựng dài 6); bằng bội một đoạn đã có ("AC = 2AB", "AC = AD")
+        const num = new RegExp(String.raw`(?:${a0}${x0}|${x0}${a0})\s*=\s*(\d+(?:[.,]\d+)?)\s*(?:cm|dm|mm|m)?(?![A-Za-z'\d])`, 'u').exec(tail);
+        const rel = new RegExp(String.raw`(?:${a0}${x0}|${x0}${a0})\s*=\s*(\d+(?:[.,]\d+)?)?\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])`, 'u').exec(tail);
+        let t: number | null = null;
+        if (rel && has(rel[2]) && has(rel[3]) && base > 1e-9) t = (parseFloat((rel[1] ?? '1').replace(',', '.')) * len(sub(P(rel[2])!, P(rel[3])!))) / base;
+        else if (num && base > 1e-9) t = parseFloat(num[1].replace(',', '.')) / base;
+        const tt = t !== null && t > 0.02 ? t : 0.45 + 0.25 * i;
+        mk(x0, add(P(a0)!, mul(sub(P(b0)!, P(a0)!), tt)), `${x0} thuộc tia ${a0}${b0}`, t !== null ? {k: 'seg', a: a0, b: b0, t: tt, fix: true} : {k: 'seg', a: a0, b: b0, t: tt});
+        if (has(x0) && tt > 1) addAux(b0, x0);
+      });
     }
 
     // ---- hai dây cắt nhau: "BC, DE là hai dây cung cắt nhau tại A" (đã được viết lại thành "BC giao DE tại A")

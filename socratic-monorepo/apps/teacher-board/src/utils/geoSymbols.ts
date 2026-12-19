@@ -57,8 +57,11 @@ const NAMES_ONLY = re(`^\\s*(?:và\\s*)?(?:${PT}){1,5}(?:\\s*và\\s*(?:${PT}){1,
 /** mở đầu một danh sách chủ ngữ: chỉ có tên, có thể sau động từ / tên loại đường ("Gọi M", "đường cao AD", "kẻ hai tiếp tuyến MA", "các điểm A") */
 const LIST_HEAD = re(`^[\\s(]*(?!.*(?:tam giác|tứ giác|hình|chóp|lăng trụ|tứ diện|đường tròn|đáy|trực tâm|trọng tâm|trung điểm|tâm|tiếp điểm))(?:(?:\\p{Lu}?[\\p{Ll}]+|\\d+)\\s+)*(?:${PT}){1,5}\\s*$`, 'u');
 
+/** "tam giác ABC có hai trung tuyến BM", "…có các đường cao AD": mảnh kết thúc bằng loại đường SỐ NHIỀU + một đoạn cũng mở đầu danh sách chủ ngữ */
+const ROLE_LIST_HEAD = re(`(?<![\\p{L}])(?:hai|ba|các|[23])\\s+(?:đường\\s+)?(?:cao|trung tuyến|phân giác|tia phân giác|đường kính|tiếp tuyến|dây|đường chéo)\\s+${SEG}\\s*$`, 'u');
+const isListHead = (chunk: string) => LIST_HEAD.test(chunk) || ROLE_LIST_HEAD.test(chunk);
 /** số chữ cái của tên đầu tiên trong mảnh (1 = điểm, 2 = đoạn, 3 = tam giác/góc…) để biết hai mảnh có cùng loại không */
-const kindOf = (chunk: string) => (re(`${B}(?:${PT}){1,5}${E}`, 'u').exec(chunk)?.[0].replace(/'/g, '').length ?? 0);
+const kindOf = (chunk: string) => (ROLE_LIST_HEAD.test(chunk) ? 2 : (re(`${B}(?:${PT}){1,5}${E}`, 'u').exec(chunk)?.[0].replace(/'/g, '').length ?? 0));
 /** mảnh kết thúc bằng một tên (để biết tên đứng sau dấu phẩy có thể là phần đuôi của danh sách "… tại F, E") */
 const tailKind = (chunk: string) => (re(`${B}((?:${PT}){1,5})\\s*$`, 'u').exec(chunk)?.[1].replace(/'/g, '').length ?? 0);
 
@@ -79,7 +82,7 @@ export function commasToClauses(t: string): string {
       const chunks = splitTopCommas(sent);
       if (chunks.length < 2) return sent;
       const sep: string[] = chunks.map(() => ',');
-      let list = LIST_HEAD.test(chunks[0]) ? 0 : -1; // mảnh mở đầu danh sách chủ ngữ đang chờ vị ngữ (−1: không có)
+      let list = isListHead(chunks[0]) ? 0 : -1; // mảnh mở đầu danh sách chủ ngữ đang chờ vị ngữ (−1: không có)
       for (let i = 1; i < chunks.length; i++) {
         const right = chunks[i];
         const head = re(`^\\s*(?:(?:${PT}){1,5})(?:\\s*và\\s*(?:${PT}){1,5})*\\s*(${LIST_PRED}|${RELATION})?`, 'u').exec(right);
@@ -124,10 +127,10 @@ export function commasToClauses(t: string): string {
         if (boundary) {
           sep[i] = ';';
           // "…, gọi M, N lần lượt là…": mảnh mở mệnh đề mới vẫn có thể là đầu danh sách chủ ngữ
-          list = LIST_HEAD.test(right) ? i : -1;
+          list = isListHead(right) ? i : -1;
         } else if (namesOnly) {
           if (list < 0) list = i; // có thể là đầu một danh sách chủ ngữ mới ("…, MA, MB là tiếp tuyến") hoặc đuôi danh sách cũ ("trên AB, AC")
-        } else if (LIST_HEAD.test(right)) list = i; // "…, các đường cao AD, BE, CF cắt nhau tại H"
+        } else if (isListHead(right)) list = i; // "…, các đường cao AD, BE, CF cắt nhau tại H"
         else if (!head) list = -1;
       }
       return chunks.map((c, i) => (i ? sep[i] : '') + c).join('');

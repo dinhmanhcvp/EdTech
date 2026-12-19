@@ -13,8 +13,10 @@ export interface LineCtx {
   lines: Map<string, {w: string; p: string}>;
   /** chữ điểm phụ → nhãn hiển thị ("d", "x") */
   helpers: Record<string, string>;
+  /** tia của GÓC / tia đứng riêng do angleRays đặt (không có quan hệ): điểm "thuộc" nó là điểm trên tia */
+  rays?: Set<string>;
 }
-export const newLineCtx = (): LineCtx => ({lines: new Map(), helpers: {}});
+export const newLineCtx = (): LineCtx => ({lines: new Map(), helpers: {}, rays: new Set()});
 
 const P = "[A-Za-z]'?";
 const SEG = "[A-Za-z]'?[A-Za-z]'?";
@@ -165,4 +167,42 @@ function objectLines(t: string): string {
     new RegExp(`(?<![\\p{L}'])(${SEG})\\s*(?:cắt|giao)\\s*(?:đường thẳng|đường)\\s*(?:đi\\s*)?qua\\s*(?:điểm\\s*)?(${P})\\s*(?:và\\s*)?${REL}\\s*(?:với\\s*)?(${SEG})\\s*(?:tại|ở|=)\\s*(?:điểm\\s*)?(${P})${NA}`, 'gu'),
     '$2 kẻ $3 $4 cắt $1 tại $5',
   );
+}
+
+/**
+ * GÓC / TIA tên chữ thường (lớp 6–7): "góc xOy", "góc nhọn xOy", "tia Ox, Oy", "Oz là tia phân giác", "A ∈ Ox".
+ * Mỗi tia Ox, Oy, Oz… thay bằng điểm phụ (chữ hoa chưa dùng) ở đầu tia, nhãn x / y / z vẽ ở đó: "góc xOy" → "góc WOV", "Ox" → "OW".
+ * Phải chạy TRƯỚC namedLines (đường có quan hệ: "Ax ⊥ AB") và trước khi tên điểm gõ thường thành chữ hoa.
+ */
+export function angleRays(t: string, ctx: LineCtx): string {
+  const ang = /(?<![\p{L}])góc\s+(?:(?:nhọn|tù|vuông|bẹt)\s+)?([a-z]'?)([A-Z])([a-z]'?)(?![\p{L}'])/u.exec(t);
+  // tia là hình gốc chỉ khi đề không có hình nào khác (không đụng "tam giác ABC, tia Ax ⊥ AB", tiếp tuyến Ax của nửa đường tròn…)
+  const bare = !/tam giác|tứ giác|hình|đường tròn|\(|đoạn|chóp|lăng trụ|tứ diện|tiếp tuyến|[△Δ∆]/u.test(t);
+  const tia = ang || !bare ? null : /(?<![\p{L}])tia\s+(?:đối nhau\s+)?([A-Z])([a-z]'?)\s*(?:,|và)\s*(?:tia\s+)?\1([a-z]'?)(?![\p{L}'])/u.exec(t);
+  // một tia đứng riêng ("Trên tia Ox lấy hai điểm A, B")
+  const one = ang || tia || !bare ? null : /(?<![\p{L}])tia\s+([A-Z])([a-z]'?)(?![\p{L}'])/u.exec(t);
+  const O = ang?.[2] ?? tia?.[1] ?? one?.[1];
+  if (!O) return t;
+  const first = ang ? [ang[1], ang[3]] : tia ? [tia[2], tia[3]] : [one![2]];
+  const RAY = new RegExp(`(?<![\\p{L}'])${O}([a-z]'?)(?![\\p{L}'])`, 'gu');
+  const rays = [...new Set([...first, ...[...t.matchAll(RAY)].map((m) => m[1])])];
+  const used = new Set([...(t.match(/[A-Z]/g) ?? []), ...Object.keys(ctx.helpers)]);
+  const w = new Map<string, string>();
+  // tia có quan hệ ("Ox ⊥ AB", "Ox là tiếp tuyến"): để namedLines dựng
+  if (rays.some((r) => new RegExp(`(?<![\\p{L}'])${O}${r}\\s*(?:vuông góc|song song|là\\s*(?:một\\s*)?tiếp tuyến)`, 'u').test(t))) return t;
+  for (const r of rays) {
+    const have = ctx.lines.get(`${O}${r}`);
+    const c = have?.w ?? [...POOL].find((k) => !used.has(k));
+    if (!c) return t;
+    used.add(c);
+    w.set(r, c);
+    if (!have) {
+      ctx.lines.set(`${O}${r}`, {w: c, p: O});
+      ctx.helpers[c] = r;
+    }
+    (ctx.rays ??= new Set()).add(`${O}${c}`);
+  }
+  // tên góc ghép từ hai tia ("xOy", "yOz") rồi đến từng tia ("Ox")
+  t = t.replace(new RegExp(`(?<![\\p{L}'])([a-z]'?)${O}([a-z]'?)(?![\\p{L}'])`, 'gu'), (m, a: string, b: string) => (w.has(a) && w.has(b) ? `${w.get(a)}${O}${w.get(b)}` : m));
+  return t.replace(RAY, (m, r: string) => (w.has(r) ? `${O}${w.get(r)}` : m));
 }

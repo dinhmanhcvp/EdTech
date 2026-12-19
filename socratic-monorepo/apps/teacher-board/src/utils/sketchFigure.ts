@@ -58,6 +58,8 @@ export interface SketchFigure {
   planar: boolean;
   /** tứ giác lồi có hai đường chéo cắt nhau (không có đường tròn thì dễ lẫn với tứ diện vẽ không nét khuất) */
   quadDiag: boolean;
+  /** hình HỞ: không có đa giác kín, không có đường tròn / cung ("Hình vẽ tay": chùm đoạn thẳng, có thể chỉ là nét chữ) */
+  open: boolean;
 }
 
 /** Đường tròn trong một nét (khép kín, đều, cong đều) — cùng tiêu chí với nhận dạng đường tròn đơn. */
@@ -88,6 +90,46 @@ function arcOf(pts: Pt[], D: number): Circ | null {
 const angMath = (p: Pt, c: Pt) => Math.atan2(-(p.y - c.y), p.x - c.x);
 
 const POOL = 'ABCDEFGKLMNPQRSTUVXYZ'.split('');
+
+/**
+ * Góc vẽ tay HỞ hoặc VẼ QUÁ (khe 6–10% cỡ hình, hay gặp khi vẽ nhanh trên máy tính bảng): sau khi gộp đầu mút trong bán kính `rr`, đầu nét còn
+ * CỤT (một mình, không nằm giữa nét khác) được gộp vào đầu nét gần nhất của một nét khác khi khe < 10% cỡ hình và ≤ 45% độ dài cả hai nét (cạnh bên ngắn của hình hộp),
+ * và hai nét tạo góc rõ (góc của hình) hoặc cùng một đường (một cạnh vẽ hai lần nhấc bút).
+ * Trước đây: một góc thành hai điểm; nét vẽ quá ở góc làm đầu nét kia thành "điểm trên đoạn" (và chặn nhận dạng khối vì bị coi là hình phẳng).
+ * Đầu nét chạm GIỮA nét khác (chân đường cao, trung tuyến) không bị kéo đi; nó vẫn là đích được gộp tới (góc mà nét kia vẽ quá qua).
+ * `ends`: hai đầu của từng đoạn (2i, 2i + 1), sau đó là đầu các cung (không xét).
+ */
+function snapLooseCorners(segs: [Pt, Pt][], ends: Pt[], find: (i: number) => number, union: (i: number, j: number) => void, D: number, rr: number) {
+  const n = 2 * segs.length;
+  const R2 = 0.1 * D;
+  const tol = Math.max(10, 0.5 * rr);
+  const segLen = (s: number) => dist(segs[s][0], segs[s][1]);
+  const dirOf = (s: number) => sub(segs[s][1], segs[s][0]);
+  const alone = (i: number) => !ends.some((_, j) => j !== i && find(j) === find(i));
+  const midOther = (i: number) =>
+    segs.some((sg, s) => {
+      if (s === i >> 1) return false;
+      const o = onLine(ends[i], sg[0], sg[1]);
+      return o.t > 0.04 && o.t < 0.96 && o.d < tol;
+    });
+  const cand: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const si = i >> 1;
+    if (!alone(i) || midOther(i)) continue;
+    let best: [number, number] | null = null;
+    for (let j = 0; j < n; j++) {
+      const sj = j >> 1;
+      const g = dist(ends[i], ends[j]);
+      if (sj === si || g >= R2 || g > 0.45 * segLen(si) || g > 0.45 * segLen(sj)) continue;
+      const corner = sinAng(dirOf(si), dirOf(sj)) > 0.25;
+      const sameLine = onLine(ends[j], ...segs[si]).d < tol && onLine(ends[i], ...segs[sj]).d < tol;
+      if ((corner || sameLine) && (!best || g < best[1])) best = [j, g];
+    }
+    if (best) cand.push([i, best[0], best[1]]);
+  }
+  // khe nhỏ nhất trước; đầu nét đã được gộp (qua cặp khác) thì thôi
+  for (const [i, j] of cand.sort((p, q) => p[2] - q[2])) if (alone(i) && find(i) !== find(j)) union(i, j);
+}
 
 /**
  * Nhận dạng hình ghép từ các nét (tọa độ bảng, y hướng xuống). null khi không đủ chất liệu (ít hơn 2 thành phần) hoặc có nét cong không phải đường tròn.
@@ -157,6 +199,7 @@ export function sketchFigure(strokes: SketchStrokeLike[]): SketchFigure | null {
   const parent = ends.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) if (dist(ends[i], ends[j]) < rr) parent[find(i)] = find(j);
+  snapLooseCorners(segs, ends, find, (i, j) => (parent[find(i)] = find(j)), D, rr);
   const roots = [...new Set(ends.map((_, i) => find(i)))];
   const V: Pt[] = roots.map((r) => {
     const g = ends.filter((_, i) => find(i) === r);
@@ -621,7 +664,7 @@ export function sketchFigure(strokes: SketchStrokeLike[]): SketchFigure | null {
         : kd.f === 'in'
           ? `đường tròn (${O}) nội tiếp ${kd.n.map(nm).join('')}`
           : kd.f === 'semi' || kd.f === 'diam'
-            ? `${kd.f === 'semi' ? 'nửa ' : ''}đường tròn đường kính ${nm(kd.s)}${nm(kd.e)}`
+            ? `${kd.f === 'semi' ? 'nửa ' : ''}đường tròn đường kính ${[nm(kd.s), nm(kd.e)].sort().join('')}`
             : kd.f === 'sector'
               ? `cung ${nm(kd.s)}${nm(kd.e)} tâm ${O}`
               : `đường tròn (${O})`;
@@ -629,7 +672,8 @@ export function sketchFigure(strokes: SketchStrokeLike[]): SketchFigure | null {
   });
   sc.circles = [...(sc.circles ?? []), ...circs];
   const bits = [ring ? `${POLY[ring.length - 3][0].toUpperCase()}${POLY[ring.length - 3].slice(1)} ${ring.map(nm).join('')}` : '', ...circs.map((c) => c.label)].filter(Boolean);
-  sc.title = bits.join(', ') || 'Hình vẽ tay';
+  const title = bits.join(', ');
+  sc.title = title ? title[0].toUpperCase() + title.slice(1) : 'Hình vẽ tay';
   sc.parts = [{label: '', text: sc.title}];
   // điểm tự do thứ tư, thứ năm… trên đường tròn ngoại tiếp: đặt đúng lên đường tròn (vẽ tay chỉ gần đúng) để kéo đỉnh giữ đồng viên
   const settle = (s0: GeoScene): GeoScene => {
@@ -683,7 +727,7 @@ export function sketchFigure(strokes: SketchStrokeLike[]): SketchFigure | null {
   const planar = circles.length > 0 || [...role.values()].some((r) => r.k === 'foot' || r.k === 'seg');
   // tứ giác lồi có hai đường chéo cắt nhau: hình phẳng, trừ khi người vẽ có nét đứt (nét khuất của tứ diện) — nơi gọi kiểm nét đứt
   const quadDiag = ring?.length === 4 && [...crossOf.values()].some(([l1, l2]) => diag(l1) && diag(l2));
-  return {scene: out, anchors, planar, quadDiag};
+  return {scene: out, anchors, planar, quadDiag, open: !ring && circles.length === 0};
 }
 
 /**

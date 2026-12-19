@@ -1,9 +1,12 @@
 'use client';
 
 import React, {Suspense, useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import type {SceneData, Shape} from '../../utils/presets/types';
 import {BTN, ControlPanel, PANEL, Readouts, initialP, initialS} from './Controls';
 import {LabelFooter, LabelSet} from '../LabelMode';
+import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {marksOf} from '../../utils/formulas';
 
 /** mọi nhãn đại lượng của một mô phỏng (thanh trượt kèm đơn vị, số đọc): rút gọn cùng nhau để không trùng kí hiệu */
 const labelsOf = (d: {sliders?: {label: string; unit?: string}[]; readouts?: {label: string}[]; time?: {label?: string}}): string[] => [
@@ -285,7 +288,16 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   };
   /** thời gian đưa cho hình và số đọc: liên tục qua các vòng lặp */
   const tt = tm?.loop ? t + lap * tm.max : t;
+  // giọng nói đặt số: cùng đường kẹp thang như thao tác kéo trong cảnh
+  useVoiceParams(id, undefined, onSet);
   const shapes = useMemo(() => data.draw(p, tt, s), [data, p, tt, s]);
+  // "Lý thuyết": đại lượng đang chọn trong công thức → hình làm nổi vẽ chồng lên cảnh SVG (không có ở bản 3D)
+  const theory = useTheory(id);
+  // chạm một đại lượng trong công thức khi đang xem 3D: tự về 2D để thấy lớp làm nổi (lớp này chỉ vẽ trên hình 2D)
+  useEffect(() => {
+    if (theory.active && View3D) setIn3d(false);
+  }, [theory.active, View3D]);
+  const marks = useMemo(() => (theory.active ? marksOf<Shape>(theory.th as never, theory.active, {p, s, t: tt, shapes}) : []), [theory.th, theory.active, p, s, tt, shapes]);
   const [vw, vh] = data.viewBox;
 
   return (
@@ -308,9 +320,23 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
       ) : (
       <svg viewBox={`0 0 ${vw} ${vh}`} className={`w-full rounded-2xl border ${night ? 'border-[#1B1B4B]' : 'border-[#1D1B16]/15'}`} data-testid="scene-svg" data-shapes={shapes.length} data-stage={night ? 'night' : glass ? 'glass' : 'studio'}>
         <StageBackdrop vw={vw} vh={vh} night={night} glass={glass} id={uid} />
-        <SceneShapes shapes={shapes} id={uid} vw={vw} vh={vh} night={night} />
+        <g opacity={marks.length ? 0.38 : 1} style={{transition: 'opacity .15s'}}>
+          <SceneShapes shapes={shapes} id={uid} vw={vw} vh={vh} night={night} />
+        </g>
+        {marks.length > 0 && (
+          <g data-testid="theory-marks" data-count={marks.length}>
+            <SceneShapes shapes={marks} id={`${uid}m`} vw={vw} vh={vh} night={night} />
+          </g>
+        )}
       </svg>
       )}
+        {theory.open && in3d && View3D && (
+          <p className="rounded-xl bg-[#FFF7E0] px-3 py-2 text-xs text-[#7C3A06]" data-testid="theory-3d-note">
+            Lớp làm nổi chỉ vẽ trên hình 2D, nên chạm vào đại lượng sẽ tự về 2D.{' '}
+            <button type="button" className="font-semibold underline" onClick={() => setIn3d(false)}>Chuyển sang 2D</button>
+          </p>
+        )}
+        <TheoryPanel state={theory} ctx={{p, s, t: tt, shapes}} />
         {(data.tryIt || data.see) && (
           <div className="grid gap-2 sm:grid-cols-2 text-xs leading-relaxed text-[#4B473D]" data-testid="scene-try">
             {data.tryIt && (
@@ -356,6 +382,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
           {data.readouts && <Readouts prefix="scene" items={data.readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
           <LabelFooter labels={labelsOf(data)} />
         </LabelSet>
+        <TheoryToggle state={theory} />
       </div>
     </div>
   );

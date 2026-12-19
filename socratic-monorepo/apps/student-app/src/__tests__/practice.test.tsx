@@ -80,6 +80,27 @@ describe('luyện tập theo điểm yếu', () => {
     expect(screen.getByText('Ôn lại')).toBeInTheDocument();
   });
 
+  it('theo tiết vừa học: hiện chủ đề tiết của lớp, luyện đúng mã chủ đề', async () => {
+    api.practice.mockResolvedValue({...OV, classFocus: [
+      {kcId: 'nem-ngang', label: 'Ném ngang', periodTitle: 'Tiết 12: Ném ngang', at: 1_764_800_000, mastery: null, fromPlan: false},
+      {kcId: 'roi-tu-do', label: 'Rơi tự do', periodTitle: 'Tiết 12: Ném ngang', at: 1_764_800_000, mastery: 0.4, fromPlan: true},
+    ]});
+    api.practiceStart.mockResolvedValue({sessionId: 'ps', kcId: 'roi-tu-do', kcLabel: 'Rơi tự do', note: null, questions: [item({})]});
+    render(<PracticePanel />);
+    const items = await screen.findAllByTestId('practice-focus-item');
+    expect(items).toHaveLength(2);
+    expect(items[1].textContent).toContain('em nắm khoảng 40%');
+    fireEvent.click(within(items[1]).getByRole('button', {name: 'Luyện 5 câu'}));
+    await waitFor(() => expect(api.practiceStart).toHaveBeenCalledWith({kcId: 'roi-tu-do', count: 5}));
+  });
+
+  it('không có tiết nào đóng gói: không hiện mục theo tiết', async () => {
+    api.practice.mockResolvedValue(OV);
+    render(<PracticePanel />);
+    await screen.findByTestId('practice-panel');
+    expect(screen.queryByTestId('practice-focus')).toBeNull();
+  });
+
   it('mở từ nút "Luyện thêm" (?practice=) thì tự bắt đầu đúng phần', async () => {
     window.history.replaceState(null, '', '/?tab=MY_CLASS&practice=chuyen-dong-nem-ngang');
     api.myAssignments.mockResolvedValue([]);

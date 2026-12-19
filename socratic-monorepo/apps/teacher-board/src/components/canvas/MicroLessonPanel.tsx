@@ -3,9 +3,9 @@
 import React, {useMemo, useState} from 'react';
 // thư viện mã QR (~70 kB) chỉ nạp khi thật sự cần tạo mã, không nằm trong gói tải lần đầu
 const QRCode = {toDataURL: async (text: string, options?: import('qrcode').QRCodeToDataURLOptions): Promise<string> => (await import('qrcode')).default.toDataURL(text, options)};
-import {BookOpen, Copy, Download, QrCode, Send, Sparkles, X} from 'lucide-react';
+import {Archive, BookOpen, Copy, Download, QrCode, Send, Sparkles, X} from 'lucide-react';
 import type {BoardJournalData} from '../../utils/vectorJournal';
-import {buildMicroLesson, fmtClock, lessonMindMap, lessonToMarkdown, type LessonNotes, type MomentKind} from '../../utils/microLesson';
+import {buildMicroLesson, fmtClock, lessonMindMap, lessonToMarkdown, type LessonNotes, type MicroLesson, type MomentKind} from '../../utils/microLesson';
 import {askLessonNotes} from '../../utils/lessonNotes';
 import {buildClassroomSnapshot, publishClassroomSnapshot, publishRecap} from '../../utils/classroomSnapshot';
 import {studentAppUrl} from '../../utils/apiBase';
@@ -21,6 +21,8 @@ interface Props {
   publishFn?: typeof publishClassroomSnapshot;
   /** đóng gói cả tiết để học sinh quét QR xem lại; thay được khi kiểm thử */
   recapFn?: typeof publishRecap;
+  /** bảng đã ghép tiết: lưu gói tiết vào trang quản lý của giáo viên (mở lại buổi sau, dữ liệu luyện tập của lớp) */
+  onSavePackage?: (title: string, lesson: MicroLesson) => Promise<{ok: boolean; text: string}>;
 }
 
 const ICON: Record<MomentKind, string> = {formula: 'ƒ', plane: '△', solid: '⬡', sim: '▶'};
@@ -31,7 +33,7 @@ const COLOR: Record<MomentKind, string> = {formula: '#2563EB', plane: '#059669',
  * tải về Markdown để gửi học sinh. Dàn bài và sơ đồ chỉ liệt kê đúng những gì có thật trong nhật ký; lời giảng chỉ có khi người dùng
  * bấm "AI viết lời giảng" (AI diễn đạt lại dàn bài, không có AI thì không bịa).
  */
-export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLessonNotes, publishFn = publishClassroomSnapshot, recapFn = publishRecap}) => {
+export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLessonNotes, publishFn = publishClassroomSnapshot, recapFn = publishRecap, onSavePackage}) => {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'outline' | 'map'>('outline');
   const [title, setTitle] = useState('');
@@ -40,6 +42,7 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
   const [ai, setAi] = useState<{state: 'idle' | 'loading' | 'error'; msg?: string; source?: string}>({state: 'idle'});
   const [pub, setPub] = useState<{state: 'idle' | 'loading' | 'ok' | 'error'; msg?: string}>({state: 'idle'});
   const [recap, setRecap] = useState<{state: 'idle' | 'loading' | 'ok' | 'error'; msg?: string; link?: string; qr?: string}>({state: 'idle'});
+  const [pkg, setPkg] = useState<{state: 'idle' | 'loading' | 'ok' | 'error'; msg?: string}>({state: 'idle'});
 
   // lấy bản ghi mới mỗi lần mở (bảng vẫn đang ghi tiếp)
   const lesson = useMemo(() => (open ? buildMicroLesson(getJournal()) : null), [open, getJournal]);
@@ -56,6 +59,7 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
           setAi({state: 'idle'});
           setPub({state: 'idle'});
           setRecap({state: 'idle'});
+          setPkg({state: 'idle'});
           setOpen(true);
         }}
         title="Tóm tắt tiết học thành vi bài giảng"
@@ -113,6 +117,12 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
     } catch (e) {
       setRecap({state: 'error', msg: e instanceof Error ? e.message : 'Không đóng gói được tiết học.'});
     }
+  };
+  const savePkg = async () => {
+    if (!lesson || !onSavePackage) return;
+    setPkg({state: 'loading'});
+    const r = await onSavePackage(finalTitle, lesson);
+    setPkg({state: r.ok ? 'ok' : 'error', msg: r.text});
   };
   const copy = async () => {
     try {
@@ -293,6 +303,24 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
                 <QrCode className="h-3.5 w-3.5" />
                 {recap.state === 'loading' ? 'Đang đóng gói…' : 'Đóng gói + QR'}
               </button>
+              {onSavePackage && (
+                <button
+                  data-testid="micro-lesson-package"
+                  disabled={pkg.state === 'loading'}
+                  onClick={() => void savePkg()}
+                  title="Lưu dàn bài, trang bảng và giáo án của tiết vào trang quản lý: mở lại buổi sau, làm dữ liệu luyện tập cho lớp"
+                  className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  {pkg.state === 'loading' ? 'Đang lưu…' : 'Lưu gói tiết'}
+                </button>
+              )}
+              {pkg.state === 'ok' && (
+                <span data-testid="micro-lesson-package-ok" role="status" className="text-[11px] text-emerald-700">{pkg.msg}</span>
+              )}
+              {pkg.state === 'error' && (
+                <span data-testid="micro-lesson-package-error" role="alert" className="text-[11px] text-rose-600">{pkg.msg}</span>
+              )}
               <button data-testid="micro-lesson-copy" onClick={() => void copy()} className="flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50">
                 <Copy className="h-3.5 w-3.5" />
                 Sao chép

@@ -70,13 +70,48 @@ describe('hình khối giữ đúng nét người vẽ', () => {
     expect(new Set(w.labels).size).toBe(8);
   });
 
-  it('chỉ vẽ ba mặt thấy được (7 đỉnh): không có cạnh nào bị coi là khuất', () => {
-    const {strokes} = obliqueCube(2, false);
+  it('chỉ vẽ ba mặt thấy được (7 đỉnh): cạnh đã vẽ đều nét liền, đỉnh khuất người vẽ bỏ trống được thêm với 3 cạnh nét đứt', () => {
+    const {strokes, f, b} = obliqueCube(2, false);
     const sk = detectSolidFromStrokes(strokes);
     expect(sk?.kind).toBe('cube');
+    expect(sk!.wire!.verts).toHaveLength(7);
     const w = buildSketchWire(sk!.kind, sk!.dims, sk!.wire!, {x: 0, y: 0});
-    expect(w.edges.filter((e) => e.hidden)).toHaveLength(0);
-    expect(w.verts.length).toBe(sk!.wire!.verts.length);
+    expect(w.fitted).toBe(true);
+    // hình khối thật: đủ 8 đỉnh, 12 cạnh; đúng 3 cạnh khuất, chung đỉnh sau-dưới-trái b[3] (đỉnh người vẽ bỏ trống)
+    expect(w.verts).toHaveLength(8);
+    expect(w.edges).toHaveLength(12);
+    const hidden = w.edges.filter((e) => e.hidden);
+    expect(hidden).toHaveLength(3);
+    const common = [hidden[0].a, hidden[0].b].filter((v) => hidden.every((e) => e.a === v || e.b === v));
+    expect(common).toHaveLength(1);
+    expect(Math.hypot(w.verts[common[0]].x - b[3].x, w.verts[common[0]].y - b[3].y)).toBeLessThan(8);
+    // các đỉnh còn lại trùng chỗ nét vẽ
+    for (const p of [...f, b[0], b[1], b[2]]) expect(Math.min(...w.verts.map((v) => Math.hypot(v.x - p.x, v.y - p.y)))).toBeLessThan(8);
+  });
+
+  it('nét tay lệch: đỉnh là hình chiếu của khối thật (cạnh đối song song, bằng nhau), không phải đỉnh nét tay', () => {
+    // hình lập phương vẽ xiên, mỗi đỉnh lệch tay 6–10 px
+    const off = [[7, -4], [-6, 8], [9, 5], [-8, -7], [6, 9], [-9, 4], [5, -8], [-7, -6]];
+    const f: P[] = [{x: 100, y: 200}, {x: 220, y: 200}, {x: 220, y: 320}, {x: 100, y: 320}].map((p, i) => ({x: p.x + off[i][0], y: p.y + off[i][1]}));
+    const b: P[] = [{x: 160, y: 150}, {x: 280, y: 150}, {x: 280, y: 270}, {x: 160, y: 270}].map((p, i) => ({x: p.x + off[i + 4][0], y: p.y + off[i + 4][1]}));
+    const strokes = [...f.map((p, i) => seg(p, f[(i + 1) % 4])), ...b.map((p, i) => seg(p, b[(i + 1) % 4])), ...f.map((p, i) => seg(p, b[i]))];
+    const sk = detectSolidFromStrokes(strokes)!;
+    const w = buildSketchWire(sk.kind, sk.dims, sk.wire!, {x: 0, y: 0});
+    expect(w.fitted).toBe(true);
+    // mọi cạnh cùng phương thì song song và dài bằng nhau (hình bình hành thật ở mỗi mặt)
+    const vec = (e: {a: number; b: number}) => ({x: w.verts[e.b].x - w.verts[e.a].x, y: w.verts[e.b].y - w.verts[e.a].y});
+    const vs = w.edges.map(vec);
+    const groups: {x: number; y: number}[][] = [];
+    for (const v of vs) {
+      const g = groups.find((gr) => Math.abs(gr[0].x * v.y - gr[0].y * v.x) / (Math.hypot(gr[0].x, gr[0].y) * Math.hypot(v.x, v.y)) < 0.2);
+      if (g) g.push(v);
+      else groups.push([v]);
+    }
+    expect(groups).toHaveLength(3);
+    for (const g of groups) for (const v of g) {
+      expect(Math.abs(g[0].x * v.y - g[0].y * v.x)).toBeLessThan(1e-6 * Math.hypot(g[0].x, g[0].y) ** 2);
+      expect(Math.hypot(v.x, v.y)).toBeCloseTo(Math.hypot(g[0].x, g[0].y), 6);
+    }
   });
 
   it('hình không giống phép chiếu của khối: giữ nét liền hết, không bịa nét đứt', () => {

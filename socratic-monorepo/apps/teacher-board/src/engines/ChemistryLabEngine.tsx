@@ -7,6 +7,10 @@ import {hudCard, roundRectPath, stageFill} from '../utils/canvasKit';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
 import { Sparkles, Layers, RotateCw, Eye } from 'lucide-react';
 import { formatCanvasMath } from '../utils/canvasMath';
+import { TheoryPanel, TheoryToggle, useTheory } from './families/TheoryPanel';
+import { marksOf } from '../utils/formulas';
+import type { CanvasMark } from '../utils/formulas';
+import { CHEM_MOL } from '../utils/formulas/engines17';
 import { drawEquationScale } from './chemEquationDraw';
 import type { EquationMeta } from '../utils/chemBalanceBlueprint';
 
@@ -55,6 +59,38 @@ export const ChemistryLabEngine: React.FC<Props> = ({
   const [activeSubMode, setActiveSubMode] = useState<'AUTO' | 'MOLECULAR_3D' | 'REACTION_GLASSWARE'>('AUTO');
 
   const isOlympiad = curriculumLevel === 'OLYMPIAD_ADVANCED';
+
+  // Công thức liên quan: chọn bộ công thức theo chế độ đang hiển thị (cùng điều kiện với chuỗi if/else trong render)
+  const chemId = React.useMemo(() => {
+    const mol = activeSubMode === 'MOLECULAR_3D' || (activeSubMode === 'AUTO' && blueprint.templateId === 'CHEM_MOLECULE_2D3D');
+    if (mol) return 'ENGINE_CHEM_MOL';
+    if (blueprint.templateId === 'CHEM_REACTION_LAB' || activeSubMode === 'REACTION_GLASSWARE') return 'ENGINE_CHEM_REACT';
+    if (blueprint.templateId === 'CHEM_EQUILIBRIUM_TITRATION') return 'ENGINE_CHEM_TITR';
+    return 'ENGINE_CHEM_NONE';
+  }, [activeSubMode, blueprint.templateId]);
+  const thC = useTheory(chemId);
+  const chemMarksRef = useRef<{ marks: CanvasMark[]; L: Record<string, number> }>({ marks: [], L: {} });
+  const chemCtx = React.useMemo(() => {
+    const Va = 25, Ca = 0.1, Cb = 0.1;
+    const Vb = Math.max(0, Math.min(50, params.Vb ?? 20.0));
+    const Veq = (Ca * Va) / Cb;
+    let pH = 7;
+    if (Vb < Veq - 0.05) pH = -Math.log10(Math.max(1e-7, (Ca * Va - Cb * Vb) / (Va + Vb)));
+    else if (Vb > Veq + 0.05) pH = 14 + Math.log10(Math.max(1e-7, (Cb * Vb - Ca * Va) / (Va + Vb)));
+    pH = Math.max(1, Math.min(13, pH));
+    const T = params.temperature ?? params.T ?? 25;
+    const TK = T + 273.15;
+    const cat = isOlympiad ? ((params.catalyst ?? 1) > 0 ? 1 : 0) : 0;
+    const mol = CHEM_MOL[selectedMolecule];
+    const byId: Record<string, { p: Record<string, number>; s: Record<string, string> }> = {
+      ENGINE_CHEM_TITR: { p: { Va, Ca, Cb, Vb, Veq, pH }, s: {} },
+      ENGINE_CHEM_REACT: { p: { conc: params.concentration ?? params.CM ?? 1.5, T, TK, cat, dEa: 45, gain: cat ? Math.exp(45000 / (8.314 * TK)) : 1 }, s: {} },
+      ENGINE_CHEM_MOL: { p: { TK: params.temperature ?? params.T ?? 298 }, s: { name: mol.name, shape: mol.shape, angle: mol.angle, hyb: mol.hyb } },
+    };
+    const c = byId[chemId] ?? { p: {}, s: {} };
+    return { ctx: { ...c, t: 0 }, L: { pl: 285, pr: 595, pt: 45, pb: 305, el: 270, er: 595, et: 45, eb: 305 } as Record<string, number> };
+  }, [params, chemId, isOlympiad, selectedMolecule]);
+  chemMarksRef.current = { marks: thC.active ? marksOf<CanvasMark>(thC.th as never, thC.active, chemCtx.ctx) : [], L: chemCtx.L };
 
   // Initialize random precipitate crystals once
   useEffect(() => {
@@ -928,6 +964,8 @@ export const ChemistryLabEngine: React.FC<Props> = ({
         ctx.textAlign = 'start';
       }
 
+      for (const m of chemMarksRef.current.marks) m(ctx, chemMarksRef.current.L);
+
       animId = requestAnimationFrame(render);
     };
 
@@ -1007,6 +1045,8 @@ export const ChemistryLabEngine: React.FC<Props> = ({
         onPointerUp={handlePointerUp}
         className="rounded-2xl bg-[#FCFBF9] border border-[#E6E4DD] shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)] w-full object-contain cursor-grab active:cursor-grabbing"
       />
+      <div className="flex"><TheoryToggle state={thC} /></div>
+      <TheoryPanel state={thC} ctx={chemCtx.ctx} />
     </div>
   );
 };

@@ -7,6 +7,9 @@ import {hudCard, stageFill} from '../utils/canvasKit';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
 import { Dna, Leaf, Heart, GitBranch, Rotate3d } from 'lucide-react';
 import { formatCanvasMath } from '../utils/canvasMath';
+import { TheoryPanel, TheoryToggle, useTheory } from './families/TheoryPanel';
+import { marksOf } from '../utils/formulas';
+import type { CanvasMark } from '../utils/formulas';
 
 interface Props {
   blueprint: SimulationBlueprint;
@@ -31,6 +34,26 @@ const BASE_COLORS = {
   T: { bg: '#E11D48', text: '#FFFFFF', name: 'Thymine (T)' },
   G: { bg: '#D97706', text: '#FFFFFF', name: 'Guanine (G)' },
   C: { bg: '#059669', text: '#FFFFFF', name: 'Cytosine (C)' },
+};
+
+const DNA_SEQUENCE: [keyof typeof BASE_COLORS, keyof typeof BASE_COLORS][] = [
+          ['A', 'T'], ['G', 'C'], ['C', 'G'], ['T', 'A'],
+          ['A', 'T'], ['C', 'G'], ['G', 'C'], ['T', 'A'],
+          ['A', 'T'], ['G', 'C'], ['T', 'A'], ['C', 'G'],
+          ['G', 'C'], ['A', 'T'], ['T', 'A'], ['C', 'G'],
+          ['A', 'T'], ['G', 'C'], ['C', 'G'], ['T', 'A'],
+];
+
+/** Tần số alen A qua các thế hệ khi chọn lọc chống kiểu gen aa (cùng công thức với đồ thị trong engine). */
+const popTrajectory = (p0: number, s: number, gens = 50): number[] => {
+  let p = p0;
+  const out = [p];
+  for (let i = 0; i < gens; i++) {
+    const q = 1 - p;
+    p = Math.max(0, Math.min(1, (p * p + p * q) / Math.max(0.001, 1 - s * q * q)));
+    out.push(p);
+  }
+  return out;
 };
 
 export const BioSystemEngine: React.FC<Props> = ({
@@ -79,6 +102,33 @@ export const BioSystemEngine: React.FC<Props> = ({
     }
     return 'DNA_HELIX';
   }, [activeMode, blueprint.templateId, isOlympiad]);
+
+  const bioId = { AUTO: 'ENGINE_BIO_DNA', DNA_HELIX: 'ENGINE_BIO_DNA', LEAF_ANATOMY: 'ENGINE_BIO_LEAF', HEART_WIGGERS: 'ENGINE_BIO_HEART', POPULATION_GENETICS: 'ENGINE_BIO_POP' }[currentMode];
+  const thB = useTheory(bioId);
+  const bioMarksRef = useRef<{ marks: CanvasMark[]; L: Record<string, number> }>({ marks: [], L: {} });
+  const bioCtx = React.useMemo(() => {
+    const pct = Math.max(0, Math.min(100, params.unzipProgress ?? params.unzip ?? 20));
+    const temp = params.temperature ?? params.T ?? 25;
+    const light = params.light ?? params.I ?? 70;
+    const tf = Math.max(0, 1 - Math.pow((temp - 30) / 20, 2));
+    const bpm = params.BPM ?? 75;
+    const p0 = params.p ?? 0.6;
+    const sel = params.s ?? 0.25;
+    const q0 = 1 - p0;
+    const hist = popTrajectory(p0, sel);
+    const gc = DNA_SEQUENCE.filter(([a]) => a === 'G' || a === 'C').length;
+    const L: Record<string, number> = { gl: 370, gr: 600, gt: 50, gb: 265, cx: 370 + (temp / 60) * 230, cy: 265 - Math.round(tf * (light / 100) * 100) / 100 * 215 * 0.92, scx: 175, scy: 240, wl: 300, wr: 600, wt: 45, wb: 265, hx: 145, hy: 160 };
+    const popL: Record<string, number> = { gl: 285, gr: 595, gt: 45, gb: 305, sx: 30, sy: 55 };
+    hist.forEach((v, i) => { popL[`h${i}`] = v; });
+    const P: Record<string, Record<string, number>> = {
+      ENGINE_BIO_DNA: { unzip: pct, pairs: DNA_SEQUENCE.length, gc, at: DNA_SEQUENCE.length - gc, sep: Math.floor((pct / 100) * DNA_SEQUENCE.length) },
+      ENGINE_BIO_LEAF: { T: temp, I: light, R: Math.round(tf * (light / 100) * 100), f: tf },
+      ENGINE_BIO_HEART: { bpm, period: 60 / bpm },
+      ENGINE_BIO_POP: { p: p0, q: q0, s: sel, p2: p0 * p0, pq2: 2 * p0 * q0, q2: q0 * q0, p50: hist[50] },
+    };
+    return { ctx: { p: P[bioId] ?? {}, s: {}, t: 0 }, L: bioId === 'ENGINE_BIO_POP' ? popL : L };
+  }, [params, bioId]);
+  bioMarksRef.current = { marks: thB.active ? marksOf<CanvasMark>(thB.th as never, thB.active, bioCtx.ctx) : [], L: bioCtx.L };
 
   // Pointer drag to orbit 3D DNA
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -146,13 +196,7 @@ export const BioSystemEngine: React.FC<Props> = ({
         const currentRotX = rotX;
 
         // Sequence of base pairs (A-T, G-C, T-A, C-G...)
-        const sequence: [keyof typeof BASE_COLORS, keyof typeof BASE_COLORS][] = [
-          ['A', 'T'], ['G', 'C'], ['C', 'G'], ['T', 'A'],
-          ['A', 'T'], ['C', 'G'], ['G', 'C'], ['T', 'A'],
-          ['A', 'T'], ['G', 'C'], ['T', 'A'], ['C', 'G'],
-          ['G', 'C'], ['A', 'T'], ['T', 'A'], ['C', 'G'],
-          ['A', 'T'], ['G', 'C'], ['C', 'G'], ['T', 'A'],
-        ];
+        const sequence = DNA_SEQUENCE;
 
         const fov = 340;
         const centerX = 290;
@@ -974,7 +1018,7 @@ export const BioSystemEngine: React.FC<Props> = ({
         const pHistory: number[] = [currP];
         for (let gen = 1; gen <= 50; gen++) {
           const currQ = 1 - currP;
-          const num = currP * currP + currP * currQ * (1 - selCoeff);
+          const num = currP * currP + currP * currQ; // AA và Aa cùng độ thích nghi 1; chỉ aa bị giảm còn 1 − s
           const den = 1 - selCoeff * currQ * currQ;
           currP = Math.max(0, Math.min(1, num / Math.max(0.001, den)));
           pHistory.push(currP);
@@ -1014,6 +1058,8 @@ export const BioSystemEngine: React.FC<Props> = ({
         ctx.fillStyle = '#E11D48';
         ctx.fillText(formatCanvasMath('--- Tần số q (Alen a)'), gLeft + 160, gTop + 16);
       }
+
+      for (const m of bioMarksRef.current.marks) m(ctx, bioMarksRef.current.L);
 
       animId = requestAnimationFrame(render);
     };
@@ -1095,6 +1141,10 @@ export const BioSystemEngine: React.FC<Props> = ({
         onPointerUp={handlePointerUp}
         className="rounded-2xl bg-[#FCFBF9] border border-[#E6E4DD] shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)] w-full object-contain cursor-grab active:cursor-grabbing touch-none"
       />
+      <div className="w-full flex flex-col gap-2 mt-2">
+        <div className="flex"><TheoryToggle state={thB} /></div>
+        <TheoryPanel state={thB} ctx={bioCtx.ctx} />
+      </div>
     </div>
   );
 };

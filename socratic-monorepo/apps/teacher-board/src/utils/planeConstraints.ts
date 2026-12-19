@@ -312,3 +312,54 @@ export function planeMeasures(verts: PlaneVertex[]): {sides: number[]; angles: n
     ...(n ? {} : {}),
   };
 }
+
+// ------------------------------------------------------------------ đa giác đều, hình thang (nét tay → đúng tính chất trong tên hình đã nhận ra)
+/** Đa giác đều khớp nhất (bình phương tối thiểu: cùng tâm, cùng chiều vẽ, xoay và cỡ tốt nhất) với các đỉnh vẽ tay theo thứ tự chu trình. */
+export function snapRegularPolygon(v: PlaneVertex[]): PlaneVertex[] {
+  const n = v.length;
+  if (n < 3) return v.map((p) => ({...p}));
+  const c = {x: v.reduce((s0, p) => s0 + p.x, 0) / n, y: v.reduce((s0, p) => s0 + p.y, 0) / n};
+  const area = v.reduce((s0, p, i) => s0 + p.x * v[(i + 1) % n].y - v[(i + 1) % n].x * p.y, 0);
+  const step = ((area >= 0 ? 1 : -1) * 2 * Math.PI) / n;
+  // (z_i − c) ≈ q·ω^i với q phức: q = trung bình (z_i − c)·ω^(−i)
+  let qx = 0;
+  let qy = 0;
+  v.forEach((p, i) => {
+    const [cs, sn] = [Math.cos(-step * i), Math.sin(-step * i)];
+    const [dx, dy] = [p.x - c.x, p.y - c.y];
+    qx += (dx * cs - dy * sn) / n;
+    qy += (dx * sn + dy * cs) / n;
+  });
+  return v.map((_, i) => {
+    const [cs, sn] = [Math.cos(step * i), Math.sin(step * i)];
+    return {x: c.x + qx * cs - qy * sn, y: c.y + qx * sn + qy * cs};
+  });
+}
+
+/**
+ * Hình thang vẽ tay: cặp cạnh đối gần song song nhất (sin góc ≤ 0,2) thành hai đáy SONG SONG THẬT (cạnh đáy thứ hai quay quanh trung điểm, giữ độ dài).
+ * `first`: chỉ số đỉnh đầu của đáy thứ nhất (đặt làm A để AB ∥ CD). null nếu không có cặp nào gần song song.
+ */
+export function snapTrapezoid(v: PlaneVertex[]): {verts: PlaneVertex[]; first: number} | null {
+  if (v.length !== 4) return null;
+  const out = v.map((p) => ({...p}));
+  const par = (i: number) => {
+    const a = sub(out[(i + 1) % 4], out[i]);
+    const b = sub(out[(i + 3) % 4], out[(i + 2) % 4]);
+    return Math.abs(a.x * b.y - a.y * b.x) / (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y) || 1);
+  };
+  const [s0, s1] = [par(0), par(1)];
+  if (Math.min(s0, s1) > 0.2) return null;
+  const first = s0 <= s1 ? 0 : 1;
+  const [p0, p1, p2, p3] = [0, 1, 2, 3].map((k) => out[(first + k) % 4]);
+  const a = sub(p1, p0);
+  const la = Math.hypot(a.x, a.y) || 1;
+  const b = sub(p3, p2);
+  const lb = Math.hypot(b.x, b.y);
+  const sg = a.x * b.x + a.y * b.y >= 0 ? 1 : -1;
+  const mid = {x: (p2.x + p3.x) / 2, y: (p2.y + p3.y) / 2};
+  const half = {x: (sg * a.x * lb) / la / 2, y: (sg * a.y * lb) / la / 2};
+  out[(first + 2) % 4] = {x: mid.x - half.x, y: mid.y - half.y};
+  out[(first + 3) % 4] = {x: mid.x + half.x, y: mid.y + half.y};
+  return {verts: out, first};
+}

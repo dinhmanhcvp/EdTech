@@ -1,7 +1,7 @@
 'use client';
 
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {ArrowRight, CheckCircle2, RotateCcw, Target, X} from 'lucide-react';
+import {ArrowRight, BookOpen, CheckCircle2, RotateCcw, Target, X} from 'lucide-react';
 import type {PracticeItem, PracticeOverview} from '@socratic/types/src/practice';
 import {HubApiError, hubApi} from '../../utils/hubApi';
 import {QText} from './QText';
@@ -231,6 +231,23 @@ export function PracticePanel({autoKc, onDue}: {autoKc?: string | null; onDue?: 
           <span className="flex-1">Em còn {ov.current.length} câu đang luyện dở.</span>
           <button data-testid="practice-resume" onClick={() => setRun({title: 'Làm tiếp', items: ov.current})} className="rounded-lg border border-ink px-3 py-1.5 font-semibold">Làm tiếp</button>
         </div>
+      )}
+      {(ov.classFocus?.length ?? 0) > 0 && (
+        <section data-testid="practice-focus" className="flex flex-col gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-mute"><BookOpen className="h-4 w-4" /> Theo tiết vừa học</h2>
+          {ov.classFocus!.map((f) => (
+            <div key={f.kcId} data-testid="practice-focus-item" className="flex items-center gap-3 rounded-xl border border-rule bg-white p-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-ink">{f.label}</p>
+                <p className="mt-0.5 text-xs text-mute">
+                  Tiết “{f.periodTitle}” · {new Date(f.at * 1000).toLocaleDateString('vi-VN', {day: '2-digit', month: '2-digit'})}
+                  {f.mastery !== null ? ` · em nắm khoảng ${Math.round(f.mastery * 100)}%` : ''}
+                </p>
+              </div>
+              <button disabled={busy} onClick={() => void start({kcId: f.kcId})} className="shrink-0 rounded-lg bg-ink px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Luyện 5 câu</button>
+            </div>
+          ))}
+        </section>
       )}
       <section className="flex flex-col gap-2">
         <h2 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-mute"><Target className="h-4 w-4" /> Phần em nắm chưa chắc</h2>

@@ -29,6 +29,7 @@ const mockApi = vi.hoisted(() => ({
   endPeriod: vi.fn(),
   live: vi.fn(),
   record: vi.fn(),
+  periodPackage: vi.fn(),
 }));
 vi.mock('../lib/api', async () => ({...(await vi.importActual<typeof import('../lib/api')>('../lib/api')), api: mockApi}));
 
@@ -267,6 +268,19 @@ describe('Soạn tiết', () => {
     render(<PeriodRoute params={{id: 'p1'}} />);
     expect((await screen.findByTestId('record-board')).textContent).toContain('2 trang, 3 đối tượng');
     expect(within(screen.getByTestId('record-submissions')).getByText('Nguyễn An')).toBeInTheDocument();
+  });
+
+  it('tiết đã kết thúc: thẻ gói tiết hiện chủ đề lớp được gợi ý luyện và dàn bài', async () => {
+    mockApi.period.mockResolvedValue(period({status: 'ended', started_at: 1700000000, ended_at: 1700003000}));
+    mockApi.record.mockResolvedValue({period: period({status: 'ended'}), pages: null, submissions: []});
+    mockApi.periodPackage.mockResolvedValue({period_id: 'p1', title: 'Ném ngang', source: 'board', has_pages: true, updated_at: 1,
+      stats: {durationMs: 2_700_000, formulas: 3, sims: 1}, topics: [{id: 'nem-ngang', label: 'Ném ngang', source: 'plan'}, {id: 'roi', label: 'Rơi tự do', source: 'board'}],
+      outline: [{title: 'Khởi động', moments: [{kind: 'formula', label: 'x = v_0 t', t: 1}]}]});
+    render(<PeriodRoute params={{id: 'p1'}} />);
+    const card = await screen.findByTestId('period-package');
+    expect(card.textContent).toContain('45 phút');
+    expect(within(screen.getByTestId('package-topics')).getByText('Rơi tự do')).toBeInTheDocument();
+    expect(screen.getByTestId('package-outline').textContent).toContain('Khởi động');
   });
 
   it('xóa tiết đã soạn phải xác nhận rồi về trang chính', async () => {

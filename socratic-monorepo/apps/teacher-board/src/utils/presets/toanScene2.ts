@@ -669,7 +669,7 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
   },
 };
 
-const APPROX: Record<string, number> = {pi: Math.PI, sqrt2: Math.SQRT2, e: Math.E, third: 1 / 3, phi: (1 + Math.sqrt(5)) / 2};
+export const APPROX: Record<string, number> = {pi: Math.PI, sqrt2: Math.SQRT2, e: Math.E, third: 1 / 3, phi: (1 + Math.sqrt(5)) / 2};
 
 interface LimSpec {
   f: (x: number) => number;
@@ -679,7 +679,7 @@ interface LimSpec {
   cont: string;
   hole?: boolean;
 }
-const LIM: Record<string, LimSpec> = {
+export const LIM: Record<string, LimSpec> = {
   hole: {f: (x) => (Math.abs(x - 1) < 1e-9 ? NaN : (x * x - 1) / (x - 1)), x0: 1, limit: 2, text: 'lim = 2', cont: 'Không: f(1) không xác định (lỗ thủng), có thể bổ sung f(1) = 2', hole: true},
   sinc: {f: (x) => (Math.abs(x) < 1e-9 ? NaN : Math.sin(x) / x), x0: 0, limit: 1, text: 'lim = 1', cont: 'Không xác định tại 0, bổ sung f(0) = 1 thì liên tục', hole: true},
   step: {f: (x) => (x === 0 ? NaN : x / Math.abs(x)), x0: 0, limit: null, text: 'không tồn tại (trái −1, phải +1)', cont: 'Không: gián đoạn (nhảy)'},

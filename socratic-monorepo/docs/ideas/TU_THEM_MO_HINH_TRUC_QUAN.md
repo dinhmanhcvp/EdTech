@@ -2,6 +2,8 @@
 
 *Bản nháp ý tưởng, 2026-12-19. Chưa có mã nào thay đổi theo tài liệu này.*
 
+> Phần "agent tự dựng mô hình từ yêu cầu (kể cả 3D Blender)": xem [AGENT_DUNG_MO_HINH.md](AGENT_DUNG_MO_HINH.md).
+
 ## 1. Bài toán
 
 **Hôm nay**, thêm một mô hình trực quan mới là việc của lập trình viên:

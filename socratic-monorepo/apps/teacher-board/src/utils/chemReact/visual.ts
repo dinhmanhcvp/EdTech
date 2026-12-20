@@ -6,7 +6,7 @@
 import {hexOf} from './colors';
 import {solidColorOf, substance, type Phase} from './substances';
 
-export type Setup = 'tube' | 'beaker' | 'burn' | 'heat' | 'electro' | 'gas';
+export type Setup = 'tube' | 'beaker' | 'burn' | 'heat' | 'electro' | 'gas' | 'poly';
 export interface Visual {
   setup: Setup;
   /** có dung dịch / chất lỏng trong dụng cụ */
@@ -33,10 +33,12 @@ export interface Visual {
   heat: 'exo' | 'endo' | 'none';
   /** độ tăng nhiệt độ minh họa trên nhiệt kế (°C) */
   tempDelta: number;
+  /** trùng hợp / trùng ngưng / tạo liên kết peptit: các mắt xích nối thành mạch, chất nhỏ tách ra */
+  poly?: {monomers: string[]; product: string; byproduct?: string};
 }
 
 const SUBD = '₀₁₂₃₄₅₆₇₈₉';
-export const pretty = (f: string) => f.replace(/\d+/g, (m) => [...m].map((d) => SUBD[Number(d)]).join(''));
+export const pretty = (f: string) => f.replace(/\d+/g, (m) => [...m].map((d) => SUBD[Number(d)]).join('')).replace(/([)\]])n$/, '$1ₙ');
 
 const METALS = new Set(['Li', 'Na', 'K', 'Mg', 'Ca', 'Ba', 'Al', 'Zn', 'Fe', 'Cu', 'Ag', 'Au', 'Pb', 'Sn', 'Ni', 'Cr', 'Mn', 'Hg', 'Pt']);
 
@@ -136,7 +138,7 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
   const solidTo = solidToF ? {formula: solidToF, colorName: solidToS ? solidColorOf(solidToS) : 'xám', color: hexOf(solidToS ? solidColorOf(solidToS) : 'xám') ?? '#9CA3AF'} : undefined;
 
   const drop = setup === 'tube' || setup === 'beaker' ? (() => {
-    const aqs = L.filter((f) => aqLike(f) && f !== solidF && f !== H.gasin);
+    const aqs = L.filter((f) => aqLike(f) && f !== solidF && f !== H.gasin && f !== 'H2O');
     if (aqs.length < 2) return undefined;
     const f = aqs[1];
     return {formula: f, color: hexOf(substance(f)?.aqColor ?? substance(f)?.color)};
@@ -171,6 +173,7 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
       light: 'light' in H,
       heat,
       tempDelta,
+      poly: setup === 'poly' ? {monomers: L, product: P.find((f) => f !== 'H2O') ?? P[0], byproduct: P.includes('H2O') ? 'H2O' : undefined} : undefined,
     },
     dH,
   };

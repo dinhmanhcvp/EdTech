@@ -4,7 +4,7 @@
  * Có một vế: máy dự đoán sản phẩm (nếu có luật) và nói rõ đó là dự đoán + loại phản ứng.
  */
 import {planEquation, parseEquation, parseFormula, normalizeEquation, type Atoms} from './chemEquation';
-import {parseQuery, resolveQuery, type ReactionResult} from './chemReact/complete';
+import {normalizeStructural, parseQuery, resolveQuery, type ReactionResult} from './chemReact/complete';
 
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 /** "Al2(SO4)3" → "Al₂(SO₄)₃" */
@@ -38,7 +38,7 @@ export interface ChemEquationMatch {
   question: string;
 }
 
-const TOKEN = String.raw`\d*[A-Z][A-Za-z0-9()]*`;
+const TOKEN = String.raw`\d*n?(?:[A-Z]|[\[(](?=[A-Z\[(]))[A-Za-z0-9()\[\]]*`;
 const SIDE = String.raw`${TOKEN}(?:\s*\+\s*${TOKEN})*`;
 const CANDIDATE = new RegExp(String.raw`(${SIDE})(?:\s*→\s*(${SIDE}))?`, 'g');
 
@@ -61,17 +61,24 @@ const latexOf = (sp: {formula: string; coef: number | null}[]) => sp.map((s) => 
 
 /** Câu chữ thường (không có "+"/"→") chỉ được coi là phương trình khi có động từ phản ứng và không phải bài thực hành/chuẩn độ. */
 const NOT_NATURAL = /thực hành|thí nghiệm|chuẩn độ|titration|tốc độ|toc do/iu;
+/** chủ đề do mô hình chuyên đề có sẵn của mô-đun Hóa lo (polime, amino axit/protein, xà phòng, Markovnikov…): câu chữ thường không mở Phòng phản ứng */
+const TOPIC = /trùng hợp|trùng ngưng|polime|polymer|peptit|peptide|protein|amino acid|amino axit|đẳng điện|điện di|micelle|markovnikov|carbocation|cơ chế|mắt xích|nylon|nilon/iu;
 
 /** Từ chữ → kế hoạch hiển thị: ưu tiên bộ hoàn thành phương trình (danh mục + luật), sau đó luật cũ. */
-function planFromText(raw: string): {plan: ReturnType<typeof planEquation>; reaction?: ReactionResult} | null {
+function planFromText(raw0: string): {plan: ReturnType<typeof planEquation>; reaction?: ReactionResult} | null {
+  const raw = normalizeStructural(raw0);
   const text = extractEquation(raw);
   const openForm = /(?:→|->|=>|=|\\rightarrow|⟶)/.test(raw) && /\?|…|\.\.\./.test(raw);
   const q = parseQuery(raw);
-  const formulaForm = !!text || (openForm && !!q && q.left.length + q.right.length > 0);
+  // "Gly + Ala", "glyxin + HCl": tên chất nối bằng dấu "+" / mũi tên cũng là phương trình
+  const nameForm = !!q && /\+|→|->|=>|⟶/.test(raw) && q.left.length + q.right.length >= 2 && !NOT_NATURAL.test(raw);
+  // "nC2H4", "nH2N[CH2]5COOH": phản ứng polime viết hệ số n
+  const polyForm = !!q && /(?:^|\s)\d*n(?:[A-Z]|[[(][A-Z])/.test(raw) && !NOT_NATURAL.test(raw);
+  const formulaForm = !!text || polyForm || nameForm || (openForm && !!q && q.left.length + q.right.length > 0);
   // câu chữ thường: cần động từ phản ứng và ít nhất hai chất; một chất chỉ khi là nhiệt phân / đốt / lên men / thủy phân
-  // ("điện phân dung dịch NaCl", "phản ứng cộng HBr vào anken" để mô phỏng chuyên đề lo)
+  // ("điện phân dung dịch NaCl", "phản ứng cộng HBr vào anken", "trùng hợp etilen" để mô hình chuyên đề lo)
   const singleOk = /nhiệt phân|nung|đốt|cháy|lên men|thủy phân/iu.test(raw);
-  if (!formulaForm && !(q && q.verb && !NOT_NATURAL.test(raw) && (q.left.length >= 2 || (q.left.length === 1 && singleOk)))) return null;
+  if (!formulaForm && !(q && q.verb && !NOT_NATURAL.test(raw) && !TOPIC.test(raw) && (q.left.length >= 2 || (q.left.length === 1 && singleOk)))) return null;
   const r = q ? resolveQuery(q) : null;
   if (r) {
     const sp = (fs: string[], coefs: (number | null)[]) => fs.map((f, i) => ({formula: f, coef: coefs[i] ?? null, atoms: parseFormula(f)!}));

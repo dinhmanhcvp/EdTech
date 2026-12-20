@@ -1,3 +1,18 @@
+# 2026-12-20 (20) — Hóa H7: ion thu gọn, phức chất SGK 2018, thí nghiệm 3D, polime và peptit (`apps/teacher-board`)
+- **Mới:** `utils/chemReact/ionic.ts`; `engines/families/ReactionScene3D.tsx` (tải lười khi bấm 3D).
+- **Đổi:**
+  - `chemEquation.parseFormula` đọc `[ ]` và polime `(…)n`;
+  - `complete.ts`: `modernize` (NaAlO₂ → Na[Al(OH)₄]…), `relatedModel`, `normalizeStructural`, cờ `test`, `coefText`, `show`, `ionic`, `legacy`, `related`; phạt dòng polime khi người viết không dùng n; chất viết lặp ưu tiên dòng hệ số 2;
+  - `catalog.ts`: +45 dòng (phức, polime, peptit); `substances.ts`: +45 chất;
+  - `visual.ts`: kiểu `poly`; `reactionExperimentDraw.ts`: `drawPoly`, kết tủa trắng có viền;
+  - `chemBalanceBlueprint`: `nameForm`, `polyForm`, `TOPIC` (chủ đề của mô hình chuyên đề không mở Phòng phản ứng);
+  - `ReactionStudio`: khung ion, cách viết cũ, công thức cấu tạo, "Xem thêm" mô hình chuyên đề, nút 2D/3D.
+- **Kiểm tra:** tsc sạch; vitest toàn bảng qua; `chemReact.test.ts` 38 ca.
+- **Chưa làm:**
+  - cân bằng ion cho phản ứng oxi hóa – khử phức tạp có H₂SO₄ đặc (giữ phân tử);
+  - ảnh 3D chưa có nhãn công thức trên chất lỏng;
+  - polime chưa có phản ứng giữ nguyên mạch (PVC + Cl₂, lưu hóa cao su).
+
 # 2026-12-20 (19) — Hóa học: viết vế trái → sản phẩm + thí nghiệm mô phỏng + tính chất (`apps/teacher-board`)
 - **Mới:**
   - `utils/chemReact/`: `substances.ts` (dữ liệu chất; muối sinh từ bảng ion), `catalog.ts` (~500 phản ứng), `rules.ts` (luật tổng quát), `complete.ts` (đọc chữ, chọn phản ứng, phương án khác), `visual.ts` (dụng cụ, màu, kết tủa, khí, ΔH, hiện tượng tự viết), `properties.ts`, `colors.ts`;

@@ -1399,3 +1399,35 @@ Bài SGK dựng trên bộ dụng cụ Blender (`public/models/bench-phys.glb`).
 - **Định tuyến:** `Mg + HCl`, `HCl + NaOH` nay mở Phòng phản ứng (hướng dẫn đã sửa). Câu có số liệu nhiệt độ/nồng độ vẫn mở tốc độ phản ứng; "chuẩn độ" mở chuẩn độ; câu chữ thường cần động từ phản ứng và ít nhất hai chất (một chất chỉ khi nhiệt phân/đốt/lên men), nên "điện phân dung dịch NaCl", "phản ứng cộng HBr vào anken" vẫn mở mô phỏng chuyên đề.
 - **Đã xem bằng mắt** (`/xem?q=…`): Cu + HNO₃ (đặc, loãng), CuSO₄ + NaOH, Fe + CuSO₄, đốt magie, nhiệt phân thuốc tím, sục CO₂ vào nước vôi trong, Na + H₂O, thẻ Tính chất của Fe.
 - **Kiểm thử:** `chemReact.test.ts` (26 ca: dữ liệu, cân bằng toàn danh mục, màu, vế trái, điều kiện, viết thiếu, tiếng Việt, dư, luật tổng quát, hình thí nghiệm, ΔH, định tuyến); sửa `chemBalanceRoute.test.ts` theo hành vi mới.
+
+## H7. Hóa học: ion thu gọn, phức chất SGK 2018, thí nghiệm 3D, polime và peptit
+
+- **Yêu cầu:** làm nốt bốn phần còn thiếu của H6, cẩn thận không đụng các mô hình trực quan có sẵn của mô-đun Hóa.
+- **Phương trình ion** (`utils/chemReact/ionic.ts`):
+  - chất điện li mạnh tan (axit mạnh, kiềm, muối tan theo bảng tính tan, ion phức) viết ion;
+  - kết tủa, khí, nước, axit yếu, oxit, kim loại, chất hữu cơ giữ phân tử; H₂SO₄ đặc giữ phân tử;
+  - lược ion không tham gia, chia ước chung.
+  - Khóa ion điện tích lớn hơn 1 có dấu cách ("Fe 3+", "SO4 2-") để không lẫn với chỉ số ("NH4+").
+- **Phức chất ngoặc vuông:**
+  - `parseFormula` đọc `[ ]` như ngoặc tròn;
+  - danh mục vẫn viết NaAlO₂; kết quả đổi sang Na[Al(OH)₄], Na₂[Zn(OH)₄], Na[Cr(OH)₄]… rồi cân bằng lại (nước tự chuyển vế), cách viết cũ hiện bên dưới;
+  - người viết cách mới vẫn tra được (đổi ngược trước khi tra);
+  - phương trình hai vế do người viết thì giữ nguyên;
+  - thêm phức amoniac của Cu, Zn, Ag (thuốc thử Tollens, AgCl tan trong NH₃).
+- **Polime:**
+  - hệ số `n`, `2n` trong danh mục, cân bằng theo một mắt xích; `(C2H4)n` đọc nguyên tử của mắt xích;
+  - 12 phản ứng trùng hợp (PE, PP, PVC, PS, teflon, PMMA, PVAc, nitron, buna, isopren, buna-S, buna-N), mở vòng caprolactam, 5 phản ứng trùng ngưng (nilon-6, nilon-6,6, PET, novolac, poliglyxin), xenlulozơ trinitrat;
+  - công thức cấu tạo `CH2=CH2`… đổi sang công thức phân tử trước khi đọc (để "=" không thành mũi tên).
+- **Peptit:** Gly, Ala, Val, Gly-Gly, Gly-Ala, Ala-Gly, Gly-Ala-Gly (viết tắt nhận được); tạo và thủy phân (axit, kiềm), màu biure (tripeptit có, đipeptit không). Phản ứng nhận biết màu có cờ `test` (không phải "không phản ứng").
+- **Hình:**
+  - kiểu dụng cụ mới `poly`: hạt mắt xích nối thành mạch, nước tách ra khi trùng ngưng;
+  - `engines/families/ReactionScene3D.tsx` dựng cả bảy kiểu dụng cụ bằng `Stage3D` (xoay, phóng, tự vừa khung). three.js chỉ tải khi bấm 3D.
+- **Tránh va chạm với mô hình có sẵn:**
+  - câu chữ chủ đề (trùng hợp, peptide, protein, amino acid, đẳng điện, xà phòng hóa, Markovnikov, điện phân…) không mở Phòng phản ứng;
+  - chỉ dạng phương trình mới mở: có "+", "→", hệ số n hoặc công thức;
+  - Phòng phản ứng có dòng **Xem thêm** dẫn sang mô hình chuyên đề tương ứng (`relatedModel`) thay vì làm lại;
+  - bài kiểm tra liệt kê các câu chủ đề phải giữ nguyên đích.
+- **Đã xem bằng mắt:**
+  - 2D: BaCl₂ + Na₂SO₄ (khung ion), nilon-6, Gly + Ala, Al + NaOH (cách viết cũ);
+  - 3D: Cu + HNO₃ đặc, đốt Mg, nhiệt phân KMnO₄, CuSO₄ + NaOH, trùng hợp etilen.
+- **Kiểm thử:** `chemReact.test.ts` 38 ca; `guideExamples`, `presetRegistry`, `chemBalanceRoute` qua.

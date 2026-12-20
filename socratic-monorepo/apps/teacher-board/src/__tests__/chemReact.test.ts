@@ -24,7 +24,7 @@ describe('danh mục phản ứng', () => {
   it('mọi phản ứng có sản phẩm đều cân bằng được (bảo toàn từng nguyên tố)', () => {
     const bad: string[] = [];
     for (const e of catalog()) {
-      if (e.none) continue;
+      if (e.none || e.test) continue;
       if (!e.coefs) {
         bad.push(`không cân bằng: ${e.line.slice(0, 60)}`);
         continue;
@@ -100,9 +100,10 @@ describe('hoàn thành phương trình: chỉ vế trái', () => {
   });
   it('chỉ viết chất chính: bảng thêm chất cần cho đủ phương trình', () => {
     const r = completeReaction('Al + NaOH')!;
-    expect(r.right).toEqual(['NaAlO2', 'H2']);
+    expect(r.right).toEqual(['Na[Al(OH)4]', 'H2']); // cách viết phức chất của SGK 2018
     expect(r.added).toEqual(['H2O']);
-    expect(r.coefs).toEqual([2, 2, 2, 2, 3]);
+    expect(r.coefs).toEqual([2, 2, 6, 2, 3]);
+    expect(r.legacy).toBe('2Al + 2NaOH + 2H₂O → 2NaAlO₂ + 3H₂');
     expect(eq('KMnO4 + HCl')).toBe('KMnO4 + HCl -> KCl + MnCl2 + Cl2 + H2O');
     expect(completeReaction('KMnO4 + HCl')!.coefs).toEqual([2, 16, 2, 2, 5, 8]);
     expect(eq('C2H5OH + CH3COOH')).toBe('C2H5OH + CH3COOH -> CH3COOC2H5 + H2O');
@@ -152,7 +153,7 @@ describe('hoàn thành phương trình: chữ tiếng Việt', () => {
   });
   it('dư / thiếu', () => {
     expect(eq('CO2 dư + Ca(OH)2')).toBe('CO2 + Ca(OH)2 -> Ca(HCO3)2');
-    expect(eq('AlCl3 + NaOH dư')).toBe('AlCl3 + NaOH -> NaAlO2 + NaCl + H2O');
+    expect(eq('AlCl3 + NaOH dư')).toBe('AlCl3 + NaOH -> Na[Al(OH)4] + NaCl');
     expect(parseQuery('AlCl3 + NaOH dư')!.cond.has('dư:NaOH')).toBe(true);
   });
   it('"đồng phân", "đặc điểm" không bị đọc thành chất / điều kiện', () => {
@@ -253,5 +254,103 @@ describe('định tuyến bảng', () => {
     expect(matchStemModel('cho tam giác ABC, AH vuông góc BC')?.templateId).not.toBe('CHEM_BALANCE_SCALE');
     expect(matchStemModel('tính diện tích tam giác ABC')?.templateId).not.toBe('CHEM_BALANCE_SCALE');
     expect(matchStemModel('đồng phân của C4H10')?.templateId).not.toBe('CHEM_BALANCE_SCALE');
+  });
+});
+
+describe('phương trình ion thu gọn', () => {
+  const net = (t: string) => completeReaction(t)?.ionic?.net;
+  it('trao đổi, trung hòa, kết tủa, khí: lược ion không tham gia', () => {
+    expect(net('HCl + NaOH')).toBe('H⁺ + OH⁻ → H₂O');
+    expect(net('CuSO4 + NaOH')).toBe('Cu²⁺ + 2OH⁻ → Cu(OH)₂↓');
+    expect(net('BaCl2 + Na2SO4')).toBe('Ba²⁺ + SO₄²⁻ → BaSO₄↓');
+    expect(net('CaCO3 + HCl')).toBe('CaCO₃ + 2H⁺ → Ca²⁺ + CO₂↑ + H₂O');
+    expect(net('NH4Cl + NaOH')).toBe('NH₄⁺ + OH⁻ → NH₃↑ + H₂O');
+    expect(net('AgNO3 + NaCl')).toBe('Ag⁺ + Cl⁻ → AgCl↓');
+    expect(net('CH3COOH + NaOH')).toBe('CH₃COOH + OH⁻ → CH₃COO⁻ + H₂O'); // axit yếu giữ dạng phân tử
+    const r = completeReaction('BaCl2 + Na2SO4')!;
+    expect(r.ionic!.full).toBe('Ba²⁺ + 2Cl⁻ + 2Na⁺ + SO₄²⁻ → BaSO₄↓ + 2Na⁺ + 2Cl⁻');
+    expect(r.ionic!.spectators.sort()).toEqual(['Cl⁻', 'Na⁺']);
+  });
+  it('kim loại, oxi hóa – khử, phức chất', () => {
+    expect(net('Fe + CuSO4')).toBe('Fe + Cu²⁺ → Fe²⁺ + Cu');
+    expect(net('Cu + HNO3 đặc')).toBe('Cu + 4H⁺ + 2NO₃⁻ → Cu²⁺ + 2NO₂↑ + 2H₂O');
+    expect(net('Al + NaOH')).toBe('2Al + 2OH⁻ + 6H₂O → 2[Al(OH)₄]⁻ + 3H₂↑');
+    expect(net('CuSO4 + NH3 dư')).toBe('Cu²⁺ + 4NH₃ → [Cu(NH₃)₄]²⁺');
+  });
+  it('không lập khi không phải dung dịch, polime hay không phản ứng', () => {
+    expect(completeReaction('đốt cháy magie')!.ionic).toBeUndefined();
+    expect(completeReaction('nCH2=CH2 →')!.ionic).toBeUndefined();
+    expect(completeReaction('NaCl + KNO3')!.ionic).toBeUndefined();
+  });
+});
+
+describe('phức chất viết ngoặc vuông (SGK 2018)', () => {
+  it('đọc được công thức có ngoặc vuông', () => {
+    expect(parseFormula('Na[Al(OH)4]')).toEqual({Na: 1, Al: 1, O: 4, H: 4});
+    expect(parseFormula('[Cu(NH3)4]SO4')).toEqual({Cu: 1, N: 4, H: 12, S: 1, O: 4});
+  });
+  it('kết quả đổi sang cách viết mới, giữ cách viết cũ để đối chiếu; viết kiểu nào cũng tra được', () => {
+    expect(eq('Al2O3 + NaOH')).toBe('Al2O3 + NaOH + H2O -> Na[Al(OH)4]');
+    expect(eq('Al(OH)3 + NaOH')).toBe('Al(OH)3 + NaOH -> Na[Al(OH)4]');
+    expect(eq('Zn(OH)2 + NaOH')).toBe('Zn(OH)2 + NaOH -> Na2[Zn(OH)4]');
+    expect(eq('Na[Al(OH)4] + CO2')).toBe('Na[Al(OH)4] + CO2 -> Al(OH)3 + NaHCO3');
+    expect(eq('NaAlO2 + CO2 + H2O')).toBe('Na[Al(OH)4] + CO2 -> Al(OH)3 + NaHCO3');
+    expect(eq('AgNO3 + NH3')).toBe('AgNO3 + NH3 + H2O -> [Ag(NH3)2]OH + NH4NO3');
+    expect(eq('CuSO4 + NH3 dư')).toBe('CuSO4 + NH3 -> [Cu(NH3)4]SO4');
+    expect(eq('AgCl + NH3')).toBe('AgCl + NH3 -> [Ag(NH3)2]Cl');
+    expect(eq('CH3CHO + [Ag(NH3)2]OH')).toBe('CH3CHO + [Ag(NH3)2]OH -> CH3COONH4 + Ag + NH3 + H2O');
+  });
+  it('phương trình hai vế người viết giữ nguyên cách viết cũ', () => {
+    const r = completeReaction('Al + NaOH + H2O → NaAlO2 + H2')!;
+    expect(r.right).toEqual(['NaAlO2', 'H2']);
+    expect(r.legacy).toBeUndefined();
+  });
+});
+
+describe('polime và peptit', () => {
+  it('trùng hợp: hệ số n, công thức cấu tạo, cân bằng theo mắt xích', () => {
+    const r = completeReaction('nCH2=CH2 →')!;
+    expect(r.right).toEqual(['(C2H4)n']);
+    expect(r.coefText).toEqual(['n', null]);
+    expect(r.show).toBe('nCH₂=CH₂ → (–CH₂–CH₂–)ₙ');
+    expect(r.visual.setup).toBe('poly');
+    expect(eq('nCH2=CHCl')).toBe('C2H3Cl -> (C2H3Cl)n');
+    expect(eq('nC4H6 + nC8H8 →')).toBe('C4H6 + C8H8 -> (C12H14)n');
+    expect(eq('C2H4 trùng hợp →')).toBe('C2H4 -> (C2H4)n');
+  });
+  it('trùng ngưng tách nước', () => {
+    const r = completeReaction('nH2N[CH2]5COOH →')!;
+    expect(r.right).toEqual(['(C6H11NO)n', 'H2O']);
+    expect(r.coefText).toEqual(['n', null, 'n']);
+    expect(r.visual.poly?.byproduct).toBe('H2O');
+    expect(eq('nH2N[CH2]6NH2 + nHOOC[CH2]4COOH →')).toBe('H2N[CH2]6NH2 + HOOC[CH2]4COOH -> (C12H22N2O2)n + H2O');
+    expect(completeReaction('nH2N[CH2]6NH2 + nHOOC[CH2]4COOH →')!.coefText).toEqual(['n', 'n', null, '2n']);
+  });
+  it('peptit: viết tắt Gly/Ala, tạo và thủy phân, màu biure', () => {
+    expect(eq('Gly + Ala')).toBe('H2NCH2COOH + CH3CH(NH2)COOH -> H2NCH2CONHCH(CH3)COOH + H2O');
+    expect(eq('Gly + Gly')).toBe('H2NCH2COOH -> H2NCH2CONHCH2COOH + H2O');
+    expect(completeReaction('Gly + Gly')!.coefs).toEqual([2, 1, 1]);
+    expect(eq('Gly-Ala + H2O')).toBe('H2NCH2CONHCH(CH3)COOH + H2O -> H2NCH2COOH + CH3CH(NH2)COOH');
+    const b = completeReaction('Gly-Ala-Gly + Cu(OH)2')!;
+    expect(b.test).toBe(true);
+    expect(b.none).toBe(false);
+    expect(b.visual.liquidToName).toBe('tím');
+    expect(completeReaction('Gly-Ala + Cu(OH)2')!.none).toBe(true);
+  });
+  it('liên kết sang mô hình chuyên đề có sẵn thay vì thay thế', () => {
+    expect(completeReaction('nCH2=CH2 →')!.related?.id).toBe('CHEM_POLYMER');
+    expect(completeReaction('Gly + Ala')!.related?.id).toBe('CHEM_AMINO_PROTEIN');
+    expect(completeReaction('điện phân nóng chảy NaCl')!.related?.id).toBe('CHEM_ELECTROLYSIS');
+    expect(completeReaction('CuSO4 + NH3 dư')!.related?.id).toBe('CHEM_TRANSITION_COMPLEX');
+  });
+});
+
+describe('không va chạm với mô hình chuyên đề của mô-đun Hóa', () => {
+  it('câu chữ chủ đề vẫn mở mô hình có sẵn', () => {
+    const not = (t: string) => expect(matchStemModel(t)?.templateId, t).not.toBe('CHEM_BALANCE_SCALE');
+    for (const t of ['trùng hợp', 'trùng ngưng', 'trùng hợp etilen', 'polymer', 'mắt xích', 'nylon-6,6', 'liên kết peptide', 'protein', 'amino acid', 'điểm đẳng điện', 'xà phòng hóa chất béo', 'phản ứng cộng HBr vào anken', 'quy tắc Markovnikov', 'điện phân dung dịch NaCl', 'ion kim loại chuyển tiếp', 'số phối trí']) not(t);
+  });
+  it('công thức phản ứng polime, peptit, phức mở Phòng phản ứng', () => {
+    for (const t of ['nCH2=CH2 →', 'Gly + Ala', 'CuSO4 + NH3 dư', 'Al + NaOH']) expect(matchStemModel(t)?.templateId, t).toBe('CHEM_BALANCE_SCALE');
   });
 });

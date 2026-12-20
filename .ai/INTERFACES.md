@@ -220,3 +220,8 @@ Chỉ phía bảng, không có API máy chủ. Thư mục `apps/teacher-board/sr
   - `ruleProducts(reactants, cond)` là luật tổng quát.
 - Thêm phản ứng: viết một dòng vào `catalog.ts`; chất mới thêm vào `MANUAL` trong `substances.ts`. `chemReact.test.ts` kiểm từng dòng cân bằng, chất có trong dữ liệu, màu có mã.
 - `CHEM_BALANCE_SCALE` có `meta.species` thì `ChemistryLabEngine` hiện `ReactionStudio` (Thí nghiệm / Cân bằng / Tính chất). Thanh trượt `c1…cn` vẫn là hệ số của các chất theo đúng thứ tự trong `meta.species`.
+- (2026-12-20, H7) `ReactionResult` thêm:
+  - `test?` (phản ứng nhận biết màu), `coefText?` (hệ số "n", "2n"), `show?` (công thức cấu tạo);
+  - `ionic?: {full, net, spectators[]}`, `legacy?` (cách viết cũ trước khi đổi sang phức chất), `related?: {id, label}` (mô hình chuyên đề nên mở thêm).
+  - `ionicEquation(left, right, coefs, {aqueous, concH2SO4, ppt, gas})` và `prettyIon` nằm ở `chemReact/ionic.ts`.
+  - Dòng danh mục được ghi hệ số `n`/`2n`; gợi ý `show=` viết công thức cấu tạo, `setup=poly`.

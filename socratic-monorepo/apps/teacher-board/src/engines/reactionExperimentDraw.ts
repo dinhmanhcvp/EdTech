@@ -144,12 +144,17 @@ function precipitate(ctx: CanvasRenderingContext2D, x0: number, x1: number, yTop
   if (p <= 0) return;
   // lớp lắng ở đáy dày dần
   const layer = 4 + 16 * p;
+  const [cr, cg, cb] = hexToRgb(color);
+  const pale = cr + cg + cb > 690; // kết tủa trắng: viền xám cho thấy được trên nền sáng
+  ctx.strokeStyle = 'rgba(120,113,108,0.55)';
+  ctx.lineWidth = 1;
   ctx.fillStyle = rgba(color, 0.92);
   ctx.beginPath();
   if (round > 0) {
     ctx.ellipse((x0 + x1) / 2, yBottom - layer / 2, (x1 - x0) / 2 - 2, layer / 2 + 2, 0, 0, Math.PI * 2);
   } else ctx.rect(x0 + 2, yBottom - layer, x1 - x0 - 4, layer);
   ctx.fill();
+  if (pale) ctx.stroke();
   // hạt lơ lửng đang lắng
   const n = Math.round(60 * Math.min(1, p * 1.6));
   for (let i = 0; i < n; i++) {
@@ -158,6 +163,7 @@ function precipitate(ctx: CanvasRenderingContext2D, x0: number, x1: number, yTop
     const y = yTop + 6 + fall * (yBottom - layer - yTop - 6);
     ctx.fillStyle = rgba(color, 0.85);
     ctx.fillRect(x, y, 2.4, 2.4);
+    if (pale) ctx.strokeRect(x, y, 2.4, 2.4);
   }
 }
 
@@ -337,7 +343,8 @@ export function drawExperiment(ctx: CanvasRenderingContext2D, W: number, H: numb
   const showThermo = !none && v.tempDelta !== 0 && v.setup !== 'burn' && v.setup !== 'heat';
   if (showThermo) thermometer(ctx, W - 60, 60, bench - 110, v.tempDelta, p);
 
-  if (v.setup === 'tube' || v.setup === 'beaker') drawVessel(ctx, W, bench, v, t, p, labels, none);
+  if (v.setup === 'poly') drawPoly(ctx, W, bench, v, t, p);
+  else if (v.setup === 'tube' || v.setup === 'beaker') drawVessel(ctx, W, bench, v, t, p, labels, none);
   else if (v.setup === 'burn') drawBurn(ctx, W, bench, v, t, p, labels, none);
   else if (v.setup === 'heat') drawHeat(ctx, W, bench, v, t, p, labels, none);
   else if (v.setup === 'electro') drawElectro(ctx, W, bench, v, t, p, labels, none);
@@ -676,3 +683,82 @@ function drawGas(ctx: CanvasRenderingContext2D, W: number, bench: number, v: Vis
   }
   if (v.heat === 'exo' && v.flame) label(ctx, 'tỏa nhiệt', cx, cy - r - 70, '#B91C1C', 'center');
 }
+
+const MONO_COLORS = ['#2563EB', '#C2410C', '#059669', '#7C3AED'];
+/**
+ * Trùng hợp / trùng ngưng / tạo peptit: các mắt xích (hạt màu theo loại monome) từ chỗ rải rác trôi vào hàng và nối thành mạch;
+ * trùng ngưng thì mỗi lần nối có một phân tử nước nhỏ tách ra bay đi.
+ */
+function drawPoly(ctx: CanvasRenderingContext2D, W: number, bench: number, v: Visual, t: number, p: number) {
+  const info = v.poly!;
+  const N = info.monomers.length > 1 || info.byproduct === undefined ? 12 : 12;
+  const peptide = info.monomers.length <= 2 && !/n$/.test(info.product) && !!info.byproduct;
+  const count = peptide ? Math.max(2, info.monomers.length === 1 ? 2 : info.monomers.length) : N;
+  const cy = bench / 2 + 6;
+  const step = peptide ? 70 : (W * 0.62) / (count - 1);
+  const x0 = peptide ? W * 0.4 - (step * (count - 1)) / 2 : W * 0.12;
+  const joined = Math.floor(p * (count - 1) + 1e-6); // số liên kết đã hình thành
+  // nét liên kết
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = '#57534E';
+  for (let i = 0; i < count - 1; i++) {
+    if (i >= joined) break;
+    const a = i * step + x0;
+    const y = cy + Math.sin(i * 0.9) * 14;
+    const y2 = cy + Math.sin((i + 1) * 0.9) * 14;
+    ctx.beginPath();
+    ctx.moveTo(a, y);
+    ctx.lineTo(a + step, y2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < count; i++) {
+    const type = info.monomers.length > 1 ? i % info.monomers.length : 0;
+    const tx = x0 + i * step;
+    const ty = cy + Math.sin(i * 0.9) * 14;
+    // vị trí ban đầu rải rác
+    const sx = 40 + rnd(i, 61) * (W - 200);
+    const sy = 40 + rnd(i, 62) * (bench - 80);
+    const k = Math.max(0, Math.min(1, p * (count - 1) - (i - 1)));
+    const e = k * k * (3 - 2 * k);
+    const wob = (1 - e) * 6;
+    const x = sx + (tx - sx) * e + Math.sin(t * 2 + i) * wob;
+    const y = sy + (ty - sy) * e + Math.cos(t * 1.7 + i) * wob;
+    ctx.fillStyle = MONO_COLORS[type % MONO_COLORS.length];
+    ctx.beginPath();
+    ctx.arc(x, y, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(peptide ? shortName(info.monomers[type]) : String(type + 1), x, y + 3.5);
+    // phân tử nước tách ra khi nối (trùng ngưng)
+    if (info.byproduct && i > 0 && i <= joined) {
+      const age = Math.max(0, Math.min(1, p * (count - 1) - (i - 1)));
+      const wx = tx - step / 2 + age * 30;
+      const wy = ty - 24 - age * 70;
+      ctx.globalAlpha = Math.max(0, 1 - age * 0.9);
+      ctx.fillStyle = '#38BDF8';
+      ctx.beginPath();
+      ctx.arc(wx, wy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0369A1';
+      ctx.font = '10px ui-sans-serif, system-ui, sans-serif';
+      ctx.fillText('H₂O', wx, wy - 9);
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.textAlign = 'left';
+  // chú giải
+  info.monomers.forEach((m, i) => {
+    ctx.fillStyle = MONO_COLORS[i % MONO_COLORS.length];
+    ctx.beginPath();
+    ctx.arc(28, 24 + i * 20, 7, 0, Math.PI * 2);
+    ctx.fill();
+    label(ctx, `${peptide ? shortName(m) + ' = ' : 'mắt xích từ '}${pretty(m)}`, 42, 28 + i * 20, INK);
+  });
+  if (p > 0.95) label(ctx, `→ ${peptide ? shortName(info.product) : pretty(info.product)}${info.byproduct ? ` + ${pretty(info.byproduct)}` : ''}`, x0, bench - 12, '#92400E', 'left', true);
+  else label(ctx, peptide ? 'nhóm –COOH nối với nhóm –NH₂ (liên kết peptit –CO–NH–)' : info.byproduct ? 'mỗi lần nối hai mắt xích tách ra một phân tử nước' : 'liên kết đôi mở ra, các mắt xích nối thành mạch dài', x0, bench - 12, MUTED);
+}
+
+const AA: Record<string, string> = {H2NCH2COOH: 'Gly', 'CH3CH(NH2)COOH': 'Ala', '(CH3)2CHCH(NH2)COOH': 'Val', H2NCH2CONHCH2COOH: 'Gly-Gly', 'H2NCH2CONHCH(CH3)COOH': 'Gly-Ala', 'CH3CH(NH2)CONHCH2COOH': 'Ala-Gly'};
+const shortName = (f: string) => AA[f] ?? pretty(f);

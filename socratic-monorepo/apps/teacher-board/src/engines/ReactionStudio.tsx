@@ -6,8 +6,8 @@
  *  - Tính chất: tính chất vật lí, hóa học của từng chất và các phản ứng khác của chất đó (bấm để xem).
  * Phương án điều kiện khác (đặc/loãng, dư/thiếu…) hiện thành nút để chuyển ngay.
  */
-import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Play, RotateCcw, FlaskConical, Scale, BookOpen, Flame, Thermometer} from 'lucide-react';
+import React, {Suspense, useEffect, useMemo, useRef, useState} from 'react';
+import {Play, RotateCcw, FlaskConical, Scale, BookOpen, Flame, Thermometer, Box, ExternalLink} from 'lucide-react';
 import type {SimulationBlueprint} from '@socratic/types';
 import {setupHiDpiCanvas} from './visualKit';
 import {drawEquationScale} from './chemEquationDraw';
@@ -26,20 +26,26 @@ interface Props {
 }
 
 type Tab = 'exp' | 'bal' | 'prop';
+/** three.js chỉ tải khi bật 3D */
+const ReactionScene3D = React.lazy(() => import('./families/ReactionScene3D'));
+/** mô hình chuyên đề có sẵn: bài thực hành mở ở /lab, còn lại /xem */
+const modelHref = (id: string) => (id === 'CHEM_EQUILIBRIUM_TITRATION' ? `/lab?bai=${id}` : `/xem?id=${id}`);
 const W = 620;
 const H = 300;
 
-function Formula({f, coef}: {f: string; coef?: number}) {
+function Formula({f, coef}: {f: string; coef?: number | string | null}) {
+  const show = typeof coef === 'string' ? coef : coef && coef > 1 ? String(coef) : '';
   return (
     <span className="whitespace-nowrap">
-      {coef && coef > 1 ? <b className="mr-0.5 text-[#C2410C]">{coef}</b> : null}
+      {show ? <b className="mr-0.5 text-[#C2410C]">{show}</b> : null}
       {pretty(f)}
     </span>
   );
 }
 
 function Equation({r, showCoefs}: {r: ReactionResult; showCoefs: boolean}) {
-  const c = (i: number) => (showCoefs && r.coefs ? r.coefs[i] : undefined);
+  // polime: hệ số chữ "n", "2n" luôn hiện (là một phần cách viết); còn lại theo nút "hiện hệ số"
+  const c = (i: number) => (r.coefText ? r.coefText[i] : showCoefs && r.coefs ? r.coefs[i] : undefined);
   const nL = r.left.length;
   return (
     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[17px] font-semibold text-[#2B2823]">
@@ -55,6 +61,8 @@ function Equation({r, showCoefs}: {r: ReactionResult; showCoefs: boolean}) {
       </span>
       {r.none ? (
         <span className="text-[14px] font-medium text-amber-700">không phản ứng</span>
+      ) : r.test ? (
+        <span className="text-[14px] font-medium text-violet-700">hiện tượng màu (phản ứng nhận biết)</span>
       ) : (
         r.right.map((f, i) => (
           <React.Fragment key={`r${f}`}>
@@ -129,28 +137,34 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
   const balRef = useRef<HTMLCanvasElement | null>(null);
   const startRef = useRef<number>(0);
   const [runKey, setRunKey] = useState(0);
+  const [in3d, setIn3d] = useState(false);
 
   useEffect(() => setOverride(null), [blueprint]);
 
+  const expLabels = useMemo(() => {
+    if (!r) return {start: '', added: undefined as string | undefined};
+    const start = r.visual.setup === 'burn' ? (r.left.filter((f) => f !== 'O2' && f !== 'Cl2').map(pretty).join(' + ') || pretty(r.left[0])) : r.left.filter((f) => f !== r.visual.solid?.formula && f !== r.visual.gasIn?.formula).slice(0, 1).map((f) => (substance(f)?.state === 'aq' ? `dd ${pretty(f)}` : pretty(f)))[0] ?? (r.visual.solid ? pretty(r.visual.solid.formula) : '');
+    const added = r.visual.setup === 'burn' ? `bình khí ${pretty(r.left.find((f) => f === 'O2' || f === 'Cl2') ?? 'O2')}` : r.visual.drop ? `dd ${pretty(r.visual.drop.formula)}` : undefined;
+    return {start, added};
+  }, [r]);
+
   // hoạt ảnh thí nghiệm
   useEffect(() => {
-    if (tab !== 'exp' || !r) return;
+    if (tab !== 'exp' || !r || in3d) return;
     const canvas = expRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
     setupHiDpiCanvas(canvas, ctx, W, H);
     startRef.current = performance.now();
-    const startLabel = r.visual.setup === 'burn' ? (r.left.filter((f) => f !== 'O2' && f !== 'Cl2').map(pretty).join(' + ') || pretty(r.left[0])) : r.left.filter((f) => f !== r.visual.solid?.formula && f !== r.visual.gasIn?.formula).slice(0, 1).map((f) => (substance(f)?.state === 'aq' ? `dd ${pretty(f)}` : pretty(f)))[0] ?? (r.visual.solid ? pretty(r.visual.solid.formula) : '');
-    const added = r.visual.setup === 'burn' ? `bình khí ${pretty(r.left.find((f) => f === 'O2' || f === 'Cl2') ?? 'O2')}` : r.visual.drop ? `dd ${pretty(r.visual.drop.formula)}` : undefined;
     let id = 0;
     const loop = () => {
       const t = (performance.now() - startRef.current) / 1000;
-      drawExperiment(ctx, W, H, r.visual, t, {start: startLabel, added}, r.none);
+      drawExperiment(ctx, W, H, r.visual, t, {start: expLabels.start, added: expLabels.added}, r.none);
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
-  }, [tab, r, runKey]);
+  }, [tab, r, runKey, in3d, expLabels]);
 
   // cân đĩa
   useEffect(() => {
@@ -213,6 +227,26 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
             )}
           </div>
           {r.note && r.none && <div className="text-[12px] text-amber-800">{r.note}</div>}
+          {r.show && <div className="text-[13px] text-stone-700">Công thức cấu tạo: <span className="font-medium">{r.show}</span></div>}
+          {r.legacy && <div className="text-[11px] text-stone-500">Cách viết cũ (trước SGK 2018): {r.legacy}</div>}
+          {r.ionic && (showCoefs || !givenEq) && (
+            <div className="rounded-lg border border-[#E6E4DD] bg-[#FBF9F4] px-2.5 py-1.5 text-[12px] text-stone-700" data-testid="ionic-eq">
+              <div>
+                <span className="font-semibold">Ion đầy đủ: </span>
+                {r.ionic.full}
+              </div>
+              <div>
+                <span className="font-semibold">Ion thu gọn: </span>
+                <span className="text-[13px] font-semibold text-[#2B2823]">{r.ionic.net}</span>
+              </div>
+              {r.ionic.spectators.length > 0 && <div className="text-[11px] text-stone-500">Ion không tham gia (lược bỏ): {r.ionic.spectators.join(', ')}</div>}
+            </div>
+          )}
+          {r.related && (
+            <a href={modelHref(r.related.id)} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-1 text-[11px] text-[#9A3412] underline">
+              <ExternalLink className="h-3 w-3" /> Xem thêm: {r.related.label}
+            </a>
+          )}
         </div>
       ) : (
         <div className="px-1 text-[13px] text-amber-800">{meta.note || 'Chưa dự đoán chắc sản phẩm.'}</div>
@@ -223,7 +257,12 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
         {tabBtn('bal', <Scale className="h-3.5 w-3.5" />, 'Cân bằng')}
         {tabBtn('prop', <BookOpen className="h-3.5 w-3.5" />, 'Tính chất')}
         {tab === 'exp' && r && (
-          <button type="button" onClick={() => setRunKey((k) => k + 1)} className="ml-auto inline-flex items-center gap-1 rounded-md border border-[#E6E4DD] bg-white px-2 py-1 text-[12px] text-stone-700 hover:bg-stone-50">
+          <button type="button" onClick={() => setIn3d((x) => !x)} className={`ml-auto inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] ${in3d ? 'border-[#1D1B16]/40 bg-[#FBF9F4] font-semibold text-[#1D1B16]' : 'border-[#E6E4DD] bg-white text-stone-700 hover:bg-stone-50'}`}>
+            <Box className="h-3.5 w-3.5" /> {in3d ? '3D' : '2D'}
+          </button>
+        )}
+        {tab === 'exp' && r && (
+          <button type="button" onClick={() => setRunKey((k) => k + 1)} className=" inline-flex items-center gap-1 rounded-md border border-[#E6E4DD] bg-white px-2 py-1 text-[12px] text-stone-700 hover:bg-stone-50">
             {runKey ? <RotateCcw className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />} Làm lại thí nghiệm
           </button>
         )}
@@ -231,7 +270,15 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
 
       {tab === 'exp' && r && (
         <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_220px]">
-          <canvas ref={expRef} width={W} height={H} aria-label="Thí nghiệm mô phỏng" className="w-full rounded-2xl border border-[#E6E4DD] bg-[#FCFBF9] shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)]" />
+          {in3d ? (
+            <div className="relative h-[380px] w-full overflow-hidden rounded-2xl border border-[#E6E4DD]" data-testid="reaction-3d">
+              <Suspense fallback={<div className="p-4 text-[12px] text-stone-500">Đang tải mô hình 3D…</div>}>
+                <ReactionScene3D key={`${runKey}-${r.entryId ?? r.right.join('+')}`} visual={r.visual} none={r.none} start={expLabels.start} added={expLabels.added} onFail={() => setIn3d(false)} />
+              </Suspense>
+            </div>
+          ) : (
+            <canvas ref={expRef} width={W} height={H} aria-label="Thí nghiệm mô phỏng" className="w-full rounded-2xl border border-[#E6E4DD] bg-[#FCFBF9] shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)]" />
+          )}
           <div className="flex flex-col gap-2 text-[12px] text-stone-700">
             <div>
               <div className="mb-1 font-semibold text-stone-900">Hiện tượng</div>
@@ -241,7 +288,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
                 ))}
               </ul>
             </div>
-            {!r.none && (
+            {!r.none && !r.test && (
               <div>
                 <div className="mb-1 font-semibold text-stone-900">Sản phẩm</div>
                 <ul className="space-y-1">

@@ -26,7 +26,12 @@ export function normalizeEquation(raw: string): string {
 
 /** Số nguyên tử mỗi nguyên tố của một công thức ("Al2(SO4)3"); null nếu không phải công thức hợp lệ. */
 export function parseFormula(f: string): Atoms | null {
-  const s = f.replace(/\s+/g, '');
+  let s = f.replace(/\s+/g, '');
+  // polime "(C2H4)n", "[C6H7O2(OH)3]n": nguyên tử của một mắt xích
+  const poly = /^[([](.+)[)\]]n$/.exec(s);
+  if (poly) s = poly[1];
+  // phức chất viết ngoặc vuông "Na[Al(OH)4]", "[Cu(NH3)4]SO4": ngoặc vuông như ngoặc tròn
+  s = s.replace(/\[/g, '(').replace(/\]/g, ')');
   if (!s || /[^A-Za-z0-9()]/.test(s)) return null;
   let i = 0;
   const num = () => {

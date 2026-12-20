@@ -11,6 +11,7 @@ import {CATALOG_LINES} from './catalog';
 import {ruleProducts} from './rules';
 import {SUBSTANCES, substance} from './substances';
 import {autoObservations, deriveVisual, pretty, type ReactionCore, type Visual} from './visual';
+import {ionicEquation, type IonicEquation} from './ionic';
 
 // ---------------------------------------------------------------- danh mục (đọc lười để tránh vòng import với chemEquation)
 export interface CatalogEntry {
@@ -20,12 +21,16 @@ export interface CatalogEntry {
   right: string[];
   /** hệ số ghi sẵn trong dòng (null = máy cân bằng) */
   written: number[] | null;
+  /** hệ số dạng chữ của phản ứng polime ("n", "2n"), cùng thứ tự trái rồi phải; null nếu không phải polime */
+  coefText: (string | null)[] | null;
   coefs: number[] | null;
   cond: string[];
   kind: string;
   obs: string;
   hints: Record<string, string>;
   none: boolean;
+  /** phản ứng nhận biết (màu) không viết được sản phẩm cụ thể */
+  test: boolean;
 }
 
 const splitSide = (t: string) =>
@@ -34,8 +39,12 @@ const splitSide = (t: string) =>
     .map((x) => x.trim())
     .filter(Boolean)
     .map((x) => {
-      const m = /^(\d+)?([A-Z(].*)$/.exec(x);
-      return m ? {f: m[2], c: m[1] ? Number(m[1]) : null} : {f: x, c: null};
+      // hệ số "n", "2n" của phản ứng polime: cân bằng theo một mắt xích (n = 1), hiển thị giữ chữ n
+      const m = /^(\d*n|\d+)?((?:[A-Z]|[[(]).*)$/.exec(x);
+      if (!m) return {f: x, c: null, t: null};
+      const raw = m[1];
+      const isN = !!raw && raw.endsWith('n');
+      return {f: m[2], c: raw ? (isN ? Number(raw.slice(0, -1) || 1) : Number(raw)) : null, t: isN ? raw : null};
     });
 
 let CACHE: CatalogEntry[] | null = null;
@@ -48,10 +57,12 @@ export function catalog(): CatalogEntry[] {
     const R = splitSide(r);
     const hints: Record<string, string> = {};
     for (const h of hintStr.split(',').map((s) => s.trim()).filter(Boolean)) {
-      const [k, v] = h.split('=');
-      hints[k.trim()] = (v ?? '').trim();
+      const at = h.indexOf('=');
+      if (at < 0) hints[h.trim()] = '';
+      else hints[h.slice(0, at).trim()] = h.slice(at + 1).trim();
     }
     const anyWritten = [...L, ...R].some((s) => s.c != null);
+    const coefText = [...L, ...R].some((s) => s.t) ? [...L, ...R].map((s) => s.t ?? (s.c && s.c > 1 ? String(s.c) : null)) : null;
     const written = anyWritten ? [...L, ...R].map((s) => s.c ?? 1) : null;
     let coefs: number[] | null = written;
     if (!coefs && R.length) {
@@ -65,15 +76,38 @@ export function catalog(): CatalogEntry[] {
       left: L.map((s) => s.f),
       right: R.map((s) => s.f),
       written,
+      coefText,
       coefs,
       cond: cond.split(',').map((s) => s.trim()).filter(Boolean),
       kind,
       obs,
       hints,
-      none: R.length === 0,
+      none: R.length === 0 && !/nhận biết/.test(kind),
+      test: R.length === 0 && /nhận biết/.test(kind),
     };
   });
   return CACHE;
+}
+
+// ---------------------------------------------------------------- công thức cấu tạo hay gặp → công thức phân tử
+const STRUCT: [RegExp, string][] = [
+  [/CH2=C\(CH3\)-?COOCH3/g, 'C5H8O2'],
+  [/CH2=C\(CH3\)-?CH=CH2/g, 'C5H8'],
+  [/CH2=CH-?CH=CH2/g, 'C4H6'],
+  [/CH2=CH-?C6H5|C6H5-?CH=CH2/g, 'C8H8'],
+  [/CH2=CH-?CN/g, 'C3H3N'],
+  [/CH2=CH-?OOCCH3|CH3COOCH=CH2/g, 'C4H6O2'],
+  [/CH2=CH-?Cl|CH2=CHCl/g, 'C2H3Cl'],
+  [/CH2=CH-?CH3|CH3-?CH=CH2/g, 'C3H6'],
+  [/CF2=CF2/g, 'C2F4'],
+  [/CH2=CH2/g, 'C2H4'],
+  [/CH≡CH|HC≡CH/g, 'C2H2'],
+];
+/** Thay công thức cấu tạo có liên kết đôi/ba ("nCH2=CH2") bằng công thức phân tử để "=" không bị hiểu thành mũi tên. */
+export function normalizeStructural(raw: string): string {
+  let t = raw;
+  for (const [re, f] of STRUCT) t = t.replace(re, f);
+  return t;
 }
 
 // ---------------------------------------------------------------- đọc chữ người dùng
@@ -143,6 +177,10 @@ export interface Query {
   byName: boolean;
   /** có động từ phản ứng ("tác dụng", "cho … vào", "đốt", "nhiệt phân"…) */
   verb: boolean;
+  /** chất viết lặp ("Gly + Gly") */
+  repeat: Set<string>;
+  /** viết kiểu polime (hệ số n) hoặc nói "trùng hợp / trùng ngưng" */
+  poly: boolean;
 }
 
 const VERB = /(?<!\p{L})(?:tác dụng|phản ứng|cho .{1,60}?(?:vào|tác dụng|với)|nhỏ .{1,40}?vào|sục .{1,40}?vào|đốt|nhiệt phân|điện phân|nung|hòa tan|ngâm|thả|dẫn .{1,40}?qua|lên men|thủy phân|xà phòng hóa|este hóa|tráng bạc|hoàn thành|viết phương trình|sản phẩm)(?!\p{L})/iu;
@@ -150,7 +188,7 @@ const OPEN_TOKEN = /^(?:\?+|…|\.{2,}|x|y|z|\(\?\))$/i;
 const ROMAN = /^[IVX]+$/;
 
 const isFormulaWord = (w: string): string | null => {
-  const m = /^(\d*)([A-Z][A-Za-z0-9()]*)$/.exec(w);
+  const m = /^(\d*n?)((?:[A-Z]|[[(](?=[A-Z[(]))[A-Za-z0-9()[\]]*)$/.exec(w);
   if (!m || ROMAN.test(m[2])) return null;
   const f = m[2];
   const at = parseFormula(f);
@@ -161,7 +199,7 @@ const isFormulaWord = (w: string): string | null => {
 };
 
 /** Đọc một vế: công thức, tên chất tiếng Việt, chỗ trống. */
-function readSide(text: string, cond: Set<string>): {species: string[]; coefs: (number | null)[]; open: boolean; byName: boolean} {
+function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set()): {species: string[]; coefs: (number | null)[]; open: boolean; byName: boolean} {
   const species: string[] = [];
   const coefs: (number | null)[] = [];
   let open = false;
@@ -182,7 +220,7 @@ function readSide(text: string, cond: Set<string>): {species: string[]; coefs: (
       if (!species.includes(f)) {
         species.push(f);
         coefs.push(cm ? Number(cm[1]) : null);
-      }
+      } else repeat.add(f);
       // "NaOH dư", "dư NaOH"
       if (folded[i + 1] === 'du') cond.add(`dư:${f}`);
       if (folded[i - 1] === 'du') cond.add(`dư:${f}`);
@@ -206,7 +244,7 @@ function readSide(text: string, cond: Set<string>): {species: string[]; coefs: (
       if (!species.includes(hit.f)) {
         species.push(hit.f);
         coefs.push(null);
-      }
+      } else repeat.add(hit.f);
       byName = true;
       const after = folded[i + hit.words.length];
       if (after === 'du') cond.add(`dư:${hit.f}`);
@@ -220,7 +258,7 @@ function readSide(text: string, cond: Set<string>): {species: string[]; coefs: (
 export function parseQuery(raw: string): Query | null {
   if (!raw || !raw.trim()) return null;
   const cond = new Set<string>();
-  let t = raw;
+  let t = normalizeStructural(raw);
   // điều kiện trong ngoặc "(đặc, nóng)", "(dư)"
   t = t.replace(/\(([^()]*(?:đặc|loãng|nóng|nguội|t°|to|xt|as|dư|đp|men|nóng chảy)[^()]*)\)/giu, (_, inner: string) => ` ${inner} `);
   for (const [re, c] of COND_WORDS) if (re.test(t)) cond.add(c);
@@ -239,10 +277,14 @@ export function parseQuery(raw: string): Query | null {
   if (!t.includes('→') && /(?<![<>=])=(?![>=])/.test(t)) t = t.replace(/(?<![<>=])=(?![>=])/, '→');
   const sides = t.split('→');
   if (sides.length > 2) return null;
-  const left = readSide(sides[0], cond);
+  const repeat = new Set<string>();
+  const left = readSide(sides[0], cond, repeat);
   const right = sides.length === 2 ? readSide(sides[1], cond) : {species: [], coefs: [], open: true, byName: false};
   if (sides.length === 2 && !right.species.length) right.open = true;
   if (!left.species.length && !right.species.length) return null;
+  // phức chất viết kiểu SGK 2018 (Na[Al(OH)4]…): tra danh mục theo cách viết cũ, kết quả đổi lại cách viết mới
+  left.species = left.species.map((f) => LEGACY[f] ?? f);
+  right.species = right.species.map((f) => LEGACY[f] ?? f);
   const L = left.species;
   if (burn && !L.some((f) => ['O2', 'Cl2', 'Br2', 'F2'].includes(f)) && sides.length === 1) L.push('O2');
   if (burn) cond.add('t°');
@@ -256,6 +298,8 @@ export function parseQuery(raw: string): Query | null {
     written: [...left.coefs, ...(L.length > left.coefs.length ? [null] : []), ...right.coefs],
     byName: left.byName || right.byName,
     verb,
+    repeat,
+    poly: /(?:^|\s)\d*n(?:[A-Z]|[[(][A-Z])|trùng hợp|trùng ngưng|polime|polymer/iu.test(t),
   };
 }
 
@@ -280,6 +324,10 @@ function scoreEntry(q: Query, e: CatalogEntry): number | null {
   else for (const f of extra) s -= IMPLICIT.has(f) ? 1.5 : 4;
   if (q.left.length && extra.length && !q.leftOpen && q.left.length < 2 && e.left.length > 1 && !q.cond.has('t°') && !q.cond.has('đp')) s -= 1;
   s += q.right.length * 2;
+  // polime chỉ khi người viết hệ số n / nói trùng hợp; chất viết lặp ("Gly + Gly") hợp với dòng có hệ số 2
+  if (e.coefText && !q.poly) s -= 2;
+  if (q.poly && !e.coefText && !e.none) s -= 3;
+  for (const f of q.repeat) if (e.written && (e.written[e.left.indexOf(f)] ?? 1) >= 2) s += 2;
   const ec = new Set(e.cond.map((c) => c.split(':')[0] === 'dư' || c.split(':')[0] === 'thiếu' ? c : c));
   const uConc = CONC.find((c) => q.cond.has(c));
   const eConc = CONC.find((c) => ec.has(c));
@@ -310,7 +358,7 @@ function scoreEntry(q: Query, e: CatalogEntry): number | null {
     const [k, v] = c.split(':');
     if ((k === 'dư' || k === 'thiếu') && v) {
       if (q.cond.has(c)) s += 4;
-      else s -= 2.5;
+      else s -= q.left.includes(v) ? 1.5 : 2.5; // chất "dư" là chất người viết: phương án dư hay gặp (AgNO₃ + NH₃ → Tollens)
     }
     if (/hướng 2|tỉ lệ/.test(c) && !q.cond.has(c)) s -= 2.5;
     if (/trên 570|không có không khí|1500|hơi nước/.test(c)) s -= 1.5;
@@ -350,6 +398,18 @@ export interface ReactionResult {
   visual: Visual;
   dH?: number;
   alternatives: Alternative[];
+  /** phản ứng nhận biết bằng màu (không có sản phẩm viết được) */
+  test?: boolean;
+  /** hệ số dạng chữ của phản ứng polime ("n", "2n"), cùng thứ tự left rồi right */
+  coefText?: (string | null)[];
+  /** phương trình viết theo công thức cấu tạo (polime, peptit) */
+  show?: string;
+  /** phương trình ion đầy đủ / thu gọn (phản ứng trong dung dịch) */
+  ionic?: IonicEquation;
+  /** cách viết cũ khi bảng đã đổi sang phức chất ngoặc vuông của SGK 2018 (NaAlO₂ → Na[Al(OH)₄]) */
+  legacy?: string;
+  /** mô hình chuyên đề có sẵn của bảng nói kĩ hơn về phản ứng này */
+  related?: {id: string; label: string};
 }
 
 export const condLabel = (cond: string[]) =>
@@ -357,11 +417,74 @@ export const condLabel = (cond: string[]) =>
     .map((c) => (c.startsWith('xt:') ? `xt: ${pretty(c.slice(3))}` : c.startsWith('dư:') ? `${pretty(c.slice(3))} dư` : c.startsWith('thiếu:') ? `thiếu ${pretty(c.slice(6))}` : c))
     .join(', ');
 
-function finish(core: ReactionCore, extra: {written?: (number | null)[]; note: string; obs?: string; predicted: boolean; added: string[]; source: ReactionResult['source']; entryId?: number; alternatives?: Alternative[]}): ReactionResult {
+// ---------------------------------------------------------------- cách viết phức chất SGK 2018
+export const MODERN: Record<string, string> = {NaAlO2: 'Na[Al(OH)4]', KAlO2: 'K[Al(OH)4]', 'Ba(AlO2)2': 'Ba[Al(OH)4]2', Na2ZnO2: 'Na2[Zn(OH)4]', NaCrO2: 'Na[Cr(OH)4]'};
+export const LEGACY: Record<string, string> = Object.fromEntries(Object.entries(MODERN).map(([a, b]) => [b, a]));
+
+const eqText = (L: string[], R: string[], c: number[]) => `${L.map((f, i) => `${c[i] > 1 ? c[i] : ''}${pretty(f)}`).join(' + ')} → ${R.map((f, i) => `${c[L.length + i] > 1 ? c[L.length + i] : ''}${pretty(f)}`).join(' + ')}`;
+
+/** Thay chất bằng cách viết phức chất rồi cân bằng lại (nước có thể chuyển vế hoặc biến mất). */
+function modernize(core: ReactionCore): {core: ReactionCore; legacy?: string} {
+  if (core.none || !core.coefs || ![...core.left, ...core.right].some((f) => f in MODERN)) return {core};
+  const L0 = core.left.map((f) => MODERN[f] ?? f);
+  const R0 = core.right.map((f) => MODERN[f] ?? f);
+  const variants: [string[], string[]][] = [
+    [L0, R0],
+    [L0, R0.filter((f) => f !== 'H2O')],
+    [L0.includes('H2O') ? L0 : [...L0, 'H2O'], R0],
+    [L0.includes('H2O') ? L0 : [...L0, 'H2O'], R0.filter((f) => f !== 'H2O')],
+    [L0.filter((f) => f !== 'H2O'), R0],
+  ];
+  for (const [L, R] of variants) {
+    if (!R.length) continue;
+    const la = L.map((f) => parseFormula(f));
+    const ra = R.map((f) => parseFormula(f));
+    if (!la.every(Boolean) || !ra.every(Boolean)) continue;
+    const c = balance(la as never, ra as never);
+    if (c) return {core: {...core, left: L, right: R, coefs: c}, legacy: eqText(core.left, core.right, core.coefs)};
+  }
+  return {core};
+}
+
+/** Mô hình chuyên đề có sẵn của bảng liên quan tới phản ứng (để mở xem kĩ hơn, không thay thế). */
+export function relatedModel(core: ReactionCore, coefText?: (string | null)[] | null): {id: string; label: string} | undefined {
+  const all = [...core.left, ...core.right];
+  const cls = all.map((f) => substance(f)?.cls);
+  if (coefText || /trùng hợp|trùng ngưng/.test(core.kind)) return {id: 'CHEM_POLYMER', label: 'Mô hình polime: trùng hợp và trùng ngưng'};
+  if (/peptit|biure/.test(core.kind) || cls.includes('amino axit')) return {id: 'CHEM_AMINO_PROTEIN', label: 'Mô hình amino axit, peptit, điểm đẳng điện'};
+  if (/điện phân/.test(core.kind)) return {id: 'CHEM_ELECTROLYSIS', label: 'Mô hình điện phân và định luật Faraday'};
+  if (/xà phòng hóa/.test(core.kind) && cls.includes('chất béo')) return {id: 'CHEM_LIPID_SOAP', label: 'Mô hình chất béo, xà phòng, micelle'};
+  if (core.left.includes('C3H6') && core.left.some((f) => f === 'HBr' || f === 'HCl' || f === 'H2O')) return {id: 'CHEM_ORGANIC_REACTIONS', label: 'Mô hình cơ chế cộng theo quy tắc Markovnikov'};
+  if (all.some((f) => f === 'C6H12O6' || f === 'C12H22O11')) return {id: 'CHEM_CARBOHYDRATE', label: 'Mô hình cấu tạo glucozơ mạch hở, mạch vòng'};
+  if (all.some((f) => f.includes('[') && /Cu|Zn|Ag|Cr|Fe|Ni|Co/.test(f))) return {id: 'CHEM_TRANSITION_COMPLEX', label: 'Mô hình phức chất và màu của ion kim loại chuyển tiếp'};
+  if (/nhiệt nhôm/.test(core.kind) || (core.left.includes('CO') && core.left.some((f) => /^Fe\d*O\d*$/.test(f)))) return {id: 'CHEM_METALLURGY', label: 'Mô hình lò cao luyện gang'};
+  if (core.left.includes('SO2') && core.left.includes('O2')) return {id: 'CHEM_INDUSTRIAL_PROCESS', label: 'Mô hình sản xuất axit sunfuric'};
+  if (/kim loại \+ muối/.test(core.kind)) return {id: 'CHEM_ELECTROCHEM_SERIES', label: 'Mô hình dãy điện hóa của kim loại'};
+  if (/trung hòa/.test(core.kind) && core.left.some((f) => f === 'HCl' || f === 'H2SO4' || f === 'HNO3') && core.left.some((f) => f === 'NaOH' || f === 'KOH')) return {id: 'CHEM_EQUILIBRIUM_TITRATION', label: 'Chuẩn độ axit – bazơ (phòng thực hành)'};
+  return undefined;
+}
+
+function finish(core0: ReactionCore, extra: {written?: (number | null)[]; note: string; obs?: string; predicted: boolean; added: string[]; source: ReactionResult['source']; entryId?: number; alternatives?: Alternative[]; userLeft?: string[]; test?: boolean; coefText?: (string | null)[] | null}): ReactionResult {
+  // phương trình đủ hai vế do người viết: giữ nguyên cách viết của họ
+  const {core, legacy} = extra.source === 'given' || (extra.written && extra.written.length) ? {core: core0, legacy: undefined} : modernize(core0);
   const {visual, dH} = deriveVisual(core);
   const obs = extra.obs ? [extra.obs] : autoObservations(core, visual);
-  if (!core.none && dH != null) obs.push(`${dH < 0 ? 'Phản ứng tỏa nhiệt' : 'Phản ứng thu nhiệt'}: ΔH ≈ ${dH.toLocaleString('vi-VN')} kJ (ước tính từ nhiệt tạo thành chuẩn)`);
-  else if (!core.none && visual.heat !== 'none' && !/nhiệt/.test(extra.obs ?? '')) obs.push(visual.heat === 'exo' ? 'Phản ứng tỏa nhiệt' : 'Phản ứng cần cung cấp năng lượng (thu nhiệt)');
+  if (!core.none && !extra.test && dH != null) obs.push(`${dH < 0 ? 'Phản ứng tỏa nhiệt' : 'Phản ứng thu nhiệt'}: ΔH ≈ ${dH.toLocaleString('vi-VN')} kJ (ước tính từ nhiệt tạo thành chuẩn)`);
+  else if (!core.none && !extra.test && visual.heat !== 'none' && !/nhiệt/.test(extra.obs ?? '')) obs.push(visual.heat === 'exo' ? 'Phản ứng tỏa nhiệt' : 'Phản ứng cần cung cấp năng lượng (thu nhiệt)');
+  const aqueous = (visual.setup === 'tube' || visual.setup === 'beaker') && core.left.some((f) => {
+    const st = substance(f)?.state;
+    return st === 'aq' || f === 'H2O' || (st === 'l' && substance(f)?.cls !== 'chất béo');
+  });
+  const ionic =
+    core.none || extra.test || extra.coefText
+      ? null
+      : ionicEquation(core.left, core.right, core.coefs, {
+          aqueous,
+          concH2SO4: core.cond.includes('đặc'),
+          ppt: new Set(core.right.filter((f) => f === visual.ppt?.formula || (substance(f)?.state === 's' && f !== visual.deposit?.formula && !/^[A-Z][a-z]?$/.test(f)))),
+          gas: new Set(visual.gases.map((g) => g.formula)),
+        });
+  const added = extra.userLeft ? core.left.filter((f) => !extra.userLeft!.includes(f) && !extra.userLeft!.includes(LEGACY[f] ?? '')) : extra.added;
   return {
     left: core.left,
     right: core.right,
@@ -373,12 +496,18 @@ function finish(core: ReactionCore, extra: {written?: (number | null)[]; note: s
     observations: obs,
     none: core.none,
     predicted: extra.predicted,
-    added: extra.added,
+    added,
     source: extra.source,
     entryId: extra.entryId,
     visual,
-    dH,
+    dH: extra.test ? undefined : dH,
     alternatives: extra.alternatives ?? [],
+    test: extra.test || undefined,
+    coefText: extra.coefText ?? undefined,
+    show: core.hints.show || undefined,
+    ionic: ionic ?? undefined,
+    legacy,
+    related: relatedModel(core, extra.coefText),
   };
 }
 
@@ -387,9 +516,10 @@ export function fromEntry(e: CatalogEntry, userLeft: string[] = [], alternatives
   const order = [...userLeft.filter((f) => e.left.includes(f)), ...e.left.filter((f) => !userLeft.includes(f))];
   const idx = order.map((f) => e.left.indexOf(f));
   const coefs = e.coefs ? [...idx.map((i) => e.coefs![i]), ...e.coefs.slice(e.left.length)] : null;
+  const coefText = e.coefText ? [...idx.map((i) => e.coefText![i]), ...e.coefText.slice(e.left.length)] : null;
   return finish(
     {left: order, right: e.right, coefs, cond: e.cond, kind: e.kind || 'phản ứng', hints: e.hints, none: e.none},
-    {note: e.none ? e.obs : '', obs: e.obs || undefined, predicted: true, added: order.filter((f) => !userLeft.includes(f)), source: 'catalog', entryId: e.id, alternatives},
+    {note: e.none ? e.obs : '', obs: e.obs || undefined, predicted: true, added: order.filter((f) => !userLeft.includes(f)), source: 'catalog', entryId: e.id, alternatives, userLeft, test: e.test, coefText},
   );
 }
 
@@ -433,6 +563,7 @@ export function resolveQuery(q: Query): ReactionResult | null {
       // phương án khác: cùng chất tham gia với phản ứng được chọn (chỉ được khác nhau ở H₂O, O₂)
       const diff = [...s.e.left.filter((f) => !best.e.left.includes(f)), ...best.e.left.filter((f) => !s.e.left.includes(f))];
       if (diff.some((f) => f !== 'H2O' && f !== 'O2')) continue;
+      if (!!s.e.coefText !== !!best.e.coefText) continue; // polime chỉ gợi ý phản ứng polime
       seen.add(lab);
       alts.push({entryId: s.e.id, label: lab});
       if (alts.length >= 6) break;
@@ -461,7 +592,7 @@ function fromRule(q: Query, rr: {products: string[]; kind: string; note: string;
   const coefs = balance(la as never, ra as never);
   if (!coefs) return null;
   const cond = [...new Set([...(rr.cond ?? []), ...[...q.cond].filter((c) => CONC.includes(c) || c === 't°' || c === 'as')])];
-  return finish({left: q.left, right: rr.products, coefs, cond, kind: rr.kind, hints: {}, none: false}, {note: rr.note, predicted: true, added: [], source: 'rule', alternatives});
+  return finish({left: q.left, right: rr.products, coefs, cond, kind: rr.kind, hints: {}, none: false}, {note: rr.note, predicted: true, added: [], source: 'rule', alternatives, userLeft: q.left});
 }
 
 /** Từ chữ → phản ứng hoàn chỉnh; null nếu không đọc được chất nào hoặc không có luật. */

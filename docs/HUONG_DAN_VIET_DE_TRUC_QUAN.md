@@ -11,7 +11,7 @@ Tài liệu này dành cho giáo viên và người thao tác bảng. Mỗi mụ
 - **Mở sai mô hình?** Bấm **Không phải mô hình này?** để chọn lại; bảng nhớ cho lần sau (mục 1.3).
 - **Mô hình 3D đúng tỉ lệ và luôn nằm trong khung**: đòn bẩy, lò xo, vệ tinh, chuyển động tròn… (mục 1.3).
 - **Góp dữ liệu ẩn danh** để bảng tốt dần lên, chọn mức ở hộp Cài đặt AI (mục 1.5).
-- **Hóa học: viết vế trái là ra sản phẩm và thí nghiệm mô phỏng** (màu, kết tủa, khí, tỏa nhiệt), kèm tính chất từng chất; khoảng 500 phản ứng có sẵn và luật tổng quát cho phần còn lại (mục 5.1).
+- **Hóa học: viết vế trái là ra sản phẩm và thí nghiệm mô phỏng** (màu, kết tủa, khí, tỏa nhiệt), kèm tính chất từng chất; khoảng 545 phản ứng có sẵn và luật tổng quát cho phần còn lại; có phương trình ion thu gọn, phức chất kiểu SGK 2018, polime, peptit và thí nghiệm 3D (mục 5.1).
 
 ## 1. Cách dùng chung
 
@@ -556,6 +556,9 @@ Chỉ cần viết **vế trái**, viết **thiếu**, hoặc viết **các ch�
 | `Fe + HCl → FeCl2 + ?`, `? + HCl → NaCl + H2O`, `Fe + ? → FeCl3` | điền chỗ trống |
 | `KMnO4`, `nhiệt phân KClO3`, `CaCO3 (t°)` | một chất: nhiệt phân |
 | `AlCl3 + NaOH dư`, `CO2 dư + Ca(OH)2` | chất dư đổi sản phẩm |
+| `Na[Al(OH)4] + CO2`, `AgNO3 + NH3`, `CuSO4 + NH3 dư` | phức chất viết ngoặc vuông như SGK 2018; viết `NaAlO2` kiểu cũ cũng được, kết quả hiện cách viết mới và ghi cách viết cũ bên dưới |
+| `nCH2=CH2 →`, `nCH2=CHCl`, `nH2N[CH2]5COOH →`, `nC4H6 + nC8H8 →` | polime (trùng hợp, trùng ngưng): giữ hệ số n, kèm công thức cấu tạo |
+| `Gly + Ala`, `Gly-Ala + H2O`, `glyxin + HCl`, `Gly-Ala-Gly + Cu(OH)2` | amino axit và peptit: viết tắt Gly, Ala, Val; tạo và thủy phân liên kết peptit; màu biure |
 | `cho sắt tác dụng với axit clohiđric`, `đốt cháy metan`, `sục khí CO2 vào nước vôi trong`, `cho đinh sắt vào dung dịch CuSO4` | câu tiếng Việt có động từ phản ứng và tên chất (tên SGK mới hoặc tên quen gọi: thuốc tím, nước vôi trong, muối ăn, đá vôi…) |
 
 **Ba thẻ của Phòng phản ứng:**
@@ -564,11 +567,19 @@ Chỉ cần viết **vế trái**, viết **thiếu**, hoặc viết **các ch�
 - **Cân bằng:** cân đĩa và bảng đếm nguyên tử theo thanh trượt hệ số (như trước). Phương trình hai vế do thầy cô viết thì hệ số đúng được ẩn; tích **hiện hệ số cân bằng** để xem.
 - **Tính chất:** mỗi chất có tính chất vật lí (trạng thái, màu, mùi, tính tan), tính chất hóa học (riêng của chất, theo anion của muối, chung của nhóm chất), cảnh báo an toàn, và danh sách **phản ứng khác của chất** — bấm vào là xem ngay thí nghiệm đó.
 
+**Phương trình ion:** phản ứng trong dung dịch có thêm khung **Ion đầy đủ** và **Ion thu gọn**, ghi rõ ion không tham gia đã lược bỏ (chất điện li mạnh tan viết ion; kết tủa, khí, nước, chất điện li yếu, oxit, kim loại giữ dạng phân tử; H₂SO₄ đặc giữ phân tử). Phương trình hai vế do thầy cô viết thì khung ion ẩn cùng hệ số.
+
+**Thí nghiệm 3D:** nút **2D / 3D** ở thẻ Thí nghiệm chuyển sang cảnh ba chiều cùng nội dung (ống nghiệm, bình đốt, đèn cồn, điện phân, bình khí, mạch polime), kéo để xoay, cuộn để phóng.
+
+**Polime và peptit:** thẻ Thí nghiệm vẽ các mắt xích trôi vào hàng và nối thành mạch; trùng ngưng thì mỗi lần nối có một phân tử nước tách ra.
+
 **Thông tin thêm trên đầu:** loại phản ứng, điều kiện ghi trên mũi tên, **ΔH** ước tính từ nhiệt tạo thành chuẩn (chỉ hiện khi đủ số liệu của mọi chất). Dòng **Điều kiện / chất khác** cho chuyển nhanh, ví dụ Cu + HNO₃ loãng ↔ đặc, AlCl₃ + NaOH vừa đủ ↔ dư.
+
+**Xem thêm mô hình chuyên đề:** phản ứng có mô hình chuyên đề sẵn của bảng thì có dòng **Xem thêm** mở mô hình đó (polime, amino axit – peptit, điện phân, xà phòng, quy tắc Markovnikov, cấu tạo glucozơ, phức chất, lò cao, sản xuất H₂SO₄, dãy điện hóa, chuẩn độ). Câu chữ chủ đề như `trùng hợp`, `liên kết peptide`, `protein`, `điện phân dung dịch NaCl`, `quy tắc Markovnikov` vẫn mở thẳng mô hình chuyên đề như trước; chỉ khi viết thành phương trình mới mở Phòng phản ứng.
 
 **Không xảy ra phản ứng** thì bảng nói lí do: kim loại đứng sau H, kim loại yếu hơn không đẩy được kim loại mạnh, hai muối tan không tạo kết tủa/khí, BaSO₄ không tan trong axit, thụ động hóa…
 
-**Giới hạn:** dữ liệu gồm khoảng 500 phản ứng THPT có sẵn hiện tượng; ngoài danh mục, bảng dùng luật tổng quát (trao đổi ion theo bảng tính tan, kim loại + axit/muối/phi kim/nước, oxit, khử oxit, một số phản ứng hữu cơ theo nhóm chức) và tự viết hiện tượng từ dữ liệu chất. Không khớp danh mục và luật thì bảng nói "chưa dự đoán chắc", không đoán bừa. Câu có số liệu nhiệt độ, nồng độ (`Zn + H2SO4 60°C 2M`) vẫn mở mô phỏng tốc độ phản ứng; "điện phân dung dịch NaCl" mở mô phỏng điện phân chuyên đề.
+**Giới hạn:** dữ liệu gồm khoảng 545 phản ứng THPT có sẵn hiện tượng; ngoài danh mục, bảng dùng luật tổng quát (trao đổi ion theo bảng tính tan, kim loại + axit/muối/phi kim/nước, oxit, khử oxit, một số phản ứng hữu cơ theo nhóm chức) và tự viết hiện tượng từ dữ liệu chất. Không khớp danh mục và luật thì bảng nói "chưa dự đoán chắc", không đoán bừa. Câu có số liệu nhiệt độ, nồng độ (`Zn + H2SO4 60°C 2M`) vẫn mở mô phỏng tốc độ phản ứng; "điện phân dung dịch NaCl" mở mô phỏng điện phân chuyên đề.
 
 ### CHEM_BALANCE_SCALE — Phương trình hóa học: tự hoàn thành sản phẩm, thí nghiệm mô phỏng, cân bằng, tính chất
 - **Viết:** `Fe + O2 -> Fe2O3` · `Fe + O_{2} \rightarrow Fe_{2}O_{3}` · `cân bằng phương trình` · `Mg + HCl` · `HCl + NaOH` · `Cu + HNO3 đặc` · `Fe + H2SO4 đặc nóng` · `KMnO4 + HCl` · `Al + NaOH` · `Fe + HCl → FeCl2 + ?` · `? + HCl → NaCl + H2O` · `cho sắt tác dụng với axit clohiđric` · `nhiệt phân thuốc tím` · `đốt cháy magie` · `sục khí CO2 vào nước vôi trong` · `C2H4 + Br2` · `CH3COOH + C2H5OH`

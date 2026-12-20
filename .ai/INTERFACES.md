@@ -203,3 +203,20 @@ Mọi route cần phiên giáo viên trừ khi ghi khác; tài nguyên của gi�
 - Loại mark theo họ: SCENE_LAB `Shape[]` (helper `hl.ts`, chọn hình đã vẽ bằng `lit/arrowsOf/…`); CURVE_LAB và FEEDBACK_SYSTEM `ChartMark[]` (curve|vline|hline|pt|seg|band|area, đơn vị dữ liệu; FEEDBACK x tính theo đơn vị thời gian); TRIAL_LAB `TrialMark` (bar|theory|freq; `count` chưa vẽ); canvas lõi `CanvasMark = (g, L) => void`.
 - Giao diện: `engines/families/TheoryPanel.tsx` (`useTheory`, `TheoryToggle` nút "fx Lý thuyết", `TheoryPanel`) nối vào SceneLab, CurveLab, FeedbackSystem, TrialLab, PhysicsSandboxEngine (mới PROJECTILE). Mô hình có 3D tự về 2D khi chọn đại lượng.
 - Thêm công thức cho mô hình mới: viết `Theory` trong `utils/formulas`, thêm vào `registry.ts`, xóa mã khỏi `PENDING_THEORY` (`exempt.ts`); không viết được thì ghi `EXEMPT_THEORY[id] = lí do`. `__tests__/formulaTheories.test.ts` kiểm KaTeX, số hữu hạn, mark không rỗng và nằm trong khung, id đủ. Không đụng /lab.
+
+## Hoàn thành phương trình hóa học + thí nghiệm mô phỏng (teacher-board, 2026-12-20)
+
+Chỉ phía bảng, không có API máy chủ. Thư mục `apps/teacher-board/src/utils/chemReact/`:
+- `completeReaction(text) → ReactionResult | null`. Đầu vào là chữ người dùng: vế trái, "?", tên tiếng Việt, điều kiện. `parseQuery` + `resolveQuery` là hai bước bên trong.
+- `ReactionResult`:
+  - `{left, right, coefs, written, cond[], kind, note, observations[], none, predicted, added[], source: 'catalog'|'rule'|'given', entryId?, visual: Visual, dH?, alternatives: {entryId, label}[]}`;
+  - JSON thuần, được gắn vào `EquationMeta.reaction` (meta của `CHEM_BALANCE_SCALE`).
+- Các hàm tra cứu:
+  - `catalog()`: danh mục đã đọc từ `CATALOG_LINES`. Định dạng dòng: `"trái -> phải | điều kiện | loại | hiện tượng | gợi ý hình"`;
+  - `reactionFromEntryId(id)`, `fromEntry(entry)`;
+  - `entriesWith(formula)`.
+- `substance(formula) → SubstanceData`. `SubstanceData` gồm tên, tên Việt, aliases, state, color, aqColor, smell, soluble, hf theo trạng thái, cls, props, hazard.
+  - `propertyCard(s)` trả thẻ tính chất.
+  - `ruleProducts(reactants, cond)` là luật tổng quát.
+- Thêm phản ứng: viết một dòng vào `catalog.ts`; chất mới thêm vào `MANUAL` trong `substances.ts`. `chemReact.test.ts` kiểm từng dòng cân bằng, chất có trong dữ liệu, màu có mã.
+- `CHEM_BALANCE_SCALE` có `meta.species` thì `ChemistryLabEngine` hiện `ReactionStudio` (Thí nghiệm / Cân bằng / Tính chất). Thanh trượt `c1…cn` vẫn là hệ số của các chất theo đúng thứ tự trong `meta.species`.

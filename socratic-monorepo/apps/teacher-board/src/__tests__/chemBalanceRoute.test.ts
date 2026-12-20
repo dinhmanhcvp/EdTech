@@ -33,8 +33,10 @@ describe('định tuyến phương trình hóa học', () => {
     expect(matchStemModel('Fe + O2')?.templateId).toBe('CHEM_BALANCE_SCALE');
     expect(matchStemModel('Al + HCl →')?.templateId).toBe('CHEM_BALANCE_SCALE'); // mũi tên cuối = "cho biết sản phẩm"
     expect(matchStemModel('Zn + CuSO4')?.templateId).toBe('CHEM_BALANCE_SCALE');
-    expect(matchStemModel('Al + HCl')?.templateId).toBe('CHEM_REACTION_LAB'); // một vế với axit mạnh: giữ mô phỏng tốc độ phản ứng như hướng dẫn cũ
-    expect(matchStemModel('HCl + NaOH')?.templateId).not.toBe('CHEM_BALANCE_SCALE'); // chuẩn độ do bước định tuyến sau lo (guideExamples)
+    expect(matchStemModel('Al + HCl')?.templateId).toBe('CHEM_BALANCE_SCALE'); // viết vế trái là ra sản phẩm + thí nghiệm mô phỏng
+    expect(matchStemModel('HCl + NaOH')?.templateId).toBe('CHEM_BALANCE_SCALE');
+    expect(matchStemModel('Zn + H2SO4 60°C 2M')?.templateId).not.toBe('CHEM_BALANCE_SCALE'); // số liệu nhiệt độ/nồng độ: mô phỏng tốc độ phản ứng
+    expect(matchStemModel('chuẩn độ HCl bằng NaOH')?.templateId).not.toBe('CHEM_BALANCE_SCALE');
     expect(matchStemModel('AB + CD')?.templateId).not.toBe('CHEM_BALANCE_SCALE');
     expect(matchStemModel('H2O')?.templateId).toBe('CHEM_MOLECULE_3D');
   });

@@ -1,3 +1,25 @@
+# 2026-12-20 (19) — Hóa học: viết vế trái → sản phẩm + thí nghiệm mô phỏng + tính chất (`apps/teacher-board`)
+- **Mới:**
+  - `utils/chemReact/`: `substances.ts` (dữ liệu chất; muối sinh từ bảng ion), `catalog.ts` (~500 phản ứng), `rules.ts` (luật tổng quát), `complete.ts` (đọc chữ, chọn phản ứng, phương án khác), `visual.ts` (dụng cụ, màu, kết tủa, khí, ΔH, hiện tượng tự viết), `properties.ts`, `colors.ts`;
+  - `engines/reactionExperimentDraw.ts` (canvas, hoạt ảnh);
+  - `engines/ReactionStudio.tsx`: `ChemistryLabEngine` chuyển sang đây khi `CHEM_BALANCE_SCALE` có `meta.species`.
+- **Đổi:**
+  - `chemBalanceBlueprint.matchChemEquation` dùng bộ hoàn thành trước, luật cũ `planEquation` làm dự phòng;
+  - `EquationMeta.reaction` mới;
+  - `localRouter`: bỏ `ownedByOlderDemo`. `Mg + HCl`, `HCl + NaOH` nay mở Phòng phản ứng. Câu có °C, nồng độ, "tốc độ", "chuẩn độ" vẫn đi đường cũ;
+  - nhãn widget "HÓA HỌC • PHẢN ỨNG HÓA HỌC…".
+- **Tài liệu:** hướng dẫn mục 5.1 + "Có gì mới" + mục `CHEM_BALANCE_SCALE`; `docs/ux-board/README.md` H6; INTERFACES.
+- **Kiểm tra:**
+  - tsc sạch;
+  - `chemReact.test.ts` 26 ca;
+  - `guideExamples` / `presetRegistry` / `chemBalanceRoute` qua;
+  - đã xem bằng mắt ở `/xem?q=…`.
+- **Chưa làm:**
+  - ion thu gọn;
+  - phức chất viết dạng ngoặc vuông (dùng NaAlO₂, có ghi chú SGK mới);
+  - hoạt ảnh 3D;
+  - phần lớn phản ứng hữu cơ phức tạp (polime, peptit) chưa có trong danh mục.
+
 # 2026-12-19 (18) — Cập nhật `docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md` (+ PDF dựng lại)
 - Thêm mục "Có gì mới" ở đầu, và các mục 1.2 Giọng nói (gán số theo nhãn/đơn vị, đòn bẩy trái/phải, đại lượng suy ra, cảnh báo), 1.3 2D/3D + "Không phải mô hình này?" + đúng tỉ lệ + tự vừa khung, 1.4 Mã vào bảng 6 số (demo `000000`), 1.5 Góp dữ liệu (3 mức), 2.2 Gõ ngắn bằng ký hiệu (⊥, //, `\triangle{ABC}`, "//" viết tay, Sửa chữ học nét riêng); mục 8 thêm 3 dòng.
 - Tiêu đề mới không theo dạng `### MÃ —` nên `guideExamples` / `presetRegistry` không đọc; hai test vẫn qua (1451).

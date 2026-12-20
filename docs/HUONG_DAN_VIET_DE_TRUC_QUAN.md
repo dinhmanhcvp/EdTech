@@ -11,6 +11,7 @@ Tài liệu này dành cho giáo viên và người thao tác bảng. Mỗi mụ
 - **Mở sai mô hình?** Bấm **Không phải mô hình này?** để chọn lại; bảng nhớ cho lần sau (mục 1.3).
 - **Mô hình 3D đúng tỉ lệ và luôn nằm trong khung**: đòn bẩy, lò xo, vệ tinh, chuyển động tròn… (mục 1.3).
 - **Góp dữ liệu ẩn danh** để bảng tốt dần lên, chọn mức ở hộp Cài đặt AI (mục 1.5).
+- **Hóa học: viết vế trái là ra sản phẩm và thí nghiệm mô phỏng** (màu, kết tủa, khí, tỏa nhiệt), kèm tính chất từng chất; khoảng 500 phản ứng có sẵn và luật tổng quát cho phần còn lại (mục 5.1).
 
 ## 1. Cách dùng chung
 
@@ -541,12 +542,40 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 
 ## 5. Hóa học
 
-### CHEM_BALANCE_SCALE — Cân bằng phương trình bằng cân đĩa
-- **Viết:** `Fe + O2 -> Fe2O3` · `Fe + O_{2} \rightarrow Fe_{2}O_{3}` · `cân bằng phương trình`
-- **Chỉnh:** hệ số mỗi chất; cân nghiêng theo số nguyên tử Oxi hai vế; 4Fe + 3O₂ → 2Fe₂O₃ thì thăng bằng.
+### 5.1. Viết phương trình: bảng tự hoàn thành và làm thí nghiệm
+
+Chỉ cần viết **vế trái**, viết **thiếu**, hoặc viết **các chất chính**; bảng tìm sản phẩm, cân bằng và mở **Phòng phản ứng** có ba thẻ.
+
+**Các kiểu viết được nhận:**
+
+| Viết | Bảng hiểu |
+|---|---|
+| `Mg + HCl`, `CuSO4 + NaOH` | chỉ vế trái: tìm sản phẩm |
+| `Cu + HNO3 đặc`, `Fe + H2SO4 (đặc, nóng)`, `Fe + HNO3 đặc nguội` | điều kiện đổi sản phẩm (NO₂ hay NO, Fe²⁺ hay Fe³⁺, thụ động hóa) |
+| `KMnO4 + HCl`, `Al + NaOH`, `glucozơ + AgNO3 + NH3` | chỉ chất chính: bảng thêm H₂O… cho đủ và ghi rõ "thêm H₂O" |
+| `Fe + HCl → FeCl2 + ?`, `? + HCl → NaCl + H2O`, `Fe + ? → FeCl3` | điền chỗ trống |
+| `KMnO4`, `nhiệt phân KClO3`, `CaCO3 (t°)` | một chất: nhiệt phân |
+| `AlCl3 + NaOH dư`, `CO2 dư + Ca(OH)2` | chất dư đổi sản phẩm |
+| `cho sắt tác dụng với axit clohiđric`, `đốt cháy metan`, `sục khí CO2 vào nước vôi trong`, `cho đinh sắt vào dung dịch CuSO4` | câu tiếng Việt có động từ phản ứng và tên chất (tên SGK mới hoặc tên quen gọi: thuốc tím, nước vôi trong, muối ăn, đá vôi…) |
+
+**Ba thẻ của Phòng phản ứng:**
+
+- **Thí nghiệm:** hoạt ảnh trong ống nghiệm, cốc, bình khí (đốt), ống nghiệm nung trên đèn cồn, bình điện phân. Thấy chất rắn tan dần, dung dịch đổi màu, kết tủa lắng (đúng màu), bọt khí (khí màu như NO₂, Cl₂ có màu), kim loại bám lên đinh, ngọn lửa, ánh sáng chói, khói, và nhiệt kế tăng hay giảm. Bên cạnh là danh sách **hiện tượng** và **sản phẩm** (tên, trạng thái, màu). Bấm **Làm lại thí nghiệm** để chạy lại.
+- **Cân bằng:** cân đĩa và bảng đếm nguyên tử theo thanh trượt hệ số (như trước). Phương trình hai vế do thầy cô viết thì hệ số đúng được ẩn; tích **hiện hệ số cân bằng** để xem.
+- **Tính chất:** mỗi chất có tính chất vật lí (trạng thái, màu, mùi, tính tan), tính chất hóa học (riêng của chất, theo anion của muối, chung của nhóm chất), cảnh báo an toàn, và danh sách **phản ứng khác của chất** — bấm vào là xem ngay thí nghiệm đó.
+
+**Thông tin thêm trên đầu:** loại phản ứng, điều kiện ghi trên mũi tên, **ΔH** ước tính từ nhiệt tạo thành chuẩn (chỉ hiện khi đủ số liệu của mọi chất). Dòng **Điều kiện / chất khác** cho chuyển nhanh, ví dụ Cu + HNO₃ loãng ↔ đặc, AlCl₃ + NaOH vừa đủ ↔ dư.
+
+**Không xảy ra phản ứng** thì bảng nói lí do: kim loại đứng sau H, kim loại yếu hơn không đẩy được kim loại mạnh, hai muối tan không tạo kết tủa/khí, BaSO₄ không tan trong axit, thụ động hóa…
+
+**Giới hạn:** dữ liệu gồm khoảng 500 phản ứng THPT có sẵn hiện tượng; ngoài danh mục, bảng dùng luật tổng quát (trao đổi ion theo bảng tính tan, kim loại + axit/muối/phi kim/nước, oxit, khử oxit, một số phản ứng hữu cơ theo nhóm chức) và tự viết hiện tượng từ dữ liệu chất. Không khớp danh mục và luật thì bảng nói "chưa dự đoán chắc", không đoán bừa. Câu có số liệu nhiệt độ, nồng độ (`Zn + H2SO4 60°C 2M`) vẫn mở mô phỏng tốc độ phản ứng; "điện phân dung dịch NaCl" mở mô phỏng điện phân chuyên đề.
+
+### CHEM_BALANCE_SCALE — Phương trình hóa học: tự hoàn thành sản phẩm, thí nghiệm mô phỏng, cân bằng, tính chất
+- **Viết:** `Fe + O2 -> Fe2O3` · `Fe + O_{2} \rightarrow Fe_{2}O_{3}` · `cân bằng phương trình` · `Mg + HCl` · `HCl + NaOH` · `Cu + HNO3 đặc` · `Fe + H2SO4 đặc nóng` · `KMnO4 + HCl` · `Al + NaOH` · `Fe + HCl → FeCl2 + ?` · `? + HCl → NaCl + H2O` · `cho sắt tác dụng với axit clohiđric` · `nhiệt phân thuốc tím` · `đốt cháy magie` · `sục khí CO2 vào nước vôi trong` · `C2H4 + Br2` · `CH3COOH + C2H5OH`
+- **Chỉnh:** ba thẻ **Thí nghiệm** (hoạt ảnh: màu dung dịch, kết tủa, khí, kim loại bám, ngọn lửa, nhiệt kế; danh sách hiện tượng và sản phẩm), **Cân bằng** (hệ số mỗi chất, cân đĩa đếm nguyên tử), **Tính chất** (tính chất vật lí, hóa học của từng chất, bấm một phản ứng khác của chất để xem); nút **Điều kiện / chất khác** chuyển đặc ↔ loãng, dư ↔ thiếu… Xem mục 5.1.
 
 ### CHEM_EQUILIBRIUM_TITRATION — Chuẩn độ axit – bazơ
-- **Viết:** `chuẩn độ HCl bằng NaOH` · `HCl + NaOH` · `titration`
+- **Viết:** `chuẩn độ HCl bằng NaOH` · `titration`
 - **Chỉnh:** thể tích NaOH, nồng độ HCl và NaOH; bước nhảy pH ở điểm tương đương.
 
 ### CHEM_MOLECULE_3D — Hình học phân tử VSEPR
@@ -563,7 +592,7 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Chỉnh:** nồng độ ion, cầu muối, phóng điện; cặp kim loại tùy chọn trong Mg, Zn, Fe, Ni, Pb, Cu.
 
 ### CHEM_REACTION_LAB — Tốc độ phản ứng, bọt khí
-- **Viết:** `Mg + HCl` · `Zn + H2SO4 60°C 2M` · `tốc độ phản ứng` · `bọt khí`
+- **Viết:** `Zn + H2SO4 60°C 2M` · `tốc độ phản ứng` · `bọt khí`
 - **Chỉnh:** nhiệt độ T (10 đến 80 °C), nồng độ axit (0,2 đến 5 M), diện tích hạt; tốc độ tăng theo hàm mũ khi tăng T.
 - **Lưu ý:** cần kim loại cộng với axit (Mg, Zn, Al, Fe với HCl hoặc H₂SO₄) hoặc từ "tốc độ phản ứng", "bọt khí". `HCl + NaOH` là chuẩn độ, không phải mô phỏng này.
 

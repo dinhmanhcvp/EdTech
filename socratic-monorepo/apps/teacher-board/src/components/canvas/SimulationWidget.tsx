@@ -336,7 +336,7 @@ function getTopicDisplayName(blueprint: SimulationBlueprint): string {
     return 'VẬT LÝ • QUANG HÌNH HỌC: THẤU KÍNH MỎNG';
   }
   if (t === 'CHEM_BALANCE_SCALE' || f.includes('fe') || f.includes('cân bằng') || f.includes('hno3')) {
-    return 'HÓA HỌC • CÂN BẰNG PHẢN ỨNG OXI HÓA - KHỬ';
+    return 'HÓA HỌC • PHẢN ỨNG HÓA HỌC: THÍ NGHIỆM, CÂN BẰNG, TÍNH CHẤT';
   }
   if (t === 'CHEM_EQUILIBRIUM_TITRATION' || f.includes('chuẩn độ') || f.includes('ph') || f.includes('titration')) {
     return 'HÓA HỌC • CHUẨN ĐỘ DUNG DỊCH & BƯỚC NHẢY pH';

@@ -13,6 +13,7 @@ import type { CanvasMark } from '../utils/formulas';
 import { CHEM_MOL } from '../utils/formulas/engines17';
 import { drawEquationScale } from './chemEquationDraw';
 import type { EquationMeta } from '../utils/chemBalanceBlueprint';
+import { ReactionStudio } from './ReactionStudio';
 
 interface Props {
   blueprint: SimulationBlueprint;
@@ -38,7 +39,15 @@ interface PrecipitateCrystal {
 
 type MoleculePreset = 'BENZENE' | 'WATER' | 'METHANE' | 'AMMONIA' | 'ETHANOL';
 
-export const ChemistryLabEngine: React.FC<Props> = ({
+/** Phương trình hóa học (có danh sách chất) mở "Phòng phản ứng": thí nghiệm mô phỏng + cân bằng + tính chất. */
+export const ChemistryLabEngine: React.FC<Props> = (props: Props) =>
+  props.blueprint.templateId === 'CHEM_BALANCE_SCALE' && (props.blueprint.meta as { species?: unknown } | undefined)?.species ? (
+    <ReactionStudio blueprint={props.blueprint} params={props.params} />
+  ) : (
+    <ChemistryLabEngineCore {...props} />
+  );
+
+const ChemistryLabEngineCore: React.FC<Props> = ({
   blueprint,
   params,
   curriculumLevel = blueprint.curriculumLevel ?? 'THPT_STANDARD',

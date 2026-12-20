@@ -3,7 +3,8 @@
  * mỗi chất của phương trình có MỘT thanh trượt hệ số riêng (cùng thứ tự, cùng tên với phần trực quan), nên hình và thanh điều chỉnh luôn nói về cùng các chất.
  * Có một vế: máy dự đoán sản phẩm (nếu có luật) và nói rõ đó là dự đoán + loại phản ứng.
  */
-import {planEquation, parseEquation, normalizeEquation, type Atoms} from './chemEquation';
+import {planEquation, parseEquation, parseFormula, normalizeEquation, type Atoms} from './chemEquation';
+import {parseQuery, resolveQuery, type ReactionResult} from './chemReact/complete';
 
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 /** "Al2(SO4)3" → "Al₂(SO₄)₃" */
@@ -24,6 +25,8 @@ export interface EquationMeta {
   solution: number[] | null;
   /** không xảy ra phản ứng */
   none: boolean;
+  /** phản ứng hoàn chỉnh: điều kiện, hiện tượng, thí nghiệm mô phỏng, ΔH, phương án khác (bộ hoàn thành phương trình) */
+  reaction?: ReactionResult;
 }
 
 export interface ChemEquationMatch {
@@ -56,16 +59,51 @@ export function extractEquation(raw: string): string | null {
 
 const latexOf = (sp: {formula: string; coef: number | null}[]) => sp.map((s) => `${s.coef && s.coef > 1 ? s.coef : ''}${s.formula.replace(/(\d+)/g, '_{$1}')}`).join(' + ');
 
-export function matchChemEquation(raw: string): ChemEquationMatch | null {
+/** Câu chữ thường (không có "+"/"→") chỉ được coi là phương trình khi có động từ phản ứng và không phải bài thực hành/chuẩn độ. */
+const NOT_NATURAL = /thực hành|thí nghiệm|chuẩn độ|titration|tốc độ|toc do/iu;
+
+/** Từ chữ → kế hoạch hiển thị: ưu tiên bộ hoàn thành phương trình (danh mục + luật), sau đó luật cũ. */
+function planFromText(raw: string): {plan: ReturnType<typeof planEquation>; reaction?: ReactionResult} | null {
   const text = extractEquation(raw);
+  const openForm = /(?:→|->|=>|=|\\rightarrow|⟶)/.test(raw) && /\?|…|\.\.\./.test(raw);
+  const q = parseQuery(raw);
+  const formulaForm = !!text || (openForm && !!q && q.left.length + q.right.length > 0);
+  // câu chữ thường: cần động từ phản ứng và ít nhất hai chất; một chất chỉ khi là nhiệt phân / đốt / lên men / thủy phân
+  // ("điện phân dung dịch NaCl", "phản ứng cộng HBr vào anken" để mô phỏng chuyên đề lo)
+  const singleOk = /nhiệt phân|nung|đốt|cháy|lên men|thủy phân/iu.test(raw);
+  if (!formulaForm && !(q && q.verb && !NOT_NATURAL.test(raw) && (q.left.length >= 2 || (q.left.length === 1 && singleOk)))) return null;
+  const r = q ? resolveQuery(q) : null;
+  if (r) {
+    const sp = (fs: string[], coefs: (number | null)[]) => fs.map((f, i) => ({formula: f, coef: coefs[i] ?? null, atoms: parseFormula(f)!}));
+    const nL = r.left.length;
+    const written = r.written.length ? r.written : [];
+    return {
+      plan: {
+        left: sp(r.left, written.slice(0, nL)),
+        right: r.right.length ? sp(r.right, written.slice(nL)) : null,
+        predicted: r.predicted,
+        kind: r.kind,
+        note: r.note,
+        solution: r.coefs,
+        none: r.none || undefined,
+      },
+      reaction: r,
+    };
+  }
   if (!text) return null;
   const plan = planEquation(text);
-  if (!plan) return null;
+  return plan ? {plan} : null;
+}
+
+export function matchChemEquation(raw: string): ChemEquationMatch | null {
+  const got = planFromText(raw);
+  if (!got || !got.plan) return null;
+  const plan = got.plan;
   const right = plan.right ?? [];
   const species: SpeciesMeta[] = [...plan.left.map((s) => ({formula: s.formula, side: 'L' as const, atoms: s.atoms})), ...right.map((s) => ({formula: s.formula, side: 'R' as const, atoms: s.atoms}))];
   const written = [...plan.left, ...right].map((s) => s.coef);
   const maxSol = Math.max(9, ...(plan.solution ?? [0]).map((v) => v + 2));
-  const meta: EquationMeta = {species, predicted: plan.predicted, kind: plan.kind, note: plan.note, solution: plan.solution, none: !!plan.none};
+  const meta: EquationMeta = {species, predicted: plan.predicted, kind: plan.kind, note: plan.note, solution: plan.solution, none: !!plan.none, reaction: got.reaction};
   const hasProducts = right.length > 0;
   return {
     templateId: 'CHEM_BALANCE_SCALE',
@@ -77,6 +115,8 @@ export function matchChemEquation(raw: string): ChemEquationMatch | null {
       : [],
     question: plan.solution
       ? 'Với mỗi nguyên tố, số nguyên tử ở hai vế đã bằng nhau chưa? Em sẽ điều chỉnh hệ số của chất nào trước, vì sao?'
-      : 'Em hãy nêu loại phản ứng này và viết thêm vế phải để kiểm tra cân bằng.',
+      : plan.none
+        ? 'Vì sao phản ứng này không xảy ra? Cần đổi chất hay điều kiện nào để có phản ứng?'
+        : 'Em hãy nêu loại phản ứng này và viết thêm vế phải để kiểm tra cân bằng.',
   };
 }

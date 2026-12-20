@@ -261,9 +261,9 @@ function matchStemModelCore(text: string): SimulationBlueprint | null {
   // Câu nói về tốc độ/nhiệt độ/nồng độ thì vẫn mở mô phỏng tốc độ phản ứng ở bước sau.
   // Viết một vế KHÔNG kèm mũi tên/từ "cân bằng, hoàn thành, sản phẩm" mà có axit/bazơ mạnh (HCl, NaOH…) thì giữ hướng dẫn cũ (chuẩn độ, tốc độ phản ứng);
   // thêm "→" cuối (vd "Zn + HCl →") hoặc viết hai vế thì ra sản phẩm và cân bằng.
-  const eqAsked = /→|->|⟶|=>|=|cân bằng|hoàn thành|sản phẩm|dự đoán|tạo ra/i.test(raw);
-  const ownedByOlderDemo = !eqAsked && /(?<![A-Za-z])(?:HCl|H_?\{?2\}?SO_?\{?4\}?|HNO_?\{?3\}?|NaOH|KOH)(?![a-z])/i.test(raw);
-  const chemEq = ownedByOlderDemo || /tốc độ|toc do|nhiệt độ|nồng độ|bọt khí|arrhenius|°\s*c\b|\d\s*độ\s*c\b|mol\s*\/\s*l|\d\s*m\b/i.test(raw) ? null : matchChemEquation(raw);
+  // Viết vế trái ("Mg + HCl", "Cu + HNO3 đặc") hay câu có động từ phản ứng ("cho sắt vào dung dịch CuSO4") đều ra sản phẩm + thí nghiệm mô phỏng.
+  // Câu nói về tốc độ/nhiệt độ/nồng độ (số liệu) vẫn mở mô phỏng tốc độ phản ứng; "chuẩn độ" mở mô phỏng chuẩn độ.
+  const chemEq = /chuẩn độ|titration|tốc độ|toc do|nồng độ|arrhenius|°\s*c\b|\d\s*độ\s*c\b|mol\s*\/\s*l|\d\s*m\b/i.test(raw) ? null : matchChemEquation(raw);
   if (chemEq) {
     return {engine: 'CHEMISTRY', templateId: chemEq.templateId, recognizedLatex: chemEq.recognizedLatex, ocrAlternatives: [], parameters: chemEq.parameters, meta: chemEq.meta as unknown as Record<string, unknown>, socraticQuestion: chemEq.question, curriculumLevel: 'THPT_STANDARD'} as SimulationBlueprint;
   }

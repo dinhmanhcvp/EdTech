@@ -1,6 +1,6 @@
 import type {Shape} from '../presets/types';
 import {C} from '../presets/sceneKit';
-import {closestApproach, effectiveK, emfPeak, lorentzPeriod, lorentzRadius, scatterAngle, vRmsN2, wireField, wireForcePerLength} from '../presets/lyScene2';
+import {closestApproach, effectiveK, electromagnet, emfPeak, lorentzPeriod, lorentzRadius, scatterAngle, vRmsN2, wireField, wireForcePerLength} from '../presets/lyScene2';
 import {lorentzAngle} from '../presets/physKit';
 import {ft, nf, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
@@ -140,6 +140,31 @@ LY5_THEORIES.PHYS_EM_INDUCTION = {
     gE: (c) => hAll(hRect(180, 175, 360, 130), hGuide(ei(c).gx, 175, ei(c).gx, 305)),
     coil: (c) => litAll(linesOf(c, C.orange)),
     barrows: (c) => litAll(arrowsOf(c).filter((a) => a.x1 === 40)),
+  },
+};
+
+// ================================================================== Nam châm điện + lõi sắt
+const em = (c: FCtx) => electromagnet(c.p.N, c.p.I, c.p.x);
+LY5_THEORIES.PHYS_ELECTROMAGNET = {
+  intro: 'Ống dây (cam) có dòng điện sinh từ trường; đưa lõi sắt (xám) vào thì sắt bị từ hóa, đường sức (xanh) dày lên và B tăng mạnh.',
+  lines: [
+    {title: 'Từ trường trong ống dây không lõi', tex: `${t('B0', `B_0 = ${t('mu0', '\\mu_0')}\\dfrac{${t('N', 'N')}\\,${t('I', 'I')}}{${t('l', '\\ell')}}`)}`},
+    {title: 'Có lõi sắt (một phần f nằm trong ống)', tex: `${t('B', 'B')} \\approx ${t('B0', 'B_0')}\\,\\big(1 + (${t('mu', '\\mu')}-1)\\,${t('f', 'f')}\\big)\\le 1{,}6\\;\\text{T}`},
+  ],
+  terms: {
+    B0: ft('Cảm ứng từ khi không có lõi B₀', 'Từ trường trong lòng ống dây dài chỉ do dòng điện: tỉ lệ với số vòng trên mỗi mét và cường độ dòng điện.', ['coil'], (c) => V(em(c).B0 * 1000, 'mT')),
+    mu0: ft('Hằng số từ μ₀', 'Hằng số cho biết chân không "dẫn" từ trường tốt đến đâu: μ₀ = 4π·10⁻⁷ T·m/A.', ['coil'], () => V(4e-7 * Math.PI, 'T·m/A')),
+    N: ft('Số vòng dây N', 'Nhiều vòng hơn trên cùng chiều dài thì từ trường mạnh hơn.', ['coil'], (c) => V(c.p.N)),
+    I: ft('Dòng điện I', 'Đổi chiều dòng điện thì đổi cực N/S của nam châm điện; độ lớn B giữ nguyên.', ['coil'], (c) => V(c.p.I, 'A')),
+    l: ft('Chiều dài ống ℓ', 'Chiều dài cuộn dây; ống trong hình dài 10 cm. Cùng số vòng mà ống ngắn hơn thì vòng dây sít hơn, B lớn hơn.', ['coil'], () => V(0.1, 'm')),
+    B: ft('Cảm ứng từ ở tâm ống B', 'Sắt non bị từ hóa theo từ trường ngoài nên cộng thêm từ trường của chính nó; khi gần như mọi miền từ đã xoay theo thì sắt bão hòa, B không tăng thêm.', ['core', 'field'], (c) => V(em(c).B * 1000, 'mT')),
+    mu: ft('Độ từ thẩm của lõi μ', 'Lõi sắt non thẳng, hở hai đầu: lấy μ ≈ 100 (mô hình lớp học; sắt khép kín có thể tới hàng nghìn).', ['core'], () => V(100)),
+    f: ft('Phần lõi trong ống f', 'Tỉ lệ chiều dài lõi nằm trong ống; lõi lệch một phần thì bị hút vào cho tới khi nằm giữa ống.', ['core'], (c) => V(em(c).f * 100, '%')),
+  },
+  marks: {
+    coil: (c) => litAll(linesOf(c, C.orange)),
+    core: (c) => hAll(hRect(280 + c.p.x * 8 - 44, 137, 88, 26), hTag(280 + c.p.x * 8, 128, 'lõi sắt')),
+    field: () => hAll(hRect(60, 40, 440, 220, {rx: 110})),
   },
 };
 

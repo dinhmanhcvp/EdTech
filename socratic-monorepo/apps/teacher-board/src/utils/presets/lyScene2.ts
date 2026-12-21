@@ -17,6 +17,15 @@ export const lorentzPeriod = (BT: number) => (2 * Math.PI * 9.109e-31) / (1.602e
 export const wireField = (I: number, rM: number) => (4e-7 * Math.PI * I) / (2 * Math.PI * rM);
 export const wireForcePerLength = (I1: number, I2: number, dM: number) => (4e-7 * Math.PI * I1 * I2) / (2 * Math.PI * dM);
 export const emfPeak = (N: number, B: number, Scm2: number, f: number) => N * B * (Scm2 * 1e-4) * 2 * Math.PI * f;
+/** Nam châm điện: ống dây dài 10 cm, lõi sắt dài 10 cm lệch tâm x cm. B ở tâm (T): B₀ = μ₀NI/ℓ, lõi trong ống nhân μ (≈100, mô hình lớp học), bão hòa 1,6 T. */
+export function electromagnet(N: number, I: number, x: number) {
+  const B0 = (4e-7 * Math.PI * N * Math.abs(I)) / 0.1;
+  const f = Math.min(1, Math.max(0, (10 - Math.abs(x)) / 10));
+  const B = Math.min(1.6, B0 * (1 + 99 * f));
+  // lực hút lõi vào trong: có khi lõi lệch một phần, yếu dần khi lõi ra xa ngoài miệng ống
+  const pull = x === 0 ? 0 : Math.abs(x) < 10 ? 1 : Math.max(0, 1 - (Math.abs(x) - 10) / 5) * 0.4;
+  return {B0, f, B, pull};
+}
 /** Khoảng cách tiếp cận gần nhất (fm) của hạt α động năng E (MeV) tới hạt nhân Z. */
 export const closestApproach = (Z: number, EMeV: number) => (1.44 * 2 * Z) / EMeV;
 /** Góc tán xạ Rutherford (độ) với tham số va chạm b (fm). */
@@ -463,6 +472,64 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         {label: 'Từ thông cực đại Φ₀ = NBS', value: (p) => `${f3(p.N * p.B * p.S * 1e-4)} Wb`},
       ],
       note: 'e = −dΦ/dt: e cực đại khi Φ bằng 0 (khung song song với B) và e = 0 khi Φ cực đại. Φ và e lệch pha π/2.',
+    },
+  },
+
+  PHYS_ELECTROMAGNET: {
+    family: 'SCENE_LAB',
+    engine: 'PHYSICS',
+    title: 'Nam châm điện: đưa lõi sắt qua ống dây có dòng điện',
+    question: 'Trước khi đẩy lõi sắt vào: em đoán cảm ứng từ trong ống tăng bao nhiêu lần? Sau khi thử: ghi B em đọc được khi chưa có lõi, lõi vào một nửa và lõi vào hết. Bạn em nói "lõi sắt tự sinh ra từ trường nên tắt dòng điện vẫn hút" — kết quả khi em đặt I = 0 nói gì?',
+    keywords: /nam cham dien|loi sat|tu truong (?:cua|trong) ong day|ong day co dong dien|cuon day co loi/,
+    examples: ['nam châm điện', 'lõi sắt trong ống dây', 'từ trường của ống dây'],
+    data: {
+      viewBox: [560, 320],
+      sliders: [
+        {key: 'x', label: 'Vị trí lõi sắt (lệch tâm ống)', unit: 'cm', min: -18, max: 18, step: 0.5, value: -14},
+        {key: 'I', label: 'Dòng điện I (âm = đổi chiều)', unit: 'A', min: -5, max: 5, step: 0.1, value: 2},
+        {key: 'N', label: 'Số vòng dây N', min: 100, max: 1000, step: 50, value: 500},
+      ],
+      draw: (p) => {
+        const {B, B0, pull} = electromagnet(p.N, p.I, p.x);
+        const cx = 280;
+        const cy = 150;
+        const k = 8; // px mỗi cm
+        const out: Shape[] = [];
+        // đường sức: số vòng và độ đậm theo B (log để thấy cả lúc chưa có lõi)
+        const lv = B > 0 ? Math.max(0, Math.min(1, (Math.log10(B) + 3.5) / 3.7)) : 0;
+        const loops = Math.round(1 + lv * 6);
+        for (let i = 1; i <= loops; i++) {
+          const rx = 46 + i * 26;
+          const ry = 26 + i * 17;
+          out.push({t: 'path', d: `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${rx * 2} 0 a${rx} ${ry} 0 1 0 ${-rx * 2} 0`, stroke: C.blue, w: 1.2, o: 0.25 + 0.5 * lv});
+        }
+        // lõi sắt (vẽ dưới cuộn dây để thấy phần nằm trong ống)
+        const rx0 = cx + p.x * k - 40;
+        out.push(box(rx0, cy - 9, 80, 18, '#8A8F98', '#4B5058'), txt(rx0 + 40, cy + 30, 'lõi sắt', {size: 10, fill: C.grey}));
+        // ống dây 10 cm
+        const turns = Math.round(p.N / 40);
+        for (let i = 0; i <= turns; i++) {
+          const x = cx - 40 + (80 * i) / turns;
+          out.push(ln(x, cy - 20, x + 3, cy + 20, {stroke: C.orange, w: 1.6}));
+        }
+        out.push(ln(cx - 40, cy + 20, cx - 70, cy + 70, {stroke: C.orange, w: 1.4}), ln(cx + 40, cy + 20, cx + 70, cy + 70, {stroke: C.orange, w: 1.4}), txt(cx, cy + 82, `ống dây · I = ${f1(p.I)} A`, {size: 10, fill: C.orange}));
+        // chiều dòng điện quyết định cực: vẽ sau lõi và cuộn dây để không bị che
+        const sgn = p.I < 0 ? -1 : 1;
+        if (B > 0) out.push(arrow(cx - 30 * sgn, cy - 30, cx + 30 * sgn, cy - 30, C.blue, 2 + 3 * lv), txt(cx + 96 * sgn, cy - 34, 'N', {fill: C.red, bold: true}), txt(cx - 96 * sgn, cy - 34, 'S', {fill: C.blue, bold: true}));
+        if (pull > 0 && B0 > 0) {
+          const dir = p.x > 0 ? -1 : 1;
+          const len = 12 + 46 * pull * Math.min(1, B0 / 0.02);
+          const ax = rx0 + (dir > 0 ? 80 : 0);
+          out.push(arrow(ax, cy + 46, ax + dir * len, cy + 46, C.red, 2.4), txt(ax + (dir * len) / 2, cy + 60, 'lực hút', {size: 10, fill: C.red}));
+        }
+        return out;
+      },
+      readouts: [
+        {label: 'Cảm ứng từ ở tâm ống B', value: (p) => `${f1(electromagnet(p.N, p.I, p.x).B * 1000, 1)} mT`},
+        {label: 'Khi không có lõi B₀ = μ₀NI/ℓ', value: (p) => `${f1(electromagnet(p.N, p.I, p.x).B0 * 1000, 2)} mT`},
+        {label: 'Phần lõi nằm trong ống', value: (p) => `${f1(electromagnet(p.N, p.I, p.x).f * 100, 0)} %`},
+      ],
+      note: 'Lõi sắt bị từ hóa nên B tăng mạnh (ở đây nhân ≈ 100 lần, đến khi bão hòa ≈ 1,6 T). Đổi chiều dòng điện thì đổi cực N/S nhưng lõi vẫn bị hút. Tắt dòng điện (I = 0) thì sắt non mất từ tính. Trên bảng phấn: bàn tay rê ngang là kéo lõi sắt.',
     },
   },
 

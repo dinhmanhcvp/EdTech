@@ -17,6 +17,7 @@ import { MathText } from '../ui/MathText';
 import { evaluateDynamicSocraticCue, triggerSocraticAcousticFeedback } from '../../utils/socraticTriggers';
 import { apiBase } from '../../utils/apiBase';
 import { RANGE_CLASS, rangeFill } from '../../engines/visualKit';
+import { HandRangeDriver } from '../../engines/families/HandControl';
 
 export interface SimulationWidgetProps {
   blueprint: SimulationBlueprint;
@@ -603,8 +604,10 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
     onGripPointerDown?.(e);
   };
 
+  const handRootRef = useRef<HTMLDivElement>(null);
   return (
     <div
+      ref={handRootRef}
       data-testid="simulation-widget"
       data-display-mode={displayMode}
       data-template-id={blueprint.templateId}
@@ -1210,6 +1213,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
           </div>
         </div>
       )}
+      <HandRangeDriver root={handRootRef} />
     </div>
   );
 };

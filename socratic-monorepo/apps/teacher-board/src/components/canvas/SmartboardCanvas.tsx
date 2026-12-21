@@ -95,6 +95,8 @@ import { FormulaBlock, MathText } from '../ui/MathText';
 import { SimulationBlueprint } from '@socratic/types';
 import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
 import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIntent';
+import { recentBlock } from '../../utils/recentBlock';
+import { CHALK_CMD, CHALK_CMDS, type ChalkCmd } from '../../utils/chalkFrame';
 import { apiBase } from '../../utils/apiBase';
 
 
@@ -2969,7 +2971,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // Nói → dựng mô hình ngay lúc nói (đòn bẩy…): xem utils/voice/voiceBuild.ts. Lời không phải mô hình đi đường cũ: hỏi đáp hoặc Trực quan.
   const deliverUtterance = (text: string) => {
     stopVoice(`Đã nghe: "${text}"`, 2500);
-    if (/\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
+    // chạm ô Hỏi AI trên bảng phấn: câu nói kế tiếp luôn là câu hỏi
+    const asked = askNextRef.current;
+    askNextRef.current = false;
+    if (asked || /\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
       setVoiceQaQuery(text);
       setVoiceQaNonce((n) => n + 1);
       setIsVoiceQaOpen(true);
@@ -3758,6 +3763,46 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
 
   vizRef.current = () => void handleVisualize();
+  // dải nút dán trên bảng phấn (utils/chalkFrame CHALK_CMD): Trực quan phần vừa viết, Hoàn tác, Xóa phần vừa viết, Hỏi AI, Trang mới
+  const vizDoneRef = useRef(new Set<string>());
+  const askNextRef = useRef(false);
+  const chalkCmdRef = useRef<Record<ChalkCmd, () => void>>(null!);
+  chalkCmdRef.current = {
+    visualize: () => {
+      const block = recentBlock(strokesRef.current, vizDoneRef.current);
+      if (!block.length) return flashInfo('Chưa có nét mới để trực quan — viết đề hoặc vẽ hình rồi chạm nút.', 4000);
+      block.forEach((s) => vizDoneRef.current.add(s.id));
+      const b = bboxOfStrokes(block);
+      const pad = 14;
+      setLassoLoop([{x: b.x0 - pad, y: b.y0 - pad}, {x: b.x1 + pad, y: b.y0 - pad}, {x: b.x1 + pad, y: b.y1 + pad}, {x: b.x0 - pad, y: b.y1 + pad}, {x: b.x0 - pad, y: b.y0 - pad}]);
+      pendingVizRef.current = true;
+      setSelectedStrokes(block);
+    },
+    undo: () => (undoStack.length ? handleUndo() : flashInfo('Không còn bước nào để hoàn tác.', 2500)),
+    erase: () => {
+      const block = recentBlock(strokes, new Set());
+      if (!block.length) return flashInfo('Không có nét viết nào để xóa.', 2500);
+      const gone = new Set(block.map((q) => q.id));
+      saveToUndo();
+      setStrokes((prev) => prev.filter((q) => !gone.has(q.id)));
+      setSelectedStrokes([]);
+      flashInfo(`Đã xóa ${block.length} nét vừa viết — chạm Hoàn tác để lấy lại.`, 3500);
+    },
+    ask: () => {
+      setIsVoiceQaOpen(true);
+      askNextRef.current = true;
+      if (!isVoiceListening) handleVoiceDictation();
+    },
+    page: () => addPage(),
+  };
+  useEffect(() => {
+    const onCmd = (e: Event) => {
+      const c = (e as CustomEvent<ChalkCmd>).detail;
+      if (CHALK_CMDS.includes(c)) chalkCmdRef.current[c]();
+    };
+    window.addEventListener(CHALK_CMD, onCmd);
+    return () => window.removeEventListener(CHALK_CMD, onCmd);
+  }, []);
   return (
     <div
       data-testid="smartboard-container"

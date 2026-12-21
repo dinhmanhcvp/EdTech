@@ -4,6 +4,7 @@ import React, {useEffect, useState} from 'react';
 import type {SimulationBlueprint} from '@socratic/types';
 import {SimulationWidget} from '../../components/canvas/SimulationWidget';
 import {PRESETS, isLabTemplate, labHref, makePresetBlueprint} from '../../utils/presets';
+import {installChalkFrame, loadChalkFrame} from '../../utils/chalkFrame';
 
 /**
  * Một mô phỏng đứng riêng, không có bảng viết: `/xem?id=<mã preset>`. App học sinh nhúng trang này (iframe) ở tab "Học theo SGK".
@@ -17,6 +18,11 @@ export default function ViewSimPage() {
   const [routed, setRouted] = useState<SimulationBlueprint | null>(null);
   // ?hoc=1: app học sinh nhúng, ẩn công cụ của giáo viên
   const [student, setStudent] = useState(false);
+  // mở mô hình trên màn chiếu cạnh bảng phấn: tay / vật trên khung cảm ứng điều khiển như ở bảng
+  useEffect(() => {
+    const c = loadChalkFrame();
+    return c.on ? installChalkFrame(c) : undefined;
+  }, []);
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search);
     setStudent(qs.get('hoc') === '1');

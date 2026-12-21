@@ -8,6 +8,7 @@ import { Sparkles, QrCode, ExternalLink, Maximize2, Minimize2, Monitor, ChevronD
 import { studentAppUrl } from '../utils/apiBase';
 import { consoleBase } from '../utils/boardSession';
 import { TeacherCodeGate } from '../components/common/TeacherCodeGate';
+import { installChalkFrame, loadChalkFrame } from '../utils/chalkFrame';
 
 function UnifiedPlatformPage() {
 
@@ -393,6 +394,11 @@ function UnifiedPlatformPage() {
 
 // Vào bảng phải nhập mã giáo viên (utils/teacherAccess.ts)
 export default function BoardPage() {
+  // khung cảm ứng trên bảng phấn (bật ở /khung): bọc cả màn mã giáo viên, vì khung lắp xoay thì chạm số cũng phải qua hiệu chỉnh 4 góc
+  useEffect(() => {
+    const c = loadChalkFrame();
+    return c.on ? installChalkFrame(c) : undefined;
+  }, []);
   return (
     <TeacherCodeGate>
       <UnifiedPlatformPage />

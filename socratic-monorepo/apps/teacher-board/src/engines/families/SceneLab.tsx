@@ -2,6 +2,7 @@
 
 import React, {Suspense, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
+import {HandControl} from './HandControl';
 import type {SceneData, Shape} from '../../utils/presets/types';
 import {BTN, ControlPanel, PANEL, Readouts, initialP, initialS} from './Controls';
 import {LabelFooter, LabelSet} from '../LabelMode';
@@ -377,6 +378,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
             </div>
           </div>
         )}
+        <HandControl targets={data.sliders ?? []} set={onSet} />
         <LabelSet labels={labelsOf(data)}>
           <ControlPanel prefix="scene" c={data} p={p} s={s} setP={(k, v) => setPs((x) => ({...x, [k]: v}))} setS={(k, v) => setSs((x) => ({...x, [k]: v}))} />
           {data.readouts && <Readouts prefix="scene" items={data.readouts.map((r) => [r.label, r.value(p, tt, s)])} />}

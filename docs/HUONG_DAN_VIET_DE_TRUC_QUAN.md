@@ -396,6 +396,10 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Viết:** `cảm ứng điện từ` · `định luật Faraday` · `định luật Lenz` · `máy phát điện xoay chiều` · `Φ = BS cosα` · `Φ = NBS cosα` · `e = -ΔΦ/Δt` · `e = NBSω sin ωt` · `E0 = NBSω` · `\Phi = BS\cos\alpha` · `e_c = -\frac{\Delta\Phi}{\Delta t}`
 - **Chỉnh:** kéo thanh trượt Cảm ứng từ B; Số vòng dây N; Diện tích khung S; Tần số quay; nút Chạy/Dừng và thanh thời gian.
 
+### PHYS_ELECTROMAGNET — Nam châm điện: đưa lõi sắt qua ống dây có dòng điện
+- **Viết:** `nam châm điện` · `lõi sắt trong ống dây` · `từ trường của ống dây`
+- **Chỉnh:** kéo thanh trượt Vị trí lõi sắt; Dòng điện I (âm = đổi chiều); Số vòng dây N. Trên bảng phấn có khung cảm ứng: bàn tay rê ngang bảng là kéo lõi sắt.
+
 ### PHYS_ALPHA_SCATTERING — Thí nghiệm tán xạ hạt α của Rutherford
 - **Viết:** `tán xạ hạt alpha` · `thí nghiệm Rutherford` · `mẫu hành tinh nguyên tử` · `cấu tạo hạt nhân`
 - **Chỉnh:** kéo thanh trượt Số proton của bia (Z); Động năng hạt α; bật/tắt Mẫu Thomson (điện tích trải đều).

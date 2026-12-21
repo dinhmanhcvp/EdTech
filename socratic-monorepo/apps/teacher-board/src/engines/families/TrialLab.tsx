@@ -2,6 +2,7 @@
 
 import React, {useMemo, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
+import {HandControl} from './HandControl';
 import type {TrialData} from '../../utils/presets/types';
 import {CHART_BG} from '../visualKit';
 import {ControlPanel, initialP, initialS} from './Controls';
@@ -125,6 +126,7 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
         <TheoryToggle state={th} />
         <ControlPanel prefix="trial" c={data} p={p} s={s} setP={(k, v) => change(() => setPs((x) => ({...x, [k]: v})))} setS={(k, v) => change(() => setSs((x) => ({...x, [k]: v})))} />
+        <HandControl targets={data.sliders ?? []} set={(k, v) => p[k] !== v && change(() => setPs((x) => ({...x, [k]: v})))} />
         {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
       </div>
     </div>

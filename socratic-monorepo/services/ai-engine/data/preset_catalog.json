@@ -1169,6 +1169,13 @@
   "question": "Trước khi tăng tần số quay: em đoán suất điện động cực đại đổi thế nào? Sau khi thử: ghi E₀ em đọc được ở hai tần số và hai số vòng dây. Một bạn nói \"suất điện động lớn nhất khi từ thông lớn nhất\" — khi em theo dõi khung quay, hai giá trị đó đạt cực đại cùng lúc không?"
  },
  {
+  "id": "PHYS_ELECTROMAGNET",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Nam châm điện: đưa lõi sắt qua ống dây có dòng điện",
+  "question": "Trước khi đẩy lõi sắt vào: em đoán cảm ứng từ trong ống tăng bao nhiêu lần? Sau khi thử: ghi B em đọc được khi chưa có lõi, lõi vào một nửa và lõi vào hết. Bạn em nói \"lõi sắt tự sinh ra từ trường nên tắt dòng điện vẫn hút\" — kết quả khi em đặt I = 0 nói gì?"
+ },
+ {
   "id": "PHYS_ALPHA_SCATTERING",
   "engine": "PHYSICS",
   "family": "SCENE_LAB",

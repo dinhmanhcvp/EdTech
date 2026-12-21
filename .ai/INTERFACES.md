@@ -225,3 +225,12 @@ Chỉ phía bảng, không có API máy chủ. Thư mục `apps/teacher-board/sr
   - `ionic?: {full, net, spectators[]}`, `legacy?` (cách viết cũ trước khi đổi sang phức chất), `related?: {id, label}` (mô hình chuyên đề nên mở thêm).
   - `ionicEquation(left, right, coefs, {aqueous, concH2SO4, ppt, gas})` và `prettyIon` nằm ở `chemReact/ionic.ts`.
   - Dòng danh mục được ghi hệ số `n`/`2n`; gợi ý `show=` viết công thức cấu tạo, `setup=poly`.
+
+## Khung cảm ứng trên bảng phấn (2026-12-21)
+- Chỉ phía bảng. `utils/chalkFrame.ts`: `loadChalkFrame()/saveChalkFrame({on, handPx})` (localStorage `socratic.chalkFrame`), `isHandContact(e, handPx)`, `thresholdBetween(chalkPx[], handPx[]) → number|null`.
+- `installChalkFrame(cfg) → gỡ`: vết `touch` có cạnh > `handPx` bị chặn (capture) và phát `handBus.publish({u, v, down})`, u, v ∈ [0, 1] theo cửa sổ. Mô hình nghe bằng `handBus.subscribe`.
+- Trang `/khung`: kiểm tín hiệu và hiệu chỉnh; báo cáo JSON ở `[data-testid=khung-report]`.
+- Hiệu chỉnh và nút (cùng ngày): `cfg.map` (ma trận 3×3 khung → màn, `homography`, `applyMap`, `cornerFromHold`), `cfg.button` [u, v]. `installChalkFrame` chặn MỌI chạm `touch`, chờ `GROUP_MS` để gom tay (`GROUP_R`), phát lại nét phấn ở vị trí đã sửa. Lệnh "Trực quan phần vừa viết": `window.dispatchEvent(new Event(CHALK_VISUALIZE))` → `SmartboardCanvas` dùng `recentBlock(strokes, done)` (`utils/recentBlock.ts`).
+- `GET/POST /api/khung-log` (Next, chỉ trong bộ nhớ): báo cáo đo của `/khung`.
+- Tay điều khiển mô phỏng: `HandControl({targets, set, initial})` và `HandRangeDriver({root})` (`engines/families/HandControl.tsx`). `handFocus.el` là khung mô phỏng nhận tay. `driveRange(input, u)` đặt `input range` gốc và phát sự kiện `input`/`change` cho React.
+- Dải nút trên bảng phấn: `cfg.buttons: Partial<Record<ChalkCmd, [u, v]>>`, `CHALK_CMDS`, `CHALK_CMD_LABEL`. Khung phát `window.dispatchEvent(new CustomEvent(CHALK_CMD, {detail: cmd}))`, `SmartboardCanvas` nghe. Hằng `CHALK_VISUALIZE` đã bỏ, thay bằng `CHALK_CMD` + `'visualize'`.

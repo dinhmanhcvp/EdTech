@@ -1,3 +1,45 @@
+# 2026-12-21 (25) — Khung cảm ứng hồng ngoại trên bảng phấn, phần nền (`apps/teacher-board`, chưa commit)
+- Bố trí đã chốt với thầy: khung gắn trên bảng phấn, màn chiếu RIÊNG cạnh bảng; phân biệt phấn / tay theo cỡ vết chạm.
+- **Mới:** `utils/chalkFrame.ts` (cấu hình localStorage `socratic.chalkFrame`, `thresholdBetween`, `installChalkFrame` chặn vết to ở pha capture, `handBus`); `app/khung/page.tsx` (xem tín hiệu thô: loại con trỏ, số điểm đồng thời, cỡ vết, tần số, bốn góc; đo vết phấn / vết tay → ngưỡng; bật / tắt); `__tests__/chalkFrame.test.ts`.
+- **Đổi:** `app/page.tsx`, `app/xem/page.tsx` gọi `installChalkFrame` khi đã bật; `SceneLab` có ô "Tay trên bảng phấn điều khiển [đại lượng]": tay rê từ mép trái → phải bảng = thanh trượt min → max (đi qua `onSet`, cùng đường kẹp thang với giọng nói).
+- Nét phấn (vết nhỏ) vào bảng như nét ngón tay cũ → nhận dạng / Trực quan không đổi. Tắt chế độ thì mọi thứ như trước.
+- **Kiểm tra:** tsc sạch; vitest `chalkFrame` 3/3 + các test SceneLab 62/62; giả lập PointerEvent trên `/xem?id=PHYS_DC_CIRCUIT`: tay ở 75% bề ngang → E 12 → 18,5 V (cảnh 3D đổi theo), vết phấn không đổi số.
+- **Khung thật (cùng ngày):** XS Technology VG-32B-100P, USB `VID_1101 PID_0060`; Windows nhận là touch screen + pen + mouse + keyboard; Chrome báo `touch`. Mô tả HID có Width/Height mỗi điểm, 6 điểm/gói, đo được 16 điểm cùng lúc. Đầu phấn báo 1×1 px, ngón 4–8, lòng bàn tay ~63. Mỗi nét phấn là MỘT mã điểm liền ~60 Hz (không mất dấu). Khung lắp XOAY 90° so với màn → thêm hiệu chỉnh 4 góc: `homography/applyMap`, `cfg.map`; `installChalkFrame` chặn mọi chạm khung và phát lại ở vị trí đã sửa (cùng mã điểm), chạm nhanh → `click` ở vị trí đã sửa, click gốc bị bỏ. Cài ở `BoardPage` (bọc cả màn mã giáo viên). `/khung` có nút "Hiệu chỉnh 4 góc", vẽ mỗi mã điểm một đường, ghi sự kiện thô và gửi báo cáo về `POST/GET /api/khung-log` (chỉ để kiểm khung, giữ trong bộ nhớ). Giả lập khung xoay: nhập mã 000000 bằng chạm và viết chữ L trên bảng ra đúng hướng.
+- Lần hiệu chỉnh thật đầu tiên hỏng: một chạm làm khung báo nhiều `pointerdown` dồn → 3 góc rơi một chỗ. Nay mỗi góc phải giữ ≥ 450 ms (`cornerFromHold`, lấy trung bình), bỏ chạm trong 0,8 s sau khi chốt, từ chối góc cách góc cũ < 0,25.
+- Giới hạn vật lý: khung hồng ngoại bắt vật trong lớp tia cách mặt bảng vài mm, nhấc phấn ít vẫn là nét liền; không có tín hiệu "nhấc" hay lực ấn để tách bằng phần mềm.
+- Hiệu chỉnh lại trên khung thật (09:09): 4 góc khung báo ≈ (0,02; 0,04) (0,99; 0,02) (0,99; 0,98) (0,02; 0,97) — gần như không xoay, chữ viết tay vẽ lại từ log đọc được, đúng hướng. (Lần đo trước thấy xoay 90°: chưa rõ vì sao, có thể đã đổi cài đặt hướng giữa chừng; hiệu chỉnh 4 góc nuốt cả hai trường hợp.)
+- Đã viết trên bảng chính bằng khung thật (mở khóa bằng chạm, `recognize-ink` chạy; vài khóa Gemini trong `.env` báo auth_error — việc của khóa, không phải khung). Bàn tay vẽ thành nét → nay mọi điểm mới chờ `GROUP_MS` 120 ms: có điểm khác chạm xuống gần (`GROUP_R` 0,25 bề ngang) hoặc gần điểm tay đang có → tay; không → phát lại đủ sự kiện thành nét. Không dùng luật "đang có tay ở đâu đó" vì khung có điểm kẹt.
+- **Nút nam châm (ý thầy):** vật dính bảng, chạm vào = Trực quan phần vừa viết. Đã có: `utils/recentBlock.ts` (khối nét sát nét cuối, bỏ nét đã Trực quan), sự kiện cửa sổ `CHALK_VISUALIZE` ('chalk:visualize') → `SmartboardCanvas` chọn khối, vẽ khung, Trực quan. Thử trong trình duyệt: nét cũ bị bỏ, hình chữ nhật mới dựng thành "Hình chữ nhật ABCD". CHƯA có: nhận ra nam châm trên khung (chờ đo: khung có báo vật đứng yên liên tục không).
+- **Nút Trực quan cố định (thầy chưa có nam châm):** `cfg.button` [u, v] màn chiếu, đặt ở `/khung` ("Đặt nút Trực quan", chạm giữ ≥ 450 ms, qua `cfg.map`). Trong chế độ bảng phấn, chạm trong `BUTTON_R` (0,035 bề ngang) không thành nét, không gom thành tay; nhấc trong `BUTTON_TAP_MS` (900 ms) tại vùng nút → `CHALK_VISUALIZE`. Thử trong trình duyệt cả quy trình: đặt nút → viết bằng chạm → chạm nút → chỉ hình vừa vẽ được dựng. Khi có nam châm khung nhìn thấy được: cho `cfg.button` chạy theo điểm đứng yên của nó.
+- **Hoàn thiện cho buổi thử khung (cùng ngày):**
+  - Nút Trực quan **trượt theo**: chạm vào nút rồi rê đi (đẩy nam châm hoặc giấy) thì `cfg.button` đi theo, lưu khi nhấc; chạm nhanh thì ra lệnh.
+  - Mô hình mới `PHYS_ELECTROMAGNET` (`lyScene2.ts`, hàm `electromagnet`, tab Lý thuyết ở `ly5.ts`, mục tài liệu, `preset_catalog.json`). Thanh đầu là vị trí lõi sắt, nên tay rê ngang là kéo lõi. I âm thì đổi cực, bão hòa 1,6 T.
+  - Tay điều khiển cho mọi mô phỏng:
+    - `engines/families/HandControl.tsx` có `HandControl`, bộ chọn riêng cho SceneLab, CurveLab (mặc định là con trỏ x), FeedbackSystem (mặc định là thời điểm) và TrialLab.
+    - Cũng trong file đó, `HandRangeDriver` gắn ở `SimulationWidget`: với mọi `input range` gốc, tay kéo thanh vừa chạm gần nhất.
+    - `handFocus` (chalkFrame): có nhiều mô phỏng thì chỉ mô phỏng chạm gần nhất nhận tay. Bộ chung nhường khi trong khung có `scene-hand`.
+  - Siết xử lý bàn tay:
+    - Tì tay khi đang có nét phấn (`owners`) thì không phát lên `handBus` (`rest`).
+    - Đổi số điểm của bàn tay thì bù cú nhảy (`bias`, `HAND_SMOOTH`).
+    - Điểm kẹt quá `HAND_STALE_MS` (3 s) bị bỏ; bàn tay mới thì bắt đầu lại.
+  - `/khung` có danh sách kiểm tra 6 bước kèm đường dẫn thử.
+  - Đề xuất thiết kế cho chỗ khó dùng: `docs/BANG_PHAN_DE_XUAT_THIET_KE.md` (dải nút, lau bảng, chọn đại lượng, thẻ to).
+  - Test mới: chalkFrame 14, handControl 5, recentBlock 4, electromagnet 4. Bộ toàn phần sau lần siết cuối: 6510/6510 (1 bỏ qua), tsc sạch.
+- **Dải nút dán mép bảng (đề xuất A, cùng ngày):**
+  - Cấu hình `cfg.buttons` gồm 5 lệnh `CHALK_CMDS`: visualize, undo, erase, ask, page. Cấu hình cũ chỉ có `cfg.button` tự chuyển thành `buttons.visualize`.
+  - Khung phát `CustomEvent(CHALK_CMD = 'chalk:cmd', detail)`. Lần chạm rơi vào ô gần nhất trong `BUTTON_R`.
+  - Cùng một ô chạm lại trong `CMD_REPEAT_MS` (500 ms) chỉ tính một lần. Lý do: một ngón có thể bị khung báo thành 2 điểm, Hoàn tác hai lần là mất việc.
+  - Trượt từ một ô đi thì chỉ ô đó dời theo.
+  - Bảng (`SmartboardCanvas`, `chalkCmdRef`) thực hiện 5 lệnh:
+    - Trực quan phần vừa viết.
+    - Hoàn tác (`handleUndo`).
+    - Xóa phần vừa viết: dùng `recentBlock` với tập rỗng, có lưu bước hoàn tác.
+    - Hỏi AI: mở thẻ Hỏi đáp và bật micro; `askNextRef` bắt câu nói kế tiếp luôn đi đường hỏi đáp.
+    - Trang mới (`addPage`).
+  - `/khung` có nút "Đặt dải nút" (chạm giữ lần lượt từng ô, "Bỏ qua ô này", từ chối ô gần như trùng ô khác) và "In dải nút" → `/khung/in` (ô 13,5 × 9 cm, A4 ngang).
+  - Thử trong trình duyệt: đặt 4 ô và bỏ qua 1 ô; xóa 4 nét rồi hoàn tác lấy lại đủ; Trực quan dựng hình chữ nhật; trang 1/1 → 2/2; Hỏi AI mở thẻ.
+- **Chưa làm / chưa kiểm:** tất cả mới thử bằng tín hiệu giả lập, CHƯA thử trên khung thật; chưa thử luật gom tay trên khung thật; bàn tay báo thành nhiều điểm nhỏ (4–8 px) lẫn vết to — ngưỡng chỉ theo cỡ có thể nhận nhầm tay thành nhiều nét phấn, cần thêm luật "nhiều điểm cùng lúc = tay" sau khi đo lại. Gán khung cho màn chiếu là việc của Windows (Tablet PC Settings → Setup). Chỉ SceneLab nhận tay (CurveLab, TrialLab, /lab chưa). Chưa có: vẽ mạch bằng phấn ra mạch thật (bảng chỉ nhận khung chữ nhật → RLC), mô hình nam châm điện + lõi sắt.
+
 # 2026-12-20 (20) — Hóa H7: ion thu gọn, phức chất SGK 2018, thí nghiệm 3D, polime và peptit (`apps/teacher-board`)
 - **Mới:** `utils/chemReact/ionic.ts`; `engines/families/ReactionScene3D.tsx` (tải lười khi bấm 3D).
 - **Đổi:**

@@ -2,6 +2,7 @@
 
 import React, {useMemo, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
+import {HandControl} from './HandControl';
 
 import type {CurveData, P} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
@@ -124,6 +125,11 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
 
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3.5 flex-[2_1_260px] min-w-0 flex flex-col gap-2.5">
         <LabelSet labels={[data.xLabel, ...data.params.map((q) => `${q.label}${q.unit ? ` (${q.unit})` : ''}`), ...(data.readouts ?? []).map((r) => r.label)]}>
+        <HandControl
+          initial="__cur"
+          targets={[{key: '__cur', label: `${data.xLabel} (con trỏ)`, min: 0, max: 1, step: 0.005}, ...data.params]}
+          set={(k, v) => (k === '__cur' ? setCur(v) : setVals((x) => (x[k] === v ? x : {...x, [k]: v})))}
+        />
         <Slider testid="curve-cursor" label={data.xLabel} value={cur} min={0} max={1} step={0.005} onChange={setCur} fmt={() => fmt(xc, 4)} />
         {data.params.map((q) => (
           <Slider

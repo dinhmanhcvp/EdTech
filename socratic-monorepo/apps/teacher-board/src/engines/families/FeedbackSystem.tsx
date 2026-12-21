@@ -2,6 +2,7 @@
 
 import React, {useMemo, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
+import {HandControl} from './HandControl';
 import {fmtNum} from '../../utils/mathExpr';
 import type {FeedbackData, P, Phase} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
@@ -100,6 +101,11 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
       <p className="text-[11px] text-stone-500 -mt-1">Kết quả tác động ngược trở lại bộ phận tiếp nhận (liên hệ ngược).</p>
 
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
+        <HandControl
+          initial="__t"
+          targets={[{key: '__t', label: `Thời điểm (${data.timeUnit})`, min: 0, max: n, step: 1}, ...data.params]}
+          set={(k, x) => (k === '__t' ? setTi(x) : setVals((s) => (s[k] === x ? s : {...s, [k]: x})))}
+        />
         <Slider testid="feedback-cursor" label={`Thời điểm (${data.timeUnit})`} value={i} min={0} max={n} step={1} onChange={setTi} fmt={(x) => String(x * data.dt)} />
         {data.params.map((q) => (
           <Slider

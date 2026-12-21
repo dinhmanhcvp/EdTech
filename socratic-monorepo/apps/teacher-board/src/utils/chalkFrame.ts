@@ -1,0 +1,385 @@
+/**
+ * Khung cảm ứng hồng ngoại gắn trên bảng phấn, màn chiếu đặt riêng cạnh bảng.
+ *
+ * Windows nhận khung như màn cảm ứng HID (Chrome báo `pointerType: 'touch'`, có `width/height` là cỡ vết chạm, px CSS).
+ * - Vết nhỏ (đầu phấn, đầu ngón) đi thẳng vào bảng như nét viết → nhận dạng / Trực quan như cũ.
+ * - Vết to (bàn tay, cục sắt, vật đang cầm) bị chặn ở pha capture, không thành nét, và phát vị trí qua `handBus`
+ *   để mô hình đang mở cho một đại lượng chạy theo tay.
+ * Ngưỡng cỡ vết đo trên chính khung đó ở trang `/khung` (mỗi khung báo cỡ khác nhau), lưu trong localStorage.
+ */
+
+export interface ChalkFrameConfig {
+  on: boolean;
+  /** cạnh vết chạm (px CSS) lớn hơn mức này là tay / vật */
+  handPx: number;
+  /**
+   * Biến đổi 4 góc (ma trận 3×3, theo hàng): toạ độ khung báo (u, v chia cửa sổ) → vị trí trên màn chiếu.
+   * Khung lắp xoay / lật / vùng viết khác tỉ lệ màn chiếu thì nét ra xoay, lệch; hiệu chỉnh 4 góc ở /khung sửa cả ba.
+   */
+  map?: number[];
+  /** dải nút dán trên bảng phấn (giấy in / nam châm): tâm từng ô theo u, v màn chiếu; chạm nhanh vào ô = lệnh của ô */
+  buttons?: Partial<Record<ChalkCmd, [number, number]>>;
+}
+
+/** lệnh của dải nút trên bảng phấn, theo thứ tự in trên dải */
+export const CHALK_CMDS = ['visualize', 'undo', 'erase', 'ask', 'page'] as const;
+export type ChalkCmd = (typeof CHALK_CMDS)[number];
+export const CHALK_CMD_LABEL: Record<ChalkCmd, string> = {visualize: 'Trực quan', undo: 'Hoàn tác', erase: 'Xóa phần vừa viết', ask: 'Hỏi AI', page: 'Trang mới'};
+
+export const CHALK_FRAME_KEY = 'socratic.chalkFrame';
+/** sự kiện cửa sổ khi chạm một ô của dải nút: CustomEvent, detail = ChalkCmd; bảng nghe trong SmartboardCanvas */
+export const CHALK_CMD = 'chalk:cmd';
+/** mô phỏng đang nhận tay (bảng có thể mở nhiều mô phỏng): khung mô phỏng chạm / dùng gần nhất; null = chưa ai */
+export const handFocus: {el: Element | null} = {el: null};
+/** Đặt thanh trượt gốc theo vị trí tay u (0 mép trái → 1 mép phải), kẹp theo bước, báo cho React như khi kéo. */
+export function driveRange(input: HTMLInputElement, u: number): void {
+  const min = Number(input.min || 0);
+  const max = Number(input.max || 100);
+  const step = Number(input.step) > 0 ? Number(input.step) : 1;
+  const v = Math.min(max, Math.max(min, Math.round((min + Math.min(1, Math.max(0, u)) * (max - min) - min) / step) * step + min));
+  const next = String(Number(v.toFixed(6)));
+  if (input.value === next) return;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, next);
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+  input.dispatchEvent(new Event('change', {bubbles: true}));
+}
+/** cùng mức chống lòng bàn tay của bảng (`PALM_CONTACT_PX`) khi chưa hiệu chỉnh */
+export const DEFAULT_HAND_PX = 44;
+
+export function loadChalkFrame(): ChalkFrameConfig {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CHALK_FRAME_KEY) || '{}');
+    const map = Array.isArray(raw.map) && raw.map.length === 9 && raw.map.every(Number.isFinite) ? (raw.map as number[]) : undefined;
+    const pt = (q: unknown) => (Array.isArray(q) && q.length === 2 && q.every(Number.isFinite) ? (q as [number, number]) : undefined);
+    const buttons: Partial<Record<ChalkCmd, [number, number]>> = {};
+    for (const c of CHALK_CMDS) {
+      const q = pt((raw.buttons as Record<string, unknown> | undefined)?.[c]);
+      if (q) buttons[c] = q;
+    }
+    // bản cũ chỉ có một nút Trực quan
+    if (!buttons.visualize && pt(raw.button)) buttons.visualize = pt(raw.button);
+    const button = Object.keys(buttons).length ? buttons : undefined;
+    return {on: raw.on === true, handPx: Number(raw.handPx) > 0 ? Number(raw.handPx) : DEFAULT_HAND_PX, ...(map ? {map} : {}), ...(button ? {buttons: button} : {})};
+  } catch {
+    return {on: false, handPx: DEFAULT_HAND_PX};
+  }
+}
+
+type P2 = [number, number];
+/** Phép chiếu phối cảnh đưa 4 điểm `src` về 4 điểm `dst` (thứ tự tương ứng); null khi suy biến (3 điểm thẳng hàng, chạm trùng). */
+export function homography(src: P2[], dst: P2[]): number[] | null {
+  const A: number[][] = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i];
+    const [X, Y] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -X * x, -X * y, X]);
+    A.push([0, 0, 0, x, y, 1, -Y * x, -Y * y, Y]);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-9) return null;
+    [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k];
+    }
+  }
+  return [...A.map((r, i) => r[8] / r[i]), 1];
+}
+
+/** giữ một góc tối thiểu chừng này (ms): khung báo các chạm chớp nhoáng khi vừa đặt tay, không được lấy làm góc */
+export const CORNER_HOLD_MS = 450;
+/** điểm mới chờ chừng này (ms) xem có điểm khác chạm xuống cùng lúc không: có → bàn tay / vật, không → nét phấn */
+export const GROUP_MS = 120;
+/** "gần nhau" khi gom điểm thành một bàn tay: tỉ lệ bề ngang màn */
+export const GROUP_R = 0.25;
+/** bán kính mỗi ô của dải nút (tỉ lệ bề ngang màn): cỡ lòng bàn tay trên bảng; chạm rơi vào ô gần nhất trong bán kính này */
+export const BUTTON_R = 0.035;
+/** cùng một ô chạm lại trong chừng này (ms) chỉ tính một lệnh */
+export const CMD_REPEAT_MS = 500;
+/** điểm tay không cập nhật quá chừng này (ms) coi là điểm kẹt của khung */
+export const HAND_STALE_MS = 3000;
+/** phần bù cú nhảy còn lại sau mỗi lần rê (0..1, nhỏ = về đúng vị trí nhanh) */
+export const HAND_SMOOTH = 0.5;
+/** chạm nút: nhấc trong chừng này (ms) và không rê quá BUTTON_R mới tính là bấm */
+export const BUTTON_TAP_MS = 900;
+/**
+ * Chốt một góc hiệu chỉnh từ các vị trí khung báo khi giữ tay (u, v chia cửa sổ): lấy trung bình.
+ * Từ chối khi giữ quá ngắn hoặc trùng chỗ một góc đã chốt (khung đo ngày 21/12 báo 3 góc liền vào cùng một chỗ).
+ */
+export function cornerFromHold(prev: P2[], pts: P2[], ms: number): {ok: P2} | {err: string} {
+  if (!pts.length || ms < CORNER_HOLD_MS) return {err: 'Giữ phấn / ngón tay yên ở góc khoảng nửa giây rồi mới nhấc.'};
+  const p: P2 = [pts.reduce((s, q) => s + q[0], 0) / pts.length, pts.reduce((s, q) => s + q[1], 0) / pts.length];
+  if (prev.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.25)) return {err: 'Điểm này trùng góc vừa chạm — chạm đúng góc đang hiện trên màn.'};
+  return {ok: p};
+}
+
+export function applyMap(h: number[], u: number, v: number): P2 {
+  const w = h[6] * u + h[7] * v + h[8];
+  return [(h[0] * u + h[1] * v + h[2]) / w, (h[3] * u + h[4] * v + h[5]) / w];
+}
+
+export function saveChalkFrame(c: ChalkFrameConfig): void {
+  localStorage.setItem(CHALK_FRAME_KEY, JSON.stringify(c));
+}
+
+type Contact = {pointerType: string; width?: number; height?: number};
+export const contactPx = (e: Contact): number => Math.max(e.width ?? 0, e.height ?? 0);
+export const isHandContact = (e: Contact, handPx: number): boolean => e.pointerType === 'touch' && contactPx(e) > handPx;
+
+/**
+ * Ngưỡng giữa cỡ vết phấn và cỡ vết tay đã đo: giữa phân vị 90 của phấn và phân vị 10 của tay.
+ * null khi hai nhóm chồng nhau (khung không báo cỡ vết, hoặc báo cùng một cỡ) — khi đó không phân biệt được theo cỡ.
+ */
+export function thresholdBetween(chalk: number[], hand: number[]): number | null {
+  if (!chalk.length || !hand.length) return null;
+  const q = (xs: number[], k: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(k * xs.length))];
+  const lo = q(chalk, 0.9);
+  const hi = q(hand, 0.1);
+  return hi > lo * 1.3 ? Math.round((lo + hi) / 2) : null;
+}
+
+/** vị trí tay trên khung: u, v ∈ [0, 1] theo bề ngang / bề dọc cửa sổ (khung ánh xạ cả màn chiếu, bảng chạy toàn màn hình) */
+export interface HandPos {
+  u: number;
+  v: number;
+  down: boolean;
+}
+type HandListener = (h: HandPos) => void;
+const handListeners = new Set<HandListener>();
+
+export const handBus = {
+  publish(h: HandPos) {
+    handListeners.forEach((fn) => fn(h));
+  },
+  subscribe(fn: HandListener): () => void {
+    handListeners.add(fn);
+    return () => {
+      handListeners.delete(fn);
+    };
+  },
+  get listening(): boolean {
+    return handListeners.size > 0;
+  },
+};
+
+/**
+ * Bật chế độ bảng phấn cho cả trang. Trả hàm gỡ.
+ * - Tay / vật: vết to, hoặc vài điểm chạm xuống gần nhau trong GROUP_MS (khung thật báo bàn tay thành nhiều điểm 4–8 px).
+ *   Không thành nét; vị trí (trung bình các điểm) phát qua `handBus`. Một điểm đã là tay thì cả lần chạm đó là tay.
+ * - Mọi chạm của khung bị chặn và phát lại sau GROUP_MS (đủ, đúng thứ tự) ở vị trí đã sửa theo `cfg.map` (cùng mã điểm, cỡ vết),
+ *   tới phần tử dưới điểm chạm lúc đặt xuống (như cảm ứng thật: cả lần chạm thuộc phần tử đó); chạm nhanh tại chỗ thành `click`
+ *   ở vị trí đã sửa, còn `click` gốc của trình duyệt (rơi vào chỗ chưa sửa) bị bỏ.
+ */
+export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window): () => void {
+  const doc = target.document;
+  const hands = new Set<number>();
+  const owners = new Map<number, {el: Element | null; x: number; y: number; t: number; far: boolean}>();
+  const ours = new WeakSet<Event>();
+  let lastUp = -1e9;
+  const at = (e: PointerEvent): P2 => {
+    if (!cfg.map) return [e.clientX, e.clientY];
+    const W = target.innerWidth || 1;
+    const H = target.innerHeight || 1;
+    const [u, v] = applyMap(cfg.map, e.clientX / W, e.clientY / H);
+    return [u * W, v * H];
+  };
+  const pos = ([x, y]: P2, down: boolean): HandPos => ({
+    u: Math.min(1, Math.max(0, x / (target.innerWidth || 1))),
+    v: Math.min(1, Math.max(0, y / (target.innerHeight || 1))),
+    down,
+  });
+  const swallow = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  type Snap = {type: string; pointerId: number; pointerType: string; isPrimary: boolean; width: number; height: number; pressure: number; buttons: number; button: number; timeStamp: number; p: P2};
+  const snap = (e: PointerEvent, p: P2): Snap => ({type: e.type, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, width: e.width, height: e.height, pressure: e.pressure, buttons: e.buttons, button: e.button, timeStamp: e.timeStamp, p});
+  const replay = (s: Snap) => {
+    const o = owners.get(s.pointerId);
+    if (!o?.el) return;
+    const [x, y] = s.p;
+    const ev = new PointerEvent(s.type, {
+      bubbles: true, cancelable: true, composed: true,
+      pointerId: s.pointerId, pointerType: s.pointerType, isPrimary: s.isPrimary,
+      width: s.width, height: s.height, pressure: s.pressure, buttons: s.buttons, button: s.button,
+      clientX: x, clientY: y, screenX: x + (target.screenX ?? 0), screenY: y + (target.screenY ?? 0),
+    });
+    ours.add(ev);
+    o.el.dispatchEvent(ev);
+  };
+  /** một sự kiện của nét phấn (đã qua thời gian chờ): giao cho phần tử dưới điểm đặt xuống */
+  const chalk = (s: Snap) => {
+    const id = s.pointerId;
+    if (s.type === 'pointerdown') owners.set(id, {el: doc.elementFromPoint(s.p[0], s.p[1]), x: s.p[0], y: s.p[1], t: s.timeStamp, far: false});
+    const o = owners.get(id);
+    if (!o) return;
+    if (Math.hypot(s.p[0] - o.x, s.p[1] - o.y) > 12) o.far = true;
+    replay(s);
+    if (s.type === 'pointerup' || s.type === 'pointercancel') {
+      owners.delete(id);
+      lastUp = s.timeStamp;
+      // chạm nhanh tại chỗ trên nút / ô chọn: bấm ở vị trí đã sửa
+      if (s.type === 'pointerup' && !o.far && s.timeStamp - o.t < 600 && o.el && doc.elementFromPoint(s.p[0], s.p[1]) === o.el) (o.el as HTMLElement).click?.();
+    }
+  };
+  // điểm mới chờ GROUP_MS: bàn tay đặt xuống thành vài điểm gần như cùng lúc, đầu phấn chỉ một điểm
+  const pending = new Map<number, {t0: number; p0: P2; evs: Snap[]; timer: ReturnType<typeof setTimeout>}>();
+  const flush = (id: number) => {
+    const q = pending.get(id);
+    if (!q) return;
+    clearTimeout(q.timer);
+    pending.delete(id);
+    q.evs.forEach(chalk);
+  };
+  const handAt = new Map<number, {p: P2; t: number}>();
+  /** tay chạm xuống khi đang có nét phấn = tì tay lúc viết: không điều khiển mô hình */
+  const rest = new Set<number>();
+  /** vị trí tay đã phát (null = chưa có tay). Bàn tay báo nhiều điểm: ngón nhấc / chạm làm tâm nhảy → bù cú nhảy đó (bias), bù nhỏ dần khi rê */
+  let smooth: P2 | null = null;
+  let bias: P2 = [0, 0];
+  let ids = '';
+  const live = (now: number) => {
+    // điểm kẹt (khung không báo nhấc): quá HAND_STALE_MS không cập nhật thì bỏ
+    for (const [id, q] of handAt) if (now - q.t > HAND_STALE_MS) {
+      handAt.delete(id);
+      hands.delete(id);
+      rest.delete(id);
+    }
+    return [...handAt].filter(([id]) => !rest.has(id)).map(([, q]) => q.p);
+  };
+  const publishHand = (now: number, down: boolean) => {
+    const ps = live(now);
+    if (!ps.length) return;
+    const c: P2 = [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length];
+    const key = [...handAt.keys()].filter((id) => !rest.has(id)).join(',');
+    if (smooth && key !== ids) bias = [smooth[0] - c[0], smooth[1] - c[1]];
+    else bias = [bias[0] * HAND_SMOOTH, bias[1] * HAND_SMOOTH];
+    ids = key;
+    smooth = [c[0] + bias[0], c[1] + bias[1]];
+    handBus.publish(pos(smooth, down));
+  };
+  // chỉ nét phấn đã xác nhận (điểm còn chờ gom có thể là chính bàn tay này)
+  const writing = () => owners.size > 0;
+  const toHand = (id: number, p: P2, now: number) => {
+    hands.add(id);
+    handAt.set(id, {p, t: now});
+    if (writing()) rest.add(id);
+  };
+  const presses = new Map<number, {t0: number; p0: P2; moved: boolean; cmd: ChalkCmd}>();
+  let lastCmd: {cmd: ChalkCmd | null; t: number} = {cmd: null, t: -1e9};
+  /** ô gần nhất trong BUTTON_R, hoặc null */
+  const onButton = ([x, y]: P2): ChalkCmd | null => {
+    const W = target.innerWidth || 1;
+    const H = target.innerHeight || 1;
+    let best: ChalkCmd | null = null;
+    let bd = BUTTON_R * W;
+    for (const c of CHALK_CMDS) {
+      const b = cfg.buttons?.[c];
+      const d = b ? Math.hypot(x - b[0] * W, y - b[1] * H) : Infinity;
+      if (d < bd) [best, bd] = [c, d];
+    }
+    return best;
+  };
+  const onPointer = (e: PointerEvent) => {
+    if (ours.has(e) || e.pointerType !== 'touch') return;
+    swallow(e);
+    const p = at(e);
+    const id = e.pointerId;
+    const end = e.type === 'pointerup' || e.type === 'pointercancel';
+    // dải nút: chạm trong một ô không thành nét; nhấc nhanh tại chỗ = lệnh của ô
+    // trượt từ nút đi (đẩy nam châm / giấy sang chỗ khác) = dời nút theo, lưu khi nhấc
+    const hit = e.type === 'pointerdown' ? onButton(p) : null;
+    if (hit) {
+      presses.set(id, {t0: e.timeStamp, p0: p, moved: false, cmd: hit});
+      return;
+    }
+    const pr = presses.get(id);
+    if (pr) {
+      const W = target.innerWidth || 1;
+      if (!pr.moved && Math.hypot(p[0] - pr.p0[0], p[1] - pr.p0[1]) > BUTTON_R * W) pr.moved = true;
+      if (pr.moved) cfg.buttons = {...cfg.buttons, [pr.cmd]: [Math.min(1, Math.max(0, p[0] / W)), Math.min(1, Math.max(0, p[1] / (target.innerHeight || 1)))]};
+      if (!end) return;
+      presses.delete(id);
+      if (pr.moved) saveChalkFrame(cfg);
+      else if (e.type === 'pointerup' && e.timeStamp - pr.t0 < BUTTON_TAP_MS && onButton(p) === pr.cmd && !(lastCmd.cmd === pr.cmd && e.timeStamp - lastCmd.t < CMD_REPEAT_MS)) {
+        // một ngón khung báo thành 2 điểm: chỉ một lệnh (Hoàn tác hai lần là mất việc)
+        lastCmd = {cmd: pr.cmd, t: e.timeStamp};
+        target.dispatchEvent(new CustomEvent(CHALK_CMD, {detail: pr.cmd}));
+      }
+      return;
+    }
+    if (e.type === 'pointerdown') {
+      const near = [...pending].filter(([, q]) => e.timeStamp - q.t0 < GROUP_MS && Math.hypot(q.p0[0] - p[0], q.p0[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
+      // gần một điểm tay đang có (thêm ngón, vật lăn) cũng là tay; không xét "đang có tay ở đâu đó" vì khung có lúc báo điểm kẹt không nhấc
+      const nearHand = live(e.timeStamp).concat([...rest].map((r) => handAt.get(r)?.p).filter((q): q is P2 => !!q)).some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
+      if (isHandContact(e, cfg.handPx) || near.length || nearHand) {
+        // điểm đang chờ gần đó là cùng bàn tay: bỏ, không thành nét
+        // bàn tay mới (không còn điểm tay nào đang sống): bắt đầu lại, không bù theo vị trí cũ
+        if (!live(e.timeStamp).length) {
+          smooth = null;
+          bias = [0, 0];
+          ids = '';
+        }
+        near.forEach(([qid, q]) => {
+          clearTimeout(q.timer);
+          pending.delete(qid);
+          toHand(qid, q.p0, e.timeStamp);
+        });
+        toHand(id, p, e.timeStamp);
+        publishHand(e.timeStamp, true);
+        return;
+      }
+    }
+    if (hands.has(id)) {
+      if (end) {
+        hands.delete(id);
+        handAt.delete(id);
+        rest.delete(id);
+        if (live(e.timeStamp).length) publishHand(e.timeStamp, true);
+        else if (smooth) {
+          handBus.publish(pos(smooth, false));
+          smooth = null;
+          bias = [0, 0];
+          ids = '';
+        }
+      } else {
+        handAt.set(id, {p, t: e.timeStamp});
+        publishHand(e.timeStamp, true);
+      }
+      return;
+    }
+    const s = snap(e, p);
+    if (e.type === 'pointerdown') {
+      pending.set(id, {t0: e.timeStamp, p0: p, evs: [s], timer: setTimeout(() => flush(id), GROUP_MS)});
+      return;
+    }
+    const q = pending.get(id);
+    if (q) {
+      q.evs.push(s);
+      if (end) flush(id);
+      return;
+    }
+    chalk(s);
+  };
+  // click gốc của trình duyệt sau một chạm khung nằm ở vị trí chưa sửa: bỏ (click do ta gọi là untrusted nên đi qua)
+  const onClick = (e: MouseEvent) => {
+    if (e.isTrusted && e.timeStamp - lastUp < 700) swallow(e);
+  };
+  const opts = {capture: true, passive: false} as const;
+  const types = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+  types.forEach((t) => target.addEventListener(t, onPointer, opts));
+  target.addEventListener('click', onClick, opts);
+  // tay rê trên bảng phấn không được cuộn / phóng trang ở màn chiếu
+  const body = doc?.body;
+  const prevTouch = body?.style.touchAction ?? '';
+  if (body) body.style.touchAction = 'none';
+  return () => {
+    types.forEach((t) => target.removeEventListener(t, onPointer, opts));
+    target.removeEventListener('click', onClick, opts);
+    pending.forEach((q) => clearTimeout(q.timer));
+    if (body) body.style.touchAction = prevTouch;
+  };
+}

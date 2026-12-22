@@ -30,6 +30,13 @@ export interface Visual {
   flame?: string;
   smoke?: string;
   light: boolean;
+  /** có đun nóng (đèn cồn dưới dụng cụ) */
+  heated?: boolean;
+  /**
+   * Chất lỏng / chất rắn không tan tách lớp: este, chất béo, hiđrocacbon thơm nổi trên dung dịch nước.
+   * `appear` = lớp sinh ra dần, `vanish` = lớp tan dần, `stay` = còn nguyên, `soap` = lớp xà phòng rắn nổi lên
+   */
+  layer?: {formula: string; color: string; mode: 'appear' | 'vanish' | 'stay' | 'soap'};
   heat: 'exo' | 'endo' | 'none';
   /** độ tăng nhiệt độ minh họa trên nhiệt kế (°C) */
   tempDelta: number;
@@ -109,13 +116,15 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
     return s === 'aq' || s === 'l';
   };
   const liquid = setup === 'tube' || setup === 'beaker' || setup === 'electro' ? L.some(aqLike) || setup === 'electro' || !!H.from : false;
-  const colored = (fs: string[]) => fs.map((f) => substance(f)).find((s) => s && (s.state === 'aq' || s.soluble === 'tan' || s.formula === 'Br2' || s.formula === 'I2') && (s.aqColor ?? s.color) !== 'không màu');
+  const colored = (fs: string[]) => fs.map((f) => substance(f)).find((s) => s && (s.state === 'aq' || s.soluble === 'tan' || s.formula === 'Br2' || s.formula === 'I2') && !['không màu', 'trắng'].includes(s.aqColor ?? s.color));
   const fromS = colored(L);
   const toS = colored(P.filter((f) => f !== 'H2O'));
   const fromName = H.from ?? (fromS ? (fromS.aqColor ?? fromS.color) : 'không màu');
   const toName = H.to ?? (toS ? (toS.aqColor ?? toS.color) : fromS && L.includes(fromS.formula) ? 'không màu' : fromName);
 
-  const solidF = H.solid ?? L.find((f) => stateOf(f) === 's' && !(setup === 'burn' && f !== 'S' && f !== 'C' && f !== 'P' && !METALS.has(f)));
+  // chất tan được đem dùng ở dạng dung dịch (thuốc tím, glucozơ…): không vẽ thành mẩu rắn "tan dần"
+  const inSolution = (f: string) => !METALS.has(f) && substance(f)?.soluble === 'tan' && (!!H.from || !!H.gasin || L.some((g) => g !== f && stateOf(g) === 'aq'));
+  const solidF = H.solid ?? L.find((f) => stateOf(f) === 's' && !inSolution(f) && !(setup === 'burn' && f !== 'S' && f !== 'C' && f !== 'P' && !METALS.has(f)));
   const solidS = solidF ? substance(solidF) : undefined;
   const solid = solidF
     ? {formula: solidF, colorName: solidS ? solidColorOf(solidS) : 'xám', color: hexOf(solidS ? solidColorOf(solidS) : 'xám') ?? '#9CA3AF', consumed: !P.includes(solidF)}
@@ -124,11 +133,13 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
   const depF = H.deposit ?? (setup === 'tube' && solidF && METALS.has(solidF) ? P.find((f) => METALS.has(f) && f !== solidF) : undefined);
   const deposit = depF ? {formula: depF, colorName: nameColor(depF), color: hexOf(nameColor(depF)) ?? '#9CA3AF'} : undefined;
 
-  const pptF = H.ppt ?? (setup === 'tube' || setup === 'beaker' || setup === 'gas' ? P.find((f) => f !== depF && !METALS.has(f) && stateOf(f) === 's' && f !== 'C') : undefined);
+  const layer = layerOf(r, setup);
+  const pptF = H.ppt ?? (setup === 'tube' || setup === 'beaker' || setup === 'gas' ? P.find((f) => f !== depF && f !== layer?.formula && !METALS.has(f) && stateOf(f) === 's' && f !== 'C' && f !== 'I2') : undefined); // I₂ sinh ra tan trong dung dịch muối iotua (vàng nâu)
   const pptS = pptF ? substance(pptF) : undefined;
   const ppt = pptF ? {formula: pptF, colorName: pptS?.color ?? 'trắng', color: hexOf(pptS?.color ?? 'trắng') ?? '#F5F5F4'} : undefined;
 
-  const gasF = H.gas ?? P.find((f) => stateOf(f) === 'g' && f !== 'H2O');
+  // tráng bạc: NH₃ sinh ra tan lại trong dung dịch, không thấy khí
+  const gasF = H.gas ?? P.find((f) => stateOf(f) === 'g' && f !== 'H2O' && !(f === 'NH3' && P.includes('Ag')));
   const gasS = gasF ? substance(gasF) : undefined;
   const gas = gasF && setup !== 'gas' ? {formula: gasF, colorName: gasS?.color ?? 'không màu', color: hexOf(gasS?.color), smell: gasS?.smell} : undefined;
   const gasIn = H.gasin ? {formula: H.gasin, color: hexOf(substance(H.gasin)?.color)} : undefined;
@@ -171,12 +182,62 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
       flame: H.flame ? (hexOf(H.flame) ?? '#F59E0B') : setup === 'burn' ? '#F59E0B' : undefined,
       smoke: H.smoke ? (hexOf(H.smoke) ?? '#E7E5E4') : undefined,
       light: 'light' in H,
+      heated: !r.none && r.cond.includes('t°'),
+      layer,
       heat,
       tempDelta,
       poly: setup === 'poly' ? {monomers: L, product: P.find((f) => f !== 'H2O') ?? P[0], byproduct: P.includes('H2O') ? 'H2O' : undefined} : undefined,
     },
     dH,
   };
+}
+
+/** Lớp không tan nhìn thấy được (chỉ những trường hợp chắc chắn: chất béo, este, benzen / toluen trong ống nghiệm, cốc). */
+function layerOf(r: ReactionCore, setup: Setup): Visual['layer'] {
+  if (setup !== 'tube' && setup !== 'beaker') return undefined;
+  const cls = (f: string) => substance(f)?.cls;
+  const of = (f: string, mode: NonNullable<Visual['layer']>['mode']) => ({formula: f, color: hexOf(substance(f)?.color) ?? '#FDE68A', mode});
+  const oily = r.left.find((f) => cls(f) === 'chất béo' || cls(f) === 'este' || cls(f) === 'aren');
+  if (r.none) return oily ? of(oily, 'stay') : undefined;
+  if (oily && /xà phòng hóa/.test(r.kind) && cls(oily) === 'chất béo') {
+    const soap = r.right.find((f) => cls(f) === 'muối');
+    return soap ? of(soap, 'soap') : of(oily, 'vanish');
+  }
+  if (oily && /xà phòng hóa|thủy phân/.test(r.kind) && cls(oily) !== 'aren') return of(oily, 'vanish');
+  const ester = r.right.find((f) => cls(f) === 'este');
+  return ester ? of(ester, 'appear') : undefined;
+}
+
+export interface Phenomenon {
+  kind: 'color' | 'ppt' | 'gas' | 'deposit' | 'layer' | 'solid' | 'flame' | 'light' | 'smoke' | 'heat' | 'smell' | 'none';
+  text: string;
+  /** ô màu trước → sau (mã màu; null = không màu) */
+  from?: string | null;
+  to?: string | null;
+}
+
+/** Danh sách hiện tượng ngắn để đọc nhanh trên bảng: chỉ lấy từ mô tả thí nghiệm, không thêm điều dữ liệu không có. */
+export function phenomena(v: Visual, none: boolean, dH?: number): Phenomenon[] {
+  if (none) return [{kind: 'none', text: 'Không có phản ứng: không thấy thay đổi'}];
+  const out: Phenomenon[] = [];
+  const color = (c: string) => (c === 'không màu' ? 'không màu' : `màu ${c}`);
+  if (v.liquid && v.liquidFromName && v.liquidToName && v.liquidFromName !== v.liquidToName) out.push({kind: 'color', text: `Dung dịch: ${color(v.liquidFromName)} → ${color(v.liquidToName)}`, from: v.liquidFrom, to: v.liquidTo});
+  if (v.ppt) out.push({kind: 'ppt', text: `Kết tủa ${v.ppt.colorName} ${pretty(v.ppt.formula)}`, to: v.ppt.color});
+  if (v.gas) out.push({kind: 'gas', text: `Khí ${pretty(v.gas.formula)} thoát ra, ${v.gas.colorName === 'không màu' ? 'không màu' : `màu ${v.gas.colorName}`}`, to: v.gas.color});
+  const smells = [...new Set([v.gas?.formula, v.layer?.mode === 'appear' ? v.layer.formula : undefined].filter((f): f is string => !!f))];
+  for (const f of smells) {
+    const s = substance(f);
+    if (s?.smell) out.push({kind: 'smell', text: `${pretty(f)}: ${s.smell}${s.hazard ? ` (${s.hazard})` : ''}`});
+  }
+  if (v.solid?.consumed && (v.setup === 'tube' || v.setup === 'beaker') && v.layer?.formula !== v.solid.formula) out.push({kind: 'solid', text: `${pretty(v.solid.formula)} tan dần`, from: v.solid.color});
+  if (v.solidTo) out.push({kind: 'solid', text: `Chất rắn thành màu ${v.solidTo.colorName} (${pretty(v.solidTo.formula)})`, from: v.solid?.color, to: v.solidTo.color});
+  if (v.deposit) out.push({kind: 'deposit', text: `${pretty(v.deposit.formula)} màu ${v.deposit.colorName} bám vào`, to: v.deposit.color});
+  if (v.layer) out.push({kind: 'layer', text: v.layer.mode === 'soap' ? 'Lớp xà phòng rắn nổi lên trên' : v.layer.mode === 'appear' ? `Tách lớp: ${pretty(v.layer.formula)} nổi trên mặt` : v.layer.mode === 'vanish' ? `Lớp ${pretty(v.layer.formula)} tan dần` : `Tách hai lớp, ${pretty(v.layer.formula)} nổi trên`, to: v.layer.color});
+  if (v.flame) out.push({kind: 'flame', text: 'Có ngọn lửa', to: v.flame});
+  if (v.light) out.push({kind: 'light', text: 'Phát sáng chói'});
+  if (v.smoke) out.push({kind: 'smoke', text: 'Có khói', to: v.smoke});
+  if (v.heat !== 'none') out.push({kind: 'heat', text: `${v.heat === 'exo' ? 'Tỏa nhiệt' : 'Thu nhiệt'}${dH != null ? ` (ΔH ≈ ${dH.toLocaleString('vi-VN')} kJ)` : ''}`});
+  return out;
 }
 
 const displayName = (f: string) => {

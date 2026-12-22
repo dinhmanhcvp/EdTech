@@ -209,6 +209,7 @@ Ngoài ra: giao diện gọi `/ping` NGAY khi HTML được phân tích (trướ
 cd socratic-monorepo/services/ai-engine
 pip install -r requirements.txt
 APP_ENV=production CORS_ORIGINS=http://localhost:3001 uvicorn main:app --port 8000
+# Windows: thêm  --loop asyncio:SelectorEventLoop  (vòng lặp mặc định ngừng nhận kết nối sau lỗi WinError 64 khi một máy ngắt mạng giữa chừng)
 
 # Terminal 2: giao diện đã build
 cd socratic-monorepo/apps/teacher-board

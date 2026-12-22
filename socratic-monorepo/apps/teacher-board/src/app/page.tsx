@@ -8,6 +8,7 @@ import { Sparkles, QrCode, ExternalLink, Maximize2, Minimize2, Monitor, ChevronD
 import { studentAppUrl } from '../utils/apiBase';
 import { consoleBase } from '../utils/boardSession';
 import { TeacherCodeGate } from '../components/common/TeacherCodeGate';
+import { loadUserModels } from '../utils/userModels/remote';
 import { installChalkFrame, loadChalkFrame } from '../utils/chalkFrame';
 
 function UnifiedPlatformPage() {
@@ -18,6 +19,11 @@ function UnifiedPlatformPage() {
   const [lessonExportNotice, setLessonExportNotice] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isHeaderExpanded, setIsHeaderExpanded] = useState<boolean>(false);
+
+  // mô hình đã duyệt ở hub vào định tuyến của bảng (lỗi mạng: bỏ qua)
+  useEffect(() => {
+    void loadUserModels();
+  }, []);
 
   useEffect(() => {
 

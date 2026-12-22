@@ -10,7 +10,7 @@ import {latexToExpr, normalizeMathInput, parseEquation, toLatex} from './mathExp
 import {parseCross, parseGenotypeFreqs, parseLP, parseRecurrence} from './stemModels';
 import {matchBioKeywords} from './bioModels';
 import {matchChemKeywords} from './chemModels';
-import {matchChemEquation} from './chemBalanceBlueprint';
+import {matchChemEquation, matchChemSubstance} from './chemBalanceBlueprint';
 import {matchPhysKeywords} from './physicsModels';
 import {matchAdvancedKeywords, ADVANCED_TEMPLATES} from './advancedStemModels';
 import {parseBoxplot, parseVariationTable} from './mathModels';
@@ -177,6 +177,19 @@ export function matchFormulaBlueprint(text: string): SimulationBlueprint | null 
 }
 
 /** Lai Menđen, cân bằng Hardy–Weinberg, quy hoạch tuyến tính, dãy số quy nạp (mạng nhện). Trả null nếu không chắc. */
+/**
+ * Cả câu chỉ là một chất ("ethanol", "dầu ăn", "ammoniac") → thẻ chất và các phản ứng của nó.
+ * Là đích CUỐI: gọi sau khi mọi bộ định tuyến (kể cả tên mô hình tiếng Việt) đã không nhận.
+ */
+export function substanceBlueprint(raw: string): SimulationBlueprint | null {
+  return chemBlueprint(matchChemSubstance(raw));
+}
+
+export function chemBlueprint(one: ReturnType<typeof matchChemSubstance>): SimulationBlueprint | null {
+  if (!one) return null;
+  return {engine: 'CHEMISTRY', templateId: one.templateId, recognizedLatex: one.recognizedLatex, ocrAlternatives: [], parameters: one.parameters, meta: one.meta as unknown as Record<string, unknown>, socraticQuestion: one.question, curriculumLevel: 'THPT_STANDARD'} as SimulationBlueprint;
+}
+
 export function matchStemModel(text: string): SimulationBlueprint | null {
   return matchFormulaBlueprint(text) ?? matchStemModelCore(text);
 }

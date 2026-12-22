@@ -3,7 +3,7 @@
 import React from 'react';
 import * as THREE from 'three';
 import type {P, S} from '../../utils/presets/types';
-import {C} from '../../utils/presets/sceneKit';
+import {C, deg} from '../../utils/presets/sceneKit';
 import {cradleAngles, cradleSpeed, emWave} from '../../utils/presets/lyScene3';
 import {cross3, len3} from '../../utils/presets/toanScene1';
 import {CUBE, CUBE_EDGES, CUBE_HIGHLIGHT, CUBE_QUESTIONS, SURFACES} from '../../utils/presets/toanScene2';
@@ -16,6 +16,9 @@ import {BLENDER2_SCENES} from './Scenes3DBlender2';
 import {BLENDER3_SCENES} from './Scenes3DBlender3';
 import {BLENDER4_SCENES} from './Scenes3DBlender4';
 import {FALL_SCENES} from './Scenes3DFall';
+import type {Grab3} from './Stage3D';
+import {ELECTROMAGNET_SCENES} from './Scenes3DElectromagnet';
+import {PHYS_GRIP_SCENES} from './Scenes3DPhysGrip';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -87,9 +90,13 @@ const CORE: Record<string, SceneDef> = {
       k.scene.add(plinth, base, ...posts, ...rails, ...balls, ...strings);
       const tag = k.label('Quả đang chuyển động', '#D9481C');
       let lastL = NaN;
+      let topNow = 1;
+      // kéo quả ngoài cùng (chuột, bút, bàn tay trên bảng phấn) → góc nâng ban đầu
+      k.drag(balls[0], {plane: new THREE.Plane(V(0, 0, 1), 0), onMove: (pt) => k.set('th0', Math.abs(deg(Math.atan2(pt.x - XS[0], topNow - pt.y))))});
       return ({p, t}) => {
         const L = p.L / 40;
         const top = L + 0.35 + 0.12; // độ cao thanh ngang so với sàn
+        topNow = top;
         if (L !== lastL) {
           lastL = L;
           posts.forEach((m) => {
@@ -141,12 +148,18 @@ const CORE: Record<string, SceneDef> = {
       const E = field(NIGHT.red);
       const B = field(NIGHT.blue);
       k.scene.add(axis.obj, pe, pb, E.curve, E.stems, E.heads, B.curve, B.stems, B.heads);
+      // núm biên độ (đỉnh sóng E): kéo lên xuống = E₀; cầm được bằng chuột, bút, bàn tay trên bảng phấn
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), new THREE.MeshBasicMaterial({color: '#FFB347'}));
+      knob.position.set(x0 + 0.3, 1.25, 0);
+      k.scene.add(knob);
+      k.drag(knob, {plane: new THREE.Plane(V(0, 0, 1), 0), onMove: (pt) => k.set('E0', ((Math.abs(pt.y) - 0.35) / 1.5) * 100)});
       const tagE = k.label('Điện trường E: dao động theo phương đứng', NIGHT.red);
       const tagB = k.label('Từ trường B: dao động theo phương ngang, vuông góc E', NIGHT.blue);
       k.label('v = c', NIGHT.ink, true)(V(x0 + L + 0.7, 0, 0));
       const dummy = new THREE.Object3D();
       return ({p, t}) => {
         const amp = 1.5 * (p.E0 / 100) + 0.35;
+        knob.position.y = amp;
         pe.scale.y = pb.scale.y = 2 * (amp + 0.3);
         const ce: number[] = [];
         const cb: number[] = [];
@@ -225,6 +238,12 @@ const CORE: Record<string, SceneDef> = {
       const e = V();
       const d = V();
       let lastLat = 21;
+      let dragging = false;
+      const dayOf = (pt: THREE.Vector3) => {
+        const al = Math.atan2(-pt.z, -pt.x); // pos = (−R cos α, 0, −R sin α)
+        return ((((Math.round(172 + (al * 365) / (2 * Math.PI)) - 1) % 365) + 365) % 365) + 1;
+      };
+      k.drag(globe, {plane: new THREE.Plane(V(0, 1, 0), 0), onStart: () => (dragging = true), onMove: (pt) => k.set('day', dayOf(pt)), onEnd: () => (dragging = false)});
       return ({p}) => {
         const alpha = (2 * Math.PI * (p.day - 172)) / 365;
         pos.set(-R * Math.cos(alpha), 0, -R * Math.sin(alpha));
@@ -242,10 +261,12 @@ const CORE: Record<string, SceneDef> = {
         here(spot.position);
         north(V(0, r * 1.6, 0), earth);
         south(V(0, -r * 1.6, 0), earth);
-        // máy quay bám theo Trái Đất
-        d.subVectors(pos, k.controls.target);
-        k.camera.position.add(d);
-        k.controls.target.copy(pos);
+        // máy quay bám theo Trái Đất (trừ lúc đang kéo Trái Đất: bám theo thì Trái Đất cứ chạy khỏi tay)
+        if (!dragging) {
+          d.subVectors(pos, k.controls.target);
+          k.camera.position.add(d);
+          k.controls.target.copy(pos);
+        }
         k.caption(lit ? 'Nơi quan sát đang là ban ngày' : 'Nơi quan sát đang là ban đêm');
       };
     },
@@ -405,9 +426,9 @@ export function glowingSun(radius: number): {sun: THREE.Mesh; halo: THREE.Sprite
   return {sun, halo};
 }
 
-export const SCENES: Record<string, SceneDef> = {...CORE, ...MORE_SCENES, ...BIO_SCENES, ...EXTRA_SCENES, ...BLENDER_SCENES, ...BLENDER2_SCENES, ...BLENDER3_SCENES, ...BLENDER4_SCENES, ...FALL_SCENES};
+export const SCENES: Record<string, SceneDef> = {...CORE, ...MORE_SCENES, ...BIO_SCENES, ...EXTRA_SCENES, ...BLENDER_SCENES, ...BLENDER2_SCENES, ...BLENDER3_SCENES, ...BLENDER4_SCENES, ...FALL_SCENES, ...ELECTROMAGNET_SCENES, ...PHYS_GRIP_SCENES};
 
 // cảnh cố ý có vật lớn vượt khung (mặt phẳng trường, mặt bậc hai, quỹ đạo quanh Mặt Trời…): không tự lùi máy quay
 const NO_FIT = new Set(['PHYS_EM_WAVE_3D', 'PHYS_EARTH_SEASONS', 'MATH_QUADRIC_SURFACES', 'PHYS_ELECTRIC_FIELD', 'PHYS_ALPHA_SCATTERING', 'PHYS_MAGNETIC_FIELD']);
-const Scene3D: React.FC<{id: string; p: P; t: number; s: S; onFail: () => void; onSet?: (key: string, value: number | string) => void}> = ({id, ...rest}) => <Stage3D def={SCENES[id]} autoFit={!NO_FIT.has(id)} {...rest} />;
+const Scene3D: React.FC<{id: string; p: P; t: number; s: S; onFail: () => void; onSet?: (key: string, value: number | string) => void; grab?: React.MutableRefObject<Grab3 | null>}> = ({id, ...rest}) => <Stage3D def={SCENES[id]} autoFit={!NO_FIT.has(id)} {...rest} />;
 export default Scene3D;

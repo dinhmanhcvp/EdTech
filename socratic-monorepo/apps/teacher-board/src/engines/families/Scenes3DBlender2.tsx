@@ -65,9 +65,15 @@ const kinematicsScene: SceneDef = {
     k.scene.add(heavy, feather);
     const arrow = k.arrow('#D9481C', 0.04);
     k.scene.add(arrow.obj);
+    // tay nắm ở đầu mũi tên vận tốc: kéo dài / đảo chiều = vận tốc ban đầu v₀ (v = v₀ + at, mũi tên 0,12 đơn vị mỗi m/s)
+    const gv = grip('#D9481C');
+    k.scene.add(gv);
+    const cur = {X: 0, at: 0};
+    k.drag(gv, {plane: new THREE.Plane(V(0, 0, 1), 0), onMove: (pt) => k.set('v0', (pt.x - cur.X) / 0.12 - cur.at)});
     const tag = k.label('', '#2459C9');
     return ({p, t, s}) => {
       const fall = s.m === 'fall';
+      gv.visible = !fall;
       aimAt(k, fall ? 3.4 : trackCam.target[1]);
       track.visible = !fall;
       carts[0].visible = !fall;
@@ -84,6 +90,8 @@ const kinematicsScene: SceneDef = {
       } else {
         carts[0].position.x = X;
         arrow.set(V(X, 1.2, 0), V(X + clamp(v * 0.12, -2.2, 2.2), 1.2, 0));
+        gv.position.set(X + clamp(v * 0.12, -2.2, 2.2), 1.2, 0);
+        Object.assign(cur, {X, at: (s.m === 'uniform' ? 0 : p.a) * Math.min(t, tEnd)});
         tag(V(X, 1.7, 0), undefined, `x = ${f2(x)} m`);
         k.caption(`v = ${f2(v)} m/s · x = ${f2(x)} m\nVạch trên thước chỉ để so vị trí; mũi tên đỏ là vận tốc`);
       }

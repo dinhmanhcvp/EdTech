@@ -226,7 +226,33 @@ Chỉ phía bảng, không có API máy chủ. Thư mục `apps/teacher-board/sr
   - `ionicEquation(left, right, coefs, {aqueous, concH2SO4, ppt, gas})` và `prettyIon` nằm ở `chemReact/ionic.ts`.
   - Dòng danh mục được ghi hệ số `n`/`2n`; gợi ý `show=` viết công thức cấu tạo, `setup=poly`.
 
+- (2026-12-20, H8) Tên chất: `chemReact/names.ts` (`EXTRA_NAMES`, `GROUPS`, `REPRESENTS`); `parseQuery` trả thêm `unknown`, `choose?`, `notes`; `completeReaction` trả `null` khi còn mơ hồ / chưa hiểu, có `nameNote`; `bareSubstance(raw)`.
+  - `EquationMeta.choose?`, `.substance?`; `matchChemSubstance`, `localRouter.substanceBlueprint` / `chemBlueprint`.
+  - `Visual.heated?`, `.layer?`; `phenomena(visual, none, dH)`.
+  - `ReactionScene3D`: `reactionDef(visual, {none, reagents, clock, onFail, onReady})`; nút GLB trong `reaction-parts.glb`: Bench, Tube, Beaker, Stand, StandH, Tripod, Lamp, Jar, Flask, Dropper, Thermometer, Spoon, Supply, Electrode.
+
+## Mô hình khai báo bằng dữ liệu (đợt 1, 2026-12-20)
+- `UserModelSpec` (`apps/teacher-board/src/utils/userModels/types.ts`): `params` + `vars` (biểu thức `mathExpr`) dùng chung cho `view2d` (hình của SCENE_LAB), `view3d` (gắn nút GLB vào biểu thức, mũi tên, nhãn), `parts`, `phenomena` (`when` > 0), `checks`; `build` là công thức dựng Blender.
+- `compileModel(spec) → PresetSpec` (SCENE_LAB); `checkModel(spec) → string[]` (rỗng = đạt cổng máy); `registerUserModel(spec)` thêm vào CUỐI `PRESETS` với mã `USER_<ID>`.
+- `tools/lab-models/from_spec.py`: `-- <thư mục ra> <ảnh.png> <spec.json>` → `<id>.glb` (mỗi cụm một nút, gốc tại `origin`); vật liệu chỉ trong bảng `MATERIALS`; `validate()` là ranh giới tin cậy. Đợt 2 phải gọi `checkModel` trước khi đăng ký mô hình tải từ máy chủ.
+
+### Kho mô hình ở hub (đợt 2)
+- `GET /api/v1/hub/models` → `{models:[{id,version,spec}]}` (chỉ bản đã duyệt, công khai).
+- `GET /api/v1/hub/models/{id}/{version}[/model.glb]?key=` — bản chưa duyệt cần khóa xem thử.
+- Cần `X-Admin-Token` = `ADMIN_TOKEN`: `GET /models/all`, `POST /models {spec, glb(base64)}` → bản nháp mới, `POST /models/{id}/{version}/review {action: approve|reject, note}`.
+- Bảng: `loadUserModels()` chỉ đăng ký bản qua `checkModel`; `UserModelSpec.glb` là địa chỉ GLB khi tải từ hub.
+
+### Yêu cầu dựng mô hình (đợt 3)
+- `POST /api/v1/hub/models/requests {keyword, subject?}` — `X-Board-Access` hoặc `X-Board-Token`; 429 `daily_limit`, 422 `bad_keyword`.
+- Tiến trình dựng (`X-Admin-Token`): `GET /jobs`, `POST /jobs/claim`, `/jobs/{id}/draft {errors[]}` (AI chạy ở máy chủ; 503 `agent_off`, 502 lỗi AI), `/jobs/{id}/finish {glb, view?}` → bản nháp, `/jobs/{id}/fail {reason}`.
+- Cổng máy ngoài trình duyệt: `MODEL_SPEC=<json> npx vitest run src/__tests__/userModelGate.test.ts` → `<json>.gate.json`.
+
+
 ## Khung cảm ứng trên bảng phấn (2026-12-21)
+- (22/12, vật cầm) `handGrab.add(GrabTarget) → gỡ`; `GrabTarget {hit(x, y) → px|null, start, move, end, cancel}` toạ độ màn hình. Lượt tay trúng vật không tới `handBus.subscribe`. `SceneData.grip?: {key, at?(p, s, t) → [x, y]}`, `Paint.grip?: boolean`, `gripMark(x, y)` (`sceneKit`), `solveGrip/gripPoint/gripInShapes/useSceneGrip` (`HandControl.tsx`). `Stage3D` prop `grab?: MutableRefObject<Grab3|null>` (`Grab3 {hit, inside, start(x, y, orbit?), move, end, pick(x, y) → id|null}`; orbit = tay xoay cảnh khi mô hình không có thanh trượt), `alongAxisPlane` (`dragKit`). Thêm hình vào `draw` của preset có `grip`: đừng đặt `grip: true` cho hình thật.
+- (22/12, khung đọc + giọng đọc) `[data-chalk-read]` = vùng chỉ đọc ở chế độ bảng phấn (CSS trong `chalkFrame.ts`); `ChalkBar` (`Controls.tsx`) = nút dưới hình; `useChalkOn()`, `useHandPoint(opts)` (`HandControl.tsx`); `isModelSurface(el)`. Giọng đọc: `useNarration(intro, [nhãn, giá trị][])` gọi trong từng họ mô hình, bật tắt chung `setNarrate/narrateOn` (localStorage `socratic.narrate`), vùng `aria-live` `narrate-live`.
+- (22/12, tối) `chalkActive()`; `placeBeside()` trong `utils/recentBlock.ts`; `HandControl` render nhãn `hand-pick-<key>` (không còn select), `scene-hand[data-key]`; vùng tay = khung `[data-testid=simulation-widget]`; dấu tay `[data-testid=chalk-hand-dot][data-state=wait|on]`.
+- (22/12, sau) `ChalkCmd` thêm `'hand'` (chế độ Tay điều khiển, khung tự bật/tắt rồi vẫn phát `CHALK_CMD`; ai dùng `Record<ChalkCmd, …>` phải có khóa `hand`). `HandPos.cancel?: boolean` = trả đại lượng về giá trị lúc tay đặt xuống (tay hóa ra là tay tì). `HAND_WAIT_MS`, `CHALK_TIP_PX`, `HAND_MODE_IDLE_MS`, `CHALK_STATS_KEY`/`loadChalkStats()`.
 - (22/12) Ô lựa chọn: `PICK_SEL` (`route-pick-*`, `sketch-alt-*`, `ocr-alt-*` theo `data-testid`) chỉ được bấm qua khung khi giữ ≥ `PICK_HOLD_MS` (500 ms); `PICK_ZONES` phóng `PICK_SCALE` (1,8) bằng `<style>` mà `installChalkFrame` gắn (kèm `html[data-chalk]`), gỡ thì bỏ. Đổi `data-testid` của các ô này thì sửa `PICK_SEL`/`PICK_ZONES`. `HandControl`: chạm / kéo thanh trượt có `data-testid` kết thúc `-<key>` (hay `-cursor` cho đích `__…`) trong cùng mô phỏng thì đổi đại lượng tay điều khiển.
 - Chỉ phía bảng. `utils/chalkFrame.ts`: `loadChalkFrame()/saveChalkFrame({on, handPx})` (localStorage `socratic.chalkFrame`), `isHandContact(e, handPx)`, `thresholdBetween(chalkPx[], handPx[]) → number|null`.
 - `installChalkFrame(cfg) → gỡ`: vết `touch` có cạnh > `handPx` bị chặn (capture) và phát `handBus.publish({u, v, down})`, u, v ∈ [0, 1] theo cửa sổ. Mô hình nghe bằng `handBus.subscribe`.

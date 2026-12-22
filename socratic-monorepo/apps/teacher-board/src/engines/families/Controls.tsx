@@ -33,6 +33,31 @@ export const Readouts: React.FC<{prefix: string; items: [string, React.ReactNode
   </ul>
 );
 
+/** Bảng phấn: nút to ngay dưới hình thay cho khung bên (khung bên chỉ để đọc). Ô chọn thành nút vì phấn / tay không mở được danh sách thả. */
+export const ChalkBar: React.FC<{c: Controls; p: P; s: S; setP: (k: string, v: number) => void; setS: (k: string, v: string) => void; children?: React.ReactNode}> = ({c, p, s, setP, setS, children}) => {
+  const chip = (on: boolean) => `min-h-[44px] rounded-full border px-4 py-1 text-sm font-medium ${on ? 'border-[#1D1B16] bg-[#1D1B16] text-[#F3EFE6]' : 'border-[#1D1B16]/25 bg-white text-[#1D1B16]'}`;
+  return (
+    <div className="flex flex-col gap-2" data-testid="chalk-bar">
+      {children}
+      {(c.choices ?? []).filter((q) => shown(q.when, s)).map((q) => (
+        <div key={q.key} className="flex flex-wrap items-center gap-2 text-xs text-stone-700">
+          <span className="font-medium">{q.label}</span>
+          {q.options.map(([v, l]) => (
+            <button key={v} type="button" data-testid={`chalk-choice-${q.key}-${v}`} aria-pressed={s[q.key] === v} onClick={() => setS(q.key, v)} className={chip(s[q.key] === v)}>{l}</button>
+          ))}
+        </div>
+      ))}
+      {(c.toggles ?? []).some((q) => shown(q.when, s)) && (
+        <div className="flex flex-wrap gap-2">
+          {(c.toggles ?? []).filter((q) => shown(q.when, s)).map((q) => (
+            <button key={q.key} type="button" data-testid={`chalk-toggle-${q.key}`} aria-pressed={p[q.key] === 1} onClick={() => setP(q.key, p[q.key] === 1 ? 0 : 1)} className={chip(p[q.key] === 1)}>{q.label}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 /** Thanh trượt, công tắc, ô chọn, ô nhập: dùng chung cho các họ engine có điều khiển. testid = `${prefix}-param-${key}`. */
 const shown = (w: [string, string[]] | undefined, s: S) => !w || w[1].includes(s[w[0]]);
 

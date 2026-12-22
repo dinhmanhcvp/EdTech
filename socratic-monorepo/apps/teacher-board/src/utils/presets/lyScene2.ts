@@ -1,6 +1,14 @@
 import type {P, PresetSpec, Shape} from './types';
-import {C, arrow, batteryV, box, deg, dot, f1, f2, f3, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt} from './sceneKit';
+import {C, arrow, batteryV, box, deg, dot, f1, f2, f3, gripMark, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt} from './sceneKit';
+
+/** con chạy biến trở dưới điện trở (cx, cy) dài len: vị trí theo R trong [1, 50] Ω, kèm dấu cầm cho bảng phấn */
+const rheostat = (cx: number, cy: number, len: number, R: number): Shape[] => {
+  const x = cx - len / 2 + ((R - 1) / 49) * len;
+  return [ln(x, cy + 8, x, cy + 20, {stroke: '#4A4F58', w: 1.6}), poly([[x, cy + 8], [x - 5, cy + 16], [x + 5, cy + 16]], {fill: '#4A4F58'}), gripMark(x, cy + 18)];
+};
 import {lorentzAngle} from './physKit';
+import {electromagnet} from './electromagnetField';
+import {drawElectromagnet, EM_VIEW, emGripAt} from './electromagnetDraw';
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
 export const K_COULOMB = 9e9;
@@ -17,15 +25,7 @@ export const lorentzPeriod = (BT: number) => (2 * Math.PI * 9.109e-31) / (1.602e
 export const wireField = (I: number, rM: number) => (4e-7 * Math.PI * I) / (2 * Math.PI * rM);
 export const wireForcePerLength = (I1: number, I2: number, dM: number) => (4e-7 * Math.PI * I1 * I2) / (2 * Math.PI * dM);
 export const emfPeak = (N: number, B: number, Scm2: number, f: number) => N * B * (Scm2 * 1e-4) * 2 * Math.PI * f;
-/** Nam châm điện: ống dây dài 10 cm, lõi sắt dài 10 cm lệch tâm x cm. B ở tâm (T): B₀ = μ₀NI/ℓ, lõi trong ống nhân μ (≈100, mô hình lớp học), bão hòa 1,6 T. */
-export function electromagnet(N: number, I: number, x: number) {
-  const B0 = (4e-7 * Math.PI * N * Math.abs(I)) / 0.1;
-  const f = Math.min(1, Math.max(0, (10 - Math.abs(x)) / 10));
-  const B = Math.min(1.6, B0 * (1 + 99 * f));
-  // lực hút lõi vào trong: có khi lõi lệch một phần, yếu dần khi lõi ra xa ngoài miệng ống
-  const pull = x === 0 ? 0 : Math.abs(x) < 10 ? 1 : Math.max(0, 1 - (Math.abs(x) - 10) / 5) * 0.4;
-  return {B0, f, B, pull};
-}
+export {electromagnet};
 /** Khoảng cách tiếp cận gần nhất (fm) của hạt α động năng E (MeV) tới hạt nhân Z. */
 export const closestApproach = (Z: number, EMeV: number) => (1.44 * 2 * Z) / EMeV;
 /** Góc tán xạ Rutherford (độ) với tham số va chạm b (fm). */
@@ -132,6 +132,8 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         {key: 'q2', label: 'Điện tích q₂', unit: 'µC', min: -5, max: 5, step: 1, value: -3},
         {key: 'd', label: 'Khoảng cách', unit: 'm', min: 0.2, max: 1, step: 0.05, value: 0.5},
       ],
+      // bảng phấn: cầm điện tích q₂ kéo xa gần (vị trí tính thẳng, không gọi lại hình vẽ có lần đường sức)
+      grip: {key: 'd', at: (p) => [280 + 25 + p.d * 220, 160]},
       draw: (p) => {
         const half = 25 + p.d * 220;
         const cs = [{x: 280 - half, y: 160, q: p.q1}, {x: 280 + half, y: 160, q: p.q2}].filter((c) => c.q !== 0);
@@ -159,6 +161,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Mắc điện trở', value: 'series', options: [['series', 'Nối tiếp'], ['parallel', 'Song song']]}],
+      grip: {key: 'R2'},
       sliders: [
         {key: 'E', label: 'Suất điện động E', unit: 'V', min: 1, max: 24, step: 0.5, value: 12},
         {key: 'r', label: 'Điện trở trong r', unit: 'Ω', min: 0, max: 5, step: 0.1, value: 1},
@@ -176,12 +179,12 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         if (s.mode === 'series') {
           const loop: [number, number][] = [[60, 80], [300, 80], [300, 240], [60, 240], [60, 80]];
           paths.push(loop);
-          out.push(wire(loop), ...resistor(135, 80, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(230, 80, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`));
+          out.push(wire(loop), ...resistor(135, 80, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(230, 80, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`), ...rheostat(230, 80, 54, p.R2));
         } else {
           const up: [number, number][] = [[60, 104], [120, 104], [120, 60], [250, 60], [250, 104], [300, 104], [300, 240], [60, 240], [60, 104]];
           const down: [number, number][] = [[60, 104], [120, 104], [120, 148], [250, 148], [250, 104], [300, 104], [300, 240], [60, 240], [60, 104]];
           paths.push(up, down);
-          out.push(wire(up), wire(down), ...resistor(185, 60, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(185, 148, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`), dot(120, 104, 3.5, '#B5651D'), dot(250, 104, 3.5, '#B5651D'), txt(108, 96, 'M', {size: 11}), txt(262, 96, 'N', {size: 11}));
+          out.push(wire(up), wire(down), ...resistor(185, 60, 54, '#D8C39A', `R₁ = ${f1(p.R1, 0)} Ω`), ...resistor(185, 148, 54, '#D8C39A', `R₂ = ${f1(p.R2, 0)} Ω`), ...rheostat(185, 148, 54, p.R2), dot(120, 104, 3.5, '#B5651D'), dot(250, 104, 3.5, '#B5651D'), txt(108, 96, 'M', {size: 11}), txt(262, 96, 'N', {size: 11}));
         }
         out.push(...batteryV(60, 172, true, 'E, r'));
         // hạt chạy theo chiều dòng điện quy ước, nhanh chậm theo I; nhánh song song chia SỐ hạt theo tỉ lệ dòng (I₁/I₂ = R₂/R₁)
@@ -306,6 +309,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['mô hình động học phân tử', 'chuyển động nhiệt của phân tử khí', 'phương trình Clapeyron', 'tốc độ căn quân phương'],
     data: {
       viewBox: [560, 320],
+      grip: {key: 'V'},
       sliders: [
         {key: 'T', label: 'Nhiệt độ', unit: 'K', min: 100, max: 600, step: 10, value: 300},
         {key: 'V', label: 'Chiều rộng bình (thể tích)', unit: 'đvtđ', min: 120, max: 400, step: 10, value: 320},
@@ -315,7 +319,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
       draw: (p, t) => {
         const rng = seeded(11);
         const H = 220;
-        const out: Shape[] = [box(60, 50, p.V, H, undefined, C.ink), box(60 + p.V, 50, 12, H, C.grey, C.ink)];
+        const out: Shape[] = [box(60, 50, p.V, H, undefined, C.ink), box(60 + p.V, 50, 12, H, C.grey, C.ink), gripMark(66 + p.V, 50 + H / 2)]; // bảng phấn: cầm pít-tông
         const sp = 24 * Math.sqrt(p.T / 300);
         for (let i = 0; i < p.N; i++) {
           const fx = rng() * p.V;
@@ -344,6 +348,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['cấu tạo chất', 'mô hình phân tử của chất rắn lỏng khí', 'sự chuyển thể', 'nội năng của vật'],
     data: {
       viewBox: [560, 300],
+      grip: {key: 'T'},
       sliders: [{key: 'T', label: 'Nhiệt độ của nước', unit: 'K', min: 200, max: 450, step: 5, value: 250}],
       time: {max: 20, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (p, t) => {
@@ -361,7 +366,12 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           else if (state === 'long') out.push(dot(bx + 16 * Math.sin(0.9 * t + a) + 10 * Math.sin(2 * t + b), 120 + (r * 30 + 18 * Math.cos(0.7 * t + b)) * 0.75 + 30, 8, C.teal));
           else out.push(dot(60 + 10 + bounce(rng() * 380 + 60 * Math.cos(a) * t * (p.T / 373), 380), 40 + 10 + bounce(rng() * 200 + 60 * Math.sin(b) * t * (p.T / 373), 200), 7, C.red));
         }
-        out.push(txt(510, 150, state === 'ran' ? 'RẮN' : state === 'long' ? 'LỎNG' : 'KHÍ', {size: 14, bold: true}));
+        out.push(txt(525, 150, state === 'ran' ? 'RẮN' : state === 'long' ? 'LỎNG' : 'KHÍ', {size: 14, bold: true}));
+        // nhiệt kế cạnh bình: cột đỏ theo T (200–450 K), vạch 273 K và 373 K; bảng phấn cầm đỉnh cột kéo lên xuống
+        const ty = (T: number) => 250 - ((T - 200) / 250) * 200;
+        out.push({t: 'rect', x: 480, y: 42, w: 12, h: 216, rx: 6, fill: '#FBF9F4', stroke: '#A39E93', sw: 1}, {t: 'rect', x: 483, y: ty(p.T), w: 6, h: 258 - ty(p.T), rx: 3, fill: C.red}, dot(486, 262, 9, C.red));
+        for (const [T, lab] of [[273, '0 °C'], [373, '100 °C']] as const) out.push(ln(476, ty(T), 480, ty(T), {stroke: C.ink, w: 1}), txt(474, ty(T) + 3, lab, {size: 8.5, fill: '#78716C', anchor: 'end'}));
+        out.push(gripMark(486, ty(p.T)));
         return out;
       },
       readouts: [
@@ -383,6 +393,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Hiện tượng', value: 'lorentz', options: [['lorentz', 'e⁻ trong từ trường đều'], ['wire', 'Hai dây thẳng song song']]}],
+      grip: {key: 'v'},
       sliders: [
         {key: 'v', label: 'Tốc độ electron', unit: '10⁶ m/s', min: 0.5, max: 5, step: 0.5, value: 1, when: ['mode', ['lorentz']]},
         {key: 'B', label: 'Cảm ứng từ B', unit: 'mT', min: 1, max: 50, step: 1, value: 1, when: ['mode', ['lorentz']]},
@@ -405,7 +416,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const ang = (dir * Math.PI) / 2 - dir * lorentzAngle(p.B, t);
           const x = cx + rpx * Math.cos(ang);
           const y = cy + rpx * Math.sin(ang);
-          out.push(ring(cx, cy, rpx, 'rgba(37,99,235,0.35)', 1.6), dot(x, y, 7, p.pos === 1 ? C.red : C.blue), txt(x + 12, y - 8, p.pos === 1 ? '+' : '−', {size: 14, bold: true}));
+          out.push(ring(cx, cy, rpx, 'rgba(37,99,235,0.35)', 1.6), dot(x, y, 7, p.pos === 1 ? C.red : C.blue), txt(x + 12, y - 8, p.pos === 1 ? '+' : '−', {size: 14, bold: true}), gripMark(x, y)); // bảng phấn: kéo hạt ra xa tâm = nhanh hơn
           out.push(txt(420, 300, 'B hướng vào trang (×)', {size: 11, fill: C.grey}));
         } else {
           const d = p.d * 18;
@@ -441,6 +452,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['cảm ứng điện từ', 'định luật Faraday', 'định luật Lenz', 'máy phát điện xoay chiều'],
     data: {
       viewBox: [560, 340],
+      grip: {key: 'S'},
       sliders: [
         {key: 'B', label: 'Cảm ứng từ B', unit: 'T', min: 0.1, max: 1, step: 0.1, value: 0.5},
         {key: 'N', label: 'Số vòng dây N', min: 10, max: 200, step: 10, value: 100},
@@ -461,7 +473,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const cy = 160;
         // nửa cạnh khung theo đúng diện tích S (khung vuông cạnh √S): S lớn thì khung to (trước đây khung luôn một cỡ)
         const hl = 2.75 * Math.sqrt(p.S);
-        out.push(ln(cx - hl * Math.sin(th), cy - hl * Math.cos(th), cx + hl * Math.sin(th), cy + hl * Math.cos(th), {stroke: C.orange, w: 6}), dot(cx, cy, 4));
+        out.push(ln(cx - hl * Math.sin(th), cy - hl * Math.cos(th), cx + hl * Math.sin(th), cy + hl * Math.cos(th), {stroke: C.orange, w: 6}), dot(cx, cy, 4), gripMark(cx + hl * Math.sin(th), cy + hl * Math.cos(th))); // bảng phấn: kéo mép khung = diện tích
         out.push(txt(90, 235, 'khung dây (nhìn từ trên)', {size: 10, fill: C.grey}));
         out.push(...miniGraph(180, 20, 360, 130, phi, 0, 2, C.blue, 'Φ(t)', t), ...miniGraph(180, 175, 360, 130, e, 0, 2, C.red, 'e(t)', t));
         return out;
@@ -483,49 +495,20 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     keywords: /nam cham dien|loi sat|tu truong (?:cua|trong) ong day|ong day co dong dien|cuon day co loi/,
     examples: ['nam châm điện', 'lõi sắt trong ống dây', 'từ trường của ống dây'],
     data: {
-      viewBox: [560, 320],
+      viewBox: EM_VIEW,
       sliders: [
         {key: 'x', label: 'Vị trí lõi sắt (lệch tâm ống)', unit: 'cm', min: -18, max: 18, step: 0.5, value: -14},
         {key: 'I', label: 'Dòng điện I (âm = đổi chiều)', unit: 'A', min: -5, max: 5, step: 0.1, value: 2},
         {key: 'N', label: 'Số vòng dây N', min: 100, max: 1000, step: 50, value: 500},
       ],
-      draw: (p) => {
-        const {B, B0, pull} = electromagnet(p.N, p.I, p.x);
-        const cx = 280;
-        const cy = 150;
-        const k = 8; // px mỗi cm
-        const out: Shape[] = [];
-        // đường sức: số vòng và độ đậm theo B (log để thấy cả lúc chưa có lõi)
-        const lv = B > 0 ? Math.max(0, Math.min(1, (Math.log10(B) + 3.5) / 3.7)) : 0;
-        const loops = Math.round(1 + lv * 6);
-        for (let i = 1; i <= loops; i++) {
-          const rx = 46 + i * 26;
-          const ry = 26 + i * 17;
-          out.push({t: 'path', d: `M${cx - rx} ${cy} a${rx} ${ry} 0 1 0 ${rx * 2} 0 a${rx} ${ry} 0 1 0 ${-rx * 2} 0`, stroke: C.blue, w: 1.2, o: 0.25 + 0.5 * lv});
-        }
-        // lõi sắt (vẽ dưới cuộn dây để thấy phần nằm trong ống)
-        const rx0 = cx + p.x * k - 40;
-        out.push(box(rx0, cy - 9, 80, 18, '#8A8F98', '#4B5058'), txt(rx0 + 40, cy + 30, 'lõi sắt', {size: 10, fill: C.grey}));
-        // ống dây 10 cm
-        const turns = Math.round(p.N / 40);
-        for (let i = 0; i <= turns; i++) {
-          const x = cx - 40 + (80 * i) / turns;
-          out.push(ln(x, cy - 20, x + 3, cy + 20, {stroke: C.orange, w: 1.6}));
-        }
-        out.push(ln(cx - 40, cy + 20, cx - 70, cy + 70, {stroke: C.orange, w: 1.4}), ln(cx + 40, cy + 20, cx + 70, cy + 70, {stroke: C.orange, w: 1.4}), txt(cx, cy + 82, `ống dây · I = ${f1(p.I)} A`, {size: 10, fill: C.orange}));
-        // chiều dòng điện quyết định cực: vẽ sau lõi và cuộn dây để không bị che
-        const sgn = p.I < 0 ? -1 : 1;
-        if (B > 0) out.push(arrow(cx - 30 * sgn, cy - 30, cx + 30 * sgn, cy - 30, C.blue, 2 + 3 * lv), txt(cx + 96 * sgn, cy - 34, 'N', {fill: C.red, bold: true}), txt(cx - 96 * sgn, cy - 34, 'S', {fill: C.blue, bold: true}));
-        if (pull > 0 && B0 > 0) {
-          const dir = p.x > 0 ? -1 : 1;
-          const len = 12 + 46 * pull * Math.min(1, B0 / 0.02);
-          const ax = rx0 + (dir > 0 ? 80 : 0);
-          out.push(arrow(ax, cy + 46, ax + dir * len, cy + 46, C.red, 2.4), txt(ax + (dir * len) / 2, cy + 60, 'lực hút', {size: 10, fill: C.red}));
-        }
-        return out;
-      },
+      time: {max: 10, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
+      draw: (p, t) => drawElectromagnet({N: p.N, I: p.I, x: p.x}, t),
+      grip: {key: 'x', at: (p) => emGripAt({x: p.x})},
       readouts: [
-        {label: 'Cảm ứng từ ở tâm ống B', value: (p) => `${f1(electromagnet(p.N, p.I, p.x).B * 1000, 1)} mT`},
+        {label: 'Cảm ứng từ ở tâm ống B', value: (p) => {
+          const {B} = electromagnet(p.N, p.I, p.x);
+          return B >= 1 ? `${f2(B)} T` : `${f1(B * 1000, 1)} mT`;
+        }},
         {label: 'Khi không có lõi B₀ = μ₀NI/ℓ', value: (p) => `${f1(electromagnet(p.N, p.I, p.x).B0 * 1000, 2)} mT`},
         {label: 'Phần lõi nằm trong ống', value: (p) => `${f1(electromagnet(p.N, p.I, p.x).f * 100, 0)} %`},
       ],
@@ -542,6 +525,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['tán xạ hạt alpha', 'thí nghiệm Rutherford', 'mẫu hành tinh nguyên tử', 'cấu tạo hạt nhân'],
     data: {
       viewBox: [560, 320],
+      grip: {key: 'E'},
       sliders: [
         {key: 'Z', label: 'Số proton của bia (Z)', min: 2, max: 82, step: 1, value: 79},
         {key: 'E', label: 'Động năng hạt α', unit: 'MeV', min: 2, max: 10, step: 0.5, value: 5},
@@ -559,6 +543,8 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           out.push(poly(pts, {stroke: i % 2 ? C.blue : C.teal, w: 1.6, close: false}));
         });
         out.push(dot(280, 160, p.thomson === 1 ? 70 : 4, p.thomson === 1 ? 'rgba(220,38,38,0.12)' : C.red), txt(280, 188, p.thomson === 1 ? 'điện tích dương trải đều' : 'hạt nhân', {size: 10, fill: C.red}));
+        // vòng khoảng cách gần nhất (bắn thẳng vào): kéo vòng vào gần hạt nhân = động năng lớn hơn
+        if (p.thomson !== 1) out.push({t: 'path', d: `M${280 - d0 * k} 160 a${d0 * k} ${d0 * k} 0 1 0 ${2 * d0 * k} 0 a${d0 * k} ${d0 * k} 0 1 0 ${-2 * d0 * k} 0`, stroke: C.orange, w: 1.4, dash: '4 3'}, txt(280 - d0 * k - 4, 150, 'r gần nhất', {size: 9.5, fill: C.orange, anchor: 'end'}), gripMark(280 - d0 * k, 160));
         return out;
       },
       readouts: [
@@ -579,6 +565,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['phân hạch', 'phản ứng dây chuyền', 'lò phản ứng hạt nhân', 'thanh điều khiển'],
     data: {
       viewBox: [560, 320],
+      grip: {key: 'rod'},
       sliders: [
         {key: 'k0', label: 'Hệ số nhân khi chưa có thanh điều khiển', min: 1.0, max: 2.0, step: 0.05, value: 1.3},
         {key: 'rod', label: 'Thanh điều khiển cắm sâu', unit: '%', min: 0, max: 100, step: 5, value: 0},
@@ -589,6 +576,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const out: Shape[] = [box(30, 40, 200, 220, '#F5F5F4', C.ink), txt(130, 30, 'Vùng hoạt', {size: 11})];
         for (let i = 0; i < 5; i++) out.push(box(50 + i * 36, 70, 14, 170, '#D97706', undefined));
         for (let i = 0; i < 4; i++) out.push(box(68 + i * 36 + 4, 40, 8, 40 + (p.rod / 100) * 150, '#1C1917', undefined));
+        out.push(gripMark(112, 80 + (p.rod / 100) * 150)); // bảng phấn: cầm đầu thanh điều khiển đẩy xuống
         out.push(txt(130, 276, 'nâu: nhiên liệu · đen: thanh điều khiển', {size: 9, fill: C.grey}));
         const g = Math.round(p.g);
         const bars = Array.from({length: g + 1}, (_, i) => Math.pow(k, i));

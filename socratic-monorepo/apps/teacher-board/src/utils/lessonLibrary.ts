@@ -6,6 +6,7 @@
  * shortcut: localStorage giới hạn ~5 MB mỗi trang web (đủ cho vài chục bài toàn nét viết thưa nhờ làm tròn tọa độ), đầy thì báo rõ
  * chứ không mất bài cũ; cần nhiều hơn thì chuyển sang IndexedDB, giữ nguyên giao diện LessonStore.
  */
+import type {SimulationBlueprint} from '@socratic/types';
 import type {Stroke} from './lassoGeometry';
 
 export interface LessonMeta {
@@ -187,18 +188,25 @@ export function parseLesson(text: string, now = Date.now()): LessonRecord {
 }
 
 // ------------------------------------------------------------------ bản nháp tự lưu
+/** Mô hình đang mở trên bảng (blueprint là dữ liệu thuần) và chỗ đặt của nó. */
+export interface DraftModel {
+  blueprint: SimulationBlueprint;
+  pos: {x: number; y: number};
+  scale: number;
+}
 export interface Draft {
   savedAt: number;
   pages: Stroke[][];
+  model?: DraftModel;
 }
 
-export function saveDraft(storage: Pick<Storage, 'setItem' | 'removeItem'>, pages: Stroke[][], now = Date.now()): boolean {
+export function saveDraft(storage: Pick<Storage, 'setItem' | 'removeItem'>, pages: Stroke[][], now = Date.now(), model?: DraftModel | null): boolean {
   try {
-    if (isEmptyBoard(pages)) {
+    if (isEmptyBoard(pages) && !model) {
       storage.removeItem(DRAFT_KEY);
       return true;
     }
-    storage.setItem(DRAFT_KEY, JSON.stringify({savedAt: now, pages: compactPages(pages)} satisfies Draft));
+    storage.setItem(DRAFT_KEY, JSON.stringify({savedAt: now, pages: compactPages(pages), ...(model ? {model} : {})} satisfies Draft));
     return true;
   } catch {
     return false; // bản nháp là phụ: đầy bộ nhớ thì bỏ qua, không làm phiền giáo viên
@@ -208,7 +216,10 @@ export function saveDraft(storage: Pick<Storage, 'setItem' | 'removeItem'>, page
 export function loadDraft(storage: Pick<Storage, 'getItem'>): Draft | null {
   try {
     const d = JSON.parse(storage.getItem(DRAFT_KEY) || 'null');
-    return d && num(d.savedAt) && Array.isArray(d.pages) && !isEmptyBoard(d.pages) ? (d as Draft) : null;
+    if (!d || !num(d.savedAt) || !Array.isArray(d.pages)) return null;
+    const m = d.model;
+    const model = m && typeof m.blueprint?.templateId === 'string' && num(m.pos?.x) && num(m.pos?.y) && num(m.scale) ? (m as DraftModel) : undefined;
+    return isEmptyBoard(d.pages) && !model ? null : {savedAt: d.savedAt, pages: d.pages, ...(model ? {model} : {})};
   } catch {
     return null;
   }

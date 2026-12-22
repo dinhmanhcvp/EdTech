@@ -189,7 +189,7 @@ function controls(k: Kit, P: Hands, live: SimLive) {
       ups.push(() => {
         const cur = options.reduce((b, q, j) => (Math.abs(q.value - get()) < Math.abs(options[b].value - get()) ? j : b), 0) === i;
         const ptr = hold.G?.by(g);
-        m.position.lerp(ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 0.5, v3) : cur ? socket : hm, ptr ? 0.5 : cur ? 0.7 : 0.22);
+        m.position.lerp(ptr ? P.carry(ptr, 0.5, v3) : cur ? socket : hm, ptr ? 0.5 : cur ? 0.7 : 0.22);
         const glow = cur ? '#5A2408' : '#000000';
         (m.material as THREE.MeshStandardMaterial).emissive.set(glow);
         skin?.mats.forEach((s) => s.emissive.set(glow));

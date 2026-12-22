@@ -3,6 +3,7 @@
 import React, {useMemo, useState} from 'react';
 import type {TableData} from '../../utils/presets/types';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {introOf, useNarration, viNum} from './Narration';
 import {marksOf} from '../../utils/formulas';
 import type {FlowMark} from '../../utils/formulas/engines18';
 
@@ -24,6 +25,12 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
   const cell = data.cells.find((c) => c.id === sel) ?? null;
   // Công thức liên quan: chạm đại lượng thì khoanh các ô liên quan
   const thT = useTheory(id);
+  useNarration(
+    introOf(id, [`Bảng ${data.rows} hàng, ${data.cols} cột, ${data.cells.length} ô, chia thành các nhóm: ${data.groups.map((g) => g.label).join(', ')}`, data.note]),
+    cell
+      ? [['Ô đang chọn', [`${cell.title}, hàng ${cell.row + 1}, cột ${cell.col + 1}`, data.groups.find((g) => g.id === cell.group)?.label, cell.body, ...data.propDefs.filter((d) => cell.props?.[d.key] !== undefined).map((d) => `${d.label}: ${typeof cell.props![d.key] === 'number' ? viNum(cell.props![d.key] as number) : cell.props![d.key]}${d.unit ? ` ${d.unit}` : ''}`)].filter(Boolean).join('. ')]]
+      : [],
+  );
   const hlSet = useMemo(() => new Set(thT.active && thT.th ? marksOf<FlowMark>(thT.th as never, thT.active, {p: {}, s: {}, t: 0}).flatMap((q) => q.ids) : []), [thT.active, thT.th]);
   const fill = (id: string): string => {
     const c = data.cells.find((x) => x.id === id)!;
@@ -35,11 +42,11 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="table-lab" data-preset={id} data-selected={sel ?? ''} data-colorby={colorBy}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" data-testid="table-colorby-group" aria-pressed={colorBy === 'group'} onClick={() => setColorBy('group')} className={`rounded-full border px-3 py-1 ${colorBy === 'group' ? 'border-[#1D1B16] bg-[#1D1B16] text-white' : 'border-stone-300 bg-white'}`}>
+        <button type="button" data-testid="table-colorby-group" aria-pressed={colorBy === 'group'} onClick={() => setColorBy('group')} className={`rounded-full border px-3 py-1 ${colorBy === 'group' ? 'border-[#1D1B16] bg-[#1D1B16] text-white' : 'border-stone-300 bg-white text-stone-800'}`}>
           Theo nhóm
         </button>
         {numeric.map((d) => (
-          <button key={d.key} type="button" data-testid={`table-colorby-${d.key}`} aria-pressed={colorBy === d.key} onClick={() => setColorBy(d.key)} className={`rounded-full border px-3 py-1 ${colorBy === d.key ? 'border-[#1D1B16] bg-[#1D1B16] text-white' : 'border-stone-300 bg-white'}`}>
+          <button key={d.key} type="button" data-testid={`table-colorby-${d.key}`} aria-pressed={colorBy === d.key} onClick={() => setColorBy(d.key)} className={`rounded-full border px-3 py-1 ${colorBy === d.key ? 'border-[#1D1B16] bg-[#1D1B16] text-white' : 'border-stone-300 bg-white text-stone-800'}`}>
             {d.label}
           </button>
         ))}

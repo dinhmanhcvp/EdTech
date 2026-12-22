@@ -149,7 +149,11 @@ export interface VesselFx {
   update(moles: Record<string, number>, d: Derived, lh: number, now: number, dt: number, liquidMat: THREE.MeshStandardMaterial): void;
 }
 
-export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
+/** chất ngoài bảng `SPECIES` (Phòng phản ứng trên bảng dùng công thức bất kì): pha, màu, hình dạng mẩu rắn */
+export type SpeciesInfo = (sp: string) => {phase: string; color?: string; look?: SolidLook} | undefined;
+
+export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: SpeciesInfo = (sp) => SPECIES[sp]): VesselFx {
+  const lookFor = (sp: string): SolidLook => speciesOf(sp)?.look ?? lookOf(sp);
   const tube = r < 0.3;
   const dot = softDot();
   // ---- lớp kết tủa ở đáy: thân trụ + mặt trên là vòm lổn nhổn (keo bông thì xốp, cao; hạt mịn thì phẳng, chặt)
@@ -213,7 +217,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
     if (!m) {
       const metal = isMetal(look);
       // kim loại: ánh kim vừa phải (độ bóng cao trong phòng sáng làm mẩu kẽm, sắt trắng loá như bạc)
-      m = new THREE.MeshStandardMaterial({color: new THREE.Color(SPECIES[sp]?.color ?? '#D8D2C4').multiplyScalar(metal ? 0.7 : 1), metalness: metal ? 0.65 : 0, roughness: metal ? 0.42 : look === 'ice' || look === 'crystal' ? 0.15 : 0.85, transparent: look === 'ice' || look === 'crystal', opacity: look === 'ice' ? 0.6 : look === 'crystal' ? 0.85 : 1});
+      m = new THREE.MeshStandardMaterial({color: new THREE.Color(speciesOf(sp)?.color ?? '#D8D2C4').multiplyScalar(metal ? 0.7 : 1), metalness: metal ? 0.65 : 0, roughness: metal ? 0.42 : look === 'ice' || look === 'crystal' ? 0.15 : 0.85, transparent: look === 'ice' || look === 'crystal', opacity: look === 'ice' ? 0.6 : look === 'crystal' ? 0.85 : 1});
       mats.set(sp, m);
     }
     return m;
@@ -222,11 +226,12 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
     pieces.clear();
     piecesList = [];
     solids.forEach((sp, si) => {
-      const look = lookOf(sp);
+      const look = lookFor(sp);
       const n = PIECES[look] ?? 2;
       for (let i = 0; i < n; i++) {
         const size = r * (SIZE[look] ?? 0.3) * (0.8 + 0.4 * rnd(si * 17 + i));
         const mesh = new THREE.Mesh(pieceGeo(look, i), matOf(sp, look));
+        mesh.userData.sp = sp; // cảnh bên ngoài đổi màu mẩu (kim loại bám)
         mesh.castShadow = false;
         // rải trên đáy, mỗi chất một góc; đống bột ở giữa
         const a = (si * 2.4 + i * (Math.PI * 2) / n) % (Math.PI * 2);
@@ -334,7 +339,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
 
       // ---- mẩu hóa chất rắn: đổi danh sách khi có chất rắn mới / tan hết; nhỏ dần theo lượng còn lại
       const solids = Object.keys(moles)
-        .filter((sp) => SPECIES[sp]?.phase === 's' && moles[sp] > 1e-7 && !isPrecip(lookOf(sp)) && lookOf(sp) !== 'mirror')
+        .filter((sp) => speciesOf(sp)?.phase === 's' && moles[sp] > 1e-7 && !isPrecip(lookFor(sp)) && lookFor(sp) !== 'mirror')
         .sort();
       const key = solids.join('|');
       if (key !== piecesKey) {
@@ -402,7 +407,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number): VesselFx {
       let gasColor: string | null = null;
       let gasMol = 0;
       for (const [sp, mol] of Object.entries(moles)) {
-        const si = SPECIES[sp];
+        const si = speciesOf(sp);
         if (si?.phase === 'g' && si.color && mol > gasMol) {
           gasColor = si.color;
           gasMol = mol;

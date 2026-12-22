@@ -150,7 +150,7 @@ const differentialLab: Lab = ({k, P, live}) => {
       let hint = '';
       roads.forEach((r, i) => {
         const ptr = G.by(roadGrips[i]);
-        r.m.position.lerp(ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 0.5, v3) : i === on ? SPOT : r.home, ptr ? 0.5 : 0.25);
+        r.m.position.lerp(ptr ? P.carry(ptr, 0.5, v3) : i === on ? SPOT : r.home, ptr ? 0.5 : 0.25);
         r.m.scale.setScalar(!ptr && i === on ? 1.7 : 1);
         if (ptr) hint = `Đặt tấm "${r.name}" xuống dưới bánh trái rồi buông tay`;
       });
@@ -404,7 +404,7 @@ const stirlingLab: Lab = ({k, P, live}) => {
       let hint = '';
       bottles.forEach((b, i) => {
         const ptr = G.by(bottleGrips[i]);
-        b.m.position.lerp(ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 0.9, v3) : i === gas ? SLOT : b.home, ptr ? 0.5 : 0.25);
+        b.m.position.lerp(ptr ? P.carry(ptr, 0.9, v3) : i === gas ? SLOT : b.home, ptr ? 0.5 : 0.25);
         if (ptr) hint = `Đặt bình ${GASES[i].name} vào cổng nạp rồi buông tay (khí cũ được xả, nạp lại từ 1 bar)`;
       });
       const [x, y, z] = at(ang);

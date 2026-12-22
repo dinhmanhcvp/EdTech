@@ -10,7 +10,7 @@ import {markBVH} from './fastRaycast';
 const cache = new Map<string, Promise<THREE.Group>>();
 /** mã phiên bản tài nguyên (mỗi lần deploy một giá trị): gắn vào địa chỉ mô hình để trình duyệt / CDN giữ bản cũ lâu mà vẫn lấy bản mới sau khi deploy */
 const ASSET_V = process.env.NEXT_PUBLIC_ASSET_V || 'dev';
-export const assetUrl = (url: string): string => `${url}?v=${ASSET_V}`;
+export const assetUrl = (url: string): string => `${url}${url.includes('?') ? '&' : '?'}v=${ASSET_V}`;
 let draco: DRACOLoader | null = null;
 /** GLTFLoader có giải nén Draco (mô hình Blender được nén hình học; bộ giải nén nằm ở `public/draco`, cùng nguồn với trang) */
 export function gltfLoader(): GLTFLoader {

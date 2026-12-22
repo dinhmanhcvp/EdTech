@@ -5,7 +5,7 @@
  * và mỗi hình luôn có câu hỏi quan sát dẫn dắt.
  */
 import type {PresetSpec, Shape} from './types';
-import {C, arrow, callout, deg, dot, f1, f2, glassPlinth, ln, lensFrame, rad, txt} from './sceneKit';
+import {C, arrow, callout, deg, dot, f1, f2, glassPlinth, gripMark, ln, lensFrame, rad, txt} from './sceneKit';
 import {axes3, depthSorted, line3, poly3, project, sphere3, type Cam, type V3} from './scene3d';
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
@@ -79,6 +79,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 340],
       stage: 'night',
+      grip: {key: 'E0'},
       sliders: [
         {key: 'lam', label: 'Bước sóng λ', unit: 'm', min: 1, max: 4, step: 0.1, value: 2},
         {key: 'E0', label: 'Biên độ điện trường E₀', unit: 'V/m', min: 20, max: 100, step: 5, value: 60},
@@ -129,6 +130,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
         const tip = project([x0 + L + 0.4, 0, 0], cam);
         out.push(txt(tip.x + 4, tip.y - 8, 'v⃗ = c⃗', {size: 13, fill: C.ink, bold: true, anchor: 'start'}));
         const eTip = project([x0 + 1.2, amp, 0], cam);
+        out.push(gripMark(eTip.x, eTip.y)); // bảng phấn: kéo đỉnh sóng E lên xuống = biên độ
         const bTip = project([x0 + 2.4, 0, amp], cam);
         if (p.showE) out.push(...callout(eTip.x, eTip.y, 30, 20, 'Điện trường E: dao động theo phương đứng', C.red));
         if (p.showB) out.push(...callout(bTip.x, bTip.y, 30, 48, 'B: dao động ngang, ⊥ E', '#6C8CFF'));
@@ -155,6 +157,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
       stage: 'night',
       tryIt: 'Kéo "Ngày trong năm" qua 21/6 rồi 22/12; đổi vĩ độ lên 80°; cuối cùng đặt Độ nghiêng trục về 0°.',
       see: 'Hạ chí: Bắc bán cầu ngày dài, tia nắng gần vuông góc; đông chí thì ngược lại. Ở 80° có ngày hoặc đêm kéo dài 24 giờ. Khi trục không nghiêng, ngày luôn 12 giờ và hết mùa.',
+      grip: {key: 'day'},
       sliders: [
         {key: 'day', label: 'Ngày trong năm', unit: 'ngày', min: 1, max: 365, step: 1, value: 172},
         {key: 'lat', label: 'Vĩ độ quan sát', unit: '°', min: -90, max: 90, step: 1, value: 21},
@@ -174,6 +177,8 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
         const sun = sphere3([0, 0, 0], 0.5, cam, '#FACC15', '#CA8A04');
         const pos: V3 = [-R * Math.cos(alpha), 0, -R * Math.sin(alpha)];
         const earth = sphere3(pos, 0.24, cam, '#60A5FA', '#1D4ED8');
+        const ep = project(pos, cam);
+        out.push(gripMark(ep.x, ep.y)); // bảng phấn: cầm Trái Đất kéo dọc quỹ đạo = ngày trong năm
         const a: V3 = [Math.sin(rad(p.tilt)), Math.cos(rad(p.tilt)), 0];
         out.push(...depthSorted([sun, earth]));
         out.push(line3([pos[0] - a[0] * 0.5, pos[1] - a[1] * 0.5, pos[2]], [pos[0] + a[0] * 0.5, pos[1] + a[1] * 0.5, pos[2]], cam, C.red, 2));
@@ -261,6 +266,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
       stage: 'glass',
       tryIt: 'Đổi số quả nâng từ 1 đến 3; rồi tăng hao hụt lên 0,2 và quan sát biên độ sau vài lần va chạm.',
       see: 'Đúng bấy nhiêu quả bật ra phía bên kia; khi có hao hụt, biên độ giảm dần sau mỗi lần va chạm.',
+      grip: {key: 'th0'},
       sliders: [
         {key: 'n', label: 'Số quả nâng lên', min: 1, max: 4, step: 1, value: 2},
         {key: 'th0', label: 'Góc nâng ban đầu', unit: '°', min: 10, max: 60, step: 5, value: 40},
@@ -275,7 +281,10 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
         const cam: Cam = {az: p.az, el: 12, cx: 280, cy: 70, s: Math.min(150, 240 / (L + 0.55))};
         const T = 2 * Math.PI * Math.sqrt(p.L / 100 / 9.8) * 1.6; // hơi chậm hơn thực tế cho dễ quan sát
         const ang = cradleAngles(Math.round(p.n), p.th0, T, t, p.loss);
-        const out: Shape[] = [];
+        // bảng phấn: cầm quả ngoài cùng ở chỗ nâng lên lúc thả (góc nâng ban đầu)
+        const a0 = rad(cradleAngles(Math.round(p.n), p.th0, T, 0, p.loss)[0]);
+        const g0 = project([-2 * 0.34 + (p.L / 40) * Math.sin(a0), -(p.L / 40) * Math.cos(a0), 0], {az: p.az, el: 12, cx: 280, cy: 70, s: Math.min(150, 240 / (p.L / 40 + 0.55))});
+        const out: Shape[] = [gripMark(g0.x, g0.y)];
         const topY = 0;
         const w = 0.42; // nửa bề rộng giữa hai thanh ngang (chiều sâu)
         const xs = [-2, -1, 0, 1, 2].map((i) => i * 0.34); // các quả chạm nhau (bán kính 0,17)

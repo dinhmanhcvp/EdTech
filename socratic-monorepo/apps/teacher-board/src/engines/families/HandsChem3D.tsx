@@ -429,7 +429,8 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
           else if (!hv) bottleTag(null);
           if (hv?.kind !== 'bottle') bottleCard(null);
           if (!cur) return;
-          const target = P.onPlane(p.ndc.x, p.ndc.y, 1.5, v3);
+          // có camera chiều sâu: tay nâng lên thì vật cầm nâng theo (`lift`); webcam thường: lift = 0, như cũ
+          const target = P.carry(p, 1.5, v3);
           if (cur.kind === 'bottle') {
             const b = bottles[cur.i];
             const over = mouthAt(p.ndc.x, p.ndc.y);
@@ -530,7 +531,7 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
             } else stream.visible = false;
           } else if (cur.kind === 'vessel') {
             const v = vessels[cur.i];
-            v.g.position.lerp(pos.set(target.x, 0.9, target.z), 1 - Math.exp(-dt * 16));
+            v.g.position.lerp(pos.set(target.x, 0.9 + p.lift, target.z), 1 - Math.exp(-dt * 16));
           } else if (cur.kind === 'port') {
             const v = vessels[cur.i];
             const a = new THREE.Vector3(v.g.position.x, v.g.position.y + v.h + 0.08, v.g.position.z);

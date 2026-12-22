@@ -4,7 +4,8 @@
  * Có một vế: máy dự đoán sản phẩm (nếu có luật) và nói rõ đó là dự đoán + loại phản ứng.
  */
 import {planEquation, parseEquation, parseFormula, normalizeEquation, type Atoms} from './chemEquation';
-import {normalizeStructural, parseQuery, resolveQuery, type ReactionResult} from './chemReact/complete';
+import {bareSubstance, completeReaction, normalizeStructural, parseQuery, type ReactionResult} from './chemReact/complete';
+import {substance} from './chemReact/substances';
 
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 /** "Al2(SO4)3" → "Al₂(SO₄)₃" */
@@ -27,6 +28,10 @@ export interface EquationMeta {
   none: boolean;
   /** phản ứng hoàn chỉnh: điều kiện, hiện tượng, thí nghiệm mô phỏng, ΔH, phương án khác (bộ hoàn thành phương trình) */
   reaction?: ReactionResult;
+  /** tên chỉ cả nhóm chất: bảng hỏi lại; `text` = câu đã thay tên bằng công thức được chọn */
+  choose?: {word: string; options: {label: string; text: string}[]};
+  /** cả câu chỉ là một chất: hiện thẻ chất và các phản ứng của nó để chọn */
+  substance?: string;
 }
 
 export interface ChemEquationMatch {
@@ -77,9 +82,11 @@ function planFromText(raw0: string): {plan: ReturnType<typeof planEquation>; rea
   const formulaForm = !!text || polyForm || nameForm || (openForm && !!q && q.left.length + q.right.length > 0);
   // câu chữ thường: cần động từ phản ứng và ít nhất hai chất; một chất chỉ khi là nhiệt phân / đốt / lên men / thủy phân
   // ("điện phân dung dịch NaCl", "phản ứng cộng HBr vào anken", "trùng hợp etilen" để mô hình chuyên đề lo)
-  const singleOk = /nhiệt phân|nung|đốt|cháy|lên men|thủy phân/iu.test(raw);
-  if (!formulaForm && !(q && q.verb && !NOT_NATURAL.test(raw) && !TOPIC.test(raw) && (q.left.length >= 2 || (q.left.length === 1 && singleOk)))) return null;
-  const r = q ? resolveQuery(q) : null;
+  const singleOk = /nhiệt phân|nung|đốt|cháy|lên men|thủy phân|thuỷ phân|tráng bạc/iu.test(raw);
+  // mô hình Faraday có sẵn chỉ có ba hệ (CuSO₄, NaCl dung dịch, Al₂O₃): điện phân chất khác thì phải ra đúng chất đó
+  const otherCell = !!q && q.left.length === 1 && /điện phân/iu.test(raw) && !/^(?:CuSO4|Al2O3)$/.test(q.left[0]) && !(q.left[0] === 'NaCl' && !/nóng chảy/iu.test(raw));
+  if (!formulaForm && !(q && q.verb && !NOT_NATURAL.test(raw) && !TOPIC.test(raw) && (q.left.length >= 2 || (q.left.length === 1 && singleOk))) && !otherCell) return null;
+  const r = q && !q.choose && !q.unknown.length ? completeReaction(raw) : null;
   if (r) {
     const sp = (fs: string[], coefs: (number | null)[]) => fs.map((f, i) => ({formula: f, coef: coefs[i] ?? null, atoms: parseFormula(f)!}));
     const nL = r.left.length;
@@ -102,7 +109,45 @@ function planFromText(raw0: string): {plan: ReturnType<typeof planEquation>; rea
   return plan ? {plan} : null;
 }
 
+const speciesOf = (fs: string[]): SpeciesMeta[] => fs.map((formula) => ({formula, side: 'L' as const, atoms: parseFormula(formula)!}));
+
+/** Bản thiết kế chưa có phương trình: thẻ một chất, hỏi lại tên nhóm, hoặc nói rõ chữ chưa hiểu. */
+function openStudio(title: string, latex: string, meta: Partial<EquationMeta> & {species: SpeciesMeta[]}, question: string): ChemEquationMatch {
+  return {templateId: 'CHEM_BALANCE_SCALE', title, recognizedLatex: latex, meta: {predicted: false, kind: '', note: '', solution: null, none: false, ...meta}, parameters: [], question};
+}
+
+/** Cả câu chỉ là một chất ("ethanol", "dầu ăn") → thẻ chất + các phản ứng để chọn. */
+export function matchChemSubstance(raw: string): ChemEquationMatch | null {
+  const got = bareSubstance(raw);
+  if (!got) return null;
+  if (got.choose) {
+    const c = got.choose;
+    return openStudio('Chọn chất', `\\text{${c.word}}`, {species: speciesOf(c.options.map((o) => o.formula)), choose: {word: c.word, options: c.options.map((o) => ({label: o.label, text: o.formula}))}, note: `“${c.word}” có thể là nhiều chất. Thầy/cô chọn một:`}, `“${c.word}” gồm những chất nào?`);
+  }
+  const name = substance(got.formula)?.viName ?? substance(got.formula)?.name ?? got.formula;
+  return openStudio(`Chất: ${name}`, latexOf([{formula: got.formula, coef: null}]), {species: speciesOf([got.formula]), substance: got.formula, note: got.note}, `Em biết ${name} tham gia những phản ứng nào? Hãy dự đoán hiện tượng trước khi bấm xem.`);
+}
+
+/** Câu có "+" hay mũi tên nhưng còn tên chưa rõ. */
+function matchUnclear(raw: string): ChemEquationMatch | null {
+  if (!/\+|→|->|=>|⟶/.test(raw) || NOT_NATURAL.test(raw)) return null;
+  const q = parseQuery(normalizeStructural(raw));
+  if (!q || (!q.choose && !q.unknown.length)) return null;
+  const species = speciesOf([...q.left, ...q.right]);
+  const latex = `\\text{${raw.trim().replace(/[\\{}$^_#%&]/g, ' ')}}`;
+  if (q.unknown.length) {
+    // không có chất nào đọc được thì đây không phải câu hóa học
+    if (!species.length && !q.choose) return null;
+    return openStudio('Chưa hiểu hết câu đã viết', latex, {species, note: `Chưa nhận ra ${q.unknown.map((u) => `“${u}”`).join(', ')}. Hãy viết lại bằng tên chất hoặc công thức (ví dụ “dầu ăn + NaOH”, “C2H5OH + Na”).`}, 'Chất nào trong câu chưa rõ? Công thức của nó là gì?');
+  }
+  const c = q.choose!;
+  const options = c.options.map((o) => ({label: o.label, text: raw.replace(c.word, o.formula)}));
+  return openStudio('Chọn chất', latex, {species, choose: {word: c.word, options}, note: `“${c.word}” có thể là nhiều chất. Thầy/cô chọn một:`}, `“${c.word}” có thể là chất nào? Mỗi chất phản ứng khác nhau ra sao?`);
+}
+
 export function matchChemEquation(raw: string): ChemEquationMatch | null {
+  const unclear = matchUnclear(raw);
+  if (unclear) return unclear;
   const got = planFromText(raw);
   if (!got || !got.plan) return null;
   const plan = got.plan;

@@ -1,5 +1,5 @@
 import type {PresetSpec, Shape} from './types';
-import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt} from './sceneKit';
+import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt} from './sceneKit';
 import {collisionRun, dampedShm, frictionForce, longitudinal, standingMode, standingU} from './physKit';
 const cylH_ = () => ['#4A4F58', '#C9CED6', '#8E96A1', '#3D424A'];
 
@@ -211,6 +211,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 340],
       choices: [{key: 'm', label: 'Chuyển động', value: 'accel', options: [['uniform', 'Thẳng đều'], ['accel', 'Biến đổi đều'], ['fall', 'Rơi tự do']]}],
+      grip: {key: 'v0'},
       sliders: [
         {key: 'v0', label: 'Vận tốc ban đầu', unit: 'm/s', min: -10, max: 10, step: 0.5, value: 2, when: ['m', ['uniform', 'accel']]},
         {key: 'a', label: 'Gia tốc', unit: 'm/s²', min: -5, max: 5, step: 0.5, value: 1, when: ['m', ['accel']]},
@@ -251,6 +252,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(...cart(cx - 24, 150, 48, 20, C.blue, cx));
           const vLen = Math.max(-70, Math.min(70, vf(tc) * 7));
           if (Math.abs(vLen) > 1.5) out.push(arrow(cx, 108, cx + vLen, 108, C.red, 2.6), txt(cx + vLen + (vLen > 0 ? 8 : -8), 104, 'v', {size: 12, fill: C.red, bold: true}));
+          out.push(gripMark(cx + vLen, 108)); // bảng phấn: cầm đầu mũi tên vận tốc
           const aLen = Math.max(-50, Math.min(50, a * 9));
           if (Math.abs(aLen) > 1.5) out.push(arrow(cx, 84, cx + aLen, 84, C.green, 2), txt(cx + aLen + (aLen > 0 ? 8 : -8), 80, 'a', {size: 12, fill: C.green, bold: true}));
         }
@@ -455,6 +457,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['moment lực', 'đòn bẩy', 'điều kiện cân bằng của vật có trục quay', 'ngẫu lực'],
     data: {
       viewBox: [560, 300],
+      grip: {key: 'd2'},
       sliders: [
         {key: 'm1', label: 'Vật trái m₁', unit: 'kg', min: 0, max: 100, step: 0.5, value: 4},
         {key: 'd1', label: 'Cách điểm tựa d₁', unit: 'm', min: 0.1, max: 4, step: 0.1, value: 2},
@@ -503,6 +506,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         };
         hang(r(-p.d1), p.m1, g.size1, '#4F7BD9', `${f1(p.m1)} kg`);
         hang(r(p.d2), p.m2, g.size2, BRASS, `${f1(p.m2)} kg`);
+        const q2 = r(p.d2);
+        out.push(gripMark(q2[0], q2[1] + LEVER_STRING + g.size2.h / 2)); // bảng phấn: cầm quả cân phải dời dọc thanh
         const M = g.M;
         out.push(txt(280, 24, Math.abs(M) < 0.05 ? 'CÂN BẰNG' : M > 0 ? 'quay ngược chiều kim đồng hồ' : 'quay cùng chiều kim đồng hồ', {size: 13, bold: true, fill: Math.abs(M) < 0.05 ? C.green : C.red}));
         if (g.resting) out.push(txt(280, 42, 'đầu nặng hơn đã chạm sàn', {size: 10.5, fill: '#78716C'}));
@@ -528,6 +533,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Hệ', value: 'cart', options: [['cart', 'Xe kéo trên mặt phẳng ngang'], ['atwood', 'Máy Atwood']]}],
+      grip: {key: 'F'},
       sliders: [
         {key: 'F', label: 'Lực kéo F (xe)', unit: 'N', min: 0, max: 60, step: 1, value: 30, when: ['mode', ['cart']]},
         {key: 'm', label: 'Khối lượng xe m (hoặc m₁ ở máy Atwood)', unit: 'kg', min: 1, max: 20, step: 0.5, value: 5},
@@ -545,6 +551,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           // xe lăn trên mặt bàn; ma sát vẽ ĐÚNG độ lớn thật: ma sát nghỉ = F khi xe chưa chạy, ma sát trượt = μmg khi xe chạy
           const fms = frictionForce(p.F, p.m, p.mu);
           const k = 2.2;
+          out.push(gripMark(px + 96 + Math.min(110, p.F * k), 168)); // bảng phấn: cầm đầu dây kéo, kéo xa = lực lớn
           out.push(...ground(40, 520, 200, true), ...cart(px, 200, 90, 34, C.blue, px - 70, `${f1(p.m)} kg`));
           if (p.F > 0) out.push(ln(px + 90, 168, px + 96, 168, {stroke: '#7A5C3A', w: 2}), arrow(px + 96, 168, px + 96 + Math.min(110, p.F * k), 168, C.green, 3), txt(px + 104 + Math.min(110, p.F * k), 164, 'F', {fill: C.green, bold: true}));
           if (fms > 0) out.push(arrow(px + 8, 206, px + 8 - Math.min(110, fms * k), 206, C.red, 3), txt(px - 6 - Math.min(110, fms * k), 222, a > 0 ? 'Fms (trượt)' : 'Fms (nghỉ) = F', {fill: C.red, bold: true, size: 11, anchor: 'end'}));
@@ -580,6 +587,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Cách ghép', value: 'single', options: [['single', 'Một lò xo'], ['series', 'Hai lò xo nối tiếp'], ['parallel', 'Hai lò xo song song']]}],
+      grip: {key: 'm'},
       sliders: [
         {key: 'k1', label: 'k₁', unit: 'N/m', min: 20, max: 300, step: 10, value: 100},
         {key: 'k2', label: 'k₂', unit: 'N/m', min: 20, max: 300, step: 10, value: 200},
@@ -613,7 +621,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         }
         // cỡ quả cân theo căn bậc ba khối lượng (như đòn bẩy): 5 kg không còn tràn khung
         const {w: mw, h: mh} = leverMassSize(p.m * 2);
-        out.push(...mass(280, bottom - 2, mw, mh, BRASS, `${f1(p.m)} kg`));
+        out.push(...mass(280, bottom - 2, mw, mh, BRASS, `${f1(p.m)} kg`), gripMark(280, bottom + mh / 2)); // bảng phấn: kéo quả cân xuống
         out.push(arrow(280 + mw / 2 + 14, bottom + 14, 280 + mw / 2 + 14, bottom + 14 + Math.min(40, p.m * G * 1.2), C.red, 2.4), txt(280 + mw / 2 + 26, bottom + 30, 'P', {size: 12, fill: C.red, bold: true}));
         out.push(ln(380, rest, 440, rest, {stroke: C.grey, dash: '3 3', w: 1}), txt(444, rest + 4, 'chưa treo', {size: 10, fill: C.grey, anchor: 'start'}));
         const dl = s.mode === 'series' ? (p.m * G) / p.k1 + (p.m * G) / p.k2 : real;
@@ -641,6 +649,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['áp suất chất lỏng', 'lực đẩy Archimedes', 'vật nổi vật chìm'],
     data: {
       viewBox: [560, 320],
+      grip: {key: 'h'},
       sliders: [
         {key: 'rho', label: 'Khối lượng riêng chất lỏng', unit: 'kg/m³', min: 700, max: 13600, step: 100, value: 1000},
         {key: 'rhoO', label: 'Khối lượng riêng vật', unit: 'kg/m³', min: 200, max: 8000, step: 100, value: 600},
@@ -669,6 +678,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const my = top + cube / 2;
         out.push(arrow(mx - 12, my, mx - 12, my - FA * sc, C.green, 3), txt(mx - 26, my - FA * sc + 6, 'Fₐ', {size: 12, fill: C.green, bold: true, anchor: 'end'}), arrow(mx + 12, my, mx + 12, my + W * sc, C.red, 3), txt(mx + 26, my + W * sc, 'P', {size: 12, fill: C.red, bold: true, anchor: 'start'}));
         const py = 90 + (p.h / 10) * 188;
+        out.push(gripMark(300, py)); // bảng phấn: cầm đầu dò áp suất
         out.push(dot(300, py, 5, C.red), ln(300, 90, 300, py, {stroke: C.red, dash: '3 3'}), txt(310, py + 4, `h = ${f1(p.h)} m`, {size: 11, anchor: 'start', fill: C.red}));
         for (let i = 0; i <= 10; i += 2) out.push(ln(352, 90 + i * 18.8, 360, 90 + i * 18.8, {stroke: '#6E8FB0', w: 1}), txt(366, 94 + i * 18.8, `${i} m`, {size: 10, fill: '#78716C', anchor: 'start'}));
         const bar = Math.min(150, ((p.rho * G * p.h) / (13600 * G * 10)) * 150);
@@ -693,6 +703,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['bảo toàn cơ năng', 'động năng và thế năng', 'công của lực ma sát', 'hiệu suất của máy'],
     data: {
       viewBox: [560, 320],
+      grip: {key: 'h'},
       sliders: [
         {key: 'h', label: 'Độ cao ban đầu', unit: 'm', min: 1, max: 10, step: 0.5, value: 5},
         {key: 'al', label: 'Góc nghiêng', unit: '°', min: 10, max: 60, step: 1, value: 30},
@@ -713,9 +724,10 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const bx = X0 + L * Math.cos(rad(p.al)) * k;
         const along = (u: number): [number, number] => [topX + u * Math.cos(rad(p.al)) * k, topY + u * Math.sin(rad(p.al)) * k];
         const [px, py] = along(shown);
+        const grip = gripMark(topX + 10, topY); // bảng phấn: cầm đỉnh dốc nâng hạ độ cao
         // nêm gỗ trên mặt bàn, khối trượt xoay theo mặt dốc; ghi độ cao h và góc α
         const al = rad(p.al);
-        const out: Shape[] = [...ground(40, 320, Y0, true), poly([[topX, topY], [bx, Y0], [topX, Y0]], {fill: WOOD, grad: [shadeHex(WOOD, 0.45), shadeHex(WOOD, 0.1)], stroke: shadeHex(WOOD, -0.5), w: 1.4})];
+        const out: Shape[] = [grip, ...ground(40, 320, Y0, true), poly([[topX, topY], [bx, Y0], [topX, Y0]], {fill: WOOD, grad: [shadeHex(WOOD, 0.45), shadeHex(WOOD, 0.1)], stroke: shadeHex(WOOD, -0.5), w: 1.4})];
         const bw = 26;
         const bh = 18;
         const ex: [number, number] = [Math.cos(al), Math.sin(al)];
@@ -762,6 +774,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['va chạm một chiều', 'định luật bảo toàn động lượng', 'va chạm đàn hồi và va chạm mềm', 'con lắc Newton'],
     data: {
       viewBox: [560, 280],
+      grip: {key: 'v1'},
       sliders: [
         {key: 'm1', label: 'm₁', unit: 'kg', min: 1, max: 10, step: 0.5, value: 4},
         {key: 'm2', label: 'm₂', unit: 'kg', min: 1, max: 10, step: 0.5, value: 2},
@@ -783,6 +796,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const top1 = 200 - h(p.m1) - 26;
         const top2 = 200 - h(p.m2) - 26;
         if (Math.abs(run.va) > 0.05) out.push(arrow(a - w(p.m1) / 2, top1, a - w(p.m1) / 2 + run.va * 10, top1, C.blue, 2.6));
+        out.push(gripMark(a - w(p.m1) / 2 + run.va * 10, top1)); // bảng phấn: cầm đầu mũi tên v₁
         if (Math.abs(run.vb) > 0.05) out.push(arrow(b + w(p.m2) / 2, top2, b + w(p.m2) / 2 + run.vb * 10, top2, C.orange, 2.6));
         out.push(txt(a - w(p.m1) / 2, top1 - 8, `${f1(run.va)} m/s`, {size: 10, fill: C.blue}), txt(b + w(p.m2) / 2, top2 - 8, `${f1(run.vb)} m/s`, {size: 10, fill: C.orange}));
         if (run.hit && t - run.tc < 0.25) for (let i = 0; i < 6; i++) out.push(ln(a + 6 * Math.cos(i), 170 + 6 * Math.sin(i * 2.1), a + 16 * Math.cos(i), 170 + 16 * Math.sin(i * 2.1), {stroke: C.gold, w: 2}));
@@ -817,6 +831,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Mô hình', value: 'circle', options: [['circle', 'Vật buộc dây quay tròn'], ['sat', 'Vệ tinh quanh Trái Đất']]}],
+      grip: {key: 'r'},
       sliders: [
         {key: 'r', label: 'Bán kính quỹ đạo', unit: 'm', min: 0.2, max: 2, step: 0.1, value: 1},
         {key: 'T', label: 'Chu kì quay', unit: 's', min: 0.5, max: 8, step: 0.1, value: 2},
@@ -837,7 +852,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const x = cx + R * Math.cos(ang);
           const y = cy - R * Math.sin(ang);
           const v = w * p.r;
-          out.push(ring(cx, cy, R, C.light, 1.5), ln(cx, cy, x, y, {stroke: C.ink, w: 1.4}), dot(cx, cy, 3), dot(x, y, Math.min(9, 4 + R / 12), C.blue));
+          out.push(ring(cx, cy, R, C.light, 1.5), ln(cx, cy, x, y, {stroke: C.ink, w: 1.4}), dot(cx, cy, 3), dot(x, y, Math.min(9, 4 + R / 12), C.blue), gripMark(x, y)); // bảng phấn: kéo vật ra xa tâm = bán kính lớn
           // thước tỉ lệ 1 m
           out.push(ln(40, 300, 40 + PXM, 300, {stroke: C.grey, w: 1.6}), ln(40, 295, 40, 305, {stroke: C.grey, w: 1.2}), ln(40 + PXM, 295, 40 + PXM, 305, {stroke: C.grey, w: 1.2}), txt(40 + PXM / 2, 293, '1 m', {size: 10, fill: C.grey}));
           out.push(arrow(x, y, x - Math.sin(ang) * Math.min(80, v * 14), y - Math.cos(ang) * Math.min(80, v * 14), C.green, 2.6), arrow(x, y, x + (cx - x) * Math.min(0.6, ((v * v) / p.r) * 0.05), y + (cy - y) * Math.min(0.6, ((v * v) / p.r) * 0.05), C.red, 2.6));
@@ -870,6 +885,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['con lắc lò xo', 'dao động tắt dần', 'cơ năng của dao động', 'li độ và vận tốc'],
     data: {
       viewBox: [560, 340],
+      grip: {key: 'A'},
       sliders: [
         {key: 'A', label: 'Biên độ A', unit: 'cm', min: 1, max: 10, step: 0.5, value: 6},
         {key: 'T', label: 'Chu kì T', unit: 's', min: 0.1, max: 4, step: 0.05, value: 2},
@@ -885,7 +901,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         // tường, lò xo cuộn, xe trên đường ray có thước cm; vạch VTCB và hai biên ±A
         const out: Shape[] = [{t: 'rect', x: 46, y: 58, w: 14, h: 66, fill: '#8A8478', grad: ['#A39E93', '#6B665C'], gdir: 'h'}, ...ground(46, 420, 124, false, 7), ...ruler(cx - 108, cx + 108, 131, 24, (i) => (i % 6 === 0 ? String(i - 12) : null))];
         for (let i = 0; i < 6; i++) out.push(ln(46, 64 + i * 11, 38, 72 + i * 11, {stroke: '#A39E93', w: 1}));
-        out.push(...coil(60, 104, cx + x * k - 24, 104, 11, 9), ...cart(cx + x * k - 24, 124, 48, 24, C.blue, x * k));
+        out.push(...coil(60, 104, cx + x * k - 24, 104, 11, 9), ...cart(cx + x * k - 24, 124, 48, 24, C.blue, x * k), gripMark(cx + p.A * k, 95)); // bảng phấn: kéo vạch biên +A
         out.push(ln(cx, 56, cx, 124, {stroke: C.grey, dash: '3 3'}), txt(cx, 50, 'VTCB', {size: 10}), ln(cx - p.A * k, 66, cx - p.A * k, 124, {stroke: C.orange, dash: '2 3', w: 1}), ln(cx + p.A * k, 66, cx + p.A * k, 124, {stroke: C.orange, dash: '2 3', w: 1}), txt(cx - p.A * k, 62, '−A', {size: 10, fill: C.orange}), txt(cx + p.A * k, 62, '+A', {size: 10, fill: C.orange}));
         out.push(...miniGraph(40, 150, 300, 110, (u) => shmX(p.A, p.T, p.phi, u, p.b), 0, 8, C.blue, 'x(t)', t, [-10, 10]));
         // cột năng lượng tính từ li độ và vận tốc thật: khi tắt dần cả hai cột cùng thấp dần (trước đây Wđ = 1 − Wt nên xe gần dừng mà động năng lại đầy)

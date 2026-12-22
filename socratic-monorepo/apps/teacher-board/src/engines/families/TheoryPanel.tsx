@@ -1,6 +1,6 @@
 'use client';
 
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import katex from 'katex';
 import type {FCtx, FLine, Theory} from '../../utils/formulas';
 import {fmtVal, hlIds, theoryOf, valueOf} from '../../utils/formulas';
@@ -61,6 +61,9 @@ const Sub: React.FC<{tex: string}> = ({tex}) => <span className="theory-sub" dan
 const CSS = `
 .theory-f{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
 .theory-f .katex{font-size:1.32em}
+[data-chalk-read] .theory-f .katex{font-size:1.1em}
+[data-chalk-read] .theory-lines{flex-flow:row wrap;gap:8px}
+[data-chalk-read] .theory-lines>div{flex:1 1 auto;max-width:100%}
 .theory-f [data-ft]{border-radius:6px;padding:7px 3px;margin:0 -3px;transition:background .12s,box-shadow .12s}
 .theory-f [data-ft]:hover{background:rgba(245,158,11,.13)}
 .theory-f [data-ft].ft-in{background:rgba(245,158,11,.17)}
@@ -107,6 +110,15 @@ const FormulaLines: React.FC<{lines: FLine[]; active: string | null; onActive: (
       e.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
   }, [active, htmls]);
+
+  // khung chỉ đọc (bảng phấn) không cuộn được: công thức dài thu chữ cho vừa dòng, không để bị cắt
+  useLayoutEffect(() => {
+    if (!root.current?.closest('[data-chalk-read]')) return;
+    for (const f of Array.from(root.current.querySelectorAll<HTMLElement>('.theory-f'))) {
+      f.style.fontSize = '';
+      if (f.scrollWidth > f.clientWidth) f.style.fontSize = `${Math.max(50, Math.floor((97 * (f.clientWidth - 24)) / (f.scrollWidth - 24)))}%`;
+    }
+  }, [htmls]);
 
   /** đại lượng dưới điểm (x, y): ưu tiên phần tử được chạm, nếu hụt thì đại lượng nhỏ nhất có khung (nới 8 px) chứa điểm */
   const pick = (target: EventTarget | null, x: number, y: number): HTMLElement | null => {
@@ -196,13 +208,13 @@ const FormulaLines: React.FC<{lines: FLine[]; active: string | null; onActive: (
   };
 
   return (
-    <div ref={root} className="flex flex-col gap-3" onKeyDown={onKey}>
+    <div ref={root} className="theory-lines flex flex-col gap-3" onKeyDown={onKey}>
       {lines.map((l, i) => (
         <div key={i} className="flex flex-col gap-0.5">
           {l.title && <span className="text-[11px] font-medium text-[#5A5548]">{l.title}</span>}
           <div
             data-testid={`theory-line-${i}`}
-            className="theory-f overflow-x-auto rounded-xl border border-[#1D1B16]/12 bg-white px-3 py-2.5"
+            className="theory-f overflow-x-auto overflow-y-hidden rounded-xl border border-[#1D1B16]/12 bg-white px-3 py-2.5"
             onPointerDown={(e) => onDown(e, e.currentTarget)}
             onPointerMove={(e) => onMove(e, i)}
             onPointerUp={onUp}
@@ -242,7 +254,7 @@ export const TheoryPanel: React.FC<{state: TheoryState; ctx: FCtx; note?: React.
   }, [active, lines, th, setActive]);
   if (!th || !state.open) return null;
   return (
-    <section data-testid="theory-panel" data-active={active ?? ''} aria-label="Công thức liên quan" className="flex flex-col gap-3 rounded-2xl border border-[#B45309]/30 bg-[#FFFBF0] p-3.5">
+    <section data-testid="theory-panel" data-active={active ?? ''} aria-label="Công thức liên quan" className="flex flex-col gap-3 rounded-2xl border border-[#B45309]/30 bg-[#FFFBF0] p-3.5 text-[#1D1B16]">
       <style>{CSS}</style>
       <header className="flex items-center gap-2">
         <b className="text-sm text-[#7C3A06]">Công thức liên quan</b>

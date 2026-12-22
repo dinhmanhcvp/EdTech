@@ -200,13 +200,13 @@ export function collisionLab({k, P, live}: {k: Kit; P: ReturnType<typeof handPoi
       const on = bumpOn();
       discs.forEach((d, j) => {
         const g = held.findIndex((h) => h?.kind === 'disc' && h.j === j);
-        if (g >= 0) d.position.lerp(P.onPlane(P.ptrs[g].ndc.x, P.ptrs[g].ndc.y, 0.95, v3), 0.5);
+        if (g >= 0) d.position.lerp(P.carry(P.ptrs[g], 0.95, v3), 0.5);
         else d.position.lerp(discHome(j, xs), discAt(j).cart >= 0 ? 0.75 : 0.25);
       });
       bumps.forEach((b, i) => {
         const g = held.findIndex((h) => h?.kind === 'bump' && h.i === i);
         if (g >= 0) {
-          b.position.lerp(P.onPlane(P.ptrs[g].ndc.x, P.ptrs[g].ndc.y, 0.9, v3), 0.5);
+          b.position.lerp(P.carry(P.ptrs[g], 0.9, v3), 0.5);
           b.rotation.y = 0;
         } else if (i === on) {
           b.position.lerp(pos.set(xs[1] - 0.31, CART_Y - 0.1, ZT), 0.75);

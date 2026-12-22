@@ -3,6 +3,7 @@ import {C, f1, f2, seeded} from '../../utils/presets/sceneKit';
 import {surfaceToVolume} from '../../utils/presets/sinh2Scene';
 import type {SceneDef} from './Stage3D';
 import {V, ball, bilayer, group, mat, swarm} from './Scenes3DMore';
+import {grip} from './dragKit';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const BASE: Record<string, string> = {A: '#4F7FE0', T: '#F2B33D', G: '#2E9E6B', C: '#D9576B'};
@@ -84,6 +85,17 @@ export const BIO_SCENES: Record<string, SceneDef> = {
         const m = a.clone().lerp(b, 0.5);
         dna.add(k.line(BASE[x], 8, [...a.toArray(), ...m.toArray()], true), k.line(BASE[y], 8, [...m.toArray(), ...b.toArray()], true));
       }
+      // nấc bậc cấu trúc protein (dưới mô hình): kéo núm cam sang nấc khác = đổi bậc (chuột, bàn tay trên bảng phấn)
+      const stops = group(k, k.line('#A39E93', 3, [-1.5, -2.7, 0, 1.5, -2.7, 0]));
+      for (let i = 0; i < 4; i++) {
+        const b = ball('#A39E93', 0.08);
+        b.position.set(-1.5 + i, -2.7, 0);
+        stops.add(b);
+        k.label(String(i + 1), '#8A857A', true, 10)(V(-1.5 + i, -3.0, 0), stops);
+      }
+      const lvlGrip = grip('#FF8A4C', 0.2);
+      k.scene.add(lvlGrip);
+      k.drag(lvlGrip, {plane: new THREE.Plane(V(0, 0, 1), 0), onMove: (pt) => k.set('lvl', pt.x + 2.5)});
       const tAT = k.label('A–T: 2 liên kết hydrogen', '#4F7FE0');
       const tGC = k.label('G≡C: 3 liên kết hydrogen', '#2E9E6B');
       const mid = (i: number) => V(...(h0[i] as [number, number, number])).lerp(V(...(h1[i] as [number, number, number])), 0.5);
@@ -97,6 +109,8 @@ export const BIO_SCENES: Record<string, SceneDef> = {
         l3.visible = m === 'protein' && lvl === 3;
         l4.visible = m === 'protein' && lvl === 4;
         dna.visible = m === 'nucleic';
+        stops.visible = lvlGrip.visible = m === 'protein';
+        lvlGrip.position.set(-2.5 + lvl, -2.7, 0);
         const wob = Math.sin(t * 1.5) * 0.06;
         water.rotation.set(wob, t * 0.35, wob);
         l3.rotation.y = t * 0.5;
@@ -133,9 +147,21 @@ export const BIO_SCENES: Record<string, SceneDef> = {
       k.scene.add(solute, mover);
       k.label('NGOÀI', '#8A857A', true)(V(-3.2, 1.9, 0));
       k.label('TRONG', '#8A857A', true)(V(-3.2, -1.9, 0));
+      // ống đo nồng độ bên ngoài (phải, nửa trên màng): kéo mặt cột lên xuống = nồng độ ngoài
+      const gy = (c: number) => 0.55 + (c / 10) * 1.75;
+      const gTube = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.85, 20), new THREE.MeshStandardMaterial({color: '#C9D3DC', transparent: true, opacity: 0.4, roughness: 0.1}));
+      gTube.position.set(3.7, 0.55 + 1.85 / 2, 0);
+      const gCol = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1, 16).translate(0, 0.5, 0), mat('#D9481C', {transparent: true, opacity: 0.75}));
+      gCol.position.set(3.7, 0.55, 0);
+      const gTop = ball('#D9481C', 0.16, {emissive: '#D9481C', emissiveIntensity: 0.3});
+      k.scene.add(gTube, gCol, gTop);
+      k.label('nồng độ ngoài', '#8A857A', true, 10)(V(3.7, 2.65, 0));
+      k.drag(gTop, {plane: new THREE.Plane(V(0, 0, 1), 0), onMove: (pt) => k.set('out', ((pt.y - 0.55) / 1.75) * 10)});
       const tAtp = k.label('ATP → ADP + Pi', '#C2751A');
       const tMem = k.label('', '#26231E', true);
       return ({p, t, s}) => {
+        gCol.scale.y = Math.max(0.01, gy(p.out) - 0.55);
+        gTop.position.set(3.7, gy(p.out), 0);
         chan.visible = s.m === 'facil';
         pump.visible = s.m === 'active';
         const nOut = Math.round(p.out) * 2;
@@ -219,6 +245,10 @@ export const BIO_SCENES: Record<string, SceneDef> = {
       const cA = cube('#6C9BE8');
       const cB = cube('#F2B33D');
       const svg = group(k, cA, cB);
+      // tay cầm trên đỉnh khối nhỏ: kéo lên xuống = cạnh L (0,07 đơn vị mỗi µm, cùng thang cho hai khối)
+      const lGrip = grip('#FF8A4C', 0.16);
+      svg.add(lGrip);
+      k.drag(lGrip, {plane: new THREE.Plane(V(0, 0, 1), 0), onMove: (pt) => k.set('L', pt.y / 0.07)});
       const tA = k.label('', '#26231E', true);
       const tB = k.label('', '#26231E', true);
       return ({p, t, s}) => {
@@ -232,7 +262,9 @@ export const BIO_SCENES: Record<string, SceneDef> = {
         tNuc(types ? V(1.3, 1.65, 0) : null);
         tReg(types ? V(-2.3, 0.9, 0) : null);
         tMit(types ? V(2.1, 0.9, 0.4) : null);
-        const a = Math.min(1.2, p.L * 0.12);
+        // một thang cho cả hai khối: trước kẹp 1,2 nên từ L = 10 hai khối thôi lớn, sai tỉ lệ
+        const a = p.L * 0.07;
+        lGrip.position.set(-1.8, a, 0);
         cA.scale.setScalar(a);
         cA.position.set(-1.8, 0, 0);
         cB.scale.setScalar(2 * a);

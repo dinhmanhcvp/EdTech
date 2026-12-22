@@ -2,9 +2,9 @@
 import React from 'react';
 import {CHALK_CMD_LABEL, CHALK_CMDS} from '../../../utils/chalkFrame';
 
-const ICON: Record<string, string> = {visualize: '✦', undo: '↶', erase: '⌫', ask: '?', page: '＋'};
+const ICON: Record<string, string> = {visualize: '✦', undo: '↶', erase: '⌫', ask: '?', page: '＋', hand: '✋'};
 
-/** Trang in dải nút dán mép bảng phấn: mỗi ô 13,5 × 9 cm, in A4 ngang (4 ô một trang, ô thứ 5 sang trang sau), cắt rồi dán nối nhau. */
+/** Trang in dải nút dán mép bảng phấn: mỗi ô 13,5 × 9 cm, in A4 ngang (4 ô một trang, ô 5–6 sang trang sau), cắt rồi dán nối nhau. */
 export default function InDaiNut() {
   return (
     <main className="p-6 print:p-0" data-testid="khung-in">

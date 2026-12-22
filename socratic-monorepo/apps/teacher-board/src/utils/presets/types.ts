@@ -173,6 +173,8 @@ export interface Controls {
 export interface Paint {
   grad?: string[];
   gdir?: 'v' | 'h' | 'r';
+  /** dấu điểm cầm của vật trên bảng phấn (xem `gripMark`, `SceneData.grip`) */
+  grip?: boolean;
 }
 export type Shape =
   | {t: 'line'; x1: number; y1: number; x2: number; y2: number; stroke?: string; w?: number; dash?: string; arrow?: boolean; o?: number}
@@ -199,8 +201,16 @@ export interface SceneData extends Controls {
   time?: {max: number; loop?: boolean; autoplay?: boolean; label?: string; unit?: string};
   /** hàm thuần: cùng (p, t, s) cho cùng hình */
   draw: (p: P, t: number, s: S) => Shape[];
+  /** mô hình khai báo bằng dữ liệu (utils/userModels): cảnh 3D dựng từ GLB + biểu thức, thay cho cảnh viết tay trong Scenes3D */
+  view3d?: import('../userModels/types').UserModelSpec;
   readouts?: {label: string; value: (p: P, t: number, s: S) => string}[];
   note?: string;
+  /**
+   * Vật cầm trên bảng phấn: vòng cam đặt đúng lên vật (lõi sắt, xe, quả lắc…); tay đặt trúng vòng rồi kéo → đại lượng `key` nhận giá trị
+   * làm vật tới gần tay nhất. Vị trí vật: `at(p, s, t)` (toạ độ viewBox), không có thì lấy dấu `gripMark` mà `draw` đặt tại vật.
+   * Bản 3D cầm vật `k.drag` của cảnh.
+   */
+  grip?: {key: string; at?: (p: P, s: S, t: number) => [number, number]};
 }
 
 // ---------------------------------------------------------------- TRIAL_LAB

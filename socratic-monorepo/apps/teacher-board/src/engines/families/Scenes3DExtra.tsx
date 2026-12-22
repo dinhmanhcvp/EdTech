@@ -54,9 +54,24 @@ const atomScene: SceneDef = {
     const orbG = group(k, orbS, ...orbP.flatMap((o) => o.lobes));
     const tOrb = [k.label('', OUTER), k.label('', OUTER)];
     let lastZ = -1;
+    // tay cầm hạt nhân (cầu trong suốt bao hạt nhân): kéo sang phải = thêm proton, sang trái = bớt (0,25 đơn vị mỗi Z ≈ 12 px, theo chiều ngang màn hình vì cảnh tự xoay)
+    const handle = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), new THREE.MeshBasicMaterial({transparent: true, opacity: 0, depthWrite: false}));
+    k.scene.add(handle);
+    const hold = {z: 26, from: null as THREE.Vector3 | null};
+    const right = new THREE.Vector3();
+    k.drag(handle, {
+      onStart: () => (hold.from = null),
+      onMove: (pt) => {
+        if (!hold.from) hold.from = pt.clone();
+        right.setFromMatrixColumn(k.camera.matrixWorld, 0);
+        k.set('z', hold.z + pt.clone().sub(hold.from).dot(right) / 0.25);
+      },
+      onEnd: () => (hold.from = null),
+    });
     const AX: V3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
     return ({p, t}) => {
       const z = Math.round(p.z);
+      if (!hold.from) hold.z = z;
       const counts = shellCounts(z);
       const orbMode = p.orb === 1;
       const el = ELEMENTS.find((e) => e.z === z)!;
@@ -264,6 +279,12 @@ const alphaScene: SceneDef = {
     gun.position.set(-ALPHA_K * 158, 0, 0);
     const dots = swarm(48, 0.07, '#FFFFFF', GLOW('#9FB8FF', 1));
     k.scene.add(near, back, foil, nucleus, cloud, gun, dots);
+    // vòng khoảng cách gần nhất d₀ (bắn thẳng vào) + núm cam bên trái: kéo núm vào gần hạt nhân = động năng lớn hơn (d₀ = 2,88·Z/E fm)
+    const reach = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 8, 96), new THREE.MeshBasicMaterial({color: '#FFB347', transparent: true, opacity: 0.7}));
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), new THREE.MeshBasicMaterial({color: '#FFB347'}));
+    k.scene.add(reach, knob);
+    let Znow = 79;
+    k.drag(knob, {plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), onMove: (pt) => k.set('E', (1.44 * 2 * Znow) / Math.max(1, Math.hypot(pt.x, pt.y) / ALPHA_K))});
     // nhãn ở rìa khung, nối nét dẫn về vật: không đè lên chùm quỹ đạo dày quanh hạt nhân
     const tNuc = callout(k, '', '#FF6B6B');
     const tGun = callout(k, 'nguồn hạt α', '#B9B6D3');
@@ -275,6 +296,10 @@ const alphaScene: SceneDef = {
       const th = p.thomson === 1;
       const kk = `${p.Z}|${p.E}|${th}`;
       const d0 = th ? 0.04 : closestApproach(p.Z, p.E);
+      Znow = p.Z;
+      reach.visible = knob.visible = !th;
+      reach.scale.setScalar(d0 * ALPHA_K);
+      knob.position.set(-d0 * ALPHA_K, 0, 0);
       if (kk !== key) {
         key = kk;
         tracks = alphaTracks(d0);

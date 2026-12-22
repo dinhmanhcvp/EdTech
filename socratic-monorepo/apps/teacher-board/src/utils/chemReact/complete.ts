@@ -10,6 +10,7 @@ import {balance, normalizeEquation, parseFormula} from '../chemEquation';
 import {CATALOG_LINES} from './catalog';
 import {ruleProducts} from './rules';
 import {SUBSTANCES, substance} from './substances';
+import {EXTRA_NAMES, GROUPS, LOWER_OK, REPRESENTS} from './names';
 import {autoObservations, deriveVisual, pretty, type ReactionCore, type Visual} from './visual';
 import {ionicEquation, type IonicEquation} from './ionic';
 
@@ -120,18 +121,34 @@ export const foldVi = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-let ALIASES: {words: string[]; f: string}[] | null = null;
+/** `f` rỗng = tên chỉ cả nhóm chất (phải hỏi lại); `vi` = tên đặt riêng (names.ts), phải khớp dấu */
+type Alias = {words: string[]; f: string; group?: string; vi?: string};
+let ALIASES: Alias[] | null = null;
+
+/**
+ * Tên đặt riêng ngắn dễ lẫn khi bỏ dấu ("với" ≠ "vôi", "giảm" ≠ "giấm"): người viết CÓ dấu thì phải đúng dấu;
+ * viết không dấu thì nhận, trừ tên nhóm và "mỡ" (chữ không dấu quá mơ hồ).
+ */
+function accentOk(a: Alias, said: string): boolean {
+  if (!a.vi) return true;
+  const t = said.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N} -]/gu, '');
+  if (t === a.vi.normalize('NFC')) return true;
+  return !a.group && a.vi !== 'mỡ' && foldVi(t) === t;
+}
 const SKIP_ALIAS = new Set(['nuoc', 'dong', 'clo', 'brom', 'iot', 'than']);
 function aliasList() {
   if (ALIASES) return ALIASES;
   const seen = new Set<string>();
-  const out: {words: string[]; f: string}[] = [];
-  const push = (a: string, f: string) => {
+  const out: Alias[] = [];
+  const push = (a: string, f: string, group?: string, vi?: string) => {
     const k = foldVi(a).replace(/[(),]/g, (c) => (c === ',' ? ' ' : c));
-    if (k.length < 3 || seen.has(k)) return;
+    if ((k.length < 3 && a !== 'mỡ') || seen.has(k)) return;
     seen.add(k);
-    out.push({words: k.split(' '), f});
+    out.push({words: k.split(' '), f, group, vi});
   };
+  // tên đặt riêng đi trước: "đường ăn", "mỡ lợn" không bị bảng chất ghi đè
+  for (const [a, f] of Object.entries(EXTRA_NAMES)) push(a, f, undefined, a);
+  for (const g of Object.keys(GROUPS)) push(g, '', g, g);
   for (const s of SUBSTANCES) for (const a of s.aliases) push(a, s.formula);
   // cách gọi theo ngữ cảnh thí nghiệm
   push('không khí', 'O2');
@@ -159,6 +176,10 @@ const COND_WORDS: [RegExp, string][] = [
   [/(?<!\p{L})(?:ánh sáng|chiếu sáng|as)(?!\p{L})/iu, 'as'],
   [/(?<!\p{L})điện phân(?!\p{L})/iu, 'đp'],
   [/(?<!\p{L})(?:lên men|men rượu|men giấm)(?!\p{L})/iu, 'men'],
+  // tên loại phản ứng người viết nói ra: ưu tiên dòng danh mục cùng loại (xem scoreEntry)
+  [/(?<!\p{L})(?:thủy phân|thuỷ phân)(?!\p{L})/iu, 'thủy phân'],
+  [/(?<!\p{L})tráng bạc(?!\p{L})/iu, 'tráng bạc'],
+  [/(?<!\p{L})(?:xà phòng hóa|xà phòng hoá)(?!\p{L})/iu, 'xà phòng hóa'],
   [/(?<!\p{L})không có màng ngăn|không màng ngăn(?!\p{L})/iu, 'không màng ngăn'],
 ];
 
@@ -181,12 +202,40 @@ export interface Query {
   repeat: Set<string>;
   /** viết kiểu polime (hệ số n) hoặc nói "trùng hợp / trùng ngưng" */
   poly: boolean;
+  /** tên chỉ cả nhóm chất ("đường", "axit"): cần hỏi lại */
+  choose?: Choose;
+  /** đoạn không đọc ra chất nào */
+  unknown: string[];
+  /** ghi chú khi lấy chất đại diện ("dầu ăn" → triolein) */
+  notes: string[];
+}
+
+export interface Choose {
+  /** đúng chữ người dùng viết */
+  word: string;
+  options: {formula: string; label: string}[];
 }
 
 const VERB = /(?<!\p{L})(?:tác dụng|phản ứng|cho .{1,60}?(?:vào|tác dụng|với)|nhỏ .{1,40}?vào|sục .{1,40}?vào|đốt|nhiệt phân|điện phân|nung|hòa tan|ngâm|thả|dẫn .{1,40}?qua|lên men|thủy phân|xà phòng hóa|este hóa|tráng bạc|hoàn thành|viết phương trình|sản phẩm)(?!\p{L})/iu;
 const OPEN_TOKEN = /^(?:\?+|…|\.{2,}|x|y|z|\(\?\))$/i;
 const ROMAN = /^[IVX]+$/;
 
+let LOWER: Map<string, string> | null = null;
+/** "nh3", "h2so4", "naoh" gõ chữ thường */
+const lowerFormula = (w: string): string | null => {
+  if (!/^[a-z0-9()]+$/.test(w) || (!/\d/.test(w) && !LOWER_OK.includes(w))) return null;
+  if (!LOWER) {
+    LOWER = new Map();
+    const dup = new Set<string>();
+    for (const s of SUBSTANCES) {
+      const k = s.formula.toLowerCase();
+      if (LOWER.has(k)) dup.add(k);
+      else LOWER.set(k, s.formula);
+    }
+    for (const k of dup) LOWER.delete(k);
+  }
+  return LOWER.get(w) ?? null;
+};
 const isFormulaWord = (w: string): string | null => {
   const m = /^(\d*n?)((?:[A-Z]|[[(](?=[A-Z[(]))[A-Za-z0-9()[\]]*)$/.exec(w);
   if (!m || ROMAN.test(m[2])) return null;
@@ -199,7 +248,9 @@ const isFormulaWord = (w: string): string | null => {
 };
 
 /** Đọc một vế: công thức, tên chất tiếng Việt, chỗ trống. */
-function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set()): {species: string[]; coefs: (number | null)[]; open: boolean; byName: boolean} {
+function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set()): {species: string[]; coefs: (number | null)[]; open: boolean; byName: boolean; choose?: Choose; notes: string[]} {
+  let choose: Choose | undefined;
+  const notes: string[] = [];
   const species: string[] = [];
   const coefs: (number | null)[] = [];
   let open = false;
@@ -215,7 +266,7 @@ function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set
       continue;
     }
     const cm = /^(\d+)([A-Z(].*)$/.exec(words[i]);
-    const f = isFormulaWord(words[i]) ?? isFormulaWord(w);
+    const f = isFormulaWord(words[i]) ?? isFormulaWord(w) ?? lowerFormula(words[i]);
     if (f) {
       if (!species.includes(f)) {
         species.push(f);
@@ -227,20 +278,32 @@ function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set
       if (folded[i + 1] === 'thieu') cond.add(`thiếu:${f}`);
       continue;
     }
+    // "tráng bạc" là tên phản ứng, không phải kim loại bạc
+    if (folded[i] === 'bac' && folded[i - 1] === 'trang') continue;
     // tên chất (dài nhất trước)
-    let hit: {words: string[]; f: string} | undefined;
+    let hit: Alias | undefined;
     for (const a of alias) {
       const n = a.words.length;
       if (i + n > words.length) continue;
       let ok = true;
       for (let k = 0; k < n; k++) if (folded[i + k] !== a.words[k].replace(/[^a-z0-9()]/g, '')) ok = false;
-      if (!ok) continue;
+      if (!ok || !accentOk(a, words.slice(i, i + n).join(' '))) continue;
+      // "lên men rượu", "men giấm": tên quá trình lên men, không phải chất tham gia
+      if (folded[i - 1] === 'men' && (a.f === 'C2H5OH' || a.f === 'CH3COOH')) continue;
       // "đồng phân", "đồng thời"…: không phải kim loại đồng
       if (a.words.join(' ') === 'dong' && /^(phan|vi|thoi|dang|deu|nghia|ho|bo|loat)$/.test(folded[i + 1] ?? '')) continue;
       hit = a;
       break;
     }
     if (hit) {
+      const said = words.slice(i, i + hit.words.length).join(' ');
+      if (hit.group) {
+        choose ??= {word: said, options: GROUPS[hit.group].map(([formula, label]) => ({formula, label}))};
+        i += hit.words.length - 1;
+        continue;
+      }
+      const rn = Object.keys(REPRESENTS).find((k) => foldVi(k) === hit!.words.join(' '));
+      if (rn) notes.push(REPRESENTS[rn]);
       if (!species.includes(hit.f)) {
         species.push(hit.f);
         coefs.push(null);
@@ -251,7 +314,23 @@ function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set
       i += hit.words.length - 1;
     }
   }
-  return {species, coefs, open, byName};
+  return {species, coefs, open, byName, choose, notes};
+}
+
+/** các đoạn nối bằng "+" mà bảng không đọc ra chất nào: phải nói cho người viết biết, không bỏ lặng lẽ */
+function unknownParts(side: string): string[] {
+  const parts = side.split(/\+/);
+  if (parts.length < 2) return [];
+  return parts
+    .map((p) => p.replace(/[;:.?…]+/g, ' ').trim())
+    .filter((p) => {
+      if (!/\p{L}{2,}/u.test(p)) return false;
+      const r = readSide(p, new Set());
+      if (r.species.length || r.open || r.choose) return false;
+      let rest = p;
+      for (const [re] of COND_WORDS) rest = rest.replace(new RegExp(re.source, 'giu'), ' ');
+      return /\p{L}{2,}/u.test(rest.replace(/(?<!\p{L})(?:dư|thiếu|xt|dung dịch|dd|khí|rắn|lỏng)(?!\p{L})/giu, ' '));
+    });
 }
 
 /** Phân tích chữ người dùng thành câu hỏi phản ứng; null nếu không thấy chất nào. */
@@ -279,9 +358,11 @@ export function parseQuery(raw: string): Query | null {
   if (sides.length > 2) return null;
   const repeat = new Set<string>();
   const left = readSide(sides[0], cond, repeat);
-  const right = sides.length === 2 ? readSide(sides[1], cond) : {species: [], coefs: [], open: true, byName: false};
+  const right = sides.length === 2 ? readSide(sides[1], cond) : {species: [], coefs: [], open: true, byName: false, choose: undefined, notes: [] as string[]};
+  const choose = left.choose ?? right.choose;
+  const unknown = sides.flatMap(unknownParts);
   if (sides.length === 2 && !right.species.length) right.open = true;
-  if (!left.species.length && !right.species.length) return null;
+  if (!left.species.length && !right.species.length && !choose) return null;
   // phức chất viết kiểu SGK 2018 (Na[Al(OH)4]…): tra danh mục theo cách viết cũ, kết quả đổi lại cách viết mới
   left.species = left.species.map((f) => LEGACY[f] ?? f);
   right.species = right.species.map((f) => LEGACY[f] ?? f);
@@ -299,6 +380,9 @@ export function parseQuery(raw: string): Query | null {
     byName: left.byName || right.byName,
     verb,
     repeat,
+    choose,
+    unknown,
+    notes: [...left.notes, ...right.notes],
     poly: /(?:^|\s)\d*n(?:[A-Z]|[[(][A-Z])|trùng hợp|trùng ngưng|polime|polymer/iu.test(t),
   };
 }
@@ -354,6 +438,7 @@ function scoreEntry(q: Query, e: CatalogEntry): number | null {
   if (q.cond.has('màng ngăn') && e.cond.includes('không màng ngăn')) return null;
   if (q.cond.has('as') && e.cond.includes('as')) s += 1;
   if (q.cond.has('men') && e.cond.some((c) => c.includes('men'))) s += 2;
+  for (const k of ['thủy phân', 'tráng bạc', 'xà phòng hóa']) if (q.cond.has(k)) s += e.kind.includes(k) ? 8 : -2;
   for (const c of e.cond) {
     const [k, v] = c.split(':');
     if ((k === 'dư' || k === 'thiếu') && v) {
@@ -400,6 +485,8 @@ export interface ReactionResult {
   alternatives: Alternative[];
   /** phản ứng nhận biết bằng màu (không có sản phẩm viết được) */
   test?: boolean;
+  /** chất đại diện cho hỗn hợp người viết gọi tên ("dầu ăn") */
+  nameNote?: string;
   /** hệ số dạng chữ của phản ứng polime ("n", "2n"), cùng thứ tự left rồi right */
   coefText?: (string | null)[];
   /** phương trình viết theo công thức cấu tạo (polime, peptit) */
@@ -598,7 +685,38 @@ function fromRule(q: Query, rr: {products: string[]; kind: string; note: string;
 /** Từ chữ → phản ứng hoàn chỉnh; null nếu không đọc được chất nào hoặc không có luật. */
 export function completeReaction(raw: string): ReactionResult | null {
   const q = parseQuery(raw);
-  return q ? resolveQuery(q) : null;
+  // còn tên chưa rõ (nhóm chất, chữ lạ) thì không đoán phản ứng từ phần còn lại
+  if (!q || q.choose || q.unknown.length) return null;
+  const r = resolveQuery(q);
+  return r && q.notes.length ? {...r, note: [...q.notes, r.note].filter(Boolean).join(' '), nameNote: q.notes.join(' ')} : r;
+}
+
+/** "tin" là môn Tin học, không phải thiếc */
+const NOT_BARE = new Set(['tin']);
+
+/**
+ * Cả câu chỉ là MỘT chất ("ethanol", "tính chất của dầu ăn", "C2H4") → công thức + ghi chú đại diện;
+ * chỉ là tên một nhóm chất ("axit", "đường") → `choose`; null nếu không phải.
+ */
+export function bareSubstance(raw: string): {formula: string; note: string; choose?: Choose} | null {
+  const t = raw
+    .trim()
+    .replace(/^(?:(?:phản ứng|tính chất|thí nghiệm)(?:\s+(?:hóa học|hoá học))?(?:\s+(?:của|với))?\s+|chất\s+(?!béo))/iu, '')
+    .replace(/[.?!]+$/, '')
+    .trim();
+  if (!t || /[+→=>]/.test(t) || NOT_BARE.has(t.toLowerCase())) return null;
+  const words = t.split(/\s+/);
+  if (words.length === 1) {
+    const f = (substance(t) ? t : null) ?? lowerFormula(t);
+    if (f) return {formula: f, note: ''};
+  }
+  const k = words.map((w) => foldVi(w).replace(/[^a-z0-9()]/g, '')).join(' ');
+  const hit = aliasList().find((a) => a.words.map((w) => w.replace(/[^a-z0-9()]/g, '')).join(' ') === k);
+  if (!hit || !accentOk(hit, t)) return null;
+  if (hit.group) return {formula: '', note: '', choose: {word: t, options: GROUPS[hit.group].map(([formula, label]) => ({formula, label}))}};
+  if (!substance(hit.f)) return null;
+  const rn = Object.keys(REPRESENTS).find((x) => foldVi(x) === k);
+  return {formula: hit.f, note: rn ? REPRESENTS[rn] : ''};
 }
 
 export function reactionFromEntryId(id: number): ReactionResult | null {

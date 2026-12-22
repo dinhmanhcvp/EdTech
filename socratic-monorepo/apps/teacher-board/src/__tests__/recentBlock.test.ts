@@ -1,6 +1,6 @@
 // Nút nam châm: Trực quan "phần vừa viết" thay cho khoanh vùng
 import {describe, expect, it} from 'vitest';
-import {recentBlock} from '../utils/recentBlock';
+import {placeBeside, recentBlock} from '../utils/recentBlock';
 import type {Stroke} from '../utils/lassoGeometry';
 
 const st = (id: string, x: number, y: number, w = 40, extra: Partial<Stroke> = {}): Stroke => ({id, color: '#fff', width: 3, points: [{x, y}, {x: x + w, y: y + 20}], ...extra});
@@ -21,5 +21,20 @@ describe('Phần vừa viết', () => {
   it('bỏ nét dạ quang và công thức đã chuẩn hóa; không còn gì thì rỗng', () => {
     const strokes = [st('h', 600, 400, 40, {highlight: true}), st('t', 610, 400, 40, {typeset: {latex: 'x', text: 'x', w: 10, h: 10} as never})];
     expect(recentBlock(strokes, new Set())).toEqual([]);
+  });
+});
+
+describe('Chỗ đặt mô hình cạnh phần vừa viết (bảng phấn)', () => {
+  it('ưu tiên bên phải, không đè lên chữ; hết chỗ thì xuống dưới, sang trái, lên trên', () => {
+    expect(placeBeside({x0: 100, y0: 100, x1: 400, y1: 200}, 560, 380)).toEqual({x: 424, y: 100, side: 'right'});
+    expect(placeBeside({x0: 100, y0: 100, x1: 800, y1: 200}, 560, 380)).toEqual({x: 100, y: 224, side: 'below'});
+    expect(placeBeside({x0: 700, y0: 500, x1: 1150, y1: 600}, 560, 380)).toEqual({x: 116, y: 410, side: 'left'});
+    expect(placeBeside({x0: 100, y0: 500, x1: 1150, y1: 600}, 560, 380)).toEqual({x: 100, y: 96, side: 'above'});
+  });
+  it('không bên nào đủ chỗ: bên rộng nhất, vẫn nằm trong bảng', () => {
+    const p = placeBeside({x0: 300, y0: 200, x1: 900, y1: 600}, 900, 500);
+    expect(p.x).toBeGreaterThanOrEqual(10);
+    expect(p.x + 900).toBeLessThanOrEqual(1190);
+    expect(p.y + 500).toBeLessThanOrEqual(790);
   });
 });

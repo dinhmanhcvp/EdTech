@@ -1,0 +1,100 @@
+'use client';
+
+import React, {useEffect, useRef, useState} from 'react';
+import {PRESETS} from '../../utils/presets';
+import type {P, PresetParam, S} from '../../utils/presets/types';
+import {changedLines, changePhrase, narrateOn, onNarrate, setNarrate, speak, viVoice} from '../../utils/narrate';
+
+/** Sau lần đổi cuối bao lâu thì đọc (tay thầy còn đang kéo thì chưa đọc, khỏi đọc dồn từng bước). */
+export const NARRATE_SETTLE_MS = 1100;
+
+export const viNum = (v: number): string => v.toLocaleString('vi-VN', {maximumFractionDigits: 3});
+const unitOf = (u?: string) => (u ? ` ${u}` : '');
+
+/** Lời giới thiệu mô hình: màn hình ghi gọn, giọng đọc nói đủ — tên, câu hỏi, rồi các ý riêng của từng loại mô hình. */
+export const introOf = (id: string, parts: (string | false | 0 | null | undefined)[]): string =>
+  [PRESETS[id] && `Mô hình ${PRESETS[id].title}`, PRESETS[id]?.question && `Câu hỏi: ${PRESETS[id].question}`, ...parts].filter((x): x is string => !!x).map((x) => x.trim().replace(/([^.?!…])$/, '$1.')).join(' ');
+/** "Thầy cô có thể thay đổi: …, từ … đến …" */
+export const rangesOf = (q: PresetParam[] | undefined): string =>
+  q?.length ? `Thầy cô có thể thay đổi: ${q.map((x) => `${x.label}, từ ${viNum(x.min)} đến ${viNum(x.max)}${unitOf(x.unit)}`).join('; ')}` : '';
+export const paramLines = (q: PresetParam[] | undefined, p: P, s: S = {}): [string, string][] =>
+  (q ?? []).filter((x) => !x.when || x.when[1].includes(s[x.when[0]])).map((x) => [x.label, `${viNum(p[x.key])}${unitOf(x.unit)}`]);
+
+export function useNarrateOn(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    setOn(narrateOn());
+    return onNarrate(setOn);
+  }, []);
+  return on;
+}
+
+/**
+ * Đọc cho học sinh khiếm thị: lúc bật (hoặc mở mô hình khi đang bật) đọc `intro` và mọi dòng;
+ * sau đó dòng nào đổi thì đọc dòng đó, khi thầy đã dừng tay `NARRATE_SETTLE_MS`.
+ */
+export function useNarration(intro: string, lines: [string, string][]): void {
+  const on = useNarrateOn();
+  const last = useRef(new Map<string, string>());
+  const key = lines.map(([l, v]) => `${l}\u0001${v}`).join('\u0002');
+  const now = useRef(lines);
+  now.current = lines;
+  useEffect(() => {
+    if (!on) return;
+    last.current = new Map(now.current);
+    speak([intro, now.current.map(([l, v]) => `${l}: ${v}`).join('. ')].filter(Boolean).join(' '), true);
+  }, [on, intro]);
+  useEffect(() => {
+    if (!on) return;
+    const t = setTimeout(() => {
+      const prev = last.current;
+      const ch = changedLines(prev, now.current);
+      last.current = new Map(now.current);
+      if (ch.length) speak(ch.map(([l, v]) => changePhrase(l, prev.get(l), v)).join('. '), true);
+    }, NARRATE_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [on, key]);
+}
+
+/** Nút bật / tắt đọc (dùng chung mọi mô hình). */
+/** Đã báo thiếu giọng trong lần mở trang này: không báo lại (che mô hình) mỗi khi mở mô hình khác; tắt rồi bật lại thì báo lại. */
+let told = false;
+
+export const NarrateToggle: React.FC<{className?: string}> = ({className = ''}) => {
+  const on = useNarrateOn();
+  const [noVoice, setNoVoice] = useState(false);
+  useEffect(() => {
+    if (!on) told = false;
+    if (!on || told) return setNoVoice(false);
+    if (typeof speechSynthesis === 'undefined') return setNoVoice(true);
+    const check = () => setNoVoice(!viVoice());
+    const t = setTimeout(check, 1500); // danh sách giọng nạp muộn
+    const hide = setTimeout(() => (setNoVoice(false), (told = true)), 12000); // báo xong thì cất, không che mô hình
+    speechSynthesis.addEventListener?.('voiceschanged', check);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(hide);
+      speechSynthesis.removeEventListener?.('voiceschanged', check);
+    };
+  }, [on]);
+  return (
+    <span className="relative inline-flex">
+    <button
+      type="button"
+      data-testid="narrate-toggle"
+      aria-pressed={on}
+      onClick={() => setNarrate(!on)}
+      title={on ? 'Tắt đọc cho học sinh khiếm thị' : 'Đọc cho học sinh khiếm thị: máy đọc to mô tả mô hình và những gì thay đổi khi thầy cô thao tác'}
+      aria-label="Đọc cho học sinh khiếm thị"
+      className={`${on ? 'bg-emerald-100 text-emerald-800' : 'hover:bg-stone-100 text-stone-700'} cursor-pointer ${className}`}
+    >
+      {on ? '🔊' : '🔈'}
+    </button>
+    {on && noVoice && (
+      <span role="alert" data-testid="narrate-no-voice" className="absolute bottom-full right-0 z-10 mb-2 w-64 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 shadow">
+        Máy này chưa có giọng đọc tiếng Việt nên chưa phát ra tiếng. Mở bảng bằng Edge (có mạng), hoặc cài giọng Tiếng Việt trong Cài đặt Windows → Thời gian &amp; ngôn ngữ → Giọng nói.
+      </span>
+    )}
+    </span>
+  );
+};

@@ -1,5 +1,5 @@
 import type {P, PresetSpec, Shape} from './types';
-import {C, arrow, box, dot, f1, f2, gauss, ln, poly, rad, ring, seeded, txt} from './sceneKit';
+import {C, arrow, box, dot, f1, f2, gauss, gripMark, ln, poly, rad, ring, seeded, txt} from './sceneKit';
 import {AA_CLASS, AA_NAME, classifyMutation, mutate, translate, transcribe, type MutationKind} from './sinhData';
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
@@ -85,18 +85,22 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Nội dung', value: 'types', options: [['types', 'Nhân sơ và nhân thực'], ['sv', 'Tỉ lệ S/V']]}],
+      grip: {key: 'L'},
       sliders: [{key: 'L', label: 'Cạnh tế bào (hình lập phương)', unit: 'µm', min: 1, max: 20, step: 1, value: 5}],
       draw: (p, _t, s) => {
         const out: Shape[] = [];
         if (s.mode === 'sv') {
           const sizes = [p.L, p.L * 2];
           sizes.forEach((L, i) => {
-            const side = Math.min(160, L * 12);
+            // một thang cho cả hai khối (5 px/µm): khối lớn luôn gấp đôi khối nhỏ (trước kẹp 160 px nên từ L ≈ 13 hai khối bằng nhau)
+            const side = L * 5;
             const x = 80 + i * 240;
             const y = 260 - side;
             out.push(box(x, y, side, side, i === 0 ? '#BFDBFE' : '#FDE68A', C.ink), txt(x + side / 2, 285, `L = ${f1(L)} µm`, {size: 12, bold: true}), txt(x + side / 2, y - 8, `S/V = ${f2(surfaceToVolume(L))}`, {size: 13, fill: C.red, bold: true}));
           });
           out.push(txt(280, 24, 'Tế bào lớn gấp đôi: S/V giảm một nửa', {size: 13}));
+          // bảng phấn: cầm góc trên phải của khối nhỏ kéo chéo = đổi cạnh L
+          out.push(gripMark(80 + p.L * 5, 260 - p.L * 5));
           return out;
         }
         // nhân sơ
@@ -129,6 +133,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 300],
       choices: [{key: 'm', label: 'Phân tử', value: 'protein', options: [['water', 'Nước'], ['lipid', 'Phospholipid'], ['protein', 'Protein'], ['nucleic', 'Nucleic acid']]}],
+      grip: {key: 'lvl'},
       sliders: [{key: 'lvl', label: 'Bậc cấu trúc protein', min: 1, max: 4, step: 1, value: 2}],
       draw: (p, _t, s) => {
         const out: Shape[] = [];
@@ -168,6 +173,10 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
         }
         if (s.m === 'protein') {
           const lvl = Math.round(p.lvl);
+          // nấc chọn bậc cấu trúc (góc trên phải): bảng phấn cầm núm trượt sang nấc khác
+          out.push(ln(430, 58, 520, 58, {stroke: C.grey, w: 3}));
+          for (let i = 1; i <= 4; i++) out.push(dot(400 + i * 30, 58, i === lvl ? 9 : 5, i === lvl ? C.purple : C.grey), txt(400 + i * 30, 80, String(i), {size: 10, fill: C.grey}));
+          out.push(txt(475, 44, 'bậc cấu trúc', {size: 10, fill: C.grey}), gripMark(400 + lvl * 30, 58));
           if (lvl === 1) for (let i = 0; i < 14; i++) out.push(ln(60 + i * 30, 150, 90 + i * 30, 150, {stroke: C.grey, w: 2}), dot(60 + i * 30, 150, 11, ['#FCA5A5', '#93C5FD', '#FDE68A', '#86EFAC'][i % 4]));
           if (lvl === 2) {
             const pts: [number, number][] = Array.from({length: 120}, (_, i) => [60 + i * 3.8, 150 + 38 * Math.sin(i / 3.2)]);
@@ -218,6 +227,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'm', label: 'Cách vận chuyển', value: 'passive', options: [['passive', 'Khuếch tán qua lớp kép'], ['facil', 'Khuếch tán tăng cường (kênh)'], ['active', 'Vận chuyển chủ động (bơm)']]}],
+      grip: {key: 'out'},
       sliders: [
         {key: 'out', label: 'Nồng độ ngoài tế bào', min: 1, max: 10, step: 1, value: 8},
         {key: 'in', label: 'Nồng độ trong tế bào', min: 1, max: 10, step: 1, value: 2},
@@ -250,6 +260,9 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
         }
         if (s.m === 'active' && p.atp === 1) out.push(txt(440, 175, 'ATP → ADP + Pi', {size: 11, fill: C.orange, bold: true}));
         out.push(txt(40, 22, 'NGOÀI', {size: 10, anchor: 'start', fill: C.grey}), txt(40, 312, 'TRONG', {size: 10, anchor: 'start', fill: C.grey}));
+        // ống đo nồng độ bên ngoài (phải, phía trên màng): bảng phấn kéo mặt cột lên xuống = nồng độ ngoài
+        const lv = 130 - (p.out / 10) * 100;
+        out.push(box(528, 30, 16, 100, '#FBF9F4', C.ink), {t: 'rect', x: 529, y: lv, w: 14, h: 130 - lv, fill: C.red, o: 0.5}, txt(536, 22, 'ngoài', {size: 9, fill: C.grey}), gripMark(536, lv));
         return out;
       },
       readouts: [
@@ -275,6 +288,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Kích thích', value: 'photo', options: [['photo', 'Ánh sáng một phía'], ['grav', 'Trọng lực (đặt nằm ngang)']]}],
+      grip: {key: 'ang'},
       sliders: [{key: 'ang', label: 'Hướng ánh sáng (so với phương thẳng đứng)', unit: '°', min: -80, max: 80, step: 5, value: 60}],
       toggles: [{key: 'tip', label: 'Còn đỉnh ngọn (tạo auxin)', value: true}],
       time: {max: 8, label: 'Thời gian sinh trưởng', unit: 'ngày'},
@@ -298,7 +312,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
           out.push(dot(tip[0], tip[1], 9, '#4D7C0F'));
           const sx = 280 + 220 * Math.sin(rad(p.ang));
           const sy = 100 - 40 * Math.cos(rad(p.ang));
-          out.push(dot(sx, sy, 18, '#FBBF24'), arrow(sx - 20 * Math.sin(rad(p.ang)), sy + 20, sx - 70 * Math.sin(rad(p.ang)), sy + 70, '#F59E0B', 3));
+          out.push(dot(sx, sy, 18, '#FBBF24'), arrow(sx - 20 * Math.sin(rad(p.ang)), sy + 20, sx - 70 * Math.sin(rad(p.ang)), sy + 70, '#F59E0B', 3), gripMark(sx, sy)); // bảng phấn: cầm mặt trời đưa sang bên = đổi hướng sáng
           if (p.tip === 1) for (let i = 0; i < 9; i++) {
             const k = (i + 1) / 10;
             const q = pts[Math.round(k * 40)];

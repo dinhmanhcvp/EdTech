@@ -89,6 +89,17 @@ describe('Tay điều khiển mô phỏng', () => {
     expect((screen.getByTestId('e-a') as HTMLInputElement).value).toBe('0');
   });
 
+  it('mô hình nạp chậm: bộ riêng xuất hiện sau thì bộ chung cất nút, không hiện hai dãy', async () => {
+    const wait = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+    const {rerender} = render(<Sim tid="l" />);
+    await wait(400);
+    expect(screen.queryByTestId('hand-range')).not.toBeNull();
+    rerender(<Sim tid="l" explicit />);
+    await wait(700);
+    expect(screen.queryByTestId('hand-range')).toBeNull();
+    expect(screen.queryByTestId('scene-hand')).not.toBeNull();
+  });
+
   it('bộ riêng: chạm thanh trượt của chính mô phỏng thì tay đổi sang đại lượng đó, thanh của mô phỏng khác thì không', () => {
     const Two: React.FC<{tid: string}> = ({tid}) => {
       const [v, setV] = useState<Record<string, number>>({a: 0, b: 0});
@@ -101,7 +112,7 @@ describe('Tay điều khiển mô phỏng', () => {
       );
     };
     render(<><Two tid="p" /><Two tid="q" /></>);
-    const sel = () => (screen.getAllByTestId('scene-hand')[0].querySelector('select') as HTMLSelectElement).value;
+    const sel = () => screen.getAllByTestId('scene-hand')[0].getAttribute('data-key');
     act(() => {
       screen.getByTestId('q-param-b').dispatchEvent(new Event('pointerdown', {bubbles: true}));
     });
@@ -114,6 +125,62 @@ describe('Tay điều khiển mô phỏng', () => {
     hand(0.6);
     expect((screen.getByTestId('p-param-b') as HTMLInputElement).value).toBe('6');
     expect((screen.getByTestId('p-param-a') as HTMLInputElement).value).toBe('0');
+  });
+
+  it('tay hóa ra là tay tì (cancel): bộ riêng và bộ chung trả đại lượng về như trước khi tay đặt xuống', () => {
+    const One: React.FC = () => {
+      const [v, setV] = useState(3);
+      return (
+        <div data-testid="c">
+          <HandControl targets={[{key: 'a', label: 'A', min: 0, max: 10, step: 1}]} set={(_, x) => setV(x)} />
+          <input data-testid="c-param-a" type="range" min={0} max={10} readOnly value={v} />
+        </div>
+      );
+    };
+    render(<><One /><Sim tid="g" /></>);
+    handFocus.el = screen.getByTestId('c');
+    hand(0.9);
+    expect((screen.getByTestId('c-param-a') as HTMLInputElement).value).toBe('9');
+    act(() => handBus.publish({u: 0.9, v: 0.5, down: false, cancel: true}));
+    expect((screen.getByTestId('c-param-a') as HTMLInputElement).value).toBe('3');
+    handFocus.el = screen.getByTestId('g');
+    hand(0.5);
+    expect((screen.getByTestId('g-a') as HTMLInputElement).value).toBe('45');
+    act(() => handBus.publish({u: 0.5, v: 0.5, down: false, cancel: true}));
+    expect((screen.getByTestId('g-a') as HTMLInputElement).value).toBe('0');
+  });
+
+  it('vùng tay = khung mô hình: tay đặt ngoài khung không điều khiển; trong khung thì chạy theo bề ngang khung; nhãn to chọn đại lượng', () => {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const Z: React.FC = () => {
+      const [v, setV] = useState<Record<string, number>>({a: 0, b: 0});
+      const T = [{key: 'a', label: 'A', min: 0, max: 10, step: 1}, {key: 'b', label: 'B', min: 0, max: 10, step: 1}];
+      return (
+        <div data-testid="simulation-widget">
+          <HandControl targets={T} set={(k, x) => setV((s) => ({...s, [k]: x}))} />
+          <output data-testid="z-a">{v.a}</output>
+          <output data-testid="z-b">{v.b}</output>
+        </div>
+      );
+    };
+    render(<Z />);
+    // khung mô hình chiếm nửa phải màn, nửa trên
+    const zone = screen.getByTestId('simulation-widget');
+    zone.getBoundingClientRect = () => ({left: W / 2, right: W, top: 0, bottom: H / 2, width: W / 2, height: H / 2, x: W / 2, y: 0, toJSON: () => ({})}) as DOMRect;
+    const at = (u: number, v: number, down = true) => act(() => handBus.publish({u, v, down}));
+    at(0.2, 0.3); // ngoài khung: cả lượt không điều khiển
+    at(0.9, 0.3);
+    expect(screen.getByTestId('z-a').textContent).toBe('0');
+    at(0.9, 0.3, false);
+    at(0.75, 0.25); // trong khung, giữa bề ngang khung → 5
+    expect(screen.getByTestId('z-a').textContent).toBe('5');
+    at(0.75, 0.25, false);
+    act(() => screen.getByTestId('hand-pick-b').click());
+    expect(screen.getByTestId('hand-pick-b').getAttribute('aria-pressed')).toBe('true');
+    at(1, 0.1);
+    expect(screen.getByTestId('z-b').textContent).toBe('10');
+    expect(screen.getByTestId('z-a').textContent).toBe('5');
   });
 
   it('tắt chế độ bảng phấn: không hiện, không nhận tay', () => {

@@ -3,6 +3,7 @@
 import React, {useMemo, useState} from 'react';
 import {Search, Shuffle, X} from 'lucide-react';
 import {PRESETS, fold} from '../../utils/presets';
+import {requestModel} from '../../utils/userModels/request';
 
 /** Xếp mô hình gần với câu giáo viên đã viết: số từ trùng trong tên + câu mẫu của mô hình. */
 export function rankModels(query: string, exclude?: string, limit = 6): {id: string; title: string}[] {
@@ -28,6 +29,8 @@ export function rankModels(query: string, exclude?: string, limit = 6): {id: str
 export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; from: string; onPick: (id: string) => void; onDismiss: () => void}) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [wanted, setWanted] = useState(() => query.slice(0, 40));
+  const [reply, setReply] = useState('');
   const suggested = useMemo(() => rankModels(query, from), [query, from]);
   const found = useMemo(() => (q.trim().length >= 2 ? rankModels(q, from, 8) : []), [q, from]);
   const list = q.trim().length >= 2 ? found : suggested;
@@ -67,6 +70,21 @@ export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; 
         ))}
         {list.length === 0 && <li className="px-2.5 py-2 text-sm text-stone-500">Chưa thấy mô hình gần giống. Gõ tên mô hình vào ô tìm.</li>}
       </ul>
+      <form
+        className="flex flex-col gap-1.5 border-t border-stone-100 pt-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setReply('Đang gửi…');
+          void requestModel(wanted.trim()).then(setReply);
+        }}
+      >
+        <p className="text-[11px] text-stone-500">Chưa có mô hình cần tìm? Nhờ dựng mới. Chỉ đoạn chữ trong ô này được gửi đi.</p>
+        <div className="flex gap-2">
+          <input data-testid="model-ask-text" aria-label="Tên mô hình cần dựng" maxLength={40} value={wanted} onChange={(e) => setWanted(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-stone-200 px-2.5 py-1.5 text-sm outline-none focus:border-violet-400" />
+          <button data-testid="model-ask-send" type="submit" disabled={wanted.trim().length < 3} className="rounded-xl bg-violet-700 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40">Nhờ dựng</button>
+        </div>
+        {reply && <p data-testid="model-ask-reply" role="status" className="text-xs text-stone-600">{reply}</p>}
+      </form>
     </div>
   );
 }

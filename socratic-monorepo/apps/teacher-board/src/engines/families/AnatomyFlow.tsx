@@ -8,7 +8,10 @@ import {ORGAN_DETAIL} from '../../utils/presets/organDetail';
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL} from './SceneLab';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {introOf, useNarration} from './Narration';
 import {marksOf} from '../../utils/formulas';
+import {useHandPoint} from './HandControl';
+import type {Grab3} from './Stage3D';
 import type {FlowMark} from '../../utils/formulas/engines18';
 
 /** Sơ đồ có bản 3D thật (chạm chọn bộ phận); bản SVG luôn còn làm dự phòng. */
@@ -86,6 +89,12 @@ export const AnatomyFlow: React.FC<{id: string; data: AnatomyData; focus?: Anato
   return <SystemView key={`s-${stack.length}-${top.id}`} id={top.id} data={sysData} initialSel={top.sel ?? null} onOpen={open} crumbs={crumbs} />;
 };
 
+const partWords = (x: {title: string; body: string; facts?: [string, string][]}) => [x.title, x.body, ...(x.facts ?? []).map(([k, v]) => `${k}: ${v}`)].join('. ');
+
+/** bộ phận 2D dưới điểm màn hình (x, y): chính các nhóm `anatomy-part-*` mà chuột bấm */
+const partUnder = (x: number, y: number): string | null =>
+  (document.elementFromPoint(x, y)?.closest('[data-testid^="anatomy-part-"]') as HTMLElement | null)?.dataset.testid?.slice('anatomy-part-'.length) ?? null;
+
 /** Hình giải phẫu/sơ đồ phân lớp: chạm bộ phận xem chú giải, "đi theo" lần lượt, hạt chuyển động dọc đường chảy. */
 const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | null; onOpen: (v: AtlasView[], sel: string | null) => void; crumbs: React.ReactNode}> = ({id, data, initialSel, onOpen, crumbs}) => {
   const [sel, setSel] = useState<string | null>(initialSel);
@@ -133,6 +142,10 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
   };
   const [vw, vh] = data.viewBox;
   const part = data.parts.find((x) => x.id === sel) ?? null;
+  useNarration(
+    introOf(id, [`Hình gồm: ${data.parts.map((x) => x.label).join(', ')}`, data.flow && `Có dòng chảy: ${data.flow.label}`, data.tour?.length && `Thứ tự đi theo: ${data.tour.map((x) => data.parts.find((q) => q.id === x)?.label ?? x).join(', rồi ')}`, data.note]),
+    [...(quiz ? [['Hãy tìm', nameOf(quiz.ask)] as [string, string]] : []), ...(part ? [['Đang chỉ vào', partWords(part)] as [string, string]] : [])],
+  );
   // Công thức liên quan: chạm một đại lượng thì chọn bộ phận tương ứng (tô nổi, thẻ chú giải) như khi chạm vào hình
   const thA = useTheory(id);
   useEffect(() => {
@@ -158,6 +171,11 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
     }
     setSel(pid && pid !== cur ? pid : null);
   };
+  // bảng phấn: bàn tay chỉ vào hình (2D: rê = tô bộ phận dưới tay, nhấc = chọn; 3D: rê = xoay, nhấc tại chỗ = chọn)
+  const box = useRef<Element | null>(null);
+  const setBox = (e: Element | null) => void (box.current = e);
+  const grab3 = useRef<Grab3 | null>(null);
+  useHandPoint({in3d: has3d && in3d, box, grab3, partAt: partUnder, hover: setHov, pick: tap});
   const openBtn = target && (
     <button type="button" data-testid="anatomy-open-detail" onClick={() => onOpen(target.views, sel)} className="inline-flex min-h-[36px] items-center justify-center rounded-full bg-[#A8481C] px-3.5 text-xs font-semibold text-white shadow-sm">
       🔍 {target.label}
@@ -216,9 +234,9 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
           {viewToggles}
         </div>
         {/* nút "Xem chi tiết" trong thẻ nổi (DOM của cảnh) báo lên bằng sự kiện click thường */}
-        <div onClick={(e) => (e.target as Element).closest?.('[data-callout-action]') && target && onOpen(target.views, sel)}>
+        <div ref={setBox} onClick={(e) => (e.target as Element).closest?.('[data-callout-action]') && target && onOpen(target.views, sel)}>
           <Suspense fallback={<div className="h-[min(68vh,620px)] min-h-[340px] w-full rounded-2xl border border-[#1D1B16]/15 bg-[#EEEAE0]" />}>
-            <Organ3D id={id} p={{}} s={state3d} frameClass="h-[min(68vh,620px)] min-h-[340px]" onPick={tap} onFail={() => setIn3d(false)} />
+            <Organ3D id={id} p={{}} s={state3d} frameClass="h-[min(68vh,620px)] min-h-[340px]" onPick={tap} onFail={() => setIn3d(false)} grab={grab3} />
           </Suspense>
         </div>
         {/* thẻ nổi trên mô hình là hình vẽ (DOM của cảnh): bản chữ cho trình đọc màn hình */}
@@ -238,13 +256,13 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
       <div className="w-full md:w-1/2 flex flex-col gap-2">
         {has3d && <div className="self-end">{viewToggles}</div>}
         {has3d && in3d ? (
-          <div onClick={(e) => (e.target as Element).closest?.('[data-callout-action]') && target && onOpen(target.views, sel)}>
+          <div ref={setBox} onClick={(e) => (e.target as Element).closest?.('[data-callout-action]') && target && onOpen(target.views, sel)}>
             <Suspense fallback={<div className="w-full aspect-[560/340] rounded-2xl border border-[#1D1B16]/15 bg-[#EEEAE0]" />}>
-              <Organ3D id={id} p={{explode}} s={state3d} onPick={tap} onHover={atlas ? setHov : undefined} tall={!!atlas?.tall} onFail={() => setIn3d(false)} />
+              <Organ3D id={id} p={{explode}} s={state3d} onPick={tap} onHover={atlas ? setHov : undefined} tall={!!atlas?.tall} onFail={() => setIn3d(false)} grab={grab3} />
             </Suspense>
           </div>
         ) : (
-      <svg viewBox={`0 0 ${vw} ${vh}`} className="w-full max-h-[460px] rounded-2xl border border-[#1D1B16]/15">
+      <svg ref={setBox} viewBox={`0 0 ${vw} ${vh}`} className="w-full max-h-[460px] rounded-2xl border border-[#1D1B16]/15">
         <StageBackdrop vw={vw} vh={vh} night={false} id={`af${id.replace(/\W/g, '')}`} />
         {data.flow && <path id={flowId} d={data.flow.d} fill="none" stroke={flowOn ? data.flow.color : 'none'} strokeOpacity="0.18" strokeWidth="3" strokeDasharray="2 5" />}
         {data.parts.map((p) => {
@@ -396,6 +414,7 @@ const OrganDetailView: React.FC<{organ: string; initialSub?: string; crumbs: Rea
     if (canWebGL()) setIn3d(true);
   }, []);
   const part = d.parts.find((x) => x.id === sel) ?? null;
+  useNarration(`Cấu tạo chi tiết, gồm: ${d.parts.map((x) => x.label).join(', ')}${d.note ? `. ${d.note}` : ''}`, part ? [['Đang chỉ vào', partWords(part)]] : []);
   const state3d = React.useMemo(
     () => ({sel: sel ?? '', flow: '1', ...Object.fromEntries(d.parts.flatMap((x) => [[`L:${x.id}`, x.label], [`T:${x.id}`, x.title], [`B:${x.id}`, x.body], [`F:${x.id}`, x.facts ? JSON.stringify(x.facts) : '']]))}),
     [sel, d.parts],
@@ -404,6 +423,10 @@ const OrganDetailView: React.FC<{organ: string; initialSub?: string; crumbs: Rea
     setTour(n);
     setSel(d.tour[n]);
   };
+  const pickSub = (pid: string | null) => setSel((cur) => (pid && pid !== cur ? pid : null));
+  const box = useRef<Element | null>(null);
+  const grab3 = useRef<Grab3 | null>(null);
+  useHandPoint({in3d: true, box, grab3, partAt: () => null, hover: () => {}, pick: pickSub});
   return (
     <div className="flex flex-col gap-2 p-3 sm:p-4" data-testid="organ-detail" data-organ={organ} data-selected={sel ?? ''} data-mode={in3d ? '3d' : '2d'}>
       {crumbs}
@@ -414,9 +437,11 @@ const OrganDetailView: React.FC<{organ: string; initialSub?: string; crumbs: Rea
       </div>
       <p className="text-xs leading-relaxed text-stone-600">{d.lead}</p>
       {in3d && (
+        <div ref={(e) => void (box.current = e)}>
         <Suspense fallback={<div className="h-[min(64vh,600px)] min-h-[340px] w-full rounded-2xl border border-[#1D1B16]/15 bg-[#EEEAE0]" />}>
-          <Organ3D id={`DETAIL_${organ}`} p={{}} s={state3d} frameClass="h-[min(64vh,600px)] min-h-[340px]" onPick={(pid) => setSel((cur) => (pid && pid !== cur ? pid : null))} onFail={() => setIn3d(false)} />
+          <Organ3D id={`DETAIL_${organ}`} p={{}} s={state3d} frameClass="h-[min(64vh,600px)] min-h-[340px]" onPick={pickSub} onFail={() => setIn3d(false)} grab={grab3} />
         </Suspense>
+        </div>
       )}
       {/* tên các phần: chọn nhanh bằng ngón tay (phần nhỏ, nằm sâu bên trong khó chạm trúng trên mô hình) */}
       <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Các phần của ${d.title}`}>

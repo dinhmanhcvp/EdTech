@@ -20,6 +20,7 @@ import {
   suggestTitle,
   foldVi,
   type Draft,
+  type DraftModel,
   type LessonMeta,
   type LessonStore,
 } from '../../utils/lessonLibrary';
@@ -29,6 +30,9 @@ interface Props {
   getPages: () => Stroke[][];
   /** thay cả bảng bằng các trang này, về trang đầu */
   loadPages: (pages: Stroke[][]) => void;
+  /** mô hình đang mở trên bảng: lưu và khôi phục cùng bản nháp */
+  getModel?: () => DraftModel | null;
+  loadModel?: (m: DraftModel) => void;
   /** thay được khi kiểm thử */
   store?: LessonStore;
   autosaveMs?: number;
@@ -51,7 +55,7 @@ const browserStorage = (): Storage | null => {
  * Thư viện bài giảng: lưu bảng (mọi trang) thành bài có tên/thư mục, mở lại, nhân bản, xuất/nhập tệp. Tự lưu bản nháp mỗi ~20 giây
  * và hỏi khôi phục khi mở lại trang với bảng trống, để mất điện hay lỡ đóng tab không mất bài đang soạn.
  */
-export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store: storeProp, autosaveMs = AUTOSAVE_MS, enabled = true}) => {
+export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, getModel, loadModel, store: storeProp, autosaveMs = AUTOSAVE_MS, enabled = true}) => {
   // localStorage chỉ có ở trình duyệt: gán sau khi gắn vào trang để HTML máy chủ và lần vẽ đầu của trình duyệt giống nhau (không lỗi hydration)
   const [storage, setStorage] = useState<Storage | null>(null);
   useEffect(() => setStorage(browserStorage()), []);
@@ -70,6 +74,8 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
   const savedSig = useRef('');
   const getPagesRef = useRef(getPages);
   getPagesRef.current = getPages;
+  const getModelRef = useRef(getModel);
+  getModelRef.current = getModel;
 
   // bản nháp: hỏi khôi phục một lần khi vào trang với bảng trống; sau đó tự lưu định kỳ khi bảng có nội dung
   useEffect(() => {
@@ -81,10 +87,11 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
     if (!enabled || !storage || autosaveMs <= 0) return;
     const id = window.setInterval(() => {
       const pages = getPagesRef.current();
-      if (isEmptyBoard(pages)) return;
-      const sig = JSON.stringify(pages);
+      const model = getModelRef.current?.() ?? null;
+      if (isEmptyBoard(pages) && !model) return;
+      const sig = JSON.stringify([pages, model]);
       if (sig === lastDraft.current) return;
-      if (saveDraft(storage, pages)) lastDraft.current = sig;
+      if (saveDraft(storage, pages, Date.now(), model)) lastDraft.current = sig;
     }, autosaveMs);
     return () => window.clearInterval(id);
   }, [storage, autosaveMs, enabled]);
@@ -124,6 +131,7 @@ export const LessonLibraryPanel: React.FC<Props> = ({getPages, loadPages, store:
           data-testid="lesson-draft-restore"
           onClick={() => {
             loadPages(draft.pages);
+            if (draft.model) loadModel?.(draft.model);
             setDraft(null);
           }}
           className="rounded-lg bg-amber-500 px-2.5 py-1 font-semibold text-white hover:bg-amber-600"

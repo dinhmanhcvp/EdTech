@@ -299,7 +299,7 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
           }
           const grabbed = held.find((h) => h?.kind === 'tok' && h.g === gi && h.i === tk.i);
           const ptr = grabbed ? P.ptrs[held.indexOf(grabbed)] : null;
-          const goal = ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 0.5, v3).clone() : tk.i === on2 ? g.socket : tk.home;
+          const goal = ptr ? P.carry(ptr, 0.5, v3).clone() : tk.i === on2 ? g.socket : tk.home;
           m.position.lerp(goal, ptr ? 0.5 : g.onDevice && tk.i === on2 ? 0.7 : 0.22); // vật đã lắp trên thiết bị phải bám kịp khi thiết bị chạy
           (m.material as THREE.MeshStandardMaterial).emissive.set(tk.i === on2 ? '#5A2408' : '#000000');
           tk.skin?.mats.forEach((sm) => sm.emissive.set(tk.i === on2 ? '#5A2408' : '#000000'));

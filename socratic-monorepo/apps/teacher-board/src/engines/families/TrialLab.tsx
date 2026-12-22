@@ -2,11 +2,12 @@
 
 import React, {useMemo, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
-import {HandControl} from './HandControl';
+import {HandControl, useChalkOn} from './HandControl';
 import type {TrialData} from '../../utils/presets/types';
 import {CHART_BG} from '../visualKit';
-import {ControlPanel, initialP, initialS} from './Controls';
+import {ChalkBar, ControlPanel, initialP, initialS} from './Controls';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {introOf, paramLines, rangesOf, useNarration} from './Narration';
 import {marksOf, type TrialMark} from '../../utils/formulas';
 
 /** Bộ sinh số giả ngẫu nhiên có hạt giống: cùng hạt giống cho cùng chuỗi thử (kiểm thử được). */
@@ -73,12 +74,24 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
   const ty = H - 24 - (theory[sel] ?? 0) * (H - 40);
   // "Lý thuyết": ctx.t = số lần đã thử; mark chọn thanh / vạch lí thuyết / đường tần suất
   const th = useTheory(id);
+  const chalk = useChalkOn(); // bảng phấn: ô chọn thành nút (phấn không mở được danh sách thả)
+  useNarration(
+    introOf(id, [`Thí nghiệm ngẫu nhiên, mỗi lần thử có thể ra: ${outs.map((o) => o.label).join(', ')}`, rangesOf(data.sliders), data.note]),
+    [
+      ...paramLines(data.sliders, p, s),
+      ['Số lần đã thử', String(n)],
+      ...outs.map((o, k): [string, string] => [o.label, `${n ? `ra ${counts[k]} lần, tần suất ${pct(counts[k] / n)}` : 'chưa thử'}, xác suất lí thuyết ${pct(theory[k] ?? 0)}`]),
+    ],
+  );
   const tctx = {p, s, t: n};
+  const setP = (k: string, v: number) => change(() => setPs((x) => ({...x, [k]: v})));
+  const setS = (k: string, v: string) => change(() => setSs((x) => ({...x, [k]: v})));
   const marks = th.active ? marksOf<TrialMark>(th.th as never, th.active, tctx) : [];
   const lit = (k: TrialMark['k'], i?: number) => marks.some((m) => m.k === k && (i === undefined || (m as {i?: number}).i === i));
 
   return (
-    <div className="p-4 flex flex-col gap-3" data-testid="trial-lab" data-preset={id} data-trials={n}>
+    <div className="p-4 flex flex-wrap items-start gap-3" data-testid="trial-lab" data-preset={id} data-trials={n}>
+      <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {[1, 10, 100, 1000].map((k) => (
           <button key={k} type="button" data-testid={`trial-run-${k}`} onClick={() => add(k)} className="inline-flex items-center justify-center min-h-[32px] rounded-[10px] border border-[#1D1B16]/25 bg-white px-3.5 py-1 text-xs font-medium text-[#1D1B16] font-medium hover:bg-stone-50">
@@ -123,10 +136,15 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
       </svg>
 
       <TheoryPanel state={th} ctx={tctx} />
-      <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
+      </div>
+      <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex-[2_1_260px] min-w-0 flex flex-col gap-2">
         <TheoryToggle state={th} />
-        <ControlPanel prefix="trial" c={data} p={p} s={s} setP={(k, v) => change(() => setPs((x) => ({...x, [k]: v})))} setS={(k, v) => change(() => setSs((x) => ({...x, [k]: v})))} />
-        <HandControl targets={data.sliders ?? []} set={(k, v) => p[k] !== v && change(() => setPs((x) => ({...x, [k]: v})))} />
+        {chalk && (
+          <ChalkBar c={data} p={p} s={s} setP={setP} setS={setS}>
+            <HandControl targets={(data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]))} set={(k, v) => p[k] !== v && setP(k, v)} />
+          </ChalkBar>
+        )}
+        <ControlPanel prefix="trial" c={chalk ? {sliders: data.sliders} : data} p={p} s={s} setP={setP} setS={setS} />
         {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
       </div>
     </div>

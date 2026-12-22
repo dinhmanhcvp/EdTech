@@ -4,7 +4,8 @@ import React, { useState, useRef, useEffect, useLayoutEffect, useCallback, useMe
 import { chromeShiftFor } from '../../utils/boardChrome';
 import { Stroke, Point, filterEnclosedStrokes } from '../../utils/lassoGeometry';
 import { exportIsolatedWebp } from '../../utils/isolatedExporter';
-import { routeLocally, matchStemModel, makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES, type SolidKind } from '../../utils/localRouter';
+import { routeLocally, substanceBlueprint, chemBlueprint, matchStemModel, makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES, type SolidKind } from '../../utils/localRouter';
+import { matchChemEquation } from '../../utils/chemBalanceBlueprint';
 import { sketchFigure, placeOnInk, hasDashedLine } from '../../utils/sketchFigure';
 import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, looksLikeHandwriting, recentSession, GEO_LIVE_IDLE_MS, GEO_LIVE_MIN_SIZE, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
 import { buildSketchWire } from '../../utils/sketchWire';
@@ -72,6 +73,10 @@ import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
 import { serverProvider, fetchSttStatus, peekSttStatus } from '../../utils/voice/stt/serverProvider';
 import type { SttErrorCode, SttProvider } from '../../utils/voice/stt/types';
 // chỉ cần biết mã có phải mẫu có sẵn hay không: không nạp cả bộ giao diện các họ mẫu (nặng) vào gói tải lần đầu
+/** mép trên của mô hình mới đặt (đơn vị bảng): dưới dải thanh công cụ + trạng thái AI trên cùng, không bị chúng che */
+const HOLO_TOP = 90;
+/** Mô hình có hình + bảng thông tin đặt cạnh nhau: khung rộng để không cao quá bảng. */
+const holoWidth = (bp: SimulationBlueprint) => (['SCENE_LAB', 'CURVE_LAB', 'PROCESS_STEPS', 'FEEDBACK_SYSTEM', 'TRIAL_LAB', 'TABLE_LAB'].includes(String(bp.meta?.preset)) ? 900 : 560);
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
 import { ResourceViewer } from '../resources/ResourceViewer';
 import { insertPageStrokes, pastedImageStroke, placeInView, strokeBoxes, exportName, type PageRef } from '../../utils/boardImage';
@@ -95,8 +100,8 @@ import { FormulaBlock, MathText } from '../ui/MathText';
 import { SimulationBlueprint } from '@socratic/types';
 import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
 import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIntent';
-import { recentBlock } from '../../utils/recentBlock';
-import { CHALK_CMD, CHALK_CMDS, type ChalkCmd } from '../../utils/chalkFrame';
+import { placeBeside, recentBlock } from '../../utils/recentBlock';
+import { CHALK_CMD, CHALK_CMDS, chalkActive, type ChalkCmd } from '../../utils/chalkFrame';
 import { apiBase } from '../../utils/apiBase';
 
 
@@ -148,12 +153,16 @@ export function isPalmContact(e: {pointerType: string; width?: number; height?: 
 export function matchInstantStemBlueprint(effectiveHint: string): SimulationBlueprint | null {
   const raw = (effectiveHint || '').trim();
   if (!raw) return null;
+  // "ethylene" gõ một mình trên bảng là chất, không phải hoocmon thực vật (câu nói về hoocmon vẫn mở mô hình cũ)
+  if (/^(?:ethylene|ethylen|etylen|etilen)$/i.test(raw)) return substanceBlueprint(raw);
   const norm = canonicalFormula(raw);
   if (norm && norm !== raw) {
     const viaNorm = matchInstantStemBlueprintCore(norm);
     if (viaNorm) return viaNorm;
   }
-  return matchInstantStemBlueprintCore(raw);
+  const hit = matchInstantStemBlueprintCore(raw);
+  if (hit?.templateId === 'CHEM_ELECTROLYSIS') return chemBlueprint(matchChemEquation(raw)) ?? hit; // điện phân chất mà mô hình Faraday không có
+  return hit ?? substanceBlueprint(raw);
 }
 
 function matchInstantStemBlueprintCore(effectiveHint: string): SimulationBlueprint | null {
@@ -411,7 +420,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
   // Hologram On-Board Overlay vs Split-View Dock States
   const [displayMode, setDisplayMode] = useState<'HOLOGRAM' | 'DOCK'>('HOLOGRAM');
-  const [holoPosition, setHoloPosition] = useState<{ x: number; y: number }>({ x: 580, y: 35 });
+  const [holoPosition, setHoloPosition] = useState<{ x: number; y: number }>({ x: 580, y: HOLO_TOP });
   const journal = useBoardJournal(
     strokes,
     currentStroke.length > 0,
@@ -527,6 +536,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   });
 
   const handleHoloPointerDownAnywhere = (e: React.PointerEvent) => {
+    // bảng phấn: mô hình cố định cạnh chữ (phấn / tay chạm vào không kéo, không phóng)
+    if (chalkActive()) return;
     const target = e.target as HTMLElement;
     if (target.closest('input, button, select, textarea, [data-interactive="true"]')) {
       return;
@@ -2192,7 +2203,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       } as SimulationBlueprint;
     }
     if (!bp) return;
-    setHoloPosition({ x: Math.max(10, Math.min(630, s.points[0].x)), y: Math.max(10, Math.min(290, s.points[0].y)) });
+    setHoloPosition({ x: Math.max(10, Math.min(630, s.points[0].x)), y: Math.max(HOLO_TOP, Math.min(290, s.points[0].y)) });
     setDisplayMode('HOLOGRAM');
     setActiveBlueprint(bp);
   };
@@ -2809,20 +2820,26 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
 
   // Hologram cao hơn bảng thì bảng cắt mất thanh trượt phía dưới: tự thu nhỏ vừa khung và đẩy lên cho thấy đủ.
-  // Chỉ chạy khi mô phỏng mới mở (người dùng tự kéo/phóng sau đó thì giữ nguyên).
+  // Chạy khi mở và mỗi khi mô hình đổi chiều cao (hình 3D nạp xong, mở Lý thuyết); thầy cô đã tự phóng/thu thì giữ nguyên cỡ đó.
   useEffect(() => {
     if (!activeBlueprint || displayMode !== 'HOLOGRAM') return;
+    const el = boardWrapRef.current?.querySelector('[data-testid="hologram-simulation-overlay"]') as HTMLElement | null;
+    let base: number | null = null; // cỡ lúc mở: lý thuyết đóng lại thì về cỡ này
+    let fitted: number | null = null;
     const fit = () => {
-      const el = boardWrapRef.current?.querySelector('[data-testid="hologram-simulation-overlay"]') as HTMLElement | null;
       if (!el || !boardScale) return;
       const hCanvas = el.offsetHeight / boardScale;
-      const avail = 675 - 24;
+      const bottom = 675 - 80 / boardScale; // dock dưới cao ~80 px màn hình: nút của mô hình nằm dưới dock là không bấm được
+      const avail = bottom - HOLO_TOP; // dưới hai thanh công cụ trên cùng
       if (hCanvas <= 0) return;
       setHoloScale((cur) => {
-        const next = hCanvas * cur > avail ? Math.max(0.45, avail / hCanvas) : cur;
+        if (fitted !== null && cur !== fitted) return cur;
+        base ??= cur;
+        const next = Math.min(base, Math.max(0.45, avail / hCanvas));
+        fitted = next;
         const nh = hCanvas * next;
         setHoloPosition((p) => {
-          const y = Math.max(8, Math.min(p.y, 675 - nh - 8));
+          const y = Math.max(HOLO_TOP, Math.min(p.y, bottom - nh));
           const x = Math.max(8, Math.min(p.x, 1200 - (el.offsetWidth / boardScale) * next - 8));
           return y === p.y && x === p.x ? p : { x: Math.round(x), y: Math.round(y) };
         });
@@ -2830,10 +2847,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       });
     };
     const t1 = setTimeout(fit, 700);
-    const t2 = setTimeout(fit, 1700);
+    let t2: ReturnType<typeof setTimeout>;
+    const ro = typeof ResizeObserver === 'undefined' || !el ? null : new ResizeObserver(() => {
+      clearTimeout(t2);
+      t2 = setTimeout(fit, 150);
+    });
+    if (el) ro?.observe(el);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
+      ro?.disconnect();
     };
   }, [activeBlueprint?.templateId, activeBlueprint?.recognizedLatex, displayMode, boardScale]);
 
@@ -3154,7 +3177,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const targetW = 560;
       const targetH = 380;
       const newX = Math.max(10, Math.min(1200 - targetW - 10, centerX - targetW / 2));
-      const newY = Math.max(10, Math.min(boardHRef.current - targetH - 10, centerY - targetH / 2));
+      const newY = Math.max(HOLO_TOP, Math.min(boardHRef.current - targetH - 10, centerY - targetH / 2));
 
       saveToUndo();
       const selIds = new Set(strokesToTransform.map((s) => s.id));
@@ -3794,6 +3817,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (!isVoiceListening) handleVoiceDictation();
     },
     page: () => addPage(),
+    // khung đã bật / tắt chế độ trước khi báo lệnh: chỉ nhắc thầy đang ở chế độ nào
+    hand: () => flashInfo(document.documentElement.hasAttribute('data-chalk-hand') ? 'Tay điều khiển: mọi chạm trên bảng là tương tác. Chạm lại ô Tay để viết.' : 'Đã về chế độ viết phấn.', 3000),
   };
   useEffect(() => {
     const onCmd = (e: Event) => {
@@ -3838,13 +3863,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 const bb = bboxOfStrokes(ink);
                 const centerX = (bb.x0 + bb.x1) / 2;
                 const centerY = (bb.y0 + bb.y1) / 2;
-                const targetW = 560;
+                const targetW = holoWidth(bp);
                 const targetH = 380;
-                const newX = Math.max(10, Math.min(1200 - targetW - 10, centerX - targetW / 2));
-                const newY = Math.max(10, Math.min(boardHRef.current - targetH - 10, centerY - targetH / 2));
-                setHoloPosition({ x: Math.round(newX), y: Math.round(newY) });
-                saveToUndo();
-                setStrokes((prev) => prev.filter((s) => !ids.has(s.id)));
+                if (chalkActive()) {
+                  // bảng phấn: chữ phấn vẫn còn trên bảng → mô hình đứng cạnh chữ (không xóa nét), cố định cỡ gốc
+                  const at = placeBeside(bb, targetW, targetH, 1200, boardHRef.current, 24, 10, HOLO_TOP);
+                  setHoloPosition({ x: at.x, y: at.y });
+                  setHoloScale(1);
+                } else {
+                  const newX = Math.max(10, Math.min(1200 - targetW - 10, centerX - targetW / 2));
+                  const newY = Math.max(HOLO_TOP, Math.min(boardHRef.current - targetH - 10, centerY - targetH / 2));
+                  setHoloPosition({ x: Math.round(newX), y: Math.round(newY) });
+                  saveToUndo();
+                  setStrokes((prev) => prev.filter((s) => !ids.has(s.id)));
+                }
               }
               setDisplayMode('HOLOGRAM');
               setActiveBlueprint(bp);
@@ -4446,7 +4478,18 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           {session ? (
             <ConsoleLibraryPanel token={session.boardToken} defaultFolder={session.classInfo?.name ?? ''} getPages={withCurrentPage} loadPages={loadLessonPages} />
           ) : (
-            <LessonLibraryPanel getPages={withCurrentPage} loadPages={loadLessonPages} enabled />
+            <LessonLibraryPanel
+              getPages={withCurrentPage}
+              loadPages={loadLessonPages}
+              getModel={() => (activeBlueprint ? { blueprint: activeBlueprint, pos: holoPosition, scale: holoScale } : null)}
+              loadModel={(m) => {
+                setHoloPosition(m.pos);
+                setHoloScale(m.scale);
+                setDisplayMode('HOLOGRAM');
+                setActiveBlueprint(m.blueprint);
+              }}
+              enabled
+            />
           )}
           <PairPanel session={session} kiosk={kiosk} boardHasContent={pages.some((p, i) => (i === pageIdx ? strokes.length : p.length) > 0)} onPair={pairWithCode} onPaired={(r) => (room.leave(), applyPair(r))} onSaveLesson={saveLessonToServer} onUnpair={() => endSession('Đã ngắt ghép; bảng đã được dọn. Tiết vẫn tiếp tục ở trang quản lý.')} onRestore={!session && hasStash ? restoreStash : undefined} />
           <SimilarProblemsPanel getSource={() => sourceFromContext(getBoardContext())} subject={subjectLock} onPlace={placeProblems} />
@@ -4572,7 +4615,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
                 transform: `scale(${holoScale})`,
                 transformOrigin: 'top left',
                 // Họ có hình + bảng điều khiển đặt cạnh nhau: khung rộng hơn để hình to mà không cao quá bảng.
-                width: ['SCENE_LAB', 'CURVE_LAB'].includes(String(activeBlueprint.meta?.preset)) ? '900px' : '560px',
+                width: `${holoWidth(activeBlueprint)}px`,
                 maxWidth: '92%',
                 transition: isDraggingHoloRef.current || isPinchingHoloRef.current || isResizingHoloRef.current ? 'none' : 'transform 0.15s ease-out',
               }}

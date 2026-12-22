@@ -123,6 +123,15 @@ describe('bản nháp tự lưu', () => {
     mem.limit = 5;
     expect(saveDraft(mem, PAGES)).toBe(false);
   });
+  it('bản nháp giữ cả mô hình đang mở, kể cả khi bảng không còn nét nào; mô hình hỏng thì bỏ', () => {
+    const box = new Map<string, string>();
+    const mem = {setItem: (k: string, v: string) => void box.set(k, v), getItem: (k: string) => box.get(k) ?? null, removeItem: (k: string) => void box.delete(k)};
+    const model = {blueprint: {templateId: 'PHYS_ELECTROMAGNET'} as never, pos: {x: 300, y: 90}, scale: 0.8};
+    saveDraft(mem, [[]], 900, model);
+    expect(loadDraft(mem)).toEqual({savedAt: 900, pages: [[]], model});
+    box.set(DRAFT_KEY, JSON.stringify({savedAt: 1, pages: [[]], model: {blueprint: {}, pos: {x: 1}}}));
+    expect(loadDraft(mem)).toBeNull();
+  });
   it('compactPages không đụng nét gốc', () => {
     const src = [[ink('z')]];
     compactPages(src);

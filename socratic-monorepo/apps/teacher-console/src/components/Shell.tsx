@@ -39,7 +39,7 @@ const NAV = [
   {href: '/desk', label: 'Mọi lớp của tôi', icon: LayoutGrid, group: 'Làm việc', match: ['/desk']},
   {href: '/pair', label: 'Nhận bảng', icon: MonitorSmartphone, group: 'Làm việc', match: ['/pair']},
   {href: '/periods', label: 'Tiết dạy & giáo án', icon: CalendarDays, group: 'Soạn & dạy', match: ['/periods', '/plans', '/lessons']},
-  {href: '/library', label: 'Học liệu & đề', icon: Library, group: 'Soạn & dạy', match: ['/library', '/bank', '/resources', '/simulations']},
+  {href: '/library', label: 'Học liệu & đề', icon: Library, group: 'Soạn & dạy', match: ['/library', '/bank', '/resources', '/simulations', '/models']},
   {href: '/grading', label: 'Chấm bài', icon: Camera, group: 'Lớp', match: ['/grading']},
   {href: '/gradebook', label: 'Sổ điểm', icon: BookMarked, group: 'Lớp', match: ['/gradebook']},
   {href: '/classes', label: 'Lớp & học sinh', icon: GraduationCap, group: 'Lớp', match: ['/classes', '/privacy']},
@@ -48,7 +48,7 @@ const NAV = [
 /** Các trang con của từng mục lớn: hiện thành tab ở đầu trang. */
 export const SECTIONS: Record<string, {href: string; label: string}[]> = {
   teach: [{href: '/periods', label: 'Tiết dạy'}, {href: '/plans', label: 'Giáo án'}, {href: '/lessons', label: 'Bài soạn trên bảng'}],
-  content: [{href: '/library', label: 'Thư viện học liệu'}, {href: '/bank', label: 'Kho bài tập & đề'}, {href: '/resources', label: 'Tài liệu của tôi'}, {href: '/simulations', label: 'Mô phỏng'}],
+  content: [{href: '/library', label: 'Thư viện học liệu'}, {href: '/bank', label: 'Kho bài tập & đề'}, {href: '/resources', label: 'Tài liệu của tôi'}, {href: '/simulations', label: 'Mô phỏng'}, {href: '/models', label: 'Duyệt mô hình'}],
   people: [{href: '/classes', label: 'Lớp & học sinh'}, {href: '/privacy', label: 'Quyền riêng tư'}],
 };
 

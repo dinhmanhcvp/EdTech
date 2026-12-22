@@ -498,6 +498,7 @@ export const CATALOG_LINES: string[] = [
   'CH3COOC2H5 + NaOH -> CH3COONa + C2H5OH | t° | xà phòng hóa | Đun nóng, lớp este tan dần tạo dung dịch đồng nhất (phản ứng một chiều) | setup=tube',
   'CH3COOC2H5 + H2O -> CH3COOH + C2H5OH | t°,xt:H+ | thủy phân | Thủy phân trong axit là phản ứng thuận nghịch | setup=tube',
   'HCOOCH3 + NaOH -> HCOONa + CH3OH | t° | xà phòng hóa | | setup=tube',
+  '(C17H33COO)3C3H5 + NaOH -> C17H33COONa + C3H5(OH)3 | t° | xà phòng hóa | Lớp dầu nổi trên dung dịch kiềm tan dần khi đun và khuấy; thêm muối ăn bão hòa thì lớp xà phòng rắn nổi lên | setup=beaker',
   '(C17H35COO)3C3H5 + NaOH -> C17H35COONa + C3H5(OH)3 | t° | xà phòng hóa | Đun chất béo với kiềm, thêm muối ăn bão hòa: lớp xà phòng rắn nổi lên trên | setup=beaker',
   '(C15H31COO)3C3H5 + NaOH -> C15H31COONa + C3H5(OH)3 | t° | xà phòng hóa | | setup=beaker',
   '(C17H33COO)3C3H5 + H2 -> (C17H35COO)3C3H5 | t°,xt:Ni | cộng (hiđro hóa) | Dầu lỏng chuyển thành chất béo rắn (bơ nhân tạo) | setup=beaker',

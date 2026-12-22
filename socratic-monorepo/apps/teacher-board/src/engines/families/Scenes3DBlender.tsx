@@ -226,7 +226,18 @@ const cellScene: SceneDef = {
     const seed = Array.from({length: 40}, () => [rng(), rng(), rng()]);
     const tC = k.label('', '#2459C9');
     const tA = k.label('', '#C4261A');
+    // núm trượt chỉnh dòng trước nguồn: kéo ngang = I (0,5–10 A trên 2 đơn vị)
+    const RX = 2.2;
+    const RZ = 1.5;
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.06, 0.12), new THREE.MeshStandardMaterial({color: '#57534E', roughness: 0.5}));
+    rail.position.set(RX + 1, 0.06, RZ);
+    const knob = grip('#FF8A4C', 0.18);
+    k.scene.add(rail, knob);
+    const tI = k.label('', '#57534E', true, 11);
+    k.drag(knob, {plane: new THREE.Plane(V(0, 0, 1), -RZ), onMove: (pt) => k.set('I', 0.5 + ((pt.x - RX) / 2) * 9.5)});
     return ({p, t, s}) => {
+      knob.position.set(RX + ((p.I - 0.5) / 9.5) * 2, 0.2, RZ);
+      tI(V(RX + 2.55, 0.12, RZ), undefined, `chỉnh dòng I = ${f1(p.I)} A`);
       const cell = CELLS[s.cell];
       const [col, op] = LIQ[s.cell] ?? LIQ.cuso4;
       const lm = liquid.material as THREE.MeshStandardMaterial;

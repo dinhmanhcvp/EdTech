@@ -7,14 +7,14 @@
  * Phương án điều kiện khác (đặc/loãng, dư/thiếu…) hiện thành nút để chuyển ngay.
  */
 import React, {Suspense, useEffect, useMemo, useRef, useState} from 'react';
-import {Play, RotateCcw, FlaskConical, Scale, BookOpen, Flame, Thermometer, Box, ExternalLink} from 'lucide-react';
+import {Play, RotateCcw, FlaskConical, Scale, BookOpen, Flame, Thermometer, ExternalLink, Palette, ArrowDownToLine, ArrowUpFromLine, Layers2, Layers, Box, Sparkles, Cloud, Wind, CircleSlash, type LucideIcon} from 'lucide-react';
 import type {SimulationBlueprint} from '@socratic/types';
 import {setupHiDpiCanvas} from './visualKit';
 import {drawEquationScale} from './chemEquationDraw';
 import {drawExperiment} from './reactionExperimentDraw';
-import type {EquationMeta} from '../utils/chemBalanceBlueprint';
+import {matchChemEquation, type EquationMeta} from '../utils/chemBalanceBlueprint';
 import {condLabel, entriesWith, fromEntry, reactionFromEntryId, type ReactionResult} from '../utils/chemReact/complete';
-import {pretty} from '../utils/chemReact/visual';
+import {phenomena, pretty, type Phenomenon} from '../utils/chemReact/visual';
 import {substance} from '../utils/chemReact/substances';
 import {hexOf} from '../utils/chemReact/colors';
 import {propertyCard} from '../utils/chemReact/properties';
@@ -124,10 +124,59 @@ function AtomTable({r}: {r: ReactionResult}) {
   );
 }
 
+const CHIP_ICON: Record<Phenomenon['kind'], LucideIcon> = {color: Palette, ppt: ArrowDownToLine, gas: ArrowUpFromLine, deposit: Layers2, layer: Layers, solid: Box, flame: Flame, light: Sparkles, smoke: Cloud, heat: Thermometer, smell: Wind, none: CircleSlash};
+/** nút chọn một trong vài: giếng đá, mục đang chọn là thẻ sứ (ngôn ngữ giao diện chung của bảng) */
+const SEG_WELL = 'inline-flex gap-0.5 rounded-lg border border-[#E6E4DD] bg-[#F2F0EA] p-0.5';
+const segItem = (on: boolean) => `rounded-md px-3 py-1 text-[12px] transition ${on ? 'bg-white font-semibold text-[#1D1B16] shadow-xs' : 'text-stone-600 hover:text-[#1D1B16]'}`;
+const dot = (hex: string | null | undefined) => (
+  <span className="inline-block h-3 w-3 rounded-full border border-stone-400 align-[-1px]" style={{background: hex ?? 'repeating-linear-gradient(45deg,#fff,#fff 2px,#E7E5E4 2px,#E7E5E4 4px)'}} />
+);
+
+/** Hiện tượng đọc nhanh từ cuối lớp: mỗi hiện tượng một thẻ, có ô màu trước → sau. */
+function Phenomena({list}: {list: Phenomenon[]}) {
+  if (!list.length) return null;
+  return (
+    <ul className="flex flex-wrap gap-1.5 px-1" data-testid="phenomena" aria-label="Hiện tượng">
+      {list.map((p) => {
+        const Icon = CHIP_ICON[p.kind];
+        return (
+        <li key={p.text} className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1 text-[13px] font-medium text-stone-800">
+          <Icon aria-hidden className="h-3.5 w-3.5 text-[#9A3412]" />
+          {p.from !== undefined && dot(p.from)}
+          {p.from !== undefined && p.to !== undefined && <span aria-hidden className="text-stone-400">→</span>}
+          {p.to !== undefined && dot(p.to)}
+          {p.text}
+        </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Các phản ứng có chất này trong danh mục: bấm một nút là mở thí nghiệm. */
+function ReactionList({formula, pick}: {formula: string; pick: (r: ReactionResult | null) => void}) {
+  const rel = entriesWith(formula, 40).filter((e) => e.left.includes(formula));
+  if (!rel.length) return <div className="text-[13px] text-amber-800">Bảng chưa có phản ứng của {pretty(formula)} trong danh mục. Hãy viết thêm chất thứ hai, ví dụ “{formula} + O2”.</div>;
+  return (
+    <div>
+      <div className="mb-1.5 text-[13px] font-semibold">Phản ứng của {pretty(formula)} — chọn một để xem thí nghiệm:</div>
+      <div className="flex flex-wrap gap-1.5">
+        {rel.map((e) => (
+          <button key={e.id} type="button" onClick={() => pick(fromEntry(e))} className="min-h-[40px] rounded-lg border border-[#E6E4DD] bg-[#FBF9F4] px-3 py-1.5 text-left text-[13px] hover:bg-white">
+            <span className="font-semibold">{e.left.map(pretty).join(' + ')}</span>
+            <span className="text-stone-500"> → {e.none ? 'không phản ứng' : e.right.map(pretty).join(' + ') || 'đổi màu'}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
   const meta = blueprint.meta as unknown as EquationMeta;
   const base = meta.reaction ?? null;
   const [override, setOverride] = useState<ReactionResult | null>(null);
+  /** phản ứng đã chọn sau khi bảng hỏi lại tên chất (hoặc từ thẻ một chất) */
   const r = override ?? base;
   const givenEq = !!base && !base.predicted && !override;
   const [tab, setTab] = useState<Tab>(base && (base.predicted || base.none) ? 'exp' : 'bal');
@@ -137,9 +186,23 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
   const balRef = useRef<HTMLCanvasElement | null>(null);
   const startRef = useRef<number>(0);
   const [runKey, setRunKey] = useState(0);
-  const [in3d, setIn3d] = useState(false);
+  const [in3d, setIn3d] = useState(true);
+  /** 0 = xem lúc trước, 1 = lúc sau, null = chạy thí nghiệm */
+  const [freeze, setFreeze] = useState<0 | 1 | null>(null);
+  /** câu đã thay tên nhóm chất bằng chất được chọn, khi vẫn còn phải chọn tiếp */
+  const [chosen, setChosen] = useState<EquationMeta | null>(null);
+  const ask = chosen ?? meta;
 
-  useEffect(() => setOverride(null), [blueprint]);
+  useEffect(() => {
+    setOverride(null);
+    setChosen(null);
+    setFreeze(null);
+    setTab(base && (base.predicted || base.none) ? 'exp' : 'bal');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blueprint]);
+
+  const reagents = useMemo(() => (r ? r.left.map((f) => ({formula: f, name: substance(f)?.viName ?? substance(f)?.name ?? f})) : []), [r]);
+  const signs = useMemo(() => (r ? phenomena(r.visual, r.none, r.dH) : []), [r]);
 
   const expLabels = useMemo(() => {
     if (!r) return {start: '', added: undefined as string | undefined};
@@ -158,13 +221,13 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
     startRef.current = performance.now();
     let id = 0;
     const loop = () => {
-      const t = (performance.now() - startRef.current) / 1000;
+      const t = freeze === 0 ? 0 : freeze === 1 ? 60 : (performance.now() - startRef.current) / 1000;
       drawExperiment(ctx, W, H, r.visual, t, {start: expLabels.start, added: expLabels.added}, r.none);
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
-  }, [tab, r, runKey, in3d, expLabels]);
+  }, [tab, r, runKey, in3d, expLabels, freeze]);
 
   // cân đĩa
   useEffect(() => {
@@ -178,7 +241,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
     drawEquationScale(ctx, 620, 340, meta, params);
   }, [tab, override, meta, params]);
 
-  const substances = useMemo(() => (r ? [...new Set([...r.left, ...r.right])] : meta.species.map((s) => s.formula)), [r, meta]);
+  const substances = useMemo(() => (r ? [...new Set([...r.left, ...r.right])] : ask.substance ? [ask.substance] : meta.species.map((s) => s.formula)), [r, meta, ask.substance]);
 
   const tabBtn = (id: Tab, icon: React.ReactNode, text: string) => (
     <button
@@ -196,7 +259,18 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
     setOverride(res);
     setShowCoefs(true);
     setTab('exp');
+    setFreeze(null);
     setRunKey((k) => k + 1);
+  };
+
+  const choose = (text: string) => {
+    const got = matchChemEquation(text);
+    if (got?.meta.reaction) pick(got.meta.reaction);
+    else if (got) setChosen(got.meta);
+    else {
+      // lựa chọn là một chất đứng một mình (bảng hỏi "axit" là gì) → thẻ chất đó
+      setChosen({...meta, choose: undefined, substance: text, note: ''});
+    }
   };
 
   return (
@@ -220,7 +294,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
                 {r.dH < 0 ? <Flame className="h-3 w-3" /> : <Thermometer className="h-3 w-3" />}ΔH ≈ {r.dH.toLocaleString('vi-VN')} kJ
               </span>
             )}
-            {override && (
+            {override && base && (
               <button type="button" className="underline text-stone-600" onClick={() => setOverride(null)}>
                 ← về phản ứng đã viết
               </button>
@@ -248,32 +322,90 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
             </a>
           )}
         </div>
+      ) : ask.substance ? (
+        <div className="flex flex-col gap-2 px-1">
+          <div className="flex items-center gap-2">
+            <Swatch f={ask.substance} />
+            <b className="text-[18px]">{pretty(ask.substance)}</b>
+            <span className="text-[14px] text-stone-700">
+              {substance(ask.substance)?.name}
+              {substance(ask.substance)?.viName && substance(ask.substance)?.viName !== substance(ask.substance)?.name ? ` (${substance(ask.substance)?.viName})` : ''}
+            </span>
+          </div>
+          {ask.note && <div className="text-[12px] text-stone-600">{ask.note}</div>}
+          <ReactionList formula={ask.substance} pick={pick} />
+        </div>
+      ) : ask.choose ? (
+        <div className="flex flex-col gap-2 px-1" data-testid="choose-substance">
+          <div className="text-[14px] font-medium text-amber-800">{ask.note}</div>
+          <div className="flex flex-wrap gap-2">
+            {ask.choose.options.map((o) => (
+              <button key={o.text} type="button" onClick={() => choose(o.text)} className="min-h-[44px] rounded-lg border border-[#1D1B16]/30 bg-white px-4 py-2 text-[14px] font-semibold text-[#1D1B16] hover:bg-[#FBF9F4]">
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
       ) : (
         <div className="px-1 text-[13px] text-amber-800">{meta.note || 'Chưa dự đoán chắc sản phẩm.'}</div>
       )}
+      {r?.nameNote && <div className="px-1 text-[12px] text-stone-600">{r.nameNote}</div>}
+      {override && (meta.substance || meta.choose) && (
+        <button type="button" className="w-fit px-1 text-[12px] underline text-stone-600" onClick={() => { setOverride(null); setChosen(null); }}>
+          ← chọn phản ứng khác
+        </button>
+      )}
+      {r && tab === 'exp' && <Phenomena list={signs} />}
 
       <div className="flex flex-wrap items-center gap-1.5 px-1">
         {r && tabBtn('exp', <FlaskConical className="h-3.5 w-3.5" />, 'Thí nghiệm')}
-        {tabBtn('bal', <Scale className="h-3.5 w-3.5" />, 'Cân bằng')}
-        {tabBtn('prop', <BookOpen className="h-3.5 w-3.5" />, 'Tính chất')}
+        {(r || !meta.note) && !(meta.substance || meta.choose) && tabBtn('bal', <Scale className="h-3.5 w-3.5" />, 'Cân bằng')}
+        {(r || ask.substance) && tabBtn('prop', <BookOpen className="h-3.5 w-3.5" />, 'Tính chất')}
         {tab === 'exp' && r && (
-          <button type="button" onClick={() => setIn3d((x) => !x)} className={`ml-auto inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[12px] ${in3d ? 'border-[#1D1B16]/40 bg-[#FBF9F4] font-semibold text-[#1D1B16]' : 'border-[#E6E4DD] bg-white text-stone-700 hover:bg-stone-50'}`}>
-            <Box className="h-3.5 w-3.5" /> {in3d ? '3D' : '2D'}
-          </button>
-        )}
-        {tab === 'exp' && r && (
-          <button type="button" onClick={() => setRunKey((k) => k + 1)} className=" inline-flex items-center gap-1 rounded-md border border-[#E6E4DD] bg-white px-2 py-1 text-[12px] text-stone-700 hover:bg-stone-50">
-            {runKey ? <RotateCcw className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />} Làm lại thí nghiệm
-          </button>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <div role="group" aria-label="Thời điểm" className={SEG_WELL}>
+              {([[0, 'Trước'], [null, 'Diễn biến'], [1, 'Sau']] as const).map(([v, text]) => (
+                <button
+                  key={text}
+                  type="button"
+                  aria-pressed={freeze === v}
+                  onClick={() => {
+                    setFreeze(v);
+                    if (v === null) setRunKey((k) => k + 1);
+                  }}
+                  className={segItem(freeze === v)}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+            <div role="group" aria-label="Kiểu hình" className={SEG_WELL}>
+              {([true, false] as const).map((v) => (
+                <button key={String(v)} type="button" aria-pressed={in3d === v} onClick={() => setIn3d(v)} className={segItem(in3d === v)}>
+                  {v ? '3D' : '2D'}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFreeze(null);
+                setRunKey((k) => k + 1);
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-[12px] text-stone-700 hover:bg-stone-50"
+            >
+              {runKey ? <RotateCcw className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />} Làm lại thí nghiệm
+            </button>
+          </div>
         )}
       </div>
 
       {tab === 'exp' && r && (
         <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_220px]">
           {in3d ? (
-            <div className="relative h-[380px] w-full overflow-hidden rounded-2xl border border-[#E6E4DD]" data-testid="reaction-3d">
+            <div className="relative h-[380px] min-[1600px]:h-[500px] w-full overflow-hidden rounded-2xl border border-[#E6E4DD]" data-testid="reaction-3d">
               <Suspense fallback={<div className="p-4 text-[12px] text-stone-500">Đang tải mô hình 3D…</div>}>
-                <ReactionScene3D key={`${runKey}-${r.entryId ?? r.right.join('+')}`} visual={r.visual} none={r.none} start={expLabels.start} added={expLabels.added} onFail={() => setIn3d(false)} />
+                <ReactionScene3D key={`${runKey}-${r.entryId ?? r.right.join('+')}`} visual={r.visual} none={r.none} reagents={reagents} freeze={freeze} onFail={() => setIn3d(false)} />
               </Suspense>
             </div>
           ) : (
@@ -309,7 +441,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
         </div>
       )}
 
-      {tab === 'bal' &&
+      {tab === 'bal' && (override || !(meta.substance || meta.choose)) &&
         (override ? (
           <div className="rounded-2xl border border-[#E6E4DD] bg-[#FCFBF9] p-3 text-[13px]">
             <Equation r={override} showCoefs />

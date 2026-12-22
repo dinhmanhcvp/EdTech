@@ -75,6 +75,36 @@ export interface View3 {
   t: number;
   s: S;
 }
+/** cổng cho bàn tay trên bảng phấn cầm vật kéo được (toạ độ màn hình px), xem `GrabTarget` trong chalkFrame */
+export interface Grab3 {
+  hit(x: number, y: number): number | null;
+  /** điểm (x, y) nằm trong khung cảnh 3D */
+  inside(x: number, y: number): boolean;
+  /** orbit: không trúng vật thì bàn tay xoay mô hình (chỉ dùng khi mô hình không có thanh trượt cho tay lái) */
+  start(x: number, y: number, orbit?: boolean): void;
+  move(x: number, y: number): void;
+  end(): void;
+  /** bộ phận chọn được (k.pick) dưới điểm (x, y), như chạm chuột */
+  pick(x: number, y: number): string | null;
+}
+const GRAB_R = 90;
+const V3 = new THREE.Vector3();
+/** hộp bao các phần đang hiện của vật (Box3.setFromObject tính cả phần ẩn: chân đỡ ẩn kéo lệch tâm) */
+function shownBox(obj: THREE.Object3D): THREE.Box3 {
+  const box = new THREE.Box3();
+  obj.updateWorldMatrix(true, true);
+  const walk = (o: THREE.Object3D) => {
+    if (!o.visible) return;
+    const g = (o as THREE.Mesh).geometry;
+    if (g) {
+      if (!g.boundingBox) g.computeBoundingBox();
+      box.union(new THREE.Box3().copy(g.boundingBox!).applyMatrix4(o.matrixWorld));
+    }
+    o.children.forEach(walk);
+  };
+  walk(obj);
+  return box;
+}
 export type FatLine = LineSegments2 & {material: LineMaterial};
 export interface Arrow3 {
   obj: THREE.Group;
@@ -283,7 +313,7 @@ export function nearestHiddenLabel(items: {text: string; x: number; y: number}[]
   return best;
 }
 
-export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onHover?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; tall?: boolean; frameClass?: string; autoFit?: boolean}> = ({def, p, t, s, onFail, onPick, onHover, onSet, fill, tall, frameClass, autoFit: fitProp}) => {
+export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPick?: (id: string | null) => void; onHover?: (id: string | null) => void; onSet?: (key: string, value: number | string) => void; fill?: boolean; tall?: boolean; frameClass?: string; autoFit?: boolean; grab?: React.MutableRefObject<Grab3 | null>}> = ({def, p, t, s, onFail, onPick, onHover, onSet, fill, tall, frameClass, autoFit: fitProp, grab}) => {
   /** tự lùi máy quay cho vật vừa khung (mô hình trực quan của bảng bật; phòng thí nghiệm /lab không) */
   const fitOn = useRef(!!fitProp);
   fitOn.current = !!fitProp;
@@ -721,6 +751,80 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       dom.style.cursor = '';
       dom.releasePointerCapture?.(e.pointerId);
     };
+    // bàn tay trên bảng phấn cầm vật kéo được (toạ độ màn hình): trúng tia, hoặc tâm vật cách điểm tay dưới GRAB_R px (bàn tay to hơn vật nhỏ)
+    if (grab) {
+      const at = (x: number, y: number) => ({clientX: x, clientY: y}) as PointerEvent;
+      const near = (x: number, y: number): {d: (typeof draggables)[number]; dist: number; point: THREE.Vector3} | null => {
+        const g = grabbed(at(x, y));
+        if (g?.d) return {d: g.d, dist: 0, point: g.point};
+        const r = el.getBoundingClientRect();
+        let best: {d: (typeof draggables)[number]; dist: number; point: THREE.Vector3} | null = null;
+        for (const d of draggables) {
+          if (!d.obj.visible) continue;
+          // khoảng cách tới khung chữ nhật của vật trên màn hình (vật dài như lõi sắt: tay ở đầu lõi vẫn là "trúng")
+          const b = shownBox(d.obj);
+          if (b.isEmpty()) continue;
+          let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+          for (let i = 0; i < 8; i++) {
+            const q = V3.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).project(camera);
+            const sx = r.left + ((q.x + 1) / 2) * r.width;
+            const sy = r.top + ((1 - q.y) / 2) * r.height;
+            x0 = Math.min(x0, sx), x1 = Math.max(x1, sx), y0 = Math.min(y0, sy), y1 = Math.max(y1, sy);
+          }
+          const dist = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+          if (dist < GRAB_R && (!best || dist < best.dist)) best = {d, dist, point: b.getCenter(new THREE.Vector3())};
+        }
+        return best;
+      };
+      // độ lệch tâm vật − chỗ đặt tay: vật đi theo tay mà không nhảy tâm về dưới lòng bàn tay (chuột vẫn kéo tuyệt đối như cũ)
+      const off = new THREE.Vector3();
+      const sph = new THREE.Spherical();
+      let spin: [number, number] | null = null;
+      grab.current = {
+        hit: (x, y) => near(x, y)?.dist ?? null,
+        inside: (x, y) => {
+          const r = el.getBoundingClientRect();
+          return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+        },
+        start: (x, y, orbit) => {
+          const g = near(x, y);
+          spin = !g && orbit ? [x, y] : null;
+          if (!g) return;
+          active = g.d;
+          controls.enabled = false;
+          if (active.spec.plane) plane.copy(active.spec.plane);
+          else plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), g.point);
+          off.set(0, 0, 0);
+          toRay(at(x, y));
+          if (ray.ray.intersectPlane(plane, hitPt)) plane.projectPoint(shownBox(active.obj).getCenter(off), off).sub(hitPt);
+          active.spec.onStart?.();
+        },
+        move: (x, y) => {
+          if (spin) {
+            // xoay máy quay quanh tâm cảnh theo bước tay, như kéo chuột trên nền
+            off.subVectors(camera.position, controls.target);
+            sph.setFromVector3(off);
+            sph.theta -= (x - spin[0]) * 0.008;
+            sph.phi = Math.min(Math.PI - 0.1, Math.max(0.1, sph.phi - (y - spin[1]) * 0.008));
+            camera.position.copy(controls.target).add(off.setFromSpherical(sph));
+            camera.lookAt(controls.target);
+            spin = [x, y];
+            return;
+          }
+          if (!active) return;
+          toRay(at(x, y));
+          if (ray.ray.intersectPlane(plane, hitPt)) active.spec.onMove(hitPt.add(off));
+        },
+        pick: (x, y) => pickAt.current?.(x, y) ?? null,
+        end: () => {
+          spin = null;
+          if (!active) return;
+          active.spec.onEnd?.(hitPt);
+          active = null;
+          controls.enabled = true;
+        },
+      };
+    }
     dom.addEventListener('pointerdown', onDown, true);
     dom.addEventListener('pointermove', onMove);
     dom.addEventListener('pointerup', onUp);
@@ -975,6 +1079,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
 
     return () => {
       cancelAnimationFrame(raf);
+      if (grab) grab.current = null;
       dom.removeEventListener('pointerdown', onDown, true);
       dom.removeEventListener('pointermove', onMove);
       dom.removeEventListener('pointerup', onUp);

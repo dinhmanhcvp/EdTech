@@ -298,7 +298,7 @@ function makeDef(input: HandsInput, live: AssemblyLive): SceneDef {
               if (p.active && near === live.off.has(h.id)) live.attempt(h.id);
               held[i] = null;
             } else {
-              h.obj.position.lerp(P.onPlane(p.ndc.x, p.ndc.y, HOLD, v3), ease);
+              h.obj.position.lerp(P.carry(p, HOLD, v3), ease);
               if (live.off.has(h.id)) {
                 goal.visible = true;
                 goal.position.copy(h.home);

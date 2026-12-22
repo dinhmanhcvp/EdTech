@@ -220,7 +220,7 @@ const titrationLab: Lab = ({k, P, live}) => {
         const p = G.by(bottleGrips[i]);
         const over = !!p && P.distAt(p.ndc.x, p.ndc.y, TOP) < 0.22;
         const tl = p ? tiltFor(p.roll, fillRoll[i], over) : 0;
-        b.m.position.lerp(p ? P.onPlane(p.ndc.x, p.ndc.y, over ? TOP.y : 1.6, v3) : b.home, p ? 0.5 : 0.25);
+        b.m.position.lerp(p ? (over ? P.onPlane(p.ndc.x, p.ndc.y, TOP.y, v3) : P.carry(p, 1.6, v3)) : b.home, p ? 0.5 : 0.25);
         b.m.rotation.z += (tl * 1.9 - b.m.rotation.z) * 0.3;
         if (p) pouring = over ? (tl > 0.5 ? `Đang rót NaOH ${b.c.toString().replace('.', ',')} M vào buret (làm lại từ 0 mL với mẻ acid mới)` : 'Giữ chai trên miệng buret để rót NaOH') : 'Đưa chai lên miệng buret (chụm giữ chai)';
       });
@@ -323,7 +323,7 @@ const no2Lab: Lab = ({k, P, live}) => {
         const ptr = G.by(jugGrips[i]);
         const tl = ptr ? jugTilt(i, ptr) : 0;
         const pour = !!ptr && overTank(ptr) && tl > 0.15;
-        j.m.position.lerp(ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 1.7, v3) : j.home, ptr ? 0.5 : 0.25);
+        j.m.position.lerp(ptr ? P.carry(ptr, 1.7, v3) : j.home, ptr ? 0.5 : 0.25);
         j.m.rotation.z += (tl * 1.2 - j.m.rotation.z) * 0.3;
         j.stream.visible = pour;
         j.stream.position.set(j.m.position.x - 0.45, 0.45, j.m.position.z);
@@ -429,11 +429,11 @@ const chlorineLab: Lab = ({k, P, live}) => {
       washers.forEach((w, i) => {
         const ptr = G.by(washGrips[i]);
         const on = w.humid >= 50 === wet;
-        w.m.position.lerp(ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 1.2, v3) : on ? SLOT : w.home, ptr ? 0.5 : 0.25);
+        w.m.position.lerp(ptr ? P.carry(ptr, 1.2, v3) : on ? SLOT : w.home, ptr ? 0.5 : 0.25);
         w.tag(v3.set(w.m.position.x, w.m.position.y + 1.45, w.m.position.z), undefined, w.name);
         if (ptr) hint = 'Đặt bình rửa khí vào giữa đường ống rồi buông tay';
       });
-      cloth.position.lerp(holdingCloth ? P.onPlane(holdingCloth.ndc.x, holdingCloth.ndc.y, 1.9, v3) : inJar ? v3.set(JAR.x, 0.75, Z) : OUT, holdingCloth ? 0.5 : 0.25);
+      cloth.position.lerp(holdingCloth ? P.carry(holdingCloth, 1.9, v3) : inJar ? v3.set(JAR.x, 0.75, Z) : OUT, holdingCloth ? 0.5 : 0.25);
       clothTag(v3.set(cloth.position.x, cloth.position.y + 0.9, cloth.position.z), undefined, inJar ? `Vải trong bình ${t.toFixed(0)} s: mất ${(b * 100).toFixed(0)} % màu` : 'Vải màu: thả vào bình khí clo');
       if (holdingCloth) hint = 'Thả vải vào bình khí để bắt đầu tính giờ; thả ra ngoài là thay mảnh vải mới';
       if (G.by(cockGrip)) hint = `Đang nhỏ HCl đặc: khí clo trong bình ${cl.toFixed(0)} %`;
@@ -524,7 +524,7 @@ const alkaliLab: Lab = ({k, P, live}) => {
       const carried = G.by(pieceGrip);
       piece.scale.x = len;
       piece.visible = !react;
-      piece.position.lerp(carried ? P.onPlane(carried.ndc.x, carried.ndc.y, 1.3, v3).setX(v3.x - len / 2) : v3.set(LEFT, TILE.y + 0.07, TILE.z), carried ? 0.5 : 0.3);
+      piece.position.lerp(carried ? P.carry(carried, 1.3, v3).setX(v3.x - len / 2) : v3.set(LEFT, TILE.y + 0.07, TILE.z), carried ? 0.5 : 0.3);
       rest.position.x = cutX() + 0.02;
       rest.scale.x = Math.max(0.01, 1.1 - len);
       knife.position.set(cutX() + 0.01, TILE.y + 0.24, TILE.z);
@@ -532,7 +532,7 @@ const alkaliLab: Lab = ({k, P, live}) => {
       let hint = carried ? 'Đưa mẩu kim loại tới trên chậu nước rồi buông tay' : G.by(knifeGrip) ? `Cắt mẩu ${live.v.d.toFixed(1)} mm` : '';
       jars.forEach((j, i) => {
         const ptr = G.by(jarGrips[i]);
-        j.m.position.lerp(ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 1.3, v3) : j.home, ptr ? 0.5 : 0.25);
+        j.m.position.lerp(ptr ? P.carry(ptr, 1.3, v3) : j.home, ptr ? 0.5 : 0.25);
         if (ptr) hint = `Đặt lọ ${j.sym} lên tấm cắt để lấy thỏi ${j.sym}`;
       });
       // ---- phản ứng trong chậu: chỉ chạy sau khi thả mẩu kim loại
@@ -692,7 +692,7 @@ const bzLab: Lab = ({k, P, live}) => {
         const over = !!ptr && overBeaker(ptr);
         const tl = ptr ? tiltFor(ptr.roll, rolls[n], over) : 0;
         const pour = over && tl > 0.15;
-        g.m.position.lerp(ptr ? P.onPlane(ptr.ndc.x, ptr.ndc.y, 2.5, v3) : g.home, ptr ? 0.5 : 0.25);
+        g.m.position.lerp(ptr ? P.carry(ptr, 2.5, v3) : g.home, ptr ? 0.5 : 0.25);
         g.m.rotation.z += (tl * 1.15 - g.m.rotation.z) * 0.3;
         g.stream.visible = pour;
         g.stream.scale.x = g.stream.scale.z = 0.5 + tl;

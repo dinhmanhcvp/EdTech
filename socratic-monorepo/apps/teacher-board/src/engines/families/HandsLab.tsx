@@ -4,6 +4,7 @@ import React, {useContext, Suspense, useEffect, useMemo, useReducer, useRef, use
 import {SPECS, allOff, movePart, type AssemblyKind} from '../../utils/lab/hands/assembly';
 import {FASTENERS, KITS, TOOLS, allTight, holdingMessage, initialScrews, seated, tightCount} from '../../utils/lab/hands/fasteners';
 import {HandsError, edgeGlow, handGate, listCameras, oneEuro, pinchLatch, pinchRatio, skinAlpha, slideTravel, startHands, thumbSlide, type Pt} from '../../utils/lab/hands/handTracker';
+import {depthPartner, isDepthLabel, pinchRatio3, startDepth, type DepthHands, type DepthStatus} from '../../utils/lab/hands/depthHands';
 import {SAMPLE_MIRRORS, START, trace, type Mirror} from '../../utils/lab/hands/optics';
 import {SAMPLE, evaluate, explain, wireKey, type Verdict, type Wire} from '../../utils/lab/hands/threePhase';
 import {BTN, BTN_GHOST} from './Controls';
@@ -319,6 +320,10 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
   const [camError, setCamError] = useState('');
   const [cams, setCams] = useState<MediaDeviceInfo[]>([]);
   const [camId, setCamId] = useState('');
+  // camera chiều sâu: chỉ là lớp thêm; tắt hoặc không có thì mọi thứ như webcam thường
+  const [depthOn, setDepthOn] = useState(false);
+  const [depthStatus, setDepthStatus] = useState<DepthStatus | 'error' | ''>('');
+  const depth = useRef<DepthHands | null>(null);
   const [flipX, setFlipX] = useState(false);
   const [flipY, setFlipY] = useState(false);
   // mặc định THU GỌN để cảnh thí nghiệm không bị che; nhớ lựa chọn của người dùng
@@ -348,6 +353,7 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     setFlipX(stored('flipX'));
     setFlipY(stored('flipY'));
     setSizeState(storedNum('size', 0.6));
+    setDepthOn(stored('depth'));
     // camera đã chọn luôn được khôi phục (cả khi lúc tải lại camera đang tắt), để nút "Bật camera tay" không rơi về camera của máy
     let id = '';
     try {
@@ -371,8 +377,10 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     setCam('loading');
     setCamError('');
     const filters = [0, 1].map(() => Array.from({length: 42}, () => oneEuro(0.9, 14)));
-    // độ sâu (z) nhiễu hơn x, y nhiều: lọc mạnh hơn; chỉ dùng cho góc nghiêng cổ tay (`palmRoll`)
-    const zFilters = [0, 1].map(() => Array.from({length: 21}, () => oneEuro(0.5, 5)));
+    let dh: DepthHands | null = null;
+    // độ sâu (z) của bộ nhận tay nhiễu hơn x, y nhiều: lọc mạnh hơn; z đo bằng camera chiều sâu (nhiễu ~1–2 mm) thì lọc như x, y, không trễ
+    const zFilter = () => (dh ? oneEuro(0.9, 14) : oneEuro(0.5, 5));
+    let zFilters = [0, 1].map(() => Array.from({length: 21}, zFilter));
     // lọc riêng cho hình tay (toạ độ camera): cắt rung nhưng bám sát tay đi nhanh để mặt nạ không trễ so với ảnh
     const maskFilters = [0, 1].map(() => Array.from({length: 42}, () => oneEuro(2.5, 25)));
     const gates = [0, 1].map(() => handGate());
@@ -393,9 +401,24 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
           /* không có tên đã lưu */
         }
         if (!list.some((c) => c.deviceId === deviceId)) deviceId = list.find((c) => label && c.label === label)?.deviceId || deviceId;
+        const partner = stored('depth') ? depthPartner(list.find((c) => c.deviceId === deviceId)?.label ?? '', list) : undefined;
+        if (partner) {
+          try {
+            dh = await startDepth(partner.deviceId);
+            zFilters = [0, 1].map(() => Array.from({length: 21}, zFilter));
+          } catch {
+            setDepthStatus('error');
+          }
+        }
       }
-      const halt = await startHands(video.current, deviceId || undefined, (hands) => {
+      depth.current = dh;
+      const halt0 = await startHands(video.current, deviceId || undefined, (found) => {
         const t = performance.now() / 1000;
+        const vw = video.current?.videoWidth ?? 0;
+        const hands = dh && vw ? dh.annotate(found, vw, video.current!.videoHeight) : found;
+        const depth3 = dh?.status() === 'on';
+        // đã hiệu chỉnh: góc nghiêng cổ tay bật ổn định (một khung đo hỏng không làm góc mất mốc)
+        const depthCal = !!dh && dh.status() !== 'calibrating';
         const {flipX: fx, flipY: fy} = flips.current;
         const glow = [0, 0, 0, 0];
         const ghosts: {pts: Pt[]; alpha: number}[] = [];
@@ -403,11 +426,11 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
           const raw = hands[i]?.length === 21 ? hands[i] : null;
           // vùng giữa 80 % khung hình camera phủ kín bàn ảo: tay không phải với ra sát mép ảnh, nơi nhận diện kém
           const map = (v: number, flip: boolean) => 0.5 + ((flip ? 1 - v : v) - 0.5) * 1.25;
-          const pinched = !!raw && latch[i](pinchRatio(raw), t);
+          const pinched = !!raw && latch[i]((depth3 ? pinchRatio3 : pinchRatio)(raw), t);
           const g = gates[i](raw && raw.map((p, j) => ({x: filters[i][j * 2](map(p.x, fx), t), y: filters[i][j * 2 + 1](map(p.y, fy), t), z: p.z === undefined ? undefined : zFilters[i][j](p.z, t)})), pinched, t);
           if (g.event === 'dock') {
             filters[i] = Array.from({length: 42}, () => oneEuro(0.9, 14));
-            zFilters[i] = Array.from({length: 21}, () => oneEuro(0.5, 5));
+            zFilters[i] = Array.from({length: 21}, zFilter);
           }
           if (g.event) tone(g.event === 'dock' ? 180 : 880);
           if (g.alpha > 0 && g.alpha < 1) ghosts.push(g);
@@ -428,7 +451,7 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
             if (el) el.style.outline = OUTLINE;
             hovered[i] = el;
           }
-          return {pts: g.pts, pinch: g.pinch && !onUi[i], slide: travel[i](raw && !pinched && !el ? thumbSlide(g.pts) : null, t)};
+          return {pts: g.pts, pinch: g.pinch && !onUi[i], slide: travel[i](raw && !pinched && !el ? thumbSlide(g.pts) : null, t), depth: depthCal && !!raw, mm: depthCal && raw ? dh!.handMm(i) : undefined};
         });
         const shown = [0, 1].map((i) => {
           const h = hands[i];
@@ -441,6 +464,11 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
         if (overlay.current && video.current) paintHands(overlay.current, video.current, shown, fx, fy, ghosts, handSize.current, {skin: skinCut.current, pinch: input.hands.map((h) => h.pinch)});
         if (vignette.current) vignette.current.style.boxShadow = glow.map((v, n) => `inset ${n === 0 ? 90 : n === 1 ? -90 : 0}px ${n === 2 ? 90 : n === 3 ? -90 : 0}px 90px -60px rgba(240,170,50,${(v * 0.9).toFixed(2)})`).join(',');
       });
+      const halt = () => {
+        halt0();
+        dh?.stop();
+        if (depth.current === dh) depth.current = null;
+      };
       // khung đã gỡ hoặc đã có lần bật mới hơn trong lúc chờ: tắt ngay, không để camera chạy ngầm
       if (run !== runId.current) return halt();
       stop.current = halt;
@@ -458,6 +486,8 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     } catch (e) {
       setCam('off');
       setCamError(camMessage(e));
+      dh?.stop();
+      depth.current = null;
     }
   };
   const stopCam = () => {
@@ -469,6 +499,13 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     remember('cam', '0');
     setCam('off');
   };
+  useEffect(() => {
+    if (cam !== 'on') return;
+    const t = setInterval(() => setDepthStatus((s) => depth.current?.status() ?? (s === 'error' ? s : '')), 500);
+    return () => clearInterval(t);
+  }, [cam]);
+  const camLabel = cams.find((c) => c.deviceId === camId)?.label ?? '';
+  const hasDepth = !!depthPartner(camLabel, cams);
   const setFlip = (k: 'flipX' | 'flipY', v: boolean) => {
     (k === 'flipX' ? setFlipX : setFlipY)(v);
     remember(k, v ? '1' : '0');
@@ -553,12 +590,31 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
             {cams.length > 1 && (
               <select aria-label="Chọn camera" value={camId} onChange={(e) => { setCamId(e.target.value); void startCam(e.target.value); }} className="min-h-[32px] rounded-[10px] border border-[#1D1B16]/25 bg-white px-2">
                 <option value="">Camera mặc định</option>
-                {cams.map((c, i) => (
+                {/* ảnh độ sâu không nhận tay được: không cho chọn làm camera tay (nó đi kèm qua ô "Cam chiều sâu") */}
+                {cams.filter((c) => !isDepthLabel(c.label)).map((c, i) => (
                   <option key={c.deviceId} value={c.deviceId}>
                     {c.label || `Camera ${i + 1}`}
                   </option>
                 ))}
               </select>
+            )}
+            {hasDepth && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="hands-depth">
+                <label className="inline-flex items-center gap-1.5">
+                  <input type="checkbox" checked={depthOn} onChange={(e) => { setDepthOn(e.target.checked); remember('depth', e.target.checked ? '1' : '0'); setDepthStatus(''); void startCam(); }} />
+                  Cam chiều sâu
+                </label>
+                {depthOn && depthStatus && (
+                  <span className={depthStatus === 'on' ? 'text-[#1F7A4D]' : 'text-[#A8481C]'}>
+                    {{calibrating: 'Đang hiệu chỉnh: giơ MỘT bàn tay mở dưới camera, cách ≥ 30 cm, giữ 2 giây', on: 'Đang đo độ sâu tay', near: 'Tay quá gần camera (< 20 cm): tạm dùng ảnh thường', error: 'Không mở được camera chiều sâu: dùng ảnh thường'}[depthStatus]}
+                  </span>
+                )}
+                {depthOn && depthStatus === 'on' && (
+                  <button type="button" className="underline" onClick={() => depth.current?.recalibrate()}>
+                    Hiệu chỉnh lại
+                  </button>
+                )}
+              </div>
             )}
             <div className="flex flex-wrap gap-3">
               {([['flipX', 'Lật trái–phải', flipX], ['flipY', 'Lật trên–dưới', flipY]] as const).map(([k, label, v]) => (

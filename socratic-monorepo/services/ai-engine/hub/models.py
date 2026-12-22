@@ -1,0 +1,99 @@
+"""Kho mô hình khai báo bằng dữ liệu (UserModelSpec + GLB): nộp bản nháp → người duyệt → bảng tải bản đã duyệt.
+Thiết kế: docs/superpowers/specs/2026-12-20-agent-dung-mo-hinh-design.md.
+
+Máy chủ chỉ giữ và kiểm khung (mã, cỡ, đúng là GLB); cổng kiểm khoa học / hiển thị chạy trong trình duyệt bằng engine thật
+(`checkModel`), lúc người duyệt xem và một lần nữa khi bảng tải. Sửa mô hình = phiên bản mới; bản đã duyệt cũ còn dùng tới khi
+bản mới được duyệt.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import re
+import secrets
+from typing import Any, Dict, List, Optional
+
+from hub import clock
+from hub.db import LOCK, connect
+
+MAX_SPEC = 200_000
+MAX_GLB = 6_000_000
+MAX_NOTE = 500
+_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
+_REQUIRED = ("title", "subject", "keywords", "examples", "params", "vars", "predict", "view2d", "build", "view3d", "parts", "phenomena", "readouts", "checks")
+
+
+def submit(spec: Dict[str, Any], glb_b64: str) -> Dict[str, Any]:
+    if not isinstance(spec, dict) or spec.get("schema") != 1 or not _ID.match(str(spec.get("id", ""))) or any(k not in spec for k in _REQUIRED):
+        raise ValueError("bad_spec")
+    text = json.dumps(spec, ensure_ascii=False, allow_nan=False)
+    if len(text.encode()) > MAX_SPEC:
+        raise ValueError("spec_too_large")
+    try:
+        glb = base64.b64decode(glb_b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("bad_glb")
+    if len(glb) > MAX_GLB:
+        raise ValueError("glb_too_large")
+    if len(glb) < 20 or glb[:4] != b"glTF":
+        raise ValueError("bad_glb")
+    mid = spec["id"]
+    with LOCK, connect() as conn:
+        version = conn.execute("SELECT COALESCE(MAX(version), 0) FROM user_models WHERE id=?", (mid,)).fetchone()[0] + 1
+        conn.execute("INSERT INTO user_models VALUES (?,?,?,?,?,?,?,?,?)",
+                     (mid, version, "draft", text, glb, secrets.token_urlsafe(18), "", clock.now(), None))
+    return {"id": mid, "version": version, "state": "draft"}
+
+
+def _row(r: Any, with_key: bool = False) -> Dict[str, Any]:
+    out = {"id": r["id"], "version": r["version"], "state": r["state"], "spec": json.loads(r["spec"]), "note": r["note"],
+           "createdAt": r["created_at"], "reviewedAt": r["reviewed_at"]}
+    if with_key:
+        out["key"] = r["key"]
+    return out
+
+
+_COLS = "id, version, state, spec, key, note, created_at, reviewed_at"
+
+
+def approved() -> List[Dict[str, Any]]:
+    with connect() as conn:
+        rows = conn.execute("SELECT id, version, spec FROM user_models WHERE state='approved' ORDER BY reviewed_at").fetchall()
+    return [{"id": r["id"], "version": r["version"], "spec": json.loads(r["spec"])} for r in rows]
+
+
+def everything() -> List[Dict[str, Any]]:
+    with connect() as conn:
+        rows = conn.execute(f"SELECT {_COLS} FROM user_models ORDER BY created_at DESC LIMIT 200").fetchall()
+    return [_row(r, with_key=True) for r in rows]
+
+
+def one(mid: str, version: int, key: str) -> Optional[Dict[str, Any]]:
+    """Một phiên bản: đã duyệt thì ai cũng đọc; chưa duyệt thì cần khóa xem thử của đúng bản đó."""
+    with connect() as conn:
+        r = conn.execute(f"SELECT {_COLS} FROM user_models WHERE id=? AND version=?", (mid, version)).fetchone()
+    if not r or (r["state"] != "approved" and not secrets.compare_digest(key.encode(), r["key"].encode())):
+        return None
+    return _row(r)
+
+
+def glb(mid: str, version: int, key: str) -> Optional[bytes]:
+    if not one(mid, version, key):
+        return None
+    with connect() as conn:
+        return conn.execute("SELECT glb FROM user_models WHERE id=? AND version=?", (mid, version)).fetchone()[0]
+
+
+def review(mid: str, version: int, action: str, note: str = "") -> Dict[str, Any]:
+    note = (note or "").strip()[:MAX_NOTE]
+    if action == "reject" and len(note) < 3:
+        raise ValueError("note_required")
+    with LOCK, connect() as conn:
+        if not conn.execute("SELECT 1 FROM user_models WHERE id=? AND version=?", (mid, version)).fetchone():
+            raise KeyError(mid)
+        if action == "approve":
+            conn.execute("UPDATE user_models SET state='replaced' WHERE id=? AND state='approved'", (mid,))
+        state = "approved" if action == "approve" else "rejected"
+        conn.execute("UPDATE user_models SET state=?, note=?, reviewed_at=? WHERE id=? AND version=?", (state, note, clock.now(), mid, version))
+    return {"id": mid, "version": version, "state": state}

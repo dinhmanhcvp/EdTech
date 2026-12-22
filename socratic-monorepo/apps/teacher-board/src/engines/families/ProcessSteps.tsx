@@ -5,6 +5,7 @@ import type {ProcessData, ProcessFrame, ProcessItem} from '../../utils/presets/t
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL, renderShape} from './SceneLab';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {introOf, useNarration} from './Narration';
 import {marksOf} from '../../utils/formulas';
 import type {FlowMark} from '../../utils/formulas/engines18';
 
@@ -32,6 +33,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
   const last = data.steps.length - 1;
   // Công thức liên quan: chạm đại lượng thì nhảy tới bước có hình đó và khoanh các vật liên quan
   const thP = useTheory(id);
+  useNarration(introOf(id, [`Quá trình có ${data.steps.length} bước: ${data.steps.map((x) => x.title).join('; ')}`, data.note]), [['Bước', `thứ ${step + 1} trên ${data.steps.length}. ${data.steps[step].title}. ${data.steps[step].body}`]]);
   const hl = thP.active && thP.th ? marksOf<FlowMark>(thP.th as never, thP.active, {p: {}, s: {}, t: step}) : [];
   const hlIds = new Set(hl.flatMap((q) => q.ids));
   useEffect(() => {
@@ -52,7 +54,8 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
   const [vw, vh] = data.viewBox;
   const trans = reduced ? 'none' : 'transform 0.7s ease, opacity 0.5s ease';
   return (
-    <div className="p-4 flex flex-col gap-3" data-testid="process-steps" data-preset={id} data-step={step}>
+    <div className="p-4 flex flex-wrap items-start gap-3" data-testid="process-steps" data-preset={id} data-step={step}>
+      <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       {has3d && (
         <div className="flex gap-1 self-end" data-testid="process-view-toggle">
           {[true, false].map((on) => (
@@ -141,6 +144,8 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
         <div className="h-full rounded-full bg-[#D9481C]" style={{width: `${((step + 1) / data.steps.length) * 100}%`, transition: reduced ? 'none' : 'width .5s ease'}} />
       </div>
 
+      </div>
+      <div className="flex-[2_1_260px] min-w-0 flex flex-col gap-3">
       <ol className="flex flex-col gap-1.5" data-testid="process-list">
         {data.steps.map((s, i) => (
           <li key={s.title}>
@@ -158,6 +163,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
       <div className="flex"><TheoryToggle state={thP} /></div>
       <TheoryPanel state={thP} ctx={{p: {}, s: {}, t: step}} />
       {data.note && <p className="text-[11px] text-stone-500">{data.note}</p>}
+      </div>
     </div>
   );
 };

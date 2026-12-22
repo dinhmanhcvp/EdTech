@@ -118,7 +118,7 @@ export function normalizeMathInput(input: string): string {
 // ------------------------------------------------------------------ Tokenizer
 type Tok = {k: 'num' | 'id' | 'fn' | 'op' | 'lp' | 'rp' | 'bar'; v: string};
 
-function tokenize(src: string): Tok[] {
+function tokenize(src: string, names: string[] = []): Tok[] {
   const out: Tok[] = [];
   let i = 0;
   while (i < src.length) {
@@ -136,6 +136,13 @@ function tokenize(src: string): Tok[] {
     }
     if (/[a-zA-Z]/.test(c)) {
       const rest = src.slice(i);
+      // tên nhiều kí tự do nơi gọi khai báo (F1, S2, A1…): khớp trọn tên, ưu tiên hơn cách tách từng chữ cái
+      const own = names.find((n) => rest.startsWith(n) && !/[a-zA-Z0-9]/.test(rest[n.length] ?? ''));
+      if (own) {
+        out.push({k: 'id', v: own});
+        i += own.length;
+        continue;
+      }
       const word = KNOWN_WORDS.find((w) => rest.toLowerCase().startsWith(w) && !(w.length <= 1));
       // tên đầy đủ khớp từ điển (sin, cos, alpha…); nếu chuỗi chữ dài hơn nhưng không khớp → từng chữ cái là một biến
       if (word) {
@@ -306,10 +313,10 @@ class Parser {
   }
 }
 
-export function parseExpr(src: string): Node {
+export function parseExpr(src: string, names: string[] = []): Node {
   const norm = normalizeMathInput(src);
   if (!norm) throw new Error('Biểu thức rỗng');
-  return new Parser(tokenize(norm)).parse();
+  return new Parser(tokenize(norm, names)).parse();
 }
 
 // ------------------------------------------------------------------ Phân tích cấu trúc

@@ -9,3 +9,15 @@ export function grip(color = '#FF8A4C', r = 0.24): THREE.Mesh {
   return m;
 }
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+const _d = new THREE.Vector3();
+/**
+ * Mặt phẳng kéo cho vật trượt dọc một trục (lõi sắt, pít-tông): chứa đường thẳng qua `through` theo `axis` và quay về phía máy quay nhiều nhất.
+ * Mặt phẳng mặc định (vuông góc hướng nhìn) làm vật trượt lệch khi máy quay nhìn xiên; gọi lại mỗi khung hình để theo máy quay.
+ */
+export function alongAxisPlane(plane: THREE.Plane, camera: THREE.Camera, axis: THREE.Vector3, through: THREE.Vector3): THREE.Plane {
+  camera.getWorldDirection(_d);
+  _d.addScaledVector(axis, -_d.dot(axis));
+  if (_d.lengthSq() < 1e-8) _d.set(0, 1, 0).addScaledVector(axis, -axis.y);
+  return plane.setFromNormalAndCoplanarPoint(_d.normalize().negate(), through);
+}

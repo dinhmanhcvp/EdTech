@@ -102,12 +102,13 @@ def generate(
     max_tokens: int = 700,
     json_mode: bool = True,
     system: Optional[str] = None,
+    think: bool = False,
 ) -> str:
-    """Một lần generateContent. Model không nhận cấu hình suy nghĩ (400 nhắc "thinking") thì thử lại một lần không cấu hình."""
+    """Một lần generateContent. `think=True`: để model tự suy nghĩ (việc cần chất lượng, chậm hơn). Model không nhận cấu hình suy nghĩ (400 nhắc "thinking") thì thử lại một lần không cấu hình."""
     cfg: Dict[str, Any] = {"temperature": 0, "maxOutputTokens": max_tokens}
     if json_mode:
         cfg["responseMimeType"] = "application/json"
-    th = thinking_config(model)
+    th = None if think else thinking_config(model)
     if th:
         cfg["thinkingConfig"] = th
     payload: Dict[str, Any] = {"contents": [{"parts": parts}], "generationConfig": cfg}

@@ -1,5 +1,5 @@
 import type {PresetSpec, Shape} from './types';
-import {C, arrow, box, dot, dropper, f2, ln, poly, tick, tubeFull, tubeRack, txt} from './sceneKit';
+import {C, arrow, box, dot, dropper, f2, gripMark, ln, poly, tick, tubeFull, tubeRack, txt} from './sceneKit';
 import {CHEM_COLOR, flameTest, redoxScene} from './hoaApparatus';
 import {ELEMENTS, ELEMENT_BY_SYM, configString, configuration, unpaired, valenceElectrons} from './hoaData';
 
@@ -16,6 +16,8 @@ export interface Molecule {
   energy: string;
   note: string;
 }
+const AUFBAU = ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p'];
+
 export const MOLECULES: Record<string, Molecule> = {
   H2: {label: 'H₂', formula: 'H₂', atoms: [{s: 'H', x: 215, y: 150, lone: 0}, {s: 'H', x: 345, y: 150, lone: 0}], bonds: [[0, 1, 1]], geom: 'thẳng', energy: 'H–H: 436 kJ/mol', note: 'Mỗi nguyên tử H góp 1 electron tạo một cặp electron dùng chung; cả hai đạt cấu hình bền của He.'},
   O2: {label: 'O₂', formula: 'O₂', atoms: [{s: 'O', x: 215, y: 150, lone: 2}, {s: 'O', x: 345, y: 150, lone: 2}], bonds: [[0, 1, 2]], geom: 'thẳng', energy: 'O=O: 498 kJ/mol', note: 'Liên kết đôi gồm một liên kết σ và một liên kết π; mỗi O còn hai cặp electron chưa liên kết.'},
@@ -176,12 +178,13 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['cấu hình electron', 'quy tắc Hund', 'nguyên lí Pauli', 'orbital nguyên tử'],
     data: {
       viewBox: [560, 330],
+      grip: {key: 'z'},
       sliders: [{key: 'z', label: 'Số hiệu nguyên tử Z', min: 1, max: 36, step: 1, value: 26}],
       toggles: [{key: 'orb', label: '3D: orbital s, p ngoài cùng', value: false}],
       draw: (p) => {
         const z = Math.round(p.z);
         const cfg = configuration(z);
-        const rows = [...cfg].sort((a, b) => ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p'].indexOf(a.sub) - ['1s', '2s', '2p', '3s', '3p', '4s', '3d', '4p'].indexOf(b.sub));
+        const rows = [...cfg].sort((a, b) => AUFBAU.indexOf(a.sub) - AUFBAU.indexOf(b.sub));
         const out: Shape[] = [arrow(36, 300, 36, 20, C.grey, 1.4), txt(36, 14, 'E', {size: 11, fill: C.grey})];
         rows.forEach((s, i) => {
           const y = 270 - i * 33;
@@ -196,6 +199,19 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
           }
         });
         out.push(txt(330, 60, ELEMENTS.find((e) => e.z === z)?.name ?? '', {size: 22, bold: true, anchor: 'start'}), txt(330, 90, `Z = ${z}`, {size: 14, anchor: 'start'}));
+        // bảng phấn: cầm electron thứ Z (theo thứ tự điền Aufbau, kể cả Cr, Cu cho khỏi trùng chỗ) kéo sang ô khác = đổi Z
+        for (let left = z, j = 0; j < AUFBAU.length; j++) {
+          const sub = AUFBAU[j];
+          const orbs = sub[1] === 's' ? 1 : sub[1] === 'p' ? 3 : 5;
+          if (left > 2 * orbs) {
+            left -= 2 * orbs;
+            continue;
+          }
+          const i = rows.findIndex((r) => r.sub === sub);
+          const up = left <= orbs;
+          if (i >= 0) out.push(gripMark(100 + (up ? left - 1 : left - orbs - 1) * 34 + (up ? 10 : 20), 270 - i * 33 + 13));
+          break;
+        }
         return out;
       },
       readouts: [

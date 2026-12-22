@@ -22,9 +22,9 @@ export interface ChalkFrameConfig {
 }
 
 /** lệnh của dải nút trên bảng phấn, theo thứ tự in trên dải */
-export const CHALK_CMDS = ['visualize', 'undo', 'erase', 'ask', 'page'] as const;
+export const CHALK_CMDS = ['visualize', 'undo', 'erase', 'ask', 'page', 'hand'] as const;
 export type ChalkCmd = (typeof CHALK_CMDS)[number];
-export const CHALK_CMD_LABEL: Record<ChalkCmd, string> = {visualize: 'Trực quan', undo: 'Hoàn tác', erase: 'Xóa phần vừa viết', ask: 'Hỏi AI', page: 'Trang mới'};
+export const CHALK_CMD_LABEL: Record<ChalkCmd, string> = {visualize: 'Trực quan', undo: 'Hoàn tác', erase: 'Xóa phần vừa viết', ask: 'Hỏi AI', page: 'Trang mới', hand: 'Tay điều khiển'};
 
 export const CHALK_FRAME_KEY = 'socratic.chalkFrame';
 /** sự kiện cửa sổ khi chạm một ô của dải nút: CustomEvent, detail = ChalkCmd; bảng nghe trong SmartboardCanvas */
@@ -45,6 +45,8 @@ export function driveRange(input: HTMLInputElement, u: number): void {
 }
 /** cùng mức chống lòng bàn tay của bảng (`PALM_CONTACT_PX`) khi chưa hiệu chỉnh */
 export const DEFAULT_HAND_PX = 44;
+/** trang đang bật chế độ bảng phấn (installChalkFrame đã gắn) */
+export const chalkActive = (): boolean => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-chalk');
 
 export function loadChalkFrame(): ChalkFrameConfig {
   try {
@@ -103,6 +105,24 @@ export const CMD_REPEAT_MS = 500;
 export const HAND_STALE_MS = 3000;
 /** phần bù cú nhảy còn lại sau mỗi lần rê (0..1, nhỏ = về đúng vị trí nhanh) */
 export const HAND_SMOOTH = 0.5;
+/** bàn tay mới đặt xuống chờ chừng này (ms) mới điều khiển mô hình: trong lúc đó có phấn chạm gần là tay tì để viết */
+export const HAND_WAIT_MS = 500;
+/** chế độ "Tay điều khiển" (ô Tay trên dải nút) tự tắt sau chừng này (ms) không có chạm nào */
+export const HAND_MODE_IDLE_MS = 30000;
+/** cạnh vết (px) tới mức này là đầu phấn: không bao giờ bị gộp vào bàn tay chỉ vì nằm gần (khung đo 21/12: phấn 1 px, ngón 4–8 px) */
+export const CHALK_TIP_PX = 2;
+/** số đo để chỉnh HAND_WAIT_MS trên khung thật: phấn chạm sau tay tì bao lâu (ms), cỡ vết tay tì (px); 20 lần gần nhất, /khung hiện ra */
+export const CHALK_STATS_KEY = 'socratic.chalkStats';
+export type ChalkStats = {restDelayMs: number[]; restPx: number[]};
+export function loadChalkStats(): ChalkStats {
+  try {
+    const r = JSON.parse(localStorage.getItem(CHALK_STATS_KEY) || '{}');
+    const nums = (x: unknown) => (Array.isArray(x) ? x.filter(Number.isFinite).slice(-20) : []) as number[];
+    return {restDelayMs: nums(r.restDelayMs), restPx: nums(r.restPx)};
+  } catch {
+    return {restDelayMs: [], restPx: []};
+  }
+}
 /** chạm nút: nhấc trong chừng này (ms) và không rê quá BUTTON_R mới tính là bấm */
 export const BUTTON_TAP_MS = 900;
 /**
@@ -146,12 +166,86 @@ export interface HandPos {
   u: number;
   v: number;
   down: boolean;
+  /** bàn tay vừa rồi hóa ra là tay tì để viết: trả đại lượng về giá trị trước khi tay đặt xuống */
+  cancel?: boolean;
 }
 type HandListener = (h: HandPos) => void;
 const handListeners = new Set<HandListener>();
 
+/**
+ * Vật cầm được trên mô hình (vòng cam trên hình 2D, vật kéo được trong 3D): tay đặt xuống TRÚNG vật thì cầm vật, vật đi theo tay
+ * (toạ độ màn hình px); trượt khỏi vật lúc đặt thì tay về cách cũ (đại lượng đang chọn theo bề ngang khung).
+ */
+export interface GrabTarget {
+  /** khoảng cách (px) từ điểm tay tới vật, null = không trúng */
+  hit(x: number, y: number): number | null;
+  start(x: number, y: number): void;
+  move(x: number, y: number): void;
+  end(): void;
+  /** tay tì để viết: trả mọi thứ về như trước khi cầm */
+  cancel(): void;
+}
+const grabTargets = new Set<GrabTarget>();
+let grabbing: GrabTarget | null = null;
+let passing = false;
+export const handGrab = {
+  add(t: GrabTarget): () => void {
+    grabTargets.add(t);
+    return () => {
+      grabTargets.delete(t);
+      if (grabbing === t) grabbing = null;
+    };
+  },
+  get active(): boolean {
+    return !!grabbing;
+  },
+  /** true = lượt tay này thuộc một vật cầm (không phát tiếp cho cách điều khiển cũ) */
+  route(h: HandPos): boolean {
+    const x = h.u * window.innerWidth;
+    const y = h.v * window.innerHeight;
+    if (h.cancel) {
+      const g = grabbing;
+      grabbing = null;
+      passing = false;
+      g?.cancel();
+      return !!g;
+    }
+    if (grabbing) {
+      if (h.down) grabbing.move(x, y);
+      else {
+        grabbing.end();
+        grabbing = null;
+      }
+      return true;
+    }
+    if (!h.down) {
+      passing = false;
+      return false;
+    }
+    if (passing) return false;
+    let best: GrabTarget | null = null;
+    let bd = Infinity;
+    for (const t of grabTargets) {
+      const d = t.hit(x, y);
+      if (d !== null && d < bd) {
+        bd = d;
+        best = t;
+      }
+    }
+    if (!best) {
+      passing = true; // lượt này không trúng vật: để nguyên cho cách cũ tới khi nhấc tay
+      return false;
+    }
+    grabbing = best;
+    best.start(x, y);
+    best.move(x, y);
+    return true;
+  },
+};
+
 export const handBus = {
   publish(h: HandPos) {
+    if (handGrab.route(h)) return;
     handListeners.forEach((fn) => fn(h));
   },
   subscribe(fn: HandListener): () => void {
@@ -174,15 +268,22 @@ export const handBus = {
  *   ở vị trí đã sửa, còn `click` gốc của trình duyệt (rơi vào chỗ chưa sửa) bị bỏ.
  */
 /** ô lựa chọn do AI đưa ra (mô hình, hình giống, chữ đọc được): trên bảng phấn phóng to và phải chạm giữ mới chọn, tay lướt qua không chọn nhầm */
-export const PICK_SEL = '[data-testid^="route-pick-"],[data-testid^="sketch-alt-"],[data-testid^="ocr-alt-"]';
+export const PICK_SEL = '[data-testid^="route-pick-"],[data-testid^="sketch-alt-"],[data-testid^="ocr-alt-"],[data-testid^="hand-pick-"]';
 export const PICK_ZONES = '[data-testid="route-pick-chip"],[data-testid="route-pick-panel"],[data-testid="sketch-alts"],[data-testid="ocr-bubble-menu"]';
 export const PICK_HOLD_MS = 500;
+/**
+ * Hình và khung chữ của mô hình trên bảng (khung 3D, SVG, lý thuyết — không phải nút, ô, thanh trượt): phấn đi thành nét ở đây là VIẾT,
+ * không xoay / kéo mô hình (thầy nhìn bảng đen, không thấy mô hình nằm dưới chỗ viết). Chạm nhanh tại chỗ vẫn giao cho mô hình.
+ */
+export const isModelSurface = (el: Element | null): boolean =>
+  !!el?.closest?.('[data-testid="simulation-widget"]') && !!el.closest('canvas, svg, [data-preset]') && !el.closest('button, a, input, select, textarea, label, [role="button"], [role="slider"]');
+export const INK_SEL = '[data-testid="chalkboard-canvas"]';
 export const PICK_SCALE = 1.8;
 
 export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window): () => void {
   const doc = target.document;
   const hands = new Set<number>();
-  const owners = new Map<number, {el: Element | null; x: number; y: number; t: number; far: boolean}>();
+  const owners = new Map<number, {el: Element | null; x: number; y: number; t: number; far: boolean; hold: Snap[] | null}>();
   const ours = new WeakSet<Event>();
   let lastUp = -1e9;
   const at = (e: PointerEvent): P2 => {
@@ -219,10 +320,23 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
   /** một sự kiện của nét phấn (đã qua thời gian chờ): giao cho phần tử dưới điểm đặt xuống */
   const chalk = (s: Snap) => {
     const id = s.pointerId;
-    if (s.type === 'pointerdown') owners.set(id, {el: doc.elementFromPoint(s.p[0], s.p[1]), x: s.p[0], y: s.p[1], t: s.timeStamp, far: false});
+    if (s.type === 'pointerdown') {
+      const el = doc.elementFromPoint(s.p[0], s.p[1]);
+      // trên hình mô hình: giữ lại tới khi biết là nét viết (đi xa) hay chạm nhanh
+      owners.set(id, {el, x: s.p[0], y: s.p[1], t: s.timeStamp, far: false, hold: isModelSurface(el) && doc.querySelector(INK_SEL) ? [] : null});
+    }
     const o = owners.get(id);
     if (!o) return;
     if (Math.hypot(s.p[0] - o.x, s.p[1] - o.y) > 12) o.far = true;
+    if (o.hold) {
+      o.hold.push(s);
+      const end = s.type === 'pointerup' || s.type === 'pointercancel';
+      if (!o.far && !end) return;
+      if (o.far) o.el = doc.querySelector(INK_SEL) ?? o.el; // thành nét: viết lên bảng
+      const q = o.hold;
+      o.hold = null;
+      q.slice(0, -1).forEach(replay);
+    }
     replay(s);
     if (s.type === 'pointerup' || s.type === 'pointercancel') {
       owners.delete(id);
@@ -237,7 +351,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     }
   };
   // điểm mới chờ GROUP_MS: bàn tay đặt xuống thành vài điểm gần như cùng lúc, đầu phấn chỉ một điểm
-  const pending = new Map<number, {t0: number; p0: P2; evs: Snap[]; timer: ReturnType<typeof setTimeout>}>();
+  const pending = new Map<number, {t0: number; p0: P2; tip: boolean; evs: Snap[]; timer: ReturnType<typeof setTimeout>}>();
   const flush = (id: number) => {
     const q = pending.get(id);
     if (!q) return;
@@ -264,6 +378,8 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
   const publishHand = (now: number, down: boolean) => {
     const ps = live(now);
     if (!ps.length) return;
+    if (!handMode && sess && now - sess.t0 < HAND_WAIT_MS) return;
+    if (sess) sess.driving = true;
     const c: P2 = [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length];
     const key = [...handAt.keys()].filter((id) => !rest.has(id)).join(',');
     if (smooth && key !== ids) bias = [smooth[0] - c[0], smooth[1] - c[1]];
@@ -274,10 +390,55 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
   };
   // chỉ nét phấn đã xác nhận (điểm còn chờ gom có thể là chính bàn tay này)
   const writing = () => owners.size > 0;
-  const toHand = (id: number, p: P2, now: number) => {
+  /** một lượt tay: từ điểm tay đầu tiên tới khi nhấc hết. rest = cả lượt là tay tì; driving = đã điều khiển mô hình */
+  let sess: {t0: number; px: number; rest: boolean; driving: boolean; timer: ReturnType<typeof setTimeout> | null} | null = null;
+  /** chế độ Tay điều khiển: mọi chạm (trừ dải nút) là tương tác, không chờ, không tay tì */
+  let handMode = false;
+  let modeTimer: ReturnType<typeof setTimeout> | null = null;
+  const toHand = (id: number, p: P2, now: number, px = 0) => {
+    live(now); // bỏ điểm kẹt trước: điểm kẹt không được giữ lượt tay cũ mãi
+    if (!handAt.size) {
+      if (sess?.timer) clearTimeout(sess.timer);
+      sess = {t0: now, px, rest: false, driving: false, timer: null};
+      // tay đứng yên qua hết thời gian chờ vẫn phải bắt đầu điều khiển
+      if (!handMode) sess.timer = setTimeout(() => {
+        if (sess && !sess.rest) publishHand(now + HAND_WAIT_MS, true);
+        drawDot(now + HAND_WAIT_MS);
+      }, HAND_WAIT_MS);
+    }
+    if (sess) sess.px = Math.max(sess.px, px);
     hands.add(id);
     handAt.set(id, {p, t: now});
-    if (writing()) rest.add(id);
+    if (!handMode && (writing() || sess?.rest)) {
+      rest.add(id);
+      if (sess) sess.rest = true;
+    }
+  };
+  /** phấn chạm xuống gần một lượt tay chưa tì: lượt đó là tay tì; nếu đã kịp điều khiển thì trả đại lượng về như cũ */
+  const restNear = (p: P2, now: number) => {
+    if (handMode || !sess || sess.rest) return;
+    live(now);
+    const R = GROUP_R * (target.innerWidth || 1);
+    if (![...handAt.values()].some((q) => Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) < R)) return;
+    sess.rest = true;
+    handAt.forEach((_, id) => rest.add(id));
+    const st = loadChalkStats();
+    try {
+      localStorage.setItem(CHALK_STATS_KEY, JSON.stringify({restDelayMs: [...st.restDelayMs, Math.round(now - sess.t0)].slice(-20), restPx: [...st.restPx, sess.px].slice(-20)}));
+    } catch {
+      // không lưu được số đo thì thôi, không ảnh hưởng viết
+    }
+    if (sess.driving && smooth) handBus.publish({...pos(smooth, false), cancel: true});
+    smooth = null;
+    bias = [0, 0];
+    ids = '';
+  };
+  const setHandMode = (on: boolean) => {
+    handMode = on;
+    if (modeTimer) clearTimeout(modeTimer);
+    modeTimer = on ? setTimeout(() => setHandMode(false), HAND_MODE_IDLE_MS) : null;
+    if (on) doc?.documentElement.setAttribute('data-chalk-hand', '');
+    else doc?.documentElement.removeAttribute('data-chalk-hand');
   };
   const presses = new Map<number, {t0: number; p0: P2; moved: boolean; cmd: ChalkCmd}>();
   let lastCmd: {cmd: ChalkCmd | null; t: number} = {cmd: null, t: -1e9};
@@ -294,7 +455,21 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     }
     return best;
   };
+  /** dấu tay trên màn chiếu: vòng xám = đang chờ (có thể là tay tì), chấm cam = đang điều khiển; tay tì để viết thì ẩn */
+  const dot = doc?.createElement('div');
+  const drawDot = (now: number) => {
+    if (!dot) return;
+    const ps = live(now);
+    if (!ps.length || !sess) return dot.removeAttribute('data-state');
+    const c = smooth ?? [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length];
+    dot.setAttribute('data-state', handMode || sess.driving ? 'on' : 'wait');
+    dot.style.transform = `translate(${c[0]}px, ${c[1]}px)`;
+  };
   const onPointer = (e: PointerEvent) => {
+    handle(e);
+    if (e.pointerType === 'touch' && !ours.has(e)) drawDot(e.timeStamp);
+  };
+  const handle = (e: PointerEvent) => {
     if (ours.has(e) || e.pointerType !== 'touch') return;
     swallow(e);
     const p = at(e);
@@ -318,15 +493,23 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       else if (e.type === 'pointerup' && e.timeStamp - pr.t0 < BUTTON_TAP_MS && onButton(p) === pr.cmd && !(lastCmd.cmd === pr.cmd && e.timeStamp - lastCmd.t < CMD_REPEAT_MS)) {
         // một ngón khung báo thành 2 điểm: chỉ một lệnh (Hoàn tác hai lần là mất việc)
         lastCmd = {cmd: pr.cmd, t: e.timeStamp};
+        if (pr.cmd === 'hand') setHandMode(!handMode);
         target.dispatchEvent(new CustomEvent(CHALK_CMD, {detail: pr.cmd}));
       }
       return;
     }
-    if (e.type === 'pointerdown') {
-      const near = [...pending].filter(([, q]) => e.timeStamp - q.t0 < GROUP_MS && Math.hypot(q.p0[0] - p[0], q.p0[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
+    if (handMode && modeTimer) {
+      clearTimeout(modeTimer);
+      modeTimer = setTimeout(() => setHandMode(false), HAND_MODE_IDLE_MS);
+    }
+    const px = contactPx(e);
+    const tip = px > 0 && px <= CHALK_TIP_PX;
+    if (e.type === 'pointerdown' && tip && !handMode) restNear(p, e.timeStamp);
+    if (e.type === 'pointerdown' && (handMode || !tip)) {
+      const near = [...pending].filter(([, q]) => !q.tip && e.timeStamp - q.t0 < GROUP_MS && Math.hypot(q.p0[0] - p[0], q.p0[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
       // gần một điểm tay đang có (thêm ngón, vật lăn) cũng là tay; không xét "đang có tay ở đâu đó" vì khung có lúc báo điểm kẹt không nhấc
       const nearHand = live(e.timeStamp).concat([...rest].map((r) => handAt.get(r)?.p).filter((q): q is P2 => !!q)).some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
-      if (isHandContact(e, cfg.handPx) || near.length || nearHand) {
+      if (handMode || isHandContact(e, cfg.handPx) || near.length || nearHand) {
         // điểm đang chờ gần đó là cùng bàn tay: bỏ, không thành nét
         // bàn tay mới (không còn điểm tay nào đang sống): bắt đầu lại, không bù theo vị trí cũ
         if (!live(e.timeStamp).length) {
@@ -339,7 +522,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
           pending.delete(qid);
           toHand(qid, q.p0, e.timeStamp);
         });
-        toHand(id, p, e.timeStamp);
+        toHand(id, p, e.timeStamp, px);
         publishHand(e.timeStamp, true);
         return;
       }
@@ -351,10 +534,14 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
         rest.delete(id);
         if (live(e.timeStamp).length) publishHand(e.timeStamp, true);
         else if (smooth) {
-          handBus.publish(pos(smooth, false));
+          if (sess?.driving) handBus.publish(pos(smooth, false));
           smooth = null;
           bias = [0, 0];
           ids = '';
+        }
+        if (!handAt.size && sess) {
+          if (sess.timer) clearTimeout(sess.timer);
+          sess = null;
         }
       } else {
         handAt.set(id, {p, t: e.timeStamp});
@@ -364,7 +551,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     }
     const s = snap(e, p);
     if (e.type === 'pointerdown') {
-      pending.set(id, {t0: e.timeStamp, p0: p, evs: [s], timer: setTimeout(() => flush(id), GROUP_MS)});
+      pending.set(id, {t0: e.timeStamp, p0: p, tip, evs: [s], timer: setTimeout(() => flush(id), GROUP_MS)});
       return;
     }
     const q = pending.get(id);
@@ -393,15 +580,35 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     root.setAttribute('data-chalk', '');
     // gốc phóng ở mép trái: khung căn giữa bằng -translate-x-1/2 vẫn ở giữa (phần dịch cũng được phóng); không rộng quá màn
     style.textContent = `html[data-chalk] :is(${PICK_ZONES}){scale:${PICK_SCALE};transform-origin:top left;max-width:calc(92vw / ${PICK_SCALE})}` +
-      `html[data-chalk] [data-chalk-holding]{outline:3px solid #F59E0B;outline-offset:2px;transition:outline-color ${PICK_HOLD_MS}ms}`;
+      // mô hình dạng gọn: người đứng viết không biết chạm đâu trên thanh trượt → ẩn hàng thanh trượt, tay chọn đại lượng bằng nhãn to
+      `html[data-chalk] [data-testid="simulation-widget"] :is(label,div):has(> input[type=range]){display:none}` +
+      // khung chữ cạnh mô hình chỉ để HS đọc: không nút, không nhận chạm (phấn đi qua là viết lên bảng); nút cần dùng nằm ngay dưới hình (ChalkBar)
+      `html[data-chalk] [data-chalk-read]{pointer-events:none}` +
+      `html[data-chalk] [data-chalk-read] :is(button,select,input){display:none}` +
+      `html[data-chalk] [data-chalk-holding]{outline:3px solid #F59E0B;outline-offset:2px;transition:outline-color ${PICK_HOLD_MS}ms}` +
+      `html[data-chalk-hand] body::after{content:'✋ Tay điều khiển: mọi chạm trên bảng là tương tác — chạm lại ô Tay để viết';position:fixed;left:50%;bottom:12px;translate:-50% 0;z-index:90;` +
+      `padding:8px 16px;border-radius:999px;background:#F59E0B;color:#1D1B16;font:600 15px system-ui;pointer-events:none}`;
+    style.textContent +=
+      `[data-chalk-dot]{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;z-index:95;display:none;box-sizing:border-box}` +
+      `[data-chalk-dot][data-state=wait]{display:block;border:4px dashed #9CA3AF}` +
+      `[data-chalk-dot][data-state=on]{display:block;border:4px solid #F59E0B;background:rgba(245,158,11,.28);box-shadow:0 0 0 6px rgba(245,158,11,.18)}`;
     doc.head.appendChild(style);
+    if (dot) {
+      dot.setAttribute('data-chalk-dot', '');
+      dot.setAttribute('data-testid', 'chalk-hand-dot');
+      doc.body?.appendChild(dot);
+    }
   }
   return () => {
     style?.remove();
+    dot?.remove();
     root?.removeAttribute('data-chalk');
     types.forEach((t) => target.removeEventListener(t, onPointer, opts));
     target.removeEventListener('click', onClick, opts);
     pending.forEach((q) => clearTimeout(q.timer));
+    if (sess?.timer) clearTimeout(sess.timer);
+    setHandMode(false);
+    if (modeTimer) clearTimeout(modeTimer);
     if (body) body.style.touchAction = prevTouch;
   };
 }

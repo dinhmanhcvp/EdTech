@@ -18,6 +18,7 @@ import { evaluateDynamicSocraticCue, triggerSocraticAcousticFeedback } from '../
 import { apiBase } from '../../utils/apiBase';
 import { RANGE_CLASS, rangeFill } from '../../engines/visualKit';
 import { HandRangeDriver } from '../../engines/families/HandControl';
+import { NarrateToggle, useNarration, viNum } from '../../engines/families/Narration';
 
 export interface SimulationWidgetProps {
   blueprint: SimulationBlueprint;
@@ -594,6 +595,12 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
     parameters: activeParameters,
   }), [blueprint, activeFormula, activeParameters]);
 
+  // đọc cho HS khiếm thị: mô hình có khai báo sẵn (preset) tự đọc chi tiết; loại còn lại đọc tên, câu hỏi, tham số
+  useNarration(
+    isPresetTemplate ? '' : [`Mô hình ${getTopicDisplayName(activeBlueprint)}`, blueprint.socraticQuestion && `Câu hỏi: ${blueprint.socraticQuestion}`, activeParameters.length > 0 && `Thầy cô có thể thay đổi: ${activeParameters.map((q) => `${q.label}, từ ${viNum(q.min)} đến ${viNum(q.max)} ${q.unit ?? ''}`).join('; ')}`].filter(Boolean).join('. '),
+    isPresetTemplate ? [] : activeParameters.map((q): [string, string] => [q.label, `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()]),
+  );
+
   const handleWidgetPointerDown = (e: React.PointerEvent) => {
     triggerHudBrackets();
     if (!isHolo) return;
@@ -1041,7 +1048,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
           isHolo
             ? 'p-1 pt-0.5 bg-transparent border-0 flex flex-wrap justify-center gap-1.5'
             : `p-4 bg-[#FCFBF9] border-t border-[#E6E4DD] grid gap-3 ${classroom ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-2'}`
-        } ${SELF_CONTROLLED.has(blueprint.templateId) || movedToLab ? 'hidden' : ''} ${locked ? 'pointer-events-none opacity-60' : ''}`}
+        } ${SELF_CONTROLLED.has(blueprint.templateId) || isPresetTemplate || movedToLab ? 'hidden' : ''} ${locked ? 'pointer-events-none opacity-60' : ''}`}
         data-locked={locked}
         data-testid="macro-sliders-container"
       >
@@ -1173,7 +1180,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
           )}
           <div
             data-testid="hologram-bottom-context-bar"
-            className={`flex items-center gap-0.5 pl-1 pr-1.5 py-1 rounded-full bg-white/94 backdrop-blur-md border border-[#DCD9D0] shadow-[0_6px_22px_-6px_rgba(20,20,19,0.3)] transition-opacity duration-300 ${
+            className={`[&:has([role=alert])]:opacity-100 flex items-center gap-0.5 pl-1 pr-1.5 py-1 rounded-full bg-white/94 backdrop-blur-md border border-[#DCD9D0] shadow-[0_6px_22px_-6px_rgba(20,20,19,0.3)] transition-opacity duration-300 ${
               showHudBrackets ? 'opacity-100' : 'opacity-55 hover:opacity-100'
             }`}
           >
@@ -1202,6 +1209,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                 <span className="w-px h-4 bg-stone-200 mx-0.5" />
               </>
             )}
+            <NarrateToggle className="w-6 h-6 rounded-full text-[12px]" />
             <button type="button" data-testid="holo-ctx-socratic-btn" onClick={() => setShowSocratic((v) => !v)} className={`w-6 h-6 rounded-full text-[12px] font-bold cursor-pointer ${showSocratic ? 'bg-amber-100 text-amber-700' : 'hover:bg-stone-100 text-stone-700'}`} title="Câu hỏi gợi mở Socratic">?</button>
             <button type="button" data-testid="holo-ctx-reset-btn" onClick={handleReset} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 flex items-center justify-center cursor-pointer" title="Đặt lại thông số gốc"><RotateCcw className="w-3.5 h-3.5" /></button>
             {onToggleDisplayMode && (

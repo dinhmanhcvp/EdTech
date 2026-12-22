@@ -1,7 +1,7 @@
 'use client';
 
 import React, {useEffect, useRef, useState} from 'react';
-import {applyMap, BUTTON_R, CHALK_CMD_LABEL, CHALK_CMDS, contactPx, cornerFromHold, DEFAULT_HAND_PX, homography, loadChalkFrame, saveChalkFrame, thresholdBetween, type ChalkCmd, type ChalkFrameConfig} from '../../utils/chalkFrame';
+import {applyMap, BUTTON_R, HAND_WAIT_MS, loadChalkStats, type ChalkStats, CHALK_CMD_LABEL, CHALK_CMDS, contactPx, cornerFromHold, DEFAULT_HAND_PX, homography, loadChalkFrame, saveChalkFrame, thresholdBetween, type ChalkCmd, type ChalkFrameConfig} from '../../utils/chalkFrame';
 
 type Live = {id: number; type: string; x: number; y: number; w: number; h: number; p: number};
 type Phase = 'idle' | 'chalk' | 'hand';
@@ -60,8 +60,10 @@ export default function KhungPage() {
 
   // đọc sau khi gắn: máy chủ không có màn hình (tránh lệch HTML)
   const [env, setEnv] = useState({maxTouchPoints: 0, screen: '', window: '', w: 0, h: 0});
+  const [restStats, setRestStats] = useState<ChalkStats>({restDelayMs: [], restPx: []});
   useEffect(() => {
     setCfg(loadChalkFrame());
+    setRestStats(loadChalkStats());
     setEnv({maxTouchPoints: navigator.maxTouchPoints, screen: `${screen.width}×${screen.height} @${devicePixelRatio}`, window: `${innerWidth}×${innerHeight}`, w: innerWidth, h: innerHeight});
   }, []);
 
@@ -299,6 +301,16 @@ export default function KhungPage() {
               {text as string}
             </li>
           ))}
+          <li className="flex flex-wrap gap-x-3 gap-y-1" data-testid="khung-rest">
+            <b className="w-4 shrink-0">·</b>
+            {(() => {
+              const st = restStats;
+              const n = st.restDelayMs.length;
+              if (!n) return `Tay tì khi viết: chưa có số đo. Viết trên bảng (tì tay như thường) rồi mở lại trang này. Thời gian chờ hiện tại ${HAND_WAIT_MS} ms.`;
+              const avg = Math.round(st.restDelayMs.reduce((a, b) => a + b, 0) / n);
+              return `Tay tì khi viết (${n} lần): phấn chạm sau tay trung bình ${avg} ms, lâu nhất ${Math.max(...st.restDelayMs)} ms; cỡ vết tay tì ${Math.min(...st.restPx)}–${Math.max(...st.restPx)} px. Thời gian chờ hiện tại ${HAND_WAIT_MS} ms${Math.max(...st.restDelayMs) > HAND_WAIT_MS ? ' — NGẮN HƠN số đo, cần tăng' : ''}.`;
+            })()}
+          </li>
           <li className="flex flex-wrap gap-x-3 gap-y-1">
             <b className="w-4 shrink-0">6.</b>
             Thử:

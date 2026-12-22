@@ -5,6 +5,7 @@ import {bounce, emfPeak, lorentzPeriod, lorentzRadius, wireForcePerLength} from 
 import {MOLECULES} from '../../utils/presets/hoaScene1';
 import {lorentzAngle} from '../../utils/presets/physKit';
 import {setLine, type Kit, type SceneDef} from './Stage3D';
+import {alongAxisPlane} from './dragKit';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -111,10 +112,13 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const tI = k.label('I₁', C.blue, true);
       const tJ = k.label('I₂', C.red, true);
       const O = V();
+      let Bnow = 1;
+      k.drag(e, {plane: new THREE.Plane(V(0, 1, 0), 0), onMove: (pt) => k.set('v', (Math.hypot(pt.x, pt.z) * 5.69e-3 * 1.602e-19 * Bnow * 1e-3) / 9.109e-31 / 1e6)});
       return ({p, t, s}) => {
         const lor = s.mode === 'lorentz';
         field.visible = lor;
         wire.visible = !lor;
+        Bnow = p.B;
         if (lor) {
           const r = lorentzRadius(p.v * 1e6, p.B * 1e-3);
           const R = Math.max(0.15, Math.min(2.4, r / 5.69e-3));
@@ -177,6 +181,11 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       // khung dây (3 vòng) quay quanh trục đứng
       const loops = [-0.06, 0, 0.06].map((z) => k.line('#C2751A', 3.2, [-0.65, 0.1, z, 0.65, 0.1, z, 0.65, 1.7, z, -0.65, 1.7, z, -0.65, 0.1, z]));
       const coil = group(k, ...loops);
+      // tay cầm ở mép khung (dây trong suốt không bắt được tia): kéo xa trục quay = diện tích lớn
+      const edge = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.6, 12), new THREE.MeshStandardMaterial({color: '#C2751A', transparent: true, opacity: 0.25}));
+      edge.position.set(0.65, 0.9, 0);
+      coil.add(edge);
+      k.drag(edge, {onMove: (pt) => k.set('S', 200 * (Math.hypot(pt.x, pt.z) / 0.65) ** 2)});
       const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2, 16), mat('#3A3730', {metalness: 0.6}));
       axle.position.y = 0.9;
       k.scene.add(axle);
@@ -188,6 +197,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
         const w = 2 * Math.PI * p.f;
         const th = w * t;
         coil.rotation.y = Math.PI / 2 - th;
+        const sc = Math.sqrt(p.S / 200);
+        coil.scale.set(sc, 1, sc);
         const E0 = emfPeak(p.N, p.B, p.S, p.f);
         const e = E0 * Math.sin(th);
         const phi = p.N * p.B * p.S * 1e-4 * Math.cos(th);
@@ -215,6 +226,7 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       // nhãn gia tốc đặt cạnh mũi tên về phía ngược chiều v (tâm nhãn ở điểm neo), không đè lên sợi dây / cọc giữa
       const la = k.label('a (hướng tâm)', C.red, true, undefined, 0.5);
       const circle = group(k, bob, string, post, path, av.obj, aa.obj);
+      k.drag(bob, {plane: new THREE.Plane(V(0, 1, 0), 0), onMove: (pt) => k.set('r', Math.hypot(pt.x, pt.z) / 0.75)});
       // vệ tinh
       const earth = ball('#3D7BE0', 1, {roughness: 0.6});
       const grat: number[] = [];
@@ -297,6 +309,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const piston = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat('#A8A29E', {metalness: 0.5}));
       piston.castShadow = true;
       k.scene.add(gas, edges, piston);
+      const slide = new THREE.Plane();
+      k.drag(piston, {plane: slide, onMove: (pt) => k.set('V', (2 * (pt.x - 0.07)) / U)}); // pít-tông ở x = Lx/2 + 0,07
       const Ly = 220 * U;
       const Lz = 2;
       return ({p, t}) => {
@@ -306,6 +320,7 @@ export const MORE_SCENES: Record<string, SceneDef> = {
         const E = [[0, 0, 0], [Lx, 0, 0], [Lx, Ly, 0], [0, Ly, 0], [0, 0, Lz], [Lx, 0, Lz], [Lx, Ly, Lz], [0, Ly, Lz]].map(([x, y, z]) => [x + x0, y, z - Lz / 2]);
         const idx = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
         setLine(edges, idx.flatMap(([a, b]) => [...E[a], ...E[b]]));
+        alongAxisPlane(slide, k.camera, V(1, 0, 0), V(0, Ly / 2, 0));
         piston.scale.set(0.14, Ly, Lz);
         piston.position.set(x0 + Lx + 0.07, Ly / 2, 0);
         (gas.material as THREE.MeshStandardMaterial).color.set(p.T > 400 ? C.red : C.blue);
@@ -337,7 +352,23 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const idx = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
       k.scene.add(swarmM, k.line('#26231E', 2, idx.flatMap(([a, b]) => [...E[a], ...E[b]]), true));
       const state = k.label('', '#26231E', true);
+      // nhiệt kế đứng cạnh bình: cột đỏ 200–450 K cao 0,1 → 2,3; kéo đỉnh cột (chuột, bút, bàn tay trên bảng phấn) = nhiệt độ
+      const TX = W / 2 + 0.5;
+      const TZ = D / 2 + 0.4; // đặt trước góc bình: máy quay nhìn xiên, đặt bên cạnh thì cạnh bình che
+      const tY = (T: number) => 0.1 + ((T - 200) / 250) * 2.2;
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 20), new THREE.MeshStandardMaterial({color: '#C9D3DC', transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.1}));
+      tube.position.set(TX, 1.3, TZ);
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 16).translate(0, 0.5, 0), mat('#D9481C'));
+      column.position.set(TX, 0.1, TZ);
+      const bulb = ball('#D9481C', 0.11);
+      bulb.position.set(TX, 0.1, TZ);
+      const top = ball('#D9481C', 0.075, {emissive: '#D9481C', emissiveIntensity: 0.3});
+      k.scene.add(tube, column, bulb, top);
+      for (const [T, text] of [[273, '0 °C'], [373, '100 °C']] as const) k.label(text, '#6B665B', true, 11)(V(TX + 0.32, tY(T), TZ));
+      k.drag(top, {plane: new THREE.Plane(V(0, 0, 1), -TZ), onMove: (pt) => k.set('T', 200 + ((pt.y - 0.1) / 2.2) * 250)});
       return ({p, t}) => {
+        column.scale.y = Math.max(0.01, tY(p.T) - 0.1);
+        top.position.set(TX, tY(p.T), TZ);
         const st = p.T < 273 ? 0 : p.T < 373 ? 1 : 2;
         (swarmM.material as THREE.MeshStandardMaterial).color.set(['#2459C9', '#0E7C66', '#D9481C'][st]);
         mol.forEach((m, i) => {
@@ -472,6 +503,20 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       const tailsF = k.line('#26231E', 2.2, zeros(18 * 6), true);
       group(k, oil, heads, free, ca, tails, tailsF);
       k.label('dầu mỡ', '#B45309', true)(V(0, 0, 0));
+      // ống đo xà phòng bên phải: cột xanh = nồng độ (0–200, vạch đỏ CMC = 100); kéo mặt cột lên xuống (chuột, bàn tay trên bảng phấn)
+      const GX = 4.3;
+      const gy = (c: number) => -2 + (c / 200) * 4;
+      const gTube = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 4.2, 24), new THREE.MeshStandardMaterial({color: '#C9D3DC', transparent: true, opacity: 0.4, roughness: 0.1}));
+      gTube.position.set(GX, 0, 0);
+      const gCol = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 20).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({color: '#3D7BE0', transparent: true, opacity: 0.8}));
+      gCol.position.set(GX, -2, 0);
+      const gTop = ball('#3D7BE0', 0.2, {emissive: '#3D7BE0', emissiveIntensity: 0.3});
+      const cmc = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#D9481C'}));
+      cmc.position.set(GX, gy(100), 0);
+      group(k, gTube, gCol, gTop, cmc);
+      k.label('xà phòng', '#6B665B', true, 11)(V(GX, 2.4, 0));
+      k.label('CMC', '#D9481C', true, 10)(V(GX + 0.55, gy(100), 0));
+      k.drag(gTop, {plane: new THREE.Plane(V(0, 0, 1), 0), onMove: (pt) => k.set('c', ((pt.y + 2) / 4) * 200)});
       const rng = seeded(4);
       const spots = Array.from({length: 18}, () => {
         const th = rng() * 2 * Math.PI;
@@ -487,6 +532,8 @@ export const MORE_SCENES: Record<string, SceneDef> = {
         return V(r * Math.cos(th), y, r * Math.sin(th));
       };
       return ({p, t}) => {
+        gCol.scale.y = Math.max(0.01, gy(p.c) + 2);
+        gTop.position.set(GX, gy(p.c), 0);
         const eff = p.hard === 1 ? p.c * 0.45 : p.c;
         const ringN = Math.round(24 * Math.min(1, eff / 100));
         const tl: number[] = [];

@@ -21,6 +21,8 @@ export const txt = (x: number, y: number, s: string, o: Partial<Extract<Shape, {
 export const ln = (x1: number, y1: number, x2: number, y2: number, o: Partial<Extract<Shape, {t: 'line'}>> = {}): Shape => ({t: 'line', x1, y1, x2, y2, ...o});
 export const arrow = (x1: number, y1: number, x2: number, y2: number, stroke = C.blue, w = 2.4): Shape => ({t: 'line', x1, y1, x2, y2, stroke, w, arrow: true});
 export const dot = (cx: number, cy: number, r = 4, fill: string = C.ink): Shape => ({t: 'circle', cx, cy, r, fill});
+/** dấu ẩn đánh dấu vật cầm của mô hình trên bảng phấn (đặt tại tâm vật); không vẽ gì */
+export const gripMark = (x: number, y: number): Shape => ({t: 'circle', cx: x, cy: y, r: 0, o: 0, grip: true});
 export const ring = (cx: number, cy: number, r: number, stroke: string = C.ink, w = 1.8): Shape => ({t: 'circle', cx, cy, r, stroke, w});
 export const box = (x: number, y: number, w: number, h: number, fill?: string, stroke?: string): Shape => ({t: 'rect', x, y, w, h, fill, stroke});
 export const poly = (pts: [number, number][], o: Partial<Extract<Shape, {t: 'poly'}>> = {}): Shape => ({t: 'poly', pts, ...o});

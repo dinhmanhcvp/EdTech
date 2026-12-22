@@ -19,7 +19,7 @@ const rad = (d: number) => (d * Math.PI) / 180;
 const sv = (c: FCtx) => {
   const L = c.p.L;
   const cube = (l: number, i: number) => {
-    const side = Math.min(160, l * 12);
+    const side = l * 5; // khớp hình vẽ ở sinh2Scene (một thang cho hai khối)
     return {x: 80 + i * 240, y: 260 - side, side};
   };
   return {L, a: cube(L, 0), b: cube(2 * L, 1)};

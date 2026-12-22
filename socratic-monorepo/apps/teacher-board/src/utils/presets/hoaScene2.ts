@@ -1,5 +1,5 @@
 import type {PresetSpec, Shape} from './types';
-import {C, box, dot, f1, f2, f3, ln, poly, rad, seeded, txt} from './sceneKit';
+import {C, box, dot, f1, f2, f3, gripMark, ln, poly, rad, seeded, txt} from './sceneKit';
 import {electrolysisCell} from './hoaApparatus';
 
 // ------------------------------------------------------------------ hợp chất hữu cơ
@@ -128,6 +128,7 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['xà phòng', 'micelle', 'chất béo', 'xà phòng hóa chất béo', 'cơ chế tẩy rửa'],
     data: {
       viewBox: [560, 320],
+      grip: {key: 'c'},
       sliders: [{key: 'c', label: 'Nồng độ xà phòng (100 = nồng độ micelle tới hạn)', min: 0, max: 200, step: 5, value: 120}],
       toggles: [{key: 'hard', label: 'Nước cứng (có Ca²⁺)', value: false}],
       draw: (p) => {
@@ -153,6 +154,9 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         }
         if (p.hard === 1) for (let i = 0; i < 6; i++) out.push(dot(70 + i * 80, 285 - (i % 2) * 14, 9, '#9CA3AF'), txt(70 + i * 80, 289 - (i % 2) * 14, 'Ca²⁺', {size: 8}));
         out.push(txt(280, 24, 'đầu ưa nước → nước · đuôi kị nước → dầu', {size: 11, fill: C.grey}));
+        // ống đo xà phòng bên phải: mức xanh = nồng độ, vạch đỏ = nồng độ micelle tới hạn; kéo mặt dung dịch lên xuống (bảng phấn)
+        const lv = 280 - (p.c / 200) * 220;
+        out.push(box(524, 60, 22, 220, '#FBF9F4', C.ink), {t: 'rect', x: 525, y: lv, w: 20, h: 280 - lv, fill: C.blue, o: 0.55}, ln(518, 170, 552, 170, {stroke: C.red, w: 1.4}), txt(535, 52, 'xà phòng', {size: 10, fill: C.grey}), txt(516, 174, 'CMC', {size: 9, fill: C.red, anchor: 'end'}), gripMark(535, lv));
         return out;
       },
       readouts: [
@@ -247,6 +251,7 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       choices: [{key: 'cell', label: 'Hệ điện phân', value: 'cuso4', options: Object.entries(CELLS).map(([k, v]) => [k, v.label] as [string, string])}],
+      grip: {key: 'I'},
       sliders: [
         {key: 'I', label: 'Cường độ dòng điện I', unit: 'A', min: 0.5, max: 10, step: 0.5, value: 2},
         {key: 'tm', label: 'Thời gian điện phân', unit: 'phút', min: 1, max: 120, step: 1, value: 30},
@@ -260,6 +265,9 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const fade = s.cell === 'cuso4' ? cuFade(p.I, p.tm) : 0;
         const out: Shape[] = electrolysisCell(s.cell, t, dep, fade);
         out.push(txt(206, 310, cell.cName, {size: 13, bold: true, fill: C.blue}), txt(356, 310, cell.aName, {size: 13, bold: true, fill: C.red}));
+        // núm trượt chỉnh dòng của nguồn (bảng phấn cầm núm kéo ngang = I)
+        const hx = 410 + ((p.I - 0.5) / 9.5) * 120;
+        out.push(ln(410, 28, 530, 28, {stroke: '#57534E', w: 4}), {t: 'circle', cx: hx, cy: 28, r: 8, fill: '#2B2823', o: 1}, txt(470, 14, `chỉnh dòng: I = ${f1(p.I)} A`, {size: 10, fill: '#57534E'}), gripMark(hx, 28));
         return out;
       },
       readouts: [

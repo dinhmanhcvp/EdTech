@@ -118,7 +118,8 @@ export function lit(sh: Shape | undefined | null): Shape[] {
 }
 export const litAll = (shs: (Shape | undefined | null)[]): Shape[] => shs.flatMap(lit);
 
-const shapesOf = (c: {shapes?: Shape[]}) => c.shapes ?? [];
+// dấu vật cầm của bảng phấn (gripMark) không phải hình để làm nổi
+const shapesOf = (c: {shapes?: Shape[]}) => (c.shapes ?? []).filter((s) => !('grip' in s && s.grip));
 /** mũi tên (đường có đầu mũi) theo màu nét */
 export const arrowsOf = (c: {shapes?: Shape[]}, color?: string): Extract<Shape, {t: 'line'}>[] => shapesOf(c).filter((s): s is Extract<Shape, {t: 'line'}> => s.t === 'line' && !!s.arrow && (!color || same(s.stroke, color)));
 /** đường thường (không mũi tên) theo màu nét */

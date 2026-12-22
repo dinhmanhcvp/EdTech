@@ -6,7 +6,13 @@ import {setLine, type Kit} from './Stage3D';
 /** Đầu vào tay / chuột dùng chung cho mọi bài thực hành tay; React ghi, cảnh 3D đọc mỗi khung hình (không gây render lại). */
 export interface HandsInput {
   /** hai bàn tay đã lọc, toạ độ 0–1 theo khung nhìn (x sang phải, y xuống dưới); pts rỗng = không thấy tay */
-  hands: {pts: Pt[]; pinch: boolean; /** quãng ngón cái đã miết dọc ngón trỏ, cộng dồn (1 = hết chiều dài ngón) */ slide?: number}[];
+  hands: {
+    pts: Pt[];
+    pinch: boolean;
+    /** quãng ngón cái đã miết dọc ngón trỏ, cộng dồn (1 = hết chiều dài ngón) */ slide?: number;
+    /** camera chiều sâu đang đo tay này (đã hiệu chỉnh): `z` của các khớp là số đo thật → bật góc nghiêng cổ tay */ depth?: boolean;
+    /** khoảng cách bàn tay → camera (mm) đo ở khung này; vắng khi không có camera chiều sâu hoặc khung này đo hỏng */ mm?: number;
+  }[];
   /** vẽ thêm khung xương 21 khớp; mặc định tắt vì lớp phủ đã hiện bàn tay thật từ camera */
   skeleton?: boolean;
   /** chuột / cảm ứng, toạ độ NDC (−1..1); nhấn/nhả xếp hàng, cảnh xử lí mỗi khung hình một sự kiện */
@@ -34,6 +40,8 @@ export interface Ptr {
   slide: number;
   /** góc xoay cổ tay (rad, xem `rollOf`); chuột: NaN */
   roll: number;
+  /** độ cao nhấc thêm (đơn vị cảnh) từ lúc nhón: tay nâng lên phía camera trên cao thì vật nâng theo; 0 khi không có camera chiều sâu */
+  lift: number;
 }
 
 /** ảnh vẽ bằng canvas (nhiễu, vân đá, cảnh ngoài cửa sổ) thành texture lặp */
@@ -240,9 +248,16 @@ const BONES = [0, 1, 1, 2, 2, 3, 3, 4, 0, 5, 5, 6, 6, 7, 7, 8, 5, 9, 9, 10, 10, 
 /** Hai bàn tay ảo (21 khớp) + vòng con trỏ, vẽ trên mặt phẳng cao `h`; trả ba con trỏ (tay 0, tay 1, chuột). */
 /**
  * Góc nghiêng cổ tay (`p.roll`) chỉ đáng tin khi có camera độ sâu: webcam thường chỉ cho `z` ước lượng, nhiễu nên vặn vít và nghiêng lọ giật.
- * Tắt thì `p.roll` luôn NaN và mọi bài dùng cử chỉ chỉ cần vị trí 2D (giữ để vặn / rót, vẽ vòng tròn). Bật lại khi dùng camera độ sâu.
+ * Tắt thì `p.roll` luôn NaN và mọi bài dùng cử chỉ chỉ cần vị trí 2D (giữ để vặn / rót, vẽ vòng tròn).
+ * Tay đang được camera chiều sâu đo (`hands[i].depth`, ô "Cam chiều sâu" ở /lab) thì góc nghiêng tự bật cho riêng tay đó.
  */
 export const WRIST_ROLL = false;
+/** tay nâng 1 mm (về phía camera đặt trên cao) = vật nâng bao nhiêu đơn vị cảnh; 100 mm → 0,5 */
+export const LIFT_PER_MM = 0.005;
+/** bỏ 15 mm đầu: tay run / nhón làm bàn tay nhích vài mm (nhiễu đo chỉ 1–2 mm) */
+export const LIFT_DEAD = 15;
+export const LIFT_MAX = 1;
+export const liftOf = (riseMm: number): number => Math.min(LIFT_MAX, Math.max(0, (riseMm - LIFT_DEAD) * LIFT_PER_MM));
 
 /** vùng chết quanh tâm của núm / van / vô-lăng khi vặn bằng cách đưa tay vòng quanh: sát tâm thì góc nhảy loạn theo rung của tay (≈ 23 px trên màn hình 768) */
 export const DEAD_WORLD = 0.12; // đơn vị cảnh (núm bán kính 0,2)
@@ -281,7 +296,7 @@ export function handPointers(k: Kit, input: HandsInput, h: number) {
     k.scene.add(joints, bones);
     return {ring, joints, bones, pts: [] as THREE.Vector3[], seen: false, gl: Array.from({length: 42}, () => glide()), src: null as Pt[] | null, t: 0};
   });
-  const ptrs: Ptr[] = [0, 1, 2].map((i) => ({ndc: new THREE.Vector2(), hand: i < 2, touch: false, active: false, down: false, pressed: false, released: false, hot: false, reach: i < 2 ? 0.16 : 0.07, slide: 0, roll: NaN}));
+  const ptrs: Ptr[] = [0, 1, 2].map((i) => ({ndc: new THREE.Vector2(), hand: i < 2, touch: false, active: false, down: false, pressed: false, released: false, hot: false, reach: i < 2 ? 0.16 : 0.07, slide: 0, roll: NaN, lift: 0}));
   /** khoảng cách trên MÀN HÌNH từ điểm (nx, ny) tới một điểm 3D: đúng cho cả vật nằm cao */
   const distAt = (nx: number, ny: number, pos: THREE.Vector3) => {
     v3.copy(pos).project(k.camera);
@@ -296,10 +311,13 @@ export function handPointers(k: Kit, input: HandsInput, h: number) {
   const rollRaw = [NaN, NaN, NaN];
   const rollUnw = [0, 0, 0];
   const rollSrc: (Pt[] | null)[] = [null, null, null];
+  const liftZ0 = [NaN, NaN, NaN]; // khoảng cách tay → camera (mm) lúc vừa nhón
   let stepAt = performance.now();
   return {
     ptrs,
     onPlane,
+    /** điểm đặt vật đang cầm: như `onPlane` ở độ cao `y`, cộng phần tay đã nâng (`ptr.lift`) */
+    carry: (p: Ptr, y: number, out: THREE.Vector3) => onPlane(p.ndc.x, p.ndc.y, y + p.lift, out),
     distAt,
     grabWhen(test: (nx: number, ny: number) => boolean) {
       input.grab = (nx, ny) => {
@@ -360,7 +378,11 @@ export function handPointers(k: Kit, input: HandsInput, h: number) {
           p.reach = p.touch ? 0.16 : 0.07;
         }
         // góc cổ tay mẫu thưa theo camera (30 Hz): lọc mũ theo thời gian thực, đi theo đường ngắn nhất qua mốc ±π
-        if (WRIST_ROLL && hand && hand.pts.length === 21) {
+        // nhấc theo độ cao: so với lúc nhón, bỏ rung tay (LIFT_DEAD), kẹp trần; mất số đo thì giữ nguyên độ cao đang có
+        if (p.pressed || !down) liftZ0[i] = down ? hand?.mm ?? NaN : NaN;
+        if (!down) p.lift = 0;
+        else if (hand?.mm !== undefined && !Number.isNaN(liftZ0[i])) p.lift += (liftOf(liftZ0[i] - hand.mm) - p.lift) * (1 - Math.exp(-rollDt * 12));
+        if ((WRIST_ROLL || hand?.depth) && hand && hand.pts.length === 21) {
           const nowS = performance.now() / 1000;
           if (hand.pts !== rollSrc[i]) {
             rollSrc[i] = hand.pts;

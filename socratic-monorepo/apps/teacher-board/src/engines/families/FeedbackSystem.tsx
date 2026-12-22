@@ -8,6 +8,7 @@ import type {FeedbackData, P, Phase} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {introOf, paramLines, rangesOf, useNarration} from './Narration';
 import {ChartMarkLayer} from './ChartMarks';
 import {marksOf, type ChartMark} from '../../utils/formulas';
 
@@ -58,8 +59,23 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
     ['Kết quả', st.result],
   ];
 
+  useNarration(
+    introOf(id, [`Đại lượng được điều hòa là ${v.label}, mức chuẩn ${fmtNum(v.setpoint, 3)} ${v.unit}, khoảng bình thường từ ${fmtNum(v.band[0], 3)} đến ${fmtNum(v.band[1], 3)}`, `Tác động: ${data.eventLabel}`, rangesOf(data.params), data.note]),
+    [
+      ...paramLines(data.params, vals),
+      ...data.toggles.map((q): [string, string] => [q.label, on[q.key] ? 'bật' : 'tắt']),
+      ['Thời điểm', `${fmtNum(i * data.dt, 3)} ${data.timeUnit}`],
+      [v.label, `${fmtNum(series[i], 3)} ${v.unit}`],
+      ['Mức hiện tại', PHASE_NAME[phase]],
+      ...boxes,
+      ['Giá trị cao nhất', `${fmtNum(peak, 3)} ${v.unit}`],
+      ['Giá trị cuối', `${fmtNum(fin, 3)} ${v.unit}`],
+    ],
+  );
+
   return (
-    <div className="p-4 flex flex-col gap-3" data-testid="feedback-system" data-preset={id} data-phase={phase}>
+    <div className="p-4 flex flex-wrap items-start gap-3" data-testid="feedback-system" data-preset={id} data-phase={phase}>
+      <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       <svg viewBox={`0 0 ${W} ${H}`} className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="feedback-chart">
         <rect x={L} y={sy(v.band[1])} width={W - L - R} height={sy(v.band[0]) - sy(v.band[1])} fill="#10B981" opacity="0.12" />
         <line x1={L} y1={sy(v.setpoint)} x2={W - R} y2={sy(v.setpoint)} stroke="#059669" strokeDasharray="5 4" />
@@ -100,7 +116,8 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
       </div>
       <p className="text-[11px] text-stone-500 -mt-1">Kết quả tác động ngược trở lại bộ phận tiếp nhận (liên hệ ngược).</p>
 
-      <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
+      </div>
+      <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex-[2_1_260px] min-w-0 flex flex-col gap-2">
         <HandControl
           initial="__t"
           targets={[{key: '__t', label: `Thời điểm (${data.timeUnit})`, min: 0, max: n, step: 1}, ...data.params]}
@@ -121,8 +138,8 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
         ))}
         <div className="flex flex-wrap gap-3">
           {data.toggles.map((q) => (
-            <label key={q.key} className="flex items-center gap-1.5 text-xs text-stone-700 cursor-pointer">
-              <input data-testid={`feedback-toggle-${q.key}`} type="checkbox" checked={on[q.key]} onChange={(e) => setOn((s) => ({...s, [q.key]: e.target.checked}))} />
+            <label key={q.key} className="flex min-h-[44px] items-center gap-2 text-xs text-stone-700 cursor-pointer">
+              <input data-testid={`feedback-toggle-${q.key}`} type="checkbox" className="h-5 w-5 shrink-0" checked={on[q.key]} onChange={(e) => setOn((s) => ({...s, [q.key]: e.target.checked}))} />
               {q.label}
             </label>
           ))}

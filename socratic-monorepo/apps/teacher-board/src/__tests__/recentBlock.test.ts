@@ -1,6 +1,6 @@
 // Nút nam châm: Trực quan "phần vừa viết" thay cho khoanh vùng
 import {describe, expect, it} from 'vitest';
-import {placeBeside, recentBlock} from '../utils/recentBlock';
+import {placeBeside, placeClear, recentBlock} from '../utils/recentBlock';
 import type {Stroke} from '../utils/lassoGeometry';
 
 const st = (id: string, x: number, y: number, w = 40, extra: Partial<Stroke> = {}): Stroke => ({id, color: '#fff', width: 3, points: [{x, y}, {x: x + w, y: y + 20}], ...extra});
@@ -36,5 +36,32 @@ describe('Chỗ đặt mô hình cạnh phần vừa viết (bảng phấn)', ()
     expect(p.x).toBeGreaterThanOrEqual(10);
     expect(p.x + 900).toBeLessThanOrEqual(1190);
     expect(p.y + 500).toBeLessThanOrEqual(790);
+  });
+});
+
+describe('placeClear: mô hình không đè lên chữ đang có', () => {
+  const area = {x0: 8, y0: 90, x1: 1192, y1: 595};
+  const hit = (r: {x: number; y: number; scale: number}, w: number, h: number, b: {x0: number; y0: number; x1: number; y1: number}) =>
+    r.x < b.x1 && b.x0 < r.x + w * r.scale && r.y < b.y1 && b.y0 < r.y + h * r.scale;
+  it('chỗ cũ trống thì giữ nguyên', () => {
+    expect(placeClear({x: 300, y: 100}, 560, 400, 1, [{x0: 20, y0: 100, x1: 200, y1: 150}], area)).toEqual({x: 300, y: 100, scale: 1});
+  });
+  it('chỗ cũ có chữ gõ: dời sang chỗ trống gần nhất, giữ cỡ', () => {
+    const b = {x0: 350, y0: 120, x1: 600, y1: 160};
+    const r = placeClear({x: 300, y: 100}, 560, 400, 1, [b], area);
+    expect(r).toEqual({x: 300, y: 172, scale: 1});
+    expect(hit(r, 560, 400, b)).toBe(false);
+  });
+  it('chật: thu nhỏ cho vừa khoảng trống', () => {
+    const b = {x0: 20, y0: 95, x1: 500, y1: 580};
+    const r = placeClear({x: 300, y: 100}, 900, 480, 1, [b], area);
+    expect(r.scale).toBeLessThan(0.8);
+    expect(hit(r, 900, 480, b)).toBe(false);
+  });
+  it('bảng kín chữ: giữ cỡ, vẫn nằm trong bảng', () => {
+    const r = placeClear({x: 300, y: 100}, 900, 480, 1, [{x0: 0, y0: 0, x1: 1200, y1: 675}], area);
+    expect(r.scale).toBe(1);
+    expect(r.x + 900).toBeLessThanOrEqual(area.x1);
+    expect(r.y + 480).toBeLessThanOrEqual(area.y1);
   });
 });

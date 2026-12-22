@@ -100,7 +100,7 @@ import { FormulaBlock, MathText } from '../ui/MathText';
 import { SimulationBlueprint } from '@socratic/types';
 import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
 import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIntent';
-import { placeBeside, recentBlock } from '../../utils/recentBlock';
+import { placeBeside, placeClear, recentBlock } from '../../utils/recentBlock';
 import { CHALK_CMD, CHALK_CMDS, chalkActive, type ChalkCmd } from '../../utils/chalkFrame';
 import { apiBase } from '../../utils/apiBase';
 
@@ -2203,7 +2203,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       } as SimulationBlueprint;
     }
     if (!bp) return;
-    setHoloPosition({ x: Math.max(10, Math.min(630, s.points[0].x)), y: Math.max(HOLO_TOP, Math.min(290, s.points[0].y)) });
+    const at = onScreen({ x0: s.points[0].x, y0: s.points[0].y, x1: 0, y1: 0 });
+    setHoloPosition({ x: Math.max(10, Math.min(630, at.x0)), y: Math.max(HOLO_TOP, Math.min(290, at.y0)) });
     setDisplayMode('HOLOGRAM');
     setActiveBlueprint(bp);
   };
@@ -2819,32 +2820,45 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setLassoLoop([]);
   };
 
+  /** Khung trên trang giấy → chỗ nó hiện trên màn hình (đơn vị 1200 theo bề ngang). Mô hình nổi đứng yên trên màn hình, không cuộn/phóng theo giấy. */
+  const onScreen = <B extends { x0: number; y0: number; x1: number; y1: number }>(b: B) => {
+    const v = viewRef.current;
+    const s = boardScale || 1;
+    return { x0: b.x0 * v.k + v.tx / s, y0: b.y0 * v.k + v.ty / s, x1: b.x1 * v.k + v.tx / s, y1: b.y1 * v.k + v.ty / s };
+  };
+  /** chiều cao màn hình bảng theo cùng đơn vị (675 khi khung 16:9) */
+  const screenH = () => (boardWrapRef.current?.clientHeight || 0) / (boardScale || 1) || 675;
+  const holoNow = useRef({ pos: holoPosition, scale: holoScale });
+  holoNow.current = { pos: holoPosition, scale: holoScale };
+  /** Chữ có sẵn lúc mở mô hình và chỗ mô hình được đặt: chữ viết thêm sau đó không làm mô hình tự chạy đi. */
+  const holoPlace = useRef<{ bp: SimulationBlueprint; boxes: ReturnType<typeof strokeBoxes>; from?: { x: number; y: number }; at?: { x: number; y: number } } | null>(null);
   // Hologram cao hơn bảng thì bảng cắt mất thanh trượt phía dưới: tự thu nhỏ vừa khung và đẩy lên cho thấy đủ.
   // Chạy khi mở và mỗi khi mô hình đổi chiều cao (hình 3D nạp xong, mở Lý thuyết); thầy cô đã tự phóng/thu thì giữ nguyên cỡ đó.
   useEffect(() => {
     if (!activeBlueprint || displayMode !== 'HOLOGRAM') return;
     const el = boardWrapRef.current?.querySelector('[data-testid="hologram-simulation-overlay"]') as HTMLElement | null;
+    if (holoPlace.current?.bp !== activeBlueprint) holoPlace.current = { bp: activeBlueprint, boxes: strokeBoxes(strokesRef.current).map(onScreen) };
+    const place = holoPlace.current;
     let base: number | null = null; // cỡ lúc mở: lý thuyết đóng lại thì về cỡ này
     let fitted: number | null = null;
     const fit = () => {
       if (!el || !boardScale) return;
       const hCanvas = el.offsetHeight / boardScale;
-      const bottom = 675 - 80 / boardScale; // dock dưới cao ~80 px màn hình: nút của mô hình nằm dưới dock là không bấm được
+      const bottom = screenH() - 80 / boardScale; // dock dưới cao ~80 px màn hình: nút của mô hình nằm dưới dock là không bấm được
       const avail = bottom - HOLO_TOP; // dưới hai thanh công cụ trên cùng
       if (hCanvas <= 0) return;
-      setHoloScale((cur) => {
-        if (fitted !== null && cur !== fitted) return cur;
-        base ??= cur;
-        const next = Math.min(base, Math.max(0.45, avail / hCanvas));
-        fitted = next;
-        const nh = hCanvas * next;
-        setHoloPosition((p) => {
-          const y = Math.max(HOLO_TOP, Math.min(p.y, bottom - nh));
-          const x = Math.max(8, Math.min(p.x, 1200 - (el.offsetWidth / boardScale) * next - 8));
-          return y === p.y && x === p.x ? p : { x: Math.round(x), y: Math.round(y) };
-        });
-        return next;
-      });
+      const { pos, scale: cur } = holoNow.current;
+      if (fitted !== null && cur !== fitted) return; // thầy cô đã tự phóng: giữ nguyên
+      base ??= cur;
+      const cap = Math.min(base, Math.max(0.45, avail / hCanvas));
+      // chưa ai kéo mô hình: tránh chữ đang có; đã kéo thì chỉ giữ cho nằm trong bảng
+      const moved = !!place.at && (place.at.x !== pos.x || place.at.y !== pos.y);
+      place.from ??= pos;
+      const spot = placeClear(moved ? pos : place.from, el.offsetWidth / boardScale, hCanvas, cap, moved ? [] : place.boxes, { x0: 8, y0: HOLO_TOP, x1: 1192, y1: bottom });
+      fitted = spot.scale;
+      setHoloScale(spot.scale);
+      if (!moved) place.at = { x: spot.x, y: spot.y };
+      setHoloPosition({ x: spot.x, y: spot.y });
     };
     const t1 = setTimeout(fit, 700);
     let t2: ReturnType<typeof setTimeout>;
@@ -2858,7 +2872,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       clearTimeout(t2);
       ro?.disconnect();
     };
-  }, [activeBlueprint?.templateId, activeBlueprint?.recognizedLatex, displayMode, boardScale]);
+  }, [activeBlueprint, displayMode, boardScale]);
 
   // Theo dõi tỉ lệ hiển thị của bảng (canvas 1200 px → chiều rộng thật) để đặt công thức đúng cỡ
   useEffect(() => {
@@ -3176,8 +3190,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
       const targetW = 560;
       const targetH = 380;
-      const newX = Math.max(10, Math.min(1200 - targetW - 10, centerX - targetW / 2));
-      const newY = Math.max(HOLO_TOP, Math.min(boardHRef.current - targetH - 10, centerY - targetH / 2));
+      const at = onScreen({ x0: centerX, y0: centerY, x1: centerX, y1: centerY });
+      const newX = Math.max(10, Math.min(1200 - targetW - 10, at.x0 - targetW / 2));
+      const newY = Math.max(HOLO_TOP, Math.min(screenH() - targetH - 10, at.y0 - targetH / 2));
 
       saveToUndo();
       const selIds = new Set(strokesToTransform.map((s) => s.id));
@@ -3860,19 +3875,19 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             } else {
               if (ink && ink.length > 0) {
                 const ids = new Set(ink.map((s: Stroke) => s.id));
-                const bb = bboxOfStrokes(ink);
+                const bb = onScreen(bboxOfStrokes(ink));
                 const centerX = (bb.x0 + bb.x1) / 2;
                 const centerY = (bb.y0 + bb.y1) / 2;
                 const targetW = holoWidth(bp);
                 const targetH = 380;
                 if (chalkActive()) {
                   // bảng phấn: chữ phấn vẫn còn trên bảng → mô hình đứng cạnh chữ (không xóa nét), cố định cỡ gốc
-                  const at = placeBeside(bb, targetW, targetH, 1200, boardHRef.current, 24, 10, HOLO_TOP);
+                  const at = placeBeside(bb, targetW, targetH, 1200, screenH(), 24, 10, HOLO_TOP);
                   setHoloPosition({ x: at.x, y: at.y });
                   setHoloScale(1);
                 } else {
                   const newX = Math.max(10, Math.min(1200 - targetW - 10, centerX - targetW / 2));
-                  const newY = Math.max(HOLO_TOP, Math.min(boardHRef.current - targetH - 10, centerY - targetH / 2));
+                  const newY = Math.max(HOLO_TOP, Math.min(screenH() - targetH - 10, centerY - targetH / 2));
                   setHoloPosition({ x: Math.round(newX), y: Math.round(newY) });
                   saveToUndo();
                   setStrokes((prev) => prev.filter((s) => !ids.has(s.id)));
@@ -4483,6 +4498,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               loadPages={loadLessonPages}
               getModel={() => (activeBlueprint ? { blueprint: activeBlueprint, pos: holoPosition, scale: holoScale } : null)}
               loadModel={(m) => {
+                holoPlace.current = { bp: m.blueprint, boxes: [] }; // về đúng chỗ thầy cô đã đặt
                 setHoloPosition(m.pos);
                 setHoloScale(m.scale);
                 setDisplayMode('HOLOGRAM');
@@ -4611,7 +4627,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               className="absolute z-20 pointer-events-auto select-none cursor-grab active:cursor-grabbing touch-none group"
               style={{
                 left: `${(holoPosition.x / 1200) * 100}%`,
-                top: `${(holoPosition.y / boardH) * 100}%`,
+                top: `${holoPosition.y * (boardScale || 1)}px`,
                 transform: `scale(${holoScale})`,
                 transformOrigin: 'top left',
                 // Họ có hình + bảng điều khiển đặt cạnh nhau: khung rộng hơn để hình to mà không cao quá bảng.

@@ -47,3 +47,35 @@ export function placeBeside(b: {x0: number; y0: number; x1: number; y1: number},
   const fit = sides.find((s) => s.room >= 0) ?? sides.reduce((a, s) => (s.room > a.room ? s : a));
   return {x: Math.round(cx(fit.x)), y: Math.round(cy(fit.y)), side: fit.side};
 }
+
+type Rect = {x0: number; y0: number; x1: number; y1: number};
+/**
+ * Chỗ đặt mô hình không đè lên chữ/nét/ảnh đang có (`boxes`): giữ chỗ cũ nếu trống, không thì chỗ trống gần nhất trong `area`.
+ * `w`, `h`: kích thước ở cỡ 1. Hết chỗ ở cỡ `scale` thì thu dần tới `min`; vẫn không có thì giữ cỡ và chọn chỗ đè ít nhất.
+ */
+export function placeClear(from: {x: number; y: number}, w: number, h: number, scale: number, boxes: Rect[], area: Rect, min = 0.6, gap = 12): {x: number; y: number; scale: number} {
+  const at = (k: number) => {
+    const W = w * k;
+    const H = h * k;
+    const cx = (x: number) => Math.max(area.x0, Math.min(area.x1 - W, x));
+    const cy = (y: number) => Math.max(area.y0, Math.min(area.y1 - H, y));
+    // chỗ trống gần nhất luôn chạm mép một khung chữ, mép vùng, hoặc giữ nguyên x / y cũ
+    const xs = new Set([from.x, area.x0, area.x1 - W, ...boxes.flatMap((b) => [b.x1 + gap, b.x0 - gap - W])].map((x) => Math.round(cx(x))));
+    const ys = new Set([from.y, area.y0, area.y1 - H, ...boxes.flatMap((b) => [b.y1 + gap, b.y0 - gap - H])].map((y) => Math.round(cy(y))));
+    let best = {x: Math.round(cx(from.x)), y: Math.round(cy(from.y)), over: Infinity, d: Infinity};
+    for (const x of xs)
+      for (const y of ys) {
+        let over = 0;
+        for (const b of boxes) over += Math.max(0, Math.min(b.x1, x + W) - Math.max(b.x0, x)) * Math.max(0, Math.min(b.y1, y + H) - Math.max(b.y0, y));
+        const d = Math.hypot(x - from.x, y - from.y);
+        if (over < best.over || (over === best.over && d < best.d)) best = {x, y, over, d};
+      }
+    return best;
+  };
+  const full = at(scale);
+  for (let k = scale, b = full; ; b = at(k)) {
+    if (b.over === 0) return {x: b.x, y: b.y, scale: k};
+    if (k <= min) return {x: full.x, y: full.y, scale};
+    k = Math.max(min, k - 0.05);
+  }
+}

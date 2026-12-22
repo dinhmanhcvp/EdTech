@@ -227,6 +227,7 @@ Chỉ phía bảng, không có API máy chủ. Thư mục `apps/teacher-board/sr
   - Dòng danh mục được ghi hệ số `n`/`2n`; gợi ý `show=` viết công thức cấu tạo, `setup=poly`.
 
 ## Khung cảm ứng trên bảng phấn (2026-12-21)
+- (22/12) Ô lựa chọn: `PICK_SEL` (`route-pick-*`, `sketch-alt-*`, `ocr-alt-*` theo `data-testid`) chỉ được bấm qua khung khi giữ ≥ `PICK_HOLD_MS` (500 ms); `PICK_ZONES` phóng `PICK_SCALE` (1,8) bằng `<style>` mà `installChalkFrame` gắn (kèm `html[data-chalk]`), gỡ thì bỏ. Đổi `data-testid` của các ô này thì sửa `PICK_SEL`/`PICK_ZONES`. `HandControl`: chạm / kéo thanh trượt có `data-testid` kết thúc `-<key>` (hay `-cursor` cho đích `__…`) trong cùng mô phỏng thì đổi đại lượng tay điều khiển.
 - Chỉ phía bảng. `utils/chalkFrame.ts`: `loadChalkFrame()/saveChalkFrame({on, handPx})` (localStorage `socratic.chalkFrame`), `isHandContact(e, handPx)`, `thresholdBetween(chalkPx[], handPx[]) → number|null`.
 - `installChalkFrame(cfg) → gỡ`: vết `touch` có cạnh > `handPx` bị chặn (capture) và phát `handBus.publish({u, v, down})`, u, v ∈ [0, 1] theo cửa sổ. Mô hình nghe bằng `handBus.subscribe`.
 - Trang `/khung`: kiểm tín hiệu và hiệu chỉnh; báo cáo JSON ở `[data-testid=khung-report]`.

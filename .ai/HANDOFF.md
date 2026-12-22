@@ -1,3 +1,9 @@
+# 2026-12-22 (26) — Bảng phấn: C1 + E của bản đề xuất (`apps/teacher-board`, chưa commit)
+- **C1** `engines/families/HandControl.tsx`: chạm (hay kéo) một thanh trượt của chính mô phỏng → ô "Tay trên bảng phấn điều khiển" đổi sang đại lượng đó (khớp `data-testid` đuôi `-<key>`, `-cursor` cho con trỏ CurveLab/FeedbackSystem). Mô phỏng khác trên cùng bảng không bị đổi.
+- **E** `utils/chalkFrame.ts`: ô lựa chọn của AI (`route-pick-*`, `sketch-alt-*`, `ocr-alt-*`) qua khung phải chạm giữ ≥ 0,5 s mới bấm, đang giữ có viền vàng; vùng chứa (`route-pick-chip/panel`, `sketch-alts`, `ocr-bubble-menu`) phóng 1,8 lần, gốc phóng mép trái (khung căn giữa bằng `-translate-x-1/2` vẫn giữa), rộng tối đa 92vw. Không sửa các file chứa ô (RoutePickChip đang có việc dở của phiên khác).
+- **Kiểm tra:** test mới trong `handControl.test.tsx` và `chalkFrame.test.ts` (fail khi hoàn nguyên); tsc sạch; trình duyệt `/xem` nam châm điện: chạm thanh I bằng touch giả lập → ô đổi x → I, tay 75% → I = 2,5, x đứng yên; khung chọn phóng to nằm giữa, không tràn màn 663 px.
+- **Chưa thử trên khung thật.** B (lau bảng) còn chờ đo cỡ vết đồ lau ở `/khung`.
+
 # 2026-12-21 (25) — Khung cảm ứng hồng ngoại trên bảng phấn, phần nền (`apps/teacher-board`, chưa commit)
 - Bố trí đã chốt với thầy: khung gắn trên bảng phấn, màn chiếu RIÊNG cạnh bảng; phân biệt phấn / tay theo cỡ vết chạm.
 - **Mới:** `utils/chalkFrame.ts` (cấu hình localStorage `socratic.chalkFrame`, `thresholdBetween`, `installChalkFrame` chặn vết to ở pha capture, `handBus`); `app/khung/page.tsx` (xem tín hiệu thô: loại con trỏ, số điểm đồng thời, cỡ vết, tần số, bốn góc; đo vết phấn / vết tay → ngưỡng; bật / tắt); `__tests__/chalkFrame.test.ts`.

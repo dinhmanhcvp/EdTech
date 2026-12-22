@@ -173,6 +173,12 @@ export const handBus = {
  *   tới phần tử dưới điểm chạm lúc đặt xuống (như cảm ứng thật: cả lần chạm thuộc phần tử đó); chạm nhanh tại chỗ thành `click`
  *   ở vị trí đã sửa, còn `click` gốc của trình duyệt (rơi vào chỗ chưa sửa) bị bỏ.
  */
+/** ô lựa chọn do AI đưa ra (mô hình, hình giống, chữ đọc được): trên bảng phấn phóng to và phải chạm giữ mới chọn, tay lướt qua không chọn nhầm */
+export const PICK_SEL = '[data-testid^="route-pick-"],[data-testid^="sketch-alt-"],[data-testid^="ocr-alt-"]';
+export const PICK_ZONES = '[data-testid="route-pick-chip"],[data-testid="route-pick-panel"],[data-testid="sketch-alts"],[data-testid="ocr-bubble-menu"]';
+export const PICK_HOLD_MS = 500;
+export const PICK_SCALE = 1.8;
+
 export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window): () => void {
   const doc = target.document;
   const hands = new Set<number>();
@@ -221,8 +227,13 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     if (s.type === 'pointerup' || s.type === 'pointercancel') {
       owners.delete(id);
       lastUp = s.timeStamp;
-      // chạm nhanh tại chỗ trên nút / ô chọn: bấm ở vị trí đã sửa
-      if (s.type === 'pointerup' && !o.far && s.timeStamp - o.t < 600 && o.el && doc.elementFromPoint(s.p[0], s.p[1]) === o.el) (o.el as HTMLElement).click?.();
+      const pick = o.el?.closest?.(PICK_SEL);
+      pick?.removeAttribute('data-chalk-holding');
+      const held = s.timeStamp - o.t;
+      // chạm nhanh tại chỗ trên nút / ô chọn: bấm ở vị trí đã sửa; ô lựa chọn thì phải giữ đủ PICK_HOLD_MS
+      if (s.type === 'pointerup' && !o.far && (pick ? held >= PICK_HOLD_MS : held < 600) && o.el && doc.elementFromPoint(s.p[0], s.p[1]) === o.el) (o.el as HTMLElement).click?.();
+    } else if (s.type === 'pointerdown') {
+      o.el?.closest?.(PICK_SEL)?.setAttribute('data-chalk-holding', '');
     }
   };
   // điểm mới chờ GROUP_MS: bàn tay đặt xuống thành vài điểm gần như cùng lúc, đầu phấn chỉ một điểm
@@ -376,7 +387,18 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
   const body = doc?.body;
   const prevTouch = body?.style.touchAction ?? '';
   if (body) body.style.touchAction = 'none';
+  const root = doc?.documentElement;
+  const style = doc?.createElement('style');
+  if (root && style) {
+    root.setAttribute('data-chalk', '');
+    // gốc phóng ở mép trái: khung căn giữa bằng -translate-x-1/2 vẫn ở giữa (phần dịch cũng được phóng); không rộng quá màn
+    style.textContent = `html[data-chalk] :is(${PICK_ZONES}){scale:${PICK_SCALE};transform-origin:top left;max-width:calc(92vw / ${PICK_SCALE})}` +
+      `html[data-chalk] [data-chalk-holding]{outline:3px solid #F59E0B;outline-offset:2px;transition:outline-color ${PICK_HOLD_MS}ms}`;
+    doc.head.appendChild(style);
+  }
   return () => {
+    style?.remove();
+    root?.removeAttribute('data-chalk');
     types.forEach((t) => target.removeEventListener(t, onPointer, opts));
     target.removeEventListener('click', onClick, opts);
     pending.forEach((q) => clearTimeout(q.timer));

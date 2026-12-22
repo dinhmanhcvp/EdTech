@@ -266,4 +266,38 @@ describe('Chế độ bảng phấn', () => {
     board.dispatchEvent(ptr('pointerup', {id: 5, x: W, y: H, w: 1}));
     expect(got).toEqual(['d 5 0,0', `m 5 ${W},0`, `u 5 ${W},0`]);
   });
+
+  it('ô lựa chọn của AI: chạm lướt không chọn, giữ đủ lâu mới chọn; nút thường chạm nhanh vẫn bấm; vùng lựa chọn phóng to', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    expect(document.documentElement.hasAttribute('data-chalk')).toBe(true);
+    expect(document.head.textContent).toContain('route-pick-panel');
+    const pick = document.createElement('button');
+    pick.dataset.testid = 'route-pick-item';
+    const plain = document.createElement('button');
+    let picked = 0;
+    let pressed = 0;
+    pick.onclick = () => picked++;
+    plain.onclick = () => pressed++;
+    document.body.append(pick, plain);
+    const tap = (el: HTMLElement, id: number, ms: number) => {
+      document.elementFromPoint = () => el;
+      board.dispatchEvent(ptr('pointerdown', {id, x: 50, y: 50, w: 1}));
+      vi.advanceTimersByTime(GROUP_MS + 5);
+      vi.advanceTimersByTime(ms);
+      if (el === pick) expect(pick.hasAttribute('data-chalk-holding')).toBe(true);
+      board.dispatchEvent(ptr('pointerup', {id, x: 50, y: 50, w: 1}));
+    };
+    tap(pick, 11, 100);
+    expect(picked).toBe(0);
+    tap(pick, 12, 600);
+    expect(picked).toBe(1);
+    expect(pick.hasAttribute('data-chalk-holding')).toBe(false);
+    tap(plain, 13, 100);
+    expect(pressed).toBe(1);
+    off();
+    off = () => {};
+    expect(document.documentElement.hasAttribute('data-chalk')).toBe(false);
+    pick.remove();
+    plain.remove();
+  });
 });

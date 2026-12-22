@@ -34,6 +34,27 @@ export const HandControl: React.FC<{targets: HandTarget[]; set: (key: string, v:
       if (t) ref.current.set(t.key, snapToControl(t, t.min + h.u * (t.max - t.min)));
     });
   }, [on]);
+  useEffect(() => {
+    if (!on) return;
+    // chạm (hay kéo) một thanh trượt của chính mô phỏng này → tay chuyển sang đại lượng đó
+    const pick = (e: Event) => {
+      const r = e.target as HTMLInputElement;
+      const me = box.current;
+      if (r?.type !== 'range' || !me) return;
+      let a: HTMLElement | null = me;
+      while (a && !a.contains(r)) a = a.parentElement;
+      if (!a || a.querySelectorAll('[data-testid="scene-hand"]').length !== 1) return;
+      const id = r.dataset.testid ?? '';
+      const t = ref.current.targets.find((q) => id.endsWith(`-${q.key}`) || (id.endsWith('-cursor') && q.key.startsWith('__')));
+      if (t) setKey(t.key);
+    };
+    document.addEventListener('pointerdown', pick, true);
+    document.addEventListener('input', pick, true);
+    return () => {
+      document.removeEventListener('pointerdown', pick, true);
+      document.removeEventListener('input', pick, true);
+    };
+  }, [on]);
   if (!on || !targets.length) return null;
   return (
     <label ref={box} className="flex items-center gap-2 text-xs text-[#4B473D]" data-testid="scene-hand">

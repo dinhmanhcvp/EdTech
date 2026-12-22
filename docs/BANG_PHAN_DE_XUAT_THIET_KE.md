@@ -42,14 +42,14 @@ Mở rộng nút Trực quan thành 4–5 ô in sẵn dán ở mép dưới khun
 
 ### C. Chọn đại lượng cho tay mà không cần chuột
 Màn chiếu khớp 1:1 với bảng sau hiệu chỉnh, nên chạm vào chỗ trên bảng ứng với thanh trượt (nhìn màn chiếu để ngắm) là chọn thanh đó. Bộ điều khiển chung đã chạy theo cách này. Còn ô chọn của SceneLab vẫn phải dùng chuột. Hai cách để thầy chọn:
-- **C1 (đơn giản):** chạm vào thanh trượt trên màn là đổi luôn đại lượng tay điều khiển, giống bộ chung.
+- **C1 (đơn giản) — ĐÃ LÀM (22/12):** chạm vào thanh trượt trên màn là đổi luôn đại lượng tay điều khiển, giống bộ chung.
 - **C2:** tay đặt ở nửa trên bảng điều khiển đại lượng thứ nhất, nửa dưới điều khiển đại lượng thứ hai.
 
 ### D. Gõ chữ / công thức
 Không gõ trên bảng phấn. Dùng **giọng nói** (đã có) hoặc **điện thoại ghép đôi** (đã có BYOD). Đề xuất thêm ô "Hỏi AI" ở dải nút (A): chạm vào thì bật micro hỏi về phần vừa viết.
 
-### E. Thẻ chọn mô hình khi AI đưa nhiều lựa chọn
-Thẻ trên màn chiếu nhỏ, chạm trên bảng khó trúng. Khi bật chế độ bảng phấn, **phóng thẻ to gấp đôi** và cho **chạm giữ 0,5 giây** mới chọn, để tránh chọn nhầm lúc tay lướt qua.
+### E. Thẻ chọn mô hình khi AI đưa nhiều lựa chọn — ĐÃ LÀM (22/12)
+Thẻ trên màn chiếu nhỏ, chạm trên bảng khó trúng. Khi bật chế độ bảng phấn, **phóng thẻ to 1,8 lần** và cho **chạm giữ 0,5 giây** mới chọn, để tránh chọn nhầm lúc tay lướt qua. Đang giữ thì ô có viền vàng; nhấc ra trước 0,5 giây là không chọn. Áp dụng cho thẻ chọn mô hình, "Hình giống" và lựa chọn đọc chữ.
 
 ### F. Nhấc phấn không ngắt nét
 Đây là giới hạn vật lý của khung, phần mềm không sửa được. Có hai cách:

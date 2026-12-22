@@ -89,6 +89,33 @@ describe('Tay điều khiển mô phỏng', () => {
     expect((screen.getByTestId('e-a') as HTMLInputElement).value).toBe('0');
   });
 
+  it('bộ riêng: chạm thanh trượt của chính mô phỏng thì tay đổi sang đại lượng đó, thanh của mô phỏng khác thì không', () => {
+    const Two: React.FC<{tid: string}> = ({tid}) => {
+      const [v, setV] = useState<Record<string, number>>({a: 0, b: 0});
+      const T = [{key: 'a', label: 'A', min: 0, max: 10, step: 1}, {key: 'b', label: 'B', min: 0, max: 10, step: 1}];
+      return (
+        <div data-testid={tid}>
+          <HandControl targets={T} set={(k, x) => setV((s) => ({...s, [k]: x}))} />
+          {T.map((q) => <input key={q.key} data-testid={`${tid}-param-${q.key}`} type="range" min={0} max={10} readOnly value={v[q.key]} />)}
+        </div>
+      );
+    };
+    render(<><Two tid="p" /><Two tid="q" /></>);
+    const sel = () => (screen.getAllByTestId('scene-hand')[0].querySelector('select') as HTMLSelectElement).value;
+    act(() => {
+      screen.getByTestId('q-param-b').dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    });
+    expect(sel()).toBe('a');
+    act(() => {
+      screen.getByTestId('p-param-b').dispatchEvent(new Event('pointerdown', {bubbles: true}));
+    });
+    expect(sel()).toBe('b');
+    handFocus.el = screen.getByTestId('p');
+    hand(0.6);
+    expect((screen.getByTestId('p-param-b') as HTMLInputElement).value).toBe('6');
+    expect((screen.getByTestId('p-param-a') as HTMLInputElement).value).toBe('0');
+  });
+
   it('tắt chế độ bảng phấn: không hiện, không nhận tay', () => {
     localStorage.removeItem(CHALK_FRAME_KEY);
     render(<Sim tid="o" explicit />);

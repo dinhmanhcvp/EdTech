@@ -111,8 +111,9 @@ LY1_THEORIES.PHYS_FORCE_COMPOSITION = {
     T2v: (c) => litAll(arrowsOf(c, C.red)),
     Pv: (c) => litAll(arrowsOf(c, C.green)),
     para: (c) => {
-      const q = polysOf(c, C.grey).find((s) => s.pts.length === 4);
-      return q ? hPoly(q.pts as [number, number][]) : [];
+      // hình vẽ có hai cạnh đối diện gốc (ngọn F₁, ngọn hợp lực, ngọn F₂); gốc suy ra từ ba đỉnh đó
+      const q = polysOf(c, C.green).find((s) => s.pts.length === 3)?.pts as [number, number][] | undefined;
+      return q ? hPoly([...q, [q[0][0] + q[2][0] - q[1][0], q[0][1] + q[2][1] - q[1][1]]]) : [];
     },
     'alpha-sum': (c) => {
       const a = arrowsOf(c, C.blue)[0];

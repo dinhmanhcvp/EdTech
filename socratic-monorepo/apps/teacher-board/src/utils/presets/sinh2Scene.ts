@@ -430,7 +430,9 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     examples: ['đột biến cấu trúc nhiễm sắc thể', 'mất đoạn lặp đoạn đảo đoạn chuyển đoạn', 'thể lệch bội', 'đa bội', 'hội chứng Down'],
     data: {
       viewBox: [560, 300],
+      flat: true,
       choices: [{key: 'k', label: 'Dạng đột biến', value: 'inv', options: [['del', 'Mất đoạn'], ['dup', 'Lặp đoạn'], ['inv', 'Đảo đoạn'], ['trans', 'Chuyển đoạn tương hỗ'], ['tri', 'Thể ba (2n + 1)'], ['mono', 'Thể một (2n − 1)'], ['tri3', 'Tam bội (3n)'], ['tetra', 'Tứ bội (4n)']]}],
+      grip: {key: 'k', name: 'thẻ đột biến', tray: true},
       draw: (_p, _t, s) => {
         const out: Shape[] = [];
         const colors = ['#FCA5A5', '#FDBA74', '#FDE68A', '#BEF264', '#7DD3FC', '#C4B5FD', '#F9A8D4', '#99F6E4'];
@@ -479,10 +481,12 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     examples: ['phả hệ', 'xác suất sinh con bị bệnh', 'di truyền liên kết giới tính', 'bệnh máu khó đông'],
     data: {
       viewBox: [560, 320],
+      flat: true,
       choices: [
         {key: 'mode', label: 'Kiểu di truyền bệnh', value: 'ar', options: [['ar', 'Gene lặn trên NST thường'], ['ad', 'Gene trội trên NST thường'], ['xr', 'Gene lặn liên kết NST X']]},
         {key: 'cross', label: 'Phép lai', value: 'c1', options: [['c1', 'Phép lai 1'], ['c2', 'Phép lai 2'], ['c3', 'Phép lai 3'], ['c4', 'Phép lai 4']]},
       ],
+      grip: {key: 'cross', name: 'thẻ phép lai', tray: true},
       draw: (_p, _t, s) => {
         const r = offspring(s.mode, s.cross);
         const out: Shape[] = [];
@@ -523,6 +527,8 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     examples: ['nhân tố tiến hóa', 'phiêu bạt di truyền', 'chọn lọc tự nhiên', 'dòng gene', 'tần số allele của quần thể'],
     data: {
       viewBox: [560, 320],
+      flat: true,
+      grip: {key: 'p0', name: 'tần số ban đầu', at: (p) => [50, 280 - 240 * p.p0]},
       sliders: [
         {key: 'N', label: 'Kích thước quần thể N (cá thể lưỡng bội)', min: 10, max: 1000, step: 10, value: 50},
         {key: 'p0', label: 'Tần số allele A ban đầu', min: 0.1, max: 0.9, step: 0.05, value: 0.5},
@@ -563,6 +569,11 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     examples: ['tháp sinh thái', 'hiệu suất sinh thái', 'bậc dinh dưỡng', 'chuỗi thức ăn', 'phóng đại sinh học'],
     data: {
       viewBox: [560, 320],
+      flat: true,
+      grip: {
+        // bề rộng bậc 1 đổi rất ít theo hiệu suất: tay đi theo thang riêng, vòng cam bám mép bậc 1 đang vẽ
+        key: 'eff', name: 'mép bậc 1', at: (p) => [300 + p.eff * 9, 222], show: (p) => [280 + 190 * Math.pow(p.eff / 100, 0.28), 222],
+      },
       sliders: [
         {key: 'e0', label: 'Năng lượng của sinh vật sản xuất', unit: 'kcal', min: 1000, max: 100000, step: 1000, value: 10000},
         {key: 'eff', label: 'Hiệu suất chuyển hóa giữa hai bậc', unit: '%', min: 5, max: 20, step: 1, value: 10},

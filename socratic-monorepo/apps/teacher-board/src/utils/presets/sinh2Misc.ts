@@ -73,6 +73,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
     examples: ['đường phân', 'lên men', 'lên men lactic', 'lên men rượu', 'pyruvate'],
     data: {
       viewBox: [640, 280],
+      hold: {name: 'nguyên tử C', token: 'C', path: [[92, 140], [255, 90], [372, 146], [450, 82], [448, 196]]},
       steps: [
         {title: 'Glucose đi vào', body: 'Một phân tử glucose (6 C) vào tế bào chất. Hai ATP được dùng để hoạt hóa (phosphoryl hóa) glucose.'},
         {title: 'Đường phân', body: 'Glucose 6C được tách thành 2 pyruvate (3 C); tạo 4 ATP (thu thuần 2 ATP) và 2 NADH.'},
@@ -94,6 +95,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
     examples: ['biến thái', 'biến thái hoàn toàn', 'lột xác', 'sinh trưởng và phát triển ở động vật'],
     data: {
       viewBox: [640, 280],
+      hold: {name: 'hormone', token: 'H', path: [[80, 150], [250, 150], [400, 150], [560, 150]]},
       steps: [
         {title: 'Trứng', body: 'Trứng được đẻ vào môi trường thích hợp (bướm đẻ trên lá cây thức ăn của sâu).'},
         {title: 'Ấu trùng (sâu)', body: 'Ăn rất nhiều, lột xác nhiều lần; hình dạng và lối sống khác hẳn con trưởng thành. Hormone juvenile (JH) giữ trạng thái ấu trùng.'},
@@ -114,6 +116,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
     examples: ['nguồn gốc sự sống', 'thí nghiệm Miller', 'tiến hóa hóa học', 'thuyết nội cộng sinh', 'niên biểu địa chất'],
     data: {
       viewBox: [640, 280],
+      hold: {name: 'phân tử', token: 'C', path: [[170, 90], [520, 70], [410, 196], [560, 196], [230, 130]]},
       steps: [
         {title: 'Khí quyển nguyên thủy', body: 'Khí quyển giàu CH₄, NH₃, H₂, hơi nước, ít O₂; năng lượng từ tia lửa điện, tia cực tím, núi lửa.'},
         {title: 'Miller–Urey (1953)', body: 'Mô phỏng khí quyển trong bình kín có tia lửa điện: tạo ra amino acid và các hợp chất hữu cơ đơn giản từ chất vô cơ.'},
@@ -135,6 +138,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
     examples: ['chu trình nitrogen', 'cố định đạm', 'nitrate hóa', 'diễn thế sinh thái', 'phú dưỡng'],
     data: {
       viewBox: [640, 300],
+      hold: {name: 'nguyên tử N', token: 'N', path: [[300, 34], [90, 150], [296, 208], [240, 262], [548, 262]]},
       steps: [
         {title: 'N₂ trong khí quyển', body: 'Chiếm khoảng 78 % khí quyển nhưng thực vật không hấp thụ trực tiếp được.'},
         {title: 'Cố định đạm', body: 'Vi khuẩn cố định đạm (Rhizobium cộng sinh ở rễ cây họ Đậu, Azotobacter sống tự do) chuyển N₂ thành NH₄⁺; sấm sét oxi hóa N₂, tạo NO₃⁻ theo nước mưa xuống đất.'},
@@ -160,7 +164,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
       outcomes: (_p: P, s: S) => (MENDEL_THEORY[s.cross] ?? MENDEL_THEORY.dihybrid).labels.map((label, i) => ({label, color: MENDEL_COLORS[i % 4]})),
       theory: (p: P, s: S) => (MENDEL_THEORY[s.cross] ?? MENDEL_THEORY.dihybrid).probs(p.f),
       trial: (rng, p, s) => (MENDEL_THEORY[s.cross] ?? MENDEL_THEORY.dihybrid).draw(rng, p.f),
-      unit: 'cá thể',
+      unit: 'cá thể', holdName: 'túi hạt giống',
       note: 'Phân li độc lập: 9:3:3:1. Liên kết hoàn toàn cho tỉ lệ như một cặp gene (1:1 ở lai phân tích). Hoán vị với tần số f tạo giao tử tái tổ hợp mỗi loại f/2, giao tử liên kết mỗi loại (1 − f)/2.',
     },
   },
@@ -180,7 +184,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
         const m = cytoplasmic(s.mother as Leaf, rng);
         return m === 'green' ? 0 : m === 'variegated' ? 1 : 2;
       },
-      unit: 'hạt',
+      unit: 'hạt', holdName: 'túi hạt phấn',
       note: 'Hợp tử nhận gần như toàn bộ tế bào chất (ti thể, lục lạp) từ trứng của mẹ nên kiểu lá của con do cây mẹ quyết định, không phụ thuộc cây bố; kết quả lai thuận và lai nghịch khác nhau. Mẹ lá đốm có cả lục lạp xanh và lạp thể trắng nên con có thể xanh, đốm hoặc trắng, không theo tỉ lệ cố định (mô phỏng lấy ví dụ 1 : 2 : 1).',
     },
   },

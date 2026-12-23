@@ -106,14 +106,14 @@ import { FormulaBlock, MathText } from '../ui/MathText';
 import { SimulationBlueprint } from '@socratic/types';
 import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
 import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIntent';
-import { placeBeside, placeClear, recentBlock } from '../../utils/recentBlock';
+import { placeBeside, placeClear, readableBlock, recentBlock, BLOCK_GAP } from '../../utils/recentBlock';
 import { parseLabel, recognizeCircuit, tidyStrokes, relabel, type CircuitSketch } from '../../utils/circuit/sketchCircuit';
 import { CIRCUIT_ID, makeCircuitBlueprint } from '../../utils/circuit/scene';
 import { KINDS, drawnId, makeDrawnBlueprint, recognizeDrawn, relabelDrawn, type Drawn } from '../../utils/drawn';
 import { fillFromText } from '../../utils/voice/speechGeneric';
 import { spokenFunctions } from '../../utils/voice/spokenMath';
 import { setChalkHold } from '../../utils/chalkHold';
-import { CHALK_CMD, CHALK_CMDS, CHALK_TOUCH, CHALK_WIPE, chalkActive, type ChalkCmd, type ChalkWipe } from '../../utils/chalkFrame';
+import { CHALK_CMD, CHALK_CMDS, CHALK_TOUCH, CHALK_WIPE, chalkActive, chalkInk, type ChalkCmd, type ChalkWipe } from '../../utils/chalkFrame';
 import { apiBase } from '../../utils/apiBase';
 
 
@@ -3409,10 +3409,33 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * Bảng phấn: người đứng bảng chỉ thấy hình phấn vừa vẽ (mô hình ở màn chiếu), nên hình đó là chỗ cầm vật của mô hình.
    * Hình phấn bị xóa, lật trang hay mở mô hình khác thì thôi.
    */
-  const heldInkRef = useRef<{ bp: SimulationBlueprint | null; ids: Set<string> } | null>(null);
-  const holdInk = (ink: Stroke[], bp: SimulationBlueprint, id: string, from: Pick<Drawn, 'hold' | 'half' | 'room'> & { num?: Record<string, number> }) => {
+  const heldInkRef = useRef<{ bp: SimulationBlueprint | null; ids: Set<string>; box: ReturnType<typeof bboxOfStrokes>; sig: string; seen: string } | null>(null);
+  /** nét vừa mất đi vì lau bảng (không phải lật trang hay hoàn tác) */
+  const wipedRef = useRef(false);
+  /** hình phấn hiểu theo vài cách: các cách còn lại, chạm Trực quan lần nữa là đổi sang cách kế tiếp (bảng phấn không có chỗ bấm chọn) */
+  const otherWaysRef = useRef<{ ink: Stroke[]; ways: { label: string; run: () => void }[] } | null>(null);
+  // đo trên chữ viết tay và hình hình học: hai loại này hay bị đoán nhầm từ dòng chữ, tam giác, nên chưa chắc thì không tự mở
+  const SHY_KINDS = new Set(['lewis', 'motion']);
+  const readInk = (ink: Stroke[]) => (idx: number[]) => recognizeLocal(idx.map((i) => ink[i])).lines.map((l) => l.latex).join(' ');
+  /** môn của mô hình vẽ tay mở gần nhất: thầy chưa chọn môn thì hình mập mờ (đồ thị, vòng sáu cạnh) hiểu theo bài đang dạy */
+  const lastSubjectRef = useRef<Subject | null>(null);
+  const readDrawn = (ink: Stroke[], o: Parameters<typeof recognizeDrawn>[1]) => {
+    const hits = recognizeDrawn(ink, { ...o, subject: subjectLock ?? undefined });
+    if (subjectLock || !lastSubjectRef.current || !chalkActive() || (hits.length === 1 && hits[0].sure)) return hits;
+    const hint = recognizeDrawn(ink, { ...o, subject: lastSubjectRef.current });
+    return hint[0]?.sure ? hint : hits;
+  };
+  /** hình phấn đang đọc ra mô hình gì, số liệu nào; null = không đủ chắc để tự mở. `kind`: chấp nhận cả khi chưa chắc, miễn đúng loại này */
+  const inkSig = (ink: Stroke[], kind?: string): { sig: string; used: number } | null => {
+    const hits = readDrawn(ink, { read: readInk(ink) });
+    const hit = hits.find((h) => h.fig.kind === kind) ?? (hits[0] && (hits[0].sure || hits.length > 1 || !SHY_KINDS.has(hits[0].fig.kind)) ? hits[0] : null);
+    if (hits.length) return hit && { sig: JSON.stringify(hit.fig), used: hit.used.size };
+    const cir = recognizeCircuit(ink, readInk(ink));
+    return cir?.sure ? { sig: JSON.stringify(cir.circuit), used: ink.length - cir.labels.length } : null;
+  };
+  const holdInk = (ink: Stroke[], bp: SimulationBlueprint, id: string, sig: string, from: Pick<Drawn, 'hold' | 'half' | 'room'> & { num?: Record<string, number> }) => {
     if (!chalkActive()) return;
-    heldInkRef.current = { bp, ids: new Set(ink.map((q) => q.id)) };
+    heldInkRef.current = { bp, ids: new Set(ink.map((q) => q.id)), box: bboxOfStrokes(ink), sig, seen: '' };
     setChalkHold({
       id,
       box: from.room ?? bboxOfStrokes(ink),
@@ -3431,7 +3454,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   useEffect(() => {
     const q = heldInkRef.current;
     if (!q || (activeBlueprint === q.bp && strokes.some((s) => q.ids.has(s.id)))) return;
-    heldInkRef.current = null;
+    // vừa lau: chờ ngừng tay rồi followInk xem còn hình hay đã lau hết
+    if (activeBlueprint !== q.bp || !wipedRef.current) heldInkRef.current = null;
     setChalkHold(null);
   }, [activeBlueprint, strokes]);
   useEffect(() => () => setChalkHold(null), []);
@@ -3447,7 +3471,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const openCircuit = (cir: CircuitSketch, ink: Stroke[]) => {
     tidyInPlace(ink, cir.labels, tidyStrokes(cir.circuit));
     const bp = makeCircuitBlueprint(cir.circuit);
-    holdInk(ink, bp, CIRCUIT_ID, {});
+    const sig = JSON.stringify(cir.circuit);
+    holdInk(ink, bp, CIRCUIT_ID, sig, {});
     showSketchModel(bp);
     qlog({ kind: 'route', ok: true, meta: { via: 'circuit', tpl: CIRCUIT_ID, parts: cir.circuit.parts.length } });
     // số ghi tay cạnh linh kiện ("R₁ = 10 Ω"): bộ đọc trên máy hay sót chữ Ω, AI đọc xong sau vài giây thì điền lại đúng chỗ
@@ -3456,7 +3481,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         const circuit = ai && relabel(cir, ai.lines.map((l) => l.latex).join('\n'));
         if (!circuit) return;
         const next = makeCircuitBlueprint(circuit);
-        if (heldInkRef.current?.bp === bp) holdInk(ink, next, CIRCUIT_ID, {});
+        if (heldInkRef.current?.bp === bp) holdInk(ink, next, CIRCUIT_ID, sig, {});
         setActiveBlueprint((cur) => (cur === bp ? next : cur));
       }).catch(() => undefined);
     }
@@ -3464,9 +3489,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   /** Hình Lí, Hóa, Sinh (đòn bẩy, thấu kính, vòng benzene, phả hệ…) → mô hình chạy được theo đúng hình */
   const openDrawn = (hit: Drawn, ink: Stroke[]) => {
     tidyInPlace(ink, hit.labels, hit.tidy);
+    lastSubjectRef.current = KINDS[hit.fig.kind].engine as Subject;
     const bp = makeDrawnBlueprint(hit.fig);
     const own = ink.filter((_, i) => hit.used.has(i));
-    const holdBy = (b: SimulationBlueprint, d: Drawn) => holdInk(own, b, KINDS[d.fig.kind].as ?? drawnId(d.fig.kind), { hold: hit.hold, half: hit.half, room: hit.room, num: d.fig.num });
+    const holdBy = (b: SimulationBlueprint, d: Drawn) => holdInk(own, b, KINDS[d.fig.kind].as ?? drawnId(d.fig.kind), JSON.stringify(hit.fig), { hold: hit.hold, half: hit.half, room: hit.room, num: d.fig.num });
     holdBy(bp, hit);
     showSketchModel(bp);
     qlog({ kind: 'route', ok: true, meta: { via: 'drawn', tpl: drawnId(hit.fig.kind) } });
@@ -3486,22 +3512,32 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const trySketch = (resume: () => void): boolean => {
     const ink = sourceStrokes(selectedStrokes.filter((q) => !q.typeset));
     if (ink.length < 2 || formulaTouchedRef.current || notSketchRef.current === selKey) return false;
-    const read = (idx: number[]) => recognizeLocal(idx.map((i) => ink[i])).lines.map((l) => l.latex).join(' ');
+    const read = readInk(ink);
     const other = { label: 'Hình khác', run: () => { setSketchAlts(null); notSketchRef.current = selKey; resume(); } };
-    const hits = recognizeDrawn(ink, {
-      read, subject: subjectLock ?? undefined,
+    const hits = readDrawn(ink, {
+      read,
       typed: selectedStrokes.flatMap((q) => {
         if (!q.typeset) return [];
         const b = bboxOfStrokes([q]);
         return [{ text: q.id.startsWith('text-') ? q.typeset.text : q.typeset.latex, c: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }];
       }),
     });
+    /** chưa chắc: bảng tương tác hỏi một chạm; bảng phấn mở luôn cách khả dĩ nhất, chạm Trực quan lần nữa thì đổi cách hiểu */
+    const offer = (ways: { label: string; run: () => void }[]) => {
+      if (!chalkActive()) return setSketchAlts(ways);
+      const last = { label: 'cách đọc chữ, hình học', run: () => { notSketchRef.current = selKey; vizBlock(ink); } };
+      const all = [...ways.slice(0, -1), last];
+      otherWaysRef.current = { ink, ways: [...all.slice(1), all[0]] };
+      all[0].run();
+      flashInfo(`Đang hiểu là: ${all[0].label}. Chạm Trực quan lần nữa để đổi sang: ${all[1].label}.`, 6000);
+    };
+    otherWaysRef.current = null;
     if (hits.length === 1 && hits[0].sure) {
       openDrawn(hits[0], ink);
       return true;
     }
     if (hits.length) {
-      setSketchAlts([...hits.map((h) => ({ label: h.label, run: () => openDrawn(h, ink) })), other]);
+      offer([...hits.map((h) => ({ label: h.label, run: () => openDrawn(h, ink) })), other]);
       return true;
     }
     const typed = selectedStrokes.flatMap((q) => {
@@ -3513,10 +3549,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (!cir) return false;
     if (cir.sure) openCircuit(cir, ink);
     else {
-      setSketchAlts([
-        { label: 'Mạch điện', run: () => openCircuit(cir, ink) },
-        other,
-      ]);
+      offer([{ label: 'Mạch điện', run: () => openCircuit(cir, ink) }, other]);
     }
     return true;
   };
@@ -4014,28 +4047,76 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const touchReadRef = useRef('');
   const chalkTouch = ([px, py]: [number, number]) => {
     const p = toInk(px, py);
-    const near = (q: Stroke[], pad: number) => { const b = bboxOfStrokes(q); return p.x > b.x0 - pad && p.x < b.x1 + pad && p.y > b.y0 - pad && p.y < b.y1 + pad; };
     const all = sourceStrokes(strokesRef.current);
-    const seed = all.filter((s) => near([s], 40)).pop();
-    if (!seed || selectedStrokes.length) return;
-    const block = recentBlock([...all.filter((s) => s !== seed), seed], new Set());
+    if (!all.length || selectedStrokes.length) return;
+    // tay hay đặt vào giữa hình, chỗ không có nét nào (giữa khung mạch điện): lấy nét gần nhất rồi xét cả khối
+    const far = (q: Stroke[]) => { const b = bboxOfStrokes(q); return Math.max(b.x0 - p.x, p.x - b.x1, b.y0 - p.y, p.y - b.y1, 0); };
+    const seed = all.reduce((a, s) => (far([s]) <= far([a]) ? s : a));
+    const near = [...all.filter((s) => s !== seed), seed];
+    const block = recentBlock(near, new Set());
     if (heldInkRef.current && block.some((s) => heldInkRef.current!.ids.has(s.id))) return;
     // tay kéo dài qua cùng một khối chữ: đọc một lần thôi
     const key = block.map((s) => s.id).join();
     if (touchReadRef.current === key) return;
     touchReadRef.current = key;
-    const hits = recognizeDrawn(block, { subject: subjectLock ?? undefined });
-    if (hits.length ? hits.length === 1 && hits[0].sure : recognizeCircuit(block)?.sure) vizBlock(block);
+    const got = readableBlock(near, inkSig);
+    if (got && far(got.block) <= 40) vizBlock(got.block);
+  };
+  /**
+   * Mô hình đang mở từ hình phấn: vẽ thêm một nét, ghi thêm một số hay lau bớt thì mô hình đổi theo, thầy không phải bấm gì.
+   * Hình đang dở (lau rồi vẽ lại) đọc không ra thì mô hình giữ nguyên; lau hết hình thì cất mô hình, thầy khỏi với tới nút đóng trên màn chiếu.
+   */
+  const followInk = () => {
+    const q = heldInkRef.current;
+    const wiped = wipedRef.current;
+    wipedRef.current = false;
+    if (!q || activeBlueprint !== q.bp || selectedStrokes.length || !chalkActive()) return;
+    const all = sourceStrokes(strokesRef.current);
+    const inBox = (s: Stroke) => s.points.some((p) => p.x >= q.box.x0 && p.x <= q.box.x1 && p.y >= q.box.y0 && p.y <= q.box.y1);
+    const kept = all.filter((s) => q.ids.has(s.id));
+    const near = kept.length ? kept : all.filter(inBox);
+    const { x0: l, y0: t, x1: r, y1: b } = near.length ? bboxOfStrokes(near) : { x0: 0, y0: 0, x1: 0, y1: 0 };
+    if (wiped && Math.hypot(r - l, b - t) < 0.3 * Math.hypot(q.box.x1 - q.box.x0, q.box.y1 - q.box.y0)) {
+      heldInkRef.current = null;
+      setActiveBlueprint(null);
+      return;
+    }
+    if (!near.length) return;
+    // khăn cắt nét thành mảnh mới: các mảnh trong vùng hình vẫn là hình đó
+    const block = recentBlock(all, new Set(), BLOCK_GAP, new Set(near.map((s) => s.id)));
+    const key = block.map((s) => s.id).join();
+    if (q.seen === key) return;
+    q.seen = key;
+    let kind: string | undefined;
+    try { kind = (JSON.parse(q.sig) as { kind?: string }).kind; } catch { /* chưa có hình */ }
+    const now = inkSig(block, kind)?.sig;
+    if (!now) return;
+    // số ghi ngay cạnh hình mà máy chưa đọc ra: mở lại để AI đọc giúp (mô hình không nhảy vì số liệu chưa đổi)
+    const { x0, y0, x1, y1 } = q.box;
+    const note = block.some((s) => { if (q.ids.has(s.id) || vizDoneRef.current.has(s.id)) return false; const b = bboxOfStrokes([s]); return b.x0 < x1 + 40 && b.x1 > x0 - 40 && b.y0 < y1 + 40 && b.y1 > y0 - 40; });
+    if (now !== q.sig || note || !kept.length) vizBlock(block);
   };
   /** Lau bảng đen: xóa đúng phần nét dưới khăn, một lần Hoàn tác là lấy lại cả lượt lau */
   const chalkWipe = (z: ChalkWipe) => {
     const a = toInk(z.x0, z.y0);
     const b = toInk(z.x1, z.y1);
     if (z.first) saveToUndo();
+    wipedRef.current = true;
     setStrokes((prev) => eraseInZone(prev, { x0: a.x, y0: a.y, x1: b.x, y1: b.y }, false));
   };
-  const chalkBoardRef = useRef({ chalkTouch, chalkWipe });
-  chalkBoardRef.current = { chalkTouch, chalkWipe };
+  const inkUnder = (z: Omit<ChalkWipe, 'first'>) => {
+    const a = toInk(z.x0, z.y0);
+    const b = toInk(z.x1, z.y1);
+    return strokesRef.current.some((q) => q.points.some((p) => p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y));
+  };
+  const chalkBoardRef = useRef({ chalkTouch, chalkWipe, inkUnder, followInk });
+  chalkBoardRef.current = { chalkTouch, chalkWipe, inkUnder, followInk };
+  // chờ ngừng tay một lát mới đọc lại: đang viết dở "m = 2" thì chưa phải là số
+  useEffect(() => {
+    if (!heldInkRef.current) return;
+    const t = setTimeout(() => chalkBoardRef.current.followInk(), 1200);
+    return () => clearTimeout(t);
+  }, [strokes]);
   chalkCmdRef.current = {
     visualize: () => {
       let block = recentBlock(strokesRef.current, vizDoneRef.current);
@@ -4047,7 +4128,18 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         const all = sum(whole);
         if (all && all !== sum(whole.filter((q) => !fresh.has(q))) && !sum(block)) block = whole;
       }
+      const q = otherWaysRef.current;
+      if (!block.length && q && q.ink.every((s) => strokesRef.current.some((r) => r.id === s.id))) {
+        const [way, ...rest] = q.ways;
+        otherWaysRef.current = { ink: q.ink, ways: [...rest, way] };
+        way.run();
+        return flashInfo(`Đã đổi sang: ${way.label}.`, 3500);
+      }
       if (!block.length) return flashInfo('Chưa có nét mới để trực quan — viết đề hoặc vẽ hình rồi chạm nút.', 4000);
+      const got = readableBlock(sourceStrokes(strokesRef.current), inkSig);
+      // khối gom rộng chỉ lấy khi có phần nét mới, không mở lại hình cũ đứng cạnh chữ vừa viết
+      if (got && got.block.length > block.length && !inkSig(got.block.filter((s) => vizDoneRef.current.has(s.id)))) block = got.block;
+      else if (got && got.block.length < block.length && !inkSig(block)) block = got.block;
       vizBlock(block);
     },
     undo: () => (undoStack.length ? handleUndo() : flashInfo('Không còn bước nào để hoàn tác.', 2500)),
@@ -4056,6 +4148,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       if (!block.length) return flashInfo('Không có nét viết nào để xóa.', 2500);
       const gone = new Set(block.map((q) => q.id));
       saveToUndo();
+      wipedRef.current = true;
       setStrokes((prev) => prev.filter((q) => !gone.has(q.id)));
       setSelectedStrokes([]);
       flashInfo(`Đã xóa ${block.length} nét vừa viết — chạm Hoàn tác để lấy lại.`, 3500);
@@ -4079,7 +4172,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     window.addEventListener(CHALK_CMD, onCmd);
     window.addEventListener(CHALK_TOUCH, onTouch);
     window.addEventListener(CHALK_WIPE, onWipe);
+    chalkInk.under = (z) => chalkBoardRef.current.inkUnder(z);
     return () => {
+      chalkInk.under = null;
       window.removeEventListener(CHALK_CMD, onCmd);
       window.removeEventListener(CHALK_TOUCH, onTouch);
       window.removeEventListener(CHALK_WIPE, onWipe);

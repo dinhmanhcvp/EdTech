@@ -28,13 +28,24 @@ function selfCuts(ps: Pt[]): number {
   return n;
 }
 
+/** nét quay ngược một đoạn dài dọc trục: đồ đi đồ lại một đường thẳng, không phải cuộn dần sang một phía */
+function goesBack(ps: Pt[], a: Pt, b: Pt): boolean {
+  const L = dist(a, b);
+  let top = -Infinity;
+  return ps.some((p) => {
+    const s = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / L;
+    top = Math.max(top, s);
+    return top - s > 0.32 * L;
+  });
+}
 /** ống dây vẽ một nét; hai đầu nét có thể kéo dài thành dây nối: cắt bỏ phần đó */
 function oneStroke(ps: Pt[], i: number): Coil | null {
   for (let cut = 0; cut <= 12; cut++)
     for (let l = 0; l <= cut; l++) {
       const q = ps.slice(Math.floor((l * ps.length) / 25), ps.length - Math.floor(((cut - l) * ps.length) / 25));
-      const c = q.length > 20 ? coilOf(q) : null;
-      if (!c || c.turns < 3) continue;
+      const c = q.length > 20 ? coilOf(q, 0.42) : null;
+      // phần cuộn phải là phần chính của nét: một chỗ đồ đi đồ lại trên đường thẳng không phải ống dây
+      if (!c || c.turns < 3 || lenOf(q) < 0.55 * lenOf(ps) || goesBack(q, c.a, c.b)) continue;
       const off = q.map((p) => {
         const L = dist(c.a, c.b);
         return ((p.x - c.a.x) * -(c.b.y - c.a.y) + (p.y - c.a.y) * (c.b.x - c.a.x)) / L;

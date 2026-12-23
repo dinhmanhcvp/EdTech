@@ -88,6 +88,7 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 260],
       choices: [{key: 'm', label: 'Hợp chất', value: 'ethanol', options: Object.entries(ORGANICS).map(([k, v]) => [k, v.label] as [string, string])}],
       toggles: [{key: 'hl', label: 'Tô nhóm chức', value: true}],
+      grip: {key: 'm', name: 'thẻ hợp chất', tray: true},
       draw: (p, _t, s) => {
         const m = ORGANICS[s.m];
         const out: Shape[] = [];

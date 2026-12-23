@@ -70,7 +70,7 @@ function curveOf(L: Look, A: Axes): {pts: UV[]; poly: boolean} | null {
   const all = parts.flat();
   const b = boxOf(all);
   if (b.x1 - b.x0 < 0.3 * A.w || back > 0.06 * (b.x1 - b.x0) + 6 || b.x1 > A.O.x + A.w + 2 * tol || b.y0 < A.O.y - A.h - 2 * tol) return null;
-  if (b.x0 > A.O.x + 0.35 * A.w) return null;
+  if (b.x0 > A.O.x + 0.35 * A.w || b.x0 < A.O.x - 2 * tol) return null;
   rest.forEach((i) => A.used.add(i));
   // nét dóng đứt đoạn: các gạch nhỏ xếp thẳng hàng trên lưới ngang / dọc
   L.D.forEach((ps, i) => {

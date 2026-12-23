@@ -35,6 +35,7 @@ export const FEEDBACK_PRESETS: Record<string, PresetSpec> = {
     keywords: /insulin|glucagon|duong huyet|glucose (?:mau|huyet)|lien he nguoc|dieu hoa nguoc|can bang noi moi|negative feedback|homeostasis/,
     examples: ['insulin glucagon', 'điều hòa glucose máu', 'cân bằng nội môi', 'liên hệ ngược'],
     data: {
+      hold: {name: 'viên đường', icon: 'sugar'},
       variable: {label: 'Glucose máu', unit: 'mmol/L', setpoint: SET, band: [3.9, 6.4], yRange: [0, 24]},
       params: [
         {key: 'meal', label: 'Lượng đường ăn vào (làm glucose tăng tối đa)', unit: 'mmol/L', min: 2, max: 12, step: 0.5, value: 6},

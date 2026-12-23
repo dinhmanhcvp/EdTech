@@ -2,7 +2,7 @@
 
 import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
-import {GRIP_HIT_PX, HandControl, useChalkOn} from './HandControl';
+import {GRIP_HIT_PX, HandControl, reaches, useChalkOn} from './HandControl';
 import {handGrab} from '../../utils/chalkFrame';
 
 import type {CurveData, P} from '../../utils/presets/types';
@@ -109,11 +109,21 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
   );
   // bảng phấn: tay đặt lên vạch con trỏ hoặc lên một đường thì cầm nó (chuột, thanh trượt giữ nguyên)
   const svgRef = useRef<SVGSVGElement>(null);
-  const live = useRef({vals, cur});
-  live.current = {vals, cur};
+  const [chip, setChip] = useState('__cur');
+  const live = useRef({vals, cur, chip});
+  live.current = {vals, cur, chip};
   useEffect(() => {
     let g: ReturnType<typeof curveGripAt> = null;
     let saved: {vals: P; cur: number} | null = null;
+    /** con trỏ (giữa chiều cao hình) hoặc điểm đang cầm trên đường, px màn hình */
+    const spot = (): [number, number] | null => {
+      const m = svgRef.current?.getScreenCTM();
+      if (!m) return null;
+      const {vals: p, cur: c} = live.current;
+      const X = L + (g?.kind === 'curve' ? g.fx : c) * (W - L - R);
+      const Y = g?.kind === 'curve' ? screenY(data, p, g.curve, g.fx) : (T + H - B) / 2;
+      return [m.a * X + m.e, m.d * Y + m.f];
+    };
     const toSvg = (x: number, y: number) => {
       const m = svgRef.current?.getScreenCTM();
       if (!m) return null;
@@ -129,6 +139,9 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
         const h = at(x, y);
         return h?.g ? h.g.d * h.q.k : null;
       },
+      // tay đặt chỗ khác: cầm vạch con trỏ (đang chọn một tham số thì để tay chỉnh tham số đó như cũ)
+      reach: (x, y) => (live.current.chip === '__cur' && reaches(svgRef.current, x, y) ? spot() : null),
+      spot,
       start: (x, y) => {
         g = at(x, y)?.g ?? null;
         saved = {...live.current};
@@ -184,6 +197,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
   const hand = (
     <HandControl
       initial="__cur"
+      onPick={setChip}
       targets={[{key: '__cur', label: `${data.xLabel} (con trỏ)`, min: 0, max: 1, step: 0.005}, ...data.params]}
       set={(k, v) => (k === '__cur' ? setCur(v) : setVals((x) => (x[k] === v ? x : {...x, [k]: v})))}
     />

@@ -76,7 +76,7 @@ export const TOAN_TRIAL_PRESETS: Record<string, PresetSpec> = {
           default: return rng() < p.p ? 0 : 1;
         }
       },
-      unit: 'lần thử',
+      unit: 'lần thử', holdName: 'cốc xóc',
       note: 'Luật số lớn: tần suất → xác suất khi số lần thử tăng. Monty Hall: đổi cửa thắng 2/3. Bayes: người dương tính chưa chắc mắc bệnh nếu bệnh hiếm.',
     },
   },

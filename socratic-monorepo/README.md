@@ -116,7 +116,7 @@ Khi mở, mô hình tự chọn chỗ trống để không đè lên chữ đang
 - **Từ đề bài:** đọc đề tiếng Việt viết đủ câu, tóm tắt bằng kí hiệu hoặc gõ không dấu; hình phẳng, đường tròn, hình không gian. Chạy trong trình duyệt, không cần AI.
 - **Từ nét vẽ:** nét tay thành hình ngay tại chỗ, giữ dáng và tỉ lệ đã vẽ; vẽ thêm nét lên hình đã dựng.
 - **Từ sơ đồ mạch điện:** vẽ tay mạch một chiều rồi bấm Trực quan: nét thành kí hiệu chuẩn, mô hình cùng bố cục mở bên cạnh, dòng điện chạy trên từng nhánh; chạm linh kiện để đổi số, chạm khóa để đóng, mở. Số ghi tay (R₁ = 20 Ω) do AI đọc; không có mạng thì dùng số mặc định.
-- **Từ hình vẽ Lí, Hóa, Sinh:** khoanh hình vẽ tay rồi bấm Trực quan, nét thành hình gọn, mô hình chạy được mở bên cạnh theo đúng bố cục đã vẽ. Vật lí: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, con lắc lò xo, vật trong chất lỏng, ròng rọc, thấu kính, gương phẳng, khúc xạ, đồ thị chuyển động. Hóa học: công thức khung hữu cơ, vỏ nguyên tử, giản đồ năng lượng. Sinh học: phả hệ, đường tăng trưởng quần thể. Số ghi cạnh hình (2 kg, f = 15 cm) được điền vào mô hình; hình có hai cách hiểu thì bảng hỏi một chạm.
+- **Từ hình vẽ Lí, Hóa, Sinh:** khoanh hình vẽ tay rồi bấm Trực quan, nét thành hình gọn, mô hình chạy được mở bên cạnh theo đúng bố cục đã vẽ. Vật lí: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, con lắc lò xo, vật trong chất lỏng, ròng rọc, thấu kính, gương phẳng, khúc xạ, đồ thị chuyển động, ống dây và lõi sắt, rơi tự do, ném, kéo vật trên sàn, va chạm, tổng hợp hai lực, vật treo hai dây, hai điện tích, chuyển động tròn. Hóa học: công thức khung hữu cơ (cả nhiều vòng benzene), công thức Lewis, vỏ nguyên tử, giản đồ năng lượng, điện phân, pin điện hóa. Sinh học: phả hệ, sơ đồ lai, vòng tuần hoàn, chuỗi thức ăn, đường tăng trưởng quần thể. Số ghi cạnh hình (2 kg, f = 15 cm) được điền vào mô hình; hình có hai cách hiểu thì bảng hỏi một chạm.
 - **Dựng tự do:** điểm, đoạn, đường thẳng, tia, vectơ, trung trực, phân giác, song song, vuông góc, tiếp tuyến, đa giác, đường tròn; phép tịnh tiến, quay, vị tự, đối xứng.
 - **Kéo đỉnh giữ tính chất:** vuông góc, bằng nhau, song song, tiếp xúc được giữ khi kéo.
 - **Xem từng phần** của đề, đo độ dài và góc, hoàn tác riêng cho hình.
@@ -183,7 +183,8 @@ Khung cảm ứng hồng ngoại gắn trên bảng phấn, hình chiếu ở m�
 - **Phấn hay tay:** phân biệt theo cỡ vết chạm và thời gian giữ; tay tì khi viết không điều khiển mô hình.
 - **Tay điều khiển mô hình:** cầm vật trong hình (lõi sắt, quả nặng, đường đồ thị, bộ phận cơ thể) hoặc rê để đổi đại lượng đang chọn; dấu tay hiện trên màn chiếu.
 - **Dải nút dán mép bảng:** Trực quan, Hoàn tác, Xóa phần vừa viết, Hỏi AI, Trang mới, Tay điều khiển. In tại `/khung/in`.
-- **Trực quan không cần khoanh:** lấy phần vừa viết, đặt mô hình cạnh chữ và giữ nguyên nét phấn.
+- **Chỉ vẽ, đặt tay, lau:** đặt tay yên trên hình vừa vẽ là mô hình mở và tự chạy; cầm vật thì dừng, buông tay thì chạy tiếp; vẽ thêm nét thì mô hình đổi theo; lau hết hình thì mô hình tự cất.
+- **Trực quan không cần khoanh:** lấy phần vừa viết, đặt mô hình cạnh chữ và giữ nguyên nét phấn. Hình có nhiều cách hiểu thì chạm Trực quan lần nữa để đổi.
 - **Khung bên chỉ để đọc:** hiện giá trị, số đo, lý thuyết; nút cần dùng nằm ngay dưới hình.
 
 Phần cứng đã đo tín hiệu: XS Technology VG-32B-100P. Đề xuất thiết kế: [`docs/BANG_PHAN_DE_XUAT_THIET_KE.md`](../docs/BANG_PHAN_DE_XUAT_THIET_KE.md).

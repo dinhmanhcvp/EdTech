@@ -44,6 +44,7 @@ export const SINH_FEEDBACK_PRESETS: Record<string, PresetSpec> = {
     keywords: /\badh\b|ap suat tham thau (?:cua )?mau|dieu hoa (?:ap suat )?tham thau|hormone chong bai nieu/,
     examples: ['hormone ADH', 'ADH và thận tái hấp thu nước'],
     data: {
+      hold: {name: 'cốc nước', icon: 'water', flip: true},
       variable: {label: 'Áp suất thẩm thấu máu', unit: 'mOsm/L', setpoint: OSM_SET, band: [290, 310], yRange: [260, 350]},
       params: [{key: 'loss', label: 'Thay đổi gây ra (+ mất nước, − uống quá nhiều nước)', unit: 'mOsm/L', min: -30, max: 60, step: 1, value: 30}],
       toggles: [
@@ -74,6 +75,7 @@ export const SINH_FEEDBACK_PRESETS: Record<string, PresetSpec> = {
     keywords: /dieu hoa huyet ap|huyet ap (?:giam|tang) dot ngot|phan xa (?:dieu hoa )?(?:huyet ap|tim mach)|thu the ap luc|xoang dong mach canh/,
     examples: ['điều hòa huyết áp', 'phản xạ điều hòa tim mạch', 'thụ thể áp lực xoang động mạch cảnh'],
     data: {
+      hold: {name: 'giọt máu', icon: 'blood'},
       variable: {label: 'Huyết áp tâm thu', unit: 'mmHg', setpoint: BP_SET, band: [110, 120], yRange: [60, 170]},
       params: [{key: 'shock', label: 'Biến động đột ngột (− mất máu/đứng dậy nhanh, + căng thẳng)', unit: 'mmHg', min: -50, max: 50, step: 1, value: -40}],
       toggles: [

@@ -177,6 +177,7 @@ export const SINH_PROCESS_PRESETS: Record<string, PresetSpec> = {
     examples: ['nguyên phân', 'các kì của nguyên phân', 'kì giữa kì sau'],
     data: {
       viewBox: [640, 300],
+      hold: {name: 'nhiễm sắc thể', item: 'c1b'},
       steps: [
         {title: 'Trước nhân đôi: mỗi NST là một chromatid', body: 'Tế bào mẹ 2n = 4 có 2 cặp NST; mỗi NST ở dạng sợi mảnh dãn xoắn (chất nhiễm sắc) trong nhân.'},
         {title: 'Kì trung gian: nhân đôi NST', body: 'DNA nhân đôi, mỗi NST thành NST kép gồm hai chromatid chị em dính nhau ở tâm động.'},
@@ -199,6 +200,7 @@ export const SINH_PROCESS_PRESETS: Record<string, PresetSpec> = {
     examples: ['chu kì sinh tan của virus', 'chu kì nhân lên của virus', 'thực khuẩn thể'],
     data: {
       viewBox: [640, 300],
+      hold: {name: 'DNA virus', token: 'DNA', path: [[425, 60], [440, 150], [360, 215], [460, 230], [200, 90]]},
       steps: [
         {title: 'Hấp phụ', body: 'Virus bám đặc hiệu lên thụ thể trên bề mặt tế bào chủ.'},
         {title: 'Xâm nhập', body: 'Virus đưa vật chất di truyền (ở thực khuẩn thể là DNA) vào tế bào chủ; vỏ protein ở lại bên ngoài.'},
@@ -220,6 +222,7 @@ export const SINH_PROCESS_PRESETS: Record<string, PresetSpec> = {
     examples: ['đoạn Okazaki', 'chạc sao chép', 'nguyên tắc bán bảo toàn'],
     data: {
       viewBox: [640, 300],
+      hold: {name: 'enzyme', token: 'E', path: [[600, 128], [304, 128], [476, 160], [446, 98], [336, 98], [465, 158], [600, 158]]},
       steps: [
         {title: 'DNA mẹ xoắn kép', body: 'Hai mạch của phân tử DNA mẹ liên kết bổ sung với nhau (A–T, G–C).'},
         {title: 'Khởi đầu: tháo xoắn tạo chạc hình chữ Y', body: 'Protein và enzyme liên kết vào điểm khởi đầu sao chép, tách DNA thành hai mạch đơn, tạo chạc sao chép hình chữ Y. Mỗi mạch đơn làm khuôn.'},

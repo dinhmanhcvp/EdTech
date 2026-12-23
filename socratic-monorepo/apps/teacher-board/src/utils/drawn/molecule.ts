@@ -252,6 +252,12 @@ export function moleculeName(m: Skeleton): string | null {
   if (m.unread.length) return null;
   const rings = m.bonds.length - m.atoms.length + 1;
   if (m.arom.length === 2 && rings === 2 && m.atoms.length === 10 && m.atoms.every((a) => !a.g) && m.arom[0].filter((k) => m.arom[1].includes(k)).length === 2) return 'naphthalene';
+  if (m.arom.length === 2 && rings === 2 && m.atoms.length === 12 && m.bonds.length === 13 && m.atoms.every((a) => !a.g) && !m.arom[0].some((k) => m.arom[1].includes(k))) return 'biphenyl';
+  if (m.arom.length === 3 && rings === 3 && m.atoms.length === 14 && m.atoms.every((a) => !a.g)) {
+    // vòng giữa: hai cạnh chung đối nhau là anthracene, lệch nhau là phenanthrene
+    const mid = m.arom.find((r) => m.arom.every((o) => o === r || o.filter((k) => r.includes(k)).length === 2));
+    if (mid) return mid.every((k, i) => m.arom.some((o) => o !== mid && o.includes(k)) === m.arom.some((o) => o !== mid && o.includes(mid[(i + 3) % 6]))) ? 'anthracene' : 'phenanthrene';
+  }
   if (m.arom.length === 1 && rings === 1) {
     const s = onRing(m);
     if (s) return ringName(s);

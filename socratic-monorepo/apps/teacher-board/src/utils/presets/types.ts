@@ -129,6 +129,11 @@ export interface ProcessItem {
 }
 export interface ProcessData {
   viewBox: [number, number];
+  /**
+   * Bảng phấn: vật để cầm. Có `path` (mỗi bước một điểm): đưa vật dọc đường nét đứt, tới điểm nào thì quá trình tới bước đó.
+   * Không có `path`: kéo vật sang phải là chạy tới, sang trái là chạy lùi. `item` = vật có sẵn trên hình (vòng cam bám theo nó); `token` = chữ trên quân cờ vẽ thêm
+   */
+  hold?: {name: string; item?: string; path?: [number, number][]; token?: string};
   steps: {title: string; body: string}[];
   items: ProcessItem[];
   note?: string;
@@ -147,6 +152,8 @@ export interface FeedbackData {
   eventLabel: string;
   /** chuỗi giá trị lấy mẫu mỗi `dt`, độ dài tMax/dt + 1 */
   simulate: (p: P, on: Record<string, boolean>) => number[];
+  /** bảng phấn: vật cầm kéo lên / xuống = tăng / giảm đại lượng đầu tiên của `params`; `flip`: kéo lên là giảm (nâng cốc nước = uống thêm = bớt mất nước) */
+  hold: {name: string; icon: 'sugar' | 'water' | 'blood'; flip?: boolean};
   sense: string;
   states: Record<Phase, {control: string; effect: string; result: string}>;
   note?: string;
@@ -185,8 +192,31 @@ export type Shape =
   /** `halo: false`: bỏ viền sáng quanh chữ (chữ trên màn hình tối của dụng cụ, vd. số đọc trên dao động kí) */
   | {t: 'text'; x: number; y: number; s: string; size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; halo?: boolean};
 
+type GripAt = (p: P, s: S, t: number) => [number, number] | null;
+/** một vật cầm được của mô hình (xem `SceneData.grip`) */
+export interface Grip {
+  /** đại lượng (thanh trượt) hoặc lựa chọn mà vật điều khiển; lựa chọn: vật đứng ở chỗ ứng với từng phương án, tay đưa tới đâu chọn cái đó */
+  key: string;
+  /** vật dời được hai chiều: đại lượng thứ hai (cần `at`) */
+  key2?: string;
+  /** tên vật, hiện cạnh vòng cam: "điểm M", "đỉnh C"… */
+  name?: string;
+  /** chỗ của vật ứng với từng giá trị (viewBox); null = lúc này không có vật. Hình tự co giãn theo giá trị thì cho đường đi cố định ở đây, còn chỗ vẽ thật ở `show` */
+  at?: GripAt;
+  /** chỗ vật thật sự đang vẽ, khi khác `at` */
+  show?: GripAt;
+  /** chỉ có vật này khi lựa chọn S[khóa] nằm trong danh sách; trùng `key` thì tay cũng chỉ chọn trong danh sách đó */
+  when?: [string, string[]];
+  /** vật là các thẻ của lựa chọn `key` xếp thành khay ngay dưới hình (cả bản 2D lẫn 3D): cầm thẻ đang chọn đưa sang thẻ khác */
+  tray?: boolean;
+  /** buông tay là chạy (thả viên bi) */
+  release?: 'play';
+}
+
 export interface SceneData extends Controls {
   viewBox: [number, number];
+  /** bài có cả hai bản nhưng hình phẳng dễ đọc hơn (sơ đồ, đồ thị, lực trong một mặt phẳng): mở sẵn 2D, nút 3D vẫn còn */
+  flat?: boolean;
   /** sân khấu: 'studio' (mặc định) nền xám kem mờ có lưới sàn, vật mờ có bóng; 'night' nền chàm sâu, nét phát sáng (thế giới vi mô, vũ trụ) */
   stage?: 'studio' | 'night' | 'glass';
   /** "Tự tay thử": việc học sinh làm với thanh trượt (câu lệnh ngắn) */
@@ -211,7 +241,10 @@ export interface SceneData extends Controls {
    * làm vật tới gần tay nhất. Vị trí vật: `at(p, s, t)` (toạ độ viewBox), không có thì lấy dấu `gripMark` mà `draw` đặt tại vật.
    * Bản 3D cầm vật `k.drag` của cảnh.
    */
-  grip?: {key: string; at?: (p: P, s: S, t: number) => [number, number]};
+  grip?: Grip & {
+    /** vật cầm khác trên cùng hình (đỉnh thứ hai, bán kính…), hoặc vật của nội dung khác (`when`) */
+    alt?: Grip[];
+  };
   /** chạm vào hình (toạ độ viewBox): trả [khóa, giá trị mới] của một lựa chọn (chuỗi) hay đại lượng / công tắc (số); null = chỗ không chạm được */
   tap?: (x: number, y: number, p: P, s: S) => [string, number | string] | null;
 }
@@ -224,6 +257,8 @@ export interface TrialData extends Controls {
   /** một lần thử → chỉ số kết quả; rng() ∈ [0,1) */
   trial: (rng: () => number, p: P, s: S) => number;
   unit: string;
+  /** bảng phấn: tên vật cầm mà lắc (vd. 'cốc xóc') */
+  holdName: string;
   note?: string;
 }
 

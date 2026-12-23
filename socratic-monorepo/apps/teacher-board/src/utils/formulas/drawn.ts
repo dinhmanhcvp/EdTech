@@ -1,5 +1,7 @@
 import type {Shape} from '../presets/types';
 import {pendulumT, slide} from '../drawn/sceneMech';
+import {bloodAt} from '../drawn/sceneLife';
+import {cell, MOLS, pushed, thrown} from '../drawn/sceneMore';
 import {snell} from '../drawn/sceneOptics';
 import {ft, t, V} from './dsl';
 import type {Theory} from './types';
@@ -232,6 +234,112 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       lan: ft('Vì sao suy ra gene lặn', 'Bố mẹ mang allele bệnh mà không biểu hiện, nên allele đó phải là lặn. Nếu người con bệnh là con gái và bố không bệnh thì gene không nằm trên X.', []),
       Aa: ft('Mỗi con là một phép thử độc lập', 'Xác suất 1/4 áp dụng cho từng lần sinh, không phải cứ 4 con thì có đúng 1 con bệnh.', []),
       dk: ft('Xác suất có điều kiện', 'Đã biết người con không bệnh thì bỏ trường hợp aa, còn lại 1 phần AA và 2 phần Aa.', []),
+    },
+    marks: {},
+  },
+  DRAWN_PUSH: {
+    intro: 'Khi vật chưa trượt, ma sát nghỉ tự điều chỉnh cho bằng lực kéo. Vật đã trượt thì ma sát trượt giữ nguyên.',
+    lines: [
+      {title: 'Phản lực của sàn ngang', tex: `${t('N', 'N')} = mg`},
+      {title: 'Khi chưa trượt', tex: `${t('nghi', 'F_{ms} = F \\le \\mu N')}`},
+      {title: 'Khi đang trượt', tex: `${t('tr', 'F_{ms}')} = ${t('mu', '\\mu')}\\,N`},
+      {title: 'Định luật II Newton', tex: `${t('a', 'a')} = \\dfrac{F - F_{ms}}{m}`},
+    ],
+    terms: {
+      N: ft('Phản lực N', 'Sàn đỡ vật, vuông góc với mặt sàn. Sàn ngang và lực kéo ngang thì N bằng trọng lượng.', [], (c) => V(pushed(c.p).N, 'N')),
+      nghi: ft('Ma sát nghỉ', 'Cùng độ lớn, ngược chiều với lực kéo, tăng dần tới mức lớn nhất rồi vật mới trượt.', []),
+      tr: ft('Lực ma sát', 'Giá trị ứng với lực kéo đang chọn.', [], (c) => V(pushed(c.p).fms, 'N')),
+      mu: ft('Hệ số ma sát μ', 'Phụ thuộc vật liệu và độ nhám hai mặt tiếp xúc.', [], (c) => V(c.p.mu)),
+      a: ft('Gia tốc a', 'Phần lực kéo còn dư sau khi thắng ma sát làm vật nhanh dần.', [], (c) => V(pushed(c.p).a, 'm/s²')),
+    },
+    marks: {},
+  },
+  DRAWN_THROW: {
+    intro: 'Tách chuyển động thành hai phần độc lập: theo phương ngang đều, theo phương đứng chịu gia tốc g.',
+    lines: [
+      {title: 'Theo phương ngang', tex: `x = ${t('vx', 'v_0\\cos\\alpha')}\\cdot t`},
+      {title: 'Theo phương đứng', tex: `y = h + ${t('vy', 'v_0\\sin\\alpha')}\\cdot t - \\tfrac{1}{2}gt^2`},
+      {title: 'Ném ngang', tex: `${t('T', 't')} = \\sqrt{\\dfrac{2h}{g}}\\;;\\quad ${t('L', 'L')} = v_0 t`},
+      {title: 'Ném xiên từ mặt đất', tex: `L = ${t('L45', '\\dfrac{v_0^2\\sin 2\\alpha}{g}')}`},
+    ],
+    terms: {
+      vx: ft('Vận tốc ngang', 'Không đổi suốt lúc bay vì không có lực theo phương ngang.', [], (c) => V(thrown(c.p).vx, 'm/s')),
+      vy: ft('Vận tốc đứng ban đầu', 'Giảm dần khi bay lên, bằng 0 ở điểm cao nhất rồi tăng theo chiều xuống.', [], (c) => V(thrown(c.p).vy, 'm/s')),
+      T: ft('Thời gian bay', 'Vật ném ngang chạm đất cùng lúc với vật thả rơi từ cùng độ cao.', [], (c) => V(thrown(c.p).T, 's')),
+      L: ft('Tầm xa L', 'Khoảng cách theo phương ngang từ chỗ ném tới chỗ chạm đất.', [], (c) => V(thrown(c.p).R, 'm')),
+      L45: ft('Góc cho tầm xa lớn nhất', 'Ném từ mặt đất, bỏ qua lực cản: 45° cho tầm xa lớn nhất, hai góc phụ nhau cho tầm xa bằng nhau.', []),
+    },
+    marks: {},
+  },
+  DRAWN_GALVANIC: {
+    intro: 'Hai kim loại khác nhau nhúng trong dung dịch muối của chúng tạo ra dòng điện.',
+    lines: [
+      {title: 'Cực âm (anode): oxi hoá', tex: `${t('am', 'M \\to M^{n+} + ne')}`},
+      {title: 'Cực dương (cathode): khử', tex: `${t('duong', 'M^{n+} + ne \\to M')}`},
+      {title: 'Suất điện động chuẩn', tex: `${t('E', 'E^\\circ_{\\text{pin}}')} = E^\\circ_{(+)} - E^\\circ_{(-)}`},
+    ],
+    terms: {
+      am: ft('Cực âm mòn dần', 'Kim loại có thế điện cực thấp hơn nhường electron, tan thành ion.', []),
+      duong: ft('Cực dương dày lên', 'Ion trong dung dịch nhận electron, thành kim loại bám vào điện cực.', []),
+      E: ft('Suất điện động', 'Bằng thế điện cực lớn trừ thế điện cực nhỏ nên luôn dương. Số đang hiện có tính cả nồng độ.', [], (c) => V(cell(c.p, c.s).emf, 'V')),
+    },
+    marks: {},
+  },
+  DRAWN_LEWIS: {
+    intro: 'Đếm các cặp electron quanh nguyên tử trung tâm rồi suy ra hình dạng phân tử.',
+    lines: [
+      {title: 'Quy tắc octet', tex: `${t('oct', '\\text{mỗi nguyên tử đạt } 8\\text{ electron lớp ngoài (H: }2)')}`},
+      {title: 'Kí hiệu VSEPR', tex: `${t('ax', 'AX_nE_m')}`},
+      {title: 'Số cặp electron riêng', tex: `${t('lone', 'm')}\\;;\\quad ${t('goc', '\\text{góc liên kết}')}`},
+    ],
+    terms: {
+      oct: ft('Quy tắc octet', 'Mỗi vạch là một cặp electron dùng chung. Boron trong BF₃ chỉ có 6 electron là một ngoại lệ.', []),
+      ax: ft('Đếm nhóm electron', 'A là nguyên tử trung tâm, n là số nguyên tử nối vào, m là số cặp electron riêng. Liên kết đôi, ba tính là một nhóm.', []),
+      lone: ft('Cặp electron riêng của nguyên tử trung tâm', 'Đẩy mạnh hơn cặp dùng chung nên làm góc liên kết nhỏ lại.', [], (c) => V(MOLS[c.s.m]?.lone ?? 0)),
+      goc: ft('Góc liên kết', 'Bốn nhóm: 109,5°. Ba nhóm: 120°. Hai nhóm: 180°. Có cặp riêng thì nhỏ hơn.', [], (c) => (MOLS[c.s.m]?.e.length > 1 ? V(MOLS[c.s.m].ang, '°') : {n: 'chỉ có một liên kết'})),
+    },
+    marks: {},
+  },
+  DRAWN_CROSS: {
+    intro: 'Mỗi ô là một cách gặp nhau của giao tử bố và giao tử mẹ, khả năng như nhau.',
+    lines: [
+      {title: 'Lai hai cây dị hợp một gene', tex: `${t('mot', 'Aa \\times Aa \\to 1AA : 2Aa : 1aa')}`},
+      {title: 'Kiểu hình khi trội hoàn toàn', tex: `${t('ba', '3\\text{ trội} : 1\\text{ lặn}')}`},
+      {title: 'Lai phân tích', tex: `${t('pt', 'Aa \\times aa \\to 1Aa : 1aa')}`},
+      {title: 'Hai gene phân li độc lập', tex: `${t('hai', '(3:1)(3:1) = 9:3:3:1')}`},
+    ],
+    terms: {
+      mot: ft('Định luật phân li', 'Hai allele của một gene tách nhau khi tạo giao tử, mỗi giao tử chỉ mang một.', []),
+      ba: ft('Vì sao 3 : 1', 'AA và Aa có cùng kiểu hình trội nên gộp lại thành 3 phần.', []),
+      pt: ft('Lai với cây đồng hợp lặn', 'Giúp biết cây có kiểu hình trội là AA hay Aa.', []),
+      hai: ft('Nhân xác suất', 'Hai gene nằm trên hai cặp nhiễm sắc thể khác nhau thì phân li độc lập, xác suất nhân với nhau.', []),
+    },
+    marks: {},
+  },
+  DRAWN_CIRCULATION: {
+    intro: 'Máu đi qua tim hai lần trong một vòng: vòng nhỏ qua phổi, vòng lớn qua các cơ quan.',
+    lines: [
+      {title: 'Vòng tuần hoàn nhỏ', tex: `${t('nho', '\\text{thất phải} \\to \\text{phổi} \\to \\text{nhĩ trái}')}`},
+      {title: 'Vòng tuần hoàn lớn', tex: `${t('lon', '\\text{thất trái} \\to \\text{các cơ quan} \\to \\text{nhĩ phải}')}`},
+      {title: 'Lưu lượng tim', tex: `${t('Q', 'Q')} = \\text{thể tích một nhịp} \\times ${t('f', '\\text{nhịp tim}')}`},
+    ],
+    terms: {
+      nho: ft('Vòng nhỏ', 'Động mạch phổi chở máu nghèo oxygen, tĩnh mạch phổi chở máu giàu oxygen: ngược với các mạch khác.', []),
+      lon: ft('Vòng lớn', `Máu rời tim với khoảng ${bloodAt(0).o2}% hemoglobin gắn oxygen, trở về còn khoảng 75% khi nghỉ ngơi.`, []),
+      Q: ft('Lưu lượng tim', 'Khoảng 5 lít mỗi phút khi nghỉ, bằng gần hết lượng máu trong cơ thể.', [], (c) => V(c.p.hr * 0.07, 'lít/phút')),
+      f: ft('Nhịp tim', 'Tăng khi vận động để đưa máu tới cơ nhanh hơn.', [], (c) => V(c.p.hr, 'lần/phút')),
+    },
+    marks: {},
+  },
+  DRAWN_CHAIN: {
+    intro: 'Mũi tên chỉ hướng năng lượng đi: từ sinh vật bị ăn sang sinh vật ăn nó.',
+    lines: [
+      {title: 'Hiệu suất sinh thái', tex: `${t('H', 'H')} = \\dfrac{\\text{năng lượng bậc sau}}{\\text{năng lượng bậc trước}}\\times 100\\%`},
+      {title: 'Năng lượng ở bậc thứ n', tex: `E_n = ${t('E', 'E_1')}\\cdot H^{\\,n-1}`},
+    ],
+    terms: {
+      H: ft('Hiệu suất sinh thái', 'Trung bình khoảng 10%. Phần còn lại mất qua hô hấp, chất thải và phần không ăn được.', [], (c) => V(c.p.eff, '%')),
+      E: ft('Năng lượng ở sinh vật sản xuất', 'Giảm rất nhanh theo từng bậc nên chuỗi thức ăn thường không dài quá 5 bậc.', [], (c) => V(c.p.e0, 'kcal')),
     },
     marks: {},
   },

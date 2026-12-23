@@ -290,6 +290,13 @@ const CORE: Record<string, SceneDef> = {
       const lb = k.label('b', C.red, true);
       const lc = k.label('[a, b]', C.green, true);
       const O = V();
+      // ngọn vectơ cầm được (vectơ b trước: bảng phấn cầm vật đầu tiên khi tay đặt ngoài vật)
+      const [tipB, tipA] = (['b', 'a'] as const).map((n) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 14), new THREE.MeshStandardMaterial({color: n === 'a' ? C.blue : C.red, roughness: 0.35}));
+        g.add(m);
+        k.drag(m, {onMove: (pt) => g.worldToLocal(pt.clone()).toArray().forEach((v, i) => k.set(n + 'xyz'[i], v))});
+        return m;
+      });
       return ({p}) => {
         const a = [p.ax, p.ay, p.az];
         const b = [p.bx, p.by, p.bz];
@@ -299,6 +306,8 @@ const CORE: Record<string, SceneDef> = {
         const Cc = V(...c);
         va.set(O, A);
         vb.set(O, B);
+        tipA.position.copy(A);
+        tipB.position.copy(B);
         const sum = [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
         par.setPts([[0, 0, 0], a, sum, b]);
         setLine(edge, [0, 0, 0, ...a, ...sum, ...b, 0, 0, 0]);
@@ -331,7 +340,11 @@ const CORE: Record<string, SceneDef> = {
       const edges = k.line('#1D1B16', 2.4, CUBE_EDGES.flatMap(([a, b]) => [...CUBE[a], ...CUBE[b]]), true);
       const plane = sheet(C.blue, 0.3);
       const hot = k.line(C.blue, 5, [0, 0, 0, 0, 0, 0], true);
-      g.add(body, shadow, edges, plane, hot);
+      // cầm đỉnh C′ kéo lên / xuống = đổi cạnh a (cạnh hình vẽ = 1,4 + 0,2·a)
+      const corner = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 14), new THREE.MeshStandardMaterial({color: C.orange, roughness: 0.35}));
+      corner.position.set(...CUBE.C1);
+      k.drag(corner, {onMove: (pt) => k.set('a', (pt.y - 1.4) / 0.2)});
+      g.add(body, shadow, edges, plane, hot, corner);
       const names = Object.entries(CUBE).map(([n, v]) => [k.label(n.replace('1', '′'), '#1D1B16', true), V(...v)] as const);
       let last = '';
       return ({s, p}) => {

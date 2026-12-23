@@ -1,8 +1,8 @@
 'use client';
 
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
-import {HandControl, useChalkOn} from './HandControl';
+import {GripRing, HandControl, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import type {TrialData} from '../../utils/presets/types';
 import {CHART_BG} from '../visualKit';
 import {ChalkBar, ControlPanel, initialP, initialS} from './Controls';
@@ -26,6 +26,10 @@ const W = 560;
 const H = 150;
 const pct = (v: number) => `${(100 * v).toLocaleString('vi-VN', {maximumFractionDigits: 1})} %`;
 const MAX_TRIALS = 20000;
+/** khay của cốc xóc (viewBox) và quãng đường cốc phải đi để ra một mẻ SHAKE lần thử */
+const TRAY_H = 120;
+const SHAKE_PATH = 30;
+const SHAKE = 10;
 
 /** Thí nghiệm ngẫu nhiên lặp: tần suất quan sát so với xác suất lí thuyết, luật số lớn. */
 export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) => {
@@ -83,6 +87,35 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
       ...outs.map((o, k): [string, string] => [o.label, `${n ? `ra ${counts[k]} lần, tần suất ${pct(counts[k] / n)}` : 'chưa thử'}, xác suất lí thuyết ${pct(theory[k] ?? 0)}`]),
     ],
   );
+  // bảng phấn: cầm cốc mà lắc, cứ đi một quãng thì ra thêm một mẻ
+  const trayRef = useRef<SVGSVGElement>(null);
+  const [cup, setCup] = useState<[number, number]>([W / 2, TRAY_H / 2]);
+  const [chip, setChip] = useState('');
+  const shake = useRef({run, at: null as [number, number] | null, far: 0});
+  useHold({
+    box: trayRef,
+    far: !chip,
+    spot: () => toScreen(trayRef.current, ...cup),
+    start: () => void (shake.current = {run, at: null, far: 0}),
+    move: (x, y) => {
+      const q = toView(trayRef.current, x, y);
+      if (!q) return;
+      const k = shake.current;
+      if (k.at) k.far += Math.hypot(q[0] - k.at[0], q[1] - k.at[1]);
+      k.at = q;
+      setCup([Math.min(W - 40, Math.max(40, q[0])), Math.min(TRAY_H - 36, Math.max(36, q[1]))]);
+      const batch = Math.floor(k.far / SHAKE_PATH);
+      if (batch) {
+        k.far -= batch * SHAKE_PATH;
+        add(batch * SHAKE);
+      }
+    },
+    end: () => setCup([W / 2, TRAY_H / 2]),
+    cancel: () => {
+      setRun(shake.current.run);
+      setCup([W / 2, TRAY_H / 2]);
+    },
+  });
   const tctx = {p, s, t: n};
   const setP = (k: string, v: number) => change(() => setPs((x) => ({...x, [k]: v})));
   const setS = (k: string, v: string) => change(() => setSs((x) => ({...x, [k]: v})));
@@ -106,6 +139,17 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
         </span>
       </div>
 
+      {chalk && (
+        <svg ref={trayRef} viewBox={`0 0 ${W} ${TRAY_H}`} className="w-full rounded-2xl border border-[#1D1B16]/15 bg-[#EEEAE0]" data-testid="trial-tray">
+          <text x={12} y={TRAY_H - 10} fontSize={11} fill="#57534E">Cầm {data.holdName} mà lắc: mỗi quãng lắc thêm {SHAKE} {data.unit}</text>
+          <g transform={`translate(${cup[0]} ${cup[1]})`}>
+            <path d="M-24,-22 L-18,24 H18 L24,-22 Z" fill="#FFFFFF" fillOpacity={0.75} stroke="#475569" strokeWidth={2} strokeLinejoin="round" />
+            {/* trong cốc là 9 kết quả mới nhất, tô màu theo loại */}
+            {run.seq.slice(-9).map((k, i) => <circle key={i} cx={-11 + (i % 3) * 11} cy={17 - Math.floor(i / 3) * 11} r={5} fill={outs[k]?.color ?? '#A8A29E'} stroke="#FFFFFF" />)}
+          </g>
+          <GripRing x={cup[0]} y={cup[1]} name={data.holdName} r={32} />
+        </svg>
+      )}
       <div className="rounded-2xl border border-[#1D1B16]/15 bg-white p-3 flex flex-col gap-1.5" data-testid="trial-bars">
         {outs.map((o, i) => {
           const f = n ? counts[i] / n : 0;
@@ -141,7 +185,7 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
         <TheoryToggle state={th} />
         {chalk && (
           <ChalkBar c={data} p={p} s={s} setP={setP} setS={setS}>
-            <HandControl targets={(data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]))} set={(k, v) => p[k] !== v && setP(k, v)} />
+            <HandControl onPick={setChip} targets={(data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]))} set={(k, v) => p[k] !== v && setP(k, v)} />
           </ChalkBar>
         )}
         <ControlPanel prefix="trial" c={chalk ? {sliders: data.sliders} : data} p={p} s={s} setP={setP} setS={setS} />

@@ -1,12 +1,16 @@
 /** Hình Lí, Hóa, Sinh vẽ tay → mô hình chạy được theo đúng hình. Nhận hình trên máy, chữ chỉ dùng để điền số. */
 import type {SimulationBlueprint} from '@socratic/types';
 import type {SceneData} from '../presets/types';
+import {level, mend, type Mended} from './mend';
 import {bohr, organic, pedigree} from './chembio';
 import {graphs} from './graph';
 import type {Pt, StrokeLike} from './ink';
+import {chain, charges, cells, circulation, fall, forces, lewis, orbit, punnett, pushOrHit, strings, thrownArc} from './more';
 import {buoyancy, incline, lever, pendulum, pulley, springMass, type Fig, type Found} from './mech';
 import {lens, mirror, refraction} from './optics';
 import {bohrScene, organicScene, pedigreeScene} from './sceneChemBio';
+import {chainScene, circulationScene, crossScene} from './sceneLife';
+import {borrow, galvanicScene, lewisScene, pushScene, throwScene} from './sceneMore';
 import {buoyScene, inclineScene, leverScene, pendulumScene, pulleyScene, springScene} from './sceneMech';
 import {energyScene, growthScene, lensScene, mirrorScene, motionScene, refractionScene} from './sceneOptics';
 import {solenoid, solenoidScene} from './solenoid';
@@ -39,6 +43,20 @@ export const KINDS: Record<string, Kind> = {
   bohr: {engine: 'CHEMISTRY', title: 'Vỏ nguyên tử vừa vẽ', scene: bohrScene, ask: 'Trước khi bớt electron: em đoán nguyên tố có đổi không? Sau khi thử: ghi điện tích và số electron lớp ngoài cùng. Bạn em nói "mất electron thì thành nguyên tố khác", hãy phản biện.'},
   growth: {engine: 'BIOLOGY', title: 'Đường tăng trưởng vừa vẽ', scene: growthScene, ask: 'Trước khi giảm sức chứa: em đoán lúc nào quần thể tăng nhanh nhất? Sau khi thử: ghi số cá thể ở lúc ấy. Bạn em nói "càng đông thì càng tăng nhanh", số của em nói gì?'},
   pedigree: {engine: 'BIOLOGY', title: 'Phả hệ vừa vẽ', scene: pedigreeScene, ask: 'Trước khi chọn giả thuyết: em đoán gene bệnh trội hay lặn, nằm trên NST nào? Sau khi thử: ghi người làm em loại một giả thuyết. Bạn em nói "bố mẹ khoẻ thì con chắc chắn khoẻ", hãy phản biện bằng sơ đồ.'},
+  fall: {engine: 'PHYSICS', title: 'Vật rơi vừa vẽ', scene: borrow('PHYS_FREE_FALL'), as: 'PHYS_FREE_FALL', ask: 'Trước khi thả: em đoán bi sắt hay lông chim chạm đất trước khi không có không khí? Sau khi thử: ghi thời gian rơi ở hai độ cao. Bạn em nói "vật nặng rơi nhanh hơn", số của em nói gì?'},
+  throw: {engine: 'PHYSICS', title: 'Quỹ đạo ném vừa vẽ', scene: throwScene, ask: 'Trước khi ném: em đoán góc nào cho tầm xa lớn nhất? Sau khi thử: ghi tầm xa ở ba góc. Bạn em nói "vật ném ngang rơi lâu hơn vật thả rơi", hãy dùng số để đồng ý hoặc phản bác.'},
+  push: {engine: 'PHYSICS', title: 'Kéo vật trên sàn vừa vẽ', scene: pushScene, ask: 'Trước khi kéo: em đoán kéo nhẹ mà vật chưa trượt thì lực ma sát bằng bao nhiêu? Sau khi thử: ghi lực kéo lúc vật vừa trượt với hai khối lượng. Bạn em nói "vật đứng yên thì không có ma sát", số của em nói gì?'},
+  collide: {engine: 'PHYSICS', title: 'Hai vật va chạm vừa vẽ', scene: borrow('PHYS_COLLISION_1D'), as: 'PHYS_COLLISION_1D', ask: 'Trước khi chạy: em đoán sau va chạm mỗi vật đi về phía nào? Sau khi thử: ghi tổng động lượng trước và sau. Bạn em nói "va chạm mềm làm mất động lượng", số của em nói gì?'},
+  forces: {engine: 'PHYSICS', title: 'Hai lực vừa vẽ', scene: borrow('PHYS_FORCE_COMPOSITION', {mode: 'sum'}), as: 'PHYS_FORCE_COMPOSITION', ask: 'Trước khi đổi góc: em đoán hợp lực lớn lên hay nhỏ đi khi hai lực mở rộng góc? Sau khi thử: ghi hợp lực ở hai góc. Bạn em nói "hợp lực luôn bằng tổng hai lực", số của em nói gì?'},
+  strings: {engine: 'PHYSICS', title: 'Vật treo hai dây vừa vẽ', scene: borrow('PHYS_FORCE_COMPOSITION', {mode: 'balance'}), as: 'PHYS_FORCE_COMPOSITION', ask: 'Trước khi dời đầu dây: em đoán dây càng nằm ngang thì lực căng tăng hay giảm? Sau khi thử: ghi lực căng ở hai góc. Bạn em nói "hai dây chia đôi trọng lượng nên mỗi dây chịu một nửa", đúng khi nào?'},
+  charges: {engine: 'PHYSICS', title: 'Hai điện tích vừa vẽ', scene: borrow('PHYS_ELECTRIC_FIELD'), as: 'PHYS_ELECTRIC_FIELD', ask: 'Trước khi dời điện tích: em đoán lực đổi bao nhiêu lần khi khoảng cách giảm một nửa? Sau khi thử: ghi hai số đọc được. Bạn em nói "đường sức có thể cắt nhau", hãy phản biện bằng hình.'},
+  orbit: {engine: 'PHYSICS', title: 'Chuyển động tròn vừa vẽ', scene: borrow('PHYS_CIRCULAR_MOTION', {mode: 'circle'}), as: 'PHYS_CIRCULAR_MOTION', ask: 'Trước khi đổi bán kính: em đoán tốc độ và gia tốc hướng tâm thay đổi thế nào? Sau khi thử: ghi số ở hai bán kính. Bạn em nói "quay đều nên không có gia tốc", hãy phản biện.'},
+  electrolysis: {engine: 'CHEMISTRY', title: 'Bình điện phân vừa vẽ', scene: borrow('CHEM_ELECTROLYSIS'), as: 'CHEM_ELECTROLYSIS', ask: 'Trước khi đóng điện: em đoán chất nào xuất hiện ở mỗi điện cực? Sau khi thử: ghi khối lượng thu được ở hai cường độ dòng điện. Bạn em nói "cực âm hút ion âm", hãy phản biện.'},
+  galvanic: {engine: 'CHEMISTRY', title: 'Pin điện hóa vừa vẽ', scene: galvanicScene, ask: 'Trước khi nhấc cầu muối: em đoán vôn kế thay đổi thế nào? Sau khi thử: ghi số chỉ lúc có và không có cầu muối. Bạn em nói "electron chạy qua cầu muối", hãy phản biện bằng điều em thấy.'},
+  lewis: {engine: 'CHEMISTRY', title: 'Cấu trúc phân tử vừa vẽ', scene: lewisScene, ask: 'Trước khi xoay phân tử: em đoán phân tử thẳng, gấp khúc hay chóp? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "viết công thức thẳng hàng thì phân tử thẳng", hãy phản biện.'},
+  cross: {engine: 'BIOLOGY', title: 'Sơ đồ lai vừa vẽ', scene: crossScene, ask: 'Trước khi thu hoạch: em đoán tỉ lệ kiểu hình ở đời con? Sau khi thử: ghi số hạt mỗi loại khi mới thu 20 hạt và khi đủ 200 hạt. Bạn em nói "cứ 4 hạt phải có đúng 1 hạt xanh", số của em nói gì?'},
+  circulation: {engine: 'BIOLOGY', title: 'Sơ đồ tuần hoàn vừa vẽ', scene: circulationScene, ask: 'Trước khi dẫn hồng cầu đi: em đoán máu đổi màu ở đâu? Sau khi thử: ghi nơi máu nhận và nhả oxygen. Bạn em nói "động mạch nào cũng chứa máu đỏ tươi", hãy tìm một động mạch phản bác.'},
+  chain: {engine: 'BIOLOGY', title: 'Chuỗi thức ăn vừa vẽ', scene: chainScene, ask: 'Trước khi bỏ một loài: em đoán loài nào tăng, loài nào giảm? Sau khi thử: ghi thay đổi của từng loài. Bạn em nói "bớt thú ăn thịt thì cây cỏ được lợi", đúng hay sai trong chuỗi này?'},
 };
 export const drawnId = (kind: string) => `DRAWN_${kind.toUpperCase()}`;
 export const DRAWN_IDS = Object.keys(KINDS).map(drawnId);
@@ -75,6 +93,8 @@ function fill(hit: Found, notes: Note[], reach: number): Fig {
     else num.len = Number((h / Math.sin((num.al * Math.PI) / 180)).toPrecision(3));
     delete num.h;
   }
+  // chiều mũi tên, dấu ghi trong vòng quyết định dấu của số viết cạnh
+  if (hit.fig.kind === 'collide' || hit.fig.kind === 'charges') Object.keys(got).forEach((k) => hit.fig.num[k] < 0 && (num[k] = -Math.abs(got[k])));
   if (hit.fig.kind === 'buoy' && 'm' in num) {
     if (!('rho' in got)) num.rho = Number(((num.m / num.V) * 1e6).toPrecision(4));
     else if (!('V' in got)) num.V = Number(((num.m / num.rho) * 1e6).toPrecision(4));
@@ -88,20 +108,61 @@ function fill(hit: Found, notes: Note[], reach: number): Fig {
  * Các cách hiểu hình vừa vẽ, khả dĩ nhất đứng đầu; rỗng = không phải hình Lí, Hóa, Sinh đã biết.
  * `read`: đọc một cụm nét chữ trên máy; `typed`: chữ gõ sẵn nằm cạnh hình.
  */
-export function recognizeDrawn(ink: StrokeLike[], o: {read?: (idx: number[]) => string; typed?: Note[]; subject?: Subject} = {}): Drawn[] {
+export function recognizeDrawn(ink: StrokeLike[], o: ReadOptions = {}): Drawn[] {
+  const joined = (m: Mended, q: StrokeLike[] = m.ink) => {
+    const {from} = m;
+    const back = (idx: Iterable<number>) => [...idx].flatMap((i) => from[i]).sort((a, b) => a - b);
+    return recognize(q, {...o, read: o.read && ((idx) => o.read!(back(idx)))}).map((h) => {
+      const used = new Set(back(h.used));
+      return {...h, used, labels: [...new Set(back(h.labels))].filter((i) => !used.has(i))};
+    });
+  };
+  const whole = mend(ink);
+  const cut = whole.ink.some((q, k) => q !== ink[whole.from[k][0]]);
+  // đọc nguyên hình trước; nét đứt thì đọc bản đã nối; tay viết nghiêng thì đọc lại bản đã xoay thẳng
+  let first: Drawn[] = [];
+  for (const go of [() => (cut ? joined(whole) : []), () => recognize(ink, o), () => joined(whole, level(whole.ink) ?? []), () => {
+    const m = mend(ink, true);
+    return m.ink.length < whole.ink.length ? joined(m) : [];
+  }]) {
+    const hits = go();
+    if (hits[0]?.sure) return hits;
+    if (!first.length) first = hits;
+  }
+  return first;
+}
+interface ReadOptions {
+  read?: (idx: number[]) => string;
+  typed?: Note[];
+  subject?: Subject;
+}
+function recognize(ink: StrokeLike[], o: ReadOptions): Drawn[] {
   const L = look(ink);
   if (!L || ink.length < 2) return [];
   const {subject} = o;
   // ống dây đứng trước lò xo: lõi chạm miệng ống trông như vật gắn đầu lò xo
   // lò xo đứng trước con lắc đơn: lò xo treo cũng là một nét thẳng đứng nối trần với vật
-  const one = [lever, incline, solenoid, springMass, pendulum, buoyancy, pulley, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
+  const one = [...(subject === 'MATH' ? [] : [(q: typeof L) => thrownArc(q, subject)]), lever, incline, solenoid, springMass, pendulum, buoyancy, pulley, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
   let hits: Found[] = one.slice(0, 1);
+  // các hình đọc thêm đứng sau: không giành hình mà bộ đọc cũ đã nhận
+  if (!hits.length && subject !== 'MATH')
+    for (const f of [cells, charges, orbit, strings, pushOrHit, fall, punnett, circulation, chain]) {
+      const h = f(L, subject);
+      if (h) {
+        hits = [h];
+        break;
+      }
+    }
+  if (!hits.length && subject === 'CHEMISTRY') hits = [lewis(L, subject)].filter((h): h is Found => !!h);
   if (!hits.length && subject !== 'MATH') hits = [organic(L, subject === 'CHEMISTRY')].filter((h): h is Found => !!h);
   if (!hits.length && subject !== 'MATH') hits = graphs(L);
+  if (!hits.length && subject !== 'MATH') hits = [forces(L, subject) ?? lewis(L, subject)].filter((h): h is Found => !!h);
   const out = hits.map((h): Drawn => {
     const {labels} = leftover(L, h.used);
     const notes = [...(o.typed ?? []), ...notesOf(L, labels, o.read)];
-    return {...h, fig: fill(h, notes, 0.55 * L.span), notes, labels, raw: h.fig};
+    const fig = fill(h, notes, 0.55 * L.span);
+    // đọc ra đủ chữ thì hết phải đoán
+    return {...h, fig, sure: h.sure || fig.guess === false, notes, labels, raw: h.fig};
   });
   if (out.length < 2) return out;
   // cùng một đồ thị: chữ trên trục, rồi môn đang dạy quyết định
@@ -114,7 +175,7 @@ export function relabelDrawn(d: Drawn, text: string): Drawn | null {
   const spots = d.notes.map((n) => n.c);
   if (!spots.length) return null;
   const read = d.notes.filter((n) => n.text);
-  const lines = text.split(/\n|\\\\/).map((s) => s.trim()).filter(Boolean);
+  const lines = text.split(d.fig.kind === 'chain' ? /\n|\\\\|→|\\(?:long)?rightarrow|\\to(?![a-z])|->/ : /\n|\\\\/).map((s) => s.trim()).filter(Boolean);
   // nhóm nguyên tử, chữ trên trục: ghép theo thứ tự đọc khi số cụm khớp nhau
   const notes = d.fig.mol || d.refine ? (lines.length === spots.length ? notesByOrder(lines, spots) : null) : notesFromText(text, spots, d.slots);
   if (!notes?.length) return null;

@@ -8,7 +8,7 @@ import {shellsOf} from '../utils/drawn/sceneChemBio';
 import {theoryOf} from '../utils/formulas';
 import type {P, S} from '../utils/presets/types';
 import {CASES, pen} from './circuitInk.fixture';
-import {BIO, CHEM, COILS, DECOYS, GRAPHS, MECH, OPTICS} from './drawnInk.fixture';
+import {BIO, CHEM, COILS, DECOYS, GRAPHS, MECH, MORE, OPTICS} from './drawnInk.fixture';
 
 const SEEDS = Array.from({length: 24}, (_, i) => i + 1);
 const WANT: Record<string, string> = {
@@ -16,9 +16,12 @@ const WANT: Record<string, string> = {
   pulleyTwo: 'pulley', pulleyOne: 'pulley', pulleyMove: 'pulley', lens: 'lens', lensOval: 'lens', lensDiv: 'lens', lensRays: 'lens', mirror: 'mirror', refraction: 'refraction',
   coilCore: 'solenoid', coilCoreIn: 'solenoid', coilTurns: 'solenoid', coilUp: 'solenoid', coilOnly: 'solenoid',
   vt: 'motion', vt3: 'motion', energy: 'energy', growth: 'growth', bohrNa: 'bohr', pedigree: 'pedigree', pedigree3: 'pedigree',
+  fall: 'fall', fallH: 'fall', throwUp: 'throw', throwFlat: 'throw', throwDash: 'throw', push: 'push', pushAll: 'push', cart: 'push', collide: 'collide', collideStill: 'collide', forces: 'forces', forcesSum: 'forces', strings: 'strings', stringsBall: 'strings',
+  charges: 'charges', chargesLine: 'charges', orbit: 'orbit', orbitSpoke: 'orbit', electrolysis: 'electrolysis', electrolysisBars: 'electrolysis', galvanic: 'galvanic', galvanicTube: 'galvanic',
+  lewisWater: 'lewis', lewisAmmonia: 'lewis', lewisMethane: 'lewis', lewisCO2: 'lewis', lewisN2: 'lewis', cross: 'cross', crossHead: 'cross', cross4: 'cross', circulation: 'circulation', circulation4: 'circulation', chain: 'chain?',
 };
-const SUBJECT: Record<string, Subject> = {energy: 'CHEMISTRY', growth: 'BIOLOGY', butene: 'CHEMISTRY', cyclohexane: 'CHEMISTRY'};
-const ALL = {...MECH, ...COILS, ...OPTICS, ...GRAPHS, ...CHEM, ...BIO};
+const SUBJECT: Record<string, Subject> = {energy: 'CHEMISTRY', growth: 'BIOLOGY', butene: 'CHEMISTRY', cyclohexane: 'CHEMISTRY', ...Object.fromEntries(['lewisWater', 'lewisAmmonia', 'lewisMethane', 'lewisCO2', 'lewisN2'].map((k) => [k, 'CHEMISTRY' as const])), ...Object.fromEntries(['cross', 'crossHead', 'cross4', 'circulation', 'circulation4', 'chain'].map((k) => [k, 'BIOLOGY' as const]))};
+const ALL = {...MECH, ...COILS, ...OPTICS, ...GRAPHS, ...CHEM, ...BIO, ...MORE};
 const read = (name: string, seed: number, typed?: Note[], subject = SUBJECT[name]) => recognizeDrawn(ALL[name](seed), {subject, typed});
 const start = (d: ReturnType<typeof drawnScene>) => ({
   p: Object.fromEntries([...(d.sliders ?? []).map((q) => [q.key, q.value]), ...(d.toggles ?? []).map((q) => [q.key, q.value ? 1 : 0])]) as P,
@@ -30,7 +33,8 @@ describe('nhận hình vẽ tay Lí, Hóa, Sinh', () => {
     const want = WANT[name] ?? 'organic';
     const bad = SEEDS.flatMap((s) => {
       const r = read(name, s);
-      const again = r[0] ? recognizeDrawn(r[0].tidy.map((points) => ({points})), {subject: SUBJECT[name]}) : [];
+      const ink = ALL[name](s);
+      const again = r[0] ? recognizeDrawn([...r[0].tidy.map((points) => ({points})), ...r[0].labels.map((i) => ink[i])], {subject: SUBJECT[name]}) : [];
       const got = [r, again].map((q) => q.map((h) => h.fig.kind + (h.sure ? '' : '?')).join('+'));
       return got.every((g) => g === want) ? [] : [`${s}: ${got}`];
     });

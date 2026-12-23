@@ -160,6 +160,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['định luật Ohm cho toàn mạch', 'suất điện động và điện trở trong', 'mạch nối tiếp và song song'],
     data: {
       viewBox: [560, 320],
+      flat: true,
       choices: [{key: 'mode', label: 'Mắc điện trở', value: 'series', options: [['series', 'Nối tiếp'], ['parallel', 'Song song']]}],
       grip: {key: 'R2'},
       sliders: [
@@ -231,6 +232,11 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     examples: ['dao động kí', 'đọc chu kì trên màn hình dao động kí', 'thang thời gian ms/div'],
     data: {
       viewBox: [560, 320],
+      flat: true,
+      grip: {
+        key: 'td', name: 'núm TIME/DIV', at: (p) => [430 + 24 * p.td, 78], show: () => [490, 78],
+        alt: [{key: 'vd', name: 'núm VOLTS/DIV', at: (p) => [350 + 24 * p.vd, 78], show: () => [410, 78]}],
+      },
       sliders: [
         {key: 'f', label: 'Tần số tín hiệu', unit: 'Hz', min: 50, max: 2000, step: 10, value: 500},
         {key: 'A', label: 'Biên độ tín hiệu', unit: 'V', min: 0.5, max: 8, step: 0.5, value: 3},

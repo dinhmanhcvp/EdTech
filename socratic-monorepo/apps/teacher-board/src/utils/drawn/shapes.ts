@@ -1,7 +1,8 @@
 /** Nét vẽ tay → các hình cơ bản (vòng kín, đoạn thẳng, lò xo) và số liệu ghi cạnh hình; các bộ đọc hình dựa vào đây. */
 import {simplify} from '../sketchSolid';
-import {boxOf, densify, dist, findLoops, lenOf, minus, orientedBox, project, readingOrder, toPath, wordsOf, type Pt, type StrokeLike} from './ink';
+import {boxOf, densify, dist, findLoops, lenOf, minus, orientedBox, project, readingOrder, flare, toPath, wordsOf, type Pt, type StrokeLike} from './ink';
 
+export {coilOf} from './ink';
 export interface Blob {
   strokes: number[];
   pts: Pt[];
@@ -80,13 +81,17 @@ const blobOf = (strokes: number[], pts: Pt[]): Blob => {
   const {x0, y0, x1, y1, size, c} = boxOf(pts);
   const ob = orientedBox(pts);
   const tri = widest(pts, ob.fill * ob.w * ob.h);
-  const three = ob.fill < 0.66 && tri.share > 0.78;
+  const three = ob.fill < 0.66 && tri.share > 0.72;
   const corners = three ? tri.v : cornersOf(pts, size);
   const r = pts.map((p) => dist(p, ob.c));
   const m = r.reduce((a, b) => a + b, 0) / r.length;
   const sd = Math.sqrt(r.reduce((a, b) => a + (b - m) ** 2, 0) / r.length) / m;
   const aspect = ob.w / (ob.h || 1);
-  const kind = ob.fill > 0.86 ? 'box' : three ? 'triangle' : ob.fill > 0.68 && sd < 0.12 && aspect < 1.4 ? 'circle' : corners.length === 4 && ob.fill > 0.78 && sd >= 0.075 && aspect < 3 ? 'box' : ob.fill > 0.66 && aspect >= 1.4 ? 'oval' : 'blob';
+  // so với bầu dục khít trong khung: hình tròn vẽ méo vẫn đều, hộp bo góc thì không
+  const e = pts.map((p) => Math.hypot(((p.x - ob.c.x) * ob.u.x + (p.y - ob.c.y) * ob.u.y) / (ob.w || 1), ((p.x - ob.c.x) * ob.v.x + (p.y - ob.c.y) * ob.v.y) / (ob.h || 1)));
+  const em = e.reduce((a, b) => a + b, 0) / e.length;
+  const oval = Math.sqrt(e.reduce((a, b) => a + (b - em) ** 2, 0) / e.length) / em < 0.055;
+  const kind = ob.fill > (aspect > 1.8 ? 0.835 : 0.86) ? 'box' : three ? 'triangle' : oval && ob.fill < 0.84 && aspect < 1.55 ? 'circle' : corners.length === 4 && !oval && ob.fill > 0.72 && aspect < 3 ? 'box' : ob.fill > 0.68 && sd < 0.12 && aspect < 1.4 ? 'circle' : corners.length === 4 && ob.fill > 0.72 && sd >= 0.09 && aspect < 3 ? 'box' : ob.fill > 0.66 && aspect >= 1.4 ? 'oval' : 'blob';
   return {strokes, pts, c, size, x0, y0, x1, y1, kind, corners, ob};
 };
 
@@ -106,7 +111,7 @@ function strokeTriangles(segs: Seg[], span: number): Blob[] {
   const out: Blob[] = [];
   const meet = (s: Seg, t: Seg) => {
     const p = cross(s, t);
-    const lim = Math.max(0.24 * Math.min(s.len, t.len, 0.4 * span), 0.032 * span);
+    const lim = Math.max(0.36 * Math.min(s.len, t.len, 0.27 * span), 0.032 * span);
     return p && Math.min(dist(p, s.a), dist(p, s.b)) < lim && Math.min(dist(p, t.a), dist(p, t.b)) < lim ? p : null;
   };
   for (let i = 0; i < S.length; i++)
@@ -118,6 +123,8 @@ function strokeTriangles(segs: Seg[], span: number): Blob[] {
         if (used.has(k)) continue;
         const [q, r] = [meet(S[j], S[k]), meet(S[i], S[k])];
         if (!q || !r || Math.min(dist(p, q), dist(q, r), dist(p, r)) < 0.5 * Math.min(S[i].len, S[j].len, S[k].len)) continue;
+        // cạnh dài chòi hẳn qua đỉnh: các đường cắt nhau, không phải tam giác
+        if (S[i].len > 1.8 * dist(p, r) || S[j].len > 1.8 * dist(p, q) || S[k].len > 1.8 * dist(q, r)) continue;
         out.push({...blobOf([S[i].i, S[j].i, S[k].i], densify([p, q, r, p], Math.max(2, span / 220))), kind: 'triangle', corners: [p, q, r]});
         [i, j, k].forEach((n) => used.add(n));
         break;
@@ -152,8 +159,17 @@ export const endsOf = (s: Seg): [Pt, Pt] => [s.a, s.b];
 export const topDown = (s: Seg): [Pt, Pt] => (s.a.y <= s.b.y ? [s.a, s.b] : [s.b, s.a]);
 export const gapTo = (p: Pt, b: Blob) => toPath(p, b.pts);
 
-/** các nét nhỏ bám vào một đoạn (gạch chéo của trần, tường, mặt đất) */
-export const hatchOf = (L: Look, s: Seg, used: Set<number>) =>
+/** nửa còn lại của trần, tường, mặt đất vẽ thành hai nét rời nối đuôi nhau (dây treo cắm đúng chỗ hở nên không nối lại được) */
+const restOf = (L: Look, s: Seg, used: Set<number>) =>
+  L.segs.find((q) => q.whole && q.i !== s.i && !used.has(q.i) && Math.abs(q.tilt - s.tilt) < 8 && Math.min(...endsOf(q).flatMap((a) => endsOf(s).map((b) => dist(a, b)))) < 1.5 * L.tol && endsOf(q).every((p) => dist(p, {x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2}) > 0.45 * s.len));
+/** các nét nhỏ bám vào một đoạn (gạch chéo của trần, tường, mặt đất), kể cả nửa đoạn vẽ rời */
+export const hatchOf = (L: Look, s: Seg, used: Set<number>): number[] => {
+  const r = restOf(L, s, used);
+  const more = r ? clinging(L, r, used) : [];
+  // phải có gạch chéo thật (từ ba vạch): thân mũi tên nối đuôi mũi tên khác chỉ có hai nét đầu mũi
+  return r && more.length > 2 ? [...new Set([r.i, ...clinging(L, s, used), ...more])].filter((i) => i !== s.i) : clinging(L, s, used);
+};
+const clinging = (L: Look, s: Seg, used: Set<number>) =>
   L.D.map((_, i) => i).filter((i) => {
     if (used.has(i) || i === s.i) return false;
     const ps = L.D[i];
@@ -161,10 +177,20 @@ export const hatchOf = (L: Look, s: Seg, used: Set<number>) =>
     return b.size < 0.14 * L.span && b.size > 0.012 * L.span && dist(ps[0], ps[ps.length - 1]) > 0.88 * lenOf(ps) && Math.min(toSeg(ps[0], s), toSeg(ps[ps.length - 1], s)) < 0.8 * L.tol && Math.abs(tiltOf(ps[0], ps[ps.length - 1]) - s.tilt) > 15;
   });
 
+/** có trần, tường hay mặt đất gạch chéo (từ bốn vạch song song bám một đoạn): đây là hình cơ học, không phải mạch điện */
+export const hasSupport = (L: Look): boolean =>
+  L.segs.some((s) => {
+    if (!s.whole) return false;
+    const t = clinging(L, s, new Set()).map((i) => tiltOf(L.D[i][0], L.D[i][L.D[i].length - 1])).sort((a, b) => a - b);
+    const m = t[t.length >> 1];
+    return t.filter((v) => Math.abs(v - m) < 22).length > 3;
+  });
+
 /** đầu mũi tên vẽ rời ở một đầu đoạn: các nét nhỏ chụm tại p; `out` = mũi chĩa ra ngoài đoạn (chụm tại p, xòe về phía trong) */
 export function headsAt(L: Look, p: Pt, inner: Pt, used: Set<number>): {strokes: number[]; out: number} {
   const strokes: number[] = [];
   let sum = 0;
+  const own: Pt[] = [];
   const dir = minus(inner, p);
   const len = Math.hypot(dir.x, dir.y) || 1;
   L.D.forEach((ps, i) => {
@@ -172,30 +198,12 @@ export function headsAt(L: Look, p: Pt, inner: Pt, used: Set<number>): {strokes:
     const b = boxOf(ps);
     if (b.size > 0.13 * L.span || b.size < 0.012 * L.span || toPath(p, ps) > 0.9 * L.tol || lenOf(ps) > 3.2 * b.size) return;
     strokes.push(i);
+    own.push(...ps);
     sum += ps.reduce((s, q) => s + ((q.x - p.x) * dir.x + (q.y - p.y) * dir.y) / len, 0) / ps.length;
   });
-  return {strokes, out: sum};
-}
-
-/** lò xo: nét dài gấp nếp hay cuộn vòng dọc theo một trục; trả hai đầu */
-export function coilOf(ps: Pt[]): {a: Pt; b: Pt; turns: number} | null {
-  const [a, b] = [ps[0], ps[ps.length - 1]];
-  const L = dist(a, b);
-  if (L < 30 || lenOf(ps) < 1.35 * L) return null;
-  const n = {x: -(b.y - a.y) / L, y: (b.x - a.x) / L};
-  const d = ps.map((p) => (p.x - a.x) * n.x + (p.y - a.y) * n.y);
-  const amp = (Math.max(...d) - Math.min(...d)) / 2;
-  if (amp < 0.025 * L || amp > 0.32 * L) return null;
-  const m = (Math.max(...d) + Math.min(...d)) / 2;
-  let [cross, side] = [0, 0];
-  for (const v of d) {
-    const s = v > m + 0.35 * amp ? 1 : v < m - 0.35 * amp ? -1 : 0;
-    if (s && s !== side) {
-      if (side) cross++;
-      side = s;
-    }
-  }
-  return cross >= 5 ? {a, b, turns: Math.round((cross + 1) / 2)} : null;
+  // chiều xòe đáng tin hơn vị trí khi ngọn vẽ chòi qua thân
+  const open = own.length > 5 ? flare(own, p, inner) : 0;
+  return {strokes, out: Math.abs(open) > 0.35 ? open * len : sum};
 }
 
 // ================================================================== số liệu ghi trên hình

@@ -1,7 +1,8 @@
 'use client';
 
-import React, {useMemo, useState} from 'react';
+import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {TableData} from '../../utils/presets/types';
+import {useChalkOn, useHold} from './HandControl';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {introOf, useNarration, viNum} from './Narration';
 import {marksOf} from '../../utils/formulas';
@@ -30,6 +31,54 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
     return vals.length ? ([Math.min(...vals), Math.max(...vals)] as const) : null;
   }, [colorBy, data.cells]);
   const cell = data.cells.find((c) => c.id === sel) ?? null;
+  // bảng phấn: cầm kính lúp rê trên bảng, dưới kính là ô nào thì hiện ô đó
+  const chalk = useChalkOn();
+  const frame = useRef<HTMLDivElement>(null);
+  const [lens, setLens] = useState<[number, number] | null>(null); // giữa kính, px trong khung bảng
+  const held = useRef(false);
+  const before = useRef<string | null>(null);
+  const boxOf = (cid: string | null) => frame.current?.querySelector(`[data-testid="table-cell-${cid}"]`)?.getBoundingClientRect();
+  useLayoutEffect(() => {
+    const f = frame.current?.getBoundingClientRect();
+    if (!chalk || held.current || !f) return;
+    const r = boxOf(sel) ?? f;
+    setLens([r.left + r.width / 2 - f.left, r.top + r.height / 2 - f.top]);
+  }, [chalk, sel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useHold({
+    box: frame,
+    spot: () => {
+      const f = frame.current?.getBoundingClientRect();
+      return f && lens ? [f.left + lens[0], f.top + lens[1]] : null;
+    },
+    start: () => {
+      held.current = true;
+      before.current = sel;
+    },
+    move: (x, y) => {
+      const f = frame.current?.getBoundingClientRect();
+      if (!f) return;
+      const lx = Math.min(f.width, Math.max(0, x - f.left));
+      const ly = Math.min(f.height, Math.max(0, y - f.top));
+      setLens([lx, ly]);
+      const pane = frame.current!.firstElementChild!;
+      if (lx < 30) pane.scrollLeft -= 14; // bảng rộng hơn khung: đưa kính tới mép thì bảng tự cuộn
+      if (lx > f.width - 30) pane.scrollLeft += 14;
+      let best = sel;
+      let bd = Infinity;
+      for (const c of data.cells) {
+        const r = boxOf(c.id);
+        if (!r) continue;
+        const d = Math.hypot(r.left + r.width / 2 - f.left - lx, r.top + r.height / 2 - f.top - ly);
+        if (d < bd) (bd = d), (best = c.id);
+      }
+      setSel(best);
+    },
+    end: () => void (held.current = false),
+    cancel: () => {
+      held.current = false;
+      setSel(before.current);
+    },
+  });
   // Công thức liên quan: chạm đại lượng thì khoanh các ô liên quan
   const thT = useTheory(id);
   useNarration(
@@ -59,6 +108,7 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
         ))}
       </div>
 
+      <div ref={frame} className="relative">
       <div className="overflow-auto rounded-2xl border border-[#1D1B16]/15 bg-white p-2">
         <div className="grid gap-[3px]" style={{gridTemplateColumns: `repeat(${data.cols}, minmax(${data.dense ? 44 : 30}px, 1fr))`, gridTemplateRows: `repeat(${data.rows}, auto)`}}>
           {data.cells.map((c) => (
@@ -79,6 +129,22 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
             </button>
           ))}
         </div>
+      </div>
+      {chalk && lens && (
+        <div data-testid="table-lens" className="pointer-events-none absolute z-10" style={{left: lens[0], top: lens[1], transform: 'translate(-50%, -50%)'}}>
+          <span className="absolute left-[78%] top-[78%] h-4 w-16 origin-left rotate-45 rounded-full bg-[#7C4A1E]" />
+          <span className="relative flex h-24 w-24 flex-col items-center justify-center overflow-hidden rounded-full border-[6px] border-[#F59E0B] bg-white text-center leading-tight shadow-xl" style={{background: cell ? fill(cell.id) : '#FFFFFFB0'}}>
+            {cell ? (
+              <>
+                <b className={`text-2xl ${luminance(fill(cell.id)) < 0.18 ? 'text-white' : 'text-stone-900'}`}>{cell.label}</b>
+                {cell.sub && <span className={`text-[11px] ${luminance(fill(cell.id)) < 0.18 ? 'text-white' : 'text-stone-900'}`}>{cell.sub}</span>}
+              </>
+            ) : (
+              <b className="px-1 text-[11px] text-[#B45309]">cầm kính lúp</b>
+            )}
+          </span>
+        </div>
+      )}
       </div>
 
       <div className="flex"><TheoryToggle state={thT} /></div>
@@ -107,7 +173,7 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
             </ul>
           </>
         ) : (
-          <span>Chạm một ô để xem chi tiết.</span>
+          <span>{chalk ? 'Cầm kính lúp đưa tới ô nào thì chi tiết ô đó hiện ở đây.' : 'Chạm một ô để xem chi tiết.'}</span>
         )}
         {data.note && <p className="mt-2 text-[11px] text-stone-500">{data.note}</p>}
       </div>

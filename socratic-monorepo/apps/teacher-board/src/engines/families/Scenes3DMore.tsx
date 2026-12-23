@@ -409,18 +409,31 @@ export const MORE_SCENES: Record<string, SceneDef> = {
       k.controls.autoRotate = true;
       k.controls.autoRotateSpeed = 1.6;
       const bondMat = '#3A3730';
+      /** đang cầm nguyên tử thì ngừng tự xoay */
+      const still = {onStart: () => void (k.controls.autoRotate = false), onEnd: () => void (k.controls.autoRotate = true)};
       const lobeMat = new THREE.MeshStandardMaterial({color: '#3D6FE0', transparent: true, opacity: 0.35, roughness: 0.3});
       const mols = Object.entries(MOL3).map(([key, atoms]) => {
         const g = new THREE.Group();
         g.position.y = 0.9;
         const pos = atoms.map(([, x, y, z]) => V(x, y, z));
-        atoms.forEach(([sym], i) => {
+        const mol = MOLECULES[key];
+        // nguyên tử cuối cầm được: dời dọc theo liên kết với nguyên tử nối với nó (`from`), đôi electron riêng đi theo (nhóm `mv`)
+        const last = atoms.length - 1;
+        const [fa, fb] = mol.bonds.find(([a, b]) => a === last || b === last)!;
+        const from = pos[fa === last ? fb : fa];
+        const axis = pos[last].clone().sub(from);
+        const mv = new THREE.Group();
+        g.add(mv);
+        const pulled: {line: ReturnType<Kit['line']>; a: THREE.Vector3; b: THREE.Vector3}[] = [];
+        const balls = atoms.map(([sym], i) => {
           const [col, r] = CPK[sym];
           const b = ball(col, r, {roughness: 0.25});
           b.position.copy(pos[i]);
-          g.add(b);
+          (i === last ? mv : g).add(b);
+          return b;
         });
-        const mol = MOLECULES[key];
+        const held = balls[last];
+        k.drag(held, {...still, onMove: (pt) => k.set('r', (g.worldToLocal(pt.clone()).sub(from).dot(axis) / axis.lengthSq()) * 100)});
         const nb: THREE.Vector3[][] = atoms.map(() => []);
         for (const [a, b, n] of mol.bonds) {
           const d = pos[b].clone().sub(pos[a]).normalize();
@@ -429,7 +442,9 @@ export const MORE_SCENES: Record<string, SceneDef> = {
           const perp = Math.abs(d.z) < 0.9 ? d.clone().cross(V(0, 0, 1)).normalize() : d.clone().cross(V(0, 1, 0)).normalize();
           for (let i = 0; i < n; i++) {
             const off = perp.clone().multiplyScalar((i - (n - 1) / 2) * 0.13);
-            g.add(k.line(bondMat, n > 1 ? 4.5 : 7, [...pos[a].clone().add(off).toArray(), ...pos[b].clone().add(off).toArray()], true));
+            const line = k.line(bondMat, n > 1 ? 4.5 : 7, [...pos[a].clone().add(off).toArray(), ...pos[b].clone().add(off).toArray()], true);
+            g.add(line);
+            if (a === last || b === last) pulled.push({line, a: (a === last ? pos[b] : pos[a]).clone().add(off), b: pos[last].clone().add(off)});
           }
         }
         // cặp electron chưa liên kết: thùy mờ hướng ra xa các liên kết
@@ -448,39 +463,60 @@ export const MORE_SCENES: Record<string, SceneDef> = {
             lobe.scale.set(0.13, 0.13, 0.27);
             lobe.quaternion.setFromUnitVectors(V(0, 0, 1), dir);
             lobe.position.copy(pos[i]).addScaledVector(dir, CPK[sym][1] + 0.18);
-            g.add(lobe);
+            (i === last ? mv : g).add(lobe);
           }
         });
         k.scene.add(g);
+        const pull = (r: number) => {
+          mv.position.copy(axis).multiplyScalar(r / 100 - 1);
+          for (const q of pulled) {
+            setLine(q.line, [...q.a.toArray(), ...q.b.clone().add(mv.position).toArray()]);
+            q.line.material.color.set(r > 140 ? C.red : bondMat);
+          }
+        };
         const tags = atoms.map(([sym], i) => ({put: k.label(sym, undefined, true), pos: pos[i].clone().add(V(0, CPK[sym][1] + 0.2, 0))}));
-        return {key, g, tags};
+        return {key, g, tags, held, mv, pull};
       });
       // NaCl: mảnh mạng tinh thể lập phương tâm mặt (3×3×3)
       const na = swarm(14, 0.42, '#7D5BD6', {roughness: 0.2});
       const cl = swarm(13, 0.55, '#3DAA6B', {roughness: 0.2});
-      let a = 0;
-      let b = 0;
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let l = 0; l < 3; l++) {
-        const P: [number, number, number] = [(i - 1) * 1.15, (j - 1) * 1.15, (l - 1) * 1.15];
-        if ((i + j + l) % 2 === 0) na.at(a++, ...P);
-        else cl.at(b++, ...P);
-      }
-      na.flush(a);
-      cl.flush(b);
-      const lattice = group(k, na, cl);
+      const corner = ball('#7D5BD6', 0.44, {roughness: 0.2});
+      const spread = (r: number) => {
+        const gap = 0.0115 * r;
+        let a = 0;
+        let b = 0;
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let l = 0; l < 3; l++) {
+          const P: [number, number, number] = [(i - 1) * gap, (j - 1) * gap, (l - 1) * gap];
+          if ((i + j + l) % 2 === 0) na.at(a++, ...P);
+          else cl.at(b++, ...P);
+        }
+        na.flush(a);
+        cl.flush(b);
+        corner.position.setScalar(gap);
+      };
+      const lattice = group(k, na, cl, corner);
       lattice.position.y = 1.3;
+      // cầm ion ở góc kéo ra: cả mạng giãn đều
+      k.drag(corner, {...still, onMove: (pt) => k.set('r', (Math.max(0, lattice.worldToLocal(pt.clone()).dot(V(1, 1, 1))) / 3 / 1.15) * 100)});
       const tNa = k.label('Na⁺', '#7D5BD6', true);
       const tCl = k.label('Cl⁻', '#2E8A57', true);
-      return ({s}) => {
+      let lastR = NaN;
+      return ({s, p}) => {
         const ionic = !!MOLECULES[s.m]?.ionic;
-        lattice.visible = ionic;
+        lattice.visible = corner.visible = ionic;
+        if (p.r !== lastR) {
+          lastR = p.r;
+          spread(p.r);
+          mols.forEach((m) => m.pull(p.r));
+        }
         for (const m of mols) {
           const on = !ionic && m.key === s.m;
-          m.g.visible = on;
-          m.tags.forEach((tg) => tg.put(on ? tg.pos : null, m.g));
+          m.g.visible = m.held.visible = on;
+          m.tags.forEach((tg, i) => tg.put(on ? (i === m.tags.length - 1 ? tg.pos.clone().add(m.mv.position) : tg.pos) : null, m.g));
         }
-        tNa(ionic ? V(-1.15, 1.3 - 1.15, -1.15 + 0.7) : null);
-        tCl(ionic ? V(0, 1.3 - 1.15, -1.15 + 0.7) : null);
+        const gap = 0.0115 * p.r;
+        tNa(ionic ? V(-gap, 1.3 - gap, -gap + 0.7) : null);
+        tCl(ionic ? V(0, 1.3 - gap, -gap + 0.7) : null);
         const m = MOLECULES[s.m];
         k.caption(`${m.label} · ${m.geom}\n${m.energy}`);
       };

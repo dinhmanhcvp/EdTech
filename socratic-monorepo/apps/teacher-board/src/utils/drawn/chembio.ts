@@ -1,5 +1,5 @@
 /** Hình Hóa học, Sinh học vẽ tay: công thức khung hữu cơ, mô hình vỏ nguyên tử, phả hệ. */
-import {boxOf, dist, insidePoly, mid, project, toPath, type Pt} from './ink';
+import {boxOf, dist, insidePoly, mid, project, roundOf, toPath, type Pt} from './ink';
 import {P, ringPts, type Fig, type Found} from './mech';
 import {bends, clamp, endsOf, gapTo, topDown, toSeg, type Blob, type Look, type Seg} from './shapes';
 import {readGroup, type Skeleton} from './molecule';
@@ -29,10 +29,22 @@ function hexagon(b: Blob): Pt[] | null {
 
 export function organic(L: Look, chem: boolean): Found | null {
   const {D, loops, segs, span} = L;
-  const rings = loops.flatMap((b) => {
+  const hexes = loops.flatMap((b) => {
     const hex = b.size > 0.12 * span ? hexagon(b) : null;
     return hex ? [{b, hex}] : [];
   });
+  // vòng tròn nhỏ vẽ vội trong vòng sáu cạnh trông cũng như lục giác: nằm lọt giữa vòng khác thì là vòng thơm
+  const rings = hexes.filter(({b}) => !hexes.some((q) => q.b !== b && b.size < 0.85 * q.b.size && dist(q.b.c, b.c) < 0.16 * q.b.size));
+  // vòng cạnh vẽ méo: khép kín, cỡ bằng và dính cạnh một vòng sáu cạnh chắc chắn thì cũng là vòng sáu cạnh (vị trí nắn theo tổ ong ở dưới)
+  for (let i = 0; i < rings.length; i++) {
+    const {b: a, hex} = rings[i];
+    const r = hex.reduce((s, p) => s + dist(p, a.c), 0) / 6;
+    for (const b of loops) {
+      const d = dist(a.c, b.c);
+      if (rings.some((q) => q.b === b) || b.size < 0.8 * a.size || b.size > 1.25 * a.size || d < 1.5 * r || d > 2 * r) continue;
+      rings.push({b, hex: hex.map((p) => P(p.x - a.c.x + b.c.x, p.y - a.c.y + b.c.y))});
+    }
+  }
   const used = new Set<number>(rings.flatMap((r) => r.b.strokes));
   const inRing = new Set(used);
   // độ dài một liên kết: cạnh vòng, không có vòng thì trung vị các đoạn của mạch gấp khúc
@@ -58,21 +70,32 @@ export function organic(L: Look, chem: boolean): Found | null {
   const arom: number[][] = [];
   const cycles: number[][] = [];
   const kekule: [number, number][] = [];
+  // mỗi vòng vẽ to nhỏ, nghiêng một kiểu: vòng dính vào vòng đã đặt thì xếp lại đúng ô tổ ong bên cạnh, hai đỉnh chung mới trùng nhau
+  const placed: {c: Pt; r: number; rot: number}[] = [];
+  rings.sort((p, q) => p.b.c.x + p.b.c.y - q.b.c.x - q.b.c.y);
   for (const {hex} of rings) {
-    const c = {x: hex.reduce((s, p) => s + p.x, 0) / 6, y: hex.reduce((s, p) => s + p.y, 0) / 6};
-    const r = hex.reduce((s, p) => s + dist(p, c), 0) / 6;
+    let c = {x: hex.reduce((s, p) => s + p.x, 0) / 6, y: hex.reduce((s, p) => s + p.y, 0) / 6};
+    let r = hex.reduce((s, p) => s + dist(p, c), 0) / 6;
     const start = hex.map((p) => (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI);
     // góc xoay chung (chu kì 60°), nắn về thẳng đứng hay nằm ngang khi lệch ít
     const [sx, sy] = [start.reduce((s, a) => s + Math.cos((6 * a * Math.PI) / 180), 0), start.reduce((s, a) => s + Math.sin((6 * a * Math.PI) / 180), 0)];
     let rot = (Math.atan2(sy, sx) * 180) / Math.PI / 6;
     if (Math.abs(rot) < 11) rot = 0;
     else if (30 - Math.abs(rot) < 11) rot = 30;
+    const by = placed.find((q) => dist(q.c, c) > 1.35 * q.r && dist(q.c, c) < 2.15 * q.r);
+    if (by) {
+      ({r, rot} = by);
+      const go = (Math.atan2(c.y - by.c.y, c.x - by.c.x) * 180) / Math.PI;
+      const dir = ((rot + 30 + 60 * Math.round((go - rot - 30) / 60)) * Math.PI) / 180;
+      c = {x: by.c.x + Math.sqrt(3) * r * Math.cos(dir), y: by.c.y + Math.sqrt(3) * r * Math.sin(dir)};
+    }
+    placed.push({c, r, rot});
     const ids = Array.from({length: 6}, (_, k) => put(P(c.x + r * Math.cos(((rot + 60 * k) * Math.PI) / 180), c.y + r * Math.sin(((rot + 60 * k) * Math.PI) / 180))));
     ids.forEach((a, k) => link(a, ids[(k + 1) % 6]));
     cycles.push(ids);
   }
   for (const [k, {b, hex}] of rings.entries()) {
-    const inner = loops.find((o) => o !== b && !o.strokes.some((i) => inRing.has(i)) && o.size < 0.85 * b.size && o.size > 0.3 * b.size && dist(o.c, b.c) < 0.16 * b.size && insidePoly(o.c, hex) && !hexagon(o));
+    const inner = loops.find((o) => o !== b && !o.strokes.some((i) => inRing.has(i)) && o.size < 0.85 * b.size && o.size > 0.3 * b.size && dist(o.c, b.c) < 0.16 * b.size && insidePoly(o.c, hex));
     if (inner) {
       inner.strokes.forEach((i) => used.add(i));
       arom.push(cycles[k]);
@@ -241,16 +264,16 @@ const zigzagged = (atoms: Pt[], bonds: [number, number, number][]) =>
 export const SHELL_MAX = [2, 8, 18, 32];
 export function bohr(L: Look): Found | null {
   const {D, loops, span} = L;
-  const round = loops.filter((b) => (b.kind === 'circle' || b.kind === 'oval' || b.kind === 'blob') && b.ob.w < 1.35 * b.ob.h && b.ob.fill > 0.62).sort((p, q) => q.size - p.size);
+  const round = loops.filter((b) => (b.kind === 'circle' || b.kind === 'oval' || b.kind === 'blob') && b.ob.w < 1.45 * b.ob.h && b.ob.fill > 0.62).sort((p, q) => q.size - p.size);
   const outer = round[0];
   if (!outer || outer.size < 0.7 * span) return null;
-  const same = round.filter((b) => dist(b.c, outer.c) < 0.12 * outer.size && b.size > 0.08 * span);
+  const same = round.filter((b) => dist(b.c, outer.c) < 0.15 * outer.size && b.size > 0.08 * span);
   if (same.length < 2 || same.length > 5) return null;
   const nucleus = same[same.length - 1];
   const shells = same.slice(0, -1).reverse();
   const c = mean(same.map((b) => b.c));
   const R = shells.map((b) => (b.ob.w + b.ob.h) / 4);
-  if (R.some((r, k) => k && r < 1.12 * R[k - 1]) || nucleus.size / 2 > 0.8 * R[0]) return null;
+  if (R.some((r, k) => k && r < 1.08 * R[k - 1]) || nucleus.size / 2 > 0.8 * R[0]) return null;
   const used = new Set(same.flatMap((b) => b.strokes));
   // electron: chấm hay vòng nhỏ nằm trên một lớp; nét chấm liền nhau gộp một hạt
   const dots: {c: Pt; k: number}[] = [];
@@ -293,6 +316,11 @@ export interface Person {
   /** "II.3" */
   name: string;
 }
+/** hai đoạn cắt ngang nhau */
+const crosses = (s: Seg, t: Seg) => {
+  const side = (a: Pt, b: Pt, c: Pt) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  return side(s.a, s.b, t.a) * side(s.a, s.b, t.b) < 0 && side(t.a, t.b, s.a) * side(t.a, t.b, s.b) < 0;
+};
 export function pedigree(L: Look): Found | null {
   const {D, loops, segs, span, tol} = L;
   const cand = loops.filter((b) => (b.kind === 'box' || b.kind === 'circle' || (b.kind === 'oval' && b.ob.w < 1.6 * b.ob.h) || b.kind === 'blob') && b.size < 0.24 * span && b.size > 0.035 * span && b.ob.w < 1.7 * b.ob.h);
@@ -344,7 +372,7 @@ export function pedigree(L: Look): Found | null {
       // xuống con khác thì dừng, chỉ đi lên hoặc đi ngang
       wires.forEach((q) => {
         if (seen.has(q) || Math.min(q.a.y, q.b.y) > b.y0) return;
-        if (endsOf(q).some((p) => toSeg(p, s) < near) || endsOf(s).some((p) => toSeg(p, q) < near)) {
+        if (endsOf(q).some((p) => toSeg(p, s) < near) || endsOf(s).some((p) => toSeg(p, q) < near) || crosses(s, q)) {
           seen.add(q);
           flood.push(q);
         }
@@ -367,7 +395,12 @@ export function pedigree(L: Look): Found | null {
   if (D.some((ps, i) => !used.has(i) && boxOf(ps).size > 1.6 * size)) return null;
   const male = who.map((b) => b.kind === 'box');
   // vợ chồng một nam một nữ: hình méo khó nói thì suy từ người kia
-  for (const {m: [a, b]} of couples) if (male[a] === male[b]) return null;
+  for (const {m: [a, b]} of couples) {
+    if (male[a] !== male[b]) continue;
+    const [p, q] = [roundOf(who[a].pts).off, roundOf(who[b].pts).off];
+    if (Math.abs(p - q) < 0.02) return null;
+    [male[a], male[b]] = [p > q, q > p];
+  }
   const rows = gen.map((g, k) => ({k, g, x: who[k].c.x})).sort((p, q) => p.g - q.g || p.x - q.x);
   const roman = ['I', 'II', 'III', 'IV', 'V'];
   const count: Record<number, number> = {};

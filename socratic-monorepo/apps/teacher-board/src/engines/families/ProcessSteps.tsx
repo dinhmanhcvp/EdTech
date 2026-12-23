@@ -4,6 +4,7 @@ import React, {Suspense, useEffect, useRef, useState} from 'react';
 import type {ProcessData, ProcessFrame, ProcessItem} from '../../utils/presets/types';
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL, renderShape} from './SceneLab';
+import {GripRing, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {introOf, useNarration} from './Narration';
 import {marksOf} from '../../utils/formulas';
@@ -19,6 +20,37 @@ export function frameAt(item: ProcessItem, step: number): (ProcessFrame & {o: nu
   for (const fr of item.frames) if (fr.at <= step) f = fr;
   return f ? {...f, o: f.o ?? 1} : null;
 }
+
+/** Khung hiệu lực ở vị trí lẻ `u` giữa hai bước (đang cầm vật kéo): chỗ, góc, cỡ, độ mờ nội suy; chữ, màu, hình theo bước gần hơn. */
+export function tweenAt(item: ProcessItem, u: number): (ProcessFrame & {o: number}) | null {
+  const a = frameAt(item, Math.floor(u));
+  const b = frameAt(item, Math.ceil(u));
+  const f = u - Math.floor(u);
+  if (!b || !f) return b;
+  if (!a) return {...b, o: b.o * f};
+  const mix = (x: number, y: number) => x + (y - x) * f;
+  return {...(f < 0.5 ? a : b), x: mix(a.x, b.x), y: mix(a.y, b.y), o: mix(a.o, b.o), rot: mix(a.rot ?? 0, b.rot ?? 0), scale: mix(a.scale ?? 1, b.scale ?? 1)};
+}
+/** điểm trên đường đi ở vị trí lẻ u */
+export function alongPath(path: [number, number][], u: number): [number, number] {
+  const i = Math.min(path.length - 2, Math.floor(u));
+  const f = u - i;
+  return [path[i][0] + (path[i + 1][0] - path[i][0]) * f, path[i][1] + (path[i + 1][1] - path[i][1]) * f];
+}
+/** Vật ở (x, y) ứng với vị trí nào trên đường đi; chỉ xét quanh vị trí đang đứng (đường tự cắt nhau không làm nhảy bước). */
+export function solvePath(path: [number, number][], u: number, x: number, y: number): number {
+  let best = u;
+  let bd = Infinity;
+  for (let k = -24; k <= 24; k++) {
+    const v = Math.min(path.length - 1, Math.max(0, u + k / 20));
+    const [px, py] = alongPath(path, v);
+    const d = Math.hypot(px - x, py - y) + Math.abs(v - u) * 0.01;
+    if (d < bd) (bd = d), (best = v);
+  }
+  return best;
+}
+/** kéo ngang bao nhiêu đơn vị hình thì qua một bước (vật không có đường đi) */
+export const STEP_PULL = 90;
 
 /** Chuỗi bước/chu trình: các vật xuất hiện, di chuyển, đổi nhãn/màu theo bước; chạy tay hoặc tự động. */
 export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, data}) => {
@@ -42,6 +74,49 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
   }, [thP.active]); // eslint-disable-line react-hooks/exhaustive-deps
   const swipe = useRef<number | null>(null);
 
+  // bảng phấn: cầm vật của bài kéo đi, kéo tới đâu quá trình chạy tới đó
+  const chalk = useChalkOn();
+  const [u, setU] = useState<number | null>(null);
+  const at = u ?? step;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const {hold} = data;
+  const held = hold?.item ? data.items.find((q) => q.id === hold.item) : undefined;
+  const heldAt = held && (tweenAt(held, at) ?? held.frames[0]);
+  const spot: [number, number] | null = hold?.path ? alongPath(hold.path, at) : heldAt ? [heldAt.x, heldAt.y] : null;
+  const stage = () => boxRef.current?.querySelector('[data-testid="scene-3d"]')?.getBoundingClientRect();
+  const from = useRef({step: 0, u: 0, x: 0});
+  const go = (v: number) => {
+    setU(v);
+    setStep(Math.round(v));
+  };
+  useHold({
+    box: boxRef,
+    spot: () => {
+      if (!spot) return null;
+      if (svgRef.current) return toScreen(svgRef.current, spot[0], spot[1]);
+      const r = stage();
+      return r ? [r.left + r.width / 2, r.top + r.height / 2] : null;
+    },
+    start: () => {
+      setPlaying(false);
+      from.current = {step, u: step, x: NaN};
+    },
+    move: (x, y) => {
+      const f = from.current;
+      const q = toView(svgRef.current, x, y);
+      if (hold?.path && q) return go((f.u = solvePath(hold.path, f.u, q[0], q[1])));
+      if (Number.isNaN(f.x)) f.x = x; // điểm đặt tay đầu tiên = chỗ vật đang đứng
+      const k = svgRef.current?.getScreenCTM()?.a ?? (stage()?.width ?? 0) / vw;
+      if (k) go(Math.min(last, Math.max(0, f.step + (x - f.x) / (STEP_PULL * k))));
+    },
+    end: () => setU(null),
+    cancel: () => {
+      setU(null);
+      setStep(from.current.step);
+    },
+  });
+
   useEffect(() => {
     if (!playing) return;
     const t = setInterval(() => setStep((s) => (s >= last ? s : s + 1)), 2600);
@@ -52,9 +127,9 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
   }, [step, last]);
 
   const [vw, vh] = data.viewBox;
-  const trans = reduced ? 'none' : 'transform 0.7s ease, opacity 0.5s ease';
+  const trans = reduced || u !== null ? 'none' : 'transform 0.7s ease, opacity 0.5s ease';
   return (
-    <div className="p-4 flex flex-wrap items-start gap-3" data-testid="process-steps" data-preset={id} data-step={step}>
+    <div ref={boxRef} className="p-4 flex flex-wrap items-start gap-3" data-testid="process-steps" data-preset={id} data-step={step}>
       <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       {has3d && (
         <div className="flex gap-1 self-end" data-testid="process-view-toggle">
@@ -67,10 +142,11 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
       )}
       {has3d && in3d ? (
         <Suspense fallback={<div className="w-full aspect-[560/340] rounded-2xl border border-[#1D1B16]/15 bg-[#EEEAE0]" />}>
-          <Organ3D id={id} p={{step}} s={{}} onFail={() => setIn3d(false)} />
+          <Organ3D id={id} p={{step: at}} s={{}} onFail={() => setIn3d(false)} />
         </Suspense>
       ) : (
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${vw} ${vh}`}
         data-testid="process-stage"
         className="w-full rounded-2xl border border-[#1D1B16]/15 select-none"
@@ -85,7 +161,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
       >
         <StageBackdrop vw={vw} vh={vh} night={false} id={`ps${id.replace(/\W/g, '')}`} />
         {data.items.map((it) => {
-          const f = frameAt(it, step);
+          const f = tweenAt(it, at);
           const x = f?.x ?? it.frames[0]?.x ?? 0;
           const y = f?.y ?? it.frames[0]?.y ?? 0;
           const label = f?.label ?? it.label;
@@ -131,7 +207,29 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
             </g>
           );
         })}
+        {chalk && hold && spot && (
+          <g pointerEvents="none">
+            {hold.path && (
+              <>
+                <path d={`M${hold.path.map((q) => q.join(',')).join('L')}`} fill="none" stroke="#F59E0B" strokeWidth={2} strokeDasharray="3 6" opacity={0.7} />
+                {hold.path.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={3.5} fill={i <= at ? '#F59E0B' : '#FBF9F4'} stroke="#F59E0B" strokeWidth={1.5} />)}
+              </>
+            )}
+            {hold.token !== undefined && (
+              <g transform={`translate(${spot[0]} ${spot[1]})`} data-testid="process-token">
+                <circle r={13} fill="#D9481C" stroke="#FFFFFF" strokeWidth={2.5} />
+                <text y={4} textAnchor="middle" fontSize={11} fontWeight={700} fill="#FFFFFF">{hold.token}</text>
+              </g>
+            )}
+            <GripRing x={spot[0]} y={spot[1]} name="" />
+          </g>
+        )}
       </svg>
+      )}
+      {chalk && hold && (
+        <p className="text-xs font-semibold text-[#B45309]" data-testid="process-hold-hint">
+          {hold.path && !(has3d && in3d) ? `Cầm ${hold.name} đưa dọc đường nét đứt: tới đâu quá trình chạy tới đó` : `Cầm ${hold.name} kéo sang phải: quá trình chạy tới; kéo lại sang trái: chạy lùi`}
+        </p>
       )}
 
       <div className="flex flex-wrap items-center gap-2">

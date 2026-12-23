@@ -87,6 +87,11 @@ export interface Grab3 {
   end(): void;
   /** bộ phận chọn được (k.pick) dưới điểm (x, y), như chạm chuột */
   pick(x: number, y: number): string | null;
+  /** tâm vật kéo được trên màn hình (px): vật đang cầm, không thì vật đầu tiên đang hiện; null = cảnh không có vật nào */
+  anchor(): [number, number] | null;
+  /** khung cảnh trên màn hình */
+  rect(): DOMRect;
+  el: Element;
 }
 const GRAB_R = 90;
 const V3 = new THREE.Vector3();
@@ -790,6 +795,15 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       let spin: [number, number] | null = null;
       grab.current = {
         hit: (x, y) => near(x, y)?.dist ?? null,
+        el,
+        rect: () => el.getBoundingClientRect(),
+        anchor: () => {
+          const d = active ?? draggables.find((q) => q.obj.visible && !shownBox(q.obj).isEmpty());
+          if (!d) return null;
+          const q = shownBox(d.obj).getCenter(V3).project(camera);
+          const r = el.getBoundingClientRect();
+          return [r.left + ((q.x + 1) / 2) * r.width, r.top + ((1 - q.y) / 2) * r.height];
+        },
         inside: (x, y) => {
           const r = el.getBoundingClientRect();
           return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;

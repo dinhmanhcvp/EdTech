@@ -314,8 +314,10 @@ export function buoyancy(L: Look): Found | null {
     const [w, h] = [t.x1 - t.x0, t.y1 - t.y0];
     if (h < 0.3 * w || h > 3.5 * w) continue;
     const own = new Set(t.strokes);
+    // cạnh trên, cạnh dưới của hộp vẽ bốn nét không phải mặt nước
+    const edges = new Set(loops.filter((b) => isBody(b) && b.size < 0.6 * w && !b.strokes.some((i) => own.has(i))).flatMap((b) => b.strokes));
     // mặt nước: một nét ngang hay gợn sóng, hoặc hai nét hai bên vật nổi
-    const waves = D.map((ps, i) => ({i, b: boxOf(ps)})).filter(({i, b}) => !own.has(i) && b.y1 - b.y0 < 0.17 * h && b.x1 - b.x0 > 0.14 * w && b.x0 > t.x0 - 1.5 * tol && b.x1 < t.x1 + 1.5 * tol && b.c.y > t.y0 - 0.5 * tol && b.c.y < t.y1 - 0.12 * h);
+    const waves = D.map((ps, i) => ({i, b: boxOf(ps)})).filter(({i, b}) => !own.has(i) && !edges.has(i) && b.y1 - b.y0 < 0.17 * h && b.x1 - b.x0 > 0.14 * w && b.x0 > t.x0 - 1.5 * tol && b.x1 < t.x1 + 1.5 * tol && b.c.y > t.y0 - 0.5 * tol && b.c.y < t.y1 - 0.12 * h);
     if (!waves.length) continue;
     const top = waves.reduce((m, q) => (q.b.c.y < m.b.c.y ? q : m));
     const row = waves.filter((q) => Math.abs(q.b.c.y - top.b.c.y) < 0.09 * h);

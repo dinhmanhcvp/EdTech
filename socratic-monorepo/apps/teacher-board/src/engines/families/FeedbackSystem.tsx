@@ -1,8 +1,8 @@
 'use client';
 
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
-import {HandControl} from './HandControl';
+import {GripRing, HandControl, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import {fmtNum} from '../../utils/mathExpr';
 import type {FeedbackData, P, Phase} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
@@ -29,6 +29,24 @@ const PHASE_STYLE: Record<Phase, string> = {
   ok: 'bg-emerald-50 border-emerald-300 text-emerald-900',
 };
 const PHASE_NAME: Record<Phase, string> = {high: 'Cao hơn bình thường', low: 'Thấp hơn bình thường', ok: 'Trong khoảng bình thường'};
+
+/** Vật cầm vẽ quanh gốc (0, 0): viên đường, cốc nước, giọt máu */
+const ICON: Record<FeedbackData['hold']['icon'], React.ReactNode> = {
+  sugar: (
+    <g stroke="#78716C" strokeWidth={1.5} strokeLinejoin="round">
+      <path d="M-13,-6 L0,-13 L13,-6 L0,1 Z" fill="#FFFFFF" />
+      <path d="M-13,-6 L0,1 V15 L-13,8 Z" fill="#EFEBE1" />
+      <path d="M13,-6 L0,1 V15 L13,8 Z" fill="#DDD6C6" />
+    </g>
+  ),
+  water: (
+    <g strokeLinejoin="round">
+      <path d="M-10,-3 L-8,14 H8 L10,-3 Z" fill="#60A5FA" />
+      <path d="M-12,-14 L-8,14 H8 L12,-14" fill="none" stroke="#475569" strokeWidth={2} />
+    </g>
+  ),
+  blood: <path d="M0,-15 C6,-5 11,0 11,6 A11,11 0 0 1 -11,6 C-11,0 -6,-5 0,-15 Z" fill="#DC2626" stroke="#7F1D1D" strokeWidth={1.5} />,
+};
 
 /** Hệ điều hòa ngược: biến được điều hòa theo thời gian + sơ đồ tiếp nhận → điều khiển → thực hiện → kết quả. */
 export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, data}) => {
@@ -61,6 +79,38 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
     ['Kết quả', st.result],
   ];
 
+  // bảng phấn: kéo vật (viên đường…) lên / xuống ở vạch sự kiện = đổi mức tác động; cầm điểm trên đường cong = đi theo thời gian
+  const chalk = useChalkOn();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const q0 = data.params[0];
+  const [chip, setChip] = useState(q0.key);
+  const [yBot, yTop] = data.hold.flip ? [T + 40, H - B - 22] : [H - B - 22, T + 40]; // chỗ của giá trị nhỏ nhất, lớn nhất
+  const dose: [number, number] = [sx(data.eventAt / data.dt), yBot + ((vals[q0.key] - q0.min) / (q0.max - q0.min)) * (yTop - yBot)];
+  const point: [number, number] = [sx(i), sy(series[i])];
+  const saved = useRef({vals, ti});
+  const start = () => void (saved.current = {vals, ti});
+  const cancel = () => {
+    setVals(saved.current.vals);
+    setTi(saved.current.ti);
+  };
+  useHold({
+    box: svgRef, start, cancel, far: chip === q0.key, spot: () => toScreen(svgRef.current, ...dose),
+    move: (x, y) => {
+      const w = toView(svgRef.current, x, y);
+      if (!w) return;
+      const raw = q0.min + ((yBot - w[1]) / (yBot - yTop)) * (q0.max - q0.min);
+      const v = Math.min(q0.max, Math.max(q0.min, Number((q0.min + Math.round((raw - q0.min) / q0.step) * q0.step).toFixed(6))));
+      setVals((s) => (s[q0.key] === v ? s : {...s, [q0.key]: v}));
+    },
+  });
+  useHold({
+    box: svgRef, start, cancel, far: chip === '__t', spot: () => toScreen(svgRef.current, ...point),
+    move: (x, y) => {
+      const w = toView(svgRef.current, x, y);
+      if (w) setTi(Math.min(n, Math.max(0, Math.round(((w[0] - L) / (W - L - R)) * n))));
+    },
+  });
+
   useNarration(
     introOf(id, [`Đại lượng được điều hòa là ${v.label}, mức chuẩn ${fmtNum(v.setpoint, 3)} ${v.unit}, khoảng bình thường từ ${fmtNum(v.band[0], 3)} đến ${fmtNum(v.band[1], 3)}`, `Tác động: ${data.eventLabel}`, rangesOf(data.params), data.note]),
     [
@@ -78,7 +128,7 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
   return (
     <div className="p-4 flex flex-wrap items-start gap-3" data-testid="feedback-system" data-preset={id} data-phase={phase}>
       <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
-      <svg viewBox={`0 0 ${W} ${H}`} className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="feedback-chart">
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="feedback-chart">
         <rect x={L} y={sy(v.band[1])} width={W - L - R} height={sy(v.band[0]) - sy(v.band[1])} fill="#10B981" opacity="0.12" />
         <line x1={L} y1={sy(v.setpoint)} x2={W - R} y2={sy(v.setpoint)} stroke="#059669" strokeDasharray="5 4" />
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
@@ -97,6 +147,13 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
         <circle cx={sx(i)} cy={sy(series[i])} r="5" fill="#fff" stroke="#2563EB" strokeWidth="2.5" />
         {marks.length > 0 && (
           <ChartMarkLayer marks={marks} sx={(x) => sx(x / data.dt)} sy={sy} x0={0} x1={data.tMax} y0={v.yRange[0]} y1={v.yRange[1]} pathOf={() => d} fn={(_cid, x) => series[Math.max(0, Math.min(n, Math.round(x / data.dt)))]} />
+        )}
+        {chalk && (
+          <>
+            <GripRing x={point[0]} y={point[1]} sub />
+            <g transform={`translate(${dose[0]} ${dose[1]})`} data-testid="feedback-hold">{ICON[data.hold.icon]}</g>
+            <GripRing x={dose[0]} y={dose[1]} name={data.hold.name} />
+          </>
         )}
       </svg>
       <TheoryPanel state={theory} ctx={fctx} />
@@ -121,8 +178,9 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
       </div>
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex-[2_1_260px] min-w-0 flex flex-col gap-2">
         <HandControl
-          initial="__t"
-          targets={[{key: '__t', label: `Thời điểm (${data.timeUnit})`, min: 0, max: n, step: 1}, ...data.params]}
+          initial={q0.key}
+          onPick={setChip}
+          targets={[...data.params, {key: '__t', label: `Thời điểm (${data.timeUnit})`, min: 0, max: n, step: 1}]}
           set={(k, x) => (k === '__t' ? setTi(x) : setVals((s) => (s[k] === x ? s : {...s, [k]: x})))}
         />
         <Slider testid="feedback-cursor" label={`Thời điểm (${data.timeUnit})`} value={i} min={0} max={n} step={1} onChange={setTi} fmt={(x) => String(x * data.dt)} />

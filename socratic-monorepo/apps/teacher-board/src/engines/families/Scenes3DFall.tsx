@@ -77,6 +77,16 @@ const fallScene: SceneDef = {
     const ball = steel();
     const feather = featherMesh();
     k.scene.add(ball, feather);
+    // cầm viên bi nâng lên / hạ xuống = đổi độ cao thả (thước tự đổi vạch, viên bi vẫn vẽ ở đầu ống nên tính theo độ dời của tay)
+    let h = 0;
+    let from: {h: number; y: number | null} = {h: 0, y: null};
+    k.drag(ball, {
+      onStart: () => (from = {h, y: null}),
+      onMove: (pt) => {
+        from.y ??= pt.y;
+        k.set('h', from.h + ((pt.y - from.y) / (TOP - BOT)) * 100);
+      },
+    });
     const ghostsB = Array.from({length: GHOSTS}, () => steel(0.22));
     const ghostsF = Array.from({length: GHOSTS}, () => featherMesh(0.25));
     ghostsB.forEach((g) => k.scene.add(g));
@@ -89,6 +99,7 @@ const fallScene: SceneDef = {
     const tagS = k.label('', '#2459C9', true, 12);
     let rulerKey = '';
     return ({p, t, s}) => {
+      h = p.h;
       const st = fallPair(p.h, s.g, s.air === 'air', t);
       const Y = (m: number) => TOP - (Math.min(p.h, m) / p.h) * (TOP - BOT);
       tube.visible = !st.inAir;

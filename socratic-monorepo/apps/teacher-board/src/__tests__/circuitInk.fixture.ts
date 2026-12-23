@@ -1,5 +1,6 @@
 /** Nét vẽ tay giả lập cho sơ đồ mạch: đường rung nhẹ, đầu dây hụt / quá tay, hộp không khép kín hẳn. */
 import type {Pt} from '../utils/circuit/netlist';
+import {HAND, handBox, handCurve, handLine, handRing} from './handInk.fixture';
 
 export type Ink = {points: Pt[]};
 type V = [number, number];
@@ -10,6 +11,7 @@ export function pen(seed: number, wobble = 1.6, slop = 6) {
   const jig = (k: number) => rnd() * k;
   /** đường gấp khúc vẽ một nét, hai đầu lệch tối đa `slop` */
   const line = (...v: V[]): Ink => {
+    if (HAND.now) return handLine(HAND.now, v, slop, wobble);
     const pts = v.map(([x, y], i): V => (i === 0 || i === v.length - 1 ? [x + jig(slop), y + jig(slop)] : [x + jig(slop * 0.6), y + jig(slop * 0.6)]));
     const out: Pt[] = [];
     let [px, py] = [0, 0];
@@ -26,6 +28,7 @@ export function pen(seed: number, wobble = 1.6, slop = 6) {
   };
   /** đường cong trơn vẽ một nét: tay lệch chậm vài px chứ không gãy khúc */
   const curve = (...v: V[]): Ink => {
+    if (HAND.now) return handCurve(HAND.now, v, slop, wobble);
     const [ax, ay, bx, by] = [jig(slop * 0.5), jig(slop * 0.5), jig(slop * 0.5), jig(slop * 0.5)];
     let [px, py] = [0, 0];
     return {points: v.map(([x, y], i) => {
@@ -36,6 +39,7 @@ export function pen(seed: number, wobble = 1.6, slop = 6) {
     })};
   };
   const ring = (x: number, y: number, r: number): Ink => {
+    if (HAND.now) return handRing(HAND.now, x, y, r);
     const a0 = rnd() * 3;
     const sweep = 2 * Math.PI + jig(0.25);
     const [ex, ey] = [1 + jig(0.08), 1 + jig(0.08)];
@@ -47,6 +51,7 @@ export function pen(seed: number, wobble = 1.6, slop = 6) {
     return () => void (slop = keep);
   };
   const box = (x: number, y: number, w: number, h: number): Ink[] => {
+    if (HAND.now) return handBox(HAND.now, x, y, w, h);
     const done = small(3);
     const o = [line([x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2], [x - w / 2, y - h / 2])];
     done();

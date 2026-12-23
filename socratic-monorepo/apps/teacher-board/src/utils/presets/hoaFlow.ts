@@ -11,6 +11,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
     examples: ['sản xuất sulfuric acid', 'phương pháp tiếp xúc', 'oleum', 'quy trình sản xuất acid'],
     data: {
       viewBox: [640, 280],
+      hold: {name: 'nguyên tử S', token: 'S', path: [[112, 76], [272, 76], [446, 150], [538, 234], [480, 64]]},
       steps: [
         {title: 'Đốt nguyên liệu lấy SO₂', body: 'Đốt lưu huỳnh (hoặc quặng pirit FeS₂) trong không khí khô: S + O₂ → SO₂. Khí được làm sạch bụi và hơi nước để không làm hỏng xúc tác.'},
         {title: 'Oxi hóa SO₂ thành SO₃', body: '2SO₂ + O₂ ⇌ 2SO₃ (ΔH < 0) ở 450–500 °C, xúc tác V₂O₅. Nhiệt độ vừa phải giữ tốc độ đủ nhanh mà cân bằng vẫn thuận lợi cho SO₃.'},
@@ -32,6 +33,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
     examples: ['quy tắc Markovnikov', 'phản ứng cộng HBr vào anken', 'carbocation'],
     data: {
       viewBox: [640, 280],
+      hold: {name: 'phân tử HBr', token: 'HBr', path: [[400, 60], [250, 70], [110, 72], [110, 130], [180, 200]]},
       steps: [
         {title: 'Chất tham gia', body: 'Propene CH₃–CH=CH₂ có liên kết đôi giàu electron π; HBr là tác nhân electrophile (H⁺ mang điện dương).'},
         {title: 'Hai hướng cộng H⁺', body: 'H⁺ có thể gắn vào C1 (tạo cation bậc II ở C2) hoặc vào C2 (tạo cation bậc I ở C1). Hai cation có độ bền khác nhau.'},
@@ -53,6 +55,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
     examples: ['quy trình nghiên cứu khoa học', 'phương pháp nghiên cứu hóa học', 'giả thuyết khoa học', 'thiết kế thí nghiệm'],
     data: {
       viewBox: [640, 280],
+      hold: {name: 'mũi tên', item: 'cur', path: [[108, 132], [313, 132], [518, 132], [518, 262], [313, 262], [108, 262]]},
       steps: [
         {title: 'Đặt vấn đề', body: 'Từ quan sát: viên sủi tan nhanh hơn trong nước nóng. Câu hỏi nghiên cứu: nhiệt độ ảnh hưởng thế nào đến tốc độ phản ứng?'},
         {title: 'Đưa ra giả thuyết', body: 'Giả thuyết: nhiệt độ càng cao thì tốc độ phản ứng càng lớn vì va chạm hiệu quả nhiều hơn. Giả thuyết phải kiểm chứng được.'},

@@ -4,6 +4,7 @@ import {C, f1, ln, txt} from '../presets/sceneKit';
 import type {P, S, SceneData, Shape} from '../presets/types';
 import type {Person} from './chembio';
 import {MODES, asFraction, genoName, solvePedigree, type Mode} from './genetics';
+import {ball} from './look';
 import type {Fig} from './mech';
 import {GROUPS, expand, family, formula, moleculeName, space, type Skeleton} from './molecule';
 import {W, slider} from './sceneMech';
@@ -128,6 +129,7 @@ export function organicScene(fig: Fig): SceneData {
         return `${f1((100 * 12 * (q.count.C ?? 0)) / q.mass, 1)}%`;
       }},
     ],
+    grip: {key: 'tilt', name: 'phân tử', at: (p) => [465, 205 - p.tilt * 1.5], show: () => [465, 205]},
     tryIt: ends.length ? 'Chạm vòng cam ở đầu mạch để đổi nhóm, đọc lại công thức phân tử và loại hợp chất.' : 'Đếm số nguyên tử C, H trên mô hình rồi so với công thức phân tử.',
     see: ends.length ? 'Cùng một khung carbon, đổi nhóm chức là thành loại chất khác.' : 'Mỗi carbon luôn có đủ bốn liên kết, kể cả những H không viết trong công thức khung.',
     note: 'Trong công thức khung, mỗi góc và mỗi đầu mạch là một carbon, H gắn vào carbon không viết ra. Góc và độ dài trong mô hình chỉ gần đúng.',
@@ -184,12 +186,23 @@ export function bohrScene(fig: Fig): SceneData {
       const q = p.z - p.e;
       const out: Shape[] = [];
       const outer = sh.length - 1;
-      sh.forEach((_, k) => out.push({t: 'circle', cx, cy, r: R(k), stroke: k === outer ? C.orange : '#8FA3B5', w: k === outer ? 2.4 : 1.8}));
-      out.push({t: 'circle', cx, cy, r: 30, fill: '#E2645A', stroke: '#8E1F18', w: 2}, txt(cx, cy + 6, `+${p.z}`, {size: 17, bold: true, fill: '#FFFFFF', halo: false}));
+      for (let k = outer; k >= 0; k--) out.push({t: 'circle', cx, cy, r: R(k), fill: k === outer ? '#FBE3C2' : '#DCE8F2', stroke: k === outer ? C.orange : '#8FA3B5', w: k === outer ? 2.4 : 1.6, o: 0.42});
+      // hạt nhân: đủ số proton (đỏ), xen neutron (xám) theo số khối làm tròn
+      const nN = Math.max(0, Math.round(el(p.z).mass) - p.z);
+      const all = p.z + nN;
+      const rn = Math.min(8, 26 / Math.sqrt(all) + 1.6);
+      let red = 0;
+      for (let i = 0; i < all; i++) {
+        const isP = red * all <= i * p.z && red < p.z;
+        if (isP) red++;
+        const [d, a] = [all === 1 ? 0 : 25 * Math.sqrt((all - i - 0.5) / all), i * 2.39996];
+        out.push(...ball(cx + d * Math.cos(a), cy + d * Math.sin(a), rn, isP ? '#D9483B' : '#9AA3AE'));
+      }
+      out.push(txt(cx, cy + 6, `+${p.z}`, {size: 18, bold: true, halo: true}));
       sh.forEach((n, k) => {
         for (let i = 0; i < n; i++) {
           const a = (2 * Math.PI * i) / n - Math.PI / 2 + (t * 0.9) / (k + 1);
-          out.push({t: 'circle', cx: cx + R(k) * Math.cos(a), cy: cy + R(k) * Math.sin(a), r: 7, fill: '#3F6FD8', stroke: '#1E3E8A', w: 1.4});
+          out.push(...ball(cx + R(k) * Math.cos(a), cy + R(k) * Math.sin(a), 7.5, '#3F6FD8'), txt(cx + R(k) * Math.cos(a), cy + R(k) * Math.sin(a) + 3.6, '−', {size: 12, bold: true, fill: '#FFFFFF', halo: false}));
         }
       });
       out.push(txt(96, 46, `${el(p.z).sym}${sup(q)}`, {size: 40, bold: true, fill: q === 0 ? C.ink : q > 0 ? C.red : C.blue}), txt(96, 72, VI[p.z], {size: 14, fill: C.grey}));
@@ -208,6 +221,14 @@ export function bohrScene(fig: Fig): SceneData {
         return `ô ${p.z}, chu kì ${at.row + 1}, nhóm ${ROMAN[g]}A`;
       }},
     ],
+    grip: {key: 'e', name: 'electron lớp ngoài', at: (p) => [cx + 60 + (20 - p.e) * 11, cy], show: (p, _s, t) => {
+      const sh = shellsOf(p.e);
+      const k = sh.length - 1;
+      if (k < 0) return [cx + 200, cy];
+      const a = -Math.PI / 2 + (t * 0.9) / (k + 1);
+      const r = 62 + k * Math.min(44, 128 / Math.max(1, k));
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    }},
     tryIt: 'Giữ nguyên số proton, bớt hoặc thêm electron cho tới khi lớp ngoài cùng đủ 8.',
     see: 'Số proton quyết định nguyên tố. Thêm, bớt electron chỉ tạo ion.',
     note: 'Mô hình lớp electron cho 20 nguyên tố đầu. Electron thật không chạy trên đường tròn, vòng tròn chỉ cho biết lớp.',
@@ -273,8 +294,11 @@ export function pedigreeScene(fig: Fig): SceneData {
         const [x, y] = at(q);
         const sick = p[`s${i}`] === 1;
         if (s.who === String(i) && s.tap === 'see') out.push({t: 'circle', cx: x, cy: y, r: r + 10, fill: '#F59E0B', o: 0.22}, {t: 'circle', cx: x, cy: y, r: r + 10, stroke: '#F59E0B', w: 2});
-        const look = {fill: sick ? '#3A3F47' : '#FFFFFF', stroke: C.ink};
-        out.push(q.male ? {t: 'rect', x: x - r, y: y - r, w: 2 * r, h: 2 * r, ...look, sw: 2.4} : {t: 'circle', cx: x, cy: y, r, ...look, w: 2.4});
+        const look = {fill: sick ? '#B3372B' : '#F2F6FB', grad: sick ? ['#DB6A5C', '#8E1F18'] : ['#FFFFFF', '#D5E1EE'], stroke: C.ink};
+        out.push(q.male ? {t: 'rect', x: x - r, y: y - r, w: 2 * r, h: 2 * r, rx: 3, ...look, sw: 2.2} : {t: 'circle', cx: x, cy: y, r, ...look, w: 2.2});
+        const sure = R.ok ? R.geno[i].findIndex((v) => v > 1 - 1e-9) : -1;
+        // người bình thường nhưng chắc chắn mang gene bệnh: tô nửa bên phải
+        if (!sick && sure >= 0 && /a/.test(genoName(mode, q.male, sure)) && /A/.test(genoName(mode, q.male, sure))) out.push({t: 'path', d: q.male ? `M${x} ${y - r + 1} h${r - 3} q2 0 2 2 v${2 * r - 6} q0 2 -2 2 h${3 - r} Z` : `M${x} ${y - r + 1} A${r - 1} ${r - 1} 0 0 1 ${x} ${y + r - 1} Z`, fill: '#DB8A7E', o: 0.8});
         out.push(txt(x + 7, y - r - 7, q.name, {size: 12, bold: true, fill: C.grey, anchor: 'start'}));
         if (!R.ok) return;
         const known = R.geno[i].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9);
@@ -296,6 +320,7 @@ export function pedigreeScene(fig: Fig): SceneData {
         return !R.ok ? '–' : Math.abs(n.son - n.daughter) < 1e-9 ? asFraction(n.any) : `${asFraction(n.any)} (con trai ${asFraction(n.son)}, con gái ${asFraction(n.daughter)})`;
       }},
     ],
+    grip: {key: 'who', name: 'người đang xem', at: (_p, s) => at(people[Number(s.who)])},
     tryIt: 'Đổi giả thuyết và tìm người làm giả thuyết đó bị loại.',
     see: 'Bố mẹ bình thường sinh con gái mắc bệnh thì gene bệnh là gene lặn trên NST thường.',
     note: 'Ô vuông là nam, hình tròn là nữ, tô đậm là mắc bệnh. Xét một gene hai allele, không tính đột biến mới. Người ngoài gia đình tính theo tần số allele của quần thể.',

@@ -28,6 +28,14 @@ export const MOLECULES: Record<string, Molecule> = {
   NH3: {label: 'NH₃', formula: 'NH₃', atoms: [{s: 'N', x: 280, y: 105, lone: 1}, {s: 'H', x: 205, y: 205, lone: 0}, {s: 'H', x: 280, y: 225, lone: 0}, {s: 'H', x: 355, y: 205, lone: 0}], bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1]], geom: 'chóp tam giác', energy: 'N–H: 391 kJ/mol', note: 'Ba cặp liên kết và một cặp chưa liên kết: phân tử hình chóp tam giác, phân cực, tạo được liên kết hydrogen.'},
   NaCl: {label: 'NaCl', formula: 'NaCl', atoms: [{s: 'Na', x: 190, y: 150, lone: 0}, {s: 'Cl', x: 370, y: 150, lone: 4}], bonds: [], ionic: true, geom: 'mạng tinh thể ion', energy: 'năng lượng mạng 787 kJ/mol', note: 'Na nhường 1 electron cho Cl tạo ion Na⁺ và Cl⁻ hút nhau bằng lực tĩnh điện; chất rắn ion có nhiệt độ nóng chảy cao.'},
 };
+/** nguyên tử đang cầm (nguyên tử cuối) dời dọc theo liên kết: khoảng cách tới nguyên tử nối với nó bằng r % độ dài liên kết */
+export function stretched(m: Molecule, r: number): Molecule['atoms'] {
+  const last = m.atoms.length - 1;
+  const from = m.atoms[m.ionic ? 0 : m.bonds.find(([a, b]) => a === last || b === last)!.find((i) => i !== last && i < last)!];
+  return m.atoms.map((a, i) => (i === last ? {...a, x: from.x + ((a.x - from.x) * r) / 100, y: from.y + ((a.y - from.y) * r) / 100} : a));
+}
+/** Thế năng của liên kết so với lúc bền nhất, theo tỉ lệ với năng lượng liên kết: hàm Morse, a·r₀ = 2 (cỡ của H₂, O₂, HCl); r tính theo % độ dài liên kết */
+export const morse = (r: number) => (1 - Math.exp(-2 * (r / 100 - 1))) ** 2;
 export const bondEN = (m: Molecule): [number, number] => {
   const ens = m.atoms.map((a) => ELEMENT_BY_SYM[a.s]?.en ?? 0);
   return [Math.min(...ens), Math.max(...ens)];
@@ -239,17 +247,30 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 300],
       choices: [{key: 'm', label: 'Chất', value: 'H2O', options: Object.entries(MOLECULES).map(([k, v]) => [k, v.label] as [string, string])}],
-      draw: (_p, _t, s) => {
-        const m = MOLECULES[s.m];
+      sliders: [{key: 'r', label: 'Khoảng cách hai hạt nhân (so với lúc liên kết bền nhất)', unit: '%', min: 70, max: 175, step: 5, value: 100}],
+      tryIt: 'Cầm một nguyên tử kéo ra xa rồi ép lại gần; đổi sang O₂, N₂ và NaCl.',
+      see: 'Kéo ra hay ép vào thì thế năng đều tăng: liên kết bền nhất ở đúng một khoảng cách.',
+      grip: {
+        key: 'r', name: 'nguyên tử',
+        at: (p, s) => {
+          const a = stretched(MOLECULES[s.m], p.r);
+          return [a[a.length - 1].x, a[a.length - 1].y];
+        },
+        alt: [{key: 'm', name: 'thẻ chất', tray: true}],
+      },
+      draw: (p, _t, s) => {
+        const m = {...MOLECULES[s.m], atoms: stretched(MOLECULES[s.m], p.r)};
         const out: Shape[] = [];
         if (m.ionic) {
-          out.push({t: 'circle', cx: 190, cy: 150, r: 38, fill: '#FCA5A5', stroke: C.red, w: 2}, {t: 'circle', cx: 370, cy: 150, r: 46, fill: '#A5B4FC', stroke: C.blue, w: 2}, txt(190, 156, 'Na⁺', {size: 18, bold: true}), txt(370, 156, 'Cl⁻', {size: 18, bold: true}), arrow(250, 150, 318, 150, C.orange, 3), txt(284, 136, '1 e⁻', {size: 12, fill: C.orange, bold: true}), txt(280, 236, 'lực hút tĩnh điện giữa ion trái dấu', {size: 11, fill: C.grey}));
-          for (let k = 0; k < 8; k++) out.push(dot(370 + 58 * Math.cos((k * Math.PI) / 4 + 0.39), 150 + 58 * Math.sin((k * Math.PI) / 4 + 0.39), 3, C.blue));
+          const cl = m.atoms[1].x;
+          out.push({t: 'circle', cx: 190, cy: 150, r: 38, fill: '#FCA5A5', stroke: C.red, w: 2}, {t: 'circle', cx: cl, cy: 150, r: 46, fill: '#A5B4FC', stroke: C.blue, w: 2}, txt(190, 156, 'Na⁺', {size: 18, bold: true}), txt(cl, 156, 'Cl⁻', {size: 18, bold: true}), ...(cl > 350 ? [arrow(250, 150, cl - 52, 150, C.orange, 3), txt((198 + cl) / 2, 136, '1 e⁻', {size: 12, fill: C.orange, bold: true})] : []), txt(280, 236, 'lực hút tĩnh điện giữa ion trái dấu', {size: 11, fill: C.grey}));
+          for (let k = 0; k < 8; k++) out.push(dot(cl + 58 * Math.cos((k * Math.PI) / 4 + 0.39), 150 + 58 * Math.sin((k * Math.PI) / 4 + 0.39), 3, C.blue));
           return out;
         }
         for (const [a, b, n] of m.bonds) {
           const A = m.atoms[a];
           const B = m.atoms[b];
+          const loose = p.r > 140 && b === m.atoms.length - 1; // kéo quá xa: liên kết sắp đứt, vẽ nét đứt
           const dx = B.x - A.x;
           const dy = B.y - A.y;
           const L = Math.hypot(dx, dy);
@@ -257,7 +278,7 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const ny = dx / L;
           for (let i = 0; i < n; i++) {
             const off = (i - (n - 1) / 2) * 7;
-            out.push(ln(A.x + nx * off + (dx / L) * 24, A.y + ny * off + (dy / L) * 24, B.x + nx * off - (dx / L) * 24, B.y + ny * off - (dy / L) * 24, {stroke: C.ink, w: 2.4}));
+            out.push(ln(A.x + nx * off + (dx / L) * 24, A.y + ny * off + (dy / L) * 24, B.x + nx * off - (dx / L) * 24, B.y + ny * off - (dy / L) * 24, {stroke: loose ? C.red : C.ink, w: 2.4, dash: loose ? '5 5' : undefined}));
           }
         }
         m.atoms.forEach((a, i) => {
@@ -280,6 +301,11 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
           return bondKind(hi - lo, !!MOLECULES[s.m].ionic);
         }},
         {label: 'Hình dạng · năng lượng liên kết', value: (_p, _t, s) => `${MOLECULES[s.m].geom} · ${MOLECULES[s.m].energy}`},
+        {label: 'Thế năng của liên kết đang cầm (mô hình Morse)', value: (p, _t, s) => {
+          const m = MOLECULES[s.m];
+          if (m.ionic) return `ion hút nhau bằng ${f2(1e4 / p.r ** 2)} lần lúc đầu`;
+          return p.r === 100 ? 'thấp nhất: liên kết bền nhất' : `cao hơn ${Math.round(morse(p.r) * Number(m.energy.match(/\d+/)![0]))} kJ/mol`;
+        }},
       ],
       note: 'Chấm xanh là cặp electron chưa liên kết. Δχ < 0,4: cộng hóa trị không cực; 0,4–1,7: có cực; ≥ 1,7: thường là ion (trừ khi cả hai đều là phi kim như HF).',
     },
@@ -391,11 +417,17 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['phổ hồng ngoại', 'phổ khối lượng', 'phổ IR của ethanol', 'peak ion phân tử'],
     data: {
       viewBox: [560, 300],
+      flat: true,
+      grip: {
+        key: 'x', name: 'vạch đọc phổ', when: ['mode', ['ir']], at: (p) => [50 + ((4000 - p.x) / 3500) * 470, 210],
+        alt: [{key: 'c', name: 'thẻ hợp chất', when: ['mode', ['ms']], tray: true}],
+      },
       choices: [
         {key: 'c', label: 'Hợp chất', value: 'ethanol', options: Object.entries(SPECTRA).map(([k, v]) => [k, v.label] as [string, string])},
         {key: 'mode', label: 'Loại phổ', value: 'ir', options: [['ir', 'Hồng ngoại (IR)'], ['ms', 'Khối lượng (MS)']]},
       ],
-      draw: (_p, _t, s) => {
+      sliders: [{key: 'x', label: 'Vạch đọc phổ ở số sóng', unit: 'cm⁻¹', min: 500, max: 4000, step: 10, value: 2300, when: ['mode', ['ir']]}],
+      draw: (p, _t, s) => {
         const c = SPECTRA[s.c];
         const out: Shape[] = [ln(50, 250, 520, 250, {stroke: C.ink, w: 1.4}), ln(50, 250, 50, 30, {stroke: C.ink, w: 1.4})];
         if (s.mode === 'ir') {
@@ -406,6 +438,9 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(poly(pts, {stroke: C.blue, w: 2.2, close: false}));
           for (let x = 4000; x >= 500; x -= 500) out.push(tick(X(x), 266, String(x)));
           out.push(txt(285, 286, 'số sóng (cm⁻¹)', {size: 11}), txt(18, 140, 'T (%)', {size: 11, rot: -90}));
+          const near = c.ir.reduce((a, b) => (Math.abs(b[0] - p.x) < Math.abs(a[0] - p.x) ? b : a));
+          out.push(ln(X(p.x), 36, X(p.x), 250, {stroke: C.orange, w: 2}), dot(X(p.x), Y(irTransmittance(c, p.x)), 5, C.orange));
+          out.push(txt(Math.max(110, Math.min(460, X(p.x))), 24, `${Math.round(p.x)} cm⁻¹${Math.abs(near[0] - p.x) < 120 ? ` → ${near[3]}` : ''}`, {size: 12, bold: true, fill: C.orange}));
           c.ir.forEach(([x0, st, , lab]) => out.push(txt(X(x0), Y(100 - 90 * st) + 16, lab, {size: 10, fill: C.red, bold: true})));
         } else {
           const X = (mz: number) => 50 + (mz / (c.M + 6)) * 470;

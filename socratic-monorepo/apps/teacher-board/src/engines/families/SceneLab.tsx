@@ -2,7 +2,7 @@
 
 import React, {Suspense, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
-import {gripInShapes, HandControl, useChalkOn, useSceneGrip} from './HandControl';
+import {GripRing, gripPoint, gripsOf, HandControl, Tray, trayOptions, useChalkOn, useSceneGrip} from './HandControl';
 import {loadChalkFrame} from '../../utils/chalkFrame';
 import type {Grab3} from './Stage3D';
 import type {SceneData, Shape} from '../../utils/presets/types';
@@ -10,6 +10,7 @@ import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, shown}
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {introOf, paramLines, rangesOf, useNarration} from './Narration';
+import {chalkHold} from '../../utils/chalkHold';
 import {marksOf} from '../../utils/formulas';
 import {sig4} from '../../utils/presets/sceneKit';
 
@@ -270,9 +271,16 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   const View3D = HAS_3D.has(id) || !!data.view3d;
   const [in3d, setIn3d] = useState(false);
   useEffect(() => {
-    if (View3D && canWebGL()) setIn3d(true);
-  }, [View3D]);
+    if (View3D && !data.flat && canWebGL()) setIn3d(true);
+  }, [View3D, data.flat]);
 
+  // mô hình mở ra từ hình phấn: đứng yên một nhịp cho cả lớp thấy lúc đầu rồi tự chạy, thầy không phải tìm nút Chạy
+  const auto = useRef(0);
+  useEffect(() => {
+    if (!tm || tm.autoplay || !chalkHold(id)) return;
+    auto.current = window.setTimeout(() => setPlaying(true), 1200);
+    return () => clearTimeout(auto.current);
+  }, [id, tm]);
   useEffect(() => {
     if (!playing || !tm) return;
     // theo nhịp vẽ của màn hình (60 khung/giây) và giờ thật, không dùng bộ đếm 50 ms (20 khung/giây) làm chuyển động giật
@@ -280,7 +288,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
     let last = performance.now();
     let cur = tRef.current; // bộ cộng riêng: không phụ thuộc lúc React vẽ lại
     const loop = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.1);
+      const dt = Math.min(Math.max(0, now - last) / 1000, 0.1); // giờ của khung hình đầu có thể sớm hơn lúc bấm chạy
       last = now;
       cur += dt;
       const n = cur;
@@ -331,8 +339,20 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   const grab3 = useRef<Grab3 | null>(null);
   const [chalkOn, setChalkOn] = useState(false);
   useEffect(() => setChalkOn(loadChalkFrame().on), []);
-  useSceneGrip({id, data, p, s, t: tt, in3d: View3D && in3d, svg: svgRef, grab3, set: onSet});
-  const gripAt = chalkOn && data.grip ? (data.grip.at ? data.grip.at(p, s, tt) : gripInShapes(shapes)) : null;
+  const trayRef = useRef<SVGSVGElement>(null);
+  const [chip, setChip] = useState('');
+  const grips = gripsOf(data, s);
+  useSceneGrip({
+    id, data, p, s, t: tt, in3d: View3D && in3d, svg: svgRef, tray: trayRef, grab3, set: onSet, chip,
+    onHold: (g, on) => {
+      clearTimeout(auto.current);
+      if (g.release !== 'play') return;
+      // cầm viên bi: về lúc chưa thả; buông tay: rơi
+      if (on) setT(0), setLap(0);
+      setPlaying(!on);
+    },
+  });
+  const rings = chalkOn ? grips.filter((g) => !g.tray).map((g) => ({g, q: g.show?.(p, s, tt) ?? gripPoint(data, p, s, tt, g)})) : [];
   // "Lý thuyết": đại lượng đang chọn trong công thức → hình làm nổi vẽ chồng lên cảnh SVG (không có ở bản 3D)
   const theory = useTheory(id);
   // chạm một đại lượng trong công thức khi đang xem 3D: tự về 2D để thấy lớp làm nổi (lớp này chỉ vẽ trên hình 2D)
@@ -386,17 +406,10 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
             <SceneShapes shapes={marks} id={`${uid}m`} vw={vw} vh={vh} night={night} />
           </g>
         )}
-        {gripAt && (
-          <g data-testid="scene-grip" pointerEvents="none">
-            <circle cx={gripAt[0]} cy={gripAt[1]} r={24} fill="#F59E0B" opacity={0.14}>
-              <animate attributeName="r" values="20;30;20" dur="1.6s" repeatCount="indefinite" />
-            </circle>
-            <circle cx={gripAt[0]} cy={gripAt[1]} r={20} fill="none" stroke="#F59E0B" strokeWidth={3} strokeDasharray="7 4" />
-            <text x={gripAt[0]} y={gripAt[1] - 28} textAnchor="middle" fontSize={12} fontWeight={700} fill="#B45309">cầm ở đây</text>
-          </g>
-        )}
+        {rings.map(({g, q}, i) => q && <GripRing key={`${g.key}${i}`} x={q[0]} y={q[1]} name={g.name} sub={i > 0} />)}
       </svg>
       )}
+        {chalkOn && grips.filter((g) => g.tray).map((g) => <Tray key={g.key} svgRef={trayRef} options={trayOptions(data, g)} value={s[g.key]} name={g.name} />)}
         {theory.open && in3d && View3D && (
           <p className="rounded-xl bg-[#FFF7E0] px-3 py-2 text-xs text-[#7C3A06]" data-testid="theory-3d-note">
             Lớp làm nổi chỉ vẽ trên hình 2D, nên chạm vào đại lượng sẽ tự về 2D.{' '}
@@ -406,7 +419,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
         {chalk && (
           <ChalkBar c={data} p={p} s={s} setP={setP} setS={setS}>
             {playBtn}
-            <HandControl targets={sliders} set={onSet} />
+            <HandControl targets={sliders} set={onSet} initial={sliders.some((q) => q.key === grips[0]?.key) ? grips[0].key : undefined} onPick={setChip} />
           </ChalkBar>
         )}
         {!chalk && <TheoryPanel state={theory} ctx={{p, s, t: tt, shapes}} />}

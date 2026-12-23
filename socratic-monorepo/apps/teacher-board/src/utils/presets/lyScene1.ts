@@ -228,6 +228,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['đồ thị độ dịch chuyển thời gian', 'chuyển động thẳng biến đổi đều', 'chuyển động thẳng đều', 'chuyển động nhanh dần đều'],
     data: {
       viewBox: [560, 340],
+      flat: true,
       choices: [{key: 'm', label: 'Chuyển động', value: 'accel', options: [['uniform', 'Thẳng đều'], ['accel', 'Biến đổi đều'], ['fall', 'Rơi tự do']]}],
       grip: {key: 'v0'},
       sliders: [
@@ -300,6 +301,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['tổng hợp vận tốc', 'công thức cộng vận tốc', 'vận tốc kéo theo'],
     data: {
       viewBox: [560, 320],
+      flat: true,
+      grip: {key: 'th', name: 'mũi thuyền', release: 'play', at: (p) => [90 + 60 * Math.sin(rad(p.th)), 270 - 60 * Math.cos(rad(p.th))], show: (p) => [90 + 26 * Math.sin(rad(p.th)), 270 - 26 * Math.cos(rad(p.th))]},
       sliders: [
         {key: 'vb', label: 'Vận tốc thuyền so với nước', unit: 'm/s', min: 1, max: 10, step: 0.5, value: 5},
         {key: 'vr', label: 'Vận tốc dòng nước', unit: 'm/s', min: 0, max: 8, step: 0.5, value: 3},
@@ -362,6 +365,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['sai số phép đo', 'sai số dụng cụ và sai số ngẫu nhiên', 'đo nhiều lần lấy giá trị trung bình'],
     data: {
       viewBox: [560, 310],
+      flat: true,
+      grip: {key: 'n', name: 'thanh gỗ', at: (p) => [40 + 14 * p.n, 48], show: () => [160, 48]},
       sliders: [
         {key: 'n', label: 'Số lần đo', min: 3, max: 30, step: 1, value: 8},
         {key: 'res', label: 'Độ chia nhỏ nhất', unit: 'cm', min: 0.01, max: 0.5, step: 0.01, value: 0.1},
@@ -411,6 +416,19 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['tổng hợp lực', 'phân tích lực', 'cân bằng của vật chịu tác dụng của ba lực', 'hợp lực của hai lực'],
     data: {
       viewBox: [560, 320],
+      flat: true,
+      grip: {
+        // gốc lực dời theo góc tù nên tay tính theo gốc cố định, vòng cam bám ngọn F₂ đang vẽ
+        key: 'a', key2: 'F2', name: 'ngọn F₂', when: ['mode', ['sum']], at: (p) => [200 + 9 * p.F2 * Math.cos(rad(p.a)), 190 - 9 * p.F2 * Math.sin(rad(p.a))],
+        show: (p) => {
+          const x = 9 * p.F2 * Math.cos(rad(p.a));
+          return [Math.max(150, 40 - x) + x, 190 - 9 * p.F2 * Math.sin(rad(p.a))];
+        },
+        alt: [
+          {key: 'al', name: 'đầu dây trái', when: ['mode', ['balance']], at: (p) => [280 - 2.6 * p.al, 40], show: (p) => [Math.max(46, 280 - 156 * Math.tan(rad(p.al))), 190 - (280 - Math.max(46, 280 - 156 * Math.tan(rad(p.al)))) / Math.tan(rad(p.al))]},
+          {key: 'b', name: 'đầu dây phải', when: ['mode', ['balance']], at: (p) => [280 + 2.6 * p.b, 40], show: (p) => [Math.min(514, 280 + 156 * Math.tan(rad(p.b))), 190 - (Math.min(514, 280 + 156 * Math.tan(rad(p.b))) - 280) / Math.tan(rad(p.b))]},
+        ],
+      },
       choices: [{key: 'mode', label: 'Bài toán', value: 'sum', options: [['sum', 'Tổng hợp hai lực'], ['balance', 'Vật treo bằng hai dây']]}],
       sliders: [
         {key: 'F1', label: 'F₁ hoặc trọng lượng P', unit: 'N', min: 1, max: 20, step: 0.5, value: 10},
@@ -428,8 +446,19 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const e1: [number, number] = [ox + p.F1 * k, oy];
           const e2: [number, number] = [ox + p.F2 * k * Math.cos(rad(p.a)), oy - p.F2 * k * Math.sin(rad(p.a))];
           const r: [number, number] = [e1[0] + e2[0] - ox, e1[1] + e2[1] - oy];
-          out.push(poly([[ox, oy], e1, r, e2], {stroke: C.grey, dash: '4 3', w: 1.2}), arrow(ox, oy, e1[0], e1[1], C.blue), arrow(ox, oy, e2[0], e2[1], C.red), arrow(ox, oy, r[0], r[1], C.green, 3.2), dot(ox, oy, 4));
-          out.push(txt(e1[0] + 10, e1[1] + 14, 'F₁', {fill: C.blue, bold: true}), txt(e2[0] + 10, e2[1] - 6, 'F₂', {fill: C.red, bold: true}), txt(r[0] + 12, r[1] - 6, 'F', {fill: C.green, bold: true, size: 14}));
+          // bảng lực: tấm gỗ có lưới 2 N một ô, thước đo góc quanh chốt, vòng nhẫn bị hai dây kéo
+          out.push({t: 'rect', x: 14, y: 12, w: 532, h: 296, fill: '#E9DBBE', grad: ['#F3E9D2', '#DCC9A2'], stroke: '#A98B5B', sw: 3, rx: 10});
+          for (let x = ox % 18; x < 540; x += 18) if (x > 20) out.push(ln(x, 18, x, 302, {stroke: '#C9B58C', w: 0.6}));
+          for (let y = oy % 18; y < 300; y += 18) if (y > 20) out.push(ln(20, y, 540, y, {stroke: '#C9B58C', w: 0.6}));
+          const ray = (deg_: number, q: number): [number, number] => [ox + q * Math.cos(rad(deg_)), oy - q * Math.sin(rad(deg_))];
+          for (let d = 0; d <= 180; d += 10) out.push(ln(...ray(d, d % 30 ? 47 : 43), ...ray(d, 52), {stroke: '#8A6F45', w: d % 30 ? 0.8 : 1.3}));
+          out.push(poly(Array.from({length: 37}, (_, i) => ray(i * 5, 52)), {stroke: '#8A6F45', w: 1, close: false}));
+          if (p.a > 0) out.push(poly([[ox, oy], ...Array.from({length: 19}, (_, i) => ray((p.a * i) / 18, 30))], {fill: C.gold, o: 0.35, close: true}), txt(...ray(p.a / 2, p.a < 25 ? 66 : 40), `${f1(p.a, 0)}°`, {size: 11, bold: true}));
+          out.push(poly([e1, r, e2], {fill: C.green, o: 0.08, close: true}), poly([e1, r, e2], {stroke: '#6E6248', dash: '5 4', w: 1.4, close: false}));
+          out.push(arrow(ox, oy, e1[0], e1[1], C.blue, 3.4), arrow(ox, oy, e2[0], e2[1], C.red, 3.4), arrow(ox, oy, r[0], r[1], C.green, 4.4));
+          out.push(ring(ox, oy, 9, '#6F7783', 3.4), dot(ox, oy, 3.5, '#3D424A'));
+          const F = resultant(p.F1, p.F2, p.a);
+          out.push(txt(e1[0] - 4, e1[1] + 20, `F₁ = ${f1(p.F1)} N`, {fill: C.blue, bold: true}), txt(e2[0], e2[1] - 12, `F₂ = ${f1(p.F2)} N`, {fill: C.red, bold: true}), txt(Math.min(494, r[0] + 14), r[1] - 12, `F = ${f1(F)} N`, {fill: C.green, bold: true, size: 15}));
         } else {
           const aL = p.al;
           const [T1, T2] = tensions(p.F1, aL, p.b);
@@ -776,7 +805,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['va chạm một chiều', 'định luật bảo toàn động lượng', 'va chạm đàn hồi và va chạm mềm', 'con lắc Newton'],
     data: {
       viewBox: [560, 280],
-      grip: {key: 'v1'},
+      grip: {key: 'v1', release: 'play'},
       sliders: [
         {key: 'm1', label: 'm₁', unit: 'kg', min: 1, max: 10, step: 0.5, value: 4},
         {key: 'm2', label: 'm₂', unit: 'kg', min: 1, max: 10, step: 0.5, value: 2},
@@ -857,7 +886,14 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const x = cx + R * Math.cos(ang);
           const y = cy - R * Math.sin(ang);
           const v = w * p.r;
-          out.push(ring(cx, cy, R, C.light, 1.5), ln(cx, cy, x, y, {stroke: C.ink, w: 1.4}), dot(cx, cy, 3), dot(x, y, Math.min(9, 4 + R / 12), C.blue), gripMark(x, y)); // bảng phấn: kéo vật ra xa tâm = bán kính lớn
+          // nhìn từ trên xuống: mặt bàn tròn nhẵn, chốt giữa, dây buộc quả cầu, bóng mờ các vị trí vừa qua
+          out.push({t: 'circle', cx, cy: cy + 4, r: 146, fill: '#1D1B16', o: 0.1}, {t: 'circle', cx, cy, r: 146, fill: '#E4D3B0', grad: ['#F4E9D0', '#E4D3B0', '#C7AF82'], gdir: 'r', stroke: '#A98B5B', w: 2});
+          for (let i = 1; i <= 4; i++) out.push(ring(cx, cy, 32.5 * i, '#CDB88F', 0.8));
+          out.push(poly(Array.from({length: 60}, (_, i) => [cx + R * Math.cos((i * Math.PI) / 30), cy + R * Math.sin((i * Math.PI) / 30)]), {stroke: '#7C93C9', w: 1.6, dash: '6 5', close: true}));
+          for (let i = 6; i >= 1; i--) out.push({t: 'circle', cx: cx + R * Math.cos(ang - i * 0.2), cy: cy - R * Math.sin(ang - i * 0.2), r: 8 - i * 0.7, fill: C.blue, o: 0.3 - i * 0.04});
+          out.push(ln(cx, cy, x, y, {stroke: '#7A5C3A', w: 2.4}), {t: 'circle', cx, cy, r: 6, fill: STEEL, grad: ['#E6EAEF', '#8E96A1', '#4A4F58'], gdir: 'r', stroke: '#3D424A', w: 1});
+          const rb = Math.min(13, 8 + 2.2 * Math.sqrt(p.m));
+          out.push({t: 'circle', cx: x + 2, cy: y + 3, r: rb, fill: '#1D1B16', o: 0.18}, {t: 'circle', cx: x, cy: y, r: rb, fill: C.blue, grad: ['#A9C1F5', C.blue, '#173A8C'], gdir: 'r', stroke: '#173A8C', w: 1}, gripMark(x, y)); // bảng phấn: kéo vật ra xa tâm = bán kính lớn
           // thước tỉ lệ 1 m
           out.push(ln(40, 300, 40 + PXM, 300, {stroke: C.grey, w: 1.6}), ln(40, 295, 40, 305, {stroke: C.grey, w: 1.2}), ln(40 + PXM, 295, 40 + PXM, 305, {stroke: C.grey, w: 1.2}), txt(40 + PXM / 2, 293, '1 m', {size: 10, fill: C.grey}));
           out.push(arrow(x, y, x - Math.sin(ang) * Math.min(80, v * 14), y - Math.cos(ang) * Math.min(80, v * 14), C.green, 2.6), arrow(x, y, x + (cx - x) * Math.min(0.6, ((v * v) / p.r) * 0.05), y + (cy - y) * Math.min(0.6, ((v * v) / p.r) * 0.05), C.red, 2.6));
@@ -867,8 +903,15 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const k = 22;
           const T = orbitPeriodH(p.hk);
           const ang = ((2 * Math.PI) / 12) * t * (1.5 / T);
-          out.push({t: 'circle', cx: 280, cy: 160, r: k, fill: 'rgba(37,99,235,0.35)', stroke: C.blue}, ring(280, 160, Rr * k, C.light, 1.5), dot(280 + Rr * k * Math.cos(ang), 160 - Rr * k * Math.sin(ang), 5, C.red));
-          out.push(txt(280, 164, 'Trái Đất', {size: 10}));
+          const star = seeded(7);
+          out.push({t: 'rect', x: 0, y: 0, w: 560, h: 320, fill: '#0B1026', grad: ['#0B1026', '#1A2350']});
+          for (let i = 0; i < 60; i++) out.push({t: 'circle', cx: star() * 560, cy: star() * 320, r: 0.5 + star() * 0.9, fill: '#FFFFFF', o: 0.35 + star() * 0.5});
+          out.push({t: 'circle', cx: 280, cy: 160, r: k + 5, fill: '#7FB4FF', o: 0.18}, {t: 'circle', cx: 280, cy: 160, r: k, fill: '#2F6FC4', grad: ['#8CC4FF', '#2F6FC4', '#123A73'], gdir: 'r', stroke: '#123A73', w: 1});
+          out.push(poly([[268, 150], [276, 146], [283, 150], [280, 157], [272, 159]], {fill: '#5E9E54', close: true}), poly([[282, 163], [292, 159], [295, 167], [288, 174]], {fill: '#5E9E54', close: true}));
+          out.push(poly(Array.from({length: 60}, (_, i) => [280 + Rr * k * Math.cos((i * Math.PI) / 30), 160 + Rr * k * Math.sin((i * Math.PI) / 30)]), {stroke: '#8FA3DD', w: 1.2, dash: '5 5', close: true}));
+          const [sx, sy] = [280 + Rr * k * Math.cos(ang), 160 - Rr * k * Math.sin(ang)];
+          out.push({t: 'rect', x: sx - 15, y: sy - 3, w: 10, h: 6, fill: '#3E63B8', stroke: '#C9D4F5', sw: 0.8}, {t: 'rect', x: sx + 5, y: sy - 3, w: 10, h: 6, fill: '#3E63B8', stroke: '#C9D4F5', sw: 0.8}, {t: 'rect', x: sx - 5, y: sy - 5, w: 10, h: 10, fill: '#D9B24C', stroke: '#7E6A33', sw: 0.8, rx: 1.5});
+          out.push(txt(280, 160 + k + 16, 'Trái Đất', {size: 10, fill: '#DCE6FF'}));
         }
         return out;
       },
@@ -937,6 +980,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     examples: ['sóng cơ', 'sóng ngang và sóng dọc', 'sóng dừng', 'bước sóng'],
     data: {
       viewBox: [560, 300],
+      flat: true,
+      grip: {key: 'A', name: 'cần rung', at: (p) => [33, 150 - 60 * p.A]},
       choices: [{key: 'mode', label: 'Loại sóng', value: 'travel', options: [['travel', 'Sóng ngang truyền'], ['standing', 'Sóng dừng'], ['long', 'Sóng dọc']]}],
       sliders: [
         {key: 'v', label: 'Tốc độ truyền sóng v', unit: 'm/s', min: 1, max: 3, step: 0.25, value: 1.5},

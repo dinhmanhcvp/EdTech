@@ -9,11 +9,12 @@ import {bboxOfStrokes, sourceStrokes} from './inkConvert';
 /** khoảng hở tối đa (đơn vị bảng, bảng rộng 1200) giữa hai nét cùng khối: cỡ một dòng chữ phấn */
 export const BLOCK_GAP = 70;
 
-export function recentBlock(strokes: Stroke[], done: ReadonlySet<string>, gap = BLOCK_GAP): Stroke[] {
+export function recentBlock(strokes: Stroke[], done: ReadonlySet<string>, gap = BLOCK_GAP, seeds?: ReadonlySet<string>): Stroke[] {
   const cand = sourceStrokes(strokes).filter((s) => !done.has(s.id));
   if (!cand.length) return [];
   const box = (s: Stroke[]) => bboxOfStrokes(s);
-  const inBlock = new Set([cand[cand.length - 1]]);
+  const from = seeds ? cand.filter((s) => seeds.has(s.id)) : [];
+  const inBlock = new Set(from.length ? from : [cand[cand.length - 1]]);
   for (let grew = true; grew; ) {
     grew = false;
     const b = box([...inBlock]);
@@ -27,6 +28,27 @@ export function recentBlock(strokes: Stroke[], done: ReadonlySet<string>, gap = 
     }
   }
   return cand.filter((s) => inBlock.has(s));
+}
+
+/**
+ * Hình vẽ to trên bảng có các phần cách xa nhau (viên bi và mặt đất, hai điện tích, lõi và cuộn dây), hoặc chữ viết sát hình:
+ * thử gom gần, gom rộng hơn, gom hẹp hơn, lấy cách gom mà bộ đọc hiểu chắc chắn và giải thích được nhiều nét nhất.
+ * Gom từ nét cuối của `strokes`. null = không cách nào đọc chắc.
+ */
+export function readableBlock<T extends {used: number}>(strokes: Stroke[], read: (block: Stroke[]) => T | null, gaps = [BLOCK_GAP, 140, 260, 420, 35]): {block: Stroke[]; got: T} | null {
+  let best: {block: Stroke[]; got: T; score: number} | null = null;
+  const seen = new Set<string>();
+  for (const gap of gaps) {
+    const block = recentBlock(strokes, new Set(), gap);
+    const key = block.map((s) => s.id).join();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const got = read(block);
+    if (!got) continue;
+    const score = got.used - (block.length - got.used) / 2;
+    if (!best || score > best.score) best = {block, got, score};
+  }
+  return best;
 }
 
 /**

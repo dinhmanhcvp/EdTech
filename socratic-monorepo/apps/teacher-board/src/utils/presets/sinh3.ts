@@ -141,6 +141,7 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
     examples: ['giảm phân', 'trao đổi chéo', 'tiếp hợp nhiễm sắc thể', 'hình thành giao tử'],
     data: {
       viewBox: [640, 300],
+      hold: {name: 'nhiễm sắc thể', item: 'bb'},
       steps: [
         {title: 'Tế bào mẹ 2n', body: 'Chỉ vẽ một cặp NST tương đồng: NST đỏ từ mẹ, NST xanh từ bố, mỗi NST là một chromatid.'},
         {title: 'Kì trung gian: nhân đôi', body: 'DNA nhân đôi, mỗi NST thành NST kép gồm hai chromatid chị em.'},
@@ -163,6 +164,7 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
     examples: ['cung phản xạ', 'synapse', 'chất trung gian hóa học'],
     data: {
       viewBox: [640, 260],
+      hold: {name: 'xung thần kinh', item: 'impulse', path: [[72, 186], [236, 50], [330, 110], [430, 191], [520, 196]]},
       steps: [
         {title: 'Thụ thể tiếp nhận kích thích', body: 'Thụ thể ở da (đau, nóng) biến kích thích thành xung thần kinh.'},
         {title: 'Nơ-ron cảm giác (hướng tâm)', body: 'Xung truyền theo sợi cảm giác về trung ương thần kinh (tủy sống).'},
@@ -208,6 +210,11 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
     examples: ['tháp tuổi', 'nhóm tuổi của quần thể', 'phương pháp đánh dấu bắt lại', 'ước lượng kích thước quần thể'],
     data: {
       viewBox: [560, 300],
+      flat: true,
+      grip: {
+        key: 'kind', name: 'góc đáy tháp', when: ['mode', ['pyr']], at: (_p, s) => [280 + PYRAMIDS[s.kind].widths[0], 210],
+        alt: [{key: 'n', name: 'mẻ lưới', when: ['mode', ['mr']], at: (p) => [40 + p.n * 4.7, 250]}],
+      },
       choices: [
         {key: 'mode', label: 'Nội dung', value: 'pyr', options: [['pyr', 'Tháp tuổi'], ['mr', 'Đánh dấu – bắt lại']]},
         {key: 'kind', label: 'Dạng tháp tuổi', value: 'expand', options: Object.entries(PYRAMIDS).map(([k, v]) => [k, v.label] as [string, string]), when: ['mode', ['pyr']]},

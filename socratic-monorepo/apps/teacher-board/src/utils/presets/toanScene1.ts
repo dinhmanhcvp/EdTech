@@ -67,6 +67,51 @@ export function intersectAB(p: P): {lo: number; hi: number; lc: boolean; uc: boo
 const CX = 280;
 const CY = 180;
 
+/** các tam giác thỏa mãn và khung vẽ: tỉ lệ tự co để cạnh tới 10, góc A tù (C nằm bên trái A) vẫn trọn trong 40–370 × 30–270, không đè bảng số ở x ≥ 400 */
+function triFrame(p: P, s: S) {
+  const tris = s.mode === 'sas' ? [solveSAS(p.b, p.c, p.A)] : solveSSA(p.a, p.b, p.A);
+  let minX = 0;
+  let maxX = 0;
+  let maxY = 0;
+  for (const t of tris) {
+    minX = Math.min(minX, t.b * Math.cos(rad(t.A)));
+    maxX = Math.max(maxX, t.c, t.b * Math.cos(rad(t.A)));
+    maxY = Math.max(maxY, t.b * Math.sin(rad(t.A)));
+  }
+  const k = Math.min(34, 320 / Math.max(1e-6, maxX - minX), 225 / Math.max(1e-6, maxY));
+  return {tris, k, ox: 50 - minX * k, oy: 270};
+}
+/** phép chiếu xiên của hình vectơ không gian: (x, y, z) → (y − x/2, z − x/2); tỉ lệ để a, b, a + b, [a, b] và trục 5 đơn vị đều trong khung 560 × 380 */
+const space3 = (p: P) => {
+  const a = [p.ax, p.ay, p.az];
+  const b = [p.bx, p.by, p.bz];
+  const reach = (v: number[]) => Math.max(Math.abs(v[1] - 0.5 * v[0]) / 240, Math.abs(v[2] - 0.5 * v[0]) / 170);
+  const vs = [a, b, [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [5, 5, 5], [-5, -5, -5], ...(p.cross === 1 ? [cross3(a, b)] : [])];
+  const k = Math.min(30, 1 / Math.max(...vs.map(reach)));
+  return (v: number[]): [number, number] => [270 + k * (v[1] - 0.5 * v[0]), 200 - k * (v[2] - 0.5 * v[0])];
+};
+/** px trên một đơn vị của hình vectơ phẳng: co lại khi vectơ tổng / hiệu dài */
+const vecK = (p: P) => Math.min(32, 172 / Math.max(5.5, ...[p.ax, p.ay, p.bx, p.by, p.ax + p.bx, p.ay + p.by, p.ax - p.bx, p.ay - p.by].map((v) => Math.abs(v) + 0.6)));
+/** thang tự co của hình đường thẳng – đường tròn */
+const circleK = (p: P) => Math.min(28, 165 / (Math.abs(p.b) + p.R + 0.4), 262 / (Math.abs(p.a) + p.R + 0.4));
+/** chân đường vuông góc hạ từ tâm I xuống đường thẳng (A, B không cùng bằng 0) */
+const footOfI = (p: P): [number, number] => {
+  const q = (p.A * p.a + p.B * p.b + p.Cc) / (p.A * p.A + p.B * p.B);
+  return [p.a - p.A * q, p.b - p.B * q];
+};
+/** điểm M trên conic đang vẽ */
+function conicM(p: P, kind: string): [number, number] {
+  if (kind === 'ellipse') return [p.a * Math.cos(p.t * 1.2), Math.min(p.a, p.b) * Math.sin(p.t * 1.2)];
+  if (kind === 'hyperbola') {
+    const tM = Math.sign(p.t) * Math.min(Math.abs(p.t), Math.acosh(Math.max(1, 10.5 / p.a)), Math.asinh(7 / p.b));
+    return [p.a * Math.cosh(tM), p.b * Math.sinh(tM)];
+  }
+  const y = Math.sign(p.t) * Math.min(Math.abs(p.t * 2.4), 7, Math.sqrt(21 * p.pp));
+  return [(y * y) / (2 * p.pp), y];
+}
+/** số x trên trục số của hình tập hợp */
+const setX = (x: number) => 280 + (x - 0.5) * (360 / 14);
+
 export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
   MATH_UNIT_CIRCLE: {
     family: 'SCENE_LAB',
@@ -85,6 +130,10 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'rel', label: 'Cung liên quan (π−α, α+π, −α)', value: true},
         {key: 'eq', label: 'Giải phương trình sin x = m', value: false},
       ],
+      grip: {
+        key: 'a', name: 'điểm M', at: (p) => [150 + 105 * Math.cos(rad(p.a)), 170 - 105 * Math.sin(rad(p.a))],
+        alt: [{key: 'm', name: 'đường y = m', at: (p) => (p.eq === 1 ? [540, 170 - 80 * p.m] : null)}],
+      },
       draw: (p) => {
         const R = 105;
         const cx = 150;
@@ -161,26 +210,30 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'c', label: 'Cạnh c (chỉ khi cho b, c, A)', min: 1, max: 10, step: 0.1, value: 7, when: ['mode', ['sas']]},
         {key: 'A', label: 'Góc A', unit: '°', min: 10, max: 150, step: 1, value: 40},
       ],
+      // hình tự co theo cạnh nên đỉnh C đi theo tay với một tỉ lệ cố định, còn vòng cam đặt ở C đang vẽ
+      grip: {
+        key: 'A', key2: 'b', name: 'đỉnh C',
+        at: (p) => [150 + 22 * p.b * Math.cos(rad(p.A)), 270 - 22 * p.b * Math.sin(rad(p.A))],
+        show: (p, s) => {
+          const {tris, k, ox, oy} = triFrame(p, s);
+          return tris.length ? [ox + p.b * k * Math.cos(rad(p.A)), oy - p.b * k * Math.sin(rad(p.A))] : null;
+        },
+        alt: [{
+          key: 'c', name: 'đỉnh B', when: ['mode', ['sas']], at: (p) => [50 + 22 * p.c, 270],
+          show: (p, s) => {
+            const {k, ox, oy} = triFrame(p, s);
+            return [ox + p.c * k, oy];
+          },
+        }],
+      },
       draw: (p, _t, s) => {
-        const tris = s.mode === 'sas' ? [solveSAS(p.b, p.c, p.A)] : solveSSA(p.a, p.b, p.A);
+        const {tris, k, ox, oy} = triFrame(p, s);
         const out: Shape[] = [];
         if (tris.length === 0)
           return [
             txt(280, 150, 'Không có tam giác nào thỏa mãn', {size: 16, fill: C.red, bold: true}),
             txt(280, 180, p.A >= 90 ? `góc A không nhọn nên cần a > b, nhưng a = ${f2(p.a)} ≤ b = ${f2(p.b)}` : `a < b·sin A = ${f2(p.b * Math.sin(rad(p.A)))}`, {size: 12}),
           ];
-        // tỉ lệ tự co: cạnh tới 10, góc A tù (C nằm bên trái A) vẫn trọn trong vùng vẽ 40–370 × 30–270, không đè bảng số ở x ≥ 400
-        let minX = 0;
-        let maxX = 0;
-        let maxY = 0;
-        for (const t of tris) {
-          minX = Math.min(minX, t.b * Math.cos(rad(t.A)));
-          maxX = Math.max(maxX, t.c, t.b * Math.cos(rad(t.A)));
-          maxY = Math.max(maxY, t.b * Math.sin(rad(t.A)));
-        }
-        const k = Math.min(34, 320 / Math.max(1e-6, maxX - minX), 225 / Math.max(1e-6, maxY));
-        const ox = 50 - minX * k;
-        const oy = 270;
         tris.forEach((t, i) => {
           const B: [number, number] = [ox + t.c * k, oy];
           const Cc: [number, number] = [ox + t.b * Math.cos(rad(t.A)) * k, oy - t.b * Math.sin(rad(t.A)) * k];
@@ -231,9 +284,13 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'diff', label: 'Hiệu a − b', value: false},
         {key: 'proj', label: 'Hình chiếu của b lên a', value: false},
       ],
+      grip: {
+        key: 'bx', key2: 'by', name: 'ngọn vectơ b', at: (p) => [270 + 31 * p.bx, 195 - 31 * p.by], show: (p) => [270 + vecK(p) * p.bx, 195 - vecK(p) * p.by],
+        alt: [{key: 'ax', key2: 'ay', name: 'ngọn vectơ a', at: (p) => [270 + 31 * p.ax, 195 - 31 * p.ay], show: (p) => [270 + vecK(p) * p.ax, 195 - vecK(p) * p.ay]}],
+      },
       draw: (p) => {
         const ext = Math.max(5.5, ...[p.ax, p.ay, p.bx, p.by, p.ax + p.bx, p.ay + p.by, p.ax - p.bx, p.ay - p.by].map((v) => Math.abs(v) + 0.6));
-        const k = Math.min(32, 172 / ext);
+        const k = vecK(p);
         const ox = 270;
         const oy = 195;
         const X = (x: number) => ox + x * k;
@@ -283,17 +340,18 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'bz', label: 'b: z', min: -4, max: 4, step: 1, value: 1},
       ],
       toggles: [{key: 'cross', label: 'Tích có hướng [a, b]', value: true}],
+      // hình phẳng: ngọn b dời trong mặt phẳng Oyz (giữ x); bản 3D cầm được cả ba toạ độ
+      grip: {
+        key: 'by', key2: 'bz', name: 'ngọn vectơ b', at: (p) => [270 + 30 * (p.by - p.bx / 2), 200 - 30 * (p.bz - p.bx / 2)], show: (p) => space3(p)([p.bx, p.by, p.bz]),
+        alt: [{key: 'ay', key2: 'az', name: 'ngọn vectơ a', at: (p) => [270 + 30 * (p.ay - p.ax / 2), 200 - 30 * (p.az - p.ax / 2)], show: (p) => space3(p)([p.ax, p.ay, p.az])}],
+      },
       draw: (p) => {
         const a = [p.ax, p.ay, p.az];
         const b = [p.bx, p.by, p.bz];
         const c = cross3(a, b);
-        // phép chiếu xiên: điểm (x, y, z) → (y − x/2, z − x/2); tỉ lệ để a, b, a + b, [a, b] và trục 5 đơn vị đều trong khung 560 × 380
-        const reach = (v: number[]) => Math.max(Math.abs(v[1] - 0.5 * v[0]) / 240, Math.abs(v[2] - 0.5 * v[0]) / 170);
-        const vs = [a, b, [a[0] + b[0], a[1] + b[1], a[2] + b[2]], [5, 5, 5], [-5, -5, -5], ...(p.cross === 1 ? [c] : [])];
-        const k = Math.min(30, 1 / Math.max(...vs.map(reach)));
         const ox = 270;
         const oy = 200;
-        const P3 = (v: number[]): [number, number] => [ox + k * (v[1] - 0.5 * v[0]), oy - k * (v[2] - 0.5 * v[0])];
+        const P3 = space3(p);
         const out: Shape[] = [];
         for (const [v, n] of [[[5, 0, 0], 'x'], [[0, 5, 0], 'y'], [[0, 0, 5], 'z']] as [number[], string][]) {
           const q = P3(v);
@@ -340,9 +398,20 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'b', label: 'Tâm I: tung độ', min: -4, max: 4, step: 0.5, value: 1},
         {key: 'R', label: 'Bán kính R', min: 0.5, max: 5, step: 0.1, value: 2},
       ],
+      grip: {
+        key: 'a', key2: 'b', name: 'tâm I', at: (p) => [CX + 28 * p.a, CY - 28 * p.b], show: (p) => [CX + circleK(p) * p.a, CY - circleK(p) * p.b],
+        alt: [
+          {key: 'R', name: 'vành tròn', at: (p) => [CX + 28 * (p.a + p.R), CY], show: (p) => [CX + circleK(p) * (p.a + p.R), CY - circleK(p) * p.b]},
+          {
+            key: 'Cc', name: 'đường thẳng',
+            at: (p) => (p.A || p.B ? [CX + 28 * footOfI(p)[0], CY - 28 * footOfI(p)[1]] : null),
+            show: (p) => (p.A || p.B ? [CX + circleK(p) * footOfI(p)[0], CY - circleK(p) * footOfI(p)[1]] : null),
+          },
+        ],
+      },
       draw: (p) => {
         // thang tự co: tâm (5; 4), R = 5 trước đây vẽ đường tròn tràn khỏi mép trên
-        const k = Math.min(28, 165 / (Math.abs(p.b) + p.R + 0.4), 262 / (Math.abs(p.a) + p.R + 0.4));
+        const k = circleK(p);
         const ex = 266 / k;
         const ey = 168 / k;
         const X = (x: number) => CX + x * k;
@@ -355,9 +424,7 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         if (Math.abs(p.B) > 1e-9) out.push(ln(X(-ex), Y((-p.Cc + p.A * ex) / p.B), X(ex), Y((-p.Cc - p.A * ex) / p.B), {stroke: C.red, w: 2.2}));
         else out.push(ln(X(-p.Cc / p.A), Y(-ey), X(-p.Cc / p.A), Y(ey), {stroke: C.red, w: 2.2}));
         // chân đường vuông góc
-        const sgn = (p.A * p.a + p.B * p.b + p.Cc) / (n * n);
-        const hx = p.a - p.A * sgn;
-        const hy = p.b - p.B * sgn;
+        const [hx, hy] = footOfI(p);
         out.push(ln(X(p.a), Y(p.b), X(hx), Y(hy), {stroke: C.green, dash: '4 3', w: 1.6}), dot(X(hx), Y(hy), 3.5, C.green));
         if (d < p.R - 1e-9) {
           const half = Math.sqrt(p.R * p.R - d * d);
@@ -401,6 +468,17 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'pp', label: 'p (tham số tiêu parabol)', min: 1, max: 6, step: 0.5, value: 3, when: ['kind', ['parabola']]},
         {key: 't', label: 'Vị trí điểm M', min: -2.5, max: 2.5, step: 0.05, value: 0.9},
       ],
+      grip: {
+        key: 't', name: 'điểm M',
+        at: (p, s) => {
+          const [x, y] = conicM(p, s.kind);
+          return [CX + 22 * x, CY - 22 * y];
+        },
+        alt: [
+          {key: 'a', name: 'đỉnh A', when: ['kind', ['ellipse', 'hyperbola']], at: (p) => [CX + 22 * p.a, CY]},
+          {key: 'pp', name: 'tiêu điểm F', when: ['kind', ['parabola']], at: (p) => [CX + 11 * p.pp, CY]},
+        ],
+      },
       draw: (p, _t, s) => {
         const k = 22;
         const X = (x: number) => CX + x * k;
@@ -413,7 +491,7 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const pts: [number, number][] = [];
           for (let i = 0; i <= 120; i++) pts.push([X(a * Math.cos((i / 120) * 2 * Math.PI)), Y(b * Math.sin((i / 120) * 2 * Math.PI))]);
           out.push(poly(pts, {stroke: C.blue, w: 2.4}));
-          const M: [number, number] = [a * Math.cos(p.t * 1.2), b * Math.sin(p.t * 1.2)];
+          const M = conicM(p, s.kind);
           out.push(ln(X(-c), Y(0), X(M[0]), Y(M[1]), {stroke: C.red, w: 1.6}), ln(X(c), Y(0), X(M[0]), Y(M[1]), {stroke: C.green, w: 1.6}), dot(X(-c), Y(0), 4, C.ink), dot(X(c), Y(0), 4, C.ink), dot(X(M[0]), Y(M[1]), 5.5, C.orange), ...(c < 0.6 ? [txt(X(0) + 4, Y(0) + 16, c ? 'F₁ F₂' : 'F₁ ≡ F₂', {anchor: 'start'})] : [txt(X(-c), Y(0) + 16, 'F₁'), txt(X(c), Y(0) + 16, 'F₂')]), txt(X(M[0]) + 10, Y(M[1]) - 8, 'M', {bold: true}));
         } else if (s.kind === 'hyperbola') {
           const c = Math.sqrt(p.a * p.a + p.b * p.b);
@@ -423,15 +501,13 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
             out.push(poly(pts, {stroke: C.blue, w: 2.4, close: false}));
           }
           out.push(ln(X(-11), Y((-11 * p.b) / p.a), X(11), Y((11 * p.b) / p.a), {stroke: C.grey, dash: '5 4', w: 1}), ln(X(-11), Y((11 * p.b) / p.a), X(11), Y((-11 * p.b) / p.a), {stroke: C.grey, dash: '5 4', w: 1}));
-          const tM = Math.sign(p.t) * Math.min(Math.abs(p.t), Math.acosh(Math.max(1, 10.5 / p.a)), Math.asinh(7 / p.b));
-          const M: [number, number] = [p.a * Math.cosh(tM), p.b * Math.sinh(tM)];
+          const M = conicM(p, s.kind);
           out.push(ln(X(-c), Y(0), X(M[0]), Y(M[1]), {stroke: C.red, w: 1.6}), ln(X(c), Y(0), X(M[0]), Y(M[1]), {stroke: C.green, w: 1.6}), dot(X(-c), Y(0), 4, C.ink), dot(X(c), Y(0), 4, C.ink), dot(X(M[0]), Y(M[1]), 5.5, C.orange), txt(X(-c), Y(0) + 16, 'F₁'), txt(X(c), Y(0) + 16, 'F₂'), txt(X(M[0]) + 10, Y(M[1]) - 8, 'M', {bold: true}));
         } else {
           const pts: [number, number][] = [];
           for (let i = -50; i <= 50; i++) pts.push([X((i / 8) ** 2 / (2 * p.pp)), Y(i / 8)]);
           out.push(poly(pts, {stroke: C.blue, w: 2.4, close: false}), ln(X(-p.pp / 2), Y(-7.5), X(-p.pp / 2), Y(7.5), {stroke: C.purple, dash: '5 4', w: 1.6}), dot(X(p.pp / 2), Y(0), 4, C.ink), txt(X(p.pp / 2), Y(0) + 16, 'F'), txt(X(-p.pp / 2) - 6, Y(7), 'Δ', {fill: C.purple, bold: true}));
-          const y = Math.sign(p.t) * Math.min(Math.abs(p.t * 2.4), 7, Math.sqrt(21 * p.pp));
-          const x = y * y / (2 * p.pp);
+          const [x, y] = conicM(p, s.kind);
           out.push(ln(X(p.pp / 2), Y(0), X(x), Y(y), {stroke: C.red, w: 1.6}), ln(X(x), Y(y), X(-p.pp / 2), Y(y), {stroke: C.green, w: 1.6}), dot(X(x), Y(y), 5.5, C.orange), txt(X(x) + 10, Y(y) - 8, 'M', {bold: true}));
         }
         return out;
@@ -459,19 +535,17 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
             const a = p.a;
             const b = Math.min(p.a, p.b);
             const c = Math.sqrt(a * a - b * b);
-            const M = [a * Math.cos(p.t * 1.2), b * Math.sin(p.t * 1.2)];
+            const M = conicM(p, s.kind);
             const d1 = Math.hypot(M[0] + c, M[1]);
             const d2 = Math.hypot(M[0] - c, M[1]);
             return `MF₁ + MF₂ = ${f2(d1 + d2)} = 2a = ${f2(2 * a)}`;
           }
           if (s.kind === 'hyperbola') {
             const c = Math.sqrt(p.a * p.a + p.b * p.b);
-            const tM = Math.sign(p.t) * Math.min(Math.abs(p.t), Math.acosh(Math.max(1, 10.5 / p.a)), Math.asinh(7 / p.b));
-            const M = [p.a * Math.cosh(tM), p.b * Math.sinh(tM)];
+            const M = conicM(p, s.kind);
             return `|MF₁ − MF₂| = ${f2(Math.abs(Math.hypot(M[0] + c, M[1]) - Math.hypot(M[0] - c, M[1])))} = 2a = ${f2(2 * p.a)}`;
           }
-          const y = Math.sign(p.t) * Math.min(Math.abs(p.t * 2.4), 7, Math.sqrt(21 * p.pp));
-          const x = (y * y) / (2 * p.pp);
+          const [x, y] = conicM(p, s.kind);
           return `MF = ${f2(Math.hypot(x - p.pp / 2, y))} = d(M, Δ) = ${f2(x + p.pp / 2)}`;
         }},
       ],
@@ -498,6 +572,14 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {key: 'b1', label: 'B = (b₁; b₂): b₁', min: -6, max: 6, step: 1, value: 1},
         {key: 'b2', label: 'b₂', min: -6, max: 6, step: 1, value: 5},
       ],
+      grip: {
+        key: 'b1', name: 'đầu b₁', at: (p) => [setX(p.b1), 238],
+        alt: [
+          {key: 'b2', name: 'đầu b₂', at: (p) => [setX(p.b2), 238]},
+          {key: 'a1', name: 'đầu a₁', at: (p) => [setX(p.a1), 256]},
+          {key: 'a2', name: 'đầu a₂', at: (p) => [setX(p.a2), 256]},
+        ],
+      },
       draw: (p, _t, s) => {
         const out: Shape[] = [];
         const r = 78;
@@ -529,9 +611,7 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
           [P1, Q1, P1 && Q1, P1 || Q1, !P1 || Q1, P1 === Q1].forEach((v, i) => out.push(txt(tx + 14 + i * 36, 74 + j * 22, v ? 'Đ' : 'S', {size: 12, fill: v ? C.green : C.red, bold: i === 4})));
         });
         // trục số
-        const ox = 280;
-        const k = 360 / 14;
-        const X = (x: number) => ox + (x - 0.5) * k;
+        const X = setX;
         const ny = 270;
         out.push(arrow(60, ny, 520, ny, C.ink, 1.4));
         for (let x = -6; x <= 6; x++) out.push(ln(X(x), ny - 3, X(x), ny + 3, {stroke: C.ink, w: 1}), tick(X(x), ny + 16, String(x)));

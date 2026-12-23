@@ -125,14 +125,18 @@ export const WRITE_RECENT_MS = 1500;
 export const PEN_ALONE_PX = 24;
 /** chưa đo cỡ phấn ở /khung: vết từ mức này (px) đặt lên vật đã vẽ là ngón tay (khung đo 21/12: phấn 1 px, ngón 4–8 px) */
 const FINGER_PX = 4;
-/** sự kiện cửa sổ: tay đặt lên bảng (không trúng vật, không trên mô hình) rồi kéo đi: CustomEvent, detail = [x, y] (px) chỗ đặt, rồi các chỗ đi qua; bảng mở mô hình của hình vẽ ở đó */
+/** sự kiện cửa sổ: tay đặt lên bảng (không trúng vật, không trên mô hình) rồi kéo đi hoặc để yên REST_MS: CustomEvent, detail = [x, y] (px) chỗ đặt, rồi các chỗ đi qua; bảng mở mô hình của hình vẽ ở đó */
 export const CHALK_TOUCH = 'chalk:touch';
 /** tay đặt tới chừng này (ms) mà chưa đảo chiều mới phát CHALK_TOUCH: giẻ lau thì đã đưa đi đưa lại rồi */
 export const TOUCH_MS = 700;
+/** tay đặt yên trên hình chừng này (ms) mà không có phấn chạm gần: cũng phát CHALK_TOUCH (tay tì để viết thì phấn đã chạm trong vòng nửa giây) */
+export const REST_MS = 1200;
 /** sự kiện cửa sổ: đang lau bảng bằng khăn / tay, CustomEvent<ChalkWipe>; bảng xóa đúng phần nét đó để màn chiếu khớp với bảng đen */
 export const CHALK_WIPE = 'chalk:wipe';
 /** vùng khăn vừa quét (px cửa sổ); first = bắt đầu một lượt lau */
 export type ChalkWipe = {x0: number; y0: number; x1: number; y1: number; first: boolean};
+/** Bảng cho biết vùng này (px màn hình) có nét phấn không; chưa gắn thì coi như có (không biết thì vẫn cho lau). */
+export const chalkInk: {under: ((z: Omit<ChalkWipe, 'first'>) => boolean) | null} = {under: null};
 /** đi chừng này (px) mới xét chiều đi của tay; đảo chiều đủ WIPE_TURNS lần ở chỗ không có vật cầm = đang lau */
 const WIPE_STEP_PX = 40;
 const WIPE_TURNS = 2;
@@ -219,21 +223,45 @@ export interface GrabTarget {
   cancel(): void;
   /** vùng cầm là hình phấn trên bảng (chalkHold), không phải mô hình trên màn chiếu */
   onChalk?: boolean;
+  /**
+   * Tay đặt ở (x, y) không trúng vật nào (thầy đứng ở bảng đen không biết vật nằm đâu): vật của mô hình này đang ở đâu trên màn (px)
+   * để đi theo tay từ xa, dời bao nhiêu thì vật dời bấy nhiêu. null = mô hình không nhận tay ở chỗ đó.
+   */
+  reach?(x: number, y: number): [number, number] | null;
+  /** vật đang ở đâu trên màn (px), để dấu tay hiện ngay tại vật khi cầm từ xa */
+  spot?(): [number, number] | null;
 }
 const grabTargets = new Set<GrabTarget>();
 let grabbing: GrabTarget | null = null;
 let passing = false;
+/** đang cầm từ xa: độ lệch vật − tay (px) */
+let far: [number, number] | null = null;
 export const handGrab = {
   add(t: GrabTarget): () => void {
     grabTargets.add(t);
-    if (t.onChalk) passing = false; // tay đang đặt sẵn trên hình phấn khi mô hình vừa mở ra: cầm luôn
+    if (t.onChalk) {
+      // tay đang đặt sẵn trên hình phấn khi mô hình vừa mở ra: cầm luôn, buông vật của mô hình trước (nếu đang cầm từ xa)
+      passing = false;
+      if (far) {
+        grabbing?.cancel();
+        grabbing = far = null;
+      }
+    }
     return () => {
       grabTargets.delete(t);
-      if (grabbing === t) grabbing = null;
+      if (grabbing === t) grabbing = far = null;
     };
   },
+  /** đang cầm trúng vật (cầm từ xa không tính: tay vẫn có thể đang đưa vào một hình vẽ khác) */
   get active(): boolean {
+    return !!grabbing && !far;
+  },
+  get holding(): boolean {
     return !!grabbing;
+  },
+  /** vật đang cầm từ xa ở đâu trên màn; null = tay cầm trúng vật, hoặc không cầm gì */
+  spot(): [number, number] | null {
+    return (far && grabbing?.spot?.()) || null;
   },
   /** điểm (px) có trúng vật cầm nào không; `chalkOnly`: chỉ tính vật vẽ bằng phấn */
   over(x: number, y: number, chalkOnly = false): boolean {
@@ -245,16 +273,16 @@ export const handGrab = {
     const y = h.v * window.innerHeight;
     if (h.cancel) {
       const g = grabbing;
-      grabbing = null;
+      grabbing = far = null;
       passing = false;
       g?.cancel();
       return !!g;
     }
     if (grabbing) {
-      if (h.down) grabbing.move(x, y);
+      if (h.down) grabbing.move(x + (far?.[0] ?? 0), y + (far?.[1] ?? 0));
       else {
         grabbing.end();
-        grabbing = null;
+        grabbing = far = null;
       }
       return true;
     }
@@ -273,7 +301,16 @@ export const handGrab = {
       }
     }
     if (!best) {
-      passing = true; // lượt này không trúng vật: để nguyên cho cách cũ tới khi nhấc tay
+      if (h.moved === false) return false; // tay còn nằm yên: chưa biết là cầm hay tì
+      for (const t of grabTargets) {
+        const p = t.reach?.(x, y);
+        if (!p) continue;
+        grabbing = t;
+        far = [p[0] - x, p[1] - y];
+        t.start(p[0], p[1]);
+        return true;
+      }
+      passing = true; // không mô hình nào nhận: để nguyên cho cách cũ tới khi nhấc tay
       return false;
     }
     grabbing = best;
@@ -501,6 +538,11 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     q.dir = dir;
     q.pivot = c;
     if (q.rubs < WIPE_TURNS) return false;
+    // đang cầm vật từ xa mà cả đường tay đi không có nét phấn nào: không có gì để lau, là đang lắc / đưa vật zíc zắc
+    if (handGrab.holding && chalkInk.under && !q.trail.some(chalkInk.under)) {
+      q.rubs = -Infinity;
+      return false;
+    }
     q.wipe = true;
     if (q.driving) handBus.publish({...pos(smooth ?? c, false), cancel: true});
     q.driving = false;
@@ -530,6 +572,14 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       if (!handMode) sess.timer = setTimeout(() => {
         if (sess && !sess.rest) publishHand(now + wait, true);
         drawDot(now + wait);
+        const me = sess;
+        if (sess) sess.timer = setTimeout(() => {
+          if (!me || sess !== me || me.rest || me.touched || me.wipe || me.turns || handGrab.active || !handAt.size) return;
+          const c = mean([...handAt.values()].map((q) => q.p));
+          if (onModel(c)) return;
+          me.touched = c;
+          target.dispatchEvent(new CustomEvent(CHALK_TOUCH, {detail: c}));
+        }, Math.max(0, REST_MS - wait) + (wait > HAND_WAIT_MS ? HAND_WAIT_MS : 0));
       }, wait);
     }
     if (sess) sess.px = Math.max(sess.px, px);
@@ -613,13 +663,16 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     if (!dot) return;
     const ps = live(now);
     if (!ps.length || !sess || sess.wipe) return dot.removeAttribute('data-state');
-    const c = smooth ?? [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length];
-    dot.setAttribute('data-state', handMode || handGrab.active || (sess.driving && sess.moved) ? 'on' : 'wait');
+    const c = handGrab.spot() ?? smooth ?? [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length];
+    dot.setAttribute('data-state', handMode || handGrab.holding || (sess.driving && sess.moved) ? 'on' : 'wait');
     dot.style.transform = `translate(${c[0]}px, ${c[1]}px)`;
   };
   const onPointer = (e: PointerEvent) => {
     handle(e);
-    if (e.pointerType === 'touch' && !ours.has(e)) drawDot(e.timeStamp);
+    if (e.pointerType !== 'touch' || ours.has(e)) return;
+    drawDot(e.timeStamp);
+    // mô hình vẽ lại sau sự kiện này một nhịp: chấm đặt lại vào chỗ mới của vật
+    if (handGrab.holding) target.requestAnimationFrame?.(() => handGrab.holding && drawDot(e.timeStamp));
   };
   const handle = (e: PointerEvent) => {
     if (ours.has(e) || e.pointerType !== 'touch') return;

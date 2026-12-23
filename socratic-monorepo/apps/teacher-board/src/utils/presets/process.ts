@@ -51,6 +51,7 @@ export const PROCESS_PRESETS: Record<string, PresetSpec> = {
     examples: ['DNA tái tổ hợp', 'plasmid và enzyme giới hạn', 'công nghệ gene'],
     data: {
       viewBox: [640, 300],
+      hold: {name: 'gene', token: 'gene', path: [[120, 52], [340, 52], [120, 214], [480, 232], [382, 150]]},
       steps: [
         {title: 'Tách gene và plasmid', body: 'Tách DNA từ tế bào cho (ví dụ gene insulin của người) và plasmid từ vi khuẩn dùng làm vector. Plasmid là DNA vòng nhỏ, có khả năng tái bản.'},
         {title: 'Cắt bằng enzyme giới hạn', body: 'Cùng một enzyme giới hạn cắt gene và cắt mở vòng plasmid, tạo hai đầu dính bổ sung.'},

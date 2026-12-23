@@ -1,6 +1,6 @@
 // Nút nam châm: Trực quan "phần vừa viết" thay cho khoanh vùng
 import {describe, expect, it} from 'vitest';
-import {placeBeside, placeClear, recentBlock} from '../utils/recentBlock';
+import {placeBeside, placeClear, readableBlock, recentBlock} from '../utils/recentBlock';
 import type {Stroke} from '../utils/lassoGeometry';
 
 const st = (id: string, x: number, y: number, w = 40, extra: Partial<Stroke> = {}): Stroke => ({id, color: '#fff', width: 3, points: [{x, y}, {x: x + w, y: y + 20}], ...extra});
@@ -9,6 +9,15 @@ describe('Phần vừa viết', () => {
   it('lấy khối sát nét cuối, bỏ bài cũ ở xa', () => {
     const strokes = [st('old1', 50, 50), st('old2', 100, 50), st('a', 600, 400), st('b', 660, 405), st('c', 610, 450)];
     expect(recentBlock(strokes, new Set()).map((s) => s.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('phần của hình đứng xa nhau: gom rộng dần tới khi đọc ra; hình khác đứng cạnh không bị gộp', () => {
+    const strokes = [st('bi', 600, 100), st('đất', 600, 480)];
+    const read = (q: Stroke[]) => (q.length === 2 ? {used: 2} : null);
+    expect(readableBlock(strokes, read)?.block.map((s) => s.id)).toEqual(['bi', 'đất']);
+    // hai hình cách nhau 120: gom rộng thì có nét không giải thích được, giữ hình của nét cuối
+    const two = [st('a', 300, 300), st('b', 460, 300)];
+    expect(readableBlock(two, () => ({used: 1}))?.block.map((s) => s.id)).toEqual(['b']);
+    expect(readableBlock(two, () => null)).toBeNull();
   });
   it('nét đã Trực quan không bị kéo vào lại dù nằm sát', () => {
     const strokes = [st('a', 600, 400), st('b', 660, 405), st('c', 720, 410)];

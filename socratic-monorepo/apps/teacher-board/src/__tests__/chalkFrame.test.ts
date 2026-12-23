@@ -1,6 +1,6 @@
 // Khung cảm ứng trên bảng phấn: vết nhỏ là nét phấn, vết to là tay / vật điều khiển mô hình
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {applyMap, CHALK_CMD, CHALK_STATS_KEY, CHALK_TOUCH, CHALK_WIPE, type ChalkWipe, INK_STALE_MS, TOUCH_MS, loadChalkFrame, CHALK_FRAME_KEY, cornerFromHold, GROUP_MS, HAND_MODE_IDLE_MS, HAND_WAIT_MS, handBus, handGrab, homography, installChalkFrame, loadChalkStats, thresholdBetween, type HandPos} from '../utils/chalkFrame';
+import {applyMap, CHALK_CMD, CHALK_STATS_KEY, CHALK_TOUCH, CHALK_WIPE, type ChalkWipe, INK_STALE_MS, REST_MS, TOUCH_MS, loadChalkFrame, CHALK_FRAME_KEY, cornerFromHold, GROUP_MS, HAND_MODE_IDLE_MS, HAND_WAIT_MS, handBus, handGrab, homography, installChalkFrame, loadChalkStats, thresholdBetween, type HandPos, chalkInk} from '../utils/chalkFrame';
 
 // khung lắp xoay 90° như khung thật đo ngày 21/12: viết ngang trên bảng ra nét dọc trên màn
 const ROT: [number, number][] = [[1, 0], [1, 1], [0, 1], [0, 0]]; // toạ độ khung báo khi chạm góc TT, TP, DP, DT
@@ -401,7 +401,7 @@ describe('Chế độ bảng phấn', () => {
     return {touch, wipe, un: () => (window.removeEventListener(CHALK_TOUCH, a), window.removeEventListener(CHALK_WIPE, b))};
   };
 
-  it('đặt tay rồi kéo một chiều: báo chỗ đặt, rồi báo dọc đường đi; tay nằm yên hay tì để viết thì không', () => {
+  it('đặt tay rồi kéo một chiều: báo chỗ đặt, rồi báo dọc đường đi; tay tì để viết thì không', () => {
     off = installChalkFrame({on: true, handPx: 40});
     const {touch, wipe, un} = signals();
     const T = (type: string, id: number, x: number, w: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w}, t));
@@ -421,6 +421,32 @@ describe('Chế độ bảng phấn', () => {
     expect(touch).toHaveLength(n);
     expect(wipe).toEqual([]);
     un();
+  });
+
+  it('đặt tay yên trên hình đủ lâu là mở, không phải kéo; tì tay viết hoặc nhấc sớm thì không', () => {
+    vi.useFakeTimers();
+    off = installChalkFrame({on: true, handPx: 40});
+    const {touch, un} = signals();
+    const T = (type: string, id: number, x: number, w: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w}, t));
+    T('pointerdown', 154, 300, 60, 1000);
+    vi.advanceTimersByTime(REST_MS - 50);
+    expect(touch).toEqual([]);
+    vi.advanceTimersByTime(100);
+    expect(touch).toEqual([[300, 300]]);
+    vi.advanceTimersByTime(5000);
+    expect(touch).toHaveLength(1);
+    T('pointerup', 154, 300, 60, 8000);
+    T('pointerdown', 155, 300, 60, 20000);
+    vi.advanceTimersByTime(600);
+    T('pointerup', 155, 300, 60, 20600);
+    vi.advanceTimersByTime(3000);
+    T('pointerdown', 156, 300, 60, 30000);
+    vi.advanceTimersByTime(200);
+    T('pointerdown', 157, 250, 1, 30200);
+    vi.advanceTimersByTime(3000);
+    expect(touch).toHaveLength(1);
+    un();
+    vi.useRealTimers();
   });
 
   it('đưa khăn qua lại ngoài vật cầm: xóa từ chỗ đặt, không mở mô hình; lắc vật trên hình vẽ thì vẫn là cầm', () => {
@@ -444,6 +470,32 @@ describe('Chế độ bảng phấn', () => {
     T('pointerup', 162, 450, 300, 6200);
     s.un();
     un();
+  });
+
+  it('cầm vật từ xa đưa zíc zắc: chỗ bảng trống thì vẫn là cầm, chỗ có nét phấn thì là lau (vật trả về)', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const T = (type: string, id: number, x: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 600, w: 80}, t));
+    const run = (id: number, t0: number, ink: boolean) => {
+      chalkInk.under = () => ink;
+      const log: string[] = [];
+      const un = handGrab.add({hit: () => null, reach: () => [500, 300], start: () => log.push('cầm'), move: () => log.push('tới'), end: () => log.push('buông'), cancel: () => log.push('trả về')});
+      const s = signals();
+      T('pointerdown', id, 200, t0);
+      T('pointermove', id, 240, t0 + HAND_WAIT_MS + 20);
+      [300, 350, 300, 250, 200, 250, 300, 350, 300, 250].forEach((x, i) => T('pointermove', id, x, t0 + HAND_WAIT_MS + 60 + i * 50));
+      T('pointerup', id, 250, t0 + HAND_WAIT_MS + 700);
+      s.un();
+      un();
+      chalkInk.under = null;
+      return {log, wiped: s.wipe.length};
+    };
+    const blank = run(181, 1000, false);
+    expect(blank.wiped).toBe(0);
+    expect(blank.log[0]).toBe('cầm');
+    expect(blank.log.at(-1)).toBe('buông');
+    const inked = run(182, 9000, true);
+    expect(inked.wiped).toBeGreaterThan(0);
+    expect(inked.log.at(-1)).toBe('trả về');
   });
 
   it('mô hình mở ra khi tay đang đặt trên hình phấn: cầm được luôn, không phải nhấc tay đặt lại', () => {

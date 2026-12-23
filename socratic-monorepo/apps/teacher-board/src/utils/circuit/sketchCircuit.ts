@@ -6,7 +6,9 @@
  *  4. nắn thẳng dây gần ngang / gần dọc, đặt tên theo chữ ghi cạnh linh kiện hoặc theo thứ tự đọc
  * Linh kiện phải chạm dây mới tính: chữ số "0", dấu "=" trong đề bài không thành linh kiện.
  */
-import {angle, boxOf, densify, dist, findLoops, insidePoly, lenOf, mid, minus, orientedBox, project, readingOrder, toPath, wordsOf, zigzags, type Loop, type StrokeLike} from '../drawn/ink';
+import {angle, boxOf, densify, dist, findLoops, insidePoly, lenOf, mid, minus, orientedBox, project, readingOrder, roundOf, toPath, wordsOf, zigzags, type Loop, type StrokeLike} from '../drawn/ink';
+import {mend} from '../drawn/mend';
+import {hasSupport, look} from '../drawn/shapes';
 import {simplify} from '../sketchSolid';
 import {subscript, type Circuit, type Part, type PartKind, type Pt} from './netlist';
 
@@ -59,7 +61,8 @@ function loopComps(D: Pt[][], loops: Loop[], span: number): Comp[] | 'ac' {
     if (comps.some((q) => toPath(q.c, L.pts) < 0.45 * q.size)) continue;
     const b = orientedBox(L.pts);
     const aspect = b.w / (b.h || 1);
-    const round = b.fill < 0.84 && aspect < 1.5;
+    // vòng méo: xét thêm độ lệch khỏi đường tròn (hình vuông lệch khoảng 0,1)
+    const round = (aspect < 1.5 && (b.fill < 0.84 || roundOf(L.pts).off < 0.075)) || (aspect < 1.75 && roundOf(L.pts.map((p) => ({x: ((p.x - b.c.x) * b.u.x + (p.y - b.c.y) * b.u.y) / b.w, y: ((p.x - b.c.x) * b.v.x + (p.y - b.c.y) * b.v.y) / b.h}))).off < 0.06);
     if (b.fill < 0.66 || (round && b.fill < 0.7)) continue;
     const inner = D.map((ps, i) => ({ps, i})).filter(({ps, i}) => !L.strokes.includes(i) && boxOf(ps).size < 1.8 * L.size && dist(boxOf(ps).c, b.c) < 0.35 * L.size);
     let kind: PartKind = 'resistor';
@@ -150,6 +153,19 @@ interface End {
 
 /** `read`: đọc chữ của một cụm nét (bộ đọc chữ trên máy); không có thì tên và giá trị lấy mặc định. `typed`: nhãn gõ sẵn trên bảng */
 export function recognizeCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, typed: Label[] = []): CircuitSketch | null {
+  const c = readBoth(strokes, read, typed);
+  const L = c?.sure && look(strokes);
+  return c && L && hasSupport(L) ? {...c, sure: false} : c;
+}
+function readBoth(strokes: StrokeLike[], read?: (idx: number[]) => string, typed: Label[] = []): CircuitSketch | null {
+  const {ink, from} = mend(strokes);
+  if (ink.some((q, k) => q !== strokes[from[k][0]])) {
+    const c = readCircuit(ink, read && ((idx) => read(idx.flatMap((i) => from[i]))), typed);
+    if (c?.sure) return {...c, labels: [...new Set(c.labels.flatMap((i) => from[i]))]};
+  }
+  return readCircuit(strokes, read, typed);
+}
+function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, typed: Label[] = []): CircuitSketch | null {
   if (strokes.length < 2 || strokes.length > 160) return null;
   const raw = strokes.map((s) => s.points.filter((p, i, a) => !i || p.x !== a[i - 1].x || p.y !== a[i - 1].y));
   const all = raw.flat();

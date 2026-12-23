@@ -89,6 +89,8 @@ export const LY_FALL_PRESETS: Record<string, PresetSpec> = {
       sliders: [{key: 'h', label: 'Độ cao thả h', unit: 'm', min: 1, max: 100, step: 1, value: 20}],
       toggles: [{key: 'strobe', label: 'Ảnh hoạt nghiệm', value: true}],
       time: {max: 20, label: 'Thời gian t', unit: 's'},
+      // cầm viên bi nâng lên / hạ xuống = độ cao thả (thước tự đổi vạch nên viên bi vẽ luôn ở đầu ống); buông tay là rơi
+      grip: {key: 'h', name: 'viên bi', release: 'play', at: (p) => [128, BOT - (p.h / 100) * (BOT - TOP)], show: (p, s, t) => [128, TOP + (fallPair(p.h, s.g, s.air === 'air', t).ball.s / p.h) * (BOT - TOP)]},
       tryIt: 'Thả trong chân không rồi thả lại trong không khí; đổi sang Mặt Trăng; kéo độ cao lên 45 m và 80 m.',
       see: 'Trong chân không bi thép và lông chim luôn ngang nhau; các ảnh hoạt nghiệm cách nhau 1 : 3 : 5 : 7.',
       draw: (p, t, s) => {

@@ -1,6 +1,6 @@
 import type {Shape} from '../presets/types';
 import {rad, sci} from '../presets/sceneKit';
-import {APPROX, CUBE, CUBE_EDGES, CUBE_HIGHLIGHT, CUBE_QUESTIONS, DERIV_FNS, INT_FNS, LIM, STUDY_FNS, SURFACES, arrangement, combination, cubeProj, deltaFor, describe, fact, limitN, parseData, riemann, seqTerm} from '../presets/toanScene2';
+import {APPROX, CUBE, CUBE_EDGES, CUBE_HIGHLIGHT, CUBE_QUESTIONS, DERIV_FNS, INT_FNS, LIM, STUDY_FNS, SURFACES, arrangement, combination, cubeProj, deltaFor, describe, fact, limitN, statData, riemann, seqTerm} from '../presets/toanScene2';
 import {ft, nf, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
 import {hArrow, hDisc, hLine, hPoly, hRect, hRing, hSpan, hTag} from './hl';
@@ -56,7 +56,7 @@ TOAN4_THEORIES.MATH_COUNTING_TREE = {
 
 // ================================================================== Thống kê mô tả
 const st = (c: FCtx) => {
-  const d = describe(parseData(c.s.data));
+  const d = describe(statData(c.p, c.s));
   if (d.n === 0) return null;
   const x0 = d.min;
   const x1 = d.max === d.min ? d.min + 1 : d.max;

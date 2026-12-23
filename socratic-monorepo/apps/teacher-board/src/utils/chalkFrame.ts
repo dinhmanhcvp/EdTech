@@ -345,7 +345,13 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       pick?.removeAttribute('data-chalk-holding');
       const held = s.timeStamp - o.t;
       // chạm nhanh tại chỗ trên nút / ô chọn: bấm ở vị trí đã sửa; ô lựa chọn thì phải giữ đủ PICK_HOLD_MS
-      if (s.type === 'pointerup' && !o.far && (pick ? held >= PICK_HOLD_MS : held < 600) && o.el && doc.elementFromPoint(s.p[0], s.p[1]) === o.el) (o.el as HTMLElement).click?.();
+      if (s.type === 'pointerup' && !o.far && (pick ? held >= PICK_HOLD_MS : held < 600) && o.el) {
+        const under = doc.elementFromPoint(s.p[0], s.p[1]);
+        const svg = o.el.closest?.('svg');
+        if (under === o.el && 'click' in o.el) (o.el as HTMLElement).click();
+        // hình SVG của mô hình không có click(), và hình đang chạy thì phần tử dưới tay đổi liên tục: gửi cú bấm kèm toạ độ cho cả khung
+        else if (svg && under?.closest?.('svg') === svg) o.el.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, clientX: s.p[0], clientY: s.p[1]}));
+      }
     } else if (s.type === 'pointerdown') {
       o.el?.closest?.(PICK_SEL)?.setAttribute('data-chalk-holding', '');
     }

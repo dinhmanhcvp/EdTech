@@ -1,3 +1,14 @@
+# 2026-12-23 (39) — Bảng: sơ đồ mạch điện vẽ tay → mô hình mạch chạy được
+- **Dùng:** vẽ mạch (hộp, ⊗, nguồn, khóa, A, V, tụ, zigzag, biến trở, hai đầu A–B), khoanh → Trực quan (hoặc Vẽ hình). Bảng tương tác: nét tay thành kí hiệu chuẩn đúng chỗ, giữ chữ ghi. Bảng phấn: giữ nguyên nét, mô hình đứng cạnh; vẽ thêm linh kiện rồi chạm Trực quan thì lấy cả mạch.
+- **Mã:** `utils/circuit/netlist.ts` (giải điện thế nút, `arrangement`), `sketchCircuit.ts` (nét → `Circuit`, `tidyStrokes`, `relabel` ghép chữ AI đọc theo VỊ TRÍ), `scene.ts` (`Circuit` → `SceneData`), `engines/CircuitEngine.tsx`, mã `PHYS_CIRCUIT_SKETCH`, `meta.circuit`. Nối vào bảng: `tryCircuit` / `openCircuit` trong `SmartboardCanvas`; phải chạy TRƯỚC nhánh hình học vì khung dây giống hình chữ nhật. Lí thuyết ở `formulas/ly4.ts`.
+- **Mới dùng chung:** `SceneData.tap` (chạm vào hình → chọn / bật tắt); khung phấn gửi cú chạm kèm toạ độ cho SVG (`chalkFrame.ts`).
+- **Đã thử:** 12 kiểu mạch × 24 kiểu rung tay, 5 mạch có nhãn sát linh kiện × 24, 10 hình khác không bị bắt nhầm (`circuitSketch.test.ts`); trên trình duyệt với nét và cú chạm giả lập. **Chưa thử** nét người viết thật và khung hồng ngoại thật.
+- **Giới hạn:** chỉ một chiều; tụ coi như đã nạp đầy; dây chưa khép kín thì không nhận là mạch; trực quan lại thì khóa và số đã chỉnh về mặc định / số ghi trên bảng. Giá trị viết tay chủ yếu nhờ AI đọc, mất mạng thì dùng số mặc định. Các đợt sau (cơ học, đồ thị, hóa hữu cơ, quang học) chưa làm.
+
+# 2026-12-23 (38) — Viết lại `socratic-monorepo/README.md` thành đặc tả chức năng (tài liệu)
+- Nội dung lấy từ mã nguồn trong working tree: bảng, 138 mô hình, bảng phấn, 128 bài `/lab`, trang quản lý, app học sinh, AI Engine, cấu hình, giới hạn. Bỏ các số chưa có phép đo của bản cũ (< 16 ms, < 8 KB, giảm 80–90 % LLM). `docs/CURRENT_SPECS.md` thêm dòng báo là bản cũ.
+- README đã mô tả phần `/lab` của mục (36), (37) còn chưa commit: nên commit cùng hoặc sau phần đó.
+
 # 2026-12-22 (35) — Bảng phấn: sơ đồ cơ thể, thử theo luồng dạy, khung chỉ đọc, đọc cho HS khiếm thị (`apps/teacher-board`)
 - **ANATOMY_FLOW bằng tay:** `useHandPoint` / `handPointTarget` (`HandControl.tsx`): 2D rê = tô bộ phận dưới tay, nhấc = chọn; 3D rê > 20 px = xoay, nhấc tại chỗ = chọn (`Grab3.pick(x, y)`). `Organ3D` nhận `grab`.
 - **Phấn đi qua mô hình là VIẾT** (`isModelSurface` trong `chalkFrame.ts`): nét > 12 px trên hình / khung chữ của mô hình được chuyển sang canvas mực; chạm nhanh vẫn tới mô hình; nút, ô, thanh trượt giữ nguyên. Trước đây nét phấn làm mô hình 3D xoay và báo lỗi `setPointerCapture`.

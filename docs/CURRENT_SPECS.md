@@ -1,5 +1,7 @@
 # Đặc tả hiện trạng Socratic Vision Board
 
+> **Bản chụp ngày 26/10/2026, đã cũ.** Đặc tả hiện hành: [`socratic-monorepo/README.md`](../socratic-monorepo/README.md).
+
 Ngày rà soát: **26/10/2026**. Phiên bản ứng dụng khai báo: **2.0.0**. Nhánh: `main`; commit nền: `45612a4`.
 
 Tài liệu mô tả trạng thái **working tree cục bộ**, bao gồm cả các thay đổi và tệp chưa commit. Không đồng nhất nội dung này với bản đang chạy trên Internet. Mục đích là làm cơ sở kỹ thuật cho báo cáo project Edtech và bàn giao phát triển tiếp theo.

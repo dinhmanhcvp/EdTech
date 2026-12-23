@@ -101,6 +101,8 @@ import { SimulationBlueprint } from '@socratic/types';
 import { Pen, Lasso, Trash2, Sparkles, RefreshCw, Circle, Square, ArrowRight, Minus, Highlighter, Undo2, Redo2, Download, Grid as GridIcon, HelpCircle, AlertTriangle, Eye, Send, X, Mic, MicOff, FileText, Check, Wand2, Pencil, Loader2, Maximize2, GraduationCap, BookOpen } from 'lucide-react';
 import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIntent';
 import { placeBeside, placeClear, recentBlock } from '../../utils/recentBlock';
+import { parseLabel, recognizeCircuit, tidyStrokes, relabel, type CircuitSketch } from '../../utils/circuit/sketchCircuit';
+import { CIRCUIT_ID, makeCircuitBlueprint } from '../../utils/circuit/scene';
 import { CHALK_CMD, CHALK_CMDS, chalkActive, type ChalkCmd } from '../../utils/chalkFrame';
 import { apiBase } from '../../utils/apiBase';
 
@@ -770,6 +772,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         });
 
       let fallbackFormula = '';
+      let isCircuit = false;
       formulaTouchedRef.current = false;
       try {
         // Ưu tiên kiểm tra hình khối 3D hoặc đa giác phẳng 2D trước khi nhận dạng chữ viết tay,
@@ -779,12 +782,18 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         const localLatex = localTry?.lines.map((l) => l.latex).join(' ') ?? '';
         const textHit = looksLikeWords(localLatex) && !!matchViName(localLatex);
         const frame = frameStrokes(src); // bỏ nhãn đỉnh/dấu góc vuông viết kèm
-        const solidSk = !textHit && (detectSolidSketch(src) ?? (frame.length < src.length ? detectSolidSketch(frame) : null));
-        const planeSk = !textHit && !solidSk && frame.length >= 1 && frame.length <= 8 ? detectPlaneShapeFromStrokes(frame) : null;
+        isCircuit = !textHit && !!recognizeCircuit(src)?.sure;
+        const solidSk = !textHit && !isCircuit && (detectSolidSketch(src) ?? (frame.length < src.length ? detectSolidSketch(frame) : null));
+        const planeSk = !textHit && !isCircuit && !solidSk && frame.length >= 1 && frame.length <= 8 ? detectPlaneShapeFromStrokes(frame) : null;
         // đường tròn vẽ tay đủ lớn (chữ O, số 0 viết tay thì nhỏ): là hình, không đọc thành chữ
-        const circSk = !textHit && !solidSk && !planeSk ? detectCircleSketch(frame) : null;
-        const roundSk = !textHit && !solidSk && !planeSk ? detectRoundSketch(frame) : null;
-        if (roundSk && roundSk.kind !== 'ellipse') {
+        const circSk = !textHit && !isCircuit && !solidSk && !planeSk ? detectCircleSketch(frame) : null;
+        const roundSk = !textHit && !isCircuit && !solidSk && !planeSk ? detectRoundSketch(frame) : null;
+        if (isCircuit) {
+          if (alive) {
+            setInstantResult(null);
+            setFormulaInput((prev) => (!prev.trim() ? 'Mạch điện' : prev));
+          }
+        } else if (roundSk && roundSk.kind !== 'ellipse') {
           if (alive) {
             setInstantResult(null);
             setFormulaInput((prev) => (!prev.trim() ? ({ cylinder: 'Hình trụ', cone: 'Hình nón', frustum: 'Hình nón cụt', sphere: 'Hình cầu', hemisphere: 'Nửa hình cầu' } as Record<string, string>)[roundSk.kind] : prev));
@@ -865,6 +874,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             setAiVisionResult(aiRes);
             const aiLatex = aiRes.lines.map((l) => l.latex).join(' \\\\ ');
             const isGeoSketch =
+              isCircuit ||
               (detectSolidSketch(src)?.confidence ?? 0) >= 0.72 ||
               (src.length >= 1 && src.length <= 4 && (detectPlaneShapeFromStrokes(src)?.confidence ?? 0) >= 0.78);
             if (aiLatex.trim() && !isGeoSketch && !formulaTouchedRef.current) {
@@ -3240,6 +3250,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * đa giác kín / đường tròn, như nét chữ A, H, C) thì giữ nguyên nét, không nắn thành hình.
    */
   const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false, auto = false): boolean => {
+    if (live && recognizeCircuit(ink)?.sure) {
+      // đang vẽ mạch điện (có thể còn vẽ tiếp): không nắn khung dây thành hình chữ nhật
+      const b = bboxOfStrokes(ink);
+      announceRecognized('Mạch điện: khoanh rồi bấm Trực quan để chạy', (b.x0 + b.x1) / 2, b.y0);
+      return false;
+    }
     const bb = bboxOfStrokes(replaced);
     if (auto && (looksLikeHandwriting(ink) || Math.max(bb.x1 - bb.x0, bb.y1 - bb.y0) < GEO_LIVE_MIN_SIZE)) return false;
     const shapeInk = frameStrokes(ink);
@@ -3328,9 +3344,59 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * 2) nét vẽ tay: hình hộp/lập phương/chóp/lăng trụ hoặc đa giác phẳng → nắn thành hình tại chỗ
    * 3) chưa có gì: chờ AI đọc chữ viết tay rồi thử lại bước 1
    */
+  /** Sơ đồ mạch điện → mô hình chạy được. Bảng tương tác: nét tay đổi thành kí hiệu chuẩn đúng chỗ, giữ chữ ghi; bảng phấn: giữ nguyên nét phấn. */
+  const openCircuit = (cir: CircuitSketch, ink: Stroke[]) => {
+    if (!chalkActive()) {
+      const labels = new Set(cir.labels.map((i) => ink[i].id));
+      const drawn = ink.filter((q) => !labels.has(q.id));
+      const gone = new Set(drawn.map((q) => q.id));
+      const { color, width } = drawn[0] ?? ink[0];
+      saveToUndo();
+      setStrokes((prev) => [...prev.filter((q) => !gone.has(q.id)), ...tidyStrokes(cir.circuit).map((points) => ({ id: `shape-${Date.now()}-${Math.random()}`, points, color, width }))]);
+    }
+    const bp = makeCircuitBlueprint(cir.circuit);
+    setSketchAlts(null);
+    setActiveBlueprint(bp);
+    setSelectedStrokes([]);
+    setLassoLoop([]);
+    setFormulaInput('');
+    setIsLoading(false);
+    qlog({ kind: 'route', ok: true, meta: { via: 'circuit', tpl: CIRCUIT_ID, parts: cir.circuit.parts.length } });
+    // số ghi tay cạnh linh kiện ("R₁ = 10 Ω"): bộ đọc trên máy hay sót chữ Ω, AI đọc xong sau vài giây thì điền lại đúng chỗ
+    if (cir.labels.length) {
+      void visionPromiseRef.current?.then((ai) => {
+        const circuit = ai && relabel(cir, ai.lines.map((l) => l.latex).join('\n'));
+        if (circuit) setActiveBlueprint((cur) => (cur === bp ? makeCircuitBlueprint(circuit) : cur));
+      }).catch(() => undefined);
+    }
+  };
+  /** vùng khoanh mà người dùng đã nói "không phải mạch điện" */
+  const notCircuitRef = useRef('');
+  /** Vùng khoanh là mạch điện thì mở luôn (chưa chắc thì hỏi một chạm); trả false = không phải mạch, `resume` đi tiếp đường cũ. */
+  const tryCircuit = (resume: () => void): boolean => {
+    const ink = sourceStrokes(selectedStrokes.filter((q) => !q.typeset));
+    if (ink.length < 2 || formulaTouchedRef.current || notCircuitRef.current === selKey) return false;
+    const typed = selectedStrokes.flatMap((q) => {
+      const label = q.typeset && parseLabel(q.id.startsWith('text-') ? q.typeset.text : q.typeset.latex);
+      const b = bboxOfStrokes([q]);
+      return label ? [{ ...label, c: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }] : [];
+    });
+    const cir = recognizeCircuit(ink, (idx) => recognizeLocal(idx.map((i) => ink[i])).lines.map((l) => l.latex).join(' '), typed);
+    if (!cir) return false;
+    if (cir.sure) openCircuit(cir, ink);
+    else {
+      setSketchAlts([
+        { label: 'Mạch điện', run: () => openCircuit(cir, ink) },
+        { label: 'Hình khác', run: () => { setSketchAlts(null); notCircuitRef.current = selKey; resume(); } },
+      ]);
+    }
+    return true;
+  };
+
   const handleDrawSelection = async () => {
     if (selectedStrokes.length === 0) return;
     noteInkRead();
+    if (tryCircuit(() => void handleDrawSelection())) return;
     setIsLoading(true);
     setErrorMessage(null);
     const typesetHint = selectedStrokes
@@ -3464,6 +3530,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const handleVisualize = async (overrideHint?: string) => {
     if (selectedStrokes.length === 0 && !overrideHint) return;
     if (!overrideHint) noteInkRead();
+    if (!overrideHint && tryCircuit(() => void handleVisualize())) return;
     setIsLoading(true);
     setErrorMessage(null);
 
@@ -3807,7 +3874,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const chalkCmdRef = useRef<Record<ChalkCmd, () => void>>(null!);
   chalkCmdRef.current = {
     visualize: () => {
-      const block = recentBlock(strokesRef.current, vizDoneRef.current);
+      let block = recentBlock(strokesRef.current, vizDoneRef.current);
+      // vẽ thêm linh kiện vào mạch đã trực quan: lấy cả mạch, không chỉ mấy nét mới
+      const whole = recentBlock(strokesRef.current, new Set());
+      if (block.length && whole.length > block.length) {
+        const fresh = new Set(block);
+        const sum = (q: Stroke[]) => { const c = recognizeCircuit(q); return c?.sure ? c.circuit.parts.map((p) => p.kind).sort().join() + c.circuit.wires.length : ''; };
+        const all = sum(whole);
+        if (all && all !== sum(whole.filter((q) => !fresh.has(q))) && !recognizeCircuit(block)?.sure) block = whole;
+      }
       if (!block.length) return flashInfo('Chưa có nét mới để trực quan — viết đề hoặc vẽ hình rồi chạm nút.', 4000);
       block.forEach((s) => vizDoneRef.current.add(s.id));
       const b = bboxOfStrokes(block);

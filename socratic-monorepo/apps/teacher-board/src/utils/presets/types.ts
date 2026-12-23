@@ -211,6 +211,8 @@ export interface SceneData extends Controls {
    * Bản 3D cầm vật `k.drag` của cảnh.
    */
   grip?: {key: string; at?: (p: P, s: S, t: number) => [number, number]};
+  /** chạm vào hình (toạ độ viewBox): trả [khóa, giá trị mới] của một lựa chọn (chuỗi) hay đại lượng / công tắc (số); null = chỗ không chạm được */
+  tap?: (x: number, y: number, p: P, s: S) => [string, number | string] | null;
 }
 
 // ---------------------------------------------------------------- TRIAL_LAB

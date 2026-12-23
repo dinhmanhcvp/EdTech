@@ -327,6 +327,13 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
 
   const setP = (k: string, v: number) => setPs((x) => ({...x, [k]: v}));
   const setS = (k: string, v: string) => setSs((x) => ({...x, [k]: v}));
+  const onTap = (e: React.MouseEvent<SVGSVGElement>) => {
+    const m = data.tap && svgRef.current?.getScreenCTM()?.inverse();
+    const hit = m && data.tap!(m.a * e.clientX + m.c * e.clientY + m.e, m.b * e.clientX + m.d * e.clientY + m.f, p, s);
+    if (!hit) return;
+    if (typeof hit[1] === 'string') setS(hit[0], hit[1]);
+    else setP(hit[0], hit[1]);
+  };
   const sliders = (data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]));
   const playBtn = tm && (
     <button type="button" data-testid="scene-play" onClick={() => { if (!playing && t >= tm.max) setT(0); setPlaying((x) => !x); }} className={`${BTN} w-16 shrink-0`}>
@@ -351,7 +358,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
           {data.view3d ? <UserScene3D spec={data.view3d} p={p} t={tt} s={s} onFail={() => setIn3d(false)} /> : <Scene3D id={id} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} />}
         </Suspense>
       ) : (
-      <svg ref={svgRef} viewBox={`0 0 ${vw} ${vh}`} className={`w-full rounded-2xl border ${night ? 'border-[#1B1B4B]' : 'border-[#1D1B16]/15'}`} data-testid="scene-svg" data-shapes={shapes.length} data-stage={night ? 'night' : glass ? 'glass' : 'studio'}>
+      <svg ref={svgRef} onClick={data.tap && onTap} data-interactive={data.tap ? 'true' : undefined} viewBox={`0 0 ${vw} ${vh}`} className={`w-full ${data.tap ? 'cursor-pointer' : ''} rounded-2xl border ${night ? 'border-[#1B1B4B]' : 'border-[#1D1B16]/15'}`} data-testid="scene-svg" data-shapes={shapes.length} data-stage={night ? 'night' : glass ? 'glass' : 'studio'}>
         <StageBackdrop vw={vw} vh={vh} night={night} glass={glass} id={uid} />
         <g opacity={marks.length ? 0.38 : 1} style={{transition: 'opacity .15s'}}>
           <SceneShapes shapes={shapes} id={uid} vw={vw} vh={vh} night={night} />

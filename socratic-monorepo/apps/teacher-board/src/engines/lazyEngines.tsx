@@ -25,6 +25,7 @@ export const FraunhoferEngine = lazyEngine(() => import('./PhysEngines').then((m
 export const PhysicsSandboxEngine = lazyEngine(() => import('./PhysicsSandboxEngine').then((m) => m.PhysicsSandboxEngine));
 export const ChemistryLabEngine = lazyEngine(() => import('./ChemistryLabEngine').then((m) => m.ChemistryLabEngine));
 export const BioSystemEngine = lazyEngine(() => import('./BioSystemEngine').then((m) => m.BioSystemEngine));
+export const CircuitEngine = lazyEngine(() => import('./CircuitEngine').then((m) => m.CircuitEngine));
 export const PresetEngine = lazyEngine(() => import('./families').then((m) => m.PresetEngine));
 /** engine nâng cao theo mã mẫu: nạp bảng `ADVANCED_ENGINES` một lần rồi chọn engine theo `id` */
 export const AdvancedEngineById = lazyEngine(() =>
@@ -37,6 +38,6 @@ export const AdvancedEngineById = lazyEngine(() =>
   }),
 );
 
-const ALL = [MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById];
+const ALL = [CircuitEngine, MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById];
 /** nạp trước mọi engine (kiểm thử dùng để dựng đồng bộ; bản chạy thật có thể gọi khi rảnh để lần mở mô phỏng đầu không phải chờ) */
 export const preloadEngines = (): Promise<void> => Promise.all(ALL.map((e) => e.preload())).then(() => undefined);

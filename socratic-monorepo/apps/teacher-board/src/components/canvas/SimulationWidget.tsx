@@ -5,7 +5,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { SimulationBlueprint, SimParamConfig, CurriculumLevel } from '@socratic/types';
 import { RotateCcw, FileText, CheckCircle2, Sparkles } from 'lucide-react';
 // các engine nạp theo nhu cầu (mỗi engine một gói), tách khỏi gói tải lần đầu của bảng
-import { MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById } from '../../engines/lazyEngines';
+import { CircuitEngine, MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById } from '../../engines/lazyEngines';
 import { LabelModeProvider } from '../../engines/LabelMode';
 import { PRESETS, isLabTemplate } from '../../utils/presets';
 import { LabMoved } from '../../engines/LabMoved';
@@ -300,6 +300,7 @@ function getTopicDisplayName(blueprint: SimulationBlueprint): string {
   // Engine mới nhận dạng theo templateId trước, tránh bị các từ khóa (sin, x^2…) kéo sang chủ đề khác.
   if (t === 'MATH_GRAPH') return 'TOÁN HỌC • ĐỒ THỊ HÀM SỐ NHIỀU ĐƯỜNG & GIAO ĐIỂM';
   if (t === 'GEO_SOLID') return 'TOÁN HỌC • HÌNH HỌC KHÔNG GIAN: KHỐI ĐA DIỆN 3D';
+  if (t === 'PHYS_CIRCUIT_SKETCH') return 'VẬT LÍ • MẠCH ĐIỆN VỪA VẼ';
   if (t === 'PHYS_GAS_STATE_PV') return 'VẬT LÍ • KHÍ LÍ TƯỞNG: ĐỒ THỊ p–V & CHU TRÌNH NHIỆT';
   if (t === 'PHYS_DOUBLE_PENDULUM') return 'VẬT LÍ • CON LẮC KÉP: HỖN LOẠN TẤT ĐỊNH';
   if (t === 'PHYS_CORIOLIS_FORCE') return 'VẬT LÍ • LỰC CORIOLIS TRONG HỆ QUY CHIẾU QUAY';
@@ -359,8 +360,8 @@ function getTopicDisplayName(blueprint: SimulationBlueprint): string {
 }
 
 /** Engine tự vẽ thanh điều khiển riêng (hàm, tham số, bật/tắt) nên không dùng thanh trượt macro. */
-const PHYS_OWN = ['PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF'];
-const SELF_CONTROLLED = new Set(['PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF','MATH_GRAPH', 'GEO_SOLID', 'MATH_LINEAR_PROGRAMMING', 'MATH_COBWEB_CHAOS', 'BIO_PUNNETT_SQUARE', 'BIO_HARDY_WEINBERG', 'MATH_STAT_BOXPLOT', 'MATH_VARIATION_TABLE', 'BIO_STOMATA_GAS', 'BIO_OSMOSIS_CELL', 'BIO_OPERON_LAC', 'CHEM_MOLECULE_3D', 'CHEM_LE_CHATELIER_GAS', 'CHEM_GALVANIC_DANIELL']);
+const PHYS_OWN = ['PHYS_CIRCUIT_SKETCH', 'PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF'];
+const SELF_CONTROLLED = new Set(['PHYS_CIRCUIT_SKETCH', 'PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF','MATH_GRAPH', 'GEO_SOLID', 'MATH_LINEAR_PROGRAMMING', 'MATH_COBWEB_CHAOS', 'BIO_PUNNETT_SQUARE', 'BIO_HARDY_WEINBERG', 'MATH_STAT_BOXPLOT', 'MATH_VARIATION_TABLE', 'BIO_STOMATA_GAS', 'BIO_OSMOSIS_CELL', 'BIO_OPERON_LAC', 'CHEM_MOLECULE_3D', 'CHEM_LE_CHATELIER_GAS', 'CHEM_GALVANIC_DANIELL']);
 Object.keys(ADVANCED_TEMPLATES).forEach((id) => SELF_CONTROLLED.add(id));
 Object.keys(PRESETS).forEach((id) => SELF_CONTROLLED.add(id));
 
@@ -1024,6 +1025,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             {blueprint.engine === 'GEOMETRY' && (
               <GeometryEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} isHologram={isHolo} />
             )}
+            {blueprint.templateId === 'PHYS_CIRCUIT_SKETCH' && <CircuitEngine blueprint={activeBlueprint} />}
             {blueprint.templateId === 'PHYS_GAS_STATE_PV' && <GasEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
             {blueprint.templateId === 'PHYS_DOUBLE_PENDULUM' && <DoublePendulumEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
             {blueprint.templateId === 'PHYS_CORIOLIS_FORCE' && <CoriolisEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}

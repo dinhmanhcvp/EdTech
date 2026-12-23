@@ -103,6 +103,34 @@ LY4_THEORIES.PHYS_DC_CIRCUIT = {
   },
 };
 
+// ================================================================== Mạch điện đọc từ nét vẽ tay (linh kiện tùy hình vẽ nên chỉ có lời giải thích, số xem ngay trên hình)
+LY4_THEORIES.PHYS_CIRCUIT_SKETCH = {
+  intro: 'Mạch thầy cô vừa vẽ được tách dần thành các đoạn nối tiếp và song song. Số đo của từng linh kiện hiện ngay trên hình và ở phần số đo.',
+  lines: [
+    {title: 'Định luật Ohm cho đoạn mạch', tex: `${t('I', 'I')} = \\dfrac{${t('U', 'U')}}{${t('R', 'R')}}`},
+    {title: 'Đoạn mạch nối tiếp', tex: `${t('ntI', 'I = I_1 = I_2')}\\;;\\quad ${t('ntU', 'U = U_1 + U_2')}\\;;\\quad ${t('ntR', 'R = R_1 + R_2')}`},
+    {title: 'Đoạn mạch song song', tex: `${t('ssU', 'U = U_1 = U_2')}\\;;\\quad ${t('ssI', 'I = I_1 + I_2')}\\;;\\quad ${t('ssR', '\\dfrac{1}{R} = \\dfrac{1}{R_1} + \\dfrac{1}{R_2}')}`},
+    {title: 'Định luật Ohm cho toàn mạch', tex: `I = \\dfrac{${t('E', '\\mathcal{E}')}}{${t('Rn', 'R_N')} + ${t('r', 'r')}}`},
+    {title: 'Công suất tiêu thụ', tex: `${t('P', 'P = U\\,I = I^{2}R')}`},
+  ],
+  terms: {
+    I: ft('Cường độ dòng điện I', 'Điện lượng chuyển qua tiết diện dây dẫn trong mỗi giây, đơn vị ampe (A). Hạt đỏ trên hình chạy nhanh hơn khi I lớn hơn.', []),
+    U: ft('Hiệu điện thế U', 'Hiệu điện thế giữa hai đầu đoạn mạch, đơn vị vôn (V). Vôn kế mắc song song với đoạn mạch cần đo.', []),
+    R: ft('Điện trở R', 'Đại lượng cho biết mức cản trở dòng điện của đoạn mạch, đơn vị ôm (Ω). Cùng U, R lớn gấp đôi thì I còn một nửa.', []),
+    ntI: ft('Nối tiếp: dòng như nhau', 'Chỉ có một đường đi nên mọi linh kiện nối tiếp có cùng cường độ dòng điện. Mở khóa ở một chỗ thì cả đoạn mất dòng.', []),
+    ntU: ft('Nối tiếp: hiệu điện thế cộng lại', 'Hiệu điện thế cả đoạn bằng tổng hiệu điện thế trên từng linh kiện. Linh kiện có điện trở lớn hơn nhận hiệu điện thế lớn hơn.', []),
+    ntR: ft('Điện trở tương đương nối tiếp', 'Bằng tổng các điện trở, nên lớn hơn từng điện trở thành phần.', []),
+    ssU: ft('Song song: hiệu điện thế như nhau', 'Các nhánh cùng nối vào hai điểm chung nên có cùng hiệu điện thế.', []),
+    ssI: ft('Song song: dòng cộng lại', 'Tới chỗ rẽ, dòng chia vào các nhánh rồi nhập lại. Nhánh có điện trở nhỏ hơn nhận dòng lớn hơn.', []),
+    ssR: ft('Điện trở tương đương song song', 'Nghịch đảo bằng tổng các nghịch đảo, nên nhỏ hơn từng điện trở thành phần.', []),
+    E: ft('Suất điện động của nguồn', 'Đặc trưng cho khả năng sinh công của nguồn, bằng hiệu điện thế hai cực khi mạch hở. Nhiều pin ghép nối tiếp thì cộng lại.', []),
+    Rn: ft('Điện trở mạch ngoài', 'Điện trở tương đương của toàn bộ phần mạch nối với hai cực nguồn.', []),
+    r: ft('Điện trở trong của nguồn', 'Khi có dòng điện, một phần suất điện động sụt trên r nên hiệu điện thế hai cực nhỏ hơn suất điện động. Đoản mạch thì dòng chỉ còn bị r cản lại.', []),
+    P: ft('Công suất P', 'Điện năng linh kiện tiêu thụ trong mỗi giây, đơn vị oát (W). Đèn sáng hơn khi công suất lớn hơn.', []),
+  },
+  marks: {},
+};
+
 // ================================================================== Dao động kí điện tử
 const osc = (c: FCtx) => {
   const D = 30;

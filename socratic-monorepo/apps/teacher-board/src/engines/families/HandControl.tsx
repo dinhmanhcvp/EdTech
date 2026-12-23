@@ -1,8 +1,9 @@
 'use client';
 import React, {useEffect, useRef, useState} from 'react';
-import {driveRange, handBus, handFocus, handGrab, loadChalkFrame, type GrabTarget, type HandPos} from '../../utils/chalkFrame';
+import {driveRange, HAND_MOVE_PX, handBus, handFocus, handGrab, loadChalkFrame, type GrabTarget, type HandPos} from '../../utils/chalkFrame';
 import type {P, S, SceneData, Shape} from '../../utils/presets/types';
 import type {Grab3} from './Stage3D';
+import {chalkHold, inHold, type ChalkHold} from '../../utils/chalkHold';
 import {snapToControl} from '../../utils/voice/useVoiceParams';
 
 export interface HandTarget {
@@ -82,6 +83,10 @@ export const HandControl: React.FC<{targets: HandTarget[]; set: (key: string, v:
     let saved: {key: string; v: number} | null = null;
     let was = false;
     let own = false;
+    // tay đặt lên hình vẽ phấn của mô hình này: chạy theo bề ngang hình vẽ, không cần tìm khung mô hình trên bảng đen
+    let ink: ChalkHold | null = null;
+    const px = (h: HandPos): [number, number] => [h.u * window.innerWidth, h.v * window.innerHeight];
+    const uInk = (q: ChalkHold, h: HandPos) => Math.min(1, Math.max(0, (q.toInk(...px(h)).x - q.box.x0) / (q.box.x1 - q.box.x0 || 1)));
     return handBus.subscribe((h) => {
       if (h.cancel) {
         // hóa ra là tay tì để viết: trả về như trước khi tay đặt xuống
@@ -95,7 +100,9 @@ export const HandControl: React.FC<{targets: HandTarget[]; set: (key: string, v:
       if (h.down && !was) {
         // nhiều mô phỏng trên bảng: lượt tay thuộc khung mô hình nó đặt vào (không đo được khung: cái dùng gần nhất)
         const f = handFocus.el;
-        own = z ? inZone(z, h) : !(f && f.isConnected && box.current && !f.contains(box.current));
+        const q = chalkHold(box.current?.closest<HTMLElement>('[data-preset]')?.dataset.preset ?? '-');
+        ink = q && inHold(q, ...px(h)) ? q : null;
+        own = !!ink || (z ? inZone(z, h) : !(f && f.isConnected && box.current && !f.contains(box.current)));
       }
       was = h.down;
       if (!own) return;
@@ -107,7 +114,7 @@ export const HandControl: React.FC<{targets: HandTarget[]; set: (key: string, v:
         saved = r ? {key: t.key, v: Number(r.value)} : null;
       }
       if (!h.down) saved = null;
-      ref.current.set(t.key, snapToControl(t, t.min + uIn(z, h) * (t.max - t.min)));
+      ref.current.set(t.key, snapToControl(t, t.min + (ink ? uInk(ink, h) : uIn(z, h)) * (t.max - t.min)));
     });
   }, [on]);
   useEffect(() => {
@@ -346,9 +353,49 @@ export function useHandPoint(o: HandPointOpts) {
   useEffect(() => handGrab.add(handPointTarget(() => live.current)), []);
 }
 
-export function useSceneGrip(o: {data: SceneData; p: P; s: S; t: number; in3d: boolean; svg: React.RefObject<SVGSVGElement | null>; grab3: React.MutableRefObject<Grab3 | null>; set: (key: string, v: number) => void}) {
+/**
+ * Vật cầm là HÌNH PHẤN trên bảng (chalkHold): lõi, vật, tia sáng đã vẽ. Tay ở đâu trên hình vẽ thì vật trong mô hình ở đúng chỗ đó.
+ * Tay nằm yên thì không đổi gì (có thể đang tì để ghi chú lên hình).
+ */
+export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 'sliders' | 'grip'>; p: P; set: (key: string, v: number) => void}): GrabTarget {
+  let held: {h: ChalkHold; key: string; from: [number, number]; off: number; was: number; moved: boolean} | null = null;
+  const find = (x: number, y: number) => {
+    const {id, data} = get();
+    const h = data.grip ? chalkHold(id) : null;
+    return h?.value && inHold(h, x, y) ? h : null;
+  };
+  return {
+    onChalk: true,
+    hit: (x, y) => (find(x, y) ? 0 : null),
+    start: (x, y) => {
+      const h = find(x, y);
+      const {data, p} = get();
+      if (!h?.value || !data.grip) return;
+      const key = data.grip.key;
+      const v = h.value(h.toInk(x, y));
+      const half = h.half ?? 0;
+      const drawn = data.sliders?.find((q) => q.key === key)?.value ?? p[key];
+      // cầm vào thân vật (chỗ nó đang ở, hoặc chỗ đã vẽ): giữ khoảng lệch; đặt chỗ khác: vật tới ngay dưới tay
+      const c = [p[key], drawn].find((q) => half > 0 && Math.abs(q - v) <= half);
+      held = {h, key, from: [x, y], off: c === undefined ? 0 : c - v, was: p[key], moved: false};
+    },
+    move: (x, y) => {
+      if (!held?.h.value) return;
+      held.moved ||= Math.hypot(x - held.from[0], y - held.from[1]) >= HAND_MOVE_PX;
+      if (held.moved) get().set(held.key, held.h.value(held.h.toInk(x, y)) + held.off);
+    },
+    end: () => (held = null),
+    cancel: () => {
+      if (held?.moved) get().set(held.key, held.was);
+      held = null;
+    },
+  };
+}
+
+export function useSceneGrip(o: {id: string; data: SceneData; p: P; s: S; t: number; in3d: boolean; svg: React.RefObject<SVGSVGElement | null>; grab3: React.MutableRefObject<Grab3 | null>; set: (key: string, v: number) => void}) {
   const live = useRef(o);
   live.current = o;
+  useEffect(() => handGrab.add(chalkHoldTarget(() => live.current)), []);
   useEffect(() => {
     let saved: P | null = null;
     // độ lệch vật − chỗ đặt tay (px màn hình): vật đi theo tay, không nhảy về dưới lòng bàn tay

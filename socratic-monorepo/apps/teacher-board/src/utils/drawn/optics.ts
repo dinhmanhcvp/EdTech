@@ -101,6 +101,7 @@ export function lens(L: Look): Found | null {
       }
       return {
         label: g.sign > 0 ? 'Thấu kính hội tụ' : 'Thấu kính phân kì', sure: true, used, tidy,
+        hold: (p, v) => ((side * (g.x - p.x)) / dpx) * v.d,
         fig: {kind: 'lens', num: {d, f, h}, sign: g.sign, side, up},
         slots: [
           {key: 'd', dim: 'length', sym: 'd', at: P(X(-d / 2), y + 30), k: 100}, {key: 'f', dim: 'length', sym: 'f', at: P(X(f / 2), y + 30), k: 100}, {key: 'f', dim: 'length', sym: 'OF', at: P(X(f / 2), y + 30), k: 100}, {key: 'h', dim: 'length', sym: 'h', at: mid(obj.foot, obj.tip), k: 100}, {key: 'h', dim: 'length', sym: 'AB', at: mid(obj.foot, obj.tip), k: 100},
@@ -170,6 +171,7 @@ export function mirror(L: Look): Found | null {
     const [A, B] = [at((dir * i0 * Math.PI) / 180, R), at((-dir * i0 * Math.PI) / 180, R)];
     return {
       label: 'Tia sáng trên gương phẳng', sure: true, used,
+      hold: (p) => (dir * Math.atan2((p.x - O.x) * u.x + (p.y - O.y) * u.y, (p.x - O.x) * n.x + (p.y - O.y) * n.y) * 180) / Math.PI,
       fig: {kind: 'mirror', num: {i: i0}, phi: Math.round((Math.atan2(n.y, n.x) * 180) / Math.PI), dir: dir * flip, both: real.length === 2},
       slots: [{key: 'i', dim: 'angle', sym: 'i', at: O}],
       tidy: [[m.a, m.b], ...hatchPts(m.a, m.b, u.x * n.y - u.y * n.x > 0 ? 1 : -1), [A, O, B], [O, at(0, 0.75 * R)]],
@@ -224,6 +226,7 @@ export function refraction(L: Look): Found | null {
         const a = (i0 * Math.PI) / 180;
         return {
           label: 'Khúc xạ ánh sáng', sure: marked && !straight, used,
+          hold: (p) => (inc.side * Math.atan2(p.x - O.x, O.y - p.y) * 180) / Math.PI,
           fig: {kind: 'refraction', num: {i: i0, n1, n2}, side: inc.side},
           slots: [{key: 'i', dim: 'angle', sym: 'i', at: P(O.x + inc.side * 20, O.y - 40)}, {key: 'n1', dim: 'none', sym: 'n1', at: P(m.b.x, m.b.y - 40)}, {key: 'n2', dim: 'none', sym: 'n2', at: P(m.b.x, m.b.y + 40)}, {key: 'n2', dim: 'none', sym: 'n', at: P(m.b.x, m.b.y + 40)}],
           tidy: [[P(m.a.x, O.y), P(m.b.x, O.y)], [P(O.x + inc.side * Math.sin(a) * inc.s.len, O.y - Math.cos(a) * inc.s.len), O], [O, P(O.x - inc.side * Math.sin(r) * ref.s.len, O.y + Math.cos(r) * ref.s.len)], [P(O.x, O.y - 0.7 * inc.s.len), P(O.x, O.y + 0.7 * ref.s.len)]],

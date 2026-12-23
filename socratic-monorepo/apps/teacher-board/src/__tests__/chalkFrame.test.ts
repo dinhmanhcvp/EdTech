@@ -1,6 +1,6 @@
 // Khung cảm ứng trên bảng phấn: vết nhỏ là nét phấn, vết to là tay / vật điều khiển mô hình
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {applyMap, CHALK_CMD, CHALK_STATS_KEY, loadChalkFrame, CHALK_FRAME_KEY, cornerFromHold, GROUP_MS, HAND_MODE_IDLE_MS, HAND_WAIT_MS, handBus, homography, installChalkFrame, loadChalkStats, thresholdBetween, type HandPos} from '../utils/chalkFrame';
+import {applyMap, CHALK_CMD, CHALK_STATS_KEY, CHALK_TOUCH, CHALK_WIPE, type ChalkWipe, INK_STALE_MS, TOUCH_MS, loadChalkFrame, CHALK_FRAME_KEY, cornerFromHold, GROUP_MS, HAND_MODE_IDLE_MS, HAND_WAIT_MS, handBus, handGrab, homography, installChalkFrame, loadChalkStats, thresholdBetween, type HandPos} from '../utils/chalkFrame';
 
 // khung lắp xoay 90° như khung thật đo ngày 21/12: viết ngang trên bảng ra nét dọc trên màn
 const ROT: [number, number][] = [[1, 0], [1, 1], [0, 1], [0, 0]]; // toạ độ khung báo khi chạm góc TT, TP, DP, DT
@@ -65,13 +65,14 @@ describe('Chế độ bảng phấn', () => {
     return {got, unsub: handBus.subscribe((h) => got.push(h))};
   };
 
-  it('nét phấn tới bảng đủ, đúng thứ tự sau thời gian chờ; sự kiện gốc không tới bảng', () => {
+  it('nét phấn tới bảng ngay, đủ, đúng thứ tự; vết cỡ ngón tay thì chờ xem có phải bàn tay; sự kiện gốc không tới bảng', () => {
     off = installChalkFrame({on: true, handPx: 40});
     const got = watch();
     board.dispatchEvent(ptr('pointerdown', {id: 1, x: 10, y: 10, w: 1}));
     board.dispatchEvent(ptr('pointermove', {id: 1, x: 20, y: 10, w: 1}));
-    expect(got).toEqual([]);
-    vi.advanceTimersByTime(GROUP_MS + 5);
+    expect(got).toEqual(['d 1 10,10', 'm 1 20,10']);
+    board.dispatchEvent(ptr('pointerdown', {id: 2, x: 900, y: 600, w: 6}));
+    expect(got).toHaveLength(2);
     board.dispatchEvent(ptr('pointermove', {id: 1, x: 30, y: 10, w: 1}));
     board.dispatchEvent(ptr('pointerup', {id: 1, x: 30, y: 10, w: 1}));
     expect(got).toEqual(['d 1 10,10', 'm 1 20,10', 'm 1 30,10', 'u 1 30,10']);
@@ -119,15 +120,17 @@ describe('Chế độ bảng phấn', () => {
     const dot = () => document.querySelector('[data-testid="chalk-hand-dot"]')?.getAttribute('data-state') ?? null;
     board.dispatchEvent(ptr('pointerdown', {id: 2, x: W / 4, y: 0, w: 90}));
     expect(dot()).toBe('wait'); // màn chiếu: vòng chờ tại chỗ tay
-    vi.advanceTimersByTime(HAND_WAIT_MS); // không có phấn chạm gần: hết chờ là tay điều khiển
-    expect(dot()).toBe('on');
+    vi.advanceTimersByTime(HAND_WAIT_MS); // đặt yên thì vẫn có thể là tay tì: chưa đổi gì
+    expect(dot()).toBe('wait');
+    expect(got).toEqual([]);
     board.dispatchEvent(ptr('pointermove', {id: 2, x: W / 2, y: 0, w: 20}));
     expect((document.querySelector('[data-testid="chalk-hand-dot"]') as HTMLElement).style.transform).toBe(`translate(${W / 2}px, 0px)`);
+    expect(dot()).toBe('on');
     board.dispatchEvent(ptr('pointerup', {id: 2, x: W / 2, y: 0, w: 20}));
     expect(dot()).toBeNull();
     vi.advanceTimersByTime(500);
     expect(ink).toEqual([]);
-    expect(got.map((h) => [h.u, h.down])).toEqual([[0.25, true], [0.5, true], [0.5, false]]);
+    expect(got.map((h) => [h.u, h.down])).toEqual([[0.5, true], [0.5, false]]);
     unsub();
   });
 
@@ -263,9 +266,11 @@ describe('Chế độ bảng phấn', () => {
     const W = window.innerWidth;
     board.dispatchEvent(ptr('pointerdown', {id: 41, x: 0.2 * W, y: 300, w: 70}));
     vi.advanceTimersByTime(HAND_WAIT_MS);
+    board.dispatchEvent(ptr('pointermove', {id: 41, x: 0.22 * W, y: 300, w: 70}));
+    board.dispatchEvent(ptr('pointermove', {id: 41, x: 0.2 * W, y: 300, w: 70}));
+    seen.length = 0;
     board.dispatchEvent(ptr('pointerdown', {id: 42, x: 0.4 * W, y: 300, w: 6})); // tâm thô nhảy 0,2 → 0,3
-    expect(seen[0].u).toBeCloseTo(0.2, 3);
-    expect(seen[1].u).toBeCloseTo(0.2, 3); // không nhảy
+    expect(seen[0].u).toBeCloseTo(0.2, 3); // không nhảy
     // rê cả bàn tay: phần bù nhỏ dần, về đúng tâm thật
     for (let i = 1; i <= 8; i++) {
       board.dispatchEvent(ptr('pointermove', {id: 41, x: (0.2 + 0.01 * i) * W, y: 300, w: 70}));
@@ -292,7 +297,7 @@ describe('Chế độ bảng phấn', () => {
     expect(ink.some((t) => t.startsWith('d 52'))).toBe(true);
     // bàn tay mới ở bên phải: vị trí là của bàn tay đó, không bị điểm kẹt kéo về trái
     board.dispatchEvent(ptrT('pointerdown', {id: 53, x: 0.8 * W, y: 300, w: 70}, 7000));
-    board.dispatchEvent(ptrT('pointermove', {id: 53, x: 0.8 * W, y: 302, w: 70}, 7000 + HAND_WAIT_MS));
+    board.dispatchEvent(ptrT('pointermove', {id: 53, x: 0.8 * W, y: 330, w: 70}, 7000 + HAND_WAIT_MS));
     expect(seen.at(-1)!.u).toBeCloseTo(0.8, 2);
     un();
   });
@@ -342,6 +347,7 @@ describe('Chế độ bảng phấn', () => {
     const un = handBus.subscribe((h) => seen.push(h));
     board.dispatchEvent(ptr('pointerdown', {id: 81, x: 400, y: 360, w: 60}));
     vi.advanceTimersByTime(HAND_WAIT_MS + 50);
+    board.dispatchEvent(ptr('pointermove', {id: 81, x: 420, y: 360, w: 60}));
     expect(seen.length).toBe(1);
     board.dispatchEvent(ptr('pointerdown', {id: 82, x: 360, y: 300, w: 1}));
     expect(seen.at(-1)?.cancel).toBe(true);
@@ -349,6 +355,232 @@ describe('Chế độ bảng phấn', () => {
     board.dispatchEvent(ptr('pointerup', {id: 81, x: 500, y: 360, w: 60}));
     expect(seen.length).toBe(2);
     un();
+  });
+
+  it('phấn viết đè lên thanh công cụ (thầy không nhìn thấy): thành nét, không bấm nút; ngón tay vẫn bấm được', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    board.dataset.testid = 'chalkboard-canvas';
+    const bar = document.createElement('button');
+    let clicks = 0;
+    bar.addEventListener('click', () => clicks++);
+    document.body.appendChild(bar);
+    document.elementFromPoint = () => bar;
+    const got = watch();
+    board.dispatchEvent(ptr('pointerdown', {id: 3, x: 10, y: 10, w: 1}));
+    board.dispatchEvent(ptr('pointerup', {id: 3, x: 10, y: 10, w: 1}));
+    expect(got).toEqual(['d 3 10,10', 'u 3 10,10']); // dấu chấm
+    expect(clicks).toBe(0);
+    board.dispatchEvent(ptr('pointerdown', {id: 4, x: 10, y: 10, w: 6}));
+    board.dispatchEvent(ptr('pointerup', {id: 4, x: 10, y: 10, w: 6}));
+    expect(clicks).toBe(1);
+    board.dispatchEvent(ptr('pointerdown', {id: 5, x: 10, y: 10, w: 6}));
+    board.dispatchEvent(ptr('pointermove', {id: 5, x: 80, y: 10, w: 6}));
+    board.dispatchEvent(ptr('pointerup', {id: 5, x: 80, y: 10, w: 6}));
+    expect(clicks).toBe(1);
+    expect(got.slice(2)).toEqual(['d 5 10,10', 'm 5 80,10', 'u 5 80,10']);
+    bar.remove();
+  });
+
+  it('khung quên báo nhấc phấn: nét mới vẫn viết được, nét cũ được kết thúc', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const got = watch();
+    board.dispatchEvent(ptrT('pointerdown', {id: 6, x: 10, y: 10, w: 1}, 1000));
+    board.dispatchEvent(ptrT('pointermove', {id: 6, x: 50, y: 10, w: 1}, 1050));
+    board.dispatchEvent(ptrT('pointerdown', {id: 7, x: 200, y: 10, w: 1}, 1060 + INK_STALE_MS));
+    expect(got).toEqual(['d 6 10,10', 'm 6 50,10', 'u 6 50,10', 'd 7 200,10']);
+  });
+
+  /** ghi lại lệnh mở mô hình và lệnh lau */
+  const signals = () => {
+    const touch: [number, number][] = [];
+    const wipe: ChalkWipe[] = [];
+    const a = (e: Event) => touch.push((e as CustomEvent).detail);
+    const b = (e: Event) => wipe.push((e as CustomEvent).detail);
+    window.addEventListener(CHALK_TOUCH, a);
+    window.addEventListener(CHALK_WIPE, b);
+    return {touch, wipe, un: () => (window.removeEventListener(CHALK_TOUCH, a), window.removeEventListener(CHALK_WIPE, b))};
+  };
+
+  it('đặt tay rồi kéo một chiều: báo chỗ đặt, rồi báo dọc đường đi; tay nằm yên hay tì để viết thì không', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {touch, wipe, un} = signals();
+    const T = (type: string, id: number, x: number, w: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w}, t));
+    T('pointerdown', 151, 300, 60, 1000);
+    for (let i = 1; i <= 20; i++) T('pointermove', 151, 300 + (i % 2), 60, 1000 + i * 100);
+    expect(touch).toEqual([]);
+    for (let i = 1; i <= 10; i++) T('pointermove', 151, 300 + i * 20, 60, 3000 + i * 50);
+    expect(touch[0]).toEqual([300, 300]);
+    expect(touch.at(-1)![0]).toBeGreaterThan(400);
+    const n = touch.length;
+    expect(n).toBeLessThan(6);
+    T('pointerup', 151, 500, 60, 3600);
+    // tì tay viết: phấn chạm gần
+    T('pointerdown', 152, 300, 60, 9000);
+    T('pointerdown', 153, 250, 1, 9200);
+    T('pointermove', 152, 360, 60, 9000 + 2 * TOUCH_MS);
+    expect(touch).toHaveLength(n);
+    expect(wipe).toEqual([]);
+    un();
+  });
+
+  it('đưa khăn qua lại ngoài vật cầm: xóa từ chỗ đặt, không mở mô hình; lắc vật trên hình vẽ thì vẫn là cầm', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {log, un} = drawnThing();
+    const s = signals();
+    const T = (type: string, id: number, x: number, y: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y, w: 80}, t));
+    T('pointerdown', 161, 200, 600, 1000);
+    const rub = [250, 300, 350, 300, 250, 200, 250, 300, 350];
+    rub.forEach((x, i) => T('pointermove', 161, x, 600, 1050 + i * 50));
+    expect(s.wipe[0]).toMatchObject({x0: 160, x1: 240, y0: 560, y1: 640, first: true});
+    expect(s.wipe.filter((z) => z.first)).toHaveLength(1);
+    expect(s.wipe.at(-1)!.x1).toBe(390);
+    expect(s.touch).toEqual([]);
+    T('pointerup', 161, 350, 600, 1600);
+    const n = s.wipe.length;
+    T('pointerdown', 162, 500, 300, 5000);
+    [550, 500, 450, 500, 550, 500, 450].forEach((x, i) => T('pointermove', 162, x, 300, 5600 + i * 60));
+    expect(s.wipe).toHaveLength(n);
+    expect(log.at(-1)).toBe('tới 450');
+    T('pointerup', 162, 450, 300, 6200);
+    s.un();
+    un();
+  });
+
+  it('mô hình mở ra khi tay đang đặt trên hình phấn: cầm được luôn, không phải nhấc tay đặt lại', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const T = (type: string, x: number, t: number) => board.dispatchEvent(ptrT(type, {id: 171, x, y: 300, w: 60}, t));
+    T('pointerdown', 480, 1000);
+    T('pointermove', 500, 1000 + HAND_WAIT_MS);
+    const {log, un} = drawnThing();
+    T('pointermove', 520, 1100 + HAND_WAIT_MS);
+    expect(log[0]).toMatch(/^cầm/);
+    T('pointerup', 520, 1200 + HAND_WAIT_MS);
+    un();
+  });
+
+  /** vật vẽ bằng phấn ở (500, 300), bán kính 60 */
+  const drawnThing = () => {
+    const log: string[] = [];
+    const un = handGrab.add({
+      onChalk: true,
+      hit: (x, y) => (Math.hypot(x - 500, y - 300) < 60 ? 0 : null),
+      start: (x) => log.push(`cầm ${Math.round(x)}`),
+      move: (x) => log.push(`tới ${Math.round(x)}`),
+      end: () => log.push('buông'),
+      cancel: () => log.push('trả về'),
+    });
+    return {log, un};
+  };
+  const send = (type: string, id: number, x: number, y: number, w: number) => board.dispatchEvent(ptr(type, {id, x, y, w}));
+
+  it('đặt tay lên vật đã vẽ rồi kéo ngay: cầm ở chỗ đặt, không đợi hết giờ và không bị coi là trượt', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {log, un} = drawnThing();
+    const ink = watch();
+    send('pointerdown', 101, 500, 300, 60);
+    for (let i = 1; i <= 8; i++) send('pointermove', 101, 500 + i * 20, 300, 60);
+    expect(log.slice(0, 2)).toEqual(['cầm 500', 'tới 500']);
+    expect(log.at(-1)).toBe('tới 660');
+    send('pointerup', 101, 660, 300, 60);
+    expect(log.at(-1)).toBe('buông');
+    expect(ink).toEqual([]);
+    un();
+  });
+
+  it('một ngón (5 px) đặt lên vật đã vẽ: cầm vật, không thành nét; chỗ khác trên bảng thì vẫn như cũ', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {log, un} = drawnThing();
+    const ink = watch();
+    send('pointerdown', 102, 500, 300, 5);
+    vi.advanceTimersByTime(HAND_WAIT_MS + 10);
+    send('pointermove', 102, 540, 300, 5);
+    send('pointerup', 102, 540, 300, 5);
+    expect(log[0]).toBe('cầm 500');
+    expect(ink).toEqual([]);
+    send('pointerdown', 103, 100, 300, 5);
+    vi.advanceTimersByTime(GROUP_MS + 10);
+    send('pointerup', 103, 160, 300, 5);
+    expect(ink[0]).toBe('d 103 100,300');
+    // đầu phấn ghi chú lên chính vật đó vẫn là nét
+    send('pointerdown', 104, 500, 300, 1);
+    vi.advanceTimersByTime(GROUP_MS + 10);
+    send('pointerup', 104, 520, 300, 1);
+    expect(ink).toContain('d 104 500,300');
+    un();
+  });
+
+  it('tì tay lên vật đã vẽ để ghi chú: phấn mòn (6 px) đi một mình cạnh bàn tay đứng yên là nét, vật trả về', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {log, un} = drawnThing();
+    const ink = watch();
+    send('pointerdown', 111, 500, 300, 60);
+    vi.advanceTimersByTime(HAND_WAIT_MS + 10);
+    send('pointerdown', 112, 480, 280, 6); // ngay trên vật đã vẽ
+    for (let i = 1; i <= 6; i++) {
+      send('pointermove', 112, 480 + i * 8, 280, 6);
+      send('pointermove', 111, 500 + (i % 2), 300, 60); // bàn tay chỉ rung
+    }
+    expect(log.at(-1)).toBe('trả về');
+    expect(ink[0]).toBe('d 112 480,280');
+    expect(ink.filter((q) => q.startsWith('m')).length).toBe(6);
+    // sau đó bàn tay trượt theo dòng vẫn là tay tì
+    const n = log.length;
+    send('pointermove', 111, 620, 300, 60);
+    expect(log.length).toBe(n);
+    un();
+  });
+
+  it('ngón chạm muộn đi cùng bàn tay là thêm ngón, không phải phấn', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {log, un} = drawnThing();
+    const ink = watch();
+    send('pointerdown', 121, 500, 300, 60);
+    vi.advanceTimersByTime(HAND_WAIT_MS + 10);
+    send('pointerdown', 122, 420, 240, 6);
+    for (let i = 1; i <= 6; i++) {
+      send('pointermove', 121, 500 + i * 8, 300, 60);
+      send('pointermove', 122, 420 + i * 8, 240, 6);
+    }
+    send('pointerup', 122, 468, 240, 6);
+    send('pointerup', 121, 548, 300, 60);
+    expect(log.at(-1)).toBe('buông');
+    expect(ink).toEqual([]);
+    un();
+  });
+
+  it('cầm vật giữ yên lâu để giảng rồi kéo tiếp: vẫn đang cầm; nhấc tay thì buông', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {log, un} = drawnThing();
+    const T = (type: string, x: number, t: number, id = 131) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w: 60}, t));
+    T('pointerdown', 500, 1000);
+    T('pointermove', 520, 1000 + HAND_WAIT_MS);
+    // khung im 9 s, trong lúc đó có một chạm khác làm hệ thống xét lại các điểm lâu không cập nhật
+    board.dispatchEvent(ptrT('pointerdown', {id: 132, x: 40, y: 40, w: 1}, 8000));
+    board.dispatchEvent(ptrT('pointerup', {id: 132, x: 40, y: 40, w: 1}, 8050));
+    T('pointermove', 600, 10000);
+    T('pointermove', 640, 10020);
+    T('pointermove', 680, 10040);
+    expect(log.filter((q) => q.startsWith('cầm'))).toHaveLength(1);
+    expect(Number(log.at(-1)!.split(' ')[1])).toBeGreaterThan(640);
+    T('pointerup', 680, 10060);
+    expect(log.at(-1)).toBe('buông');
+    un();
+  });
+
+  it('vừa viết xong gần đó: tay đặt xuống được chờ lâu gấp đôi trước khi điều khiển', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {got, unsub} = hands();
+    const T = (type: string, id: number, x: number, w: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w}, t));
+    T('pointerdown', 141, 200, 1, 1000);
+    vi.advanceTimersByTime(GROUP_MS + 10);
+    T('pointermove', 141, 260, 1, 1200);
+    T('pointerup', 141, 260, 1, 1300);
+    T('pointerdown', 142, 300, 60, 1600);
+    T('pointermove', 142, 330, 60, 1600 + HAND_WAIT_MS + 50);
+    expect(got).toEqual([]);
+    T('pointermove', 142, 340, 60, 1600 + 2 * HAND_WAIT_MS + 50);
+    expect(got.length).toBeGreaterThan(0);
+    unsub();
   });
 
   it('ô Tay trên dải nút: mọi chạm (kể cả vật nhỏ cỡ phấn) là tương tác, không chờ, không thành nét; chạm lại / để lâu thì về viết', () => {

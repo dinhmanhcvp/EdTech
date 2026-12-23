@@ -113,6 +113,30 @@ const inner = (x: number, y: number, r: number, k: number): [V, V] => {
 /** chữ nguệch ngoạc cỡ nhỏ thay cho nhãn (O, H…) */
 const letter = (q: ReturnType<typeof sketchPad>, x: number, y: number): Ink[] => [q.ring(x, y, 8), q.small(x + 14, y - 9, 0, 18), q.small(x + 26, y - 9, 0, 18), q.small(x + 14, y, 12, 0)];
 
+/** ống dây và lõi sắt: cuộn một nét, cuộn kéo liền dây nối, từng vòng xiên, lõi ngoài / trong ống, ống đứng, ống không lõi có dây nối */
+export const COILS: Record<string, (s: number) => Ink[]> = {
+  coilCore: (s) => {
+    const q = sketchPad(s);
+    return [q.loopCoil(300, 300, 520, 300, 8, 45), ...q.box(150, 300, 200, 40)];
+  },
+  coilCoreIn: (s) => {
+    const q = sketchPad(s);
+    return [q.loopCoil(300, 300, 520, 300, 8, 48), ...q.box(420, 300, 210, 44), q.line([300, 300], [300, 420], [390, 420]), q.line([530, 300], [530, 420], [420, 420]), q.line([390, 400], [390, 440]), q.line([412, 410], [412, 430])];
+  },
+  coilTurns: (s) => {
+    const q = sketchPad(s);
+    return [...Array.from({length: 7}, (_, i) => q.line([300 + i * 30, 255], [318 + i * 30, 345])), ...q.box(170, 300, 190, 46)];
+  },
+  coilUp: (s) => {
+    const q = sketchPad(s);
+    return [q.loopCoil(400, 420, 400, 220, 7, 42), ...q.box(400, 110, 40, 170)];
+  },
+  coilOnly: (s) => {
+    const q = sketchPad(s);
+    return [q.loopCoil(300, 300, 520, 300, 8, 45), q.line([300, 300], [300, 440]), q.line([528, 300], [528, 440])];
+  },
+};
+
 export const OPTICS: Record<string, (s: number) => Ink[]> = {
   lens: (s) => {
     const q = sketchPad(s);

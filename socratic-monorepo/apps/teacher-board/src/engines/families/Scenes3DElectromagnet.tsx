@@ -1,7 +1,8 @@
 /**
  * Nam châm điện 3D: ống dây đồng quấn trên ống nhựa trong, lõi thép kéo được (chuột, bút, ngón tay; trên bảng phấn bàn tay rê
  * ngang qua đại lượng x), đường sức lấy từ cùng mô hình với bản 2D (electromagnetField) quay quanh trục ống, hạt sáng chạy dọc
- * đường sức nhanh dần theo B, hạt mang điện chạy trên dây, kim la bàn trên mặt đế quay theo từ trường.
+ * đường sức nhanh dần theo B, hạt mang điện chạy trên dây, kim nam châm quanh ống quay theo từ trường.
+ * Nhìn chính diện, sát ống dây: tay đưa ngang trên hình phấn thì lõi đi ngang đúng chiều đó trên màn chiếu.
  */
 import * as THREE from 'three';
 import {f1, f2} from '../../utils/presets/sceneKit';
@@ -27,7 +28,7 @@ class Helix extends THREE.Curve<THREE.Vector3> {
   }
 }
 
-function needle(): THREE.Group {
+function needle(): {g: THREE.Group; hand: THREE.Group} {
   const g = new THREE.Group();
   const cone = new THREE.ConeGeometry(0.035, 0.2, 14);
   const n = new THREE.Mesh(cone, mat('#D9481C', {metalness: 0.2}));
@@ -39,17 +40,20 @@ function needle(): THREE.Group {
   const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 32), mat('#FBF9F4', {roughness: 0.6}));
   dial.position.y = -0.03;
   const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 8), mat('#2B2823'));
-  g.add(dial, pin, n, s);
-  for (const m of [n, s, dial]) m.castShadow = true;
-  return g;
+  const hand = new THREE.Group();
+  hand.add(n, s);
+  g.add(dial, pin, hand);
+  g.rotation.x = Math.PI / 2; // mặt kim hướng về người xem
+  return {g, hand};
 }
 
 export const ELECTROMAGNET_SCENES: Record<string, SceneDef> = {
   PHYS_ELECTROMAGNET: {
     floor: true,
-    dist: 4.3,
-    target: [0, 0.75, 0],
-    orbit: () => [24, 22],
+    dist: 3.5,
+    target: [0, 0.78, 0],
+    orbit: () => [0, 7],
+    autoFit: false, // lõi ở xa ống thì nằm ngoài khung, không lùi máy quay ra làm ống nhỏ lại
     setup: (k: Kit) => {
       const root = group(k);
       // đế gỗ và hai giá đỡ
@@ -105,19 +109,19 @@ export const ELECTROMAGNET_SCENES: Record<string, SceneDef> = {
       k.drag(core, {plane: slide, onMove: (pt) => k.set('x', clamp(pt.x / S, -18, 18))});
       // nguồn điện và dây nối
       const bat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.36), mat('#2B2823', {roughness: 0.5}));
-      bat.position.set(0, 0.22, 0.85);
+      bat.position.set(0, 0.22, -0.75);
       bat.castShadow = true;
       root.add(bat);
       const term = [-0.22, 0.22].map((x) => {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.08, 16), mat('#C9A227', {metalness: 0.9}));
-        m.position.set(x, 0.4, 0.85);
+        m.position.set(x, 0.4, -0.75);
         root.add(m);
         return m;
       });
       const ends = [V(-COIL_L * S / 2, H - COIL_R * S, 0), V(COIL_L * S / 2, H - COIL_R * S, 0)];
       const leads = ends.map((e, i) => {
         const tp = term[i].position.clone().setY(0.44);
-        return new THREE.CatmullRomCurve3([e, V(e.x, 0.12, 0.25), V(tp.x + (i ? 0.25 : -0.25), 0.12, 0.85), tp]);
+        return new THREE.CatmullRomCurve3([e, V(e.x, 0.12, -0.2), V(tp.x + (i ? 0.25 : -0.25), 0.12, -0.75), tp]);
       });
       for (const c of leads) {
         const m = new THREE.Mesh(new THREE.TubeGeometry(c, 40, 0.018, 8), mat('#C2751A', {metalness: 0.6, roughness: 0.4}));
@@ -132,14 +136,13 @@ export const ELECTROMAGNET_SCENES: Record<string, SceneDef> = {
       root.add(flow, charge);
       let key = '';
       let paths: THREE.Vector3[][] = [];
-      // kim la bàn trên mặt phẳng ngang chứa trục ống
-      const spots: [number, number][] = [[-15, 0], [15, 0], [-12, 7], [0, 7.5], [12, 7], [-12, -7], [0, -7.5], [12, -7]];
-      const needles = spots.map(([x, z]) => {
+      // kim nam châm trong mặt phẳng đứng chứa trục ống (cm: dọc trục, cao hơn trục)
+      const spots: [number, number][] = [[-10, 4.4], [0, 5], [10, 4.4], [-10, -3.4], [10, -3.4]];
+      const needles = spots.map(([x, y]) => {
         const n = needle();
-        n.scale.setScalar(1.4);
-        n.position.set(x * S, H, z * S);
-        root.add(n);
-        return n;
+        n.g.position.set(x * S, H + y * S, 0.05);
+        root.add(n.g);
+        return n.hand;
       });
       const pullArrow = k.arrow('#D9481C', 0.03);
       root.add(pullArrow.obj);
@@ -154,8 +157,8 @@ export const ELECTROMAGNET_SCENES: Record<string, SceneDef> = {
         const sg = p.I < 0 ? -1 : 1;
         const on = B0 > 0;
         alongAxisPlane(slide, k.camera, V(1, 0, 0), V(0, H, 0));
-        // cuộn dây
-        const turns = Math.round(clamp(p.N / 25, 10, 40));
+        // cuộn dây: quấn thưa để thấy lõi bên trong
+        const turns = Math.round(clamp(p.N / 45, 6, 22));
         if (turns !== turnsNow) {
           turnsNow = turns;
           helix = new Helix(turns);
@@ -193,10 +196,10 @@ export const ELECTROMAGNET_SCENES: Record<string, SceneDef> = {
           lm.opacity = 0.35 + 0.6 * lv;
           // kim la bàn: chỉ theo B (tắt điện thì chỉ về một hướng cố định)
           const w = wiresOf(p.N, p.I, p.x);
-          spots.forEach(([x, z], i) => {
-            const [bx, br] = on ? fieldAt(w, x, Math.abs(z)) : [0, 0];
-            const bz = z < 0 ? -br : br;
-            needles[i].rotation.y = Math.hypot(bx, bz) > 1e-9 ? Math.atan2(-bz, bx) : Math.PI / 2;
+          spots.forEach(([x, y], i) => {
+            const [bx, br] = on ? fieldAt(w, x, Math.abs(y)) : [0, 0];
+            const by = y < 0 ? -br : br;
+            needles[i].rotation.y = Math.hypot(bx, by) > 1e-9 ? Math.atan2(by, bx) : Math.PI / 2;
           });
         }
         // hạt sáng chạy dọc đường sức, nhanh hơn khi B lớn
@@ -233,11 +236,11 @@ export const ELECTROMAGNET_SCENES: Record<string, SceneDef> = {
         tagN(on ? V(nx, H + 0.45, 0) : null, root);
         tagS(on ? V(-nx, H + 0.45, 0) : null, root);
         tagCore(V(core.position.x, H - 0.3, 0.2), root);
-        tagBat(V(0, 0.02, 1.2), root, `I = ${f1(Math.abs(p.I))} A · N = ${p.N}`);
+        tagBat(V(0, 0.2, 0.5), root, `I = ${f1(Math.abs(p.I))} A · N = ${p.N}`);
         const Bs = B >= 1 ? `${f2(B)} T` : `${f1(B * 1000, B < 0.01 ? 2 : 1)} mT`;
         k.caption(
           on
-            ? `B ở tâm ống = ${Bs}${B / B0 > 1.5 ? ` (×${f1(B / B0, 0)} nhờ lõi sắt)` : ''}\nKéo lõi sắt ra vào ống: đường sức dồn vào lõi, kim la bàn quay theo`
+            ? `B ở tâm ống = ${Bs}${B / B0 > 1.5 ? ` (×${f1(B / B0, 0)} nhờ lõi sắt)` : ''}`
             : 'Tắt dòng điện (I = 0): không có từ trường\nSắt non không giữ từ tính',
         );
       };

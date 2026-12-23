@@ -202,6 +202,8 @@ export default function KhungPage() {
   }, []);
 
   const suggested = thresholdBetween(chalk, hand);
+  // đầu phấn dày nhất đã đo (bỏ 10% to nhất do nhiễu): vết tới cỡ này luôn là phấn
+  const tipPx = suggested !== null ? Math.min(suggested, Math.ceil([...chalk].sort((a, b) => a - b)[Math.floor(0.9 * (chalk.length - 1))])) : cfg.tipPx;
   const secs = (performance.now() - stats.t0) / 1000;
   const report = {
     ...env,
@@ -311,6 +313,10 @@ export default function KhungPage() {
               return `Tay tì khi viết (${n} lần): phấn chạm sau tay trung bình ${avg} ms, lâu nhất ${Math.max(...st.restDelayMs)} ms; cỡ vết tay tì ${Math.min(...st.restPx)}–${Math.max(...st.restPx)} px. Thời gian chờ hiện tại ${HAND_WAIT_MS} ms${Math.max(...st.restDelayMs) > HAND_WAIT_MS ? ' — NGẮN HƠN số đo, cần tăng' : ''}.`;
             })()}
           </li>
+          <li className="flex gap-2">
+            <b className="w-4 shrink-0">·</b>
+            Trên bảng: phấn luôn là viết; đặt tay lên hình đã vẽ rồi kéo là mở mô hình và cầm vật; tì tay yên thì không đổi gì; đưa khăn qua lại là xóa cả trên màn chiếu.
+          </li>
           <li className="flex flex-wrap gap-x-3 gap-y-1">
             <b className="w-4 shrink-0">6.</b>
             Thử:
@@ -354,12 +360,13 @@ export default function KhungPage() {
         </div>
         <p className="mt-3 text-sm">
           Ngưỡng hiện dùng: <b>{cfg.handPx} px</b>
+          {tipPx ? <> · đầu phấn tới <b>{tipPx} px</b></> : null}
           {suggested !== null && <> · đề xuất từ số đo: <b>{suggested} px</b></>}
           {chalk.length > 0 && hand.length > 0 && suggested === null && <span className="text-[#A8481C]"> · vết phấn và vết tay cùng cỡ: khung này không phân biệt được theo cỡ.</span>}
           {sizeless && <span className="text-[#A8481C]"> · khung không báo cỡ vết chạm (mọi vết ≤ 2 px).</span>}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${btn} !bg-[#1D1B16] !text-[#F3EFE6]`} onClick={() => save({...cfg, on: true, handPx: suggested ?? cfg.handPx})}>
+          <button type="button" className={`${btn} !bg-[#1D1B16] !text-[#F3EFE6]`} onClick={() => save({...cfg, on: true, handPx: suggested ?? cfg.handPx, ...(tipPx ? {tipPx} : {})})}>
             Lưu và bật chế độ bảng phấn
           </button>
           <button type="button" className={btn} onClick={() => save({...cfg, on: false})}>

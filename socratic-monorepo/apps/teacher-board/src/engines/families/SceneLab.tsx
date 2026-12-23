@@ -331,7 +331,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   const grab3 = useRef<Grab3 | null>(null);
   const [chalkOn, setChalkOn] = useState(false);
   useEffect(() => setChalkOn(loadChalkFrame().on), []);
-  useSceneGrip({data, p, s, t: tt, in3d: View3D && in3d, svg: svgRef, grab3, set: onSet});
+  useSceneGrip({id, data, p, s, t: tt, in3d: View3D && in3d, svg: svgRef, grab3, set: onSet});
   const gripAt = chalkOn && data.grip ? (data.grip.at ? data.grip.at(p, s, tt) : gripInShapes(shapes)) : null;
   // "Lý thuyết": đại lượng đang chọn trong công thức → hình làm nổi vẽ chồng lên cảnh SVG (không có ở bản 3D)
   const theory = useTheory(id);

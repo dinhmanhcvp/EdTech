@@ -9,6 +9,7 @@ import {lens, mirror, refraction} from './optics';
 import {bohrScene, organicScene, pedigreeScene} from './sceneChemBio';
 import {buoyScene, inclineScene, leverScene, pendulumScene, pulleyScene, springScene} from './sceneMech';
 import {energyScene, growthScene, lensScene, mirrorScene, motionScene, refractionScene} from './sceneOptics';
+import {solenoid, solenoidScene} from './solenoid';
 import {fillSlots, leftover, look, notesFromText, notesOf, type Note} from './shapes';
 
 export type Subject = 'PHYSICS' | 'CHEMISTRY' | 'BIOLOGY' | 'MATH' | undefined;
@@ -18,8 +19,11 @@ interface Kind {
   scene: (f: Fig) => SceneData;
   /** câu hỏi mở đầu: đoán trước, thử, rồi phản biện */
   ask: string;
+  /** dùng lại một bài có sẵn (cảnh 3D, lý thuyết, lời đọc theo mã này) */
+  as?: string;
 }
 export const KINDS: Record<string, Kind> = {
+  solenoid: {engine: 'PHYSICS', title: 'Lõi sắt và ống dây vừa vẽ', scene: solenoidScene, as: 'PHYS_ELECTROMAGNET', ask: 'Trước khi đưa lõi qua ống dây: em đoán cảm ứng từ trong ống lớn nhất khi lõi ở đâu? Sau khi thử: ghi B khi lõi ở ngoài, vào một nửa và vào hết. Bạn em nói "lõi sắt tự sinh ra từ trường nên tắt dòng điện vẫn hút" — số liệu của em nói gì?'},
   lever: {engine: 'PHYSICS', title: 'Đòn bẩy vừa vẽ', scene: leverScene, ask: 'Trước khi dời vật: em đoán phải đặt vật nhẹ gần hay xa điểm tựa để thanh cân bằng? Sau khi thử: ghi khối lượng, cánh tay đòn hai bên em đọc được. Bạn em nói "vật nặng hơn luôn kéo thanh xuống", hãy dùng số của em để đồng ý hoặc phản bác.'},
   incline: {engine: 'PHYSICS', title: 'Mặt phẳng nghiêng vừa vẽ', scene: inclineScene, ask: 'Trước khi tăng góc nghiêng: em đoán vật nặng hay vật nhẹ trượt trước? Sau khi thử: ghi góc bắt đầu trượt của hai khối lượng khác nhau. Bạn em nói "vật nặng dễ trượt hơn", số của em nói gì?'},
   pendulum: {engine: 'PHYSICS', title: 'Con lắc đơn vừa vẽ', scene: pendulumScene, ask: 'Trước khi thử: em đoán đổi khối lượng hay đổi chiều dài dây sẽ làm chu kì thay đổi? Sau khi thử: ghi chu kì của hai chiều dài. Bạn em nói "quả nặng dao động nhanh hơn", hãy phản biện bằng số đọc được.'},
@@ -88,8 +92,9 @@ export function recognizeDrawn(ink: StrokeLike[], o: {read?: (idx: number[]) => 
   const L = look(ink);
   if (!L || ink.length < 2) return [];
   const {subject} = o;
+  // ống dây đứng trước lò xo: lõi chạm miệng ống trông như vật gắn đầu lò xo
   // lò xo đứng trước con lắc đơn: lò xo treo cũng là một nét thẳng đứng nối trần với vật
-  const one = [lever, incline, springMass, pendulum, buoyancy, pulley, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
+  const one = [lever, incline, solenoid, springMass, pendulum, buoyancy, pulley, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
   let hits: Found[] = one.slice(0, 1);
   if (!hits.length && subject !== 'MATH') hits = [organic(L, subject === 'CHEMISTRY')].filter((h): h is Found => !!h);
   if (!hits.length && subject !== 'MATH') hits = graphs(L);

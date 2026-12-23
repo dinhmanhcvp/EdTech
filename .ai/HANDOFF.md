@@ -1,3 +1,11 @@
+# 2026-12-23 (42) — Bảng phấn: hình phấn là chỗ cầm vật; phấn viết như bảng tương tác; cuộn dây nhìn chính diện (`apps/teacher-board`)
+- **Nguyên tắc:** thầy đứng ở bảng đen chỉ thấy nét phấn, mô hình ở màn chiếu. Tay đặt lên hình đã vẽ thì cầm đúng vật đó: qua cuộn dây đã vẽ thì B và đường sức đổi ngay lúc đó (`utils/chalkHold.ts`, `chalkHoldTarget` trong `HandControl.tsx`, `holdInk` trong `SmartboardCanvas`).
+- **Phân biệt (`utils/chalkFrame.ts`):** phấn = đầu nhỏ tự đi, ra nét ngay không chờ; tì tay = nằm yên, không đổi gì dù bao lâu; cầm = cả bàn tay rời chỗ đặt; lau = đưa qua lại ngoài vật cầm, xóa nét dưới khăn (Hoàn tác lấy lại cả lượt). Khung quên báo nhấc phấn thì nét cũ tự kết thúc khi có nét mới.
+- **Ít điểm chạm hơn:** phấn luôn là viết dù trên màn đang chọn công cụ nào, kể cả đè lên thanh công cụ (thanh mờ đi); hai chạm không phóng bảng; đặt tay lên hình rồi kéo thì mô hình tự mở (chỉ khi đọc chắc chắn, không gọi AI).
+- **Vẽ tay ống dây + lõi sắt** (hoặc chỉ ống dây có dây nối): loại hình thứ 16, `utils/drawn/solenoid.ts`, dùng lại mô hình `PHYS_ELECTROMAGNET`. Bản 3D nhìn chính diện, sát ống; chưa vẽ lõi thì thanh sắt ở ngoài khung, tay đưa tới thì hiện ra.
+- **Đã thử:** kiểm thử cử chỉ (`chalkFrame`, `handGrab`, `drawnSketch`) và cả tiết trên trình duyệt bằng chạm giả lập. **Chưa thử** khung hồng ngoại thật, khăn lau thật, nét phấn người viết thật.
+- **Giới hạn:** lau gọn trong vùng hình của mô hình đang mở thì vẫn là cầm vật (lau rộng ra ngoài hoặc chạm ô Xóa). Lau một chiều, chậm, qua hình có thể mở mô hình. Chưa có nam châm vĩnh cửu qua cuộn dây với dòng điện cảm ứng.
+
 # 2026-12-23 (41) — /lab: kiểm một lượt 128 bài (đọc số liệu + mở từng bài trên trình duyệt) (`apps/teacher-board`)
 
 - **Lí:** `PhysState.seed` (tùy chọn): mỗi lần mở bài số đo có sai số riêng, "Xem thao tác mẫu" giữ seed 0 để luôn ra kết quả mẫu. Sửa tên đại lượng khối lượng hệ (Newton II), cảnh báo điện áp thứ cấp máy biến áp, chiều mũi tên lực cân bằng; ống dòng Foucault là đồng thau 15 MS/m (thép hút nam châm, không dùng được).

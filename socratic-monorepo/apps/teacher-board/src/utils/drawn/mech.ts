@@ -20,6 +20,12 @@ export interface Found {
   tidy: Pt[][];
   /** đọc thêm từ các cụm chữ (chữ trên trục, vạch số, nhóm chức…): trả hình đã điền */
   refine?: (fig: Fig, notes: Note[]) => Fig;
+  /** bảng phấn: tay ở điểm này của hình vẽ thì vật đang cầm (`grip.key` của mô hình) có giá trị bao nhiêu, theo đúng tỉ lệ hình */
+  hold?: (p: Pt, num: Fig['num']) => number;
+  /** nửa bề dài vật cầm, theo đơn vị của `hold` */
+  half?: number;
+  /** vùng đặt tay khi rộng hơn chính hình vẽ (ống dây: khoảng trống hai bên để đưa lõi vào, ra) */
+  room?: {x0: number; y0: number; x1: number; y1: number};
 }
 
 export const P = (x: number, y: number): Pt => ({x, y});
@@ -134,6 +140,7 @@ export function lever(L: Look): Found | null {
     });
     return {
       label: 'Đòn bẩy', sure: true, used, slots, tidy,
+      hold: (p, v) => ((along(p) - O) / (loads[loads.length - 1].s - O || 1)) * v[`d${loads.length - 1}`],
       fig: {kind: 'lever', num, bar: [round((O * k), 0.01), round((len - O) * k, 0.01)], loads: loads.map((q) => ({side: q.s < O ? -1 : 1, hang: q.hang, force: !!q.force, round: q.blob?.kind === 'circle'}))},
     };
   }
@@ -235,6 +242,7 @@ export function pendulum(L: Look): Found | null {
     const cw = Math.max(40, ceil ? ceil.len / 2 : 40);
     return {
       label: 'Con lắc đơn', sure: !!ceil, used,
+      hold: (p) => ((th < -3 ? -1 : 1) * Math.atan2(p.x - top.x, p.y - top.y) * 180) / Math.PI,
       fig: {kind: 'pendulum', num: {l: 1, a0, m: 0.2, g: 9.8}, side: th < -3 ? -1 : 1},
       slots: [{key: 'l', dim: 'length', sym: 'l', at: mid(top, end)}, {key: 'a0', dim: 'angle', sym: 'α', at: top}, {key: 'm', dim: 'mass', sym: 'm', at: bob.c}, {key: 'g', dim: 'none', sym: 'g', at: bob.c}],
       tidy: [[P(top.x - cw, top.y), P(top.x + cw, top.y)], ...hatchPts(P(top.x - cw, top.y), P(top.x + cw, top.y), 1), [top, near], bodyPts(bob)],
@@ -277,6 +285,8 @@ export function springMass(L: Look): Found | null {
   const wa = flat ? [P(A.x, A.y - 45), P(A.x, Math.max(A.y + 45, body.y1))] : [P(A.x - 50, A.y), P(A.x + 50, A.y)];
   return {
     label: 'Con lắc lò xo', sure: !!wall, used,
+    // hình không ghi tỉ lệ: coi lò xo đã vẽ dài 20 cm
+    hold: (p) => (Math.abs(flat ? p.x - body.c.x : p.y - body.c.y) * 20) / dist(coil.a, coil.b),
     fig: {kind: 'spring', num: {k: 40, m: 0.4, A: 4}, flat, dir, n, round: body.kind === 'circle'},
     slots: [{key: 'k', dim: 'stiff', sym: 'k', at: mid(coil.a, coil.b)}, {key: 'm', dim: 'mass', sym: 'm', at: body.c}, {key: 'A', dim: 'length', sym: 'A', at: body.c, k: 100}],
     tidy: [wa, ...hatchPts(wa[0], wa[1], flat ? (dir > 0 ? -1 : 1) : dir > 0 ? 1 : -1), zig, bodyPts(body), ...(flat ? [[P(Math.min(A.x, body.x0) - 4, body.y1), P(Math.max(A.x, body.x1) + 30, body.y1)]] : [])],

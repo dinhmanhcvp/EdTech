@@ -8,16 +8,17 @@ import {shellsOf} from '../utils/drawn/sceneChemBio';
 import {theoryOf} from '../utils/formulas';
 import type {P, S} from '../utils/presets/types';
 import {CASES, pen} from './circuitInk.fixture';
-import {BIO, CHEM, DECOYS, GRAPHS, MECH, OPTICS} from './drawnInk.fixture';
+import {BIO, CHEM, COILS, DECOYS, GRAPHS, MECH, OPTICS} from './drawnInk.fixture';
 
 const SEEDS = Array.from({length: 24}, (_, i) => i + 1);
 const WANT: Record<string, string> = {
   lever: 'lever', leverHang: 'lever', incline: 'incline', pendulum: 'pendulum', springFlat: 'spring', springHang: 'spring', buoyFloat: 'buoy', buoyHung: 'buoy', buoySink: 'buoy',
   pulleyTwo: 'pulley', pulleyOne: 'pulley', pulleyMove: 'pulley', lens: 'lens', lensOval: 'lens', lensDiv: 'lens', lensRays: 'lens', mirror: 'mirror', refraction: 'refraction',
+  coilCore: 'solenoid', coilCoreIn: 'solenoid', coilTurns: 'solenoid', coilUp: 'solenoid', coilOnly: 'solenoid',
   vt: 'motion', vt3: 'motion', energy: 'energy', growth: 'growth', bohrNa: 'bohr', pedigree: 'pedigree', pedigree3: 'pedigree',
 };
 const SUBJECT: Record<string, Subject> = {energy: 'CHEMISTRY', growth: 'BIOLOGY', butene: 'CHEMISTRY', cyclohexane: 'CHEMISTRY'};
-const ALL = {...MECH, ...OPTICS, ...GRAPHS, ...CHEM, ...BIO};
+const ALL = {...MECH, ...COILS, ...OPTICS, ...GRAPHS, ...CHEM, ...BIO};
 const read = (name: string, seed: number, typed?: Note[], subject = SUBJECT[name]) => recognizeDrawn(ALL[name](seed), {subject, typed});
 const start = (d: ReturnType<typeof drawnScene>) => ({
   p: Object.fromEntries([...(d.sliders ?? []).map((q) => [q.key, q.value]), ...(d.toggles ?? []).map((q) => [q.key, q.value ? 1 : 0])]) as P,
@@ -47,6 +48,27 @@ describe('nhận hình vẽ tay Lí, Hóa, Sinh', () => {
   it('đồ thị chưa rõ môn thì đưa nhiều lựa chọn; bài Toán không bị hiểu thành đồ thị vật lí', () => {
     expect(recognizeDrawn(GRAPHS.energy(2)).map((h) => [h.fig.kind, h.sure])).toEqual([['energy', false], ['motion', false]]);
     expect(recognizeDrawn(GRAPHS.vt(2), {subject: 'MATH'})).toEqual([]);
+  });
+});
+
+describe('chỗ cầm trên hình phấn', () => {
+  it('tay ở vật đã vẽ thì ra đúng giá trị của hình; dời tay theo tỉ lệ hình', () => {
+    const bad = SEEDS.flatMap((s) => {
+      const at = (n: string) => read(n, s)[0];
+      const near = (n: string, got: number, want: number, tol: number) => (Math.abs(got - want) <= tol ? [] : [`${n} ${s}: ${got.toFixed(2)} ≠ ${want}`]);
+      const c = at('coilCore'); // cuộn 300..520, lõi tâm 150
+      const mid = {x: 412, y: 300};
+      const up = at('coilUp');
+      const l = at('lens');
+      return [
+        ...near('lõi ở giữa cuộn', c.hold!(mid, c.fig.num), 0, 0.8),
+        ...near('lõi chỗ đã vẽ', c.hold!({x: 150, y: 300}, c.fig.num), c.fig.num.x, 0.8),
+        ...near('ống đứng: lên trên là dương', Math.sign(up.hold!({x: 400, y: 110}, up.fig.num)), 1, 0),
+        ...near('thấu kính', l.hold!({x: l.slots[0].at.x, y: 0}, l.fig.num), l.fig.num.d / 2, 0.5),
+      ];
+    });
+    expect(bad).toEqual([]);
+    for (const n of ['lever', 'pendulum', 'mirror', 'refraction', 'springFlat']) expect(read(n, 3)[0].hold, n).toBeTypeOf('function');
   });
 });
 
@@ -93,7 +115,7 @@ describe('mô hình dựng từ hình vẽ', () => {
       }
     expect(bad).toEqual([]);
     const bp = makeDrawnBlueprint(fig);
-    expect(theoryOf(bp.templateId)).toBeTruthy();
+    expect(theoryOf(KINDS[fig.kind].as ?? bp.templateId)).toBeTruthy();
     expect(bp.engine).toBe(KINDS[fig.kind].engine);
   });
 

@@ -3,8 +3,10 @@ import type {CurveData, P} from '../utils/presets/types';
 // Bàn tay cầm vật của mô hình trên bảng phấn: trúng vật thì cầm, trượt thì về cách cũ, tay tì thì trả về
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {handBus, handGrab, type GrabTarget} from '../utils/chalkFrame';
-import {gripPoint, handPointTarget, solveGrip} from '../engines/families/HandControl';
+import {setChalkHold} from '../utils/chalkHold';
+import {chalkHoldTarget, gripPoint, handPointTarget, solveGrip} from '../engines/families/HandControl';
 import {PRESETS} from '../utils/presets';
+import {electromagnet} from '../utils/presets/electromagnetField';
 import type {SceneData} from '../utils/presets/types';
 import {initialP, initialS} from '../engines/families/Controls';
 import * as THREE from 'three';
@@ -86,6 +88,50 @@ describe('solveGrip', () => {
     const [x0, y0] = gripPoint(data, {...p, x: 6}, {}, 0)!;
     expect(solveGrip(data, p, {}, [x0, y0 + 40])).toBeCloseTo(6, 5);
     expect(solveGrip(data, p, {}, [-1000, y0])).toBe(-18);
+  });
+});
+
+describe('hình phấn là chỗ cầm (chalkHold)', () => {
+  // ống dây vẽ từ x = 300 tới 500 (20 px = 1 cm), lõi vẽ ở x = 100..300, tức tâm lệch −10 cm
+  const setup = (half: number) => {
+    const p: P = {x: -10, I: 2, N: 500};
+    setChalkHold({id: 'PHYS_ELECTROMAGNET', box: {x0: 20, y0: 250, x1: 780, y1: 350}, half, value: (q) => (q.x - 400) / 20, toInk: (x, y) => ({x, y})});
+    offs.push(() => setChalkHold(null));
+    const data = {...(PRESETS.PHYS_ELECTROMAGNET.data as SceneData)};
+    data.sliders = data.sliders!.map((q) => (q.key === 'x' ? {...q, value: -10} : q));
+    offs.push(handGrab.add(chalkHoldTarget(() => ({id: 'PHYS_ELECTROMAGNET', data, p, set: (k, v) => (p[k] = v)}))));
+    return p;
+  };
+  it('đặt tay ở đầu lõi đã vẽ rồi đưa qua cuộn dây: lõi đi theo đúng tỉ lệ hình vẽ, tới giữa cuộn thì B lớn nhất', () => {
+    const p = setup(5);
+    handBus.publish(at(140, 300)); // cách tâm lõi 60 px = 3 cm
+    expect(p.x).toBe(-10); // đặt yên: không đổi
+    const B: number[] = [];
+    for (let x = 160; x <= 540; x += 20) {
+      handBus.publish(at(x, 300));
+      B.push(electromagnet(p.N, p.I, p.x).B);
+    }
+    expect(p.x).toBeCloseTo(10, 6);
+    const top = B.indexOf(Math.max(...B));
+    expect(160 + 20 * top).toBe(340); // tay đi thêm đúng 200 px = 10 cm thì tâm lõi trùng tâm cuộn
+    expect(B.slice(0, top + 1)).toEqual([...B.slice(0, top + 1)].sort((a, b) => a - b));
+    handBus.publish(at(540, 300, false));
+  });
+  it('chỉ vẽ cuộn dây, vật thật cầm trên tay: vật ở đâu so với cuộn thì lõi ở đó', () => {
+    const p = setup(0);
+    handBus.publish(at(200, 300));
+    expect(p.x).toBe(-10);
+    handBus.publish(at(400, 300));
+    expect(p.x).toBeCloseTo(0, 6);
+    handBus.publish({...at(400, 300, false), cancel: true}); // hóa ra là tì tay
+    expect(p.x).toBe(-10);
+  });
+  it('ngoài hình vẽ hoặc mô hình khác: không cầm', () => {
+    const p = setup(5);
+    handBus.publish(at(400, 600));
+    handBus.publish(at(500, 600));
+    handBus.publish(at(500, 600, false));
+    expect(p.x).toBe(-10);
   });
 });
 

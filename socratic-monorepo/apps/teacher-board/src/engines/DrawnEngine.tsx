@@ -2,7 +2,7 @@
 
 import React, {useMemo} from 'react';
 import type {SimulationBlueprint} from '@socratic/types';
-import {drawnId, drawnScene} from '../utils/drawn';
+import {drawnId, drawnScene, KINDS} from '../utils/drawn';
 import type {Fig} from '../utils/drawn/mech';
 import {SceneLab} from './families/SceneLab';
 
@@ -11,5 +11,5 @@ export const DrawnEngine: React.FC<{blueprint: SimulationBlueprint}> = ({bluepri
   const fig = blueprint.meta?.drawn as Fig | undefined;
   const id = JSON.stringify(fig ?? null);
   const data = useMemo(() => (fig ? drawnScene(fig) : null), [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return fig && data ? <SceneLab key={id} id={drawnId(fig.kind)} data={data} /> : null;
+  return fig && data ? <SceneLab key={id} id={KINDS[fig.kind].as ?? drawnId(fig.kind)} data={data} /> : null;
 };

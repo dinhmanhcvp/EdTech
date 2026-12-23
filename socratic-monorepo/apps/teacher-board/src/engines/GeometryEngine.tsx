@@ -21,6 +21,7 @@ import {
   dot,
   edgesOf,
   faceNormal,
+  circumcenter,
   getCrossSectionPresets,
   len,
   makeSolid,
@@ -74,6 +75,9 @@ const shade = (hex: string, k: number) => {
 };
 
 const VERT_NAMES_SECTION = ['M', 'N', 'P', 'Q', 'R', 'S', 'T', 'U'];
+
+/** Đa giác đáy dùng cho tâm O, đường chéo, đường cao; bát diện đều lấy hình vuông ACBD ở giữa. */
+const baseRing = (s: Solid): number[] => (s.kind === 'octahedron' ? [0, 2, 1, 3] : s.faces[0] || []);
 
 export interface AuxPoint3D {
   id: string;
@@ -131,7 +135,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
       pos: v,
       kind: 'vertex',
     }));
-    const baseFace = solid.faces[0] || [];
+    const baseFace = baseRing(solid);
     if (baseFace.length >= 3) {
       const baseCenter = centroid(baseFace.map((vi) => solid.verts[vi]));
       pts.push({
@@ -142,7 +146,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
       });
     }
     if (showMidpoints) {
-      const midLabels = ['M', 'N', 'P', 'Q', 'E', 'F', 'I', 'J', 'K', 'L', 'G', 'R'];
+      const midLabels = [...'MNPQIJKLGRTUVXYZHW'].filter((l) => !solid.labels.includes(l));
       edges.forEach(([a, b], ei) => {
         const va = solid.verts[a];
         const vb = solid.verts[b];
@@ -221,12 +225,11 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
     [solid, activePlane],
   );
 
-  const presets = useMemo(() => getCrossSectionPresets(kind), [kind]);
-  const applySectionPreset = (normal: V3, dRatio: number) => {
-    const aVal = dims.a ?? 2;
+  const presets = useMemo(() => getCrossSectionPresets(solid), [solid]);
+  const applySectionPreset = (normal: V3, d: number) => {
     setSectionCtrlMode('plane');
     setPlaneNormal(normal);
-    setPlaneOffset(Number((dRatio * aVal).toFixed(2)));
+    setPlaneOffset(d);
     setMode('section');
   };
 
@@ -471,7 +474,10 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
     const faceV = unfoldedFaces(solid, plan, u);
     const center = centroid(faceV.flat());
     const R = rotRef.current;
-    const rNow = fitR.r0 + (fitR.r1 - fitR.r0) * u;
+    const ballC = showCircumSphere ? circumcenter(solid.verts) : null;
+    const ballR = ballC ? len(sub(solid.verts[0], ballC)) : 0;
+    // mặt cầu ngoại tiếp có thể to hơn khối nhiều (chóp thấp): thu nhỏ để thấy trọn mặt cầu
+    const rNow = Math.max(fitR.r0 + (fitR.r1 - fitR.r0) * u, ballC && u < 0.02 ? (len(sub(ballC, center)) + ballR) * 0.85 : 0);
     const zoom = (Math.min(view3DW, h) * 0.5 * 0.8 * zoomRef.current) / Math.max(0.5, rNow);
     const cam: Cam = {R, zoom, cx: view3DCx, cy: h / 2, dist: rNow * 7};
 
@@ -735,24 +741,24 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
         screenAuxPtsRef.current.push({id: ap.id, label: ap.label, x: sp.x, y: sp.y});
       });
 
-      const baseFace = solid.faces[0] || [];
+      const baseFace = baseRing(solid);
       const baseCenterPt = allAuxPoints.find((p) => p.id === 'O-base');
 
-      // 1. Đường chéo đáy AC, BD và tâm đáy O
-      if (showBaseDiagonals && baseFace.length >= 4 && baseCenterPt) {
+      // 1. Các đường chéo đi qua tâm đáy O; đáy tam giác thì kẻ ba đường trung tuyến
+      if (showBaseDiagonals && baseCenterPt) {
         ctx.save();
         ctx.setLineDash([5, 4]);
         ctx.strokeStyle = '#0D9488';
         ctx.lineWidth = 1.8;
-        const p0 = project(cam, solid.verts[baseFace[0]], center);
-        const p2 = project(cam, solid.verts[baseFace[2]], center);
-        const p1 = project(cam, solid.verts[baseFace[1]], center);
-        const p3 = project(cam, solid.verts[baseFace[3]], center);
+        const n = baseFace.length;
+        const at = (i: number) => solid.verts[baseFace[i % n]];
         ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p3.x, p3.y);
+        for (let i = 0; i < (n % 2 ? n : n / 2); i++) {
+          const p = project(cam, at(i), center);
+          const q = project(cam, n % 2 ? centroid([at(i + (n - 1) / 2), at(i + (n + 1) / 2)]) : at(i + n / 2), center);
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+        }
         ctx.stroke();
         ctx.setLineDash([]);
 
@@ -768,20 +774,11 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
 
       // 2. Đường cao SO / SH vuông góc mặt đáy kèm ký hiệu góc vuông chuẩn SGK
       if (showAltitude && baseCenterPt) {
-        // Chọn đỉnh cao nhất theo trục z (đỉnh S của hình chóp hoặc A' của lăng trụ/hộp)
-        let topIdx = solid.verts.length - 1;
-        let maxZ = -Infinity;
-        solid.verts.forEach((v, idx) => {
-          if (v[2] > maxZ) {
-            maxZ = v[2];
-            topIdx = idx;
-          }
-        });
-        const topPos = solid.verts[topIdx];
-        const footPos: V3 =
-          kind === 'pyramid4' || kind === 'pyramid3' || kind === 'octahedron'
-            ? baseCenterPt.pos
-            : [topPos[0], topPos[1], solid.verts[baseFace[0] ?? 0][2]];
+        // Từ tâm đáy O lên đỉnh cao nhất: đỉnh S của hình chóp, tâm O' của đáy trên với lăng trụ và hộp
+        const maxZ = Math.max(...solid.verts.map((v) => v[2]));
+        const topVerts = solid.verts.filter((v) => v[2] > maxZ - 1e-6);
+        const topPos = centroid(topVerts);
+        const footPos: V3 = baseCenterPt.pos;
         const spTop = project(cam, topPos, center);
         const spFoot = project(cam, footPos, center);
 
@@ -821,16 +818,18 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
         ctx.fillStyle = '#E11D48';
         ctx.fill();
         ctx.font = 'italic 700 13px Georgia, serif';
-        ctx.fillText(kind === 'pyramid4' || kind === 'pyramid3' ? 'O (H)' : 'H', spFoot.x + 12, spFoot.y + 4);
+        ctx.fillText('O', spFoot.x + 12, spFoot.y + 4);
+        if (topVerts.length > 1) ctx.fillText("O'", spTop.x + 12, spTop.y - 4);
+        ctx.fillText(`h = ${fmtNum(maxZ - footPos[2], 2)}`, (spTop.x + spFoot.x) / 2 + 8, (spTop.y + spFoot.y) / 2);
         ctx.restore();
       }
 
       // 3. Mặt cầu ngoại tiếp (Circumscribed Sphere) — Vẽ 3 đường tròn lớn trực giao 3D (Đỏ XY, Xanh lá YZ, Xanh dương XZ) theo chuẩn Video Frame 35
-      if (showCircumSphere && solid.verts.length > 0) {
-        const c3 = centroid(solid.verts);
-        const rSphere = Math.max(...solid.verts.map((v) => len(sub(v, c3))));
+      if (ballC) {
+        const c3 = ballC;
+        const rSphere = ballR;
         const spCenter = project(cam, c3, center);
-        const pxR = rSphere * zoom;
+        const pxR = rSphere * zoom * spCenter.k;
 
         ctx.save();
 
@@ -904,7 +903,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
         draw3DGreatCircle(yzCircle, '#10B981');
         draw3DGreatCircle(xzCircle, '#2459C9');
 
-        // Tâm mặt cầu O
+        // Tâm mặt cầu I (O đã dùng cho tâm đáy)
         ctx.beginPath();
         ctx.arc(spCenter.x, spCenter.y, 4, 0, Math.PI * 2);
         ctx.fillStyle = '#2459C9';
@@ -915,7 +914,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
 
         ctx.font = 'italic 700 13px Georgia, serif';
         ctx.fillStyle = '#1E3A8A';
-        ctx.fillText('O', spCenter.x + 8, spCenter.y - 6);
+        ctx.fillText('I', spCenter.x + 8, spCenter.y - 6);
 
         // Bán kính R nối từ tâm O tới đỉnh thứ nhất
         if (solid.verts[0]) {
@@ -1400,7 +1399,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 ${
             showCircumSphere ? 'bg-purple-600 text-white shadow-xs' : 'text-stone-300 hover:text-white hover:bg-white/10'
           }`}
-          title="Mặt cầu 3D ngoại tiếp với 3 đường tròn lớn trực giao (XY, YZ, XZ)"
+          title="Mặt cầu đi qua mọi đỉnh của khối, tâm I, bán kính R"
         >
           <span>🌐</span>
           <span>Mặt cầu 3D</span>
@@ -1418,7 +1417,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
           className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer flex items-center gap-1 ${
             showAltitude ? 'bg-rose-600 text-white shadow-xs' : 'text-stone-300 hover:text-white hover:bg-white/10'
           }`}
-          title="Đường cao SO / SH vuông góc mặt đáy"
+          title="Đường cao kẻ từ đỉnh (hoặc tâm đáy trên) xuống tâm O của đáy"
         >
           <span>⊥</span>
           <span>Chiều cao</span>
@@ -1518,7 +1517,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
                 showAltitude ? 'bg-rose-600 border-rose-700 text-white shadow-xs' : 'bg-white border-emerald-300 text-stone-700 hover:bg-emerald-100/60'
               }`}
             >
-              ⊥ Đường cao SO / SH
+              ⊥ Đường cao
             </button>
             <button
               type="button"
@@ -1638,7 +1637,7 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
                   key={pr.id}
                   type="button"
                   data-testid={`geo-section-preset-${pr.id}`}
-                  onClick={() => applySectionPreset(pr.normal, pr.dRatio)}
+                  onClick={() => applySectionPreset(pr.normal, pr.d)}
                   className="px-2 py-0.5 rounded-lg bg-white hover:bg-cyan-100/70 border border-cyan-300 text-[11px] font-medium text-cyan-800 transition cursor-pointer"
                 >
                   {pr.label}

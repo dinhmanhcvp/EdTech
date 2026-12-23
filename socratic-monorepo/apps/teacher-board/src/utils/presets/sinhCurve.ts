@@ -23,7 +23,7 @@ export function antibody(day: number, t2: number, boost: number): {first: number
   return {first, total: first + boost * bump(day - t2 - 2, 4)};
 }
 
-const f1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
+import {f1} from './sceneKit';
 
 export const SINH_CURVE_PRESETS: Record<string, PresetSpec> = {
   BIO_ENZYME_ACTIVITY: {
@@ -66,7 +66,7 @@ export const SINH_CURVE_PRESETS: Record<string, PresetSpec> = {
       xLabel: 'cường độ ánh sáng (% ánh sáng ngày nắng)',
       yLabel: 'quang hợp thực (tương đối)',
       xRange: [0, 100],
-      yRange: [-8, 40],
+      yRange: [-8, 50],
       params: [
         {key: 'pmax', label: 'Khả năng quang hợp tối đa của cây C₃', unit: '', min: 10, max: 30, step: 1, value: 20},
         {key: 'rd', label: 'Cường độ hô hấp', unit: '', min: 0, max: 6, step: 0.5, value: 3},

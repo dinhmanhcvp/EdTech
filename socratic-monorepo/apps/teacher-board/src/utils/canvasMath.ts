@@ -92,6 +92,13 @@ const SUPERSCRIPT_DIGITS: Record<string, string> = {
   ')': '⁾',
   'n': 'ⁿ',
   'i': 'ⁱ',
+  'x': 'ˣ',
+  'y': 'ʸ',
+  't': 'ᵗ',
+  'a': 'ᵃ',
+  'b': 'ᵇ',
+  'k': 'ᵏ',
+  'm': 'ᵐ',
 };
 
 const SUBSCRIPT_WORDS: Record<string, string> = {
@@ -138,6 +145,8 @@ export function formatToCleanUnicode(raw: string): string {
 
   // Strip dollar signs
   str = str.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '');
+  // trước \le: nếu không "\left(" thành "≤ft("
+  str = str.replace(/\\left(?![a-z])|\\right(?![a-z])/g, '').replace(/\\operatorname\{([^}]*)\}/g, '$1').replace(/\{,\}/g, ',');
 
   // 1. Vectors: \vec{X} or \vec X -> X⃗
   str = str.replace(/\\vec\{([a-zA-Z0-9]+)\}/g, '$1⃗');
@@ -161,13 +170,13 @@ export function formatToCleanUnicode(raw: string): string {
     .replace(/\\pm/g, '±')
     .replace(/\\approx/g, '≈')
     .replace(/\\neq/g, '≠')
-    .replace(/\\leq|\\le/g, '≤')
-    .replace(/\\geq|\\ge/g, '≥')
+    .replace(/\\leq|\\le(?![a-z])/g, '≤')
+    .replace(/\\geq|\\ge(?![a-z])/g, '≥')
     .replace(/\\infty/g, '∞')
     .replace(/\\int/g, '∫')
     .replace(/\\sum/g, '∑')
     .replace(/\\partial/g, '∂')
-    .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
+    .replace(/\\sqrt\{([^}]+)\}/g, (_, a: string) => (/^\w+$/.test(a) ? `√${a}` : `√(${a})`))
     .replace(/\\sqrt/g, '√')
     .replace(/\^\\circ|\\circ|\\degree/g, '°')
     .replace(/\\Delta/g, 'Δ')
@@ -175,8 +184,6 @@ export function formatToCleanUnicode(raw: string): string {
     .replace(/\\ddot\{([^}]+)\}/g, '$1̈')
     .replace(/\\dot\{([^}]+)\}/g, '$1̇');
 
-  // 4. Fractions: \frac{a}{b} -> (a)/(b)
-  str = str.replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1)/($2)');
 
   // 5. Common chemical formulas in plain text: Fe2O3 -> Fe₂O₃, CO2 -> CO₂, etc.
   str = str.replace(/\bFe3O4\b/g, 'Fe₃O₄');
@@ -207,12 +214,17 @@ export function formatToCleanUnicode(raw: string): string {
   });
 
   // 7. Superscripts: ^{123} or ^2
-  str = str.replace(/\^\{([0-9+\-()]+)\}/g, (_, inner) => {
-    return inner.split('').map((c: string) => SUPERSCRIPT_DIGITS[c] || c).join('');
+  str = str.replace(/\^\{([^{}]+)\}/g, (_, inner: string) => {
+    const t = inner.replace(/\s+/g, '');
+    return [...t].every((c) => SUPERSCRIPT_DIGITS[c]) ? [...t].map((c) => SUPERSCRIPT_DIGITS[c]).join('') : `^(${inner})`;
   });
-  str = str.replace(/\^([0-9+\-])/g, (_, char) => {
+  str = str.replace(/\^([0-9a-z+\-])/g, (_, char) => {
     return SUPERSCRIPT_DIGITS[char] || char;
   });
+
+  // Fractions: \frac{a}{b} → a/b, chỉ thêm ngoặc khi tử hoặc mẫu có phép tính; làm từ trong ra ngoài
+  const unit = (s: string) => (/^[^\s+\-−·/=]+$/.test(s.trim()) ? s.trim() : `(${s.trim()})`);
+  for (let i = 0; i < 8 && /\\[dt]?frac/.test(str); i++) str = str.replace(/\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, (_, a, b) => `${unit(a)}/${unit(b)}`);
 
   // 8. Stripping LaTeX wrapper commands: \text{...}, \mathrm{...}, \mathbf{...}, \quad, etc.
   str = str
@@ -225,7 +237,7 @@ export function formatToCleanUnicode(raw: string): string {
     .replace(/\\,|\\;|\\!/g, ' ');
 
   // 9. Final cleanup: eradicate any remaining raw backslashes, underscores, carets, or braces
-  str = str.replace(/[_^\\{}]/g, '');
+  str = str.replace(/[_\\{}]|\^(?!\()/g, '');
 
   return str.trim();
 }
@@ -236,5 +248,13 @@ export function formatToCleanUnicode(raw: string): string {
  */
 export function formatCanvasMath(raw: string): string {
   if (!raw) return '';
-  return formatToCleanUnicode(raw);
+  return viNumbers(formatToCleanUnicode(raw));
+}
+
+/** Số kiểu Việt Nam: dấu phẩy thập phân (cặp số "1,5, 2,3" ngăn bằng chấm phẩy), không có "-0,0". */
+export function viNumbers(text: string): string {
+  return text
+    .replace(/(\d)\.(?=\d)/g, '$1,')
+    .replace(/(\d,\d+), (?=[-−]?\d)/g, '$1; ')
+    .replace(/(^|[^\d\w])[-−](0(?:,0+)?)(?![\d,])/g, '$1$2');
 }

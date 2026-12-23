@@ -3,7 +3,7 @@
 import React from 'react';
 import * as THREE from 'three';
 import type {P, S} from '../../utils/presets/types';
-import {C, deg} from '../../utils/presets/sceneKit';
+import {C, deg, f1} from '../../utils/presets/sceneKit';
 import {cradleAngles, cradleSpeed, emWave} from '../../utils/presets/lyScene3';
 import {cross3, len3} from '../../utils/presets/toanScene1';
 import {CUBE, CUBE_EDGES, CUBE_HIGHLIGHT, CUBE_QUESTIONS, SURFACES} from '../../utils/presets/toanScene2';
@@ -334,16 +334,19 @@ const CORE: Record<string, SceneDef> = {
       g.add(body, shadow, edges, plane, hot);
       const names = Object.entries(CUBE).map(([n, v]) => [k.label(n.replace('1', '′'), '#1D1B16', true), V(...v)] as const);
       let last = '';
-      return ({s}) => {
+      return ({s, p}) => {
+        const sc = 1.4 + 0.2 * p.a;
+        g.scale.setScalar(sc);
+        g.position.set(-sc / 2, 0, sc / 2);
         names.forEach(([put, v]) => put(v, g));
-        if (s.q === last) return;
-        last = s.q;
+        if (s.q + p.a === last) return;
+        last = s.q + p.a;
         const hl = CUBE_HIGHLIGHT[s.q];
         plane.material.color.set(hl.col);
         plane.setPts(hl.planePts.map((n) => CUBE[n]));
         hot.material.color.set(hl.col);
         setLine(hot, hl.lines.flatMap(([a, b]) => [...CUBE[a], ...CUBE[b]]));
-        k.caption(`${CUBE_QUESTIONS[s.q].label}\n${CUBE_QUESTIONS[s.q].text}`);
+        k.caption(`${CUBE_QUESTIONS[s.q].label}, a = ${f1(p.a)}\n${CUBE_QUESTIONS[s.q].text}`);
       };
     },
   },

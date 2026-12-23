@@ -115,7 +115,7 @@ describe('Toán: giao diện', () => {
     const r = mount('MATH_CONIC_LAB');
     for (const t of ['-2', '0', '1.3']) {
       fireEvent.change(r.getByTestId('scene-param-t'), {target: {value: t}});
-      const m = ro(r, 1).match(/= ([\d,]+) = 2a = ([\d,]+)/)!;
+      const m = ro(r, 2).match(/= ([\d,]+) = 2a = ([\d,]+)/)!;
       expect(m[1]).toBe(m[2]);
     }
   });

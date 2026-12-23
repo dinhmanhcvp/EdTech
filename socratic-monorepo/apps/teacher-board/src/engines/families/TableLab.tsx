@@ -11,6 +11,13 @@ const lerp = (a: number, b: number, t: number) => Math.round(a + (b - a) * t);
 /** Thang màu trắng ấm → xanh đậm */
 const ramp = (t: number) => `rgb(${lerp(250, 37, t)},${lerp(244, 99, t)},${lerp(230, 235, t)})`;
 
+/** Độ chói tương đối (WCAG) của nền ô, để chọn chữ trắng hay đen. */
+const luminance = (color: string): number => {
+  const v = color.startsWith('#') ? [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) : (color.match(/\d+/g) ?? []).map(Number);
+  const [r, g, b] = v.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
 /** Bảng ô tương tác: tô theo nhóm hoặc theo một thuộc tính số, chạm ô xem chi tiết (bảng tuần hoàn, bảng mã di truyền...). */
 export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) => {
   const [colorBy, setColorBy] = useState('group');
@@ -67,8 +74,8 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
               className={`rounded-md border px-0.5 py-1 text-center leading-tight ${sel === c.id ? 'border-stone-900 ring-2 ring-stone-900' : hlSet.has(c.id) ? 'border-[#D9481C] ring-2 ring-[#D9481C]' : 'border-stone-200'}`}
               title={c.title}
             >
-              <span className={`block font-bold text-stone-900 ${data.dense ? 'text-[11px]' : 'text-sm'}`}>{c.label}</span>
-              {c.sub && <span className="block text-[9px] text-stone-600">{c.sub}</span>}
+              <span className={`block font-bold ${luminance(fill(c.id)) < 0.18 ? 'text-white' : 'text-stone-900'} ${data.dense ? 'text-[11px]' : 'text-sm'}`}>{c.label}</span>
+              {c.sub && <span className={`block text-[9px] ${luminance(fill(c.id)) < 0.18 ? 'text-white' : luminance(fill(c.id)) < 0.5 ? 'text-stone-900' : 'text-stone-600'}`}>{c.sub}</span>}
             </button>
           ))}
         </div>

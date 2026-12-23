@@ -2,6 +2,7 @@
 
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
+import {sci} from '../utils/presets/sceneKit';
 import {fmtNum} from '../utils/mathExpr';
 import {Slider} from './StemModelEngines';
 import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
@@ -50,7 +51,9 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
   const [diatomic, setDiatomic] = useState(false);
   const [n, setN] = useState(1);
   const [Th, setTh] = useState(600);
-  const [Tc, setTc] = useState(300);
+  const [tcRaw, setTc] = useState(300);
+  // nguồn lạnh luôn thấp hơn nguồn nóng ít nhất 50 K; số trên thanh trượt là số đang dùng để tính
+  const Tc = mode === 'carnot' ? Math.min(tcRaw, Th - 50) : tcRaw;
   const [ratio, setRatio] = useState(3);
   const [u, setU] = useState(0);
   const [play, setPlay] = useState(true);
@@ -64,7 +67,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
   }, [reduced]);
 
   const procs: Process[] = useMemo(() => {
-    if (mode === 'carnot') return carnotCycle(n, Math.max(Th, Tc + 20), Tc, V1, V1 * ratio, gamma);
+    if (mode === 'carnot') return carnotCycle(n, Th, Tc, V1, V1 * ratio, gamma);
     if (mode === 'otto') return ottoCycle(n, Tc, V1 * ratio, ratio, Math.max(Th * 3, Tc * ratio ** (gamma - 1) + 200), gamma).map((p) => p);
     return triangleCycle(n, Th, V1, V1 * ratio, gamma, mode === 'triangle');
   }, [mode, n, Th, Tc, ratio, gamma]);
@@ -122,7 +125,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
         </label>
         <button data-testid="gas-play" onClick={() => setPlay((p) => !p)} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">{play ? '⏸ Dừng' : '▶ Chạy'}</button>
       </div>
-      <div className="grid md:grid-cols-[2fr_3fr] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <svg viewBox="0 0 220 230" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="gas-cylinder">
           <defs>
             <VisualDefs id={uid} />
@@ -191,7 +194,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
         <Slider testid="gas-pos" label="Vị trí trên chu trình" value={u} min={0} max={0.999} step={0.001} onChange={(v) => { setPlay(false); setU(v); }} fmt={(v) => `${Math.round(v * 100)}%`} />
         <Slider testid="gas-n" label="Số mol khí" value={n} min={0.5} max={3} step={0.1} onChange={setN} fmt={(v) => `${fmtNum(v, 3)} mol`} />
         {mode !== 'otto' && <Slider testid="gas-th" label={mode === 'carnot' ? 'Nhiệt độ nguồn nóng' : 'Nhiệt độ đẳng nhiệt'} value={Th} min={350} max={900} step={10} onChange={setTh} fmt={(v) => `${v} K`} />}
-        {mode === 'carnot' && <Slider testid="gas-tc" label="Nhiệt độ nguồn lạnh" value={Tc} min={200} max={Math.max(Th - 50, 250)} step={10} onChange={setTc} fmt={(v) => `${v} K`} />}
+        {mode === 'carnot' && <Slider testid="gas-tc" label="Nhiệt độ nguồn lạnh" value={Tc} min={200} max={Th - 50} step={10} onChange={setTc} fmt={(v) => `${v} K`} />}
         <Slider testid="gas-ratio" label={mode === 'otto' ? 'Tỉ số nén r' : 'Tỉ số V₂/V₁'} value={ratio} min={mode === 'otto' ? 2 : 1.5} max={mode === 'otto' ? 12 : 6} step={0.1} onChange={setRatio} fmt={(v) => fmtNum(v, 3)} />
         <p className="text-[11px] text-stone-500">Thử: tăng nhiệt độ nguồn nóng hoặc hạ nguồn lạnh thì η của Carnot tăng; không chu trình nào vượt η Carnot cùng hai nhiệt độ cực trị. Chạy chu trình tam giác theo hai chiều để thấy khí sinh công hay nhận công.</p>
         <div className="flex"><TheoryToggle state={th} /></div>
@@ -294,7 +297,7 @@ export const DoublePendulumEngine: React.FC<Props> = () => {
           {sepNow > 0.5 ? `Đã tách xa ${fmtNum(sepNow, 3)} m — hỗn loạn` : `Còn gần nhau (${fmtNum(sepNow * 1000, 3)} mm)`}
         </span>
       </div>
-      <div className="grid md:grid-cols-[3fr_2fr] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <svg viewBox="0 0 380 270" className="w-full rounded-2xl border border-[#1D1B16]/15 bg-slate-900" data-testid="dp-svg">
           <defs>
             <VisualDefs id={uid} />
@@ -327,7 +330,7 @@ export const DoublePendulumEngine: React.FC<Props> = () => {
         <Slider testid="dp-l2" label="Chiều dài L₂/L₁" value={L2} min={0.4} max={1.6} step={0.05} onChange={setL2} fmt={(v) => fmtNum(v, 3)} />
         <Slider testid="dp-m2" label="Khối lượng m₂/m₁" value={m2} min={0.2} max={3} step={0.1} onChange={setM2} fmt={(v) => fmtNum(v, 3)} />
         <Slider testid="dp-damp" label="Cản nhớt" value={damp} min={0} max={0.5} step={0.01} onChange={setDamp} fmt={(v) => fmtNum(v, 3)} />
-        <p className="text-[11px] text-stone-500 font-mono">Sai số năng lượng (RK4): {(drift * 100).toExponential(1)} % · {damp === 0 ? 'bảo toàn năng lượng' : 'có cản: năng lượng giảm dần'}. Thử biên độ nhỏ rồi biên độ lớn: vì sao sai khác 0,001 rad ban đầu chỉ lớn lên ở trường hợp thứ hai?</p>
+        <p className="text-[11px] text-stone-500 font-mono">Sai số năng lượng (RK4): {sci(drift * 100, 1)} % · {damp === 0 ? 'bảo toàn năng lượng' : 'có cản: năng lượng giảm dần'}. Thử biên độ nhỏ rồi biên độ lớn: vì sao sai khác 0,001 rad ban đầu chỉ lớn lên ở trường hợp thứ hai?</p>
         <div className="flex"><TheoryToggle state={thDp} /></div>
         <TheoryPanel state={thDp} ctx={dpCtx} />
       </div>
@@ -392,7 +395,7 @@ export const CoriolisEngine: React.FC<Props> = () => {
           <button key={k} data-testid={`cor-frame-${k}`} onClick={() => setFrame(k)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${frame === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>{l}</button>
         ))}
         <span data-testid="cor-text" className="ml-auto text-xs font-semibold text-stone-800">
-          {frame === 'rot' ? `Quỹ đạo cong: lệch ${fmtNum(Math.abs(dev), 3)}° ${omega > 0 ? 'sang phải' : omega < 0 ? 'sang trái' : '(không lệch)'}` : 'Vật chuyển động thẳng đều; chỉ có đĩa quay bên dưới'}
+          {omega === 0 ? 'Đĩa không quay: quỹ đạo thẳng, hai hệ quy chiếu thấy như nhau' : frame === 'rot' ? `Quỹ đạo cong: lệch ${fmtNum(Math.abs(dev), 3)}° ${omega > 0 ? 'sang phải' : 'sang trái'}` : 'Vật chuyển động thẳng đều; chỉ có đĩa quay bên dưới'}
         </span>
       </div>
       <svg viewBox="0 0 400 300" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="cor-svg">
@@ -427,7 +430,7 @@ export const CoriolisEngine: React.FC<Props> = () => {
           <marker id="cfa" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6B4BC8" /></marker>
         </defs>
         <MarkLayer marks={coMarks} />
-        <text x="8" y="14" fontSize="10" fill="#57534E">ω = {fmtNum(omega, 3)} rad/s {omega >= 0 ? '(ngược chiều kim đồng hồ, như Bắc bán cầu nhìn từ trên cực)' : '(cùng chiều kim đồng hồ, như Nam bán cầu)'}</text>
+        <text x="8" y="14" fontSize="10" fill="#57534E">ω = {fmtNum(omega, 3)} rad/s {omega === 0 ? '(đĩa đứng yên)' : omega > 0 ? '(ngược chiều kim đồng hồ, như Bắc bán cầu nhìn từ trên cực)' : '(cùng chiều kim đồng hồ, như Nam bán cầu)'}</text>
       </svg>
       <div className={`${card} flex flex-col gap-2`}>
         <Slider testid="cor-omega" label="Tốc độ góc ω" value={omega} min={-3} max={3} step={0.1} onChange={(x) => { setOmega(x); setT(0); }} fmt={(x) => `${fmtNum(x, 3)} rad/s`} />
@@ -512,7 +515,7 @@ export const FraunhoferEngine: React.FC<Props> = ({blueprint}) => {
         {strip.map((p, i) => <rect key={i} x={sx(p.s)} y="205" width={(W - 40) / strip.length + 0.6} height="24" fill={color} opacity={Math.min(1, Math.pow(p.I, 0.45))} />)}
       </svg>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-[11px] font-mono">
-        {([['Cực đại phụ giữa hai bậc chính', `${secondary} (N − 2 = ${Math.max(0, N - 2)})`], ['Nửa độ rộng cực đại chính', `Δ(sinθ) = ${fmtNum(hw, 3)}`], ['Số bậc quan sát', String(orders.length)], ['Bậc bị thiếu', missing.length ? [...new Set(missing.map((m) => Math.abs(m.m)))].join(', ') : 'không']] as [string, string][]).map(([k, val]) => (
+        {([['Cực đại phụ giữa hai bậc chính', `${secondary} (N − 2 = ${Math.max(0, N - 2)})`], ['Nửa độ rộng cực đại chính', `Δ(sinθ) = ${fmtNum(hw, 3)}`], ['Số vân sáng chính', N === 1 ? '1 (vân trung tâm)' : String(orders.length - missing.length)], ['Bậc bị thiếu', missing.length ? [...new Set(missing.map((m) => Math.abs(m.m)))].join(', ') : 'không']] as [string, string][]).map(([k, val]) => (
           <div key={k} className="rounded-lg bg-white border border-[#E6E4DD] py-1.5 px-1"><div className="text-stone-500">{k}</div><div className="font-bold text-stone-900">{val}</div></div>
         ))}
       </div>

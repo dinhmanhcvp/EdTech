@@ -1,4 +1,5 @@
 import {boxVolume, compound, quadRoots} from '../presets/toanCurve';
+import {sci} from '../presets/sceneKit';
 import {ft, nf, t, V} from './dsl';
 import type {ChartMark, FCtx, Theory} from './types';
 
@@ -143,7 +144,7 @@ TOAN2_THEORIES.PHYS_RADIOACTIVE_DECAY = {
   terms: {
     T: ft('Chu kì bán rã T', 'Thời gian để một nửa số hạt nhân phóng xạ phân rã (điểm đánh dấu ở 50 %). Mỗi chu kì còn lại một nửa của lượng trước đó: 50 %, 25 %, 12,5 %… T là đặc trưng của từng đồng vị, không đổi theo nhiệt độ hay áp suất.', ['half'], (c) => V(rd(c).T, 'năm')),
     N: ft('Số hạt còn lại N(t)', 'Phần trăm hạt nhân chưa phân rã ở thời điểm t: giảm theo hàm mũ, không bao giờ về đúng 0 trong thời gian hữu hạn.', ['left'], (c) => V(rd(c).left, '%', 'so với ban đầu')),
-    lam: ft('Hằng số phân rã λ', 'Xác suất phân rã của một hạt nhân trong một đơn vị thời gian; λ càng lớn thì chất phân rã càng nhanh và T = ln2/λ càng ngắn.', ['left'], (c) => V(rd(c).lam.toExponential(3), 'năm⁻¹')),
+    lam: ft('Hằng số phân rã λ', 'Xác suất phân rã của một hạt nhân trong một đơn vị thời gian; λ càng lớn thì chất phân rã càng nhanh và T = ln2/λ càng ngắn.', ['left'], (c) => V(sci(rd(c).lam, 3), 'năm⁻¹')),
     gone: ft('Phần đã phân rã', 'Phần còn lại cộng phần đã phân rã luôn bằng 100 % (hai đường xanh và đỏ đối xứng nhau qua mức 50 %).', ['goneline'], (c) => V(100 - rd(c).left, '%')),
     age: ft('Tuổi mẫu', 'Đo tỉ lệ còn lại r rồi giải ngược N = N₀2^(−t/T): ví dụ còn 25 % thì đã trải qua 2 chu kì. Dùng carbon-14 (T ≈ 5730 năm) để định tuổi mẫu hữu cơ.', ['agept'], (c) => V(rd(c).age, 'năm')),
   },

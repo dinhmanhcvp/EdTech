@@ -147,7 +147,7 @@ export function compactLabel(label: string, subject?: Subject): CompactLabel {
   }
   // còn dài: bỏ phần giải thích trong ngoặc (có khoảng trắng bên trong); đơn vị kiểu "(kg/m³)" giữ lại
   // (chỉ ngoặc đứng sau khoảng trắng và không chứa công thức: "√(F₁² + F₂²)", "v(t)" giữ nguyên)
-  if (s.length > SHORT_ENOUGH + 6) s = s.replace(/\s+\((?![^()]*[√²|=\d])[^()]*\s[^()]*\)/gu, '').replace(/\s+/g, ' ').trim();
+  if (s.length > SHORT_ENOUGH + 6) s = s.replace(/(?<!=)\s+\((?![^()]*[√²|=\d])[^()]*\s[^()]*\)/gu, '').replace(/\s+/g, ' ').trim();
   return {short: s, full, ...(sym ? {sym, name: name!.charAt(0).toLocaleLowerCase('vi') + name!.slice(1)} : {})};
 }
 

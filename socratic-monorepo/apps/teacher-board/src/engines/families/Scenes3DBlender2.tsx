@@ -206,7 +206,7 @@ const collisionScene: SceneDef = {
         gv[i].visible = t < tcol;
         gv[i].position.set(cx[i] + (i ? p.v2 : p.v1) * 0.25, 1.25, 0);
       });
-      k.caption(`Trước: v₁ = ${f1(p.v1)}, v₂ = ${f1(p.v2)} m/s → sau: v₁′ = ${f2(u1)}, v₂′ = ${f2(u2)} m/s\nĐộng lượng ${f1(p.m1 * p.v1 + p.m2 * p.v2)} kg·m/s bảo toàn · e = ${f2(p.e)}`);
+      k.caption(`${p.v1 <= p.v2 ? `v₁ = ${f1(p.v1)}, v₂ = ${f1(p.v2)} m/s: xe 1 không đuổi kịp xe 2, không va chạm` : `Trước: v₁ = ${f1(p.v1)}, v₂ = ${f1(p.v2)} m/s → sau: v₁′ = ${f2(u1)}, v₂′ = ${f2(u2)} m/s`}\nĐộng lượng ${f1(p.m1 * p.v1 + p.m2 * p.v2)} kg·m/s bảo toàn · e = ${f2(p.e)}`);
     };
   },
 };

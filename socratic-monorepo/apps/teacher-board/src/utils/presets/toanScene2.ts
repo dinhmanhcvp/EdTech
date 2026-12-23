@@ -1,5 +1,6 @@
 import type {P, PresetSpec, Shape} from './types';
-import {C, arrow, axes, box, deg, dot, f1, f2, f3, ln, plot, poly, rad, ring, tick, txt} from './sceneKit';
+import {C, arrow, axes, box, deg, dot, f1, f2, f3, ln, plot, poly, rad, ring, sci, tick, txt} from './sceneKit';
+import {numberList} from '../mathModels';
 import {cross3, dot3, len3} from './toanScene1';
 
 // ------------------------------------------------------------------ đếm
@@ -8,13 +9,7 @@ export const arrangement = (n: number, k: number): number => (k < 0 || k > n ? 0
 export const combination = (n: number, k: number): number => (k < 0 || k > n ? 0 : Math.round(fact(n) / (fact(k) * fact(n - k))));
 
 // ------------------------------------------------------------------ thống kê
-export function parseData(text: string): number[] {
-  return text
-    .split(/[\s,;]+/)
-    .map((x) => Number(x))
-    .filter((x) => Number.isFinite(x))
-    .slice(0, 80);
-}
+export const parseData = (text: string): number[] => numberList(text).slice(0, 80);
 export function quantile(sorted: number[], q: number): number {
   if (sorted.length === 0) return NaN;
   const pos = (sorted.length - 1) * q;
@@ -46,10 +41,10 @@ export function describe(data: number[]) {
 export function seqTerm(kind: string, n: number, u1: number, r: number): number {
   if (kind === 'csc') return u1 + (n - 1) * r;
   if (kind === 'csn') return u1 * Math.pow(r, n - 1);
-  return (2 * n + 1) / (n + 1) + (r === 0 ? 0 : 0); // dãy có giới hạn 2
+  return (2 * n + 1) / (n + 1); // dãy có giới hạn 2
 }
-/** Số hạng đầu N nhỏ nhất sao cho |u_n − 2| < ε với mọi n > N (dãy (2n+1)/(n+1)): |u_n − 2| = 1/(n+1). */
-export const limitN = (eps: number) => Math.max(0, Math.ceil(1 / eps - 1));
+/** Số tự nhiên N nhỏ nhất sao cho |u_n − 2| < ε với mọi n > N (dãy (2n+1)/(n+1)): 1/(n+1) < ε ⇔ n > 1/ε − 1. */
+export const limitN = (eps: number) => Math.max(0, Math.floor(1 / eps - 1 + 1e-9));
 
 // ------------------------------------------------------------------ hàm cho đạo hàm, khảo sát, tích phân
 export interface Fn {
@@ -123,6 +118,11 @@ export const CUBE_QUESTIONS: Record<string, {label: string; value: (a: number) =
   pointplane: {label: 'Khoảng cách từ A đến (BDD′B′)', value: (a) => a * distPointPlane(CUBE.A, CUBE.B, cross3(sub3(CUBE.D, CUBE.B), [0, 0, 1])), unit: '', text: 'AC ⟂ (BDD′B′) nên d = AC/2 = a√2/2'},
   skew: {label: 'd(AC, BD′)', value: (a) => a * distSkew(CUBE.A, sub3(CUBE.C, CUBE.A), CUBE.B, sub3(CUBE.D1, CUBE.B)), unit: '', text: 'd = |[AC, BD′]·AB| / |[AC, BD′]| = a/√6'},
 };
+/** Phép chiếu hình lập phương lên hình phẳng: cạnh vẽ dài theo a để đổi a thì thấy hình to nhỏ, góc không đổi. */
+export const cubeProj = (a: number) => (v: number[]): [number, number] => {
+  const k = 80 + 14 * a;
+  return [165 + k * (v[0] + 0.5 * v[1]), 295 - k * (v[2] + 0.4 * v[1])];
+};
 export const CUBE_HIGHLIGHT: Record<string, {lines: [string, string][]; planePts: string[]; col: string}> = {
   lineplane: {lines: [['A', 'C1'], ['A', 'C']], planePts: ['A', 'B', 'C', 'D'], col: C.blue},
   planes: {lines: [['A1', 'B'], ['A1', 'D'], ['B', 'D']], planePts: ['A1', 'B', 'D'], col: C.red},
@@ -134,10 +134,12 @@ export const CUBE_HIGHLIGHT: Record<string, {lines: [string, string][]; planePts
 type Surf = (u: number, v: number) => [number, number, number];
 export const SURFACES: Record<string, {label: string; fn: Surf; u: [number, number]; v: [number, number]; eq: string}> = {
   ellipsoid: {label: 'Elipxoit', fn: (u, v) => [2.2 * Math.sin(u) * Math.cos(v), 1.5 * Math.sin(u) * Math.sin(v), 1.2 * Math.cos(u)], u: [0, Math.PI], v: [0, 2 * Math.PI], eq: 'x²/a² + y²/b² + z²/c² = 1'},
-  hyper1: {label: 'Hypeboloit một tầng', fn: (u, v) => [Math.sqrt(1 + u * u) * Math.cos(v) * 1.4, Math.sqrt(1 + u * u) * Math.sin(v) * 1.4, u * 1.4], u: [-1.4, 1.4], v: [0, 2 * Math.PI], eq: 'x²/a² + y²/b² − z²/c² = 1'},
+  // họ v = const là đường thẳng nằm trọn trên mặt: (cos v − u sin v; sin v + u cos v; u)
+  hyper1: {label: 'Hypeboloit một tầng', fn: (u, v) => [(Math.cos(v) - u * Math.sin(v)) * 1.4, (Math.sin(v) + u * Math.cos(v)) * 1.4, u * 1.4], u: [-1.4, 1.4], v: [0, 2 * Math.PI], eq: 'x²/a² + y²/b² − z²/c² = 1'},
   cone: {label: 'Mặt nón', fn: (u, v) => [u * Math.cos(v) * 1.2, u * Math.sin(v) * 1.2, u * 1.4], u: [-1.5, 1.5], v: [0, 2 * Math.PI], eq: 'x²/a² + y²/b² = z²/c²'},
-  paraboloid: {label: 'Paraboloit elip', fn: (u, v) => [u * Math.cos(v) * 1.5, u * Math.sin(v) * 1.5, u * u * 1.2 - 1.2], u: [0, 1.5], v: [0, 2 * Math.PI], eq: 'z = x²/a² + y²/b²'},
-  saddle: {label: 'Paraboloit hypebolic', fn: (u, v) => [u * 1.6, v * 1.6, (u * u - v * v) * 0.9], u: [-1.4, 1.4], v: [-1.4, 1.4], eq: 'z = x²/a² − y²/b²'},
+  paraboloid: {label: 'Paraboloit elip', fn: (u, v) => [u * Math.cos(v) * 1.5, u * Math.sin(v) * 1.5, u * u * 0.9], u: [0, 1.5], v: [0, 2 * Math.PI], eq: 'z = x²/a² + y²/b²'},
+  // x = u + v, y = u − v nên z = x² − y² = 4uv: cả hai họ đường đều là đường thẳng
+  saddle: {label: 'Paraboloit hypebolic', fn: (u, v) => [(u + v) * 1.6, (u - v) * 1.6, 3.6 * u * v], u: [-0.72, 0.72], v: [-0.72, 0.72], eq: 'z = x²/a² − y²/b²'},
   mobius: {label: 'Dải Möbius (một mặt)', fn: (u, v) => [(1.7 + v * Math.cos(u / 2)) * Math.cos(u), (1.7 + v * Math.cos(u / 2)) * Math.sin(u), v * Math.sin(u / 2)], u: [0, 2 * Math.PI], v: [-0.6, 0.6], eq: 'dải một mặt, một mép'},
 };
 
@@ -153,10 +155,10 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 340],
       choices: [{key: 'mode', label: 'Hình', value: 'pascal', options: [['pascal', 'Tam giác Pascal'], ['tree', 'Sơ đồ cây (quy tắc nhân)']]}],
       sliders: [
-        {key: 'n', label: 'n', min: 1, max: 9, step: 1, value: 5},
-        {key: 'k', label: 'k', min: 0, max: 9, step: 1, value: 2},
-        {key: 'm', label: 'Số cách chọn bước 1 (cây)', min: 1, max: 4, step: 1, value: 3},
-        {key: 'l', label: 'Số cách chọn bước 2 (cây)', min: 1, max: 4, step: 1, value: 2},
+        {key: 'n', label: 'n', min: 1, max: 9, step: 1, value: 5, when: ['mode', ['pascal']]},
+        {key: 'k', label: 'k', min: 0, max: 9, step: 1, value: 2, when: ['mode', ['pascal']]},
+        {key: 'm', label: 'Số cách chọn bước 1', min: 1, max: 4, step: 1, value: 3, when: ['mode', ['tree']]},
+        {key: 'l', label: 'Số cách chọn bước 2', min: 1, max: 4, step: 1, value: 2, when: ['mode', ['tree']]},
       ],
       draw: (p, _t, s) => {
         const out: Shape[] = [];
@@ -176,7 +178,8 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
           return out;
         }
         const n = Math.round(p.n);
-        const k = Math.min(Math.round(p.k), n);
+        const k = Math.round(p.k);
+        if (k > n) out.push(txt(280, 328, `k = ${k} > n = ${n}: không chọn được, Aₙᵏ = Cₙᵏ = 0`, {size: 12, fill: C.red}));
         const rowH = 28;
         const cell = 46;
         for (let r = 0; r <= n; r++) {
@@ -190,10 +193,11 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         return out;
       },
       readouts: [
-        {label: 'n! · Aₙᵏ (có thứ tự)', value: (p) => `${fact(Math.round(p.n)).toLocaleString('vi-VN')} · ${arrangement(Math.round(p.n), Math.round(p.k)).toLocaleString('vi-VN')}`},
-        {label: 'Cₙᵏ = n! / (k!(n − k)!)', value: (p) => combination(Math.round(p.n), Math.round(p.k)).toLocaleString('vi-VN')},
-        {label: 'Quy tắc nhân: m × l', value: (p) => String(p.m * p.l)},
-        {label: '(a + b)ⁿ có tổng hệ số', value: (p) => (2 ** Math.round(p.n)).toLocaleString('vi-VN')},
+        {label: 'n! (hoán vị)', value: (p) => fact(Math.round(p.n)).toLocaleString('vi-VN'), when: ['mode', ['pascal']]},
+        {label: 'Aₙᵏ (có thứ tự)', value: (p) => arrangement(Math.round(p.n), Math.round(p.k)).toLocaleString('vi-VN'), when: ['mode', ['pascal']]},
+        {label: 'Cₙᵏ = n! / (k!(n − k)!)', value: (p) => combination(Math.round(p.n), Math.round(p.k)).toLocaleString('vi-VN'), when: ['mode', ['pascal']]},
+        {label: '(a + b)ⁿ có tổng hệ số', value: (p) => (2 ** Math.round(p.n)).toLocaleString('vi-VN'), when: ['mode', ['pascal']]},
+        {label: 'Quy tắc nhân: bước 1 × bước 2', value: (p) => `${p.m} × ${p.l} = ${p.m * p.l} cách`, when: ['mode', ['tree']]},
       ],
       note: 'Cₙᵏ = Cₙ₋₁ᵏ⁻¹ + Cₙ₋₁ᵏ; hàng n của tam giác Pascal chính là hệ số khai triển (a + b)ⁿ.',
     },
@@ -227,7 +231,7 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         // hộp
         const by = 262;
         out.push(ln(px(d.min), by, px(d.q1), by, {stroke: C.ink, w: 2}), ln(px(d.q3), by, px(d.max), by, {stroke: C.ink, w: 2}), box(px(d.q1), by - 14, Math.max(2, px(d.q3) - px(d.q1)), 28, 'rgba(234,88,12,0.25)', C.orange), ln(px(d.median), by - 14, px(d.median), by + 14, {stroke: C.red, w: 3}));
-        out.push(ln(px(d.mean), by - 22, px(d.mean), by + 22, {stroke: C.green, w: 2, dash: '4 3'}), txt(px(d.mean), by - 26, 'TB', {size: 10, fill: C.green, bold: true}), txt(px(d.median), by + 28, 'Me', {size: 10, fill: C.red, bold: true}));
+        out.push(ln(px(d.mean), by - 22, px(d.mean), by + 22, {stroke: C.green, w: 2, dash: '4 3'}), txt(px(d.mean) + (Math.abs(px(d.mean) - px(d.median)) > 24 ? 0 : d.mean >= d.median ? 15 : -15), by + 32, 'TB', {size: 10, fill: C.green, bold: true}), txt(px(d.median), by + 32, 'Me', {size: 10, fill: C.red, bold: true}));
         return out;
       },
       readouts: [
@@ -237,7 +241,7 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         }},
         {label: 'Mốt', value: (_p, _t, s) => {
           const d = describe(parseData(s.data));
-          return d.modes.length ? d.modes.join('; ') : 'không có';
+          return d.modes.length ? d.modes.map(f2).join(' ; ') : 'không có';
         }},
         {label: 'Q₁ · Q₃ · khoảng tứ phân vị', value: (_p, _t, s) => {
           const d = describe(parseData(s.data));
@@ -276,7 +280,7 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
           box(X(approx - half), 100, X(approx + half) - X(approx - half), 40, 'rgba(22,163,74,0.15)', C.green),
           ln(X(v), 90, X(v), 150, {stroke: C.blue, w: 2.4}), txt(X(v), 82, 'giá trị đúng a', {fill: C.blue, size: 11}),
           ln(X(approx), 90, X(approx), 150, {stroke: C.red, w: 2.4}), txt(X(approx), 168, 'số gần đúng ā', {fill: C.red, size: 11}),
-          txt(280, 28, `ā = ${approx.toFixed(d)}`, {size: 18, bold: true}),
+          txt(280, 28, `ā = ${approx.toFixed(d).replace('.', ',')}`, {size: 18, bold: true}),
           txt(280, 200, 'Vùng xanh: ā ± ½ đơn vị hàng quy tròn', {size: 11, fill: C.green}),
         ];
       },
@@ -284,13 +288,13 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         {label: 'Sai số tuyệt đối Δ = |a − ā|', value: (p, _t, s) => {
           const v = APPROX[s.c];
           const d = Math.round(p.d);
-          return (Math.abs(v - Math.round(v * 10 ** d) / 10 ** d)).toExponential(2);
+          return sci(Math.abs(v - Math.round(v * 10 ** d) / 10 ** d));
         }},
-        {label: 'Sai số tuyệt đối không vượt quá', value: (p) => (0.5 * 10 ** -Math.round(p.d)).toString().replace('.', ',')},
+        {label: 'Sai số tuyệt đối không vượt quá', value: (p) => f1(0.5 * 10 ** -Math.round(p.d), 7)},
         {label: 'Sai số tương đối δ = Δ / |a|', value: (p, _t, s) => {
           const v = APPROX[s.c];
           const d = Math.round(p.d);
-          return `${((100 * Math.abs(v - Math.round(v * 10 ** d) / 10 ** d)) / Math.abs(v)).toExponential(2)} %`;
+          return `${sci((100 * Math.abs(v - Math.round(v * 10 ** d) / 10 ** d)) / Math.abs(v))} %`;
         }},
       ],
       note: 'Quy tròn đến hàng 10⁻ᵈ thì Δ ≤ ½·10⁻ᵈ. Muốn so độ chính xác của hai phép đo khác đơn vị ta dùng sai số tương đối.',
@@ -308,20 +312,20 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 320],
       choices: [{key: 'kind', label: 'Dãy', value: 'csc', options: [['csc', 'Cấp số cộng uₙ = u₁ + (n−1)d'], ['csn', 'Cấp số nhân uₙ = u₁·qⁿ⁻¹'], ['lim', 'Dãy uₙ = (2n+1)/(n+1) → 2']]}],
       sliders: [
-        {key: 'u1', label: 'u₁', min: -5, max: 5, step: 0.5, value: 2},
-        {key: 'r', label: 'd hoặc q', min: -3, max: 3, step: 0.1, value: 1.5},
+        {key: 'u1', label: 'u₁', min: -5, max: 5, step: 0.5, value: 2, when: ['kind', ['csc', 'csn']]},
+        {key: 'r', label: 'Công sai d / công bội q', min: -3, max: 3, step: 0.1, value: 1.5, when: ['kind', ['csc', 'csn']]},
         {key: 'N', label: 'Số số hạng vẽ', min: 5, max: 30, step: 1, value: 12},
-        {key: 'eps', label: 'ε (dãy có giới hạn)', min: 0.05, max: 1, step: 0.05, value: 0.2},
+        {key: 'eps', label: 'ε', min: 0.05, max: 1, step: 0.05, value: 0.2, when: ['kind', ['lim']]},
       ],
       draw: (p, _t, s) => {
         const N = Math.round(p.N);
-        const vals = Array.from({length: N}, (_, i) => seqTerm(s.kind, i + 1, p.u1, s.kind === 'csn' ? p.r : p.r));
+        const vals = Array.from({length: N}, (_, i) => seqTerm(s.kind, i + 1, p.u1, p.r));
         const band = s.kind === 'lim' ? [2 - p.eps, 2 + p.eps] : [];
         const ymin = Math.min(0, ...vals, ...band);
         const ymax = Math.max(0.5, ...vals, ...band);
         const span = ymax - ymin || 1;
         const X = (n: number) => 50 + (n / (N + 1)) * 470;
-        const Y = (v: number) => 270 - ((Math.max(-1e6, Math.min(1e6, v)) - ymin) / span) * 230;
+        const Y = (v: number) => 270 - ((v - ymin) / span) * 230;
         const out: Shape[] = [arrow(40, Y(0), 530, Y(0), C.ink, 1.3), arrow(50, 280, 50, 20, C.ink, 1.3), txt(536, Y(0) + 4, 'n', {size: 11})];
         if (s.kind === 'lim') {
           out.push(box(50, Y(2 + p.eps), 470, Y(2 - p.eps) - Y(2 + p.eps), 'rgba(22,163,74,0.14)', 'none'), ln(50, Y(2), 520, Y(2), {stroke: C.green, dash: '5 4', w: 1.4}), txt(56, Y(2) - 6, 'L = 2', {fill: C.green, size: 11, anchor: 'start'}));
@@ -339,11 +343,8 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
           if (s.kind === 'csn') return Math.abs(p.r - 1) < 1e-9 ? f2(N * p.u1) : f2((p.u1 * (1 - p.r ** N)) / (1 - p.r));
           return f2(Array.from({length: N}, (_, i) => seqTerm('lim', i + 1, 0, 0)).reduce((a, b) => a + b, 0));
         }},
-        {label: 'Tổng vô hạn / số hạng cần cho |uₙ − 2| < ε', value: (p, _t, s) => {
-          if (s.kind === 'csn') return Math.abs(p.r) < 1 ? f2(p.u1 / (1 - p.r)) : 'không có (|q| ≥ 1)';
-          if (s.kind === 'lim') return `n > ${limitN(p.eps)}`;
-          return 'không có';
-        }},
+        {label: 'Tổng vô hạn S = u₁/(1 − q)', value: (p) => (Math.abs(p.r) < 1 ? f2(p.u1 / (1 - p.r)) : 'không có (|q| ≥ 1)'), when: ['kind', ['csn']]},
+        {label: '|uₙ − 2| < ε khi', value: (p) => `n > ${limitN(p.eps)}`, when: ['kind', ['lim']]},
       ],
       note: 'Cấp số nhân lùi vô hạn (|q| < 1) có tổng S = u₁ / (1 − q). Dãy (2n+1)/(n+1) có |uₙ − 2| = 1/(n+1) < ε khi n > 1/ε − 1.',
     },
@@ -366,7 +367,13 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const ky = 60;
         const ox = 280;
         const oy = 200;
-        const out: Shape[] = [...axes(ox, oy, -2.4, 2.4, -2, 2.6, kx, ky, false)];
+        const out: Shape[] = axes(ox, oy, -2.4, 2.4, -2, 2.6, kx, ky, false);
+        // hình canh giữa tại x₀: trục Oy phải nằm ở x = 0, không phải ở x₀
+        if (L.x0) {
+          const [xAx, , xLb] = out;
+          const at = ox - L.x0 * kx;
+          out.splice(0, 4, xAx, arrow(at, oy + 2 * ky, at, oy - 2.6 * ky - 6, C.ink, 1.4), xLb, txt(at + 10, oy - 2.6 * ky - 6, 'y', {size: 11, anchor: 'start'}), txt(at - 9, oy + 14, 'O', {size: 11}));
+        }
         const segs = s.fn === 'step' ? [[-2.2, -0.001], [0.001, 2.2]] : s.fn === 'inv' ? [[-2.2, -0.35], [0.35, 2.2]] : [[-2.2, 2.2]];
         for (const [a, b] of segs) out.push(plot((x) => L.f(x + L.x0), a, b, ox, oy, kx, ky, C.blue, 2.4, undefined, 3));
         if (L.limit !== null) {
@@ -375,7 +382,8 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
           out.push(box(ox - d * kx, 30, 2 * d * kx, 250, 'rgba(234,88,12,0.12)', 'none'));
           if (L.hole) out.push(ring(ox, oy - L.limit * ky, 5, C.blue, 2));
         }
-        out.push(dot(ox, oy, 2.5, C.ink));
+        out.push(dot(ox, oy, 2.5, C.ink), txt(ox + 6, oy + 15, `x₀ = ${L.x0}`, {size: 11, anchor: 'start'}));
+        if (L.limit !== null) out.push(txt(46, oy - L.limit * ky - 5, `L = ${L.limit}`, {size: 11, fill: C.green, anchor: 'start'}));
         return out;
       },
       readouts: [
@@ -402,11 +410,8 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 340],
       choices: [{key: 'q', label: 'Bài toán', value: 'lineplane', options: Object.entries(CUBE_QUESTIONS).map(([k, v]) => [k, v.label] as [string, string])}],
       sliders: [{key: 'a', label: 'Cạnh hình lập phương a', min: 1, max: 6, step: 0.5, value: 3}],
-      draw: (_p, _t, s) => {
-        const k = 130;
-        const ox = 190;
-        const oy = 280;
-        const pr = (v: number[]): [number, number] => [ox + k * (v[0] + 0.5 * v[1]), oy - k * (v[2] + 0.4 * v[1])];
+      draw: (p, _t, s) => {
+        const pr = cubeProj(p.a);
         const out: Shape[] = [];
         const hl = CUBE_HIGHLIGHT[s.q];
         if (hl.planePts.length) out.push(poly(hl.planePts.map((n) => pr(CUBE[n])), {fill: 'rgba(37,99,235,0.14)', stroke: hl.col, w: 1.4}));
@@ -425,7 +430,8 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const q = pr(v);
           out.push(dot(q[0], q[1], 3.5), txt(q[0] + (v[0] === 1 ? 12 : -12), q[1] - (v[2] === 1 ? 8 : -14), n.replace('1', '′'), {bold: true, size: 13}));
         }
-        out.push(txt(410, 70, CUBE_QUESTIONS[s.q].text, {size: 12, anchor: 'start'}));
+        const mid = pr([0.5, 0, 0]);
+        out.push(txt(mid[0], mid[1] + 18, `a = ${f1(p.a)}`, {size: 12, fill: C.orange, bold: true}), txt(280, 24, CUBE_QUESTIONS[s.q].text, {size: 13}));
         return out;
       },
       readouts: [
@@ -433,7 +439,8 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const q = CUBE_QUESTIONS[s.q];
           return `${f2(q.value(p.a))}${q.unit}`;
         }},
-        {label: 'Thể tích · đường chéo khối', value: (p) => `${f2(p.a ** 3)} · ${f2(p.a * Math.sqrt(3))}`},
+        {label: 'Thể tích a³', value: (p) => f2(p.a ** 3)},
+        {label: 'Đường chéo AC′ = a√3', value: (p) => f2(p.a * Math.sqrt(3))},
       ],
       note: 'Góc đường–mặt = góc giữa đường thẳng và hình chiếu của nó. Khoảng cách hai đường chéo nhau = độ dài đoạn vuông góc chung.',
     },
@@ -664,7 +671,7 @@ export const TOAN_SCENE2_PRESETS: Record<string, PresetSpec> = {
       },
       time: {max: 12, loop: true, label: 'Tự xoay', unit: 's'},
       readouts: [{label: 'Phương trình chính tắc', value: (_p, _t, s) => SURFACES[s.s].eq}],
-      note: 'Bấm Chạy để mặt tự xoay. Đường xanh và đỏ là hai họ đường tham số hóa mặt.',
+      note: 'Bấm Chạy để mặt tự xoay. Đường xanh và đỏ là hai họ đường nằm trên mặt: để ý họ nào gồm toàn đường thẳng.',
     },
   },
 };
@@ -685,17 +692,21 @@ export const LIM: Record<string, LimSpec> = {
   step: {f: (x) => (x === 0 ? NaN : x / Math.abs(x)), x0: 0, limit: null, text: 'không tồn tại (trái −1, phải +1)', cont: 'Không: gián đoạn (nhảy)'},
   inv: {f: (x) => (x === 0 ? NaN : 1 / (x * x)), x0: 0, limit: null, text: '+∞ (tiệm cận đứng x = 0)', cont: 'Không: gián đoạn vô cực'},
 };
-/** δ lớn nhất (≤ 2) sao cho |f(x) − L| < ε với 0 < |x − x₀| < δ, tìm bằng quét lưới. */
+/** δ lớn nhất (≤ 2) sao cho |f(x) − L| < ε với 0 < |x − x₀| < δ, quét lưới rồi chia đôi. */
 export function deltaFor(fn: string, eps: number): number {
   const L = LIM[fn];
   if (L.limit === null) return 0;
-  let d = 0;
-  for (let k = 1; k <= 2000; k++) {
-    const t = k * 0.001;
-    const ok = [-t, t].every((dx) => !Number.isFinite(L.f(L.x0 + dx)) || Math.abs(L.f(L.x0 + dx) - L.limit!) < eps);
-    if (!ok) break;
-    d = t;
+  const ok = (t: number) => [-t, t].every((dx) => !Number.isFinite(L.f(L.x0 + dx)) || Math.abs(L.f(L.x0 + dx) - L.limit!) < eps);
+  let k = 1;
+  while (k <= 200 && ok(k * 0.01)) k++;
+  if (k > 200) return 2;
+  let lo = (k - 1) * 0.01;
+  let hi = k * 0.01;
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2;
+    if (ok(m)) lo = m;
+    else hi = m;
   }
-  return d;
+  return hi;
 }
 export type {P};

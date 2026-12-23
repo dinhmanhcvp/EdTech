@@ -13,7 +13,22 @@ export const groundShadow = (cx: number, cy: number, rx: number, ry = rx * 0.22)
 ];
 export const rad = (deg: number) => (deg * Math.PI) / 180;
 export const deg = (r: number) => (r * 180) / Math.PI;
-export const f1 = (v: number, d = 1) => v.toLocaleString('vi-VN', {maximumFractionDigits: d});
+/** số kiểu Việt Nam, tối đa d chữ số lẻ; số làm tròn thành 0 không mang dấu âm ("-0") */
+export const f1 = (v: number, d = 1) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString('vi-VN', {maximumFractionDigits: d});
+/** 4 chữ số có nghĩa, bỏ sai số máy tính (1e-16 → 0) */
+export const sig4 = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v).toLocaleString('vi-VN', {maximumSignificantDigits: 4});
+const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/** luỹ thừa của 10 viết như SGK: 0,00159 → "1,59·10⁻³" */
+export function sci(v: number, d = 2): string {
+  if (!v || !Number.isFinite(v)) return f1(v || 0);
+  let e = Math.floor(Math.log10(Math.abs(v)));
+  let m = +(v / 10 ** e).toFixed(d);
+  if (Math.abs(m) >= 10) {
+    m /= 10;
+    e += 1;
+  }
+  return `${f1(m, d)}${e ? `·10${e < 0 ? '⁻' : ''}${[...String(Math.abs(e))].map((c) => SUP[+c]).join('')}` : ''}`;
+}
 export const f2 = (v: number) => f1(v, 2);
 export const f3 = (v: number) => f1(v, 3);
 
@@ -131,7 +146,7 @@ export function callout(tx: number, ty: number, px: number, py: number, label: s
     {t: 'circle', cx: tx, cy: ty, r: 3.5, stroke: color, w: 1.5, fill: '#FBF9F4'},
     {t: 'rect', x: px, y: py, w, h, rx: 11, fill: '#FBF9F4', stroke: C.light, sw: 1, o: 0.96},
     {t: 'circle', cx: px + 11, cy: py + h / 2, r: 3.6, fill: color},
-    {t: 'text', x: px + 21, y: py + h / 2 + 4, s: label, size: 12, anchor: 'start', fill: C.ink},
+    {t: 'text', x: px + 21, y: py + h / 2 + 4, s: label, size: 12, anchor: 'start', fill: '#2A2824', halo: false},
   ];
 }
 

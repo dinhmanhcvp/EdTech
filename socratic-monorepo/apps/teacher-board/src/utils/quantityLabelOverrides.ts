@@ -1,5 +1,13 @@
 /** Bản gọn viết tay cho các nhãn dài (chế độ "Kí hiệu"); chế độ "Chữ" vẫn hiện nguyên văn trong dữ liệu mô phỏng. */
 export const SHORT_OVERRIDES: Record<string, string> = {
+  "Phần năng lượng của sinh vật sản xuất còn lại ở tiêu thụ bậc 4": "Năng lượng còn ở tiêu thụ bậc 4",
+  "DDT ở sinh vật tiêu thụ bậc 4 so với sinh vật sản xuất": "DDT tiêu thụ bậc 4 / SVSX",
+  "Góc dây phải so với phương thẳng đứng": "Góc dây phải",
+  "Góc dây trái so với phương thẳng đứng": "Góc dây trái",
+  "Phần biên độ mất đi sau mỗi lần va chạm": "Biên độ mất mỗi va chạm",
+  "B do I₁ gây ra tại dây 2 · lực trên 1 m dây": "B tại dây 2 · F trên 1 m",
+  "Công thức phân tử · loại hợp chất · nhiệt độ sôi": "CTPT · loại chất · t° sôi",
+  "Năng lượng ở sinh vật tiêu thụ bậc 1 · 2 · 3 · 4": "Năng lượng tiêu thụ bậc 1 → 4",
   "A ∩ B trên trục số (A = [a₁; a₂], B = (b₁; b₂))": "A ∩ B trên trục số",
   "Biên độ điện trường E₀": "Biên độ E₀",
   "Biến thiên enthalpy ΔH": "ΔH",

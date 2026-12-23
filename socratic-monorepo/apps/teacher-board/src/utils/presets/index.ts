@@ -82,9 +82,19 @@ export function fold(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 }
 
+/** không đứng giữa một từ */
+const EDGE = '(?!(?<=[a-z])(?=[a-z]))';
+const edged = new WeakMap<RegExp, RegExp>();
+/** vị trí từ khóa trong chữ đã bỏ dấu, -1 nếu không có. Từ khóa phải trọn từ: "vuông tại A" không chứa "ống tai". */
+export function keywordAt(spec: Pick<PresetSpec, 'keywords'>, folded: string): number {
+  let re = edged.get(spec.keywords);
+  if (!re) edged.set(spec.keywords, (re = new RegExp(`${EDGE}(?:${spec.keywords.source})${EDGE}`, spec.keywords.flags)));
+  return re.exec(folded)?.index ?? -1;
+}
+
 export function matchPresetId(text: string): string | null {
   const t = fold(text || '');
-  for (const [id, spec] of Object.entries(PRESETS)) if (spec.keywords.test(t)) return id;
+  for (const [id, spec] of Object.entries(PRESETS)) if (keywordAt(spec, t) >= 0) return id;
   return null;
 }
 

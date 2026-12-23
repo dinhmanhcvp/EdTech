@@ -1,6 +1,6 @@
-"""Cầu nối nhận giọng nói thời gian thực: bảng ↔ AI Engine ↔ nhà cung cấp STT (hiện là Soniox `stt-rt-v6`).
+"""Nhận giọng nói thời gian thực: bảng ↔ AI Engine ↔ Gemini Live (model chép lời), dùng chung bể khóa Gemini với Vision, hỏi đáp và gia sư.
 
-Vì sao qua máy chủ: khóa API không rời máy chủ; một chỗ đặt trần chi phí; đổi nhà cung cấp không đụng bảng.
+Vì sao qua máy chủ: khóa API không rời máy chủ; một chỗ đặt trần chi phí; hết lượt ở khóa này thì tự sang khóa khác.
 
 Giao thức với bảng (`WS /ws/stt`):
   bảng → máy chủ   khung nhị phân = PCM s16le, 16 kHz, 1 kênh;  văn bản `{"type":"stop"}` = hết nói
@@ -11,32 +11,30 @@ Giao thức với bảng (`WS /ws/stt`):
 `GET /api/v1/stt/status` → `{available, provider}`: bảng hỏi trước để khỏi mở micro rồi mới biết không dùng được.
 
 Trần chi phí (đặt bằng biến môi trường): STT_MAX_CONCURRENT (2), STT_MAX_SESSION_S (600 giây/phiên), STT_DAILY_MINUTES (600 phút/ngày).
-Chưa đặt SONIOX_API_KEY → `available:false` và socket trả `not_configured`: bảng tự dùng nhận giọng nói của Chrome.
+Chưa có khóa Gemini nào (GEMINI_API_KEY / GEMINI_API_KEYS) → `available:false` và socket trả `not_configured`: bảng tự dùng nhận giọng nói của Chrome.
 """
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import re
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from llm import gemini_rest
+from llm.key_pool import classify_error_cooldown, global_key_pool
+from llm.model_router import model_router
+
 router = APIRouter(tags=["Speech to text"])
 
-SONIOX_URL = "wss://stt-rt.soniox.com/transcribe-websocket"
+GEMINI_LIVE_URL = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
 BYTES_PER_SECOND = 16000 * 2  # PCM s16le mono 16 kHz
 STOP_GRACE_S = 3.0
-
-# Thuật ngữ giúp nhận đúng từ chuyên môn (nạp vào `context.terms` của nhà cung cấp)
-TERMS: List[str] = [
-    "đòn bẩy", "cánh tay đòn", "điểm tựa", "mômen lực", "kilôgam", "xen-ti-mét", "niutơn", "định luật Newton", "lực đẩy Archimedes",
-    "thấu kính hội tụ", "thấu kính phân kì", "con lắc đơn", "dao động điều hòa", "mạch điện", "điện trở", "cường độ dòng điện",
-    "parabol", "hình chóp", "hình lăng trụ", "đường tròn ngoại tiếp", "tam giác cân", "hình thang", "đạo hàm", "tích phân",
-    "nguyên tử", "liên kết cộng hóa trị", "phương trình hóa học", "axit", "bazơ", "quang hợp", "nhiễm sắc thể", "Socratic",
-]
+IDLE_FINISH_S = 0.8  # đã chạm dừng mà không còn chữ tạm nào chờ chốt: kết thúc sau chừng này
 
 
 def _int_env(name: str, default: int) -> int:
@@ -46,12 +44,8 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
-def _api_key() -> str:
-    return (os.getenv("SONIOX_API_KEY") or "").strip()
-
-
 def _enabled() -> bool:
-    return os.getenv("STT_ENABLED", "true").lower() not in ("0", "false", "no") and bool(_api_key())
+    return os.getenv("STT_ENABLED", "true").lower() not in ("0", "false", "no") and bool(global_key_pool.get_ordered_keys("gemini"))
 
 
 # ---------------------------------------------------------------- trần chi phí (trong bộ nhớ, đủ cho một máy chủ)
@@ -112,53 +106,87 @@ class _Upstream:
         raise NotImplementedError
 
 
-class _SonioxUpstream(_Upstream):
+class _GeminiUpstream(_Upstream):
+    """Gemini Live chép lời: đổi thông báo của Gemini về dạng token {text, is_final} mà phần cầu nối dưới đây gộp."""
+
     def __init__(self, ws: Any) -> None:
         self._ws = ws
+        self._stopping = False
+        self._pending = False  # còn chữ tạm chưa được chốt
 
     async def send(self, data: Any) -> None:
-        await self._ws.send(data)
+        if data == "":
+            self._stopping = True
+            await self._ws.send(json.dumps({"realtimeInput": {"audioStreamEnd": True}}))
+            return
+        audio = {"data": base64.b64encode(data).decode("ascii"), "mimeType": "audio/pcm;rate=16000"}
+        await self._ws.send(json.dumps({"realtimeInput": {"audio": audio}}))
 
     async def recv(self) -> str:
-        m = await self._ws.recv()
-        return m if isinstance(m, str) else m.decode("utf-8", "ignore")
+        quiet = 0.0
+        while True:
+            try:
+                raw = await asyncio.wait_for(self._ws.recv(), 0.2)
+            except asyncio.TimeoutError:
+                # đã dừng mà không còn gì chờ chốt (chưa nói gì, hoặc câu cuối đã chốt trước khi chạm dừng)
+                quiet = quiet + 0.2 if self._stopping and not self._pending else 0.0
+                if quiet >= IDLE_FINISH_S:
+                    return json.dumps({"tokens": [], "finished": True})
+                continue
+            except Exception as e:  # Gemini đóng kết nối (hết lượt, hết phiên): báo để bảng chuyển đường lui
+                return json.dumps({"error_code": type(e).__name__, "error_message": "Gemini ngắt kết nối nhận giọng nói."})
+            content = json.loads(raw).get("serverContent") or {}
+            done = (content.get("inputTranscription") or {}).get("text")
+            if done:
+                self._pending = False
+                return json.dumps({"tokens": [{"text": " " + done.strip(), "is_final": True}], "finished": self._stopping})
+            interim = (content.get("interimInputTranscription") or {}).get("text")
+            if interim:
+                self._pending = True
+                return json.dumps({"tokens": [{"text": " " + interim.strip(), "is_final": False}]})
 
     async def close(self) -> None:
         await self._ws.close()
 
 
-def _soniox_config(key: str) -> Dict[str, Any]:
-    return {
-        # khóa gửi ở tiêu đề Authorization; trường api_key chỉ là dự phòng tới 15/01/2027 (nhà cung cấp báo sẽ bỏ) — bỏ sau khi đã chạy thật
-        "api_key": key,
-        "model": os.getenv("SONIOX_MODEL", "stt-rt-v6"),
-        "audio_format": "pcm_s16le",
-        "sample_rate": 16000,
-        "num_channels": 1,
-        "language_hints": ["vi"],
-        "context": {
-            "general": [{"key": "domain", "value": "Giáo dục"}, {"key": "topic", "value": "Giáo viên THPT giảng bài Vật lí, Hóa học, Sinh học, Toán"}],
-            "terms": TERMS,
-        },
-    }
-
-
-async def _connect(key: str) -> _Upstream:
+async def _open_live(key: str, model: str) -> _Upstream:
     import websockets  # nhập muộn: máy không dùng STT không cần thư viện này
 
-    ws = await websockets.connect(SONIOX_URL, additional_headers={"Authorization": f"Bearer {key}"}, max_size=None, open_timeout=8)
+    ws = await websockets.connect(GEMINI_LIVE_URL, additional_headers={"x-goog-api-key": key}, max_size=None, open_timeout=6)
     try:
-        await ws.send(json.dumps(_soniox_config(key)))
+        await ws.send(json.dumps({"setup": {"model": f"models/{model}", "generationConfig": {"responseModalities": ["TEXT"]}, "inputAudioTranscription": {}}}))
+        first = json.loads(await asyncio.wait_for(ws.recv(), 6))
+        if "setupComplete" not in first:
+            raise RuntimeError("Gemini Live không nhận cấu hình")
     except Exception:
         await ws.close()
         raise
-    return _SonioxUpstream(ws)
+    return _GeminiUpstream(ws)
+
+
+async def _connect() -> _Upstream:
+    """Thử lần lượt các cặp (khóa, model) còn lượt; khóa sai bị nghỉ như ở các chức năng khác."""
+    bad: set = set()
+    last: Optional[Exception] = None
+    for key, model in model_router.plan("stt", global_key_pool.get_ordered_keys("gemini"), gemini_rest.models_for("stt"), skip=bad):
+        started = time.time()
+        try:
+            up = await _open_live(key, model)
+            global_key_pool.mark_success("gemini", key)
+            return up
+        except Exception as e:
+            last = e
+            model_router.note_failure(key, model, e, time.time() - started)
+            if classify_error_cooldown(e)[0] == "auth_error":
+                global_key_pool.mark_failure("gemini", key, e)
+                bad.add(key)
+    raise last or RuntimeError("Mọi khóa Gemini đều hết lượt nhận giọng nói")
 
 
 # ---------------------------------------------------------------- HTTP
 @router.get("/api/v1/stt/status")
 def stt_status() -> Dict[str, Any]:
-    return {"available": _enabled(), "provider": "soniox" if _enabled() else None}
+    return {"available": _enabled(), "provider": "gemini" if _enabled() else None}
 
 
 # ---------------------------------------------------------------- WebSocket
@@ -210,7 +238,7 @@ async def stt_socket(ws: WebSocket) -> None:
     audio_s = 0.0
     try:
         try:
-            up = await _connect(_api_key())
+            up = await _connect()
         except Exception:
             await _safe_send(ws, {"type": "error", "code": "upstream", "message": "Không nối được nhà cung cấp nhận giọng nói."})
             return

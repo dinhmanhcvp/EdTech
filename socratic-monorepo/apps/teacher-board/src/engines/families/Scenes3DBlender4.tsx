@@ -121,7 +121,7 @@ const plantScene: SceneDef = {
       if (tipOn)
         for (let i = 0; i < 18; i++) {
           const idx = Math.min(pts.length - 1, 3 + Math.floor(((t * 0.8 + i / 18) % 1) * (pts.length - 4)));
-          const sideDir = photo ? -Math.sign(p.ang || 1) : -1;
+          const sideDir = !photo ? -1 : p.ang === 0 ? (i % 2 ? 1 : -1) : -Math.sign(p.ang);
           const off = (photo ? 0.14 : 0.0) * sideDir;
           n++;
           auxin.at(i, pts[idx][0] + off, pts[idx][1] + (photo ? 0 : sideDir * 0.14), 0.05);
@@ -179,6 +179,8 @@ const pedigreeScene: SceneDef = {
         const affected = i % 4 < Math.round(4 * sex);
         tint(f.sk, 'body', affected ? '#2B2823' : '#F4EFE4');
       });
+      tint(father.sk, 'body', r.father.affected ? '#2B2823' : '#F4EFE4');
+      tint(mother.sk, 'body', r.mother.affected ? '#2B2823' : '#F4EFE4');
       tags[0](V(-1.4, 6.3, 0));
       tags[1](V(1.4, 6.3, 0));
       tags[2](V(0, 6.9, 0), undefined, `kiểu gene bố mẹ: ${r.geno} (chạm bố hoặc mẹ để đổi phép lai)`);
@@ -593,7 +595,8 @@ const polymerScene: SceneDef = {
       }
       water.flush(Math.min(24, w));
       tag(V(live.x0 + (n * unit) / 2, -1.2, 0), undefined, `${sp.label} · ${sp.type} · n = ${n}`);
-      tM(V(live.x0 + (n * unit) / 2, 2.6, 0), undefined, w ? `${w} phân tử H₂O tách ra` : '');
+      if (w) tM(V(live.x0 + (n * unit) / 2, 2.6, 0), undefined, `${w} phân tử H₂O tách ra`);
+      else tM(null);
       k.caption(`M ≈ ${f1(polymerMass(sp, n))} (g/mol) · mắt xích ${sp.unit} · monome ${sp.monomer}\nKéo chấm đỏ ở đầu mạch sang phải/trái để thêm bớt mắt xích${nylon ? ` · ${waterReleased(sp, n)} H₂O thoát ra` : ''}`);
     };
   },

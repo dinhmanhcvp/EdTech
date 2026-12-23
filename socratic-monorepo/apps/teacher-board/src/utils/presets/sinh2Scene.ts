@@ -1,5 +1,5 @@
 import type {P, PresetSpec, Shape} from './types';
-import {C, arrow, box, dot, f1, f2, gauss, gripMark, ln, poly, rad, ring, seeded, txt} from './sceneKit';
+import {C, arrow, box, dot, f1, f2, gauss, gripMark, ln, poly, rad, ring, seeded, sig4, txt} from './sceneKit';
 import {AA_CLASS, AA_NAME, classifyMutation, mutate, translate, transcribe, type MutationKind} from './sinhData';
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
@@ -11,6 +11,9 @@ export const bioAccumulation = (c0: number, level: number, factor = 10) => c0 * 
 
 export interface Cross {
   geno: string;
+  /** kiểu gene và tình trạng bệnh của từng người, để vẽ lên phả hệ */
+  mother: {geno: string; affected: boolean};
+  father: {geno: string; affected: boolean};
   affected: number;
   son: number;
   daughter: number;
@@ -18,22 +21,27 @@ export interface Cross {
 /** Xác suất con mắc bệnh theo kiểu di truyền và phép lai (1–4). */
 export function offspring(mode: string, cross: string): Cross {
   if (mode === 'xr') {
-    const table: Record<string, {m: string[]; f: string[]; geno: string}> = {
-      c1: {m: ['A', 'a'], f: ['A'], geno: 'XᴬXᵃ × XᴬY'},
-      c2: {m: ['A', 'a'], f: ['a'], geno: 'XᴬXᵃ × XᵃY'},
-      c3: {m: ['A'], f: ['a'], geno: 'XᴬXᴬ × XᵃY'},
-      c4: {m: ['a'], f: ['A'], geno: 'XᵃXᵃ × XᴬY'},
+    const table: Record<string, {m: string[]; f: string[]; g: [string, string]}> = {
+      c1: {m: ['A', 'a'], f: ['A'], g: ['XᴬXᵃ', 'XᴬY']},
+      c2: {m: ['A', 'a'], f: ['a'], g: ['XᴬXᵃ', 'XᵃY']},
+      c3: {m: ['A'], f: ['a'], g: ['XᴬXᴬ', 'XᵃY']},
+      c4: {m: ['a'], f: ['A'], g: ['XᵃXᵃ', 'XᴬY']},
     };
     const t = table[cross] ?? table.c1;
     const son = t.m.filter((x) => x === 'a').length / t.m.length;
     const dau = (t.m.filter((x) => x === 'a').length / t.m.length) * (t.f.filter((x) => x === 'a').length / t.f.length);
-    return {geno: t.geno, son, daughter: dau, affected: (son + dau) / 2};
+    return {
+      geno: `mẹ ${t.g[0]} × bố ${t.g[1]}`,
+      mother: {geno: t.g[0], affected: t.m.every((x) => x === 'a')},
+      father: {geno: t.g[1], affected: t.f[0] === 'a'},
+      son, daughter: dau, affected: (son + dau) / 2,
+    };
   }
-  const table: Record<string, {a: string[]; b: string[]; geno: string}> = {
-    c1: {a: ['A', 'a'], b: ['A', 'a'], geno: 'Aa × Aa'},
-    c2: {a: ['A', 'a'], b: ['a'], geno: 'Aa × aa'},
-    c3: {a: ['A'], b: ['a'], geno: 'AA × aa'},
-    c4: {a: ['a'], b: ['a'], geno: 'aa × aa'},
+  const table: Record<string, {a: string[]; b: string[]; g: [string, string]}> = {
+    c1: {a: ['A', 'a'], b: ['A', 'a'], g: ['Aa', 'Aa']},
+    c2: {a: ['A', 'a'], b: ['a'], g: ['Aa', 'aa']},
+    c3: {a: ['A'], b: ['a'], g: ['AA', 'aa']},
+    c4: {a: ['a'], b: ['a'], g: ['aa', 'aa']},
   };
   const t = table[cross] ?? table.c1;
   let aff = 0;
@@ -43,19 +51,26 @@ export function offspring(mode: string, cross: string): Cross {
     const isAffected = mode === 'ar' ? x === 'a' && y === 'a' : x === 'A' || y === 'A';
     if (isAffected) aff++;
   }
-  return {geno: t.geno, affected: aff / tot, son: aff / tot, daughter: aff / tot};
+  const sick = (g: string) => (mode === 'ar' ? g === 'aa' : g.includes('A'));
+  return {
+    geno: `mẹ ${t.g[0]} × bố ${t.g[1]}`,
+    mother: {geno: t.g[0], affected: sick(t.g[0])},
+    father: {geno: t.g[1], affected: sick(t.g[1])},
+    affected: aff / tot, son: aff / tot, daughter: aff / tot,
+  };
 }
 
-/** Wright–Fisher: dãy tần số allele qua các thế hệ (hạt giống cố định), có chọn lọc s và di nhập m. */
+/** Wright–Fisher: dãy tần số allele qua các thế hệ (hạt giống cố định), có chọn lọc s và di nhập m. N cá thể lưỡng bội = 2N bản sao gene. */
 export function driftPath(N: number, p0: number, s: number, m: number, gens: number, seed: number): number[] {
   const rng = seeded(seed);
+  const n2 = 2 * N;
   const out = [p0];
   let p = p0;
   for (let g = 0; g < gens; g++) {
     const sel = (p * (1 + s)) / (1 + s * p);
     const mig = (1 - m) * sel + m * 0.5;
-    const sd = Math.sqrt((mig * (1 - mig)) / N);
-    p = Math.max(0, Math.min(1, Math.round(N * (mig + sd * gauss(rng))) / N));
+    const sd = Math.sqrt((mig * (1 - mig)) / n2);
+    p = Math.max(0, Math.min(1, Math.round(n2 * (mig + sd * gauss(rng))) / n2));
     out.push(p);
   }
   return out;
@@ -71,7 +86,8 @@ export const expectedPath = (p0: number, s: number, m: number, gens: number): nu
   return out;
 };
 
-const CODON_W = 62;
+/** bề rộng một bộ ba trên hình: 8 bộ ba (24 nucleotide) vẫn nằm gọn trong khung 560 */
+export const CODON_W = 58;
 const aaColor = (a: string) => ({nonpolar: '#FDE68A', polar: '#BBF7D0', acidic: '#FCA5A5', basic: '#BFDBFE', stop: '#D6D3D1'}[AA_CLASS[a] ?? 'stop']);
 
 export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
@@ -134,7 +150,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 300],
       choices: [{key: 'm', label: 'Phân tử', value: 'protein', options: [['water', 'Nước'], ['lipid', 'Phospholipid'], ['protein', 'Protein'], ['nucleic', 'Nucleic acid']]}],
       grip: {key: 'lvl'},
-      sliders: [{key: 'lvl', label: 'Bậc cấu trúc protein', min: 1, max: 4, step: 1, value: 2}],
+      sliders: [{key: 'lvl', label: 'Bậc cấu trúc protein', min: 1, max: 4, step: 1, value: 2, when: ['m', ['protein']]}],
       draw: (p, _t, s) => {
         const out: Shape[] = [];
         if (s.m === 'water') {
@@ -189,7 +205,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
           if (lvl === 4) for (let i = 0; i < 4; i++) {
             const cx = 190 + (i % 2) * 180;
             const cy = 110 + Math.floor(i / 2) * 100;
-            out.push({t: 'circle', cx, cy, r: 42, fill: ['#FCA5A5', '#93C5FD', '#FCA5A5', '#93C5FD'][i], o: 0.75, stroke: C.ink, w: 1.6}, txt(cx, cy + 4, i < 2 ? 'α' : 'β', {size: 16, bold: true}));
+            out.push({t: 'circle', cx, cy, r: 42, fill: ['#FCA5A5', '#93C5FD', '#FCA5A5', '#93C5FD'][i], o: 0.75, stroke: C.ink, w: 1.6}, txt(cx, cy + 4, i % 2 ? 'β' : 'α', {size: 16, bold: true}));
           }
           out.push(txt(280, 30, ['', 'BẬC 1: trình tự amino acid', 'BẬC 2: xoắn α, gấp nếp β', 'BẬC 3: cấu trúc không gian của một chuỗi', 'BẬC 4: nhiều chuỗi polypeptide (hemoglobin: 4 chuỗi)'][lvl], {size: 13, bold: true}));
           return out;
@@ -222,7 +238,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Vận chuyển các chất qua màng sinh chất',
     question: 'Trước khi đổi nồng độ: em đoán chất đi theo chiều nào khi không có ATP? Sau khi thử: ghi chiều chuyển động em đọc được ở ba cách vận chuyển, có và không có ATP. Bạn em nói "chất luôn đi từ nơi nồng độ cao tới nơi nồng độ thấp" — trường hợp nào của em bác bỏ?',
-    keywords: /van chuyen (?:cac chat )?qua mang|khuech tan tang cuong|van chuyen chu dong|van chuyen thu dong|bom natri|kenh protein|mang khảm dong|gradient nong do/,
+    keywords: /van chuyen (?:cac chat )?qua mang|khuech tan tang cuong|van chuyen chu dong|van chuyen thu dong|bom natri|kenh protein|mang kham dong|gradient nong do/,
     examples: ['vận chuyển các chất qua màng', 'khuếch tán tăng cường', 'vận chuyển chủ động', 'bơm natri kali'],
     data: {
       viewBox: [560, 320],
@@ -252,7 +268,8 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
         const grad = p.out - p.in;
         const passiveDir = Math.sign(grad);
         const dir = s.m === 'active' ? (p.atp === 1 ? -passiveDir || 1 : 0) : passiveDir;
-        const n = Math.min(6, Math.abs(Math.round(grad)));
+        // bơm có ATP vẫn chạy khi hai bên bằng nhau: chính nó tạo ra chênh lệch nồng độ
+        const n = s.m === 'active' ? 3 : Math.min(6, Math.abs(Math.round(grad)));
         if (dir !== 0) for (let i = 0; i < n; i++) {
           const u = (((t / 3 + i / n) % 1) + 1) % 1;
           const y = dir > 0 ? 125 + u * 110 : 235 - u * 110;
@@ -268,7 +285,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Chiều chuyển động thực', value: (p, _t, s) => {
           const g = p.out - p.in;
-          if (s.m === 'active') return p.atp === 1 ? (g === 0 ? 'cân bằng' : g > 0 ? 'bơm ra ngoài (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP' : 'bơm vào trong (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP') : 'không vận chuyển được khi thiếu ATP';
+          if (s.m === 'active') return p.atp === 1 ? (g === 0 ? 'bơm vẫn chạy nhờ ATP (hình vẽ: vào trong) và tạo ra chênh lệch nồng độ' : g > 0 ? 'bơm ra ngoài (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP' : 'bơm vào trong (nơi nồng độ cao hơn): ngược chiều gradient, cần ATP') : 'không vận chuyển được khi thiếu ATP';
           return g === 0 ? 'cân bằng động, không có dòng thực' : g > 0 ? 'từ ngoài vào trong (xuôi gradient)' : 'từ trong ra ngoài (xuôi gradient)';
         }},
         {label: 'Tiêu tốn năng lượng', value: (_p, _t, s) => (s.m === 'active' ? 'có (ATP)' : 'không (thụ động)')},
@@ -289,8 +306,8 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 320],
       choices: [{key: 'mode', label: 'Kích thích', value: 'photo', options: [['photo', 'Ánh sáng một phía'], ['grav', 'Trọng lực (đặt nằm ngang)']]}],
       grip: {key: 'ang'},
-      sliders: [{key: 'ang', label: 'Hướng ánh sáng (so với phương thẳng đứng)', unit: '°', min: -80, max: 80, step: 5, value: 60}],
-      toggles: [{key: 'tip', label: 'Còn đỉnh ngọn (tạo auxin)', value: true}],
+      sliders: [{key: 'ang', label: 'Hướng ánh sáng (so với phương thẳng đứng)', unit: '°', min: -80, max: 80, step: 5, value: 60, when: ['mode', ['photo']]}],
+      toggles: [{key: 'tip', label: 'Còn đỉnh ngọn (tạo auxin)', value: true, when: ['mode', ['photo']]}],
       time: {max: 8, label: 'Thời gian sinh trưởng', unit: 'ngày'},
       draw: (p, t, s) => {
         const out: Shape[] = [];
@@ -316,8 +333,9 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
           if (p.tip === 1) for (let i = 0; i < 9; i++) {
             const k = (i + 1) / 10;
             const q = pts[Math.round(k * 40)];
-            const shaded = Math.sign(p.ang) === 0 ? 0 : -Math.sign(p.ang);
-            out.push(dot(q[0] + shaded * 11, q[1], 3.2, C.orange), dot(q[0] - shaded * 11, q[1], 1.8, C.orange));
+            // chiếu thẳng từ trên xuống: hai bên thân nhận auxin như nhau
+            const shaded = p.ang > 0 ? -1 : 1;
+            out.push(dot(q[0] + shaded * 11, q[1], p.ang === 0 ? 2.5 : 3.2, C.orange), dot(q[0] - shaded * 11, q[1], p.ang === 0 ? 2.5 : 1.8, C.orange));
           }
         } else {
           const bend = rad(75) * grow;
@@ -336,7 +354,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       },
       readouts: [
         {label: 'Auxin tập trung ở', value: (p, _t, s) => (s.mode === 'photo' ? (p.tip === 1 ? (p.ang === 0 ? 'hai bên đều nhau' : 'phía được che tối, ngược phía ánh sáng') : 'không có (đã cắt đỉnh sinh trưởng)') : 'mặt dưới của thân và rễ')},
-        {label: 'Kết quả', value: (p, _t, s) => (s.mode === 'photo' ? (p.tip === 1 ? 'thân uốn về phía ánh sáng (hướng sáng dương)' : 'thân không uốn cong') : 'thân mọc lên (hướng trọng lực âm), rễ mọc xuống (hướng trọng lực dương)')},
+        {label: 'Kết quả', value: (p, _t, s) => (s.mode === 'photo' ? (p.tip !== 1 ? 'thân không uốn cong' : p.ang === 0 ? 'thân mọc thẳng (ánh sáng chiếu đều từ trên xuống)' : 'thân uốn về phía ánh sáng (hướng sáng dương)') : 'thân mọc lên (hướng trọng lực âm), rễ mọc xuống (hướng trọng lực dương)')},
         {label: 'Vì sao', value: (_p, _t, s) => (s.mode === 'photo' ? 'auxin kích thích tế bào thân dãn dài: bên nhiều auxin dài nhanh hơn nên uốn về bên ít auxin' : 'rễ rất nhạy với auxin: nồng độ cao ở mặt dưới ức chế dãn dài, thân thì ngược lại')},
       ],
       note: 'Auxin (IAA) tạo ở đỉnh sinh trưởng và vận chuyển xuống. Thí nghiệm của Darwin: cắt hoặc che đỉnh chồi mầm thì không uốn về phía sáng.',
@@ -355,9 +373,9 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       texts: [{key: 'dna', label: 'Mạch gốc 3′→5′', value: 'TACGGACTTAAAATT', maxLength: 24}],
       choices: [
         {key: 'kind', label: 'Đột biến', value: 'none', options: [['none', 'Không'], ['sub', 'Thay thế một cặp'], ['ins', 'Thêm một cặp'], ['del', 'Mất một cặp']]},
-        {key: 'base', label: 'Nucleotide thay/thêm', value: 'A', options: [['A', 'A'], ['T', 'T'], ['G', 'G'], ['C', 'C']]},
+        {key: 'base', label: 'Nucleotide thay/thêm', value: 'A', options: [['A', 'A'], ['T', 'T'], ['G', 'G'], ['C', 'C']], when: ['kind', ['sub', 'ins']]},
       ],
-      sliders: [{key: 'pos', label: 'Vị trí đột biến (tính từ 3′)', min: 1, max: 24, step: 1, value: 4}],
+      sliders: [{key: 'pos', label: 'Vị trí đột biến (tính từ 3′)', min: 1, max: 24, step: 1, value: 4, when: ['kind', ['sub', 'ins', 'del']]}],
       draw: (p, _t, s) => {
         const clean = s.dna.toUpperCase().replace(/[^ATGC]/g, '').slice(0, 24);
         const mutated = mutate(clean, s.kind as MutationKind, Math.round(p.pos), s.base);
@@ -368,20 +386,23 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
           const n = Math.min(8, Math.ceil(dna.length / 3));
           out.push(txt(20, y0, title, {size: 12, bold: true, anchor: 'start'}), txt(20, y0 + 32, 'mạch gốc', {size: 10, anchor: 'start', fill: C.grey}), txt(20, y0 + 62, 'mRNA', {size: 10, anchor: 'start', fill: C.grey}), txt(20, y0 + 92, 'anticodon', {size: 10, anchor: 'start', fill: C.grey}), txt(20, y0 + 122, 'amino acid', {size: 10, anchor: 'start', fill: C.grey}));
           const base = other ? transcribe(other) : mrna;
+          const startIdx = mrna.indexOf('AUG');
+          // amino acid đứng ngay dưới ba nucleotide được đọc: AUG lệch khung thì hàng amino acid cũng lệch theo
+          const baseAa = translate(base);
+          if (startIdx >= 0) aa.forEach((a, k) => {
+            const x = 90 + (startIdx / 3 + k) * CODON_W;
+            out.push(box(x, y0 + 108, CODON_W - 6, 24, aaColor(a), other !== undefined && a !== baseAa[k] ? C.red : C.ink), txt(x + (CODON_W - 6) / 2, y0 + 125, AA_NAME[a], {size: 12, bold: true}));
+          });
           for (let c = 0; c < n; c++) {
             const x = 90 + c * CODON_W;
             const tpl = dna.slice(3 * c, 3 * c + 3);
             const cod = mrna.slice(3 * c, 3 * c + 3);
             const diff = other !== undefined && cod !== base.slice(3 * c, 3 * c + 3);
-            const startIdx = mrna.indexOf('AUG');
-            const aaIdx = startIdx >= 0 && 3 * c >= startIdx && (3 * c - startIdx) % 3 === 0 ? (3 * c - startIdx) / 3 : -1;
-            const a = aaIdx >= 0 ? aa[aaIdx] : undefined;
             out.push(box(x, y0 + 18, CODON_W - 6, 22, '#E0F2FE', diff ? C.red : C.blue), txt(x + (CODON_W - 6) / 2, y0 + 34, tpl, {size: 12}), box(x, y0 + 48, CODON_W - 6, 22, '#FEF3C7', diff ? C.red : C.orange), txt(x + (CODON_W - 6) / 2, y0 + 64, cod, {size: 12, bold: true}), box(x, y0 + 78, CODON_W - 6, 22, '#F5F5F4', C.grey), txt(x + (CODON_W - 6) / 2, y0 + 94, tpl.replace(/T/g, 'U'), {size: 12}));
-            if (a) out.push(box(x, y0 + 108, CODON_W - 6, 24, aaColor(a), diff ? C.red : C.ink), txt(x + (CODON_W - 6) / 2, y0 + 125, AA_NAME[a], {size: 12, bold: true}));
           }
         };
         panel(clean, 18, 'Gene bình thường');
-        if (s.kind !== 'none') panel(mutated, 196, 'Gene sau đột biến', clean);
+        if (s.kind !== 'none') panel(mutated, 196, `Gene sau đột biến (ở cặp nucleotide số ${Math.min(clean.length, Math.round(p.pos))})`, clean);
         return out;
       },
       readouts: [
@@ -392,7 +413,8 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
         }},
         {label: 'Loại đột biến', value: (p, _t, s) => {
           const clean = s.dna.toUpperCase().replace(/[^ATGC]/g, '').slice(0, 24);
-          return classifyMutation(translate(transcribe(clean)), translate(transcribe(mutate(clean, s.kind as MutationKind, Math.round(p.pos), s.base))), s.kind as MutationKind);
+          const mut = mutate(clean, s.kind as MutationKind, Math.round(p.pos), s.base);
+          return classifyMutation(translate(transcribe(clean)), translate(transcribe(mut)), s.kind as MutationKind, mut === clean);
         }},
       ],
       note: 'mRNA bổ sung với mạch gốc (A–U, T–A, G–C, C–G). Dịch mã bắt đầu từ AUG (Met) và kết thúc ở UAA, UAG hoặc UGA. Thêm hoặc mất một cặp nucleotide làm dịch khung đọc.',
@@ -441,7 +463,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
         return out;
       },
       readouts: [
-        {label: 'Hậu quả', value: (_p, _t, s) => ({del: 'mất gene, thường gây hại (ví dụ mất đoạn nhỏ NST 21 hoặc 22 ở người gây ung thư máu)', dup: 'tăng số lượng gene, có thể làm tăng cường hoặc giảm sức sống (ví dụ lặp đoạn ở lúa mạch)', inv: 'đổi vị trí gene trên NST, ít mất vật chất di truyền, góp phần hình thành loài mới', trans: 'trao đổi đoạn giữa hai NST không tương đồng, có thể gây bệnh hoặc giảm khả năng sinh sản', tri: 'một cặp có 3 chiếc: ví dụ hội chứng Down (3 NST số 21)', mono: 'một cặp chỉ còn 1 chiếc: ví dụ hội chứng Turner (XO)', tri3: 'ba bộ NST đơn bội, thường bất thụ (dưa hấu không hạt)', tetra: 'bốn bộ NST đơn bội, cơ quan sinh dưỡng lớn (cây trồng tứ bội)'}[s.k] ?? '')},
+        {label: 'Hậu quả', value: (_p, _t, s) => ({del: 'mất gene, thường gây hại, mất đoạn lớn có thể gây chết (ví dụ ở người: mất đoạn vai ngắn NST số 5 gây hội chứng tiếng mèo kêu)', dup: 'tăng số lượng gene, có thể làm tăng cường hoặc giảm sức sống (ví dụ lặp đoạn ở lúa mạch)', inv: 'đổi trật tự gene trên NST, không thêm và không mất vật chất di truyền; có thể làm giảm khả năng sinh sản, góp phần hình thành loài mới', trans: 'trao đổi đoạn giữa hai NST không tương đồng, có thể gây bệnh (ví dụ chuyển đoạn giữa NST số 9 và 22 gây ung thư máu) hoặc giảm khả năng sinh sản', tri: 'một cặp có 3 chiếc: ví dụ hội chứng Down (3 NST số 21)', mono: 'một cặp chỉ còn 1 chiếc: ví dụ hội chứng Turner (XO)', tri3: 'ba bộ NST đơn bội, thường bất thụ (dưa hấu không hạt)', tetra: 'bốn bộ NST đơn bội, cơ quan sinh dưỡng lớn (cây trồng tứ bội)'}[s.k] ?? '')},
         {label: 'Loại', value: (_p, _t, s) => (['del', 'dup', 'inv', 'trans'].includes(s.k) ? 'đột biến cấu trúc NST' : ['tri', 'mono'].includes(s.k) ? 'đột biến lệch bội (thay đổi một vài cặp)' : 'đột biến đa bội (thay đổi cả bộ NST)')},
       ],
       note: 'Đột biến cấu trúc làm thay đổi trình tự hoặc số lượng gene trên NST; đột biến số lượng làm thay đổi số NST của tế bào.',
@@ -464,7 +486,8 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
       draw: (_p, _t, s) => {
         const r = offspring(s.mode, s.cross);
         const out: Shape[] = [];
-        out.push(box(190, 40, 44, 44, '#FFFFFF', C.ink), ring(350, 62, 22, C.ink, 2), txt(212, 100, 'bố', {size: 11}), txt(350, 100, 'mẹ', {size: 11}), ln(234, 62, 328, 62, {stroke: C.ink, w: 2}), ln(280, 62, 280, 135, {stroke: C.ink, w: 2}), ln(80, 135, 480, 135, {stroke: C.ink, w: 2}));
+        const INK = '#1C1917';
+        out.push(box(190, 40, 44, 44, r.father.affected ? INK : '#FFFFFF', C.ink), {t: 'circle', cx: 350, cy: 62, r: 22, fill: r.mother.affected ? INK : '#FFFFFF', stroke: C.ink, w: 2}, txt(212, 100, `bố ${r.father.geno}`, {size: 12}), txt(350, 100, `mẹ ${r.mother.geno}`, {size: 12}), ln(234, 62, 328, 62, {stroke: C.ink, w: 2}), ln(280, 62, 280, 135, {stroke: C.ink, w: 2}), ln(80, 135, 480, 135, {stroke: C.ink, w: 2}));
         const aff = (sex: 'son' | 'dau', i: number) => i < Math.round(4 * (sex === 'son' ? r.son : r.daughter));
         for (let i = 0; i < 8; i++) {
           const sex = i < 4 ? 'son' : 'dau';
@@ -473,10 +496,10 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
           const y = 160;
           const filled = aff(sex, k);
           out.push(ln(x + 17, 135, x + 17, y, {stroke: C.ink, w: 1.6}));
-          if (sex === 'son') out.push(box(x, y, 34, 34, filled ? '#1C1917' : '#FFFFFF', C.ink));
-          else out.push({t: 'circle', cx: x + 17, cy: y + 17, r: 17, fill: filled ? '#1C1917' : '#FFFFFF', stroke: C.ink, w: 1.8});
+          if (sex === 'son') out.push(box(x, y, 34, 34, filled ? INK : '#FFFFFF', C.ink));
+          else out.push({t: 'circle', cx: x + 17, cy: y + 17, r: 17, fill: filled ? INK : '#FFFFFF', stroke: C.ink, w: 1.8});
         }
-        out.push(txt(160, 225, 'con trai (hình vuông)', {size: 11}), txt(360, 225, 'con gái (hình tròn)', {size: 11}), txt(280, 262, 'tô đen = mắc bệnh (4 con mỗi giới)', {size: 11, fill: C.grey}));
+        out.push(txt(160, 225, 'con trai (hình vuông)', {size: 11}), txt(360, 225, 'con gái (hình tròn)', {size: 11}), txt(280, 262, 'tô đen = mắc bệnh (minh họa đúng theo xác suất, 4 con mỗi giới)', {size: 11, fill: C.grey}));
         return out;
       },
       readouts: [
@@ -501,7 +524,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     data: {
       viewBox: [560, 320],
       sliders: [
-        {key: 'N', label: 'Kích thước quần thể N', min: 10, max: 1000, step: 10, value: 50},
+        {key: 'N', label: 'Kích thước quần thể N (cá thể lưỡng bội)', min: 10, max: 1000, step: 10, value: 50},
         {key: 'p0', label: 'Tần số allele A ban đầu', min: 0.1, max: 0.9, step: 0.05, value: 0.5},
         {key: 's', label: 'Hệ số chọn lọc ưu thế cho A (s)', min: -0.3, max: 0.3, step: 0.01, value: 0},
         {key: 'm', label: 'Tỉ lệ di nhập m (nguồn có tần số 0,5)', min: 0, max: 0.2, step: 0.01, value: 0},
@@ -511,7 +534,7 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
         const X = (g: number) => 50 + (g / G) * 470;
         const Y = (v: number) => 280 - v * 240;
         const out: Shape[] = [ln(50, 280, 520, 280, {stroke: C.ink, w: 1.4}), ln(50, 280, 50, 40, {stroke: C.ink, w: 1.4}), txt(285, 305, 'thế hệ', {size: 11}), txt(24, 160, 'tần số allele A', {size: 11, rot: -90})];
-        [0, 0.5, 1].forEach((v) => out.push(txt(44, Y(v) + 4, String(v), {size: 10, anchor: 'end'}), ln(50, Y(v), 520, Y(v), {stroke: C.light, w: 0.8})));
+        [0, 0.5, 1].forEach((v) => out.push(txt(44, Y(v) + 4, v === 0.5 ? '0,5' : String(v), {size: 10, anchor: 'end'}), ln(50, Y(v), 520, Y(v), {stroke: C.light, w: 0.8})));
         const cols = [C.blue, C.red, C.green, C.orange, C.purple];
         cols.forEach((c, i) => out.push(poly(driftPath(p.N, p.p0, p.s, p.m, G, i + 3).map((v, g) => [X(g), Y(v)] as [number, number]), {stroke: c, w: 1.8, close: false})));
         out.push(poly(expectedPath(p.p0, p.s, p.m, G).map((v, g) => [X(g), Y(v)] as [number, number]), {stroke: C.ink, w: 2.6, dash: '6 4', close: false}));
@@ -559,9 +582,9 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
         return out;
       },
       readouts: [
-        {label: 'Năng lượng ở bậc 1 · 2 · 3 · 4', value: (p) => [1, 2, 3, 4].map((i) => `${f1(energyAt(p.e0, p.eff, i))}`).join(' · ') + ' kcal'},
-        {label: 'Phần năng lượng sản xuất còn lại ở bậc 4', value: (p) => `${(100 * Math.pow(p.eff / 100, 4)).toExponential(1)} %`},
-        {label: 'DDT ở bậc 4 so với sinh vật sản xuất', value: () => `×${bioAccumulation(1, 4).toLocaleString('vi-VN')} lần`},
+        {label: 'Năng lượng ở sinh vật tiêu thụ bậc 1 · 2 · 3 · 4', value: (p) => [1, 2, 3, 4].map((i) => sig4(energyAt(p.e0, p.eff, i))).join(' · ') + ' kcal'},
+        {label: 'Phần năng lượng của sinh vật sản xuất còn lại ở tiêu thụ bậc 4', value: (p) => `${sig4(100 * Math.pow(p.eff / 100, 4))} %`},
+        {label: 'DDT ở sinh vật tiêu thụ bậc 4 so với sinh vật sản xuất', value: () => `×${bioAccumulation(1, 4).toLocaleString('vi-VN')} lần`},
       ],
       note: 'Hiệu suất sinh thái trung bình khoảng 10 % (quy tắc 10 %): phần còn lại mất đi qua hô hấp, nhiệt và chất thải, nên khó có nhiều hơn 5 bậc. Chất độc bền tích lũy làm sinh vật bậc cao chịu nồng độ lớn nhất.',
     },

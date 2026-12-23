@@ -145,7 +145,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Lực Coulomb F = k|q₁q₂|/r²', value: (p) => `${f2(Math.abs(coulomb(p.q1, p.q2, p.d)))} N`},
         {label: 'Tương tác', value: (p) => (p.q1 * p.q2 > 0 ? 'đẩy nhau (cùng dấu)' : p.q1 * p.q2 < 0 ? 'hút nhau (trái dấu)' : 'không tương tác')},
-        {label: 'Khi khoảng cách tăng gấp đôi lực còn', value: (p) => `${f3(Math.abs(coulomb(p.q1, p.q2, 2 * p.d)))} N (giảm 4 lần)`},
+        {label: 'Khi khoảng cách tăng gấp đôi lực còn', value: (p) => `${f3(Math.abs(coulomb(p.q1, p.q2, 2 * p.d)))} N${p.q1 * p.q2 ? ' (giảm 4 lần)' : ''}`},
       ],
       note: 'Đường sức đi ra từ điện tích dương, đi vào điện tích âm, không cắt nhau; chỗ đường sức dày điện trường mạnh.',
     },
@@ -156,7 +156,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     engine: 'PHYSICS',
     title: 'Mạch điện một chiều: định luật Ohm cho toàn mạch',
     question: 'Trước khi đổi cách mắc: em đoán mắc song song thì dòng mạch chính tăng hay giảm? Sau khi thử: ghi I và U hai cực em đọc được khi nối tiếp và song song. Bạn em nói "hiệu điện thế hai cực pin luôn bằng suất điện động" — số liệu nào của em bác bỏ, và khi nào câu đó mới đúng?',
-    keywords: /dinh luat ohm|ohm cho toan mach|suat dien dong|dien tro trong cua nguon|mach noi tiep|mach song song|cong suat tieu thu|hieu suat cua nguon/,
+    keywords: /dinh luat ohm|dinh luat om|ohm cho toan mach|suat dien dong|dien tro trong cua nguon|mach noi tiep|mach song song|cong suat tieu thu|hieu suat cua nguon/,
     examples: ['định luật Ohm cho toàn mạch', 'suất điện động và điện trở trong', 'mạch nối tiếp và song song'],
     data: {
       viewBox: [560, 320],
@@ -204,7 +204,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const Imax = p.r > 0 ? p.E / p.r : p.E / 0.5;
         const X = (i: number) => gx + (i / Imax) * 190;
         const Y = (u: number) => gy - (u / p.E) * 170;
-        out.push(ln(gx, gy, gx + 200, gy, {stroke: C.ink}), ln(gx, gy, gx, gy - 180, {stroke: C.ink}), txt(gx + 200, gy + 14, 'I', {size: 11}), txt(gx - 8, gy - 182, 'U', {size: 11}), ln(X(0), Y(p.E), X(Imax), Y(0), {stroke: C.blue, w: 2.4}), dot(X(c.I), Y(c.U), 5.5, C.red));
+        out.push(ln(gx, gy, gx + 200, gy, {stroke: C.ink}), ln(gx, gy, gx, gy - 180, {stroke: C.ink}), txt(gx + 200, gy + 14, 'I', {size: 11}), txt(gx - 8, gy - 182, 'U', {size: 11}), ln(X(0), Y(p.E), X(Imax), Y(p.E - Imax * p.r), {stroke: C.blue, w: 2.4}), dot(Math.min(X(c.I), gx + 190), Y(c.U), 5.5, C.red));
         return out;
       },
       readouts: [
@@ -294,7 +294,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Chu kì thực T = 1/f', value: (p) => `${f2(1000 / p.f)} ms`},
         {label: 'Số ô ngang cho một chu kì', value: (p) => `${f2(1000 / p.f / p.td)} ô → T = ${f2((1000 / p.f / p.td) * p.td)} ms`},
-        {label: 'Điện áp đỉnh – đỉnh đọc được', value: (p) => `${f2(2 * p.A)} V = ${f2((2 * p.A) / p.vd)} ô × ${f1(p.vd)} V/ô${p.A / p.vd > 3 ? ' (vượt màn hình!)' : ''}`},
+        {label: 'Điện áp đỉnh – đỉnh đọc được', value: (p) => `${f2(2 * p.A)} V = ${f2((2 * p.A) / p.vd)} ô × ${f1(p.vd)} V/ô${p.A / p.vd > 4 ? ' (vượt màn hình!)' : ''}`},
       ],
       note: 'T = (số ô ngang của một chu kì) × (ms/ô); U₀ = (số ô theo phương đứng) × (V/ô). Chọn thang phù hợp để thấy 1–3 chu kì đầy đủ.',
     },
@@ -410,14 +410,15 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const r = lorentzRadius(p.v * 1e6, p.B * 1e-3);
           const rpx = Math.min(130, 60 * (r / 5.7e-3));
           const dir = p.pos === 1 ? 1 : -1;
-          const cx = 140;
-          const cy = 170 - dir * rpx;
+          const cx = 220;
+          const cy = 165;
           // tần số góc ω = |q|B/m chỉ phụ thuộc B: đổi tốc độ hạt thì vòng tròn to nhỏ khác nhau nhưng thời gian quay một vòng như nhau
           const ang = (dir * Math.PI) / 2 - dir * lorentzAngle(p.B, t);
           const x = cx + rpx * Math.cos(ang);
           const y = cy + rpx * Math.sin(ang);
           out.push(ring(cx, cy, rpx, 'rgba(37,99,235,0.35)', 1.6), dot(x, y, 7, p.pos === 1 ? C.red : C.blue), txt(x + 12, y - 8, p.pos === 1 ? '+' : '−', {size: 14, bold: true}), gripMark(x, y)); // bảng phấn: kéo hạt ra xa tâm = nhanh hơn
-          out.push(txt(420, 300, 'B hướng vào trang (×)', {size: 11, fill: C.grey}));
+          out.push(txt(460, 306, 'B hướng vào trang (×)', {size: 11, fill: C.grey}));
+          if (rpx === 130) out.push(txt(460, 24, 'vòng quá lớn: hình đã thu nhỏ', {size: 11, fill: C.grey}));
         } else {
           const d = p.d * 18;
           const x1 = 280 - d / 2;
@@ -435,9 +436,9 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         return out;
       },
       readouts: [
-        {label: 'Bán kính quỹ đạo r = mv/(eB)', value: (p) => `${f2(lorentzRadius(p.v * 1e6, p.B * 1e-3) * 1000)} mm`},
-        {label: 'Chu kì quay T = 2πm/(eB)', value: (p) => `${f2(lorentzPeriod(p.B * 1e-3) * 1e9)} ns`},
-        {label: 'Dây thẳng: B tại dây kia · lực trên 1 m dây', value: (p) => `${f2(wireField(p.I1, p.d / 100) * 1000)} mT · ${f2(Math.abs(wireForcePerLength(p.I1, p.I2, p.d / 100)) * 1000)} mN (${p.I1 * p.I2 > 0 ? 'hút nhau' : p.I1 * p.I2 < 0 ? 'đẩy nhau' : '0'})`},
+        {label: 'Bán kính quỹ đạo r = mv/(eB)', when: ['mode', ['lorentz']], value: (p) => `${f2(lorentzRadius(p.v * 1e6, p.B * 1e-3) * 1000)} mm`},
+        {label: 'Chu kì quay T = 2πm/(eB)', when: ['mode', ['lorentz']], value: (p) => `${f2(lorentzPeriod(p.B * 1e-3) * 1e9)} ns`},
+        {label: 'B do I₁ gây ra tại dây 2 · lực trên 1 m dây', when: ['mode', ['wire']], value: (p) => `${f2(Math.abs(wireField(p.I1, p.d / 100)) * 1e6)} µT · ${f2(Math.abs(wireForcePerLength(p.I1, p.I2, p.d / 100)) * 1000)} mN (${p.I1 * p.I2 > 0 ? 'hút nhau' : p.I1 * p.I2 < 0 ? 'đẩy nhau' : '0'})`},
       ],
       note: 'Lực Lorentz F = |q|vB sin α luôn vuông góc với v nên không sinh công, chỉ đổi hướng chuyển động. Hai dòng điện cùng chiều hút nhau, ngược chiều đẩy nhau.',
     },
@@ -448,7 +449,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
     engine: 'PHYSICS',
     title: 'Cảm ứng điện từ: từ thông và suất điện động của khung dây quay',
     question: 'Trước khi tăng tần số quay: em đoán suất điện động cực đại đổi thế nào? Sau khi thử: ghi E₀ em đọc được ở hai tần số và hai số vòng dây. Một bạn nói "suất điện động lớn nhất khi từ thông lớn nhất" — khi em theo dõi khung quay, hai giá trị đó đạt cực đại cùng lúc không?',
-    keywords: /cam ung dien tu|dinh luat faraday|\bfaraday\b|dinh luat lenz|\blenz\b|tu thong|suat dien dong cam ung|may phat dien xoay chieu|may phat dien/,
+    keywords: /cam ung dien tu|dong dien cam ung|dinh luat faraday|\bfaraday\b|dinh luat lenz|\blenz\b|tu thong|suat dien dong cam ung|may phat dien xoay chieu|may phat dien/,
     examples: ['cảm ứng điện từ', 'định luật Faraday', 'định luật Lenz', 'máy phát điện xoay chiều'],
     data: {
       viewBox: [560, 340],
@@ -548,9 +549,9 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         return out;
       },
       readouts: [
-        {label: 'Khoảng cách tiếp cận gần nhất khi đâm thẳng d₀', value: (p) => `${f1(closestApproach(p.Z, p.E))} fm`},
-        {label: 'Góc lệch với tham số va chạm b = 6 fm', value: (p) => `${f1(scatterAngle(closestApproach(p.Z, p.E), 6))}°`},
-        {label: 'Bán kính hạt nhân ≈ 1,2·A^(1/3)', value: (p) => `${f1(1.2 * Math.cbrt(2.4 * p.Z))} fm`},
+        {label: 'Khoảng cách tiếp cận gần nhất khi đâm thẳng d₀', value: (p) => (p.thomson === 1 ? 'không có (hạt α xuyên qua nguyên tử)' : `${f1(closestApproach(p.Z, p.E))} fm`)},
+        {label: 'Góc lệch với tham số va chạm b = 6 fm', value: (p) => (p.thomson === 1 ? 'gần 0° (không hạt nào bật lại)' : `${f1(scatterAngle(closestApproach(p.Z, p.E), 6))}°`)},
+        {label: 'Bán kính hạt nhân ≈ 1,2·A^(1/3)', value: (p) => (p.thomson === 1 ? 'mẫu này không có hạt nhân' : `${f1(1.2 * Math.cbrt(2.4 * p.Z))} fm`)},
       ],
       note: 'tan(θ/2) = d₀/(2b): tham số va chạm b càng nhỏ góc lệch càng lớn. Hạt α bật ngược chứng tỏ điện tích dương tập trung trong hạt nhân rất nhỏ.',
     },

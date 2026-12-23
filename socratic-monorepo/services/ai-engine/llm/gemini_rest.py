@@ -31,6 +31,8 @@ FEATURE_MODELS: Dict[str, List[str]] = {
     "qa": _LITE + _FLASH,
     "tutor": _LITE + _FLASH,
     "grade": _FLASH + _LITE,
+    # chép lời thời gian thực (Gemini Live, routers/stt_ws.py). Đo 2026-12-23: chữ đầu ~1 s, ba câu đề mẫu (giọng máy) đúng cả số lẫn đơn vị
+    "stt": ["gemini-transcribe-live-1", "gemini-3.5-transcribe-live"],
 }
 DEFAULT_VISION_MODELS = FEATURE_MODELS["vision"]
 DEFAULT_TEXT_MODELS = FEATURE_MODELS["tutor"]

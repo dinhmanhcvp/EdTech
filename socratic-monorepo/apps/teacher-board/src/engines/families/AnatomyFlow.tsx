@@ -44,6 +44,10 @@ export function openTarget(id: string, part: string): {views: AtlasView[]; label
   if (!organ || !ORGAN_DETAIL[organ]) return null;
   return {views: [{kind: 'detail', organ, sub: SUB_FOR[part]}], label: `Xem chi tiết: ${ORGAN_DETAIL[organ].title} ›`};
 }
+/** "Đường đi của thức ăn" → "thức ăn": chỉ hạ chữ cái đầu, giữ kí hiệu hóa học (CO) */
+const flowName = (label: string) => (label.charAt(0).toLowerCase() + label.slice(1)).replace('đường đi của ', '');
+/** nhãn bộ phận trên hình 2D: không để tràn khỏi khung (cỡ chữ 11 ≈ 5,9 đơn vị mỗi kí tự) */
+const labelX = (x: number, label: string, vw: number) => Math.max(4, Math.min(x, vw - 6 - label.length * 5.9));
 const viewTitle = (v: AtlasView) => (v.kind === 'detail' ? ORGAN_DETAIL[v.organ]?.title ?? v.organ : (PRESETS[v.id]?.title ?? v.id).replace(/ ở người$/, '').replace(/: các hệ cơ quan$/, ''));
 
 /**
@@ -194,7 +198,7 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
     setSel(data.tour[n]);
   };
 
-  const tourLabel = `▶ Đi theo ${data.flow ? data.flow.label.toLowerCase().replace('đường đi của ', '') : 'từng bộ phận'}`;
+  const tourLabel = `▶ Đi theo ${data.flow ? flowName(data.flow.label) : 'từng bộ phận'}`;
   const viewToggles = has3d && (
     <div className="flex gap-1" data-testid="anatomy-view-toggle">
       {hasExt && in3d &&
@@ -252,8 +256,8 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="anatomy-flow" data-preset={id} data-selected={sel ?? ''}>
       {crumbs}
-      <div className="flex flex-col gap-3 md:flex-row">
-      <div className="w-full md:w-1/2 flex flex-col gap-2">
+      <div className="flex flex-wrap gap-3">
+      <div className="flex min-w-[min(100%,300px)] flex-1 basis-[300px] flex-col gap-2">
         {has3d && <div className="self-end">{viewToggles}</div>}
         {has3d && in3d ? (
           <div ref={setBox} onClick={(e) => (e.target as Element).closest?.('[data-callout-action]') && target && onOpen(target.views, sel)}>
@@ -282,12 +286,17 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              {(!atlas || (hot && !quiz) || on) && (
-              <text x={p.labelAt[0]} y={p.labelAt[1]} fontSize="11" fontWeight={on ? 700 : 500} fill={on ? '#A8481C' : '#2B2823'} stroke="#FBF9F4" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke" pointerEvents="none">
-                {p.label}
-              </text>
-              )}
             </g>
+          );
+        })}
+        {/* nhãn vẽ sau cùng để bộ phận khác không che chữ */}
+        {data.parts.map((p) => {
+          const on = sel === p.id;
+          if (atlas && (!pickable.includes(p.id) || !((hov === p.id && !quiz) || on))) return null;
+          return (
+            <text key={p.id} x={labelX(p.labelAt[0], p.label, vw)} y={p.labelAt[1]} fontSize="11" fontWeight={on ? 700 : 500} fill={on ? '#A8481C' : '#2B2823'} opacity={sel && !on ? 0.5 : 1} stroke="#FBF9F4" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke" pointerEvents="none">
+              {p.label}
+            </text>
           );
         })}
         {data.flow && flowOn && !reduced &&
@@ -302,7 +311,7 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
         )}
       </div>
 
-      <div className="flex-1 flex flex-col gap-2">
+      <div className="flex min-w-[min(100%,260px)] flex-1 basis-[260px] flex-col gap-2">
         {atlas && (
           <div className="flex flex-col gap-2 rounded-2xl border border-[#1D1B16]/15 bg-white p-3" data-testid="atlas-panel">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -362,7 +371,7 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
         <div className="flex flex-wrap gap-2">
           {data.tour && (
             <>
-              <button data-testid="anatomy-tour-start" onClick={startTour} className="inline-flex items-center justify-center min-h-[44px] rounded-[10px] bg-[#1D1B16] px-4 text-xs font-medium text-[#F3EFE6] disabled:opacity-40">▶ Đi theo {data.flow ? data.flow.label.toLowerCase().replace('đường đi của ', '') : 'từng bộ phận'}</button>
+              <button data-testid="anatomy-tour-start" onClick={startTour} className="inline-flex items-center justify-center min-h-[44px] rounded-[10px] bg-[#1D1B16] px-4 text-xs font-medium text-[#F3EFE6] disabled:opacity-40">▶ Đi theo {data.flow ? flowName(data.flow.label) : 'từng bộ phận'}</button>
               <button data-testid="anatomy-tour-next" onClick={nextTour} className="inline-flex items-center justify-center min-h-[44px] rounded-[10px] border border-[#1D1B16]/25 bg-white px-3.5 text-xs font-medium text-[#1D1B16] disabled:opacity-40">Bộ phận tiếp</button>
             </>
           )}

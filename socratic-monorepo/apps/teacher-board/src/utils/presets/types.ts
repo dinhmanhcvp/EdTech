@@ -203,7 +203,8 @@ export interface SceneData extends Controls {
   draw: (p: P, t: number, s: S) => Shape[];
   /** mô hình khai báo bằng dữ liệu (utils/userModels): cảnh 3D dựng từ GLB + biểu thức, thay cho cảnh viết tay trong Scenes3D */
   view3d?: import('../userModels/types').UserModelSpec;
-  readouts?: {label: string; value: (p: P, t: number, s: S) => string}[];
+  /** `when`: chỉ hiện (và chỉ đọc) số đo khi lựa chọn S[khóa] nằm trong danh sách, như thanh trượt */
+  readouts?: {label: string; value: (p: P, t: number, s: S) => string; when?: [string, string[]]}[];
   note?: string;
   /**
    * Vật cầm trên bảng phấn: vòng cam đặt đúng lên vật (lõi sắt, xe, quả lắc…); tay đặt trúng vòng rồi kéo → đại lượng `key` nhận giá trị

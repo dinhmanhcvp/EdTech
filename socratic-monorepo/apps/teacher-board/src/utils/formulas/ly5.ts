@@ -58,8 +58,8 @@ const mg = (c: FCtx) => {
   const r = lorentzRadius(c.p.v * 1e6, c.p.B * 1e-3);
   const rpx = Math.min(130, 60 * (r / 5.7e-3));
   const dir = c.p.pos === 1 ? 1 : -1;
-  const cx = 140;
-  const cy = 170 - dir * rpx;
+  const cx = 220;
+  const cy = 165;
   const ang = (dir * Math.PI) / 2 - dir * lorentzAngle(c.p.B, c.t);
   const x = cx + rpx * Math.cos(ang);
   const y = cy + rpx * Math.sin(ang);

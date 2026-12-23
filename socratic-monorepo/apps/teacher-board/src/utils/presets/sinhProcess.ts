@@ -158,7 +158,7 @@ function virusItems(): ProcessItem[] {
     shapeItem('p1', heads, [{at: 2, x: 360, y: 215}, {at: 3, x: 360, y: 215, o: 0}]),
     shapeItem('p2', tails, [{at: 2, x: 505, y: 160}, {at: 3, x: 505, y: 160, o: 0}]),
     shapeItem('p3', fibres, [{at: 2, x: 525, y: 215}, {at: 3, x: 525, y: 215, o: 0}]),
-    shapeItem('mats', [{t: 'text', x: 0, y: 0, s: 'protein vỏ: đầu, đuôi, sợi đuôi', size: 11, fill: '#4C3F9A'}], [{at: 2, x: 548, y: 130}, {at: 3, x: 548, y: 130, o: 0}]),
+    shapeItem('mats', [{t: 'text', x: 0, y: 0, s: 'protein vỏ: đầu, đuôi, sợi đuôi', size: 11, fill: '#4C3F9A'}], [{at: 2, x: 505, y: 92}, {at: 3, x: 505, y: 92, o: 0}]),
     newPhage('n1', [340, 225, -20], [70, 120, -35]),
     newPhage('n2', [400, 190, 15], [120, 230, 20]),
     newPhage('n3', [460, 230, -5], [200, 90, -10]),

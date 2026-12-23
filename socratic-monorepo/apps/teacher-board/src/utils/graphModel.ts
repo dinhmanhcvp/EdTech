@@ -181,10 +181,12 @@ export function implicitSegments(f: CompiledFn, params: Vars, view: View, w: num
       const y0 = yMin + j * dy;
       const y1 = y0 + dy;
       const pts: number[][] = [];
-      if (v0 * v1 < 0) pts.push([lerp(x0, x1, v0, v1), y0]);
-      if (v1 * v2 < 0) pts.push([x1, lerp(y0, y1, v1, v2)]);
-      if (v3 * v2 < 0) pts.push([lerp(x0, x1, v3, v2), y1]);
-      if (v0 * v3 < 0) pts.push([x0, lerp(y0, y1, v0, v3)]);
+      // nút lưới có giá trị đúng 0 tính là dương, nếu không đường đi qua nút lưới sẽ mất nét
+      const cut = (p: number, q: number) => p >= 0 !== q >= 0;
+      if (cut(v0, v1)) pts.push([lerp(x0, x1, v0, v1), y0]);
+      if (cut(v1, v2)) pts.push([x1, lerp(y0, y1, v1, v2)]);
+      if (cut(v3, v2)) pts.push([lerp(x0, x1, v3, v2), y1]);
+      if (cut(v0, v3)) pts.push([x0, lerp(y0, y1, v0, v3)]);
       if (pts.length === 2) segs.push([pts[0][0], pts[0][1], pts[1][0], pts[1][1]]);
       else if (pts.length === 4) segs.push([pts[0][0], pts[0][1], pts[1][0], pts[1][1]], [pts[2][0], pts[2][1], pts[3][0], pts[3][1]]);
     }
@@ -216,10 +218,13 @@ export function specialPoints(cfns: CompiledFn[], params: Vars, xMin: number, xM
   return out;
 }
 
-/** Diện tích hình phẳng giới hạn bởi hai đường: lấy hai giao điểm kề nhau gần gốc nhất (hoặc đoạn đã cho). */
-export function areaBetween(f: CompiledFn, g: CompiledFn, params: Vars, a?: number, b?: number, xMin = -8, xMax = 8) {
+/**
+ * Diện tích hình phẳng giới hạn bởi hai đường (g = null: với trục Ox): từ giao điểm đầu tới giao điểm cuối;
+ * hai đường cắt nhau vô số lần (sin, cos) thì lấy hai giao điểm kề nhau gần gốc nhất. null nếu không có miền kín.
+ */
+export function areaBetween(f: CompiledFn, g: CompiledFn | null, params: Vars, a?: number, b?: number, xMin = -8, xMax = 8) {
   const ff = (x: number) => f.compiled!.eval(x, params);
-  const gg = (x: number) => g.compiled!.eval(x, params);
+  const gg = (x: number) => (g ? g.compiled!.eval(x, params) : 0);
   let lo = a;
   let hi = b;
   if (lo === undefined || hi === undefined) {
@@ -235,11 +240,12 @@ export function areaBetween(f: CompiledFn, g: CompiledFn, params: Vars, a?: numb
         best = i;
       }
     }
-    lo = pts[best].x;
-    hi = pts[best + 1].x;
+    const finite = findIntersections(ff, gg, 5 * xMin, 5 * xMax).length <= pts.length;
+    lo = finite ? pts[0].x : pts[best].x;
+    hi = finite ? pts[pts.length - 1].x : pts[best + 1].x;
   }
-  const area = integrate((x) => Math.abs(ff(x) - gg(x)), lo, hi, 600);
-  return {a: lo, b: hi, area};
+  const area = integrate((x) => Math.abs(ff(x) - gg(x)), lo, hi, 1200);
+  return Number.isFinite(area) ? {a: lo, b: hi, area} : null;
 }
 
 /** Điểm gần con trỏ nhất trên các đường hiển thị (theo khoảng cách pixel). */

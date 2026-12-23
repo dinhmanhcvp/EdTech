@@ -172,9 +172,9 @@ describe('sóng dừng dây hai đầu cố định', () => {
   });
   it('PHYS_WAVE_MECH chế độ sóng dừng: dây đi qua trục ở hai đầu với mọi λ', () => {
     const d = (PRESETS as any).PHYS_WAVE_MECH.data;
-    for (const lam of [1.5, 1.75, 2.25, 3, 3.75]) {
+    for (const n of [1, 2, 5, 9, 10]) {
       for (const t of [0.4, 1.1]) {
-        const sh = d.draw({lam, f: 0.5, A: 0.6}, t, {mode: 'standing'});
+        const sh = d.draw({n, v: 1.5, A: 0.6}, t, {mode: 'standing'});
         const rope = sh.find((x: any) => x.t === 'poly' && x.w === 4.2);
         const pts = rope.pts ?? rope.points;
         expect(pts[0][1]).toBeCloseTo(150, 6);

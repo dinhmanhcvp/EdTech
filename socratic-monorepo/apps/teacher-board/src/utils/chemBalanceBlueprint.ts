@@ -145,7 +145,9 @@ function matchUnclear(raw: string): ChemEquationMatch | null {
   return openStudio('Chọn chất', latex, {species, choose: {word: c.word, options}, note: `“${c.word}” có thể là nhiều chất. Thầy/cô chọn một:`}, `“${c.word}” có thể là chất nào? Mỗi chất phản ứng khác nhau ra sao?`);
 }
 
-export function matchChemEquation(raw: string): ChemEquationMatch | null {
+export function matchChemEquation(text: string): ChemEquationMatch | null {
+  // "axit clohiđric nồng độ 0,5 mol/l": nồng độ, lượng chất không phải tên chất
+  const raw = text.replace(/\s*(?:có\s+)?nồng độ\s+\d+(?:[.,]\d+)?\s*(?:mol\s*\/\s*l(?:ít)?|M|%)?(?!\p{L})/giu, '');
   const unclear = matchUnclear(raw);
   if (unclear) return unclear;
   const got = planFromText(raw);

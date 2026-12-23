@@ -36,7 +36,7 @@ const ION_DATA: [string, string, string, string, string][] = [
   ['Ni²⁺', 'd⁸', 'lục', '#86EFAC', '[Ni(H₂O)₆]²⁺ lục; thành xanh tím với NH₃ dư'],
   ['Cu²⁺', 'd⁹', 'xanh lam', '#60A5FA', '[Cu(H₂O)₆]²⁺ xanh lam; thành xanh thẫm với NH₃ dư ([Cu(NH₃)₄]²⁺)'],
   ['Zn²⁺', 'd¹⁰', 'không màu', '#F5F5F4', 'phân lớp d đã bão hòa nên không có chuyển dời d–d: muối kẽm không màu'],
-  ['Cu⁺', 'd¹⁰', 'không màu', '#E7E5E4', 'Cu⁺ có d¹⁰ nên không màu (CuCl, Cu₂O có màu do chuyển điện tích)'],
+  ['Cu⁺', 'd¹⁰', 'không màu', '#E7E5E4', 'Cu⁺ có d¹⁰ nên không có chuyển dời d–d: phức [Cu(NH₃)₂]⁺ không màu, CuCl trắng. Cu₂O đỏ gạch là do chuyển điện tích. Trong nước ion Cu⁺ tự do không bền: 2Cu⁺ → Cu²⁺ + Cu.'],
   ['V³⁺', 'd²', 'lục', '#6EE7B7', '[V(H₂O)₆]³⁺ lục'],
 ];
 
@@ -94,11 +94,11 @@ export const HOA_TABLE_PRESETS: Record<string, PresetSpec> = {
       cells: SERIES.map(([couple, sym, e0], i): TableCell => ({
         id: sym,
         label: couple,
-        sub: `${e0 > 0 ? '+' : ''}${String(e0).replace('.', ',')} V`,
+        sub: `${e0 > 0 ? '+' : ''}${String(e0).replace('.', ',').replace('-', '−')} V`,
         row: Math.floor(i / 6),
         col: i % 6,
         group: e0 < -1.5 ? 'strong' : e0 < 0 ? 'mid' : e0 === 0 ? 'h' : 'noble',
-        title: `Cặp ${couple}: E° = ${e0} V`,
+        title: `Cặp ${couple}: E° = ${String(e0).replace('.', ',').replace('-', '−')} V`,
         body: e0 < 0 ? `Dạng khử ${sym} có tính khử mạnh hơn H₂: đẩy được hydrogen khỏi dung dịch acid loãng.` : e0 === 0 ? 'Cặp chuẩn để so sánh, quy ước E° = 0,00 V.' : `Dạng oxi hóa mạnh hơn H⁺; ${sym} không tan trong acid loãng không có tính oxi hóa.`,
         props: {e0, rule: 'cặp có E° nhỏ hơn đóng vai trò cực âm (anot), cặp có E° lớn hơn là cực dương (catot)'},
       })),
@@ -131,7 +131,7 @@ export const HOA_TABLE_PRESETS: Record<string, PresetSpec> = {
         group: `i${i}`,
         title: `${ion}: ${cfg}, ${color}`,
         body: note,
-        props: {cfg, color, geo: 'bát diện [M(H₂O)₆]ⁿ⁺ trong nước; phối tử cho cặp electron vào orbital trống của ion trung tâm'},
+        props: {cfg, color, geo: `${ion === 'Cu⁺' ? 'số phối trí 2 (thẳng) hoặc 4 (tứ diện), không có phức aqua bền' : 'bát diện [M(H₂O)₆]ⁿ⁺ trong nước'}; phối tử cho cặp electron vào orbital trống của ion trung tâm`},
       })),
       note: 'Màu do electron d hấp thụ một phần ánh sáng nhìn thấy để chuyển giữa các mức d bị tách bởi phối tử; ion d⁰ và d¹⁰ không có chuyển dời d–d nên không màu.',
     },

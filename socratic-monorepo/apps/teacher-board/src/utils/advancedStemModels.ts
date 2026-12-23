@@ -309,7 +309,7 @@ export function crystalField(d: number, delta: number, pairing: number) {
  * Cơ chất CH3Cl: lật hình học, không gán R/S vì không có tâm bất đối. */
 export function sn2(progress: number, barrier = 60) {
   if (!finite(progress, barrier) || barrier <= 0)
-    throw new Error("Progression et barrière invalides.");
+    throw new Error("Tiến trình hoặc rào năng lượng không hợp lệ.");
   const p = Math.max(0, Math.min(1, progress));
   const incoming: Vec3 = [-3.4 + 2 * p, 0, 0];
   const leaving: Vec3 = [1.4 + 2 * p, 0, 0];
@@ -333,6 +333,19 @@ export function sn2(progress: number, barrier = 60) {
   };
 }
 
+/** "x − 2y + 3z − 1 = 0": bỏ hệ số 0 và hệ số 1, đổi dấu cho đúng cách viết trong vở */
+export function planeText(normal: Vec3, offset: number): string {
+  const num = (v: number) => v.toLocaleString("vi-VN", { maximumFractionDigits: 3 });
+  let out = "";
+  [...normal, offset].forEach((v, i) => {
+    if (Math.abs(v) < 5e-4) return;
+    const a = Math.abs(v);
+    const body = i < 3 ? `${num(a) === "1" ? "" : num(a)}${"xyz"[i]}` : num(a);
+    out += out ? ` ${v < 0 ? "−" : "+"} ${body}` : `${v < 0 ? "−" : ""}${body}`;
+  });
+  return `${out || "0"} = 0`;
+}
+
 export type CycloForm = "chair" | "boat" | "twist" | "inverted";
 export interface CyclohexaneResult {
   form: CycloForm;
@@ -340,78 +353,61 @@ export interface CyclohexaneResult {
   carbons: Point2[];
   axialBonds: [Point2, Point2][];
   equatorialBonds: [Point2, Point2][];
+  /** thứ tự vẽ các nguyên tử C: xa trước, gần sau */
+  order: number[];
   stabilityNote: string;
 }
 
+const CC = 1.53;
+const CH = 1.09;
+/** Tọa độ không gian (Å) của 6 C: đi từ kiểu gấp của từng dạng rồi nắn cho mọi C–C = 1,53 Å và mọi góc C–C–C = 109,5°. */
+export function cyclohexaneRing(form: CycloForm): Vec3[] {
+  const pucker = (i: number) => {
+    const a = (2 * Math.PI * i) / 3;
+    return form === "boat" ? 0.5 * Math.cos(a) : form === "twist" ? 0.5 * Math.sin(a) : (form === "chair" ? 1 : -1) * (i % 2 ? -0.25 : 0.25);
+  };
+  const c = Array.from({ length: 6 }, (_, i): Vec3 => [1.45 * Math.cos((i * Math.PI) / 3), 1.45 * Math.sin((i * Math.PI) / 3), pucker(i)]);
+  for (let it = 0; it < 400; it++)
+    for (const [step, L] of [[1, CC], [2, CC * Math.sqrt(8 / 3)]])
+      for (let i = 0; i < 6; i++) {
+        const a = c[i], b = c[(i + step) % 6];
+        const d = [0, 1, 2].map((k) => b[k] - a[k]);
+        const f = (1 - L / Math.hypot(...d)) / 2;
+        d.forEach((v, k) => { a[k] += v * f; b[k] -= v * f; });
+      }
+  return c;
+}
+
+const CYCLO_INFO: Record<CycloForm, [number, string]> = {
+  chair: [0, "Cấu dạng bền nhất (0 kJ/mol), không có sức căng góc hay che khuất."],
+  boat: [29.5, "Kém bền (+29,5 kJ/mol): hai H ở C1 và C4 chụm vào nhau (vị trí cột cờ, flagpole) và các liên kết ở hai cạnh đáy che khuất nhau."],
+  twist: [23, "Cấu dạng xoắn thuyền (+23 kJ/mol): vặn nhẹ thuyền làm hai H cột cờ (flagpole) tách ra và bớt che khuất."],
+  inverted: [0, "Cấu dạng ghế lật (Ring-flip): H ở vị trí trục thành xích đạo và ngược lại, nhưng H hướng lên vẫn hướng lên."],
+};
+
 export function cyclohexaneConformation(form: CycloForm = "chair"): CyclohexaneResult {
-  let carbons: Point2[];
-  let energyKj = 0;
-  let stabilityNote = "Cấu dạng bền nhất (0 kJ/mol), không có sức căng góc hay che khuất.";
-
-  if (form === "chair") {
-    carbons = [
-      [-60, 20],
-      [-30, -25],
-      [30, -25],
-      [60, 20],
-      [25, 45],
-      [-35, 45],
-    ];
-    energyKj = 0;
-  } else if (form === "boat") {
-    carbons = [
-      [-60, -20],
-      [-30, 25],
-      [30, 25],
-      [60, -20],
-      [25, 45],
-      [-35, 45],
-    ];
-    energyKj = 29.5;
-    stabilityNote = "Kém bền (+29.5 kJ/mol) do tương tác cờ chóp flagpole H1-H4 và sức căng che khuất.";
-  } else if (form === "twist") {
-    carbons = [
-      [-55, -5],
-      [-25, 20],
-      [35, 10],
-      [55, -15],
-      [20, 38],
-      [-40, 35],
-    ];
-    energyKj = 23.0;
-    stabilityNote = "Cấu dạng xoắn thuyền (+23 kJ/mol), giảm nhẹ sức căng flagpole so với thuyền.";
-  } else {
-    carbons = [
-      [-60, -20],
-      [-30, 25],
-      [30, 25],
-      [60, -20],
-      [25, -45],
-      [-35, -45],
-    ];
-    energyKj = 0;
-    stabilityNote = "Cấu dạng ghế lật (Ring-flip), nhóm thế trục và xích đạo hoán đổi vị trí cho nhau.";
-  }
-
-  const axialBonds: [Point2, Point2][] = [
-    [carbons[0], [carbons[0][0], carbons[0][1] + (form === "chair" ? 28 : -28)]],
-    [carbons[1], [carbons[1][0], carbons[1][1] - 28]],
-    [carbons[2], [carbons[2][0], carbons[2][1] + 28]],
-    [carbons[3], [carbons[3][0], carbons[3][1] - 28]],
-    [carbons[4], [carbons[4][0], carbons[4][1] + 28]],
-    [carbons[5], [carbons[5][0], carbons[5][1] - 28]],
-  ];
-
-  const equatorialBonds: [Point2, Point2][] = [
-    [carbons[0], [carbons[0][0] - 22, carbons[0][1] - 12]],
-    [carbons[1], [carbons[1][0] - 20, carbons[1][1] + 16]],
-    [carbons[2], [carbons[2][0] + 20, carbons[2][1] - 16]],
-    [carbons[3], [carbons[3][0] + 22, carbons[3][1] + 12]],
-    [carbons[4], [carbons[4][0] + 18, carbons[4][1] + 18]],
-    [carbons[5], [carbons[5][0] - 18, carbons[5][1] - 18]],
-  ];
-
-  return { form, energyKj, carbons, axialBonds, equatorialBonds, stabilityNote };
+  const ring = cyclohexaneRing(form);
+  const K = 34; // px cho 1 Å
+  const yaw = 0.22, tilt = 0.3; // nhìn hơi từ trên xuống
+  const depth = ([x, y]: Vec3) => x * Math.sin(yaw) + y * Math.cos(yaw);
+  const flat = (p: Vec3): Point2 => [K * (p[0] * Math.cos(yaw) - p[1] * Math.sin(yaw)), -K * (p[2] * Math.cos(tilt) + depth(p) * Math.sin(tilt))];
+  const unit = (v: Vec3): Vec3 => mul3(v, 1 / Math.hypot(...v));
+  const axialBonds: [Point2, Point2][] = [];
+  const equatorialBonds: [Point2, Point2][] = [];
+  ring.forEach((c, i) => {
+    const a = unit(add3(ring[(i + 5) % 6], mul3(c, -1)));
+    const b = unit(add3(ring[(i + 1) % 6], mul3(c, -1)));
+    const out = unit(mul3(add3(a, b), -1));
+    const side = unit(cross3(a, b));
+    // hai H của C sp³: nằm trong mặt phẳng vuông góc với C–C–C, lệch ±54,75° so với phân giác ngoài
+    const [h1, h2] = [1, -1].map((s) => add3(c, mul3(add3(mul3(out, Math.cos(0.9553)), mul3(side, s * Math.sin(0.9553))), CH)));
+    const up = Math.abs(h1[2] - c[2]) > Math.abs(h2[2] - c[2]);
+    axialBonds.push([flat(c), flat(up ? h1 : h2)]);
+    equatorialBonds.push([flat(c), flat(up ? h2 : h1)]);
+  });
+  const [energyKj, stabilityNote] = CYCLO_INFO[form];
+  const order = [0, 1, 2, 3, 4, 5].sort((i, j) => depth(ring[j]) - depth(ring[i]));
+  return { form, energyKj, carbons: ring.map(flat), axialBonds, equatorialBonds, order, stabilityNote };
 }
 
 export interface EtcResult {
@@ -426,6 +422,17 @@ export interface EtcResult {
 export function etcRespiration(cyanide = false, dnp = false, o2Level = 100): EtcResult {
   const o2Factor = Math.max(0, Math.min(100, o2Level)) / 100;
 
+  if (!cyanide && o2Factor === 0) {
+    return {
+      pmfMv: 15,
+      atpRate: 0,
+      matrixPh: 7.4,
+      imsPh: 7.4,
+      rotorSpeed: 0,
+      statusMessage: "Không có O₂: thiếu chất nhận electron cuối cùng, chuỗi truyền electron dừng, gradient H⁺ tiêu biến, ATP synthase ngừng.",
+    };
+  }
+
   if (cyanide) {
     return {
       pmfMv: 15,
@@ -439,11 +446,11 @@ export function etcRespiration(cyanide = false, dnp = false, o2Level = 100): Etc
 
   if (dnp) {
     return {
-      pmfMv: 45,
-      atpRate: 8,
+      pmfMv: Math.round(45 * o2Factor),
+      atpRate: Math.round(8 * o2Factor),
       matrixPh: 7.3,
       imsPh: 7.2,
-      rotorSpeed: 0.1,
+      rotorSpeed: 0.2 * o2Factor,
       statusMessage: "Chất dỡ cặp DNP: Màng bị rò rỉ proton, năng lượng hóa điện tiêu tán thành nhiệt, tổng hợp ATP sụt giảm.",
     };
   }
@@ -469,7 +476,40 @@ export interface LotkaVolterraResult {
   equilibrium: Point2;
   currentPrey: number;
   currentPredator: number;
+  /** 2π/√(αγ): chỉ đúng khi dao động nhỏ quanh cân bằng */
   periodApprox: number;
+}
+
+/** Một bước RK4 theo u = ln x, v = ln y: số cá thể luôn dương, vòng khép kín không bị cắt. */
+const lvStep = (a: number, b: number, g: number, d: number, u: number, v: number, h: number): Point2 => {
+  const f = (p: number, q: number): Point2 => [a - b * Math.exp(q), d * Math.exp(p) - g];
+  const k1 = f(u, v);
+  const k2 = f(u + (h / 2) * k1[0], v + (h / 2) * k1[1]);
+  const k3 = f(u + (h / 2) * k2[0], v + (h / 2) * k2[1]);
+  const k4 = f(u + h * k3[0], v + h * k3[1]);
+  return [u + (h / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]), v + (h / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1])];
+};
+
+/** Chu kì thật của vòng dao động đi qua (x0; y0): thời gian để quay đủ một vòng quanh điểm cân bằng. */
+export function lotkaPeriod(a: number, b: number, g: number, d: number, x0: number, y0: number): number {
+  const small = (2 * Math.PI) / Math.sqrt(a * g);
+  const cu = Math.log(g / d);
+  const cv = Math.log(a / b);
+  let u = Math.log(x0);
+  let v = Math.log(y0);
+  if (Math.hypot(u - cu, v - cv) < 0.02) return small;
+  const h = small / 2000;
+  let turned = 0;
+  for (let i = 1; i <= 40000; i++) {
+    const before = Math.atan2(v - cv, u - cu);
+    [u, v] = lvStep(a, b, g, d, u, v, h);
+    let da = Math.atan2(v - cv, u - cu) - before;
+    if (da > Math.PI) da -= 2 * Math.PI;
+    if (da < -Math.PI) da += 2 * Math.PI;
+    turned += Math.abs(da);
+    if (turned >= 2 * Math.PI) return i * h;
+  }
+  return small;
 }
 
 export function lotkaVolterraRun(
@@ -495,24 +535,18 @@ export function lotkaVolterraRun(
 
   let x = Math.max(0.5, x0);
   let y = Math.max(0.5, y0);
+  const sub = Math.max(1, Math.ceil(dt / 0.01));
 
   for (let i = 0; i < steps; i++) {
     const t = Number((i * dt).toFixed(2));
     timeline.push({ t, prey: Number(x.toFixed(2)), predator: Number(y.toFixed(2)) });
     phasePoints.push([Number(x.toFixed(2)), Number(y.toFixed(2))]);
 
-    const f = (px: number, py: number): [number, number] => [
-      safeAlpha * px - safeBeta * px * py,
-      safeDelta * px * py - safeGamma * py,
-    ];
-
-    const [k1x, k1y] = f(x, y);
-    const [k2x, k2y] = f(x + 0.5 * dt * k1x, y + 0.5 * dt * k1y);
-    const [k3x, k3y] = f(x + 0.5 * dt * k2x, y + 0.5 * dt * k2y);
-    const [k4x, k4y] = f(x + dt * k3x, y + dt * k3y);
-
-    x = Math.max(0.1, x + (dt / 6) * (k1x + 2 * k2x + 2 * k3x + k4x));
-    y = Math.max(0.1, y + (dt / 6) * (k1y + 2 * k2y + 2 * k3y + k4y));
+    let u = Math.log(x);
+    let v = Math.log(y);
+    for (let k = 0; k < sub; k++) [u, v] = lvStep(safeAlpha, safeBeta, safeGamma, safeDelta, u, v, dt / sub);
+    x = Math.exp(u);
+    y = Math.exp(v);
   }
 
   const periodApprox = Number(((2 * Math.PI) / Math.sqrt(safeAlpha * safeGamma)).toFixed(2));

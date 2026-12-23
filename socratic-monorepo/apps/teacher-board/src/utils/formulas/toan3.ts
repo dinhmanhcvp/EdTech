@@ -152,7 +152,7 @@ const cn = (c: FCtx) => {
   const kind = c.s.kind;
   const {a: pa, b: pb, pp, t: tt} = c.p;
   if (kind === 'ellipse') {
-    const a = Math.max(pa, pb);
+    const a = pa;
     const b = Math.min(pa, pb);
     const cc = Math.sqrt(a * a - b * b);
     const M: [number, number] = [a * Math.cos(tt * 1.2), b * Math.sin(tt * 1.2)];
@@ -223,11 +223,11 @@ TOAN3_THEORIES.MATH_SET_LOGIC = {
     {title: 'Miền đang tô', tex: `${t('reg', `\\text{vùng được chọn trên biểu đồ Venn}`)}`},
   ],
   terms: {
-    nA: ft('n(A)', 'Số phần tử của tập A: tổng ba số trong hình tròn xanh (phần chỉ A cộng phần giao).', ['cA'], (c) => V(c.p.nA)),
+    nA: ft('n(A)', 'Số phần tử của tập A: tổng hai số trong hình tròn xanh (phần chỉ A cộng phần giao).', ['cA'], (c) => V(c.p.nA)),
     nB: ft('n(B)', 'Số phần tử của tập B: tổng số trong hình tròn đỏ (phần chỉ B cộng phần giao).', ['cB'], (c) => V(c.p.nB)),
     nAB: ft('n(A ∩ B)', 'Số phần tử thuộc cả A và B: số ở phần giao của hai hình tròn. Giao không thể có nhiều phần tử hơn A hay B.', ['lens'], (c) => V(c.p.nAB)),
     uni: ft('Công thức n(A ∪ B)', 'Cộng n(A) và n(B) thì phần giao bị đếm hai lần nên phải trừ đi một lần n(A ∩ B) (nguyên lí bù trừ).', ['cA', 'cB'], (c) => V(c.p.nAB > Math.min(c.p.nA, c.p.nB) ? 'không hợp lệ' : sl(c).nUnion)),
-    ivl: ft('Giao của hai khoảng trên trục số', 'Phần chung của đoạn xanh A và khoảng đỏ B (đoạn xanh lục phía trên). Đầu mút là số lớn hơn trong hai đầu trái và số nhỏ hơn trong hai đầu phải; dấu ngoặc phụ thuộc đầu mút có thuộc cả hai tập hay không.', ['axis'], (c) => V(sl(c).ix.empty ? '∅' : `${sl(c).ix.lc ? '[' : '('}${nf(sl(c).ix.lo)}; ${nf(sl(c).ix.hi)}${sl(c).ix.uc ? ']' : ')'}`)),
+    ivl: ft('Giao của hai khoảng trên trục số', 'Phần chung của đoạn xanh A và khoảng đỏ B (đoạn xanh lục phía trên). Đầu mút là số lớn hơn trong hai đầu trái và số nhỏ hơn trong hai đầu phải; dấu ngoặc phụ thuộc đầu mút có thuộc cả hai tập hay không.', ['axis'], (c) => V(sl(c).ix.empty ? '∅' : sl(c).ix.lo === sl(c).ix.hi ? `{${nf(sl(c).ix.lo)}}` : `${sl(c).ix.lc ? '[' : '('}${nf(sl(c).ix.lo)}; ${nf(sl(c).ix.hi)}${sl(c).ix.uc ? ']' : ')'}`)),
     imp: ft('P ⇒ Q', 'Mệnh đề "nếu P thì Q" chỉ sai khi P đúng mà Q sai (hàng thứ hai). Với P sai thì mệnh đề luôn đúng; cột P ⇒ Q trong bảng là cột được làm nổi.', ['impcol']),
     reg: ft('Miền Venn đang tô', 'Miền xanh trên biểu đồ ứng với phép toán chọn ở ô "Tô miền": hợp, giao, hiệu, phần bù hay hiệu đối xứng của A và B.', ['region'], (c) => V(({union: 'A ∪ B', inter: 'A ∩ B', aminus: 'A \\ B', bminus: 'B \\ A', comp: 'phần bù của A ∪ B', sym: 'hiệu đối xứng'} as Record<string, string>)[c.s.region] ?? '')),
   },

@@ -33,12 +33,19 @@ export const MENDEL_THEORY: Record<string, {labels: string[]; probs: (f: number)
     return u < 0.5 ? 0 : u < 0.75 ? 1 : 2;
   }},
 };
+const AA_CLASS_VN: Record<string, string> = {nonpolar: 'không phân cực', polar: 'phân cực, không tích điện', acidic: 'acid (tích điện âm)', basic: 'base (tích điện dương)', stop: 'mã kết thúc'};
 const MENDEL_COLORS = ['#EF4444', '#FB923C', '#FACC15', '#22C55E'];
 
-/** Di truyền tế bào chất: kiểu hình con luôn theo mẹ (Correns). */
-export const cytoplasmic = (mother: 'green' | 'variegated' | 'white', r: () => number): 'green' | 'variegated' | 'white' => {
-  void r;
-  return mother;
+/**
+ * Di truyền tế bào chất (Correns): con nhận lục lạp từ trứng. Cành mẹ lá xanh hoặc lá trắng chỉ có một loại lạp thể;
+ * cành mẹ lá đốm tạo cả ba loại trứng nên cho con xanh, trắng và đốm, không theo tỉ lệ cố định (ở đây lấy ví dụ 1 : 2 : 1).
+ */
+type Leaf = 'green' | 'variegated' | 'white';
+export const cytoplasmicTheory = (mother: string): [number, number, number] => (mother === 'green' ? [1, 0, 0] : mother === 'white' ? [0, 0, 1] : [0.25, 0.5, 0.25]);
+export const cytoplasmic = (mother: Leaf, r: () => number): Leaf => {
+  const [g, v] = cytoplasmicTheory(mother);
+  const u = r();
+  return u < g ? 'green' : u < g + v ? 'variegated' : 'white';
 };
 
 // ------------------------------------------------------------------ cytochrome C và sinh học tiến hóa
@@ -130,7 +137,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
       viewBox: [640, 300],
       steps: [
         {title: 'N₂ trong khí quyển', body: 'Chiếm khoảng 78 % khí quyển nhưng thực vật không hấp thụ trực tiếp được.'},
-        {title: 'Cố định đạm', body: 'Vi khuẩn cố định đạm (Rhizobium cộng sinh ở rễ cây họ Đậu, Azotobacter sống tự do) và sấm sét chuyển N₂ thành NH₄⁺.'},
+        {title: 'Cố định đạm', body: 'Vi khuẩn cố định đạm (Rhizobium cộng sinh ở rễ cây họ Đậu, Azotobacter sống tự do) chuyển N₂ thành NH₄⁺; sấm sét oxi hóa N₂, tạo NO₃⁻ theo nước mưa xuống đất.'},
         {title: 'Nitrate hóa', body: 'Nitrosomonas chuyển NH₄⁺ thành NO₂⁻, rồi Nitrobacter chuyển NO₂⁻ thành NO₃⁻; cây hấp thụ NO₃⁻ và NH₄⁺ tạo protein.'},
         {title: 'Amon hóa', body: 'Xác sinh vật và chất thải bị vi sinh vật phân giải, giải phóng NH₄⁺ trở lại đất.'},
         {title: 'Phản nitrate hóa', body: 'Vi khuẩn kị khí chuyển NO₃⁻ thành N₂ trả về khí quyển, khép kín chu trình.'},
@@ -149,7 +156,7 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
     examples: ['trội không hoàn toàn', 'đồng trội', 'liên kết gene và hoán vị gene', 'phân li độc lập', 'nhóm máu ABO'],
     data: {
       choices: [{key: 'cross', label: 'Phép lai', value: 'dihybrid', options: Object.entries(MENDEL_THEORY).map(([k, v]) => [k, v.name] as [string, string])}],
-      sliders: [{key: 'f', label: 'Tần số hoán vị gene f (phép lai liên kết)', min: 0, max: 0.5, step: 0.01, value: 0.2}],
+      sliders: [{key: 'f', label: 'Tần số hoán vị gene f (phép lai liên kết)', min: 0, max: 0.5, step: 0.01, value: 0.2, when: ['cross', ['linked']]}],
       outcomes: (_p: P, s: S) => (MENDEL_THEORY[s.cross] ?? MENDEL_THEORY.dihybrid).labels.map((label, i) => ({label, color: MENDEL_COLORS[i % 4]})),
       theory: (p: P, s: S) => (MENDEL_THEORY[s.cross] ?? MENDEL_THEORY.dihybrid).probs(p.f),
       trial: (rng, p, s) => (MENDEL_THEORY[s.cross] ?? MENDEL_THEORY.dihybrid).draw(rng, p.f),
@@ -168,13 +175,13 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
     data: {
       choices: [{key: 'mother', label: 'Cây làm mẹ (cho trứng)', value: 'variegated', options: [['green', 'Lá xanh'], ['variegated', 'Lá đốm'], ['white', 'Lá trắng']]}],
       outcomes: () => [{label: 'Con lá xanh', color: '#22C55E'}, {label: 'Con lá đốm', color: '#A3E635'}, {label: 'Con lá trắng', color: '#E7E5E4'}],
-      theory: (_p: P, s: S) => (s.mother === 'green' ? [1, 0, 0] : s.mother === 'white' ? [0, 0, 1] : [0, 1, 0]),
+      theory: (_p: P, s: S) => cytoplasmicTheory(s.mother),
       trial: (rng, _p, s) => {
-        const m = cytoplasmic(s.mother as 'green' | 'variegated' | 'white', rng);
+        const m = cytoplasmic(s.mother as Leaf, rng);
         return m === 'green' ? 0 : m === 'variegated' ? 1 : 2;
       },
       unit: 'hạt',
-      note: 'Hợp tử nhận gần như toàn bộ tế bào chất (ti thể, lục lạp) từ trứng của mẹ nên con luôn mang kiểu hình của mẹ, không phụ thuộc cây bố; kết quả lai thuận và lai nghịch khác nhau.',
+      note: 'Hợp tử nhận gần như toàn bộ tế bào chất (ti thể, lục lạp) từ trứng của mẹ nên kiểu lá của con do cây mẹ quyết định, không phụ thuộc cây bố; kết quả lai thuận và lai nghịch khác nhau. Mẹ lá đốm có cả lục lạp xanh và lạp thể trắng nên con có thể xanh, đốm hoặc trắng, không theo tỉ lệ cố định (mô phỏng lấy ví dụ 1 : 2 : 1).',
     },
   },
 
@@ -209,9 +216,9 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
         group: AA_CLASS[c.aa],
         title: `${c.codon} → ${AA_NAME[c.aa]} (${AA_FULL[c.aa]})`,
         body: c.codon === 'AUG' ? 'Codon mở đầu, mã hóa methionine.' : c.aa === '*' ? 'Mã kết thúc, không mã hóa amino acid.' : undefined,
-        props: {aa: AA_NAME[c.aa], cls: AA_CLASS[c.aa]},
+        props: {aa: AA_NAME[c.aa], cls: AA_CLASS_VN[AA_CLASS[c.aa]]},
       })),
-      note: 'Mỗi dòng ba ô cuối là các codon cùng hai nucleotide đầu. 61 codon mã hóa 20 amino acid (thoái hóa), 3 codon kết thúc (UAA, UAG, UGA), AUG vừa mở đầu vừa mã hóa Met.',
+      note: 'Mỗi dòng là bốn codon có chung hai nucleotide đầu. 61 codon mã hóa 20 amino acid (thoái hóa), 3 codon kết thúc (UAA, UAG, UGA), AUG vừa mở đầu vừa mã hóa Met.',
     },
   },
 

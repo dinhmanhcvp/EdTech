@@ -169,20 +169,26 @@ function scoreParabola(s: SkPt[]): number {
   const bb = bbox(s);
   if (bb.w < 40 || bb.h < 25) return 0;
   const p = resample(s, 60);
-  // một cực trị theo y: trục tung đổi chiều đúng một lần
+  // một cực trị theo y: chỉ tính đổi chiều khi đã đi ngược lại quá 8% chiều cao (rung tay gần đỉnh, gần đầu nét không phải cực trị)
   let ext = 0;
   let dir = 0;
-  for (let i = 1; i < p.length; i++) {
-    const d = Math.sign(p[i].y - p[i - 1].y);
-    if (Math.abs(p[i].y - p[i - 1].y) < 0.003 * bb.h) continue;
-    if (dir !== 0 && d !== dir) ext++;
-    dir = d;
+  let far = p[0].y;
+  for (const q of p) {
+    const back = q.y - far;
+    if (dir === 0 ? Math.abs(back) > 0.08 * bb.h : back * dir < -0.08 * bb.h) {
+      if (dir !== 0) ext++;
+      dir = Math.sign(back);
+      far = q.y;
+    } else if (dir !== 0 && back * dir > 0) far = q.y;
   }
   if (ext !== 1) return 0;
   const imin = p.reduce((m, q, i) => (q.y < p[m].y ? i : m), 0);
   const imax = p.reduce((m, q, i) => (q.y > p[m].y ? i : m), 0);
   const ie = [imin, imax].find((i) => i > 6 && i < p.length - 7);
   if (ie === undefined) return 0;
+  // hai nhánh thẳng tắp gặp nhau ở góc nhọn: đồ thị |x| hay chữ V, không phải parabol
+  const sag = (a: number, b: number) => Math.max(...p.slice(a, b + 1).map((q) => perp(q, p[a], p[b]))) / Math.max(dist(p[a], p[b]), 1e-9);
+  if (Math.max(sag(0, ie), sag(ie, p.length - 1)) < 0.05) return 0;
   const pos = ie / (p.length - 1);
   const left = Math.abs(p[0].y - p[ie].y);
   const right = Math.abs(p[p.length - 1].y - p[ie].y);

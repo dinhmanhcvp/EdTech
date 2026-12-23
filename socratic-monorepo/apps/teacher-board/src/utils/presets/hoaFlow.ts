@@ -19,7 +19,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
         {title: 'Sản phẩm và tuần hoàn', body: 'Thu được H₂SO₄ 98 % dùng làm phân bón, hóa chất, ắc quy. Khí SO₂ chưa chuyển hóa được dẫn trở lại tháp tiếp xúc để tăng hiệu suất.'},
       ],
       items: industrialItems(),
-      note: 'Sơ đồ rút gọn bốn công đoạn. Hiệu suất chuyển SO₂ thành SO₃ cao nhờ xúc tác V₂O₅ và nhiều tầng làm nguội.',
+      note: 'Sơ đồ rút gọn năm bước. Hiệu suất chuyển SO₂ thành SO₃ cao nhờ xúc tác V₂O₅ và nhiều tầng làm nguội.',
     },
   },
 

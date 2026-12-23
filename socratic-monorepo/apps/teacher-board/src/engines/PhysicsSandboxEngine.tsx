@@ -65,14 +65,14 @@ function computeProjectileRK4(
   alphaDeg: number,
   g: number,
   kDrag: number
-): { points: { x: number; y: number }[]; lMax: number; hMax: number; tFlight: number } {
+): { points: { x: number; y: number; vx: number; vy: number }[]; lMax: number; hMax: number; tFlight: number } {
   const alpha = (alphaDeg * Math.PI) / 180;
   let x = 0;
   let y = 0;
   let vx = v0 * Math.cos(alpha);
   let vy = v0 * Math.sin(alpha);
   const dt = 0.01;
-  const points: { x: number; y: number }[] = [{ x: 0, y: 0 }];
+  const points = [{ x: 0, y: 0, vx, vy }];
   let hMax = 0;
   let t = 0;
 
@@ -94,7 +94,7 @@ function computeProjectileRK4(
     t += dt;
 
     if (y > hMax) hMax = y;
-    if (y >= 0) points.push({ x, y });
+    if (y >= 0) points.push({ x, y, vx, vy });
   }
 
   const lMax = points.length > 0 ? points[points.length - 1].x : 0;
@@ -235,6 +235,11 @@ export const PHYSICS_CONTENT_MAP: Record<Exclude<PhysicsMode, 'AUTO'>, {
 export function detectPhysicsModeFromFormula(formula: string, templateId?: string): Exclude<PhysicsMode, 'AUTO'> {
   const f = (formula || '').toLowerCase();
   const t = templateId || '';
+  // mô hình đã được chọn đích danh thì không đoán lại theo chữ trong công thức (ví dụ ném xiên viết góc là θ, mặt nghiêng viết góc là θ);
+  // PHYS_PROJECTILE cũng là mặc định khi chưa rõ dạng nên chỉ giữ khi công thức có v₀
+  const own = t.replace('PHYS_', '') as Exclude<PhysicsMode, 'AUTO'>;
+  if (t.startsWith('PHYS_') && own !== 'PROJECTILE' && own in PHYSICS_CONTENT_MAP) return own;
+  if (t === 'PHYS_PROJECTILE' && /v_?\{?[0o₀]/.test(f)) return 'PROJECTILE';
 
   // 1. Giao thoa sóng cơ học
   if (
@@ -309,9 +314,12 @@ export function detectPhysicsModeFromFormula(formula: string, templateId?: strin
   return 'PROJECTILE';
 }
 
+const NO_PARAMS: Record<string, number> = {};
+const vn = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 3});
+
 export const PhysicsSandboxEngine: React.FC<Props> = ({
   blueprint,
-  params,
+  params: ownParams,
   curriculumLevel = blueprint.curriculumLevel ?? 'THPT_STANDARD',
   isHologram = false,
 }: Props) => {
@@ -359,10 +367,11 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
   const isOlympiad = curriculumLevel === 'OLYMPIAD_ADVANCED';
 
   // Determine active mode automatically from formula
-  const currentMode = React.useMemo<Exclude<PhysicsMode, 'AUTO'>>(() => {
-    if (activeMode !== 'AUTO') return activeMode;
-    return detectPhysicsModeFromFormula(blueprint.recognizedLatex || '', blueprint.templateId);
-  }, [activeMode, blueprint.recognizedLatex, blueprint.templateId]);
+  const ownMode = React.useMemo(() => detectPhysicsModeFromFormula(blueprint.recognizedLatex || '', blueprint.templateId), [blueprint.recognizedLatex, blueprint.templateId]);
+  const currentMode = activeMode === 'AUTO' ? ownMode : activeMode;
+  // xem tạm mô hình khác bằng nút ở trên: thanh trượt của mô hình gốc không thuộc về nó (cùng khóa `f` là tiêu cự ở thấu kính, tần số ở khay sóng)
+  const borrowed = currentMode !== ownMode;
+  const params = borrowed ? NO_PARAMS : ownParams;
 
   // "Lý thuyết": công thức theo chế độ đang mở; đại lượng chọn được làm nổi ngay trên canvas ở cuối mỗi khung hình
   const theory = useTheory(`PHYS_${currentMode}`);
@@ -462,8 +471,17 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
       for (const m of ms) m(ctx, live);
     };
 
+    // quỹ đạo có lực cản (Nâng cao): tính một lần cho mỗi bộ thông số
+    const kDrag = currentMode === 'PROJECTILE' && isOlympiad ? (params.k ?? 0) : 0;
+    const drag = kDrag > 0 ? computeProjectileRK4(params.v0 ?? 22, params.alpha ?? 45, params.g ?? 9.8, kDrag) : null;
+
+    let last = performance.now();
     const renderLoop = () => {
-      timeRef.current += 0.02;
+      // theo đồng hồ thật: bấm giờ được chu kì con lắc trên hình, màn hình 60 Hz hay 120 Hz đều như nhau
+      const now = performance.now();
+      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      last = now;
+      timeRef.current += dt;
       const t = timeRef.current;
       live = null;
       ctx.clearRect(0, 0, LW, LH);
@@ -549,8 +567,9 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.lineWidth = 1.5;
         ctx.strokeRect(tankLeft, tankTop + 20, tankW, tankH - 30);
 
-        // Draw interference hyperbolic fringes: r1 - r2 = m * lambda
-        const maxM = Math.floor(sourceDist / lambda);
+        // Vân cực đại: r₁ − r₂ = mλ − Δφ·λ/2π (S₂ sớm pha hơn S₁ một lượng Δφ thì cả hệ vân dịch về phía S₁)
+        const shift = (deltaPhi * lambda) / (2 * Math.PI);
+        const maxM = Math.floor(sourceDist / lambda) + 1;
         for (let m = -maxM; m <= maxM; m++) {
           const isCentral = m === 0;
           ctx.strokeStyle = isCentral ? '#0284C7' : 'rgba(2, 132, 199, 0.45)';
@@ -558,9 +577,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           ctx.beginPath();
 
           for (let y = tankTop + 25; y <= tankTop + tankH - 15; y += 4) {
-            // Find x where r1 - r2 = m * lambda + phase shift
             const dy = y - cy;
-            const pathDiff = m * lambda;
+            const pathDiff = m * lambda - shift;
             // Hyperbola: x as function of y
             const a = pathDiff / 2;
             const c = sourceDist / 2;
@@ -585,14 +603,13 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.save();
         ctx.setLineDash([4, 4]);
         ctx.strokeStyle = 'rgba(14, 165, 233, 0.25)';
-        for (let r = ((t * freq * 18) % lambda); r < waveRadiusMax; r += lambda) {
-          ctx.beginPath();
-          ctx.arc(s1x, cy, r, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.beginPath();
-          ctx.arc(s2x, cy, r, 0, Math.PI * 2);
-          ctx.stroke();
+        // đỉnh sóng đi đúng một bước sóng trong một chu kì (v = λf); vòng của S₂ lệch theo Δφ
+        for (const [sx, ph] of [[s1x, 0], [s2x, deltaPhi / (2 * Math.PI)]]) {
+          for (let r = ((((t * freq + ph) % 1) + 1) % 1) * lambda; r < waveRadiusMax; r += lambda) {
+            ctx.beginPath();
+            ctx.arc(sx, cy, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
         ctx.restore();
 
@@ -622,7 +639,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.fillText(formatCanvasMath('BIÊN ĐỘ GIAO THOA (A_max = 2A)'), rLeft, 25);
         ctx.fillStyle = '#57534E';
         ctx.font = '9px monospace';
-        ctx.fillText(formatCanvasMath('Cực đại: d₂ - d₁ = kλ | Cực tiểu: d₂ - d₁ = (k+0.5)λ'), rLeft, 38);
+        ctx.fillText(formatCanvasMath(Math.abs(deltaPhi) < 0.01 ? 'Cực đại: d₂ − d₁ = kλ | Cực tiểu: (k + 0,5)λ' : 'Cực đại: d₂ − d₁ = kλ + λ·Δφ/2π'), rLeft, 38);
 
         // Axes
         ctx.strokeStyle = '#94A3B8';
@@ -636,7 +653,14 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         ctx.fillStyle = '#57534E';
         ctx.font = '9px monospace';
-        ctx.fillText(formatCanvasMath('Tọa độ x (cm)'), rRight - 65, rMidY + 16);
+        ctx.textAlign = 'center';
+        for (const [name, xs] of [['S₁', -sourceDist / 2], ['S₂', sourceDist / 2]] as [string, number][]) {
+          const px = rLeft + rW / 2 + (xs / (sourceDist / 2 + 30)) * (rW / 2);
+          ctx.fillRect(px - 0.5, rMidY - 4, 1, 8);
+          ctx.fillText(name, px, rMidY + 16);
+        }
+        ctx.fillText('Vị trí trên đường nối S₁S₂', rLeft + rW / 2, rBottom + 14);
+        ctx.textAlign = 'start';
         ctx.fillText(formatCanvasMath('+2A'), rLeft + 6, rTop + 10);
         ctx.fillText(formatCanvasMath('-2A'), rLeft + 6, rBottom - 6);
 
@@ -649,7 +673,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           const r1 = Math.abs(xWorld - (-sourceDist / 2));
           const r2 = Math.abs(xWorld - (sourceDist / 2));
           const deltaD = r1 - r2;
-          const amp = 2 * Math.abs(Math.cos((kWave * deltaD - deltaPhi) / 2));
+          const amp = 2 * Math.abs(Math.cos((kWave * deltaD + deltaPhi) / 2));
           const py = rMidY - (amp / 2) * (rH * 0.42) * Math.sin(omegaWave * t);
           x === 0 ? ctx.moveTo(rLeft + x, py) : ctx.lineTo(rLeft + x, py);
         }
@@ -818,7 +842,6 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const b = params.b ?? (isOlympiad ? 0.08 : 0.02);
         const m = params.m ?? 1.0;
 
-        const dt = 0.025;
         const next = stepPendulumRK4(
           pendulumStateRef.current.theta,
           pendulumStateRef.current.omega,
@@ -842,7 +865,11 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const pivotY = 40 + pixelL * up;
         const bobX = pivotX + pixelL * Math.sin(theta);
         const bobY = pivotY + pixelL * Math.cos(theta);
-        live = {px: pivotX, py: pivotY, pl: pixelL, th: theta, om: omega, bx: bobX, by: bobY, Lm: L, g, m, tl: t};
+        // tốc độ góc lớn nhất (thả từ θ₀): dùng để chọn tỉ lệ cho đồ thị pha và mũi tên vận tốc khỏi vượt khung
+        const th0 = Math.max(0.1, Math.abs(pendulumStartAngle(params.theta0)));
+        const omMax = Math.sqrt(((2 * g) / L) * (1 - Math.cos(th0)));
+        const kv = Math.min(18, 90 / (L * omMax));
+        live = {px: pivotX, py: pivotY, pl: pixelL, th: theta, om: omega, bx: bobX, by: bobY, Lm: L, g, m, tl: t, kv};
 
         // Store comet motion trail (last 40 points)
         pendulumTrailRef.current.push({ x: bobX, y: bobY, alpha: 1.0 });
@@ -863,8 +890,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           // Right Panel: Phase Space Portrait
           const pOriginX = 450;
           const pOriginY = 170;
-          const pScaleTheta = 70;
-          const pScaleOmega = 22;
+          const pScaleTheta = Math.min(70, 122 / th0);
+          const pScaleOmega = Math.min(22, 104 / omMax);
 
           ctx.fillStyle = '#D97706';
           ctx.font = 'bold 12px monospace';
@@ -941,7 +968,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         // Dynamic Vectors
         const v = L * omega;
-        drawVector(ctx, bobX, bobY, bobX + v * 18 * Math.cos(theta), bobY - v * 18 * Math.sin(theta), '#059669', 'v');
+        drawVector(ctx, bobX, bobY, bobX + v * kv * Math.cos(theta), bobY - v * kv * Math.sin(theta), '#059669', 'v');
         drawVector(ctx, bobX, bobY, bobX, bobY + 45, '#E11D48', 'P');
 
         // Mechanical Energy Telemetry
@@ -1090,7 +1117,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         const originX = 70;
         const originY = 280;
-        const rampLen = 440;
+        const rampLen = Math.min(440, 240 / Math.sin(alpha)); // dốc đứng: rút ngắn cho đỉnh dốc còn trong khung
         const topX = originX + rampLen * Math.cos(alpha);
         const topY = originY - rampLen * Math.sin(alpha);
 
@@ -1163,7 +1190,6 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const v0 = params.v0 ?? 22;
         const alpha = params.alpha ?? 45;
         const g = params.g ?? 9.8;
-        const kDrag = isOlympiad ? (params.k ?? 0.04) : 0;
 
         const metrics = computeProjectile(v0, alpha, g);
         const { tFlight, tApex, hMax, lMax, vx } = metrics;
@@ -1206,7 +1232,20 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           ctx.arc(apexX, apexY, 3.4, 0, Math.PI * 2);
           ctx.fill();
           ctx.font = '700 10px ui-monospace, monospace';
-          ctx.fillText(formatCanvasMath(`H = ${hMax.toFixed(1)}m`), apexX + 7, apexY - 6);
+          ctx.fillText(formatCanvasMath(`H = ${hMax.toFixed(1)} m${drag ? ' (không cản)' : ''}`), apexX + 7, apexY - 6);
+          ctx.restore();
+        }
+        if (drag) {
+          ctx.save();
+          ctx.strokeStyle = '#D97706';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          drag.points.forEach((q, i) => (i ? ctx.lineTo(startX + q.x * scale, groundY - q.y * scale) : ctx.moveTo(startX, groundY)));
+          ctx.stroke();
+          ctx.fillStyle = '#B45309';
+          ctx.font = '700 10px ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('có lực cản', startX + drag.lMax * scale, groundY + 24);
           ctx.restore();
         }
 
@@ -1229,11 +1268,14 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.restore();
 
         // Projectile loop time
-        const tLoop = tFlight > 0 ? (t * 0.8) % tFlight : 0;
-        const curX = startX + vx * tLoop * scale;
-        const curYVal = (v0 * Math.sin((alpha * Math.PI) / 180)) * tLoop - 0.5 * g * tLoop * tLoop;
+        const tFly = drag ? drag.tFlight : tFlight;
+        const tLoop = tFly > 0 ? (t * 0.8) % tFly : 0;
+        const dp = drag?.points[Math.min(drag.points.length - 1, Math.round(tLoop / 0.01))];
+        const curVx = dp ? dp.vx : vx;
+        const curX = startX + (dp ? dp.x : vx * tLoop) * scale;
+        const curYVal = dp ? dp.y : (v0 * Math.sin((alpha * Math.PI) / 180)) * tLoop - 0.5 * g * tLoop * tLoop;
         const curY = groundY - Math.max(0, curYVal) * scale;
-        const curVy = v0 * Math.sin((alpha * Math.PI) / 180) - g * tLoop;
+        const curVy = dp ? dp.vy : v0 * Math.sin((alpha * Math.PI) / 180) - g * tLoop;
 
         // Reset trail on loop restart
         if (tLoop < 0.08) {
@@ -1261,13 +1303,13 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
         // Dynamic Vectors
         const vScale = 1.6;
-        drawVector(ctx, curX, curY, curX + vx * vScale, curY, '#059669', 'v_x');
+        drawVector(ctx, curX, curY, curX + curVx * vScale, curY, '#059669', 'v_x');
         if (Math.abs(curVy) > 0.5) {
           drawVector(ctx, curX, curY, curX, curY - curVy * vScale, '#E11D48', 'v_y');
         }
 
         // Mechanical Energy readouts
-        const curV = Math.hypot(vx, curVy);
+        const curV = Math.hypot(curVx, curVy);
         const wKin = 0.5 * 1.0 * curV * curV;
         const wPot = 1.0 * g * Math.max(0, curYVal);
         const wTotal = wKin + wPot;
@@ -1279,10 +1321,10 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           setHud((prev) => ({
             ...prev,
             tNow: Number(tLoop.toFixed(3)),
-            hMax: Number(hMax.toFixed(1)),
-            lMax: Number(lMax.toFixed(1)),
-            tFlight: Number(tFlight.toFixed(2)),
-            vx: Number(vx.toFixed(1)),
+            hMax: Number((drag ? drag.hMax : hMax).toFixed(1)),
+            lMax: Number((drag ? drag.lMax : lMax).toFixed(1)),
+            tFlight: Number(tFly.toFixed(2)),
+            vx: Number(curVx.toFixed(1)),
             vy: Number(curVy.toFixed(1)),
             wKin: Number(wKin.toFixed(1)),
             wPot: Number(wPot.toFixed(1)),
@@ -1395,32 +1437,32 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         }`}>
           <div className="flex items-center gap-1">
             <span className="text-stone-500"><MathText text="H_{\max}:" /></span>{' '}
-            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{hud.hMax}m</span>
+            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.hMax)} m</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500"><MathText text="L_{\max}:" /></span>{' '}
-            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{hud.lMax}m</span>
+            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.lMax)} m</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500"><MathText text="t_{\text{bay}}:" /></span>{' '}
-            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{hud.tFlight}s</span>
+            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.tFlight)} s</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500"><MathText text="W_đ:" /></span>{' '}
-            <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums">{hud.wKin}J</span>
+            <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums">{vn(hud.wKin)} J</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500"><MathText text="W_t:" /></span>{' '}
-            <span className="text-rose-700 dark:text-rose-400 font-bold tabular-nums">{hud.wPot}J</span>
+            <span className="text-rose-700 dark:text-rose-400 font-bold tabular-nums">{vn(hud.wPot)} J</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500">Cơ năng W:</span>{' '}
-            <span className="text-[#1D1B16] dark:text-cyan-400 font-bold tabular-nums">{hud.wTotal}J</span>
+            <span className="text-[#1D1B16] dark:text-cyan-400 font-bold tabular-nums">{vn(hud.wTotal)} J</span>
           </div>
         </div>
       )}
@@ -1434,26 +1476,26 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         }`}>
           <div className="flex items-center gap-1">
             <span className="text-stone-500">Tổng trở Z:</span>{' '}
-            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{hud.rlcZ} Ω</span>
+            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.rlcZ)} Ω</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500">Dòng I:</span>{' '}
-            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{hud.rlcI} A</span>
+            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.rlcI)} A</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500"><MathText text="\cos\varphi:" /></span>{' '}
-            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{hud.rlcCosPhi}</span>
+            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.rlcCosPhi)}</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
             <span className="text-stone-500">Công suất P:</span>{' '}
-            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{hud.rlcP} W</span>
+            <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.rlcP)} W</span>
           </div>
           {hud.rlcResonance && (
             <div className="px-2 py-0.5 rounded bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] font-semibold font-mono text-[10px] uppercase tracking-wider">
-              Cộng hưởng (Resonance)
+              Cộng hưởng
             </div>
           )}
         </div>
@@ -1469,6 +1511,9 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
             : "rounded-2xl bg-[#FCFBF9] border border-[#E6E4DD] w-full object-contain shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)]"
         }
       />
+      {borrowed && !isHologram && (
+        <p className="mt-1 text-[11px] text-stone-500" data-testid="mode-borrowed">Đang xem với số liệu mặc định. Muốn chỉnh thông số, mở mô hình này từ kho mô hình.</p>
+      )}
       {!isHologram && theory.th && (
         <div className="mt-2 flex w-full flex-col gap-2">
           <TheoryToggle state={theory} />

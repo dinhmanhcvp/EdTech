@@ -9,7 +9,8 @@
  *  Số không đơn vị chỉ được nhận khi có nhãn. Không gán được thì BỎ và báo, không đoán.
  * Thuần hàm của chữ vào; mô hình có ngoại lệ riêng (đòn bẩy: từ chỉ bên) nằm ở speechModels.ts.
  */
-import {PRESETS} from '../presets';
+import type {SimulationBlueprint} from '@socratic/types';
+import {keywordAt, PRESETS} from '../presets';
 import {fold, metreFraction, parseNumberAt, tokenize} from './viNumber';
 import {canonSliderUnit, convert, matchUnitAt, unitFamily} from './units';
 
@@ -44,6 +45,7 @@ const normalize = (s: string) =>
   s
     .replace(/[µμ]C/g, ' uc ')
     .replace(/[µμ]m/g, ' micro met ')
+    .replace(/[µμ]F/g, ' uf ')
     .replace(/°/g, ' do ')
     .replace(/Ω/g, ' om ')
     .replace(/%/g, ' phan tram ')
@@ -83,9 +85,9 @@ export function detectPreset(text: string): string | null {
   let best: string | null = null;
   let at = Infinity;
   for (const [id, spec] of Object.entries(PRESETS)) {
-    const m = spec.keywords.exec(t);
-    if (m && m.index < at) {
-      at = m.index;
+    const i = keywordAt(spec, t);
+    if (i >= 0 && i < at) {
+      at = i;
       best = id;
     }
   }
@@ -191,8 +193,26 @@ function deriveFromOthers(transcript: string, tokens: string[], ctls: Control[],
 }
 const shortLabel = (c: Control) => c.label.replace(/\([^)]*\)/g, '').trim().replace(/\s+/g, ' ');
 
+/**
+ * Mô hình mở bằng câu chữ (con lắc đơn, ném xiên, thấu kính…): điền số trong câu vào thông số của nó.
+ * Trước đây câu "con lắc đơn dài 1,2 m, góc lệch 10 độ" mở đúng mô hình nhưng chạy với số mặc định.
+ */
+export function fillFromText(bp: SimulationBlueprint, text: string): SimulationBlueprint {
+  const ctls = (bp.parameters ?? []) as Control[];
+  // công thức (phân số, căn, số mũ) không phải số liệu; hệ số phản ứng có bộ đọc riêng
+  if (!ctls.length || bp.engine === 'MATH' || bp.templateId === 'CHEM_BALANCE_SCALE' || /\\(?:frac|sqrt)|√|[a-zA-Z]\s*[²³^]|\d\s*\/\s*[a-zA-Z]|\/\s*[a-zA-Z]\s*[=+]/.test(text)) return bp;
+  const plain = text.replace(/\\text\{([^}]*)\}/g, ' $1 ').replace(/\^\{?\\circ\}?/g, '°').replace(/[_\\{}]/g, ' ');
+  const r = interpretControls(plain, ctls, bp.templateId);
+  if (!r) return bp;
+  const parameters = bp.parameters.map((p) => (p.key in r.params ? {...p, defaultValue: r.params[p.key]} : p));
+  return {...bp, parameters, meta: {...bp.meta, said: r.heard, saidWarnings: r.warnings}};
+}
+
 export function interpretGeneric(transcript: string, id: string): GenericResult | null {
-  const ctls = controlsOf(id);
+  return interpretControls(transcript, controlsOf(id), id);
+}
+
+function interpretControls(transcript: string, ctls: Control[], id: string): GenericResult | null {
   if (!ctls.length) return null;
   const raws = ctls.map(labelWords);
   const keys = new Set(raws.map((w) => w.keyTok));
@@ -215,7 +235,8 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
       if (!/^\d$/.test(last) || (tokens[m.at] !== last && tokens[m.at] !== SPELLED[Number(last)])) return false;
       return n >= 2 && spelled(w.seq.slice(0, -1)).join(' ') === spelled(tokens.slice(Math.max(0, m.at - n + 1), m.at)).join(' ');
     });
-  const ms = mentionsOf(tokens, families).filter((m) => !isLabelDigit(m) && (m.unit || m.end - m.at !== 1 || /\d/.test(tokens[m.at]) || !labelVocab.has(tokens[m.at])));
+  const isotope = (m: Mention) => !m.unit && /^(?:c|u|cacbon|carbon|urani|uranium|iot|coban|cobalt|radi|poloni|heli)$/.test(tokens[m.at - 1] ?? ''); // "cacbon 14" là tên đồng vị
+  const ms = mentionsOf(tokens, families).filter((m) => !isLabelDigit(m) && !(isotope(m) && !keys.has(tokens[m.at - 1])) && (m.unit || m.end - m.at !== 1 || /\d/.test(tokens[m.at]) || !labelVocab.has(tokens[m.at])));
   if (!ms.length) return null;
 
   const assigned = new Map<string, Mention>(); // khóa thanh trượt → lời nhắc

@@ -77,6 +77,12 @@ import type { SttErrorCode, SttProvider } from '../../utils/voice/stt/types';
 const HOLO_TOP = 90;
 /** Mô hình có hình + bảng thông tin đặt cạnh nhau: khung rộng để không cao quá bảng. */
 const holoWidth = (bp: SimulationBlueprint) => (['SCENE_LAB', 'CURVE_LAB', 'PROCESS_STEPS', 'FEEDBACK_SYSTEM', 'TRIAL_LAB', 'TABLE_LAB'].includes(String(bp.meta?.preset)) ? 900 : 560);
+/** tên mô hình máy nhận ra từ nét vẽ (mạch điện, đòn bẩy, phân tử…); null nếu không phải hay còn mơ hồ */
+const sketchModelName = (ink: Stroke[], subject: Subject | null): string | null => {
+  const hits = recognizeDrawn(ink, { subject: subject ?? undefined });
+  if (hits.length) return hits.some((h) => h.sure) || hits.length > 1 ? hits[0].label : null;
+  return recognizeCircuit(ink)?.sure ? 'Mạch điện' : null;
+};
 const isPreset = (templateId: string): boolean => Object.prototype.hasOwnProperty.call(PRESETS, templateId);
 import { ResourceViewer } from '../resources/ResourceViewer';
 import { insertPageStrokes, pastedImageStroke, placeInView, strokeBoxes, exportName, type PageRef } from '../../utils/boardImage';
@@ -103,6 +109,9 @@ import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIn
 import { placeBeside, placeClear, recentBlock } from '../../utils/recentBlock';
 import { parseLabel, recognizeCircuit, tidyStrokes, relabel, type CircuitSketch } from '../../utils/circuit/sketchCircuit';
 import { CIRCUIT_ID, makeCircuitBlueprint } from '../../utils/circuit/scene';
+import { KINDS, drawnId, makeDrawnBlueprint, recognizeDrawn, relabelDrawn, type Drawn } from '../../utils/drawn';
+import { fillFromText } from '../../utils/voice/speechGeneric';
+import { spokenFunctions } from '../../utils/voice/spokenMath';
 import { CHALK_CMD, CHALK_CMDS, chalkActive, type ChalkCmd } from '../../utils/chalkFrame';
 import { apiBase } from '../../utils/apiBase';
 
@@ -153,6 +162,11 @@ export function isPalmContact(e: {pointerType: string; width?: number; height?: 
  * Thử dạng chuẩn hóa trước (để mặt cầu không bị đồ thị nuốt thành hình tròn), rồi mới tới nguyên bản.
  */
 export function matchInstantStemBlueprint(effectiveHint: string): SimulationBlueprint | null {
+  const bp = matchInstantBlueprint(effectiveHint);
+  return bp && fillFromText(bp, effectiveHint);
+}
+
+function matchInstantBlueprint(effectiveHint: string): SimulationBlueprint | null {
   const raw = (effectiveHint || '').trim();
   if (!raw) return null;
   // "ethylene" gõ một mình trên bảng là chất, không phải hoocmon thực vật (câu nói về hoocmon vẫn mở mô hình cũ)
@@ -164,7 +178,8 @@ export function matchInstantStemBlueprint(effectiveHint: string): SimulationBlue
   }
   const hit = matchInstantStemBlueprintCore(raw);
   if (hit?.templateId === 'CHEM_ELECTROLYSIS') return chemBlueprint(matchChemEquation(raw)) ?? hit; // điện phân chất mà mô hình Faraday không có
-  return hit ?? substanceBlueprint(raw);
+  // có nồng độ kèm theo mà không mô hình tốc độ phản ứng nào nhận: vẫn là một phản ứng
+  return hit ?? chemBlueprint(matchChemEquation(raw)) ?? substanceBlueprint(raw);
 }
 
 function matchInstantStemBlueprintCore(effectiveHint: string): SimulationBlueprint | null {
@@ -772,7 +787,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         });
 
       let fallbackFormula = '';
-      let isCircuit = false;
+      let isSketchModel = false;
       formulaTouchedRef.current = false;
       try {
         // Ưu tiên kiểm tra hình khối 3D hoặc đa giác phẳng 2D trước khi nhận dạng chữ viết tay,
@@ -782,16 +797,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         const localLatex = localTry?.lines.map((l) => l.latex).join(' ') ?? '';
         const textHit = looksLikeWords(localLatex) && !!matchViName(localLatex);
         const frame = frameStrokes(src); // bỏ nhãn đỉnh/dấu góc vuông viết kèm
-        isCircuit = !textHit && !!recognizeCircuit(src)?.sure;
-        const solidSk = !textHit && !isCircuit && (detectSolidSketch(src) ?? (frame.length < src.length ? detectSolidSketch(frame) : null));
-        const planeSk = !textHit && !isCircuit && !solidSk && frame.length >= 1 && frame.length <= 8 ? detectPlaneShapeFromStrokes(frame) : null;
+        const model = textHit ? null : sketchModelName(src, subjectLock);
+        isSketchModel = !!model;
+        const solidSk = !textHit && !isSketchModel && (detectSolidSketch(src) ?? (frame.length < src.length ? detectSolidSketch(frame) : null));
+        const planeSk = !textHit && !isSketchModel && !solidSk && frame.length >= 1 && frame.length <= 8 ? detectPlaneShapeFromStrokes(frame) : null;
         // đường tròn vẽ tay đủ lớn (chữ O, số 0 viết tay thì nhỏ): là hình, không đọc thành chữ
-        const circSk = !textHit && !isCircuit && !solidSk && !planeSk ? detectCircleSketch(frame) : null;
-        const roundSk = !textHit && !isCircuit && !solidSk && !planeSk ? detectRoundSketch(frame) : null;
-        if (isCircuit) {
+        const circSk = !textHit && !isSketchModel && !solidSk && !planeSk ? detectCircleSketch(frame) : null;
+        const roundSk = !textHit && !isSketchModel && !solidSk && !planeSk ? detectRoundSketch(frame) : null;
+        if (isSketchModel) {
           if (alive) {
             setInstantResult(null);
-            setFormulaInput((prev) => (!prev.trim() ? 'Mạch điện' : prev));
+            setFormulaInput((prev) => (!prev.trim() ? model! : prev));
           }
         } else if (roundSk && roundSk.kind !== 'ellipse') {
           if (alive) {
@@ -874,7 +890,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
             setAiVisionResult(aiRes);
             const aiLatex = aiRes.lines.map((l) => l.latex).join(' \\\\ ');
             const isGeoSketch =
-              isCircuit ||
+              isSketchModel ||
               (detectSolidSketch(src)?.confidence ?? 0) >= 0.72 ||
               (src.length >= 1 && src.length <= 4 && (detectPlaneShapeFromStrokes(src)?.confidence ?? 0) >= 0.78);
             if (aiLatex.trim() && !isGeoSketch && !formulaTouchedRef.current) {
@@ -3021,7 +3037,30 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // chạm ô Hỏi AI trên bảng phấn: câu nói kế tiếp luôn là câu hỏi
     const asked = askNextRef.current;
     askNextRef.current = false;
-    if (asked || /\?|thiết diện|lập phương|lớn nhất|tương giao|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|hãy giải thích|giải thích|tính|hình này|đồ thị này/i.test(text)) {
+    const question = asked || /\?|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|giải thích|(?<!\p{L})tính (?!chất|từ|cảm|dẫn)|hình này|đồ thị này/iu.test(text);
+    const draws = /^(?:(?:bây giờ|nào|các em|cô|thầy|em|hãy|ta|và|rồi|giờ|tiếp theo|chúng ta|sẽ|xem|cho|ơi),?\s+)*(?:vẽ|dựng|mở|mô phỏng|chiếu|trực quan|cho(?!\s+(?:cô|thầy|em) hỏi))(?!\p{L})/iu.test(text);
+    // đề hình học đọc bằng lời ("cho tam giác ABC vuông tại A, AB bằng 3 cm"): dựng hình; hỏi kèm ("tính BC") thì vẫn mở thẻ hỏi đáp
+    if (draws && !asked) {
+      const said = text.replace(/(\p{Lu}'?\p{Lu}'?)\s+(?:bằng|dài)\s+(?=\d)/gu, '$1 = ');
+      const geo = parseGeometryProblem(said).scene;
+      const figure = [...strokes].reverse().find((q) => q.shape?.geo);
+      if (geo) {
+        insertGeoFigure(geo, geo.parts.length > 1 ? 0 : geo.parts.length - 1, said, undefined, undefined, { quiet: question });
+        if (!question) return setIsVoiceQaOpen(false);
+      } else if (!question && figure && /đường|trung điểm|trọng tâm|trực tâm|tiếp tuyến|(?<!\p{L})điểm|(?<!\p{L})đoạn|phân giác|giao tuyến|thiết diện/iu.test(text) && !spokenFunctions(text) && !matchInstantStemBlueprint(text)) {
+        // đang có hình trên bảng: "vẽ đường cao AH" là thêm vào hình đó
+        setIsVoiceQaOpen(false);
+        if (geoCtl && geoCtl.figureId === figure.id) {
+          const res = geoCtl.addRequirementText(said);
+          flashInfo(res.grew ? `Đã thêm vào hình: ${res.notes.slice(-3).join('; ')}` : 'Chưa hiểu yêu cầu vẽ thêm này. Nói rõ tên điểm, ví dụ "vẽ đường cao AH".', 4000);
+        } else {
+          pendingReqRef.current = { id: figure.id, sources: [said] };
+          setGeoPanel({ mode: 'edit', id: figure.id });
+        }
+        return;
+      }
+    }
+    if (question || (!draws && /thiết diện|lớn nhất|tương giao/i.test(text))) {
       setVoiceQaQuery(text);
       setVoiceQaNonce((n) => n + 1);
       setIsVoiceQaOpen(true);
@@ -3029,8 +3068,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     // yêu cầu vẽ / mô phỏng: đóng thẻ hỏi đáp để thấy kết quả trên bảng
     setIsVoiceQaOpen(false);
-    setFormulaInput(text);
-    setTimeout(() => void handleVisualize(text), 300);
+    const hint = spokenFunctions(text) ?? text;
+    setFormulaInput(hint);
+    setTimeout(() => void handleVisualize(hint), 300);
   };
   const handleVoiceDictation = () => {
     // chạm mic khi đang nghe = "tôi nói xong": chốt nốt lời vừa nói rồi dùng nó (trước đây dừng ngay và VỨT lời vừa nói).
@@ -3250,10 +3290,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * đa giác kín / đường tròn, như nét chữ A, H, C) thì giữ nguyên nét, không nắn thành hình.
    */
   const convertSketchToFigure = (ink: Stroke[], replaced: Stroke[] = ink, live = false, auto = false): boolean => {
-    if (live && recognizeCircuit(ink)?.sure) {
-      // đang vẽ mạch điện (có thể còn vẽ tiếp): không nắn khung dây thành hình chữ nhật
+    // đang vẽ mạch điện, đòn bẩy, phân tử… (có thể còn vẽ tiếp): không nắn từng mảnh thành hình học
+    const model = live ? sketchModelName(ink, subjectLock) : null;
+    if (model) {
       const b = bboxOfStrokes(ink);
-      announceRecognized('Mạch điện: khoanh rồi bấm Trực quan để chạy', (b.x0 + b.x1) / 2, b.y0);
+      announceRecognized(`${model}: khoanh rồi bấm Trực quan để chạy`, (b.x0 + b.x1) / 2, b.y0);
       return false;
     }
     const bb = bboxOfStrokes(replaced);
@@ -3344,23 +3385,29 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
    * 2) nét vẽ tay: hình hộp/lập phương/chóp/lăng trụ hoặc đa giác phẳng → nắn thành hình tại chỗ
    * 3) chưa có gì: chờ AI đọc chữ viết tay rồi thử lại bước 1
    */
-  /** Sơ đồ mạch điện → mô hình chạy được. Bảng tương tác: nét tay đổi thành kí hiệu chuẩn đúng chỗ, giữ chữ ghi; bảng phấn: giữ nguyên nét phấn. */
-  const openCircuit = (cir: CircuitSketch, ink: Stroke[]) => {
-    if (!chalkActive()) {
-      const labels = new Set(cir.labels.map((i) => ink[i].id));
-      const drawn = ink.filter((q) => !labels.has(q.id));
-      const gone = new Set(drawn.map((q) => q.id));
-      const { color, width } = drawn[0] ?? ink[0];
-      saveToUndo();
-      setStrokes((prev) => [...prev.filter((q) => !gone.has(q.id)), ...tidyStrokes(cir.circuit).map((points) => ({ id: `shape-${Date.now()}-${Math.random()}`, points, color, width }))]);
-    }
-    const bp = makeCircuitBlueprint(cir.circuit);
+  /** nét tay của hình (trừ chữ ghi) đổi thành nét gọn đúng chỗ; bảng phấn giữ nguyên nét phấn */
+  const tidyInPlace = (ink: Stroke[], labelIdx: number[], lines: { x: number; y: number }[][]) => {
+    if (chalkActive()) return;
+    const labels = new Set(labelIdx.map((i) => ink[i].id));
+    const drawn = ink.filter((q) => !labels.has(q.id));
+    const gone = new Set(drawn.map((q) => q.id));
+    const { color, width } = drawn[0] ?? ink[0];
+    saveToUndo();
+    setStrokes((prev) => [...prev.filter((q) => !gone.has(q.id)), ...lines.map((points) => ({ id: `shape-${Date.now()}-${Math.random()}`, points, color, width }))]);
+  };
+  const showSketchModel = (bp: SimulationBlueprint) => {
     setSketchAlts(null);
     setActiveBlueprint(bp);
     setSelectedStrokes([]);
     setLassoLoop([]);
     setFormulaInput('');
     setIsLoading(false);
+  };
+  /** Sơ đồ mạch điện → mô hình chạy được. Bảng tương tác: nét tay đổi thành kí hiệu chuẩn đúng chỗ, giữ chữ ghi; bảng phấn: giữ nguyên nét phấn. */
+  const openCircuit = (cir: CircuitSketch, ink: Stroke[]) => {
+    tidyInPlace(ink, cir.labels, tidyStrokes(cir.circuit));
+    const bp = makeCircuitBlueprint(cir.circuit);
+    showSketchModel(bp);
     qlog({ kind: 'route', ok: true, meta: { via: 'circuit', tpl: CIRCUIT_ID, parts: cir.circuit.parts.length } });
     // số ghi tay cạnh linh kiện ("R₁ = 10 Ω"): bộ đọc trên máy hay sót chữ Ω, AI đọc xong sau vài giây thì điền lại đúng chỗ
     if (cir.labels.length) {
@@ -3370,24 +3417,55 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       }).catch(() => undefined);
     }
   };
-  /** vùng khoanh mà người dùng đã nói "không phải mạch điện" */
-  const notCircuitRef = useRef('');
-  /** Vùng khoanh là mạch điện thì mở luôn (chưa chắc thì hỏi một chạm); trả false = không phải mạch, `resume` đi tiếp đường cũ. */
-  const tryCircuit = (resume: () => void): boolean => {
+  /** Hình Lí, Hóa, Sinh (đòn bẩy, thấu kính, vòng benzene, phả hệ…) → mô hình chạy được theo đúng hình */
+  const openDrawn = (hit: Drawn, ink: Stroke[]) => {
+    tidyInPlace(ink, hit.labels, hit.tidy);
+    const bp = makeDrawnBlueprint(hit.fig);
+    showSketchModel(bp);
+    qlog({ kind: 'route', ok: true, meta: { via: 'drawn', tpl: drawnId(hit.fig.kind) } });
+    if (hit.labels.length) {
+      void visionPromiseRef.current?.then((ai) => {
+        const again = ai && relabelDrawn(hit, ai.lines.map((l) => l.latex).join('\n'));
+        if (again) setActiveBlueprint((cur) => (cur === bp ? makeDrawnBlueprint(again.fig) : cur));
+      }).catch(() => undefined);
+    }
+  };
+  /** vùng khoanh mà người dùng đã nói "hình khác" */
+  const notSketchRef = useRef('');
+  /** Vùng khoanh là hình Lí, Hóa, Sinh hay mạch điện thì mở luôn (chưa chắc thì hỏi một chạm); trả false = không phải, `resume` đi tiếp đường cũ. */
+  const trySketch = (resume: () => void): boolean => {
     const ink = sourceStrokes(selectedStrokes.filter((q) => !q.typeset));
-    if (ink.length < 2 || formulaTouchedRef.current || notCircuitRef.current === selKey) return false;
+    if (ink.length < 2 || formulaTouchedRef.current || notSketchRef.current === selKey) return false;
+    const read = (idx: number[]) => recognizeLocal(idx.map((i) => ink[i])).lines.map((l) => l.latex).join(' ');
+    const other = { label: 'Hình khác', run: () => { setSketchAlts(null); notSketchRef.current = selKey; resume(); } };
+    const hits = recognizeDrawn(ink, {
+      read, subject: subjectLock ?? undefined,
+      typed: selectedStrokes.flatMap((q) => {
+        if (!q.typeset) return [];
+        const b = bboxOfStrokes([q]);
+        return [{ text: q.id.startsWith('text-') ? q.typeset.text : q.typeset.latex, c: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }];
+      }),
+    });
+    if (hits.length === 1 && hits[0].sure) {
+      openDrawn(hits[0], ink);
+      return true;
+    }
+    if (hits.length) {
+      setSketchAlts([...hits.map((h) => ({ label: h.label, run: () => openDrawn(h, ink) })), other]);
+      return true;
+    }
     const typed = selectedStrokes.flatMap((q) => {
       const label = q.typeset && parseLabel(q.id.startsWith('text-') ? q.typeset.text : q.typeset.latex);
       const b = bboxOfStrokes([q]);
       return label ? [{ ...label, c: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }] : [];
     });
-    const cir = recognizeCircuit(ink, (idx) => recognizeLocal(idx.map((i) => ink[i])).lines.map((l) => l.latex).join(' '), typed);
+    const cir = recognizeCircuit(ink, read, typed);
     if (!cir) return false;
     if (cir.sure) openCircuit(cir, ink);
     else {
       setSketchAlts([
         { label: 'Mạch điện', run: () => openCircuit(cir, ink) },
-        { label: 'Hình khác', run: () => { setSketchAlts(null); notCircuitRef.current = selKey; resume(); } },
+        other,
       ]);
     }
     return true;
@@ -3396,7 +3474,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const handleDrawSelection = async () => {
     if (selectedStrokes.length === 0) return;
     noteInkRead();
-    if (tryCircuit(() => void handleDrawSelection())) return;
+    if (trySketch(() => void handleDrawSelection())) return;
     setIsLoading(true);
     setErrorMessage(null);
     const typesetHint = selectedStrokes
@@ -3530,7 +3608,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const handleVisualize = async (overrideHint?: string) => {
     if (selectedStrokes.length === 0 && !overrideHint) return;
     if (!overrideHint) noteInkRead();
-    if (!overrideHint && tryCircuit(() => void handleVisualize())) return;
+    if (!overrideHint && trySketch(() => void handleVisualize())) return;
     setIsLoading(true);
     setErrorMessage(null);
 
@@ -3622,6 +3700,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       qlog({ kind: 'route', ok: true, meta: { via: 'instant', tpl: instantBp.templateId } });
       offerRoutePick(effectiveHint, instantBp.templateId);
       setActiveBlueprint(instantBp);
+      const notes = instantBp.meta?.saidWarnings as string[] | undefined;
+      if (notes?.length) flashInfo(notes.join(' '), 6000);
       setSelectedStrokes([]);
       setLassoLoop([]);
       setFormulaInput('');
@@ -3875,13 +3955,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   chalkCmdRef.current = {
     visualize: () => {
       let block = recentBlock(strokesRef.current, vizDoneRef.current);
-      // vẽ thêm linh kiện vào mạch đã trực quan: lấy cả mạch, không chỉ mấy nét mới
+      // vẽ thêm vào mạch hay hình đã trực quan: lấy cả hình, không chỉ mấy nét mới
       const whole = recentBlock(strokesRef.current, new Set());
       if (block.length && whole.length > block.length) {
         const fresh = new Set(block);
-        const sum = (q: Stroke[]) => { const c = recognizeCircuit(q); return c?.sure ? c.circuit.parts.map((p) => p.kind).sort().join() + c.circuit.wires.length : ''; };
+        const sum = (q: Stroke[]) => { const d = recognizeDrawn(q, { subject: subjectLock ?? undefined })[0]; if (d) return `${d.fig.kind}${d.used.size}`; const c = recognizeCircuit(q); return c?.sure ? c.circuit.parts.map((p) => p.kind).sort().join() + c.circuit.wires.length : ''; };
         const all = sum(whole);
-        if (all && all !== sum(whole.filter((q) => !fresh.has(q))) && !recognizeCircuit(block)?.sure) block = whole;
+        if (all && all !== sum(whole.filter((q) => !fresh.has(q))) && !sum(block)) block = whole;
       }
       if (!block.length) return flashInfo('Chưa có nét mới để trực quan — viết đề hoặc vẽ hình rồi chạm nút.', 4000);
       block.forEach((s) => vizDoneRef.current.add(s.id));
@@ -4545,14 +4625,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           )}
 
           {sketchAlts && (
-            <div data-testid="sketch-alts" className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-2.5 py-1.5">
+            <div data-testid="sketch-alts" className="absolute left-3 top-16 z-30 flex flex-wrap items-center gap-1.5 rounded-xl bg-white/95 backdrop-blur border border-[#DCD9D0] shadow-md px-2.5 py-1.5">
               <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500">Hình giống</span>
               {sketchAlts.map((a, i) => (
                 <button
                   key={a.label}
                   data-testid={`sketch-alt-${i}`}
                   onClick={a.run}
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition border ${i === 0 ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}
+                  className={`min-h-[40px] px-4 rounded-full text-[14px] font-medium transition border ${i === 0 ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}
                 >
                   {a.label}
                 </button>

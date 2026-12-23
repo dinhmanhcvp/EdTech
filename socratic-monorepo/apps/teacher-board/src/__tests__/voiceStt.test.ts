@@ -274,8 +274,8 @@ describe('serverProvider', () => {
 describe('fetchSttStatus', () => {
   afterEach(resetSttStatusCache);
   it('đọc available, nhớ kết quả, lỗi mạng = không có', async () => {
-    const f = vi.fn(async () => ({ok: true, json: async () => ({available: true, provider: 'soniox'})}) as any);
-    expect(await fetchSttStatus('https://x', 0, f as any)).toEqual({available: true, provider: 'soniox'});
+    const f = vi.fn(async () => ({ok: true, json: async () => ({available: true, provider: 'gemini'})}) as any);
+    expect(await fetchSttStatus('https://x', 0, f as any)).toEqual({available: true, provider: 'gemini'});
     await fetchSttStatus('https://x', 1000, f as any);
     expect(f).toHaveBeenCalledTimes(1);
     resetSttStatusCache();

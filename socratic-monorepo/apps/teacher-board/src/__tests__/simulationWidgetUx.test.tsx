@@ -46,8 +46,8 @@ describe('khung hiển thị mô phỏng: dễ dùng cho giáo viên và học s
     expect(screen.getByTestId('sim-more-btn')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  const num = (id: string) => Number(screen.getByTestId(id).textContent!.match(/-?\d+(?:\.\d+)?/)![0]);
-  const val = () => Number(screen.getByTestId('param-val-A').textContent!.match(/-?\d+(?:\.\d+)?/)![0]);
+  const num = (id: string) => Number(screen.getByTestId(id).textContent!.replace(',', '.').match(/-?\d+(?:\.\d+)?/)![0]);
+  const val = () => Number(screen.getByTestId('param-val-A').textContent!.replace(',', '.').match(/-?\d+(?:\.\d+)?/)![0]);
 
   it('nhảy nhanh tới nhỏ nhất / mặc định / lớn nhất (đúng số ghi trên nút)', () => {
     render(<SimulationWidget blueprint={bp} displayMode="DOCK" />);

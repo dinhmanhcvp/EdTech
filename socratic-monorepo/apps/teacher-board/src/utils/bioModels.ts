@@ -83,7 +83,7 @@ export function osmosis(type: CellType, cOut: number, cIn = 0.9): OsmosisResult 
   if (type === 'rbc') {
     const b = 0.2; // phần thể tích không tham gia thẩm thấu (hemoglobin, màng)
     const volume = cOut <= 1e-9 ? 9 : b + (1 - b) * (cIn / cOut);
-    const state = volume > 1.45 ? 'burst' : volume > 1.07 ? 'swollen' : volume < 0.93 ? 'crenated' : 'equilibrium';
+    const state = volume > 1.6 ? 'burst' : volume > 1.07 ? 'swollen' : volume < 0.93 ? 'crenated' : 'equilibrium';
     const label = {burst: 'Hồng cầu vỡ (tan huyết)', swollen: 'Hồng cầu trương phồng', crenated: 'Hồng cầu teo nhăn (răng cưa)', equilibrium: 'Đẳng trương: thể tích không đổi', turgid: '', plasmolysis: ''}[state];
     return {type, cOut, cIn, volume: Math.min(volume, 1.6), piOut, piIn, turgor: 0, plasmolysis: 0, state, label, waterFlow};
   }

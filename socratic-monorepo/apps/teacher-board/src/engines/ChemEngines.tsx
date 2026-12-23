@@ -142,10 +142,12 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
   ligs.forEach((a, i) => { const q = proj(a.pos); vP[`lx${i}`] = q.x; vP[`ly${i}`] = q.y; });
   vP.nP = s3.lone.length;
   s3.lone.forEach((d, i) => { const q = proj([d[0] * 0.75, d[1] * 0.75, d[2] * 0.75]); vP[`px${i}`] = q.x; vP[`py${i}`] = q.y; });
-  const angleStr = mol.angle ? `${fmtNum(mol.angle, 4)}°` : s3.angles.map((a) => `${fmtNum(a, 4)}°`).join(' ; ');
+  // có cặp riêng mà không có góc đo thật (SF₄, ClF₃, BrF₅…): góc bị ép nhỏ hơn góc lí tưởng, không in 90° ; 120° như thể đo được
+  const angleStr = mol.angle ? `${fmtNum(mol.angle, 4)}°` : E > 0 ? s3.geometry.ideal : s3.angles.map((a) => `${fmtNum(a, 4)}°`).join(' ; ');
   const vCtx = {p: vP, s: {shape: s3.geometry.shape, hyb: s3.geometry.hybrid, angle: angleStr}, t: 0};
   const vMarks = thV.active ? marksOf<Shape>(thV.th as never, thV.active, vCtx) : [];
-  const angleText = mol.angle ? `${fmtNum(mol.angle, 4)}°` : s3.angles.map((a) => `${fmtNum(a, 4)}°`).join(' ; ');
+  const angleText = angleStr;
+  const generic = mol.central === 'A';
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="vsepr-engine" data-formula={mol.formula} data-shape={s3.geometry.shape} data-polar={s3.polar} data-lone={E}>
       <div className="flex flex-wrap items-center gap-2">
@@ -185,7 +187,7 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
         onPointerCancel={() => (drag.current = null)}
       >
         <defs>
-          {Object.entries(CPK).map(([el, col]) => (
+          {Object.entries({...CPK, A: '#7C3AED', X: '#94A3B8'}).map(([el, col]) => (
             <radialGradient key={el} id={`g-${el}`} cx="35%" cy="30%" r="75%">
               <stop offset="0%" stopColor="#fff" stopOpacity="0.9" />
               <stop offset="35%" stopColor={col} />
@@ -210,7 +212,7 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
         <div className="col-span-2 md:col-span-4 text-left text-xs text-stone-700">
           <b>{mol.name}</b> ({mol.formula}): {X} liên kết σ{mol.bondOrders?.some((o) => o > 1) ? ' (có liên kết bội, tính như một miền electron)' : ''}, {E} cặp electron riêng → {s3.geometry.steric} miền electron. Phân tử{' '}
           <b data-testid="vsepr-polarity" className={s3.polar ? 'text-fuchsia-700' : 'text-emerald-700'}>
-            {s3.polar ? `phân cực (μ ≈ ${fmtNum(s3.dipole, 2)} đơn vị tương đối)` : 'không phân cực (các lưỡng cực triệt tiêu)'}
+            {generic ? 'phân cực hay không còn tùy nguyên tử A và X' : s3.polar ? `phân cực (μ ≈ ${fmtNum(s3.dipole, 2)} đơn vị tương đối)` : 'không phân cực (các lưỡng cực triệt tiêu)'}
           </b>
           . {E > 0 ? 'Cặp electron riêng chiếm chỗ nhiều hơn cặp liên kết nên ép các góc liên kết nhỏ lại.' : ''}
         </div>
@@ -292,7 +294,7 @@ export const LeChatelierEngine: React.FC<Props> = () => {
         <span className="font-mono text-sm font-bold text-stone-900">2NO₂ (nâu đỏ) ⇌ N₂O₄ (không màu) &nbsp; ΔH = −57,2 kJ</span>
         <span data-testid="lc-shift" className={`ml-auto px-2.5 py-1 rounded-lg text-xs font-semibold border ${view.shift === 'none' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}`}>{shiftText}</span>
       </div>
-      <div className="grid md:grid-cols-[3fr_2fr] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <svg viewBox="0 0 400 300" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="lc-svg">
           <defs>
             <VisualDefs id={uid} />
@@ -430,9 +432,9 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
   const setConc = (side: 'cAnode' | 'cCathode', logv: number) => setSt({...st, [side]: Math.pow(10, logv)});
   const reset = () => setSt({cAnode: 1, cCathode: 1, dmAnode: 0, dmCathode: 0, charge: 0, t: 0});
   const swap = (side: 0 | 1, metal: string) => {
-    const m: [string, string] = side === 0 ? [metal, metals[1]] : [metals[0], metal];
-    if (m[0] !== m[1]) {
-      setMetals(m);
+    const c = side === 0 ? daniellCell(metal, cell.cathode.metal) : daniellCell(cell.anode.metal, metal);
+    if (c) {
+      setMetals([c.anode.metal, c.cathode.metal]); // kim loại có E° thấp hơn luôn là anot
       reset();
     }
   };
@@ -529,17 +531,18 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
       <div className={`${card} flex flex-col gap-2`}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex items-center gap-1">Anot (−)
-            <select data-testid="daniell-anode" value={metals[0]} onChange={(e) => swap(0, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
+            <select data-testid="daniell-anode" value={cell.anode.metal} onChange={(e) => swap(0, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
               {ELECTRODES.map((m) => <option key={m.metal} value={m.metal}>{m.metal}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-1">Catot (+)
-            <select data-testid="daniell-cathode" value={metals[1]} onChange={(e) => swap(1, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
+            <select data-testid="daniell-cathode" value={cell.cathode.metal} onChange={(e) => swap(1, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
               {ELECTRODES.map((m) => <option key={m.metal} value={m.metal}>{m.metal}</option>)}
             </select>
           </label>
           <button data-testid="daniell-toggle" onClick={() => setClosed((c) => !c)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] text-xs font-semibold ${closed ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}>{closed ? 'Ngắt mạch' : 'Đóng mạch'}</button>
           <button data-testid="daniell-reset" onClick={reset} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Đặt lại nồng độ</button>
+          {E < 0.001 && <span data-testid="daniell-flat" className="font-semibold text-rose-700">{E > -0.001 ? 'Pin đã cạn: E = 0, phản ứng đạt cân bằng.' : 'E < 0: với nồng độ này phản ứng tự chạy theo chiều ngược lại.'}</span>}
         </div>
         <Slider testid="daniell-can" label={`[${cell.anode.metal}²⁺]`} value={lg(st.cAnode)} min={-3} max={0.4} step={0.05} onChange={(v) => setConc('cAnode', v)} fmt={(v) => `${fmtNum(Math.pow(10, v), 3)} M`} />
         <Slider testid="daniell-ccat" label={`[${cell.cathode.metal}²⁺]`} value={lg(st.cCathode)} min={-3} max={0.4} step={0.05} onChange={(v) => setConc('cCathode', v)} fmt={(v) => `${fmtNum(Math.pow(10, v), 3)} M`} />

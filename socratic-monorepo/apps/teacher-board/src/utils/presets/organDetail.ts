@@ -133,7 +133,7 @@ export const ORGAN_DETAIL: Record<string, OrganDetailData> = {
       {id: 'nerve', label: 'Dây thần kinh tủy', title: 'Dây thần kinh tủy', body: 'Rễ trước và rễ sau nhập lại thành dây thần kinh pha. Có 31 đôi dây thần kinh tủy chui ra qua lỗ giữa các đốt sống.', facts: [['Số đôi', '31'], ['Loại', 'dây pha (cảm giác + vận động)']]},
       {id: 'canal', label: 'Ống tủy', title: 'Ống tủy trung tâm', body: 'Ống nhỏ ở giữa chất xám, chứa dịch não tủy, thông với các não thất.', facts: [['Chứa', 'dịch não tủy']]},
       {id: 'meninges', label: 'Màng tủy', title: 'Màng tủy', body: 'Ba lớp màng bọc tủy (màng cứng, màng nhện, màng nuôi); giữa màng nhện và màng nuôi có dịch não tủy đệm, bảo vệ tủy.', facts: [['Ba lớp', 'màng cứng · màng nhện · màng nuôi']]},
-      {id: 'vertebra', label: 'Đốt sống', title: 'Đốt sống (cột sống)', body: 'Tủy sống dài ~50 cm nằm trong ống sống, đi từ đốt sống cổ I tới đốt thắt lưng II, được cột sống bảo vệ.', facts: [['Dài tủy', '≈ 50 cm'], ['Từ', 'đốt cổ I → thắt lưng II']]},
+      {id: 'vertebra', label: 'Đốt sống', title: 'Đốt sống (cột sống)', body: 'Tủy sống dài khoảng 45 cm nằm trong ống sống, đi từ đốt sống cổ I tới đốt thắt lưng II, được cột sống bảo vệ.', facts: [['Dài tủy', '≈ 45 cm'], ['Từ', 'đốt cổ I → thắt lưng II']]},
     ],
     tour: ['vertebra', 'meninges', 'white', 'gray', 'canal', 'dorsal', 'ventral', 'nerve'],
   },

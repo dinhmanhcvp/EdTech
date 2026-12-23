@@ -23,7 +23,9 @@ import {
   crystalField,
   sn2,
   cyclohexaneConformation,
+  planeText,
   etcRespiration,
+  lotkaPeriod,
   lotkaVolterraRun,
   signalTransductionRun,
   type Vec3,
@@ -273,8 +275,7 @@ export const OxyzEngine: React.FC<Props> = ({ blueprint }) => {
       data-relation={r?.relation}
     >
       <p className="text-sm font-mono text-stone-700">
-        (P): {normal.map((n, i) => `${F(n)}${"xyz"[i]}`).join(" + ")} + (
-        {F(offset)}) = 0
+        (P): {planeText(normal, offset)}
       </p>
       {error && <ErrorBox message={error} />}
       {r && (
@@ -283,7 +284,10 @@ export const OxyzEngine: React.FC<Props> = ({ blueprint }) => {
             label="Mặt cầu, mặt phẳng và đường tròn thiết diện"
             extent={extent}
           >
-            {(p) => (
+            {(p0) => {
+              // hệ trục như sách giáo khoa (tam diện thuận): Oz hướng lên, Oy sang phải, Ox về phía người nhìn
+              const p: Project = ([x, y, z]) => p0([y, z, -x]);
+              return (
               <>
                 {(
                   [
@@ -391,7 +395,8 @@ export const OxyzEngine: React.FC<Props> = ({ blueprint }) => {
                   }}
                 />
               </>
-            )}
+              );
+            }}
           </Scene>
           <Facts
             items={[
@@ -1431,7 +1436,7 @@ export const CrystalFieldEngine: React.FC<Props> = ({ blueprint }) => {
       data-spin={r.spin}
       data-unpaired={r.unpaired}
     >
-      <div className="grid md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <Scene label="Sáu phối tử trong phức bát diện" extent={2}>
           {(p, gradient) => (
             <>
@@ -1769,7 +1774,7 @@ export const Sn2Engine: React.FC<Props> = () => {
         <text x="241" y="20" fontSize="13">
           TS‡
         </text>
-        <text x="310" y="147" fontSize="12">
+        <text x="508" y="147" fontSize="12" textAnchor="end">
           Tọa độ phản ứng (không phải thời gian)
         </text>
       </svg>
@@ -1858,9 +1863,10 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
 
   const res = useMemo(() => cyclohexaneConformation(form), [form]);
 
-  const ox = 260;
+  const ox = 230;
   const oy = 140;
   const scale = 1.8;
+  const isChair = form === "chair" || form === "inverted";
 
   const cPoints = res.carbons.map(([x, y]) => [ox + x * scale, oy + y * scale]);
   const polyPoints = cPoints.map(([x, y]) => `${x},${y}`).join(" ");
@@ -1898,7 +1904,7 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
               : "bg-amber-100 text-amber-800"
           }`}
         >
-          ΔE = {res.energyKj} kJ/mol
+          ΔE = {F(res.energyKj)} kJ/mol
         </span>
       </div>
 
@@ -1956,45 +1962,6 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
           </text>
         </g>
 
-        {/* Liên kết xích đạo (Equatorial - Màu lam) */}
-        {showEquatorial &&
-          res.equatorialBonds.map(([c, h], i) => {
-            const x1 = ox + c[0] * scale;
-            const y1 = oy + c[1] * scale;
-            const x2 = ox + h[0] * scale;
-            const y2 = oy + h[1] * scale;
-            return (
-              <g key={`eq-${i}`}>
-                <line
-                  x1={x1}
-                  y1={y1}
-                  x2={x2}
-                  y2={y2}
-                  stroke="#0284C7"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx={x2}
-                  cy={y2}
-                  r="7"
-                  fill="url(#eqHGrad)"
-                  stroke="#0369A1"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={x2}
-                  y={y2 + 3}
-                  textAnchor="middle"
-                  fontSize="9"
-                  fontWeight="bold"
-                  fill="#0C4A6E"
-                >
-                  e
-                </text>
-              </g>
-            );
-          })}
-
         {/* Khung vòng Carbon */}
         <polygon
           points={polyPoints}
@@ -2005,71 +1972,35 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
           strokeLinejoin="round"
         />
 
-        {/* Liên kết trục (Axial - Màu hổ phách) */}
-        {showAxial &&
-          res.axialBonds.map(([c, h], i) => {
-            const x1 = ox + c[0] * scale;
-            const y1 = oy + c[1] * scale;
+        {/* vẽ từng nguyên tử C cùng hai liên kết C–H của nó, từ xa đến gần */}
+        {res.order.map((i) => {
+          const [x1, y1] = cPoints[i];
+          const bond = ([, h]: [number[], number[]], k: string, grad: string, stroke: string, ink: string) => {
             const x2 = ox + h[0] * scale;
             const y2 = oy + h[1] * scale;
             return (
-              <g key={`ax-${i}`}>
-                <line
-                  x1={x1}
-                  y1={y1}
-                  x2={x2}
-                  y2={y2}
-                  stroke="#D97706"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx={x2}
-                  cy={y2}
-                  r="7"
-                  fill="url(#axialHGrad)"
-                  stroke="#B45309"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={x2}
-                  y={y2 + 3}
-                  textAnchor="middle"
-                  fontSize="9"
-                  fontWeight="bold"
-                  fill="#78350F"
-                >
-                  a
+              <g key={k}>
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={stroke} strokeWidth="2.5" />
+                <circle cx={x2} cy={y2} r="7" fill={`url(#${grad})`} stroke={stroke} strokeWidth="1.5" />
+                <text x={x2} y={y2 + 3} textAnchor="middle" fontSize="9" fontWeight="bold" fill={ink}>
+                  {isChair ? k : "H"}
                 </text>
               </g>
             );
-          })}
-
-        {/* Các nguyên tử Carbon */}
-        {cPoints.map(([x, y], i) => (
-          <g key={`c-${i}`}>
-            <circle
-              cx={x}
-              cy={y}
-              r="11"
-              fill="url(#carbonGrad)"
-              stroke="#0F172A"
-              strokeWidth="1.5"
-            />
-            <text
-              x={x}
-              y={y + 3.5}
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="bold"
-              fill="#FFFFFF"
-            >
-              C{i + 1}
-            </text>
-          </g>
-        ))}
-
+          };
+          return (
+            <g key={i}>
+              {showEquatorial && bond(res.equatorialBonds[i], "e", "eqHGrad", "#0284C7", "#0C4A6E")}
+              {showAxial && bond(res.axialBonds[i], "a", "axialHGrad", "#D97706", "#78350F")}
+              <circle cx={x1} cy={y1} r="11" fill="url(#carbonGrad)" stroke="#0F172A" strokeWidth="1.5" />
+              <text x={x1} y={y1 + 3.5} textAnchor="middle" fontSize="10" fontWeight="bold" fill="#FFFFFF">
+                C{i + 1}
+              </text>
+            </g>
+          );
+        })}
         {/* Chú giải */}
-        <g transform="translate(340, 20)">
+        <g transform="translate(350, 14)">
           <rect
             x="0"
             y="0"
@@ -2097,10 +2028,10 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
 
       <Facts
         items={[
-          ["Cấu dạng", form.toUpperCase()],
-          ["Thế năng tương đối", `${res.energyKj} kJ/mol`],
-          ["Số liên kết trục (a)", "6 liên kết song song"],
-          ["Số liên kết xích đạo (e)", "6 liên kết nghiêng"],
+          ["Cấu dạng", { chair: "Ghế", boat: "Thuyền", twist: "Xoắn thuyền", inverted: "Ghế lật" }[form]],
+          ["Thế năng tương đối", `${F(res.energyKj)} kJ/mol`],
+          ["6 liên kết trục (a)", isChair ? "song song với trục vòng: 3 lên, 3 xuống xen kẽ" : "không còn song song với nhau"],
+          ["6 liên kết xích đạo (e)", isChair ? "hướng ra ngoài, gần mặt phẳng vòng" : "hướng ra ngoài, nhiều cặp che khuất nhau"],
         ]}
       />
 
@@ -2191,6 +2122,8 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
   const eCtx = { p: { pmf: res.pmfMv, atp: res.atpRate, ims: res.imsPh, mat: res.matrixPh, cn: cyanide ? 1 : 0, dnp: dnp ? 1 : 0, o2: o2Level }, s: {}, t: 0 };
   const eMarks = thE.active ? marksOf<Shape>(thE.th as never, thE.active, eCtx) : [];
 
+  const stopped = cyanide || o2Level === 0; // chuỗi truyền electron đứng lại: không bơm H⁺
+  const phGap = res.matrixPh - res.imsPh;
   const reducedMotion = usePrefersReducedMotion();
   useEffect(() => {
     if (res.rotorSpeed <= 0 || reducedMotion) return;
@@ -2227,7 +2160,7 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
               : "bg-rose-100 text-rose-800"
           }`}
         >
-          ATP Sinh: {res.atpRate}% | PMF: {res.pmfMv} mV
+          ATP sinh ra: {res.atpRate} % | PMF: {res.pmfMv} mV
         </span>
       </div>
 
@@ -2256,11 +2189,11 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
         {/* Khoang gian màng (IMS) */}
         <rect x="0" y="0" width="520" height="90" fill="url(#imsGrad)" />
         <text x="12" y="24" fontSize="12" fontWeight="bold" fill="#1E40AF">
-          Khoang gian màng (IMS) — pH {res.imsPh} (Nồng độ H⁺ cao)
+          Khoang gian màng (IMS) — pH {F(res.imsPh)} {phGap > 0.3 ? "(nồng độ H⁺ cao)" : phGap > 0 ? "(H⁺ chỉ nhỉnh hơn chất nền)" : "(H⁺ bằng chất nền)"}
         </text>
 
         {/* Các ion H+ trong IMS */}
-        {Array.from({ length: cyanide ? 3 : dnp ? 5 : 16 }).map((_, i) => (
+        {Array.from({ length: stopped ? 3 : dnp ? 5 : 3 + Math.round((13 * o2Level) / 100) }).map((_, i) => (
           <g
             key={`h-ims-${i}`}
             transform={`translate(${(i * 31 + 25) % 500}, ${
@@ -2297,14 +2230,14 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
           fill="url(#membraneGrad)"
           opacity="0.85"
         />
-        <text x="12" y="114" fontSize="10" fill="#FFFFFF" opacity="0.9">
-          Màng trong ti thể (Lớp kép phospholipid)
+        <text x="272" y="114" fontSize="10" fill="#FFFFFF">
+          Màng trong ti thể
         </text>
 
         {/* Chất nền ti thể (Matrix) */}
         <rect x="0" y="130" width="520" height="150" fill="url(#matrixGrad)" />
         <text x="12" y="268" fontSize="12" fontWeight="bold" fill="#92400E">
-          Chất nền ti thể (Matrix) — pH {res.matrixPh} (Nồng độ H⁺ thấp)
+          Chất nền ti thể (Matrix) — pH {F(res.matrixPh)} {phGap > 0.3 ? "(nồng độ H⁺ thấp)" : ""}
         </text>
 
         {/* Phức hệ I */}
@@ -2328,7 +2261,7 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
         >
           I
         </text>
-        {!cyanide && (
+        {!stopped && (
           <path
             d="M 74 150 L 74 65"
             stroke="#38BDF8"
@@ -2344,7 +2277,7 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
           fontWeight="bold"
           fill="#0284C7"
         >
-          4H⁺ ↑
+          {stopped ? "ngừng bơm" : "4H⁺ ↑"}
         </text>
 
         {/* Phức hệ III */}
@@ -2368,7 +2301,7 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
         >
           III
         </text>
-        {!cyanide && (
+        {!stopped && (
           <path
             d="M 157 145 L 157 70"
             stroke="#38BDF8"
@@ -2384,7 +2317,7 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
           fontWeight="bold"
           fill="#0284C7"
         >
-          4H⁺ ↑
+          {stopped ? "ngừng bơm" : "4H⁺ ↑"}
         </text>
 
         {/* Phức hệ IV */}
@@ -2418,9 +2351,13 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
               fontWeight="bold"
               fill="#FECDD3"
             >
-              CN⁻ BLOCKED
+              CN⁻ chặn
             </text>
           </g>
+        ) : o2Level === 0 ? (
+          <text x="239" y="165" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#E11D48">
+            thiếu O₂: ngừng bơm
+          </text>
         ) : (
           <>
             <path
@@ -2590,8 +2527,8 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
         items={[
           ["Thế điện hóa (PMF)", `${res.pmfMv} mV`],
           ["Tốc độ tổng hợp ATP", `${res.atpRate}%`],
-          ["pH IMS / Matrix", `${res.imsPh} / ${res.matrixPh}`],
-          ["Tốc độ quay rotor F₁", `${res.rotorSpeed.toFixed(1)} vòng/đv`],
+          ["pH khoang gian màng · chất nền", `${F(res.imsPh)} · ${F(res.matrixPh)}`],
+          ["Tốc độ quay rotor F₁ (so với tối đa)", `${F(Math.round((100 * res.rotorSpeed) / 2.5))} %`],
         ]}
       />
 
@@ -2655,10 +2592,17 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
   const [y0, setY0] = useState(num(meta.y0, 8, 2, 30));
   const [viewMode, setViewMode] = useState<"both" | "time" | "phase">("both");
 
-  const res = useMemo(
-    () => lotkaVolterraRun(alpha, beta, gamma, delta, x0, y0, 100, 0.08),
-    [alpha, beta, gamma, delta, x0, y0]
-  );
+  // vẽ 2,2 chu kì (chu kì đo trên chính vòng dao động này); mặt phẳng pha vẽ đúng một vòng nên khép kín
+  const STEPS = 264;
+  const period = useMemo(() => lotkaPeriod(alpha, beta, gamma, delta, x0, y0), [alpha, beta, gamma, delta, x0, y0]);
+  const res = useMemo(() => {
+    const r = lotkaVolterraRun(alpha, beta, gamma, delta, x0, y0, STEPS + 1, (2.2 * period) / STEPS);
+    return { ...r, phasePoints: r.phasePoints.slice(0, STEPS / 2.2) };
+  }, [alpha, beta, gamma, delta, x0, y0, period]);
+  const span = (k: "prey" | "predator") => {
+    const v = res.timeline.map((d) => d[k]);
+    return `${F(Math.min(...v))} – ${F(Math.max(...v))}`;
+  };
 
   const maxPrey = Math.max(30, ...res.timeline.map((d) => d.prey));
   const maxPred = Math.max(20, ...res.timeline.map((d) => d.predator));
@@ -2702,7 +2646,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
   const showT = viewMode !== "phase";
   const showP = viewMode !== "time";
   const lvP: Record<string, number> = {
-    al: alpha, be: beta, ga: gamma, de: delta, x0, y0, T: res.periodApprox, eqx: res.equilibrium[0], eqy: res.equilibrium[1],
+    al: alpha, be: beta, ga: gamma, de: delta, x0, y0, T: period, eqx: res.equilibrium[0], eqy: res.equilibrium[1],
     ex: eqPos[0] + gx, ey: eqPos[1] + gy, ix: initPos[0] + gx, iy: initPos[1] + gy, showT: showT ? 1 : 0, showP: showP ? 1 : 0,
     px0: phaseOriginX + gx, py0: phaseOriginY + gy, pw: phaseW, ph: phaseH,
   };
@@ -2719,15 +2663,14 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
     <div
       className="p-4 flex flex-col gap-3"
       data-testid="lotka-volterra-engine"
-      data-period={res.periodApprox}
+      data-period={period.toFixed(3)}
     >
       <div className="flex items-center justify-between">
         <h4 className="text-base font-semibold text-stone-800">
           Động thái Quần thể 2 Loài Lotka–Volterra
         </h4>
         <span className="text-xs px-2.5 py-1 rounded-full font-mono font-medium bg-[#F3EFE6] text-[#1D1B16]">
-          Cân bằng: ({res.equilibrium[0]}; {res.equilibrium[1]}) | Chu kỳ: ~
-          {res.periodApprox}s
+          Cân bằng: ({F(res.equilibrium[0])}; {F(res.equilibrium[1])}) | Chu kì: ≈ {F(period)} đơn vị thời gian
         </span>
       </div>
 
@@ -2798,7 +2741,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
                 strokeWidth="2.5"
               />
               <text x="28" y="15" fontSize="10" fill="#065F46">
-                Con mồi (Prey)
+                Con mồi
               </text>
               <line
                 x1="8"
@@ -2809,7 +2752,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
                 strokeWidth="2.5"
               />
               <text x="28" y="29" fontSize="10" fill="#991B1B">
-                Thú săn (Predator)
+                Thú săn
               </text>
             </g>
           </g>
@@ -2830,8 +2773,9 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
               Thú săn (y)
             </text>
             <text
-              x={viewMode === "both" ? 205 : 465}
+              x={viewMode === "both" ? 222 : 482}
               y="230"
+              textAnchor="end"
               fontSize="10"
               fill="#64748B"
             >
@@ -2864,7 +2808,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
                 fontWeight="bold"
                 fill="#B45309"
               >
-                Cân bằng ({res.equilibrium[0]}; {res.equilibrium[1]})
+                Cân bằng ({F(res.equilibrium[0])}; {F(res.equilibrium[1])})
               </text>
             </g>
 
@@ -2894,11 +2838,11 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
         items={[
           [
             "Điểm cân bằng (x̄; ȳ)",
-            `(${res.equilibrium[0]}; ${res.equilibrium[1]})`,
+            `(${F(res.equilibrium[0])}; ${F(res.equilibrium[1])})`,
           ],
-          ["Chu kỳ dao động T", `~${res.periodApprox}s`],
-          ["Con mồi hiện tại (x)", `${res.currentPrey}`],
-          ["Thú săn hiện tại (y)", `${res.currentPredator}`],
+          ["Chu kì dao động T", `≈ ${F(period)} đơn vị thời gian`],
+          ["Con mồi (thấp nhất – cao nhất)", span("prey")],
+          ["Thú săn (thấp nhất – cao nhất)", span("predator")],
         ]}
       />
 
@@ -2962,6 +2906,15 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
           max={2.5}
           step={0.1}
           set={setGamma}
+        />
+        <Control
+          id="lv-delta"
+          label="Hiệu suất chuyển mồi thành thú săn (δ)"
+          value={delta}
+          min={0.01}
+          max={0.2}
+          step={0.01}
+          set={setDelta}
         />
         <Control
           id="lv-x0"
@@ -3371,7 +3324,7 @@ export const CellSignalingEngine: React.FC<Props> = ({ blueprint }) => {
             "Gα-Protein",
             res.gAlphaActive ? "Gα-GTP (Tách rời)" : "Gα-GDP (Bất hoạt)",
           ],
-          ["Nồng độ cAMP", `${res.campLevel} pmol/L`],
+          ["Lượng cAMP (so với tối đa)", `${res.campLevel} %`],
           ["Protein Kinase A", res.pkaActive ? "Hoạt hóa ⚡" : "Bất hoạt"],
         ]}
       />

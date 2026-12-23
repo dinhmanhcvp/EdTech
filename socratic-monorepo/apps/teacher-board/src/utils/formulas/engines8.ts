@@ -16,7 +16,7 @@ ENGINE8_THEORIES.ENGINE_LOTKA = {
     {title: 'Con mồi', tex: `\\dfrac{dx}{dt} = ${t('al', '\\alpha')}\\,x - ${t('be', '\\beta')}\\,x\\,y`},
     {title: 'Thú săn', tex: `\\dfrac{dy}{dt} = -${t('ga', '\\gamma')}\\,y + ${t('de', '\\delta')}\\,x\\,y`},
     {title: 'Điểm cân bằng (dx/dt = dy/dt = 0)', tex: `\\left(${t('xs', 'x^* = \\dfrac{\\gamma}{\\delta}')};\\ ${t('ys', 'y^* = \\dfrac{\\alpha}{\\beta}')}\\right)`},
-    {title: 'Chu kì dao động (quanh cân bằng, biên độ nhỏ)', tex: `${t('T', 'T')} \\approx \\dfrac{2\\pi}{\\sqrt{\\alpha\\gamma}}`},
+    {title: 'Chu kì dao động (gần đúng khi biên độ nhỏ)', tex: `${t('T', 'T')} \\approx \\dfrac{2\\pi}{\\sqrt{\\alpha\\gamma}}`},
     {title: 'Điều kiện đầu', tex: `${t('xy0', '(x_0;\\ y_0)')}`},
   ],
   terms: {
@@ -26,7 +26,7 @@ ENGINE8_THEORIES.ENGINE_LOTKA = {
     de: ft('Hiệu suất chuyển hóa δ', 'Mỗi con mồi ăn được chuyển thành một phần thú săn mới; δ lớn thì thú săn tăng nhanh khi có mồi.', ['xstar'], (c) => V(c.p.de)),
     xs: ft('Con mồi ở cân bằng x*', 'Số con mồi đủ nuôi một lượng thú săn không đổi (x* = γ/δ). Đường thẳng đứng nét đứt trong mặt phẳng pha.', ['xstar'], (c) => V(c.p.eqx)),
     ys: ft('Thú săn ở cân bằng y*', 'Số thú săn làm con mồi vừa đủ sinh sản bù phần bị ăn (y* = α/β). Đường ngang nét đứt trong mặt phẳng pha.', ['ystar'], (c) => V(c.p.eqy)),
-    T: ft('Chu kì T', 'Thời gian một vòng dao động: dân số thú săn đạt đỉnh chậm hơn con mồi một phần tư chu kì. Công thức gần đúng khi dao động nhỏ; vòng lớn có chu kì dài hơn.', ['time'], (c) => V(c.p.T, 'đơn vị t')),
+    T: ft('Chu kì T', 'Thời gian một vòng dao động: dân số thú săn đạt đỉnh chậm hơn con mồi một phần tư chu kì. Công thức chỉ gần đúng khi dao động nhỏ; vòng lớn có chu kì dài hơn (số bên cạnh đo trên chính đồ thị).', ['time'], (c) => V(c.p.T, 'đơn vị t')),
     xy0: ft('Điều kiện đầu (x₀; y₀)', 'Điểm xuất phát của quỹ đạo trên mặt phẳng pha; mỗi điểm đầu cho một vòng kín riêng quanh cân bằng, không bao giờ cắt nhau.', ['init'], (c) => V(c.p.x0, undefined, `y_0 = ${nf(c.p.y0, 3)}`)),
   },
   marks: {

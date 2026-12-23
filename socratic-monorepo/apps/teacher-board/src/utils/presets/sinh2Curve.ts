@@ -1,7 +1,6 @@
 import type {P, PresetSpec} from './types';
 
-const f1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
-const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
+import {f1, f2, sci} from './sceneKit';
 const gauss = (x: number, mu: number, w: number) => Math.exp(-(((x - mu) / w) ** 2));
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
@@ -133,7 +132,7 @@ export const SINH2_CURVE_PRESETS: Record<string, PresetSpec> = {
       xLabel: 'thời gian nuôi cấy (giờ)',
       yLabel: 'lg số tế bào / mL',
       xRange: [0, 48],
-      yRange: [3, 11],
+      yRange: [1, 11],
       params: [
         {key: 'lag', label: 'Thời gian tiềm phát', unit: 'giờ', min: 0, max: 8, step: 0.5, value: 2},
         {key: 'gen', label: 'Thời gian thế hệ', unit: 'giờ', min: 0.3, max: 3, step: 0.1, value: 0.5},
@@ -144,7 +143,7 @@ export const SINH2_CURVE_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Số lần phân chia trong pha lũy thừa (từ 10⁴ đến sức chứa)', value: (p: P) => f1((p.logK - 4) / Math.log10(2))},
         {label: 'Pha tại giờ thứ 12', value: (p: P) => phaseOfGrowth(12, p.lag, p.gen, p.logK, p.td)},
-        {label: 'Số tế bào sau 12 giờ', value: (p: P) => `10^${f1(bacterialLog(12, p.lag, p.gen, p.logK, p.td))} tế bào/mL`},
+        {label: 'Số tế bào sau 12 giờ', value: (p: P) => `${sci(10 ** bacterialLog(12, p.lag, p.gen, p.logK, p.td), 1)} tế bào/mL`},
       ],
       note: 'Pha tiềm phát: thích nghi. Pha lũy thừa: phân chia với tốc độ tối đa N = N₀·2ⁿ. Pha cân bằng: số sinh ra bằng số chết do cạn dinh dưỡng và tích lũy chất độc. Pha suy vong: số chết vượt số sinh.',
     },
@@ -190,7 +189,7 @@ export const SINH2_CURVE_PRESETS: Record<string, PresetSpec> = {
       xLabel: 'nhiệt độ (°C)',
       yLabel: 'cường độ hô hấp tương đối',
       xRange: [0, 50],
-      yRange: [0, 260],
+      yRange: [0, 320],
       params: [
         {key: 'q10', label: 'Hệ số nhiệt độ Q₁₀', min: 1.5, max: 3, step: 0.1, value: 2},
         {key: 'w', label: 'Độ ẩm của hạt (tỉ lệ)', min: 0.1, max: 1, step: 0.05, value: 1},
@@ -234,7 +233,10 @@ export const SINH2_CURVE_PRESETS: Record<string, PresetSpec> = {
         {id: 'reward', label: 'Mốc 90 %', color: '#A8A29E', dashed: true, fn: () => 90},
       ],
       readouts: [
-        {label: 'Số lần ghép cặp để đạt 90 %', value: (p: P) => String(Math.ceil(Math.log(0.1) / -p.alpha))},
+        {label: 'Số lần ghép cặp để đạt 90 %', value: (p: P) => {
+          const n = Math.ceil(Math.log(0.1) / -p.alpha);
+          return n <= p.ext ? `${n} lần` : `cần ${n} lần, nhưng đã ngừng củng cố từ lần ${p.ext} nên chưa đạt (cao nhất ${f1(conditioning(p.ext, p.alpha, p.ext))} %)`;
+        }},
         {label: 'Phản ứng khi ngừng củng cố', value: () => 'giảm dần (tắt dần), nhưng có thể hồi phục khi lặp lại ghép cặp'},
       ],
       note: 'Phản xạ không điều kiện là bẩm sinh (thức ăn → tiết nước bọt). Phản xạ có điều kiện hình thành qua học tập, nhờ liên kết thần kinh mới giữa trung khu thính giác và trung khu tiết nước bọt.',

@@ -1,0 +1,303 @@
+/** Hình Hóa học, Sinh học đọc từ nét vẽ → mô hình chạy được. */
+import {ELEMENTS, periodicPosition} from '../presets/hoaData';
+import {C, f1, ln, txt} from '../presets/sceneKit';
+import type {P, S, SceneData, Shape} from '../presets/types';
+import type {Person} from './chembio';
+import {MODES, asFraction, genoName, solvePedigree, type Mode} from './genetics';
+import type {Fig} from './mech';
+import {GROUPS, expand, family, formula, moleculeName, space, type Skeleton} from './molecule';
+import {W, slider} from './sceneMech';
+
+type XY = [number, number];
+const COLOR: Record<string, [string, string, number]> = {C: ['#4A4F57', '#1E2126', 13], H: ['#F4F4F2', '#9A9A94', 8.5], O: ['#E2483D', '#8E1F18', 12.5], N: ['#3F6FD8', '#1E3E8A', 12.5], S: ['#E8C22E', '#8F7410', 14], F: ['#7CCB5A', '#3F7D25', 11.5], Cl: ['#3FAE49', '#1C6B25', 14], Br: ['#A5452B', '#5E2010', 15], I: ['#7A3FA0', '#44205E', 16]};
+
+// ------------------------------------------------------------------ phân tử hữu cơ
+const CHOICES = ['CH3', 'OH', 'NH2', 'COOH', 'CHO', 'NO2', 'Cl', 'Br', 'C2H5', 'OCH3', 'SO3H', 'CN', 'F', 'I'];
+export function organicScene(fig: Fig): SceneData {
+  const mol = fig.mol as Skeleton;
+  const H = 420;
+  const deg = mol.atoms.map((_, k) => mol.bonds.filter(([a, b]) => a === k || b === k).length);
+  // chỗ gắn nhóm thay được: đầu mạch nối bằng liên kết đơn; mạch hở thì chỉ các đầu có chữ hay nhánh của vòng
+  const ends = mol.atoms.map((_, k) => k).filter((k) => deg[k] === 1 && mol.bonds.find(([a, b]) => a === k || b === k)![2] === 1 && (mol.atoms[k].g === undefined || CHOICES.includes(mol.atoms[k].g!))).slice(0, 6);
+  const name = (i: number) => (ends.length > 1 ? `Nhóm ở đầu ${i + 1}` : 'Nhóm gắn thêm');
+  const built = (s: S): Skeleton => ({...mol, atoms: mol.atoms.map((a, k) => {
+    const i = ends.indexOf(k);
+    return i < 0 ? a : {x: a.x, y: a.y, ...(s[`g${i}`] && s[`g${i}`] !== 'CH3' ? {g: s[`g${i}`]} : {})};
+  }), unread: []});
+  let last: {id: string; v: {m: Skeleton; f: ReturnType<typeof expand>; sp: ReturnType<typeof space>}} | null = null;
+  const of = (s: S) => {
+    const id = JSON.stringify(s);
+    if (last?.id !== id) {
+      const m = built(s);
+      last = {id, v: {m, f: expand(m), sp: space(m)}};
+    }
+    return last!.v;
+  };
+  // khung bên trái: đúng bố cục đã vẽ
+  const xs = mol.atoms.map((a) => a.x);
+  const ys = mol.atoms.map((a) => a.y);
+  const [mx, my] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  const k2 = Math.min(210 / (Math.max(...xs) - Math.min(...xs) || 1), 250 / (Math.max(...ys) - Math.min(...ys) || 1), 60 / 100 * 1.4);
+  const flat = (k: number): XY => [152 + (mol.atoms[k].x - mx) * k2, 205 + (mol.atoms[k].y - my) * k2];
+  const pick = (x: number, y: number) => ends.findIndex((k) => Math.hypot(flat(k)[0] - x, flat(k)[1] - y) < 30);
+  return {
+    viewBox: [W, H],
+    choices: ends.map((k, i) => ({key: `g${i}`, label: name(i), value: mol.atoms[k].g ?? 'CH3', options: CHOICES.map((g): [string, string] => [g, GROUPS[g].label])})),
+    sliders: [slider('tilt', 'Nghiêng mô hình', '°', -90, 90, 5, 25)],
+    toggles: [{key: 'h', label: 'Hiện nguyên tử H', value: true}, {key: 'no', label: 'Hiện kí hiệu nguyên tố', value: true}],
+    time: {max: 12, loop: true, autoplay: true, label: 'Xoay mô hình', unit: 's'},
+    tap: (x, y, _p, s) => {
+      const i = pick(x, y);
+      return i < 0 ? null : [`g${i}`, CHOICES[(CHOICES.indexOf(s[`g${i}`]) + 1) % CHOICES.length]];
+    },
+    draw: (p, t, s) => {
+      const {m, f, sp} = of(s);
+      const out: Shape[] = [txt(152, 26, 'Công thức khung', {size: 13, bold: true, fill: C.grey}), txt(465, 26, 'Quả cầu và thanh nối', {size: 13, bold: true, fill: C.grey}), ln(304, 40, 304, 372, {stroke: C.light, w: 1.4})];
+      const c0 = mean(m.atoms.map((_, k) => flat(k)));
+      for (const [a, b, order] of m.bonds) {
+        const o = m.kekule?.some((k) => k[0] === a && k[1] === b) ? 2 : order;
+        let [A, B] = [flat(a), flat(b)];
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1;
+        const u: XY = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+        const cut = (k: number) => (m.atoms[k].g ? 13 : 0);
+        A = [A[0] + u[0] * cut(a), A[1] + u[1] * cut(a)];
+        B = [B[0] - u[0] * cut(b), B[1] - u[1] * cut(b)];
+        out.push(ln(A[0], A[1], B[0], B[1], {stroke: C.ink, w: 2.6}));
+        const ring = ringOf(m, a, b);
+        const c = ring ? mean(ring.map(flat)) : c0;
+        const sg = (c[0] - A[0]) * -u[1] + (c[1] - A[1]) * u[0] < 0 ? -1 : 1;
+        for (let j = 1; j < o; j++) {
+          const d = 7 * (j === 1 ? sg : -sg);
+          const [tx, ty] = [u[0] * L * 0.13, u[1] * L * 0.13];
+          out.push(ln(A[0] - u[1] * d + tx, A[1] + u[0] * d + ty, B[0] - u[1] * d - tx, B[1] + u[0] * d - ty, {stroke: C.ink, w: 2.4}));
+        }
+      }
+      for (const r of m.arom) {
+        if (m.kekule?.some(([a, b]) => r.includes(a) && r.includes(b))) continue;
+        const c = mean(r.map(flat));
+        out.push({t: 'circle', cx: c[0], cy: c[1], r: 0.58 * Math.hypot(flat(r[0])[0] - c[0], flat(r[0])[1] - c[1]), stroke: C.ink, w: 2.2});
+      }
+      ends.forEach((k) => out.push({t: 'circle', cx: flat(k)[0], cy: flat(k)[1], r: 21, fill: '#F59E0B', o: 0.16}));
+      m.atoms.forEach((a, k) => {
+        if (a.g) out.push(txt(flat(k)[0], flat(k)[1] + 5.5, GROUPS[a.g].label, {size: 15, bold: true, fill: C.red, halo: true}));
+        else if (ends.includes(k)) out.push(txt(flat(k)[0], flat(k)[1] + 5, 'CH₃', {size: 13, bold: true, fill: C.grey, halo: true}));
+      });
+      mol.unread.forEach((k) => {
+        const i = ends.indexOf(k);
+        if (i >= 0 && s[`g${i}`] === 'CH3') out.push(txt(flat(k)[0], flat(k)[1] - 26, 'chưa đọc được chữ', {size: 11.5, bold: true, fill: '#B45309', halo: true}));
+      });
+      f.over.forEach((i) => out.push({t: 'circle', cx: flat(f.host[i])[0], cy: flat(f.host[i])[1], r: 17, stroke: C.red, w: 3}));
+      // mô hình không gian: xoay quanh trục đứng, xa vẽ trước
+      const [ay, ax] = [t * (Math.PI / 6), (p.tilt * Math.PI) / 180];
+      const reach = Math.max(1, ...sp.atoms.map((a) => Math.hypot(...a.p)));
+      const k3 = Math.min(62, 138 / reach);
+      const at = (q: [number, number, number]) => {
+        const [x, z] = [q[0] * Math.cos(ay) + q[2] * Math.sin(ay), -q[0] * Math.sin(ay) + q[2] * Math.cos(ay)];
+        const [y, z2] = [q[1] * Math.cos(ax) - z * Math.sin(ax), q[1] * Math.sin(ax) + z * Math.cos(ax)];
+        return {x: 465 + x * k3, y: 205 - y * k3, z: z2, s: (1 + (0.12 * z2) / reach) * Math.min(1, k3 / 40)};
+      };
+      const q = sp.atoms.map((a) => at(a.p));
+      const show = (i: number) => p.h === 1 || sp.atoms[i].el !== 'H';
+      const items: {z: number; s: Shape[]}[] = [];
+      sp.bonds.forEach(([a, b, o]) => {
+        if (!show(a) || !show(b)) return;
+        const [A, B] = [q[a], q[b]];
+        const L = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+        const [nx, ny] = [-(B.y - A.y) / L, (B.x - A.x) / L];
+        const lanes = o === 3 ? [-5, 0, 5] : o === 1 ? [0] : [-3, 3];
+        items.push({z: (A.z + B.z) / 2 - 0.02, s: lanes.map((d, j) => ln(A.x + nx * d, A.y + ny * d, B.x + nx * d, B.y + ny * d, {stroke: '#8C8577', w: (o === 1 ? 6 : 3.6) * A.s, dash: o === 1.5 && j ? '4 3' : undefined}))});
+      });
+      sp.atoms.forEach((a, i) => {
+        if (!show(i)) return;
+        const [fill, stroke, r] = COLOR[a.el];
+        const R = r * q[i].s;
+        items.push({z: q[i].z, s: [{t: 'circle', cx: q[i].x, cy: q[i].y, r: R, fill, stroke, w: 1.4}, {t: 'circle', cx: q[i].x - R * 0.32, cy: q[i].y - R * 0.34, r: R * 0.28, fill: '#FFFFFF', o: 0.55}, ...(p.no === 1 && R > 7 ? [txt(q[i].x, q[i].y + 4, a.el, {size: 10.5, bold: true, fill: a.el === 'H' || a.el === 'S' ? C.ink : '#FFFFFF', halo: false})] : [])]});
+      });
+      items.sort((a, b) => a.z - b.z).forEach((it) => out.push(...it.s));
+      const nm = moleculeName(m);
+      out.push(txt(W / 2, H - 14, f.over.length ? 'Có nguyên tử vượt quá hoá trị: kiểm tra lại số liên kết ở chỗ khoanh đỏ' : `${formula(f).text}${nm ? `: ${nm}` : ''}`, {size: 16, bold: true, fill: f.over.length ? C.red : '#1F7A4D'}));
+      return out;
+    },
+    readouts: [
+      {label: 'Công thức phân tử', value: (_p, _t, s) => formula(of(s).f).text},
+      {label: 'Phân tử khối', value: (_p, _t, s) => `${f1(formula(of(s).f).mass, 1)} amu`},
+      {label: 'Loại hợp chất', value: (_p, _t, s) => family(of(s).m)},
+      {label: 'Tên', value: (_p, _t, s) => moleculeName(of(s).m) ?? 'máy chưa đặt tên được cho cấu tạo này'},
+      {label: 'Phần trăm khối lượng carbon', value: (_p, _t, s) => {
+        const q = formula(of(s).f);
+        return `${f1((100 * 12 * (q.count.C ?? 0)) / q.mass, 1)}%`;
+      }},
+    ],
+    tryIt: ends.length ? 'Chạm vòng cam ở đầu mạch để đổi nhóm, đọc lại công thức phân tử và loại hợp chất.' : 'Đếm số nguyên tử C, H trên mô hình rồi so với công thức phân tử.',
+    see: ends.length ? 'Cùng một khung carbon, đổi nhóm chức là thành loại chất khác.' : 'Mỗi carbon luôn có đủ bốn liên kết, kể cả những H không viết trong công thức khung.',
+    note: 'Trong công thức khung, mỗi góc và mỗi đầu mạch là một carbon, H gắn vào carbon không viết ra. Góc và độ dài trong mô hình chỉ gần đúng.',
+  };
+}
+const mean = (ps: XY[]): XY => [ps.reduce((s, p) => s + p[0], 0) / ps.length, ps.reduce((s, p) => s + p[1], 0) / ps.length];
+const ringOf = (m: Skeleton, a: number, b: number) => m.arom.find((r) => r.includes(a) && r.includes(b)) ?? (m.bonds.length >= m.atoms.length ? cycleOf(m, a, b) : null);
+/** vòng ngắn nhất chứa liên kết a–b (để đặt vạch đôi vào phía trong vòng) */
+const cycleOf = (m: Skeleton, a: number, b: number): number[] | null => {
+  const queue = [[a]];
+  while (queue.length) {
+    const p = queue.shift()!;
+    const e = p[p.length - 1];
+    if (p.length > 8) return null;
+    for (const [x, y] of m.bonds) {
+      const n = x === e ? y : y === e ? x : -1;
+      if (n < 0 || p.includes(n) || (e === a && n === b)) continue;
+      if (n === b) return [...p, n];
+      queue.push([...p, n]);
+    }
+  }
+  return null;
+};
+
+// ------------------------------------------------------------------ vỏ nguyên tử
+/** số electron từng lớp của 20 nguyên tố đầu */
+export const shellsOf = (e: number): number[] => {
+  const out: number[] = [];
+  for (const cap of [2, 8, 8, 2]) {
+    if (e <= 0) break;
+    out.push(Math.min(cap, e));
+    e -= cap;
+  }
+  return out;
+};
+const VI: Record<number, string> = {1: 'hydrogen', 2: 'helium', 3: 'lithium', 4: 'beryllium', 5: 'boron', 6: 'carbon', 7: 'nitrogen', 8: 'oxygen', 9: 'fluorine', 10: 'neon', 11: 'sodium', 12: 'magnesium', 13: 'aluminium', 14: 'silicon', 15: 'phosphorus', 16: 'sulfur', 17: 'chlorine', 18: 'argon', 19: 'potassium', 20: 'calcium'};
+const sup = (q: number) => (q === 0 ? '' : `${Math.abs(q) === 1 ? '' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[Math.abs(q)] ?? Math.abs(q)}${q > 0 ? '⁺' : '⁻'}`);
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+export function bohrScene(fig: Fig): SceneData {
+  const drawn = fig.drawn as number[];
+  const total = drawn.reduce((s, v) => s + v, 0);
+  const H = 430;
+  const [cx, cy] = [W / 2, 205];
+  const el = (z: number) => ELEMENTS.find((e) => e.z === z)!;
+  const layers = (e: number) => shellsOf(e).join('/') || '0';
+  const odd = drawn.join('/') !== layers(total) ? drawn.join('/') : '';
+  return {
+    viewBox: [W, H],
+    sliders: [slider('z', 'Số proton trong hạt nhân Z', '', 1, 20, 1, fig.num.z), slider('e', 'Số electron ở vỏ', '', 0, 20, 1, fig.num.e)],
+    time: {max: 20, loop: true, autoplay: true, label: 'Thời gian'},
+    draw: (p, t) => {
+      const sh = shellsOf(p.e);
+      const R = (k: number) => 62 + k * Math.min(44, 128 / Math.max(1, sh.length - 1));
+      const q = p.z - p.e;
+      const out: Shape[] = [];
+      const outer = sh.length - 1;
+      sh.forEach((_, k) => out.push({t: 'circle', cx, cy, r: R(k), stroke: k === outer ? C.orange : '#8FA3B5', w: k === outer ? 2.4 : 1.8}));
+      out.push({t: 'circle', cx, cy, r: 30, fill: '#E2645A', stroke: '#8E1F18', w: 2}, txt(cx, cy + 6, `+${p.z}`, {size: 17, bold: true, fill: '#FFFFFF', halo: false}));
+      sh.forEach((n, k) => {
+        for (let i = 0; i < n; i++) {
+          const a = (2 * Math.PI * i) / n - Math.PI / 2 + (t * 0.9) / (k + 1);
+          out.push({t: 'circle', cx: cx + R(k) * Math.cos(a), cy: cy + R(k) * Math.sin(a), r: 7, fill: '#3F6FD8', stroke: '#1E3E8A', w: 1.4});
+        }
+      });
+      out.push(txt(96, 46, `${el(p.z).sym}${sup(q)}`, {size: 40, bold: true, fill: q === 0 ? C.ink : q > 0 ? C.red : C.blue}), txt(96, 72, VI[p.z], {size: 14, fill: C.grey}));
+      sh.forEach((n, k) => out.push(txt(W - 20, 40 + k * 22, `Lớp ${k + 1}: ${n} electron`, {size: 13.5, bold: true, anchor: 'end', fill: k === outer ? C.orange : C.grey})));
+      const stable = p.e === 2 || p.e === 10 || p.e === 18;
+      out.push(txt(W / 2, H - 14, q === 0 ? (stable ? 'Nguyên tử khí hiếm: lớp ngoài cùng đã bền' : `Nguyên tử trung hoà, ${sh[outer]} electron lớp ngoài cùng`) : `${q > 0 ? 'Ion dương: thiếu' : 'Ion âm: thừa'} ${Math.abs(q)} electron${stable ? ', vỏ giống khí hiếm' : ''}`, {size: 15, bold: true, fill: stable ? C.green : '#B45309'}));
+      return out;
+    },
+    readouts: [
+      ...(odd ? [{label: 'Trên bảng vẽ', value: () => `${odd}; sắp xếp đúng của ${total} electron là ${layers(total)}`}] : []),
+      {label: 'Electron theo lớp', value: (p) => layers(p.e)},
+      {label: 'Điện tích', value: (p) => (p.z === p.e ? '0 (trung hoà)' : `${p.z > p.e ? '+' : '−'}${Math.abs(p.z - p.e)}`)},
+      {label: 'Vị trí của nguyên tố trong bảng tuần hoàn', value: (p) => {
+        const at = periodicPosition(p.z)!;
+        const g = at.col < 2 ? at.col : at.col - 10;
+        return `ô ${p.z}, chu kì ${at.row + 1}, nhóm ${ROMAN[g]}A`;
+      }},
+    ],
+    tryIt: 'Giữ nguyên số proton, bớt hoặc thêm electron cho tới khi lớp ngoài cùng đủ 8.',
+    see: 'Số proton quyết định nguyên tố. Thêm, bớt electron chỉ tạo ion.',
+    note: 'Mô hình lớp electron cho 20 nguyên tố đầu. Electron thật không chạy trên đường tròn, vòng tròn chỉ cho biết lớp.',
+  };
+}
+
+// ------------------------------------------------------------------ phả hệ
+export function pedigreeScene(fig: Fig): SceneData {
+  const people = fig.people as Person[];
+  const pairs = fig.pairs as [number, number][];
+  const xs = people.map((p) => p.x);
+  const ys = people.map((p) => p.y);
+  const gap = Math.min(...people.flatMap((p, i) => people.slice(i + 1).filter((q) => Math.abs(q.y - p.y) < 1).map((q) => Math.abs(q.x - p.x))), 400);
+  const rows = new Set(ys).size;
+  const kx = Math.min(500 / (Math.max(...xs) - Math.min(...xs) || 1), 130 / gap * 1.2);
+  const r = Math.min(24, 0.3 * gap * kx);
+  const H = 90 + (rows - 1) * 118 + 80;
+  const ky = ((rows - 1) * 118) / (Math.max(...ys) - Math.min(...ys) || 1);
+  const at = (p: Person): XY => [W / 2 + (p.x - (Math.min(...xs) + Math.max(...xs)) / 2) * kx, 52 + (p.y - Math.min(...ys)) * ky];
+  const now = (p: P) => people.map((q, i) => ({...q, sick: p[`s${i}`] === 1}));
+  const memo = new Map<string, ReturnType<typeof solvePedigree>>();
+  const solve = (p: P, mode: Mode) => {
+    const id = `${mode}|${p.q}|${people.map((_, i) => p[`s${i}`]).join('')}`;
+    if (!memo.has(id)) {
+      if (memo.size > 60) memo.clear();
+      memo.set(id, solvePedigree(now(p), pairs, mode, p.q));
+    }
+    return memo.get(id)!;
+  };
+  const start: P = Object.fromEntries([['q', 0.05], ...people.map((q, i) => [`s${i}`, q.sick ? 1 : 0])]);
+  const all = Object.keys(MODES) as Mode[];
+  const first = all.find((m) => solve(start, m).ok) ?? 'ar';
+  const couple = (j: number) => pairs[j].map((k) => people[k].name).join(' × ');
+  // cặp cuối cùng là cặp thường được hỏi "sinh con tiếp theo"
+  const ask = pairs.length - 1;
+  return {
+    viewBox: [W, H],
+    choices: [
+      {key: 'mode', label: 'Giả thuyết: gene gây bệnh là', value: first, options: all.map((m) => [m, MODES[m]])},
+      {key: 'tap', label: 'Chạm vào người để', value: 'see', options: [['see', 'Xem kiểu gene'], ['flip', 'Đổi mắc bệnh / không']]},
+      {key: 'who', label: 'Đang xem', value: String(people.findIndex((q) => q.dad !== undefined && !q.sick) >= 0 ? people.findIndex((q) => q.dad !== undefined && !q.sick) : 0), options: people.map((q, i) => [String(i), q.name])},
+    ],
+    sliders: [slider('q', 'Tần số allele gây bệnh ở người ngoài gia đình', '', 0.01, 0.5, 0.01, 0.05)],
+    toggles: people.map((q, i) => ({key: `s${i}`, label: `${q.name} mắc bệnh`, value: q.sick, when: ['tap', ['flip']] as [string, string[]]})),
+    tap: (x, y, p, s) => {
+      const i = people.findIndex((q) => Math.hypot(at(q)[0] - x, at(q)[1] - y) < r + 12);
+      if (i < 0) return null;
+      return s.tap === 'flip' ? [`s${i}`, p[`s${i}`] === 1 ? 0 : 1] : ['who', String(i)];
+    },
+    draw: (p, _t, s) => {
+      const mode = s.mode as Mode;
+      const R = solve(p, mode);
+      const out: Shape[] = [];
+      for (const [a, b] of pairs) {
+        const [A, B] = [at(people[a]), at(people[b])];
+        out.push(ln(A[0], A[1], B[0], B[1], {stroke: C.ink, w: 2.2}));
+        const kids = people.filter((q) => q.dad !== undefined && [q.dad, q.mom].includes(a) && [q.dad, q.mom].includes(b)).map(at);
+        if (!kids.length) continue;
+        const [m, y] = [(A[0] + B[0]) / 2, A[1] + 62];
+        out.push(ln(m, A[1], m, y, {stroke: C.ink, w: 2.2}), ln(Math.min(m, ...kids.map((k) => k[0])), y, Math.max(m, ...kids.map((k) => k[0])), y, {stroke: C.ink, w: 2.2}), ...kids.map((k) => ln(k[0], y, k[0], k[1], {stroke: C.ink, w: 2.2})));
+      }
+      people.forEach((q, i) => {
+        const [x, y] = at(q);
+        const sick = p[`s${i}`] === 1;
+        if (s.who === String(i) && s.tap === 'see') out.push({t: 'circle', cx: x, cy: y, r: r + 10, fill: '#F59E0B', o: 0.22}, {t: 'circle', cx: x, cy: y, r: r + 10, stroke: '#F59E0B', w: 2});
+        const look = {fill: sick ? '#3A3F47' : '#FFFFFF', stroke: C.ink};
+        out.push(q.male ? {t: 'rect', x: x - r, y: y - r, w: 2 * r, h: 2 * r, ...look, sw: 2.4} : {t: 'circle', cx: x, cy: y, r, ...look, w: 2.4});
+        out.push(txt(x + 7, y - r - 7, q.name, {size: 12, bold: true, fill: C.grey, anchor: 'start'}));
+        if (!R.ok) return;
+        const known = R.geno[i].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9);
+        out.push(txt(x, y + r + 17, known.length === 1 ? genoName(mode, q.male, known[0].k) : known.map((g) => genoName(mode, q.male, g.k)).join(' / '), {size: known.length === 1 ? 14 : Math.min(12, 0.55 * gap * kx / 3.6), bold: true, fill: known.length === 1 ? C.blue : C.purple, halo: true}));
+      });
+      out.push(txt(W / 2, H - 14, R.ok ? `Sơ đồ phù hợp với giả thuyết: ${MODES[mode]}` : `Loại giả thuyết "${MODES[mode]}": không gán được kiểu gene`, {size: 15, bold: true, fill: R.ok ? C.green : C.red}));
+      return out;
+    },
+    readouts: [
+      {label: 'Các giả thuyết còn phù hợp', value: (p) => all.filter((m) => solve(p, m).ok).map((m) => MODES[m]).join('; ') || 'không có (xem lại sơ đồ)'},
+      {label: 'Kiểu gene của người đang xem', value: (p, _t, s) => {
+        const R = solve(p, s.mode as Mode);
+        const q = people[Number(s.who)];
+        return R.ok ? `${q.name}: ${R.geno[Number(s.who)].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9).map((g) => `${asFraction(g.v)} ${genoName(s.mode as Mode, q.male, g.k)}`).join(', ')}` : '–';
+      }},
+      {label: `Con tiếp theo của ${couple(ask)} mắc bệnh`, value: (p, _t, s) => {
+        const R = solve(p, s.mode as Mode);
+        const n = R.next[ask];
+        return !R.ok ? '–' : Math.abs(n.son - n.daughter) < 1e-9 ? asFraction(n.any) : `${asFraction(n.any)} (con trai ${asFraction(n.son)}, con gái ${asFraction(n.daughter)})`;
+      }},
+    ],
+    tryIt: 'Đổi giả thuyết và tìm người làm giả thuyết đó bị loại.',
+    see: 'Bố mẹ bình thường sinh con gái mắc bệnh thì gene bệnh là gene lặn trên NST thường.',
+    note: 'Ô vuông là nam, hình tròn là nữ, tô đậm là mắc bệnh. Xét một gene hai allele, không tính đột biến mới. Người ngoài gia đình tính theo tần số allele của quần thể.',
+  };
+}

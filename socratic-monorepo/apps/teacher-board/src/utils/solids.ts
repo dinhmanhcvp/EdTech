@@ -579,23 +579,29 @@ export function computeCrossSection(solid: Solid, rawNormal: V3, d: number): Cro
   }
   area = Math.abs(area) * 0.5;
 
-  // Kiểm tra đa giác đều (các cạnh bằng nhau và các góc bằng nhau trong sai số nhỏ)
+  // Tên hình: chỉ gọi "đều", "vuông", "cân"… khi số đo khớp trong 1 % và 1° (đủ cho bước kéo của thanh trượt)
   const avgLen = perimeter / k;
   const avgAng = ((k - 2) * 180) / k;
-  const isRegular =
-    edgeLens.every((l) => Math.abs(l - avgLen) <= Math.max(0.04, avgLen * 0.04)) &&
-    anglesDeg.every((ang) => Math.abs(ang - avgAng) <= 2.5);
+  const eq = (p: number, q: number) => Math.abs(p - q) <= avgLen * 0.01;
+  const ang = (i: number, deg: number) => Math.abs(anglesDeg[i] - deg) <= 1;
+  const isRegular = edgeLens.every((l) => eq(l, avgLen)) && anglesDeg.every((_, i) => ang(i, avgAng));
 
   const baseName = SHAPE_NAMES_VI[k] || `Đa giác ${k} cạnh`;
   let shapeName = isRegular ? `${baseName} đều` : baseName;
-  if (k === 4 && !isRegular) {
-    // Kiểm tra hình chữ nhật / hình thang / hình bình hành
-    const oppEqual = Math.abs(edgeLens[0] - edgeLens[2]) < 0.05 && Math.abs(edgeLens[1] - edgeLens[3]) < 0.05;
-    const rightAngles = anglesDeg.every((a) => Math.abs(a - 90) < 2.5);
-    if (oppEqual && rightAngles) shapeName = 'Hình chữ nhật';
-    else if (oppEqual) shapeName = 'Hình bình hành';
-  } else if (k === 4 && isRegular) {
-    shapeName = 'Hình vuông';
+  if (k === 3 && !isRegular) {
+    const isosceles = eq(edgeLens[0], edgeLens[1]) || eq(edgeLens[1], edgeLens[2]) || eq(edgeLens[2], edgeLens[0]);
+    const right = anglesDeg.some((_, i) => ang(i, 90));
+    if (isosceles || right) shapeName = `Tam giác${right ? ' vuông' : ''}${isosceles ? ' cân' : ''}`;
+  }
+  if (k === 4) {
+    const [e0, e1, e2, e3] = edgeLens;
+    const right = anglesDeg.every((_, i) => ang(i, 90));
+    // hai cạnh đối song song khi hai góc kề một cạnh bên bù nhau
+    const par02 = Math.abs(anglesDeg[0] + anglesDeg[3] - 180) <= 1;
+    const par13 = Math.abs(anglesDeg[0] + anglesDeg[1] - 180) <= 1;
+    if (right) shapeName = eq(e0, e1) ? 'Hình vuông' : 'Hình chữ nhật';
+    else if (par02 && par13) shapeName = eq(e0, e1) ? 'Hình thoi' : 'Hình bình hành';
+    else if (par02 || par13) shapeName = (par02 ? eq(e1, e3) : eq(e0, e2)) ? 'Hình thang cân' : 'Hình thang';
   }
 
   const vertices: CrossSectionVertex[] = withAngle.map((item, i) => ({
@@ -634,33 +640,86 @@ export function planeFromThreePoints(p1: V3, p2: V3, p3: V3): {normal: V3; d: nu
   return {normal, d};
 }
 
-/** Danh sách các mẫu cắt thiết diện kinh điển cho từng loại khối đa diện. */
+/** Mẫu thiết diện quen thuộc: mặt phẳng dựng qua ba điểm của chính khối nên đúng hình với mọi kích thước. */
 export interface CrossSectionPreset {
   id: string;
   label: string;
   normal: V3;
-  dRatio: number; // hệ số nhân với cạnh a
+  d: number;
 }
 
-export function getCrossSectionPresets(kind: SolidKind): CrossSectionPreset[] {
-  if (kind === 'cube' || kind === 'box') {
-    return [
-      {id: 'triangle', label: 'Tam giác đều (3 cạnh)', normal: [1, 1, 1], dRatio: 0.58},
-      {id: 'quad', label: 'Tứ giác / Hình chữ nhật (4 cạnh)', normal: [0, 0.35, 1], dRatio: 0.0},
-      {id: 'pentagon', label: 'Ngũ giác (5 cạnh)', normal: [1, 1, 1], dRatio: 0.25},
-      {id: 'hexagon', label: 'Lục giác đều (6 cạnh)', normal: [1, 1, 1], dRatio: 0.0},
-    ];
+type Pick3 = [string, string, string];
+/** Ba điểm xác định mặt phẳng: "A" là đỉnh, "AB" là trung điểm cạnh AB, "AB:0.6" là điểm M với AM = 0,6·AB. */
+const SECTION_PICKS: Partial<Record<SolidKind, [string, string, Pick3][]>> = {
+  cube: [
+    ['triangle', 'Tam giác đều', ['AB:0.6', 'AD:0.6', "AA':0.6"]],
+    ['quad', "Hình chữ nhật (mặt chéo ACC'A')", ['A', 'C', "A'"]],
+    ['trapezoid', "Hình thang (qua A, trung điểm BC, CC')", ['A', 'BC', "CC'"]],
+    ['pentagon', "Ngũ giác (qua C', trung điểm AB, AD)", ['AB', 'AD', "C'"]],
+    ['hexagon', 'Lục giác đều (qua trung điểm các cạnh)', ['AB', 'BC', "CC'"]],
+  ],
+  box: [
+    ['triangle', 'Tam giác (cắt một góc)', ['AB:0.6', 'AD:0.6', "AA':0.6"]],
+    ['quad', "Hình chữ nhật (mặt chéo ACC'A')", ['A', 'C', "A'"]],
+    ['trapezoid', "Hình thang (qua A, trung điểm BC, CC')", ['A', 'BC', "CC'"]],
+    ['pentagon', "Ngũ giác (qua C', trung điểm AB, AD)", ['AB', 'AD', "C'"]],
+    ['hexagon', 'Lục giác (qua trung điểm các cạnh)', ['AB', 'BC', "CC'"]],
+  ],
+  pyramid4: [
+    ['triangle', 'Tam giác (mặt chéo SAC)', ['S', 'A', 'C']],
+    ['quad', 'Hình vuông (song song đáy)', ['AS', 'BS', 'CS']],
+    ['trapezoid', 'Hình thang (qua trung điểm AB, CD, SB)', ['AB', 'CD', 'BS']],
+    ['pentagon', 'Ngũ giác (qua trung điểm AB, AD, SC)', ['AB', 'AD', 'CS']],
+  ],
+  pyramid3: [
+    ['triangle', 'Tam giác đều (song song đáy)', ['AD', 'BD', 'CD']],
+    ['isosceles', 'Tam giác cân (qua AB, trung điểm CD)', ['A', 'B', 'CD']],
+    ['quad', 'Hình vuông (qua trung điểm AC, BC, BD)', ['AC', 'BC', 'BD']],
+  ],
+  prism3: [
+    ['triangle', 'Tam giác đều (song song đáy)', ["AA'", "BB'", "CC'"]],
+    ['quad', "Hình chữ nhật (qua trung điểm AB, AC, A'B')", ['AB', 'AC', "A'B'"]],
+    ['trapezoid', "Hình thang (qua A', B', trung điểm BC)", ["A'", "B'", 'BC']],
+    ['pentagon', "Ngũ giác (qua điểm trên AB, AC và B'C')", ['AB:0.7', 'AC:0.4', "B'C'"]],
+  ],
+  prism6: [
+    ['hexagon', 'Lục giác đều (song song đáy)', ["AA'", "BB'", "CC'"]],
+    ['quad', "Hình chữ nhật (mặt chéo ADD'A')", ['A', 'D', "A'"]],
+    ['slant', 'Lục giác (mặt phẳng xiên)', ["AA':0.3", "BB':0.3", "DD':0.7"]],
+  ],
+  octahedron: [
+    ['quad', 'Hình vuông (qua 4 đỉnh A, B, C, D)', ['A', 'B', 'C']],
+    ['rhombus', 'Hình thoi (qua E, F, trung điểm AC)', ['E', 'F', 'AC']],
+    ['hexagon', 'Lục giác đều (qua tâm, song song một mặt)', ['AD', 'CF', 'BE']],
+  ],
+};
+
+/** Điểm viết tắt trong SECTION_PICKS → toạ độ trên khối. */
+function pointOn(solid: Solid, spec: string): V3 {
+  const [name, r] = spec.split(':');
+  const ids = (name.match(/[A-Z]'?/g) ?? []).map((l) => solid.labels.indexOf(l));
+  const p = solid.verts[ids[0]];
+  return ids.length < 2 ? p : add(p, mul(sub(solid.verts[ids[1]], p), Number(r ?? 0.5)));
+}
+
+export function getCrossSectionPresets(solid: Solid): CrossSectionPreset[] {
+  return (SECTION_PICKS[solid.kind] ?? []).map(([id, label, pts]) => {
+    const [p, q, r] = pts.map((s) => pointOn(solid, s));
+    return {id, label, ...planeFromThreePoints(p, q, r)};
+  });
+}
+
+/** Tâm mặt cầu đi qua các đỉnh (mọi khối trong danh sách đều nội tiếp được mặt cầu). */
+export function circumcenter(verts: V3[]): V3 {
+  // |x − v0|² = |x − vi|² ⇒ 2(vi − v0)·x = |vi|² − |v0|²: chọn ba phương trình độc lập nhất rồi giải Cramer
+  const [v0, ...rest] = verts;
+  const rows = rest.map((v) => ({n: mul(sub(v, v0), 2), c: dot(v, v) - dot(v0, v0)}));
+  let best = {det: 0, i: 0, j: 1, k: 2};
+  for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) for (let k = j + 1; k < rows.length; k++) {
+    const det = dot(rows[i].n, cross(rows[j].n, rows[k].n));
+    if (Math.abs(det) > Math.abs(best.det) + 1e-9) best = {det, i, j, k};
   }
-  if (kind === 'pyramid4') {
-    return [
-      {id: 'triangle', label: 'Tam giác (qua cạnh bên)', normal: [0.85, 0, 0.52], dRatio: 0.18},
-      {id: 'quad', label: 'Tứ giác (song song đáy)', normal: [0, 0, 1], dRatio: 0.0},
-      {id: 'pentagon', label: 'Ngũ giác (cắt 5 mặt)', normal: [0.6, 0.3, 0.74], dRatio: -0.1},
-    ];
-  }
-  return [
-    {id: 'triangle', label: 'Thiết diện Tam giác', normal: [0, 0, 1], dRatio: 0.0},
-    {id: 'quad', label: 'Thiết diện Tứ giác', normal: [0.7, 0, 0.7], dRatio: 0.0},
-    {id: 'slant', label: 'Thiết diện Xiên', normal: [1, 1, 1], dRatio: 0.12},
-  ];
+  const [a, b, c] = [rows[best.i], rows[best.j], rows[best.k]];
+  const s = add(add(mul(cross(b.n, c.n), a.c), mul(cross(c.n, a.n), b.c)), mul(cross(a.n, b.n), c.c));
+  return mul(s, 1 / best.det);
 }

@@ -1,6 +1,6 @@
 import type {Shape} from '../presets/types';
-import {rad} from '../presets/sceneKit';
-import {APPROX, CUBE, CUBE_EDGES, CUBE_HIGHLIGHT, CUBE_QUESTIONS, DERIV_FNS, INT_FNS, LIM, STUDY_FNS, SURFACES, arrangement, combination, deltaFor, describe, fact, limitN, parseData, riemann, seqTerm} from '../presets/toanScene2';
+import {rad, sci} from '../presets/sceneKit';
+import {APPROX, CUBE, CUBE_EDGES, CUBE_HIGHLIGHT, CUBE_QUESTIONS, DERIV_FNS, INT_FNS, LIM, STUDY_FNS, SURFACES, arrangement, combination, cubeProj, deltaFor, describe, fact, limitN, parseData, riemann, seqTerm} from '../presets/toanScene2';
 import {ft, nf, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
 import {hArrow, hDisc, hLine, hPoly, hRect, hRing, hSpan, hTag} from './hl';
@@ -16,7 +16,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 // ================================================================== Quy tắc đếm
 const ct = (c: FCtx) => {
   const n = Math.round(c.p.n);
-  const k = Math.min(Math.round(c.p.k), n);
+  const k = Math.round(c.p.k);
   const cell = (r: number, col: number): [number, number] => [280 + (col - r / 2) * 46, 30 + r * 28 - 4];
   const m = c.p.m;
   const l = c.p.l;
@@ -46,7 +46,7 @@ TOAN4_THEORIES.MATH_COUNTING_TREE = {
     l: ft('Số cách bước 2', 'Số nhánh mọc ra từ mỗi chấm xanh (các chấm đỏ); mỗi nhánh cấp một ứng với đúng l kết quả.', ['leaves'], (c) => V(c.p.l)),
   },
   marks: {
-    hit: (c) => hRing(ct(c).cell(ct(c).n, ct(c).k)[0], ct(c).cell(ct(c).n, ct(c).k)[1], 18),
+    hit: (c) => ct(c).k > ct(c).n ? hTag(280, 310, 'k > n: không có cách chọn') : hRing(ct(c).cell(ct(c).n, ct(c).k)[0], ct(c).cell(ct(c).n, ct(c).k)[1], 18),
     row: (c) => hAll(Array.from({length: ct(c).n + 1}, (_, col) => hRing(ct(c).cell(ct(c).n, col)[0], ct(c).cell(ct(c).n, col)[1], 17))),
     parents: (c) => (ct(c).n >= 1 ? hAll([ct(c).k - 1, ct(c).k].filter((col) => col >= 0 && col <= ct(c).n - 1).map((col) => hRing(ct(c).cell(ct(c).n - 1, col)[0], ct(c).cell(ct(c).n - 1, col)[1], 17))) : hTag(280, 40, 'n = 0')),
     lvl1: (c) => hAll(Array.from({length: c.p.m}, (_, i) => hRing(170, ct(c).y1(i), 11))),
@@ -120,9 +120,9 @@ TOAN4_THEORIES.MATH_APPROX_ERROR = {
     {title: 'Sai số tương đối', tex: `${t('rel', `\\delta = \\dfrac{\\Delta}{|a|}`)}`},
   ],
   terms: {
-    abs: ft('Sai số tuyệt đối Δ', 'Khoảng cách giữa giá trị đúng a và số gần đúng ā: độ dài đoạn giữa hai vạch xanh và đỏ. Cho biết mức lệch theo cùng đơn vị với đại lượng.', ['gap'], (c) => V(ap(c).delta.toExponential(2))),
+    abs: ft('Sai số tuyệt đối Δ', 'Khoảng cách giữa giá trị đúng a và số gần đúng ā: độ dài đoạn giữa hai vạch xanh và đỏ. Cho biết mức lệch theo cùng đơn vị với đại lượng.', ['gap'], (c) => V(sci(ap(c).delta))),
     bound: ft('Độ chính xác d', 'Quy tròn đến chữ số thập phân thứ k thì mọi số có cùng kết quả cách ā không quá ½·10⁻ᵏ: Δ ≤ d. Vùng xanh lục có bề rộng 2d, tăng k thì vùng co lại.', ['zone'], (c) => V(ap(c).half)),
-    rel: ft('Sai số tương đối δ', 'Tỉ số Δ/|a|, thường viết theo phần trăm: so độ chính xác của hai phép đo khác đơn vị hay khác cỡ lớn (sai 1 mm trên 1 m so với sai 1 mm trên 1 km).', ['gap'], (c) => V(`${((100 * ap(c).delta) / Math.abs(ap(c).v)).toExponential(2)} %`)),
+    rel: ft('Sai số tương đối δ', 'Tỉ số Δ/|a|, thường viết theo phần trăm: so độ chính xác của hai phép đo khác đơn vị hay khác cỡ lớn (sai 1 mm trên 1 m so với sai 1 mm trên 1 km).', ['gap'], (c) => V(`${sci((100 * ap(c).delta) / Math.abs(ap(c).v))} %`)),
   },
   marks: {
     gap: (c) => hAll(hLine(ap(c).X(ap(c).v), 90, ap(c).X(ap(c).v), 150, {w: 5}), hLine(ap(c).X(ap(c).approx), 90, ap(c).X(ap(c).approx), 150, {w: 5}), hSpan(ap(c).X(ap(c).v), 120, ap(c).X(ap(c).approx), 120, undefined, 0)),
@@ -140,7 +140,7 @@ const sq = (c: FCtx) => {
   const ymax = Math.max(0.5, ...vals, ...band);
   const span = ymax - ymin || 1;
   const X = (n: number) => 50 + (n / (N + 1)) * 470;
-  const Y = (v: number) => 270 - ((Math.max(-1e6, Math.min(1e6, v)) - ymin) / span) * 230;
+  const Y = (v: number) => 270 - ((v - ymin) / span) * 230;
   const sum = kind === 'csc' ? (N * (2 * c.p.u1 + (N - 1) * c.p.r)) / 2 : kind === 'csn' ? (Math.abs(c.p.r - 1) < 1e-9 ? N * c.p.u1 : (c.p.u1 * (1 - c.p.r ** N)) / (1 - c.p.r)) : vals.reduce((a, b) => a + b, 0);
   return {N, vals, X, Y, sum, n0: limitN(c.p.eps)};
 };
@@ -205,8 +205,7 @@ TOAN4_THEORIES.MATH_LIMIT_CONTINUITY = {
 
 // ================================================================== Quan hệ trong không gian (hình lập phương)
 const cb = (c: FCtx) => {
-  const k = 130;
-  const pr = (v: number[]): [number, number] => [190 + k * (v[0] + 0.5 * v[1]), 280 - k * (v[2] + 0.4 * v[1])];
+  const pr = cubeProj(c.p.a);
   const q = (id: string) => CUBE_QUESTIONS[id];
   return {pr, hl: CUBE_HIGHLIGHT[c.s.q], a: c.p.a, q};
 };

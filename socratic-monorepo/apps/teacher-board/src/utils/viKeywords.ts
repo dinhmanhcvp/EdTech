@@ -108,7 +108,7 @@ export function looksLikeWords(s: string): boolean {
   const len = plain.replace(/\s+/g, '').length;
   if (len < 5 || letters < 5) return false;
   const run = /[A-Za-zÀ-ỹ?]{5,}/.test(plain.replace(/\s+/g, ''));
-  const mathy = /[=<>]|\\frac|\\sqrt|sqrt\(|\bsin\b|\bcos\b|\btan\b|\blog\b|\blim\b/.test(plain);
+  const mathy = /[=<>]|\\frac|\\sqrt|sqrt\(|\bsin\b|\bcos\b|\btan\b(?=\s*(?:[\d(^²α-ω\\{]|[a-z]\b))|\blog\b|\blim\b/.test(plain);
   return run && !mathy && letters / len >= 0.6;
 }
 
@@ -127,8 +127,10 @@ export function matchViName(text: string): ViMatch | null {
   const n = normalizeVi(text);
   if (n.length < 4) return null;
   const nf = fold(n);
+  // chữ có dấu đầy đủ (gõ, nói, AI đọc) gần như không sai chính tả: chỉ cho lệch rất ít, để "động cơ" không thành "sóng cơ"
+  const clean = /[À-ỹđ]/i.test(text) && !/\?|\p{L}\d|\d\p{L}/u.test(text);
   const scored = TABLE.map((t) => {
-    const lim = t.key.length <= 5 ? 0 : t.key.length <= 8 ? 0.2 : 0.3;
+    const lim = t.key.length <= 5 || (clean && t.key.length <= 8) ? 0 : clean ? 0.15 : t.key.length <= 8 ? 0.2 : 0.3;
     const d1 = approxContains(n, t.key);
     const d2 = t.key.length >= 9 ? approxContains(nf, t.foldKey) + 0.04 : 9; // gộp ký tự hay nhầm chỉ dùng cho khóa dài (khóa ngắn dễ khớp nhầm)
     const d = Math.min(d1, d2);

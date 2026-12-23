@@ -32,8 +32,8 @@ const velMark: CanvasMark = (g, L) => {
   const v = L.Lm * L.om;
   cRing(g, L.bx, L.by, 19);
   if (Math.abs(v) > 0.05) {
-    const tx = L.bx + v * 18 * Math.cos(L.th);
-    const ty = L.by - v * 18 * Math.sin(L.th);
+    const tx = L.bx + v * (L.kv ?? 18) * Math.cos(L.th);
+    const ty = L.by - v * (L.kv ?? 18) * Math.sin(L.th);
     cArrow(g, L.bx, L.by, tx, ty);
     cTag(g, tx, ty - 14, `v = ${f1(Math.abs(v))} m/s`);
   } else cTag(g, L.bx, L.by - 28, 'v ≈ 0 (ở biên)');
@@ -287,14 +287,16 @@ LY_CORE2_THEORIES.PHYS_RIPPLE_TANK = {
     ],
     maxl: () => [
       (g, L) => {
-        const M = Math.floor(L.d / L.lam);
-        for (let m = -M; m <= M; m++) cPath(g, hyper(L, m * L.lam), m === 0 ? 5 : 3.5);
+        const M = Math.floor(L.d / L.lam) + 1;
+        const sh = (L.dphi * L.lam) / (2 * Math.PI);
+        for (let m = -M; m <= M; m++) cPath(g, hyper(L, m * L.lam - sh), m === 0 ? 5 : 3.5);
       },
     ],
     minl: () => [
       (g, L) => {
         const M = Math.floor(L.d / L.lam) + 1;
-        for (let m = -M - 1; m <= M; m++) cPath(g, hyper(L, (m + 0.5) * L.lam), 3.5);
+        const sh = (L.dphi * L.lam) / (2 * Math.PI);
+        for (let m = -M - 1; m <= M; m++) cPath(g, hyper(L, (m + 0.5) * L.lam - sh), 3.5);
       },
     ],
     plot: () => [

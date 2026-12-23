@@ -49,7 +49,9 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
   const fctx = {p: vals, s: Object.fromEntries(Object.entries(on).map(([k, b]) => [k, b ? '1' : '0'])), t: i * data.dt};
   const marks = theory.active ? marksOf<ChartMark>(theory.th as never, theory.active, fctx) : [];
   const st = data.states[phase];
-  const peak = Math.max(...series);
+  // lệch xa mức chuẩn nhất: có thể là đỉnh (tăng) hoặc đáy (giảm)
+  const peak = series.reduce((a, b) => (Math.abs(b - v.setpoint) > Math.abs(a - v.setpoint) ? b : a), v.setpoint);
+  const peakName = peak < v.setpoint ? 'Đáy' : 'Đỉnh';
   const fin = series[n];
   const tick = (f: number) => Math.round(f * data.tMax);
   const boxes: [string, string][] = [
@@ -68,7 +70,7 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
       [v.label, `${fmtNum(series[i], 3)} ${v.unit}`],
       ['Mức hiện tại', PHASE_NAME[phase]],
       ...boxes,
-      ['Giá trị cao nhất', `${fmtNum(peak, 3)} ${v.unit}`],
+      [peak < v.setpoint ? 'Giá trị thấp nhất' : 'Giá trị cao nhất', `${fmtNum(peak, 3)} ${v.unit}`],
       ['Giá trị cuối', `${fmtNum(fin, 3)} ${v.unit}`],
     ],
   );
@@ -101,7 +103,7 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
 
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-stone-700">
         <span>{v.label} lúc {i * data.dt} {data.timeUnit}: <b data-testid="feedback-now" className="font-mono text-[#1D1B16]">{fmtNum(series[i], 3)} {v.unit}</b></span>
-        <span>Đỉnh: <b data-testid="feedback-peak" data-value={peak.toFixed(3)} className="font-mono">{fmtNum(peak, 3)}</b></span>
+        <span>{peakName}: <b data-testid="feedback-peak" data-value={peak.toFixed(3)} className="font-mono">{fmtNum(peak, 3)}</b></span>
         <span>Cuối: <b data-testid="feedback-final" data-value={fin.toFixed(3)} className="font-mono">{fmtNum(fin, 3)}</b></span>
         <span className={`ml-auto px-2 py-0.5 rounded-md border font-semibold ${PHASE_STYLE[phase]}`} data-testid="feedback-phase-label">{PHASE_NAME[phase]}</span>
       </div>

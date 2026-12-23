@@ -44,7 +44,7 @@ export const SINH_FEEDBACK_PRESETS: Record<string, PresetSpec> = {
     keywords: /\badh\b|ap suat tham thau (?:cua )?mau|dieu hoa (?:ap suat )?tham thau|hormone chong bai nieu/,
     examples: ['hormone ADH', 'ADH và thận tái hấp thu nước'],
     data: {
-      variable: {label: 'Áp suất thẩm thấu máu', unit: 'mOsm/L', setpoint: OSM_SET, band: [290, 310], yRange: [260, 340]},
+      variable: {label: 'Áp suất thẩm thấu máu', unit: 'mOsm/L', setpoint: OSM_SET, band: [290, 310], yRange: [260, 350]},
       params: [{key: 'loss', label: 'Thay đổi gây ra (+ mất nước, − uống quá nhiều nước)', unit: 'mOsm/L', min: -30, max: 60, step: 1, value: 30}],
       toggles: [
         {key: 'loop', label: 'Điều hòa ngược ADH + thận', value: true},
@@ -82,7 +82,7 @@ export const SINH_FEEDBACK_PRESETS: Record<string, PresetSpec> = {
       ],
       tMax: 240,
       dt: 1,
-      timeUnit: 'phút',
+      timeUnit: 'giây',
       eventAt: 10,
       eventLabel: 'biến động',
       simulate: simulatePressure,

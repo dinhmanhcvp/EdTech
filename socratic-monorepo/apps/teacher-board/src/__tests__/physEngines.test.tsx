@@ -79,7 +79,7 @@ describe('CoriolisEngine', () => {
     expect(screen.getByTestId('cor-text').textContent).toContain('thẳng đều');
     fireEvent.change(screen.getByTestId('cor-omega'), {target: {value: '0'}});
     fireEvent.click(screen.getByTestId('cor-frame-rot'));
-    expect(screen.getByTestId('cor-text').textContent).toContain('không lệch');
+    expect(screen.getByTestId('cor-text').textContent).toContain('không quay');
   });
 });
 

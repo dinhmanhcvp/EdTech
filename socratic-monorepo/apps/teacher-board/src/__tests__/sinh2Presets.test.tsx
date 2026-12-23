@@ -146,10 +146,11 @@ describe('Sinh: giao diện', () => {
     expect(Math.abs(freq(3) - 0.1)).toBeLessThan(0.03);
   });
 
-  it('di truyền tế bào chất: con luôn theo mẹ', () => {
+  it('di truyền tế bào chất: kiểu lá của con do mẹ quyết định', () => {
     const r = mount('BIO_CYTOPLASMIC_INHERITANCE');
     fireEvent.click(r.getByTestId('trial-run-100'));
-    expect(r.getByTestId('trial-bar-1').getAttribute('data-count')).toBe('100');
+    // mẹ lá đốm: trứng mang lục lạp xanh, lạp thể trắng hoặc cả hai nên con có đủ ba kiểu lá
+    for (const i of [0, 1, 2]) expect(Number(r.getByTestId(`trial-bar-${i}`).getAttribute('data-count'))).toBeGreaterThan(5);
     fireEvent.change(r.getByTestId('trial-param-mother'), {target: {value: 'green'}});
     fireEvent.click(r.getByTestId('trial-run-100'));
     expect(r.getByTestId('trial-bar-0').getAttribute('data-count')).toBe('100');
@@ -177,9 +178,9 @@ describe('Sinh: giao diện', () => {
 
   it('phả hệ và nhiễm sắc thể: đổi chế độ đổi kiểu gene; thể ba có 7 NST', () => {
     const r = mount('BIO_PEDIGREE');
-    expect(ro(r, 0)).toBe('Aa × Aa');
+    expect(ro(r, 0)).toBe('mẹ Aa × bố Aa');
     fireEvent.change(r.getByTestId('scene-param-mode'), {target: {value: 'xr'}});
-    expect(ro(r, 0)).toBe('XᴬXᵃ × XᴬY');
+    expect(ro(r, 0)).toBe('mẹ XᴬXᵃ × bố XᴬY');
     expect(ro(r, 1)).toContain('50 % · 0 %');
     cleanup();
     const c = mount('BIO_CHROMOSOME');

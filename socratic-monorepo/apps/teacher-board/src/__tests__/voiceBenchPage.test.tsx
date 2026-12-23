@@ -60,7 +60,7 @@ describe('/voice-bench', () => {
     expect(txt).toMatch(/Câu 1: lỗi từ (6[0-9]|7[0-9])%/);
   });
 
-  it('kết quả cũ còn sau khi tải lại trang; máy chủ chưa bật thì nút Soniox bị khóa', async () => {
+  it('kết quả cũ còn sau khi tải lại trang; máy chủ chưa bật thì nút AI Engine bị khóa', async () => {
     localStorage.setItem('voice_bench_rows', JSON.stringify([{which: 'chrome', set: 'general', i: 0, heard: 'x', wer: 1, werNoTone: 1, words: 15, numbersOk: null, detail: '', firstMs: 1, totalMs: 2}]));
     render(<VoiceBenchPage />);
     await act(async () => void (await Promise.resolve()));

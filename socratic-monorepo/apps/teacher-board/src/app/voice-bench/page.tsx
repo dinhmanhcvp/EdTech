@@ -169,12 +169,12 @@ export default function VoiceBenchPage() {
             onClick={() => setWhich(w)}
             className={`min-h-[44px] rounded-full border px-4 text-sm disabled:opacity-40 ${which === w ? 'bg-[#1D1B16] text-white' : 'bg-white'}`}
           >
-            {w === 'chrome' ? `Trình duyệt${device ? ` (${device.split(' · ')[1]})` : ''}` : 'Máy chủ (Soniox)'}
+            {w === 'chrome' ? `Trình duyệt${device ? ` (${device.split(' · ')[1]})` : ''}` : 'Máy chủ (AI Engine)'}
           </button>
         ))}
       </div>
       {!browserOk && which === 'chrome' && <p className="mt-2 text-sm text-red-700">Trình duyệt này không có nhận giọng nói. Dùng Chrome (Android) hoặc Safari (iPhone).</p>}
-      {status && !serverOk && <p className="mt-2 text-xs text-neutral-500">Máy chủ chưa bật nhận giọng chuyên dụng (chưa đặt SONIOX_API_KEY hoặc bảng chưa nối máy chủ): bảng đang dùng nhận giọng của trình duyệt.</p>}
+      {status && !serverOk && <p className="mt-2 text-xs text-neutral-500">Máy chủ chưa bật nhận giọng chuyên dụng (chưa có khóa Gemini hoặc bảng chưa nối máy chủ): bảng đang dùng nhận giọng của trình duyệt.</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {(Object.keys(SETS) as SetId[]).map((k) => (
@@ -232,7 +232,7 @@ export default function VoiceBenchPage() {
             const s = benchSummary(rows, w);
             return (
               <tr key={w} className="border-t">
-                <td>{w === 'chrome' ? 'Trình duyệt' : 'Soniox'}</td>
+                <td>{w === 'chrome' ? 'Trình duyệt' : 'AI Engine'}</td>
                 <td>{s.n || '—'}</td>
                 <td>{s.wer !== null ? pct(s.wer) : '—'}</td>
                 <td>{s.werNoTone !== null ? pct(s.werNoTone) : '—'}</td>

@@ -14,7 +14,7 @@ const isSource = (q: Part) => q.kind === 'battery' || q.kind === 'terminals';
 const isLoad = (q: Part) => q.kind === 'resistor' || q.kind === 'rheostat' || q.kind === 'lamp';
 const key = (q: Part, k: string) => `${q.id}_${k}`;
 /** số có nghĩa cho số đo: 3 chữ số, dấu phẩy thập phân */
-const num = (v: number) => Number(v.toPrecision(3)).toLocaleString('vi-VN', {maximumFractionDigits: 6});
+const num = (v: number) => (Math.abs(v) < 5e-4 ? '0' : Number(v.toPrecision(3)).toLocaleString('vi-VN', {maximumFractionDigits: 6}));
 
 const slidersOf = (c: Circuit): PresetParam[] => {
   let n = 0;
@@ -56,6 +56,8 @@ export interface CircuitState {
   U: number;
   arr: string | null;
   short: boolean;
+  /** tụ nằm trong nhánh chính: đã nạp đầy nên không có dòng */
+  blocked: boolean;
   status: string;
 }
 
@@ -73,17 +75,20 @@ export function circuitModel(c: Circuit) {
     const U = src ? sol.u[src.id] : 0;
     const short = srcs.some((q) => Math.abs(sol.i[q.id]) > 200 || (Math.abs(sol.i[q.id]) > 1e-3 && Math.abs(sol.u[q.id]) < 0.02 * p[key(q, 'e')]));
     const flows = c.parts.some((q) => !isSource(q) && sol.i[q.id] !== 0) || sol.wire.flat().some((i) => i !== 0);
+    const blocked = !flows && c.parts.some((q) => q.kind === 'capacitor' && Math.abs(sol.u[q.id]) > 0.01);
     const off = c.parts.filter((q) => q.kind === 'switch' && !st[q.id].closed).map((q) => q.name);
     const status = !srcs.length
       ? 'Mạch chưa có nguồn: vẽ thêm nguồn điện rồi trực quan lại'
       : short
-        ? 'ĐOẢN MẠCH: dòng qua nguồn rất lớn, có thể cháy nguồn'
+        ? `ĐOẢN MẠCH: hai cực nguồn nối tắt bằng dây dẫn${srcs.every((q) => p[key(q, 'r')] > 0) ? ', dòng điện chỉ còn bị điện trở trong cản lại' : ', dòng qua nguồn rất lớn, có thể cháy nguồn'}`
         : flows
           ? ''
           : off.length
             ? `${off.join(', ')} đang mở nên không có dòng điện. Chạm vào ${off.length > 1 ? 'khóa' : off[0]} để đóng`
-            : 'Mạch hở: không có dòng điện';
-    last = {p: id, v: {sol, src, I, U, arr: arrangement(c, st), short, status}};
+            : blocked
+              ? 'Tụ đã nạp đầy: không cho dòng điện một chiều đi qua'
+              : 'Mạch hở: không có dòng điện';
+    last = {p: id, v: {sol, src, I, U, arr: arrangement(c, st), short, blocked, status}};
     return last.v;
   };
 }
@@ -246,7 +251,7 @@ export function circuitScene(c: Circuit): SceneData {
       for (let j = 1; j < w.length; j++) {
         const [q, r] = [w[j - 1], w[j]];
         const len = Math.hypot(r[0] - q[0], r[1] - q[1]);
-        const v = st.short ? 0 : speed(st.sol.wire[a][j - 1]);
+        const v = speed(st.sol.wire[a][j - 1]);
         if (dt > 0 && dt < 1) run[a][j] += v * dt;
         if (v)
           for (let x = ((((run[a][j] - s0) % 24) + 24) % 24); x < len; x += 24) out.push(dot(q[0] + ((r[0] - q[0]) * x) / len, q[1] + ((r[1] - q[1]) * x) / len, 3.4, C.red));
@@ -260,6 +265,7 @@ export function circuitScene(c: Circuit): SceneData {
   };
 
   const hasLoad = c.parts.some(isLoad);
+  const srcs = c.parts.filter(isSource);
   return {
     viewBox: [W, H],
     choices: adjustable.length > 1 ? [{key: 'sel', label: 'Đang chỉnh', value: firstSel, options: byName.filter((q) => adjustable.some((a) => a.q === q)).map((q) => [q.id, q.name])}] : undefined,
@@ -278,16 +284,32 @@ export function circuitScene(c: Circuit): SceneData {
     },
     draw,
     readouts: [
-      {label: 'Cách mắc', value: (p) => {
-        const st = model(p);
-        return st.arr ? inWords(st.arr) : !st.src || st.I === 0 ? 'mạch hở' : hasLoad && !st.short ? 'mạch cầu (không gộp được bằng nối tiếp, song song)' : '–';
-      }},
-      {label: 'Điện trở tương đương mạch ngoài', value: (p) => {
-        const st = model(p);
-        return st.src && st.I > 0 ? `${st.short ? '≈ 0' : num(st.U / st.I)} Ω` : '–';
-      }},
-      {label: 'Dòng mạch chính', value: (p) => (model(p).short ? 'rất lớn' : `${num(Math.abs(model(p).I))} A`)},
-      ...(c.parts.some((q) => q.kind === 'battery') ? [{label: 'Hiệu điện thế hai cực nguồn', value: (p: P) => `${num(model(p).U)} V`}] : []),
+      // từ hai nguồn trở lên không có "mạch chính": đọc riêng từng nguồn
+      ...(srcs.length > 1
+        ? srcs.map((q) => ({
+            label: `${q.name}: dòng qua nguồn, hiệu điện thế hai cực`,
+            value: (p: P) => {
+              const st = model(p);
+              const i = -st.sol.i[q.id];
+              if (st.short && !(p[key(q, 'r')] > 0) && Math.abs(i) > 200) return 'rất lớn; ≈ 0 V';
+              return `${num(Math.abs(i))} A${Math.abs(i) < 5e-4 ? '' : i > 0 ? ' (đang phát điện)' : ' (đang được nạp)'}; ${num(st.sol.u[q.id])} V`;
+            },
+          }))
+        : [
+            {label: 'Cách mắc', value: (p: P) => {
+              const st = model(p);
+              return st.arr ? inWords(st.arr) : !st.src || st.I === 0 ? (st.blocked ? 'tụ chặn dòng một chiều' : 'mạch hở') : hasLoad && !st.short ? 'mạch cầu (không gộp được bằng nối tiếp, song song)' : '–';
+            }},
+            {label: 'Điện trở tương đương mạch ngoài', value: (p: P) => {
+              const st = model(p);
+              return st.src && st.I > 0 ? `${st.short ? '≈ 0' : num(st.U / st.I)} Ω` : '–';
+            }},
+            {label: 'Dòng mạch chính', value: (p: P) => {
+              const st = model(p);
+              return st.short && !(p[key(srcs[0], 'r')] > 0) ? 'rất lớn' : `${num(Math.abs(st.I))} A`;
+            }},
+            ...(srcs[0]?.kind === 'battery' ? [{label: 'Hiệu điện thế hai cực nguồn', value: (p: P) => `${num(model(p).U)} V`}] : []),
+          ]),
       ...byName.filter(isLoad).slice(0, 8).map((q) => ({
         label: `${q.name}: cường độ, hiệu điện thế, công suất`,
         value: (p: P) => {

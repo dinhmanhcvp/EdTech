@@ -99,20 +99,28 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         for (let k = 0; k <= Math.round(a); k += 2) arcPts.push([cx + 24 * Math.cos(rad(k)), cy - 24 * Math.sin(rad(k))]);
         if (arcPts.length > 1) out.push(poly(arcPts, {stroke: C.orange, close: false, w: 2.4}));
         out.push(ln(cx, cy, px, py, {stroke: C.ink, w: 1.8}), ln(px, py, px, cy, {stroke: C.blue, w: 2.4}), ln(cx, cy, px, cy, {stroke: C.red, w: 2.4}));
-        out.push(dot(px, py, 5, C.orange), txt(px + (Math.cos(rad(a)) >= 0 ? 12 : -12), py - 8, 'M', {size: 12, bold: true}));
-        if (p.rel === 1) {
+        // góc đặc biệt làm hai điểm trùng nhau (α = 0, 90°…): ghi chung một nhãn "M ≡ −α"
+        const pts = [{d: a, lab: 'M', col: C.orange}];
+        if (p.rel === 1)
           for (const [d, lab, col] of [[180 - a, 'π−α', C.green], [a + 180, 'α+π', C.purple], [-a, '−α', C.teal]] as [number, string, string][]) {
-            const qx = cx + R * Math.cos(rad(d));
-            const qy = cy - R * Math.sin(rad(d));
-            out.push(ln(cx, cy, qx, qy, {stroke: col, w: 1.2, dash: '4 3'}), dot(qx, qy, 3.5, col), txt(qx + (Math.cos(rad(d)) >= 0 ? 10 : -10), qy + 4, lab, {size: 10, fill: col, anchor: Math.cos(rad(d)) >= 0 ? 'start' : 'end'}));
+            const same = pts.find((q) => Math.min(norm360(q.d - d), norm360(d - q.d)) < 1e-6);
+            if (same) same.lab += ` ≡ ${lab}`;
+            else {
+              pts.push({d, lab, col});
+              out.push(ln(cx, cy, cx + R * Math.cos(rad(d)), cy - R * Math.sin(rad(d)), {stroke: col, w: 1.2, dash: '4 3'}));
+            }
           }
-        }
+        pts.forEach(({d, lab, col}, i) => {
+          const [ux, uy] = [Math.cos(rad(d)), Math.sin(rad(d))];
+          const vert = Math.abs(ux) < 0.05;
+          out.push(dot(cx + R * ux, cy - R * uy, i ? 3.5 : 5, col), txt(cx + R * ux + (vert ? 8 : ux > 0 ? 9 : -9), cy - R * uy + (vert ? -5 * Math.sign(uy) + 3 : Math.abs(uy) < 0.12 ? -7 * (Math.sign(uy) || 1) + 3 : 4 - 6 * uy), lab, {size: i ? 10 : 12, bold: !i, fill: i ? col : C.ink, anchor: vert || ux > 0 ? 'start' : 'end'}));
+        });
         // đồ thị sin, cos theo góc
         const gx = 330;
         const gw = 210;
         const gy = 170;
         const amp = 80;
-        out.push(ln(gx, gy, gx + gw + 8, gy, {stroke: C.ink, w: 1.2}), ln(gx, gy - amp - 10, gx, gy + amp + 10, {stroke: C.ink, w: 1.2}), txt(gx + gw + 10, gy + 14, 'α°', {size: 10, anchor: 'start'}));
+        out.push(ln(gx, gy, gx + gw + 8, gy, {stroke: C.ink, w: 1.2}), ln(gx, gy - amp - 10, gx, gy + amp + 10, {stroke: C.ink, w: 1.2}), txt(gx + gw + 10, gy - 6, 'α°', {size: 10, anchor: 'start'}));
         for (const k of [90, 180, 270, 360]) out.push(tick(gx + (k / 360) * gw, gy + 14, String(k)));
         out.push(plot((x) => Math.sin(rad(x)), 0, 360, gx, gy, gw / 360, amp, C.blue), plot((x) => Math.cos(rad(x)), 0, 360, gx, gy, gw / 360, amp, C.red));
         const cursorX = gx + (a / 360) * gw;
@@ -178,10 +186,11 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const Cc: [number, number] = [ox + t.b * Math.cos(rad(t.A)) * k, oy - t.b * Math.sin(rad(t.A)) * k];
           const col = i === 0 ? C.blue : C.red;
           out.push(poly([[ox, oy], B, Cc], {stroke: col, w: 2.2, dash: i === 1 ? '6 4' : undefined, fill: i === 0 ? 'rgba(37,99,235,0.07)' : undefined}));
-          out.push(txt(ox - 12, oy + 4, 'A', {bold: true}), txt(B[0] + 12, B[1] + 4, 'B', {bold: true}), txt(Cc[0], Cc[1] - 8, 'C', {bold: true}));
+          if (i === 0) out.push(txt(ox - 12, oy + 4, 'A', {bold: true}), txt(Cc[0], Cc[1] - 8, 'C', {bold: true}));
+          out.push(txt(B[0] + (tris.length > 1 ? 0 : 12), B[1] + (tris.length > 1 ? 18 : 4), tris.length > 1 ? (i ? 'B₂' : 'B₁') : 'B', {bold: true}));
           out.push(txt((B[0] + Cc[0]) / 2 + 12, (B[1] + Cc[1]) / 2, `a=${f2(t.a)}`, {size: 11, fill: col, anchor: 'start'}));
         });
-        out.push(txt(ox + 4, oy + 22, `A = ${f1(p.A)}°`, {size: 11, anchor: 'start'}));
+        out.push(txt(ox - 12, oy + 36, `A = ${f1(p.A)}°`, {size: 11, anchor: 'start'}));
         const t0 = tris[0];
         out.push(txt(400, 60, `Tam giác ${tris.length > 1 ? '1 (nét liền)' : ''}`, {size: 12, bold: true, anchor: 'start'}), txt(400, 80, `a=${f2(t0.a)}  b=${f2(t0.b)}  c=${f2(t0.c)}`, {size: 11, anchor: 'start'}), txt(400, 98, `A=${f1(t0.A)}°  B=${f1(t0.B)}°  C=${f1(t0.C)}°`, {size: 11, anchor: 'start'}));
         if (tris[1]) out.push(txt(400, 130, 'Tam giác 2 (nét đứt)', {size: 12, bold: true, fill: C.red, anchor: 'start'}), txt(400, 150, `c=${f2(tris[1].c)}  B=${f1(tris[1].B)}°  C=${f1(tris[1].C)}°`, {size: 11, fill: C.red, anchor: 'start'}));
@@ -190,8 +199,8 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Số tam giác', value: (p, _t, s) => String(s.mode === 'sas' ? 1 : solveSSA(p.a, p.b, p.A).length)},
         {label: 'Diện tích (Heron = ½bc·sin A)', value: (p, _t, s) => {
-          const t = (s.mode === 'sas' ? [solveSAS(p.b, p.c, p.A)] : solveSSA(p.a, p.b, p.A))[0];
-          return t ? `${f2(heron(t))} = ${f2(0.5 * t.b * t.c * Math.sin(rad(t.A)))}` : '—';
+          const ts = s.mode === 'sas' ? [solveSAS(p.b, p.c, p.A)] : solveSSA(p.a, p.b, p.A);
+          return ts.map((t, i) => `${ts.length > 1 ? `tam giác ${i + 1}: ` : ''}${f2(heron(t))}`).join(' ; ') || '—';
         }},
         {label: 'Bán kính ngoại tiếp R = a / (2 sin A)', value: (p, _t, s) => {
           const t = (s.mode === 'sas' ? [solveSAS(p.b, p.c, p.A)] : solveSSA(p.a, p.b, p.A))[0];
@@ -239,17 +248,18 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
             out.push(ln(X(p.bx), Y(p.by), X(s * p.ax), Y(s * p.ay), {stroke: C.orange, dash: '4 3', w: 1.4}), arrow(X(0), Y(0), X(s * p.ax), Y(s * p.ay), C.orange, 3.4));
           }
         }
-        out.push(arrow(X(0), Y(0), X(p.ax), Y(p.ay), C.blue), arrow(X(0), Y(0), X(p.bx), Y(p.by), C.red), txt(X(p.ax) + 10, Y(p.ay) - 6, 'a', {fill: C.blue, bold: true, size: 14}), txt(X(p.bx) + 10, Y(p.by) - 6, 'b', {fill: C.red, bold: true, size: 14}));
+        out.push(arrow(X(0), Y(0), X(p.ax), Y(p.ay), C.blue), arrow(X(0), Y(0), X(p.bx), Y(p.by), C.red), txt(X(p.ax) + 10, Y(p.ay) - 6, 'a', {fill: C.blue, bold: true, size: 14}), txt(X(p.bx) + 10, Y(p.by) + 14, 'b', {fill: C.red, bold: true, size: 14}));
         return out;
       },
       readouts: [
-        {label: '|a| · |b|', value: (p) => `${f2(Math.hypot(p.ax, p.ay))} · ${f2(Math.hypot(p.bx, p.by))}`},
+        {label: '|a| ; |b|', value: (p) => `${f2(Math.hypot(p.ax, p.ay))} ; ${f2(Math.hypot(p.bx, p.by))}`},
         {label: 'a·b = a₁b₁ + a₂b₂', value: (p) => f2(p.ax * p.bx + p.ay * p.by)},
         {label: 'Góc (a, b)', value: (p) => {
           const m = Math.hypot(p.ax, p.ay) * Math.hypot(p.bx, p.by);
           return m === 0 ? 'không xác định' : `${f1(deg(Math.acos(Math.max(-1, Math.min(1, (p.ax * p.bx + p.ay * p.by) / m)))))}°`;
         }},
-        {label: 'a + b · a − b', value: (p) => `(${f1(p.ax + p.bx)}; ${f1(p.ay + p.by)}) · (${f1(p.ax - p.bx)}; ${f1(p.ay - p.by)})`},
+        {label: 'a + b', value: (p) => `(${f1(p.ax + p.bx)}; ${f1(p.ay + p.by)})`},
+        {label: 'a − b', value: (p) => `(${f1(p.ax - p.bx)}; ${f1(p.ay - p.by)})`},
       ],
       note: 'a·b = |a|·|b|·cos(a, b): tích vô hướng bằng 0 khi hai vectơ vuông góc, dương khi góc nhọn, âm khi góc tù.',
     },
@@ -293,7 +303,7 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const pb = P3(b);
         const pab = P3([a[0] + b[0], a[1] + b[1], a[2] + b[2]]);
         out.push(poly([[ox, oy], pa, pab, pb], {fill: 'rgba(124,58,237,0.12)', stroke: C.purple, w: 1, dash: '4 3'}));
-        out.push(arrow(ox, oy, pa[0], pa[1], C.blue), arrow(ox, oy, pb[0], pb[1], C.red), txt(pa[0] + 8, pa[1] - 6, 'a', {fill: C.blue, bold: true, size: 14}), txt(pb[0] + 8, pb[1] - 6, 'b', {fill: C.red, bold: true, size: 14}));
+        out.push(arrow(ox, oy, pa[0], pa[1], C.blue), arrow(ox, oy, pb[0], pb[1], C.red), txt(pa[0] + 8, pa[1] - 6, 'a', {fill: C.blue, bold: true, size: 14}), txt(pb[0] + 8, pb[1] + 14, 'b', {fill: C.red, bold: true, size: 14}));
         if (p.cross === 1 && len3(c) > 0) {
           const pc = P3(c);
           out.push(arrow(ox, oy, pc[0], pc[1], C.green, 3), txt(pc[0] + 8, pc[1] - 6, '[a,b]', {fill: C.green, bold: true, size: 13}));
@@ -386,9 +396,9 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 360],
       choices: [{key: 'kind', label: 'Đường conic', value: 'ellipse', options: [['ellipse', 'Elip'], ['hyperbola', 'Hypebol'], ['parabola', 'Parabol']]}],
       sliders: [
-        {key: 'a', label: 'a (nửa trục lớn / thực)', min: 2, max: 8, step: 0.5, value: 6},
-        {key: 'b', label: 'b (nửa trục bé / ảo)', min: 1, max: 7, step: 0.5, value: 4},
-        {key: 'pp', label: 'p (tham số tiêu parabol)', min: 1, max: 6, step: 0.5, value: 3},
+        {key: 'a', label: 'a (nửa trục lớn / thực)', min: 2, max: 8, step: 0.5, value: 6, when: ['kind', ['ellipse', 'hyperbola']]},
+        {key: 'b', label: 'b (nửa trục bé / ảo)', min: 1, max: 7, step: 0.5, value: 4, when: ['kind', ['ellipse', 'hyperbola']]},
+        {key: 'pp', label: 'p (tham số tiêu parabol)', min: 1, max: 6, step: 0.5, value: 3, when: ['kind', ['parabola']]},
         {key: 't', label: 'Vị trí điểm M', min: -2.5, max: 2.5, step: 0.05, value: 0.9},
       ],
       draw: (p, _t, s) => {
@@ -397,14 +407,14 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const Y = (y: number) => CY - y * k;
         const out: Shape[] = [...axes(CX, CY, -11, 11, -7.5, 7.5, k, k, false)];
         if (s.kind === 'ellipse') {
-          const a = Math.max(p.a, p.b);
-          const b = Math.min(p.a, p.b);
+          const a = p.a;
+          const b = Math.min(p.a, p.b); // elip chính tắc cần b ≤ a
           const c = Math.sqrt(a * a - b * b);
           const pts: [number, number][] = [];
           for (let i = 0; i <= 120; i++) pts.push([X(a * Math.cos((i / 120) * 2 * Math.PI)), Y(b * Math.sin((i / 120) * 2 * Math.PI))]);
           out.push(poly(pts, {stroke: C.blue, w: 2.4}));
           const M: [number, number] = [a * Math.cos(p.t * 1.2), b * Math.sin(p.t * 1.2)];
-          out.push(ln(X(-c), Y(0), X(M[0]), Y(M[1]), {stroke: C.red, w: 1.6}), ln(X(c), Y(0), X(M[0]), Y(M[1]), {stroke: C.green, w: 1.6}), dot(X(-c), Y(0), 4, C.ink), dot(X(c), Y(0), 4, C.ink), dot(X(M[0]), Y(M[1]), 5.5, C.orange), txt(X(-c), Y(0) + 16, 'F₁'), txt(X(c), Y(0) + 16, 'F₂'), txt(X(M[0]) + 10, Y(M[1]) - 8, 'M', {bold: true}));
+          out.push(ln(X(-c), Y(0), X(M[0]), Y(M[1]), {stroke: C.red, w: 1.6}), ln(X(c), Y(0), X(M[0]), Y(M[1]), {stroke: C.green, w: 1.6}), dot(X(-c), Y(0), 4, C.ink), dot(X(c), Y(0), 4, C.ink), dot(X(M[0]), Y(M[1]), 5.5, C.orange), ...(c < 0.6 ? [txt(X(0) + 4, Y(0) + 16, c ? 'F₁ F₂' : 'F₁ ≡ F₂', {anchor: 'start'})] : [txt(X(-c), Y(0) + 16, 'F₁'), txt(X(c), Y(0) + 16, 'F₂')]), txt(X(M[0]) + 10, Y(M[1]) - 8, 'M', {bold: true}));
         } else if (s.kind === 'hyperbola') {
           const c = Math.sqrt(p.a * p.a + p.b * p.b);
           for (const sg of [1, -1]) {
@@ -415,33 +425,38 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(ln(X(-11), Y((-11 * p.b) / p.a), X(11), Y((11 * p.b) / p.a), {stroke: C.grey, dash: '5 4', w: 1}), ln(X(-11), Y((11 * p.b) / p.a), X(11), Y((-11 * p.b) / p.a), {stroke: C.grey, dash: '5 4', w: 1}));
           const tM = Math.sign(p.t) * Math.min(Math.abs(p.t), Math.acosh(Math.max(1, 10.5 / p.a)), Math.asinh(7 / p.b));
           const M: [number, number] = [p.a * Math.cosh(tM), p.b * Math.sinh(tM)];
-          out.push(ln(X(-c), Y(0), X(M[0]), Y(M[1]), {stroke: C.red, w: 1.6}), ln(X(c), Y(0), X(M[0]), Y(M[1]), {stroke: C.green, w: 1.6}), dot(X(-c), Y(0), 4, C.ink), dot(X(c), Y(0), 4, C.ink), dot(X(M[0]), Y(M[1]), 5.5, C.orange), txt(X(-c), Y(0) + 16, 'F₁'), txt(X(c), Y(0) + 16, 'F₂'));
+          out.push(ln(X(-c), Y(0), X(M[0]), Y(M[1]), {stroke: C.red, w: 1.6}), ln(X(c), Y(0), X(M[0]), Y(M[1]), {stroke: C.green, w: 1.6}), dot(X(-c), Y(0), 4, C.ink), dot(X(c), Y(0), 4, C.ink), dot(X(M[0]), Y(M[1]), 5.5, C.orange), txt(X(-c), Y(0) + 16, 'F₁'), txt(X(c), Y(0) + 16, 'F₂'), txt(X(M[0]) + 10, Y(M[1]) - 8, 'M', {bold: true}));
         } else {
           const pts: [number, number][] = [];
           for (let i = -50; i <= 50; i++) pts.push([X((i / 8) ** 2 / (2 * p.pp)), Y(i / 8)]);
           out.push(poly(pts, {stroke: C.blue, w: 2.4, close: false}), ln(X(-p.pp / 2), Y(-7.5), X(-p.pp / 2), Y(7.5), {stroke: C.purple, dash: '5 4', w: 1.6}), dot(X(p.pp / 2), Y(0), 4, C.ink), txt(X(p.pp / 2), Y(0) + 16, 'F'), txt(X(-p.pp / 2) - 6, Y(7), 'Δ', {fill: C.purple, bold: true}));
           const y = Math.sign(p.t) * Math.min(Math.abs(p.t * 2.4), 7, Math.sqrt(21 * p.pp));
           const x = y * y / (2 * p.pp);
-          out.push(ln(X(p.pp / 2), Y(0), X(x), Y(y), {stroke: C.red, w: 1.6}), ln(X(x), Y(y), X(-p.pp / 2), Y(y), {stroke: C.green, w: 1.6}), dot(X(x), Y(y), 5.5, C.orange));
+          out.push(ln(X(p.pp / 2), Y(0), X(x), Y(y), {stroke: C.red, w: 1.6}), ln(X(x), Y(y), X(-p.pp / 2), Y(y), {stroke: C.green, w: 1.6}), dot(X(x), Y(y), 5.5, C.orange), txt(X(x) + 10, Y(y) - 8, 'M', {bold: true}));
         }
         return out;
       },
       readouts: [
-        {label: 'Tiêu cự 2c · tâm sai e', value: (p, _t, s) => {
+        {label: 'Phương trình chính tắc', value: (p, _t, s) => {
+          if (s.kind === 'parabola') return `y² = ${f1(2 * p.pp)}x`;
+          const b = s.kind === 'ellipse' ? Math.min(p.a, p.b) : p.b;
+          return `x²/${f2(p.a ** 2)} ${s.kind === 'ellipse' ? '+' : '−'} y²/${f2(b * b)} = 1${b < p.b ? ' (elip cần b ≤ a nên lấy b = a)' : ''}`;
+        }},
+        {label: 'Tiêu cự 2c ; tâm sai e', value: (p, _t, s) => {
           if (s.kind === 'ellipse') {
-            const a = Math.max(p.a, p.b);
+            const a = p.a;
             const c = Math.sqrt(a * a - Math.min(p.a, p.b) ** 2);
-            return `${f2(2 * c)} · ${f2(c / a)}`;
+            return `${f2(2 * c)} ; ${f2(c / a)}`;
           }
           if (s.kind === 'hyperbola') {
             const c = Math.sqrt(p.a * p.a + p.b * p.b);
-            return `${f2(2 * c)} · ${f2(c / p.a)}`;
+            return `${f2(2 * c)} ; ${f2(c / p.a)}`;
           }
-          return `p = ${f1(p.pp)} · e = 1`;
+          return `p = ${f1(p.pp)} ; e = 1`;
         }},
         {label: 'Tính chất của M', value: (p, _t, s) => {
           if (s.kind === 'ellipse') {
-            const a = Math.max(p.a, p.b);
+            const a = p.a;
             const b = Math.min(p.a, p.b);
             const c = Math.sqrt(a * a - b * b);
             const M = [a * Math.cos(p.t * 1.2), b * Math.sin(p.t * 1.2)];
@@ -501,7 +516,9 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         if (reg === 'inter') out.push({t: 'path', d: lens, fill: hi});
         if (reg === 'aminus' || reg === 'bminus' || reg === 'sym') out.push({t: 'path', d: lens, fill: white});
         out.push(box(20, 15, 290, 190, undefined, C.grey), ring(xa, ya, r, C.blue, 2), ring(xb, ya, r, C.red, 2), txt(xa - 40, ya - 6, 'A', {bold: true, size: 16, fill: C.blue}), txt(xb + 40, ya - 6, 'B', {bold: true, size: 16, fill: C.red}));
-        out.push(txt(xa - 40, ya + 14, String(Math.max(0, p.nA - p.nAB)), {size: 14}), txt((xa + xb) / 2, ya + 5, String(p.nAB), {size: 14, bold: true}), txt(xb + 40, ya + 14, String(Math.max(0, p.nB - p.nAB)), {size: 14}));
+        const bad = p.nAB > Math.min(p.nA, p.nB);
+        out.push(txt(xa - 40, ya + 14, bad ? '?' : String(p.nA - p.nAB), {size: 14}), txt((xa + xb) / 2, ya + 5, String(p.nAB), {size: 14, bold: true, fill: bad ? C.red : C.ink}), txt(xb + 40, ya + 14, bad ? '?' : String(p.nB - p.nAB), {size: 14}));
+        if (bad) out.push(txt(165, 199, 'Không thể: n(A ∩ B) lớn hơn n(A) hoặc n(B)', {size: 10, fill: C.red}));
         // bảng chân trị
         const tx = 340;
         out.push(txt(tx + 100, 28, 'Bảng chân trị', {bold: true, size: 12}));
@@ -522,17 +539,17 @@ export const TOAN_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const hi2 = Math.max(p.a1, p.a2);
         const blo = Math.min(p.b1, p.b2);
         const bhi = Math.max(p.b1, p.b2);
-        out.push(ln(X(lo), ny - 14, X(hi2), ny - 14, {stroke: C.blue, w: 5}), dot(X(lo), ny - 14, 5, C.blue), dot(X(hi2), ny - 14, 5, C.blue), txt(X(lo) - 6, ny - 24, 'A', {fill: C.blue, bold: true}));
-        out.push(ln(X(blo), ny - 32, X(bhi), ny - 32, {stroke: C.red, w: 5}), ring(X(blo), ny - 32, 5, C.red, 2), ring(X(bhi), ny - 32, 5, C.red, 2), txt(X(blo) - 6, ny - 42, 'B', {fill: C.red, bold: true}));
+        out.push(ln(X(lo), ny - 14, X(hi2), ny - 14, {stroke: C.blue, w: 5}), dot(X(lo), ny - 14, 5, C.blue), dot(X(hi2), ny - 14, 5, C.blue), txt(X(lo) - 14, ny - 10, 'A', {fill: C.blue, bold: true}));
+        out.push(ln(X(blo), ny - 32, X(bhi), ny - 32, {stroke: C.red, w: 5}), ring(X(blo), ny - 32, 5, C.red, 2), ring(X(bhi), ny - 32, 5, C.red, 2), txt(X(bhi) + 14, ny - 28, 'B', {fill: C.red, bold: true}));
         const ix = intersectAB(p);
-        if (!ix.empty) out.push(ln(X(ix.lo), ny - 50, X(ix.hi), ny - 50, {stroke: C.green, w: 5}), txt(X(ix.lo) - 10, ny - 60, 'A ∩ B', {fill: C.green, bold: true, size: 11}));
+        if (!ix.empty) out.push(ln(X(ix.lo), ny - 50, X(ix.hi), ny - 50, {stroke: C.green, w: 5}), ...[[ix.lo, ix.lc], [ix.hi, ix.uc]].map(([x, closed]) => (closed ? dot(X(x as number), ny - 50, 5, C.green) : ring(X(x as number), ny - 50, 5, C.green, 2))), txt(X(ix.hi) + 12, ny - 46, 'A ∩ B', {fill: C.green, bold: true, size: 11, anchor: 'start'}));
         return out;
       },
       readouts: [
         {label: 'n(A ∪ B) = n(A) + n(B) − n(A ∩ B)', value: (p) => (p.nAB > Math.min(p.nA, p.nB) ? 'n(A ∩ B) không thể lớn hơn n(A), n(B)' : String(p.nA + p.nB - p.nAB))},
         {label: 'A ∩ B trên trục số (A = [a₁; a₂], B = (b₁; b₂))', value: (p) => {
           const x = intersectAB(p);
-          return x.empty ? '∅' : `${x.lc ? '[' : '('}${x.lo}; ${x.hi}${x.uc ? ']' : ')'}`;
+          return x.empty ? '∅' : x.lo === x.hi ? `{${x.lo}}` : `${x.lc ? '[' : '('}${x.lo}; ${x.hi}${x.uc ? ']' : ')'}`;
         }},
       ],
       note: 'P ⇒ Q chỉ sai khi P đúng mà Q sai. Số phần tử ghi trong các miền Venn: chỉ A, giao, chỉ B.',

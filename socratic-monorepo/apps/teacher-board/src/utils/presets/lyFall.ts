@@ -58,7 +58,7 @@ export function strobeStep(tEnd: number): number {
 /** Vạch chia thước theo độ cao: bước 1, 2, 5, 10, 20 m sao cho không quá 10 vạch. */
 export const rulerStep = (h: number) => [0.5, 1, 2, 5, 10, 20, 25, 50].find((s) => h / s <= 10) ?? 50;
 
-const TOP = 34;
+const TOP = 44;
 const BOT = 300;
 
 const ballShape = (cx: number, cy: number, o = 1): Shape[] => [
@@ -113,7 +113,7 @@ export const LY_FALL_PRESETS: Record<string, PresetSpec> = {
           out.push(box(88, TOP - 24, 142, 9, '#6B7280', '#3F4650'), box(88, BOT + 8, 142, 9, '#6B7280', '#3F4650'), txt(159, TOP - 30, FALL_PLACES[s.g]?.rho === 0 ? 'không có khí quyển' : 'đã hút hết không khí', {size: 10, fill: '#4B6A86'}));
         } else {
           for (let i = 0; i < 7; i++) out.push({t: 'path', d: `M${104 + ((i * 53) % 110)} ${TOP + 20 + ((i * 71 + t * 18) % (BOT - TOP - 40))} q6 -5 12 0 t12 0`, stroke: '#9DB7CE', w: 1, o: 0.55});
-          out.push(txt(250, BOT + 30, 'trong không khí: có lực cản', {size: 10, fill: '#4B6A86', anchor: 'end'}));
+          out.push(txt(159, TOP - 24, 'trong không khí: có lực cản', {size: 10, fill: '#4B6A86'}));
         }
         // ảnh hoạt nghiệm: vị trí ở các thời điểm cách đều
         const dT = strobeStep(tEnd);

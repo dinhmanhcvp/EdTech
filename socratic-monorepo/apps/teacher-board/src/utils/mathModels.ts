@@ -67,6 +67,14 @@ export type BoxInput = {kind: 'data'; data: number[]} | {kind: 'summary'; min: n
 const toNum = (s: string) => parseFloat(s.replace(',', '.'));
 
 /** Nhận "Min=2, Q1=5, Trung vị=8, Q3=12, Max=20" hoặc một dãy số liệu kèm từ khóa hộp/râu/tứ phân vị. */
+/** Đọc dãy số người dùng gõ: "4,5 6 7" có dấu phẩy thập phân; "3, 5, 7" và "3,5,7,8" là phẩy ngăn cách. */
+export function numberList(text: string): number[] {
+  return ((text || '').match(/(?<!\d)-?\d[\d.,]*/g) ?? []).flatMap((raw) => {
+    const s = raw.replace(/[.,]+$/, '');
+    const commas = s.split(',').length - 1;
+    return (commas > 1 || (commas === 1 && s.includes('.')) ? s.split(',') : [s.replace(',', '.')]).filter(Boolean).map(Number);
+  }).filter(Number.isFinite);
+}
 export function parseBoxplot(text: string): BoxInput | null {
   const t = (text || '').replace(/Q\s*[_]?\s*\{?([123])\}?/gi, 'Q$1');
   const pick = (re: RegExp) => {
@@ -83,7 +91,7 @@ export function parseBoxplot(text: string): BoxInput | null {
   if (/hộp|râu|box\s*-?\s*plot|boxplot|tứ phân vị|ngoại lai|mẫu số liệu|dữ liệu|số liệu/i.test(t)) {
     // bỏ phần chữ trước dấu ":" nếu có, rồi lấy mọi số
     const body = t.includes(':') ? t.slice(t.lastIndexOf(':') + 1) : t;
-    const nums = (body.match(/-?\d+(?:[.,]\d+)?/g) || []).map(toNum).filter(Number.isFinite);
+    const nums = numberList(body);
     if (nums.length >= 5) return {kind: 'data', data: nums};
   }
   return null;

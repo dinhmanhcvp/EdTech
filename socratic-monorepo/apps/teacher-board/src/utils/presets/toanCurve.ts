@@ -1,7 +1,6 @@
 import type {P, PresetSpec} from './types';
 
-const f1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
-const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
+import {f1, f2} from './sceneKit';
 
 /** Nghiệm thực của ax² + bx + c = 0, tăng dần (a = 0 thì là phương trình bậc nhất). */
 export function quadRoots(a: number, b: number, c: number): number[] {
@@ -43,13 +42,14 @@ export const TOAN_CURVE_PRESETS: Record<string, PresetSpec> = {
         {label: 'Δ = b² − 4ac', value: (p: P) => f2(p.b * p.b - 4 * p.a * p.c)},
         {label: 'Nghiệm', value: (p: P) => {
           const r = quadRoots(p.a, p.b, p.c);
-          return r.length ? r.map(f2).join(' ; ') : 'vô nghiệm thực';
+          if (r.length === 1 && Math.abs(p.a) > 1e-9) return `kép x = ${f2(r[0])}`;
+          return r.length ? r.map(f2).join(' ; ') : !p.a && !p.b && !p.c ? 'mọi x' : 'vô nghiệm thực';
         }},
         {label: 'Đỉnh I', value: (p: P) => (Math.abs(p.a) < 1e-9 ? 'không có (đường thẳng)' : `(${f2(-p.b / (2 * p.a))}; ${f2(p.c - (p.b * p.b) / (4 * p.a))})`)},
         {label: 'Tam thức mang dấu', value: (p: P) => {
           const r = quadRoots(p.a, p.b, p.c);
           if (Math.abs(p.a) < 1e-9) return '—';
-          if (r.length < 2) return p.a > 0 ? 'dương (trừ tại nghiệm kép)' : 'âm (trừ tại nghiệm kép)';
+          if (r.length < 2) return `${p.a > 0 ? 'dương' : 'âm'} với mọi x${r.length ? ` ≠ ${f2(r[0])}` : ''}`;
           return `cùng dấu a ngoài [${f2(r[0])}; ${f2(r[1])}], trái dấu a trong khoảng đó`;
         }},
       ],

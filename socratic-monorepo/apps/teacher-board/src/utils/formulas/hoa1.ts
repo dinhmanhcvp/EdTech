@@ -1,4 +1,5 @@
-import {aminoCharge, arrhenius, bufferPH, boilingPoint, eaEff, energyProfile, isoelectric, logQ, strongAcidPH, weakAcidPH} from '../presets/hoaCurve';
+import {sci} from '../presets/sceneKit';
+import {aminoCharge, arrhenius, bufferPH, boilingPoint, eaCat, eaEff, energyProfile, isoelectric, logQ, strongAcidPH, weakAcidPH} from '../presets/hoaCurve';
 import {ft, nf, t, V} from './dsl';
 import type {ChartMark, FCtx, Theory} from './types';
 
@@ -10,8 +11,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 // ================================================================== Giản đồ năng lượng
 const en = (c: FCtx) => {
   const peak = eaEff(c.p.Ea, c.p.dH);
-  const eaCat = Math.max(c.p.Ea - c.p.cat, Math.max(c.p.dH, 0) + 1);
-  return {peak, eaCat, back: peak - c.p.dH};
+  return {peak, eaCat: eaCat(c.p.Ea, c.p.dH, c.p.cat), back: peak - c.p.dH};
 };
 HOA1_THEORIES.CHEM_ENERGETICS = {
   intro: 'Trục đứng là năng lượng của hệ. Chất đầu ở mức 0, sản phẩm ở mức ΔH, đỉnh đường cong là trạng thái chuyển tiếp.',
@@ -47,7 +47,7 @@ HOA1_THEORIES.CHEM_KINETICS = {
     {title: 'Xúc tác', tex: `${t('Ea', 'E_a')} \\to ${t('Ea', 'E_a')} - ${t('cat', '\\Delta E_{xt}')}`},
   ],
   terms: {
-    k: ft('Hằng số tốc độ k', 'Đặc trưng cho độ nhanh của phản ứng ở một nhiệt độ: k lớn thì nồng độ giảm dốc. Đường xanh càng dốc khi k càng lớn.', ['now'], (c) => V(kin(c).k.toExponential(2), 's⁻¹')),
+    k: ft('Hằng số tốc độ k', 'Đặc trưng cho độ nhanh của phản ứng ở một nhiệt độ: k lớn thì nồng độ giảm dốc. Đường xanh càng dốc khi k càng lớn.', ['now'], (c) => V(sci(kin(c).k), 's⁻¹')),
     A: ft('Thừa số tần số A', 'Liên quan tần suất va chạm có hướng thuận lợi; trong mô hình này lấy 10⁶ s⁻¹ cho mọi điều kiện nên chỉ T, Ea và xúc tác làm k thay đổi.', [], () => V('10⁶', 's⁻¹')),
     Ea: ft('Năng lượng hoạt hóa Ea', 'Rào năng lượng phải vượt qua. Ea càng thấp (có xúc tác) thì tỉ lệ phân tử đủ năng lượng càng lớn, k tăng theo hàm mũ.', ['now'], (c) => V(c.p.Ea - c.p.cat, 'kJ/mol', 'đã trừ xúc tác')),
     R: ft('Hằng số khí R', 'R = 8,314 J/(mol·K): đổi nhiệt độ T thành năng lượng nhiệt trung bình cỡ RT; Ea so với RT quyết định phần phân tử vượt rào.', [], () => V('8,314', 'J/(mol·K)')),
@@ -102,9 +102,9 @@ HOA1_THEORIES.CHEM_ACID_BASE = {
     buf: ft('pH của dung dịch đệm', 'Không phụ thuộc nồng độ tuyệt đối (khi chưa quá loãng) nên là đường nằm ngang. Thêm ít acid hoặc base mạnh chỉ làm tỉ lệ [A⁻]/[HA] đổi chút nên pH gần như giữ nguyên.', ['bufc'], (c) => V(bufferPH(c.p.pKa, c.p.ratio))),
   },
   marks: {
-    strongc: (c) => [{k: 'curve', id: 'strong'}, {k: 'pt', x: clamp(c.t, -6, 0), y: clamp(strongAcidPH(c.t), 0, 8)}],
-    weakc: (c) => [{k: 'curve', id: 'weak'}, {k: 'pt', x: clamp(c.t, -6, 0), y: clamp(weakAcidPH(c.p.pKa, c.t), 0, 8)}],
-    bufc: (c) => [{k: 'curve', id: 'buffer'}, {k: 'hline', y: clamp(bufferPH(c.p.pKa, c.p.ratio), 0, 8), label: `pH = ${nf(bufferPH(c.p.pKa, c.p.ratio))}`}],
+    strongc: (c) => [{k: 'curve', id: 'strong'}, {k: 'pt', x: clamp(c.t, -6, 0), y: strongAcidPH(c.t)}],
+    weakc: (c) => [{k: 'curve', id: 'weak'}, {k: 'pt', x: clamp(c.t, -6, 0), y: weakAcidPH(c.p.pKa, c.t)}],
+    bufc: (c) => [{k: 'curve', id: 'buffer'}, {k: 'hline', y: bufferPH(c.p.pKa, c.p.ratio), label: `pH = ${nf(bufferPH(c.p.pKa, c.p.ratio))}`}],
   },
 };
 

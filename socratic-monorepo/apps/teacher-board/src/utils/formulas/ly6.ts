@@ -95,7 +95,7 @@ LY6_THEORIES.PHYS_NEWTON_CRADLE = {
     th: ft('Góc nâng ban đầu θ₀', 'Góc lệch của dây so với phương thẳng đứng khi thả. θ₀ càng lớn, quả nâng càng cao và v càng lớn.', ['moving'], (c) => V(c.p.th0, '°')),
     n: ft('Số quả nâng lên n', 'Số quả được nâng; sau va chạm bật ra đúng n quả ở phía bên kia, mỗi quả có cùng vận tốc v. Chỉ cách này bảo toàn đồng thời động lượng và động năng.', ['moving'], (c) => V(Math.round(c.p.n))),
     p: ft('Động lượng p', 'Tổng động lượng của các quả chuyển động trước va chạm (m = 50 g mỗi quả). Tổng này truyền nguyên vẹn qua dãy quả sang phía bên kia.', ['txtp'], (c) => V(Math.round(c.p.n) * 0.05 * cradleSpeed(c.p.L / 100, c.p.th0), 'kg·m/s')),
-    loss: ft('Hệ số hao hụt ε', 'Phần năng lượng (và biên độ) mất đi sau mỗi lần va chạm vì ma sát, biến dạng và tiếng động; ε = 0 là lí tưởng.', ['moving'], (c) => V(c.p.loss)),
+    loss: ft('Hệ số hao hụt ε', 'Phần biên độ mất đi sau mỗi lần va chạm vì ma sát, biến dạng và tiếng động; ε = 0 là lí tưởng.', ['moving'], (c) => V(c.p.loss)),
     ak: ft('Biên độ sau k lần va chạm', 'Mỗi lần va chạm biên độ nhân với (1 − ε); sau 5 lần: θ₀(1 − ε)⁵. Trong ô là giá trị sau 5 lần.', ['moving'], (c) => V(c.p.th0 * Math.pow(1 - c.p.loss, 5), '°')),
   },
   marks: {

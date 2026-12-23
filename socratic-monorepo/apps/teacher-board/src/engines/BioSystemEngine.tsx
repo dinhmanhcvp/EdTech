@@ -44,6 +44,30 @@ const DNA_SEQUENCE: [keyof typeof BASE_COLORS, keyof typeof BASE_COLORS][] = [
           ['A', 'T'], ['G', 'C'], ['C', 'G'], ['T', 'A'],
 ];
 
+// ---- chu kì tim 0,8 s: nhĩ co 0,1 s, thất co 0,3 s, dãn chung 0,4 s; ph = 0..1 tính từ lúc nhĩ bắt đầu co
+const PH_VENT = 0.125;
+const PH_REST = 0.5;
+const bell = (x: number, mu: number, w: number) => Math.exp(-(((x - mu) / w) ** 2));
+/** Áp suất tâm thất trái (mmHg). */
+export const ventricularPressure = (ph: number) => {
+  const s = (ph - PH_VENT) / (PH_REST - PH_VENT);
+  return 6 + 6 * bell(ph, 0.07, 0.04) + (s > 0 && s < 1 ? 114 * Math.sin(Math.PI * s) ** 0.6 : 0);
+};
+const VALVE_OPEN = 0.1875; // áp suất thất vượt 80 mmHg: van động mạch chủ mở
+const VALVE_CLOSE = 0.42; // áp suất thất xuống dưới áp suất động mạch: van đóng
+/** Áp suất động mạch chủ (mmHg): theo thất khi van mở, hạ dần về 80 khi van đóng. */
+export const aorticPressure = (ph: number) => {
+  const lv = ventricularPressure(ph);
+  if (ph >= VALVE_OPEN && ph <= VALVE_CLOSE) return Math.max(80, lv);
+  const u = (ph > VALVE_CLOSE ? ph - VALVE_CLOSE : ph + 1 - VALVE_CLOSE) / (1 - VALVE_CLOSE + VALVE_OPEN);
+  return 80 + (ventricularPressure(VALVE_CLOSE) - 80) * (1 - u) ** 1.5;
+};
+/** Điện tâm đồ: sóng P trước khi nhĩ co, phức bộ QRS ngay trước khi thất co, sóng T khi thất dãn. */
+const ecg = (ph: number) => {
+  const w = (mu: number, s: number) => bell(ph, mu, s) + bell(ph, mu + 1, s) + bell(ph, mu - 1, s);
+  return 0.16 * w(-0.01, 0.022) - 0.14 * w(0.095, 0.007) + w(0.112, 0.009) - 0.25 * w(0.13, 0.008) + 0.28 * w(0.4, 0.035);
+};
+
 /** Tần số alen A qua các thế hệ khi chọn lọc chống kiểu gen aa (cùng công thức với đồ thị trong engine). */
 const popTrajectory = (p0: number, s: number, gens = 50): number[] => {
   let p = p0;
@@ -97,11 +121,9 @@ export const BioSystemEngine: React.FC<Props> = ({
     if (activeMode !== 'AUTO') return activeMode;
     if (blueprint.templateId === 'BIO_DNA_HELIX') return 'DNA_HELIX';
     if (blueprint.templateId === 'BIO_HEART_CYCLE') return 'HEART_WIGGERS';
-    if (blueprint.templateId === 'BIO_PHOTOSYNTHESIS') {
-      return isOlympiad ? 'POPULATION_GENETICS' : 'LEAF_ANATOMY';
-    }
+    if (blueprint.templateId === 'BIO_PHOTOSYNTHESIS') return 'LEAF_ANATOMY';
     return 'DNA_HELIX';
-  }, [activeMode, blueprint.templateId, isOlympiad]);
+  }, [activeMode, blueprint.templateId]);
 
   const bioId = { AUTO: 'ENGINE_BIO_DNA', DNA_HELIX: 'ENGINE_BIO_DNA', LEAF_ANATOMY: 'ENGINE_BIO_LEAF', HEART_WIGGERS: 'ENGINE_BIO_HEART', POPULATION_GENETICS: 'ENGINE_BIO_POP' }[currentMode];
   const thB = useTheory(bioId);
@@ -241,19 +263,19 @@ export const BioSystemEngine: React.FC<Props> = ({
 
         for (let i = 0; i < totalPairs; i++) {
           const rawY = (i - totalPairs / 2) * stepY;
-          const theta = i * 0.45;
+          const theta = (i * 2 * Math.PI) / 10; // 10 cặp base mỗi vòng xoắn
 
           // Separation factor if unzipped
           let separation = 0;
-          if (i <= unzippedIndex) {
-            const peelFactor = (unzippedIndex - i + 1) / (unzippedIndex + 1);
+          if (i < unzippedIndex) {
+            const peelFactor = (unzippedIndex - i) / unzippedIndex;
             separation = Math.min(85, peelFactor * 90);
           }
 
           const xA = Math.cos(theta) * helixRadius - separation;
-          const zA = Math.sin(theta) * helixRadius;
+          const zA = -Math.sin(theta) * helixRadius; // dấu trừ: xoắn phải (ADN dạng B)
           const xB = Math.cos(theta + Math.PI) * helixRadius + separation;
-          const zB = Math.sin(theta + Math.PI) * helixRadius;
+          const zB = -Math.sin(theta + Math.PI) * helixRadius;
 
           const pA = project(xA, rawY, zA);
           const pB = project(xB, rawY, zB);
@@ -262,7 +284,7 @@ export const BioSystemEngine: React.FC<Props> = ({
           strandB.push(pB);
 
           // Add base pair rungs
-          const isSevered = i <= unzippedIndex;
+          const isSevered = i < unzippedIndex;
           const avgZ = (pA.depth + pB.depth) / 2;
           const [baseA, baseB] = sequence[i];
 
@@ -452,11 +474,11 @@ export const BioSystemEngine: React.FC<Props> = ({
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 13px monospace';
         ctx.textAlign = 'left';
-        ctx.fillText('MÔ PHỎNG 3D DNA & CHẠC SAO CHÉP (REPLICATION FORK)', 18, 25);
+        ctx.fillText('ADN XOẮN KÉP VÀ CHẠC SAO CHÉP', 18, 25);
 
         ctx.fillStyle = '#57534E';
         ctx.font = '10px monospace';
-        ctx.fillText('Kéo chuột để xoay 360° | Thanh trượt tháo xoắn Helicase', 18, 40);
+        ctx.fillText('Kéo hình để xoay · thanh trượt: mức tách mạch của helicase', 18, 40);
 
         // Nucleotide Legend (Top-right chips)
         const legX = LW - 205;
@@ -504,9 +526,11 @@ export const BioSystemEngine: React.FC<Props> = ({
         ctx.fillStyle = unzipProgress > 0 ? '#059669' : '#57534E';
         ctx.font = '9px sans-serif';
         ctx.fillText(
-          unzipProgress > 0.4
-            ? 'Đang tổng hợp mạch sớm (Leading) & đoạn Okazaki (Lagging)'
-            : 'Enzyme Helicase chưa tách mạch kép',
+          unzippedIndex === 0
+            ? 'Enzyme helicase chưa tách mạch kép'
+            : unzippedIndex < totalPairs
+              ? `Helicase đã cắt liên kết hydrogen của ${unzippedIndex}/${totalPairs} cặp base`
+              : 'Hai mạch đã tách hoàn toàn: mỗi mạch là một khuôn',
           26,
           LH - 18
         );
@@ -523,8 +547,8 @@ export const BioSystemEngine: React.FC<Props> = ({
         const photosynthesisRate = Math.round(tempFactor * (light / 100) * 100);
 
         // Stomatal aperture: swollen/open at 25°C, tightly closed at >45°C
-        const stomataOpen = temp > 45 ? 2 : Math.max(3, tempFactor * 26);
-        const isStomataClosed = temp > 45;
+        const isStomataClosed = temp > 45 || light <= 0; // nóng quá thì mất nước; không có ánh sáng thì không bơm K⁺ vào tế bào hạt đậu
+        const stomataOpen = isStomataClosed ? 2 : Math.max(3, tempFactor * 26 * Math.min(1, light / 40));
 
         // Split Layout: Left is Leaf Anatomy (0..340), Right is Bell Curve (350..610)
         const splitX = 345;
@@ -542,7 +566,7 @@ export const BioSystemEngine: React.FC<Props> = ({
         ctx.fillText('GIẢI PHẪU LÁ CẮT NGANG & KHÍ KHỔNG', 16, 22);
 
         // 1. Incoming Sunlight Photon Beams (Golden Shimmering rays)
-        const photonCount = Math.floor((light / 100) * 7) + 2;
+        const photonCount = light <= 0 ? 0 : Math.floor((light / 100) * 7) + 1;
         ctx.save();
         ctx.strokeStyle = 'rgba(245, 158, 11, 0.4)';
         ctx.lineWidth = 2.5;
@@ -705,12 +729,16 @@ export const BioSystemEngine: React.FC<Props> = ({
         // Annotation labels
         ctx.fillStyle = '#0F172A';
         ctx.font = '9px monospace';
-        ctx.fillText('Lục lạp (Chloroplast)', 28, 106);
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,.9)';
+        ctx.fillRect(26, 97, 44, 12);
+        ctx.restore();
+        ctx.fillText('Lục lạp', 28, 106);
         ctx.fillText('Tế bào hạt đậu (Khí khổng)', 115, 275);
         ctx.fillStyle = isStomataClosed ? '#E11D48' : '#059669';
         ctx.font = 'bold 9px monospace';
         ctx.fillText(
-          isStomataClosed ? 'KHÍ KHỔNG ĐÓNG (Chống mất nước >45°C)' : 'KHÍ KHỔNG MỞ (Trao đổi khí CO₂/O₂)',
+          !isStomataClosed ? 'KHÍ KHỔNG MỞ (trao đổi khí CO₂/O₂)' : temp > 45 ? 'KHÍ KHỔNG ĐÓNG (trên 45 °C: giữ nước)' : 'KHÍ KHỔNG ĐÓNG (không có ánh sáng)',
           115,
           288
         );
@@ -817,12 +845,11 @@ export const BioSystemEngine: React.FC<Props> = ({
       } else if (currentMode === 'HEART_WIGGERS') {
         const bpm = params.BPM ?? 75;
         const period = 60 / bpm;
-        const phase = (t % period) / period;
+        const phase = ((performance.now() / 1000) % period) / period; // giây thật, để nhịp trên hình đúng bằng nhịp/phút
 
-        // Cardiac contraction cycle: Isovolumetric contraction -> Ejection -> Relaxation
-        const isSystole = phase > 0.15 && phase < 0.45;
-        const contraction = Math.exp(-Math.pow((phase - 0.28) * 8, 2)) * 0.38;
-        const scaleFactor = 1 + contraction;
+        // thất co thì tim nhỏ lại (tống máu đi), dãn thì phồng ra (nhận máu)
+        const scaleFactor = 1.08 - 0.16 * ((ventricularPressure(phase) - 6) / 114);
+        const stage = phase < PH_VENT ? 'PHA NHĨ CO' : phase < PH_REST ? 'PHA THẤT CO (TÂM THU)' : 'PHA DÃN CHUNG (TÂM TRƯƠNG)';
 
         const leftX = 145;
         const leftY = 160;
@@ -837,7 +864,7 @@ export const BioSystemEngine: React.FC<Props> = ({
 
         ctx.fillStyle = '#E11D48';
         ctx.font = 'bold 12px monospace';
-        ctx.fillText('ANATOMICAL HEART 3D PULSE', 16, 22);
+        ctx.fillText('NHỊP CO BÓP CỦA TIM', 16, 22);
 
         // 3D Heart Muscle Model
         ctx.save();
@@ -877,10 +904,10 @@ export const BioSystemEngine: React.FC<Props> = ({
         // Cardiac state readout
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 11px monospace';
-        ctx.fillText(isSystole ? 'PHA TÂM THU (SYSTOLE)' : 'PHA TÂM TRƯƠNG (DIASTOLE)', 16, LH - 35);
+        ctx.fillText(stage, 16, LH - 35);
         ctx.fillStyle = '#57534E';
         ctx.font = '10px monospace';
-        ctx.fillText(`Nhịp tim: ${bpm} BPM (T = ${period.toFixed(2)}s)`, 16, LH - 20);
+        ctx.fillText(`Nhịp tim: ${bpm} nhịp/phút (T = ${period.toFixed(2).replace('.', ',')} s)`, 16, LH - 20);
 
         // Right Panel: Live Wiggers Pressure Graph & ECG
         const wLeft = 300;
@@ -892,7 +919,7 @@ export const BioSystemEngine: React.FC<Props> = ({
 
         ctx.fillStyle = '#2563EB';
         ctx.font = 'bold 12px monospace';
-        ctx.fillText('ĐỒ THỊ ÁP SUẤT WIGGERS & ECG', wLeft, 22);
+        ctx.fillText('ÁP SUẤT VÀ ĐIỆN TÂM ĐỒ (ECG)', wLeft, 22);
 
         // Axes
         ctx.strokeStyle = '#94A3B8';
@@ -907,15 +934,25 @@ export const BioSystemEngine: React.FC<Props> = ({
         ctx.fillStyle = '#57534E';
         ctx.font = '9px monospace';
         ctx.fillText('Áp suất (mmHg)', wLeft + 6, wTop - 6);
+        const toY = (mmHg: number) => wBottom - (mmHg / 140) * wH * 0.9;
+        ctx.textAlign = 'right';
+        for (const v of [40, 80, 120]) {
+          ctx.fillText(String(v), wLeft - 3, toY(v) + 3);
+          ctx.beginPath();
+          ctx.moveTo(wLeft, toY(v));
+          ctx.lineTo(wLeft + 5, toY(v));
+          ctx.stroke();
+        }
+        ctx.textAlign = 'left';
+        // mép phải là hiện tại: pha đúng bằng pha của quả tim bên trái
+        const phaseAt = (x: number) => (((phase - (1 - x / wW) * 1.5) % 1) + 1) % 1;
 
         // Draw Left Ventricular Pressure Curve (Red)
         ctx.strokeStyle = '#E11D48';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        for (let x = 0; x < wW; x += 3) {
-          const ph = ((x / wW) * 1.5 + t * 0.4) % 1;
-          const pVent = Math.exp(-Math.pow((ph - 0.3) * 6, 2)) * 115 + 8;
-          const py = wBottom - (pVent / 140) * wH * 0.9;
+        for (let x = 0; x <= wW; x += 2) {
+          const py = toY(ventricularPressure(phaseAt(x)));
           x === 0 ? ctx.moveTo(wLeft + x, py) : ctx.lineTo(wLeft + x, py);
         }
         ctx.stroke();
@@ -926,24 +963,35 @@ export const BioSystemEngine: React.FC<Props> = ({
         ctx.setLineDash([4, 4]);
         ctx.lineWidth = 2;
         ctx.beginPath();
-        for (let x = 0; x < wW; x += 3) {
-          const ph = ((x / wW) * 1.5 + t * 0.4) % 1;
-          let pAorta = 80;
-          if (ph > 0.2 && ph < 0.45) {
-            pAorta = Math.exp(-Math.pow((ph - 0.3) * 6, 2)) * 40 + 80;
-          }
-          const py = wBottom - (pAorta / 140) * wH * 0.9;
+        for (let x = 0; x <= wW; x += 2) {
+          const py = toY(aorticPressure(phaseAt(x)));
           x === 0 ? ctx.moveTo(wLeft + x, py) : ctx.lineTo(wLeft + x, py);
         }
         ctx.stroke();
         ctx.restore();
 
+        // Điện tâm đồ dưới đồ thị áp suất, cùng trục thời gian
+        ctx.strokeStyle = '#2563EB';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        for (let x = 0; x <= wW; x += 1) {
+          const py = 316 - ecg(phaseAt(x)) * 34;
+          x === 0 ? ctx.moveTo(wLeft + x, py) : ctx.lineTo(wLeft + x, py);
+        }
+        ctx.stroke();
+        ctx.fillStyle = '#2563EB';
+        ctx.fillText('ECG', wLeft - 18, 319);
+        ctx.fillStyle = '#E11D48';
+        ctx.beginPath();
+        ctx.arc(wRight, toY(ventricularPressure(phase)), 4, 0, Math.PI * 2);
+        ctx.fill();
+
         // Legend
         ctx.fillStyle = '#E11D48';
         ctx.font = 'bold 9px monospace';
-        ctx.fillText('— Áp suất Thất trái (LV)', wLeft + 15, wTop + 14);
+        ctx.fillText('— Áp suất tâm thất trái', wLeft + 15, wTop + 6);
         ctx.fillStyle = '#D97706';
-        ctx.fillText('--- Áp suất Động mạch chủ (Aorta)', wLeft + 15, wTop + 28);
+        ctx.fillText('--- Áp suất động mạch chủ', wLeft + 155, wTop + 6);
 
       // =========================================================================
       // MODE 4: POPULATION GENETICS (HARDY-WEINBERG UNDER SELECTION)
@@ -988,9 +1036,9 @@ export const BioSystemEngine: React.FC<Props> = ({
 
         ctx.fillStyle = '#18181B';
         ctx.font = '10px monospace';
-        ctx.fillText(formatCanvasMath(`Alen A (p): ${pAllel.toFixed(2)} | Alen a (q): ${qAllel.toFixed(2)}`), 16, LH - 40);
+        ctx.fillText(formatCanvasMath(`Alen A (p): ${pAllel.toFixed(2).replace('.', ',')} | Alen a (q): ${qAllel.toFixed(2).replace('.', ',')}`), 16, LH - 40);
         ctx.fillStyle = '#57534E';
-        ctx.fillText(formatCanvasMath(`AA: ${p2.toFixed(2)} | Aa: ${twoPq.toFixed(2)} | aa: ${q2.toFixed(2)}`), 16, LH - 22);
+        ctx.fillText(formatCanvasMath(`AA: ${p2.toFixed(2).replace('.', ',')} | Aa: ${twoPq.toFixed(2).replace('.', ',')} | aa: ${q2.toFixed(2).replace('.', ',')}`), 16, LH - 22);
 
         // Right Panel: 50 Generations Analytical Trajectory Graph
         const gLeft = 285;
@@ -1087,7 +1135,7 @@ export const BioSystemEngine: React.FC<Props> = ({
             }`}
           >
             <Dna className="w-3.5 h-3.5 text-[#1D1B16]" />
-            <span>3D DNA & Helicase</span>
+            <span>ADN 3D</span>
           </button>
 
           <button
@@ -1100,7 +1148,7 @@ export const BioSystemEngine: React.FC<Props> = ({
             }`}
           >
             <Leaf className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Giải phẫu Lá & Khí khổng</span>
+            <span>Lá và khí khổng</span>
           </button>
 
           <button
@@ -1113,7 +1161,7 @@ export const BioSystemEngine: React.FC<Props> = ({
             }`}
           >
             <Heart className="w-3.5 h-3.5 text-rose-600" />
-            <span>Tim & Wiggers</span>
+            <span>Chu kì tim</span>
           </button>
 
           <button
@@ -1126,7 +1174,7 @@ export const BioSystemEngine: React.FC<Props> = ({
             }`}
           >
             <GitBranch className="w-3.5 h-3.5 text-purple-600" />
-            <span>Di truyền Quần thể</span>
+            <span>Di truyền quần thể</span>
           </button>
         </div>
       </div>

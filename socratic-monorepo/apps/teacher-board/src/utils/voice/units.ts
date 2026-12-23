@@ -12,7 +12,7 @@ const FAMILY: Record<string, [string, number]> = {
   mps: ['speed', 1], kmh: ['speed', 1 / 3.6],
   mps2: ['accel', 1],
   N: ['force', 1], npm: ['springk', 1], Hz: ['freq', 1], V: ['volt', 1], A: ['amp', 1], ohm: ['ohm', 1],
-  deg: ['angle', 1], K: ['kelvin', 1], uC: ['charge', 1], mT: ['mT', 1], T: ['tesla', 1], MeV: ['MeV', 1], kcal: ['kcal', 1],
+  deg: ['angle', 1], rad: ['angle', 180 / Math.PI], radps: ['angspeed', 1], C: ['celsius', 1], uF: ['capacity', 1], H: ['inductance', 1], mL: ['volume', 1], bpm: ['bpm', 1], K: ['kelvin', 1], uC: ['charge', 1], mT: ['mT', 1], T: ['tesla', 1], MeV: ['MeV', 1], kcal: ['kcal', 1],
   pct: ['percent', 1], kgm3: ['density', 1],
 };
 
@@ -20,6 +20,7 @@ const FAMILY: Record<string, [string, number]> = {
 const SLIDER_UNITS: Record<string, string> = {
   mm: 'mm', cm: 'cm', m: 'm', km: 'km', 'µm': 'um', 'μm': 'um', g: 'g', kg: 'kg', s: 's', ms: 'ms', 'phút': 'min', 'giờ': 'hour', 'ngày': 'day',
   'm/s': 'mps', 'km/h': 'kmh', 'm/s²': 'mps2', N: 'N', 'N/m': 'npm', Hz: 'Hz', V: 'V', A: 'A', 'Ω': 'ohm', '°': 'deg', K: 'K',
+  'độ': 'deg', rad: 'rad', 'rad/s': 'radps', '°C': 'C', 'μF': 'uF', 'µF': 'uF', H: 'H', mL: 'mL', 'nhịp/phút': 'bpm',
   'µC': 'uC', 'μC': 'uC', mT: 'mT', T: 'T', MeV: 'MeV', kcal: 'kcal', '%': 'pct', 'kg/m³': 'kgm3',
 };
 export const canonSliderUnit = (u: string | undefined): string | null => (u ? SLIDER_UNITS[u.trim()] ?? null : null);
@@ -34,6 +35,8 @@ const SPOKEN: [string, string][] = [
   ['mili giay', 'ms'], ['ms', 'ms'], ['giay', 's'], ['s', 's'], ['phut', 'min'], ['gio', 'hour'], ['ngay', 'day'],
   ['niu ton', 'N'], ['niuton', 'N'], ['n', 'N'],
   ['hec', 'Hz'], ['hz', 'Hz'], ['von', 'V'], ['v', 'V'], ['am pe', 'A'], ['ampe', 'A'], ['a', 'A'],
+  ['rad tren s', 'radps'], ['rad tren giay', 'radps'], ['radian tren giay', 'radps'], ['rad', 'rad'], ['radian', 'rad'], ['do c', 'C'], ['do xe', 'C'],
+  ['micro fara', 'uF'], ['uf', 'uF'], ['hen ri', 'H'], ['henry', 'H'], ['h', 'H'], ['mi li lit', 'mL'], ['ml', 'mL'], ['nhip tren phut', 'bpm'], ['nhip', 'bpm'],
   ['om', 'ohm'], ['ohm', 'ohm'], ['do', 'deg'], ['ken vin', 'K'], ['kenvin', 'K'], ['k', 'K'],
   ['micro cu long', 'uC'], ['cu long', 'uC'], ['uc', 'uC'], ['mili tesla', 'mT'], ['mt', 'mT'], ['tesla', 'T'], ['t', 'T'],
   ['mev', 'MeV'], ['mega electron von', 'MeV'], ['ki lo calo', 'kcal'], ['kcal', 'kcal'], ['phan tram', 'pct'], ['percent', 'pct'],

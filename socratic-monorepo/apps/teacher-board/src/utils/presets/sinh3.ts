@@ -166,7 +166,7 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
       steps: [
         {title: 'Thụ thể tiếp nhận kích thích', body: 'Thụ thể ở da (đau, nóng) biến kích thích thành xung thần kinh.'},
         {title: 'Nơ-ron cảm giác (hướng tâm)', body: 'Xung truyền theo sợi cảm giác về trung ương thần kinh (tủy sống).'},
-        {title: 'Trung ương thần kinh xử lí', body: 'Xung qua synapse sang nơ-ron trung gian rồi nơ-ron vận động. Ở synapse hóa học: xung làm bóng chứa chất trung gian (acetylcholine) vỡ, chất này khuếch tán qua khe synapse, gắn vào thụ thể màng sau, tạo xung mới. Chỉ truyền một chiều.'},
+        {title: 'Trung ương thần kinh xử lí', body: 'Xung qua synapse sang nơ-ron trung gian rồi nơ-ron vận động. Ở synapse hóa học: xung làm các bóng chứa chất trung gian (acetylcholine) gắn vào màng trước và giải phóng chất này vào khe synapse (xuất bào), chất này khuếch tán qua khe, gắn vào thụ thể màng sau, tạo xung mới. Chỉ truyền một chiều.'},
         {title: 'Nơ-ron vận động (li tâm)', body: 'Xung truyền theo sợi vận động đến cơ quan đáp ứng.'},
         {title: 'Cơ quan đáp ứng', body: 'Cơ co, rụt tay lại: phản xạ hoàn tất trong chưa đầy một phần giây, thường trước khi não nhận biết.'},
       ],
@@ -210,12 +210,12 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 300],
       choices: [
         {key: 'mode', label: 'Nội dung', value: 'pyr', options: [['pyr', 'Tháp tuổi'], ['mr', 'Đánh dấu – bắt lại']]},
-        {key: 'kind', label: 'Dạng tháp tuổi', value: 'expand', options: Object.entries(PYRAMIDS).map(([k, v]) => [k, v.label] as [string, string])},
+        {key: 'kind', label: 'Dạng tháp tuổi', value: 'expand', options: Object.entries(PYRAMIDS).map(([k, v]) => [k, v.label] as [string, string]), when: ['mode', ['pyr']]},
       ],
       sliders: [
-        {key: 'N', label: 'Số cá thể thực của quần thể', min: 100, max: 1000, step: 50, value: 400},
-        {key: 'M', label: 'Số cá thể đánh dấu lần 1', min: 10, max: 100, step: 5, value: 50},
-        {key: 'n', label: 'Số cá thể bắt lần 2', min: 10, max: 100, step: 5, value: 60},
+        {key: 'N', label: 'Số cá thể thực của quần thể', min: 100, max: 1000, step: 50, value: 400, when: ['mode', ['mr']]},
+        {key: 'M', label: 'Số cá thể đánh dấu lần 1', min: 10, max: 100, step: 5, value: 50, when: ['mode', ['mr']]},
+        {key: 'n', label: 'Số cá thể bắt lần 2', min: 10, max: 100, step: 5, value: 60, when: ['mode', ['mr']]},
       ],
       draw: (p, _t, s) => {
         const out: Shape[] = [];
@@ -233,13 +233,13 @@ export const SINH3_PRESETS: Record<string, PresetSpec> = {
         const markedShown = Math.min(shown, Math.round((p.M / p.N) * shown));
         out.push(box(30, 30, 500, 240, '#F0FDF4', C.green));
         for (let i = 0; i < shown; i++) out.push(dot(45 + rng() * 470, 45 + rng() * 210, 3.5, i < markedShown ? C.red : C.grey));
-        out.push(txt(280, 290, 'chấm đỏ = cá thể đã đánh dấu; chấm xám = chưa đánh dấu (vẽ 1/3 số cá thể thật)', {size: 10, fill: C.grey}));
+        out.push(txt(280, 290, `chấm đỏ = cá thể đã đánh dấu; chấm xám = chưa đánh dấu (mỗi chấm ứng với khoảng ${f1(p.N / shown)} cá thể)`, {size: 10, fill: C.grey}));
         return out;
       },
       readouts: [
-        {label: 'Xu hướng quần thể', value: (_p, _t, s) => PYRAMIDS[s.kind].trend},
-        {label: 'Số cá thể bắt lại có đánh dấu (kì vọng)', value: (p) => String(Math.round((p.n * p.M) / p.N))},
-        {label: 'Ước lượng N = M·n/m', value: (p) => {
+        {label: 'Xu hướng quần thể', value: (_p, _t, s) => PYRAMIDS[s.kind].trend, when: ['mode', ['pyr']]},
+        {label: 'Số cá thể bắt lại có đánh dấu (kì vọng)', value: (p) => String(Math.round((p.n * p.M) / p.N)), when: ['mode', ['mr']]},
+        {label: 'Ước lượng N = M·n/m', when: ['mode', ['mr']], value: (p) => {
           const m = Math.round((p.n * p.M) / p.N);
           return m === 0 ? 'chưa bắt lại được cá thể đánh dấu: không ước lượng được' : `${f1(lincolnPetersen(p.M, p.n, m))} (thực: ${p.N})`;
         }},

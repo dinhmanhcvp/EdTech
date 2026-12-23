@@ -1,6 +1,6 @@
 import type {Shape} from '../presets/types';
 import {BRASS, C, STEEL, rad} from '../presets/sceneKit';
-import {G, atwood, cartAccel, resultant, springEq, tensions} from '../presets/lyScene1';
+import {G, atwood, cartAccel, cartPx, leverMassSize, resultant, springEq, springPose, tensions} from '../presets/lyScene1';
 import {frictionForce} from '../presets/physKit';
 import {ft, nf, nfT, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
@@ -78,7 +78,6 @@ LY1_THEORIES.PHYS_KINEMATICS_1D = {
 };
 
 // ================================================================== Tổng hợp lực và cân bằng của ba lực
-const hang = (a: number) => Math.max(5, Math.min(85, a));
 LY1_THEORIES.PHYS_FORCE_COMPOSITION = {
   intro: 'Chọn "Tổng hợp hai lực" hoặc "Vật treo bằng hai dây" ở ô Bài toán; công thức đổi theo bài.',
   lines: [
@@ -89,19 +88,19 @@ LY1_THEORIES.PHYS_FORCE_COMPOSITION = {
   ],
   terms: {
     F: ft('Hợp lực F', 'Lực duy nhất thay thế được cả hai lực: nó là đường chéo của hình bình hành dựng trên F₁ và F₂. Nó lớn nhất (F₁ + F₂) khi hai lực cùng hướng, nhỏ nhất (|F₁ − F₂|) khi ngược hướng.', ['Fres', 'para'], (c) => V(resultant(c.p.F1, c.p.F2, c.p.a), 'N')),
-    F1: ft('Lực F₁ (hoặc lực căng T₁, P ở bài treo)', 'Lực thứ nhất tác dụng lên vật; vẽ bằng mũi tên xanh, dài tỉ lệ với độ lớn.', ['F1v'], (c) => V(c.s.mode === 'sum' ? c.p.F1 : tensions(c.p.F1, hang(c.p.a), c.p.b)[0], 'N')),
-    F2: ft('Lực F₂ (hoặc lực căng T₂)', 'Lực thứ hai tác dụng lên vật; vẽ bằng mũi tên đỏ.', ['F2v'], (c) => V(c.s.mode === 'sum' ? c.p.F2 : tensions(c.p.F1, hang(c.p.a), c.p.b)[1], 'N')),
+    F1: ft('Lực F₁ (hoặc lực căng T₁, P ở bài treo)', 'Lực thứ nhất tác dụng lên vật; vẽ bằng mũi tên xanh, dài tỉ lệ với độ lớn.', ['F1v'], (c) => V(c.s.mode === 'sum' ? c.p.F1 : tensions(c.p.F1, c.p.al, c.p.b)[0], 'N')),
+    F2: ft('Lực F₂ (hoặc lực căng T₂)', 'Lực thứ hai tác dụng lên vật; vẽ bằng mũi tên đỏ.', ['F2v'], (c) => V(c.s.mode === 'sum' ? c.p.F2 : tensions(c.p.F1, c.p.al, c.p.b)[1], 'N')),
     cross: ft('2F₁F₂cosα: số hạng "hai lực làm lệch nhau"', 'Khi hai lực không cùng hướng, phần này điều chỉnh độ lớn của hợp lực: dương nếu α < 90° (hai lực "giúp nhau"), bằng 0 khi vuông góc (định lí Pythagore), âm nếu α > 90° (hai lực "cản nhau").', ['proj', 'alpha-sum'], (c) => V(2 * c.p.F1 * c.p.F2 * Math.cos(rad(c.p.a)), 'N²')),
     cosa: ft('cosα', 'Cosin của góc giữa hai lực. Nhân F₂ với cosα cho hình chiếu của F₂ lên phương F₁ (đoạn nét vàng đứt trên hình).', ['alpha-sum', 'proj'], (c) => V(Math.cos(rad(c.p.a)), undefined, `\\cos ${nfT(c.p.a)}^\\circ`)),
-    hz: ft('Cân bằng theo phương ngang', 'Hai dây kéo vật sang hai phía; để vật không chạy ngang thì hai thành phần ngang phải bằng nhau: T₁sinα = T₂sinβ.', ['T1v', 'T2v', 'angL', 'angR'], (c) => V(tensions(c.p.F1, hang(c.p.a), c.p.b)[0] * Math.sin(rad(hang(c.p.a))), 'N', `T_1\\sin ${nfT(hang(c.p.a))}^\\circ`)),
+    hz: ft('Cân bằng theo phương ngang', 'Hai dây kéo vật sang hai phía; để vật không chạy ngang thì hai thành phần ngang phải bằng nhau: T₁sinα = T₂sinβ.', ['T1v', 'T2v', 'angL', 'angR'], (c) => V(tensions(c.p.F1, c.p.al, c.p.b)[0] * Math.sin(rad(c.p.al)), 'N', `T_1\\sin ${nfT(c.p.al)}^\\circ`)),
     vt: ft('Cân bằng theo phương thẳng đứng', 'Hai thành phần thẳng đứng của lực căng cùng đỡ trọng lượng: T₁cosα + T₂cosβ = P, nên mỗi dây chỉ cần gánh một phần của P.', ['T1v', 'T2v', 'Pv'], (c) => {
-      const [a, b] = tensions(c.p.F1, hang(c.p.a), c.p.b);
-      return V(a * Math.cos(rad(hang(c.p.a))) + b * Math.cos(rad(c.p.b)), 'N');
+      const [a, b] = tensions(c.p.F1, c.p.al, c.p.b);
+      return V(a * Math.cos(rad(c.p.al)) + b * Math.cos(rad(c.p.b)), 'N');
     }),
-    T1: ft('Lực căng dây trái T₁', 'Lực dây trái kéo nút buộc, hướng dọc theo dây. Dây càng xòe rộng (góc so với phương thẳng đứng càng lớn) thì phải căng càng mạnh mới đỡ được cùng một trọng lượng.', ['T1v'], (c) => V(tensions(c.p.F1, hang(c.p.a), c.p.b)[0], 'N')),
-    T2: ft('Lực căng dây phải T₂', 'Lực dây phải kéo nút buộc, hướng dọc theo dây phải.', ['T2v'], (c) => V(tensions(c.p.F1, hang(c.p.a), c.p.b)[1], 'N')),
+    T1: ft('Lực căng dây trái T₁', 'Lực dây trái kéo nút buộc, hướng dọc theo dây. Dây càng xòe rộng (góc so với phương thẳng đứng càng lớn) thì phải căng càng mạnh mới đỡ được cùng một trọng lượng.', ['T1v'], (c) => V(tensions(c.p.F1, c.p.al, c.p.b)[0], 'N')),
+    T2: ft('Lực căng dây phải T₂', 'Lực dây phải kéo nút buộc, hướng dọc theo dây phải.', ['T2v'], (c) => V(tensions(c.p.F1, c.p.al, c.p.b)[1], 'N')),
     P: ft('Trọng lượng P', 'Lực hút của Trái Đất lên vật, hướng thẳng đứng xuống, P = mg. Hợp lực của T₁ và T₂ phải bằng P và ngược hướng với P.', ['Pv'], (c) => V(c.p.F1, 'N')),
-    aL: ft('Góc α của dây trái', 'Góc giữa dây trái và phương thẳng đứng. Thanh trượt "Góc" điều chỉnh nó (trong khoảng 5°–85°).', ['angL'], (c) => V(hang(c.p.a), '°')),
+    aL: ft('Góc α của dây trái', 'Góc giữa dây trái và phương thẳng đứng. Thanh trượt "Góc dây trái" điều chỉnh nó (5°–85°).', ['angL'], (c) => V(c.p.al, '°')),
     bR: ft('Góc β của dây phải', 'Góc giữa dây phải và phương thẳng đứng.', ['angR'], (c) => V(c.p.b, '°')),
   },
   marks: {
@@ -129,7 +128,7 @@ LY1_THEORIES.PHYS_FORCE_COMPOSITION = {
       const a = arrowsOf(c, C.blue)[0];
       if (!a) return [];
       const ang = (Math.atan2(-(a.y2 - a.y1), a.x2 - a.x1) * 180) / Math.PI;
-      return hAll(hLine(a.x1, a.y1, a.x1, a.y1 - 62, {w: 2.4, dash: '5 4'}), hArc(a.x1, a.y1, 40, 90, ang, {fill: true}), hTag(a.x1 - 52, a.y1 - 40, `α = ${nf(hang(c.p.a))}°`));
+      return hAll(hLine(a.x1, a.y1, a.x1, a.y1 - 62, {w: 2.4, dash: '5 4'}), hArc(a.x1, a.y1, 40, 90, ang, {fill: true}), hTag(a.x1 - 52, a.y1 - 40, `α = ${nf(c.p.al)}°`));
     },
     angR: (c) => {
       const a = arrowsOf(c, C.red)[0];
@@ -199,12 +198,7 @@ LY1_THEORIES.PHYS_MOMENT_LEVER = {
 };
 
 // ================================================================== Định luật II Newton: xe và máy Atwood
-const cartPos = (c: FCtx) => {
-  const a = cartAccel(c.p.F, c.p.m, c.p.mu);
-  const x = 0.5 * a * c.t * c.t;
-  const xmax = Math.max(0.5 * a * 16, 0.1);
-  return 70 + 330 * Math.min(1, x / xmax);
-};
+const cartPos = (c: FCtx) => cartPx(cartAccel(c.p.F, c.p.m, c.p.mu), c.t);
 const atw = (c: FCtx) => {
   const {a} = atwood(c.p.m, c.p.m2);
   return Math.max(-70, Math.min(70, 0.5 * a * c.t * c.t * 12));
@@ -220,7 +214,7 @@ LY1_THEORIES.PHYS_NEWTON_LAWS = {
     Fnet: ft('Hợp lực F_hl', 'Tổng các lực theo phương chuyển động. Ở xe: lực kéo trừ ma sát; nếu lực kéo chưa vượt ma sát nghỉ cực đại thì xe đứng yên (hợp lực bằng 0).', ['Fkeo', 'Fma'], (c) => V(c.s.mode === 'cart' ? Math.max(0, c.p.F - frictionForce(c.p.F, c.p.m, c.p.mu)) : (c.p.m - c.p.m2) * G, 'N')),
     m: ft('Khối lượng m', 'Số đo "độ ì" của vật: khối lượng càng lớn thì cùng một lực càng ít làm đổi vận tốc.', ['body'], (c) => V(c.p.m, 'kg')),
     F: ft('Lực kéo F', 'Lực kéo xe theo phương ngang (mũi tên xanh lá).', ['Fkeo'], (c) => V(c.p.F, 'N')),
-    Fms: ft('Lực ma sát trượt cực đại μmg', 'Lực cản của mặt bàn: μ·N với N = mg trên mặt phẳng ngang. Chỉ khi F lớn hơn giá trị này xe mới chuyển động; trong lúc trượt, ma sát bằng đúng μmg.', ['Fma'], (c) => V(c.p.mu * c.p.m * G, 'N')),
+    Fms: ft('Lực ma sát trượt μmg', 'Lực cản của mặt bàn khi xe trượt: μ·N với N = mg trên mặt phẳng ngang. Mô hình coi ma sát nghỉ cực đại bằng ma sát trượt: F chưa vượt giá trị này thì xe đứng yên.', ['Fma'], (c) => V(c.p.mu * c.p.m * G, 'N')),
     mu: ft('Hệ số ma sát μ', 'Số không có đơn vị cho biết mặt tiếp xúc "nhám" cỡ nào: μ càng lớn lực ma sát càng mạnh.', ['Fma'], (c) => V(c.p.mu)),
     dm: ft('m₁ − m₂: chênh lệch khối lượng', 'Hệ chỉ chuyển động vì hai khối nặng nhẹ khác nhau: vật nặng hơn đi xuống, kéo vật nhẹ hơn đi lên. Bằng nhau thì a = 0.', ['w1', 'w2'], (c) => V(c.p.m - c.p.m2, 'kg')),
     sm: ft('m₁ + m₂: tổng khối lượng', 'Cả hai khối cùng chuyển động nên cả hai cùng "ì": hợp lực (m₁ − m₂)g phải làm gia tốc cho tổng khối lượng m₁ + m₂.', ['w1', 'w2'], (c) => V(c.p.m + c.p.m2, 'kg')),
@@ -251,19 +245,8 @@ LY1_THEORIES.PHYS_NEWTON_LAWS = {
 
 // ================================================================== Lò xo và định luật Hooke
 const spr = (c: FCtx) => {
-  const keq = springEq(c.s.mode, c.p.k1, c.p.k2);
-  const top = 36;
-  let bottom = top + 70 + Math.min(170, ((c.p.m * G) / keq) * 160);
-  let rest = top + 70;
-  let mid = 0;
-  if (c.s.mode === 'series') {
-    const e1 = ((c.p.m * G) / c.p.k1) * 160;
-    const e2 = ((c.p.m * G) / c.p.k2) * 160;
-    mid = top + 50 + Math.min(120, e1);
-    bottom = mid + 50 + Math.min(120, e2);
-    rest = top + 100;
-  }
-  return {keq, top, bottom, rest, mid, ext: (c.p.m * G) / keq};
+  const q = springPose(c.s.mode, c.p.k1, c.p.k2, c.p.m);
+  return {...q, keq: springEq(c.s.mode, c.p.k1, c.p.k2), ext: q.real};
 };
 LY1_THEORIES.PHYS_SPRING_HOOKE = {
   lines: [
@@ -288,8 +271,7 @@ LY1_THEORIES.PHYS_SPRING_HOOKE = {
     P: (c) => litAll(arrowsOf(c, C.red)),
     mass: (c) => {
       const q = spr(c);
-      const mw = 30 + c.p.m * 5;
-      const mh = 20 + c.p.m * 5;
+      const {w: mw, h: mh} = leverMassSize(c.p.m * 2);
       return hRect(280 - mw / 2, q.bottom - 2, mw, mh);
     },
     dl: (c) => hAll(litAll(linesOf(c, C.orange)), lit(textsOf(c, 'Δl')[0]), litAll(linesOf(c, C.grey).filter((l) => l.dash === '3 3'))),

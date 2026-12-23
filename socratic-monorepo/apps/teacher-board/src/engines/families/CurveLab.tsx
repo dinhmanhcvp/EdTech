@@ -1,6 +1,6 @@
 'use client';
 
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {GRIP_HIT_PX, HandControl, useChalkOn} from './HandControl';
 import {handGrab} from '../../utils/chalkFrame';
@@ -11,6 +11,7 @@ import {Slider} from '../StemModelEngines';
 import {Readouts} from './Controls';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {niceTicks} from '../../utils/presets/physKit';
+import {sig4} from '../../utils/presets/sceneKit';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {ChartMarkLayer} from './ChartMarks';
 import {marksOf, type ChartMark} from '../../utils/formulas';
@@ -24,7 +25,7 @@ const B = 40;
 const T = 14;
 const R = 16;
 const N = 200;
-const fmt = (v: number, _digits?: number) => v.toLocaleString('vi-VN', {maximumSignificantDigits: 4});
+const fmt = (v: number, _digits?: number) => sig4(v);
 
 const resolve = <V,>(v: V | ((p: P) => V), p: P): V => (typeof v === 'function' ? (v as (p: P) => V)(p) : v);
 
@@ -153,6 +154,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
   }, [data]);
   const marks = theory.active ? marksOf<ChartMark>(theory.th as never, theory.active, {p: vals, s: {}, t: xc}) : [];
 
+  const clipId = `cv${useId().replace(/\W/g, '')}`;
   const paths = useMemo(
     () =>
       data.curves.map((c) => {
@@ -165,7 +167,8 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
             pen = false;
             continue;
           }
-          const yy = Math.max(y0, Math.min(y1, y));
+          // ngoài khung thì để khung cắt (clipPath), không kẹp vào mép: kẹp sẽ vẽ ra một đoạn nằm ngang không có thật
+          const yy = Math.max(2 * y0 - y1, Math.min(2 * y1 - y0, y));
           d += `${pen ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(yy).toFixed(1)}`;
           pen = true;
         }
@@ -204,7 +207,8 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
         ))}
         <text x={(L + W - R) / 2} y={H - 6} fontSize="11" textAnchor="middle" fill="#57534E">{data.xLabel}</text>
         <text x={12} y={(T + H - B) / 2} fontSize="11" textAnchor="middle" fill="#57534E" transform={`rotate(-90 12 ${(T + H - B) / 2})`}>{data.yLabel}</text>
-        <g opacity={marks.length ? 0.4 : 1}>
+        <clipPath id={clipId}><rect x={sx(x0)} y={sy(y1) - 2} width={sx(x1) - sx(x0)} height={sy(y0) - sy(y1) + 4} /></clipPath>
+        <g opacity={marks.length ? 0.4 : 1} clipPath={`url(#${clipId})`}>
         {data.curves.map((c, i) => (
           <CurvePath key={c.id} d={paths[i]} color={c.color} dashed={c.dashed ? '6 4' : undefined} testid={`curve-path-${c.id}`} />
         ))}
@@ -212,7 +216,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
         <line x1={sx(xc)} y1={sy(y0)} x2={sx(xc)} y2={sy(y1)} stroke="#18181B" strokeDasharray="4 3" />
         {data.curves.map((c) => {
           const y = c.fn(xc, vals);
-          return Number.isFinite(y) ? <circle key={c.id} cx={sx(xc)} cy={sy(Math.max(y0, Math.min(y1, y)))} r="5" fill="#fff" stroke={c.color} strokeWidth="2.5" /> : null;
+          return y >= y0 && y <= y1 ? <circle key={c.id} cx={sx(xc)} cy={sy(y)} r="5" fill="#fff" stroke={c.color} strokeWidth="2.5" /> : null;
         })}
         {marks.length > 0 && (
           <ChartMarkLayer marks={marks} sx={sx} sy={sy} x0={x0} x1={x1} y0={y0} y1={y1} pathOf={(cid) => paths[data.curves.findIndex((c) => c.id === cid)]} fn={(cid, x) => data.curves.find((c) => c.id === cid)?.fn(x, vals) ?? NaN} />

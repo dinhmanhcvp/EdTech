@@ -1,5 +1,6 @@
 import type {Shape} from '../presets/types';
 import {ft, nf, t, V} from './dsl';
+import {sci} from '../presets/sceneKit';
 import {hAll, hArrow, hPoly, hRect, hRing, hTag} from './hl';
 import type {FCtx, Theory} from './types';
 
@@ -22,7 +23,7 @@ ENGINE12_THEORIES.ENGINE_CYCLOHEXANE = {
     ax: ft('Liên kết trục (a)', 'Sáu liên kết C–H song song với trục vòng, ba hướng lên và ba hướng xuống xen kẽ. Nhóm thế cồng kềnh ở vị trí trục bị đẩy bởi hai H trục cùng phía (tương tác 1,3-diaxial).', ['axial'], (c) => V(c.p.na, 'liên kết')),
     eq: ft('Liên kết xích đạo (e)', 'Sáu liên kết C–H nằm gần mặt phẳng vòng, hướng ra ngoài. Nhóm thế lớn thích ở vị trí này vì ít bị chen chúc.', ['equat'], (c) => V(c.p.ne, 'liên kết')),
     dE: ft('Chênh lệch năng lượng ΔE', 'Dạng ghế là bền nhất (ΔE = 0). Dạng thuyền kém bền hơn vì có sức căng che khuất và hai H "cột cờ" chạm nhau.', ['bar'], (c) => V(c.p.E, 'kJ/mol')),
-    bz: ft('Tỉ lệ Boltzmann', 'Dạng năng lượng cao hơn ΔE thì chỉ chiếm phần rất nhỏ ở nhiệt độ thường; ΔE càng lớn, tỉ lệ càng bé theo hàm mũ.', ['bar'], (c) => V(Math.exp(-c.p.E / 2.479).toExponential(1))),
+    bz: ft('Tỉ lệ Boltzmann', 'Dạng năng lượng cao hơn ΔE thì chỉ chiếm phần rất nhỏ ở nhiệt độ thường; ΔE càng lớn, tỉ lệ càng bé theo hàm mũ.', ['bar'], (c) => V(sci(Math.exp(-c.p.E / 2.479), 1))),
   },
   marks: {
     ring: (c) => hPoly(Array.from({length: c.p.nc}, (_, i) => [c.p[`cx${i}`], c.p[`cy${i}`]] as [number, number]), {close: true, fill: false, w: 5}),

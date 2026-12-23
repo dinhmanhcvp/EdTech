@@ -14,7 +14,7 @@ export type Node =
   | {t: 'var'; n: string}
   | {t: 'neg'; a: Node}
   | {t: 'bin'; op: '+' | '-' | '*' | '/' | '^'; a: Node; b: Node}
-  | {t: 'fn'; n: string; a: Node};
+  | {t: 'fn'; n: string; a: Node; b?: Node}; // b: cơ số của log
 
 const FUNCS: Record<string, (v: number) => number> = {
   sin: Math.sin,
@@ -68,6 +68,7 @@ export function latexToExpr(input: string): string {
   let s = input || '';
   s = s.replace(/\\left|\\right/g, '').replace(/\\[,;:! ]/g, ' ').replace(/\\(?:quad|qquad)/g, ' ').replace(/\\displaystyle/g, '');
   s = s.replace(/\{,\}/g, '.').replace(/\\cdot|\\times|\\ast/g, '*').replace(/\\div/g, '/').replace(/\\pm/g, '+');
+  s = s.replace(/\\[dt]?frac\s*([0-9a-zA-Z])\s*([0-9a-zA-Z])/g, '(($1)/($2))'); // \frac12
   // \frac{a}{b}, \dfrac, \tfrac
   for (let guard = 0; guard < 40; guard++) {
     const m = /\\[dt]?frac\s*\{/.exec(s);
@@ -97,10 +98,19 @@ export function latexToExpr(input: string): string {
     s = `${s.slice(0, m.index)}sqrt(${s.slice(a0 + 1, a1)})${s.slice(a1 + 1)}`;
   }
   s = s.replace(/\\sqrt\s*([0-9a-zA-Z.]+)/g, 'sqrt($1)');
+  // cơ số log: \log_{2}, log_2, \log_{\frac12} → log~(2)
+  for (let guard = 0; guard < 40; guard++) {
+    const m = /log\s*(\^\s*(?:\{[^{}]*\}|[0-9a-zA-Z]))?\s*_\s*(\{|[0-9a-zA-Z])/.exec(s);
+    if (!m) break;
+    const a0 = m.index + m[0].length - 1;
+    const a1 = m[2] === '{' ? matchBrace(s, a0) : a0;
+    if (a1 < 0) break;
+    s = `${s.slice(0, m.index)}log~(${m[2] === '{' ? s.slice(a0 + 1, a1) : m[2]})${m[1] ?? ''}${s.slice(a1 + 1)}`;
+  }
   // ^{...} và _{...}
   s = s.replace(/\^\s*\{([^{}]*)\}/g, '^($1)').replace(/_\s*\{[^{}]*\}/g, '').replace(/_[0-9a-zA-Z]/g, '');
   // \sin → sin, \pi → pi, \alpha → alpha…
-  s = s.replace(/\\([a-zA-Z]+)/g, '$1');
+  s = s.replace(/\\([a-zA-Z]+)/g, ' $1'); // có khoảng trắng: a\sin x không dính thành "asin x"
   return s.replace(/[{}]/g, (c) => (c === '{' ? '(' : ')'));
 }
 
@@ -108,7 +118,9 @@ export function latexToExpr(input: string): string {
 export function normalizeMathInput(input: string): string {
   // chỉ số trên Unicode phải xử lý TRƯỚC NFKC (NFKC sẽ đổi ² thành 2): x²⁺¹ → x^(2+1)
   let s = latexToExpr(input).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, (m) => `^(${[...m].map((c) => SUPER[c] ?? '').join('')})`);
-  s = s.normalize('NFKC').replace(/[−–—]/g, '-').replace(/[×·⋅∙]/g, '*').replace(/÷/g, '/');
+  s = s.replace(/log\s*([₀-₉]+)/g, (_, d: string) => `log~(${[...d].map((c) => c.charCodeAt(0) - 0x2080).join('')})`);
+  s = s.normalize('NFKC').replace(/log(\d+)(?=\s*[(a-zA-Z|√])/g, 'log~($1)'); // log2x, log2(x): số viết liền "log" là cơ số
+  s = s.replace(/[−–—]/g, '-').replace(/[×·⋅∙]/g, '*').replace(/÷/g, '/');
   s = s.replace(/√\s*\(/g, 'sqrt(').replace(/√\s*([0-9a-zA-Z.]+)/g, 'sqrt($1)').replace(/√/g, 'sqrt');
   s = s.replace(/[αβγδεθλμπρστφω]/g, (c) => ` ${UNI_GREEK[c]} `);
   s = s.replace(/(\d),(\d)/g, '$1.$2'); // 0,5 → 0.5 (dấu phẩy thập phân tiếng Việt)
@@ -155,7 +167,7 @@ function tokenize(src: string, names: string[] = []): Tok[] {
       }
       continue;
     }
-    if ('+-*/^'.includes(c)) {
+    if ('+-*/^~'.includes(c)) {
       out.push({k: 'op', v: c});
       i++;
       continue;
@@ -288,8 +300,13 @@ class Parser {
       return {t: 'fn', n: 'abs', a: n};
     }
     if (t.k === 'fn') {
-      // sin²x, sin^2(x) → (sin x)^2
+      // sin²x, sin^2(x) → (sin x)^2; log~(b): cơ số b
       let expo: Node | null = null;
+      let base: Node | undefined;
+      if (this.isOp('~')) {
+        this.next();
+        base = this.atom();
+      }
       if (this.isOp('^')) {
         this.next();
         expo = this.exponent();
@@ -306,7 +323,7 @@ class Parser {
         if (this.peek()?.k === 'bar') arg = this.atom();
         else throw new Error(`Hàm ${t.v} thiếu đối số`);
       } else arg = this.bareArg();
-      const call: Node = {t: 'fn', n: t.v, a: arg};
+      const call: Node = {t: 'fn', n: t.v, a: arg, ...(base && {b: base})};
       return expo ? {t: 'bin', op: '^', a: call, b: expo} : call;
     }
     throw new Error(`Không hiểu "${t.v}"`);
@@ -322,8 +339,11 @@ export function parseExpr(src: string, names: string[] = []): Node {
 // ------------------------------------------------------------------ Phân tích cấu trúc
 export function freeVars(n: Node, acc = new Set<string>()): Set<string> {
   if (n.t === 'var') acc.add(n.n);
-  else if (n.t === 'neg' || n.t === 'fn') freeVars(n.a, acc);
-  else if (n.t === 'bin') {
+  else if (n.t === 'neg') freeVars(n.a, acc);
+  else if (n.t === 'fn') {
+    freeVars(n.a, acc);
+    if (n.b) freeVars(n.b, acc);
+  } else if (n.t === 'bin') {
     freeVars(n.a, acc);
     freeVars(n.b, acc);
   }
@@ -349,6 +369,10 @@ export function compileNode(n: Node): EvalFn {
     case 'fn': {
       const a = compileNode(n.a);
       const f = FUNCS[n.n];
+      if (n.b) {
+        const b = compileNode(n.b);
+        return (v) => Math.log(a(v)) / Math.log(b(v));
+      }
       return (v) => f(a(v));
     }
     case 'bin': {
@@ -441,7 +465,16 @@ const PREC = (n: Node): number => (n.t === 'bin' ? ({'+': 1, '-': 1, '*': 2, '/'
 const GREEK_TEX = new Set(GREEK);
 
 export function toLatex(n: Node): string {
-  const wrap = (c: Node, min: number) => (PREC(c) < min ? `\\left(${toLatex(c)}\\right)` : toLatex(c));
+  const paren = (s: string) => `\\left(${s}\\right)`;
+  const wrap = (c: Node, min: number) => (PREC(c) < min ? paren(toLatex(c)) : toLatex(c));
+  const signed = (c: Node, min: number) => (c.t === 'neg' || (c.t === 'num' && c.v < 0) ? paren(toLatex(c)) : wrap(c, min)); // số âm đứng sau dấu phép tính
+  /** tên hàm, chỉ số mũ đặt ngay sau tên (sin²x), rồi đối số */
+  const call = (f: Node & {t: 'fn'}, expo = '') => {
+    const name = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'ln', 'log', 'exp', 'sinh', 'cosh', 'tanh'].includes(f.n) ? `\\${f.n}` : f.n === 'lg' ? '\\lg' : `\\operatorname{${f.n}}`;
+    const simple = f.a.t === 'var' || f.a.t === 'num' || (f.a.t === 'bin' && f.a.op === '*' && f.a.a.t === 'num' && f.a.b.t === 'var');
+    const head = `${name}${f.b ? `_{${toLatex(f.b)}}` : ''}${expo}`;
+    return simple ? `${head}\\,${toLatex(f.a)}` : `${head}${paren(toLatex(f.a))}`;
+  };
   switch (n.t) {
     case 'num': {
       if (Math.abs(n.v - Math.PI) < 1e-12) return '\\pi';
@@ -455,24 +488,25 @@ export function toLatex(n: Node): string {
       if (n.n === 'sqrt') return `\\sqrt{${toLatex(n.a)}}`;
       if (n.n === 'abs') return `\\left|${toLatex(n.a)}\\right|`;
       if (n.n === 'cbrt') return `\\sqrt[3]{${toLatex(n.a)}}`;
-      const name = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'ln', 'log', 'exp', 'sinh', 'cosh', 'tanh'].includes(n.n) ? `\\${n.n}` : n.n === 'lg' ? '\\lg' : `\\operatorname{${n.n}}`;
-      const simple = n.a.t === 'var' || n.a.t === 'num' || (n.a.t === 'bin' && n.a.op === '*' && n.a.a.t === 'num' && n.a.b.t === 'var');
-      return simple ? `${name}\\,${toLatex(n.a)}` : `${name}\\left(${toLatex(n.a)}\\right)`;
+      return call(n);
     }
     case 'bin': {
       switch (n.op) {
         case '+':
-          return `${toLatex(n.a)} + ${toLatex(n.b)}`;
+          return `${toLatex(n.a)} + ${signed(n.b, 1)}`;
         case '-':
-          return `${toLatex(n.a)} - ${wrap(n.b, 2)}`;
+          return `${toLatex(n.a)} - ${signed(n.b, 2)}`;
         case '/':
           return `\\frac{${toLatex(n.a)}}{${toLatex(n.b)}}`;
         case '^':
+          if (n.a.t === 'fn' && !['sqrt', 'abs', 'cbrt'].includes(n.a.n)) {
+            return n.b.t === 'num' && n.b.v > 0 ? call(n.a, `^{${toLatex(n.b)}}`) : `${paren(toLatex(n.a))}^{${toLatex(n.b)}}`;
+          }
           return `${wrap(n.a, 5)}^{${toLatex(n.b)}}`;
         default: {
           // 2x, 3\sin x, (x+1)(x-1): bỏ dấu nhân khi hợp lệ
           const a = wrap(n.a, 2);
-          const b = wrap(n.b, 3);
+          const b = signed(n.b, 3);
           const bStartsNum = n.b.t === 'num' || (n.b.t === 'bin' && n.b.op === '*' && n.b.a.t === 'num');
           return bStartsNum ? `${a} \\cdot ${b}` : `${a}${/[0-9]$/.test(a) && /^[0-9]/.test(b) ? ' \\cdot ' : ' '}${b}`.replace(/ +/g, ' ');
         }
@@ -484,17 +518,35 @@ export function toLatex(n: Node): string {
 // ------------------------------------------------------------------ Công cụ số học
 export const derivative = (f: (x: number) => number, x: number, h = 1e-5) => (f(x + h) - f(x - h)) / (2 * h);
 
-/** Nghiệm của f trên [a, b]: quét đổi dấu rồi chia đôi (loại điểm gián đoạn). */
+/** Điểm làm |f| nhỏ nhất trên [lo, hi] (chia theo tỉ lệ vàng). */
+function argminAbs(f: (x: number) => number, lo: number, hi: number): number {
+  const g = (Math.sqrt(5) - 1) / 2;
+  for (let k = 0; k < 90; k++) {
+    const d = (hi - lo) * g;
+    if (Math.abs(f(hi - d)) < Math.abs(f(lo + d))) hi = lo + d;
+    else lo = hi - d;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Nghiệm của f trên [a, b]: quét đổi dấu rồi chia đôi (loại điểm gián đoạn); nghiệm kép tìm ở chỗ |f| chạm 0 mà không đổi dấu. */
 export function findRoots(f: (x: number) => number, a: number, b: number, samples = 600): number[] {
   const roots: number[] = [];
   let x0 = a;
   let y0 = f(x0);
+  let xp = NaN;
+  let yp = NaN;
   for (let i = 1; i <= samples; i++) {
     const x1 = a + ((b - a) * i) / samples;
     const y1 = f(x1);
     if (Number.isFinite(y0) && Number.isFinite(y1)) {
-      if (y0 === 0) roots.push(x0);
-      else if (y0 * y1 < 0) {
+      const top = Math.max(Math.abs(yp), Math.abs(y1));
+      if (y0 === 0) {
+        if (!(yp === 0 && y1 === 0)) roots.push(x0); // f = 0 trên cả đoạn: chỉ lấy hai đầu đoạn
+      } else if (yp * y0 > 0 && y0 * y1 > 0 && Math.abs(y0) <= Math.abs(yp) && Math.abs(y0) <= Math.abs(y1) && top > Math.abs(y0)) {
+        const r = argminAbs(f, xp, x1);
+        if (Math.abs(f(r)) <= 1e-9 * top) roots.push(r);
+      } else if (y0 * y1 < 0) {
         let lo = x0;
         let hi = x1;
         let flo = y0;
@@ -512,9 +564,12 @@ export function findRoots(f: (x: number) => number, a: number, b: number, sample
         if (Math.abs(f(r)) < 1e-3 * Math.max(1, Math.abs(y0), Math.abs(y1))) roots.push(r);
       }
     }
+    xp = x0;
+    yp = y0;
     x0 = x1;
     y0 = y1;
   }
+  if (y0 === 0) roots.push(x0);
   return dedupe(roots, (b - a) / samples);
 }
 
@@ -547,7 +602,9 @@ export function integrate(f: (x: number) => number, a: number, b: number, n = 40
 /** Định dạng số cho nhãn (dấu phẩy thập phân kiểu Việt Nam). */
 export function fmtNum(v: number, digits = 3): string {
   if (!Number.isFinite(v)) return '—';
-  if (Math.abs(v) < 5e-4) return '0';
-  const s = Math.abs(v) >= 1000 ? v.toExponential(2) : String(+v.toFixed(digits));
-  return s.replace('.', ',');
+  if (Math.abs(v) >= 1e6) {
+    const [m, e] = v.toExponential(2).split('e+');
+    return `${String(+m).replace('.', ',')}·10${[...e].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('')}`;
+  }
+  return String(+v.toFixed(Math.abs(v) >= 1000 ? Math.min(digits, 1) : digits) || 0).replace('.', ',');
 }

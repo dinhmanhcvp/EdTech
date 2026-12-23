@@ -24,6 +24,7 @@ import {LY1_THEORIES} from './ly1';
 import {LY2_THEORIES} from './ly2';
 import {LY3_THEORIES} from './ly3';
 import {LY4_THEORIES} from './ly4';
+import {DRAWN_THEORIES} from './drawn';
 import {LY5_THEORIES} from './ly5';
 import {LY6_THEORIES} from './ly6';
 import {LY7_THEORIES} from './ly7';
@@ -66,6 +67,7 @@ export const THEORIES: Record<string, Theory<any>> = {
   ...LY2_THEORIES,
   ...LY3_THEORIES,
   ...LY4_THEORIES,
+  ...DRAWN_THEORIES,
   ...LY5_THEORIES,
   ...LY6_THEORIES,
   ...LY7_THEORIES,

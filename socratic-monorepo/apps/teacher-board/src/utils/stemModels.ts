@@ -231,6 +231,8 @@ export interface LinConstraint {
   c: number;
   op: '<=' | '>=' | '=';
   text: string;
+  /** dấu < hoặc >: không lấy đường biên */
+  strict?: boolean;
 }
 export interface LinObjective {
   a: number;
@@ -247,6 +249,10 @@ export interface LPSolution {
   feasible: boolean;
   unbounded: boolean;
   best: {x: number; y: number; value: number} | null;
+  /** đỉnh khác cũng đạt tối ưu (đường mức song song với một cạnh của miền) */
+  alsoBest: {x: number; y: number} | null;
+  /** phần miền nghiệm nằm trong khung nhìn (miền không bị chặn vẫn vẽ đúng) */
+  region: {x: number; y: number}[];
   /** khung nhìn đề nghị */
   bounds: {xMin: number; xMax: number; yMin: number; yMax: number};
 }
@@ -295,6 +301,7 @@ export function parseLP(text: string): LPProblem | null {
       if (lf && (lf[0] !== 0 || lf[1] !== 0)) objective = {a: lf[0], b: lf[1], c0: lf[2], sense};
       continue;
     }
+    const strict = /[<>](?!=)/.test(line);
     line = line.replace(/<(?!=)/g, '<=').replace(/>(?!=)/g, '>=');
     const m = /^(.+?)(<=|>=)(.+)$/.exec(line);
     if (m) {
@@ -302,7 +309,7 @@ export function parseLP(text: string): LPProblem | null {
       if (!lf || (lf[0] === 0 && lf[1] === 0)) continue;
       ineqLines++;
       // lf: a x + b y + c0 (op) 0  →  a x + b y (op) -c0
-      constraints.push({a: lf[0], b: lf[1], c: -lf[2], op: m[2] as '<=' | '>=', text: rawLine});
+      constraints.push({a: lf[0], b: lf[1], c: lf[2] ? -lf[2] : 0, op: m[2] as '<=' | '>=', text: rawLine, ...(strict && {strict})});
     }
   }
   if (ineqLines < 2 && !(objective && ineqLines >= 1)) return null;
@@ -328,14 +335,18 @@ function clip(poly: Poly, k: LinConstraint): Poly {
   return out;
 }
 
-export function solveLP(pb: LPProblem, R = 1e4): LPSolution {
-  let poly: Poly = [{x: -R, y: -R}, {x: R, y: -R}, {x: R, y: R}, {x: -R, y: R}];
-  for (const k of pb.constraints) {
+function clipAll(poly: Poly, constraints: LinConstraint[]): Poly {
+  for (const k of constraints) {
     if (k.op === '=') {
       poly = clip(clip(poly, {...k, op: '<='}), {...k, op: '>='});
     } else poly = clip(poly, k);
     if (!poly.length) break;
   }
+  return poly;
+}
+
+export function solveLP(pb: LPProblem, R = 1e4): LPSolution {
+  const poly = clipAll([{x: -R, y: -R}, {x: R, y: -R}, {x: R, y: R}, {x: -R, y: R}], pb.constraints);
   // gộp đỉnh trùng
   const uniq: Poly = [];
   for (const p of poly) if (!uniq.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1e-6 * R)) uniq.push(p);
@@ -356,11 +367,14 @@ export function solveLP(pb: LPProblem, R = 1e4): LPSolution {
       if (farBetter) best = null;
     }
   }
+  const tie = best && vertices.find((v) => Math.abs(v.value! - best!.value) < 1e-6 * (1 + Math.abs(best!.value)) && Math.hypot(v.x - best!.x, v.y - best!.y) > 1e-6);
   const xs = real.map((p) => p.x).concat(0);
   const ys = real.map((p) => p.y).concat(0);
   const pad = (a: number[]) => Math.max(1, (Math.max(...a) - Math.min(...a)) * 0.25);
   const bounds = {xMin: Math.min(...xs) - pad(xs), xMax: Math.max(...xs) + pad(xs), yMin: Math.min(...ys) - pad(ys), yMax: Math.max(...ys) + pad(ys)};
-  return {vertices, feasible, unbounded, best, bounds};
+  const {xMin, xMax, yMin, yMax} = bounds;
+  const region = clipAll([{x: xMin, y: yMin}, {x: xMax, y: yMin}, {x: xMax, y: yMax}, {x: xMin, y: yMax}], pb.constraints);
+  return {vertices, feasible, unbounded, best, alsoBest: tie ? {x: tie.x, y: tie.y} : null, region, bounds};
 }
 
 // ============================================================ Dãy số quy nạp & đồ thị mạng nhện
@@ -378,7 +392,7 @@ export function parseRecurrence(text: string): Recurrence | null {
   const name = m[1];
   let rhs = m[2];
   rhs = rhs.replace(new RegExp(`${name}\\s*(?:_\\s*\\{?\\s*n\\s*\\}?|\\(\\s*n\\s*\\))`, 'g'), 'x');
-  rhs = rhs.replace(/\s*(?:,|;|\\\\).*$/, '');
+  rhs = rhs.replace(/\s*(?:,(?!\d)|;|\\\\).*$/, ''); // dấu phẩy thập phân (0,5uₙ) không phải chỗ ngắt
   try {
     const c = compileExpr(rhs);
     if (!c.variables.includes('x')) return null;

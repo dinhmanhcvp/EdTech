@@ -1,0 +1,238 @@
+import type {Shape} from '../presets/types';
+import {pendulumT, slide} from '../drawn/sceneMech';
+import {snell} from '../drawn/sceneOptics';
+import {ft, t, V} from './dsl';
+import type {Theory} from './types';
+
+/**
+ * Công thức cho các mô hình đọc từ nét vẽ tay (utils/drawn). Bố cục tùy hình vẽ nên phần lớn chỉ có lời giải thích và giá trị sống;
+ * đại lượng đã ghi sẵn cạnh vật trong hình.
+ */
+export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
+  DRAWN_LEVER: {
+    intro: 'Thanh quay quanh điểm tựa. Mỗi vật tạo một moment làm thanh quay về phía nó.',
+    lines: [
+      {title: 'Moment lực', tex: `${t('M', 'M')} = ${t('F', 'F')}\\,${t('d', 'd')}`},
+      {title: 'Điều kiện cân bằng', tex: `${t('can', '\\textstyle\\sum M_{\\text{trái}} = \\sum M_{\\text{phải}}')}`},
+      {title: 'Hai vật ở hai bên', tex: `${t('hai', 'F_1 d_1 = F_2 d_2 \\;\\Rightarrow\\; \\dfrac{F_1}{F_2} = \\dfrac{d_2}{d_1}')}`},
+    ],
+    terms: {
+      M: ft('Moment lực M', 'Đại lượng cho biết lực làm vật quay mạnh hay yếu quanh điểm tựa, đơn vị N·m.', []),
+      F: ft('Lực F', 'Ở đây là trọng lượng của vật treo hoặc đặt trên thanh: F = P = mg.', []),
+      d: ft('Cánh tay đòn d', 'Khoảng cách từ điểm tựa tới giá của lực. Khi thanh nằm ngang, đó là khoảng cách dọc theo thanh.', []),
+      can: ft('Quy tắc moment', 'Thanh cân bằng khi tổng moment làm quay sang trái bằng tổng moment làm quay sang phải.', []),
+      hai: ft('Lực và cánh tay đòn tỉ lệ nghịch', 'Cánh tay đòn dài gấp bao nhiêu thì lực cần dùng nhỏ đi bấy nhiêu.', []),
+    },
+    marks: {},
+  },
+  DRAWN_INCLINE: {
+    intro: 'Trọng lực được tách thành phần kéo vật xuống dốc và phần ép vật vào mặt nghiêng.',
+    lines: [
+      {title: 'Hai thành phần của trọng lực', tex: `${t('Px', 'P_x = mg\\sin\\alpha')}\\;;\\quad ${t('Py', 'P_y = mg\\cos\\alpha = N')}`},
+      {title: 'Lực ma sát trượt', tex: `F_{ms} = ${t('mu', '\\mu')}\\,N`},
+      {title: 'Gia tốc khi trượt xuống', tex: `${t('a', 'a')} = g(\\sin\\alpha - \\mu\\cos\\alpha)`},
+      {title: 'Điều kiện trượt', tex: `${t('dk', '\\tan\\alpha > \\mu')}`},
+    ],
+    terms: {
+      Px: ft('Thành phần kéo xuống', 'Song song với mặt nghiêng. Góc càng lớn, thành phần này càng lớn.', [], (c) => V(slide(c.p).px, 'N')),
+      Py: ft('Thành phần ép vào mặt nghiêng', 'Vuông góc với mặt nghiêng, cân bằng với phản lực N. Góc càng lớn, thành phần này càng nhỏ.', [], (c) => V(slide(c.p).n, 'N')),
+      mu: ft('Hệ số ma sát trượt μ', 'Phụ thuộc vật liệu và độ nhám của hai mặt tiếp xúc, không phụ thuộc diện tích tiếp xúc.', [], (c) => V(c.p.mu)),
+      a: ft('Gia tốc a', 'Không chứa khối lượng m: vật nặng và vật nhẹ trượt như nhau.', [], (c) => V(slide(c.p).a, 'm/s²')),
+      dk: ft('Khi nào vật bắt đầu trượt', 'Khi phần kéo xuống thắng ma sát nghỉ cực đại. Nếu chưa đủ, ma sát nghỉ đúng bằng phần kéo xuống và vật đứng yên.', []),
+    },
+    marks: {},
+  },
+  DRAWN_PENDULUM: {
+    intro: 'Vật nhỏ treo trên dây nhẹ, không dãn, dao động quanh vị trí thẳng đứng.',
+    lines: [
+      {title: 'Chu kì khi góc lệch nhỏ', tex: `${t('T', 'T')} = 2\\pi\\sqrt{\\dfrac{${t('l', 'l')}}{${t('g', 'g')}}}`},
+      {title: 'Tốc độ tại góc lệch α', tex: `${t('v', 'v = \\sqrt{2gl(\\cos\\alpha - \\cos\\alpha_0)}')}`},
+      {title: 'Lực căng dây', tex: `${t('F', 'F = mg(3\\cos\\alpha - 2\\cos\\alpha_0)')}`},
+    ],
+    terms: {
+      T: ft('Chu kì T', 'Thời gian một lần đi và về. Công thức chỉ đúng khi góc lệch nhỏ; số ở đây tính cho đúng góc đang chọn.', [], (c) => V(pendulumT(c.p.l, c.p.g, c.p.a0), 's')),
+      l: ft('Chiều dài l', 'Đo từ điểm treo tới tâm quả nặng.', [], (c) => V(c.p.l, 'm')),
+      g: ft('Gia tốc rơi tự do g', 'Khoảng 9,8 m/s² trên mặt đất, 1,6 m/s² trên Mặt Trăng.', [], (c) => V(c.p.g, 'm/s²')),
+      v: ft('Tốc độ v', 'Suy từ bảo toàn cơ năng. Lớn nhất ở vị trí thấp nhất, bằng 0 ở hai biên.', []),
+      F: ft('Lực căng dây', 'Lớn nhất ở vị trí thấp nhất vì dây vừa giữ trọng lượng vừa tạo lực hướng tâm.', []),
+    },
+    marks: {},
+  },
+  DRAWN_SPRING: {
+    intro: 'Vật gắn vào lò xo dao động điều hòa quanh vị trí cân bằng.',
+    lines: [
+      {title: 'Li độ', tex: `x = ${t('A', 'A')}\\cos(${t('w', '\\omega')} t + \\varphi)`},
+      {title: 'Tần số góc và chu kì', tex: `\\omega = \\sqrt{\\dfrac{${t('k', 'k')}}{${t('m', 'm')}}}\\;;\\quad ${t('T', 'T')} = 2\\pi\\sqrt{\\dfrac{m}{k}}`},
+      {title: 'Cơ năng', tex: `${t('W', 'W = \\tfrac{1}{2}kA^2')}`},
+    ],
+    terms: {
+      A: ft('Biên độ A', 'Độ lệch lớn nhất khỏi vị trí cân bằng. Không ảnh hưởng tới chu kì.', [], (c) => V(c.p.A, 'cm')),
+      w: ft('Tần số góc ω', 'Lò xo cứng hơn thì dao động nhanh hơn, vật nặng hơn thì chậm hơn.', [], (c) => V(Math.sqrt(c.p.k / c.p.m), 'rad/s')),
+      k: ft('Độ cứng k', 'Lực cần để làm lò xo dãn thêm 1 m, đơn vị N/m.', [], (c) => V(c.p.k, 'N/m')),
+      m: ft('Khối lượng m', 'Khối lượng gấp 4 thì chu kì gấp đôi.', [], (c) => V(c.p.m, 'kg')),
+      T: ft('Chu kì T', 'Thời gian thực hiện một dao động.', [], (c) => V(2 * Math.PI * Math.sqrt(c.p.m / c.p.k), 's')),
+      W: ft('Cơ năng W', 'Không đổi khi không có ma sát. Tỉ lệ với bình phương biên độ.', []),
+    },
+    marks: {},
+  },
+  DRAWN_BUOY: {
+    intro: 'Vật nhúng trong chất lỏng bị đẩy lên. So sánh trọng lượng với lực đẩy để biết vật nổi hay chìm.',
+    lines: [
+      {title: 'Lực đẩy Archimedes', tex: `${t('F', 'F_A')} = ${t('rho', '\\rho_{\\text{lỏng}}')}\\,g\\,${t('V', 'V_{\\text{chìm}}')}`},
+      {title: 'Trọng lượng của vật', tex: `P = ${t('rv', '\\rho_{\\text{vật}}')}\\,g\\,V`},
+      {title: 'Khi vật nổi', tex: `${t('noi', '\\dfrac{V_{\\text{chìm}}}{V} = \\dfrac{\\rho_{\\text{vật}}}{\\rho_{\\text{lỏng}}}')}`},
+    ],
+    terms: {
+      F: ft('Lực đẩy Archimedes', 'Hướng thẳng đứng lên trên, bằng trọng lượng phần chất lỏng bị vật chiếm chỗ.', []),
+      rho: ft('Khối lượng riêng của chất lỏng', 'Chất lỏng càng nặng thì đẩy càng mạnh. Nước ngọt khoảng 1000 kg/m³.', [], (c) => V(c.p.rhoL, 'kg/m³')),
+      V: ft('Thể tích phần chìm', 'Chỉ tính phần nằm trong chất lỏng, không phải cả vật khi vật nổi.', []),
+      rv: ft('Khối lượng riêng của vật', 'Nhỏ hơn chất lỏng thì vật nổi, bằng thì lơ lửng, lớn hơn thì chìm.', [], (c) => V(c.p.rho, 'kg/m³')),
+      noi: ft('Phần chìm khi vật nổi', 'Lúc nổi yên, lực đẩy vừa bằng trọng lượng, nên phần chìm bằng tỉ số hai khối lượng riêng.', []),
+    },
+    marks: {},
+  },
+  DRAWN_PULLEY: {
+    intro: 'Ròng rọc cố định đổi hướng lực, ròng rọc động giảm lực kéo.',
+    lines: [
+      {title: 'Ròng rọc cố định, kéo đều', tex: `${t('cd', 'F = P')}`},
+      {title: 'Ròng rọc động, kéo đều', tex: `${t('dong', 'F = \\dfrac{P}{2}\\;;\\quad s = 2h')}`},
+      {title: 'Hai vật treo hai bên', tex: `${t('a', 'a = \\dfrac{|m_2 - m_1|}{m_1 + m_2}\\,g')}\\;;\\quad ${t('T', 'T = \\dfrac{2m_1m_2}{m_1+m_2}\\,g')}`},
+    ],
+    terms: {
+      cd: ft('Ròng rọc cố định', 'Không lợi về lực, chỉ giúp kéo xuống thay vì nhấc lên.', []),
+      dong: ft('Ròng rọc động', 'Hai nhánh dây cùng đỡ vật nên mỗi nhánh chịu một nửa trọng lượng. Đổi lại phải kéo dây dài gấp đôi.', []),
+      a: ft('Gia tốc của hai vật', 'Hai vật nối bằng dây không dãn nên có cùng độ lớn gia tốc.', []),
+      T: ft('Lực căng dây', 'Nằm giữa hai trọng lượng: lớn hơn trọng lượng vật nhẹ, nhỏ hơn trọng lượng vật nặng.', []),
+    },
+    marks: {},
+  },
+  DRAWN_LENS: {
+    intro: 'Từ khoảng cách vật d và tiêu cự f tính được vị trí, độ lớn và tính chất của ảnh.',
+    lines: [
+      {title: 'Công thức thấu kính', tex: `\\dfrac{1}{${t('f', 'f')}} = \\dfrac{1}{${t('d', 'd')}} + \\dfrac{1}{${t('dp', "d'")}}`},
+      {title: 'Số phóng đại', tex: `${t('k', 'k')} = -\\dfrac{d'}{d} = \\dfrac{\\overline{A'B'}}{\\overline{AB}}`},
+      {title: 'Độ tụ', tex: `${t('D', 'D = \\dfrac{1}{f}')}`},
+    ],
+    terms: {
+      f: ft('Tiêu cự f', 'Khoảng cách từ quang tâm tới tiêu điểm. Quy ước dương với kính hội tụ, âm với kính phân kì.', [], (c) => V(c.p.f, 'cm')),
+      d: ft('Khoảng cách vật d', 'Đo từ vật tới quang tâm của thấu kính, luôn dương với vật thật.', [], (c) => V(c.p.d, 'cm')),
+      dp: ft('Khoảng cách ảnh d′', 'Dương: ảnh thật, hứng được trên màn. Âm: ảnh ảo, cùng phía với vật.', []),
+      k: ft('Số phóng đại k', 'Âm: ảnh ngược chiều vật. Dương: ảnh cùng chiều. Độ lớn cho biết ảnh to gấp mấy lần vật.', []),
+      D: ft('Độ tụ D', 'Đơn vị dioptre (dp) khi f tính bằng mét. Kính hội tụ mạnh hơn có độ tụ lớn hơn.', [], (c) => V(100 / c.p.f, 'dp (độ lớn)')),
+    },
+    marks: {},
+  },
+  DRAWN_MIRROR: {
+    intro: 'Tia tới, tia phản xạ và pháp tuyến cùng nằm trong một mặt phẳng.',
+    lines: [
+      {title: 'Định luật phản xạ ánh sáng', tex: `${t('ip', "i'")} = ${t('i', 'i')}`},
+      {title: 'Ảnh qua gương phẳng', tex: `${t('S', "SH = S'H")}`},
+    ],
+    terms: {
+      ip: ft('Góc phản xạ i′', 'Góc giữa tia phản xạ và pháp tuyến, luôn bằng góc tới.', [], (c) => V(c.p.i, '°')),
+      i: ft('Góc tới i', 'Góc giữa tia tới và pháp tuyến tại điểm tới, không phải góc với mặt gương.', [], (c) => V(c.p.i, '°')),
+      S: ft('Ảnh S′ đối xứng với S', 'Ảnh ảo, nằm sau gương, cách gương đúng bằng khoảng cách từ S tới gương (H là chân đường vuông góc).', []),
+    },
+    marks: {},
+  },
+  DRAWN_REFRACTION: {
+    intro: 'Ánh sáng đổi hướng khi qua mặt phân cách hai môi trường trong suốt.',
+    lines: [
+      {title: 'Định luật khúc xạ', tex: `${t('n1', 'n_1')}\\sin ${t('i', 'i')} = ${t('n2', 'n_2')}\\sin ${t('r', 'r')}`},
+      {title: 'Góc tới hạn', tex: `${t('gh', '\\sin i_{gh} = \\dfrac{n_2}{n_1}\\quad (n_1 > n_2)')}`},
+      {title: 'Chiết suất', tex: `${t('n', 'n = \\dfrac{c}{v}')}`},
+    ],
+    terms: {
+      n1: ft('Chiết suất n₁', 'Chiết suất của môi trường chứa tia tới (phía trên mặt phân cách).', [], (c) => V(c.p.n1)),
+      n2: ft('Chiết suất n₂', 'Chiết suất của môi trường chứa tia khúc xạ (phía dưới mặt phân cách).', [], (c) => V(c.p.n2)),
+      i: ft('Góc tới i', 'Góc giữa tia tới và pháp tuyến.', [], (c) => V(c.p.i, '°')),
+      r: ft('Góc khúc xạ r', 'Nhỏ hơn i khi vào môi trường chiết suất lớn hơn.', [], (c) => (snell(c.p).r === null ? {n: 'không có'} : V(snell(c.p).r!, '°'))),
+      gh: ft('Phản xạ toàn phần', 'Chỉ xảy ra khi ánh sáng đi từ môi trường chiết suất lớn sang nhỏ và góc tới lớn hơn góc tới hạn.', []),
+      n: ft('Ý nghĩa của chiết suất', 'Cho biết ánh sáng đi chậm hơn trong chân không bao nhiêu lần.', []),
+    },
+    marks: {},
+  },
+  DRAWN_MOTION: {
+    intro: 'Đọc chuyển động từ hình dạng của đồ thị: độ dốc và diện tích đều có nghĩa.',
+    lines: [
+      {title: 'Đồ thị vận tốc – thời gian', tex: `${t('a', 'a = \\dfrac{\\Delta v}{\\Delta t}')}\\;;\\quad ${t('S', 'd = \\text{diện tích dưới đồ thị}')}`},
+      {title: 'Đồ thị toạ độ – thời gian', tex: `${t('v', 'v = \\dfrac{\\Delta x}{\\Delta t}')}`},
+    ],
+    terms: {
+      a: ft('Độ dốc của đồ thị v–t', 'Là gia tốc. Dốc lên: vận tốc tăng; nằm ngang: chuyển động đều.', []),
+      S: ft('Diện tích dưới đồ thị v–t', 'Là độ dịch chuyển. Phần nằm dưới trục hoành tính âm vì vật đi ngược chiều.', []),
+      v: ft('Độ dốc của đồ thị x–t', 'Là vận tốc. Đường nằm ngang nghĩa là vật đứng yên.', []),
+    },
+    marks: {},
+  },
+  DRAWN_ENERGY: {
+    intro: 'Chất phản ứng phải vượt qua một "đỉnh" năng lượng mới thành sản phẩm.',
+    lines: [
+      {title: 'Biến thiên enthalpy', tex: `${t('dH', '\\Delta H')} = H_{\\text{sản phẩm}} - H_{\\text{chất đầu}}`},
+      {title: 'Hai chiều của phản ứng', tex: `${t('Ea', 'E_{a,\\text{thuận}}')} - ${t('En', 'E_{a,\\text{nghịch}}')} = \\Delta H`},
+      {title: 'Hằng số tốc độ (Arrhenius)', tex: `${t('k', 'k = A\\,e^{-E_a/RT}')}`},
+    ],
+    terms: {
+      dH: ft('Biến thiên enthalpy ΔH', 'Âm: toả nhiệt. Dương: thu nhiệt. Chất xúc tác không làm đổi ΔH.', [], (c) => V(c.p.dH, 'kJ/mol')),
+      Ea: ft('Năng lượng hoạt hoá chiều thuận', 'Năng lượng tối thiểu để va chạm có hiệu quả.', []),
+      En: ft('Năng lượng hoạt hoá chiều nghịch', 'Tính từ mức năng lượng của sản phẩm lên đỉnh.', []),
+      k: ft('Vì sao Eₐ nhỏ thì nhanh', 'Eₐ nằm trên số mũ, nên giảm Eₐ một ít cũng làm tốc độ tăng rất nhiều.', []),
+    },
+    marks: {},
+  },
+  DRAWN_ORGANIC: {
+    intro: 'Đọc công thức khung: mỗi góc, mỗi đầu mạch là một nguyên tử carbon, H gắn với carbon được ngầm hiểu.',
+    lines: [
+      {title: 'Hoá trị', tex: `${t('ht', '\\text{C: }4\\;;\\quad \\text{N: }3\\;;\\quad \\text{O: }2\\;;\\quad \\text{H, halogen: }1')}`},
+      {title: 'Độ bất bão hoà của CₓHᵧ', tex: `${t('k', 'k = \\dfrac{2x + 2 - y}{2}')}`},
+      {title: 'Vòng benzene', tex: `${t('bz', '\\text{C}_6\\text{H}_6\\text{: }6\\text{ liên kết C–C như nhau}')}`},
+    ],
+    terms: {
+      ht: ft('Đếm H còn thiếu', 'Số H gắn vào carbon bằng 4 trừ tổng số liên kết đã vẽ tại carbon đó.', []),
+      k: ft('Độ bất bão hoà k', 'Mỗi vòng hoặc mỗi liên kết π tính là 1. Benzene có 1 vòng và 3 liên kết π nên k = 4.', []),
+      bz: ft('Vòng tròn trong hình sáu cạnh', 'Cho biết sáu electron π dùng chung cho cả vòng, nên độ dài sáu liên kết bằng nhau.', []),
+    },
+    marks: {},
+  },
+  DRAWN_BOHR: {
+    intro: 'Electron được xếp vào từng lớp, bắt đầu từ lớp gần hạt nhân nhất.',
+    lines: [
+      {title: 'Nguyên tử trung hoà', tex: `${t('Z', '\\text{số electron} = \\text{số proton} = Z')}`},
+      {title: 'Số electron tối đa của lớp n', tex: `${t('n', '2n^2')}`},
+      {title: 'Vị trí trong bảng tuần hoàn (nhóm A)', tex: `${t('vt', '\\text{chu kì} = \\text{số lớp}\\;;\\quad \\text{nhóm} = \\text{số electron lớp ngoài cùng}')}`},
+    ],
+    terms: {
+      Z: ft('Số hiệu nguyên tử Z', 'Quyết định nguyên tố. Đổi số proton là đổi nguyên tố.', [], (c) => V(c.p.z)),
+      n: ft('Sức chứa của lớp', 'Lớp 1 chứa 2, lớp 2 chứa 8, lớp 3 chứa tối đa 18. Với 20 nguyên tố đầu, lớp 3 nhận 8 electron rồi mới sang lớp 4.', []),
+      vt: ft('Đọc vị trí từ vỏ electron', 'Riêng helium có 2 electron lớp ngoài cùng nhưng xếp vào nhóm VIIIA vì lớp đó đã đủ.', []),
+    },
+    marks: {},
+  },
+  DRAWN_GROWTH: {
+    intro: 'Số cá thể tăng theo thời gian, bị giới hạn bởi thức ăn, chỗ ở và các yếu tố khác của môi trường.',
+    lines: [
+      {title: 'Môi trường lí tưởng (chữ J)', tex: `\\dfrac{\\Delta N}{\\Delta t} = ${t('r', 'r')}\\,${t('N', 'N')}`},
+      {title: 'Môi trường có giới hạn (chữ S)', tex: `\\dfrac{\\Delta N}{\\Delta t} = r\\,N\\left(\\dfrac{${t('K', 'K')} - N}{K}\\right)`},
+    ],
+    terms: {
+      r: ft('Tốc độ tăng trưởng r', 'Tỉ lệ sinh trừ tỉ lệ tử (và phần nhập cư, xuất cư).', [], (c) => V(c.p.r)),
+      N: ft('Kích thước quần thể N', 'Số cá thể ở thời điểm đang xét.', []),
+      K: ft('Sức chứa của môi trường K', 'Số cá thể tối đa môi trường nuôi được lâu dài. Khi N gần K, tốc độ tăng gần bằng 0.', [], (c) => V(c.p.K, 'cá thể')),
+    },
+    marks: {},
+  },
+  DRAWN_PEDIGREE: {
+    intro: 'Lần theo từng cặp bố mẹ và con để loại dần các giả thuyết.',
+    lines: [
+      {title: 'Dấu hiệu gene lặn', tex: `${t('lan', '\\text{bố mẹ không bệnh} \\to \\text{con bệnh}')}`},
+      {title: 'Phép lai hai người dị hợp', tex: `${t('Aa', 'Aa \\times Aa \\to \\tfrac{1}{4}AA : \\tfrac{2}{4}Aa : \\tfrac{1}{4}aa')}`},
+      {title: 'Con không bệnh của hai người dị hợp', tex: `${t('dk', '\\tfrac{1}{3}AA : \\tfrac{2}{3}Aa')}`},
+    ],
+    terms: {
+      lan: ft('Vì sao suy ra gene lặn', 'Bố mẹ mang allele bệnh mà không biểu hiện, nên allele đó phải là lặn. Nếu người con bệnh là con gái và bố không bệnh thì gene không nằm trên X.', []),
+      Aa: ft('Mỗi con là một phép thử độc lập', 'Xác suất 1/4 áp dụng cho từng lần sinh, không phải cứ 4 con thì có đúng 1 con bệnh.', []),
+      dk: ft('Xác suất có điều kiện', 'Đã biết người con không bệnh thì bỏ trường hợp aa, còn lại 1 phần AA và 2 phần Aa.', []),
+    },
+    marks: {},
+  },
+};

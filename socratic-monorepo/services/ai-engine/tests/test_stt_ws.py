@@ -42,9 +42,13 @@ def tok(text, final):
     return {"text": text, "is_final": final}
 
 
+def use_keys(monkeypatch, keys):
+    monkeypatch.setattr(stt_ws.global_key_pool, "get_ordered_keys", lambda provider, extra_key=None: list(keys))
+
+
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setenv("SONIOX_API_KEY", "test-key")
+    use_keys(monkeypatch, ["test-key"])
     monkeypatch.delenv("STT_ENABLED", raising=False)
     monkeypatch.delenv("CORS_ORIGINS", raising=False)
     stt_ws._budget.__init__()
@@ -52,7 +56,7 @@ def client(monkeypatch):
 
 
 def patch_up(monkeypatch, up):
-    async def fake(_key):
+    async def fake():
         return up
 
     monkeypatch.setattr(stt_ws, "_connect", fake)
@@ -60,26 +64,99 @@ def patch_up(monkeypatch, up):
 
 def test_status_follows_configuration(monkeypatch):
     c = TestClient(app)
-    monkeypatch.delenv("SONIOX_API_KEY", raising=False)
+    use_keys(monkeypatch, [])
     assert c.get("/api/v1/stt/status").json() == {"available": False, "provider": None}
-    monkeypatch.setenv("SONIOX_API_KEY", "k")
-    assert c.get("/api/v1/stt/status").json() == {"available": True, "provider": "soniox"}
+    use_keys(monkeypatch, ["k"])
+    assert c.get("/api/v1/stt/status").json() == {"available": True, "provider": "gemini"}
     monkeypatch.setenv("STT_ENABLED", "false")
     assert c.get("/api/v1/stt/status").json()["available"] is False
 
 
 def test_not_configured_is_reported_not_hung(client, monkeypatch):
-    monkeypatch.delenv("SONIOX_API_KEY", raising=False)
+    use_keys(monkeypatch, [])
     with client.websocket_connect("/ws/stt") as ws:
         m = ws.receive_json()
         assert m["type"] == "error" and m["code"] == "not_configured"
 
 
-def test_config_sent_has_vietnamese_and_terms():
-    cfg = stt_ws._soniox_config("k")
-    assert cfg["model"] == "stt-rt-v6" and cfg["audio_format"] == "pcm_s16le" and cfg["sample_rate"] == 16000 and cfg["num_channels"] == 1
-    assert cfg["language_hints"] == ["vi"]
-    assert "cánh tay đòn" in cfg["context"]["terms"]
+class FakeLive:
+    """Kết nối Gemini Live giả: phát lần lượt các thông báo đặt sẵn rồi im."""
+
+    def __init__(self, messages):
+        self.messages = list(messages)
+        self.sent = []
+
+    async def send(self, data):
+        self.sent.append(json.loads(data))
+
+    async def recv(self):
+        if not self.messages:
+            await asyncio.sleep(60)
+        m = self.messages.pop(0)
+        if isinstance(m, Exception):
+            raise m
+        return json.dumps(m)
+
+    async def close(self):
+        pass
+
+
+def test_gemini_messages_become_cumulative_text():
+    """Chữ tạm thay nhau, chữ chốt cộng dồn qua nhiều câu; dừng rồi mới chốt thì kết thúc."""
+    live = FakeLive([
+        {"serverContent": {}, "voiceActivity": {"type": "ACTIVITY_START"}},
+        {"serverContent": {"interimInputTranscription": {"text": "Cho đòn"}}},
+        {"serverContent": {"interimInputTranscription": {"text": "Cho đòn bẩy"}}},
+        {"serverContent": {"inputTranscription": {"text": "Cho đòn bẩy."}}},
+        {"serverContent": {"interimInputTranscription": {"text": "Vật 10 kg"}}},
+        {"serverContent": {"inputTranscription": {"text": "Vật 10 kg."}}},
+    ])
+
+    async def run():
+        up = stt_ws._GeminiUpstream(live)
+        await up.send(b"\x01\x00")
+        state, seen = {"final": "", "interim": ""}, []
+        for i in range(5):
+            if i == 4:
+                await up.send("")
+            msg = json.loads(await up.recv())
+            stt_ws._tokens_text(msg, state)
+            seen.append(((state["final"] + state["interim"]).strip(), bool(msg.get("finished"))))
+        return seen
+
+    assert asyncio.run(run()) == [("Cho đòn", False), ("Cho đòn bẩy", False), ("Cho đòn bẩy.", False), ("Cho đòn bẩy. Vật 10 kg", False), ("Cho đòn bẩy. Vật 10 kg.", True)]
+    assert live.sent[0]["realtimeInput"]["audio"]["mimeType"] == "audio/pcm;rate=16000"
+    assert live.sent[-1] == {"realtimeInput": {"audioStreamEnd": True}}
+
+
+def test_stop_with_nothing_pending_finishes_and_closed_connection_is_an_error():
+    async def run():
+        up = stt_ws._GeminiUpstream(FakeLive([]))
+        await up.send("")
+        silent = json.loads(await asyncio.wait_for(up.recv(), 3))
+        broken = json.loads(await stt_ws._GeminiUpstream(FakeLive([ConnectionError("1011")])).recv())
+        return silent, broken
+
+    silent, broken = asyncio.run(run())
+    assert silent["finished"] is True and broken["error_code"]
+
+
+def test_connect_skips_bad_key(monkeypatch):
+    use_keys(monkeypatch, ["sai", "dung"])
+    monkeypatch.setattr(stt_ws, "model_router", type(stt_ws.model_router)())
+    failed, tried = [], []
+    monkeypatch.setattr(stt_ws.global_key_pool, "mark_failure", lambda p, k, e: failed.append(k))
+    monkeypatch.setattr(stt_ws.global_key_pool, "mark_success", lambda p, k: None)
+
+    async def fake_open(key, model):
+        tried.append(key)
+        if key == "sai":
+            raise RuntimeError("API key not valid. Please pass a valid API key.")
+        return "up"
+
+    monkeypatch.setattr(stt_ws, "_open_live", fake_open)
+    assert asyncio.run(stt_ws._connect()) == "up"
+    assert tried == ["sai", "dung"] and failed == ["sai"]  # khóa sai nghỉ, không thử lại với model kế tiếp
 
 
 def test_streams_audio_up_and_cumulative_text_down(client, monkeypatch):
@@ -130,7 +207,7 @@ def test_upstream_error_forwarded_and_closed(client, monkeypatch):
 
 
 def test_cannot_connect_upstream(client, monkeypatch):
-    async def boom(_key):
+    async def boom():
         raise OSError("no route")
 
     monkeypatch.setattr(stt_ws, "_connect", boom)

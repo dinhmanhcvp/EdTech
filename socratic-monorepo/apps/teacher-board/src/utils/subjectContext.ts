@@ -80,7 +80,7 @@ export function disambiguateSymbol(symbol: 'T' | 'k', text: string): {meaning: s
     if (/\bN\b|\d\s*N\b|dây/i.test(t) && !/°\s*C|\bK\b/.test(t)) return {meaning: 'Lực căng dây (N)', templateId: 'PHYS_PENDULUM'};
     if (/2\s*(?:π|\\pi|pi)|sqrt\s*\(?\s*L|\\sqrt\{?\s*\\?frac\{?L|\bs\b|giây|chu kỳ/i.test(t)) return {meaning: 'Chu kì dao động (s)', templateId: 'PHYS_PENDULUM'};
     if (/°\s*C|\bK\b|pV\s*=\s*nRT|nhiệt độ/i.test(t)) return {meaning: 'Nhiệt độ', templateId: 'CHEM_REACTION_LAB'};
-    if (/lympho|CD4|CD8/i.test(t)) return {meaning: 'Tế bào lympho T', templateId: 'BIO_HEART_CYCLE'};
+    if (/lympho|CD4|CD8/i.test(t)) return {meaning: 'Tế bào lympho T', templateId: 'BIO_IMMUNE_RESPONSE'};
     return null;
   }
   if (/f\s*'|\\prime|tiếp tuyến|hệ số góc/i.test(t)) return {meaning: 'Hệ số góc tiếp tuyến', templateId: 'MATH_FUNC_2D'};

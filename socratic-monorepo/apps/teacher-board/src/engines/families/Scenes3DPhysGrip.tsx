@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import {deg, f1, f2, f3, rad} from '../../utils/presets/sceneKit';
-import {boatDynamics, measureStats, measurements, measurementsRaw, resultant, tensions} from '../../utils/presets/lyScene1';
+import {boatDynamics, measureStats, measurements, measurementsRaw, resultant, tensions, waveOf} from '../../utils/presets/lyScene1';
 import {longitudinal, standingMode, standingU} from '../../utils/presets/physKit';
 import {setLine, type FatLine, type Kit, type SceneDef} from './Stage3D';
 import {V, group, mat, swarm} from './Scenes3DMore';
@@ -190,7 +190,7 @@ const forceScene: SceneDef = {
     const dKnot = BEAM_Y - 0.08 - KNOT_Y;
     k.drag(hookL, {
       plane: new THREE.Plane(new THREE.Vector3(0, 0, 1), 0),
-      onMove: (pt) => k.set('a', Math.round(clamp(deg(Math.atan2(-pt.x, dKnot)), 5, 85))),
+      onMove: (pt) => k.set('al', Math.round(clamp(deg(Math.atan2(-pt.x, dKnot)), 5, 85))),
     });
 
     /** đầu dây trên xà theo đúng góc, dây quá dài thì dừng ở mép xà (góc vẫn giữ) */
@@ -244,7 +244,7 @@ const forceScene: SceneDef = {
         k.caption(`α = ${f1(p.a, 0)}° → F = √(F₁² + F₂² + 2F₁F₂cos α) = ${f2(resultant(p.F1, p.F2, p.a))} N\nRê kẹp ròng rọc F₂ quanh vành bàn: lớn nhất khi α = 0°, nhỏ nhất khi α = 180°`);
         return;
       }
-      const aL = clamp(p.a, 5, 85);
+      const aL = p.al;
       const [T1, T2] = tensions(p.F1, aL, p.b);
       const kn = V(0, KNOT_Y, 0);
       const A = anchor(aL, -1);
@@ -500,8 +500,9 @@ const waveScene: SceneDef = {
     return ({p, t, s}) => {
       mode = s.mode === 'standing' || s.mode === 'long' ? s.mode : 'travel';
       amp = p.A;
-      const kk = (2 * Math.PI) / p.lam;
-      const w = 2 * Math.PI * p.f;
+      const {lam, f} = waveOf(p, mode);
+      const kk = (2 * Math.PI) / lam;
+      const w = 2 * Math.PI * f;
       const long = mode === 'long';
       rope.visible = beads.visible = !long;
       rings.visible = piston.visible = long;
@@ -526,10 +527,10 @@ const waveScene: SceneDef = {
         piston.position.set(X0 + longitudinal(am, kk, w, 0, t).s * KX - 0.06, CY, 0);
         tHint(piston.position.clone().add(V(0, 0.55, 0)), root, 'kéo pít-tông sang phải → biên độ lớn hơn');
         tNote(V(0, CY - 0.8, 0.3), root, 'đỏ: chỗ nén · xanh nhạt: chỗ dãn · mỗi vòng chỉ dao động quanh chỗ của nó');
-        k.caption(`Sóng dọc: phần tử dao động theo phương truyền · v = λf = ${f2(p.lam * p.f)} m/s\nKéo pít-tông sang phải / trái: biên độ A = ${f1(p.A)} m, chỗ nén chỗ dãn rõ hơn`);
+        k.caption(`Sóng dọc: phần tử dao động theo phương truyền · λ = v/f = ${f2(lam)} m\nKéo pít-tông sang phải / trái: biên độ A = ${f1(p.A)} m, chỗ nén chỗ dãn rõ hơn`);
         return;
       }
-      const sm = standingMode(10, p.lam);
+      const sm = standingMode(10, lam);
       const yAt = (x: number) => (mode === 'travel' ? p.A * Math.sin(kk * x - w * t) : standingU(p.A, 10, sm.n, w, x, t));
       const pts: number[] = [];
       for (let i = 0; i <= 160; i++) {
@@ -547,17 +548,18 @@ const waveScene: SceneDef = {
         track.at(0, X0 + 2.5 * KX, CY + yAt(2.5) * KY, 0.05);
         track.flush(1);
         const ph = (w * t) / (2 * Math.PI) + 0.25;
-        const c0 = (ph - Math.floor(ph) + 1) * p.lam;
-        const c1 = c0 + p.lam <= 10 ? c0 : c0 - p.lam;
+        const c0 = (ph - Math.floor(ph) + 1) * lam;
+        const c1 = c0 + lam <= 10 ? c0 : c0 - lam;
+        lamBar.visible = c1 + lam <= 10;
         const ya = CY + p.A * KY + 0.25;
         const xa = X0 + c1 * KX;
-        const xb = X0 + (c1 + p.lam) * KX;
+        const xb = X0 + (c1 + lam) * KX;
         setLine(lamBar, [xa, ya, 0, xb, ya, 0, xa, ya - 0.08, 0, xa, ya + 0.08, 0, xb, ya - 0.08, 0, xb, ya + 0.08, 0]);
-        tLam(V((xa + xb) / 2, ya + 0.18, 0), root, `λ = ${f2(p.lam)} m`);
+        tLam(lamBar.visible ? V((xa + xb) / 2, ya + 0.18, 0) : null, root, `λ = ${f2(lam)} m`);
         travelArrow.set(V(1.6, 0.35, 0.4), V(2.6, 0.35, 0.4));
         tHint(head.position.clone().add(V(0, 0.5, 0)), root, 'cầm máy rung, kéo lên → biên độ lớn hơn');
         tNote(V(2.1, 0.2, 0.6), root, 'chiều truyền · chấm đỏ chỉ lên xuống');
-        k.caption(`Sóng ngang: v = λf = ${f2(p.lam)} × ${f2(p.f)} = ${f2(p.lam * p.f)} m/s · T = ${f2(1 / p.f)} s\nCầm máy rung kéo lên / xuống: biên độ A = ${f1(p.A)} m, bước sóng không đổi`);
+        k.caption(`Sóng ngang: λ = v/f = ${f2(p.v)} / ${f2(f)} = ${f2(lam)} m · T = ${f2(1 / f)} s\nCầm máy rung kéo lên / xuống: biên độ A = ${f1(p.A)} m, bước sóng không đổi`);
         return;
       }
       // sóng dừng: cần rung ở đầu trái gần như là nút, vẫn cầm được để đặt biên độ

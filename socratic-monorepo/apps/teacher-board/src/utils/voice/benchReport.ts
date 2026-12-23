@@ -52,7 +52,7 @@ export function benchReport(rows: BenchRow[], env: {ua: string; server: string})
   for (const w of ['chrome', 'server'] as Which[]) {
     const s = benchSummary(rows, w);
     if (!s.n) continue;
-    lines.push(`[${w === 'chrome' ? 'Trình duyệt' : 'Máy chủ (Soniox)'}] ${s.n} câu · lỗi từ ${pct(s.wer!)} (bỏ dấu ${pct(s.werNoTone!)})${s.numbers ? ` · đúng số ${s.numbers.ok}/${s.numbers.n}` : ''}${s.first !== null ? ` · chữ đầu ${s.first} ms` : ''}${s.errors ? ` · ${s.errors} lần lỗi` : ''}`);
+    lines.push(`[${w === 'chrome' ? 'Trình duyệt' : 'Máy chủ (AI Engine)'}] ${s.n} câu · lỗi từ ${pct(s.wer!)} (bỏ dấu ${pct(s.werNoTone!)})${s.numbers ? ` · đúng số ${s.numbers.ok}/${s.numbers.n}` : ''}${s.first !== null ? ` · chữ đầu ${s.first} ms` : ''}${s.errors ? ` · ${s.errors} lần lỗi` : ''}`);
   }
   lines.push('');
   for (const r of rows) {

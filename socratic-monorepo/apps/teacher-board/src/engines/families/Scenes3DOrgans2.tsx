@@ -10,15 +10,15 @@ import {ORGAN_SYS_SCENES} from './Scenes3DOrganSys';
 
 /**
  * Bốn sơ đồ cơ quan dựng bằng Blender (`board_parts4.py` → `board-parts4.glb`): mỗi bộ phận là một lưới tên `<tiền tố>_<id bộ phận>`.
- * Chạm để chọn (tô sáng, các phần khác mờ đi), hạt chuyển động dọc đường đi. Các đường `FLOW_*` lặp lại các điểm trong board_parts4.py.
+ * Chạm để chọn (tô sáng, các phần khác mờ đi), hạt chuyển động dọc đường đi. Các đường `FLOW_*` đi theo lòng ống của lưới trong GLB (đổi mô hình thì đo lại).
  */
 const LIB = '/models/board-parts4.glb';
 /** bán kính hạt chuyển động (đơn vị cảnh; mô hình cao ~7): đủ to để thấy từ cuối lớp */
 export const FLOW_DOT = 0.11;
 
 const SMALL: V3[] = [[0.6, 3.0, 0.1], [0.65, 2.7, 0.1], [-0.6, 2.5, 0.1], [0.6, 2.2, 0.1], [-0.6, 1.9, 0.1], [0.6, 1.6, 0.1], [-0.5, 1.3, 0.1]];
-const LARGE: V3[] = [[-1.15, 1.2, 0], [-1.15, 3.0, 0], [1.15, 3.0, 0], [1.15, 1.0, 0], [0.7, 0.55, 0], [0, 0.45, 0]];
-export const FLOW_DIG: V3[] = [[0, 6.6, 0.3], [0, 6.3, 0.2], [0, 5.4, 0], [0, 4.6, 0.05], [0.4, 3.9, 0.1], ...SMALL, ...LARGE, [0, 0.2, 0]];
+const LARGE: V3[] = [[-1.12, 1.35, 0], [-1.12, 3.0, 0], [-0.85, 3.2, 0], [0.45, 3.15, 0], [0.68, 2.9, 0], [0.7, 1.6, 0], [0.3, 1.35, 0], [-0.22, 1.3, 0], [-0.25, 0.9, 0]];
+export const FLOW_DIG: V3[] = [[0, 6.6, 0.3], [-0.2, 6.15, 0.2], [-0.24, 5.4, 0], [-0.22, 4.7, 0.05], [0.4, 3.75, 0.1], ...SMALL, ...LARGE, [0, 0.2, 0]];
 const BRL: V3[] = [[0, 4.3, 0], [-0.7, 3.7, 0], [-1.3, 3.1, 0], [-1.55, 2.4, 0], [-1.65, 1.9, 0]];
 const BRR: V3[] = BRL.map(([x, y, z]) => [-x, y, z] as V3);
 export const FLOW_RES: V3[][] = [[[0, 6.5, 0.4], [0, 6, 0.2], ...BRL], [[0, 6.5, 0.4], [0, 6, 0.2], ...BRR]];
@@ -73,7 +73,8 @@ function organ(def: OrganDef): SceneDef {
       // vệt đường đi mờ dưới các hạt: thấy trọn lộ trình, cả đoạn khuất sau cơ quan
       const trail = def.flows.map((fl) => {
         const pts: number[] = [];
-        for (let i = 0; i <= 80; i++) pts.push(...polyAt(fl, i / 80).map((c, j) => (j === 2 ? c + 0.12 : c)));
+        for (let i = 0; i <= 80; i++) pts.push(...polyAt(fl, Math.min(i / 80, 0.9999)) // f = 1 quay về điểm đầu
+          .map((c, j) => (j === 2 ? c + 0.12 : c)));
         const l = k.line(def.color, 3, pts);
         Object.assign(l.material, {transparent: true, opacity: 0.4, depthTest: false});
         l.renderOrder = 2;

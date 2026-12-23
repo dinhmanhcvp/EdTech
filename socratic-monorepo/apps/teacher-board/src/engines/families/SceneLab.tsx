@@ -6,11 +6,12 @@ import {gripInShapes, HandControl, useChalkOn, useSceneGrip} from './HandControl
 import {loadChalkFrame} from '../../utils/chalkFrame';
 import type {Grab3} from './Stage3D';
 import type {SceneData, Shape} from '../../utils/presets/types';
-import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS} from './Controls';
+import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, shown} from './Controls';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {introOf, paramLines, rangesOf, useNarration} from './Narration';
 import {marksOf} from '../../utils/formulas';
+import {sig4} from '../../utils/presets/sceneKit';
 
 /** mọi nhãn đại lượng của một mô phỏng (thanh trượt kèm đơn vị, số đọc): rút gọn cùng nhau để không trùng kí hiệu */
 const labelsOf = (d: {sliders?: {label: string; unit?: string}[]; readouts?: {label: string}[]; time?: {label?: string}}): string[] => [
@@ -21,7 +22,23 @@ const labelsOf = (d: {sliders?: {label: string; unit?: string}[]; readouts?: {la
 import {Slider} from '../StemModelEngines';
 
 const INK = '#2B2823';
-const fmt = (v: number) => v.toLocaleString('vi-VN', {maximumSignificantDigits: 4});
+/** Dấu vectơ (U+20D7) thiếu trong phông của bảng nên hiện thành kí tự lạ: vẽ mũi tên nhỏ trên chữ cái đứng trước. */
+const vecText = (s: string): React.ReactNode =>
+  !s.includes('\u20d7')
+    ? s
+    : s.split(/(.\u20d7)/u).map((q, i) =>
+        q.endsWith('\u20d7') ? (
+          <React.Fragment key={i}>
+            <tspan>{q[0]}</tspan>
+            <tspan dx="-0.95em" dy="-0.95em" fontSize="0.7em">→</tspan>
+            {/* trả về đường chữ: dy của tspan tính theo cỡ chữ của chính nó (0,95 × 0,7) */}
+            <tspan dx="-0.05em" dy="0.665em">{'\u200b'}</tspan>
+          </React.Fragment>
+        ) : (
+          q
+        ),
+      );
+const fmt = sig4;
 /** thời gian luôn hai chữ số thập phân: độ rộng ô số không đổi khi chạy (0,8796 → 0,88) */
 const fmtT = (v: number) => v.toLocaleString('vi-VN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
@@ -140,7 +157,7 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
           paintOrder="stroke"
           transform={sh.rot ? `rotate(${sh.rot} ${sh.x} ${sh.y})` : undefined}
         >
-          {sh.s}
+          {vecText(sh.s)}
         </text>
       );
     }
@@ -300,9 +317,9 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
     [
       ...(data.choices ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]])).map((q): [string, string] => [q.label, q.options.find(([v]) => v === s[q.key])?.[1] ?? s[q.key]]),
       ...paramLines(data.sliders, p, s),
-      ...(data.toggles ?? []).map((q): [string, string] => [q.label, p[q.key] === 1 ? 'bật' : 'tắt']),
+      ...(data.toggles ?? []).filter((q) => shown(q.when, s)).map((q): [string, string] => [q.label, p[q.key] === 1 ? 'bật' : 'tắt']),
       ...(tm ? [['Mô hình', playing ? 'đang chạy' : `đang dừng ở ${tm.label ?? 'thời gian'} ${fmtT(t)}${tm.unit ? ` ${tm.unit}` : ''}`] as [string, string]] : []),
-      ...(data.readouts ?? []).filter((r) => !playing || !tm || [0.31, 0.77].every((f) => r.value(p, f * tm.max, s) === r.value(p, 0, s))).map((r): [string, string] => [r.label, r.value(p, tt, s)]),
+      ...(data.readouts ?? []).filter((r) => shown(r.when, s)).filter((r) => !playing || !tm || [0.31, 0.77].every((f) => r.value(p, f * tm.max, s) === r.value(p, 0, s))).map((r): [string, string] => [r.label, r.value(p, tt, s)]),
       ...(showNote && data.note ? [['Kết luận', data.note] as [string, string]] : []),
     ],
   );
@@ -324,6 +341,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   }, [theory.active, View3D]);
   const marks = useMemo(() => (theory.active ? marksOf<Shape>(theory.th as never, theory.active, {p, s, t: tt, shapes}) : []), [theory.th, theory.active, p, s, tt, shapes]);
   const [vw, vh] = data.viewBox;
+  const readouts = data.readouts?.filter((r) => shown(r.when, s));
 
   const setP = (k: string, v: number) => setPs((x) => ({...x, [k]: v}));
   const setS = (k: string, v: string) => setSs((x) => ({...x, [k]: v}));
@@ -433,7 +451,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
         <LabelSet labels={labelsOf(data)}>
           <ControlPanel prefix="scene" c={chalk ? {sliders: data.sliders} : data} p={p} s={s} setP={setP} setS={setS} />
           {chalk && sliders.length > 0 && <Readouts prefix="scene-set" items={paramLines(sliders, p)} />}
-          {data.readouts && <Readouts prefix="scene" items={data.readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
+          {readouts && <Readouts prefix="scene" items={readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
           <LabelFooter labels={labelsOf(data)} />
         </LabelSet>
         <TheoryToggle state={theory} />

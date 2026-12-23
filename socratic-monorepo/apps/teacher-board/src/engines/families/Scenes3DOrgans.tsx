@@ -279,7 +279,7 @@ export const ORGAN_SCENES: Record<string, SceneDef> = {
     target: [0, 0, 0],
     orbit: () => [-12, 14],
     setup: (k) => {
-      const P = parts(k);
+      const P = parts(k, {fit: true});
       const glass = new THREE.MeshPhysicalMaterial({color: '#8FD3A8', transparent: true, opacity: 0.2, roughness: 0.1, depthWrite: false});
       P.add('membrane', new THREE.Mesh(new THREE.SphereGeometry(2.1, 56, 36), glass), true);
       const nuc = group(k, ball('#B79BE8', 0.8, {transparent: true, opacity: 0.88, roughness: 0.5}), put(ball('#6B4BC8', 0.25), 0.15, 0.15, 0.4));

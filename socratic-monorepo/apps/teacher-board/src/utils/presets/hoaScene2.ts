@@ -12,19 +12,21 @@ export interface Organic {
   atoms: [number, number, string?][];
   bonds: [number, number, number][];
   hl: number[];
-  iso?: string;
+  iso: string;
+  /** nhiệt độ sôi ở 1 atm (°C) */
+  bp: number;
 }
 const hex = (): [number, number][] => Array.from({length: 6}, (_, i) => [280 + 52 * Math.cos(rad(60 * i - 30)), 140 + 52 * Math.sin(rad(60 * i - 30))]);
 export const ORGANICS: Record<string, Organic> = {
-  butane: {label: 'Butane', name: 'butane', formula: 'C₄H₁₀', cls: 'alkane', group: 'không có nhóm chức (liên kết đơn C–C, C–H)', atoms: [[190, 170], [235, 146], [280, 170], [325, 146]], bonds: [[0, 1, 1], [1, 2, 1], [2, 3, 1]], hl: [], iso: 'là đồng phân cấu tạo (mạch carbon) của 2-methylpropane'},
-  isobutane: {label: '2-Methylpropane', name: '2-methylpropane (isobutane)', formula: 'C₄H₁₀', cls: 'alkane', group: 'không có nhóm chức; mạch carbon phân nhánh', atoms: [[280, 150], [280, 100], [237, 175], [323, 175]], bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1]], hl: [], iso: 'là đồng phân mạch carbon của butane'},
-  butene: {label: 'But-1-ene', name: 'but-1-ene', formula: 'C₄H₈', cls: 'alkene', group: 'liên kết đôi C=C', atoms: [[190, 170], [235, 146], [280, 170], [325, 146]], bonds: [[0, 1, 2], [1, 2, 1], [2, 3, 1]], hl: [0, 1], iso: 'có đồng phân vị trí liên kết đôi (but-2-ene) và đồng phân hình học'},
-  ethanol: {label: 'Ethanol', name: 'ethanol', formula: 'C₂H₆O', cls: 'alcohol', group: 'nhóm hydroxyl –OH', atoms: [[220, 170], [265, 146], [310, 170, 'OH']], bonds: [[0, 1, 1], [1, 2, 1]], hl: [2], iso: 'là đồng phân nhóm chức của dimethyl ether (CH₃–O–CH₃)'},
-  propan2ol: {label: 'Propan-2-ol', name: 'propan-2-ol', formula: 'C₃H₈O', cls: 'alcohol bậc II', group: 'nhóm –OH gắn vào C bậc hai', atoms: [[220, 175], [265, 150], [310, 175], [265, 100, 'OH']], bonds: [[0, 1, 1], [1, 2, 1], [1, 3, 1]], hl: [3], iso: 'là đồng phân vị trí nhóm chức của propan-1-ol'},
-  ethanal: {label: 'Ethanal', name: 'ethanal (acetaldehyde)', formula: 'C₂H₄O', cls: 'aldehyde', group: 'nhóm carbonyl đầu mạch –CH=O', atoms: [[220, 170], [265, 146], [310, 170, 'O']], bonds: [[0, 1, 1], [1, 2, 2]], hl: [1, 2], iso: 'là đồng phân nhóm chức của oxirane (ethylene oxide)'},
-  acetic: {label: 'Acetic acid', name: 'ethanoic acid (acetic acid)', formula: 'C₂H₄O₂', cls: 'carboxylic acid', group: 'nhóm carboxyl –COOH', atoms: [[200, 175], [245, 150], [245, 100, 'O'], [290, 175, 'OH']], bonds: [[0, 1, 1], [1, 2, 2], [1, 3, 1]], hl: [1, 2, 3], iso: 'là đồng phân nhóm chức của methyl formate (HCOOCH₃)'},
-  ester: {label: 'Methyl acetate', name: 'methyl acetate', formula: 'C₃H₆O₂', cls: 'ester', group: 'nhóm ester –COO–', atoms: [[170, 175], [215, 150], [215, 100, 'O'], [260, 175, 'O'], [305, 150]], bonds: [[0, 1, 1], [1, 2, 2], [1, 3, 1], [3, 4, 1]], hl: [1, 2, 3], iso: 'là đồng phân nhóm chức của propanoic acid'},
-  benzene: {label: 'Benzene', name: 'benzene', formula: 'C₆H₆', cls: 'arene', group: 'vòng benzene (hệ electron π liên hợp)', atoms: hex().map(([x, y]) => [x, y] as [number, number]), bonds: [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1]], hl: [0, 1, 2, 3, 4, 5]},
+  butane: {label: 'Butane', name: 'butane', formula: 'C₄H₁₀', cls: 'alkane', group: 'không có nhóm chức (liên kết đơn C–C, C–H)', atoms: [[190, 170], [235, 146], [280, 170], [325, 146]], bonds: [[0, 1, 1], [1, 2, 1], [2, 3, 1]], hl: [], iso: 'là đồng phân cấu tạo (mạch carbon) của 2-methylpropane', bp: -0.5},
+  isobutane: {label: '2-Methylpropane', name: '2-methylpropane (isobutane)', formula: 'C₄H₁₀', cls: 'alkane', group: 'không có nhóm chức; mạch carbon phân nhánh', atoms: [[280, 150], [280, 100], [237, 175], [323, 175]], bonds: [[0, 1, 1], [0, 2, 1], [0, 3, 1]], hl: [], iso: 'là đồng phân mạch carbon của butane', bp: -11.7},
+  butene: {label: 'But-1-ene', name: 'but-1-ene', formula: 'C₄H₈', cls: 'alkene', group: 'liên kết đôi C=C', atoms: [[190, 170], [235, 146], [280, 170], [325, 146]], bonds: [[0, 1, 2], [1, 2, 1], [2, 3, 1]], hl: [0, 1], iso: 'có đồng phân vị trí liên kết đôi là but-2-ene (chính but-2-ene mới có đồng phân hình học cis–trans)', bp: -6.3},
+  ethanol: {label: 'Ethanol', name: 'ethanol', formula: 'C₂H₆O', cls: 'alcohol', group: 'nhóm hydroxyl –OH', atoms: [[220, 170], [265, 146], [310, 170, 'OH']], bonds: [[0, 1, 1], [1, 2, 1]], hl: [2], iso: 'là đồng phân nhóm chức của dimethyl ether (CH₃–O–CH₃)', bp: 78.4},
+  propan2ol: {label: 'Propan-2-ol', name: 'propan-2-ol', formula: 'C₃H₈O', cls: 'alcohol bậc II', group: 'nhóm –OH gắn vào C bậc hai', atoms: [[220, 175], [265, 150], [310, 175], [265, 100, 'OH']], bonds: [[0, 1, 1], [1, 2, 1], [1, 3, 1]], hl: [3], iso: 'là đồng phân vị trí nhóm chức của propan-1-ol', bp: 82.5},
+  ethanal: {label: 'Ethanal', name: 'ethanal (acetaldehyde)', formula: 'C₂H₄O', cls: 'aldehyde', group: 'nhóm carbonyl đầu mạch –CH=O', atoms: [[220, 170], [265, 146], [310, 170, 'O']], bonds: [[0, 1, 1], [1, 2, 2]], hl: [1, 2], iso: 'là đồng phân nhóm chức của oxirane (ethylene oxide)', bp: 20.2},
+  acetic: {label: 'Acetic acid', name: 'ethanoic acid (acetic acid)', formula: 'C₂H₄O₂', cls: 'carboxylic acid', group: 'nhóm carboxyl –COOH', atoms: [[200, 175], [245, 150], [245, 100, 'O'], [290, 175, 'OH']], bonds: [[0, 1, 1], [1, 2, 2], [1, 3, 1]], hl: [1, 2, 3], iso: 'là đồng phân nhóm chức của methyl formate (HCOOCH₃)', bp: 118},
+  ester: {label: 'Methyl acetate', name: 'methyl acetate', formula: 'C₃H₆O₂', cls: 'ester', group: 'nhóm ester –COO–', atoms: [[170, 175], [215, 150], [215, 100, 'O'], [260, 175, 'O'], [305, 150]], bonds: [[0, 1, 1], [1, 2, 2], [1, 3, 1], [3, 4, 1]], hl: [1, 2, 3], iso: 'là đồng phân nhóm chức của propanoic acid', bp: 57},
+  benzene: {label: 'Benzene', name: 'benzene', formula: 'C₆H₆', cls: 'arene', group: 'vòng benzene (hệ electron π liên hợp)', atoms: hex().map(([x, y]) => [x, y] as [number, number]), bonds: [[0, 1, 2], [1, 2, 1], [2, 3, 2], [3, 4, 1], [4, 5, 2], [5, 0, 1]], hl: [0, 1, 2, 3, 4, 5], iso: 'các đồng phân mạch hở C₆H₆ (ví dụ hexa-1,5-diyne) kém bền hơn nhiều so với vòng thơm', bp: 80.1},
 };
 
 // ------------------------------------------------------------------ điện phân
@@ -39,16 +41,20 @@ export interface Cell {
   cName: string;
   aMol: number;
   aName: string;
+  /** số mol ion kim loại có trong bình; hết thì nước bị khử thành H₂ */
+  limit?: number;
   note: string;
 }
 export const CELLS: Record<string, Cell> = {
   nacl: {label: 'Dung dịch NaCl có màng ngăn', cathode: '2H₂O + 2e → H₂ + 2OH⁻', anode: '2Cl⁻ → Cl₂ + 2e', cMol: 1 / 2, cM: 2.016, cName: 'H₂', aMol: 1 / 2, aName: 'Cl₂', note: 'Thu được NaOH ở catot, khí H₂ và Cl₂: nền tảng công nghiệp chlor–kiềm.'},
-  cuso4: {label: 'Dung dịch CuSO₄, điện cực trơ', cathode: 'Cu²⁺ + 2e → Cu', anode: '2H₂O → O₂ + 4H⁺ + 4e', cMol: 1 / 2, cM: 63.546, cName: 'Cu', aMol: 1 / 4, aName: 'O₂', note: 'Kim loại đồng bám catot; dung dịch trở nên acid dần vì sinh H⁺ ở anot.'},
+  cuso4: {label: 'Dung dịch CuSO₄, điện cực trơ', cathode: 'Cu²⁺ + 2e → Cu', anode: '2H₂O → O₂ + 4H⁺ + 4e', cMol: 1 / 2, cM: 63.546, cName: 'Cu', aMol: 1 / 4, aName: 'O₂', limit: 0.25, note: 'Kim loại đồng bám catot; dung dịch trở nên acid dần vì sinh H⁺ ở anot.'},
   al2o3: {label: 'Al₂O₃ nóng chảy (criolit)', cathode: 'Al³⁺ + 3e → Al', anode: '2O²⁻ → O₂ + 4e', cMol: 1 / 3, cM: 26.982, cName: 'Al', aMol: 1 / 4, aName: 'O₂', note: 'Nhôm lỏng chảy xuống đáy; O₂ đốt cháy dần anot than chì nên phải thay định kì.'},
 };
 /** Số mol electron đã qua mạch: n = It/F. */
 export const molElectrons = (I: number, tMin: number) => (I * tMin * 60) / FARADAY;
-export const productMass = (cell: Cell, I: number, tMin: number) => molElectrons(I, tMin) * cell.cMol * cell.cM;
+export const productMass = (cell: Cell, I: number, tMin: number) => Math.min(molElectrons(I, tMin) * cell.cMol, cell.limit ?? Infinity) * cell.cM;
+/** Lít H₂ sinh ra ở catot sau khi ion kim loại đã hết (2H⁺ + 2e → H₂). */
+export const lateHydrogen = (cell: Cell, I: number, tMin: number) => Math.max(0, molElectrons(I, tMin) - (cell.limit ?? Infinity) / cell.cMol) * 0.5 * 24.79;
 export const anodeLitres = (cell: Cell, I: number, tMin: number) => molElectrons(I, tMin) * cell.aMol * 24.79;
 /** Phần Cu²⁺ đã bị khử trong 0,5 L CuSO₄ 0,5 M (0,25 mol): 0 → dung dịch xanh như đầu, 1 → hết màu. */
 export const cuFade = (I: number, tMin: number) => Math.min(1, (molElectrons(I, tMin) / 2) / 0.25);
@@ -111,9 +117,9 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         return out;
       },
       readouts: [
-        {label: 'Công thức phân tử · loại hợp chất', value: (_p, _t, s) => `${ORGANICS[s.m].formula} · ${ORGANICS[s.m].cls}`},
+        {label: 'Công thức phân tử · loại hợp chất · nhiệt độ sôi', value: (_p, _t, s) => `${ORGANICS[s.m].formula} · ${ORGANICS[s.m].cls} · ${f1(ORGANICS[s.m].bp)} °C`},
         {label: 'Nhóm chức / đặc điểm cấu tạo', value: (_p, _t, s) => ORGANICS[s.m].group},
-        {label: 'Đồng phân', value: (_p, _t, s) => ORGANICS[s.m].iso ?? 'xem các chất có cùng công thức phân tử'},
+        {label: 'Đồng phân', value: (_p, _t, s) => ORGANICS[s.m].iso},
       ],
       note: 'Công thức khung: mỗi đỉnh/đầu mút là một nguyên tử C (kèm H cho đủ hóa trị 4), chỉ ghi kí hiệu của dị tố như O. Đồng phân cấu tạo gồm đồng phân mạch carbon, vị trí và nhóm chức.',
     },
@@ -225,16 +231,21 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         const w = 460 / Math.max(n, 3);
         for (let i = 0; i < n; i++) {
           const x = 50 + i * w;
-          out.push(box(x, 80, w - 8, 60, i % 2 === 0 ? '#DBEAFE' : '#FEF3C7', C.ink), txt(x + (w - 8) / 2, 116, n > 5 && sp.unit.length > 12 ? '…' : sp.unit, {size: n > 5 ? 9 : 12}));
+          // mắt xích dài (nylon) viết hai dòng; cỡ chữ co theo ô, ô quá hẹp thì ghi "…"
+          const lines = sp.unit.length > 16 ? sp.unit.split(/(?=–CO)/) : [sp.unit];
+          const size = Math.min(12, (w - 14) / (Math.max(...lines.map((l) => l.length)) * 0.6));
+          out.push(box(x, 80, w - 8, 60, i % 2 === 0 ? '#DBEAFE' : '#FEF3C7', C.ink));
+          if (size < 7) out.push(txt(x + (w - 8) / 2, 116, '…', {size: 14}));
+          else lines.forEach((l, k) => out.push(txt(x + (w - 8) / 2, 115 + (k - (lines.length - 1) / 2) * 16, l, {size})));
           // mỗi mắt xích nylon-6,6 có 2 liên kết amide: n mắt xích (một mạch) giải phóng 2n − 1 phân tử H₂O, khớp số đọc
           if (sp.condense) out.push(dot(x + (w - 8) / 2, 168, 6, C.blue), txt(x + (w - 8) / 2, 190, i < n - 1 ? '2 H₂O ↑' : 'H₂O ↑', {size: 10, fill: C.blue}));
         }
-        out.push(txt(30, 118, '[', {size: 60, fill: C.ink}), txt(530, 118, `]n`, {size: 28, anchor: 'end'}), txt(280, 235, `${sp.type}: n = ${n}`, {size: 13, bold: true}));
+        out.push(txt(30, 118, '[', {size: 60, fill: C.ink}), txt(46 + n * w, 118, ']', {size: 60, anchor: 'start', fill: C.ink}), txt(62 + n * w, 134, 'n', {size: 18, anchor: 'start'}), txt(280, 235, `${sp.type}: n = ${n}`, {size: 13, bold: true}));
         return out;
       },
       readouts: [
         {label: 'Loại phản ứng', value: (_p, _t, s) => POLYMERS[s.p].type},
-        {label: 'Phân tử khối M = n × M mắt xích', value: (p, _t, s) => `${f1(polymerMass(POLYMERS[s.p], Math.round(p.n)))} (mắt xích ${POLYMERS[s.p].mUnit})`},
+        {label: 'Phân tử khối M = n × M mắt xích', value: (p, _t, s) => `${f1(polymerMass(POLYMERS[s.p], Math.round(p.n)))} (mắt xích ${f1(POLYMERS[s.p].mUnit)})`},
         {label: 'Số phân tử nước giải phóng', value: (p, _t, s) => String(waterReleased(POLYMERS[s.p], Math.round(p.n)))},
       ],
       note: 'Trùng hợp: monome có liên kết bội cộng vào nhau, không tạo sản phẩm phụ. Trùng ngưng: monome có ≥ 2 nhóm chức, mỗi lần nối giải phóng một phân tử nhỏ như H₂O.',
@@ -273,9 +284,9 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Catot · anot', value: (_p, _t, s) => `${CELLS[s.cell].cathode} · ${CELLS[s.cell].anode}`},
         {label: 'Số mol electron n = It/F', value: (p) => `${f3(molElectrons(p.I, p.tm))} mol`},
-        {label: 'Chất tạo ra ở catot · khí ở anot', value: (p, _t, s) => `${f2(productMass(CELLS[s.cell], p.I, p.tm))} g ${CELLS[s.cell].cName} · ${f2(anodeLitres(CELLS[s.cell], p.I, p.tm))} L ${CELLS[s.cell].aName} (25 °C)`},
+        {label: 'Chất tạo ra ở catot · khí ở anot', value: (p, _t, s) => `${f2(productMass(CELLS[s.cell], p.I, p.tm))} g ${CELLS[s.cell].cName} · ${f2(anodeLitres(CELLS[s.cell], p.I, p.tm))} L ${CELLS[s.cell].aName} (25 °C)${lateHydrogen(CELLS[s.cell], p.I, p.tm) > 0 ? `; đã hết Cu²⁺, catot sinh thêm ${f2(lateHydrogen(CELLS[s.cell], p.I, p.tm))} L H₂` : ''}`},
       ],
-      note: 'm = A·I·t/(n·F): khối lượng tỉ lệ thuận với điện lượng Q = It. ' + 'NaCl có màng ngăn tạo NaOH, H₂, Cl₂; CuSO₄ dùng mạ và tinh luyện đồng; Al₂O₃ nóng chảy điều chế nhôm.',
+      note: 'm = A·I·t/(n·F): khối lượng tỉ lệ thuận với điện lượng Q = It. ' + 'NaCl có màng ngăn tạo NaOH, H₂, Cl₂; CuSO₄ (0,5 L dung dịch 0,5 M) dùng mạ và tinh luyện đồng; Al₂O₃ nóng chảy điều chế nhôm.',
     },
   },
 };

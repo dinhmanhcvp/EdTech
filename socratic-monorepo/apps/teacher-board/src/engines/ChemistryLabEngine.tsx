@@ -230,7 +230,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
               element: 'C',
               x: Math.cos(angle) * cRadius + jx,
               y: Math.sin(angle) * cRadius + jy,
-              z: (i % 2 === 0 ? 3 : -3),
+              z: 0,
               radius: 17,
               baseColor: '#3F3F46',
               highlightColor: '#71717A',
@@ -241,7 +241,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
               element: 'H',
               x: Math.cos(angle) * hRadius + jx * 1.2,
               y: Math.sin(angle) * hRadius + jy * 1.2,
-              z: (i % 2 === 0 ? 5 : -5),
+              z: 0,
               radius: 10,
               baseColor: '#E4E4E7',
               highlightColor: '#FFFFFF',
@@ -273,7 +273,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
               element: 'H',
               x: -Math.sin(rad) * dist,
               y: Math.cos(rad) * dist - 15,
-              z: 10,
+              z: 0,
               radius: 12,
               baseColor: '#F4F4F5',
               highlightColor: '#FFFFFF',
@@ -283,7 +283,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
               element: 'H',
               x: Math.sin(rad) * dist,
               y: Math.cos(rad) * dist - 15,
-              z: -10,
+              z: 0,
               radius: 12,
               baseColor: '#F4F4F5',
               highlightColor: '#FFFFFF',
@@ -312,12 +312,12 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
           ];
         } else if (selectedMolecule === 'AMMONIA') {
           // Trigonal Pyramidal NH3
-          const d = 65;
+          // góc H–N–H = 107,3°: bán kính vòng H bằng 0,93·d, chóp cao 0,368·d
           atoms = [
-            { element: 'N', x: 0, y: -25, z: 0, radius: 20, baseColor: '#2563EB', highlightColor: '#60A5FA', shadowColor: '#1E3A8A' },
-            { element: 'H', x: -d * 0.86, y: 30, z: -20, radius: 11, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
-            { element: 'H', x: d * 0.86, y: 30, z: -20, radius: 11, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
-            { element: 'H', x: 0, y: 30, z: d * 0.9, radius: 11, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'N', x: 0, y: -13, z: 0, radius: 20, baseColor: '#2563EB', highlightColor: '#60A5FA', shadowColor: '#1E3A8A' },
+            { element: 'H', x: -60.4, y: 15, z: -34.9, radius: 11, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'H', x: 60.4, y: 15, z: -34.9, radius: 11, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'H', x: 0, y: 15, z: 69.8, radius: 11, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
           ];
           bonds = [
             { from: 0, to: 1, order: 1 },
@@ -325,17 +325,17 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
             { from: 0, to: 3, order: 1 },
           ];
         } else {
-          // Ethanol C2H5OH
+          // Ethanol C2H5OH: C sp³ tứ diện, cấu dạng xen kẽ, nhóm O–H đối với C–C
           atoms = [
-            { element: 'C', x: -45, y: 0, z: 0, radius: 18, baseColor: '#3F3F46', highlightColor: '#71717A', shadowColor: '#18181B' },
-            { element: 'C', x: 15, y: 0, z: 0, radius: 18, baseColor: '#3F3F46', highlightColor: '#71717A', shadowColor: '#18181B' },
-            { element: 'O', x: 65, y: -30, z: 15, radius: 19, baseColor: '#E11D48', highlightColor: '#FB7185', shadowColor: '#9F1239' },
-            { element: 'H', x: 110, y: -20, z: 25, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
-            { element: 'H', x: -85, y: 0, z: 0, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
-            { element: 'H', x: -45, y: -45, z: 20, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
-            { element: 'H', x: -45, y: 45, z: -20, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
-            { element: 'H', x: 15, y: 45, z: 20, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
-            { element: 'H', x: 15, y: -45, z: -20, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'C', x: -55, y: 18, z: 0, radius: 18, baseColor: '#3F3F46', highlightColor: '#71717A', shadowColor: '#18181B' },
+            { element: 'C', x: 0, y: -18, z: 0, radius: 18, baseColor: '#3F3F46', highlightColor: '#71717A', shadowColor: '#18181B' },
+            { element: 'O', x: 52, y: 18, z: 0, radius: 19, baseColor: '#E11D48', highlightColor: '#FB7185', shadowColor: '#9F1239' },
+            { element: 'H', x: 95, y: -8, z: 0, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'H', x: -93, y: -11, z: 0, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'H', x: -56, y: 46, z: 39, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'H', x: -56, y: 46, z: -39, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'H', x: 0, y: -46, z: 39, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
+            { element: 'H', x: 0, y: -46, z: -39, radius: 10, baseColor: '#F4F4F5', highlightColor: '#FFFFFF', shadowColor: '#D4D4D8' },
           ];
           bonds = [
             { from: 0, to: 1, order: 1 },
@@ -380,19 +380,17 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
           };
         });
 
-        // 3D Depth Sorting (Back to Front)
-        projectedAtoms.sort((a, b) => a.pz - b.pz);
+        // vẽ từ xa đến gần: pz lớn là xa (hệ số phối cảnh nhỏ hơn)
+        projectedAtoms.sort((a, b) => b.pz - a.pz);
 
         // Draw Delocalized Pi-Electron Torus Cloud for Benzene (Behind center)
         if (hasDelocalizedRing) {
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.scale(1, cosX);
-          ctx.rotate(effectiveRotY);
-
-          // Top and Bottom Pi-Clouds
+          // đám mây π ở hai phía mặt phẳng vòng (z = ±22), chiếu bằng đúng phép quay của các nguyên tử
           [-22, 22].forEach((zOffset) => {
-            const grad = ctx.createRadialGradient(0, zOffset * sinX, 35, 0, zOffset * sinX, 75);
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.transform?.(cosY, sinY * sinX, 0, cosX, zOffset * sinY, -zOffset * cosY * sinX);
+            const grad = ctx.createRadialGradient(0, 0, 35, 0, 0, 75);
             grad.addColorStop(0, `rgba(99, 102, 241, 0)`);
             grad.addColorStop(0.5, `rgba(99, 102, 241, ${piCloudOpacity})`);
             grad.addColorStop(0.85, `rgba(139, 92, 246, ${piCloudOpacity * 0.6})`);
@@ -400,7 +398,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
 
             ctx.fillStyle = grad;
             ctx.beginPath();
-            ctx.arc(0, zOffset * sinX, 75, 0, Math.PI * 2);
+            ctx.arc(0, 0, 75, 0, Math.PI * 2);
             ctx.fill();
 
             // Delocalized circular ring outline
@@ -408,11 +406,11 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
             ctx.lineWidth = 2.5;
             ctx.setLineDash([4, 4]);
             ctx.beginPath();
-            ctx.arc(0, zOffset * sinX, 55, 0, Math.PI * 2);
+            ctx.arc(0, 0, 55, 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
+            ctx.restore();
           });
-          ctx.restore();
         }
 
         // Draw 3D Cylindrical Chemical Bonds
@@ -482,10 +480,10 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
         ctx.textAlign = 'left';
         ctx.fillStyle = '#18181B';
         ctx.font = 'bold 12px monospace';
-        ctx.fillText(formatCanvasMath(`MÔ HÌNH KHÔNG GIAN 3D PBR: ${selectedMolecule}`), 18, 26);
+        ctx.fillText(formatCanvasMath(`MÔ HÌNH KHÔNG GIAN: ${CHEM_MOL[selectedMolecule].name}`), 18, 26);
         ctx.font = '10px monospace';
         ctx.fillStyle = '#71717A';
-        ctx.fillText(formatCanvasMath(`Nhiệt độ T: ${tempKelvin}K (Dao động nhiệt) • Kéo chuột để xoay 360°`), 18, 42);
+        ctx.fillText(formatCanvasMath(`Nhiệt độ T: ${tempKelvin} K (dao động nhiệt) • Kéo chuột để xoay 360°`), 18, 42);
 
       // ==============================================================
       // 2. MODE B: HIGH-CRAFT REACTION GLASSWARE & ARRHENIUS CURVE
@@ -639,8 +637,8 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
         ctx.bezierCurveTo(eLeft + 230, uncatEaPeak, eLeft + 250, pLevel, eRight - 15, pLevel);
         ctx.stroke();
 
-        // Catalyzed Profile if Olympiad (Cobalt Blue dashed)
-        if (hasCatalyst || isOlympiad) {
+        // đường có xúc tác chỉ hiện khi đang bật xúc tác
+        if (hasCatalyst) {
           ctx.save();
           ctx.setLineDash([4, 4]);
           ctx.strokeStyle = '#2563EB';
@@ -655,7 +653,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
           // Catalyst Energy Drop Annotation
           ctx.fillStyle = '#2563EB';
           ctx.font = 'bold 10px monospace';
-          ctx.fillText(formatCanvasMath(`↓ Ea giảm khi có xúc tác (ΔEa = 45 kJ)`), eLeft + 175, catEaPeak - 6);
+          ctx.fillText(formatCanvasMath(`↓ Ea giảm khi có xúc tác (ΔEa = 45 kJ/mol)`), eLeft + 175, catEaPeak - 6);
         }
 
         // Reactants & Products Labels
@@ -917,10 +915,11 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
         const c1 = params.c1 ?? 4;
         const c2 = params.c2 ?? 3;
         const c3 = params.c3 ?? 2;
-        const leftMass = c1 * 2 + c2 * 2;
-        const rightMass = c3 * 3;
-        const diff = rightMass - leftMass;
-        const tiltAngle = Math.max(-0.25, Math.min(0.25, diff * 0.06));
+        // c1 Fe + c2 O₂ → c3 Fe₂O₃: đếm riêng Fe và O, cân nghiêng theo khối lượng thật (Fe 56, O 16)
+        const feL = c1, oL = c2 * 2, feR = c3 * 2, oR = c3 * 3;
+        const diff = 56 * (feR - feL) + 16 * (oR - oL);
+        const balanced = feL === feR && oL === oR;
+        const tiltAngle = Math.max(-0.25, Math.min(0.25, diff * 0.002));
 
         const cx = LW / 2;
         const cy = 175;
@@ -930,7 +929,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
         ctx.translate(cx, cy);
         ctx.rotate(tiltAngle);
 
-        ctx.strokeStyle = diff === 0 ? '#059669' : '#D97706';
+        ctx.strokeStyle = balanced ? '#059669' : '#D97706';
         ctx.lineWidth = 6;
         ctx.beginPath();
         ctx.moveTo(-170, 0);
@@ -939,16 +938,16 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
 
         // Left Pan
         ctx.fillStyle = '#2563EB';
-        ctx.fillRect(-205, -35, 70, 35);
+        ctx.fillRect(-220, -35, 100, 35);
         ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 11px monospace';
-        ctx.fillText(`Trái: ${leftMass} O`, -195, -12);
+        ctx.fillText(`${feL} Fe, ${oL} O`, -210, -12);
 
         // Right Pan
         ctx.fillStyle = '#E11D48';
-        ctx.fillRect(135, -35, 70, 35);
+        ctx.fillRect(120, -35, 100, 35);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillText(`Phải: ${rightMass} O`, 145, -12);
+        ctx.fillText(`${feR} Fe, ${oR} O`, 130, -12);
         ctx.restore();
 
         // Fulcrum Stand
@@ -960,13 +959,13 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = diff === 0 ? '#059669' : '#D97706';
+        ctx.fillStyle = balanced ? '#059669' : '#D97706';
         ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(
-          diff === 0
-            ? 'Cân bằng hoàn hảo! Định luật Bảo toàn Khối lượng Lomonosov được thỏa mãn'
-            : 'Hai vế chưa thăng bằng số nguyên tử Oxi! Đĩa cân đang bị lệch',
+          balanced
+            ? 'Hai vế bằng nhau về cả Fe và O: khối lượng được bảo toàn'
+            : `Chưa cân bằng: lệch ${[feL !== feR && 'Fe', oL !== oR && 'O'].filter(Boolean).join(' và ')}`,
           cx,
           LH - 25
         );
@@ -999,7 +998,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
                 : 'bg-white text-stone-600 border-[#E6E4DD] hover:bg-stone-50'
             }`}
           >
-            3D Molecular Studio
+            Phân tử 3D
           </button>
           <button
             type="button"

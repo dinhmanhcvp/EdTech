@@ -65,7 +65,7 @@ HOA2_THEORIES.CHEM_BONDING = {
   ],
   terms: {
     den: ft('Hiệu độ âm điện Δχ', 'Độ âm điện đo khả năng hút electron liên kết của nguyên tử. Hiệu của hai nguyên tử càng lớn thì cặp electron càng lệch về nguyên tử âm điện hơn.', ['atoms'], (c) => V(bd(c).d)),
-    kind: ft('Loại liên kết', 'Δχ nhỏ: electron dùng chung đều giữa hai nguyên tử (không cực). Δχ trung bình: cặp electron lệch, phân tử có cực. Δχ ≥ 1,7: electron chuyển hẳn sang một nguyên tử tạo ion trái dấu hút nhau.', ['bonds'], (c) => V(bondKind(bd(c).d))),
+    kind: ft('Loại liên kết', 'Δχ nhỏ: electron dùng chung đều giữa hai nguyên tử (không cực). Δχ trung bình: cặp electron lệch, phân tử có cực. Δχ ≥ 1,7: electron chuyển hẳn sang một nguyên tử tạo ion trái dấu hút nhau.', ['bonds'], (c) => V(bondKind(bd(c).d, !!bd(c).m.ionic))),
     ord: ft('Bậc liên kết', 'Số cặp electron dùng chung giữa hai nguyên tử: liên kết đơn (1 cặp), đôi (2 cặp), ba (3 cặp). Bậc càng cao thì liên kết càng ngắn và bền.', ['bonds'], (c) => V(bd(c).m.bonds.length ? bd(c).m.bonds.map((b) => b[2]).join('; ') : 'không có (liên kết ion)')),
     lone: ft('Cặp electron chưa liên kết', 'Cặp electron hóa trị không tham gia liên kết (chấm xanh); chúng đẩy các cặp liên kết nên quyết định hình dạng phân tử, ví dụ nước gấp khúc nhờ 2 cặp tự do ở O.', ['lone'], (c) => V(bd(c).m.atoms.reduce((a, x) => a + x.lone, 0), undefined, 'cặp (tổng)')),
     E: ft('Năng lượng liên kết', 'Năng lượng cần để phá vỡ một mol liên kết thành các nguyên tử khí: càng lớn thì liên kết càng bền (N≡N 945 kJ/mol bền hơn nhiều O=O 498).', ['bonds'], (c) => V(bd(c).m.energy)),
@@ -342,13 +342,13 @@ HOA2_THEORIES.CHEM_POLYMER = {
   terms: {
     rx: ft('Loại phản ứng', 'Trùng hợp: các monome có liên kết bội cộng vào nhau, không có sản phẩm phụ (PE, PVC). Trùng ngưng: monome có ≥ 2 nhóm chức, mỗi lần nối giải phóng một phân tử nhỏ như H₂O (nylon-6,6).', ['units'], (c) => V(pl(c).P.type)),
     n: ft('Số mắt xích n', 'Số đơn vị lặp lại trong một mạch (ô trên hình, dấu ]ₙ ở cuối); polymer thật có n từ hàng trăm đến hàng chục nghìn.', ['bracket'], (c) => V(pl(c).n)),
-    M: ft('Phân tử khối polymer', 'Bằng số mắt xích nhân khối lượng một mắt xích; polymer là hỗn hợp các mạch dài ngắn khác nhau nên phân tử khối là giá trị trung bình.', ['first', 'units'], (c) => V(polymerMass(pl(c).P, pl(c).n), undefined, `mắt xích ${pl(c).P.mUnit}`)),
+    M: ft('Phân tử khối polymer', 'Bằng số mắt xích nhân khối lượng một mắt xích; polymer là hỗn hợp các mạch dài ngắn khác nhau nên phân tử khối là giá trị trung bình.', ['first', 'units'], (c) => V(polymerMass(pl(c).P, pl(c).n), undefined, `mắt xích ${nf(pl(c).P.mUnit)}`)),
     water: ft('Số phân tử nước', 'Mỗi mắt xích nylon-6,6 gồm hai liên kết amide, nối n mắt xích tách ra 2n − 1 phân tử H₂O (các chấm xanh bên dưới).', ['water'], (c) => V(waterReleased(pl(c).P, pl(c).n))),
   },
   marks: {
     units: (c) => hAll(Array.from({length: pl(c).n}, (_, i) => hRect(pl(c).x(i), 80, pl(c).w - 8, 60, {rx: 4}))),
     first: (c) => hRect(pl(c).x(0), 80, pl(c).w - 8, 60, {rx: 4}),
-    bracket: () => hRect(494, 92, 44, 34, {rx: 4}),
+    bracket: (c) => hRect(44 + pl(c).n * pl(c).w, 70, 36, 74, {rx: 4}),
     water: (c) => (pl(c).P.condense ? hAll(Array.from({length: pl(c).n}, (_, i) => hRing(pl(c).x(i) + (pl(c).w - 8) / 2, 168, 10))) : hTag(280, 170, 'trùng hợp: không có nước')),
   },
 };

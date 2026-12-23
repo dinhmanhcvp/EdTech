@@ -2,6 +2,8 @@
  * Bộ vẽ canvas dùng chung cho các engine Lý/Hóa/Sinh: thẻ số liệu kính mờ, gạch chéo nền cứng (trần, mặt đất),
  * cung góc có nhãn, thấu kính lồi, đường tia có quầng. Chỉ gọi API CanvasRenderingContext2D chuẩn nên kiểm thử được bằng ctx giả.
  */
+import {viNumbers} from './canvasMath';
+
 type Ctx = CanvasRenderingContext2D;
 
 /** Nền sân khấu studio cho engine canvas (cùng sắc với StageBackdrop của các cảnh SVG): trắng ở giữa, kem dần ra rìa. ctx giả không có gradient thì tô phẳng. */
@@ -43,6 +45,7 @@ export function hudCard(ctx: Ctx, lines: HudLine[], x: number, y: number, opts: 
   const pad = opts.pad ?? 8;
   const family = opts.family ?? 'ui-monospace, SFMono-Regular, Menlo, monospace';
   const lh = size + 5;
+  lines = lines.map((l) => ({...l, text: viNumbers(l.text)}));
   ctx.save();
   let w = 0;
   for (const l of lines) {

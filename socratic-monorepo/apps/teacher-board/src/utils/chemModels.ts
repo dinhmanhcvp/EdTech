@@ -309,7 +309,9 @@ export interface DaniellState {
 const F = 96485;
 /** Một bước phóng điện: dòng I (A) trong dt (s), mỗi nửa pin 100 mL. Nồng độ catot không giảm quá 99,9 %. */
 export function daniellStep(s: DaniellState, cell: DaniellCell, I: number, dt: number, Vl = 0.1): DaniellState {
-  const molMax = Math.max(0, (s.cCathode - 1e-6) * Vl);
+  // pin cạn khi E = 0, tức [ion anot]/[ion catot] = K
+  const K = Math.pow(10, (2 * cell.E0) / NERNST_SLOPE);
+  const molMax = Math.max(0, Math.min(s.cCathode - 1e-6, (K * s.cCathode - s.cAnode) / (1 + K)) * Vl);
   const mol = Math.min((I * dt) / (2 * F), molMax);
   const M = (m: string) => ({Mg: 24.3, Zn: 65.4, Fe: 55.8, Ni: 58.7, Pb: 207.2, Cu: 63.5}[m] ?? 60);
   return {

@@ -116,6 +116,7 @@ Khi mở, mô hình tự chọn chỗ trống để không đè lên chữ đang
 - **Từ đề bài:** đọc đề tiếng Việt viết đủ câu, tóm tắt bằng kí hiệu hoặc gõ không dấu; hình phẳng, đường tròn, hình không gian. Chạy trong trình duyệt, không cần AI.
 - **Từ nét vẽ:** nét tay thành hình ngay tại chỗ, giữ dáng và tỉ lệ đã vẽ; vẽ thêm nét lên hình đã dựng.
 - **Từ sơ đồ mạch điện:** vẽ tay mạch một chiều rồi bấm Trực quan: nét thành kí hiệu chuẩn, mô hình cùng bố cục mở bên cạnh, dòng điện chạy trên từng nhánh; chạm linh kiện để đổi số, chạm khóa để đóng, mở. Số ghi tay (R₁ = 20 Ω) do AI đọc; không có mạng thì dùng số mặc định.
+- **Từ hình vẽ Lí, Hóa, Sinh:** khoanh hình vẽ tay rồi bấm Trực quan, nét thành hình gọn, mô hình chạy được mở bên cạnh theo đúng bố cục đã vẽ. Vật lí: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, con lắc lò xo, vật trong chất lỏng, ròng rọc, thấu kính, gương phẳng, khúc xạ, đồ thị chuyển động. Hóa học: công thức khung hữu cơ, vỏ nguyên tử, giản đồ năng lượng. Sinh học: phả hệ, đường tăng trưởng quần thể. Số ghi cạnh hình (2 kg, f = 15 cm) được điền vào mô hình; hình có hai cách hiểu thì bảng hỏi một chạm.
 - **Dựng tự do:** điểm, đoạn, đường thẳng, tia, vectơ, trung trực, phân giác, song song, vuông góc, tiếp tuyến, đa giác, đường tròn; phép tịnh tiến, quay, vị tự, đối xứng.
 - **Kéo đỉnh giữ tính chất:** vuông góc, bằng nhau, song song, tiếp xúc được giữ khi kéo.
 - **Xem từng phần** của đề, đo độ dài và góc, hoàn tác riêng cho hình.
@@ -355,7 +356,6 @@ Hợp đồng trung tâm là `SimulationBlueprint` (`packages/types/src/simulati
 | Bảng | `STUDENT_ZONE_URL`, `CONSOLE_ZONE_URL` | Gộp ba app vào một link |
 | Bảng | `NEXT_PUBLIC_REQUIRE_TEACHER_CODE`, `NEXT_PUBLIC_DEMO_BOARD_CODE` | Tắt cổng mã; hiện nút dùng thử |
 | AI Engine | `GEMINI_API_KEYS`, `OPENROUTER_API_KEYS`, `VISION_PROVIDER` | Khóa AI và thứ tự dùng |
-| AI Engine | `SONIOX_API_KEY` | Nhận giọng nói (tùy chọn) |
 | AI Engine | `STUDENT_CONTEXT_SECRET` | Khóa ký phiên, ít nhất 32 ký tự; **bắt buộc ở production** |
 | AI Engine | `SOCRATIC_DB_PATH`, `STUDENT_CONTEXT_DB` | Nơi lưu dữ liệu bền |
 | AI Engine | `ADMIN_TOKEN`, `CORS_ORIGINS`, `STUDENT_APP_URL`, `DEMO_BOARD_CODE` | Quản trị, nguồn được gọi, link giao bài, mã dùng thử |

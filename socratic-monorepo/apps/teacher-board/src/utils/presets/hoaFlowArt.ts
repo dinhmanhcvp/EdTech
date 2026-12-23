@@ -101,8 +101,8 @@ const energy = (): Shape[] => {
     {t: 'path', d: path(62, 46), stroke: '#16A34A', w: 2.4},
     cap(10, -H - 4, 'E', '#57534E', 10, true),
     cap(W / 2, 14, 'tiến trình phản ứng', '#57534E', 10),
-    {t: 'text', x: W + 6, y: -60, s: 'qua bậc I', size: 10, fill: '#B91C1C', anchor: 'start'},
-    {t: 'text', x: W + 6, y: -38, s: 'qua bậc II', size: 10, fill: '#15803D', anchor: 'start'},
+    {t: 'text', x: W + 6, y: -42, s: 'qua bậc I', size: 10, fill: '#B91C1C', anchor: 'start'},
+    {t: 'text', x: W + 6, y: -22, s: 'qua bậc II', size: 10, fill: '#15803D', anchor: 'start'},
   ];
 };
 export function organicItems(): ProcessItem[] {

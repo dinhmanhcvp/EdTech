@@ -5,7 +5,7 @@ Thầy nói đề vật lí → mô hình dựng dần ngay lúc nói. Ví dụ:
 ## Quyết định đã chốt
 - Thiết bị: bảng tương tác Android, Chrome, có mạng.
 - Cách 3: khuôn nhận giọng đổi được nhà cung cấp; thử so sánh trên giọng thật rồi mới chọn nhà chính; luôn có đường lui.
-- Nhà cung cấp làm sẵn: (a) Chrome Web Speech (mặc định, miễn phí, là đường lui); (b) Soniox `stt-rt-v6` qua cầu nối WebSocket của AI Engine (khóa API không rời máy chủ). Google Chirp 3 để sau, thêm bằng cùng khuôn.
+- Nhà cung cấp làm sẵn: (a) Chrome Web Speech (mặc định, miễn phí, là đường lui); (b) Gemini Live (`gemini-transcribe-live-1`, dự phòng `gemini-3.5-transcribe-live`) qua cầu nối WebSocket của AI Engine, dùng chung kho khóa `GEMINI_API_KEYS`, không cần khóa riêng (khóa API không rời máy chủ). Google Chirp 3 để sau, thêm bằng cùng khuôn.
 - Phần HIỂU câu chạy trên bảng bằng luật, không gọi AI mỗi từ. Chỉ gọi lại luồng Trực quan/Hỏi đáp cũ khi luật không nhận ra mô hình.
 
 ## Nguyên tắc chống lỗi
@@ -34,7 +34,7 @@ Phía máy chủ: `routers/stt_ws.py` (`GET /api/v1/stt/status`, `WS /ws/stt`), 
 3. **Mô hình đòn bẩy** `speechModels.ts`: nhận "đòn bẩy / moment lực / cánh tay đòn"; gán d₁,d₂ theo thứ tự nói, m₁,m₂ theo thứ tự nói; từ "trái/phải/thứ nhất/thứ hai/vật A/B" đổi vai; chỉ lấy phần sau lần nhắc mô hình cuối; mở rộng thang m (0–100 kg) và d (0,1–4 m) trong preset. Test: câu mẫu của thầy từng chữ một (cắt dần chữ) – kết quả không bao giờ ném lỗi, không gán sai vai.
 4. **Cầu nối tham số** `voiceParamBus.ts` + `SceneLab` nghe cầu nối (phát lại giá trị đang chờ khi cảnh vừa mở, sau khi mở bài mới thì xóa). Test: publish trước/sau khi mount, kẹp thang.
 5. **Khuôn nhận giọng** `stt/types.ts` + `chromeProvider.ts` (continuous, interim, tự khởi động lại khi Chrome ngắt, bỏ lặp) + `serverProvider.ts` (AudioWorklet → PCM16 mono 16 kHz, khung 100 ms, hàng đợi khi WS chưa mở) + bộ quản lý đường lui. Test với WebSocket/SpeechRecognition giả.
-6. **Cầu nối máy chủ** `routers/stt_ws.py`: kiểm trần, mở WS tới `wss://stt-rt.soniox.com/transcribe-websocket`, gửi cấu hình (model `stt-rt-v6`, `pcm_s16le`, 16000, 1 kênh, `language_hints:["vi"]`, `context.terms` từ vựng vật lí), chuyển tiếp âm thanh nhị phân, chuyển `tokens` về bảng dạng `{type:"partial"|"final", text}`, kết thúc bằng khung rỗng, đóng sạch khi một đầu rớt. Test pytest với Soniox giả.
+6. **Cầu nối máy chủ** `routers/stt_ws.py`: kiểm trần, mở phiên Gemini Live với khóa còn dùng được (khóa hỏng hoặc hết lượt thì thử khóa, mô hình kế tiếp), gửi PCM 16 kHz 1 kênh, đổi chữ tạm và chữ đã chốt từng đoạn về bảng dạng `{type:"partial"|"final", text}`, đóng sạch khi một đầu rớt. Test pytest với máy chủ giả.
 7. **Nối vào bảng** `SmartboardCanvas.handleVoiceDictation`: dùng khuôn mới; khi chữ nhận ra mô hình thì mở bài + áp tham số realtime, hiện dải "Đang nghe: …" kèm số đã hiểu; khi chốt mà không nhận ra mô hình thì chạy đường cũ (Hỏi đáp / Trực quan). Giữ nguyên `uxVoice.test.tsx`.
 8. **Công cụ so sánh** trang `/voice-bench` trên chính bảng: 20 câu đọc to → đúng số/đơn vị, thời gian tới chữ đầu và tới đủ số đúng, cho từng nhà cung cấp. (Đổi so với kế hoạch đầu: không dùng WAV + dòng lệnh vì Chrome không chạy được ngoài trình duyệt, mà so sánh công bằng cần cùng một giọng, cùng một thiết bị.)
 9. **Kiểm toàn bộ** + cập nhật `.ai/HANDOFF.md`, `.ai/INTERFACES.md`.
@@ -43,7 +43,7 @@ Phía máy chủ: `routers/stt_ws.py` (`GET /api/v1/stt/status`, `WS /ws/stt`), 
 Bước 1–9 đã làm cho đòn bẩy (2026-12-13) và mở rộng sang mọi mô hình có thanh trượt (2026-12-14); xem `.ai/HANDOFF.md` hai mục này cho kết quả kiểm và danh sách chưa kiểm.
 
 ## Chưa làm / không đảm bảo
-- Số liệu độ chính xác tiếng Việt của Soniox/Chirp là của nhà cung cấp; chưa có phép đo độc lập → bước 8 mới là căn cứ.
+- Số liệu độ chính xác tiếng Việt của Gemini/Chirp là của nhà cung cấp; chưa có phép đo độc lập → bước 8 mới là căn cứ.
 - Mô hình có thanh trượt (87 mô hình: SCENE_LAB, CURVE_LAB, FEEDBACK_SYSTEM, TRIAL_LAB) nhận số bằng `speechGeneric.ts`, tự suy ra từ nhãn + đơn vị của thanh trượt (không cần viết tay từng mô hình); đòn bẩy giữ riêng vì có từ chỉ bên trái/phải. Thêm mô hình có thanh trượt mới thì được nhận tự động, `voiceGeneric.test.ts` kiểm cả vòng nói-đọc-áp cho từng mô hình.
 - Họ không có thanh trượt (PHYS_BENCH, CHEM_BENCH, ANATOMY_FLOW, PROCESS_STEPS, TABLE_LAB: 137 mô hình) chỉ mở theo tên qua đường cũ; điều khiển của chúng (dụng cụ, bước, công tắc) chưa nói được.
-- Cấu hình thật (`SONIOX_API_KEY` trên Render, `NEXT_PUBLIC_BACKEND_URL` đã có) do thầy đặt; chưa thử trên bảng Android thật.
+- Cấu hình thật (`GEMINI_API_KEYS` trên Render, `NEXT_PUBLIC_BACKEND_URL` đã có) do thầy đặt; chưa thử trên bảng Android thật.

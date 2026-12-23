@@ -3,7 +3,7 @@
 import React, {useMemo, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {fmtNum, compileExpr} from '../utils/mathExpr';
-import {defaultParam} from '../utils/graphModel';
+import {defaultParam, niceStep} from '../utils/graphModel';
 import {CHART_BG, CurvePath, RANGE_CLASS, rangeFill} from './visualKit';
 import {QLabel} from './LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
@@ -154,8 +154,8 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
           <g key={t}>
             <line x1={sx(t)} y1={sy(0)} x2={sx(t)} y2={sy(1)} stroke="#EFECE6" />
             <line x1={sx(0)} y1={sy(t)} x2={sx(1)} y2={sy(t)} stroke="#EFECE6" />
-            <text x={sx(t)} y={H - 14} fontSize="10" textAnchor="middle" fill="#78716C">{t}</text>
-            <text x={L - 6} y={sy(t) + 3} fontSize="10" textAnchor="end" fill="#78716C">{t}</text>
+            <text x={sx(t)} y={H - 14} fontSize="10" textAnchor="middle" fill="#78716C">{fmtNum(t, 2)}</text>
+            <text x={L - 6} y={sy(t) + 3} fontSize="10" textAnchor="end" fill="#78716C">{fmtNum(t, 2)}</text>
           </g>
         ))}
         <text x={sx(0.5)} y={H - 2} fontSize="11" textAnchor="middle" fill="#57534E">tần số alen p(A)</text>
@@ -210,10 +210,9 @@ const coef = (v: number, name: string, first: boolean) => {
   const mag = Math.abs(v) === 1 ? '' : fmtNum(Math.abs(v), 3);
   return `${v < 0 ? (first ? '−' : ' − ') : first ? '' : ' + '}${mag}${name}`;
 };
-const fmtConstraint = (k: {a: number; b: number; c: number; op: string}) => {
-  const lhs = coef(k.a, 'x', true) + coef(k.b, 'y', !coef(k.a, 'x', true));
-  return `${lhs} ${k.op === '<=' ? '≤' : k.op === '>=' ? '≥' : '='} ${fmtNum(k.c, 3)}`;
-};
+const linear = (a: number, b: number) => coef(a, 'x', true) + coef(b, 'y', !coef(a, 'x', true));
+const fmtConstraint = (k: {a: number; b: number; c: number; op: string; strict?: boolean}) =>
+  `${linear(k.a, k.b)} ${k.op === '<=' ? (k.strict ? '<' : '≤') : k.op === '>=' ? (k.strict ? '>' : '≥') : '='} ${fmtNum(k.c, 3)}`;
 export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
   const text = blueprint.expressions?.[0] ?? '';
   const pb = useMemo(() => parseLP(text), [text]);
@@ -249,13 +248,7 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
   const vmax = vals.length ? Math.max(...vals) : 1;
   const span = Math.max(vmax - vmin, 1);
   const c0 = level ?? sol.best?.value ?? (vmin + vmax) / 2;
-  const polyPts = (() => {
-    const vs = [...sol.vertices];
-    if (vs.length < 3) return vs;
-    const cx = vs.reduce((s, v) => s + v.x, 0) / vs.length;
-    const cy = vs.reduce((s, v) => s + v.y, 0) / vs.length;
-    return vs.sort((u, v) => Math.atan2(u.y - cy, u.x - cx) - Math.atan2(v.y - cy, v.x - cx));
-  })();
+  const polyPts = sol.region;
   const tick = (lo: number, hi: number) => {
     const raw = (hi - lo) / 8;
     const mag = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -280,7 +273,7 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
           {!sol.feasible
             ? 'Miền nghiệm rỗng (hệ vô nghiệm)'
             : obj && sol.best
-              ? `${obj.sense === 'max' ? 'Giá trị lớn nhất' : 'Giá trị nhỏ nhất'} F = ${fmtNum(sol.best.value, 3)} tại (${fmtNum(sol.best.x, 3)} ; ${fmtNum(sol.best.y, 3)})`
+              ? `${obj.sense === 'max' ? 'Giá trị lớn nhất' : 'Giá trị nhỏ nhất'} F = ${fmtNum(sol.best.value, 3)} tại ${sol.alsoBest ? 'mọi điểm của cạnh nối ' : ''}(${fmtNum(sol.best.x, 3)} ; ${fmtNum(sol.best.y, 3)})${sol.alsoBest ? ` và (${fmtNum(sol.alsoBest.x, 3)} ; ${fmtNum(sol.alsoBest.y, 3)})` : ''}`
               : obj && sol.unbounded
                 ? `Miền không bị chặn: F không có ${obj.sense === 'max' ? 'giá trị lớn nhất' : 'giá trị nhỏ nhất'}`
                 : sol.unbounded
@@ -292,23 +285,23 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
         {tick(xMin, xMax).map((v) => (
           <g key={`x${v}`}>
             <line x1={sx(v)} y1={0} x2={sx(v)} y2={H} stroke={v === 0 ? '#57534E' : '#EFECE6'} strokeWidth={v === 0 ? 1.5 : 1} />
-            <text x={sx(v) + 2} y={Math.min(H - 3, Math.max(11, sy(0) + 12))} fontSize="10" fill="#78716C">{v}</text>
+            <text x={sx(v) + 2} y={Math.min(H - 3, Math.max(11, sy(0) + 12))} fontSize="10" fill="#78716C">{fmtNum(v)}</text>
           </g>
         ))}
         {tick(yMin, yMax).map((v) => (
           <g key={`y${v}`}>
             <line x1={0} y1={sy(v)} x2={W} y2={sy(v)} stroke={v === 0 ? '#57534E' : '#EFECE6'} strokeWidth={v === 0 ? 1.5 : 1} />
-            <text x={Math.min(W - 24, Math.max(2, sx(0) + 3))} y={sy(v) - 2} fontSize="10" fill="#78716C">{v}</text>
+            {v !== 0 && <text x={Math.min(W - 24, Math.max(2, sx(0) + 3))} y={sy(v) - 2} fontSize="10" fill="#78716C">{fmtNum(v)}</text>}
           </g>
         ))}
         {polyPts.length >= 3 && <polygon data-testid="lp-region" points={polyPts.map((v) => `${sx(v.x)},${sy(v.y)}`).join(' ')} fill="#2459C9" fillOpacity="0.16" stroke="#2459C9" strokeWidth="1.8" strokeLinejoin="round" />}
         {pb.constraints.map((k, i) => {
           const s = segment(k.a, k.b, k.c);
-          return s ? <line key={i} x1={sx(s[0][0])} y1={sy(s[0][1])} x2={sx(s[1][0])} y2={sy(s[1][1])} stroke={PALETTE[i % PALETTE.length]} strokeWidth="1.8" opacity="0.8" /> : null;
+          return s ? <line key={i} x1={sx(s[0][0])} y1={sy(s[0][1])} x2={sx(s[1][0])} y2={sy(s[1][1])} stroke={PALETTE[i % PALETTE.length]} strokeWidth="1.8" opacity="0.8" strokeDasharray={k.strict ? '7 4' : undefined} /> : null;
         })}
         {lvl && <line data-testid="lp-level" x1={sx(lvl[0][0])} y1={sy(lvl[0][1])} x2={sx(lvl[1][0])} y2={sy(lvl[1][1])} stroke="#E11D48" strokeWidth="2.4" strokeDasharray="6 4" />}
         {sol.vertices.map((v, i) => {
-          const best = sol.best && Math.abs(v.x - sol.best.x) < 1e-6 && Math.abs(v.y - sol.best.y) < 1e-6;
+          const best = [sol.best, sol.alsoBest].some((q) => q && Math.abs(v.x - q.x) < 1e-6 && Math.abs(v.y - q.y) < 1e-6);
           return (
             <g key={i}>
               <circle cx={sx(v.x)} cy={sy(v.y)} r={best ? 7 : 4.5} fill={best ? '#E11D48' : '#fff'} stroke={best ? '#E11D48' : '#1D4ED8'} strokeWidth="2" />
@@ -331,7 +324,7 @@ export const LinearProgrammingEngine: React.FC<Props> = ({blueprint}) => {
         {obj && (
           <Slider
             testid="lp-level-slider"
-            label={`Đường mức F = ${fmtNum(obj.a, 2)}x + ${fmtNum(obj.b, 2)}y`}
+            label={`Đường mức F = ${linear(obj.a, obj.b)}${obj.c0 ? ` ${obj.c0 < 0 ? '−' : '+'} ${fmtNum(Math.abs(obj.c0), 3)}` : ''}`}
             value={c0}
             min={vmin - span * 0.4}
             max={vmax + span * 0.4}
@@ -362,24 +355,31 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
   const W = 460;
   const H = 400;
   // khung nhìn: [0,1] nếu hàm giữ [0,1] trong [0,1]; ngược lại bám quỹ đạo
-  const {lo, hi, evalF} = useMemo(() => {
+  const {lo, hi, evalF, unit} = useMemo(() => {
     const ev = (x: number) => cobwebEval(rec.expr, pv, x);
     const ys = Array.from({length: 51}, (_, i) => ev(i / 50));
     const inUnit = ys.every((y) => Number.isFinite(y) && y >= -0.05 && y <= 1.05);
-    if (inUnit) return {lo: 0, hi: 1, evalF: ev};
+    if (inUnit && x0 >= 0 && x0 <= 1) return {lo: 0, hi: 1, evalF: ev, unit: true};
     const pts = [...res.orbit.slice(0, 30).filter((v) => Math.abs(v) < 1e6), ...res.fixedPoints.map((p) => p.x), x0, 0];
     const a = Math.min(...pts);
     const b = Math.max(...pts);
     const pad = Math.max(0.2, (b - a) * 0.15);
-    return {lo: a - pad, hi: b + pad, evalF: ev};
+    return {lo: a - pad, hi: b + pad, evalF: ev, unit: false};
   }, [rec.expr, pv, res, x0]);
+  const nm = rec.name ?? 'x';
   const sx = (x: number) => 36 + ((x - lo) / (hi - lo)) * (W - 48);
   const sy = (y: number) => H - 30 - ((y - lo) / (hi - lo)) * (H - 44);
-  const curve = Array.from({length: 201}, (_, i) => {
-    const x = lo + ((hi - lo) * i) / 200;
+  let pen = false;
+  const curve = Array.from({length: 401}, (_, i) => {
+    const x = lo + ((hi - lo) * i) / 400;
     const y = evalF(x);
-    return Number.isFinite(y) && y >= lo - (hi - lo) && y <= hi + (hi - lo) ? `${i ? 'L' : 'M'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}` : '';
+    const inside = Number.isFinite(y) && y >= lo && y <= hi;
+    const cmd = pen ? 'L' : 'M';
+    pen = inside;
+    return inside ? `${cmd}${sx(x).toFixed(1)},${sy(y).toFixed(1)}` : '';
   }).join(' ');
+  const step = niceStep(hi - lo, 5);
+  const ticks = Array.from({length: Math.floor((hi - lo) / step + 1e-9) + 1}, (_, i) => (Math.ceil(lo / step - 1e-9) + i) * step).filter((v) => v <= hi + 1e-9);
   const label: Record<string, string> = {
     converges: `Hội tụ về ${res.limit !== null ? fmtNum(res.limit, 5) : ''}`,
     periodic: `Dao động chu kỳ ${res.period}`,
@@ -388,7 +388,7 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
   };
   const tone = res.behavior === 'converges' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : res.behavior === 'periodic' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200';
   const tail = res.orbit.slice(0, 40);
-  const cwP: Record<string, number> = {dx1: sx(lo), dy1: sy(lo), dx2: sx(hi), dy2: sy(hi), fn: res.fixedPoints.length, pn: Math.min(res.path.length, 120), x0x: sx(x0), x0y: sy(lo), behav: ['converges', 'periodic', 'chaotic', 'diverges'].indexOf(res.behavior) + 1, period: res.period ?? 0};
+  const cwP: Record<string, number> = {dx1: sx(lo), dy1: sy(lo), dx2: sx(hi), dy2: sy(hi), fn: res.fixedPoints.length, pn: Math.min(res.path.length, 120), x0x: sx(x0), x0y: sy(0), behav: ['converges', 'periodic', 'chaotic', 'diverges'].indexOf(res.behavior) + 1, period: res.period ?? 0};
   res.fixedPoints.forEach((q, i) => { cwP[`fx${i}`] = sx(q.x); cwP[`fy${i}`] = sy(q.x); });
   res.path.slice(0, 120).forEach((q, i) => { cwP[`px${i}`] = sx(q.x); cwP[`py${i}`] = sy(q.y); });
   const cwCtx = {p: cwP, s: {}, t: 0};
@@ -398,14 +398,21 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="cobweb-engine" data-behavior={res.behavior} data-period={res.period ?? ''} data-limit={res.limit !== null ? fmtNum(res.limit, 5) : ''}>
       <div className="flex flex-wrap items-baseline gap-3">
-        <span className="font-mono text-sm font-bold text-stone-900">{rec.name ?? 'x'}ₙ₊₁ = f({rec.name ?? 'x'}ₙ)</span>
+        <span className="font-mono text-sm font-bold text-stone-900">{nm}ₙ₊₁ = f({nm}ₙ)</span>
         <span data-testid="cobweb-verdict" className={`ml-auto px-2.5 py-1 rounded-lg text-xs font-semibold border ${tone}`}>{label[res.behavior]}</span>
       </div>
-      <div className="grid md:grid-cols-[3fr_2fr] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <svg viewBox={`0 0 ${W} ${H}`} className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="cobweb-chart">
           <line x1={sx(lo)} y1={sy(lo)} x2={sx(hi)} y2={sy(hi)} stroke="#A8A29E" strokeDasharray="5 4" />
-          <line x1={sx(lo)} y1={sy(lo)} x2={sx(hi)} y2={sy(lo)} stroke="#57534E" />
-          <line x1={sx(lo)} y1={sy(lo)} x2={sx(lo)} y2={sy(hi)} stroke="#57534E" />
+          {/* trục đi qua gốc toạ độ: khung luôn chứa 0 */}
+          <line x1={sx(lo)} y1={sy(0)} x2={sx(hi)} y2={sy(0)} stroke="#57534E" />
+          <line x1={sx(0)} y1={sy(lo)} x2={sx(0)} y2={sy(hi)} stroke="#57534E" />
+          {ticks.map((v) => (
+            <g key={v} fontSize="10" fill="#78716C">
+              <text x={sx(v)} y={sy(0) + 13} textAnchor="middle">{fmtNum(v)}</text>
+              {Math.abs(v) > 1e-9 && <text x={sx(0) - 5} y={sy(v) + 3} textAnchor="end">{fmtNum(v)}</text>}
+            </g>
+          ))}
           <text x={sx(hi) - 4} y={sy(hi) + 12} fontSize="10" textAnchor="end" fill="#78716C">y = x</text>
           <path d={curve} fill="none" stroke="#2459C9" strokeWidth="2.4" />
           <polyline data-testid="cobweb-path" points={res.path.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')} fill="none" stroke="#E11D48" strokeWidth="1.3" opacity="0.85" />
@@ -414,11 +421,11 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
               <title>{`x* = ${fmtNum(p.x, 4)} (${p.stable ? 'ổn định' : 'không ổn định'}, f′ = ${fmtNum(p.slope, 3)})`}</title>
             </circle>
           ))}
-          <circle cx={sx(x0)} cy={sy(lo)} r="4" fill="#1D1B16" />
+          <circle cx={sx(x0)} cy={sy(0)} r="4" fill="#1D1B16" />
           <MarkLayer marks={cwMarks} />
         </svg>
         <svg viewBox="0 0 300 240" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="cobweb-series">
-          <text x="8" y="14" fontSize="10" fill="#78716C">xₙ theo n</text>
+          <text x="8" y="14" fontSize="10" fill="#78716C">{nm}ₙ theo n</text>
           {tail.map((v, i) => {
             const y = 220 - ((Math.max(tmin, Math.min(tmax, v)) - tmin) / Math.max(tmax - tmin, 1e-9)) * 190;
             const x = 12 + (i / (tail.length - 1)) * 276;
@@ -439,7 +446,7 @@ export const CobwebEngine: React.FC<Props> = ({blueprint}) => {
           const rng = k === 'r' ? {min: 0, max: 4, step: 0.01} : {min: d.min, max: d.max, step: d.step};
           return <Slider key={k} testid={`cobweb-param-${k}`} label={k} value={pv[k] ?? d.value} min={rng.min} max={rng.max} step={rng.step} onChange={(v) => setPv((s) => ({...s, [k]: v}))} />;
         })}
-        <Slider testid="cobweb-x0" label="Giá trị đầu x₀" value={x0} min={lo} max={hi} step={(hi - lo) / 200} onChange={setX0} />
+        <Slider testid="cobweb-x0" label={`Giá trị đầu ${nm}₀`} value={x0} min={unit ? 0 : -5} max={unit ? 1 : 5} step={unit ? 0.005 : 0.05} onChange={setX0} />
         <p className="text-[11px] text-stone-500">Chấm xanh đặc: điểm bất động ổn định (|f′| &lt; 1). Chấm rỗng: không ổn định. Với hàm logistic, thử r = 2,8 → 3,2 → 3,5 → 3,9.</p>
       </div>
       <div className="flex"><TheoryToggle state={thCW} /></div>

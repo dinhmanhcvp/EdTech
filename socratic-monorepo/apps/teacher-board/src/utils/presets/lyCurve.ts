@@ -1,8 +1,7 @@
 import type {P, PresetSpec, TableCell} from './types';
 import {wavelengthToRgb} from '../physicsModels';
 
-const f1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
-const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
+import {f1, f2} from './sceneKit';
 
 // ------------------------------------------------------------------ công thức (xuất để kiểm thử)
 /** Khoảng vân i = λD/a (mm), λ nm, a mm, D m. */
@@ -63,16 +62,16 @@ export function bindingPeak(): {A: number; value: number} {
 }
 
 const BANDS: [string, string, string, string, string, string, number, string][] = [
-  ['radio', 'Sóng vô tuyến', '> 0,1 m', '< 3 GHz', '< 10⁻⁵ eV', 'phát thanh, truyền hình, thông tin di động', 1, 'radio'],
-  ['micro', 'Vi sóng', '1 mm – 0,1 m', '3 GHz – 300 GHz', '10⁻⁵ – 10⁻³ eV', 'lò vi sóng, radar, Wi‑Fi', -1.5, 'micro'],
-  ['ir', 'Hồng ngoại', '700 nm – 1 mm', '300 GHz – 430 THz', '10⁻³ – 1,8 eV', 'điều khiển từ xa, camera nhiệt, sưởi', -4.5, 'ir'],
-  ['vis', 'Ánh sáng nhìn thấy', '380 – 700 nm', '430 – 790 THz', '1,8 – 3,3 eV', 'thị giác, quang hợp, cáp quang', -6.3, 'vis'],
+  ['radio', 'Sóng vô tuyến', '> 1 m', '< 300 MHz', '< 10⁻⁶ eV', 'phát thanh, truyền hình, liên lạc hàng hải', 1, 'radio'],
+  ['micro', 'Vi sóng', '1 mm – 1 m', '300 MHz – 300 GHz', '10⁻⁶ – 10⁻³ eV', 'lò vi sóng, radar, Wi‑Fi, điện thoại di động', -1.5, 'micro'],
+  ['ir', 'Hồng ngoại', '760 nm – 1 mm', '300 GHz – 400 THz', '10⁻³ – 1,6 eV', 'điều khiển từ xa, camera nhiệt, sưởi, cáp quang', -4.5, 'ir'],
+  ['vis', 'Ánh sáng nhìn thấy', '380 – 760 nm', '400 – 790 THz', '1,6 – 3,3 eV', 'thị giác, quang hợp, chụp ảnh', -6.3, 'vis'],
   ['uv', 'Tử ngoại', '10 – 380 nm', '790 THz – 30 PHz', '3,3 – 120 eV', 'diệt khuẩn, nhận biết tiền giả, tia gây rám nắng', -7.5, 'uv'],
   ['x', 'Tia X', '0,01 – 10 nm', '30 PHz – 30 EHz', '0,12 – 120 keV', 'chụp X-quang, kiểm tra an ninh', -9.5, 'x'],
   ['gamma', 'Tia gamma', '< 0,01 nm', '> 30 EHz', '> 120 keV', 'xạ trị, khử trùng, nghiên cứu hạt nhân', -12, 'gamma'],
 ];
 const COLORS: [string, string, string, string][] = [
-  ['red', 'Đỏ', '620 – 700 nm', '#DC2626'],
+  ['red', 'Đỏ', '620 – 760 nm', '#DC2626'],
   ['orange', 'Cam', '590 – 620 nm', '#EA580C'],
   ['yellow', 'Vàng', '570 – 590 nm', '#EAB308'],
   ['green', 'Lục', '495 – 570 nm', '#16A34A'],
@@ -105,7 +104,7 @@ export const LY_CURVE_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Khoảng vân i = λD/a', value: (p: P) => `${f2(fringeSpacing(p.lam, p.a, p.D))} mm`},
         {label: 'Vân sáng bậc 3 cách vân trung tâm', value: (p: P) => `${f2(3 * fringeSpacing(p.lam, p.a, p.D))} mm`},
-        {label: 'Số vân sáng trên đoạn −6…6 mm', value: (p: P) => String(2 * Math.floor(6 / fringeSpacing(p.lam, p.a, p.D)) + 1)},
+        {label: 'Số vân sáng trên đoạn −6…6 mm', value: (p: P) => String(2 * Math.floor(6 / fringeSpacing(p.lam, p.a, p.D) + 1e-9) + 1)},
       ],
       note: 'Vân sáng khi hiệu đường đi bằng số nguyên lần λ; vân tối khi bằng số bán nguyên lần λ. Khoảng vân tỉ lệ với λ và D, tỉ lệ nghịch với a.',
     },
@@ -174,7 +173,7 @@ export const LY_CURVE_PRESETS: Record<string, PresetSpec> = {
       xLabel: 'nhiệt độ Celsius (°C)',
       yLabel: 'giá trị trên thang khác',
       xRange: [-50, 150],
-      yRange: [-50, 450],
+      yRange: [-60, 450],
       params: [{key: 'T', label: 'Nhiệt độ cần đổi', unit: '°C', min: -50, max: 150, step: 0.5, value: 36.5}],
       curves: [
         {id: 'K', label: 'Kelvin (K)', color: '#2563EB', fn: (c) => toK(c)},
@@ -209,7 +208,10 @@ export const LY_CURVE_PRESETS: Record<string, PresetSpec> = {
       ],
       curves: [{id: 'loss', label: 'Hao phí ΔP/P = PR/U²', color: '#E11D48', fn: (u, p) => Math.min(100, 100 * transmissionLoss(p.P, p.R, u))}],
       readouts: [
-        {label: 'Hao phí tại U = 110 kV · 220 kV · 500 kV', value: (p: P) => [110, 220, 500].map((u) => `${f1(100 * transmissionLoss(p.P, p.R, u))} %`).join(' · ')},
+        {label: 'Hao phí tại U = 110 kV · 220 kV · 500 kV', value: (p: P) => [110, 220, 500].map((u) => {
+          const x = 100 * transmissionLoss(p.P, p.R, u);
+          return x >= 100 ? 'không tải nổi' : `${x.toLocaleString('vi-VN', {maximumSignificantDigits: x < 1 ? 2 : 3})} %`;
+        }).join(' · ')},
         {label: 'Máy biến áp: U₂ = U₁·N₂/N₁', value: (p: P) => `${f1(p.u1 * p.n)} kV`},
         {label: 'Cường độ dòng: I₂/I₁ = N₁/N₂', value: (p: P) => `I₂ = I₁ / ${f1(p.n)}`},
       ],
@@ -236,7 +238,7 @@ export const LY_CURVE_PRESETS: Record<string, PresetSpec> = {
       ],
       readouts: [
         {label: 'Hạt nhân bền nhất theo mô hình', value: () => `A ≈ ${bindingPeak().A}, ε ≈ ${f2(bindingPeak().value)} MeV/nucleon`},
-        {label: 'ε tại A = 4 · 56 · 238', value: () => `${f2(bindingPerNucleon(4))} · ${f2(bindingPerNucleon(56))} · ${f2(bindingPerNucleon(238))} MeV`},
+        {label: 'ε theo công thức tại A = 4 · 56 · 238', value: () => `${f2(bindingPerNucleon(4))} (He-4 đo được 7,07) · ${f2(bindingPerNucleon(56))} · ${f2(bindingPerNucleon(238))} MeV`},
         {label: 'Năng lượng giải phóng khi phân hạch U-235 (≈)', value: () => '≈ 200 MeV mỗi hạt nhân'},
       ],
       note: 'Đường cong là công thức khối lượng bán thực nghiệm (không có hiệu ứng lớp nên He-4 không nhô lên). Nhẹ → nặng (nhiệt hạch) và rất nặng → trung bình (phân hạch) đều tăng ε nên tỏa năng lượng.',

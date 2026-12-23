@@ -128,7 +128,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
         }
         out.push(...axes3({...cam, cx: 70, cy: 285, s: 28}, 1, ['x', 'y', 'z']));
         const tip = project([x0 + L + 0.4, 0, 0], cam);
-        out.push(txt(tip.x + 4, tip.y - 8, 'v⃗ = c⃗', {size: 13, fill: C.ink, bold: true, anchor: 'start'}));
+        out.push(txt(Math.max(12, Math.min(508, tip.x + 4)), Math.max(84, Math.min(328, tip.y - 8)), 'v⃗ = c⃗', {size: 13, fill: C.ink, bold: true, anchor: 'start'}));
         const eTip = project([x0 + 1.2, amp, 0], cam);
         out.push(gripMark(eTip.x, eTip.y)); // bảng phấn: kéo đỉnh sóng E lên xuống = biên độ
         const bTip = project([x0 + 2.4, 0, amp], cam);
@@ -166,7 +166,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
       ],
       draw: (p) => {
         const out: Shape[] = [];
-        const cam = {...view(p, 150, 175, 52), el: 52};
+        const cam = {...view(p, 150, 142, 44), el: 52};
         const R = 2.4;
         const alpha = (2 * Math.PI * (p.day - 172)) / 365;
         // quỹ đạo + Mặt Trời + Trái Đất nhỏ
@@ -200,7 +200,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
         out.push({t: 'circle', cx, cy, r, fill: '#1E3A8A', stroke: C.ink, w: 1.6}); // nửa đêm (nền)
         out.push({t: 'path', d: `M${cx} ${cy - r} A${r} ${r} 0 0 0 ${cx} ${cy + r} Z`, fill: '#93C5FD', stroke: undefined, o: 0.95}); // nửa ngày (trái)
         out.push(ln(cx, cy - r, cx, cy + r, {stroke: '#F59E0B', w: 1.4, dash: '3 3'}));
-        out.push(txt(cx - r - 8, cy - r - 10, '☀ Mặt Trời', {size: 11, fill: '#B45309', anchor: 'start', bold: true}));
+        out.push(txt(334, 60, '☀ Mặt Trời', {size: 11, fill: '#B45309', anchor: 'end', bold: true}));
         // trục quay
         out.push(ln(cx - av[0] * r * 1.35, cy + av[1] * r * 1.35, cx + av[0] * r * 1.35, cy - av[1] * r * 1.35, {stroke: C.red, w: 2}));
         out.push(txt(cx + av[0] * r * 1.5, cy - av[1] * r * 1.5, 'B', {size: 12, fill: C.red, bold: true, anchor: 'middle'}));
@@ -230,19 +230,19 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
         const lit = Pq[0] < 0;
         out.push(dot(cx + Pq[0], cy - Pq[1], 6, lit ? '#FACC15' : '#E2E8F0'));
         out.push(ring0(cx + Pq[0], cy - Pq[1]));
-        out.push(txt(cx, cy + r + 24, lit ? 'Nơi quan sát (chấm đỏ) đang là ban ngày' : 'Nơi quan sát (chấm đỏ) đang là ban đêm', {size: 12, fill: C.ink, anchor: 'middle', bold: true}));
+        out.push(txt(cx, cy + r + 68, lit ? 'Nơi quan sát (chấm đỏ) đang là ban ngày' : 'Nơi quan sát (chấm đỏ) đang là ban đêm', {size: 12, fill: C.ink, anchor: 'middle', bold: true}));
         // phóng to minh họa: tia nắng chiếu xuống mặt đất ở nơi quan sát lúc giữa trưa
         const elev = Math.max(0, Math.min(90, noonElevation(p.lat, declination(p.tilt, p.day))));
-        const lc = {x: 78, y: 262, r: 42};
+        const lc = {x: 92, y: 278, r: 36};
         const lens = lensFrame(lc.x, lc.y, lc.r, `Tia nắng lúc trưa: ${f1(elev, 0)}°`);
-        const gy = lc.y + 20;
-        out.push(...lens.back, ln(lc.x - 32, gy, lc.x + 32, gy, {stroke: C.grey, w: 2.4}));
-        out.push(arrow(lc.x - Math.cos(rad(elev)) * 36, gy - Math.sin(rad(elev)) * 36, lc.x, gy, '#F59E0B', 2.6));
+        const gy = lc.y + 16;
+        out.push(...lens.back, ln(lc.x - 28, gy, lc.x + 28, gy, {stroke: C.grey, w: 2.4}));
+        out.push(arrow(lc.x - Math.cos(rad(elev)) * 30, gy - Math.sin(rad(elev)) * 30, lc.x, gy, '#F59E0B', 2.6));
         out.push(...lens.front);
         return out;
       },
       readouts: [
-        {label: 'Ngày · mùa ở Bắc bán cầu', value: (p) => `${dateOfDay(p.day)} · ${seasonNorth(p.day)}`},
+        {label: 'Ngày · mùa ở Bắc bán cầu', value: (p) => `${dateOfDay(p.day)} · ${p.tilt === 0 ? 'trục không nghiêng: không có mùa' : seasonNorth(p.day)}`},
         {label: 'Xích vĩ Mặt Trời δ', value: (p) => `${f1(declination(p.tilt, p.day), 1)}°`},
         {label: 'Độ dài ngày ở vĩ độ đã chọn', value: (p) => {
           const h = dayLengthH(p.lat, declination(p.tilt, p.day));
@@ -271,7 +271,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
         {key: 'n', label: 'Số quả nâng lên', min: 1, max: 4, step: 1, value: 2},
         {key: 'th0', label: 'Góc nâng ban đầu', unit: '°', min: 10, max: 60, step: 5, value: 40},
         {key: 'L', label: 'Chiều dài dây', unit: 'cm', min: 20, max: 60, step: 5, value: 40},
-        {key: 'loss', label: 'Hao hụt năng lượng mỗi lần va chạm', unit: '', min: 0, max: 0.3, step: 0.05, value: 0},
+        {key: 'loss', label: 'Phần biên độ mất đi sau mỗi lần va chạm', min: 0, max: 0.3, step: 0.05, value: 0},
         {key: 'az', label: 'Xoay hình (ngang)', unit: '°', min: -60, max: 60, step: 5, value: 20},
       ],
       time: {max: 20, loop: false, autoplay: true, label: 'Thời gian', unit: 's'},
@@ -322,7 +322,7 @@ export const LY_SCENE3_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'v = √(2gL(1 − cosθ₀))', value: (p) => `${f2(cradleSpeed(p.L / 100, p.th0))} m/s`},
         {label: 'Động lượng p = n·m·v (mỗi quả m = 50 g)', value: (p) => `${f2(Math.round(p.n) * 0.05 * cradleSpeed(p.L / 100, p.th0))} kg·m/s`},
-        {label: 'Biên độ sau 5 lần va chạm', value: (p) => `${f1(p.th0 * Math.pow(1 - p.loss, 5), 1)}° (hao hụt ${Math.round(p.loss * 100)}% mỗi lần)`},
+        {label: 'Biên độ sau 5 lần va chạm', value: (p) => `${f1(p.th0 * Math.pow(1 - p.loss, 5), 1)}° (mỗi lần giảm ${Math.round(p.loss * 100)} %)`},
       ],
       note: 'Va chạm đàn hồi giữa các quả giống nhau trao trọn vận tốc cho quả kế tiếp: đúng n quả bật ra thì cả động lượng lẫn động năng mới cùng bảo toàn. Nếu chỉ một quả bật ra nhanh gấp đôi thì động lượng giữ nhưng động năng không giữ.',
     },

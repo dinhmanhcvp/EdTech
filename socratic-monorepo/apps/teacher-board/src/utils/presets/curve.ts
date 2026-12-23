@@ -20,7 +20,7 @@ export function favourableRange(f: (x: number) => number, from: number, to: numb
   return lo === null || hi === null ? null : [lo, hi];
 }
 
-const fmt1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
+import {f1 as fmt1} from './sceneKit';
 
 export const CURVE_PRESETS: Record<string, PresetSpec> = {
   BIO_ECOLOGICAL_LIMITS: {
@@ -81,7 +81,7 @@ export const CURVE_PRESETS: Record<string, PresetSpec> = {
       ],
       readouts: [
         {label: 'Sau 1T, 2T, 3T còn lại', value: () => '50 %, 25 %, 12,5 %'},
-        {label: 'Tuổi mẫu khi còn lại r %', value: (p: P) => `${Math.round(p.T * Math.log2(100 / p.r)).toLocaleString('vi-VN')} năm`},
+        {label: 'Tuổi mẫu khi còn lại r %', value: (p: P) => `${(p.T * Math.log2(100 / p.r)).toLocaleString('vi-VN', {maximumFractionDigits: p.T < 100 ? 2 : 0})} năm`},
       ],
       note: 'N(t) = N₀·2^(−t/T). C-14 có T ≈ 5730 năm nên đo được tuổi mẫu hữu cơ cỡ vài chục nghìn năm.',
     },

@@ -96,7 +96,7 @@ const fallScene: SceneDef = {
       const key = `${p.h}`;
       if (key !== rulerKey) {
         rulerKey = key;
-        const step = rulerStep(p.h);
+        const step = rulerStep(p.h * 1.6); // thưa hơn bản 2D: nhãn 3D quá sát thì bị dạt khỏi vạch của nó
         const seg: number[] = [];
         let i = 0;
         for (let m = 0; m <= p.h + 1e-9; m += step, i++) {
@@ -144,7 +144,7 @@ const fallScene: SceneDef = {
       k.caption(
         st.inAir
           ? `Rơi trong không khí ở ${where}: bi thép gần như rơi tự do, lông chim bị cản (v giới hạn ≈ ${f1(st.feather.vt)} m/s)\nt = ${f2(Math.min(t, tAll))} s · bi thép chạm đáy sau ${f2(st.ball.tEnd)} s, lông chim sau ${f2(st.feather.tEnd)} s`
-          : `Rơi tự do ở ${where} (g = ${f2(st.g)} m/s²): bi thép và lông chim luôn ngang nhau\nt = ${f2(Math.min(t, st.ball.tEnd))} s · s = ½gt² = ${f2(st.ball.s)} m · v = gt = ${f2(st.ball.v)} m/s${p.strobe ? ` · ảnh cách nhau ${f2(dT)} s` : ''}`,
+          : `Rơi tự do ở ${where}\nt = ${f2(Math.min(t, st.ball.tEnd))} s\ns = ${f2(st.ball.s)} m\nv = ${f2(st.ball.v)} m/s`,
       );
     };
   },

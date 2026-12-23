@@ -108,7 +108,7 @@ def classify_error_cooldown(err: BaseException) -> Tuple[str, float]:
     status_code = getattr(err, "code", None) or getattr(err, "status_code", None)
 
     if status_code in (401, 403) or any(
-        w in msg for w in ("api_key_invalid", "invalid api key", "unauthorized", "permission_denied", "401", "403")
+        w in msg for w in ("api_key_invalid", "invalid api key", "api key not valid", "unauthorized", "permission_denied", "401", "403")
     ):
         return ("auth_error", COOLDOWN_AUTH_ERROR_S)
 

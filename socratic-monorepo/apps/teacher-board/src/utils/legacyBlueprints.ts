@@ -94,7 +94,7 @@ export const LEGACY_BLUEPRINTS = {
     parameters: [
       { key: 'Vb', label: 'Thể tích NaOH (V_b)', unit: 'mL', defaultValue: 20.0, min: 0.0, max: 50.0, step: 1.0 },
     ],
-    socraticQuestion: 'Tại sao tại điểm tương đương (V_NaOH = 25mL), đường cong pH lại có một bước nhảy vọt dốc đứng?',
+    socraticQuestion: 'Tại sao tại điểm tương đương V(NaOH) = 25 mL, đường cong pH lại có một bước nhảy vọt dốc đứng?',
     curriculumLevel: 'OLYMPIAD_ADVANCED',
   }),
   BIO_DNA_HELIX: (): SimulationBlueprint => ({

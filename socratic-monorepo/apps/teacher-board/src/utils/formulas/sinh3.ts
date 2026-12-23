@@ -1,7 +1,7 @@
 import type {Shape} from '../presets/types';
 import {seeded} from '../presets/sceneKit';
 import {AA_NAME, classifyMutation, mutate, transcribe, translate, type MutationKind} from '../presets/sinhData';
-import {STRUCT, bioAccumulation, driftPath, energyAt, expectedPath, offspring, surfaceToVolume} from '../presets/sinh2Scene';
+import {CODON_W, STRUCT, bioAccumulation, driftPath, energyAt, expectedPath, offspring, surfaceToVolume} from '../presets/sinh2Scene';
 import {PYRAMIDS, lincolnPetersen} from '../presets/sinh3';
 import {ft, nf, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
@@ -191,7 +191,7 @@ const tr = (c: FCtx) => {
   const start = mrna.indexOf('AUG');
   return {clean, kind, mutated, mrna, mm, aa, aam, start, n: Math.min(8, Math.ceil(clean.length / 3)), nm: Math.min(8, Math.ceil(mutated.length / 3))};
 };
-const cx = (cdn: number) => 90 + cdn * 62;
+const cx = (cdn: number) => 90 + cdn * CODON_W;
 SINH3_THEORIES.BIO_TRANSCRIPTION_TRANSLATION = {
   intro: 'Hàng trên là mạch gốc DNA, hàng giữa là mRNA vừa phiên mã, hàng dưới là chuỗi amino acid; khung đỏ là chỗ khác sau đột biến.',
   lines: [
@@ -205,18 +205,18 @@ SINH3_THEORIES.BIO_TRANSCRIPTION_TRANSLATION = {
     comp: ft('Nguyên tắc bổ sung khi phiên mã', 'Enzyme RNA polymerase đọc mạch gốc và lắp ráp mRNA với base bổ sung: A–U, T–A, G–C, C–G (RNA dùng uracil thay thymine). mRNA có trình tự như mạch bổ sung của mạch gốc.', ['tplrow', 'mrnarow'], (c) => V(tr(c).mrna.slice(0, 24))),
     codon: ft('Bộ ba mã di truyền', 'Cứ ba nucleotide liên tiếp trên mRNA (một codon) quy định một amino acid, nên chuỗi n codon cho chuỗi n amino acid. Mã di truyền có tính thoái hóa: nhiều codon cùng mã hóa một amino acid.', ['aarow'], (c) => V(tr(c).aa.map((a) => AA_NAME[a]).join(' – ') || 'chưa có AUG')),
     aug: ft('Codon mở đầu AUG', 'Ribosome bắt đầu dịch mã ở codon AUG đầu tiên (mã hóa methionine) và đọc liên tiếp từng bộ ba cho đến codon kết thúc UAA, UAG hoặc UGA.', ['startc'], (c) => V(tr(c).start >= 0 ? tr(c).start + 1 : 'không có AUG', undefined, 'vị trí trên mRNA')),
-    mut: ft('Đột biến điểm', 'Thay đổi trình tự DNA ở một cặp nucleotide. Mức ảnh hưởng tùy loại: im lặng, nhầm nghĩa, vô nghĩa hay dịch khung (khung đỏ ở bản sau đột biến).', ['diff'], (c) => V(classifyMutation(tr(c).aa, tr(c).aam, tr(c).kind))),
+    mut: ft('Đột biến điểm', 'Thay đổi trình tự DNA ở một cặp nucleotide. Mức ảnh hưởng tùy loại: im lặng, nhầm nghĩa, vô nghĩa hay dịch khung (khung đỏ ở bản sau đột biến).', ['diff'], (c) => V(classifyMutation(tr(c).aa, tr(c).aam, tr(c).kind, tr(c).mutated === tr(c).clean))),
     frame: ft('Dịch khung', 'Thêm hoặc mất một cặp làm mọi codon phía sau bị đọc lệch một base nên hầu hết amino acid phía sau đổi; thường gây hậu quả nặng hơn thay thế một cặp.', ['diff'], (c) => V(tr(c).aam.map((a) => AA_NAME[a]).join(' – ') || '—')),
   },
   marks: {
-    tplrow: (c) => hRect(88, 34, tr(c).n * 62 - 2, 26, {rx: 3}),
-    mrnarow: (c) => hRect(88, 64, tr(c).n * 62 - 2, 26, {rx: 3}),
-    aarow: (c) => hRect(88, 124, tr(c).n * 62 - 2, 28, {rx: 3}),
-    startc: (c) => (tr(c).start >= 0 ? hRect(cx(Math.floor(tr(c).start / 3)) - 2, 62, 60, 30, {rx: 3}) : hTag(280, 100, 'mạch này không có AUG')),
+    tplrow: (c) => hRect(88, 34, tr(c).n * CODON_W - 2, 26, {rx: 3}),
+    mrnarow: (c) => hRect(88, 64, tr(c).n * CODON_W - 2, 26, {rx: 3}),
+    aarow: (c) => (tr(c).aa.length ? hRect(cx(tr(c).start / 3) - 2, 124, tr(c).aa.length * CODON_W - 2, 28, {rx: 3}) : hTag(280, 138, 'chưa có AUG nên chưa dịch mã')),
+    startc: (c) => (tr(c).start >= 0 ? hRect(cx(tr(c).start / 3) - 2, 62, CODON_W - 2, 30, {rx: 3}) : hTag(280, 100, 'mạch này không có AUG')),
     diff: (c) => {
       if (tr(c).kind === 'none') return hTag(280, 290, 'chọn một loại đột biến');
       const out: Shape[] = [];
-      for (let k = 0; k < tr(c).nm; k++) if (tr(c).mm.slice(3 * k, 3 * k + 3) !== tr(c).mrna.slice(3 * k, 3 * k + 3)) out.push(...hRect(cx(k) - 2, 212, 60, 58, {rx: 3}));
+      for (let k = 0; k < tr(c).nm; k++) if (tr(c).mm.slice(3 * k, 3 * k + 3) !== tr(c).mrna.slice(3 * k, 3 * k + 3)) out.push(...hRect(cx(k) - 2, 212, CODON_W - 2, 58, {rx: 3}));
       return out.length ? out : hTag(280, 290, 'bộ ba không đổi');
     },
   },
@@ -311,19 +311,19 @@ const ev = (c: FCtx) => {
   const X = (g: number) => 50 + (g / G) * 470;
   const Y = (v: number) => 280 - v * 240;
   const q = 1 - c.p.p0;
-  return {X, Y, exp: expectedPath(c.p.p0, c.p.s, c.p.m, G), sd: Math.sqrt((c.p.p0 * q) / c.p.N), dSel: (c.p.s * c.p.p0 * q) / (1 + c.p.s * c.p.p0)};
+  return {X, Y, exp: expectedPath(c.p.p0, c.p.s, c.p.m, G), sd: Math.sqrt((c.p.p0 * q) / (2 * c.p.N)), dSel: (c.p.s * c.p.p0 * q) / (1 + c.p.s * c.p.p0)};
 };
 SINH3_THEORIES.BIO_POPULATION_EVOLUTION = {
   intro: 'Năm đường màu là năm quần thể mô phỏng ngẫu nhiên; đường đen nét đứt là giá trị kì vọng khi không có phiêu bạt di truyền.',
   lines: [
-    {title: 'Phiêu bạt di truyền', tex: `${t('drift', `\\sigma_p = \\sqrt{\\dfrac{p\\,q}{N}}`)}`},
+    {title: 'Phiêu bạt di truyền', tex: `${t('drift', `\\sigma_p = \\sqrt{\\dfrac{p\\,q}{2N}}`)}`},
     {title: 'Chọn lọc tự nhiên', tex: `${t('sel', `p' = \\dfrac{p\\,(1 + s)}{1 + s\\,p}`)}`},
     {title: 'Di nhập gene', tex: `${t('mig', `p' = (1-m)\\,p + m\\,p_{\\text{nguồn}}`)}`},
     {title: 'Tần số allele ban đầu', tex: `${t('p0', `p_0`)}`},
     {title: 'Cố định allele', tex: `${t('fix', `p = 0\\ \\text{hoặc}\\ p = 1`)}`},
   ],
   terms: {
-    drift: ft('Phiêu bạt di truyền', 'Biến đổi ngẫu nhiên của tần số allele do lấy mẫu ở quần thể hữu hạn; độ lệch chuẩn σ = √(pq/N) giảm khi N lớn nên quần thể nhỏ dao động mạnh và dễ mất hẳn một allele.', ['paths'], (c) => V(ev(c).sd)),
+    drift: ft('Phiêu bạt di truyền', 'Biến đổi ngẫu nhiên của tần số allele do lấy mẫu ở quần thể hữu hạn; độ lệch chuẩn σ = √(pq/2N), với 2N là số bản sao gene của N cá thể lưỡng bội, giảm khi N lớn nên quần thể nhỏ dao động mạnh và dễ mất hẳn một allele.', ['paths'], (c) => V(ev(c).sd)),
     sel: ft('Chọn lọc tự nhiên', 'Allele A có ưu thế s > 0 thì tần số tăng dần theo công thức; s < 0 thì giảm. Đường kì vọng (nét đứt) chỉ chịu tác động của chọn lọc và di nhập, không có phiêu bạt.', ['expected'], (c) => V(ev(c).dSel, undefined, 'Δp ở thế hệ đầu')),
     mig: ft('Di nhập', 'Nhập cư từ quần thể nguồn có tần số 0,5 kéo tần số allele của quần thể về gần 0,5 và làm quần thể giống quần thể nguồn hơn.', ['expected'], (c) => V(ev(c).exp[Math.min(100, 100)])),
     p0: ft('Tần số ban đầu p₀', 'Tần số allele A ở thế hệ 0 (điểm xuất phát bên trái của mọi đường).', ['start'], (c) => V(c.p.p0)),

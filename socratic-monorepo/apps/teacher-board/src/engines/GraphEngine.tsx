@@ -173,9 +173,9 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
   const shade = useMemo(() => {
     if (!opt.shade) return null;
     const ex = cfns.map((f, i) => ({f, i})).filter(({f}) => f.kind === 'explicit' && f.visible && f.compiled);
-    if (ex.length < 2) return null;
-    const r = areaBetween(ex[0].f, ex[1].f, pv);
-    return r ? {...r, i: ex[0].i, j: ex[1].i} : null;
+    if (!ex.length) return null;
+    const r = areaBetween(ex[0].f, ex[1]?.f ?? null, pv);
+    return r ? {...r, i: ex[0].i, j: ex[1]?.i ?? -1} : null; // j = −1: với trục Ox
   }, [cfns, pv, opt.shade]);
 
   const tctx = useMemo(() => {
@@ -220,6 +220,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
     // lưới
     const sxStep = niceStep(b.xMax - b.xMin);
     const syStep = niceStep(b.yMax - b.yMin);
+    const digitsOf = (step: number) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9)); // phóng to vẫn phân biệt được các vạch
     ctx.lineWidth = 1;
     ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
     const isDark = darkBoard && !isHologram;
@@ -237,7 +238,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
       ctx.stroke();
       if (Math.abs(x) > 1e-9) {
         ctx.textAlign = 'center';
-        ctx.fillText(fmtNum(x, 2), px, Math.min(h - 4, Math.max(12, ox.py + 14)));
+        ctx.fillText(fmtNum(x, digitsOf(sxStep)), px, Math.min(h - 4, Math.max(12, ox.py + 14)));
       }
     }
     for (let y = Math.ceil(b.yMin / syStep) * syStep; y <= b.yMax; y += syStep) {
@@ -250,7 +251,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
       ctx.stroke();
       if (Math.abs(y) > 1e-9) {
         ctx.textAlign = 'right';
-        ctx.fillText(fmtNum(y, 2), Math.min(w - 4, Math.max(30, ox.px - 6)), py + 4);
+        ctx.fillText(fmtNum(y, digitsOf(syStep)), Math.min(w - 4, Math.max(30, ox.px - 6)), py + 4);
       }
     }
     ctx.fillStyle = isDark ? '#E2E8F0' : '#475569';
@@ -263,7 +264,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
     // vùng tô giữa hai đường
     if (shade) {
       const f = cfns[shade.i].compiled!;
-      const g = cfns[shade.j].compiled!;
+      const g = cfns[shade.j]?.compiled;
       ctx.beginPath();
       const n = 160;
       for (let k = 0; k <= n; k++) {
@@ -273,7 +274,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
       }
       for (let k = n; k >= 0; k--) {
         const x = shade.a + ((shade.b - shade.a) * k) / n;
-        const p = toScreen(v, w, h, x, g.eval(x, pv));
+        const p = toScreen(v, w, h, x, g ? g.eval(x, pv) : 0);
         ctx.lineTo(p.px, p.py);
       }
       ctx.closePath();
@@ -686,6 +687,11 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
           </div>
         )}
 
+        {opt.shade && !shade && (
+          <div data-testid="graph-area-none" className="absolute left-2 bottom-2 text-xs font-semibold text-stone-700 bg-white/95 border border-stone-200 rounded-lg px-2 py-1">
+            {cfns.filter((f) => f.kind === 'explicit' && f.visible).length > 1 ? 'Hai đồ thị' : 'Đồ thị và trục Ox'} chưa giới hạn được miền kín nào.
+          </div>
+        )}
         {shade && (
           <div data-testid="graph-area-badge" className="absolute left-2 bottom-2 text-xs font-mono font-bold text-indigo-700 bg-indigo-50/95 border border-indigo-200 rounded-lg px-2 py-1">
             S ≈ {fmtNum(shade.area, 3)} (x từ {fmtNum(shade.a, 2)} đến {fmtNum(shade.b, 2)})

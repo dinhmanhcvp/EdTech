@@ -75,8 +75,8 @@ const rm = (c: FCtx) => {
   const xs = Array.from({length: n}, (_, i) => ({x: c.p.A + (i + 0.5) * c.p.dx, xl: c.p.A + i * c.p.dx, y: c.p[`y${i}`]}));
   return {n, xs};
 };
-const rmx = (L: Record<string, number>, x: number) => L.ox + L.sc * x;
-const rmy = (L: Record<string, number>, y: number) => L.oy - L.sc * y;
+const rmx = (L: Record<string, number>, x: number) => L.ox + L.sx * x;
+const rmy = (L: Record<string, number>, y: number) => L.oy - L.sy * y;
 ENGINE_GRAPH_THEORIES.ENGINE_RIEMANN = {
   intro: 'Chia [A; B] thành N phần bằng nhau, lấy chiều cao tại điểm giữa mỗi phần: tổng diện tích các hình chữ nhật xấp xỉ tích phân. Tăng N thì sai số giảm.',
   lines: [
@@ -98,7 +98,7 @@ ENGINE_GRAPH_THEORIES.ENGINE_RIEMANN = {
   marks: {
     rects: (c) => [(g, L) => {
       g.save(); g.strokeStyle = '#F59E0B'; g.lineWidth = 3; g.fillStyle = 'rgba(245,158,11,0.25)';
-      rm(c).xs.forEach((q) => { const x = rmx(L, q.xl), w = L.sc * c.p.dx, y = rmy(L, q.y), y0 = rmy(L, 0); g.fillRect(x, Math.min(y, y0), w, Math.abs(y0 - y)); g.strokeRect(x, Math.min(y, y0), w, Math.abs(y0 - y)); });
+      rm(c).xs.forEach((q) => { const x = rmx(L, q.xl), w = L.sx * c.p.dx, y = rmy(L, q.y), y0 = rmy(L, 0); g.fillRect(x, Math.min(y, y0), w, Math.abs(y0 - y)); g.strokeRect(x, Math.min(y, y0), w, Math.abs(y0 - y)); });
       g.restore();
     }],
     samples: (c) => [(g, L) => rm(c).xs.forEach((q) => { cGuide(g, rmx(L, q.x), rmy(L, 0), rmx(L, q.x), rmy(L, q.y)); cRing(g, rmx(L, q.x), rmy(L, q.y), 7); })],
@@ -157,10 +157,10 @@ export const ENGINE_MATHPLOT_CTX: FCtx[] = [
   {p: {kind: 1, A: 5, w: 6.28, phi: 1.57, cos: 1, x0: 1, y0: 1, k: 1}, s: {}, t: 0},
   {p: {kind: 2, A: 2, w: 3, phi: 0.5, D: 1, cos: 0, x0: 1, y0: 1, k: 1}, s: {}, t: 0},
   {p: {kind: 3, x0: 1, y0: 2, k: 3}, s: {}, t: 0},
-  {p: {kind: 4, C: 1, x0: 1, y0: 2, k: 3}, s: {}, t: 0},
+  {p: {kind: 4, C: 1, F0: 1, x0: 1, y0: 2, k: 3}, s: {}, t: 0},
 ];
-const mpX = (L: Record<string, number>, x: number) => L.ox + L.sc * x;
-const mpY = (L: Record<string, number>, y: number) => L.oy - L.sc * y;
+const mpX = (L: Record<string, number>, x: number) => L.ox + L.sx * x;
+const mpY = (L: Record<string, number>, y: number) => L.oy - L.sy * y;
 const mk = (c: FCtx) => c.p.kind;
 const T = (c: FCtx) => (c.p.w ? (2 * Math.PI) / Math.abs(c.p.w) : 0);
 ENGINE_GRAPH_THEORIES.ENGINE_MATHPLOT = {
@@ -168,10 +168,11 @@ ENGINE_GRAPH_THEORIES.ENGINE_MATHPLOT = {
   lines: [
     {title: 'Dao động điều hòa', tex: `x(t) = ${t('A', 'A')}\\cos(${t('w', '\\omega')}t + ${t('phi', '\\varphi')})`, when: (c) => mk(c) === 1 && c.p.cos === 1},
     {title: 'Dao động điều hòa', tex: `x(t) = ${t('A', 'A')}\\sin(${t('w', '\\omega')}t + ${t('phi', '\\varphi')})`, when: (c) => mk(c) === 1 && c.p.cos !== 1},
-    {title: 'Hàm lượng giác', tex: `y = ${t('A', 'A')}\\sin(${t('w', '\\omega')}x + ${t('phi', '\\varphi')}) + ${t('D', 'D')}`, when: (c) => mk(c) === 2},
+    {title: 'Hàm lượng giác', tex: `y = ${t('A', 'A')}\\sin(${t('w', '\\omega')}x + ${t('phi', '\\varphi')}) + ${t('D', 'D')}`, when: (c) => mk(c) === 2 && c.p.cos !== 1},
+    {title: 'Hàm lượng giác', tex: `y = ${t('A', 'A')}\\cos(${t('w', '\\omega')}x + ${t('phi', '\\varphi')}) + ${t('D', 'D')}`, when: (c) => mk(c) === 2 && c.p.cos === 1},
     {title: 'Chu kì và tần số', tex: `${t('T', 'T')} = \\dfrac{2\\pi}{\\omega}`, when: (c) => mk(c) === 1 || mk(c) === 2},
     {title: 'Vận tốc cực đại', tex: `${t('vmax', 'v_{max}')} = A\\omega`, when: (c) => mk(c) === 1},
-    {title: 'Tiếp tuyến tại x₀', tex: `y - ${t('y0', 'y_0')} = ${t('k', "f'(x_0)")}\\,(x - ${t('x0', 'x_0')})`, when: (c) => mk(c) === 3 || mk(c) === 2},
+    {title: 'Tiếp tuyến tại x₀', tex: `y - ${t('y0', 'y_0')} = ${t('k', "f'(x_0)")}\\,(x - ${t('x0', 'x_0')})`, when: (c) => (mk(c) === 3 || mk(c) === 4) && c.p.x0 !== undefined},
     {title: 'Nguyên hàm', tex: `F(x) = \\int f(x)\\,dx + ${t('C', 'C')},\\quad F'(x) = f(x)`, when: (c) => mk(c) === 4},
   ],
   terms: {
@@ -191,7 +192,7 @@ ENGINE_GRAPH_THEORIES.ENGINE_MATHPLOT = {
     mid: (c) => [(g, L) => cLine(g, 0, mpY(L, c.p.D ?? 0), L.w, mpY(L, c.p.D ?? 0), {w: 3})],
     period: (c) => !c.p.w ? [] : [(g, L) => { const Tp = T(c); const y = mpY(L, 0) + 18; cLine(g, mpX(L, 0), y, mpX(L, Tp), y, {w: 5}); cTag(g, mpX(L, Tp / 2), y + 16, `T = ${nf(Tp, 3)}`); }],
     start: (c) => c.p.phi === undefined ? [] : [(g, L) => { const y = c.p.A * (c.p.cos === 1 ? Math.cos(c.p.phi) : Math.sin(c.p.phi)) + (c.p.D ?? 0); cRing(g, mpX(L, 0), mpY(L, y), 9); }],
-    tan: (c) => [(g, L) => { const sp = 3; cLine(g, mpX(L, c.p.x0 - sp), mpY(L, c.p.y0 - sp * c.p.k), mpX(L, c.p.x0 + sp), mpY(L, c.p.y0 + sp * c.p.k), {w: 4}); cRing(g, mpX(L, c.p.x0), mpY(L, c.p.y0), 9); }],
-    c0: (c) => c.p.C === undefined ? [] : [(g, L) => { cRing(g, mpX(L, 0), mpY(L, c.p.C), 10); cTag(g, mpX(L, 0) + 16, mpY(L, c.p.C) - 12, `F(0) = ${nf(c.p.C, 3)}`, 'left'); }],
+    tan: (c) => c.p.x0 === undefined ? [] : [(g, L) => { const sp = 3; cLine(g, mpX(L, c.p.x0 - sp), mpY(L, c.p.y0 - sp * c.p.k), mpX(L, c.p.x0 + sp), mpY(L, c.p.y0 + sp * c.p.k), {w: 4}); cRing(g, mpX(L, c.p.x0), mpY(L, c.p.y0), 9); }],
+    c0: (c) => !Number.isFinite(c.p.F0) ? [] : [(g, L) => { cRing(g, mpX(L, 0), mpY(L, c.p.F0), 10); cTag(g, mpX(L, 0) + 16, mpY(L, c.p.F0) - 12, `F(0) = ${nf(c.p.F0, 3)}`, 'left'); }],
   },
 };

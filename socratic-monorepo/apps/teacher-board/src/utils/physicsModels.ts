@@ -259,7 +259,7 @@ export function envelope(s: number, P: GratingParams): number {
 export function principalOrders(P: GratingParams): {m: number; s: number; I: number; missing: boolean}[] {
   const lam = P.lambda * 1e-3;
   const out: {m: number; s: number; I: number; missing: boolean}[] = [];
-  const mMax = Math.floor(P.d / lam - 1e-9);
+  const mMax = P.N === 1 ? 0 : Math.floor(P.d / lam - 1e-9); // một khe: không có giao thoa nhiều khe, chỉ có vân trung tâm
   for (let m = -mMax; m <= mMax; m++) {
     const s = (m * lam) / P.d;
     const I = intensity(s, P);
@@ -268,8 +268,8 @@ export function principalOrders(P: GratingParams): {m: number; s: number; I: num
   return out;
 }
 
-/** Nửa độ rộng góc của cực đại chính (khoảng tới cực tiểu kề): Δ(sinθ) = λ/(N d). */
-export const principalHalfWidth = (P: GratingParams) => (P.lambda * 1e-3) / (P.N * P.d);
+/** Nửa độ rộng góc của cực đại chính (khoảng tới cực tiểu kề): Δ(sinθ) = λ/(N d); một khe thì là λ/b. */
+export const principalHalfWidth = (P: GratingParams) => (P.lambda * 1e-3) / (P.N === 1 ? P.b : P.N * P.d);
 
 /** Đếm cực đại phụ giữa hai cực đại chính kề bậc 0 và 1 (lí thuyết: N − 2). */
 export function secondaryMaximaBetween(P: GratingParams, samples = 6000): number {
@@ -319,7 +319,7 @@ export function matchPhysKeywords(text: string): PhysMatch | null {
     const m = /(\d+)\s*khe/.exec(t);
     return {templateId: 'PHYS_FRAUNHOFER_DIFF', meta: {N: m ? Math.min(50, Math.max(1, parseInt(m[1], 10))) : undefined}, title: 'Nhiễu xạ nhiều khe'};
   }
-  if (/p\s*[-–]\s*v\b|chu trình (?:carnot|otto|kín|nhiệt)|carnot|\bpv\s*=\s*nrt|khí lí tưởng|khí lý tưởng|đồ thị p-v|động cơ nhiệt/.test(t)) {
+  if (/p\s*[-–]\s*v\b|chu trình (?:carnot|otto|kín|nhiệt)|carnot|\bpv\s*=\s*nrt|khí lí tưởng|khí lý tưởng|đồ thị p-v|động cơ nhiệt|(?:đẳng (?:nhiệt|áp|tích)[\s,;–-]*(?:và\s+)?){2}/.test(t)) {
     const cycle: CycleKind | undefined = /carnot/.test(t) ? 'carnot' : /otto/.test(t) ? 'otto' : /đẳng nhiệt.*đẳng tích.*đẳng áp|tam giác/.test(t) ? 'triangle' : undefined;
     return {templateId: 'PHYS_GAS_STATE_PV', meta: {cycle}, title: 'Khí lí tưởng p–V'};
   }

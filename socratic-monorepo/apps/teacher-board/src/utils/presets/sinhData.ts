@@ -37,11 +37,18 @@ export function mutate(template: string, kind: MutationKind, pos: number, base: 
   if (kind === 'del') return t.slice(0, i) + t.slice(i + 1);
   return t;
 }
-export function classifyMutation(orig: string[], mut: string[], kind: MutationKind): string {
+/** unchanged: nucleotide thay vào trùng nucleotide cũ nên trình tự gene không đổi. */
+export function classifyMutation(orig: string[], mut: string[], kind: MutationKind, unchanged = false): string {
   if (kind === 'none') return 'chưa có đột biến';
+  if (unchanged) return 'chưa có đột biến: nucleotide thay vào trùng với nucleotide cũ';
   const same = orig.length === mut.length && orig.every((a, i) => a === mut[i]);
   if (same) return 'đột biến im lặng hoặc nằm ngoài vùng mã hóa: chuỗi polypeptide không đổi';
+  if (!orig.length) return 'xuất hiện mã mở đầu AUG mới: mRNA bắt đầu dịch mã được';
+  if (!mut.length) return 'mất mã mở đầu AUG: ribosome không bắt đầu dịch mã được';
   if (kind !== 'sub') return 'đột biến dịch khung: từ vị trí đột biến trở đi các bộ ba bị đọc lệch, chuỗi polypeptide thay đổi nhiều';
+  const kept = mut.slice(0, -1).every((a, i) => a === orig[i]);
+  if (mut.length > orig.length && orig[orig.length - 1] === '*') return 'đột biến mất mã kết thúc: ribosome đọc tiếp, chuỗi polypeptide dài thêm';
+  if (!kept && mut.length !== orig.length) return 'mã mở đầu thay đổi: ribosome dịch mã từ một AUG khác nên chuỗi polypeptide khác hẳn';
   if (mut.length < orig.length && mut[mut.length - 1] === '*') return 'đột biến vô nghĩa: xuất hiện mã kết thúc sớm, chuỗi bị cắt ngắn';
   return 'đột biến nhầm nghĩa: một amino acid bị thay bằng amino acid khác';
 }

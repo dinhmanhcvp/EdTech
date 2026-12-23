@@ -5,8 +5,11 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { SimulationBlueprint, SimParamConfig, CurriculumLevel } from '@socratic/types';
 import { RotateCcw, FileText, CheckCircle2, Sparkles } from 'lucide-react';
 // các engine nạp theo nhu cầu (mỗi engine một gói), tách khỏi gói tải lần đầu của bảng
-import { CircuitEngine, MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById } from '../../engines/lazyEngines';
+import { DRAWN_IDS, KINDS } from '../../utils/drawn';
+import { CircuitEngine, DrawnEngine, MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById } from '../../engines/lazyEngines';
 import { LabelModeProvider } from '../../engines/LabelMode';
+import {LEGACY_BLUEPRINTS} from '../../utils/legacyBlueprints';
+import {paramText, readPlane} from '../../utils/planeFunction';
 import { PRESETS, isLabTemplate } from '../../utils/presets';
 import { LabMoved } from '../../engines/LabMoved';
 import { ADVANCED_TEMPLATES, type AdvancedId } from '../../utils/advancedStemModels';
@@ -47,109 +50,10 @@ export interface SimulationWidgetProps {
   onGripPointerUp?: (e: React.PointerEvent) => void;
 }
 
-function deriveParametersForFormula(
-  formula: string,
-  fallbackConfigs: SimParamConfig[],
-  keepOwn = false
-): { configs: SimParamConfig[]; values: Record<string, number> } {
-  const fLow = (formula || '').toLowerCase();
-
-  // Mô phỏng không phải Toán đã khai báo thanh trượt riêng (góc nghiêng α, hệ số ma sát μ, R–L–C, chiều dài dây…): giữ nguyên.
-  // Trước đây công thức của chúng có chữ sin/cos (a = g(sin α − μ cos α), T = 2π√(l/g) kèm sin θ, u = U₀cos(ωt + φ)) nên bị coi là
-  // "hàm lượng giác" và bị thay bằng Biên độ / Tần số góc / Pha: thanh trượt kéo không làm hình thay đổi.
-  if (keepOwn && fallbackConfigs.length > 0) {
-    return {
-      configs: fallbackConfigs,
-      values: fallbackConfigs.reduce((acc, p) => ({ ...acc, [p.key]: p.defaultValue }), {}),
-    };
-  }
-
-  // 1. Harmonic Oscillation: x(t) = A cos(omega * t + phi)
-  if (fLow.includes('t') && (fLow.includes('cos') || fLow.includes('sin') || fLow.includes('dao động'))) {
-    let parsedA = 5.0;
-    const aMatch = formula.match(/(?:=\s*|^)([0-9\.]+)\s*(?:\\?cos|\\?sin)/i);
-    if (aMatch) parsedA = parseFloat(aMatch[1]);
-
-    const configs: SimParamConfig[] = [
-      { key: 'A', label: 'Biên độ (A)', unit: 'cm', defaultValue: parsedA, min: 1.0, max: 15.0, step: 0.5 },
-      { key: 'omega', label: 'Tần số góc (ω)', unit: 'rad/s', defaultValue: 6.28, min: 0.5, max: 20.0, step: 0.5 },
-      { key: 'phi', label: 'Pha ban đầu (φ)', unit: 'rad', defaultValue: 1.57, min: -3.14, max: 3.14, step: 0.1 },
-    ];
-    return {
-      configs,
-      values: { A: parsedA, omega: 6.28, phi: 1.57 },
-    };
-  }
-
-  // 2. Indefinite or Definite Integral: \int x^3 dx, \int x^2 dx, etc.
-  if (fLow.includes('int') || fLow.includes('tích phân') || fLow.includes('nguyên hàm')) {
-    const configs: SimParamConfig[] = [
-      { key: 'd', label: 'Hằng số tích phân (C)', unit: '', defaultValue: 0.0, min: -10.0, max: 10.0, step: 0.5 },
-      { key: 'x0', label: 'Cận / Điểm khảo sát (x₀)', unit: '', defaultValue: 2.0, min: -4.0, max: 4.0, step: 0.2 },
-    ];
-    return {
-      configs,
-      values: { d: 0.0, x0: 2.0 },
-    };
-  }
-
-  // 3. Trigonometric Wave: y = A sin(omega * x + phi)
-  if (fLow.includes('sin') || fLow.includes('cos')) {
-    const configs: SimParamConfig[] = [
-      { key: 'A', label: 'Biên độ (A)', unit: '', defaultValue: 2.0, min: 0.5, max: 10.0, step: 0.5 },
-      { key: 'omega', label: 'Tần số góc (ω)', unit: '', defaultValue: 3.0, min: 0.5, max: 10.0, step: 0.5 },
-      { key: 'phi', label: 'Độ lệch pha (φ)', unit: 'rad', defaultValue: 0.0, min: -3.14, max: 3.14, step: 0.1 },
-      { key: 'D', label: 'Dịch chuyển trục (D)', unit: '', defaultValue: 0.0, min: -5.0, max: 5.0, step: 0.5 },
-    ];
-    return {
-      configs,
-      values: { A: 2.0, omega: 3.0, phi: 0.0, D: 0.0 },
-    };
-  }
-
-  // 4. Polynomials (cubic, quadratic, linear)
-  const clean = fLow.replace(/\s+/g, '').replace(/^[vy]=/, '');
-  let a = 0, b = 0, c = 0, d = 0;
-  const m3 = clean.match(/([+-]?[0-9\.]*)x\^?3/);
-  if (m3) a = m3[1] === '' || m3[1] === '+' ? 1 : (m3[1] === '-' ? -1 : parseFloat(m3[1]));
-  const m2 = clean.match(/([+-]?[0-9\.]*)x\^?2/);
-  if (m2) b = m2[1] === '' || m2[1] === '+' ? 1 : (m2[1] === '-' ? -1 : parseFloat(m2[1]));
-  const m1 = clean.match(/([+-]?[0-9\.]*)x(?!\^)/);
-  if (m1) c = m1[1] === '' || m1[1] === '+' ? 1 : (m1[1] === '-' ? -1 : parseFloat(m1[1]));
-  const md = clean.replace(/x\^?[0-9]*/g, '').match(/([+-]?[0-9\.]+)/);
-  if (md) {
-    try { d = parseFloat(md[1]); } catch {}
-  }
-
-  if (a !== 0) {
-    const configs: SimParamConfig[] = [
-      { key: 'a', label: 'Hệ số a (x³)', unit: '', defaultValue: a, min: -5, max: 5, step: 0.5 },
-      { key: 'b', label: 'Hệ số b (x²)', unit: '', defaultValue: b, min: -5, max: 5, step: 0.5 },
-      { key: 'c', label: 'Hệ số c (x)', unit: '', defaultValue: c, min: -10, max: 10, step: 0.5 },
-      { key: 'd', label: 'Hệ số tự do d', unit: '', defaultValue: d, min: -10, max: 10, step: 0.5 },
-    ];
-    return {
-      configs,
-      values: { a, b, c, d },
-    };
-  }
-
-  if (b !== 0) {
-    const configs: SimParamConfig[] = [
-      { key: 'a', label: 'Hệ số a (x²)', unit: '', defaultValue: b, min: -5, max: 5, step: 0.5 },
-      { key: 'b', label: 'Hệ số b (x)', unit: '', defaultValue: c, min: -10, max: 10, step: 0.5 },
-      { key: 'c', label: 'Hệ số tự do c', unit: '', defaultValue: d, min: -10, max: 10, step: 0.5 },
-    ];
-    return {
-      configs,
-      values: { a: b, b: c, c: d },
-    };
-  }
-
-  return {
-    configs: fallbackConfigs,
-    values: fallbackConfigs.reduce((acc, p) => ({ ...acc, [p.key]: p.defaultValue }), {}),
-  };
+/** Công thức Toán viết trên bảng → thanh trượt có giá trị đầu lấy đúng từ công thức; mô phỏng khác giữ thanh trượt riêng của bài. */
+function deriveParametersForFormula(formula: string, own: SimParamConfig[] = [], templateId = ''): {configs: SimParamConfig[]; values: Record<string, number>} {
+  const configs = (['MATH_TRIG_WAVE', 'MATH_FUNC_2D'].includes(templateId) && readPlane(formula, own)?.configs) || own;
+  return {configs, values: Object.fromEntries(configs.map((p) => [p.key, p.defaultValue]))};
 }
 
 export function getCurriculumParameters(
@@ -169,8 +73,8 @@ export function getCurriculumParameters(
       if (!existingKeys.has('k')) {
         additions.push({
           key: 'k',
-          label: 'Lực cản khí (k - RK4)',
-          unit: 'kg/s',
+          label: 'Hệ số lực cản không khí (k), vật 1 kg',
+          unit: 'kg/m',
           defaultValue: 0.05,
           min: 0.0,
           max: 0.25,
@@ -220,11 +124,11 @@ export function getCurriculumParameters(
       break;
 
     case 'MATH_TRIG_WAVE':
-    case 'MATH_POLYNOMIAL':
+      if (!existingKeys.has('A') || !existingKeys.has('D')) break; // dao động theo t, nguyên hàm…: không có nghiệm theo x hay khai triển Taylor
       if (!existingKeys.has('m')) {
         additions.push({
           key: 'm',
-          label: 'Tham số nghiệm (m)',
+          label: 'Đường thẳng y = m',
           unit: '',
           defaultValue: 0.0,
           min: -5.0,
@@ -295,12 +199,17 @@ function getTopicDisplayName(blueprint: SimulationBlueprint): string {
     const subject = {MATH: 'TOÁN HỌC', PHYSICS: 'VẬT LÝ', CHEMISTRY: 'HÓA HỌC', BIOLOGY: 'SINH HỌC'}[blueprint.engine as string] ?? String(blueprint.engine);
     return `${subject} • ${PRESETS[t].title.toUpperCase()}`;
   }
-  const f = (blueprint.recognizedLatex || '').toLowerCase();
+  // mô hình lõi đã rõ mã thì lấy tên theo mã; chữ trong công thức (θ, λ, μ…) chỉ dùng khi chưa rõ là mô hình nào
+  const f = t in LEGACY_BLUEPRINTS || t === 'PHYS_OPTICS_LENS' ? '' : (blueprint.recognizedLatex || '').toLowerCase();
 
   // Engine mới nhận dạng theo templateId trước, tránh bị các từ khóa (sin, x^2…) kéo sang chủ đề khác.
   if (t === 'MATH_GRAPH') return 'TOÁN HỌC • ĐỒ THỊ HÀM SỐ NHIỀU ĐƯỜNG & GIAO ĐIỂM';
   if (t === 'GEO_SOLID') return 'TOÁN HỌC • HÌNH HỌC KHÔNG GIAN: KHỐI ĐA DIỆN 3D';
   if (t === 'PHYS_CIRCUIT_SKETCH') return 'VẬT LÍ • MẠCH ĐIỆN VỪA VẼ';
+  if (DRAWN_IDS.includes(t)) {
+    const k = Object.values(KINDS)[DRAWN_IDS.indexOf(t)];
+    return `${{PHYSICS: 'VẬT LÍ', CHEMISTRY: 'HÓA HỌC', BIOLOGY: 'SINH HỌC'}[k.engine]} • ${k.title.toUpperCase()}`;
+  }
   if (t === 'PHYS_GAS_STATE_PV') return 'VẬT LÍ • KHÍ LÍ TƯỞNG: ĐỒ THỊ p–V & CHU TRÌNH NHIỆT';
   if (t === 'PHYS_DOUBLE_PENDULUM') return 'VẬT LÍ • CON LẮC KÉP: HỖN LOẠN TẤT ĐỊNH';
   if (t === 'PHYS_CORIOLIS_FORCE') return 'VẬT LÍ • LỰC CORIOLIS TRONG HỆ QUY CHIẾU QUAY';
@@ -327,7 +236,7 @@ function getTopicDisplayName(blueprint: SimulationBlueprint): string {
     return 'VẬT LÝ • HIỆN TƯỢNG GIAO THOA SÓNG CƠ HỌC (2 NGUỒN)';
   }
   if (t === 'PHYS_PENDULUM' || f.includes('con lắc') || f.includes('pendulum') || f.includes('l/g') || f.includes('theta')) {
-    return 'VẬT LÝ • DAO ĐỘNG CON LẮC ĐƠN VI PHÂN (RK4)';
+    return 'VẬT LÝ • DAO ĐỘNG CỦA CON LẮC ĐƠN';
   }
   if (t === 'PHYS_RLC_PHASOR' || f.includes('rlc') || f.includes('fresnel') || f.includes('z =') || f.includes('cộng hưởng')) {
     return 'VẬT LÝ • MẠCH ĐIỆN XOAY CHIỀU RLC & GIẢN ĐỒ FRESNEL';
@@ -360,8 +269,8 @@ function getTopicDisplayName(blueprint: SimulationBlueprint): string {
 }
 
 /** Engine tự vẽ thanh điều khiển riêng (hàm, tham số, bật/tắt) nên không dùng thanh trượt macro. */
-const PHYS_OWN = ['PHYS_CIRCUIT_SKETCH', 'PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF'];
-const SELF_CONTROLLED = new Set(['PHYS_CIRCUIT_SKETCH', 'PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF','MATH_GRAPH', 'GEO_SOLID', 'MATH_LINEAR_PROGRAMMING', 'MATH_COBWEB_CHAOS', 'BIO_PUNNETT_SQUARE', 'BIO_HARDY_WEINBERG', 'MATH_STAT_BOXPLOT', 'MATH_VARIATION_TABLE', 'BIO_STOMATA_GAS', 'BIO_OSMOSIS_CELL', 'BIO_OPERON_LAC', 'CHEM_MOLECULE_3D', 'CHEM_LE_CHATELIER_GAS', 'CHEM_GALVANIC_DANIELL']);
+const PHYS_OWN = [...DRAWN_IDS, 'PHYS_CIRCUIT_SKETCH', 'PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF'];
+const SELF_CONTROLLED = new Set([...DRAWN_IDS, 'PHYS_CIRCUIT_SKETCH', 'PHYS_GAS_STATE_PV', 'PHYS_DOUBLE_PENDULUM', 'PHYS_CORIOLIS_FORCE', 'PHYS_FRAUNHOFER_DIFF','MATH_GRAPH', 'GEO_SOLID', 'MATH_LINEAR_PROGRAMMING', 'MATH_COBWEB_CHAOS', 'BIO_PUNNETT_SQUARE', 'BIO_HARDY_WEINBERG', 'MATH_STAT_BOXPLOT', 'MATH_VARIATION_TABLE', 'BIO_STOMATA_GAS', 'BIO_OSMOSIS_CELL', 'BIO_OPERON_LAC', 'CHEM_MOLECULE_3D', 'CHEM_LE_CHATELIER_GAS', 'CHEM_GALVANIC_DANIELL']);
 Object.keys(ADVANCED_TEMPLATES).forEach((id) => SELF_CONTROLLED.add(id));
 Object.keys(PRESETS).forEach((id) => SELF_CONTROLLED.add(id));
 
@@ -406,8 +315,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   );
 
   const { configs: derivedConfigs, values: derivedValues } = useMemo(() => {
-    return deriveParametersForFormula(activeFormula, blueprint.parameters, blueprint.engine !== 'MATH');
-  }, [activeFormula, blueprint.parameters, blueprint.engine]);
+    return deriveParametersForFormula(activeFormula, blueprint.parameters, blueprint.templateId);
+  }, [activeFormula, blueprint.parameters, blueprint.templateId]);
 
   const activeParameters = useMemo(() => {
     return getCurriculumParameters(blueprint.templateId, derivedConfigs, curriculumLevel);
@@ -533,7 +442,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
 
   const handleFormulaSwap = (newFormula: string) => {
     setActiveFormula(newFormula);
-    const { configs, values } = deriveParametersForFormula(newFormula, blueprint.parameters, blueprint.engine !== 'MATH');
+    const { configs, values } = deriveParametersForFormula(newFormula, blueprint.parameters, blueprint.templateId);
     setParams(values);
     onFormulaChange?.(newFormula);
   };
@@ -1026,6 +935,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               <GeometryEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} isHologram={isHolo} />
             )}
             {blueprint.templateId === 'PHYS_CIRCUIT_SKETCH' && <CircuitEngine blueprint={activeBlueprint} />}
+            {DRAWN_IDS.includes(blueprint.templateId) && <DrawnEngine blueprint={activeBlueprint} />}
             {blueprint.templateId === 'PHYS_GAS_STATE_PV' && <GasEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
             {blueprint.templateId === 'PHYS_DOUBLE_PENDULUM' && <DoublePendulumEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
             {blueprint.templateId === 'PHYS_CORIOLIS_FORCE' && <CoriolisEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
@@ -1033,10 +943,10 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             {blueprint.engine === 'PHYSICS' && !isPresetTemplate && !PHYS_OWN.includes(blueprint.templateId) && (
               <PhysicsSandboxEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} isHologram={isHolo} />
             )}
-            {blueprint.engine === 'CHEMISTRY' && !movedToLab && !AdvancedEngine && !isPresetTemplate && !['CHEM_MOLECULE_3D', 'CHEM_LE_CHATELIER_GAS', 'CHEM_GALVANIC_DANIELL'].includes(blueprint.templateId) && (
+            {blueprint.engine === 'CHEMISTRY' && !movedToLab && !AdvancedEngine && !isPresetTemplate && ![...DRAWN_IDS, 'CHEM_MOLECULE_3D', 'CHEM_LE_CHATELIER_GAS', 'CHEM_GALVANIC_DANIELL'].includes(blueprint.templateId) && (
               <ChemistryLabEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />
             )}
-            {blueprint.engine === 'BIOLOGY' && !isPresetTemplate && !['BIO_PUNNETT_SQUARE', 'BIO_HARDY_WEINBERG', 'BIO_STOMATA_GAS', 'BIO_OSMOSIS_CELL', 'BIO_OPERON_LAC'].includes(blueprint.templateId) && (
+            {blueprint.engine === 'BIOLOGY' && !AdvancedEngine && !isPresetTemplate && ![...DRAWN_IDS, 'BIO_PUNNETT_SQUARE', 'BIO_HARDY_WEINBERG', 'BIO_STOMATA_GAS', 'BIO_OSMOSIS_CELL', 'BIO_OPERON_LAC'].includes(blueprint.templateId) && (
               <BioSystemEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />
             )}
           </React.Suspense>
@@ -1066,7 +976,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                 <span className="text-[11px] text-stone-600 font-medium shrink-0 max-w-[92px] truncate" title={p.label}>
                   <MathText text={p.label} />
                 </span>
-                <button data-testid={`slider-minus-${p.key}`} type="button" onClick={() => { if (autoPlayKey === p.key) setAutoPlayKey(null); handleParamChange(p.key, Math.max(p.min, Number((currentVal - p.step).toFixed(2)))); }} className="w-5 h-5 rounded-full text-stone-600 hover:bg-stone-200/70 text-xs font-bold flex items-center justify-center cursor-pointer shrink-0">−</button>
+                <button data-testid={`slider-minus-${p.key}`} type="button" onClick={() => { if (autoPlayKey === p.key) setAutoPlayKey(null); handleParamChange(p.key, Math.max(p.min, Number((currentVal - p.step).toFixed(4)))); }} className="w-5 h-5 rounded-full text-stone-600 hover:bg-stone-200/70 text-xs font-bold flex items-center justify-center cursor-pointer shrink-0">−</button>
                 <input
                   type="range"
                   data-testid={`slider-${p.key}`}
@@ -1078,8 +988,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                   className={`flex-1 min-w-[56px] ${RANGE_CLASS}`}
                   style={rangeFill(Number(currentVal), p.min, p.max)}
                 />
-                <button data-testid={`slider-plus-${p.key}`} type="button" onClick={() => { if (autoPlayKey === p.key) setAutoPlayKey(null); handleParamChange(p.key, Math.min(p.max, Number((currentVal + p.step).toFixed(2)))); }} className="w-5 h-5 rounded-full text-stone-600 hover:bg-stone-200/70 text-xs font-bold flex items-center justify-center cursor-pointer shrink-0">+</button>
-                <span data-testid={`param-val-${p.key}`} className="font-mono tabular-nums text-[11px] text-blue-700 font-bold shrink-0 min-w-[44px] text-right">{currentVal}{p.unit ? ` ${p.unit}` : ''}</span>
+                <button data-testid={`slider-plus-${p.key}`} type="button" onClick={() => { if (autoPlayKey === p.key) setAutoPlayKey(null); handleParamChange(p.key, Math.min(p.max, Number((currentVal + p.step).toFixed(4)))); }} className="w-5 h-5 rounded-full text-stone-600 hover:bg-stone-200/70 text-xs font-bold flex items-center justify-center cursor-pointer shrink-0">+</button>
+                <span data-testid={`param-val-${p.key}`} className="font-mono tabular-nums text-[11px] text-blue-700 font-bold shrink-0 min-w-[44px] text-right">{paramText(currentVal, p.unit)}{p.unit ? ` ${p.unit}` : ''}</span>
                 <button type="button" data-testid={`param-autoplay-${p.key}`} aria-pressed={autoPlayKey === p.key} onClick={() => setAutoPlayKey((cur) => (cur === p.key ? null : p.key))} className={`w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center cursor-pointer shrink-0 ${autoPlayKey === p.key ? 'bg-amber-400 text-stone-950' : 'text-blue-700 hover:bg-blue-500/10'}`} title={autoPlayKey === p.key ? 'Dừng tự động biến thiên' : 'Tự động biến thiên (Auto-Play)'}>{autoPlayKey === p.key ? '⏸' : '▶'}</button>
               </div>
             );
@@ -1113,7 +1023,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                     {autoPlayKey === p.key ? '⏸ Dừng' : '▶ Tự chạy'}
                   </button>
                   <span data-testid={`param-val-${p.key}`} className={`font-mono tabular-nums font-bold text-blue-700 ${classroom ? 'text-2xl' : 'text-base'}`}>
-                    {currentVal} {p.unit}
+                    {paramText(currentVal, p.unit)} {p.unit}
                   </span>
                 </div>
               </div>
@@ -1136,7 +1046,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                   step={p.step}
                   value={currentVal}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(parseFloat(e.target.value))}
-                  className={`flex-1 ${RANGE_CLASS}`}
+                  className={`min-w-0 flex-1 ${RANGE_CLASS}`}
                   style={rangeFill(Number(currentVal), p.min, p.max)}
                 />
                 <button
@@ -1153,13 +1063,13 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               {/* nhảy nhanh tới giá trị tiêu biểu: nhỏ nhất, mặc định, lớn nhất (khỏi kéo từng chút khi đang giảng) */}
               <div className={`flex items-center justify-between gap-1 font-mono text-stone-600 ${classroom ? 'text-sm' : 'text-[11px]'}`}>
                 <button type="button" data-testid={`param-min-${p.key}`} onClick={() => setValue(p.min)} className="rounded-md px-2 py-1 hover:bg-white border border-transparent hover:border-[#DCD9D0] cursor-pointer">
-                  Nhỏ nhất {p.min}
+                  Nhỏ nhất {paramText(p.min, p.unit)}
                 </button>
                 <button type="button" data-testid={`param-default-${p.key}`} onClick={() => setValue(p.defaultValue)} className="rounded-md px-2 py-1 hover:bg-white border border-transparent hover:border-[#DCD9D0] cursor-pointer">
-                  Mặc định {p.defaultValue}
+                  Mặc định {paramText(p.defaultValue, p.unit)}
                 </button>
                 <button type="button" data-testid={`param-max-${p.key}`} onClick={() => setValue(p.max)} className="rounded-md px-2 py-1 hover:bg-white border border-transparent hover:border-[#DCD9D0] cursor-pointer">
-                  Lớn nhất {p.max}
+                  Lớn nhất {paramText(p.max, p.unit)}
                 </button>
               </div>
             </div>

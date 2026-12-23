@@ -32,10 +32,11 @@ export const bondEN = (m: Molecule): [number, number] => {
   const ens = m.atoms.map((a) => ELEMENT_BY_SYM[a.s]?.en ?? 0);
   return [Math.min(...ens), Math.max(...ens)];
 };
-export function bondKind(dEN: number): string {
+/** Mốc Δχ = 1,7 chỉ là quy ước: giữa hai phi kim (HF, Δχ = 1,78) vẫn là cộng hóa trị phân cực. */
+export function bondKind(dEN: number, ionic = dEN >= 1.7): string {
+  if (ionic) return 'liên kết ion';
   if (dEN < 0.4) return 'cộng hóa trị không phân cực';
-  if (dEN < 1.7) return 'cộng hóa trị phân cực';
-  return 'liên kết ion';
+  return dEN < 1.7 ? 'cộng hóa trị phân cực' : 'cộng hóa trị phân cực rất mạnh (hai phi kim nên không phải ion dù Δχ > 1,7)';
 }
 
 // ------------------------------------------------------------------ oxi hóa khử
@@ -116,12 +117,17 @@ export function testTubeResult(sol: string, reagent: string, excess: boolean): L
   if (reagent === 'bacl2') {
     if (sol === 'SO4') return {liquid: base, precip: '#FFFFFF', kind: 'fine', text: 'Ba²⁺ + SO₄²⁻ → BaSO₄↓ trắng, không tan trong acid.'};
     if (sol === 'CO3') return {liquid: base, precip: '#FFFFFF', kind: 'fine', text: 'Ba²⁺ + CO₃²⁻ → BaCO₃↓ trắng, tan trong acid mạnh có khí CO₂.'};
+    // các dung dịch CuSO₄, FeSO₄, ZnSO₄ cũng chứa ion sulfate
+    if (['Cu', 'Fe2', 'Zn'].includes(sol)) return {liquid: base, precip: '#FFFFFF', kind: 'fine', text: 'Muối này là sulfate: Ba²⁺ + SO₄²⁻ → BaSO₄↓ trắng, không tan trong acid. Màu dung dịch của cation vẫn giữ nguyên.'};
     return no();
   }
   if (reagent === 'agno3') {
     if (sol === 'Cl') return {liquid: base, precip: '#FFFFFF', kind: 'curd', text: 'Ag⁺ + Cl⁻ → AgCl↓ trắng, hóa tím đen ngoài ánh sáng, tan trong NH₃.'};
     if (sol === 'CO3') return {liquid: base, precip: '#F1EBD0', kind: 'curd', text: 'Ag⁺ + CO₃²⁻ → Ag₂CO₃↓ trắng ngà (hơi vàng), tan trong acid.'};
-    if (sol === 'SO4') return {liquid: base, precip: '#F5F5F4', kind: 'fine', text: 'Ag₂SO₄ ít tan nên có thể đục nhẹ khi nồng độ lớn.'};
+    if (sol === 'Fe2') return {liquid: COLOR_OF.Fe3, precip: '#A8A29E', kind: 'fine', text: 'Fe²⁺ + Ag⁺ → Fe³⁺ + Ag↓: Ag⁺ oxi hóa Fe²⁺, dung dịch ngả vàng nâu và có bạc kim loại xám.'};
+    if (['SO4', 'Cu', 'Zn'].includes(sol)) return {liquid: base, precip: '#F5F5F4', kind: 'fine', text: 'Ag₂SO₄ ít tan nên có thể đục nhẹ khi nồng độ lớn.'};
+    // FeCl₃, AlCl₃, MgCl₂, NH₄Cl đều chứa ion chloride
+    if (['Fe3', 'Al', 'Mg', 'NH4'].includes(sol)) return {liquid: base, precip: '#FFFFFF', kind: 'curd', text: 'Muối này là chloride: Ag⁺ + Cl⁻ → AgCl↓ trắng, hóa tím đen ngoài ánh sáng.'};
     return no();
   }
   if (sol === 'CO3') return {liquid: base, gas: true, text: 'CO₃²⁻ + 2H⁺ → CO₂↑ + H₂O: sủi bọt khí không màu, làm đục nước vôi trong.'};
@@ -139,7 +145,7 @@ export interface SpectrumCompound {
 export const SPECTRA: Record<string, SpectrumCompound> = {
   ethanol: {label: 'Ethanol C₂H₅OH', formula: 'C₂H₆O', M: 46, ir: [[3350, 0.8, 260, 'O–H (rộng)'], [2950, 0.5, 60, 'C–H'], [1050, 0.7, 40, 'C–O']], ms: [[46, 30, 'M⁺'], [45, 50, 'M−1'], [31, 100, 'CH₂OH⁺'], [29, 30, ''], [27, 25, '']]},
   acetone: {label: 'Acetone CH₃COCH₃', formula: 'C₃H₆O', M: 58, ir: [[2970, 0.3, 50, 'C–H'], [1715, 0.9, 30, 'C=O'], [1220, 0.4, 40, 'C–C(=O)–C']], ms: [[58, 55, 'M⁺'], [43, 100, 'CH₃CO⁺'], [15, 25, 'CH₃⁺']]},
-  acetic: {label: 'Acetic acid CH₃COOH', formula: 'C₂H₄O₂', M: 60, ir: [[3000, 0.7, 350, 'O–H (acid, rất rộng)'], [1710, 0.9, 30, 'C=O'], [1280, 0.5, 40, 'C–O']], ms: [[60, 75, 'M⁺'], [45, 100, 'COOH⁺'], [43, 70, 'CH₃CO⁺'], [15, 20, '']]},
+  acetic: {label: 'Acetic acid CH₃COOH', formula: 'C₂H₄O₂', M: 60, ir: [[3000, 0.7, 350, 'O–H (acid, rất rộng)'], [1710, 0.9, 30, 'C=O'], [1280, 0.5, 40, 'C–O']], ms: [[60, 75, 'M⁺'], [45, 90, 'COOH⁺'], [43, 100, 'CH₃CO⁺'], [15, 40, 'CH₃⁺']]},
   hexane: {label: 'Hexane C₆H₁₄', formula: 'C₆H₁₄', M: 86, ir: [[2930, 0.8, 90, 'C–H'], [1460, 0.4, 30, 'C–H uốn']], ms: [[86, 15, 'M⁺'], [71, 25, ''], [57, 100, 'C₄H₉⁺'], [43, 90, 'C₃H₇⁺'], [29, 60, 'C₂H₅⁺']]},
 };
 export const irTransmittance = (c: SpectrumCompound, x: number) => 100 - c.ir.reduce((a, [x0, s, w]) => a + 90 * s * Math.exp(-(((x - x0) / w) ** 2)), 0);
@@ -161,7 +167,7 @@ function lonePairs(m: Molecule, i: number): number[] {
 export const FLAMES: Record<string, {label: string; name: string; color: string; inner: string; wave: string; use: string}> = {
   Li: {label: 'Li⁺ (muối lithium)', name: 'đỏ tía', color: '#DC2626', inner: '#7F1D1D', wave: '≈ 670 nm', use: 'pháo hoa đỏ, nhận biết lithium'},
   Na: {label: 'Na⁺ (muối natri)', name: 'vàng tươi', color: '#FACC15', inner: '#CA8A04', wave: '≈ 589 nm', use: 'đèn đường natri, nhận biết natri'},
-  K: {label: 'K⁺ (muối kali)', name: 'tím', color: '#A78BFA', inner: '#6D28D9', wave: '≈ 766 nm', use: 'pháo hoa tím; quan sát qua kính coban để loại màu vàng của natri'},
+  K: {label: 'K⁺ (muối kali)', name: 'tím', color: '#A78BFA', inner: '#6D28D9', wave: '≈ 404 nm (tím); vạch 766 nm đỏ sẫm mắt khó thấy', use: 'pháo hoa tím; quan sát qua kính coban để loại màu vàng của natri'},
   Ca: {label: 'Ca²⁺ (muối canxi)', name: 'đỏ cam (đỏ gạch)', color: '#EA580C', inner: '#9A3412', wave: '≈ 620 nm', use: 'pháo hoa cam, nhận biết canxi'},
   Sr: {label: 'Sr²⁺ (muối stronti)', name: 'đỏ son', color: '#E11D48', inner: '#881337', wave: '≈ 650 nm', use: 'pháo sáng tín hiệu màu đỏ'},
   Ba: {label: 'Ba²⁺ (muối bari)', name: 'lục vàng', color: '#A3E635', inner: '#4D7C0F', wave: '≈ 524 nm', use: 'pháo hoa xanh lục'},
@@ -267,15 +273,15 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'Độ âm điện lớn nhất / nhỏ nhất · hiệu', value: (_p, _t, s) => {
           const [lo, hi] = bondEN(MOLECULES[s.m]);
-          return `${hi} / ${lo} · Δχ = ${f2(hi - lo)}`;
+          return `${f2(hi)} / ${f2(lo)} · Δχ = ${f2(hi - lo)}`;
         }},
         {label: 'Loại liên kết (theo hiệu độ âm điện)', value: (_p, _t, s) => {
           const [lo, hi] = bondEN(MOLECULES[s.m]);
-          return bondKind(hi - lo);
+          return bondKind(hi - lo, !!MOLECULES[s.m].ionic);
         }},
         {label: 'Hình dạng · năng lượng liên kết', value: (_p, _t, s) => `${MOLECULES[s.m].geom} · ${MOLECULES[s.m].energy}`},
       ],
-      note: 'Chấm xanh là cặp electron chưa liên kết. Δχ < 0,4: cộng hóa trị không cực; 0,4–1,7: có cực; ≥ 1,7: ion. ',
+      note: 'Chấm xanh là cặp electron chưa liên kết. Δχ < 0,4: cộng hóa trị không cực; 0,4–1,7: có cực; ≥ 1,7: thường là ion (trừ khi cả hai đều là phi kim như HF).',
     },
   },
 
@@ -403,11 +409,17 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
           c.ir.forEach(([x0, st, , lab]) => out.push(txt(X(x0), Y(100 - 90 * st) + 16, lab, {size: 10, fill: C.red, bold: true})));
         } else {
           const X = (mz: number) => 50 + (mz / (c.M + 6)) * 470;
-          for (const [mz, rel, lab] of c.ms) {
+          // hai peak sát nhau thì nhãn lệch hàng để khỏi đè
+          let last = Infinity;
+          let row = 0;
+          for (const [mz, rel, lab] of [...c.ms].sort((a, b) => b[0] - a[0])) {
             out.push(ln(X(mz), 250, X(mz), 250 - rel * 2, {stroke: mz === c.M ? C.red : C.blue, w: 5}), txt(X(mz), 244 - rel * 2, String(mz), {size: 11, bold: true}));
-            if (lab) out.push(txt(X(mz), 262, lab, {size: 9, fill: C.grey}));
+            if (!lab) continue;
+            row = last - X(mz) < 44 ? 1 - row : 0;
+            last = X(mz);
+            out.push(txt(X(mz), 262 + row * 12, lab, {size: 9, fill: C.grey}));
           }
-          out.push(txt(285, 288, 'm/z', {size: 11}), txt(18, 140, 'cường độ tương đối (%)', {size: 11, rot: -90}));
+          out.push(txt(530, 254, 'm/z', {size: 11}), txt(18, 140, 'cường độ tương đối (%)', {size: 11, rot: -90}));
         }
         return out;
       },

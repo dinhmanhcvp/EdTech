@@ -1,3 +1,4 @@
+import {sci} from '../presets/sceneKit';
 import {ft, nf, t, V} from './dsl';
 import {cArrow, cLine, cPath, cRing, cSpan, cTag} from './canvasHl';
 import type {CanvasMark, FCtx, Theory} from './types';
@@ -72,7 +73,7 @@ ENGINE17_THEORIES.ENGINE_CHEM_REACT = {
     k: ft('Hằng số tốc độ k', 'Phụ thuộc nhiệt độ rất mạnh qua hàm mũ; mỗi lần tăng khoảng 10 °C thì k thường tăng gấp 2–4 lần.', ['ea']),
     Ea: ft('Năng lượng hoạt hóa Ea', 'Chiều cao rào năng lượng giữa chất đầu và đỉnh (đường cong đỏ). Ea càng nhỏ, càng nhiều hạt vượt qua được, phản ứng càng nhanh.', ['ea']),
     T: ft('Nhiệt độ T', 'Nhiệt độ tuyệt đối trong công thức (K = °C + 273); T tăng thì tỉ lệ hạt có đủ năng lượng tăng theo hàm mũ.', ['now'], (c) => V(nf(c.p.TK, 4), 'K', `${nf(c.p.T, 3)}\\ ^\\circ C`)),
-    gain: ft('Tỉ số k có/không xúc tác', 'Xúc tác mở đường phản ứng có Ea thấp hơn (đường xanh nét đứt) nên k tăng theo e^(ΔEa/RT); xúc tác không đổi ΔH và không đổi vị trí cân bằng.', ['cat'], (c) => V(c.p.gain.toExponential(1))),
+    gain: ft('Tỉ số k có/không xúc tác', 'Xúc tác mở đường phản ứng có Ea thấp hơn (đường xanh nét đứt) nên k tăng theo e^(ΔEa/RT); xúc tác không đổi ΔH và không đổi vị trí cân bằng.', ['cat'], (c) => V(sci(c.p.gain, 1))),
     dH: ft('Hiệu ứng nhiệt ΔH', 'Sản phẩm có mức năng lượng thấp hơn chất đầu nên phản ứng tỏa nhiệt (ΔH < 0); không phụ thuộc vào rào Ea hay chất xúc tác.', ['dh']),
   },
   marks: {
@@ -110,7 +111,7 @@ ENGINE17_THEORIES.ENGINE_CHEM_MOL = {
     shape: ft('Hình dạng phân tử', 'Quyết định bởi số cặp electron (liên kết và tự do) quanh nguyên tử trung tâm: chúng tự sắp xếp xa nhau nhất có thể.', [], (c) => V(c.s.shape)),
     angle: ft('Góc liên kết θ', 'Cặp electron tự do chiếm chỗ nhiều hơn cặp liên kết nên làm các góc liên kết hẹp lại so với góc lí tưởng của dạng lai hóa.', [], (c) => V(c.s.angle)),
     hyb: ft('Kiểu lai hóa', 'sp³: 4 obitan lai hóa hướng về đỉnh tứ diện; sp²: 3 obitan nằm trong một mặt phẳng (góc 120°) và còn 1 obitan p tạo liên kết π.', [], (c) => V(c.s.hyb)),
-    T: ft('Nhiệt độ T', 'Nhiệt độ càng cao thì các nguyên tử dao động quanh vị trí cân bằng càng mạnh (độ rung trong hình); động năng trung bình tỉ lệ thuận với T tuyệt đối.', [], (c) => V((1.5 * 1.380649e-23 * c.p.TK).toExponential(2), 'J', `T = ${nf(c.p.TK, 4)}\\ K`)),
+    T: ft('Nhiệt độ T', 'Nhiệt độ càng cao thì các nguyên tử dao động quanh vị trí cân bằng càng mạnh (độ rung trong hình); động năng trung bình tỉ lệ thuận với T tuyệt đối.', [], (c) => V(sci(1.5 * 1.380649e-23 * c.p.TK), 'J', `T = ${nf(c.p.TK, 4)}\\ K`)),
   },
   marks: {},
 };

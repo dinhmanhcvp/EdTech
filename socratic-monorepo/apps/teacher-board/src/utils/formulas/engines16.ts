@@ -49,7 +49,7 @@ ENGINE16_THEORIES.ENGINE_BIO_LEAF = {
     T: ft('Nhiệt độ T', 'Điểm đỏ trên đồ thị cho nhiệt độ đang đặt; càng xa 30 °C hiệu suất càng thấp.', ['now'], (c) => V(c.p.T, '°C')),
     I: ft('Cường độ ánh sáng I', 'Phần trăm so với ánh sáng tối đa; trong mô hình này R tỉ lệ thuận với I (chưa tính điểm bão hòa ánh sáng).', ['now'], (c) => V(c.p.I, '%')),
     R: ft('Cường độ quang hợp R', 'Tích của hệ số nhiệt độ và ánh sáng, tính theo phần trăm mức tối đa; là độ cao điểm đỏ trên đồ thị.', ['now'], (c) => V(c.p.R, '%')),
-    st: ft('Khí khổng', 'Nóng quá 45 °C thì tế bào bảo vệ mất nước, khí khổng đóng để giữ nước nên CO₂ không vào được và quang hợp ngừng.', ['stoma'], (c) => V(c.p.T > 45 ? 'đóng' : 'mở')),
+    st: ft('Khí khổng', 'Nóng quá 45 °C thì tế bào bảo vệ mất nước, khí khổng đóng để giữ nước nên CO₂ không vào được và quang hợp ngừng.', ['stoma'], (c) => V(c.p.T > 45 || c.p.I <= 0 ? 'đóng' : 'mở')),
   },
   marks: {
     peak: (c) => one((g, L) => { const x = L.gl + (30 / 60) * (L.gr - L.gl); cLine(g, x, L.gb, x, L.gt, {w: 3, dash: [6, 5]}); cTag(g, x, L.gt - 6, 'tối ưu 30 °C'); }),
@@ -76,7 +76,7 @@ ENGINE16_THEORIES.ENGINE_BIO_HEART = {
     ao: ft('Áp suất động mạch chủ', 'Đường cam nét đứt: duy trì khoảng 80 mmHg và chỉ tăng khi máu được tống vào; van động mạch chủ ngăn máu chảy ngược.', ['aoc']),
   },
   marks: {
-    cycle: () => one((g, L) => { cLine(g, L.wl, L.wb + 14, L.wr, L.wb + 14, {w: 3}); cTag(g, (L.wl + L.wr) / 2, L.wb + 34, 'một chu kì'); }),
+    cycle: () => one((g, L) => { const x0 = L.wr - (L.wr - L.wl) / 1.5; cLine(g, x0, L.wb + 8, L.wr, L.wb + 8, {w: 3}); cTag(g, (x0 + L.wr) / 2, L.wb - 8, 'một chu kì'); }),
     heart: () => one((g, L) => cRing(g, L.hx, L.hy, 82)),
     lvc: () => one((g, L) => box(g, L.wl, L.wt, L.wr - L.wl, L.wb - L.wt)),
     aoc: () => one((g, L) => cLine(g, L.wl, L.wb - (80 / 140) * (L.wb - L.wt) * 0.9, L.wr, L.wb - (80 / 140) * (L.wb - L.wt) * 0.9, {w: 4, dash: [6, 5]})),

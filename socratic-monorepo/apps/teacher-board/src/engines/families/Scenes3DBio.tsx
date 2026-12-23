@@ -54,7 +54,7 @@ export const BIO_SCENES: Record<string, SceneDef> = {
         b.position.set(-2.7 + i * 0.42, 0, 0);
         l1.add(b);
       });
-      const l2 = group(k, k.line('#2459C9', 6, Array.from({length: 121}, (_, i) => [-2.6 + i * 0.044, 0.5 * Math.sin(i * 0.3), 0.5 * Math.cos(i * 0.3)]).flat()));
+      const l2 = group(k, k.line('#2459C9', 6, Array.from({length: 121}, (_, i) => [-2.6 + i * 0.044, 0.5 * Math.cos(i * 0.3), 0.5 * Math.sin(i * 0.3)]).flat()));
       const tre = (a: number): number[] => {
         const x = Math.sin(a) + 2 * Math.sin(2 * a);
         const y = Math.cos(a) - 2 * Math.cos(2 * a);
@@ -72,7 +72,7 @@ export const BIO_SCENES: Record<string, SceneDef> = {
       const caps = ['', 'BẬC 1: trình tự amino acid nối bằng liên kết peptide', 'BẬC 2: xoắn α, gấp nếp β (liên kết hydrogen)', 'BẬC 3: một chuỗi cuộn gấp trong không gian', 'BẬC 4: nhiều chuỗi polypeptide ghép lại'];
       // --- nucleic acid: xoắn kép, các cặp base bổ sung
       const N = 80;
-      const helix = (s: number) => Array.from({length: N + 1}, (_, i) => [0.8 * Math.cos(i * 0.2 + s * Math.PI), -2.1 + i * 0.053, 0.8 * Math.sin(i * 0.2 + s * Math.PI)]);
+      const helix = (s: number) => Array.from({length: N + 1}, (_, i) => [0.8 * Math.cos(i * 0.2 + s * Math.PI), -2.1 + i * 0.053, -0.8 * Math.sin(i * 0.2 + s * Math.PI)]);
       const h0 = helix(0);
       const h1 = helix(1);
       const dna = group(k, k.line('#8A857A', 6, h0.flat()), k.line('#8A857A', 6, h1.flat()));
@@ -178,7 +178,7 @@ export const BIO_SCENES: Record<string, SceneDef> = {
         const grad = p.out - p.in;
         const passiveDir = Math.sign(grad);
         const dir = s.m === 'active' ? (p.atp === 1 ? -passiveDir || 1 : 0) : passiveDir;
-        const n = Math.min(6, Math.abs(Math.round(grad)));
+        const n = s.m === 'active' ? 3 : Math.min(6, Math.abs(Math.round(grad)));
         const cnt = dir === 0 ? 0 : n;
         for (let i = 0; i < cnt; i++) {
           const u = (((t / 3 + i / n) % 1) + 1) % 1;

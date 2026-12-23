@@ -169,7 +169,7 @@ export const OsmosisEngine: React.FC<Props> = ({blueprint}) => {
         <span className="font-mono text-sm font-bold text-stone-900">{type === 'plant' ? 'Tế bào thực vật' : 'Hồng cầu'} · NaCl {fmtNum(c, 3)}% ({c < 0.85 ? 'nhược trương' : c > 0.95 ? 'ưu trương' : 'đẳng trương'})</span>
         <span data-testid="osmosis-label" className="ml-auto text-xs font-semibold text-stone-800">{r.label}</span>
       </div>
-      <div className="grid md:grid-cols-[3fr_2fr] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <svg viewBox="0 0 400 260" className="w-full rounded-2xl border border-[#1D1B16]/15 bg-sky-50/60" data-testid="osmosis-svg">
           <defs>
             <VisualDefs id={uid} />
@@ -513,7 +513,7 @@ export const BoxplotEngine: React.FC<Props> = ({blueprint}) => {
         })}
         <MarkLayer marks={bMarks} />
       </svg>
-      <div className="grid md:grid-cols-[1fr_1fr] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <div className={`${card} flex flex-col gap-2`}>
           <Slider testid="boxplot-max" label="Kéo giá trị lớn nhất" value={maxVal} min={Math.floor(stats.q3)} max={Math.ceil(stats.q3 + Math.max(stats.iqr, 1) * 6)} step={Math.max(stats.iqr / 40, 0.1)} onChange={setMax} fmt={(v) => fmtNum(v, 4)} />
           <p className="text-[11px] text-stone-500">Kéo qua rào trên ({fmtNum(stats.highFence, 4)}): điểm hóa đỏ vì &gt; Q₃ + 1,5ΔQ. Hộp và trung vị đổi thế nào? Trung bình thì sao?</p>

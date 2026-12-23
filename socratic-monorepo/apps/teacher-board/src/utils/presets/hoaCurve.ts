@@ -1,13 +1,21 @@
 import type {P, PresetSpec} from './types';
 import {strongAcidH, weakAcidH} from './physKit';
 
-const f1 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 1});
-const f2 = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 2});
+import {f1, f2, sci} from './sceneKit';
 const R = 8.314;
+/** số nhỏ viết dạng a·10ⁿ để không bị làm tròn thành 0 */
+const num = (v: number) => (Math.abs(v) >= 1e-9 && Math.abs(v) < 0.05 ? sci(v) : f2(v));
+/** thời gian đọc được: 1,2 s · 3,4 giờ · 1 370 năm */
+export function timeText(s: number): string {
+  for (const [u, k] of [['năm', 31557600], ['ngày', 86400], ['giờ', 3600], ['phút', 60]] as [string, number][]) if (s >= 2 * k) return `${f1(s)} s ≈ ${f1(s / k)} ${u}`;
+  return `${num(s)} s`;
+}
 
 // ------------------------------------------------------------------ enthalpy và năng lượng hoạt hóa
 /** Ea hợp lí: trạng thái chuyển tiếp không thể thấp hơn sản phẩm (phản ứng thu nhiệt cần Ea > ΔH). */
 export const eaEff = (Ea: number, dH: number) => Math.max(Ea, dH + 5, 0.01);
+/** Ea khi có xúc tác: thấp hơn đúng `cat` nhưng đỉnh rào không xuống dưới sản phẩm (hay chất đầu); cat = 0 thì trùng với Ea không xúc tác. */
+export const eaCat = (Ea: number, dH: number, cat: number) => Math.max(eaEff(Ea, dH) - cat, Math.max(dH, 0) + 5);
 /**
  * Năng lượng thế (kJ/mol) theo tọa độ phản ứng x ∈ [0, 1]: chất đầu 0, sản phẩm ΔH, đỉnh rào ĐÚNG bằng Ea tại x = 0,5.
  * Hai nửa cosin nối trơn ở đỉnh (trước: đa thức cộng dồn, đỉnh lệch khỏi 0,5 và cao hơn Ea tới vài phần trăm khi ΔH ≠ 0).
@@ -68,12 +76,12 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
       ],
       curves: [
         {id: 'plain', label: 'Không xúc tác', color: '#2563EB', fn: (x, p) => energyProfile(x, p.Ea, p.dH)},
-        {id: 'cat', label: 'Có xúc tác', color: '#16A34A', dashed: true, fn: (x, p) => energyProfile(x, Math.max(p.Ea - p.cat, Math.max(p.dH, 0) + 1), p.dH)},
+        {id: 'cat', label: 'Có xúc tác', color: '#16A34A', dashed: true, fn: (x, p) => energyProfile(x, eaCat(p.Ea, p.dH, p.cat), p.dH)},
       ],
       readouts: [
         {label: 'Loại phản ứng', value: (p: P) => (p.dH < 0 ? 'tỏa nhiệt (ΔH < 0): sản phẩm bền hơn chất đầu' : p.dH > 0 ? 'thu nhiệt (ΔH > 0): sản phẩm kém bền hơn' : 'ΔH = 0')},
-        {label: 'Ea thuận · Ea nghịch = Ea − ΔH', value: (p: P) => `${f1(eaEff(p.Ea, p.dH))} · ${f1(eaEff(p.Ea, p.dH) - p.dH)} kJ/mol${p.Ea < p.dH + 5 ? ' (Ea phải lớn hơn ΔH)' : ''}`},
-        {label: 'Ea khi có xúc tác · ΔH', value: (p: P) => `${f1(Math.max(p.Ea - p.cat, Math.max(p.dH, 0) + 1))} kJ/mol · ΔH không đổi (${f1(p.dH)})`},
+        {label: 'Ea thuận · Ea nghịch = Ea − ΔH', value: (p: P) => `${f1(eaEff(p.Ea, p.dH))} · ${f1(eaEff(p.Ea, p.dH) - p.dH)} kJ/mol${p.Ea < p.dH + 5 ? ` (Ea phải lớn hơn ΔH nên nâng lên ${f1(eaEff(p.Ea, p.dH))})` : ''}`},
+        {label: 'Ea khi có xúc tác · ΔH', value: (p: P) => `${f1(eaCat(p.Ea, p.dH, p.cat))} kJ/mol · ΔH không đổi (${f1(p.dH)})`},
       ],
       note: 'Xúc tác chỉ hạ năng lượng hoạt hóa (phản ứng nhanh hơn) mà không thay đổi ΔH và không làm chuyển dịch cân bằng. ΔH = Σ Eb(chất đầu) − Σ Eb(sản phẩm).',
     },
@@ -101,9 +109,14 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
         {id: 'ref', label: 'Chuẩn: 300 K, Eₐ = 50', color: '#A8A29E', dashed: true, fn: (t, p) => 100 * Math.exp(-arrhenius(50, 300) * t)},
       ],
       readouts: [
-        {label: 'Hằng số tốc độ k', value: (p: P) => `${arrhenius(p.Ea - p.cat, p.T).toExponential(2)} s⁻¹`},
-        {label: 'Chu kì bán hủy t½ = ln2/k', value: (p: P) => `${f2(Math.LN2 / arrhenius(p.Ea - p.cat, p.T))} s`},
-        {label: 'Nhanh gấp bao nhiêu lần so với chuẩn', value: (p: P) => `${f1(arrhenius(p.Ea - p.cat, p.T) / arrhenius(50, 300))} lần; tăng 10 K gấp ≈ ${f2(arrhenius(p.Ea, p.T + 10) / arrhenius(p.Ea, p.T))} lần`},
+        {label: 'Hằng số tốc độ k', value: (p: P) => `${sci(arrhenius(p.Ea - p.cat, p.T))} s⁻¹`},
+        {label: 'Chu kì bán hủy t½ = ln2/k', value: (p: P) => timeText(Math.LN2 / arrhenius(p.Ea - p.cat, p.T))},
+        {label: 'So với chuẩn', value: (p: P) => {
+          const r = arrhenius(p.Ea - p.cat, p.T) / arrhenius(50, 300);
+          const x = r < 1 ? 1 / r : r;
+          const how = Math.abs(r - 1) < 1e-6 ? 'nhanh bằng chuẩn' : `${r < 1 ? 'chậm hơn' : 'nhanh gấp'} ${x >= 1e4 ? sci(x) : f1(x)} lần`;
+          return `${how}; tăng thêm 10 K thì nhanh gấp ≈ ${f2(arrhenius(p.Ea - p.cat, p.T + 10) / arrhenius(p.Ea - p.cat, p.T))} lần`;
+        }},
       ],
       note: 'k = A·e^(−Ea/RT): tăng T làm nhiều phân tử đạt năng lượng hoạt hóa; giảm Ea (xúc tác) cũng làm k tăng theo hàm mũ. Quy tắc van’t Hoff: tăng 10 °C tốc độ tăng 2–4 lần.',
     },
@@ -130,7 +143,7 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
         {id: 'k', label: 'lg K', color: '#E11D48', dashed: true, fn: (_t, p) => p.logK},
       ],
       readouts: [
-        {label: 'K · Q ban đầu', value: (p: P) => `${f2(Math.pow(10, p.logK))} · ${f2(Math.pow(10, p.logQ0))}`},
+        {label: 'K · Q ban đầu', value: (p: P) => `${num(Math.pow(10, p.logK))} · ${num(Math.pow(10, p.logQ0))}`},
         {label: 'Chiều phản ứng', value: (p: P) => (Math.abs(p.logQ0 - p.logK) < 0.05 ? 'đang ở trạng thái cân bằng (Q = K)' : p.logQ0 < p.logK ? 'Q < K: phản ứng diễn ra theo chiều thuận' : 'Q > K: phản ứng diễn ra theo chiều nghịch')},
         {label: 'Haber: N₂ + 3H₂ ⇌ 2NH₃', value: () => 'ΔH < 0: K giảm khi tăng nhiệt độ; tăng áp suất dịch chuyển về phía ít mol khí hơn (tạo NH₃)'},
       ],
@@ -143,13 +156,13 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
     engine: 'CHEMISTRY',
     title: 'pH của acid mạnh, acid yếu và dung dịch đệm',
     question: 'Trước khi đổi pKa: em đoán acid yếu 0,1 M có pH bằng 1 như acid mạnh không? Sau khi thử: ghi pH và phần trăm phân li em đọc được với hai pKa, và pH đệm với hai tỉ lệ [A⁻]/[HA]. Bạn em nói "acid yếu là acid loãng" — số liệu của em bác bỏ thế nào?',
-    keywords: /thang ph\b|do ph\b|acid yeu|axit yeu|acid manh|dung dich dem|hang so phan li acid|\bpka\b|su dien li/,
+    keywords: /phan ung trung hoa|thang ph\b|do ph\b|acid yeu|axit yeu|acid manh|dung dich dem|hang so phan li acid|\bpka\b|su dien li/,
     examples: ['thang pH', 'acid yếu', 'dung dịch đệm', 'hằng số phân li acid pKa'],
     data: {
       xLabel: 'lg C (nồng độ acid, mol/L)',
       yLabel: 'pH',
       xRange: [-6, 0],
-      yRange: [0, 8],
+      yRange: [0, 12],
       params: [
         {key: 'pKa', label: 'pKa của acid yếu', min: 2, max: 10, step: 0.1, value: 4.76},
         {key: 'ratio', label: 'Tỉ lệ [A⁻]/[HA] của dung dịch đệm', min: 0.1, max: 10, step: 0.1, value: 1},
@@ -162,7 +175,7 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
       readouts: [
         {label: 'pH acid yếu 0,1 M', value: (p: P) => f2(weakAcidPH(p.pKa, -1))},
         {label: 'pH dung dịch đệm', value: (p: P) => f2(bufferPH(p.pKa, p.ratio))},
-        {label: 'Phần trăm phân li của acid yếu 0,1 M', value: (p: P) => `${f2((100 * Math.pow(10, -weakAcidPH(p.pKa, -1))) / 0.1)} %`},
+        {label: 'Phần trăm phân li của acid yếu 0,1 M', value: (p: P) => `${num(100 / (1 + Math.pow(10, p.pKa - weakAcidPH(p.pKa, -1))))} %`},
       ],
       note: 'Đệm bền nhất khi [A⁻] ≈ [HA] (pH ≈ pKa). Thêm ít acid hoặc base mạnh vào dung dịch đệm làm pH thay đổi rất nhỏ. Với acid rất loãng nước cũng góp H⁺ nên pH không vượt 7.',
     },
@@ -218,8 +231,13 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
       ],
       readouts: [
         {label: 'Điểm đẳng điện pI = (pKa₁ + pKa₂)/2', value: (p: P) => f2(isoelectric(p.pKa1, p.pKa2))},
-        {label: 'Ở pH đã chọn điện tích thực', value: (p: P) => f2(aminoCharge(p.pH, p.pKa1, p.pKa2))},
-        {label: 'Hướng điện di', value: (p: P) => (Math.abs(p.pH - isoelectric(p.pKa1, p.pKa2)) < 0.3 ? 'gần như không di chuyển (ion lưỡng cực)' : p.pH < isoelectric(p.pKa1, p.pKa2) ? 'về phía cực âm (mang điện dương)' : 'về phía cực dương (mang điện âm)')},
+        {label: 'Ở pH đã chọn điện tích thực', value: (p: P) => num(aminoCharge(p.pH, p.pKa1, p.pKa2))},
+        {label: 'Hướng điện di', value: (p: P) => {
+          const d = p.pH - isoelectric(p.pKa1, p.pKa2);
+          if (Math.abs(d) < 0.3) return 'gần như không di chuyển (ion lưỡng cực)';
+          const slow = Math.abs(aminoCharge(p.pH, p.pKa1, p.pKa2)) < 0.05 ? ', rất chậm vì điện tích còn gần 0' : '';
+          return d < 0 ? `về phía cực âm (mang điện dương)${slow}` : `về phía cực dương (mang điện âm)${slow}`;
+        }},
       ],
       note: 'Glycine: pKa₁ = 2,34; pKa₂ = 9,60 nên pI ≈ 5,97. Ở pI amino acid chủ yếu là ion lưỡng cực H₃N⁺–CH₂–COO⁻.',
     },

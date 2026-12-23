@@ -24,6 +24,17 @@ export function pen(seed: number, wobble = 1.6, slop = 6) {
     }
     return {points: out};
   };
+  /** đường cong trơn vẽ một nét: tay lệch chậm vài px chứ không gãy khúc */
+  const curve = (...v: V[]): Ink => {
+    const [ax, ay, bx, by] = [jig(slop * 0.5), jig(slop * 0.5), jig(slop * 0.5), jig(slop * 0.5)];
+    let [px, py] = [0, 0];
+    return {points: v.map(([x, y], i) => {
+      const t = i / (v.length - 1);
+      px = px * 0.85 + jig(wobble) * 0.35;
+      py = py * 0.85 + jig(wobble) * 0.35;
+      return {x: x + ax * (1 - t) + bx * t + px, y: y + ay * (1 - t) + by * t + py};
+    })};
+  };
   const ring = (x: number, y: number, r: number): Ink => {
     const a0 = rnd() * 3;
     const sweep = 2 * Math.PI + jig(0.25);
@@ -104,5 +115,22 @@ export function pen(seed: number, wobble = 1.6, slop = 6) {
     done();
     return o;
   };
-  return {word, line, ring, box, box4, battery, capacitor, lamp, meter};
+  return {word, line, curve, ring, box, box4, battery, capacitor, lamp, meter};
 }
+
+type Pen = ReturnType<typeof pen>;
+/** tên → [cách vẽ, linh kiện, dòng mạch chính khi R = 10 Ω, E = 12 V, dạng mắc] */
+export const CASES: Record<string, [(p: Pen) => Ink[], string, number, string | null]> = {
+  'nguồn + 2 điện trở nối tiếp, dây từng đoạn': [(p) => [p.line([100, 215], [100, 100], [180, 100]), ...p.box(220, 100, 80, 32), p.line([260, 100], [340, 100]), ...p.box(380, 100, 80, 32), p.line([420, 100], [500, 100], [500, 340], [100, 340], [100, 228]), ...p.battery(100, 222, true)], 'battery resistor resistor', 0.6, 'R nt R'],
+  'khung dây một nét, linh kiện vẽ đè lên': [(p) => [p.line([100, 100], [500, 100], [500, 340], [100, 340], [100, 100]), ...p.box(220, 100, 80, 32), ...p.lamp(390, 100), ...p.battery(300, 340, false)], 'battery lamp resistor', 0.6, 'R nt Đ'],
+  'hộp vẽ bốn nét': [(p) => [p.line([100, 200], [100, 100], [210, 100]), ...p.box4(250, 100, 80, 34), p.line([290, 100], [420, 100], [420, 330], [100, 330], [100, 213]), ...p.battery(100, 206, true, 1)], 'battery resistor', 1.2, 'R'],
+  'R₁ nt (R₂ ∥ R₃)': [(p) => [p.line([90, 230], [90, 120], [140, 120]), ...p.box(180, 120, 76, 30), p.line([218, 120], [280, 120]), p.line([340, 70], [280, 70], [280, 180], [340, 180]), ...p.box(380, 70, 76, 30), ...p.box(380, 180, 76, 30), p.line([418, 70], [480, 70], [480, 180], [418, 180]), p.line([480, 120], [560, 120], [560, 350], [90, 350], [90, 243]), ...p.battery(90, 236, true)], 'battery resistor resistor resistor', 0.8, 'R nt (R ∥ R)'],
+  'hai đèn song song, nhánh dọc': [(p) => [p.line([100, 210], [100, 100], [500, 100], [500, 190]), ...p.lamp(500, 214), p.line([500, 238], [500, 340], [100, 340], [100, 223]), ...p.battery(100, 216, true), p.line([300, 100], [300, 190]), ...p.lamp(300, 214), p.line([300, 238], [300, 340])], 'battery lamp lamp', 2.4, 'Đ ∥ Đ'],
+  'khóa K mở, ampe kế, vôn kế đo hai đầu đèn': [(p) => [p.line([100, 210], [100, 120], [150, 120]), p.line([150, 120], [198, 90]), p.line([208, 120], [260, 120]), ...p.meter(284, 120, 'A'), p.line([308, 120], [400, 120]), ...p.lamp(424, 120), p.line([448, 120], [540, 120], [540, 340], [100, 340], [100, 223]), ...p.battery(100, 216, true), p.line([370, 120], [370, 50], [400, 50]), ...p.meter(424, 50, 'V'), p.line([448, 50], [480, 50], [480, 120])], 'ammeter battery lamp switch voltmeter', 1.2, 'Đ'],
+  'khóa K là đoạn cuối của nét dây': [(p) => [p.line([100, 210], [100, 120], [200, 120], [252, 86]), p.line([262, 120], [400, 120], [400, 200]), ...p.box(400, 240, 32, 80), p.line([400, 280], [400, 340], [100, 340], [100, 223]), ...p.battery(100, 216, true)], 'battery resistor switch', 1.2, 'R'],
+  'điện trở zigzag liền dây': [(p) => [p.line([100, 215], [100, 100], [220, 100], [228, 84], [244, 116], [260, 84], [276, 116], [292, 84], [308, 116], [316, 100], [460, 100], [460, 340], [100, 340], [100, 228]), ...p.battery(100, 222, true)], 'battery resistor', 1.2, 'R'],
+  'tụ song song với điện trở': [(p) => [p.line([100, 215], [100, 100], [460, 100], [460, 180]), ...p.box(460, 220, 32, 80), p.line([460, 260], [460, 340], [100, 340], [100, 228]), ...p.battery(100, 222, true), p.line([280, 100], [280, 160], [320, 160]), ...p.capacitor(327, 160), p.line([334, 160], [380, 160], [380, 340])], 'battery capacitor resistor', 1.2, 'R'],
+  'biến trở có mũi tên chéo': [(p) => [p.line([100, 215], [100, 100], [240, 100]), ...p.box(285, 100, 90, 32), p.line([250, 140], [322, 58]), p.line([330, 100], [460, 100], [460, 340], [100, 340], [100, 228]), ...p.battery(100, 222, true)], 'battery rheostat', 1.2, 'R'],
+  'bộ hai pin': [(p) => [p.line([100, 100], [500, 100], [500, 340], [100, 340], [100, 100]), ...p.box(300, 100, 90, 34), ...p.battery(300, 340, false, 1, 2)], 'battery resistor', 1.2, 'R'],
+  'không nguồn, hai đầu A B': [(p) => [p.line([60, 200], [140, 200]), ...p.box(180, 200, 80, 32), p.line([220, 200], [280, 200]), p.line([330, 140], [280, 140], [280, 260], [330, 260]), ...p.box(370, 140, 80, 32), ...p.lamp(370, 260), p.line([410, 140], [470, 140], [470, 260], [393, 260]), p.line([470, 200], [560, 200])], 'lamp resistor resistor terminals', 0.8, 'R nt (R ∥ Đ)'],
+};

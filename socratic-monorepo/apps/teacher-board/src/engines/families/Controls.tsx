@@ -59,7 +59,7 @@ export const ChalkBar: React.FC<{c: Controls; p: P; s: S; setP: (k: string, v: n
 };
 
 /** Thanh trượt, công tắc, ô chọn, ô nhập: dùng chung cho các họ engine có điều khiển. testid = `${prefix}-param-${key}`. */
-const shown = (w: [string, string[]] | undefined, s: S) => !w || w[1].includes(s[w[0]]);
+export const shown = (w: [string, string[]] | undefined, s: S) => !w || w[1].includes(s[w[0]]);
 
 export const ControlPanel: React.FC<{prefix: string; c: Controls; p: P; s: S; setP: (k: string, v: number) => void; setS: (k: string, v: string) => void}> = ({prefix, c, p, s, setP, setS}) => {
   const p0 = initialP(c);

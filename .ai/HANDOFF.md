@@ -1,3 +1,12 @@
+# 2026-12-23 (41) — /lab: kiểm một lượt 128 bài (đọc số liệu + mở từng bài trên trình duyệt) (`apps/teacher-board`)
+
+- **Lí:** `PhysState.seed` (tùy chọn): mỗi lần mở bài số đo có sai số riêng, "Xem thao tác mẫu" giữ seed 0 để luôn ra kết quả mẫu. Sửa tên đại lượng khối lượng hệ (Newton II), cảnh báo điện áp thứ cấp máy biến áp, chiều mũi tên lực cân bằng; ống dòng Foucault là đồng thau 15 MS/m (thép hút nam châm, không dùng được).
+- **Hóa:** độ đục theo NỒNG ĐỘ kết tủa (`chemFx3D`, 10 mM; keo 2 mM), kết tủa nhuốm màu dung dịch; Cu₂O đỏ gạch, Fe²⁺ xanh lục nhạt; Fe + S theo tỉ lệ 7 : 4; buret tụt theo thao tác mẫu; NO₂ không còn báo "không màu" khi ống vẫn nâu (màu theo nồng độ, không theo phần mol).
+- **Sinh:** mẫu tuổi cây dùng đúng các lát gỗ có trên bàn; nhãn khay rút ngắn không trùng nhau (`trayLabel` trong `benchPick.ts`, có test); lời nhắc "đo thêm" rõ hơn.
+- **Kĩ thuật, chung:** đủ chi tiết nhưng còn vít chưa siết thì không báo "Đã lắp hoàn chỉnh"; chú thích dưới kính hiển vi đọc được.
+- Chưa thử: tay thật qua webcam, máy yếu, điện thoại. Lượt quét bấm nút mẫu rồi xem ảnh, không cầm từng dụng cụ bằng tay ở cả 128 bài.
+- AI Engine đang chạy phải khởi động lại để có cột `report` của vở ghi.
+
 # 2026-12-23 (40) — Bảng: dò lỗi mọi mô hình; giọng nói qua AI Engine; vẽ tay Lí, Hóa, Sinh → mô hình
 - **Vẽ tay → mô hình (`utils/drawn/`):** 15 loại: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, lò xo, vật trong chất lỏng, ròng rọc, thấu kính, gương, khúc xạ, đồ thị chuyển động, giản đồ năng lượng, công thức khung hữu cơ, vỏ nguyên tử, đường tăng trưởng, phả hệ. Mã `DRAWN_*`, dữ liệu ở `meta.drawn` (`Fig`), không nằm trong `PRESETS`.
 - **Đường đi:** `look` (`shapes.ts`) tách nét → bộ nhận hình (`mech`, `optics`, `graph`, `chembio`) → `recognizeDrawn` (`index.ts`) điền số ghi trên hình → `makeDrawnBlueprint` → `DrawnEngine` + `SceneLab`. Trên bảng: `trySketch` trong `SmartboardCanvas`, chạy trước bộ đọc mạch điện (bộ đọc mạch nhận nhầm một số hình lò xo, ròng rọc) và trước nhánh hình học. Mơ hồ thì hỏi một chạm (`sketch-alts`); khóa môn Toán thì bỏ qua đồ thị và hữu cơ.
@@ -17,7 +26,38 @@
 
 # 2026-12-23 (38) — Viết lại `socratic-monorepo/README.md` thành đặc tả chức năng (tài liệu)
 - Nội dung lấy từ mã nguồn trong working tree: bảng, 138 mô hình, bảng phấn, 128 bài `/lab`, trang quản lý, app học sinh, AI Engine, cấu hình, giới hạn. Bỏ các số chưa có phép đo của bản cũ (< 16 ms, < 8 KB, giảm 80–90 % LLM). `docs/CURRENT_SPECS.md` thêm dòng báo là bản cũ.
-- README đã mô tả phần `/lab` của mục (36), (37) còn chưa commit: nên commit cùng hoặc sau phần đó.
+
+# 2026-12-23 (37) — /lab: phiếu thực hành gửi giáo viên, chọn dụng cụ đo thời gian, chỉnh độ nhạy chụm
+- **Phiếu thực hành** (`utils/lab/hands/report.ts`, `LabReport.tsx`, `useReport.ts`): dự đoán + việc đã làm + bảng số liệu + kết quả tính, văn bản thuần ≤ 4000 kí tự. Nút "Phiếu thực hành" (xem), "In phiếu"; mở trong app học sinh thì thêm "Nộp vào vở ghi" → `SgkLibrary` → `PUT /me/notebook` (`report`) → giáo viên xem ở `NotebookPanel`. Dữ liệu từ "thao tác mẫu" ghi rõ là không phải em làm. Mở "Toàn màn hình" ở tab riêng thì không nộp được, chỉ in.
+- **Máy chủ:** cột `report` của `notebook_entries` tự thêm khi khởi động (`hub/db.py`); có trong bản xuất dữ liệu cá nhân. Phải khởi động lại AI Engine mới có.
+- **Dự đoán:** lưu trong `sessionStorage` nên tải lại trang còn, đóng tab là hết (máy chung). Hóa có ô dự đoán ngay ở tab Thao tác; bài SGK Lí / Sinh có một ô dự đoán cho cả bài.
+- **Chọn dụng cụ đo** (`SPEED`, `FREE_FALL_G`): cầm đồng hồ bấm giây (`Prop_watch`) đặt lên bàn thay cho cổng quang; bấm tay lệch cỡ 0,1 s, chỉ hiện tới 0,01 s; hai loạt đo tách riêng; thêm "Sai số tỉ đối" và một câu hỏi. Số hiện trên đúng dụng cụ đang dùng (`timerShow`).
+- **Chỉnh độ nhạy chụm** (bảng camera): 2 giây thả lỏng, 2 giây chụm → ngưỡng riêng cho tay đó (`pinchLimits`), nhớ trên máy. Ngưỡng chung 0,3 / 0,5 giữ nguyên.
+- **Sửa thêm:** FOC và tuabin chưa bật máy thì không hiện số tính sẵn (`SimLive.power`); vít và lỗ ren nằm trên mặt thật của chi tiết (dò tia, trước đặt theo hộp bao nên lơ lửng); đo lặp ở MỘT điều kiện không còn được tích "đồ thị thẳng" (`linearFit` trả NaN khi mọi tung độ bằng nhau).
+- **Thử với hình tay thật:** đưa đoạn quay tay của dự án vào làm camera giả: nhận đủ hai tay, cắt hình đúng, không chớp; tay thả lỏng có tỉ số chụm khoảng 0,3–0,4 (clip không thấy cổ tay nên số này chỉ để tham khảo).
+- **Nhận tay không cần mạng:** `public/hands` giữ hai tệp wasm (chép từ gói tasks-vision 1.2.3) và `hand_landmarker.task` của Google (người dùng đồng ý tải); `HAND_SOURCES` trong `handTracker.ts` rơi về mạng khi thiếu. Đã thử chặn hết mạng ngoài: nhận tay sau 3,8 s (trước 12,7 s khi tải từ mạng). Thêm khoảng 23 MB vào kho mã.
+- **Vị trí vít:** `anchorSpots` / `coveredBy` (`HandsAssemblyTools.ts`) đặt vít trên mặt phẳng thật của chi tiết; vít bị chi tiết khác che thì chỉ vặn được khi chi tiết đó đã tháo (`looseUnder` trong `fasteners.ts`). Đủ bốn máy, đế động cơ drone dựng lại trong `machines_parts.py`.
+- **Hóa:** sửa hệ số các phản ứng chưa cân bằng và thêm bài thử cân bằng nguyên tố (`chemRuleBalance.test.ts`); thêm khoảng 130 phản ứng THPT giữa các chất có trên kệ (`rulesThpt.ts`, `chemThpt.test.ts`): trộn hai chất hay gặp không còn im lặng. Kim loại với HNO₃ không ra H₂. Màu dung dịch: chất màu mạnh át chất nhạt (`derive`), [Fe(SCN)]²⁺ ra đỏ chứ không cam; dung dịch đậm vẽ sau vỏ thủy tinh nên không bị nhạt.
+- **Số liệu:** mọi số trên cảnh, bảng, phiếu dùng dấu phẩy thập phân (`viNum`, `fmt`, `viFix`: không còn "-0", "1.2e+4"). Giá trị mẫu của bài khám phá trùng với vật có thật trên khay. Enzyme: quá 60 phút ghi "> 60 (chưa mất màu)" thay vì một số đo giả.
+- **Thao tác mẫu của bài SGK Lí / Sinh:** bấm mẫu thì dụng cụ trên bàn cũng nối đủ (`BenchLive.arrange`), trước đây có số liệu mà dây chưa nối; "Xóa số liệu" sau mẫu thì bày lại từ đầu (`restart`), em phải tự chuẩn bị. Số trên dụng cụ (máy đo, bảng tổng hợp) nay theo cả dòng đo bằng nút trên bảng và dòng mẫu, trước chỉ theo lần đo bằng tay.
+- **Hình ảnh sửa thêm:** cảo ba chấu đứng trên giá (trước xuyên mặt bàn); bài NO₂: nước sôi có hơi, nước đá có viên đá, nước không còn màu cam; máy đo huyết áp ghi "119 ♥72" để không đọc nhầm nhịp mạch là huyết áp tâm trương.
+- **Nhãn 3D:** nhãn đè nhau thì dời xuống hoặc lên, chỉ ẩn khi vẫn che quá 30 % (`layoutLabels` trong `Stage3D.tsx`).
+- **Rà cuối:** chụp và đọc phiếu đủ 128 bài bằng trình duyệt tự động (vào bài, chạy mẫu), đọc lại mục tiêu, an toàn, kết luận, câu hỏi của bài Lí, Sinh. Đã nộp phiếu thật qua cả ba app trên máy chủ thử riêng.
+- **Kiểm tra:** tsc sạch; vitest teacher-board 6689 qua (hai bài hỏng do kì vọng cũ đã cập nhật và chạy lại qua), teacher-console 149, pytest vở ghi và danh mục preset qua. Dụng cụ thử (cổng 3015) đã gỡ.
+- **CHƯA thử:** người thật thao tác trước webcam (và D435i) với các bài mới; nhánh "đã chỉnh xong" của nút độ nhạy với tay thật; độ mượt trên máy yếu; màn hình điện thoại.
+
+# 2026-12-23 (36) — /lab: rà từng bài trong vai người làm thí nghiệm, bỏ vòng cam, tai nạn trực quan (`apps/teacher-board`)
+- **Phạm vi:** 128 bài của `/lab` (Lí 37, Hóa 39, Sinh 35, Kĩ thuật 17). Không sửa tệp của bảng. Hành vi nâng vật theo độ sâu giữ nguyên.
+- **Bỏ vòng cam, "ổ lắp", con trượt:** cầm thẳng dụng cụ; tới gần thì vật sáng viền (`rimLight.ts`) và tự khớp vào chỗ. Bài SGK Lí / Sinh: `HandsBench3D`, `benchActs/Moves/Pick`, `benchMotion(Bio)`; bước nào làm đủ mới tính (`progress.ts`). Bài khám phá: khay vật thật `simPieces.ts`, kéo dụng cụ `simDrag.ts` (laser, vật sáng, màn, nam châm) trong `handsOps.ts`. Kĩ thuật: `HandsEngOps2.ts` (bảng nhôm, núm, nút − / +). Con lắc ngược: con chạy xanh trên ray; kẹp quang: vật kính và điểm hội tụ.
+- **Hướng dẫn nằm trong tab Hướng dẫn** (`LabManual.tsx`, `manual.ts`): đã viết lại mọi câu còn nhắc núm / ổ lắp đã bỏ.
+- **Dự đoán → làm → đối chiếu** (`LabManual.tsx`, mọi bài trừ Hóa): mỗi bước hỏi em nghĩ sẽ thấy gì; Quan sát / Giải thích / Kết luận chỉ mở sau nút "Đã làm xong, đối chiếu", kèm lại dự đoán đã viết. Không bắt buộc phải viết. Lưu và gửi giáo viên: xem mục (37). Tab Thao tác của bài khám phá cũng chỉ mở kết quả sau nút "Đã thử xong".
+- **Hóa:** `chemGear3D.ts` (đèn cồn, kẹp ống, nhiệt kế, nút ống dẫn khí, điện cực, buret, đuốc soi); mô hình trong `chem_parts.py`. Thẻ trên ống ghi tên màu thật (`colorName`), mỗi lúc một thẻ. Tua nhanh chỉ khi tay nghỉ. Sửa dữ liệu: Mg + nước chậm hơn, không xảy ra khi có acid; khí thoát chậm hơn để kịp đậy nút; nước đang đun giữ 100 °C.
+- **Tai nạn:** `mishapFx.ts` (cháy, bắn, sôi trào, tràn), `chemCare3D.ts` (góc an toàn: bình CO₂, vòi rửa mắt, NaHCO₃, citric acid, khăn; phải cầm đúng dụng cụ, đúng thứ tự), `Incident.tsx` (thẻ hình, xem lại chậm, góc nhìn qua mắt có / không có kính). Rót tiếp 1,2 s khi ống đã đầy thì tràn thật; tràn acid / kiềm xử lí như đổ hóa chất.
+- **Góc nhìn:** `labRoom` giới hạn xoay ±52°, không còn xoay ra sau tường khi kéo trượt tay.
+- **Mô hình Blender dựng lại:** `bench-phys/bio/props.glb`, `chem-parts.glb` (nguồn: `bench_parts.py`, `bench_props.py`, `chem_parts.py`). Biển báo an toàn theo quy ước cảnh báo / cấm / bắt buộc.
+- **Đã thử bằng chuột thật:** 33 bài Hóa SGK làm trọn các bước; cháy hexane, rót nước vào acid đặc, sôi trào, tràn acid và kiềm; laser, thấu kính, bánh mềm, tấm sàn, cáp, đĩa encoder.
+- **CHƯA thử:** camera thật (cả webcam thường lẫn D435i) với các thao tác mới; chưa đo độ mượt trên máy yếu.
+- **Lưu ý chạy thử:** lúc đầu máy chủ thử (3015) dùng chung `.next` với 3001, sau đã tách thư mục riêng; không thấy hỏng gì.
 
 # 2026-12-22 (35) — Bảng phấn: sơ đồ cơ thể, thử theo luồng dạy, khung chỉ đọc, đọc cho HS khiếm thị (`apps/teacher-board`)
 - **ANATOMY_FLOW bằng tay:** `useHandPoint` / `handPointTarget` (`HandControl.tsx`): 2D rê = tô bộ phận dưới tay, nhấc = chọn; 3D rê > 20 px = xoay, nhấc tại chỗ = chọn (`Grab3.pick(x, y)`). `Organ3D` nhận `grab`.

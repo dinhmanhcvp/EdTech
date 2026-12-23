@@ -1,3 +1,4 @@
+import {fromDrag, sideOf} from '../engines/families/simDrag';
 import React from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
 import {cleanup, fireEvent, render} from '@testing-library/react';
@@ -355,8 +356,8 @@ describe('nhóm Vật lí: thao tác trực tiếp thay thanh trượt', () => {
         expect(nearestOption(pick, spec.solution[pick.id])).toBeGreaterThanOrEqual(0);
       }
       // tham số nào không phải bộ phận thì là núm xoay, hoặc do thí nghiệm tự chạy ra (`auto`, vd. thời gian điện di): không bỏ sót tham số
-      for (const auto of ops.auto ?? []) expect(ids, `${id}.auto`).toContain(auto);
-      expect(knobParams(spec, ops).length + ops.picks.length + (ops.auto?.length ?? 0)).toBe(spec.params.length);
+      for (const auto of [...(ops.auto ?? []), ...(ops.drag ?? [])]) expect(ids, `${id}.auto`).toContain(auto);
+      expect(knobParams(spec, ops).length + ops.picks.length + (ops.auto?.length ?? 0) + (ops.drag?.length ?? 0)).toBe(spec.params.length);
     }
   });
   it('9 bài nhóm Vật lí của phòng đều có thao tác trực tiếp', async () => {
@@ -419,5 +420,42 @@ describe('nút thao tác riêng của bài', () => {
     fireEvent.click(c.getByTestId('sim-act-start'));
     expect(c.getByTestId('sim-act-start').textContent).toContain('Thả xe');
     expect(c.getByTestId('sim-act-start').textContent).toContain('×1');
+  });
+});
+
+describe('kéo thẳng dụng cụ', () => {
+  const p = {id: 'd', label: 'd', unit: 'cm', min: 5, max: 60, init: 12, digits: 1};
+  it('vị trí dụng cụ kẹp trong khoảng đo và làm tròn 0,1', () => {
+    expect([fromDrag(p, 12.345), fromDrag(p, -4), fromDrag(p, 99)]).toEqual([12.3, 5, 60]);
+  });
+  it('laser: góc tới đo từ pháp tuyến, phía trước là tia đi từ khối ra', () => {
+    expect(sideOf(-1, -1)).toEqual({i: 45, out: false});
+    expect(sideOf(-1, 1)).toEqual({i: 45, out: true});
+    expect(sideOf(0.5, -1).i).toBe(0);
+  });
+});
+
+describe('mẫu và giá trị ban đầu đi cùng núm chọn', () => {
+  it('giá trị mẫu / ban đầu luôn trùng một lựa chọn có thật trên bàn, và mẫu vẫn đạt', async () => {
+    const {OPS} = await import('../utils/lab/hands/sims/ops');
+    const {SIMS} = await import('../utils/lab/hands/sims');
+    const bad: string[] = [];
+    for (const s of SIMS) {
+      if (!s.evaluate(s.solution).ok) bad.push(`${s.id}: mẫu không đạt`);
+      for (const k of OPS[s.id]?.picks ?? []) {
+        const has = (x: number) => k.options.some((o) => Math.abs(o.value - x) < 1e-6);
+        const p = s.params.find((q) => q.id === k.id)!;
+        if (!has(s.solution[k.id])) bad.push(`${s.id}.${k.id} mẫu ${s.solution[k.id]}`);
+        if (!has(p.init)) bad.push(`${s.id}.${k.id} ban đầu ${p.init}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('số hiển thị dùng dấu phẩy, số lớn không viết kiểu máy tính', async () => {
+    const {fmt, viNum} = await import('../utils/lab/hands/sims/types');
+    const p = {id: 'x', label: '', unit: 'K', min: 0, max: 1, init: 0};
+    expect([fmt(p, 12000), fmt(p, 2e5), fmt(p, 1e-8), fmt(p, 4)]).toEqual(['12.000 K', '200.000 K', '1,0·10⁻⁸ K', '4,0 K']);
+    expect(viNum('1.42 mmol, 2.009.734 chu kì, 1 trên 26.055 hạt, 0.616 mT')).toBe('1,42 mmol, 2.009.734 chu kì, 1 trên 26.055 hạt, 0,616 mT');
   });
 });

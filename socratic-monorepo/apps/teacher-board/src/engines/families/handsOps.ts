@@ -4,6 +4,9 @@ import {fmt, fromUnit, toUnit, type SimParam, type SimSpec} from '../../utils/la
 import {padRate} from '../../utils/lab/hands/handTracker';
 import {DEAD_WORLD, handPointers, turnDelta} from './handsKit';
 import {dress, loadModel, partOf, type Skin} from './labParts';
+import {rimLight} from './rimLight';
+import {pieceOf, posePiece, trayFor} from './simPieces';
+import type {SimDrag} from './HandsSims3D';
 import type {Kit} from './Stage3D';
 
 /** nhãn núm vặn: có kí hiệu ngắn thì "d = 12.0 cm", không thì "Tên đầy đủ: giá trị" */
@@ -12,6 +15,7 @@ export const knobText = (p: SimParam, x: number): string => (p.short ? `${p.shor
 const KNOB_Z = 1.0;
 const SOCKET_Z = 1.95;
 const TRAY_Z = 2.55;
+const DESK_Z = 1.75; // khay bày vật thật: giữa mặt bàn, không bị dòng chú thích che
 const SWEEP = 1.5 * Math.PI; // núm xoay 270°
 const LEVER = 0.7; // góc gạt công tắc (rad)
 /** bề dày bảng điều khiển: núm và nút −/+ gắn trên mặt bảng như máy thật, không nằm rời trên bàn */
@@ -31,7 +35,8 @@ const mesh = (k: Kit, geo: THREE.BufferGeometry, color: string, x: number, y: nu
  * - khởi động / tắt là CẦN GẠT của công tắc dao: cầm cần gạt sang bên kia;
  * - cú đẩy, cú đạp là KÉO CẦN rồi buông: kéo giãn dây cao su, buông tay thì cần bật về và tác động lên thiết bị.
  */
-export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpec, ops: OpsDef, write: (id: string, x: number) => void, act: (id: string) => void = () => undefined, anchors: Record<string, THREE.Vector3> = {}) {
+export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpec, ops: OpsDef, write: (id: string, x: number) => void, act: (id: string) => void = () => undefined, anchors: Record<string, THREE.Vector3> = {}, drags: SimDrag[] = []) {
+  const rim = rimLight();
   /** hình khối tĩnh sẽ ẩn đi khi mô hình Blender tải xong */
   const plain: THREE.Object3D[] = [];
   const kps = knobParams(spec, ops);
@@ -76,15 +81,27 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
   let padClock = performance.now();
 
   // ---- vật cần lắp và ổ lắp tương ứng
-  type Token = {m: THREE.Mesh; home: THREE.Vector3; i: number; color: string; skin: Skin | null};
+  type Token = {m: THREE.Mesh; home: THREE.Vector3; i: number; color: string; skin: Skin | null; piece: ReturnType<typeof pieceOf>};
   // nhóm có chỗ lắp trên thiết bị (`anchors`) dùng chính vectơ đó làm ổ lắp: thiết bị dời đi thì vật đã lắp đi theo
-  const picks = ops.picks.map((def) => ({def, tokens: [] as Token[], socket: anchors[def.id] ?? new THREE.Vector3(), onDevice: def.id in anchors}));
+  const picks = ops.picks.filter((d) => !d.inScene).map((def) => ({def, tokens: [] as Token[], socket: anchors[def.id] ?? new THREE.Vector3(), onDevice: def.id in anchors}));
   // khay và ổ lắp bắt đầu bên phải núm cuối cùng: ổ lắp và nhãn của nó không còn đè lên núm xoay / nút − + của núm
-  let cursor = knobs.length ? knobs[knobs.length - 1].x + 0.75 : -3.9;
+  let cursor = knobs.length ? knobs[knobs.length - 1].x + 1.05 : -3.9;
+  if (!knobs.length) {
+    // không có bảng núm: xếp các khay ra giữa bàn
+    const all = picks.reduce((s, g) => s + g.def.options.length * (pieceOf(spec.id, g.def.id, g.def.options[0].value, '#FFFFFF')?.w ?? 0.42) + 0.32, 0);
+    cursor = -0.2 - all / 2 + 0.4;
+  }
   for (const g of picks) {
-    const width = (g.def.options.length - 1) * 0.42;
+    const made = g.def.options.map((o) => pieceOf(spec.id, g.def.id, o.value, o.color));
+    const gap = made[0]?.w ?? 0.42;
+    const width = (g.def.options.length - 1) * gap;
+    if (made[0]) {
+      const tray = trayFor(width + gap + 0.06);
+      tray.position.set(cursor + width / 2, 0, DESK_Z);
+      k.scene.add(tray);
+    }
     const xc = cursor + width / 2;
-    if (g.onDevice) k.label(`Khay: ${g.def.title}`)(new THREE.Vector3(xc, 0.12, TRAY_Z - 0.5));
+    if (g.onDevice) k.label(g.def.title)(new THREE.Vector3(xc, 0.05, DESK_Z - 0.5));
     else {
       g.socket.set(xc, 0.14, SOCKET_Z);
       plain.push(mesh(k, new THREE.TorusGeometry(0.27, 0.025, 10, 32).rotateX(Math.PI / 2), '#E3B341', xc, 0.05, SOCKET_Z));
@@ -92,17 +109,23 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
       k.label(`Ổ lắp: ${g.def.title}`)(new THREE.Vector3(xc, 0.12, SOCKET_Z - 0.5));
     }
     g.def.options.forEach((o, i) => {
-      const home = new THREE.Vector3(cursor + i * 0.42, 0.1, TRAY_Z);
+      const home = new THREE.Vector3(cursor + i * gap, made[i] ? 0.02 : 0.1, made[i] ? DESK_Z : TRAY_Z);
       const m = mesh(k, new THREE.CylinderGeometry(0.15, 0.15, 0.2, 20), o.color, home.x, home.y, home.z);
       m.userData.fresh = true;
-      k.label(o.label)(new THREE.Vector3(home.x, 0.5, home.z + 0.3));
-      g.tokens.push({m, home, i, color: o.color, skin: null});
+      const piece = made[i];
+      if (piece) {
+        (m.material as THREE.Material).visible = false;
+        m.castShadow = false;
+        m.add(piece.obj);
+        k.label(o.label, undefined, true)(new THREE.Vector3(home.x, 0.02, home.z + 0.42));
+      } else k.label(o.label)(new THREE.Vector3(home.x, 0.5, home.z + 0.3));
+      g.tokens.push({m, home, i, color: o.color, skin: null, piece});
     });
-    cursor += g.def.options.length * 0.42 + 0.5;
+    cursor += g.def.options.length * gap + (made[0] ? 0.32 : 0.5);
   }
 
   // ---- công tắc dao (cặp start/stop) và cần kéo (hành động đơn)
-  const acts = ops.actions ?? [];
+  const acts = ops.direct ? [] : ops.actions ?? [];
   const startAct = acts.find((a) => a.id === 'start');
   const stopAct = acts.find((a) => a.id === 'stop');
   const hasSwitch = !!(startAct && stopAct);
@@ -113,6 +136,7 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
   let on = false;
   let leverAngle = -LEVER;
   const lamp = mesh(k, new THREE.SphereGeometry(0.09, 16, 12), '#55524B', SW.x + 0.5, 0.12, SW.z + 0.4);
+  lamp.visible = hasSwitch; // không có công tắc thì không để bóng đèn lẻ trên bàn
   const tip = mesh(k, new THREE.SphereGeometry(0.13, 16, 12), '#D9481C', 0, 0, -0.85, lever);
   let blade: THREE.Mesh | null = null;
   if (hasSwitch) {
@@ -149,6 +173,7 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
       picks.forEach((g) => {
         if (!g.onDevice) ok = put('Socket', g.socket.x, 0, SOCKET_Z) && ok;
         g.tokens.forEach((tk) => {
+          if (tk.piece) return;
           tk.skin = dress(tk.m, partOf(lib, 'Token'));
           tk.skin?.mats.forEach((m) => m.color.set(tk.color));
         });
@@ -170,9 +195,16 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
 
   const pos = new THREE.Vector3();
   const v3 = new THREE.Vector3();
+  const ray = new THREE.Raycaster();
+  /** điểm con trỏ trên mặt phẳng đứng z = const (nâng vật lên cao) */
+  const upright = (nx: number, ny: number, z: number, out: THREE.Vector3) => {
+    ray.setFromCamera(new THREE.Vector2(nx, ny), k.camera);
+    const {origin: o, direction: dir} = ray.ray;
+    return ray.ray.at((z - o.z) / dir.z, out);
+  };
   /** góc của con trỏ quanh tâm núm; NaN khi con trỏ nằm trong vùng chết quanh tâm (rung tay làm góc không xác định) */
   const knobAngle = (at: THREE.Vector3, kx: number): number => (Math.hypot(at.z - KNOB_Z, at.x - kx) < DEAD_WORLD ? NaN : Math.atan2(at.z - KNOB_Z, at.x - kx));
-  type Hit = {kind: 'knob'; i: number} | {kind: 'tok'; g: number; i: number} | {kind: 'lever'} | {kind: 'pull'; i: number};
+  type Hit = {kind: 'knob'; i: number} | {kind: 'tok'; g: number; i: number} | {kind: 'lever'} | {kind: 'pull'; i: number} | {kind: 'drag'; i: number};
   const hit = (nx: number, ny: number, reach: number): Hit | null => {
     let best: Hit | null = null;
     let bd = reach;
@@ -186,14 +218,16 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
     knobs.forEach((kn, i) => tryAt(pos.set(kn.x, 0.2, KNOB_Z), {kind: 'knob', i}));
     if (hasSwitch) tryAt(tip.getWorldPosition(pos), {kind: 'lever'});
     pulls.forEach((pl, i) => tryAt(pos.copy(pl.handle.position), {kind: 'pull', i}));
-    picks.forEach((g, gi) => g.tokens.forEach((tk) => tryAt(pos.copy(tk.m.position), {kind: 'tok', g: gi, i: tk.i})));
+    drags.forEach((dg, i) => dg.obj.visible && tryAt(dg.obj.localToWorld(pos.set(...(dg.at ?? [0, 0, 0]))), {kind: 'drag', i}));
+    picks.forEach((g, gi) => g.tokens.forEach((tk) => tk.m.visible && tryAt(pos.copy(tk.m.position).setY(tk.m.position.y + (tk.piece ? 0.12 : 0)), {kind: 'tok', g: gi, i: tk.i})));
     return best;
   };
 
-  type Held = {kind: 'knob'; i: number; a: number} | {kind: 'tok'; g: number; i: number; x: number; y: number; moved: boolean} | {kind: 'lever'} | {kind: 'pull'; i: number};
+  type Held = {kind: 'knob'; i: number; a: number} | {kind: 'tok'; g: number; i: number; x: number; y: number; moved: boolean} | {kind: 'lever'} | {kind: 'pull'; i: number} | {kind: 'drag'; i: number};
   const held: (Held | null)[] = P.ptrs.map(() => null);
   const slid = P.ptrs.map((p) => p.slide);
   let sel = 0;
+  let fine: string | null = drags[0]?.param ?? null; // tham số của dụng cụ vừa dời: miết ngón cái chỉnh tinh
   const holding = (f: (h: Held) => boolean) => held.some((h) => h && f(h));
   return {
     grab: (nx: number, ny: number) => hit(nx, ny, 0.07) !== null || pads.some((pd) => P.distAt(nx, ny, pd.at) < 0.1),
@@ -222,7 +256,8 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
             held[n] = {kind: 'knob', i: h.i, a: knobAngle(at, knobs[h.i].x)};
             sel = h.i;
           } else if (h.kind === 'tok') held[n] = {kind: 'tok', g: h.g, i: h.i, x: ptr.ndc.x, y: ptr.ndc.y, moved: false};
-          else held[n] = h.kind === 'lever' ? {kind: 'lever'} : {kind: 'pull', i: h.i};
+          else held[n] = h.kind === 'lever' ? {kind: 'lever'} : {kind: h.kind, i: h.i};
+          if (h.kind === 'drag') fine = drags[h.i].param ?? null;
         }
         const cur = held[n];
         if (cur && (ptr.released || !ptr.active)) {
@@ -240,13 +275,14 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
             const pl = pulls[cur.i];
             if (pl.pull > 0.35) act(pl.a.id);
           }
+          if (cur.kind === 'drag') drags[cur.i].drop?.();
           held[n] = null;
         }
         const now = held[n];
         const d = ptr.slide - slid[n];
         slid[n] = ptr.slide;
         const adjust = (i: number, dt: number) => {
-          const p = knobs[i].p;
+          const p = knobs[i]?.p ?? spec.params.find((q) => q.id === fine)!;
           write(p.id, fromUnit(p, Math.min(1, Math.max(0, toUnit(p, v[p.id]) + dt))));
         };
         if (now?.kind === 'knob') {
@@ -264,10 +300,17 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
           const pl = pulls[now.i];
           const at = P.onPlane(ptr.ndc.x, ptr.ndc.y, 0.2, v3);
           pl.pull = Math.max(0, Math.min(1, (pl.rest.x - at.x) / 1.1));
-        } else if (d && knobs[sel]) adjust(sel, d);
+        } else if (now?.kind === 'drag') {
+          const dg = drags[now.i];
+          dg.move(dg.up ? upright(ptr.ndc.x, ptr.ndc.y, dg.obj.getWorldPosition(pos).z, v3) : P.onPlane(ptr.ndc.x, ptr.ndc.y, dg.y, v3));
+        } else if (d && (knobs[sel] || fine)) adjust(sel, d);
+        const see = now ?? h;
+        if (see?.kind === 'drag') rim.want(drags[see.i].obj);
+        if (see?.kind === 'tok') rim.want(picks[see.g].tokens[see.i].piece?.obj);
         ptr.hot = !!(now ?? h) || d !== 0 || pads.some((pd) => pd.held > 0 && P.distAt(ptr.ndc.x, ptr.ndc.y, pd.at) < 0.11);
       });
 
+      rim.step(padDt);
       // ---- vẽ
       if (hasSwitch) {
         if (!holding((h) => h.kind === 'lever')) leverAngle += ((on ? LEVER : -LEVER) - leverAngle) * 0.3;
@@ -287,7 +330,7 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
         kn.cap.rotation.y = -(-SWEEP / 2 + t * SWEEP);
         (kn.cap.material as THREE.MeshStandardMaterial).color.set(i === sel ? '#D9481C' : '#E3B341');
         kn.skin?.mats.forEach((m) => m.emissive.set(i === sel ? '#7A2A0C' : '#000000'));
-        kn.tag(pos.set(kn.x, 0.55, KNOB_Z + 0.55), undefined, knobText(kn.p, v[kn.p.id]));
+        kn.tag(pos.set(kn.x, 0.1, KNOB_Z - 0.62), undefined, knobText(kn.p, v[kn.p.id]));
       });
       picks.forEach((g, gi) => {
         const on2 = nearestOption(g.def, v[g.def.id]);
@@ -300,6 +343,9 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
           const grabbed = held.find((h) => h?.kind === 'tok' && h.g === gi && h.i === tk.i);
           const ptr = grabbed ? P.ptrs[held.indexOf(grabbed)] : null;
           const goal = ptr ? P.carry(ptr, 0.5, v3).clone() : tk.i === on2 ? g.socket : tk.home;
+          if (tk.piece) {
+            posePiece(tk.piece, m, tk.home, g.socket, tk.i === on2, !!ptr);
+          }
           m.position.lerp(goal, ptr ? 0.5 : g.onDevice && tk.i === on2 ? 0.7 : 0.22); // vật đã lắp trên thiết bị phải bám kịp khi thiết bị chạy
           (m.material as THREE.MeshStandardMaterial).emissive.set(tk.i === on2 ? '#5A2408' : '#000000');
           tk.skin?.mats.forEach((sm) => sm.emissive.set(tk.i === on2 ? '#5A2408' : '#000000'));
@@ -310,54 +356,3 @@ export function handOps(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpe
 }
 
 export const hasOps = (id: string): boolean => id in OPS;
-
-/**
- * Dải nút − / + ở mép trước bàn cho các bài thao tác tùy biến (bàn hóa, kĩ thuật, va chạm): mỗi tham số liên tục một hàng gồm
- * nhãn giá trị và hai nút tròn. Giữ ngón tay trên nút (không cần chụm, chuột thì nhấn giữ) để đổi giá trị mượt theo thời gian giữ (`padRate`),
- * dùng khi thao tác trực tiếp trên dụng cụ khó chính xác. `skip` = tham số đã có thao tác riêng không cần dải nút.
- */
-export function padBank(k: Kit, P: ReturnType<typeof handPointers>, spec: SimSpec, read: () => Record<string, number>, write: (id: string, x: number) => void, skip: string[] = []) {
-  const ps = spec.params.filter((p) => !skip.includes(p.id));
-  const Z0 = 2.7;
-  if (ps.length) {
-    // hộp phím điều khiển đặt ở mép bàn: mọi cặp phím −/+ gắn trên một mặt nhôm
-    const w = (ps.length - 1) * 1.7 + 1.5;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(w, PANEL_H, 0.6), new THREE.MeshStandardMaterial({color: '#2F3237', metalness: 0.4, roughness: 0.5}));
-    body.position.set(-0.3, PANEL_H / 2, Z0);
-    const face = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.004, 0.52), new THREE.MeshStandardMaterial({color: '#B9BEC4', metalness: 0.75, roughness: 0.38}));
-    face.position.set(-0.3, PANEL_H + 0.002, Z0);
-    body.receiveShadow = face.receiveShadow = true;
-    k.scene.add(body, face);
-  }
-  const rows = ps.map((p, i) => {
-    const x = -0.3 + (i - (ps.length - 1) / 2) * 1.7;
-    const mk = (dir: number) => {
-      const at = new THREE.Vector3(x + dir * 0.5, 0.09 + PANEL_H, Z0);
-      const m = mesh(k, new THREE.CylinderGeometry(0.15, 0.17, 0.09, 24), dir > 0 ? '#2E9B57' : '#C4261A', at.x, 0.045 + PANEL_H, at.z);
-      k.label(dir > 0 ? '+' : '−', '#FBF9F4', true)(new THREE.Vector3(at.x, 0.14 + PANEL_H, at.z));
-      return {dir, m, at, held: 0};
-    };
-    return {p, tag: k.label(p.label), x, pads: [mk(-1), mk(1)]};
-  });
-  let clock = performance.now();
-  return {
-    grab: (nx: number, ny: number) => rows.some((r) => r.pads.some((pd) => P.distAt(nx, ny, pd.at) < 0.1)),
-    step() {
-      const now = performance.now();
-      const dt = Math.min((now - clock) / 1000, 0.05);
-      clock = now;
-      const v = read();
-      for (const r of rows) {
-        for (const pd of r.pads) {
-          const on = P.ptrs.some((ptr) => ptr.active && (ptr.hand || ptr.down) && P.distAt(ptr.ndc.x, ptr.ndc.y, pd.at) < (ptr.hand || ptr.touch ? 0.11 : 0.1));
-          pd.held = on ? pd.held + dt : 0;
-          const rate = padRate(pd.held);
-          if (rate) write(r.p.id, fromUnit(r.p, Math.min(1, Math.max(0, toUnit(r.p, v[r.p.id]) + pd.dir * rate * dt))));
-          pd.m.position.y = PANEL_H + (on ? 0.02 : 0.045);
-          (pd.m.material as THREE.MeshStandardMaterial).emissive.set(on ? (pd.dir > 0 ? '#1E9E4D' : '#8A1A12') : '#000000');
-        }
-        r.tag(new THREE.Vector3(r.x, 0.45, Z0 + 0.1), undefined, `${r.p.label}: ${fmt(r.p, v[r.p.id])}`);
-      }
-    },
-  };
-}

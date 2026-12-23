@@ -376,6 +376,52 @@ def petri(x, z, m=None):
     return o
 
 
+def sheet(name, verts, faces, m):
+    """lưới tấm mỏng từ đỉnh theo toạ độ three.js"""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(T(*v)) for v in verts], [], faces)
+    me.update()
+    q = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(q)
+    return finish(q, m)
+
+
+def LF(x, y, z, ln, w, ry, m, lift=0.25, vein=True):
+    """phiến lá thật: cuống ở (x, y, z), mọc theo hướng ry; mép cong thuôn nhọn ở đầu, gập nhẹ theo gân giữa, đầu lá rủ xuống"""
+    NU, NV = 9, 6
+    ca, sa = math.cos(ry), -math.sin(ry)
+    def at(u, v):
+        hw = w / 2 * math.sin(math.pi * min(1, 0.04 + 0.96 * u) ** 0.8) ** 0.85 if 0 < u < 1 else 0.004
+        d, s = u * ln, v * hw
+        up_ = ln * (lift * u - 0.42 * u * u) + 0.32 * abs(v) * hw + 0.03 * w * math.sin(u * 16) * abs(v)
+        return (x + d * ca - s * sa, y + up_, z + d * sa + s * ca)
+    vs = [at(i / NU, j / (NV / 2) - 1) for i in range(NU + 1) for j in range(NV + 1)]
+    fs = [(i * (NV + 1) + j, i * (NV + 1) + j + 1, (i + 1) * (NV + 1) + j + 1, (i + 1) * (NV + 1) + j) for i in range(NU) for j in range(NV)]
+    o = [sheet('lf', vs, fs, m)]
+    if vein:
+        o.append(TB([tuple(a + b for a, b in zip(at(i / 5, 0), (0, 0.002, 0))) for i in range(6)], 0.0035, LEAF2 if m is not LEAF2 else LEAF))
+    return o
+
+
+def LFc(cx, cy, cz, ln, w, m, ry=0.0):
+    """như LF nhưng cho toạ độ TÂM lá (thay các miếng lá hình hộp cũ)"""
+    return LF(cx - ln / 2 * math.cos(ry), cy, cz + ln / 2 * math.sin(ry), ln, w, ry, m)
+
+
+def tuft(x, z, rng, m, h=0.13):
+    """bụi cỏ: bảy ngọn mảnh tòe ra, cong theo chiều cao"""
+    vs, fs = [], []
+    for i in range(7):
+        a = i * 0.9 + rng.random()
+        hh, sp, b = h * (0.6 + 0.5 * rng.random()), 0.03 + 0.04 * rng.random(), len(vs)
+        dx, dz = math.cos(a), math.sin(a)
+        for u, wd in ((0, 0.007), (0.55, 0.005), (1, 0.0)):
+            px, pz = x + dx * (0.008 + sp * u * u), z + dz * (0.008 + sp * u * u)
+            vs += [(px - dz * wd, 0.04 + hh * u, pz + dx * wd), (px + dz * wd, 0.04 + hh * u, pz - dx * wd)]
+        fs += [(b, b + 1, b + 3, b + 2), (b + 2, b + 3, b + 5, b + 4)]
+    return sheet('tuft', vs, fs, m)
+
+
 def plant(x, z, h=0.7, n=6, pot=True, leaf=LEAF, r=0.2):
     o = []
     y0 = 0
@@ -386,7 +432,51 @@ def plant(x, z, h=0.7, n=6, pot=True, leaf=LEAF, r=0.2):
     for i in range(n):
         a = i * 2.4
         y = y0 + h * (0.3 + 0.7 * (i + 1) / n)
-        o.append(B(0.26, 0.012, 0.13, x + 0.14 * math.cos(a), y, z - 0.14 * math.sin(a), leaf, 0.004, ry=a))
+        o += LF(x + 0.01 * math.cos(a), y, z - 0.01 * math.sin(a), 0.3, 0.17, a, leaf)
+    return o
+
+
+def arm():
+    """cánh tay mô hình đặt ngửa trên gối: bắp tay, khuỷu, cẳng tay thon về cổ tay, bàn tay có năm ngón; ghép khối rồi phủ lưới liền và làm mịn"""
+    ps = []
+    def blob(x, y, z, rx, ry, rz, rot=0.0):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=14, radius=1, location=T(x, y, z), rotation=(0, 0, rot))
+        o = bpy.context.object
+        o.scale = (rx, rz, ry)
+        ps.append(o)
+    def limb(pts):  # chuỗi khối tròn dày từ điểm này sang điểm kia: (x, y, z, r)
+        for (a, b) in zip(pts, pts[1:]):
+            n = max(2, int(math.dist(a[:3], b[:3]) / (0.35 * min(a[3], b[3]))))
+            for i in range(n + 1):
+                u = i / n
+                x, y, z, r = (a[q] + (b[q] - a[q]) * u for q in range(4))
+                blob(x, y, z, r, r, r)
+    limb([(-1.62, 0.31, 0, 0.165), (-1.3, 0.31, 0, 0.17), (-1.02, 0.3, 0, 0.14), (-0.9, 0.295, 0, 0.142), (-0.68, 0.295, 0, 0.148), (-0.4, 0.285, 0, 0.118), (-0.14, 0.275, 0, 0.088), (-0.02, 0.272, 0, 0.086)])
+    blob(0.1, 0.262, 0.0, 0.16, 0.058, 0.125)
+    blob(0.03, 0.27, 0.085, 0.13, 0.055, 0.05, -0.35)  # mô cái
+    for z, l, b in ((-0.092, 0.2, 0.0), (-0.032, 0.26, 0.02), (0.03, 0.28, 0.02), (0.088, 0.25, 0.0)):
+        limb([(0.2 + b, 0.262, z, 0.034), (0.2 + b + l * 0.5, 0.272, z * 1.12, 0.031), (0.2 + b + l, 0.262 + 0.03, z * 1.16, 0.026)])
+    limb([(0.03, 0.27, 0.12, 0.042), (0.14, 0.285, 0.2, 0.036), (0.24, 0.29, 0.235, 0.03)])
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in ps:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = ps[0]
+    bpy.ops.object.join()
+    o = bpy.context.object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    m = o.modifiers.new('r', 'REMESH')
+    m.mode = 'VOXEL'
+    m.voxel_size = 0.014
+    s = o.modifiers.new('s', 'SMOOTH')
+    s.factor = 0.5
+    s.iterations = 6
+    d = o.modifiers.new('d', 'DECIMATE')
+    d.ratio = 0.35
+    for q in ('r', 's', 'd'):
+        bpy.ops.object.modifier_apply(modifier=q)
+    o.data.materials.clear()
+    o.data.materials.append(SKIN)
+    bpy.ops.object.shade_smooth()
     return o
 
 
@@ -436,7 +526,7 @@ def patch(x, z, w, d, seed=1, kinds=1):
         px, pz = x + (rng.random() - 0.5) * (w - 0.2), z + (rng.random() - 0.5) * (d - 0.2)
         k = int(rng.integers(0, kinds))
         if k == 0:
-            o.append(C(0.03, 0.12, px, 0.1, pz, LEAF, r2=0.0, seg=6))
+            o.append(tuft(px, pz, rng, LEAF))
         else:
             o += [C(0.008, 0.16, px, 0.12, pz, LEAF2, seg=6), S(0.035 + 0.01 * k, px, 0.21, pz, mats[k])]
     return o
@@ -457,20 +547,26 @@ def fish(x, y, z, m=ORANGE, s=1.0):
 def phys():
     # SAFETY: biển báo, kính bảo hộ, bình chữa cháy, tủ sơ cứu
     o = []
-    for i, (m, sym) in enumerate(((YELLOW, '!'), (RED, 'X'), (BLUE, 'i'))):
+    # ba loại biển theo quy ước: tam giác vàng viền đen = cảnh báo; tròn đỏ gạch chéo = cấm; tròn xanh = bắt buộc (đeo kính). Mặt biển phẳng.
+    for i in range(3):
         x = -2 + i * 1.1
-        o += [C(0.02, 0.9, x, 0.45, -0.3, CHROME), C(0.2, 0.04, x, 0.02, -0.3, IRON), C(0.32, 0.03, x, 1.05, -0.3, m, 'z', seg=3 if i == 0 else 28), TX(sym, 0.26, x, 1.03, -0.27, INK if i == 0 else WHITE)]
+        o += [C(0.02, 0.8, x, 0.4, -0.33, CHROME), C(0.2, 0.04, x, 0.02, -0.33, IRON, bevel=0.006)]
+    o += [C(0.38, 0.02, -2, 1.0, -0.31, INK, 'z', seg=3, bevel=0.004), C(0.31, 0.02, -2, 1.0, -0.3, YELLOW, 'z', seg=3, bevel=0.004), TX('!', 0.34, -2, 1.0, -0.288, INK)]
+    o += [C(0.33, 0.02, -0.9, 1.05, -0.31, RED, 'z', seg=48, bevel=0.004), C(0.25, 0.02, -0.9, 1.05, -0.3, WHITE, 'z', seg=48, bevel=0.004),
+          C(0.012, 0.24, -0.86, 1.0, -0.285, INK), S(0.05, -0.86, 1.13, -0.285, INK), B(0.5, 0.07, 0.012, -0.9, 1.05, -0.275, RED, 0.002, rz=math.radians(-45))]
+    o += [C(0.33, 0.02, 0.2, 1.05, -0.31, BLUE, 'z', seg=48, bevel=0.004), B(0.4, 0.035, 0.012, 0.2, 1.09, -0.292, WHITE, 0.002)]
+    o += [C(0.09, 0.014, 0.2 + s * 0.11, 1.05, -0.29, WHITE, 'z', seg=32, bevel=0.003) for s in (-1, 1)]
     o += [LA([(0, 0), (0.16, 0), (0.16, 0.7), (0.08, 0.82), (0.05, 0.9), (0, 0.9)], 1.7, 0, -0.3, RED), C(0.05, 0.1, 1.7, 0.95, -0.3, INK), TB([(1.7, 0.95, -0.3), (1.95, 0.9, -0.25), (2.0, 0.5, -0.2)], 0.02, RUBBER)]
     o += [B(0.7, 0.5, 0.25, 2.6, 0.25, -0.3, WHITE, 0.02), B(0.3, 0.08, 0.01, 2.6, 0.27, -0.17, RED, 0), B(0.08, 0.3, 0.01, 2.6, 0.27, -0.17, RED, 0)]
     o += [C(0.11, 0.03, -0.8, 0.12, 0.5, GLASS, 'z'), C(0.11, 0.03, -0.5, 0.12, 0.5, GLASS, 'z'), TB([(-0.92, 0.12, 0.5), (-0.95, 0.12, 0.2), (-0.35, 0.12, 0.2), (-0.38, 0.12, 0.5)], 0.012, INK), B(0.5, 0.12, 0.3, 0.5, 0.06, 0.5, BLUE, 0.02)]
     part('Set_SAFETY', o)
 
     # ERROR_MEASURE: thanh kim loại, thước thẳng, thước kẹp
-    o = ruler(-1.2, 1.2, 0.05)
-    o += [B(1.8, 0.03, 0.12, 0, 0.015, 0.55, CHROME, 0.004), B(0.06, 0.03, 0.4, -0.87, 0.015, 0.41, CHROME, 0.004), ]
-    o += [B(0.004, 0.002, 0.04, -0.8 + i * 0.1, 0.032, 0.52, INK, 0) for i in range(16)]
+    o = ruler(-0.8, 1.2, 0.05)  # vạch 0 trùng đầu trái của thanh; 1 đơn vị = 10 cm
+    o += [B(2.3, 0.03, 0.12, 0.25, 0.015, 0.55, CHROME, 0.004), B(0.06, 0.03, 0.4, -0.87, 0.015, 0.41, CHROME, 0.004), ]
+    o += [B(0.004, 0.002, 0.04, -0.8 + i * 0.1, 0.032, 0.52, INK, 0) for i in range(21)]
     part('Set_ERROR_MEASURE', o)
-    part('Mov_ERROR_MEASURE_2', [B(1.6, 0.12, 0.12, 0, 0.06, -0.3, STEEL, 0.01)], pivot=(0, 0, -0.3))  # thanh kim loại: học sinh đặt lên thước
+    part('Mov_ERROR_MEASURE_2', [B(1.235, 0.12, 0.1, -0.1825, 0.06, 0.22, STEEL, 0.01)], pivot=(-0.1825, 0, 0.22))  # thanh kim loại 12,35 cm: học sinh đặt sát thước, lọt giữa hai hàm thước kẹp
     part('Mov_ERROR_MEASURE_1', [B(0.06, 0.03, 0.4, -0.2, 0.015, 0.41, CHROME, 0.004), B(0.3, 0.05, 0.16, -0.08, 0.025, 0.55, STEEL, 0.006)], pivot=(-0.2, 0.015, 0.41))
 
     # SPEED: đường ray, xe, hai cổng quang (cổng 2 động), đồng hồ hiện số
@@ -482,7 +578,7 @@ def phys():
 
     # FREE_FALL_G: giá, nam châm điện, trụ thép, cổng quang (động theo h), đồng hồ, thước đứng
     o = stand(-0.6, -0.2, 2.3, 0.6) + [C(0.1, 0.16, 0, 2.2, -0.2, COPPER), C(0.06, 0.06, 0, 2.1, -0.2, IRON), C(0.015, 0.06, 0, 2.03, -0.2, IRON)] + ruler(0.35, 2.55, -0.25, vertical=True, at=0.05)
-    o += digital(1.6, 0.4, '0.319') + [B(0.5, 0.1, 0.5, 0, 0.05, -0.2, FOAM, 0.02)]
+    o += [wire((0.09, 2.2, -0.2), (1.5, 0.12, 0.14), INK, -0.2)] + digital(1.6, 0.4, '0.319') + [B(0.5, 0.1, 0.5, 0, 0.05, -0.2, FOAM, 0.02)]
     part('Set_FREE_FALL_G', o)
     part('Mov_FREE_FALL_G_2', [S(0.05, 0, 1.95, -0.2, STEEL)], pivot=(0, 1.95, -0.2))
     part('Mov_FREE_FALL_G_1', [B(0.5, 0.06, 0.06, 0, 0, -0.2, INK, 0.008), B(0.06, 0.06, 0.3, -0.22, 0, -0.08, INK, 0.008), B(0.06, 0.06, 0.3, 0.22, 0, -0.08, INK, 0.008), S(0.02, 0.19, 0, 0.05, LED), C(0.02, 0.5, -0.4, 0, -0.2, CHROME, 'x')], pivot=(0, 0, 0))
@@ -539,10 +635,10 @@ def phys():
     part('Mov_SOUND_SPEED_2', [C(0.19, 0.12, 0.96, 0.45, 0, RUBBER, 'x'), C(0.02, 1.4, 1.66, 0.45, 0, CHROME, 'x'), C(0.08, 0.04, 2.36, 0.45, 0, BAKELITE, 'x')], pivot=(0.9, 0.45, 0))  # thước: đặt dọc ống
 
     # EMF_INTERNAL_R: pin, biến trở (con chạy động), ampe kế, vôn kế, khóa K, dây
-    o = battery(-2.3, 0.2) + meter(-0.9, -0.5, 'A', RED, scale=(0, 1, 0.2, 0.05)) + meter(0.2, -0.5, 'V', BLUE, scale=(0, 2, 0.5, 0.1)) + switch(-2.2, -0.6)
+    o = battery(-2.3, 0.2) + meter(-0.9, -0.5, 'A', RED, scale=(0, 1, 0.2, 0.05)) + meter(0.2, -0.5, 'V', BLUE, scale=(0, 2, 0.5, 0.1))
     o += [B(1.6, 0.06, 0.3, 1.7, 0.03, 0.3, PANEL, 0.01), C(0.1, 1.3, 1.7, 0.2, 0.3, CREAM, 'x'), C(0.012, 1.5, 1.7, 0.42, 0.3, CHROME, 'x'), B(0.06, 0.4, 0.2, 0.95, 0.23, 0.3, IRON, 0.01), B(0.06, 0.4, 0.2, 2.45, 0.23, 0.3, IRON, 0.01)]
     o += [C(0.102, 0.012, 1.1 + i * 0.05, 0.2, 0.3, COPPER, 'x') for i in range(25)]
-    o += [wire((-2.3, 0.46, 0.2), (-2.08, 0.1, -0.6)), wire((-0.7, 0.56, -0.5), (0.95, 0.4, 0.3), INK)]  # hai dây còn lại học sinh tự nối (benchMoves: connect)
+    o += [C(0.05, 0.03, -2.3, 0.015, 0.32, BRASS), wire((-0.7, 0.56, -0.5), (0.95, 0.4, 0.3), INK), wire((0.4, 0.56, -0.5), (2.45, 0.4, 0.3), INK, -0.2)]  # hai dây đỏ, xanh học sinh tự nối (benchMoves: connect); cực (−) pin và biến trở nối qua khóa dao (BENCH_LOOP)
     part('Set_EMF_INTERNAL_R', o)
     part('Mov_EMF_INTERNAL_R_2', needle(-0.9, -0.5, RED), pivot=(-0.9, 0.2, -0.37))
     part('Mov_EMF_INTERNAL_R_3', needle(0.2, -0.5, BLUE), pivot=(0.2, 0.2, -0.37))
@@ -557,7 +653,7 @@ def phys():
     part('Mov_NEWTON2_1', weight(2.44, 0.44, 0, 0.1, 0.25), pivot=(2.44, 0.75, 0))
 
     # FRICTION: tấm bề mặt, khối gỗ, quả cân (động), lực kế kéo ngang
-    o = [B(3.6, 0.06, 0.9, 0, 0.03, 0, WOOD, 0.01), B(1.1, 0.012, 0.8, -1.9, 0.07, 0.95, GLASS, 0), B(1.1, 0.03, 0.8, -0.6, 0.02, 0.95, RUBBER, 0.004), ]
+    o = [B(3.6, 0.06, 0.9, 0, 0.03, 0, WOOD, 0.01)]
     dyn = [C(0.06, 0.7, 0.65, 0.21, 0, mat('sbody', hexc('#F4EEDD'), rough=0.4), 'x'), C(0.02, 0.3, 1.1, 0.21, 0, CHROME, 'x'), LA([(0.03, 0), (0.045, 0), (0.045, 0.012), (0.03, 0.012)], 1.3, 0.21, 0, CHROME)]
     dyn += [B(0.004, 0.125, 0.004, 0.4 + i * 0.05, 0.21, 0.0, INK, 0) for i in range(11)]
     part('Set_FRICTION', o)
@@ -568,7 +664,6 @@ def phys():
 
     # HOOKE: giá treo, lò xo (co giãn), quả cân (động), thước milimét
     o = stand(-0.6, -0.2, 2.2, 0.6) + [C(0.012, 0.08, 0, 2.16, -0.2, CHROME)]
-    o += weight(1.4, 0, 0.4, 0.1, 0.1) + weight(1.7, 0, 0.4, 0.1, 0.1) + weight(1.55, 0, 0.7, 0.1, 0.1)
     part('Set_HOOKE', o)
     part('Mov_HOOKE_3', ruler(0.35, 2.35, -0.25, vertical=True, at=0.06), pivot=(0.35, 0.06, -0.25))  # thước đứng: đặt sát lò xo
     part('Mov_HOOKE_1', spring(0, 1.4, 2.12, -0.2), pivot=(0, 2.12, -0.2))
@@ -576,7 +671,11 @@ def phys():
 
     # PENDULUM_G: giá treo, dây (co giãn), quả nặng (động), đồng hồ bấm giây, thước
     o = stand(-0.7, -0.2, 2.4, 0.7) + [B(0.1, 0.06, 0.1, 0, 2.4, -0.2, IRON, 0.008)] + stopwatch(1.5, 0.5, False) + ruler(-0.9, 0.9, 0.75)
-    o += [C(0.5, 0.006, 0, 1.2, -0.45, mat('arc', hexc('#F4EEDD'), rough=0.8, alpha=0.5), 'z', seg=40)]
+    # thước đo góc gắn ở điểm treo: cung chia độ −30° … 30° sau sợi dây (vạch 5°, vạch đậm 10°)
+    arc = [math.radians(a) for a in range(-30, 31, 5)]
+    o += [TB([(0.62 * math.sin(a), 2.37 - 0.62 * math.cos(a), -0.27) for a in arc], 0.006, INK, False), B(0.04, 0.04, 0.12, 0, 2.37, -0.25, IRON, 0.004)]
+    o += [B(0.006 if i % 2 == 0 else 0.004, 0.07 if i % 2 == 0 else 0.04, 0.004, 0.65 * math.sin(a), 2.37 - 0.65 * math.cos(a), -0.27, INK, 0, rz=a) for i, a in enumerate(arc)]
+    o += [TX(str(abs(d)), 0.05, 0.74 * math.sin(math.radians(d)), 2.35 - 0.74 * math.cos(math.radians(d)), -0.27, INK, depth=0) for d in (-30, -20, -10, 0, 10, 20, 30)]
     part('Set_PENDULUM_G', o)
     part('Mov_PENDULUM_G_3', swhand(1.5, 0.5), pivot=(1.5, 0.066, 0.5))
     part('Mov_PENDULUM_G_1', [C(0.005, 1.0, 0, 1.87, -0.2, INK, seg=6)], pivot=(0, 2.37, -0.2))
@@ -593,8 +692,8 @@ def phys():
     part('Mov_BOYLE_1', [C(0.245, 0.1, 0, 0, 0, RUBBER, seg=32), C(0.03, 1.2, 0, 0.6, 0, CHROME), C(0.2, 0.04, 0, 1.22, 0, BAKELITE)], pivot=(0, 0, 0))
 
     # OHM_LAW: nguồn chỉnh được, điện trở, ampe kế, vôn kế
-    o = psu(-2.2, -0.2, '5.0 V', knob=False) + resistor(-0.4, 0.5) + resistor(-0.4, 0.95, BLUE) + meter(0.7, -0.4, 'A', RED, scale=(0, 0.3, 0.1, 0.01)) + meter(1.9, -0.4, 'V', BLUE, scale=(0, 12, 3, 0.5))
-    o += [wire((-2.4, 0.12, 0.14), (-0.6, 0.14, 0.5)), wire((0.9, 0.56, -0.4), (-2.1, 0.12, 0.14), INK, 0.5), wire((-0.2, 0.14, 0.5), (2.1, 0.56, -0.4), BLUE, 0.6)]  # R→ampe kế và R→vôn kế: học sinh tự nối
+    o = psu(-2.2, -0.2, '5.0 V', knob=False) + resistor(-0.4, 0.5) + meter(0.7, -0.4, 'A', RED, scale=(0, 0.3, 0.1, 0.01)) + meter(1.9, -0.4, 'V', BLUE, scale=(0, 12, 3, 0.5))
+    o += [wire((0.9, 0.56, -0.4), (-2.1, 0.12, 0.14), INK, 0.5), wire((-0.2, 0.14, 0.5), (2.1, 0.56, -0.4), BLUE, 0.6)]  # R→ampe kế và R→vôn kế: học sinh tự nối
     part('Set_OHM_LAW', o)
     part('Mov_OHM_LAW_9', knob(-1.9, 0.34, 0.13), pivot=(-1.9, 0.34, 0.13))
     part('Mov_OHM_LAW_1', needle(0.7, -0.4, RED), pivot=(0.7, 0.2, -0.27))
@@ -602,7 +701,7 @@ def phys():
 
     # SPECIFIC_HEAT: nhiệt lượng kế, nguồn nung, nhiệt kế, đồng hồ, cân
     o = calorimeter(-0.4, 0) + psu(-2.1, -0.2, '40 W') + stopwatch(1.0, 0.6, False) + digital(2.1, -0.1, '200.0 g', 0.9, True) + up(beaker(2.1, -0.1, 0.2, 0.3), 0.26)
-    o += [wire((-2.0, 0.12, 0.14), (-0.3, 0.62, 0.05), INK, 0.45)]  # điện trở nung→cực đỏ nguồn: học sinh tự cắm
+    # điện trở nung→cực đỏ nguồn: học sinh tự cắm; điện trở nung→cực đen đi qua khóa dao (BENCH_LOOP)
     part('Set_SPECIFIC_HEAT', o)
     part('Mov_SPECIFIC_HEAT_1', swhand(1.0, 0.6), pivot=(1.0, 0.066, 0.6))
 
@@ -628,6 +727,8 @@ def phys():
             o.append(C(0.03, 0.5, dx, 0.25, dz, CHROME))
     prong = [C(0.012, 0.3, sx, 0.75, -0.3, CHROME, seg=8) for sx in (-0.3, 0.3)] + [B(0.9, 0.06, 0.06, 0, 0.9, -0.3, IRON, 0.008)]
     o += [B(0.3, 0.2, 0.2, -0.7, 0.9, -0.3, BAKELITE, 0.02)] + stand(-1.9, -0.3, 0.9, 1.1) + lamp(2.0, -0.6, 1.9, -1) + ruler(-1.0, 1.0, 1.0)
+    o += battery(-2.5, 0.5) + [C(0.05, 0.03, -2.5, 0.015, 0.62, BRASS)]  # pin nuôi cần rung, mạch đi qua khóa dao (BENCH_LOOP)
+    o += [wire((-2.5, 0.04, 0.62), (-2.05, 0.1, 0.05), INK, 0.1), TB([(-1.75, 0.1, 0.05), (-1.86, 0.3, -0.24), (-1.87, 0.86, -0.26), (-1.3, 0.87, -0.26), (-0.8, 0.87, -0.2)], 0.012, RED), TB([(-2.05, 0.1, 0.05), (-1.94, 0.3, -0.24), (-1.93, 0.93, -0.26), (-1.3, 0.93, -0.26), (-0.8, 0.93, -0.2)], 0.012, INK)]  # hai dây chạy dọc giá đỡ lên cần rung
     o += [B(2.4, 0.01, 1.4, 0, 0.012, 0, PAPER, 0)]
     part('Set_WAVE_INTERFERENCE', o)
     part('Mov_WAVE_INTERFERENCE_1', prong, pivot=(0, 0.6, -0.3))  # thanh hai mũi nhọn: nhúng vào mặt nước
@@ -642,20 +743,20 @@ def phys():
     part('Mov_STANDING_WAVE_9', [B(0.3, 0.05, 0.3, 0, 0.025, 0, IRON, 0.01), B(0.05, 0.68, 0.16, 0, 0.39, 0, ALU, 0.008), B(0.02, 0.06, 0.16, 0, 0.75, 0, CHROME, 0.004)], pivot=(0, 0, 0))
 
     # CAPACITOR_RC: bảng mạch có tụ và điện trở, nguồn 6 V, vôn kế, đồng hồ bấm giây, khóa
-    o = [B(1.4, 0.05, 0.9, -0.5, 0.025, 0.1, GREENM, 0.01), C(0.14, 0.4, -0.8, 0.25, 0, BLUE), C(0.142, 0.05, -0.8, 0.4, 0, CHROME), TX('100 µF', 0.07, -0.8, 0.22, 0.145, WHITE)] + resistor(-0.2, 0.3) + switch(-0.5, -0.25)
-    o += psu(-2.3, -0.2, '6.0 V') + meter(1.2, -0.4, 'V', BLUE, scale=(0, 6, 2, 0.2)) + stopwatch(2.3, 0.5, False) + [wire((-2.5, 0.12, 0.14), (-0.62, 0.1, -0.25)), wire((-2.2, 0.12, 0.14), (1.4, 0.56, -0.4), INK, 0.9)]  # khóa→điện trở và tụ→vôn kế: học sinh tự nối
+    o = [B(1.4, 0.05, 0.9, -0.5, 0.025, 0.1, GREENM, 0.01), C(0.14, 0.4, -0.8, 0.25, 0, BLUE), C(0.142, 0.05, -0.8, 0.4, 0, CHROME), TX('100 µF', 0.07, -0.8, 0.22, 0.145, WHITE)] + resistor(-0.2, 0.3)
+    o += psu(-2.3, -0.2, '6.0 V') + meter(1.2, -0.4, 'V', BLUE, scale=(0, 6, 2, 0.2)) + stopwatch(2.3, 0.5, False) + [wire((-2.2, 0.12, 0.14), (-0.8, 0.08, 0.14), INK, 0.2), wire((-0.8, 0.08, 0.14), (1.4, 0.56, -0.4), INK, 0.75)]  # điện trở→tụ và tụ→vôn kế: học sinh tự nối; cực (+) nguồn→điện trở đi qua khóa dao (BENCH_LOOP)
     part('Set_CAPACITOR_RC', o)
     part('Mov_CAPACITOR_RC_1', needle(1.2, -0.4, BLUE), pivot=(1.2, 0.2, -0.27))
     part('Mov_CAPACITOR_RC_2', swhand(2.3, 0.5), pivot=(2.3, 0.066, 0.5))
 
     # LATENT_HEAT_FUSION: nhiệt lượng kế, đĩa nước đá, cốc nước ấm, cân
     o = calorimeter(-1.0, 0) + petri(0.4, 0.5) + [B(0.1, 0.1, 0.1, 0.33 + i * 0.12, 0.07, 0.45 + (i % 2) * 0.12, mat('ice%d' % i, (0.85, 0.94, 1.0), rough=0.1, alpha=0.6), 0.015) for i in range(3)]
-    o += beaker(0.4, -0.4, 0.24, 0.45, 0.6, liq('warm', '#E8B49A', 0.4)) + digital(2.0, 0, '52.4 g', 0.9, True) + [B(0.1, 0.1, 0.1, 1.95 + i * 0.12, 0.31, 0, mat('icb%d' % i, (0.85, 0.94, 1.0), rough=0.1, alpha=0.6), 0.015) for i in range(2)]
+    o += digital(2.0, 0, '52.4 g', 0.9, True)
     part('Set_LATENT_HEAT_FUSION', o)
 
     # LEVER_MOMENT: thanh có trục quay, quả cân trái (động theo d₁), quả cân phải, thước
     o = stand(0, -0.35, 1.5, 0.0) + [C(0.03, 0.4, 0, 1.5, -0.15, CHROME, 'z')]
-    o += ruler(-1.8, 1.8, 0.6) + weight(2.4, 0, 0.5) + weight(2.65, 0, 0.5)
+    o += ruler(-1.8, 1.8, 0.6)
     part('Set_LEVER_MOMENT', o)
     part('Mov_LEVER_MOMENT_2', [B(3.6, 0.08, 0.05, 0, 1.5, 0, ALU, 0.01)] + [C(0.02, 0.06, -1.6 + i * 0.4, 1.5, 0, INK, 'z') for i in range(9)], pivot=(0, 1.5, 0))
     part('Mov_LEVER_MOMENT_3', [TB([(1.2, 1.46, 0), (1.2, 1.2, 0)], 0.005, INK, False)] + weight(1.2, 0.95, 0, 0.11, 0.25), pivot=(1.2, 1.5, 0))
@@ -673,7 +774,7 @@ def phys():
     o = [B(0.3, 0.9, 0.3, -0.5, 0.6, 0, IRON, 0.01), B(0.3, 0.9, 0.3, 0.5, 0.6, 0, IRON, 0.01), B(1.3, 0.3, 0.3, 0, 0.15, 0, IRON, 0.01), B(1.3, 0.25, 0.3, 0, 1.17, 0, IRON, 0.01)]
     o += [B(0.31, 0.004, 0.31, sx, 0.2 + i * 0.1, 0, STEEL, 0) for sx in (-0.5, 0.5) for i in range(9)]
     o += [C(0.3, 0.5, -0.5, 0.6, 0, COPPER, seg=32), C(0.34, 0.03, -0.5, 0.86, 0, BAKELITE, seg=32), C(0.34, 0.03, -0.5, 0.34, 0, BAKELITE, seg=32), C(0.3, 0.5, 0.5, 0.6, 0, BLUE, seg=32), C(0.34, 0.03, 0.5, 0.86, 0, BAKELITE, seg=32), C(0.34, 0.03, 0.5, 0.34, 0, BAKELITE, seg=32)]
-    o += psu(-2.3, -0.1, '6 V ~', knob=False) + meter(-1.3, 0.7, 'V~', RED, scale=(0, 15, 5, 1)) + meter(1.9, -0.1, 'V~', BLUE, scale=(0, 50, 10, 2)) + [wire((-2.2, 0.12, 0.24), (-0.8, 0.7, 0.2), INK, 0.4), wire((0.8, 0.7, 0.2), (2.1, 0.56, -0.1), BLUE, 0.4)]  # nguồn→sơ cấp và thứ cấp→vôn kế: học sinh tự nối
+    o += psu(-2.3, -0.1, '6 V ~', knob=False) + meter(-1.3, 0.7, 'V~', RED, scale=(0, 15, 5, 1)) + meter(1.9, -0.1, 'V~', BLUE, scale=(0, 50, 10, 2)) + [wire((-1.5, 0.56, 0.7), (-0.8, 0.5, 0.2), RED, 0.15), wire((-1.1, 0.56, 0.7), (-0.8, 0.7, 0.2), INK, 0.15), wire((0.8, 0.7, 0.2), (2.1, 0.56, -0.1), BLUE, 0.4)]  # vôn kế 1 mắc sẵn hai đầu cuộn sơ cấp; nguồn→sơ cấp và thứ cấp→vôn kế: học sinh tự nối; cực đen của nguồn đi qua khóa dao (BENCH_LOOP)
     part('Set_TRANSFORMER', o)
     part('Mov_TRANSFORMER_9', knob(-2.0, 0.34, 0.23), pivot=(-2.0, 0.34, 0.23))
     part('Mov_TRANSFORMER_1', needle(-1.3, 0.7, RED), pivot=(-1.3, 0.2, 0.83))
@@ -706,14 +807,10 @@ def bio():
         return _PART(name, objs, pivot)
 
     # BIOMOLECULES: giá 5 ống mẫu, 4 lọ thuốc thử, đèn cồn, cốc cách thủy
-    tubes = rack(-1.5, 0, [liq('starch', '#EDE6CF', 0.8), L_YELLOW, liq('egg', '#F3EFD8', 0.7), liq('oil', '#E8C84A', 0.8), WATER])
-    bots = []
-    for i, (m, c) in enumerate(((L_BROWN, INK), (L_BLUE, BLUE), (L_VIOLET, PURPLE), (L_RED, RED))):
-        bots += bottle(0.1 + i * 0.35, 0.5, m, c)
-    o = burner(0.4, -0.4) + up(beaker(1.9, -0.1, 0.32, 0.5, 0.6) + ttube(1.85, 0.06, -0.1, L_BRICK), 0.14) + [B(0.9, 0.14, 0.8, 1.9, 0.07, -0.1, CASE, 0.02)]
+    tubes = rack(-1.5, 0, [None] * 5)  # ống rỗng: mẫu thử và màu phản ứng do cảnh vẽ
+    o = up(beaker(1.9, -0.1, 0.32, 0.5, 0.6), 0.14) + [B(0.9, 0.14, 0.8, 1.9, 0.07, -0.1, CASE, 0.02), C(0.045, 0.03, 2.2, 0.07, 0.31, BAKELITE, 'z')]
     part('Set_BIOMOLECULES', o)
     part('Mov_BIOMOLECULES_3', tubes, pivot=(-1.5, 0, 0))  # giá ống mẫu thử: đặt vào chỗ
-    part('Mov_BIOMOLECULES_4', bots, pivot=(0.625, 0, 0.5))  # bốn lọ thuốc thử: đặt cạnh giá ống
     part('Mov_BIOMOLECULES_1', [C(0.014, 0.3, 0, 0.17, 0, GLASS, seg=10), LA([(0, 0), (0.012, 0.02), (0.012, 0.04), (0, 0.04)], 0, 0, 0, GLASS), S(0.045, 0, 0.35, 0, RUBBER)])
 
     # CELL_OBSERVE: kính hiển vi (bàn kính động theo núm chỉnh nét), lam kính, củ hành, xanh methylene
@@ -728,20 +825,26 @@ def bio():
 
     # ENZYME: bể ổn nhiệt có giá ống, nhiệt kế, đồng hồ, iodine, dung dịch đệm
     o = tank(-0.9, 0, 1.6, 0.5, 0.8, 0.75, WATER, 0.12) + [B(1.7, 0.12, 0.9, -0.9, 0.06, 0, CASE, 0.02), B(0.3, 0.1, 0.012, -1.4, 0.06, 0.451, DARK, 0), B(0.95, 0.03, 0.012, -0.65, 0.06, 0.452, INK, 0)]
-    o += thermometer(-0.3, 0.3, 0.2, 0.8, 0.1) + stopwatch(0.6, 0.6) + bottle(0.9, -0.3) + [q for i in range(3) for q in bottle(1.5 + i * 0.35, -0.3, [L_RED, L_YELLOW, L_BLUE][i], WHITE)] + [TX('pH', 0.1, 1.85, 0.5, -0.3)]
+    o += thermometer(-0.3, 0.3, 0.2, 0.8, 0.1) + stopwatch(1.3, 0.3) + bottle(0.9, -0.3)
     part('Set_ENZYME', o)
     part('Mov_ENZYME_1', [B(0.08, 0.1, 0.07, 0, 0.06, 0.48, ORANGE, 0.01)])
 
     # MITOSIS_SLIDE: kính hiển vi, hành mọc rễ trên cốc, đĩa đầu rễ, thuốc nhuộm, HCl, đèn cồn
     o = microscope(-1.4, 0) + stage(-1.4, 0) + beaker(0.2, -0.3, 0.2, 0.4, 0.8) + [S(0.22, 0.2, 0.55, -0.3, CREAM)] + [C(0.008, 0.25, 0.2 + dx, 0.3, -0.3 + dz, WHITE, seg=6) for dx, dz in ((0.05, 0), (-0.06, 0.04), (0, -0.07), (0.03, 0.06))]
-    o += petri(0.3, 0.55, L_RED) + bottle(1.0, -0.3, L_RED, RED) + bottle(1.4, -0.3, WATER, YELLOW) + burner(2.1, 0.1) + slide(1.2, 0.6, L_RED)
+    o += petri(0.3, 0.55, liq('orcein', '#A3243B', 0.85)) + bottle(1.0, -0.3, L_RED, RED) + bottle(1.4, -0.3, WATER, YELLOW) + burner(2.1, 0.1) + slide(1.2, 0.6, L_RED)
     part('Set_MITOSIS_SLIDE', o)
 
     # YOGURT: thùng ủ ấm có 4 hũ, nhiệt kế, bút đo pH, hộp sữa
     o = [LA([(0, 0), (0.75, 0), (0.75, 0.6), (0.65, 0.6), (0.65, 0.08), (0, 0.08)], -1.0, 0, 0, FOAM), B(1.3, 0.1, 1.3, 0.9, 0.05, -0.2, FOAM, 0.03)]
     o += thermometer(-1.0, 0.2, 0, 0.9) + [B(0.3, 0.6, 0.2, 2.0, 0.3, 0.3, WHITE, 0.01), B(0.3, 0.2, 0.2, 2.0, 0.5, 0.301, BLUE, 0.01), B(0.16, 0.5, 0.06, 1.2, 0.03, 0.7, YELLOW, 0.01, rz=0), C(0.02, 0.2, 1.2, 0.03, 0.36, GLASS, 'z'), B(0.1, 0.1, 0.012, 1.2, 0.062, 0.8, DARK, 0)]
     o += [B(0.7, 0.2, 0.3, 0.1, 0.1, 0.78, CASE, 0.02), B(0.52, 0.012, 0.03, 0.1, 0.203, 0.78, INK, 0)]
+    # vỉ dây thép giữ bốn hũ, có quai
+    cups = [TB([(-1.0 + a * 0.49, 0.1 + yy, b * 0.49) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))], 0.008, CHROME, False) for yy in (0, 0.14)] + [TB([(-1.49, 0.1, dz), (-0.51, 0.1, dz)], 0.006, CHROME, False) for dz in (-0.28, 0, 0.28)]
+    for dx in (-0.28, 0.28):
+        for dz in (-0.28, 0.28):
+            cups += [LA([(0, 0), (0.18, 0), (0.195, 0.33), (0.185, 0.33), (0.17, 0.012), (0, 0.012)], -1.0 + dx, 0.09, dz, GLASS), C(0.172, 0.27, -1.0 + dx, 0.24, dz, L_MILK)]
     part('Set_YOGURT', o)
+    part('Mov_YOGURT_2', cups, pivot=(-1.0, 0.08, 0))  # vỉ bốn hũ thủy tinh: đặt vào thùng ủ, rót sữa rồi mới có sữa
     part('Mov_YOGURT_1', [B(0.07, 0.09, 0.14, 0, 0.24, 0.78, ORANGE, 0.01)])
 
     # VIRUS_SURVEY: phiếu khảo sát, bút, máy tính bảng có biểu đồ, áp phích tuyên truyền
@@ -757,15 +860,15 @@ def bio():
     part('Mov_TRANSPIRATION_1', lamp(0, -0.2, 1.7, -1), pivot=(0, 0, 0))
 
     # PIGMENT: cối chày, lá, ống đong có giấy sắc kí với các vạch sắc tố, acetone, thước
-    o = mortar(-1.7, 0.2) + [B(0.4, 0.012, 0.2, -1.0, 0.01, 0.6, LEAF, 0.004, ry=0.5), B(0.35, 0.012, 0.18, -0.7, 0.01, 0.35, LEAF, 0.004, ry=-0.3)] + bottle(-0.6, -0.4, WATER, RED, 0.13, 0.4)
+    o = mortar(-1.7, 0.2) + [*LFc(-1.0, 0.01, 0.6, 0.4, 0.2, LEAF, 0.5), *LFc(-0.7, 0.01, 0.35, 0.35, 0.18, LEAF, -0.3)] + bottle(-0.6, -0.4, WATER, RED, 0.13, 0.4)
     o += [LA([(0, 0), (0.22, 0), (0.24, 0.03), (0.16, 0.05), (0.16, 1.2), (0.15, 1.2), (0.15, 0.06), (0, 0.06)], 0.8, 0, 0, GLASS), C(0.145, 0.12, 0.8, 0.12, 0, liq('solv', '#E8E0B0', 0.5), seg=20), C(0.17, 0.04, 0.8, 1.22, 0, RUBBER), B(0.2, 1.05, 0.006, 0.8, 0.65, 0, PAPER, 0)]
     o += ruler(1.3, 2.5, 0, vertical=True, at=0.0) + [B(0.3, 0.04, 0.3, 1.3, 0.02, 0, IRON, 0.01)] + ttube(-0.1, 0, 0.3, L_GREEN) + [B(0.2, 0.06, 0.2, -0.1, 0.03, 0.3, WOOD, 0.01)]
     part('Set_PIGMENT', o)
 
     # LEAF_STARCH: chậu cây có lá bọc giấy bạc, đèn, cốc cồn cách thủy, đĩa petri thử iodine
     o = plant(-1.9, 0, 0.8, 7, r=0.24) + lamp(-0.9, -0.5, 1.7, -1)
-    o += [B(0.9, 0.14, 0.8, 0.5, 0.07, 0, CASE, 0.02)] + up(beaker(0.5, 0, 0.34, 0.5, 0.6) + beaker(0.5, 0, 0.18, 0.5, 0.5, L_GREEN), 0.14)
-    o += petri(1.7, 0.4, L_BROWN) + bottle(2.3, -0.2) + petri(1.7, -0.3) + [B(0.26, 0.012, 0.14, 1.7, 0.03, -0.3, mat('pale', hexc('#E8E3C2')), 0.004)]
+    o += [B(0.9, 0.14, 0.8, 0.5, 0.07, 0, CASE, 0.02)] + up(beaker(0.5, 0, 0.34, 0.5, 0.6) + beaker(0.5, 0, 0.18, 0.5, 0.5, liq('ethanol', '#E4EEE0', 0.4)), 0.14)
+    o += petri(1.7, 0.4) + bottle(2.3, -0.2)
     part('Set_LEAF_STARCH', o)
 
     # SEED_RESPIRATION: hai bình kín (hạt sống / hạt luộc) nối ống sang nước vôi trong, bể ổn nhiệt, cảm biến CO₂
@@ -780,44 +883,42 @@ def bio():
     part('Mov_SEED_RESPIRATION_1', [B(0.08, 0.1, 0.07, 0, 0.06, 0.53, ORANGE, 0.01)])
 
     # CIRCULATION: cánh tay mô hình trên gối, vòng bít, máy đo huyết áp, đồng hồ bấm giây
-    o = [B(1.8, 0.14, 0.7, -0.9, 0.07, 0, BLUE, 0.05), C(0.16, 1.7, -0.9, 0.3, 0, SKIN, 'x', r2=0.12, seg=24), S(0.17, 0.05, 0.3, 0, SKIN)]
-    o += [TB([(-1.3, 0.3, 0.19), (-0.8, 0.1, 0.7), (0.8, 0.1, 0.7), (1.4, 0.2, 0.2)], 0.02, RUBBER), B(0.9, 0.5, 0.6, 1.7, 0.25, 0, WHITE, 0.04), B(0.6, 0.3, 0.012, 1.7, 0.3, 0.301, DARK, 0)] + stopwatch(0.6, 0.75)
+    o = [B(1.8, 0.14, 0.7, -0.9, 0.07, 0, BLUE, 0.05), arm()]
+    o += [TB([(-1.3, 0.3, 0.19), (-0.8, 0.1, 0.7), (0.8, 0.1, 0.7), (1.4, 0.2, 0.2)], 0.02, RUBBER), B(0.9, 0.5, 0.6, 1.7, 0.25, 0, WHITE, 0.04), B(0.6, 0.3, 0.012, 1.7, 0.3, 0.301, DARK, 0)] + stopwatch(1.0, 1.05)
     part('Set_CIRCULATION', o)
 
     # TROPISM: hộp có khe sáng với cây mầm bên trong, clinostat, khay mùn cưa ẩm, thước đo góc, đèn
     o = [B(1.0, 0.03, 0.8, -1.9, 0.015, 0, INK, 0), B(1.0, 0.9, 0.03, -1.9, 0.45, -0.4, INK, 0), B(0.03, 0.9, 0.8, -2.4, 0.45, 0, INK, 0), B(1.0, 0.03, 0.8, -1.9, 0.9, 0, INK, 0), B(0.03, 0.35, 0.8, -1.4, 0.2, 0, INK, 0), B(0.03, 0.35, 0.8, -1.4, 0.72, 0, INK, 0)]
     o += lamp(-0.5, -0.4, 0.9, -1)
     o += [B(0.5, 0.4, 0.4, 0.7, 0.2, -0.3, CASE, 0.02), C(0.03, 0.2, 0.7, 0.4, -0.05, CHROME, 'z')]
-    o += [B(1.0, 0.1, 0.6, 2.2, 0.05, 0.3, mat('tray', hexc('#7A5C3A'), rough=0.95), 0.02)] + [TB([(1.9 + i * 0.2, 0.1, 0.3), (1.9 + i * 0.2, 0.3, 0.3)], 0.01, LEAF2, False) for i in range(4)] + [C(0.3, 0.008, 0.9, 0.006, 0.8, mat('prot2', hexc('#E3B341'), rough=0.3, alpha=0.6), seg=32)]
+    o += [B(1.0, 0.1, 0.6, 2.2, 0.05, 0.3, mat('tray', hexc('#7A5C3A'), rough=0.95), 0.02)] + [B(0.86, 0.008, 0.52, 2.17, 0.104, 0.3, PAPER, 0), C(0.045, 0.5, 2.64, 0.13, 0.3, mat('wetcotton', hexc('#CFE3EE'), rough=0.5), 'z', seg=14)] + [C(0.3, 0.008, 0.9, 0.006, 0.8, mat('prot2', hexc('#E3B341'), rough=0.3, alpha=0.6), seg=32)]
     part('Set_TROPISM', o)
+    part('Mov_TROPISM_2', [B(0.8, 0.07, 0.34, -1.9, 0.035, 0, mat('tray', hexc('#7A5C3A'), rough=0.95), 0.01), B(0.74, 0.012, 0.28, -1.9, 0.072, 0, SOIL, 0)] + [C(0.012, 0.06, -2.15 + i * 0.25, 0.1, 0, LEAF2, seg=8) for i in range(3)], pivot=(-1.9, 0, 0))  # khay cây mầm: đặt vào hộp
     part('Mov_TROPISM_1', [C(0.35, 0.04, 0.7, 0.4, 0.08, WOOD, 'z', seg=28), B(0.06, 0.06, 0.012, 0.98, 0.4, 0.105, ORANGE, 0)] + [TB([(0.7 + 0.2 * math.cos(a), 0.4 + 0.2 * math.sin(a), 0.1), (0.7 + 0.2 * math.cos(a), 0.4 + 0.2 * math.sin(a), 0.3)], 0.012, LEAF2, False) for a in (0, 2.1, 4.2)], pivot=(0.7, 0.4, 0.08))
 
     # APICAL_DOMINANCE: hai chậu cây (để nguyên ngọn / đã bấm ngọn mọc cành bên), kéo, thước
     o = plant(-1.3, 0, 1.3, 6, r=0.26) + plant(0.7, 0, 0.7, 4, r=0.26)
-    side = [TB([(0.7, 0.8, 0), (0.7 + sx * 0.3, 1.0, 0.05), (0.7 + sx * 0.45, 1.25, 0.05)], 0.014, LEAF2) for sx in (-1, 1)] + [B(0.24, 0.012, 0.12, 0.7 + sx * 0.5, 1.28, 0.05, LEAF, 0.004, ry=0.5 * sx) for sx in (-1, 1)] + [B(0.2, 0.012, 0.1, 0.7 + sx * 0.3, 1.05, 0.12, LEAF, 0.004) for sx in (-1, 1)]
+    side = [TB([(0.7, 0.8, 0), (0.7 + sx * 0.3, 1.0, 0.05), (0.7 + sx * 0.45, 1.25, 0.05)], 0.014, LEAF2) for sx in (-1, 1)] + [q for sx in (-1, 1) for q in LFc(0.7 + sx * 0.5, 1.28, 0.05, 0.24, 0.12, LEAF, 0.5 * sx)] + [q for sx in (-1, 1) for q in LFc(0.7 + sx * 0.3, 1.05, 0.12, 0.2, 0.1, LEAF)]
     o += ruler(-0.2, 1.4, -0.3, vertical=True, at=0.0) + [B(0.3, 0.04, 0.3, -0.2, 0.02, -0.3, IRON, 0.01)]
     part('Set_APICAL_DOMINANCE', o)
     part('Mov_APICAL_DOMINANCE_3', [B(0.5, 0.012, 0.04, 1.9, 0.01, 0.55, CHROME, 0.002, ry=0.2), B(0.5, 0.012, 0.04, 1.9, 0.016, 0.55, CHROME, 0.002, ry=-0.2), LA([(0.05, 0), (0.07, 0), (0.07, 0.012), (0.05, 0.012)], 2.2, 0, 0.47, ORANGE), LA([(0.05, 0), (0.07, 0), (0.07, 0.012), (0.05, 0.012)], 2.2, 0, 0.63, ORANGE)], pivot=(2.0, 0, 0.55))  # kéo: đưa tới ngọn cây để cắt
     part('Mov_APICAL_DOMINANCE_1', side, pivot=(0.7, 0.8, 0))
-    part('Mov_APICAL_DOMINANCE_2', [C(0.016, 0.5, -1.3, 0.25, 0, LEAF2, seg=8), B(0.24, 0.012, 0.12, -1.2, 0.45, 0.02, LEAF, 0.004, ry=0.4), B(0.24, 0.012, 0.12, -1.4, 0.3, -0.02, LEAF, 0.004, ry=2.6)], pivot=(-1.3, 0, 0))
+    part('Mov_APICAL_DOMINANCE_2', [C(0.016, 0.5, -1.3, 0.25, 0, LEAF2, seg=8), *LFc(-1.2, 0.45, 0.02, 0.24, 0.12, LEAF, 0.4), *LFc(-1.4, 0.3, -0.02, 0.24, 0.12, LEAF, 2.6)], pivot=(-1.3, 0, 0))
 
     # TREE_AGE: lát cắt thân cây có vòng gỗ (lớn nhỏ theo đường kính), kính lúp, thước
-    def slice_(x, z, r):
-        q = [C(r, 0.12, x, 0.06, z, mat('bark', hexc('#4A3220'), rough=0.9), seg=36), C(r * 0.94, 0.006, x, 0.123, z, mat('sap', hexc('#E3C28F'), rough=0.7), seg=36)]
-        return q + [LA([(r * k, 0), (r * k + 0.008, 0), (r * k + 0.008, 0.004), (r * k, 0.004)], x, 0.124, z, mat('ringw', hexc('#8A5A2E'), rough=0.8)) for k in (0.15, 0.3, 0.42, 0.55, 0.66, 0.76, 0.85)]
-    o = slice_(2.3, -0.4, 0.25) + magnifier(-1.6, 0.5)
+    o = [B(1.0, 0.03, 0.95, 0, 0.015, 0, WOOD, 0.01)]  # tấm gỗ kê; các lát cắt là vật rời (benchPick.PARAM_PICK), vòng gỗ do cảnh vẽ
     part('Set_TREE_AGE', o)
-    part('Mov_TREE_AGE_2', ruler(-0.9, 0.9, 0.85), pivot=(0, 0, 0.85))  # thước: đặt ngang lát cắt
-    part('Mov_TREE_AGE_1', slice_(0, 0, 0.5), pivot=(0, 0, 0))
+    part('Mov_TREE_AGE_2', ruler(-0.9, 0.9, 0.43), pivot=(0, 0, 0.43))  # thước: đặt ngang lát cắt
+    part('Mov_TREE_AGE_1', magnifier(0.95, 0), pivot=(0.95, 0, 0))
 
     # METAMORPHOSIS: bể nuôi nòng nọc, hộp nuôi sâu, kính lúp, thước
     o = tank(-1.4, 0, 1.6, 0.6, 0.8, 0.6, WATER) + [B(1.5, 0.04, 0.7, -1.4, 0.05, 0, SAND, 0)]
     tad = []
     for i, (dx, dz) in enumerate(((-0.5, 0.1), (-0.1, -0.2), (0.3, 0.15))):
         tad += [S(0.05 + 0.01 * i, -1.4 + dx, 0.2, dz, INK), TB([(-1.4 + dx, 0.2, dz), (-1.4 + dx - 0.12, 0.2, dz + 0.03), (-1.4 + dx - 0.22, 0.2, dz)], 0.012, INK)]
-    o += [S(0.09, -0.85, 0.42, 0.2, GREENM), S(0.04, -0.8, 0.5, 0.24, GREENM), B(0.3, 0.03, 0.3, -0.85, 0.34, 0.2, mat('rock', hexc('#7A7468'), rough=0.9), 0.02)]
+    o += [B(0.3, 0.03, 0.3, -0.85, 0.34, 0.2, mat('rock', hexc('#7A7468'), rough=0.9), 0.02)]
     o += [B(1.0, 0.03, 0.7, 0.7, 0.015, 0, WOOD, 0.01)] + [C(0.012, 0.7, 0.7 + dx, 0.38, dz, WOOD, seg=6) for dx in (-0.48, 0.48) for dz in (-0.33, 0.33)] + [B(1.0, 0.7, 0.008, 0.7, 0.38, sz * 0.34, mat('mesh', (0.9, 0.9, 0.9), alpha=0.18), 0) for sz in (-1, 1)] + [B(1.0, 0.03, 0.7, 0.7, 0.74, 0, WOOD, 0.01)]
-    o += [TB([(0.4, 0.03, 0), (0.45, 0.4, 0.05), (0.6, 0.55, 0)], 0.015, mat('twig', hexc('#5A3A1E'))), B(0.3, 0.012, 0.16, 0.7, 0.55, 0, LEAF, 0.004), TB([(0.6, 0.57, 0), (0.7, 0.6, 0), (0.8, 0.57, 0)], 0.025, LEAF2), LA([(0, 0), (0.04, 0.03), (0.045, 0.12), (0, 0.2)], 0.95, 0.3, 0.1, mat('pupa', hexc('#8A9A3A')))]
+    o += [TB([(0.4, 0.03, 0), (0.45, 0.4, 0.05), (0.6, 0.55, 0)], 0.015, mat('twig', hexc('#5A3A1E'))), *LFc(0.7, 0.55, 0, 0.3, 0.16, LEAF)]
     part('Set_METAMORPHOSIS', o)
     part('Mov_METAMORPHOSIS_2', magnifier(2.0, 0.5) + ruler(1.5, 2.7, -0.4), pivot=(2.1, 0, 0.05))  # kính lúp + thước: đặt cạnh bể
     part('Mov_METAMORPHOSIS_1', tad, pivot=(-1.5, 0.2, 0))
@@ -826,9 +927,10 @@ def bio():
     cut = []
     for i in range(3):
         cut += plant(-2.3 + i * 0.5, 0.3, 0.35, 2, r=0.16)
-    o = [TB([(-0.9, 0.05, -0.2), (-0.6, 0.6, -0.2), (-0.2, 1.1, -0.2)], 0.03, mat('branch', hexc('#6B4A2A'), rough=0.9)), S(0.14, -0.6, 0.6, -0.2, mat('wrap', hexc('#2A2E33'), rough=0.6)), B(0.3, 0.012, 0.15, -0.1, 1.15, -0.2, LEAF, 0.004), C(0.3, 0.3, -0.9, 0.15, -0.2, TERRA, r2=0.36, seg=24)]
-    o += [B(0.5, 0.02, 0.05, 0.5, 0.01, 0.6, CHROME, 0.002), B(0.3, 0.04, 0.06, 0.1, 0.02, 0.6, WOOD, 0.01), LA([(0.06, 0), (0.12, 0), (0.12, 0.06), (0.06, 0.06)], 0.7, 0, 0.2, WHITE)] + bottle(1.2, -0.3, L_YELLOW, YELLOW, 0.09, 0.26) + [C(0.012, 0.5, 1.1, 0.015, 0.6, WOOD, 'x', seg=6), C(0.02, 0.08, 1.38, 0.015, 0.6, INK, 'x', r2=0.004, seg=8)]
+    o = [TB([(-0.9, 0.05, -0.2), (-0.6, 0.6, -0.2), (-0.2, 1.1, -0.2)], 0.03, mat('branch', hexc('#6B4A2A'), rough=0.9)), S(0.14, -0.6, 0.6, -0.2, mat('wrap', hexc('#2A2E33'), rough=0.6)), *LFc(-0.1, 1.15, -0.2, 0.3, 0.15, LEAF), C(0.3, 0.3, -0.9, 0.15, -0.2, TERRA, r2=0.36, seg=24)]
+    o += [B(0.5, 0.02, 0.05, 0.5, 0.01, 0.6, CHROME, 0.002), B(0.3, 0.04, 0.06, 0.1, 0.02, 0.6, WOOD, 0.01), LA([(0.06, 0), (0.12, 0), (0.12, 0.06), (0.06, 0.06)], 0.7, 0, 0.2, WHITE)] + [C(0.012, 0.5, 1.1, 0.015, 0.6, WOOD, 'x', seg=6), C(0.02, 0.08, 1.38, 0.015, 0.6, INK, 'x', r2=0.004, seg=8)]
     o += plant(2.2, 0, 0.9, 5, r=0.22) + [S(0.1, 2.2, 1.35, 0, PINK), LA([(0.14, 0), (0.17, 0.15), (0.12, 0.34), (0.11, 0.34), (0.16, 0.15), (0.13, 0)], 2.2, 1.18, 0, mat('bag2', (0.97, 0.97, 0.95), rough=0.4, alpha=0.4))]
+    o += [B(4.0, 0.08, 0.34, 0, 0.04, -0.95, mat('tray', hexc('#7A5C3A'), rough=0.95), 0.01), B(3.92, 0.02, 0.28, 0, 0.075, -0.95, SOIL, 0)]  # khay theo dõi 20 cành (cây do cảnh vẽ theo số sống)
     part('Set_PROPAGATION', o)
     part('Mov_PROPAGATION_1', cut, pivot=(-1.8, 0, 0.3))  # ba bầu giâm có cành: đặt vào chỗ giâm
 
@@ -836,12 +938,11 @@ def bio():
     mo = mortar(-2.2, 0.2, mat('liver', hexc('#7A3A2A'), rough=0.5))
     o = mo[:2] + beaker(-1.4, -0.3, 0.2, 0.36, 0.5, liq('mash', '#9A5A3A', 0.9)) + stand(-0.9, -0.3, 1.0, 0.45) + [LA([(0.02, 0), (0.03, 0), (0.03, 0.2), (0.22, 0.42), (0.21, 0.42), (0.02, 0.2)], -0.45, 0.62, -0.3, GLASS), LA([(0.02, 0), (0.19, 0.2), (0.185, 0.2), (0.02, 0.01)], -0.45, 0.83, -0.3, PAPER)]
     o += beaker(-0.45, -0.3, 0.2, 0.36, 0.3, liq('filt', '#C9A07A', 0.6)) + [LA([(0, 0), (0.3, 0), (0.36, 0.4), (0.34, 0.4), (0.28, 0.03), (0, 0.03)], 0.7, 0, 0.2, BLUE)] + [B(0.09, 0.09, 0.09, 0.55 + (i % 3) * 0.14, 0.3, 0.1 + (i // 3) * 0.16, mat('icd%d' % i, (0.85, 0.94, 1.0), rough=0.1, alpha=0.6), 0.015) for i in range(6)] + bottle(0.7, 0.2, WATER, BLUE, 0.1, 0.5)
-    o += rack(1.9, 0, [liq('dnaliq', '#D9C7A8', 0.5), None]) + [TB([(1.79, 0.38, 0), (1.77, 0.46, 0.01), (1.81, 0.52, -0.01), (1.79, 0.58, 0)], 0.01, WHITE), C(0.008, 0.6, 1.79, 0.6, 0, GLASS, seg=6)] + [C(0.08, 0.2, 2.6, 0.1, 0.5, WHITE), C(0.085, 0.03, 2.6, 0.21, 0.5, BLUE)] + bottle(2.6, -0.3, L_GREEN, WHITE, 0.11, 0.4)
+    o += rack(1.9, 0, [liq('dnaliq', '#D9C7A8', 0.5), None]) + [TB([(1.79, 0.38, 0), (1.77, 0.46, 0.01), (1.81, 0.52, -0.01), (1.79, 0.58, 0)], 0.01, WHITE), C(0.008, 0.6, 1.79, 0.6, 0, GLASS, seg=6)] + [C(0.08, 0.2, 2.6, 0.1, 0.5, WHITE), C(0.085, 0.03, 2.6, 0.21, 0.5, BLUE)]
     part('Set_DNA_EXTRACT', o)
-    part('Mov_DNA_EXTRACT_1', mo[2:], pivot=(-2.2, 0.06, 0.2))
 
     # CHROMOSOME_MUTATION: kính hiển vi, khay 4 tiêu bản, màn hình hiển thị bộ nhiễm sắc thể
-    o = microscope(-1.6, 0) + stage(-1.6, 0) + [B(1.1, 0.04, 0.5, -0.2, 0.02, 0.5, WOOD, 0.01)] + [q for i in range(4) for q in slide(-0.2, 0.33 + i * 0.11, [L_VIOLET, L_RED, L_BLUE, PURPLE][i])]
+    o = microscope(-1.6, 0) + stage(-1.6, 0)
     o += [B(1.5, 1.0, 0.06, 1.6, 0.75, -0.3, BAKELITE, 0.02), B(1.36, 0.86, 0.01, 1.6, 0.75, -0.268, mat('scr2', hexc('#F4EEDD'), rough=0.4), 0), B(0.3, 0.2, 0.3, 1.6, 0.1, -0.3, BAKELITE, 0.02), B(0.6, 0.04, 0.4, 1.6, 0.02, -0.3, BAKELITE, 0.02)]
     o += [wire((-1.6, 1.38, 0.08), (1.6, 0.1, -0.2), INK, 0.6)]
     part('Set_CHROMOSOME_MUTATION', o)
@@ -859,14 +960,14 @@ def bio():
     part('Mov_MODIFICATION_2', rows[1], pivot=(0, 0.272, 0.45))
 
     # QUADRAT: thảm cỏ, khung ô 1 m × 1 m, cọc, thước dây, phiếu ghi
-    o = patch(-0.6, 0, 3.4, 1.9, 5, 2)
+    o = patch(-0.6, 0, 3.4, 1.9, 5, 1)
     o += clipboard(2.2, 0.3, -0.2) + [C(0.16, 0.08, 2.1, 0.04, -0.6, YELLOW, seg=24), B(0.5, 0.004, 0.06, 2.45, 0.02, -0.6, WHITE, 0)]
     part('Set_QUADRAT', o)
     part('Mov_QUADRAT_1', quadrat(0, 0, 0.9))
     part('Mov_QUADRAT_2', stakes(-0.8, 1.5, 0.85), pivot=(0, 0, 0))  # bộ 4 cọc quanh khu vực: học sinh mang ra rồi cắm
 
     # COMMUNITY: thảm thực vật nhiều loài, khung ô, khóa định loại, phiếu ghi
-    o = patch(-0.6, 0, 3.6, 1.9, 9, 5) + [C(0.03, 0.5, -1.9, 0.3, -0.6, mat('trunk', hexc('#5A3A1E'), rough=0.9), seg=8), S(0.28, -1.9, 0.7, -0.6, LEAF), C(0.03, 0.4, 0.9, 0.25, 0.6, mat('trunk2', hexc('#5A3A1E'), rough=0.9), seg=8), S(0.22, 0.9, 0.55, 0.6, LEAF2)]
+    o = patch(-0.6, 0, 3.6, 1.9, 9, 1) + [C(0.03, 0.5, -1.9, 0.3, -0.6, mat('trunk', hexc('#5A3A1E'), rough=0.9), seg=8), *[S(0.28 * k, -1.9 + 0.28 * dx, 0.7 + 0.28 * dy, -0.6 + 0.28 * dz, mat('crown', hexc('#2E8B3A'), rough=0.8)) for k, dx, dy, dz in ((0.7, 0, 0.35, 0), (0.6, 0.55, 0, 0.2), (0.62, -0.5, 0.05, 0.3), (0.55, 0.1, -0.1, 0.6), (0.6, -0.15, 0, -0.5), (0.45, 0.4, 0.45, -0.3), (0.42, -0.4, 0.5, -0.1))], C(0.03, 0.4, 0.9, 0.25, 0.6, mat('trunk', hexc('#5A3A1E'), rough=0.9), seg=8), *[S(0.22 * k, 0.9 + 0.22 * dx, 0.55 + 0.22 * dy, 0.6 + 0.22 * dz, mat('crown', hexc('#2E8B3A'), rough=0.8)) for k, dx, dy, dz in ((0.7, 0, 0.35, 0), (0.6, 0.55, 0, 0.2), (0.62, -0.5, 0.05, 0.3), (0.55, 0.1, -0.1, 0.6), (0.6, -0.15, 0, -0.5), (0.45, 0.4, 0.45, -0.3), (0.42, -0.4, 0.5, -0.1))]]
     o += clipboard(2.3, 0.4, -0.2) + [B(0.5, 0.05, 0.7, 2.2, 0.025, -0.5, GREENM, 0.01), B(0.46, 0.006, 0.66, 2.2, 0.052, -0.5, PAPER, 0)]
     part('Set_COMMUNITY', o)
     part('Mov_COMMUNITY_1', quadrat(0, 0, 1.0))
@@ -877,10 +978,6 @@ def bio():
     o += [S(0.06, 0.4, 0.15, 0.3, mat('snail', hexc('#7A5C3A'))), C(0.02, 1.0, -0.5, 1.2, -0.55, CHROME, 'x'), B(1.6, 0.06, 0.2, -0.5, 1.15, -0.2, BAKELITE, 0.02), B(1.5, 0.01, 0.16, -0.5, 1.115, -0.2, mat('glow', hexc('#FFF3C4'), emit=2.0), 0)] + [C(0.015, 0.25, -0.5 + sx * 0.75, 1.03, -0.5, CHROME) for sx in (-1, 1)]
     o += [B(0.5, 0.26, 0.2, 1.7, 0.13, 0.4, CASE, 0.02), B(0.3, 0.12, 0.012, 1.7, 0.15, 0.501, DARK, 0), TB([(1.5, 0.2, 0.4), (1.2, 1.0, 0.3), (0.5, 1.0, 0.2), (0.45, 0.5, 0.2)], 0.012, INK), C(0.03, 0.2, 0.45, 0.45, 0.2, STEEL)]
     part('Set_MINI_ECOSYSTEM', o)
-    weeds = []
-    for i, (dx, dz) in enumerate(((-1.3, -0.2), (-0.8, 0.25), (-0.2, -0.3), (0.3, 0.1), (-1.1, 0.3))):
-        weeds += [TB([(-0.5 + dx, 0.1, dz), (-0.5 + dx + 0.05 * math.sin(i + k), 0.25 + k * 0.12, dz + 0.03 * math.cos(i + k)), (-0.5 + dx, 0.45 + k * 0.1, dz)], 0.014, LEAF if i % 2 else LEAF2) for k in range(3)]
-    part('Mov_MINI_ECOSYSTEM_1', weeds, pivot=(-0.5, 0.1, 0))
 
 
 def bio_levers():

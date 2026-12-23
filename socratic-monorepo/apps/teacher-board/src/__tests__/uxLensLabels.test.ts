@@ -33,11 +33,11 @@ describe('E3 nhãn giá quang học không đè lên vật, F, tia sáng', () =>
     expect(scene).toContain('setLine(dims, [...ruler(xo, XL), ...ruler(XL, xs)])');
   });
 
-  it('núm vặn có kí hiệu ngắn: "d = 12.0 cm" thay cho tên dài làm hai nhãn đè nhau', () => {
+  it('núm vặn có kí hiệu ngắn: "d = 12,0 cm" thay cho tên dài làm hai nhãn đè nhau', () => {
     const [, d, L] = LENS_FOCAL.params;
-    expect(knobText(d, 12)).toBe('d = 12.0 cm');
-    expect(knobText(L, 50)).toBe('d′ = 50.0 cm');
-    expect(knobText(REFRACTION.params[2], 30)).toBe('i = 30.0 °');
+    expect(knobText(d, 12)).toBe('d = 12,0 cm');
+    expect(knobText(L, 50)).toBe('d′ = 50,0 cm');
+    expect(knobText(REFRACTION.params[2], 30)).toBe('i = 30,0 °');
     // bài khác không khai kí hiệu ngắn: giữ tên đầy đủ
     expect(knobText({id: 'x', label: 'Nhiệt độ lò', unit: '°C', min: 0, max: 100, init: 20, digits: 0}, 20)).toBe('Nhiệt độ lò: 20 °C');
     // tên đầy đủ vẫn ở bảng điều khiển / dải trạng thái

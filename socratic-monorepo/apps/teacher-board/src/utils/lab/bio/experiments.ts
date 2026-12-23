@@ -1,6 +1,6 @@
 import {C, box, dot, gauss, ln, ring, seeded, tube, txt} from '../../presets/sceneKit';
 import type {Shape} from '../../presets/types';
-import {linearFit, mean, noisy} from '../phys/engine';
+import {linearFit, mean, named, noisy} from '../phys/engine';
 import type {PhysAction, PhysExperiment, Row} from '../phys/types';
 
 // Sinh dùng chung khung đo đạc của phòng Lý (PhysBench): biến số đặt bằng thanh trượt/ô chọn, nhóm đối chứng là một lựa chọn,
@@ -73,7 +73,7 @@ const OBJ: [string, string][] = [['4', 'Vật kính 4×'], ['10', 'Vật kính 1
 
 const PLASMO: [string, string][] = [['water', 'Nước cất (đối chứng)'], ['salt', 'Dung dịch NaCl 8%'], ['rinse', 'Nhỏ nước cất sau khi co']];
 const SURVEY: [string, string][] = [['flu', 'Cúm mùa'], ['dengue', 'Sốt xuất huyết'], ['hfmd', 'Tay chân miệng']];
-const TRANSP: [string, string][] = [['full', 'Đủ lá (đối chứng)'], ['lower', 'Bôi vaseline mặt dưới lá'], ['upper', 'Bôi vaseline mặt trên lá'], ['none', 'Ngắt hết lá']];
+const TRANSP: [string, string][] = [['full', 'Đủ lá (đối chứng)'], ['lower', 'Vaseline mặt dưới'], ['upper', 'Vaseline mặt trên'], ['none', 'Ngắt hết lá']];
 const BANDS: [string, string][] = [['car', 'Carotene (vàng cam)'], ['xan', 'Xanthophyll (vàng)'], ['chla', 'Diệp lục a (xanh lam)'], ['chlb', 'Diệp lục b (xanh vàng)']];
 const RF = [0.95, 0.75, 0.5, 0.35];
 const BAND_COLOR = ['#F97316', '#FACC15', '#0F766E', '#65A30D'];
@@ -122,7 +122,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 'sample', label: 'Mẫu thử', value: 'starch', options: SAMPLES},
       {key: 'reagent', label: 'Thuốc thử', value: 'iodine', options: REAGENTS},
     ],
-    columns: [{key: 'x', label: 'Mẫu (1 khoai tây … 5 nước cất)', digits: 0}, {key: 'r', label: 'Thuốc thử (1 iodine, 2 Benedict, 3 biuret, 4 Sudan)', digits: 0}, {key: 'pos', label: 'Dương tính (1 có, 0 không)', digits: 0}],
+    columns: [named('x', 'Mẫu', SAMPLES), named('r', 'Thuốc thử', REAGENTS), {key: 'pos', label: 'Phản ứng', labels: {0: 'không đổi màu', 1: 'dương tính'}}],
     measure: (_p, s) => {
       const x = code(SAMPLES, s.sample);
       const r = code(REAGENTS, s.reagent);
@@ -165,12 +165,13 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     goal: 'Làm tiêu bản, lấy nét từ vật kính nhỏ đến lớn, quan sát và đo kích thước tế bào biểu bì hành, niêm mạc miệng, nấm men.',
     hazards: ['Cầm kính hiển vi bằng hai tay (một tay thân, một tay đế)', 'Ở vật kính 40× chỉ dùng ốc vi cấp để không làm vỡ tiêu bản'],
     apparatus: 'Kính hiển vi quang học, lam kính, lamen, kim mũi mác, thước trắc vi thị kính, củ hành, tăm sạch, dung dịch xanh methylene',
+    block: (p) => (Math.abs(p.focus) <= 1 ? null : 'Ảnh trong thị trường còn mờ, chưa đo được: nâng hoặc hạ bàn kính (ốc chỉnh nét) tới khi thấy rõ thành tế bào.'),
     sliders: [{key: 'focus', label: 'Ốc chỉnh nét (0 = nét)', min: -10, max: 10, step: 1, value: 6}],
     choices: [
       {key: 'sample', label: 'Tiêu bản', value: 'onion', options: CELL_SAMPLES},
       {key: 'obj', label: 'Vật kính', value: '4', options: OBJ},
     ],
-    columns: [{key: 'x', label: 'Tiêu bản (1 hành, 2 miệng, 3 nấm men)', digits: 0}, {key: 'o', label: 'Vật kính (×)', digits: 0}, {key: 'sh', label: 'Đã nét (1/0)', digits: 0}, {key: 'L', label: 'Chiều dài tế bào', unit: 'µm', digits: 0}],
+    columns: [named('x', 'Tiêu bản', CELL_SAMPLES), {key: 'o', label: 'Vật kính (×)', digits: 0}, {key: 'sh', label: 'Ảnh', labels: {0: 'mờ', 1: 'nét'}}, {key: 'L', label: 'Chiều dài tế bào', unit: 'µm', digits: 0}],
     measure: (p, s, rng) => {
       const x = code(CELL_SAMPLES, s.sample);
       const o = Number(s.obj);
@@ -209,7 +210,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     ],
     keywords: /quan sat te bao (?:duoi |bang )?kinh hien vi|quan sat te bao bieu bi hanh|quan sat te bao niem mac mieng/,
     examples: ['thực hành quan sát tế bào dưới kính hiển vi', 'thực hành quan sát tế bào niêm mạc miệng'],
-    script: [ch('obj', '10'), M, setp('focus', 0), ch('obj', '40'), ch('sample', 'onion'), ...rep(3), ch('sample', 'cheek'), ...rep(3)],
+    script: [setp('focus', 0), ch('obj', '10'), M, ch('obj', '40'), ch('sample', 'onion'), ...rep(3), ch('sample', 'cheek'), ...rep(3)],
   },
   {
     id: 'PLASMOLYSIS',
@@ -220,7 +221,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Kính hiển vi, lam kính, lamen, giấy thấm, củ hành tím, nước cất, dung dịch NaCl 8%',
     sliders: [{key: 't', label: 'Thời gian ngâm', unit: 'phút', min: 0, max: 15, step: 1, value: 0}],
     choices: [{key: 'sol', label: 'Dung dịch', value: 'water', options: PLASMO}],
-    columns: [{key: 'sol', label: 'Dung dịch (1 nước cất, 2 NaCl, 3 phản co)', digits: 0}, {key: 't', label: 't', unit: 'phút', digits: 0}, {key: 'R', label: 'Nguyên sinh chất / tế bào', unit: '%', digits: 0}],
+    columns: [named('sol', 'Dung dịch', PLASMO), {key: 't', label: 't', unit: 'phút', digits: 0}, {key: 'R', label: 'Nguyên sinh chất / tế bào', unit: '%', digits: 0}],
     measure: (p, s, rng) => {
       const sol = code(PLASMO, s.sol);
       const [start, target] = [[100, 100], [100, 52], [52, 97]][sol - 1];
@@ -239,7 +240,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     results: (rows) =>
       PLASMO.map(([key, name], i) => ({key, label: `Tỉ lệ sau ≥ 10 phút (${name})`, value: avg(where(rows, (r) => r.sol === i + 1 && r.t >= 10), 'R'), unit: '%', digits: 0})),
     verdict: (c) =>
-      c.results.water > 95 && c.results.salt < 70 && c.results.rinse > 90
+      c.results.water > 90 && c.results.salt < 70 && c.results.rinse > 85
         ? {ok: true, text: `Trong NaCl 8% nguyên sinh chất co còn ≈ ${f(c.results.salt, 0)}%; nhỏ nước cất trở lại ≈ ${f(c.results.rinse, 0)}%: tế bào còn sống nên phản co được.`}
         : {ok: false, text: 'Cần đủ ba trường hợp, mỗi trường hợp có lần quan sát sau ít nhất 10 phút.'},
     steps: [
@@ -269,10 +270,11 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 'pH', label: 'pH dung dịch đệm', min: 3, max: 11, step: 1, value: 7},
     ],
     choices: [{key: 'inh', label: 'Chất ức chế', value: 'none', options: [['none', 'Không thêm'], ['cu', 'Thêm CuSO₄ (ion kim loại nặng)']]}],
-    columns: [{key: 'T', label: 'T', unit: '°C', digits: 0}, {key: 'pH', label: 'pH', digits: 0}, {key: 'i', label: 'Ức chế (1/0)', digits: 0}, {key: 't', label: 'Thời gian mất màu', unit: 'phút', digits: 1}, {key: 'v', label: 'Tốc độ 100/t', digits: 1}],
+    columns: [{key: 'T', label: 'T', unit: '°C', digits: 0}, {key: 'pH', label: 'pH', digits: 0}, {key: 'i', label: 'Chất ức chế', labels: {0: 'không', 1: 'CuSO₄'}}, {key: 't', label: 'Thời gian mất màu', unit: 'phút', digits: 1, labels: {60: '> 60 (chưa mất màu)'}}, {key: 'v', label: 'Tốc độ 100/t', digits: 1}],
     measure: (p, s, rng) => {
       const act = Math.exp(-(((p.T - 37) / 15) ** 2)) * Math.exp(-(((p.pH - 6.8) / 1.6) ** 2)) * (s.inh === 'cu' ? 0.15 : 1);
-      const t = clamp(noisy(Math.min(60, 3 / Math.max(act, 0.05)), 0.25, 0.5, rng), 0.5, 60);
+      const need = 3 / Math.max(act, 0.05);
+      const t = need >= 59 ? 60 : clamp(noisy(need, 0.25, 0.5, rng), 0.5, 59.5); // chỉ theo dõi 60 phút: quá mốc đó là "chưa mất màu", không phải số đo
       return {T: p.T, pH: p.pH, i: s.inh === 'cu' ? 1 : 0, t, v: 100 / t};
     },
     viewBox: [560, 220],
@@ -322,7 +324,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 'sample', label: 'Tiêu bản', value: 'root', options: [['root', 'Chóp rễ hành (nguyên phân)'], ['anther', 'Bao phấn (giảm phân)']]},
       {key: 'stain', label: 'Đã nhuộm', value: 'no', options: yes},
     ],
-    columns: [{key: 'x', label: 'Tiêu bản (1 rễ, 2 bao phấn)', digits: 0}, {key: 'n', label: 'Số tế bào', digits: 0}, {key: 'D', label: 'Đang phân chia', digits: 0}, {key: 'MI', label: 'Chỉ số phân bào', unit: '%', digits: 1}],
+    columns: [{key: 'x', label: 'Tiêu bản', labels: {1: 'chóp rễ', 2: 'bao phấn'}}, {key: 'n', label: 'Số tế bào', digits: 0}, {key: 'D', label: 'Đang phân chia', digits: 0}, {key: 'MI', label: 'Chỉ số phân bào', unit: '%', digits: 1}],
     measure: (_p, s, rng) => {
       const x = s.sample === 'root' ? 1 : 2;
       const n = 30 + Math.floor(rng() * 20);
@@ -377,7 +379,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 't', label: 'Thời gian ủ', unit: 'giờ', min: 0, max: 12, step: 1, value: 0},
     ],
     choices: [{key: 'st', label: 'Men cái', value: 'yes', options: [['yes', 'Có thêm sữa chua làm men'], ['no', 'Không thêm (đối chứng)']]}],
-    columns: [{key: 'st', label: 'Men (1/0)', digits: 0}, {key: 'T', label: 'T', unit: '°C', digits: 0}, {key: 't', label: 't', unit: 'giờ', digits: 0}, {key: 'pH', label: 'pH', digits: 2}],
+    columns: [{key: 'st', label: 'Men cái', labels: {0: 'không', 1: 'có'}}, {key: 'T', label: 'T', unit: '°C', digits: 0}, {key: 't', label: 't', unit: 'giờ', digits: 0}, {key: 'pH', label: 'pH', digits: 2}],
     measure: (p, s, rng) => {
       const k = 0.4 * Math.exp(-(((p.T - 42) / 7) ** 2));
       const pH = s.st === 'yes' ? 6.6 - 2.4 * (1 - Math.exp(-k * p.t)) : 6.6 - 0.04 * p.t;
@@ -417,7 +419,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Phiếu khảo sát, bảng tổng hợp',
     sliders: [{key: 'n', label: 'Số người khảo sát mỗi lượt', min: 20, max: 200, step: 10, value: 50}],
     choices: [{key: 'd', label: 'Bệnh', value: 'flu', options: SURVEY}],
-    columns: [{key: 'd', label: 'Bệnh (1 cúm, 2 sốt xuất huyết, 3 tay chân miệng)', digits: 0}, {key: 'n', label: 'Số người', digits: 0}, {key: 'k', label: 'Đã mắc', digits: 0}, {key: 'kp', label: 'Tỉ lệ mắc', unit: '%', digits: 1}, {key: 'yp', label: 'Biết cách phòng', unit: '%', digits: 1}],
+    columns: [named('d', 'Bệnh', SURVEY), {key: 'n', label: 'Số người', digits: 0}, {key: 'k', label: 'Đã mắc', digits: 0}, {key: 'kp', label: 'Tỉ lệ mắc', unit: '%', digits: 1}, {key: 'yp', label: 'Biết cách phòng', unit: '%', digits: 1}],
     measure: (p, s, rng) => {
       const d = code(SURVEY, s.d);
       const k = binom(p.n, [0.35, 0.06, 0.04][d - 1], rng);
@@ -456,7 +458,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Chậu cây bọc kín đất bằng túi nilon, cân điện tử 0,01 g, vaseline, đèn chiếu sáng có điều chỉnh',
     sliders: [{key: 'L', label: 'Cường độ ánh sáng', unit: 'klux', min: 0, max: 40, step: 5, value: 20}],
     choices: [{key: 'c', label: 'Xử lí lá', value: 'full', options: TRANSP}],
-    columns: [{key: 'c', label: 'Xử lí (1 đủ lá … 4 ngắt lá)', digits: 0}, {key: 'L', label: 'Ánh sáng', unit: 'klux', digits: 0}, {key: 'm', label: 'Nước mất', unit: 'g/giờ', digits: 2}],
+    columns: [named('c', 'Xử lí', TRANSP), {key: 'L', label: 'Ánh sáng', unit: 'klux', digits: 0}, {key: 'm', label: 'Nước mất', unit: 'g/giờ', digits: 2}],
     measure: (p, s, rng) => {
       const c = code(TRANSP, s.c);
       return {c, L: p.L, m: Math.max(0, noisy([2.4, 0.6, 2.0, 0.15][c - 1] * (0.3 + (0.7 * p.L) / 40), 0.05, 0.01, rng))};
@@ -502,7 +504,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Lá xanh, cối chày, acetone 80%, giấy sắc kí, ống đong có nắp, dung môi (xăng + acetone), thước',
     sliders: [{key: 'ds', label: 'Quãng đường dung môi', unit: 'cm', min: 4, max: 10, step: 0.5, value: 8}],
     choices: [{key: 'b', label: 'Vạch sắc tố đo', value: 'car', options: BANDS}],
-    columns: [{key: 'b', label: 'Vạch (1 carotene … 4 diệp lục b)', digits: 0}, {key: 'ds', label: 'Dung môi', unit: 'cm', digits: 1}, {key: 'dp', label: 'Sắc tố', unit: 'cm', digits: 1}, {key: 'Rf', label: 'Rf', digits: 2}],
+    columns: [named('b', 'Vạch', BANDS), {key: 'ds', label: 'Dung môi', unit: 'cm', digits: 1}, {key: 'dp', label: 'Sắc tố', unit: 'cm', digits: 1}, {key: 'Rf', label: 'Rf', digits: 2}],
     measure: (p, s, rng) => {
       const b = code(BANDS, s.b);
       const dp = clamp(noisy(RF[b - 1] * p.ds, 0.08, 0.1, rng), 0.1, p.ds);
@@ -537,7 +539,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 'dark', label: 'Đã để cây trong tối 2 ngày', value: 'no', options: yes},
       {key: 'leaf', label: 'Phần lá thử', value: 'open', options: [['open', 'Phần để sáng'], ['covered', 'Phần bọc giấy bạc (đối chứng)']]},
     ],
-    columns: [{key: 'dk', label: 'Để tối trước (1/0)', digits: 0}, {key: 'cv', label: 'Bị che (1/0)', digits: 0}, {key: 'h', label: 'Chiếu sáng', unit: 'giờ', digits: 0}, {key: 'S', label: 'Mức xanh tím (tinh bột)', unit: '%', digits: 0}],
+    columns: [{key: 'dk', label: 'Để tối trước', labels: {0: 'chưa', 1: 'rồi'}}, {key: 'cv', label: 'Phần lá', labels: {0: 'để sáng', 1: 'bọc giấy bạc'}}, {key: 'h', label: 'Chiếu sáng', unit: 'giờ', digits: 0}, {key: 'S', label: 'Mức xanh tím (tinh bột)', unit: '%', digits: 0}],
     measure: (p, s, rng) => {
       const dk = s.dark === 'yes' ? 1 : 0;
       const cv = s.leaf === 'covered' ? 1 : 0;
@@ -576,7 +578,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Hạt đậu đã ngâm nảy mầm, hạt luộc chín, bình kín, ống dẫn khí, nước vôi trong, bể ổn nhiệt, cảm biến CO₂',
     sliders: [{key: 'T', label: 'Nhiệt độ', unit: '°C', min: 10, max: 50, step: 5, value: 25}],
     choices: [{key: 'g', label: 'Hạt', value: 'live', options: [['live', 'Hạt đang nảy mầm'], ['boiled', 'Hạt luộc chín (đối chứng)']]}],
-    columns: [{key: 'g', label: 'Hạt sống (1/0)', digits: 0}, {key: 'T', label: 'T', unit: '°C', digits: 0}, {key: 'co2', label: 'CO₂ thải ra', unit: 'mg/giờ', digits: 1}],
+    columns: [{key: 'g', label: 'Hạt', labels: {0: 'luộc chín', 1: 'nảy mầm'}}, {key: 'T', label: 'T', unit: '°C', digits: 0}, {key: 'co2', label: 'CO₂ thải ra', unit: 'mg/giờ', digits: 1}],
     measure: (p, s, rng) => {
       const g = s.g === 'live' ? 1 : 0;
       const v = g ? 12 * 2 ** ((p.T - 25) / 10) * Math.exp(-(Math.max(0, p.T - 38) ** 2) / 40) : 0.2;
@@ -615,7 +617,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Máy đo huyết áp điện tử, đồng hồ bấm giây',
     sliders: [],
     choices: [{key: 'st', label: 'Trạng thái', value: 'rest', options: [['rest', 'Lúc nghỉ'], ['after', 'Ngay sau chạy tại chỗ 2 phút'], ['recover', 'Sau nghỉ 5 phút']]}],
-    columns: [{key: 'st', label: 'Trạng thái (1 nghỉ, 2 sau chạy, 3 hồi phục)', digits: 0}, {key: 'hr', label: 'Mạch', unit: 'lần/phút', digits: 0}, {key: 'sbp', label: 'Huyết áp tâm thu', unit: 'mmHg', digits: 0}],
+    columns: [{key: 'st', label: 'Trạng thái', labels: {1: 'lúc nghỉ', 2: 'sau chạy', 3: 'nghỉ 5 phút'}}, {key: 'hr', label: 'Mạch', unit: 'lần/phút', digits: 0}, {key: 'sbp', label: 'Huyết áp tâm thu', unit: 'mmHg', digits: 0}],
     measure: (_p, s, rng) => {
       const st = s.st === 'rest' ? 1 : s.st === 'after' ? 2 : 3;
       return {st, hr: noisy([72, 118, 80][st - 1], 4, 1, rng), sbp: noisy([115, 140, 120][st - 1], 4, 1, rng)};
@@ -642,7 +644,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 'ty', label: 'Thí nghiệm', value: 'light', options: TROP},
       {key: 'grp', label: 'Nhóm', value: 'exp', options: [['exp', 'Thí nghiệm (kích thích một phía)'], ['ctrl', 'Đối chứng (kích thích đều)']]},
     ],
-    columns: [{key: 'ty', label: 'Loại (1 sáng, 2 trọng lực, 3 nước)', digits: 0}, {key: 'grp', label: 'Thí nghiệm (1) / đối chứng (0)', digits: 0}, {key: 'd', label: 'Ngày', digits: 0}, {key: 'a', label: 'Góc uốn', unit: '°', digits: 0}],
+    columns: [named('ty', 'Loại', TROP), {key: 'grp', label: 'Nhóm', labels: {0: 'đối chứng', 1: 'thí nghiệm'}}, {key: 'd', label: 'Ngày', digits: 0}, {key: 'a', label: 'Góc uốn', unit: '°', digits: 0}],
     measure: (p, s, rng) => {
       const ty = code(TROP, s.ty);
       const grp = s.grp === 'exp' ? 1 : 0;
@@ -677,10 +679,10 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Hai nhóm cây cùng giống, cùng tuổi (ví dụ cây đậu, cây ớt), kéo cắt cành, thước',
     sliders: [{key: 'd', label: 'Số ngày sau khi bấm', unit: 'ngày', min: 0, max: 28, step: 7, value: 0}],
     choices: [{key: 'cut', label: 'Nhóm', value: 'no', options: [['no', 'Để nguyên (đối chứng)'], ['yes', 'Bấm ngọn']]}],
-    columns: [{key: 'cut', label: 'Bấm ngọn (1/0)', digits: 0}, {key: 'd', label: 'Ngày', digits: 0}, {key: 'side', label: 'Số cành bên', digits: 0}, {key: 'h', label: 'Chiều cao', unit: 'cm', digits: 1}],
+    columns: [{key: 'cut', label: 'Nhóm', labels: {0: 'để nguyên', 1: 'bấm ngọn'}}, {key: 'd', label: 'Ngày', digits: 0}, {key: 'side', label: 'Số cành bên', digits: 0}, {key: 'h', label: 'Chiều cao', unit: 'cm', digits: 1}],
     measure: (p, s, rng) => {
       const cut = s.cut === 'yes';
-      return {cut: cut ? 1 : 0, d: p.d, side: Math.max(0, Math.round(noisy(cut ? 1 + 0.2 * p.d : 1 + 0.05 * p.d, 0.5, 1, rng))), h: noisy(cut ? 15 + 0.3 * p.d : 15 + p.d, 0.8, 0.5, rng)};
+      return {cut: cut ? 1 : 0, d: p.d, side: Math.max(0, Math.round(noisy(cut ? 1 + 0.2 * p.d : 1 + 0.05 * p.d, 0.1, 1, rng))) /* theo dõi cùng một cây: số cành không được giảm theo ngày */, h: noisy(cut ? 15 + 0.3 * p.d : 15 + p.d, 0.8, 0.5, rng)};
     },
     viewBox: [560, 220],
     scene: (p, s) => {
@@ -743,7 +745,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     questions: [{q: 'Vì sao mỗi năm tạo một vòng gỗ rõ?', options: ['Tầng phát sinh hoạt động mạnh mùa mưa ấm, yếu mùa khô lạnh', 'Cây bị cắt mỗi năm', 'Vỏ cây bong ra', 'Rễ dài thêm'], answer: 0, why: 'Gỗ sớm (mạch to, màu nhạt) và gỗ muộn (mạch nhỏ, sẫm) xen kẽ tạo vòng năm.'}],
     keywords: /tinh tuoi cay|dem vong go|vong go (?:hang nam|tinh tuoi)/,
     examples: ['thực hành tính tuổi cây', 'thực hành đếm vòng gỗ'],
-    script: [setp('D', 15), M, setp('D', 25), M, setp('D', 35), M, setp('D', 45), M, setp('D', 55), M],
+    script: [setp('D', 20), M, setp('D', 30), M, setp('D', 40), M, setp('D', 50), M, setp('D', 60), M],
   },
   {
     id: 'METAMORPHOSIS',
@@ -754,7 +756,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Bể nuôi nòng nọc, hộp nuôi sâu, kính lúp, thước',
     sliders: [{key: 'd', label: 'Ngày theo dõi', unit: 'ngày', min: 0, max: 60, step: 2, value: 2}],
     choices: [{key: 'sp', label: 'Loài', value: 'frog', options: META}],
-    columns: [{key: 'sp', label: 'Loài (1 ếch, 2 bướm, 3 châu chấu)', digits: 0}, {key: 'd', label: 'Ngày', digits: 0}, {key: 'k', label: 'Giai đoạn số', digits: 0}, {key: 'L', label: 'Chiều dài', unit: 'mm', digits: 0}],
+    columns: [named('sp', 'Loài', META), {key: 'd', label: 'Ngày', digits: 0}, {key: 'k', label: 'Giai đoạn số', digits: 0}, {key: 'L', label: 'Chiều dài', unit: 'mm', digits: 0}],
     measure: (p, s, rng) => {
       const sp = code(META, s.sp);
       const k = stageOf(sp, p.d);
@@ -791,7 +793,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 'm', label: 'Phương pháp', value: 'cutting', options: PROP},
       {key: 'tr', label: 'Nhóm', value: 'yes', options: [['yes', 'Làm đúng kĩ thuật / có xử lí'], ['no', 'Đối chứng']]},
     ],
-    columns: [{key: 'm', label: 'Cách (1 giâm, 2 chiết, 3 ghép, 4 thụ phấn)', digits: 0}, {key: 'tr', label: 'Xử lí (1/0)', digits: 0}, {key: 'd', label: 'Ngày', digits: 0}, {key: 'k', label: 'Thành công / 20', digits: 0}, {key: 'pct', label: 'Tỉ lệ', unit: '%', digits: 0}],
+    columns: [named('m', 'Cách', PROP), {key: 'tr', label: 'Nhóm', labels: {0: 'đối chứng', 1: 'xử lí'}}, {key: 'd', label: 'Ngày', digits: 0}, {key: 'k', label: 'Thành công / 20', digits: 0}, {key: 'pct', label: 'Tỉ lệ', unit: '%', digits: 0}],
     measure: (p, s, rng) => {
       const m = code(PROP, s.m);
       const tr = s.tr === 'yes' ? 1 : 0;
@@ -807,7 +809,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       PROP.flatMap(([key, name], i) =>
         [1, 0].map((tr) => ({key: `${key}${tr}`, label: `${name} ${tr ? '(xử lí)' : '(đối chứng)'}`, value: avg(where(rows, (r) => r.m === i + 1 && r.tr === tr && r.d >= 21), 'pct'), unit: '%', digits: 0})),
       ),
-    verdict: (c) => (PROP.every(([key]) => c.results[`${key}1`] > c.results[`${key}0`]) ? {ok: true, text: 'Ở mọi phương pháp, làm đúng kĩ thuật (auxin, khớp tượng tầng, thụ phấn) cho tỉ lệ thành công cao hơn đối chứng.'} : {ok: false, text: 'Cần đủ bốn phương pháp, mỗi phương pháp có nhóm xử lí và đối chứng theo dõi ≥ 21 ngày.'}),
+    verdict: (c) => (PROP.every(([key]) => c.results[`${key}1`] > c.results[`${key}0`]) ? {ok: true, text: 'Ở mọi phương pháp, làm đúng kĩ thuật (auxin, khớp tượng tầng, thụ phấn) cho tỉ lệ thành công cao hơn đối chứng.'} : {ok: false, text: 'Cần đủ bốn phương pháp, mỗi phương pháp có nhóm xử lí và đối chứng theo dõi ≥ 21 ngày; nhóm nào sát nhau thì làm lặp lại thêm.'}),
     steps: PROP.map(([, name], i) => ({text: `${name}: nhóm xử lí và đối chứng (≥ 21 ngày)`, done: (c: {rows: Row[]}) => [0, 1].every((tr) => c.rows.some((r) => r.m === i + 1 && r.tr === tr && r.d >= 21))})),
     questions: [
       {q: 'Khi ghép cành phải làm khớp phần nào của cành ghép và gốc ghép?', options: ['Tượng tầng (mô phân sinh bên)', 'Vỏ ngoài', 'Lõi gỗ', 'Lá'], answer: 0, why: 'Tượng tầng của hai bên phân chia, liền nhau tạo mạch dẫn thông suốt.'},
@@ -831,7 +833,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       {key: 'filter', label: 'Lọc bỏ cặn', value: 'no', options: yes},
       {key: 'eth', label: 'Cồn kết tủa', value: 'warm', options: [['warm', 'Cồn ở nhiệt độ phòng'], ['cold', 'Cồn để lạnh']]},
     ],
-    columns: [{key: 'm', label: 'Mẫu', unit: 'g', digits: 0}, {key: 'ok', label: 'Đủ quy trình (1/0)', digits: 0}, {key: 'y', label: 'DNA thu được', unit: 'mg', digits: 2}, {key: 'pu', label: 'Độ sạch A260/A280', digits: 2}],
+    columns: [{key: 'm', label: 'Mẫu', unit: 'g', digits: 0}, {key: 'ok', label: 'Quy trình', labels: {0: 'thiếu bước', 1: 'đủ bước'}}, {key: 'y', label: 'DNA thu được', unit: 'mg', digits: 2}, {key: 'pu', label: 'Độ sạch A260/A280', digits: 2}],
     measure: (p, s, rng) => {
       const ok = s.grind === 'yes' && s.lysis === 'yes' && s.filter === 'yes' && s.eth === 'cold' ? 1 : 0;
       const y = p.mass * 0.04 * (s.grind === 'yes' ? 1 : 0.2) * (s.lysis === 'yes' ? 1 : 0.1) * (s.eth === 'cold' ? 1 : 0.35);
@@ -873,7 +875,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Kính hiển vi, tiêu bản cố định tế bào chóp rễ ở kì giữa',
     sliders: [],
     choices: [{key: 'sl', label: 'Tiêu bản', value: 'normal', options: CHROMO}],
-    columns: [{key: 'sl', label: 'Tiêu bản (1 bình thường … 4 tứ bội)', digits: 0}, {key: 'n', label: 'Số NST đếm được', digits: 0}],
+    columns: [named('sl', 'Tiêu bản', CHROMO), {key: 'n', label: 'Số NST đếm được', digits: 0}],
     measure: (_p, s, rng) => {
       const sl = code(CHROMO, s.sl);
       // đôi khi hai NST chồng nhau hoặc một NST nằm lệch: đếm lệch ±1
@@ -894,7 +896,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
       }), 'Tế bào kì giữa · vật kính 40×');
     },
     results: (rows) => CHROMO.map(([key, name], i) => ({key, label: `Số NST (giá trị gặp nhiều nhất): ${name}`, value: mode(where(rows, (r) => r.sl === i + 1).map((r) => r.n)), digits: 0})),
-    verdict: (c) => (CHROMO.every(([key], i) => c.results[key] === CHROMO_N[i]) ? {ok: true, text: '2n = 16; thể ba 17; tam bội 24; tứ bội 32: đột biến lệch bội thêm một NST, đa bội tăng cả bộ.'} : {ok: false, text: 'Đếm ít nhất 4 tế bào mỗi tiêu bản và lấy giá trị gặp nhiều nhất.'}),
+    verdict: (c) => (CHROMO.every(([key], i) => c.results[key] === CHROMO_N[i]) ? {ok: true, text: '2n = 16; thể ba 17; tam bội 24; tứ bội 32: đột biến lệch bội thêm một NST, đa bội tăng cả bộ.'} : {ok: false, text: 'Có tiêu bản chưa ra đúng số NST: mỗi lần đếm có thể lệch 1 vì NST chồng nhau. Đếm thêm (ít nhất 4 tế bào mỗi tiêu bản) rồi lấy giá trị gặp nhiều nhất.'}),
     steps: CHROMO.map(([, name], i) => ({text: `Đếm ít nhất 4 tế bào: ${name}`, done: (c: {rows: Row[]}) => where(c.rows, (r) => r.sl === i + 1).length >= 4})),
     questions: [{q: 'Tế bào có 17 NST khi 2n = 16 là thể đột biến nào?', options: ['Thể ba (lệch bội)', 'Tam bội', 'Mất đoạn', 'Thể một'], answer: 0, why: 'Thêm một NST ở một cặp: 2n + 1.'}],
     keywords: /dot bien (?:so luong )?nhiem sac the tren tieu ban|quan sat (?:mot so dang )?dot bien nhiem sac the|tieu ban (?:co dinh )?dot bien nst/,
@@ -910,7 +912,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Ô ruộng hoặc chậu, hai giống cây, phân đạm, cân',
     sliders: [{key: 'N', label: 'Lượng phân đạm', unit: 'kg/ha', min: 0, max: 200, step: 25, value: 50}],
     choices: [{key: 'g', label: 'Giống', value: 'A', options: [['A', 'Giống A'], ['B', 'Giống B']]}],
-    columns: [{key: 'g', label: 'Giống (1 A, 2 B)', digits: 0}, {key: 'N', label: 'Phân đạm', unit: 'kg/ha', digits: 0}, {key: 'y', label: 'Năng suất', unit: 'tấn/ha', digits: 1}],
+    columns: [{key: 'g', label: 'Giống', labels: {1: 'A', 2: 'B'}}, {key: 'N', label: 'Phân đạm', unit: 'kg/ha', digits: 0}, {key: 'y', label: 'Năng suất', unit: 'tấn/ha', digits: 1}],
     measure: (p, s, rng) => {
       const g = s.g === 'A' ? 1 : 2;
       return {g, N: p.N, y: noisy(g === 1 ? 3 + 0.03 * p.N - 0.0001 * p.N ** 2 : 4 + 0.012 * p.N, 0.15, 0.1, rng)};
@@ -942,7 +944,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Khung ô tiêu chuẩn 1 m × 1 m, cọc, dây, thước dây, phiếu ghi',
     sliders: [],
     choices: [{key: 'site', label: 'Khu vực', value: 'A', options: SITES}],
-    columns: [{key: 'site', label: 'Khu (1 A, 2 B, 3 C)', digits: 0}, {key: 'n', label: 'Số cá thể trong ô', digits: 0}],
+    columns: [named('site', 'Khu', SITES), {key: 'n', label: 'Số cá thể trong ô', digits: 0}],
     measure: (_p, s, rng) => {
       const site = code(SITES, s.site);
       const n = site === 1 ? Math.max(0, Math.round(10 + gauss(rng))) : site === 2 ? poisson(10, rng) : rng() < 0.3 ? poisson(28, rng) : poisson(2, rng);
@@ -978,7 +980,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     verdict: (c) =>
       c.results.vA < 0.6 && c.results.vB > 0.4 && c.results.vB < 2 && c.results.vC > 2
         ? {ok: true, text: `Khu A phân bố đều (${f(c.results.vA, 2)} < 1), khu B ngẫu nhiên (≈ 1), khu C theo nhóm (${f(c.results.vC, 1)} > 1).`}
-        : {ok: false, text: 'Đặt ít nhất 10 ô ở mỗi khu để tỉ số phương sai/trung bình đủ tin cậy.'},
+        : {ok: false, text: 'Tỉ số phương sai/trung bình chưa phân biệt được ba khu: đặt ít nhất 10 ô ở mỗi khu, ít ô thì tỉ số còn dao động nên đặt thêm.'},
     steps: SITES.map(([, name], i) => ({text: `${name}: ít nhất 10 ô`, done: (c: {rows: Row[]}) => where(c.rows, (r) => r.site === i + 1).length >= 10})),
     questions: [{q: 'Tỉ số phương sai / trung bình lớn hơn 1 rõ rệt cho biết kiểu phân bố nào?', options: ['Theo nhóm', 'Đồng đều', 'Ngẫu nhiên', 'Không xác định'], answer: 0, why: 'Cá thể tụ lại thành đám nên có ô rất đông, có ô gần như trống.'}],
     keywords: /kieu phan bo ca the|o tieu chuan|uoc tinh (?:kich thuoc|mat do) (?:ca the )?quan the|khu vuc phan bo.*quan the/,
@@ -994,7 +996,7 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Khung ô tiêu chuẩn, khóa định loại, phiếu ghi. Loài 1–5 xếp theo độ phổ biến ở mỗi nơi (ví dụ ruộng lúa: lúa, cỏ lồng vực, rau bợ, bèo tấm, cỏ gấu)',
     sliders: [],
     choices: [{key: 'site', label: 'Quần xã', value: 'forest', options: COMM}],
-    columns: [{key: 'site', label: 'Nơi (1 rừng, 2 cỏ, 3 lúa)', digits: 0}, ...['a', 'b', 'c', 'd', 'e'].map((key, i) => ({key, label: `Loài ${i + 1}`, digits: 0}))],
+    columns: [named('site', 'Quần xã', COMM), ...['a', 'b', 'c', 'd', 'e'].map((key, i) => ({key, label: `Loài ${i + 1}`, digits: 0}))],
     measure: (_p, s, rng) => {
       const site = code(COMM, s.site);
       const [a, b, c, d, e] = COMM_LAM[site - 1].map((l) => poisson(l, rng));
@@ -1031,8 +1033,8 @@ export const BIO_EXPERIMENTS: PhysExperiment[] = [
     hazards: ['Cắm điện đèn và máy bơm xa nước, có giáo viên kiểm tra'],
     apparatus: 'Bể kính, cát, cây thủy sinh, cá nhỏ, ốc, đèn, máy đo oxygen hòa tan',
     sliders: [
-      {key: 'pl', label: 'Số cây thủy sinh', min: 0, max: 10, step: 1, value: 2},
-      {key: 'fi', label: 'Số cá', min: 0, max: 10, step: 1, value: 5},
+      {key: 'pl', label: 'Số cây thủy sinh', min: 0, max: 10, step: 1, value: 0},
+      {key: 'fi', label: 'Số cá', min: 0, max: 10, step: 1, value: 0},
       {key: 'L', label: 'Chiếu sáng mỗi ngày', unit: 'giờ', min: 0, max: 16, step: 1, value: 8},
     ],
     columns: [{key: 'pl', label: 'Cây', digits: 0}, {key: 'fi', label: 'Cá', digits: 0}, {key: 'L', label: 'Sáng', unit: 'giờ', digits: 0}, {key: 'O2', label: 'O₂ hòa tan', unit: 'mg/L', digits: 1}, {key: 'al', label: 'Cá sống sau 7 ngày', digits: 0}],

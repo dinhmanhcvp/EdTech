@@ -23,6 +23,7 @@ if (typeof HTMLCanvasElement !== 'undefined') {
         lineTo: () => {},
         arc: () => {},
         ellipse: () => {},
+        roundRect: () => {},
         bezierCurveTo: () => {},
         quadraticCurveTo: () => {},
         setTransform: () => {},

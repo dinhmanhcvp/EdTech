@@ -25,7 +25,7 @@ export const COLLISION: SimSpec = {
     return {
       ok,
       head: ok ? 'Đạt: xe 1 dừng, xe 2 nhận toàn bộ chuyển động' : `Sau va chạm: v₁′ = ${c.u1.toFixed(2)} m/s, v₂′ = ${c.u2.toFixed(2)} m/s`,
-      lines: [`Động lượng trước ${(v.m1 * v.v1).toFixed(3)} = sau ${(v.m1 * c.u1 + v.m2 * c.u2).toFixed(3)} kg·m/s (luôn bảo toàn)`, `Động năng mất ${(c.lost * 100).toFixed(0)} % = (1 − e²)·m₂/(m₁ + m₂); đệm khí lí tưởng, không ma sát`],
+      lines: [`Động lượng trước ${(v.m1 * v.v1).toFixed(3).replace('.', ',')} = sau ${(v.m1 * c.u1 + v.m2 * c.u2).toFixed(3).replace('.', ',')} kg·m/s (luôn bảo toàn)`, `Động năng mất ${(c.lost * 100).toFixed(0)} % = (1 − e²)·m₂/(m₁ + m₂); đệm khí lí tưởng, không ma sát`],
     };
   },
 };
@@ -47,9 +47,9 @@ export const THOMSON: SimSpec = {
   name: 'Ống tia catot đo e/m',
   task: 'Điện trường giữa hai bản làm chùm electron lệch. Tăng dòng điện cuộn Helmholtz cho tới khi lực từ cân bằng lực điện, chùm tia đi thẳng trở lại (lệch dưới 0,5 mm). Khi đó v = E/B, từ đó tính ra e/m.',
   params: [
-    {id: 'U', label: 'Hiệu điện thế hai bản', unit: 'V', min: 0, max: 400, init: 200, digits: 0},
-    {id: 'I', label: 'Dòng điện cuộn dây', unit: 'A', min: 0, max: 2, init: 0, digits: 3},
-    {id: 'Ua', label: 'Điện áp gia tốc', unit: 'V', min: 1000, max: 5000, init: 3000, digits: 0},
+    {id: 'U', short: 'U bản', label: 'Hiệu điện thế hai bản', unit: 'V', min: 0, max: 400, init: 200, digits: 0},
+    {id: 'I', short: 'I cuộn', label: 'Dòng điện cuộn dây', unit: 'A', min: 0, max: 2, init: 0, digits: 3},
+    {id: 'Ua', short: 'U gia tốc', label: 'Điện áp gia tốc', unit: 'V', min: 1000, max: 5000, init: 3000, digits: 0},
   ],
   solution: {U: 200, I: 200 / PLATE_GAP / Math.sqrt(2 * EM * 3000) / COIL, Ua: 3000},
   evaluate: (v: Values) => {
@@ -58,7 +58,7 @@ export const THOMSON: SimSpec = {
     return {
       ok,
       head: ok ? `Chùm tia đi thẳng: e/m ≈ ${(b.em / 1e11).toFixed(2)}·10¹¹ C/kg` : `Chùm tia lệch ${(b.y * 1000).toFixed(1)} mm ${b.y > 0 ? 'về phía lực điện' : 'về phía lực từ'}`,
-      lines: [`E = U/d = ${(b.E / 1000).toFixed(1)} kV/m, B = ${(b.B * 1e3).toFixed(3)} mT, v = ${(b.v / 1e7).toFixed(2)}·10⁷ m/s`, 'Cân bằng: eE = evB → v = E/B; với eU_gia tốc = ½mv² suy ra e/m = E²/(2·U_gia tốc·B²). Giá trị chuẩn 1,76·10¹¹ C/kg'],
+      lines: [`E = U/d = ${(b.E / 1000).toFixed(1)} kV/m, B = ${(b.B * 1e3).toFixed(3).replace('.', ',')} mT, v = ${(b.v / 1e7).toFixed(2)}·10⁷ m/s`, 'Cân bằng: eE = evB → v = E/B; với eU_gia tốc = ½mv² suy ra e/m = E²/(2·U_gia tốc·B²). Giá trị chuẩn 1,76·10¹¹ C/kg'],
     };
   },
 };
@@ -101,7 +101,7 @@ export const EDDY_BRAKE: SimSpec = {
     return {
       ok,
       head: ok ? `Đạt: nam châm rơi 1 m mất ${T.toFixed(1)} s` : `Nam châm rơi 1 m mất ${T.toFixed(2)} s`,
-      lines: [Number.isFinite(vt) ? `Vận tốc giới hạn ≈ ${(vt * 100).toFixed(1)} cm/s: lực hãm F ∝ σ·B²·v cân bằng trọng lực` : 'Dòng Foucault bị cắt đứt: gần như rơi tự do', 'Đồng 58, nhôm 35, đồng thau 15, thép không gỉ 1,4 MS/m. Mô hình định tính: lực hãm tỉ lệ độ dẫn điện, bề dày và phần ống còn liền'],
+      lines: [Number.isFinite(vt) ? `Vận tốc giới hạn ≈ ${(vt * 100).toFixed(1)} cm/s: lực hãm F ∝ σ·B²·v cân bằng trọng lực` : 'Dòng Foucault bị cắt đứt: gần như rơi tự do', 'Đồng 58, nhôm 35, đồng thau 15, chì 4,8 MS/m (không dùng ống thép vì thép hút nam châm). Mô hình định tính: lực hãm tỉ lệ độ dẫn điện, bề dày và phần ống còn liền'],
     };
   },
 };
@@ -116,12 +116,12 @@ export const PHOTO: SimSpec = {
   name: 'Quang điện đo hằng số Planck',
   task: 'Chiếu ánh sáng vào catot rồi tăng dần điện áp hãm cho tới khi dòng quang điện vừa về 0 (sai không quá 0,05 V). Từ U_h tính ra h. Thử giảm tần số xuống dưới giới hạn quang điện: tăng cường độ sáng có ích gì không?',
   params: [
-    {id: 'f', label: 'Tần số ánh sáng', unit: '·10¹⁴ Hz', min: 4, max: 12, init: 7, digits: 2},
-    {id: 'A', label: 'Công thoát catot', unit: 'eV', min: 1.9, max: 4.7, init: 2.1, digits: 2},
+    {id: 'f', label: 'Tần số ánh sáng', unit: '·10¹⁴ Hz', min: 4, max: 12, init: 6.5, digits: 2},
+    {id: 'A', label: 'Công thoát catot', unit: 'eV', min: 1.9, max: 4.7, init: 1.95, digits: 2},
     {id: 'U', label: 'Điện áp hãm', unit: 'V', min: 0, max: 3, init: 0, digits: 2},
     {id: 'P', label: 'Cường độ sáng', unit: '%', min: 10, max: 100, init: 50, digits: 0},
   ],
-  solution: {f: 7, A: 2.1, U: stopU(7, 2.1), P: 50},
+  solution: {f: 7.5, A: 1.95, U: stopU(7.5, 1.95), P: 50},
   evaluate: (v: Values) => {
     const Uh = stopU(v.f, v.A);
     const ok = Uh > 0.1 && Math.abs(v.U - Uh) <= 0.05;
@@ -129,7 +129,7 @@ export const PHOTO: SimSpec = {
     return {
       ok,
       head: ok ? `Dòng vừa về 0 ở U_h ≈ ${v.U.toFixed(2)} V → h ≈ ${(h * 1e34).toFixed(2)}·10⁻³⁴ J·s` : Uh === 0 ? `Không có electron bật ra: tần số dưới giới hạn quang điện (dù cường độ sáng ${(v.P ?? 50).toFixed(0)} %)` : `Dòng quang điện còn ${(photoCurrent(v.f, v.A, v.U) * (v.P ?? 50)).toFixed(0)} % · cường độ sáng ${(v.P ?? 50).toFixed(0)} %`,
-      lines: [`Năng lượng photon hf = ${(H_EV * v.f * 1e14).toFixed(2)} eV, giới hạn quang điện f₀ = A/h = ${(v.A / H_EV / 1e14).toFixed(2)}·10¹⁴ Hz`, 'hf = A + e·U_h → U_h = (h/e)·f − A/e: đường thẳng theo f, hệ số góc h/e. Cs 2,1; Na 2,3; Zn 4,3; Ag 4,7 eV'],
+      lines: [`Năng lượng photon hf = ${(H_EV * v.f * 1e14).toFixed(2)} eV, giới hạn quang điện f₀ = A/h = ${(v.A / H_EV / 1e14).toFixed(2)}·10¹⁴ Hz`, 'hf = A + e·U_h → U_h = (h/e)·f − A/e: đường thẳng theo f, hệ số góc h/e. Cs 1,95; K 2,3; Na 2,75; Zn 4,3; Cu 4,7 eV'],
     };
   },
 };
@@ -146,9 +146,9 @@ export const RUTHERFORD: SimSpec = {
   name: 'Tán xạ Rutherford',
   task: 'Bắn hạt α vào lá kim loại mỏng. Thu nhỏ tham số va chạm b (khoảng cách từ đường bay tới hạt nhân) cho tới khi hạt bật ngược lại quá 90°. Phải bắn gần cỡ nào so với kích thước nguyên tử (100 000 fm)?',
   params: [
-    {id: 'Ek', label: 'Động năng hạt α', unit: 'MeV', min: 1, max: 10, init: 5, digits: 1},
+    {id: 'Ek', short: 'E', label: 'Động năng hạt α', unit: 'MeV', min: 1, max: 10, init: 5, digits: 1},
     {id: 'Z', label: 'Số hiệu nguyên tử lá kim loại', unit: '', min: 13, max: 92, init: 79, digits: 0},
-    {id: 'b', label: 'Tham số va chạm b', unit: 'fm', min: 1, max: 1000, init: 300, log: true, digits: 0},
+    {id: 'b', short: 'b', label: 'Tham số va chạm b', unit: 'fm', min: 1, max: 1000, init: 300, log: true, digits: 0},
   ],
   solution: {Ek: 5, Z: 79, b: 10},
   evaluate: (v: Values) => {
@@ -182,7 +182,7 @@ export const DIFFERENTIAL: SimSpec = {
   params: [
     {id: 'R', label: 'Bán kính cua (bánh trái ở trong)', unit: 'm', min: 4, max: 100, init: 100, log: true, digits: 0},
     {id: 'mu', label: 'Độ bám bánh trái', unit: '', min: 0.05, max: 1, init: 0.1, digits: 2},
-    {id: 'lock', label: 'Khoá vi sai (0 mở · 1 khoá)', unit: '', min: 0, max: 1, init: 0, digits: 0},
+    {id: 'lock', label: 'Khoá vi sai', unit: '', min: 0, max: 1, init: 0, digits: 0},
   ],
   solution: {R: 100, mu: 0.1, lock: 1},
   evaluate: (v: Values) => {
@@ -232,9 +232,9 @@ export const PID: SimSpec = {
   name: 'Xe tự cân bằng PID',
   task: 'Xe hai bánh bị đẩy lệch 6° và có trọng tâm hơi lệch. Chỉnh K_p, K_i, K_d để xe đứng thẳng lại và sau 4 giây lệch không quá 0,3°. Thử từng hệ số một để thấy vai trò của nó.',
   params: [
-    {id: 'kp', label: 'K_p (tỉ lệ)', unit: '', min: 0, max: 100, init: 5, digits: 0},
-    {id: 'ki', label: 'K_i (tích phân)', unit: '', min: 0, max: 80, init: 0, digits: 0},
-    {id: 'kd', label: 'K_d (vi phân)', unit: '', min: 0, max: 10, init: 0, digits: 1},
+    {id: 'kp', label: 'Hệ số tỉ lệ P', unit: '', min: 0, max: 100, init: 5, digits: 0},
+    {id: 'ki', label: 'Hệ số tích phân I', unit: '', min: 0, max: 80, init: 0, digits: 0},
+    {id: 'kd', label: 'Hệ số vi phân D', unit: '', min: 0, max: 10, init: 0, digits: 1},
   ],
   solution: {kp: 60, ki: 40, kd: 8},
   evaluate: (v: Values) => {

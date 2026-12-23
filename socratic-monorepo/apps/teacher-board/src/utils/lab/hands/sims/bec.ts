@@ -13,9 +13,9 @@ export const BEC: SimSpec = {
   name: 'Ngưng tụ Bose–Einstein',
   task: 'Làm lạnh đám nguyên tử Rb trong bẫy từ cho tới khi hơn một nửa số nguyên tử ngưng tụ vào cùng trạng thái cơ bản (N₀/N ≥ 50 %). Thử đổi số nguyên tử và độ cứng của bẫy: T_c thay đổi thế nào?',
   params: [
-    {id: 'T', label: 'Nhiệt độ đám khí', unit: 'nK', min: 30, max: 1000, init: 1000, log: true, digits: 0},
-    {id: 'N', label: 'Số nguyên tử', unit: '', min: 1e4, max: 1e6, init: 2e5, log: true},
-    {id: 'f', label: 'Tần số bẫy', unit: 'Hz', min: 20, max: 500, init: 100, log: true, digits: 0},
+    {id: 'T', short: 'T', label: 'Nhiệt độ đám khí', unit: 'nK', min: 30, max: 1000, init: 1000, log: true, digits: 0},
+    {id: 'N', short: 'N', label: 'Số nguyên tử', unit: '', min: 1e4, max: 1e6, init: 2e5, log: true},
+    {id: 'f', short: 'f bẫy', label: 'Tần số bẫy', unit: 'Hz', min: 20, max: 500, init: 100, log: true, digits: 0},
   ],
   solution: {T: 150, N: 2e5, f: 100},
   evaluate: (v: Values) => {

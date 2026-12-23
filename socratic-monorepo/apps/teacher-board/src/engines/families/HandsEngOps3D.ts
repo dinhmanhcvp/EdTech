@@ -236,6 +236,7 @@ const turbineLab: Lab = ({k, P, live}) => {
       // nút dự phòng ở bảng bên
       if ((live.events.start ?? 0) !== seen.start) run = true;
       if ((live.events.stop ?? 0) !== seen.stop) run = false;
+      live.power?.(run);
       seen = {start: live.events.start ?? 0, stop: live.events.stop ?? 0};
       spool += ((run ? 1 : 0) - spool) * Math.min(1, dt * 1.2);
       const b = brayton(live.v.throttle, live.v.far);
@@ -289,7 +290,9 @@ const stirlingLab: Lab = ({k, P, live}) => {
   const GAUGE = V(1.7, 0.9, 1.2);
   const needle = group(k.scene, GAUGE.x, GAUGE.y, GAUGE.z);
   const SLOT = V(2.1, 0, 0.3);
-  solid(k.scene, new THREE.TorusGeometry(0.28, 0.025, 10, 32).rotateX(Math.PI / 2), '#E3B341', {x: SLOT.x, y: 0.03, z: SLOT.z});
+  // đế giữ bình có miệng ống nạp
+  solid(k.scene, new THREE.CylinderGeometry(0.27, 0.3, 0.05, 40), '#3A3F47', {metal: 0.6, rough: 0.4, x: SLOT.x, y: 0.025, z: SLOT.z});
+  solid(k.scene, new THREE.CylinderGeometry(0.06, 0.06, 0.04, 20), '#B08D57', {metal: 0.8, x: SLOT.x, y: 0.065, z: SLOT.z});
   k.label('Cổng nạp khí: đặt bình vào đây')(V(SLOT.x, 0.1, SLOT.z - 0.55));
   const bottles = GASES.map((g, i) => {
     const home = V(-1.0 + i * 0.6, 0, 1.5);

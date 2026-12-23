@@ -43,14 +43,14 @@ export type CabgStep =
 export const CABG_STEPS: {id: Exclude<CabgStep, 'done'>; name: string; who: 'team' | CabgTool; how: string; why: string}[] = [
   {id: 'brief', name: 'Dừng lại trước khi bắt đầu (kíp tim)', who: 'team', how: 'Đọc to và đánh dấu đủ các mục ở bảng điều khiển.', why: 'Ca mổ tim hở có nhiều người và nhiều máy: kíp phải thống nhất cầu nối dự kiến, máy tim phổi, dung dịch liệt tim, máu dự trữ.'},
   {id: 'heparin', name: 'Chống đông toàn thân: heparin', who: 'team', how: 'Bác sĩ gây mê tiêm heparin (nút ở bảng điều khiển), chờ ACT ≥ 480 giây.', why: 'Máu chạm ống nhựa của máy sẽ đông ngay; heparin liều cao và ACT đủ dài là điều kiện bắt buộc trước khi đặt ống.'},
-  {id: 'cannAo', name: 'Đặt ống động mạch chủ', who: 'cannula', how: 'Cầm ống thông, đặt vào vòng cam trên đoạn xa động mạch chủ lên (sát quai).', why: 'Máu đã được máy làm giàu O₂ sẽ trả về cơ thể qua ống này; đặt xa gốc để còn chỗ kẹp và truyền liệt tim.'},
-  {id: 'cannRa', name: 'Đặt ống tĩnh mạch vào nhĩ phải', who: 'cannula', how: 'Đặt ống thông vào vòng cam ở tiểu nhĩ phải.', why: 'Toàn bộ máu tĩnh mạch về tim được dẫn ra máy qua ống này.'},
+  {id: 'cannAo', name: 'Đặt ống động mạch chủ', who: 'cannula', how: 'Cầm ống thông, đặt vào giữa vòng chỉ túi đã khâu trên đoạn xa động mạch chủ lên (sát quai).', why: 'Máu đã được máy làm giàu O₂ sẽ trả về cơ thể qua ống này; đặt xa gốc để còn chỗ kẹp và truyền liệt tim.'},
+  {id: 'cannRa', name: 'Đặt ống tĩnh mạch vào nhĩ phải', who: 'cannula', how: 'Đặt ống thông vào giữa vòng chỉ túi đã khâu ở tiểu nhĩ phải.', why: 'Toàn bộ máu tĩnh mạch về tim được dẫn ra máy qua ống này.'},
   {id: 'pumpOn', name: 'Lên máy tim phổi nhân tạo', who: 'team', how: 'Kỹ thuật viên chạy máy: bấm "Lên máy" ở bảng điều khiển.', why: 'Máy thay tim bơm máu và thay phổi trao đổi khí: huyết áp thành đường phẳng (dòng liên tục), ngừng thở máy, EtCO₂ về 0.'},
-  {id: 'xclamp', name: 'Kẹp ngang động mạch chủ', who: 'clamp', how: 'Cầm kẹp động mạch chủ, kẹp ở vòng cam: giữa ống động mạch và gốc động mạch chủ.', why: 'Cô lập tim khỏi vòng tuần hoàn của máy để làm tim ngừng đập và có trường mổ không máu.'},
-  {id: 'plegia', name: 'Truyền dung dịch liệt tim', who: 'cannula', how: 'Đặt ống thông vào gốc động mạch chủ (vòng cam) rồi giữ chụm cho tới khi tim ngừng hẳn.', why: 'Dung dịch kali lạnh vào động mạch vành làm tim ngừng ở thì tâm trương và giảm nhu cầu O₂ của cơ tim trong lúc thiếu máu.'},
-  {id: 'arteriotomy', name: 'Mở động mạch liên thất trước', who: 'scalpel', how: 'Dao 11: rạch dọc động mạch tại vòng cam (đoạn SAU chỗ hẹp vàng), dài khoảng 4–5 mm.', why: 'Miệng nối phải nằm sau chỗ hẹp để máu từ cầu nối tới được vùng cơ tim thiếu máu.'},
-  {id: 'anast', name: 'Khâu nối động mạch ngực trong trái vào động mạch vành', who: 'needle', how: 'Khâu vắt 8 mũi theo thứ tự quanh miệng mở (gót → mũi → trở về gót): chụm đúng vòng cam đang sáng.', why: 'Mũi khâu phải đều, xuyên đủ lớp nội mạc của cả hai mạch; lệch mép làm hẹp miệng nối hoặc rò máu.'},
-  {id: 'deair', name: 'Đuổi khí khỏi tim', who: 'cannula', how: 'Đặt ống thông vào kim hút ở gốc động mạch chủ (vòng cam) và GIỮ chụm: bọt khí sủi ra tới khi hết.', why: 'Mở mạch và khâu nối để lọt khí vào tim; thả kẹp khi còn khí thì bọt khí trôi vào động mạch vành, động mạch não gây thiếu máu cơ tim, đột quỵ.'},
+  {id: 'xclamp', name: 'Kẹp ngang động mạch chủ', who: 'clamp', how: 'Cầm kẹp động mạch chủ, kẹp ở giữa ống động mạch và gốc động mạch chủ.', why: 'Cô lập tim khỏi vòng tuần hoàn của máy để làm tim ngừng đập và có trường mổ không máu.'},
+  {id: 'plegia', name: 'Truyền dung dịch liệt tim', who: 'cannula', how: 'Đặt ống thông vào gốc động mạch chủ (chỗ đèn rọi) rồi giữ chụm cho tới khi tim ngừng hẳn.', why: 'Dung dịch kali lạnh vào động mạch vành làm tim ngừng ở thì tâm trương và giảm nhu cầu O₂ của cơ tim trong lúc thiếu máu.'},
+  {id: 'arteriotomy', name: 'Mở động mạch liên thất trước', who: 'scalpel', how: 'Dao 11: rạch dọc động mạch tại chỗ đèn rọi (đoạn SAU chỗ hẹp vàng), dài khoảng 4–5 mm.', why: 'Miệng nối phải nằm sau chỗ hẹp để máu từ cầu nối tới được vùng cơ tim thiếu máu.'},
+  {id: 'anast', name: 'Khâu nối động mạch ngực trong trái vào động mạch vành', who: 'needle', how: 'Khâu vắt 8 mũi theo thứ tự quanh miệng mở (gót → mũi → trở về gót): chụm đúng chấm mực tím.', why: 'Mũi khâu phải đều, xuyên đủ lớp nội mạc của cả hai mạch; lệch mép làm hẹp miệng nối hoặc rò máu.'},
+  {id: 'deair', name: 'Đuổi khí khỏi tim', who: 'cannula', how: 'Đặt ống thông vào kim hút ở gốc động mạch chủ (chỗ đèn rọi) và GIỮ chụm: bọt khí sủi ra tới khi hết.', why: 'Mở mạch và khâu nối để lọt khí vào tim; thả kẹp khi còn khí thì bọt khí trôi vào động mạch vành, động mạch não gây thiếu máu cơ tim, đột quỵ.'},
   {id: 'unclamp', name: 'Thả kẹp động mạch chủ', who: 'clamp', how: 'Dùng kẹp chạm vào kẹp đang đặt trên động mạch chủ để mở ra.', why: 'Máu ấm vào lại động mạch vành, rửa trôi dung dịch liệt tim; tim thường rung thất khi vừa được tưới máu lại.'},
   {id: 'defib', name: 'Sốc điện trong (rung thất)', who: 'team', how: 'Đặt hai bản sốc lên tim và sốc 10–20 J: bấm "Sốc điện trong" ở bảng điều khiển.', why: 'Rung thất không bơm được máu; sốc điện đồng bộ hóa lại cơ tim để nút xoang dẫn nhịp.'},
   {id: 'wean', name: 'Thở lại và cai máy', who: 'team', how: 'Bấm "Thở lại, cai máy" khi đã có nhịp xoang.', why: 'Phổi phải được thông khí lại trước khi tim tự bơm; giảm dần lưu lượng máy cho tới khi huyết áp đập theo mạch.'},
@@ -58,8 +58,8 @@ export const CABG_STEPS: {id: Exclude<CabgStep, 'done'>; name: string; who: 'tea
   {id: 'protamine', name: 'Trung hòa heparin: protamine', who: 'team', how: 'Bác sĩ gây mê tiêm protamine (nút ở bảng điều khiển); ACT về gần mức nền.', why: 'Đảo ngược tác dụng chống đông để cầm máu trước khi đóng ngực.'},
   {id: 'decanAo', name: 'Rút ống động mạch chủ', who: 'cannula', how: 'Chạm ống thông vào ống ở động mạch chủ để rút, buộc mũi khâu túi.', why: 'Rút sau cùng, khi đã trung hòa heparin và huyết động ổn.'},
   {id: 'flow', name: 'Đo lưu lượng cầu nối', who: 'team', how: 'Bấm "Đo lưu lượng cầu nối" (đầu dò siêu âm thời gian truyền).', why: 'Lưu lượng đủ và chỉ số đập (PI) thấp cho biết miệng nối thông tốt trước khi đóng ngực.'},
-  {id: 'drains', name: 'Đặt hai ống dẫn lưu', who: 'cannula', how: 'Cầm ống, đặt lần lượt vào hai vòng cam: dưới tim (khoang màng ngoài tim) và trước tim (trung thất).', why: 'Máu và dịch rỉ sau mổ phải được dẫn ra ngoài; ứ lại quanh tim gây chèn ép tim cấp.'},
-  {id: 'pacing', name: 'Đặt dây điện cực tạm thời', who: 'needle', how: 'Kìm kẹp kim: khâu đầu dây điện cực vào mặt thất phải (vòng cam).', why: 'Sau mổ tim, dẫn truyền có thể chậm hoặc rối loạn; dây điện cực cho phép tạo nhịp ngay từ bên ngoài.'},
+  {id: 'drains', name: 'Đặt hai ống dẫn lưu', who: 'cannula', how: 'Cầm ống, đặt lần lượt vào hai chỗ đèn rọi: dưới tim (khoang màng ngoài tim) và trước tim (trung thất).', why: 'Máu và dịch rỉ sau mổ phải được dẫn ra ngoài; ứ lại quanh tim gây chèn ép tim cấp.'},
+  {id: 'pacing', name: 'Đặt dây điện cực tạm thời', who: 'needle', how: 'Kìm kẹp kim: khâu đầu dây điện cực vào mặt thất phải (chỗ đèn rọi).', why: 'Sau mổ tim, dẫn truyền có thể chậm hoặc rối loạn; dây điện cực cho phép tạo nhịp ngay từ bên ngoài.'},
   {id: 'count', name: 'Đếm gạc, kim, dụng cụ', who: 'team', how: 'Y tá dụng cụ đếm: bấm "Đếm đủ" khi số gạc, kim, dụng cụ khớp số đã mở.', why: 'Phải đếm đủ trước khi đóng xương ức: dụng cụ sót trong ngực là sai sót nghiêm trọng nhưng phòng được.'},
   {id: 'wires', name: 'Tháo banh ngực, buộc chỉ thép xương ức', who: 'needle', how: 'Luồn 5 sợi chỉ thép: với mỗi sợi chụm điểm sáng ở mép xương ức phải rồi mép trái; đủ 5 sợi thì hai nửa xương ức được kéo khép và xoắn chặt.', why: 'Xương ức đã cưa đôi phải được cố định chắc để liền xương và để người bệnh thở, ho không đau.'},
   {id: 'skin', name: 'Khâu da, băng vết mổ', who: 'needle', how: 'Kìm kẹp kim: khâu trong da 6 mũi dọc đường giữa từ trên xuống (chụm đúng điểm sáng); đủ mũi thì băng vết mổ.', why: 'Đóng từng lớp giảm nhiễm khuẩn vết mổ xương ức, biến chứng nặng của mổ tim.'},
@@ -246,13 +246,13 @@ export function cabgReducer(s: CabgState, a: CabgAction): CabgState {
         if (step === 'heparin' || (step === 'cannAo' && s.act < ACT_SAFE)) return err(s, `ACT mới ${Math.round(s.act)} giây (< ${ACT_SAFE}): đặt ống lúc này máu sẽ đông trong ống. Tiêm heparin và chờ đủ ACT.`);
         const want = a.at === 'ao' ? 'cannAo' : 'cannRa';
         if (step !== want) return s;
-        if (!a.ok) return err(s, a.at === 'ao' ? 'Lệch vị trí: ống động mạch đặt ở đoạn xa động mạch chủ lên (vòng cam), không đặt ở gốc.' : 'Lệch vị trí: ống tĩnh mạch đặt vào tiểu nhĩ phải (vòng cam).');
+        if (!a.ok) return err(s, a.at === 'ao' ? 'Lệch vị trí: ống động mạch đặt ở đoạn xa động mạch chủ lên (trong vòng chỉ túi), không đặt ở gốc.' : 'Lệch vị trí: ống tĩnh mạch đặt vào tiểu nhĩ phải (trong vòng chỉ túi).');
         return a.at === 'ao' ? {...s, cannAo: true, warn: ''} : {...s, cannRa: true, warn: ''};
       }
       if (a.at === 'clamp') {
         if (!s.pump) return err(s, 'Chưa lên máy mà kẹp động mạch chủ: tim mất toàn bộ hậu gánh, não không còn máu nuôi. Lên máy trước.');
         if (step !== 'xclamp') return s;
-        return a.ok ? {...s, xclamp: true, warn: ''} : err(s, 'Kẹp phải nằm giữa ống động mạch và gốc động mạch chủ (vòng cam).');
+        return a.ok ? {...s, xclamp: true, warn: ''} : err(s, 'Kẹp phải nằm giữa ống động mạch và gốc động mạch chủ.');
       }
       // gốc động mạch chủ: bắt đầu truyền
       if (!s.xclamp) return err(s, 'Chưa kẹp động mạch chủ: dung dịch liệt tim sẽ trôi ra toàn thân thay vì vào động mạch vành.');
@@ -273,7 +273,7 @@ export function cabgReducer(s: CabgState, a: CabgAction): CabgState {
       return {...s, arteriotomy: Math.max(s.arteriotomy, Math.min(1, a.s)), warn: ''};
     case 'stitch':
       if (step !== 'anast') return s;
-      return a.ok ? {...s, stitches: s.stitches + 1, warn: ''} : {...s, misses: s.misses + 1, errors: s.errors + 1, warn: 'Mũi khâu lệch mép: nguy cơ hẹp miệng nối. Khâu đúng vòng cam đang sáng.'};
+      return a.ok ? {...s, stitches: s.stitches + 1, warn: ''} : {...s, misses: s.misses + 1, errors: s.errors + 1, warn: 'Mũi khâu lệch mép: nguy cơ hẹp miệng nối. Khâu đúng chấm mực tím.'};
     case 'remove': {
       if (a.at === 'clamp') {
         if (step === 'deair') return err(s, 'Còn khí trong tim: thả kẹp lúc này bọt khí trôi vào động mạch vành và não. Đuổi khí qua kim gốc động mạch chủ trước.');
@@ -304,10 +304,10 @@ export function cabgReducer(s: CabgState, a: CabgAction): CabgState {
       return {...s, flow: {q: Math.max(4, 42 - 9 * s.misses), pi: +(1.8 + 0.9 * s.misses).toFixed(1)}, warn: ''};
     case 'drain':
       if (step !== 'drains') return s;
-      return a.ok ? {...s, drains: s.drains + 1, warn: ''} : err(s, 'Ống dẫn lưu đặt ở vòng cam: một ống dưới tim, một ống trước tim.');
+      return a.ok ? {...s, drains: s.drains + 1, warn: ''} : err(s, 'Ống dẫn lưu đặt ở chỗ đèn rọi: một ống dưới tim, một ống trước tim.');
     case 'pace':
       if (step !== 'pacing') return s;
-      return a.ok ? {...s, pacing: true, warn: ''} : err(s, 'Khâu dây điện cực vào mặt thất phải (vòng cam), tránh động mạch vành.');
+      return a.ok ? {...s, pacing: true, warn: ''} : err(s, 'Khâu dây điện cực vào mặt thất phải (chỗ đèn rọi), tránh động mạch vành.');
     case 'count':
       if (step === 'wires' || step === 'skin') return s;
       if (step !== 'count') return err(s, 'Chưa tới lúc đếm: đặt đủ ống dẫn lưu và dây điện cực trước.');

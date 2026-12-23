@@ -52,12 +52,12 @@ describe('bố cục cảnh 3D trên điện thoại (phòng thực hành)', () 
   const src = readFileSync(resolve(__dirname, '../engines/families/Stage3D.tsx'), 'utf8');
   const lab = readFileSync(resolve(__dirname, '../engines/families/HandsLab.tsx'), 'utf8');
   it('câu gợi ý nằm cùng cột, ngay dưới khung chú thích, có nền riêng (không chồng chữ, đọc được trên sàn sáng)', () => {
-    expect(src).toMatch(/flex-col items-start gap-1[^"]*">\s*<div ref=\{cap\}/);
+    expect(src).toMatch(/flex-col items-start gap-1[\s\S]{0,260}?>\s*<div ref=\{cap\}/);
     expect(src).toMatch(/data-testid="stage-hint" className="rounded-lg bg-\[#11143A\]\/70/);
   });
   it('dải trạng thái của phòng: màn hẹp là dải ngang dưới thẻ tên bài, không dùng calc(100vw-520px) âm; điện thoại chỉ giữ dòng trạng thái', () => {
     expect(lab).toContain('data-testid="lab-hud-bar" className="pointer-events-none absolute left-2 right-2 top-[76px]');
-    expect(lab).toContain('lg:w-[min(640px,calc(100vw-520px))]');
+    expect(lab).toContain('lg:left-[376px] lg:right-[180px]');
     expect(lab).toMatch(/data-hud-item className="hidden [^"]*sm:inline-block/);
   });
 });

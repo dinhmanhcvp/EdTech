@@ -74,6 +74,7 @@ const focScene: Scene = ({k, live}) => {
     // Đóng contactor / Cắt nguồn: bộ nghịch lưu chỉ điều khiển khi có điện, rô-to có quán tính
     if ((live.events.start ?? 0) !== seen.start) on = true;
     if ((live.events.stop ?? 0) !== seen.stop) on = false;
+    live.power?.(on);
     seen = {start: live.events.start ?? 0, stop: live.events.stop ?? 0};
     spin += ((on ? 1 : 0) - spin) * Math.min(1, dt * 1.5);
     const s = foc(live.v.rpm, live.v.iq, live.v.id);
@@ -88,7 +89,7 @@ const focScene: Scene = ({k, live}) => {
       setLine(volt, [CX, 0.09, Z, CX, 0.09, Z]);
       tags[0](null);
       tags[1](null);
-      return 'Bộ nghịch lưu chưa có điện\nBấm Đóng contactor để bắt đầu điều khiển';
+      return 'Bộ nghịch lưu chưa có điện\nGạt cần contactor sang BẬT để đóng điện';
     }
     const tip = (x: number, y: number, max: number) => [CX + clamp((x / max) * R, -1.7, 1.7), 0.09, Z - clamp((y / max) * R, -1.4, 1.4)];
     const i = tip(live.v.id, live.v.iq, PMSM.Imax);
@@ -189,7 +190,7 @@ const fatigueScene: Scene = ({k, live}) => {
   });
   const crack = k.line('#FF3B3B', 4, [0, 0, 0, 0, 0, 0]);
   k.scene.add(crack);
-  const tip = glow(k, new THREE.SphereGeometry(0.1, 12, 8), '#FFB35C');
+  const tip = glow(k, new THREE.SphereGeometry(0.045, 12, 8), '#FFB35C');
   const tag = k.label('Đầu vết nứt');
   for (const s of [-1, 1]) k.label(s < 0 ? '↑ tải lặp Δσ' : '↓ tải lặp Δσ')(V(0, 0.4, Z + s * 1.4));
   let key = '';
@@ -223,9 +224,11 @@ const shockScene: Scene = ({k, live}) => {
   const AX = -0.6;
   board(k, 0, Z, 7, 2.9, '#0C1118');
   withSims2((lib) => place(k.scene, lib, 'WindTunnel', [0, 0, Z])); // hầm gió: cửa kính, nắn dòng, đồng hồ áp suất
-  const wedge = k.line('#E8E2D4', 4, new Array(12).fill(0));
+  // mũi nêm bằng thép phay, dựng lại khi đổi góc
+  const wedge = solid(k.scene, new THREE.BufferGeometry(), '#C3C9D0', {metal: 0.85, rough: 0.28});
+  let was = NaN;
+  live.anchors = {deg: V(AX + 1.1, 0.03, Z)};
   const waves = [path(k, '#FF9A4D', 3, 41), path(k, '#5E7A9A', 1.5, 3)];
-  k.scene.add(wedge);
   const flow = cloud(k, 120, '#BFD8E8', 3);
   const pulses = cloud(k, 18, '#FFE3A3', 7);
   const p = rnd(240);
@@ -235,13 +238,18 @@ const shockScene: Scene = ({k, live}) => {
     const s = shock(M, deg);
     const th = (deg * Math.PI) / 180;
     const L = 2.2;
-    setLine(wedge, [AX, 0.08, Z, AX + L, 0.08, Z - L * Math.tan(th), AX + L, 0.08, Z + L * Math.tan(th), AX, 0.08, Z].map((x, i) => (i % 3 === 2 ? clamp(x, Z - 1.4, Z + 1.4) : x)));
+    if (deg !== was) {
+      was = deg;
+      const half = Math.min(1.4, L * Math.tan(th));
+      wedge.geometry.dispose();
+      wedge.geometry = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(AX, -Z), new THREE.Vector2(AX + L, half - Z), new THREE.Vector2(AX + L, -half - Z)]), {depth: 0.22, bevelEnabled: false}).rotateX(-Math.PI / 2);
+    }
     const pts: number[] = [];
     for (let i = 0; i <= 40; i++) {
       const w = (i / 40 - 0.5) * 2.8; // toạ độ ngang qua dòng
       // sóng bám: hai đường thẳng từ mũi; sóng tách: đường cong đứng trước mũi; dưới âm: không có
       const x = M <= 1 ? AX : s.beta !== null ? AX + Math.abs(w) / Math.tan(s.beta) : AX - 0.35 + w * w * 0.45;
-      pts.push(clamp(x, -3.4, 3.4), 0.09, Z + (M <= 1 ? 0 : w));
+      pts.push(clamp(x, -3.4, 3.4), 0.26, Z + (M <= 1 ? 0 : w));
     }
     setLine(waves[0], pts);
     // xung chạy dọc mặt sóng xung kích: thấy sóng đang lan chứ không đứng yên
@@ -293,11 +301,13 @@ const quadScene: Scene = ({k, live}) => {
     });
     robot.position.set((q.slip ? u * 1.8 : 0) + 0.7, 0.04, Z + 0.2);
     robot.rotation.z = q.tip && !q.slip ? -u * 1.2 : 0;
-    floor.material.color.set('#4A5666').lerp(new THREE.Color('#BFE3F5'), clamp(1 - mu * 2, 0, 1));
+    // mặt sàn đúng chất liệu tấm đang lắp: băng, nền ướt, gỗ, nhựa nhám
+    floor.material.color.set(mu < 0.15 ? '#CFEAF5' : mu < 0.4 ? '#4E6A86' : mu < 0.7 ? '#8A6A48' : '#3A3F47');
+    floor.material.roughness = mu < 0.4 ? 0.08 : 0.9;
     const len = F / 100;
     push.set(V(-0.9 - len, H, Z + 0.2), V(-0.9, H, Z + 0.2));
     tag(F > 1 ? V(-1 - len, H + 0.4, Z + 0.2) : null, undefined, `Lực đạp ${F.toFixed(0)} N`);
-    return `${q.slip ? 'TRƯỢT CHÂN' : q.tip ? 'LẬT' : 'Trụ vững'} · chịu trượt tới ${q.maxSlip.toFixed(0)} N, chịu lật tới ${q.maxTip.toFixed(0)} N\nSàn càng xanh nhạt càng trơn; thân càng cao càng dễ lật`;
+    return `${q.slip ? 'TRƯỢT CHÂN' : q.tip ? 'LẬT' : 'Trụ vững'} · chịu trượt tới ${q.maxSlip.toFixed(0)} N, chịu lật tới ${q.maxTip.toFixed(0)} N\nSàn càng trơn, chân càng dễ trượt; thân càng cao càng dễ lật`;
   };
 };
 

@@ -6,7 +6,7 @@ import {MOTOR, ROBOT, SPECS, allOff, armIK, movePart, pistonHeight, strokeOf} fr
 import {SAMPLE_MIRRORS, START, trace} from '../utils/lab/hands/optics';
 import {GAINS, START_STATE, simulate} from '../utils/lab/hands/cartpole';
 import {DNA, OVERSTRETCH_X, dnaForce, fitPersistence, jitter, settle} from '../utils/lab/hands/tweezers';
-import {GRACE, PAD_DWELL, TILT_START, rollOf, palmRoll, steadyRoll, tiltFor, PINCH_HOLD, REGRAB_LOCK, SKIN_FAR, SKIN_NEAR, SLIDE_DWELL, edgeGlow, glide, handGate, nextPinch, oneEuro, padRate, pinchLatch, pinchRatio, skinAlpha, slideTravel, thumbSlide} from '../utils/lab/hands/handTracker';
+import {pinchLimits, GRACE, PAD_DWELL, TILT_START, rollOf, palmRoll, steadyRoll, tiltFor, PINCH_HOLD, REGRAB_LOCK, SKIN_FAR, SKIN_NEAR, SLIDE_DWELL, edgeGlow, glide, handGate, nextPinch, oneEuro, padRate, pinchLatch, pinchRatio, skinAlpha, slideTravel, thumbSlide} from '../utils/lab/hands/handTracker';
 import {SAMPLE, evaluate, explain, netSources, type Wire} from '../utils/lab/hands/threePhase';
 
 afterEach(cleanup);
@@ -65,6 +65,13 @@ describe('theo dõi tay', () => {
     expect(nextPinch(false, 0.25)).toBe(true);
     expect(nextPinch(true, 0.4)).toBe(true);
     expect(nextPinch(true, 0.6)).toBe(false);
+    // chỉnh theo tay: thả lỏng 0,38 (dưới ngưỡng nhả chung) vẫn buông được vật, chụm 0,1 vẫn cầm được
+    const m = pinchLimits(Array(20).fill(0.38), Array(20).fill(0.1))!;
+    expect(nextPinch(true, 0.38, m)).toBe(false);
+    expect(nextPinch(false, 0.1, m)).toBe(true);
+    expect(m.open).toBeGreaterThan(m.close);
+    expect(pinchLimits(Array(20).fill(0.3), Array(20).fill(0.25))).toBeNull();
+    expect(pinchLimits([0.4], [0.1])).toBeNull();
   });
   it('bộ lọc: giảm rung khi đứng yên, bám kịp khi đi nhanh', () => {
     const f = oneEuro();
@@ -309,9 +316,11 @@ describe('tháo lắp: thứ tự chi tiết và động học tay máy', () => 
     click('fan');
     expect(getByTestId('asm-warning').textContent).toContain('lắp Nắp máy sau');
     expect(getByTestId('asm-status').textContent).toContain('sai thứ tự: 3');
-    [...order].reverse().forEach(click);
-    expect(getByTestId('asm-status').getAttribute('data-done')).toBe('false'); // đã lắp đủ nhưng vít còn lỏng
-    fireEvent.click(getByTestId('asm-tighten-all'));
+    [...order].reverse().forEach((id) => {
+      expect(getByTestId('asm-status').getAttribute('data-done')).toBe('false'); // vít còn lỏng hoặc chưa đủ chi tiết
+      click(id);
+      fireEvent.click(getByTestId('asm-tighten-all'));
+    });
     expect(getByTestId('asm-status').getAttribute('data-done')).toBe('true');
     fireEvent.click(getByTestId('asm-reset'));
     expect(getByTestId('asm-status').textContent).toContain('Đang tháo: 0/9');
@@ -320,9 +329,16 @@ describe('tháo lắp: thứ tự chi tiết và động học tay máy', () => 
   it('bảng điều khiển robot: bắt đầu với mọi chi tiết trên khay, lắp đủ thì hoàn thành', () => {
     const {getByTestId} = render(<HandsLab experiment="robot" />);
     expect(getByTestId('asm-status').textContent).toContain('Đang lắp: 0/9');
-    for (const id of ['base_servo', 'turntable', 'shoulder_servo', 'lower_arm', 'elbow_servo', 'forearm', 'gripper', 'board', 'battery']) fireEvent.click(getByTestId(`asm-part-${id}`));
-    expect(getByTestId('asm-status').textContent).not.toContain('Hoàn thành'); // vít chưa siết
-    fireEvent.click(getByTestId('asm-tighten-all'));
+    for (const id of ['base_servo', 'turntable', 'shoulder_servo', 'lower_arm', 'elbow_servo', 'forearm', 'gripper', 'board', 'battery']) {
+      fireEvent.click(getByTestId(`asm-part-${id}`));
+      if (id === 'base_servo') {
+        // mâm xoay che mất đầu vít servo đế: chưa siết thì chưa được đặt mâm lên
+        fireEvent.click(getByTestId('asm-part-turntable'));
+        expect(getByTestId('asm-warning').textContent).toContain('siết xong Servo đế bằng Tua vít chữ thập PH1');
+      }
+      if (id !== 'battery') expect(getByTestId('asm-status').textContent).not.toContain('Hoàn thành'); // vít chưa siết (pin gài bằng dây, không có vít)
+      fireEvent.click(getByTestId('asm-tighten-all'));
+    }
     expect(getByTestId('asm-status').textContent).toContain('Hoàn thành');
   });
 });
@@ -396,8 +412,10 @@ describe('bài mới: động cơ 4 kì, drone, máy tính, laser', () => {
     expect(drone.getByTestId('asm-warning').textContent).toContain('lắp Động cơ quay thuận');
     cleanup();
     const pc = render(<HandsLab experiment="pc" />);
-    for (const id of ['mainboard', 'cpu', 'cooler', 'ram', 'ssd', 'gpu', 'psu', 'cable', 'panel']) fireEvent.click(pc.getByTestId(`asm-part-${id}`));
-    fireEvent.click(pc.getByTestId('asm-tighten-all'));
+    for (const id of ['mainboard', 'cpu', 'cooler', 'ram', 'ssd', 'gpu', 'psu', 'cable', 'panel']) {
+      fireEvent.click(pc.getByTestId(`asm-part-${id}`));
+      fireEvent.click(pc.getByTestId('asm-tighten-all'));
+    }
     expect(pc.getByTestId('asm-status').textContent).toContain('Hoàn thành');
   });
 });

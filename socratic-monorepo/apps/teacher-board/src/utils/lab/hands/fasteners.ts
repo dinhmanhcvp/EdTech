@@ -45,7 +45,16 @@ export interface Fastener {
   cross?: boolean;
   /** lắp lại không cần vặn (ép vào chỗ): mọi chi tiết giữ coi như đã khoá khi chi tiết được đặt vào */
   press?: boolean;
+  /** chỗ bắt từng con trong hệ của chi tiết [x, y, z], khi mô hình có sẵn lỗ vít; không khai thì tự tìm chỗ phẳng trên mặt chi tiết */
+  at?: [number, number, number][];
+  /** cỡ đầu vít so với cỡ thường của dụng cụ (chi tiết nhỏ) */
+  size?: number;
 }
+/** bốn lỗ ở góc hình vuông nửa cạnh `r`, mặt cao `y` */
+const square = (r: number, y: number): [number, number, number][] => [[-r, y, -r], [r, y, -r], [r, y, r], [-r, y, r]];
+/** mỗi động cơ drone hai vít ở hai bên đế (vuông góc với càng), nằm trên đĩa đầu càng, ngoài vỏ quay; `s` = 1: cặp quay thuận, −1: cặp quay ngược */
+const motorFeet = (s: 1 | -1) => [-1, 1].flatMap((m) => [-1, 1].map((e): [number, number, number] => [m * 0.32 + e * 0.065, -0.07, s * (m * 0.32 - e * 0.065)]));
+
 const f = (tool: ToolId, what: string, count: number, turns: number, extra: Partial<Fastener> = {}): Fastener => ({tool, what, count, turns, ...extra});
 
 /** mỗi chi tiết có thể có MỘT nhóm chi tiết giữ; chi tiết không có là cắm / đặt vào (rôto, RAM, cáp…) */
@@ -81,15 +90,15 @@ export const FASTENERS: Record<AssemblyKind, Record<string, Fastener>> = {
     board: f('ph1', 'vít chữ thập M3 bắt bo mạch lên đế', 4, 1),
   },
   drone: {
-    frame: f('hex25', 'vít lục giác chìm M3 ghép hai tấm khung', 4, 1.2),
-    motors_a: f('ph1', 'vít chữ thập M3 bắt động cơ quay thuận', 4, 1.2),
-    motors_b: f('ph1', 'vít chữ thập M3 bắt động cơ quay ngược', 4, 1.2),
-    fc: f('hex25', 'vít lục giác M3 bắt mạch điều khiển bay (qua cột đệm)', 4, 1),
-    props_a: f('spanner', 'đai ốc khoá cánh quay thuận', 2, 2),
-    props_b: f('spanner', 'đai ốc khoá cánh quay ngược', 2, 2),
+    frame: f('hex25', 'vít lục giác chìm M3 ghép hai tấm khung', 4, 1.2, {size: 0.6, at: square(0.15, 0.02)}),
+    motors_a: f('ph1', 'vít chữ thập M3 bắt động cơ quay thuận', 4, 1.2, {size: 0.55, at: motorFeet(1)}),
+    motors_b: f('ph1', 'vít chữ thập M3 bắt động cơ quay ngược', 4, 1.2, {size: 0.55, at: motorFeet(-1)}),
+    fc: f('hex25', 'vít lục giác M3 bắt mạch điều khiển bay (qua cột đệm)', 4, 1, {size: 0.5, at: square(0.09, 0.015)}),
+    props_a: f('spanner', 'đai ốc khoá cánh quay thuận', 2, 2, {size: 0.6, at: [[-0.32, 0.03, -0.32], [0.32, 0.03, 0.32]]}),
+    props_b: f('spanner', 'đai ốc khoá cánh quay ngược', 2, 2, {size: 0.6, at: [[-0.32, 0.03, 0.32], [0.32, 0.03, -0.32]]}),
   },
   pc: {
-    mainboard: f('ph2', 'vít M3 bắt bo mạch chủ lên chân đỡ', 6, 1.2, {cross: false}),
+    mainboard: f('ph2', 'vít M3 bắt bo mạch chủ lên chân đỡ', 6, 1.2, {cross: false, size: 0.7, at: [[-0.42, 0.026, -0.6], [0.15, 0.026, -0.6], [0.55, 0.026, -0.6], [0.55, 0.026, 0.2], [0.18, 0.026, 0.2], [-0.55, 0.026, 0.2]]}),
     cooler: f('ph2', 'vít bắt tản nhiệt lên đế CPU', 4, 1.2, {cross: true}),
     ssd: f('ph1', 'vít M2 giữ SSD M.2', 1, 1),
     gpu: f('ph2', 'vít bắt thanh chắn card đồ họa', 2, 1.2),
@@ -147,6 +156,13 @@ export function holdingMessage(kind: AssemblyKind, id: string, state: readonly b
   const n = tightCount(state);
   if (!fa || !n) return null;
   return `Còn ${n} ${fa.what} đang giữ chi tiết này: nới ra bằng ${TOOLS[fa.tool].name} trước khi nhấc.`;
+}
+
+/** Lắp `id` lên thì đầu vít của chi tiết ngay dưới nó bị che: phải siết đủ trước. Trả lời nhắc, hoặc null nếu được. */
+export function looseUnder(kind: AssemblyKind, spec: AssemblySpec, screws: Record<string, boolean[]>, id: string): string | null {
+  const q = spec.parts.find((p) => p.needs.includes(id) && (screws[p.id] ?? []).some((t) => !t));
+  const fa = q && FASTENERS[kind][q.id];
+  return q && fa ? `Chưa siết đủ ${fa.what}: siết xong ${q.name} bằng ${TOOLS[toolFor(fa, 'tighten')].name} rồi mới lắp tiếp, kẻo đầu vít bị che.` : null;
 }
 
 /** trạng thái ban đầu của mọi chi tiết giữ: lắp sẵn thì siết chặt hết, còn nằm trên khay thì chưa có gì */

@@ -142,7 +142,7 @@ export const BalanceLab: React.FC<{Shell: React.ComponentType<ShellProps>}> = ({
       <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full">
         <line ref={link} stroke="#FBF9F4" strokeWidth={2} strokeDasharray="6 6" opacity={0.85} />
       </svg>
-      <div ref={lensBox} className="absolute bottom-6 left-6 z-10">
+      <div ref={lensBox} className="absolute bottom-6 right-6 z-10">
         <GapLens s={s} />
         <p className="mt-1 rounded-full bg-[#11143A]/85 px-3 py-1 text-center text-[11px] font-medium text-[#E8E6F5]">Cạnh đáy trong khe nam châm: B, I, F</p>
       </div>

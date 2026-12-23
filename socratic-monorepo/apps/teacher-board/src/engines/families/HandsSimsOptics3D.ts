@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import {SHARP_TOL, blurMm, criticalAngle, lensImage, lensName, mediumName, reflectance, refractAngle} from '../../utils/lab/hands/sims/optics';
+import {SIM_BY_ID} from '../../utils/lab/hands/sims';
 import type {Scene} from './HandsSims3D';
 import {V, solid} from './handsModels';
 import {glassMaterial} from './labParts';
 import {Z, box, clamp, path} from './HandsSimsThpt3D';
+import {fromDrag, sideOf} from './simDrag';
 import {setLine, type FatLine} from './Stage3D';
 
 /**
@@ -57,6 +59,20 @@ const refraction: Scene = ({k, live}) => {
   lens.position.z = 0.28;
   laser.add(lens);
   k.scene.add(laser);
+  live.anchors = {n: V(CX, 0, CZ + 0.42)};
+  const span = SIM_BY_ID.refraction.params.find((p) => p.id === 'i')!;
+  live.drags = [
+    {
+      obj: laser,
+      y: Y,
+      param: 'i',
+      move: (p) => {
+        const s = sideOf(p.x - CX, p.z - CZ);
+        live.set('dir', s.out ? 1 : 0);
+        live.set('i', clamp(s.i, span.min, span.max));
+      },
+    },
+  ];
   const laserTag = k.label('Laser');
   const inc = path(k, LASER, 4, 2);
   const refr = path(k, LASER, 4, 2);
@@ -65,6 +81,8 @@ const refraction: Scene = ({k, live}) => {
   const arcR = path(k, '#2E9B57', 2, 16);
   const tagI = k.label('i', '#B7791F', true);
   const tagR = k.label('r', '#1F7A4D', true);
+  let moved = false;
+  const i0 = live.v.i;
   const RAY = 1.4;
   const LASER_AT = 1.75;
   /** điểm trên tia làm góc a (độ, dương = sang phải) với pháp tuyến, ở phía `side` (−1 xa người nhìn, +1 phía khối) */
@@ -105,6 +123,8 @@ const refraction: Scene = ({k, live}) => {
     blockMat.color.set(n > 2 ? '#E8F4FF' : n < 1.4 ? '#7FB8E8' : '#BFD8E8');
     const name = mediumName(n);
     blockTag(V(CX + 0.7, 0.45, CZ + 0.85), undefined, `Khối bán trụ ${name}`);
+    if (!moved) laserTag(V(src[0], Y + 0.3, src[2]), undefined, 'Laser: cầm và dời quanh bảng chia độ');
+    moved ||= i !== i0 || out;
     const head = out ? `Từ ${name} ra không khí · i = ${deg(i)} · ${r === null ? 'PHẢN XẠ TOÀN PHẦN' : `r = ${deg(r)}`}` : `Từ không khí vào ${name} · i = ${deg(i)} · r = ${deg(r ?? 0)}`;
     const tail = out
       ? r === null
@@ -132,6 +152,7 @@ const lensFocal: Scene = ({k, live}) => {
   G.position.set(0.3, 0, Z - 0.3);
   G.rotation.y = 25 * RAD;
   k.scene.add(G);
+  G.updateMatrixWorld(true);
   const gpath = (color: string, width: number, n: number) => {
     const l = k.line(color, width, new Array(n * 3).fill(0));
     G.add(l);
@@ -190,6 +211,13 @@ const lensFocal: Scene = ({k, live}) => {
   G.add(img);
   const blur = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#FFB020', transparent: true, depthWrite: false}));
   G.add(blur);
+  live.anchors = {f: G.localToWorld(V(XL, 0.04, 0))};
+  const cm = new THREE.Vector3();
+  const along = (id: 'd' | 'L', sign: number) => (p: THREE.Vector3) => live.set(id, fromDrag(SIM_BY_ID['lens-focal'].params.find((q) => q.id === id)!, (sign * (G.worldToLocal(cm.copy(p)).x - XL)) / S));
+  live.drags = [
+    {obj, y: Y, param: 'd', move: along('d', -1)},
+    {obj: screen, y: Y, param: 'L', move: along('L', 1)},
+  ];
   const rays = [gpath('#FFB020', 2.5, 3), gpath('#FFB020', 2.5, 3), gpath('#FFB020', 2.5, 3)];
   const back = k.line('#FFB020', 1.2, new Array(12).fill(0), true); // đường kéo dài của tia ló (ảnh ảo)
   G.add(back);

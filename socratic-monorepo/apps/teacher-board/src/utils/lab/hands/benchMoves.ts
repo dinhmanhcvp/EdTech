@@ -2,7 +2,7 @@ import {BIO_BY_ID} from '../bio/experiments';
 import {PHYS_BY_ID} from '../phys/experiments';
 import type {PhysExperiment} from '../phys/types';
 import type {Manual} from './manual';
-import {PARAM_PICK, isToggle} from './benchPick';
+import {PARAM_PICK, SELECTOR, isToggle} from './benchPick';
 import {connect, place, press, pour, squeeze, stir, turn, type BenchAct} from './benchActs';
 import {polarOf} from './forceBoard';
 
@@ -39,22 +39,20 @@ export const BENCH_MOVES: Record<string, BenchMove[]> = {
   SOUND_FREQUENCY: [mv(9, 'td', 'rz', 2.3, -2.3, 'núm thang thời gian của dao động kí')], // cổng quang thứ hai
   FREE_FALL_G: [mv(1, 'h', 'y', 1.55, 0.35, 'cổng quang')], // quãng rơi từ trụ thép (y = 1,95) tới cổng quang = 2 đơn vị cho mỗi mét (thước đứng: 0,1 = 5 cm)
   EMF_INTERNAL_R: [mv(1, 'R', 'x', 1.15, 2.3, 'con chạy biến trở')], // con chạy biến trở
-  NEWTON2: [mv(1, 'F', 's', 0.6, 1.4, 'quả cân treo')], // quả cân treo
-  FRICTION: [mv(1, 'm', 's', 0.6, 1.5, 'quả cân trên khối gỗ')], // quả cân đặt trên khối gỗ
-  HOOKE: [mv(1, 'm', 'sy', 1, 1.9), mv(2, 'm', 'y', 0, -0.648, 'quả cân treo')], // lò xo dãn, quả cân hạ theo (lò xo dài 0,72)
+  NEWTON2: [mv(1, 'F', 's', 1, 1)], // móc treo cố định 10 g; thêm lực = thêm gia trọng lên móc (benchPick.PARAM_PICK)
+  HOOKE: [mv(1, 'm', 'sy', 1, 1.9), mv(2, 'm', 'y', 0, -0.648)], // lò xo dãn, quả cân hạ theo (lò xo dài 0,72)
   PENDULUM_G: [mv(1, 'l', 'sy', 0.6, 1.9), mv(2, 'l', 'y', 0.4, -0.9, 'quả nặng')], // dây dài 1,0 ở tỉ lệ 1
   BOYLE: [mv(1, 'V', 'y', 0.5, 1.3, 'pit-tông')], // pit-tông
   CHARLES: [mv(1, 'T', 'x', 0.5, 1.3, 'pit-tông')], // pit-tông bị khí nóng đẩy ra
-  LEVER_MOMENT: [mv(1, 'd1', 'x', -0.4, -1.6, 'quả cân bên trái')], // quả cân trái: mỗi lỗ 10 cm
+  LEVER_MOMENT: [mv(1, 'd1', 'x', -0.4, -1.6, 'móc cân bên trái'), mv(3, 'd2', 'x', -1.0, 0.6, 'móc cân bên phải')], // thước: 0,04 = 1 cm
+  SOUND_SPEED: [mv(2, 'l', 'x', -2.2, 0.7, 'cần pit-tông')], // miệng ống x = −1,4; 0,05 = 1 cm
   PROJECTILE_HORIZONTAL: [mv(1, 'h', 'y', 0.44, 1.49, 'bệ máng ném')], // bệ máng ném: độ cao rơi của bi = 1,5 đơn vị cho mỗi mét
   ENZYME: [mv(1, 'T', 'x', -1.1, -0.2, 'cần gạt nhiệt độ bể')], // pH: chọn LỌ ĐỆM (benchPick.PARAM_PICK)
   YOGURT: [mv(1, 'T', 'x', -0.14, 0.34, 'cần gạt nhiệt độ ủ')],
   SEED_RESPIRATION: [mv(1, 'T', 'x', -1.55, -0.45, 'cần gạt nhiệt độ bể')],
   CELL_OBSERVE: [mv(1, 'focus', 'y', 0.44, 0.56, 'bàn kính')], // bàn kính
   TRANSPIRATION: [mv(1, 'L', 'x', 2.2, 0.6, 'đèn')], // đèn lại gần cây
-  TREE_AGE: [mv(1, 'D', 's', 0.4, 1.5, 'lát cắt thân cây')], // lát cắt thân cây
   // VIRUS_SURVEY (xấp phiếu), PIGMENT (giấy kẻ vạch đích), DNA_EXTRACT (mẩu mẫu lên đĩa cân), MODIFICATION (gói phân): vật thật, benchPick.PARAM_PICK
-  MINI_ECOSYSTEM: [mv(1, 'pl', 's', 0.2, 1.3, 'cây thủy sinh')], // số cá: thả từng con cá vào bể (benchPick.PARAM_PICK)
 };
 
 /**
@@ -89,7 +87,7 @@ export const BENCH_PULL: Record<string, BenchPull> = {
 
 /** Bài điện / có nguồn: thao tác LÀM là đóng KHÓA DAO (lưỡi đồng quay mở → đóng). */
 /** Âm thoa được gõ bằng búa cao su (BENCH_PULL), không qua khóa điện; bài rơi tự do: gạt khóa để NGẮT nam châm điện cho trụ thép rơi từ đúng chỗ treo. */
-export const BENCH_KNIFE = new Set(['OHM_LAW', 'EMF_INTERNAL_R', 'CAPACITOR_RC', 'TRANSFORMER', 'SPECIFIC_HEAT', 'WAVE_INTERFERENCE', 'STANDING_WAVE', 'FREE_FALL_G']);
+export const BENCH_KNIFE = new Set(['OHM_LAW', 'EMF_INTERNAL_R', 'CAPACITOR_RC', 'TRANSFORMER', 'SPECIFIC_HEAT', 'WAVE_INTERFERENCE', 'FREE_FALL_G']);
 /**
  * Bài mà phép đo là BẤM GIỜ: thao tác LÀM là bấm núm của chính đồng hồ bấm giây trong bộ dụng cụ (x, z của đồng hồ theo `bench_parts.py`; núm ở z − 0,19).
  * Bài còn lại (đọc số, đếm, quan sát, cân, đo) không có vật kéo được: cầm BÚT viết dọc dòng kẻ của SỔ THÍ NGHIỆM để ghi kết quả — như khi làm thật.
@@ -99,11 +97,14 @@ export const BENCH_KNIFE = new Set(['OHM_LAW', 'EMF_INTERNAL_R', 'CAPACITOR_RC',
  * mới bị chặn: {bài: {việc i: việc phải xong trước}} (vd. đậy lamen khi chưa đặt tiêu bản, khép thước kẹp khi chưa có thanh).
  */
 export const BENCH_AFTER: Record<string, Record<number, number>> = {
+  LEVER_MOMENT: {1: 0}, // chỉnh thanh nằm ngang khi CHƯA treo gì
+  MINI_ECOSYSTEM: {1: 0}, // rải cát trước, đổ nước sau cho khỏi đục
   ERROR_MEASURE: {1: 0}, // khép hàm thước kẹp vào thanh: thanh phải nằm trên thước
   NEWTON2: {1: 0}, // buộc dây vào xe: xe phải trên đường ray
   FRICTION: {1: 0}, // móc lực kế vào khối gỗ: khối gỗ phải trên mặt phẳng
   HOOKE: {1: 0}, // chỉnh số 0 của thước theo đầu lò xo: lò xo phải treo trước
   WAVE_INTERFERENCE: {1: 0}, // nhúng mũi nhọn vào mặt nước: khay phải có nước
+  LEAF_STARCH: {1: 0, 2: 1}, // bọc giấy bạc → chiếu sáng → mới ngắt lá đem đun cồn
   ENZYME: {1: 0}, // cho hồ tinh bột và enzyme vào ống đang ở trong bể
   PLASMOLYSIS: {1: 0}, // đậy lamen lên tiêu bản
   MITOSIS_SLIDE: {1: 0}, // nhuộm xong mới lên kính (nhuộm trên bàn kính thì hỏng kính)
@@ -113,7 +114,7 @@ export const BENCH_AFTER: Record<string, Record<number, number>> = {
   PROPAGATION: {1: 0}, // quét auxin lên cành đã cắt
   DNA_EXTRACT: {1: 0}, // nước rửa chén và muối cho vào mẫu đã nghiền
 };
-export const BENCH_WATCH: Record<string, [number, number]> = {PENDULUM_G: [1.5, 0.5], ENZYME: [0.6, 0.6], CIRCULATION: [0.6, 0.75]};
+export const BENCH_WATCH: Record<string, [number, number]> = {PENDULUM_G: [1.5, 0.5], ENZYME: [1.3, 0.3], CIRCULATION: [1.0, 1.05]};
 
 /**
  * Thao tác LÀM thí nghiệm của từng bài: học sinh chạm (chụm) vào chính dụng cụ để thực hiện, thí nghiệm chạy rồi số đo mới được ghi vào bảng.
@@ -125,7 +126,7 @@ export const BENCH_ACTION: Record<string, string> = {
   FREE_FALL_G: 'Ngắt nam châm, thả trụ thép',
   FORCE_COMPOSITION: 'Kéo ba lực kế, đọc số',
   SOUND_FREQUENCY: 'Gõ âm thoa',
-  SOUND_SPEED: 'Kéo pit-tông tìm cộng hưởng',
+  SOUND_SPEED: 'Ghi vị trí pit-tông khi âm to nhất',
   EMF_INTERNAL_R: 'Đóng khóa K, đọc U và I',
   NEWTON2: 'Thả xe',
   FRICTION: 'Kéo đều khối gỗ',
@@ -137,10 +138,10 @@ export const BENCH_ACTION: Record<string, string> = {
   CHARLES: 'Đợi cân bằng nhiệt, đọc thể tích',
   EM_INDUCTION: 'Đưa nam châm vào cuộn dây',
   WAVE_INTERFERENCE: 'Bật cần rung',
-  STANDING_WAVE: 'Bật máy phát, chỉnh ra sóng dừng',
+  STANDING_WAVE: 'Ghi tần số khi dây rung thành một bụng',
   CAPACITOR_RC: 'Đóng khóa nạp tụ',
   LATENT_HEAT_FUSION: 'Thả nước đá vào nhiệt lượng kế',
-  LEVER_MOMENT: 'Dịch quả cân phải tới khi thăng bằng',
+  LEVER_MOMENT: 'Ghi d₂ khi thanh nằm ngang',
   PROJECTILE_HORIZONTAL: 'Thả bi trên máng',
   TRANSFORMER: 'Đóng nguồn, đọc U₂',
   BIOMOLECULES: 'Nhỏ thuốc thử vào ống',
@@ -170,56 +171,59 @@ export const BENCH_ACTION: Record<string, string> = {
 
 /**
  * LỰA CHỌN trên chính dụng cụ: mỗi lựa chọn của bài (mẫu, thuốc thử, dung dịch, giống…) gắn với MỘT dụng cụ thật trên bàn;
- * chạm vào dụng cụ đó (vòng vàng nhỏ) là đổi sang lựa chọn kế tiếp, nhãn ngay trên dụng cụ ghi lựa chọn hiện tại.
+ * chạm vào dụng cụ đó là đổi sang lựa chọn kế tiếp, nhãn ngay trên dụng cụ ghi lựa chọn hiện tại.
  * Toạ độ theo hệ của bộ dụng cụ Blender (`tools/lab-models/bench_parts.py`).
  */
 export const BENCH_PICK: Record<string, Record<string, [number, number, number]>> = {
   // Vật lí: chọn dụng cụ ngay trên bàn (âm thoa, mặt phẳng, lò xo, điện trở, cuộn dây…)
   ERROR_MEASURE: {inst: [-0.2, 0.2, 0.45]},
+  SPEED: {timer: [0.6, 0.02, 0.95]},
+  FREE_FALL_G: {timer: [-1.5, 0.02, 0.45]},
   SOUND_FREQUENCY: {fork: [-1.8, 0.7, 0]},
   SOUND_SPEED: {f: [-1.9, 0.7, 0]},
-  FRICTION: {surf: [-1.25, 0.16, 0.95]},
+  SAFETY: {r1: [-2.0, 0.1, 0.25], r2: [-0.9, 0.1, 0.9], r3: [0.2, 0.1, 1.0]},
+  FRICTION: {surf: [-1.4, 0.16, 0]},
   HOOKE: {spring: [0.3, 1.75, -0.2]},
-  OHM_LAW: {res: [-0.4, 0.3, 0.72]},
+  OHM_LAW: {res: [-0.4, 0.3, 0.5]},
   CAPACITOR_RC: {R: [-0.2, 0.22, 0.3]},
   EM_INDUCTION: {N: [-0.6, 0.95, 0]},
   TRANSFORMER: {ratio: [-0.5, 1.0, 0]},
-  BIOMOLECULES: {sample: [-1.5, 0.62, 0], reagent: [0.45, 0.55, 0.5]},
-  CELL_OBSERVE: {sample: [0.6, 0.12, 0.5], obj: [-0.6, 0.95, 0.05]},
-  PLASMOLYSIS: {sol: [1.45, 0.4, -0.3]},
-  ENZYME: {inh: [1.85, 0.4, -0.3]},
-  MITOSIS_SLIDE: {sample: [0.2, 0.6, -0.3], stain: [1.0, 0.4, -0.3]},
+  BIOMOLECULES: {sample: [-1.5, 0.62, 0], reagent: [0.3, 0.1, 0.4]},
+  CELL_OBSERVE: {sample: [-0.6, 0.56, 0.08], obj: [-0.6, 0.95, 0.05]},
+  PLASMOLYSIS: {sol: [-0.8, 0.6, 0.08]},
+  ENZYME: {inh: [-0.9, 0.75, 0]},
+  MITOSIS_SLIDE: {sample: [-1.4, 0.56, 0.08], stain: [1.0, 0.4, -0.3]},
   YOGURT: {st: [-1.0, 0.55, 0]},
   VIRUS_SURVEY: {d: [-1.2, 0.45, 0.4]},
-  TRANSPIRATION: {c: [1.9, 0.3, 0.5]},
-  PIGMENT: {b: [-0.6, 0.35, -0.4]},
+  TRANSPIRATION: {c: [-0.6, 0.7, 0]},
+  PIGMENT: {b: [2.0, 0.1, -0.1]},
   LEAF_STARCH: {dark: [-1.62, 1.05, 0.05], leaf: [1.7, 0.15, 0.4]},
   SEED_RESPIRATION: {g: [-1.0, 0.6, 0]},
-  CIRCULATION: {st: [-0.9, 0.5, 0]},
+  CIRCULATION: {st: [1.4, 0.6, -0.05]},
   TROPISM: {ty: [-0.5, 1.0, -0.4], grp: [-1.9, 0.55, 0]},
   APICAL_DOMINANCE: {cut: [0.7, 1.0, 0]},
   METAMORPHOSIS: {sp: [-1.4, 0.55, 0]},
-  PROPAGATION: {m: [-1.8, 0.45, 0.3], tr: [1.2, 0.35, -0.3]},
-  DNA_EXTRACT: {grind: [-2.2, 0.4, 0.2], lysis: [2.6, 0.35, -0.3], filter: [-0.45, 0.95, -0.3], eth: [0.7, 0.35, 0.2]},
-  CHROMOSOME_MUTATION: {sl: [-0.2, 0.2, 0.5]},
-  MODIFICATION: {g: [0.9, 0.55, -0.2]},
+  PROPAGATION: {m: [-1.8, 0.45, 0.3], tr: [0, 0.25, -0.95]},
+  DNA_EXTRACT: {grind: [-2.2, 0.4, 0.2], lysis: [2.6, 0.35, -0.3], filter: [-0.45, 0.95, -0.3], eth: [1.3, 0.1, 0.5]},
+  CHROMOSOME_MUTATION: {sl: [-1.6, 0.56, 0.08]},
+  MODIFICATION: {g: [-1.4, 0.5, 0.05]},
   QUADRAT: {site: [-0.6, 0.25, 0.85]},
   COMMUNITY: {site: [-0.6, 0.25, 0.85]},
 };
 
 /**
  * CHUẨN BỊ thí nghiệm: các thao tác làm MỘT lần, theo thứ tự, trên chính dụng cụ (đặt, nối, treo, nhúng…) trước khi thao tác đo (`BENCH_ACTION`) chạy.
- * Mỗi bước là một vòng cam trên dụng cụ; chạm vào vòng thì sang bước kế. Toạ độ theo hệ của bộ dụng cụ Blender (`tools/lab-models/bench_parts.py`).
+ * `at` là chỗ của vật trên dụng cụ. Toạ độ theo hệ của bộ dụng cụ Blender (`tools/lab-models/bench_parts.py`).
  */
 export interface BenchStep {
   label: string;
   at: [number, number, number];
-  /** thao tác thật với vật thật (đặt, rót, khuấy, bóp bóng); bỏ trống = kéo cục cam vào vòng cam */
+  /** thao tác thật với vật thật (đặt, rót, khuấy, bóp bóng) */
   act?: BenchAct;
 }
 const sp = (label: string, x: number, y: number, z: number): BenchStep => ({label, at: [x, y, z]});
 export const BENCH_SETUP: Record<string, BenchStep[]> = {
-  ERROR_MEASURE: [sp('Đặt thanh kim loại lên thước', 0, 0.3, -0.3), sp('Khép hàm thước kẹp vào thanh', -0.4, 0.3, 0.55)],
+  ERROR_MEASURE: [sp('Đặt thanh kim loại sát thước', -0.18, 0.3, 0.22), sp('Khép hàm thước kẹp vào thanh', -0.4, 0.3, 0.55)],
   SPEED: [sp('Đặt xe vào vạch xuất phát', -2.0, 0.55, 0), sp('Đặt cổng quang thứ hai đúng vạch', -0.1, 0.9, 0.3)],
   FREE_FALL_G: [sp('Gắn trụ thép vào nam châm điện', 0, 1.95, -0.2), sp('Đưa cổng quang về đúng độ cao', 0, 0.9, 0.1)],
   FORCE_COMPOSITION: [sp('Móc ba lực kế vào vòng nhẫn', 0, 1.2, -0.3), sp('Đặt thước đo góc lên bảng từ', 0, 0.95, -0.3)],
@@ -239,24 +243,24 @@ export const BENCH_SETUP: Record<string, BenchStep[]> = {
   STANDING_WAVE: [sp('Nối dây với máy phát dao động', -1.9, 0.8, 0), sp('Vắt dây qua ròng rọc, treo quả cân', 2.12, 0.5, 0)],
   CAPACITOR_RC: [sp('Mắc tụ nối tiếp điện trở', -0.5, 0.35, 0.1), sp('Mắc vôn kế song song với tụ', 1.2, 0.7, -0.4)],
   LATENT_HEAT_FUSION: [sp('Cân nước ấm trong nhiệt lượng kế', -1.0, 0.7, 0), sp('Lau khô nước đá trên đĩa', 0.4, 0.3, 0.5)],
-  LEVER_MOMENT: [sp('Vặn ốc cân bằng cho thanh nằm ngang', 1.75, 1.5, 0), sp('Treo quả cân bên phải', 1.2, 1.2, 0)],
+  LEVER_MOMENT: [sp('Vặn ốc cân bằng cho thanh nằm ngang', 1.75, 1.5, 0), sp('Treo hai móc cân lên thanh', 1.2, 1.2, 0)],
   PROJECTILE_HORIZONTAL: [sp('Đặt giấy than lên tờ giấy trắng', 1.3, 0.1, 0), sp('Đặt bi ở đầu máng', -1.0, 0.75, 0)],
   TRANSFORMER: [sp('Mắc cuộn sơ cấp vào nguồn xoay chiều', -0.5, 0.95, 0.2), sp('Mắc vôn kế vào cuộn thứ cấp', 0.5, 0.95, 0.2)],
-  BIOMOLECULES: [sp('Đặt ống mẫu thử vào giá', -1.5, 0.55, 0), sp('Đặt lọ thuốc thử cạnh ống', 0.62, 0.45, 0.5)],
+  BIOMOLECULES: [sp('Đặt ống mẫu thử vào giá', -1.5, 0.55, 0), sp('Bật bếp đun cốc nước (cách thủy)', 1.9, 0.3, -0.1)],
   CELL_OBSERVE: [sp('Đặt tiêu bản lên bàn kính', -0.6, 0.55, 0.08), sp('Bật đèn, chỉnh gương', -0.6, 0.25, 0.08)],
   PLASMOLYSIS: [sp('Đặt tiêu bản lên bàn kính', -0.8, 0.55, 0.08), sp('Đậy lamen', -0.8, 0.6, 0.08)],
   ENZYME: [sp('Đặt giá ống vào bể ổn nhiệt', -0.9, 0.4, 0), sp('Cho hồ tinh bột và enzyme vào ống', -1.4, 0.65, 0)],
   MITOSIS_SLIDE: [sp('Nhuộm đầu rễ bằng orcein', 0.3, 0.3, 0.55), sp('Đặt tiêu bản lên bàn kính', -1.4, 0.55, 0.08)],
-  YOGURT: [sp('Rót sữa vào hũ, thêm men cái', -1.0, 0.55, 0), sp('Đặt hũ vào thùng ủ ấm', -1.0, 0.4, 0)],
+  YOGURT: [sp('Đặt vỉ hũ sạch vào thùng ủ', -1.0, 0.55, 0), sp('Rót sữa vào hũ, thêm men cái', -1.0, 0.4, 0)],
   VIRUS_SURVEY: [sp('Phát phiếu khảo sát', -1.6, 0.25, 0.3), sp('Thu phiếu về bàn tổng hợp', 0.7, 0.35, 0.2)],
-  TRANSPIRATION: [sp('Bọc túi nilon quanh gốc chậu', -0.6, 0.5, 0), sp('Bật đèn chiếu', 1.7, 1.5, -0.2)],
+  TRANSPIRATION: [sp('Bọc túi nilon quanh gốc chậu', -0.6, 0.5, 0), sp('Bật đèn chiếu', 0.9, 1.5, -0.2)],
   PIGMENT: [sp('Chấm dịch chiết lên giấy sắc kí', 0.8, 0.35, 0), sp('Đổ dung môi vào ống đong', 0.8, 0.2, 0)],
-  LEAF_STARCH: [sp('Bọc giấy bạc lên một phần lá', -1.62, 0.95, 0.05), sp('Bật đèn chiếu sáng', -0.4, 1.5, -0.5)],
+  LEAF_STARCH: [sp('Bọc giấy bạc lên một phần lá', -1.62, 0.95, 0.05), sp('Bật đèn chiếu sáng', -1.4, 1.5, -0.5), sp('Bật bếp, đun lá trong cồn (cách thủy) tới khi mất màu xanh', 0.5, 0.45, 0)],
   SEED_RESPIRATION: [sp('Cho hạt vào bình, đậy nút', -1.5, 0.5, 0), sp('Nối ống dẫn khí tới nước vôi trong', 0.4, 1.15, 0.3)],
   CIRCULATION: [sp('Quấn vòng bít vào cánh tay', -1.3, 0.4, 0), sp('Bật máy đo huyết áp', 1.7, 0.6, 0)],
-  TROPISM: [sp('Đặt cây mầm vào hộp', -1.9, 0.4, 0), sp('Bật nguồn kích thích (đèn / clinostat)', -1.0, 0.5, 0)],
+  TROPISM: [sp('Đặt cây mầm vào hộp', -1.9, 0.4, 0), sp('Bật nguồn kích thích (đèn / clinostat)', -1.0, 0.75, -0.4)],
   APICAL_DOMINANCE: [sp('Đánh dấu nhóm cây đối chứng', -1.3, 0.3, 0.35), sp('Cắt ngọn nhóm thí nghiệm', 0.7, 0.9, 0)],
-  TREE_AGE: [sp('Đặt lát cắt dưới kính lúp', 1.6, 0.3, 0.2), sp('Đặt thước ngang lát cắt', 0, 0.2, 0.85)],
+  TREE_AGE: [sp('Đặt kính lúp cạnh lát cắt', 0.95, 0.2, 0), sp('Đặt thước ngang lát cắt', 0, 0.2, 0.43)],
   METAMORPHOSIS: [sp('Đổ nước sạch vào bể nuôi', -1.4, 0.65, 0), sp('Đặt thước và kính lúp', 2.0, 0.3, 0.3)],
   PROPAGATION: [sp('Chuẩn bị cành, bầu giâm', -1.9, 0.45, 0.3), sp('Quét auxin lên cành', 1.2, 0.35, -0.3)],
   DNA_EXTRACT: [sp('Nghiền mẫu trong cối', -2.2, 0.35, 0.2), sp('Thêm nước rửa chén và muối', 2.6, 0.45, -0.3)],
@@ -264,7 +268,7 @@ export const BENCH_SETUP: Record<string, BenchStep[]> = {
   MODIFICATION: [sp('Cắm thẻ chia hai hàng giống A, B', -2.75, 0.3, 0.05), sp('Bón phân đạm đều các chậu', 0.9, 0.5, -0.2)],
   QUADRAT: [sp('Cắm cọc quanh khu vực', -1.7, 0.3, 0.85), sp('Đặt khung ô 1 m × 1 m', -0.6, 0.15, 0)],
   COMMUNITY: [sp('Cắm cọc quanh khu vực', -1.5, 0.3, 0.85), sp('Đặt khung ô tiêu chuẩn', -0.6, 0.15, 0)],
-  MINI_ECOSYSTEM: [sp('Rải cát, trồng cây thủy sinh', -0.5, 0.2, 0.2), sp('Thả cá vào bể', -0.5, 0.6, -0.2), sp('Bật đèn bể', -0.5, 1.2, -0.2)],
+  MINI_ECOSYSTEM: [sp('Rải cát vào đáy bể', -0.5, 0.2, 0.2), sp('Đổ nước sạch vào bể', -0.5, 0.6, -0.2), sp('Bật đèn bể', -0.5, 1.2, -0.2)],
 };
 
 /**
@@ -285,20 +289,18 @@ withAct('PLASMOLYSIS', 1, place('Đậy lamen', 'cover', edge(0.6), [-0.78, 0.57
 withAct('MITOSIS_SLIDE', 1, place('Đặt tiêu bản lên bàn kính', 'slide', edge(-0.6), [-1.4, 0.56, 0.08]));
 withAct('CHROMOSOME_MUTATION', 0, place('Đặt tiêu bản lên bàn kính', 'slide', edge(-0.8), [-1.6, 0.56, 0.08]));
 withAct('ENZYME', 0, place('Đặt giá ống vào bể ổn nhiệt', 'rack', edge(-0.4), [-0.9, 0.4, 0], {rest: [-0.9, 0.2, 0]}));
-withAct('ENZYME', 1, pour('Cho hồ tinh bột và enzyme vào ống', 'bottle', edge(-1.3), [-1.4, 0.65, 0], {color: '#EFE7D2'}));
-withAct('YOGURT', 1, pour('Rót sữa vào hũ, thêm men cái', 'jug', edge(-1.4), [-1.0, 0.55, 0], {color: '#F6F1E4'}));
-withAct('YOGURT', 0, place('Đặt hũ vào thùng ủ ấm', 'jar', edge(0.2), [-1.0, 0.4, 0], {rest: [-1.0, 0.09, 0]}));
+withAct('ENZYME', 1, pour('Cho hồ tinh bột và enzyme vào ống', 'bottle', edge(-1.3), [-0.9, 0.95, 0], {color: '#EFE7D2', fills: []}));
+withAct('YOGURT', 1, pour('Rót sữa vào hũ, thêm men cái', 'jug', edge(-1.4), [-1.0, 0.55, 0], {color: '#F6F1E4', fills: ['milk']}));
 withAct('DNA_EXTRACT', 0, stir('Nghiền mẫu trong cối', 'pestle', edge(-1.4), [-2.2, 0.35, 0.2], {n: 3}));
-withAct('DNA_EXTRACT', 1, pour('Thêm nước rửa chén và muối', 'bottle', edge(2.2), [2.6, 0.45, -0.3], {color: '#BFE3F2'}));
-withAct('PIGMENT', 1, pour('Đổ dung môi vào ống đong', 'bottle', edge(2.0), [0.8, 0.2, 0], {color: '#E3B341'}));
+withAct('DNA_EXTRACT', 1, pour('Thêm nước rửa chén và muối', 'bottle', edge(1.2), [-1.4, 0.55, -0.3], {color: '#BFE3F2', fills: []}));
+withAct('PIGMENT', 1, pour('Đổ dung môi vào ống đong', 'bottle', edge(2.0), [0.8, 0.2, 0], {color: '#E3B341', fills: ['solv']}));
 withAct('LEAF_STARCH', 0, place('Bọc giấy bạc lên một phần lá', 'foil', edge(-1.6), [-1.62, 0.95, 0.05], {rot: 0.4}));
-withAct('TREE_AGE', 0, place('Đặt lát cắt dưới kính lúp', 'disc', edge(-0.4), [-1.6, 0.3, 0.5], {rest: [-1.6, 0.06, 0.5]}));
 withAct('CIRCULATION', 1, squeeze('Bóp bóng bơm căng vòng bít', 'bulb', edge(-0.2), [-0.2, 0.3, 1.1], {n: 5}));
 BENCH_SETUP.CIRCULATION.push(sp('Bật máy đo huyết áp', 1.7, 0.6, 0));
 // Vật lí: rót nước vào nhiệt lượng kế / khay sóng, nhúng bình vào cốc
 withAct('SPECIFIC_HEAT', 0, pour('Đổ nước vào nhiệt lượng kế, cân', 'jug', edge(-1.2), [-0.4, 0.7, 0], {color: WATER_C}));
 withAct('LATENT_HEAT_FUSION', 0, pour('Cân nước ấm trong nhiệt lượng kế', 'jug', edge(-1.5), [-1.0, 0.7, 0], {color: WATER_C}));
-withAct('WAVE_INTERFERENCE', 0, pour('Đổ nước vào khay', 'jug', edge(-1.2), [0, 0.55, 0.4], {color: WATER_C}));
+withAct('WAVE_INTERFERENCE', 0, pour('Đổ nước vào khay', 'jug', edge(-1.2), [0, 0.55, 0.4], {color: WATER_C, fills: ['water']}));
 withAct('CHARLES', 0, place('Nhúng bình khí vào cốc nước', 'flask', edge(-1.6), [-1.4, 0.7, 0], {rest: [-1.4, 0.24, 0]}));
 
 // Vật lí: bước NỐI DÂY làm bằng phích cắm có dây. Mỗi dây có đầu CỐ ĐỊNH ở cực của thiết bị (`src`) và chốt cần cắm (`at`) đúng như mạch trong
@@ -314,11 +316,11 @@ const wireUp = (id: string, i: number, src: P3, to: P3, cable = RED_W, label?: s
   if (label) st.label = label;
   st.act = connect(st.label, 'plug', edge(to[0] + (to[0] < src[0] ? -0.6 : 0.6)), to, {src, cable}).act;
 };
-wireUp('EMF_INTERNAL_R', 0, [-2.32, 0.1, -0.6], [-1.1, 0.56, -0.5], RED_W, 'Nối khóa K tới cực (+) ampe kế');
-wireUp('EMF_INTERNAL_R', 1, [2.45, 0.4, 0.3], [0, 0.56, -0.5], BLU_W, 'Nối biến trở tới vôn kế');
+wireUp('EMF_INTERNAL_R', 0, [-2.3, 0.46, 0.2], [-1.1, 0.56, -0.5], RED_W, 'Nối cực (+) của pin tới cực (+) ampe kế');
+wireUp('EMF_INTERNAL_R', 1, [0.95, 0.4, 0.3], [0, 0.56, -0.5], BLU_W, 'Nối đầu biến trở tới cực (+) vôn kế');
 wireUp('OHM_LAW', 0, [-0.2, 0.14, 0.5], [0.5, 0.56, -0.4], RED_W, 'Mắc điện trở nối tiếp ampe kế');
 wireUp('OHM_LAW', 1, [-0.6, 0.14, 0.5], [1.7, 0.56, -0.4], BLU_W, 'Mắc vôn kế song song với điện trở');
-wireUp('CAPACITOR_RC', 0, [-0.38, 0.1, -0.25], [-0.4, 0.14, 0.3], RED_W, 'Mắc khóa K nối tiếp điện trở');
+wireUp('CAPACITOR_RC', 0, [0, 0.14, 0.3], [-0.8, 0.46, 0], RED_W, 'Mắc điện trở nối tiếp với tụ điện');
 wireUp('CAPACITOR_RC', 1, [-0.8, 0.46, 0], [1.0, 0.56, -0.4], BLU_W, 'Mắc vôn kế song song với tụ');
 wireUp('TRANSFORMER', 0, [-2.5, 0.12, 0.24], [-0.8, 0.5, 0.2], RED_W, 'Mắc cuộn sơ cấp vào nguồn xoay chiều');
 wireUp('TRANSFORMER', 1, [0.8, 0.5, 0.2], [1.7, 0.56, -0.1], BLU_W, 'Mắc vôn kế vào cuộn thứ cấp');
@@ -327,6 +329,16 @@ wireUp('SPECIFIC_HEAT', 1, [-0.5, 0.62, 0], [-2.3, 0.12, 0.14], RED_W, 'Cắm đ
 // sợi dây đàn hồi của bài sóng dừng: đầu kia đã vắt qua ròng rọc, học sinh buộc đầu này vào cần rung của máy phát
 wireUp('STANDING_WAVE', 0, [2.0, 0.66, 0], [-1.9, 0.78, 0], {color: '#EDE7D6', r: 0.007}, 'Buộc dây vào cần rung của máy phát');
 void BLK_W;
+/** bài có KHÓA DAO: hai dây cố định nối hai cực của khóa (a: cực trái, b: cực phải) vào mạch, để khóa thật sự nằm trong mạch chứ không đứng riêng */
+export const BENCH_LOOP: Record<string, {a: P3; b: P3; color: string}> = {
+  OHM_LAW: {a: [-2.4, 0.12, 0.14], b: [-0.6, 0.14, 0.5], color: RED_W.color},
+  EMF_INTERNAL_R: {a: [-2.3, 0.04, 0.32], b: [2.45, 0.4, 0.3], color: BLK_W.color},
+  CAPACITOR_RC: {a: [-2.5, 0.12, 0.14], b: [-0.4, 0.14, 0.3], color: RED_W.color},
+  TRANSFORMER: {a: [-2.2, 0.12, 0.24], b: [-0.8, 0.7, 0.2], color: BLK_W.color},
+  SPECIFIC_HEAT: {a: [-2.0, 0.12, 0.14], b: [-0.3, 0.62, 0.05], color: BLK_W.color},
+  WAVE_INTERFERENCE: {a: [-2.5, 0.46, 0.5], b: [-1.75, 0.1, 0.05], color: RED_W.color},
+  FREE_FALL_G: {a: [-0.09, 2.2, -0.2], b: [1.3, 0.12, 0.64], color: RED_W.color},
+};
 
 // Ống mềm: một đầu đã gắn vào thiết bị, học sinh cầm ĐẦU ỐNG còn lại cắm khít vào núm (áp kế ↔ xi lanh; nút bình hạt ↔ ống nước vôi)
 const HOSE = {color: '#2B2C30', r: 0.03};
@@ -342,64 +354,69 @@ hoseUp('SEED_RESPIRATION', 1, 'Nối ống dẫn khí bình hạt sống → ố
 hoseUp('SEED_RESPIRATION', 2, 'Nối ống dẫn khí bình hạt luộc → ống nước vôi 2', [-0.5, 0.98, 0], [1.5, 0.66, 0.3], SILICONE);
 
 // các bước "Bật máy / đèn": bấm công tắc thật trên chính thiết bị (giữ nhãn và chỗ `at`)
-for (const [id, i] of [['SOUND_FREQUENCY', 1], ['SOUND_SPEED', 0], ['CELL_OBSERVE', 1], ['TRANSPIRATION', 1], ['LEAF_STARCH', 1], ['CIRCULATION', 2], ['CHROMOSOME_MUTATION', 1], ['PENDULUM_G', 1]] as const) {
+/** chân thiết bị trên mặt bàn (dây công tắc đi tới đây), khi không nằm ngay dưới `at` */
+const SWITCH_TO: Record<string, P3> = {'TRANSPIRATION.1': [1.4, 0.04, -0.2], 'SOUND_SPEED.0': [-2.4, 0.04, 0.1], 'LEAF_STARCH.1': [-0.9, 0.04, -0.5], 'TROPISM.1': [-0.5, 0.04, -0.4], 'MINI_ECOSYSTEM.2': [0.72, 0.04, -0.55], 'CHROMOSOME_MUTATION.1': [1.6, 0.04, -0.1]};
+for (const [id, i] of [['SOUND_FREQUENCY', 1], ['SOUND_SPEED', 0], ['CELL_OBSERVE', 1], ['TRANSPIRATION', 1], ['LEAF_STARCH', 1], ['LEAF_STARCH', 2], ['BIOMOLECULES', 1], ['CIRCULATION', 2], ['CHROMOSOME_MUTATION', 1], ['PENDULUM_G', 1]] as const) {
   const st = BENCH_SETUP[id]?.[i];
-  if (st) st.act = press(st.label, '', [0, 0, 0], st.at).act;
+  if (!st) continue;
+  const src = SWITCH_TO[`${id}.${i}`] ?? [st.at[0], 0.04, st.at[2]];
+  st.act = press(st.label, id === 'PENDULUM_G' ? 'self' : 'switch', [src[0], 0, src[2] + 0.85], st.at, {src}).act; // đồng hồ bấm giây: nút nằm ngay trên đồng hồ
 }
 
 // Cơ học: cầm CHÍNH phần động của bộ dụng cụ (xe, cổng quang, quả cân, khối gỗ, bi, pit-tông, lò xo…) đặt vào chỗ của nó; không dựng thêm vật nên không trùng
-const fit = (id: string, i: number, part: number) => {
+const fit = (id: string, i: number, part: number, name?: string) => {
   const st = BENCH_SETUP[id]?.[i];
-  if (st) st.act = place(st.label, '', edge(st.at[0] + (st.at[0] < 0 ? 0.9 : -0.9)), st.at, {part}).act;
+  if (st) st.act = place(st.label, '', edge(st.at[0] + (st.at[0] < 0 ? 0.9 : -0.9)), st.at, {part, name}).act;
 };
-for (const [id, i, part] of [['SPEED', 0, 2], ['SPEED', 1, 1], ['NEWTON2', 0, 2], ['NEWTON2', 1, 1], ['FREE_FALL_G', 0, 2], ['FREE_FALL_G', 1, 1], ['FRICTION', 0, 2], ['HOOKE', 0, 1], ['PENDULUM_G', 0, 2], ['BOYLE', 1, 1], ['LEVER_MOMENT', 1, 3], ['PROJECTILE_HORIZONTAL', 1, 2], ['ERROR_MEASURE', 1, 1], ['EM_INDUCTION', 1, 1], ['QUADRAT', 1, 1], ['COMMUNITY', 1, 1]] as const) fit(id, i, part);
+for (const [id, i, part, name] of [['SPEED', 0, 2, 'xe'], ['SPEED', 1, 1, 'cổng quang'], ['NEWTON2', 0, 2, 'xe'], ['NEWTON2', 1, 1, 'quả cân và dây'], ['FREE_FALL_G', 0, 2, 'trụ thép'], ['FREE_FALL_G', 1, 1, 'cổng quang'], ['FRICTION', 0, 2, 'khối gỗ'], ['HOOKE', 0, 1, 'lò xo'], ['PENDULUM_G', 0, 2, 'con lắc'], ['BOYLE', 1, 1, 'pit-tông'], ['LEVER_MOMENT', 1, 3, 'móc cân'], ['PROJECTILE_HORIZONTAL', 1, 2, 'viên bi'], ['ERROR_MEASURE', 1, 1, 'thước kẹp'], ['EM_INDUCTION', 1, 1, 'nam châm'], ['QUADRAT', 1, 1, 'khung vuông'], ['COMMUNITY', 1, 1, 'khung vuông']] as const) fit(id, i, part, name);
 
 // Sinh thực vật và thí nghiệm "rót / quét / bón / phát phiếu": dùng lọ, hũ, tờ phiếu và vòng bít thật (bench-props.glb)
-withAct('MITOSIS_SLIDE', 0, pour('Nhuộm đầu rễ bằng orcein', 'bottle', edge(0.9), [0.3, 0.3, 0.55], {color: '#C0392B', n: 1.4}));
-withAct('PIGMENT', 0, pour('Chấm dịch chiết lên giấy sắc kí', 'bottle', edge(1.4), [0.8, 0.35, 0], {color: '#3F8F3A', n: 1.2}));
-withAct('PROPAGATION', 1, pour('Quét auxin lên cành', 'bottle', edge(0.4), [1.2, 0.35, -0.3], {color: '#E3B341', n: 1.4}));
-withAct('MODIFICATION', 1, pour('Bón phân đạm đều các chậu', 'jar', edge(0.2), [0.9, 0.5, -0.2], {color: '#DDE6EE'}));
-withAct('MINI_ECOSYSTEM', 0, pour('Rải cát, trồng cây thủy sinh', 'jar', edge(-1.4), [-0.5, 0.2, 0.2], {color: '#D9C49A'}));
-withAct('SEED_RESPIRATION', 0, pour('Cho hạt vào bình, đậy nút', 'jar', edge(-0.6), [-1.5, 0.5, 0], {color: '#C9A66A', n: 1.4}));
+withAct('MITOSIS_SLIDE', 0, pour('Nhuộm đầu rễ bằng orcein', 'bottle', edge(-1.6), [0.3, 0.3, 0.55], {color: '#C0392B', n: 1.4, fills: ['orcein']}));
+withAct('PIGMENT', 0, pour('Chấm dịch chiết lên giấy sắc kí', 'bottle', edge(1.4), [0.8, 0.35, 0], {color: '#3F8F3A', n: 1.2, fills: []}));
+withAct('PROPAGATION', 1, pour('Quét auxin lên cành', 'bottle', edge(0.4), [-1.8, 0.65, 0.3], {color: '#E3B341', n: 1.4, fills: []}));
+withAct('MODIFICATION', 1, pour('Tưới nước đều các chậu', 'jug', edge(0.2), [-1.4, 0.75, 0.05], {color: WATER_C, fills: []}));
+withAct('MINI_ECOSYSTEM', 0, pour('Rải cát vào đáy bể', 'jar', edge(-1.4), [-0.5, 0.2, 0.2], {color: '#D9C49A', fills: ['sand']}));
+withAct('SEED_RESPIRATION', 0, pour('Cho hạt vào bình, đậy nút', 'jar', edge(-0.6), [-1.5, 0.5, 0], {color: '#C9A66A', n: 1.4, fills: ['leaf2', 'boiled']}));
 withAct('VIRUS_SURVEY', 0, place('Phát phiếu khảo sát', 'paper', edge(-0.7), [-1.6, 0.25, 0.3]));
-withAct('VIRUS_SURVEY', 1, place('Thu phiếu về bàn tổng hợp', 'paper', edge(0.1), [0.7, 0.35, 0.2]));
+withAct('VIRUS_SURVEY', 1, place('Thu phiếu về bàn tổng hợp', 'paper', edge(0.1), [1.7, 0.15, 0.3]));
 withAct('CIRCULATION', 0, place('Quấn vòng bít vào cánh tay', 'cuff', edge(-0.4), [-1.3, 0.4, 0], {rest: [-1.3, 0.3, 0]}));
 
-// Phần còn lại của danh sách "cục cam": vật đã có sẵn trong bộ dụng cụ nay là phần động riêng (bench_parts.py) để học sinh cầm CHÍNH nó đặt vào chỗ
-for (const [id, i, part] of [
-  ['ERROR_MEASURE', 0, 2], // thanh kim loại lên thước
-  ['FORCE_COMPOSITION', 0, 1], // vòng nhẫn có ba lực kế lên chốt bảng từ
-  ['FORCE_COMPOSITION', 1, 2], // thước đo góc
-  ['SOUND_FREQUENCY', 0, 3], // micro
-  ['SOUND_SPEED', 1, 1], // thước dọc ống
-  ['FRICTION', 1, 4], // lực kế
-  ['HOOKE', 1, 3], // thước đứng
-  ['CHARLES', 1, 2], // nhiệt kế
-  ['WAVE_INTERFERENCE', 1, 1], // thanh hai mũi nhọn
-  ['STANDING_WAVE', 1, 1], // dây + quả cân
-  ['PROJECTILE_HORIZONTAL', 0, 3], // giấy than
-  ['BIOMOLECULES', 0, 3], // giá ống mẫu
-  ['BIOMOLECULES', 1, 4], // bốn lọ thuốc thử
-  ['TRANSPIRATION', 0, 2], // túi nilon
-  ['APICAL_DOMINANCE', 1, 3], // kéo
-  ['TREE_AGE', 1, 2], // thước
-  ['METAMORPHOSIS', 1, 2], // kính lúp + thước
-  ['PROPAGATION', 0, 1], // bầu giâm có cành
-] as const) fit(id, i, part);
+// Phần còn lại: vật đã có sẵn trong bộ dụng cụ nay là phần động riêng (bench_parts.py) để học sinh cầm CHÍNH nó đặt vào chỗ
+for (const [id, i, part, name] of [
+  ['ERROR_MEASURE', 0, 2, 'thanh kim loại lên thước'],
+  ['FORCE_COMPOSITION', 0, 1, 'vòng nhẫn có ba lực kế lên chốt bảng từ'],
+  ['FORCE_COMPOSITION', 1, 2, 'thước đo góc'],
+  ['SOUND_FREQUENCY', 0, 3, 'micro'],
+  ['SOUND_SPEED', 1, 1, 'thước dọc ống'],
+  ['FRICTION', 1, 4, 'lực kế'],
+  ['HOOKE', 1, 3, 'thước đứng'],
+  ['CHARLES', 1, 2, 'nhiệt kế'],
+  ['WAVE_INTERFERENCE', 1, 1, 'thanh hai mũi nhọn'],
+  ['STANDING_WAVE', 1, 1, 'dây + quả cân'],
+  ['PROJECTILE_HORIZONTAL', 0, 3, 'giấy than'],
+  ['BIOMOLECULES', 0, 3, 'giá ống mẫu'],
+  ['TRANSPIRATION', 0, 2, 'túi nilon'],
+  ['APICAL_DOMINANCE', 1, 3, 'kéo'],
+  ['TREE_AGE', 0, 1, 'kính lúp'],
+  ['TREE_AGE', 1, 2, 'thước'],
+  ['TROPISM', 0, 2, 'khay cây mầm'],
+  ['YOGURT', 0, 2, 'vỉ bốn hũ'],
+  ['METAMORPHOSIS', 1, 2, 'kính lúp + thước'],
+  ['PROPAGATION', 0, 1, 'bầu giâm có cành'],
+] as const) fit(id, i, part, name);
 withAct('LATENT_HEAT_FUSION', 1, stir('Lau khô nước đá trên đĩa', 'towel', edge(1.3), [0.45, 0.12, 0.5], {n: 2, verb: 'Lau'}));
-withAct('TROPISM', 0, place('Đặt cây mầm vào hộp', 'pot', edge(-1.0), [-1.9, 0.4, 0], {rest: [-1.9, 0.03, 0]}));
 withAct('APICAL_DOMINANCE', 0, place('Cắm thẻ đánh dấu nhóm cây đối chứng', 'card', edge(-0.6), [-1.3, 0.3, 0.35], {rest: [-1.3, 0, 0.35]}));
 withAct('MODIFICATION', 0, place('Cắm thẻ chia hai hàng giống A, B', 'card', edge(-2.0), [-2.75, 0.3, 0.05], {rest: [-2.75, 0, 0.05], rot: Math.PI / 2}));
-withAct('METAMORPHOSIS', 0, pour('Đổ nước sạch vào bể nuôi', 'jug', edge(-0.4), [-1.4, 0.65, 0], {color: WATER_C}));
-withAct('MINI_ECOSYSTEM', 1, pour('Thả cá vào bể (rót cả cốc nước có cá)', 'jug', edge(0.6), [-0.5, 0.6, -0.2], {color: WATER_C}));
+withAct('METAMORPHOSIS', 0, pour('Đổ nước sạch vào bể nuôi', 'jug', edge(-0.4), [-1.4, 0.65, 0], {color: WATER_C, fills: ['water']}));
+withAct('MINI_ECOSYSTEM', 1, pour('Đổ nước sạch vào bể', 'jug', edge(0.6), [-0.5, 0.6, -0.2], {color: WATER_C, fills: ['water']}));
 // thanh đòn lúc đầu lệch (đầu phải chúc xuống); cầm ốc cân bằng ở đầu thanh và vặn đủ 2 vòng thì thanh về nằm ngang
 withAct('LEVER_MOMENT', 0, turn('Vặn ốc cân bằng cho thanh nằm ngang', '', [0, 0, 0], [1.86, 1.5, 0], {n: 2, tilt: {part: 2, angle: -0.14}}));
 for (const [id, i] of [['TROPISM', 1], ['MINI_ECOSYSTEM', 2]] as const) {
   const st = BENCH_SETUP[id]?.[i];
-  if (st) st.act = press(st.label, '', [0, 0, 0], st.at).act;
+  if (st) st.act = press(st.label, 'switch', [st.at[0], 0, st.at[2] + 0.85], st.at, {src: SWITCH_TO[`${id}.${i}`]}).act;
 }
 
-// Sinh thái: mang BỘ 4 CỌC (phần động `Mov_*_2`) ra cắm quanh khu vực; vòng cam ở giữa khu vực
+// Sinh thái: mang BỘ 4 CỌC (phần động `Mov_*_2`) ra cắm quanh khu vực; điểm nhắm ở giữa khu vực
 for (const [id, cx] of [['QUADRAT', -0.8], ['COMMUNITY', -0.6]] as const) {
   const st = BENCH_SETUP[id]?.[0];
   if (st) {
@@ -409,19 +426,29 @@ for (const [id, cx] of [['QUADRAT', -0.8], ['COMMUNITY', -0.6]] as const) {
   }
 }
 
-/** cách làm bằng tay của từng kiểu thao tác thật (cho tab Hướng dẫn); chỉ cần chụm, kéo, giữ yên, vẽ vòng, chụm–nhả */
-const PROP_NAME: Record<string, string> = {slide: 'lam kính', cover: 'lamen', rack: 'giá ống nghiệm', bottle: 'lọ thuốc thử', jug: 'cốc nước', pestle: 'chày', rod: 'đũa thủy tinh', bulb: 'bóng bơm', flask: 'bình tam giác', disc: 'lát cắt thân cây', foil: 'lá nhôm', jar: 'hũ', plug: 'phích cắm', cuff: 'vòng bít', paper: 'tờ phiếu', towel: 'giấy thấm', card: 'thẻ', pot: 'chậu cây', nozzle: 'đầu ống mềm'};
-const ACT_HOW: Record<BenchAct['kind'], (a: BenchAct) => string> = {
-  place: (a) => a.part !== undefined ? 'Đặt đúng chỗ: chụm bộ phận của dụng cụ (đang để ở mép bàn gần bạn), kéo tới vòng cam rồi buông; thả lệch thì bộ phận tự về mép bàn.' : `Đặt ${PROP_NAME[a.prop] ?? 'vật'}: chụm vật đang nằm ở mép bàn gần bạn, kéo tới vòng cam rồi buông; thả lệch thì vật tự trở về chỗ cũ.`,
-  pour: (a) => `Rót từ ${PROP_NAME[a.prop] ?? 'lọ'}: chụm lọ, đưa MIỆNG LỌ tới vòng cam rồi giữ yên: lọ tự nghiêng và rót, giữ càng lâu càng được nhiều (cần chừng ${a.n ?? 2} giây); nhấc ra thì ngừng, phần đã rót vẫn còn.`,
-  stir: (a) => `${a.verb} bằng ${PROP_NAME[a.prop] ?? 'dụng cụ'}: chụm, đưa vật vào vòng cam rồi vẽ vòng tròn quanh tâm vòng (${a.n ?? 3} vòng, theo chiều nào cũng được); nhãn ghi số vòng đã ${a.verb.toLowerCase()}.`,
-  press: () => 'Bật: đưa con trỏ tới vòng cam ở công tắc của thiết bị rồi chụm một lần (như bấm công tắc thật); vòng chớp sáng là đã bật.',
-  connect: (a) =>
-    a.prop === 'nozzle'
-      ? 'Cắm ống: một đầu ống đã gắn sẵn vào thiết bị; chụm đầu ống còn lại ở mép bàn, kéo tới núm (vòng cam) rồi buông để cắm khít; thả lệch thì ống tự về chỗ cũ.'
-      : 'Nối dây: dây đã gắn sẵn một đầu vào cực của thiết bị; chụm phích ở đầu kia (nằm ở mép bàn), kéo tới chốt cần nối (vòng cam) rồi buông; thả lệch thì phích tự về chỗ cũ.',
-  turn: (a) => `Vặn ốc: chụm vào ốc (vòng cam) rồi vẽ vòng tròn quanh ốc, đủ ${a.n ?? 2} vòng thì xong; thanh dịch dần theo từng vòng vặn.`,
-  squeeze: (a) => `Bóp ${PROP_NAME[a.prop] ?? 'bóng'}: chụm giữ trên bóng để bóp, nhả ra cho phồng lại; mỗi lần chụm rồi nhả là một nhịp, cần ${a.n ?? 5} nhịp.`,
+/** tên vật hiện khi trỏ vào và dùng trong tab Hướng dẫn */
+const PROP_NAME: Record<string, string> = {slide: 'lam kính', cover: 'lamen', rack: 'giá ống nghiệm', bottle: 'lọ thuốc thử', jug: 'cốc nước', pestle: 'chày', rod: 'đũa thủy tinh', bulb: 'bóng bơm', flask: 'bình tam giác', disc: 'lát cắt thân cây', foil: 'lá nhôm', jar: 'hũ', plug: 'phích cắm', cuff: 'vòng bít', paper: 'tờ phiếu', towel: 'giấy thấm', card: 'thẻ', pot: 'chậu cây', nozzle: 'đầu ống mềm', weed: 'cụm rong', switch: 'công tắc nguồn', self: 'nút bấm'};
+/** tên riêng của lọ / cốc / hũ trong từng bài (trên nhãn lọ ngoài đời có ghi) */
+const ACT_NAME: Record<string, string> = {'ENZYME.1': 'lọ hồ tinh bột + enzyme', 'YOGURT.1': 'cốc sữa đã pha men cái', 'DNA_EXTRACT.1': 'lọ nước rửa chén pha muối', 'PIGMENT.1': 'lọ dung môi', 'PIGMENT.0': 'lọ dịch chiết lá', 'MITOSIS_SLIDE.0': 'lọ thuốc nhuộm orcein', 'PROPAGATION.1': 'lọ auxin', 'MODIFICATION.1': 'cốc nước tưới', 'MINI_ECOSYSTEM.0': 'hũ cát', 'SEED_RESPIRATION.0': 'hũ hạt', 'LATENT_HEAT_FUSION.0': 'cốc nước ấm', 'LEVER_MOMENT.0': 'ốc cân bằng', 'PENDULUM_G.1': 'nút đồng hồ bấm giây'};
+export const actName = (id: string, i: number): string => {
+  const a = BENCH_SETUP[id]?.[i]?.act;
+  return ACT_NAME[`${id}.${i}`] ?? a?.name ?? PROP_NAME[a?.prop ?? ''] ?? 'dụng cụ';
+};
+/** cách làm bằng tay của từng kiểu thao tác thật (cho tab Hướng dẫn); chỉ cần chụm, kéo, giữ yên, di qua di lại, chụm–nhả */
+const ACT_HOW: Record<BenchAct['kind'], (a: BenchAct, name: string) => string> = {
+  place: (_, n) => `chụm cầm ${n}, đưa tới chỗ cần đặt: tới gần thì vật tự vào khớp, buông tay là xong. Đặt xuống chỗ khác trên bàn cũng được, vật nằm yên ở đó.`,
+  pour: (a, n) => `chụm cầm ${n}, đưa miệng tới trên dụng cụ rồi giữ yên: lọ tự nghiêng và rót (chừng ${a.n ?? 2} giây là đủ); nhấc ra thì ngừng, phần đã rót vẫn còn.`,
+  stir: (a, n) => `chụm cầm ${n}, đưa vào dụng cụ rồi di qua di lại hoặc xoay tròn cho tới khi ${a.verb.toLowerCase()} xong.`,
+  press: (_, n) => `nhấn (chụm một lần) vào ${n}; phím đỏ lật xuống và đèn báo sáng là đã bật.`,
+  connect: (a, n) => (a.prop === 'nozzle' ? `ống đã gắn sẵn một đầu; chụm cầm ${n}, đưa tới núm cần cắm: tới gần thì ống tự khít vào, buông tay.` : `dây đã gắn sẵn một đầu; chụm cầm ${n}, đưa tới chốt cần nối: tới gần thì phích tự vào chốt, buông tay.`),
+  turn: (_, n) => `chụm vào ${n} rồi xoay hoặc miết ngang; thanh dịch dần, thấy thanh nằm ngang là được.`,
+  squeeze: (a, n) => `chụm giữ ${n} để bóp, nhả ra cho phồng lại; làm ${a.n ?? 5} nhịp.`,
+};
+/** cách làm bước chuẩn bị `i` của bài */
+export const actHow = (id: string, i: number): string => {
+  const a = BENCH_SETUP[id]?.[i]?.act;
+  const s = a ? ACT_HOW[a.kind](a, actName(id, i)) : '';
+  return s && s[0].toUpperCase() + s.slice(1);
 };
 
 /** thông số THỜI GIAN (đơn vị s, phút, giờ, ngày): chỉnh bằng đồng hồ hẹn giờ trên bàn thay cho con trượt */
@@ -434,7 +461,7 @@ export function grabOf(expId: string, param: string): (BenchMove & {what: string
 }
 
 /** cách làm thí nghiệm (sau chuẩn bị) của bài có bảng số liệu: kéo–thả vật, đóng khóa dao, bấm đồng hồ, hoặc viết vào sổ — đúng như cảnh `HandsBench3D` dựng */
-function doHow(id: string): string {
+export function doHow(id: string): string {
   const pull = BENCH_PULL[id];
   if (pull) return `chụm vào ${pull.what.split(':')[0]}, kéo lệch rồi thả (${pull.what.split(': ')[1] ?? 'thả ra để chạy'}); vật bật về chỗ cũ, kéo lại để đo lần nữa.`;
   if (BENCH_KNIFE.has(id)) return 'nắm tay cầm của KHÓA DAO trước bộ dụng cụ, gạt lưỡi đồng xuống đóng hẳn mạch; thả ra khóa tự bật mở.';
@@ -475,20 +502,21 @@ export function benchManual(presetId: string): Manual | null {
             ? `Chọn "${p.label}" bằng vật thật: trên bàn bày ${pp.values!.map(pp.name).join('; ')}; chụm cầm một vật đặt vào ${pp.where} là chọn, vật đang dùng tự về chỗ cũ.`
             : `Chỉnh "${p.label}" bằng cách đếm vật thật: mỗi vật là một ${pp.one} chụm cầm từ đống trên bàn đặt vào ${pp.where} là cộng thêm, nhấc một vật ra là bớt đi; ${range}.`;
         return g
-          ? `${g.what[0].toUpperCase()}${g.what.slice(1)}: chụm vào chính dụng cụ này rồi kéo để đổi "${p.label}" (${range}); vòng con trỏ chuyển cam khi chạm đúng.`
+          ? `${g.what[0].toUpperCase()}${g.what.slice(1)}: chụm vào chính dụng cụ này rồi kéo để đổi "${p.label}" (${range}); trỏ đúng thì dụng cụ viền sáng.`
           : isTimeUnit(p.unit)
             ? `Đồng hồ hẹn giờ "${p.label}" (mép bàn phía trước, bên trái): chụm vào đồng hồ rồi kéo ngang để quay kim; ${range}.`
             : `Núm vặn "${p.label}" (mép bàn phía trước, cùng hàng với đồng hồ hẹn giờ): chụm vào núm rồi kéo ngang, sang phải là tăng, vạch trên núm chỉ trên thang chia; ${range}.`;
       }),
       ...(e.choices ?? []).map((c) => {
         const labels = c.options.map((o) => o[1]);
+        if (SELECTOR[e.id]?.includes(c.key)) return `"${c.label}": công tắc xoay ở mép bàn phía trước; mỗi lần chụm là sang nấc kế tiếp (${labels.join('; ')}).`;
         return isToggle(labels)
-          ? `Chọn "${c.label}": trên khay ở mép bàn có một vật (${labels[1]}); chụm cầm vật đó đặt vào vòng vàng ở dụng cụ là "${labels[1]}", nhấc ra để về khay là "${labels[0]}".`
-          : `Chọn "${c.label}": trên khay ở mép bàn bày từng phương án (${labels.join('; ')}); chụm cầm một vật rồi đặt vào vòng vàng ở dụng cụ để chọn, vật đang chọn tự về khay.`;
+          ? `Chọn "${c.label}": trên khay ở mép bàn có một vật (${labels[1]}); chụm cầm vật đó đặt vào dụng cụ là "${labels[1]}", nhấc ra để về khay là "${labels[0]}".`
+          : `Chọn "${c.label}": trên khay ở mép bàn bày từng phương án (${labels.join('; ')}); chụm cầm một vật rồi đặt vào dụng cụ để chọn, vật đang chọn tự về khay.`;
       }),
       ...(b.file === 'phys' ? ['Dụng cụ tự chuyển động đúng theo quy luật của bài (xe lăn, bi rơi, con lắc đung đưa, dòng điện chạy, sóng lan…); vặn núm hoặc kéo bộ phận để đổi thông số thì chuyển động đổi theo ngay.'] : []),
-      ...((BENCH_SETUP[e.id] ?? []).length ? [`CHUẨN BỊ (làm một lần, theo thứ tự): ${(BENCH_SETUP[e.id] ?? []).map((s, i) => `${i + 1}. ${s.label}`).join('; ')}. Mỗi bước là một vòng cam trên dụng cụ; xong bước này vòng sang bước kế.`] : []),
-      ...(BENCH_SETUP[e.id] ?? []).flatMap((s, i) => (s.act ? [`Bước ${i + 1} làm bằng vật thật: ${ACT_HOW[s.act.kind](s.act)}`] : [])),
+      ...((BENCH_SETUP[e.id] ?? []).length ? [`CHUẨN BỊ (làm một lần): ${(BENCH_SETUP[e.id] ?? []).map((s, i) => `${i + 1}. ${s.label}`).join('; ')}. Mọi vật cần dùng đã bày trên bàn, trỏ vào vật nào thì vật đó viền sáng và hiện tên; việc nào phải làm trước thì cảnh sẽ nhắc.`] : []),
+      ...(BENCH_SETUP[e.id] ?? []).flatMap((s, i) => (s.act ? [`${s.label}: ${actHow(e.id, i)}`] : [])),
       ...(e.columns.length ? [`LÀM thí nghiệm (sau khi chuẩn bị xong) — "${BENCH_ACTION[e.id] ?? 'Đo'}": ${doHow(e.id)} Mỗi lần làm, thí nghiệm chạy và một dòng số đo được ghi vào bảng ở tab Thao tác.`] : []),
     ],
     steps: e.steps.map((s) => ({do: s.text, why: ''})),

@@ -120,7 +120,7 @@ def export_student(student_id: str) -> Dict[str, Any]:
                               (student_id,)).fetchall()
         mastery = conn.execute("SELECT kc_id, p_known, updated_at FROM mastery WHERE student_id=?", (student_id,)).fetchall()
         reports = conn.execute("SELECT week, payload FROM parent_reports WHERE student_id=? ORDER BY week", (student_id,)).fetchall()
-        notes = conn.execute("SELECT item_key, prediction, result, done, updated_at FROM notebook_entries WHERE student_id=?", (student_id,)).fetchall()
+        notes = conn.execute("SELECT item_key, prediction, result, report, done, updated_at FROM notebook_entries WHERE student_id=?", (student_id,)).fetchall()
     return {
         "exportedAt": clock.now(), "noticeVersion": NOTICE_VERSION,
         "student": {"id": st["id"], "name": st["name"], "className": st["class_name"]},

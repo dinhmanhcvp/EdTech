@@ -26,6 +26,12 @@ describe('chất trong ống nghiệm trông như thật', () => {
     expect(mn.colorAlpha).toBeGreaterThan(cu.colorAlpha);
     expect(cu.colorAlpha).toBeLessThan(0.6); // CuSO₄ 0,1 M chỉ xanh lam nhạt
   });
+  it('FeCl₃ gặp KSCN: đỏ máu dù còn dư Fe³⁺ vàng', () => {
+    const d = derive(run([{type: 'add', v: 0, sub: 'fecl3', amount: 2}, {type: 'add', v: 0, sub: 'kscn', amount: 1}, {type: 'wait', seconds: 5}]).vessels[0]);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(d.color.slice(i, i + 2), 16));
+    expect(r).toBeGreaterThan(150);
+    expect(Math.max(g, b)).toBeLessThan(70);
+  });
   it('đồng trong HNO₃ đặc: dung dịch xanh lục (Cu²⁺ xanh lam + NO₂ tan vàng nâu)', () => {
     const d = derive(run([{type: 'add', v: 4, sub: 'hno3_conc', amount: 10}, {type: 'add', v: 4, sub: 'cu', amount: 1}, {type: 'wait', seconds: 30}]).vessels[4]);
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(d.color.slice(i, i + 2), 16));

@@ -41,7 +41,7 @@ export function pieceMesh(sp: string, size: number): THREE.Mesh {
 
 let dotTex: THREE.Texture | null = null;
 /** đốm mềm tròn (tâm đặc, mép mờ) cho khói / hơi: thay điểm vuông của PointsMaterial */
-function softDot(): THREE.Texture | null {
+export function softDot(): THREE.Texture | null {
   if (dotTex || typeof document === 'undefined') return dotTex;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
@@ -245,6 +245,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: Specie
   };
   const col = new THREE.Color();
   const tmp = new THREE.Color();
+  const solCol = new THREE.Color();
   const M = new THREE.Matrix4();
   const Q = new THREE.Quaternion();
   const S = new THREE.Vector3();
@@ -265,6 +266,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: Specie
       const order = layerOrder(all);
       let pm = 0;
       let cloudW = 0;
+      let dense = 0; // độ đục theo NỒNG ĐỘ: vài mM hạt mịn chỉ hơi mờ, 10 mM (keo lơ lửng: 2 mM) trở lên thì đục hẳn
       col.setRGB(0, 0, 0);
       for (const p of all) {
         const look = lookOf(p.species);
@@ -282,9 +284,11 @@ export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: Specie
         const w = p.mol * ps.cloudy;
         col.add(tmp.set(p.color).multiplyScalar(w));
         cloudW += w;
+        dense += (p.mol * 1000) / Math.max(0.1, d.volumeMl) / (look === 'colloid' ? 0.002 : 0.01);
       }
       for (const sp of [...pst.keys()]) if (!all.some((p) => p.species === sp)) pst.delete(sp);
-      const cloudy = pm > 0 ? Math.min(1, cloudW / pm) : 0;
+      dense = Math.min(1, dense);
+      const cloudy = pm > 0 ? Math.min(1, cloudW / pm) * dense : 0;
       if (cloudW > 0) col.multiplyScalar(1 / cloudW);
       // các lớp lắng chồng lên nhau theo lòng ống (đáy tròn): mỗi lớp là khối tròn xoay giữa hai độ cao, mặt trên lổn nhổn theo kiểu
       shown = 0;
@@ -304,8 +308,10 @@ export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: Specie
         shown += h;
       });
       if (pm > 0 && lh > 0.01 && cloudW > 0) {
+        // hạt đục nằm TRONG dung dịch có màu thì nhuốm màu dung dịch (Mg(OH)₂ trắng trong nước phenolphthalein kiềm: hồng đục, không trắng)
+        if (d.color !== '#E0F2FE') col.multiply(tmp.set('#FFFFFF').lerp(solCol.set(d.color), d.colorAlpha));
         liquidMat.color.lerp(col, cloudy * 0.75);
-        liquidMat.opacity = Math.max(liquidMat.opacity, Math.min(0.95, 0.35 + cloudy * 0.6));
+        liquidMat.opacity = Math.max(liquidMat.opacity, Math.min(0.95, 0.35 * dense + cloudy * 0.6));
       }
       // bông / hạt lơ lửng: chia cho từng kết tủa theo lượng chưa lắng; rơi với tốc độ lắng riêng, keo lơ lửng rung tại chỗ
       let fi = 0;
@@ -313,7 +319,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: Specie
         const look = lookOf(p.species);
         const st = SETTLE[look as keyof typeof SETTLE] ?? SETTLE.fine;
         const ps = pst.get(p.species)!;
-        const share = Math.round(NF * (look === 'colloid' ? 1 : ps.cloudy) * (p.mol / pm));
+        const share = Math.round(NF * dense * (look === 'colloid' ? 1 : ps.cloudy) * (p.mol / pm));
         const fs = r * (look === 'gel' ? 0.11 : look === 'curd' ? 0.09 : look === 'colloid' ? 0.02 : 0.03);
         fcol.set(p.color);
         for (let j = 0; j < share && fi < NF && lh > 0.02; j++, fi++) {
@@ -346,6 +352,17 @@ export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: Specie
         piecesKey = key;
         rebuild(solids);
       }
+      // nhiều bột trong một ống nằm chung một đống: tô màu trộn theo lượng, bột sẫm phủ màu mạnh hơn (FeS đen lẫn lưu huỳnh dư vàng)
+      const powders = solids.filter((sp) => lookFor(sp) === 'powder');
+      let pw = 0;
+      col.setRGB(0, 0, 0);
+      for (const sp of powders) {
+        tmp.set(speciesOf(sp)?.color ?? '#D8D2C4');
+        const w = moles[sp] * (tmp.r + tmp.g + tmp.b < 0.6 ? 4 : 1);
+        col.add(tmp.multiplyScalar(w));
+        pw += w;
+      }
+      if (pw > 0) for (const sp of powders) matOf(sp, 'powder').color.copy(col).multiplyScalar(1 / pw);
       const surface = 0.02 + Math.max(lh, 0);
       const floor = 0.02 + shown;
       for (const pc of piecesList) {

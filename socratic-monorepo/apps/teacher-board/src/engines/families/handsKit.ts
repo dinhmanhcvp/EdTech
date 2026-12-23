@@ -122,6 +122,10 @@ export const graniteTop = (k: Kit, bench: [number, number, number, number], y = 
 export function labRoom(k: Kit, [w, d, cx, cz]: [number, number, number, number], kind: 'bio' | 'chem' | 'phys' = 'phys') {
   const FLOOR = -2.6;
   const wall = cz - d / 2 - 3.2;
+  // người làm thí nghiệm đứng một phía bàn: ngó nghiêng hai bên được, không xoay vòng ra sau tường hay sát mặt bàn (kéo trượt tay không còn làm mất cảnh)
+  k.controls.minAzimuthAngle = -0.9;
+  k.controls.maxAzimuthAngle = 0.9;
+  k.controls.maxPolarAngle = 1.38;
   const add = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, o: {rough?: number; metal?: number; map?: THREE.Texture | null; glow?: number; opacity?: number} = {}) => {
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({color, roughness: o.rough ?? 0.8, metalness: o.metal ?? 0, map: o.map ?? null, emissive: o.glow ? color : '#000000', emissiveIntensity: o.glow ?? 0, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1}));
     m.position.set(x, y, z);

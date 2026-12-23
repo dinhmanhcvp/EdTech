@@ -13,6 +13,8 @@ export interface PickDef {
   id: string;
   title: string;
   options: PickOption[];
+  /** chọn bằng cách dời chính dụng cụ (laser sang bên kia khối): không bày vật ở khay */
+  inScene?: boolean;
 }
 /** nút bấm thật trên bàn: mỗi lần bấm tăng bộ đếm `live.events[id]`, cảnh đọc để làm việc tương ứng */
 export interface ActionDef {
@@ -25,6 +27,10 @@ export interface OpsDef {
   actions?: ActionDef[];
   /** tham số do chính thí nghiệm chạy ra (thời gian trôi khi bật nguồn…): không có núm xoay */
   auto?: string[];
+  /** tham số chỉnh bằng cách dời chính dụng cụ (laser quanh bảng chia độ, vật và màn trên giá quang học): không có núm xoay */
+  drag?: string[];
+  /** hành động làm thẳng trên dụng cụ (thả nam châm): không dựng cần kéo ở mép bàn */
+  direct?: boolean;
 }
 
 const opt = (label: string, value: number, color: string): PickOption => ({label, value, color});
@@ -34,10 +40,12 @@ export const OPS: Record<string, OpsDef> = {
   refraction: {
     picks: [
       {id: 'n', title: 'Khối bán trụ', options: [opt('Nước', 1.33, '#7FB8E8'), opt('Thủy tinh', 1.5, '#BFD8E8'), opt('Kim cương', 2.42, '#E8F4FF')]},
-      {id: 'dir', title: 'Chiều tia laser', options: [opt('Không khí → khối', 0, '#2E9B57'), opt('Khối → không khí', 1, '#D9481C')]},
+      {id: 'dir', title: 'Chiều tia laser', inScene: true, options: [opt('Không khí → khối', 0, '#2E9B57'), opt('Khối → không khí', 1, '#D9481C')]},
     ],
+    // laser cầm được: xoay quanh tâm bảng chia độ, sang phía nào của khối thì tia đi từ phía đó
+    drag: ['i'],
   },
-  'lens-focal': {picks: [{id: 'f', title: 'Thấu kính', options: [opt('A (rìa mỏng)', 10, '#BFD8E8'), opt('B (rìa mỏng)', 15, '#BFD8E8'), opt('C (rìa mỏng)', 20, '#BFD8E8'), opt('D (rìa dày)', -15, '#8FB0C8')]}]},
+  'lens-focal': {drag: ['d', 'L'], picks: [{id: 'f', title: 'Thấu kính', options: [opt('A (rìa mỏng)', 10, '#BFD8E8'), opt('B (rìa mỏng)', 15, '#BFD8E8'), opt('C (rìa mỏng)', 20, '#BFD8E8'), opt('D (rìa dày)', -15, '#8FB0C8')]}]},
   collision: {
     picks: [
       WEIGHTS('m1', 'Quả cân trên xe 1'),
@@ -49,11 +57,12 @@ export const OPS: Record<string, OpsDef> = {
   },
   eddy: {
     picks: [
-      {id: 'sigma', title: 'Vật liệu ống', options: [opt('Chì', 4.8, '#5B6270'), opt('Thép', 7, '#8A93A6'), opt('Nhôm', 35, '#C9CED6'), opt('Đồng', 59, '#C8722A')]},
+      {id: 'sigma', title: 'Vật liệu ống', options: [opt('Chì', 4.8, '#5B6270'), opt('Đồng thau', 15, '#D4AF55'), opt('Nhôm', 35, '#C9CED6'), opt('Đồng', 58, '#C8722A')]},
       {id: 'w', title: 'Bề dày thành (mm)', options: [0.5, 1, 2, 3, 5].map((w) => opt(`${w}`, w, '#8A93A6'))},
       {id: 'slit', title: 'Rãnh xẻ dọc', options: [opt('Nguyên', 0, '#C9CED6'), opt('Xẻ nửa', 50, '#E3B341'), opt('Xẻ hết', 100, '#D9481C')]},
     ],
-    // nam châm đứng ở miệng ống cho tới khi học sinh kéo cần thả
+    // nam châm cầm bằng tay: đưa tới miệng ống rồi buông
+    direct: true,
     actions: [{id: 'drop', label: 'Thả nam châm', color: '#2E9B57'}],
   },
   photo: {
@@ -107,4 +116,4 @@ export const OPS: Record<string, OpsDef> = {
 /** giá trị của tham số rời rạc gần nhất với `x` trong `pick` */
 export const nearestOption = (pick: PickDef, x: number): number => pick.options.reduce((best, o, i) => (Math.abs(o.value - x) < Math.abs(pick.options[best].value - x) ? i : best), 0);
 /** tham số nào là núm xoay: mọi tham số không phải bộ phận chọn */
-export const knobParams = (spec: SimSpec, ops: OpsDef) => spec.params.filter((p) => !ops.picks.some((k) => k.id === p.id) && !ops.auto?.includes(p.id));
+export const knobParams = (spec: SimSpec, ops: OpsDef) => spec.params.filter((p) => !ops.picks.some((k) => k.id === p.id) && !ops.auto?.includes(p.id) && !ops.drag?.includes(p.id));

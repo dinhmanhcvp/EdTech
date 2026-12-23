@@ -174,12 +174,10 @@ export function makeCabg(h: CabgHost) {
     m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, r, 8, false);
   };
 
-  // ---- vòng chỉ chỗ làm
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.016, 10, 36).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#D9481C', depthTest: false, transparent: true}));
-  const small = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 8, 24).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#FFD27F', depthTest: false, transparent: true}));
-  ring.renderOrder = small.renderOrder = 6;
-  root.add(ring, small);
-  const tag = k.label('', '#D9481C');
+  // ---- chấm mực phẫu thuật tím: chỗ đâm kim kế tiếp (phẫu thuật viên cũng chấm mực lên mô trước khi khâu)
+  const small = new THREE.Mesh(new THREE.CircleGeometry(0.014, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#6A2BA8', depthTest: false, transparent: true, opacity: 0.85}));
+  small.renderOrder = 6;
+  root.add(small);
 
   /** gọi khi mô hình tim đã tải: lấy điểm thao tác trên đúng bộ phận */
   const init = () => {
@@ -237,6 +235,7 @@ export function makeCabg(h: CabgHost) {
   // ---- thao tác
   let cutting = -1;
   let plegiaStart = false;
+  let lampAt: THREE.Vector3 | null = null;
   const xz = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
   const wrongTool = (need: CabgTool | null, have: CabgTool | null) => (need ? `Bước này cần ${CABG_TOOL_NAME[need].toLowerCase()} (khay bên phải); đang cầm ${have ? CABG_TOOL_NAME[have].toLowerCase() : 'tay không'}.` : 'Bước này do kíp làm: dùng nút ở bảng điều khiển.');
   /** một con trỏ; trả true nếu đang dùng */
@@ -246,7 +245,7 @@ export function makeCabg(h: CabgHost) {
     const step = cabgStep(s);
     const need = cabgTool(step);
     const tool = s.tool;
-    // rạch động mạch vành: kéo dọc đoạn ở vòng cam
+    // rạch động mạch vành: kéo dọc đoạn đèn rọi
     if (cutting === n) {
       p.hot = true;
       // tiến độ theo HÌNH CHIẾU trên màn hình của đoạn rạch (đầu gần → đầu xa của động mạch): không lệch do thị sai bề mặt
@@ -360,12 +359,11 @@ export function makeCabg(h: CabgHost) {
     root.visible = on && ready;
     const ch = h.chest();
     if (!root.visible) {
-      tag(null);
       // chế độ khác: ngực mở, banh ngực đặt lại
       if (ch.R) ch.R.position.x = -2.34;
       if (ch.L) ch.L.position.x = 2.34;
       if (ch.retractor) ch.retractor.visible = true;
-      return {jolt: 0, focus: null as THREE.Vector3 | null, sink: 0, pale: 0};
+      return {jolt: 0, focus: null as THREE.Vector3 | null, sink: 0, pale: 0, spot: null as THREE.Vector3 | null};
     }
     const s = h.state();
     const step = cabgStep(s);
@@ -417,8 +415,7 @@ export function makeCabg(h: CabgHost) {
       setLine(thread, [...pts, tail.x, tail.y + 0.006, tail.z]);
     }
 
-    // vòng chỉ chỗ làm của bước hiện tại
-    const pulse = 1 + 0.12 * Math.sin(now / 180);
+    // chỗ làm của bước hiện tại: đèn mổ rọi vào đó (cảnh chính cầm đèn)
     let spot: THREE.Vector3 | null = null;
     let tiny: THREE.Vector3 | null = null;
     if (step === 'cannAo' || step === 'decanAo') spot = T.ao;
@@ -441,15 +438,9 @@ export function makeCabg(h: CabgHost) {
       spot = T.lad;
       tiny = stitchPts[s.stitches] ?? null;
     }
-    ring.visible = !!spot;
-    if (spot) {
-      ring.position.copy(spot).add(v3.set(0, 0.05, 0));
-      ring.scale.setScalar(pulse);
-    }
+    lampAt = spot ? spot.clone().add(root.position) : null;
     small.visible = !!tiny;
     if (tiny) small.position.copy(tiny).add(v3.set(0, 0.01, 0));
-    const meta = CABG_STEPS.find((x) => x.id === step);
-    tag(spot && meta ? v3.copy(spot).add(new THREE.Vector3(0, 0.55, 0)) : null, undefined, meta ? meta.name : '');
     // sốc điện: tim giật một nhịp
     if (s.shocks !== shocks) {
       shocks = s.shocks;
@@ -544,7 +535,7 @@ export function makeCabg(h: CabgHost) {
     const pale = s.reperfused ? 0 : s.rhythm === 'arrest' ? 1 : s.rhythm === 'slowing' ? Math.min(1, s.plegia / 3) : 0;
     // kính lúp phẫu thuật: mở động mạch vành và khâu nối là vi phẫu (mạch 1,5–2 mm) nên máy quay phóng vào chỗ nối
     const focus = step === 'arteriotomy' || step === 'anast' ? T.lad : null;
-    return {jolt, focus, sink, pale};
+    return {jolt, focus, sink, pale, spot: lampAt};
   };
   return {init, pointer, frame};
 }

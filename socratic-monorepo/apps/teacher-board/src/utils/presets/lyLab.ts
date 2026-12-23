@@ -11,7 +11,7 @@ export const LY_LAB_PRESETS: Record<string, PresetSpec> = {
       {
         family: 'PHYS_BENCH',
         engine: 'PHYSICS',
-        title: `Thực hành: ${e.title}`,
+        title: `Thực hành: ${e.title.replace(/^Thực hành /, '')}`,
         // bài an toàn không đo gì: câu hỏi chung về sai số không hợp
         question: e.id === 'SAFETY'
           ? 'Trước khi làm: em đoán phòng thực hành Vật lí có những nguy cơ nào. Sau khi làm: ghi các biển báo và thao tác an toàn em tìm thấy, cái nào em chưa đoán ra. Một bạn nói "pin chỉ 3 V thì không cần cẩn thận" — dựa vào điều em vừa làm, em phản biện thế nào?'

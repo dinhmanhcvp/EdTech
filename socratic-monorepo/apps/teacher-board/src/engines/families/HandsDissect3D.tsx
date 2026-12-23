@@ -2,7 +2,9 @@
 
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
-import {TOOLS, TOOL_NAME, active, beatRate, cutAdvance, possible, pointAt, reachable, toolOf, type DAction, type DissectSpec, type DissectState, type Flap, type ToolId} from '../../utils/lab/hands/dissect';
+import {TOOLS, TOOL_NAME, active, beatRate, cutAdvance, possible, pointAt, reachable, stepDone, toolOf, type DAction, type DissectSpec, type DissectState, type Flap, type ToolId} from '../../utils/lab/hands/dissect';
+import {setProgress} from '../../utils/lab/hands/progress';
+import {rimLight, workLight} from './rimLight';
 import {bioRoom, graniteTop, handPointers, type HandsInput} from './handsKit';
 import {solid} from './handsModels';
 import {glassify, loadModel} from './labParts';
@@ -43,6 +45,17 @@ const matsOf = (o: THREE.Object3D): Mats => {
 };
 type Target = {kind: 'tool'; tool: ToolId} | {kind: 'pin'; i: number} | {kind: 'cut'} | {kind: 'flap'; id: string} | {kind: 'drop'} | {kind: 'organ'; id: string};
 
+/** cách làm một bước bằng tay (hiện ở tab Hướng dẫn, ngay dưới bước đang làm) */
+function howOf(spec: DissectSpec, step: DissectSpec['steps'][number], tool: ToolId | null): string {
+  const need = toolOf(step);
+  if (need && tool !== need) return `Lấy ${TOOL_NAME[need].toLowerCase()} ở khay dụng cụ bên phải: đưa tay tới dụng cụ rồi chụm một lần (không cần giữ).`;
+  if (step.kind === 'pin') return 'Đưa kim tới gần chỗ cần ghim (đèn đang rọi): mũi kim tự hút vào đúng chỗ, chụm một lần để cắm.';
+  if (step.kind === 'cut') return 'Đặt lưỡi vào đầu vạch bút, chụm và giữ rồi kéo tay dọc vạch: lưỡi bám theo vạch, lệch nhẹ vẫn cắt đúng.';
+  if (step.kind === 'open') return 'Đưa kẹp tới mép lớp (lớp sáng viền), chụm và giữ rồi kéo ra quá nửa đường: lớp tự lật hẳn.';
+  if (step.kind === 'drop') return `Đưa ống nhỏ giọt lên trên ${spec.organs[step.organ].name.toLowerCase()} rồi chụm một lần để nhỏ ${step.drug}.`;
+  return 'Đưa tay tới từng cơ quan: thẻ tên hiện ngay trên cơ quan; giữ yên tay chừng 1 giây (hoặc chụm) để gọi tên.';
+}
+
 function makeDef(input: HandsInput, live: DissectLive): SceneDef {
   return {
     floor: true,
@@ -71,7 +84,6 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
       const surfaceObjs: THREE.Object3D[] = [];
       const tools = new Map<ToolId, THREE.Object3D>();
       const toolTags = new Map<ToolId, ReturnType<typeof k.label>>();
-      const toolMats = new Map<ToolId, Mats>();
       const organs = new Map<string, {obj: THREE.Object3D; mats: Mats; tag: ReturnType<typeof k.label>; scale0: THREE.Vector3}>();
       const flaps = new Map<string, {obj: THREE.Object3D; f: Flap; pos0: THREE.Vector3; q0: THREE.Quaternion; mats: Mats; shown: number; grip: THREE.Vector3; dir: THREE.Vector2; len: number}>();
       let pinProto: THREE.Object3D | null = null;
@@ -125,7 +137,6 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
             // tên dụng cụ trên khăn, ngay dưới chỗ để của chính nó (giữa hai đường may, không lấn sang dụng cụ kế bên); đang cầm thì ẩn
             toolTags.set(t, k.label(TOOL_NAME[t], '#F3EFE6', true, 11));
             tools.set(t, o);
-            toolMats.set(t, matsOf(o));
           }
           const pin = lib.getObjectByName('TOOL_pin');
           pinProto = pin ? pin.clone(true) : null;
@@ -247,14 +258,9 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
       leaders.renderOrder = 4;
       leaders.visible = false;
       k.scene.add(leaders);
-      // vòng cam: đích ghim, điểm cầm của lớp, đầu đường cắt, chỗ nhỏ thuốc
-      const rings = Array.from({length: 6}, () => {
-        const r = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 10, 36).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: ORANGE, depthTest: false, transparent: true}));
-        r.renderOrder = 5;
-        r.visible = false;
-        k.scene.add(r);
-        return r;
-      });
+      const rim = rimLight();
+      const lamp = workLight(k.scene);
+      let spots: THREE.Vector3[] = [];
       const drop = solid(k.scene, new THREE.SphereGeometry(0.045, 16, 12), '#E8F4FF', {rough: 0.05});
       drop.visible = false;
       let dropT = -1;
@@ -266,6 +272,7 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
       let laidFor = -2;
       let laidAt = 0;
       let lastTool: THREE.Vector3 | null = null;
+      let lift = 0.22;
       let hoverOrgan: string | null = null;
       let last = performance.now();
 
@@ -288,6 +295,16 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
         }
         return best;
       };
+      /** chỗ lưỡi trên đường cắt: tính theo điểm trên mặt mẫu, trượt khỏi mép mẫu (đường cắt chạy sát mép tim) thì tính ở mặt phẳng ngang qua chỗ đang cắt */
+      const cutHit = (nx: number, ny: number, i: number, prog: number) => {
+        const s = spec.steps[i] as Extract<DissectSpec['steps'][number], {kind: 'cut'}>;
+        const l = lines.get(i)!;
+        const a = hitAt(nx, ny, 0.3, v3);
+        const r1 = cutAdvance(s.path, prog, a.x, a.z, 0.45, 0.6);
+        const b = P.onPlane(nx, ny, l.pts.length ? at(l, prog, w3).y : 0.3, v3);
+        const r2 = cutAdvance(s.path, prog, b.x, b.z, 0.45, 0.6);
+        return r2.d < r1.d ? r2 : r1;
+      };
       const targetAt = (nx: number, ny: number, reach: number): Target | null => {
         if (!ready) return null;
         const st = live.st;
@@ -309,9 +326,7 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
           });
           if (best >= 0) return {kind: 'pin', i: best};
         } else if (s?.kind === 'cut') {
-          const p = hitAt(nx, ny, 0.3, v3);
-          const r = cutAdvance(s.path, st.cut[cur] ?? 0, p.x, p.z, 0.45, 0.6);
-          if (r.d < 0.45) return {kind: 'cut'};
+          if (cutHit(nx, ny, cur, st.cut[cur] ?? 0).d < 0.45) return {kind: 'cut'};
         } else if (s?.kind === 'open') {
           let best: string | null = null;
           let bd = reach;
@@ -332,6 +347,8 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
         const og = organHit(nx, ny, reach, st);
         return og ? {kind: 'organ', id: og} : null;
       };
+      // chỉ khi phát triển: máy dò trình duyệt biết chỗ làm và hướng mở của từng lớp
+      if (process.env.NODE_ENV !== 'production') Object.assign(live, {dbg: {spots: () => spots, flaps, organs, center}});
       P.grabWhen((nx, ny) => targetAt(nx, ny, input.mouse.touch ? 0.16 : 0.07) !== null);
 
       const act = (tg: Target, n: number, ndc: THREE.Vector2) => {
@@ -388,8 +405,7 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
           if (dg) {
             p.hot = true;
             if (dg.kind === 'cut' && step?.kind === 'cut') {
-              const h = hitAt(p.ndc.x, p.ndc.y, 0.3, v3);
-              const r = cutAdvance(step.path, dg.prog, h.x, h.z, 0.45, 0.6);
+              const r = cutHit(p.ndc.x, p.ndc.y, cur, dg.prog);
               dg.prog = r.s;
               blade = new THREE.Vector3(r.at[0], surfaceY(r.at[0], r.at[1]), r.at[1]);
               if (r.s - dg.sent >= 0.04 || (r.s >= 0.97 && dg.sent < 1) || (!p.down && r.s > dg.sent)) {
@@ -407,6 +423,8 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
           } else {
             const tg = targetAt(p.ndc.x, p.ndc.y, p.reach);
             p.hot = !!tg;
+            if (tg?.kind === 'tool') rim.want(tools.get(tg.tool));
+            else if (tg?.kind === 'flap' && st.tool === 'forceps') rim.want(flaps.get(tg.id)?.obj);
             if (tg?.kind === 'organ') {
               hoverOrgan = tg.id;
               // giữ yên tay trên cơ quan ~0,9 s cũng là gọi tên: không cần chụm (dễ với webcam)
@@ -419,6 +437,9 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
           }
           if (!lead || p.hand) {
             lead = hitAt(p.ndc.x, p.ndc.y, 0.3, new THREE.Vector3());
+            // mũi dụng cụ đúng loại tự hút vào chỗ làm khi tới gần: tay qua webcam run nhẹ vẫn đặt trúng
+            const aimed = !dg && step && st.tool === toolOf(step) ? spots.find((q) => P.distAt(p.ndc.x, p.ndc.y, q) < p.reach) : undefined;
+            if (aimed) lead.copy(aimed);
             leadDown = p.down;
           }
         }
@@ -426,12 +447,13 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
         // ---- dụng cụ: đang cầm thì mũi theo con trỏ (khi cắt thì bám đúng đường cắt), còn lại nằm trên khay
         for (const [t, o] of tools) {
           const held = st.tool === t;
-          const mats = toolMats.get(t)!;
           if (held) {
             const tip = blade ?? lead ?? lastTool;
             if (tip) {
-              lastTool = (lastTool ?? new THREE.Vector3()).copy(tip);
-              o.position.set(tip.x, tip.y + (blade || leadDown ? 0.02 : 0.22), tip.z);
+              // bám đường cắt thì theo sát; còn lại đi êm về phía tay
+              lastTool = lastTool ? lastTool.lerp(tip, blade ? 1 : 1 - Math.exp(-dt * 22)) : new THREE.Vector3().copy(tip);
+              lift += ((blade || leadDown ? 0.02 : 0.22) - lift) * (1 - Math.exp(-dt * 18));
+              o.position.set(lastTool.x, lastTool.y + lift, lastTool.z);
             }
             o.quaternion.setFromEuler(HOLD[t]);
           } else {
@@ -439,7 +461,6 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
             o.quaternion.identity();
           }
           toolTags.get(t)?.(held ? null : w3.set(TRAY_X + 0.5, 0.03, SLOT[t] + 0.24));
-          mats.forEach((m) => m.emissive?.set(held ? '#5A2A10' : '#000000'));
         }
 
         // ---- lớp mở: kéo tay thì theo tay, thả ra thì trượt về trạng thái đã chốt
@@ -469,20 +490,16 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
           drawCut(i, prog, s.kind === 'cut' && possible(spec, st, i) && !opened);
         }
 
-        // ---- vòng cam chỉ chỗ làm của bước hiện tại
-        const pulse = 1 + 0.12 * Math.sin(now / 180);
-        const spots: THREE.Vector3[] = [];
-        if (step?.kind === 'pin') step.targets.forEach(([x, z], i) => !st.pins[cur]?.includes(i) && spots.push(new THREE.Vector3(x, surfaceY(x, z) + 0.03, z)));
-        else if (step?.kind === 'cut' && lines.get(cur)?.pts.length && !drag.some(Boolean)) spots.push(at(lines.get(cur)!, st.cut[cur] ?? 0, new THREE.Vector3()));
+        // ---- chỗ làm của bước hiện tại: đèn rọi vào chỗ gần tay nhất
+        spots = [];
+        if (step?.kind === 'pin') step.targets.forEach(([x, z], i) => !st.pins[cur]?.includes(i) && spots.push(new THREE.Vector3(x, surfaceY(x, z), z)));
+        else if (step?.kind === 'cut' && lines.get(cur)?.pts.length) spots.push(at(lines.get(cur)!, st.cut[cur] ?? 0, new THREE.Vector3()));
         else if (step?.kind === 'open') step.flaps.forEach((f) => (st.open[f] ?? 0) < 1 && flaps.get(f) && spots.push(gripWorld(flaps.get(f)!, new THREE.Vector3())));
-        else if (step?.kind === 'drop' && organs.get(step.organ)) spots.push(center(organs.get(step.organ)!.obj, new THREE.Vector3()).add(v3.set(0, 0.15, 0)));
-        rings.forEach((r, i) => {
-          r.visible = i < spots.length;
-          if (r.visible) {
-            r.position.copy(spots[i]);
-            r.scale.setScalar(pulse);
-          }
-        });
+        else if (step?.kind === 'drop' && organs.get(step.organ)) spots.push(center(organs.get(step.organ)!.obj, new THREE.Vector3()));
+        const near = lead ?? lastTool;
+        lamp.aim(blade ?? (spots.length ? spots.reduce((a, b) => (near && b.distanceTo(near) < a.distanceTo(near) ? b : a)) : null), step?.kind === 'drop' ? 0.35 : 0.2);
+        lamp.step(dt);
+        rim.step(dt);
 
         // ---- kim đã cắm
         spec.steps.forEach((s, i) => {
@@ -547,22 +564,9 @@ function makeDef(input: HandsInput, live: DissectLive): SceneDef {
           if (dropT >= 1) dropT = -1;
         }
 
-        // ---- chú thích: việc cần làm + cách làm bằng tay
-        const need = step ? toolOf(step) : null;
-        const how = !step
-          ? 'Hoàn thành tất cả các bước. Đưa tay lên từng cơ quan để xem lại tên và chức năng.'
-          : need && st.tool !== need
-            ? `Lấy ${TOOL_NAME[need].toLowerCase()} ở khay dụng cụ bên phải: đưa tay tới dụng cụ rồi chụm một lần (không cần giữ).`
-            : step.kind === 'pin'
-              ? 'Đưa kim tới vòng cam rồi chụm một lần để cắm kim.'
-              : step.kind === 'cut'
-                ? 'Chụm ở vòng cam (đầu vạch chấm) rồi kéo tay dọc vạch: lưỡi tự bám đường, lệch nhẹ vẫn cắt đúng.'
-                : step.kind === 'open'
-                  ? 'Chụm vào vòng cam ở mép lớp rồi kéo ra quá nửa đường: lớp tự lật hẳn.'
-                  : step.kind === 'drop'
-                    ? `Đưa ống nhỏ giọt tới vòng cam trên ${spec.organs[step.organ].name.toLowerCase()} rồi chụm một lần để nhỏ ${step.drug}.`
-                    : 'Đưa tay tới từng cơ quan: thẻ tên hiện ngay trên cơ quan; giữ yên tay chừng 1 giây (hoặc chụm) để gọi tên.';
-        k.caption(`${step ? `Bước ${cur + 1}/${spec.steps.length}: ${step.do}` : spec.name}${rate ? ` · tim ≈ ${rate} lần/phút` : ''}\n${st.warn || how}`);
+        // ---- việc cần làm và cách làm nằm ở tab Hướng dẫn; trên cảnh chỉ còn nhịp tim và lời nhắc khi làm sai
+        setProgress({id: spec.id, at: cur, rows: 0, done: spec.steps.map((s, i) => (s.kind === 'name' ? s.organs.every((o) => st.named.includes(o)) : stepDone(spec, st, i))), tasks: spec.steps.map((s) => ({t: s.do, how: howOf(spec, s, st.tool)}))});
+        k.caption([st.warn, rate ? `Nhịp tim ≈ ${rate} lần/phút` : ''].filter(Boolean).join('\n'));
       };
     },
   };

@@ -248,7 +248,7 @@ export function surgReducer(s: SurgState, a: SAction): SurgState {
       };
     case 'clamp':
       if (step !== 'clamp' || s.tool !== 'clamp') return s;
-      return a.ok ? {...s, clamped: true, warn: ''} : {...s, warn: 'Kẹp trượt: phải kẹp đúng chỗ máu phun (vòng đỏ nhấp nháy).'};
+      return a.ok ? {...s, clamped: true, warn: ''} : {...s, warn: 'Kẹp trượt: phải kẹp đúng chỗ máu phun (đèn mổ đang rọi).'};
     case 'suck':
       if (s.tool !== 'suction' || s.field <= 0) return s;
       return {...s, field: Math.max(0, s.field - SUCTION_RATE * a.dt)};

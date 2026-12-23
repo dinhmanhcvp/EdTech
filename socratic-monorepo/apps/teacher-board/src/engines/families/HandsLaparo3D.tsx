@@ -8,6 +8,8 @@ import {SoftBody, TEAR_PULL, applySkin, buildSkin, linkWithin, sampleCloud, type
 import {handPointers, type HandsInput} from './handsKit';
 import {loadModel} from './labParts';
 import {organAll, organify, surgPost} from './surgLook';
+import {setProgress} from '../../utils/lab/hands/progress';
+import {workLight} from './rimLight';
 import {Stage3D, type SceneDef} from './Stage3D';
 
 /** trạng thái dùng chung giữa bảng React và cảnh (React ghi lựa chọn, cảnh ghi `st` mỗi khung hình) */
@@ -413,13 +415,9 @@ function makeDef(input: HandsInput, live: LaparoLive): SceneDef {
       k.scene.add(burns);
       const burnAt: {b: SoftBody; i: number; off: P3}[] = [];
       let lastBurn: P3 | null = null;
-      const anchorRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.018, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: ORANGE, depthTest: false, transparent: true}));
-      anchorRing.renderOrder = 5;
-      anchorRing.position.set(...ANCHOR);
-      k.scene.add(anchorRing);
-      const goalRing = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.016, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#FBF9F4', depthTest: false, transparent: true}));
-      goalRing.renderOrder = 5;
-      k.scene.add(goalRing);
+      const lamp = workLight(k.scene, 0.3, 30);
+      const anchorAt = new THREE.Vector3(...ANCHOR);
+      const goalAt = new THREE.Vector3();
 
       // ---- TÚI LẤY BỆNH PHẨM (endobag): túi nhựa trong, miệng giữ mở bằng vòng kim loại đàn hồi, dây rút luồn ra cổng rốn
       const bag = new THREE.Group();
@@ -894,7 +892,7 @@ function makeDef(input: HandsInput, live: LaparoLive): SceneDef {
           o.visible = st.cut;
           if (chainBody && st.cut) onChain(chainBody, SPLIT + (i ? 0.07 : -0.07), o.position);
         });
-        if (chainBody) anchorRing.position.set(...chainBody.point(Math.round(((ANCHOR[0] - TUBE_X[0]) / (TUBE_X[1] - TUBE_X[0])) * (CHAIN - 1))));
+        if (chainBody) anchorAt.set(...chainBody.point(Math.round(((ANCHOR[0] - TUBE_X[0]) / (TUBE_X[1] - TUBE_X[0])) * (CHAIN - 1))));
 
         // ---- móc đốt: khói và vết cháy khi chạm mô
         const hooking = clipTask && live.right === 'hook' && grip[1] && !st.done;
@@ -959,7 +957,7 @@ function makeDef(input: HandsInput, live: LaparoLive): SceneDef {
         leak.visible = clipTask && (st.loss > 0.5 || st.bled);
         if (st.bled && !st.bleed) leak.position.set(SPLIT, 0.06, 0.05);
         leak.scale.set(poolSize, 1, poolSize);
-        anchorRing.visible = (task === 'clip' || (task === 'chole' && st.phase === 'duct')) && !st.done;
+        const holdDuct = (task === 'clip' || (task === 'chole' && st.phase === 'duct')) && !st.done;
 
         let goal: P3 | null = null;
         if (task === 'touch' && !st.done) goal = TARGETS[st.target].at;
@@ -989,8 +987,8 @@ function makeDef(input: HandsInput, live: LaparoLive): SceneDef {
           }
         }
         if (st.bleed) goal = st.bleed.at;
-        goalRing.visible = !!goal;
-        if (goal) goalRing.position.set(goal[0], goal[1] + 0.05, goal[2]);
+        lamp.aim(goal ? goalAt.set(...goal) : holdDuct ? anchorAt : null);
+        lamp.step(dt);
 
         const def = LAP_TASKS.find((x) => x.id === task)!;
         const how = st.done
@@ -1003,8 +1001,13 @@ function makeDef(input: HandsInput, live: LaparoLive): SceneDef {
                 ? `${CHOLE_PHASES.findIndex((p) => p.id === st.phase) + 1}/${CHOLE_PHASES.length} · ${CHOLE_PHASES.find((p) => p.id === st.phase)!.how}`
               : st.bleed
                 ? `Đang chảy máu. Tay phải chọn móc đốt, giữ vào chỗ chảy (đã đốt ${Math.round((st.bleed.coag / 0.8) * 100)} %).`
-                : `Tay phải: ${RIGHT_TOOL_NAME[live.right].toLowerCase()}. Clip ${st.clips.filter(Boolean).length}/3. Tay trái giữ vòng cam để kéo căng.`;
-        k.caption(`${def.name}\n${st.warn || how}`);
+                : `Tay phải: ${RIGHT_TOOL_NAME[live.right].toLowerCase()}. Clip ${st.clips.filter(Boolean).length}/3. Tay trái kẹp ống ở chỗ đèn rọi rồi kéo nhẹ cho căng.`;
+        // cách làm ở tab Hướng dẫn; trên màn hình nội soi chỉ còn số đếm và lời nhắc
+        const at = CHOLE_PHASES.findIndex((p) => p.id === st.phase);
+        const tasks = task === 'chole' ? CHOLE_PHASES.map((p, i) => ({t: p.name, how: st.bleed && i === at ? how : p.how})) : [{t: def.goal, how}];
+        setProgress({id: 'laparo', at: st.done ? tasks.length : task === 'chole' ? at : 0, rows: 0, done: tasks.map((_, i) => st.done || (task === 'chole' && i < at)), tasks});
+        const count = task === 'touch' ? `Mục tiêu ${Math.min(st.target + 1, TARGETS.length)}/${TARGETS.length}` : task === 'transfer' ? `Đã đặt ${st.rings.filter((r) => r.placed).length}/${st.rings.length} vòng` : task === 'chole' ? `${at + 1}/${CHOLE_PHASES.length} · ${CHOLE_PHASES[at]?.name ?? ''}` : `Clip ${st.clips.filter(Boolean).length}/3`;
+        k.caption(`${st.done ? `${def.name}: hoàn thành` : count}${st.warn ? `\n${st.warn}` : ''}`);
       };
     },
   };

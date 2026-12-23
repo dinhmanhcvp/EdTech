@@ -70,6 +70,7 @@ export function SgkLibrary() {
         for (const e of entries) {
           n[`${e.itemKey}:du-doan`] = e.prediction;
           n[`${e.itemKey}:ket-qua`] = e.result;
+          if (e.report) n[`${e.itemKey}:phieu`] = e.report;
           if (e.done) d.add(e.itemKey);
           else d.delete(e.itemKey);
         }
@@ -89,7 +90,7 @@ export function SgkLibrary() {
   const push = (id: string, n: Record<string, string>, d: string[]) => {
     if (!loadStudent()) return Promise.resolve();
     setSync('saving');
-    return hubFetch('PUT', `/me/notebook/${encodeURIComponent(id)}`, {prediction: n[`${id}:du-doan`] ?? '', result: n[`${id}:ket-qua`] ?? '', done: d.includes(id)})
+    return hubFetch('PUT', `/me/notebook/${encodeURIComponent(id)}`, {prediction: n[`${id}:du-doan`] ?? '', result: n[`${id}:ket-qua`] ?? '', done: d.includes(id), ...(n[`${id}:phieu`] ? {report: n[`${id}:phieu`]} : {})})
       .then(() => setSync('saved'))
       .catch(() => setSync('error'));
   };
@@ -138,6 +139,21 @@ export function SgkLibrary() {
   const href = current ? itemHref(current) : '';
   const noteOf = (part: string) => (current ? notes[`${current.id}:${part}`] ?? '' : '');
   const unlocked = noteOf('du-doan').trim().length >= MIN_NOTE;
+  // phiếu thực hành: phòng lab trong khung nhúng nộp sang; chỉ nhận từ đúng khung đang mở và đúng bài
+  const frame = useRef<HTMLIFrameElement>(null);
+  const take = useRef<(e: MessageEvent) => void>(() => {});
+  take.current = (e) => {
+    const d = e.data as {type?: string; id?: string; text?: unknown} | null;
+    if (!current?.lab || d?.type !== 'lab-report' || d.id !== current.id || typeof d.text !== 'string') return;
+    if (!frame.current || e.source !== frame.current.contentWindow || e.origin !== new URL(href, window.location.href).origin) return;
+    setNote(`${current.id}:phieu`, d.text.slice(0, 4000));
+    (e.source as Window).postMessage({type: 'lab-report-saved'}, e.origin);
+  };
+  useEffect(() => {
+    const on = (e: MessageEvent) => take.current(e);
+    window.addEventListener('message', on);
+    return () => window.removeEventListener('message', on);
+  }, []);
   // chặn dán: học sinh phải tự viết dự đoán và giải thích (cùng cách với ô nhập của MathNumpad)
   const blockPaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
@@ -237,6 +253,7 @@ export function SgkLibrary() {
               <p className="rounded-lg border border-dashed border-rule p-6 text-sm text-mute text-center">Chưa cấu hình địa chỉ bảng (NEXT_PUBLIC_TEACHER_URL) nên chưa mở được học liệu.</p>
             ) : unlocked ? (
               <iframe
+                ref={frame}
                 key={href}
                 src={href}
                 title={current.title}
@@ -249,7 +266,13 @@ export function SgkLibrary() {
                 Viết dự đoán của em trước (ít nhất {MIN_NOTE} kí tự) rồi {current.lab ? 'thí nghiệm' : 'mô phỏng'} mới mở. Dự đoán sai cũng không sao: so với kết quả mới là lúc em học được nhiều nhất.
               </p>
             )}
-            {current.lab && href && unlocked && <p className="text-xs text-mute">Bài thực hành điều khiển bằng tay qua webcam; trình duyệt sẽ hỏi quyền dùng camera.</p>}
+            {current.lab && href && unlocked && <p className="text-xs text-mute">Bài thực hành điều khiển bằng tay qua webcam; trình duyệt sẽ hỏi quyền dùng camera. Làm xong, mở bảng điều khiển của phòng thí nghiệm và bấm “Nộp vào vở ghi”.</p>}
+            {noteOf('phieu') && (
+              <details data-testid="sgk-report" className="rounded-lg border border-rule p-3 text-sm">
+                <summary className="cursor-pointer font-semibold">Phiếu thực hành đã nộp</summary>
+                <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap font-sans text-mute">{noteOf('phieu')}</pre>
+              </details>
+            )}
 
             {unlocked && noteBox('ket-qua', '2. Kết quả của em và giải thích', 'Số liệu, hiện tượng em thấy; khác dự đoán ở đâu, vì sao?')}
             {pasteWarn && <p role="alert" className="text-xs text-hint-fg">Vở ghi không nhận dán chữ: hãy tự viết bằng lời của em.</p>}

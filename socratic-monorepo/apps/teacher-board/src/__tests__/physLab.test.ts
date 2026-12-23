@@ -1,6 +1,7 @@
 import {describe, it, expect} from 'vitest';
 import {PHYS_EXPERIMENTS} from '../utils/lab/phys/experiments';
-import {initialPhys, linearFit, mean, meanAbsDev, noisy, physCtx, physReducer, physStepsDone, roundTo, runPhys} from '../utils/lab/phys/engine';
+import type {PhysAction} from '../utils/lab/phys/types';
+import {initialPhys, linearFit, mean, meanAbsDev, noisy, optionOrder, physCtx, physReducer, physStepsDone, physVerdict, roundTo, runPhys, tableCols} from '../utils/lab/phys/engine';
 
 describe('Phòng thực hành Vật lí: công cụ thống kê', () => {
   it('trung bình, sai số tuyệt đối trung bình, làm tròn theo độ chia', () => {
@@ -17,6 +18,7 @@ describe('Phòng thực hành Vật lí: công cụ thống kê', () => {
     expect(fit.r2).toBeCloseTo(1, 10);
     expect(Number.isNaN(linearFit([1], [1]).slope)).toBe(true);
     expect(Number.isNaN(linearFit([2, 2, 2], [1, 2, 3]).slope)).toBe(true);
+    expect(Number.isNaN(linearFit([0.86, 0.85, 0.87], [0.3, 0.3, 0.3]).r2)).toBe(true); // đo lặp ở một quãng đường: chưa có đồ thị
   });
 
   it('nhiễu có hạt giống lặp lại được và thay đổi giữa các lần đo', () => {
@@ -25,6 +27,9 @@ describe('Phòng thực hành Vật lí: công cụ thống kê', () => {
     const b = runPhys(e, [{type: 'measure'}, {type: 'measure'}, {type: 'measure'}]);
     expect(a.rows).toEqual(b.rows);
     expect(new Set(a.rows.map((r) => r.t)).size).toBeGreaterThan(1);
+    // mỗi phiên đo có hạt giống riêng: hai em không ra cùng một bộ số
+    const of = (seed: number) => physReducer(e, initialPhys(e, seed), {type: 'measure'}).rows;
+    expect(of(7)).not.toEqual(of(8));
     expect(noisy(1, 0, 0.01, () => 0.5)).toBeCloseTo(1, 10);
   });
 });
@@ -100,6 +105,55 @@ describe('Phòng thực hành Vật lí: kết quả định lượng', () => {
     expect(c.results.dpmean).toBeLessThan(6);
     expect(c.results.lossEl).toBeLessThan(5);
     expect(c.results.lossSoft).toBeGreaterThan(20);
+  });
+
+  it('dụng cụ chưa ở trạng thái đọc được thì không ghi dòng nào: đòn bẩy nghiêng, dây chưa có sóng dừng, ống chưa cộng hưởng', () => {
+    for (const id of ['LEVER_MOMENT', 'STANDING_WAVE', 'SOUND_SPEED']) {
+      const st = initialPhys(get(id));
+      expect(get(id).block!(st.p, st.s), id).toBeTruthy();
+      expect(physReducer(get(id), st, {type: 'measure'}).rows, id).toEqual([]);
+    }
+    // hai bụng sóng (2f₁) không được tính là f₁
+    const w = get('STANDING_WAVE');
+    expect(w.block!({L: 0.8, f: 60}, {})).toContain('hai bụng');
+    expect(w.block!({L: 0.8, f: 30}, {})).toBeNull();
+  });
+
+  it('không trộn hai loạt đo: đổi bề mặt / lò xo thì chỉ tính các dòng của điều kiện đang chọn', () => {
+    const e = get('FRICTION');
+    const run = (surf: string, ms: number[]): PhysAction[] => [{type: 'choose', key: 'surf', value: surf}, ...ms.flatMap((m): PhysAction[] => [{type: 'set', key: 'm', value: m}, {type: 'measure'}])];
+    const st = runPhys(e, [...run('wood', [0.2, 0.4, 0.6, 0.8]), ...run('rubber', [0.2, 0.4])]);
+    expect(st.rows.length).toBe(6);
+    expect(physCtx(e, st).rows.length).toBe(2);
+    expect(physVerdict(e, st)).toMatchObject({ok: false});
+    expect(physVerdict(e, st).text).toContain('còn thiếu');
+    const full = runPhys(e, run('rubber', [0.2, 0.4, 0.6, 0.8]));
+    expect(physVerdict(e, full).ok, physVerdict(e, full).text).toBe(true);
+    expect(tableCols(e)[0].labels![2]).toBe('Cao su');
+  });
+
+  it('đáp án đúng không nằm cố định ở vị trí đầu', () => {
+    const at = PHYS_EXPERIMENTS.flatMap((e) => e.questions.map((q) => optionOrder(q).indexOf(q.answer)));
+    expect(new Set(at).size).toBeGreaterThan(2);
+    for (const q of PHYS_EXPERIMENTS.flatMap((e) => e.questions)) expect([...optionOrder(q)].sort()).toEqual(q.options.map((_, i) => i));
+  });
+
+  it('chọn đồng hồ bấm giây: số đo chỉ tới 0,01 s, tản mạn hơn hẳn cổng quang, và hai loạt đo không trộn vào nhau', () => {
+    for (const [id, key] of [['SPEED', 's'], ['FREE_FALL_G', 'h']] as const) {
+      const e = get(id);
+      const many = Array(20).fill({type: 'measure'});
+      const st = runPhys(e, [...many, {type: 'choose', key: 'timer', value: 'watch'}, ...many]);
+      const hand = physCtx(e, st);
+      expect(hand.rows.length, id).toBe(20);
+      for (const r of hand.rows) {
+        expect(Math.abs(r.t * 100 - Math.round(r.t * 100)), id).toBeLessThan(1e-6);
+        expect(r.t).toBeGreaterThan(0);
+      }
+      const gate = physCtx(e, physReducer(e, st, {type: 'choose', key: 'timer', value: 'gate'}));
+      expect(gate.rows.length, id).toBe(20);
+      expect(hand.results.rel, id).toBeGreaterThan(5 * gate.results.rel);
+      expect(st.p[key]).toBeGreaterThan(0);
+    }
   });
 
   it('tối đa 40 lần đo; xóa dòng và xóa hết hoạt động', () => {

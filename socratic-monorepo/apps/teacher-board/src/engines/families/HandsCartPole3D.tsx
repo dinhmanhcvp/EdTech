@@ -62,18 +62,20 @@ function makeDef(input: HandsInput, live: CartLive): SceneDef {
       const L = CART.l * 2 * SCALE; // chiều dài cột = 2l
       solid(pivot, new THREE.CylinderGeometry(0.035, 0.035, L, 16), '#E9E4D8', {y: L / 2, metal: 0.3});
       const bob = solid(pivot, new THREE.SphereGeometry(0.17, 24, 16), '#D9481C', {y: L, metal: 0.2, rough: 0.35});
-      const refMark = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 10, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#39FF6A', depthTest: false, transparent: true}));
-      refMark.position.set(0, 0.08, -0.2);
-      refMark.renderOrder = 3;
+      // con chạy xanh kẹp trên ray đánh dấu chỗ muốn xe đứng: khối kẹp và vạch chỉ, cầm kéo được
+      const refMark = new THREE.Group();
+      refMark.position.set(0, 0.06, 0.2);
+      solid(refMark, new THREE.BoxGeometry(0.3, 0.12, 0.2), '#2E9B57', {metal: 0.2, rough: 0.4});
+      solid(refMark, new THREE.ConeGeometry(0.09, 0.18, 4), '#2E9B57', {y: 0.15, metal: 0.2, rough: 0.4});
       k.scene.add(refMark);
-      const tag = k.label('Xe và cột (kéo vòng xanh để đặt vị trí)');
+      const tag = k.label('Xe và cột (kéo con chạy xanh để đặt vị trí)');
 
       const P = handPointers(k, input, 0.3);
       const v3 = new THREE.Vector3();
       const refPos = new THREE.Vector3();
       const cartPos = new THREE.Vector3();
       const bobPos = new THREE.Vector3();
-      // bộ điều khiển bật: kéo vòng xanh; tắt: kéo xe (lò xo kéo xe về phía con trỏ, như người đẩy xe bằng tay)
+      // bộ điều khiển bật: kéo con chạy xanh; tắt: kéo xe (lò xo kéo xe về phía con trỏ, như người đẩy xe bằng tay)
       P.grabWhen((nx, ny) => P.distAt(nx, ny, live.auto ? refPos : cartPos) < 0.12);
       const held: boolean[] = P.ptrs.map(() => false);
       let last = performance.now();
@@ -119,7 +121,7 @@ function makeDef(input: HandsInput, live: CartLive): SceneDef {
         bobPos.set(s.x * SCALE + Math.sin(s.th) * (CART.l * 2 * SCALE), Y + 0.15 + Math.cos(s.th) * (CART.l * 2 * SCALE), -0.2);
         bob.material.color.set(live.fell ? '#7A7A7A' : Math.abs(s.th) > 0.5 ? '#E5392B' : '#D9481C');
         tag(v3.set(bobPos.x, bobPos.y + 0.4, -0.2), undefined, live.fell ? 'Đã ngã' : `θ = ${((s.th * 180) / Math.PI).toFixed(1)}°`);
-        k.caption(live.fell ? 'Cột đã ngã\nBấm "Làm lại" rồi thử lại với hệ số khác' : live.auto ? `Bộ điều khiển phản hồi đang giữ cột · đứng ${live.held.toFixed(1)} s\nKéo vòng xanh để dời xe mà cột không ngã` : `Tự điều khiển: kéo xe sang phía cột đang nghiêng · đứng ${live.held.toFixed(1)} s\nChụm vào xe rồi kéo`);
+        k.caption(live.fell ? 'Cột đã ngã\nBấm "Làm lại" rồi thử lại với hệ số khác' : live.auto ? `Bộ điều khiển phản hồi đang giữ cột · đứng ${live.held.toFixed(1)} s\nKéo con chạy xanh để dời xe mà cột không ngã` : `Tự điều khiển: kéo xe sang phía cột đang nghiêng · đứng ${live.held.toFixed(1)} s\nChụm vào xe rồi kéo`);
       };
     },
   };

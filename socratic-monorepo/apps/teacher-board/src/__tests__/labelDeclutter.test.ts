@@ -34,11 +34,17 @@ describe('nhãn nổi trong cảnh 3D không đè nhau, không tràn khung', () 
     expect(label.el.style.top).toBe('calc(50% + 72px)');
   });
 
-  it('không còn chỗ (sát mép dưới) thì nhãn sau tạm ẩn', () => {
+  it('sát mép dưới thì nhãn sau dời lên trên; trên cũng kín thì tạm ẩn', () => {
     const a = box(100, 420, 120, 24);
     const b = box(105, 422, 120, 24);
     declutter(frame, [a, b]);
     expect(a.el.style.opacity).toBe('1');
-    expect(b.el.style.opacity).toBe('0');
+    expect(b.el.style.opacity).toBe('1');
+    expect(b.el.style.top).toBe('calc(50% - 28px)'); // 420 − 2 − 24 − 422
+    const above = box(100, 390, 120, 24);
+    const c = box(105, 422, 120, 24);
+    declutter(frame, [box(100, 420, 120, 24), above, c]);
+    expect(above.el.style.opacity).toBe('1');
+    expect(c.el.style.opacity).toBe('0');
   });
 });

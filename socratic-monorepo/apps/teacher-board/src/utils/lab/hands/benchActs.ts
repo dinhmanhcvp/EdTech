@@ -1,9 +1,9 @@
 /**
- * Thao tác THẬT trong bước chuẩn bị của bài thực hành SGK (thay cho "kéo cục cam vào vòng cam"): học sinh cầm đúng vật cần dùng
+ * Thao tác THẬT trong bước chuẩn bị của bài thực hành SGK: học sinh cầm đúng vật cần dùng
  * (lọ thuốc thử, lam kính, giá ống nghiệm, chày, bóng bơm…) và làm đúng việc đó. Chỉ dùng cử chỉ 2D của webcam thường (chụm, kéo, giữ yên, vẽ vòng, chụm–nhả).
  *  - `place`: kéo vật tới chỗ đặt rồi buông (đặt lam kính lên bàn kính, giá ống vào bể ổn nhiệt, bình vào cốc nước…).
  *  - `pour`: kéo lọ / cốc tới miệng dụng cụ và GIỮ YÊN: vật tự nghiêng và rót, giữ càng lâu càng được nhiều; nhấc ra thì ngừng, không mất phần đã rót.
- *  - `stir`: đưa chày / đũa vào dụng cụ rồi vẽ vòng tròn quanh tâm: đủ số vòng là nghiền / khuấy xong.
+ *  - `stir`: đưa chày / đũa vào dụng cụ rồi di qua di lại hoặc xoay tròn, kiểu nào cũng được: tính theo quãng đường đã nghiền / khuấy.
  *  - `squeeze`: chụm vào bóng giữ để bóp, nhả ra cho phồng lại: mỗi lần chụm–nhả là một nhịp bơm.
  * Mọi đích đều rộng ≥ tầm với của tay (0,16) để tay run vẫn trúng.
  */
@@ -16,15 +16,19 @@ export interface BenchAct {
   from: [number, number, number];
   /** pour: màu tia và chất lỏng dâng lên trong dụng cụ đích */
   color?: string;
+  /** pour: tên vật liệu của phần chất lỏng / hạt dựng sẵn trong bộ dụng cụ, chỉ dâng lên dần theo lượng đã rót (chưa rót thì chưa có) */
+  fills?: string[];
   /** pour: số giây giữ yên để rót đủ; stir: số vòng; squeeze: số nhịp bơm */
   n?: number;
   /** place: góc quay quanh trục đứng khi đặt (rad) */
   rot?: number;
-  /** place: chỗ vật nằm sau khi đặt (gốc ở giữa đáy), khi khác chỗ vòng cam (vòng cam nổi lên trên để dễ thấy, vật thì nằm trong cốc / bể) */
+  /** place: chỗ vật nằm sau khi đặt (gốc ở giữa đáy), khi khác `at` (điểm nhắm ở miệng cốc / bể, vật thì nằm trong lòng) */
   rest?: [number, number, number];
   /** place: dùng chính phần động `Mov_<MÃ BÀI>_<part>` của bộ dụng cụ làm vật để cầm (xe, cổng quang, quả cân…) thay vì vật trong `bench-props.glb` */
   part?: number;
-  /** nhãn động từ của chỉ dẫn trên cảnh: "Rót", "Khuấy", "Bóp bóng", "Đặt" */
+  /** tên vật hiện khi trỏ vào (bỏ trống = tên chung của `prop`) */
+  name?: string;
+  /** động từ dùng trong tab Hướng dẫn: "Rót", "Khuấy", "Bóp bóng", "Đặt" */
   verb: string;
   /** connect: đầu CỐ ĐỊNH của dây / ống (cực của thiết bị nguồn); dây võng từ đây tới đuôi phích / đầu ống học sinh cầm */
   src?: [number, number, number];
@@ -40,9 +44,9 @@ export const stir = act('stir', 'Khuấy');
 export const squeeze = act('squeeze', 'Bóp');
 /** nối dây: kéo đầu phích (dây còn nối với nguồn ở mép bàn) tới đúng chốt cần nối rồi buông */
 export const connect = act('connect', 'Nối');
-/** bật máy / đèn: chụm một lần vào công tắc (vòng cam trên chính thiết bị); không có vật để cầm */
+/** bật máy / đèn: nhấn phím của công tắc đặt trên bàn (dây đi tới `src`, chân thiết bị); `prop: 'self'` = nút nằm trên chính thiết bị ở `at` */
 export const press = act('press', 'Bật');
-/** vặn ốc / núm: cầm vào ốc (vòng cam) rồi vẽ vòng tròn quanh nó, đủ `n` vòng là chỉnh xong */
+/** vặn ốc / núm: cầm vào ốc rồi xoay hoặc miết ngang, đủ chừng `n` vòng là chỉnh xong */
 export const turn = act('turn', 'Vặn');
 /** dây nối: các điểm (x, y, z) của dây đi từ nguồn `a` tới đuôi phích `b`, võng xuống theo trọng lực và không chui xuống mặt bàn */
 export function wirePath(a: [number, number, number], b: [number, number, number], n = 20): [number, number, number][] {
@@ -67,26 +71,30 @@ export function pourTilt(current: number, over: boolean, held: boolean, dt: numb
 }
 
 export interface StirState {
-  /** góc lần đo trước quanh tâm (rad), null = chưa / ở vùng chết */
-  last: number | null;
-  /** tổng góc đã quét (rad, chỉ cộng giá trị tuyệt đối) */
+  /** vị trí tay lần đo trước, null = tay chưa ở trong dụng cụ */
+  at: [number, number] | null;
+  /** quãng đường đã nghiền / khuấy / vặn trong dụng cụ */
   total: number;
 }
-export const newStir = (): StirState => ({last: null, total: 0});
-/**
- * Khuấy: tay vẽ vòng quanh tâm (cx, cz) của dụng cụ. Gần tâm hơn `dead` thì góc nhảy loạn nên bỏ qua; xa hơn `rmax` là ra ngoài dụng cụ, không tính.
- * Cộng góc quét giữa hai lần đo (qua mốc ±π đúng); quay ngược chiều cũng tính (khuấy theo chiều nào cũng được).
- */
-export function stirStep(s: StirState, x: number, z: number, cx: number, cz: number, dead = 0.06, rmax = 0.6): StirState {
-  const r = Math.hypot(x - cx, z - cz);
-  if (r < dead || r > rmax) return {last: null, total: s.total};
-  const a = Math.atan2(z - cz, x - cx);
-  if (s.last === null) return {last: a, total: s.total};
-  let d = a - s.last;
-  d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI;
-  return {last: a, total: s.total + Math.abs(d)};
+export const newStir = (): StirState => ({at: null, total: 0});
+/** quãng tay tương ứng một "vòng" */
+export const STROKE = 0.7;
+/** Khuấy / nghiền / vặn: cộng quãng tay di trong dụng cụ, theo hướng nào cũng tính; rung tay dưới 4 mm cảnh thì bỏ qua, ra ngoài thì ngừng tính. */
+export function stirStep(s: StirState, x: number, z: number, inside: boolean): StirState {
+  if (!inside) return {at: null, total: s.total};
+  if (!s.at) return {at: [x, z], total: s.total};
+  const d = Math.hypot(x - s.at[0], z - s.at[1]);
+  return d < 0.004 ? s : {at: [x, z], total: s.total + Math.min(d, 0.3)};
 }
-export const stirProgress = (s: StirState, turns: number) => Math.min(1, s.total / (2 * Math.PI * turns));
+export const stirProgress = (s: StirState, turns: number) => Math.min(1, s.total / (STROKE * turns));
+
+/** tầm hút: vật đang cầm lại gần chỗ của nó thì tự trượt vào khớp (đơn vị cảnh) */
+export const MAGNET = 0.55;
+/** mức hút 0–1 theo khoảng cách tới chỗ đặt: 0 khi còn xa, 1 khi trùng */
+export const pullIn = (d: number): number => {
+  const u = Math.max(0, 1 - d / MAGNET);
+  return u * u * (3 - 2 * u);
+};
 
 export interface SqueezeState {
   down: boolean;

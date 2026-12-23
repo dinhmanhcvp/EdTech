@@ -9,7 +9,7 @@ import {SIM_BY_ID} from '../../utils/lab/hands/sims';
 import {SUBJECT_OF} from '../../utils/lab/hands/sims/catalog';
 import {fmt, fromUnit, toUnit, type Values} from '../../utils/lab/hands/sims/types';
 import {benchTop, handPointers, handSliders, labRoom, type HandsInput} from './handsKit';
-import {handOps, padBank} from './handsOps';
+import {handOps} from './handsOps';
 import {OPS} from '../../utils/lab/hands/sims/ops';
 import {solid} from './handsModels';
 import {dress, partOf, place, withSims2} from './labParts';
@@ -34,13 +34,30 @@ export interface SimLive {
   act: (id: string) => void;
   /**
    * Chỗ lắp NGAY TRÊN thiết bị cho từng nhóm bộ phận (khoá = id tham số): cảnh tạo và cập nhật vị trí mỗi khung hình
-   * (ví dụ mặt trên của xe đang chạy); bộ thao tác thả vật vào đúng chỗ đó thay cho ổ lắp ở mép bàn.
+   * (ví dụ mặt trên của xe đang chạy); bộ thao tác thả vật vào đúng chỗ đó thay cho chỗ đặt trên bàn.
    */
   anchors?: Record<string, THREE.Vector3>;
+  /** dụng cụ cầm và dời được ngay trong cảnh (laser, vật sáng, màn chắn, nam châm): cảnh khai báo, bộ thao tác lo việc cầm và buông */
+  drags?: SimDrag[];
   /** do `makeDef` gán: cảnh gọi khi thao tác sai gây hậu quả (id trong `MISHAPS`); vẽ hiệu ứng ở `at`, phát âm thanh và báo thẻ sự cố */
   hazard?: (id: string, at?: THREE.Vector3) => void;
+  /** do bảng điều khiển gán: cảnh báo thiết bị vừa bật / tắt nguồn; đang tắt thì bảng không hiện số tính sẵn */
+  power?: (on: boolean) => void;
   /** do bảng điều khiển gán: nhận id sự cố để hiện thẻ giải thích */
   report?: (id: string) => void;
+}
+export interface SimDrag {
+  obj: THREE.Object3D;
+  /** độ cao mặt phẳng kéo; `up`: kéo trong mặt phẳng đứng (nâng lên miệng ống) */
+  y: number;
+  up?: boolean;
+  /** điểm cầm so với gốc vật */
+  at?: [number, number, number];
+  /** con trỏ đang ở `p` (toạ độ cảnh) */
+  move: (p: THREE.Vector3) => void;
+  drop?: () => void;
+  /** tham số chỉnh tinh khi miết ngón cái */
+  param?: string;
 }
 type Ctx = {k: Kit; live: SimLive};
 /** mỗi bài dựng vật thể rồi trả hàm cập nhật mỗi khung hình (trả chú thích) */
@@ -69,6 +86,7 @@ const matterwave: Scene = ({k, live}) => {
     place(k.scene, lib, 'GratingFrame', [-0.3, 0, Z]); // khung giữ cách tử; các khe vẫn là hình khối
   });
   k.label('Màn đầu dò (nhìn từ trên)')(new THREE.Vector3(SCREEN_X, 0.5, Z - 1.9));
+  live.anchors = {m: new THREE.Vector3(-3.3, 0.55, Z)};
   const N = 4000;
   const dots = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(N * 3), 3)), new THREE.PointsMaterial({color: '#7FFFB0', size: 5, sizeAttenuation: false}));
   dots.frustumCulled = false;
@@ -174,7 +192,7 @@ const ligo: Scene = ({k, live}) => {
     setLine(tmpl, t);
     setLine(peak, o);
     rowText = `ρ = ${rho.toFixed(1)}  ${rho >= THRESHOLD ? '≥ ngưỡng 8: phát hiện sóng hấp dẫn' : '< ngưỡng 8: chưa thấy tín hiệu'}
-Chỉnh khối lượng hai lỗ đen và mức nhiễu bằng các con trượt vàng`;
+Chỉnh khối lượng hai lỗ đen và mức nhiễu bằng các núm trên bảng`;
     return rowText;
   };
 };
@@ -278,29 +296,26 @@ function makeDef(input: HandsInput, live: SimLive): SceneDef {
       };
       const custom = live.id === 'collision' ? collisionLab : CHEM_LABS[live.id] ?? ENG_LABS[live.id] ?? ENG2_LABS[live.id];
       if (custom) {
-        // bài thao tác trực tiếp trên dụng cụ (va chạm, bốn bài hóa, ba bài kĩ thuật): không qua núm hay ổ lắp
+        // bài thao tác trực tiếp trên dụng cụ (va chạm, bốn bài hóa, ba bài kĩ thuật): không qua núm hay khay đặt
         const lab = custom({k, P, live});
-        // dải nút − / + ở mép trước bàn cho mọi tham số liên tục (va chạm đã có thao tác riêng cho khối lượng và đệm)
-        // chỉ còn ở 7 bài kĩ thuật dùng núm xoay (ENG2: núm khó vặn bằng tay qua webcam). Va chạm, 5 bài hóa và 3 bài ENG đã có thao tác thật
-        // trên dụng cụ cho MỌI tham số (khóa buret, pít-tông, cần ga, vô lăng…) nên không đặt nút bấm thừa trên bàn.
-        const bank = padBank(k, P, spec, () => live.v, (id, x) => live.set(id, x), ENG2_LABS[live.id] ? [] : spec.params.map((p) => p.id));
-        P.grabWhen((nx, ny) => lab.grab(nx, ny) || bank.grab(nx, ny));
+        P.grabWhen((nx, ny) => lab.grab(nx, ny));
         let t0 = performance.now();
         return () => {
           const now = performance.now();
           const dt = Math.min((now - t0) / 1000, 0.05);
           t0 = now;
           P.step(1 - Math.exp(-dt * 28));
-          bank.step();
           watch(dt);
           k.caption(lab.step(now, dt));
         };
       }
+      live.anchors = undefined;
+      live.drags = undefined;
       const run = SCENES[live.id]({k, live});
       // nhóm Vật lí: thao tác trực tiếp (núm xoay, chọn bộ phận); các nhóm khác tạm còn thanh trượt
       const ops = OPS[live.id];
       const sliders = ops
-        ? handOps(k, P, spec, ops, (id, x) => live.set(id, x), live.act, live.anchors)
+        ? handOps(k, P, spec, ops, (id, x) => live.set(id, x), live.act, live.anchors, live.drags)
         : handSliders(
             k,
             P,

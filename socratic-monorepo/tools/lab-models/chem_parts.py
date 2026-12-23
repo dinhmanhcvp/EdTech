@@ -182,5 +182,61 @@ part('Generator', [
 # ---- mảnh vải màu treo trên móc: gốc ở tâm mảnh vải; vải mang vật liệu `tint`
 part('Cloth', [box('fabric', (0.8, 0.02, 1.0), T(0, 0, 0), mat('tint', (0.76, 0.1, 0.36), rough=0.95), bevel=0.004), tube('hook', [T(0, 0.5, 0), T(0, 0.75, 0), T(0.1, 0.85, 0), T(0.2, 0.78, 0)], 0.012, CHROME)], (2.4, 0.6, 1.4))
 
+# ================================================================== dụng cụ cầm tay của bàn hóa: dẫn khí, đo, kẹp, đun, an toàn
+RUBBERD = mat('rubberd', hexc('#6B2E1E'), rough=0.85)
+CARBON = mat('carbon', hexc('#1B1C20'), rough=0.6)
+SAFERED = mat('safered', hexc('#C4141C'), rough=0.3)
+CLOTHW = mat('clothw', hexc('#E9E6DD'), rough=0.95)
+
+# ---- nút cao su cắm ống thủy tinh cong: gốc ở mặt miệng ống nghiệm (nút tụt vào miệng 0,1); đầu ra ở (0,42; 0,42; 0)
+part('GasStopper', [lathe('bung', [(0, -0.12), (0.135, -0.12), (0.165, 0.03), (0.185, 0.06), (0.185, 0.1), (0, 0.1)], T(0, 0, 0), RUBBERD),
+    tube('bend', [T(0, -0.2, 0), T(0, 0.3, 0), T(0.04, 0.39, 0), T(0.12, 0.42, 0), T(0.42, 0.42, 0)], 0.024, GLASS)], (-3.6, 0.3, 2.6))
+# ---- đầu ống thủy tinh thẳng nhúng vào ống thu: gốc ở đầu dưới (nhúng), đầu trên y = 0,95 nối ống cao su
+part('GasTip', [tube('tip', [T(0, 0, 0), T(0, 0.95, 0)], 0.022, GLASS), cyl('grip', 0.036, 0.12, T(0, 0.93, 0), RUBBERD, bevel=0.006)], (-3.0, 0, 2.6))
+# ---- kẹp gỗ giữ ống nghiệm: gốc ở tâm ống được kẹp, cán về +x
+part('TubeClamp', [box('jawA', (0.42, 0.05, 0.1), T(0.02, 0, 0.2), WOOD, bevel=0.012), box('jawB', (0.42, 0.05, 0.1), T(0.02, 0, -0.2), WOOD, bevel=0.012),
+    box('armA', (1.0, 0.06, 0.09), T(0.68, 0, 0.09), WOOD, bevel=0.012, rot=(0, 0, math.radians(9))), box('armB', (0.7, 0.06, 0.09), T(0.55, 0, -0.1), WOOD, bevel=0.012, rot=(0, 0, math.radians(-10))),
+    cyl('spring', 0.05, 0.2, T(0.5, 0, 0), CHROME, rot=ZAXIS, bevel=0.004)], (-1.9, 0.2, 2.6))
+# ---- kiềng ba chân và lưới amiăng: mặt lưới ở y = 0,98
+tri = [lathe('ring', [(0.5, 0.94), (0.54, 0.94), (0.54, 0.975), (0.5, 0.975), (0.5, 0.94)], T(0, 0, 0), IRON), box('gauze', (1.05, 1.05, 0.012), T(0, 0.982, 0), STEEL_C, bevel=0.002), cyl('ceramic', 0.36, 0.016, T(0, 0.986, 0), CLOTHW, bevel=0.002)]
+for i in range(3):
+    a = math.radians(90 + i * 120)
+    tri.append(tube('leg', [T(0.52 * math.cos(a), 0.95, 0.52 * math.sin(a)), T(0.62 * math.cos(a), 0, 0.62 * math.sin(a))], 0.026, IRON))
+part('Tripod', tri, (-0.2, 0, 2.8))
+# ---- nhiệt kế rượu: gốc ở đáy bầu, thang chia từ y = 0,3 (0 °C) tới 1,5 (100 °C); cột rượu do cảnh vẽ
+th = [glass('stem', [(0, 0), (0.03, 0.01), (0.045, 0.06), (0.045, 0.12), (0.034, 0.17), (0.034, 1.66), (0.02, 1.7), (0, 1.71)], 0.01), lathe('bulb', [(0, 0.012), (0.024, 0.02), (0.034, 0.06), (0.034, 0.12), (0, 0.15)], T(0, 0, 0), SAFERED), box('back', (0.03, 0.004, 1.3), T(0, 0.9, -0.014), WHITE, bevel=0)]
+for i in range(21):
+    th.append(box('mark', (0.03 if i % 2 == 0 else 0.018, 0.003, 0.005), T(0.012, 0.3 + i * 0.06, 0.034), INK, bevel=0))
+part('Thermo', th, (0.9, 0, 2.6))
+# ---- bộ thử tính dẫn điện: đế gỗ, pin, đui bóng đèn (bóng do cảnh thắp), hai cọc nối dây
+part('TesterBase', [box('plank', (1.15, 0.7, 0.08), T(0, 0.04, 0), WOOD, bevel=0.015), box('batt', (0.42, 0.26, 0.2), T(-0.28, 0.18, 0), CARBON, bevel=0.02), box('band', (0.14, 0.264, 0.204), T(-0.38, 0.18, 0), BRASS, bevel=0.02),
+    cyl('socket', 0.09, 0.12, T(0.28, 0.14, 0), BRASS, bevel=0.01), cyl('base', 0.13, 0.04, T(0.28, 0.09, 0), WHITE, bevel=0.008), cyl('postR', 0.035, 0.1, T(0.05, 0.13, 0.25), SAFERED, bevel=0.006), cyl('postB', 0.035, 0.1, T(0.48, 0.13, 0.25), CARBON, bevel=0.006),
+    tube('w1', [T(-0.07, 0.18, 0.05), T(0.05, 0.16, 0.12), T(0.05, 0.12, 0.25)], 0.012, SAFERED), tube('w2', [T(0.28, 0.1, 0.1), T(0.4, 0.1, 0.18), T(0.48, 0.12, 0.25)], 0.012, CARBON)], (2.2, 0, 2.8))
+part('TesterBulb', [lathe('bulb', [(0.05, 0), (0.06, 0.05), (0.11, 0.13), (0.115, 0.2), (0.08, 0.27), (0, 0.295)], T(0, 0, 0), mat('lampglass', hexc('#FFF6DC'), rough=0.1, alpha=0.35)), tube('fil', [T(-0.04, 0.06, 0), T(-0.03, 0.15, 0), T(0, 0.18, 0), T(0.03, 0.15, 0), T(0.04, 0.06, 0)], 0.006, mat('filament', hexc('#FFB347'), rough=0.4))], (2.48, 0.2, 2.8))
+# ---- hai điện cực than trên tay cầm nhựa: gốc ở đầu dưới, dây ra ở đỉnh y = 1,3
+part('Electrodes', [cyl('c1', 0.026, 1.05, T(-0.06, 0.525, 0), CARBON, bevel=0.004), cyl('c2', 0.026, 1.05, T(0.06, 0.525, 0), CARBON, bevel=0.004), box('handle', (0.26, 0.12, 0.28), T(0, 1.15, 0), BLUE, bevel=0.03)], (3.3, 0, 2.6))
+# ---- kính bảo hộ: gốc ở đáy, mặt kính về +z
+gg = []
+for sx in (-1, 1):
+    gg.append(box('lens', (0.27, 0.014, 0.17), T(sx * 0.155, 0.13, 0.02), mat('lens', hexc('#BFE0EE'), rough=0.05, alpha=0.3), bevel=0.012))
+    for y in (0.04, 0.22):
+        gg.append(box('rimH', (0.3, 0.05, 0.026), T(sx * 0.155, y, 0.01), BLUE, bevel=0.01))
+    for x in (0.02, 0.295):
+        gg.append(box('rimV', (0.026, 0.05, 0.2), T(sx * x, 0.13, 0.01), BLUE, bevel=0.01))
+    gg.append(box('shield', (0.016, 0.22, 0.15), T(sx * 0.305, 0.13, -0.11), mat('shield', hexc('#BFE0EE'), rough=0.05, alpha=0.35), bevel=0.004))
+    gg.append(box('temple', (0.018, 0.5, 0.035), T(sx * 0.3, 0.2, -0.26), BLUE, bevel=0.006))
+part('GogglesReal', gg, (-3.6, 0, 3.8))
+# ---- bình chữa cháy CO2: gốc ở đáy, loa phun về +x ở y = 0,86
+part('Extinguisher', [lathe('body', [(0, 0), (0.17, 0), (0.185, 0.03), (0.185, 0.72), (0.15, 0.83), (0.06, 0.9), (0.05, 0.96), (0, 0.96)], T(0, 0, 0), SAFERED), box('labelE', (0.2, 0.004, 0.26), T(0, 0.42, 0.186), WHITE, bevel=0), cyl('valve', 0.045, 0.1, T(0, 1.0, 0), BRASS, bevel=0.006),
+    box('leverT', (0.3, 0.05, 0.025), T(-0.1, 1.09, 0), CARBON, bevel=0.006, rot=(0, math.radians(-10), 0)), box('leverB', (0.28, 0.05, 0.025), T(-0.1, 1.02, 0), CARBON, bevel=0.006), tube('hose', [T(0.04, 1.0, 0), T(0.18, 1.0, 0), T(0.26, 0.92, 0)], 0.024, CARBON), cyl('horn', 0.05, 0.3, T(0.38, 0.8, 0), CARBON, rot=(0, math.radians(135), 0), bevel=0.004, r2=0.1)], (-2.6, 0, 3.8))
+# ---- khăn ướt gấp (dập đèn cồn, lau bàn): gốc ở đáy
+part('DampCloth', [box('f1', (0.62, 0.46, 0.05), T(0, 0.03, 0), CLOTHW, bevel=0.02), box('f2', (0.58, 0.43, 0.05), T(0.01, 0.08, 0.005), CLOTHW, bevel=0.02), box('stripe', (0.07, 0.435, 0.052), T(-0.2, 0.08, 0.005), BLUE, bevel=0.018)], (-1.6, 0, 3.8))
+# ---- hộp bột NaHCO3 và chai dung dịch acid citric loãng (trung hòa acid / kiềm đổ), bình xịt rửa mắt
+part('SodaBox', [box('carton', (0.36, 0.22, 0.5), T(0, 0.25, 0), WHITE, bevel=0.01), box('stripeO', (0.364, 0.224, 0.14), T(0, 0.38, 0), mat('sodaor', hexc('#E08A2B'), rough=0.7), bevel=0.01), text('sd', 'NaHCO3', 0.085, T(0, 0.2, 0.113), INK, rot=(math.radians(90), 0, 0))], (-0.7, 0, 3.8))
+part('CitricBottle', [glass('wall', [(0, 0), (0.15, 0), (0.17, 0.02), (0.17, 0.36), (0.07, 0.46), (0.06, 0.52), (0.07, 0.53)], 0.012), lathe('liq', [(0, 0.02), (0.15, 0.03), (0.15, 0.32), (0, 0.32)], T(0, 0, 0), mat('boric', hexc('#D7ECF5'), rough=0.1, alpha=0.6)), cyl('capB', 0.075, 0.08, T(0, 0.57, 0), BLUE, bevel=0.01), lathe('lab', [(0.172, 0.1), (0.172, 0.28)], T(0, 0, 0), WHITE), text('h3', 'CITRIC', 0.062, T(0, 0.17, 0.176), INK, rot=(math.radians(90), 0, 0))], (0.1, 0, 3.8))
+# ---- đèn chiếu cổ cong (chiếu sáng ống nghiệm): gốc ở đế, chụp đèn chiếu về −z ở y = 0,75
+part('SpotLamp', [cyl('foot', 0.24, 0.05, T(0, 0.025, 0), IRON, bevel=0.012), tube('neck', [T(0, 0.04, 0.1), T(0, 0.5, 0.2), T(0, 0.82, 0.14), T(0, 0.85, 0.0)], 0.022, CHROME), lathe('shade', [(0.05, 0.12), (0.07, 0.08), (0.17, -0.1), (0.165, -0.1), (0.06, 0.07)], T(0, 0.8, -0.05), BLUE, rot=(math.radians(-62), 0, 0)), ball('bulbS', 0.06, T(0, 0.77, -0.1), mat('lampbulb', hexc('#FFF6DC'), rough=0.3))], (1.9, 0, 3.8))
+part('EyeWash', [lathe('bot', [(0, 0), (0.17, 0), (0.185, 0.03), (0.185, 0.42), (0.13, 0.54), (0.06, 0.58), (0.06, 0.64), (0, 0.64)], T(0, 0, 0), mat('ewash', hexc('#BFE8D8'), rough=0.3, alpha=0.8)), box('cross1', (0.16, 0.004, 0.05), T(0, 0.26, 0.186), mat('green', hexc('#1F7A4D'), rough=0.6), bevel=0), box('cross2', (0.05, 0.005, 0.16), T(0, 0.26, 0.186), mat('green2', hexc('#1F7A4D'), rough=0.6), bevel=0), tube('spout', [T(0, 0.62, 0), T(0, 0.76, 0), T(0.1, 0.82, 0), T(0.24, 0.8, 0)], 0.02, WHITE), lathe('cup', [(0.02, 0.0), (0.07, 0.05), (0.1, 0.06), (0.1, 0.07), (0.06, 0.06)], T(0.26, 0.74, 0), WHITE)], (0.9, 0, 3.8))
+
 export_glb('chem-parts.glb')
-preview((0.0, 4.6, 6.6), (0.0, 0.6, -0.4), lens=32)
+preview((0.0, 3.4, 8.2), (0.0, 0.4, 3.0), lens=34)

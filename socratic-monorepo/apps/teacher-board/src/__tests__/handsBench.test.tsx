@@ -103,20 +103,20 @@ describe('/lab: bài thực hành SGK là thí nghiệm 3D điều khiển bằn
     expect(knob.axis).toBe('rz');
     expect(dragT(knob, 0, 1.1)).toBeCloseTo(0.5);
     expect(knob.b).toBeLessThan(knob.a);
-    // bộ phận chỉ phóng to: 2,2 đơn vị ngang = cả thang
-    expect(dragT(grabOf('NEWTON2', 'F')!, 0.25, 1.1)).toBeCloseTo(0.75);
-    // quả cân treo của lò xo là bộ phận cầm được; chính lò xo (co giãn) thì không
-    expect(grabOf('HOOKE', 'm')!.n).toBe(2);
+    // lát cắt thân cây là từng lát rời, không kéo giãn một lát
+    expect(grabOf('TREE_AGE', 'D')).toBeUndefined();
+    // khối lượng treo, lực kéo: thêm từng quả cân, không kéo dãn quả cân
+    for (const [id, key] of [['HOOKE', 'm'], ['NEWTON2', 'F'], ['FRICTION', 'm']]) expect(grabOf(id, key), id).toBeUndefined();
   });
 
   it('hướng dẫn nói rõ dụng cụ nào cầm kéo được, thông số khác vẫn dùng con trượt', () => {
     const t = benchManual('PHYS_LAB_BOYLE')!.tools!.join(' ');
     expect(t).toContain('Pit-tông: chụm vào chính dụng cụ');
     expect(benchManual('PHYS_LAB_OHM_LAW')!.tools!.join(' ')).toContain('Núm chỉnh điện áp của bộ nguồn: chụm vào chính dụng cụ');
-    // khối lượng xe: chồng từng quả gia trọng 100 g lên xe (không còn núm); nhiệt độ phòng vẫn là núm
+    // khối lượng xe: chồng từng quả gia trọng 100 g lên xe (không còn núm); tần số máy phát là núm
     expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).toContain('quả gia trọng 100 g');
     expect(benchManual('PHYS_LAB_NEWTON2')!.tools!.join(' ')).not.toContain('Núm vặn');
-    expect(benchManual('PHYS_LAB_SOUND_SPEED')!.tools!.join(' ')).toContain('Núm vặn "Nhiệt độ phòng');
+    expect(benchManual('PHYS_LAB_STANDING_WAVE')!.tools!.join(' ')).toContain('Núm vặn "Tần số máy phát');
     // thông số thời gian chỉnh bằng đồng hồ hẹn giờ, không còn con trượt
     expect(benchManual('PHYS_LAB_CAPACITOR_RC')!.tools!.join(' ')).toContain('Đồng hồ hẹn giờ "Thời gian nạp t"');
   });

@@ -139,8 +139,7 @@ export const MicroLens: React.FC<{view: MicroView}> = ({view}) => {
               </li>
             ))}
           </ul>
-          <p className="rounded-xl bg-[#11143A]/80 px-2.5 py-1.5 text-center leading-snug text-[#E8E6F5]/80 backdrop-blur">{view.note}</p>
-          <p className="text-center text-[10px] text-[#E8E6F5]/55">Hình minh họa tỉ lệ số lượng, không đúng kích thước thật</p>
+          <p className="rounded-xl bg-[#11143A]/80 px-2.5 py-1.5 text-center leading-snug text-[#E8E6F5]/90 backdrop-blur">{view.note}<span className="mt-1 block text-[10px]">Hình minh họa tỉ lệ số lượng, không đúng kích thước thật</span></p>
         </>
       )}
     </div>

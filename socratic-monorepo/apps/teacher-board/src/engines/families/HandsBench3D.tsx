@@ -2,16 +2,19 @@
 
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
-import {BENCH_ACTION, BENCH_AFTER, BENCH_KNIFE, BENCH_MOVES, BENCH_WATCH, BENCH_PICK, BENCH_PULL, BENCH_SETUP, dragT, grabOf, isTimeUnit, pullParam, type BenchMove} from '../../utils/lab/hands/benchMoves';
-import {AUTO_FLAG, BALANCE, PARAM_PICK, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLayout} from '../../utils/lab/hands/benchPick';
+import {BENCH_ACTION, BENCH_AFTER, BENCH_KNIFE, BENCH_LOOP, BENCH_MOVES, BENCH_WATCH, BENCH_PICK, BENCH_PULL, BENCH_SETUP, actName, dragT, grabOf, isTimeUnit, pullParam, type BenchMove} from '../../utils/lab/hands/benchMoves';
+import {AUTO_FLAG, BALANCE, MERGED, PARAM_PICK, SELECTOR, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLayout, trayLabel} from '../../utils/lab/hands/benchPick';
 import {BENCH_POLAR, angleParam, armFromPointer, fitAngles, initAngles, polarOf} from '../../utils/lab/hands/forceBoard';
+import {setProgress} from '../../utils/lab/hands/progress';
+import {rimLight} from './rimLight';
 import {addTriangles, newGrid, routeWire, sealGrid, wireHits, type WireGrid} from '../../utils/lab/hands/wireRoute';
-import {OVER_R, dropped, newSqueeze, newStir, pourStep, pourTilt, squash, squeezeStep, stirProgress, stirStep} from '../../utils/lab/hands/benchActs';
+import {MAGNET, OVER_R, STROKE, dropped, newSqueeze, newStir, pourStep, pourTilt, pullIn, squash, squeezeStep, stirProgress, stirStep} from '../../utils/lab/hands/benchActs';
 import {BENCH_FX, FX_EDGE, FX_PARTS} from './benchMotion';
 import {BIO_FX, BIO_FX_PARTS} from './benchMotionBio';
 import {benchTop, handPointers, handSliders, labRoom, type HandsInput} from './handsKit';
 import {solid} from './handsModels';
 import {dress, glassify, loadModel, partOf} from './labParts';
+import {cellText, tableCols} from '../../utils/lab/phys/engine';
 import type {BenchLive} from './PhysBench';
 import {Stage3D, setLine, type Kit, type SceneDef} from './Stage3D';
 
@@ -20,7 +23,7 @@ export type Bench3DLive = BenchLive & {file: 'phys' | 'bio'};
 
 /**
  * Cầm trực tiếp dụng cụ: chụm (hoặc nhấn chuột) vào bộ phận động rồi kéo; bộ phận bám theo tay, tham số của bài đổi theo.
- * Kéo theo trục của bộ phận (đứng / ngang); bộ phận chỉ phóng to thì kéo ngang. Vòng con trỏ chuyển cam khi chạm đúng bộ phận.
+ * Kéo theo trục của bộ phận (đứng / ngang); bộ phận chỉ phóng to thì kéo ngang. Trỏ đúng thì bộ phận viền sáng và hiện tên.
  */
 interface Grabbable {
   obj: THREE.Object3D;
@@ -37,25 +40,22 @@ export const dialAt = (j: number): [number, number] => [-3.3 + j * DIAL_GAP, 2.3
 export const choiceAt = (i: number): [number, number] => [1.1 + Math.floor(i / 3) * 0.8, 0.9 + (i % 3) * 0.8];
 /** nút đo (cam lớn) */
 export const MEASURE_AT: [number, number] = [3.4, 2.45];
-function partGrabs(k: Kit, P: ReturnType<typeof handPointers>, parts: () => Grabbable[], scale: () => number) {
+type Rim = ReturnType<typeof rimLight>;
+
+function partGrabs(k: Kit, P: ReturnType<typeof handPointers>, parts: () => Grabbable[], scale: () => number, rim: Rim) {
   const ray = new THREE.Raycaster();
   const v2 = new THREE.Vector2();
   const box = new THREE.Box3();
   const plane = new THREE.Plane();
-  /** mỗi bộ phận cầm được có vòng cam bao quanh và nhãn luôn hiện: nhìn là biết chỗ nào kéo được */
-  const marks = new Map<THREE.Object3D, {ring: THREE.Mesh; tag: ReturnType<Kit['label']>}>();
+  const marks = new Map<THREE.Object3D, ReturnType<Kit['label']>>();
   const markOf = (o: THREE.Object3D) => {
     let mk = marks.get(o);
     if (!mk) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 8, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#FF8A3D', transparent: true, opacity: 0.85, depthTest: false}));
-      ring.renderOrder = 4;
-      k.scene.add(ring);
-      mk = {ring, tag: k.label('', '#D9481C')};
+      mk = k.label('', '#D9481C');
       marks.set(o, mk);
     }
     return mk;
   };
-  let clock = 0;
   const held: ({p: Grabbable; t0: number; at: THREE.Vector3} | null)[] = P.ptrs.map(() => null);
   const centre = (o: THREE.Object3D, out = new THREE.Vector3()) => box.setFromObject(o).getCenter(out);
   /** bộ phận dưới con trỏ: trúng thẳng lưới của dụng cụ thì chọn (cầm ở bất kì chỗ nào của nó), không thì lấy bộ phận có tâm gần nhất trong tầm với (ngón tay không cần chính xác) */
@@ -97,23 +97,28 @@ function partGrabs(k: Kit, P: ReturnType<typeof handPointers>, parts: () => Grab
         } else if (hover) shown = hover;
         ptr.hot = !!hover || !!h;
       });
-      clock += 0.05;
-      const size = new THREE.Vector3();
+      // bộ phận đang trỏ tới / đang kéo: viền sáng và ghi tên kèm số đang chỉnh; lúc khác dụng cụ để trống như thật
       for (const p of parts()) {
-        const mk = markOf(p.obj);
-        const at = box.setFromObject(p.obj).getCenter(new THREE.Vector3());
-        box.getSize(size);
-        const active = (shown as Grabbable | null)?.obj === p.obj;
-        mk.ring.position.copy(at);
-        mk.ring.scale.setScalar(Math.min(0.6, Math.max(0.2, Math.max(size.x, size.z) / 2 + 0.1)) * (active ? 1.15 : 1 + 0.06 * Math.sin(clock * 2)));
-        (mk.ring.material as THREE.MeshBasicMaterial).opacity = active ? 1 : 0.55;
-        // nhãn chỉ hiện khi trỏ tới / đang kéo (vòng cam luôn có để biết chỗ kéo được); hiện hết thì chữ che dụng cụ
-        mk.tag(active ? at.setY(box.max.y + 0.22) : null, undefined, `Kéo: ${p.m.what} · ${p.text()}`);
+        const active = p.obj.visible && (shown as Grabbable | null)?.obj === p.obj;
+        if (active) rim.want(p.obj);
+        const at = active ? box.setFromObject(p.obj).getCenter(new THREE.Vector3()) : null;
+        markOf(p.obj)(at && at.setY(box.max.y + 0.22), undefined, `${(p.m.what ?? '').replace(/^./, (q) => q.toUpperCase())} · ${p.text()}`);
       }
     },
   };
 }
 
+/** viên nước đá: hộp trong bo cạnh, gốc ở giữa đáy như mọi vật trong `bench-props.glb` */
+const iceCube = () => {
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.11), new THREE.MeshPhysicalMaterial({color: '#DCEFFA', transparent: true, opacity: 0.72, roughness: 0.12, clearcoat: 0.6}));
+  m.position.y = 0.05;
+  m.castShadow = true;
+  g.add(m);
+  return g;
+};
+/** nối nhãn vào giữa câu: chỉ hạ chữ cái đầu (không đụng ký hiệu K, U, I, DNA, pH, CO₂ trong nhãn) */
+const low = (s: string) => (/^.[A-Z0-9₀-₉]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 const fmt = (v: number, d = 2) => (Number.isFinite(v) ? v.toLocaleString('vi-VN', {maximumFractionDigits: d}) : '—');
 
 /** Nút bấm tròn trên mặt bàn: chụm (hoặc nhấn chuột) vào nút = một lần bấm. */
@@ -177,7 +182,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
     room: true,
     bright: true,
     dist: 8.2,
-    target: [-0.3, 0.45, 0.1],
+    target: [-0.3, 0.3, 0.35],
     orbit: () => [0, 50],
     setup: (k) => {
       const e = live.e;
@@ -196,6 +201,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       k.scene.add(root);
       const movers: {obj: THREE.Object3D; base: THREE.Vector3; m: (typeof BENCH_MOVES)[string][number]}[] = [];
       /** mọi phần động theo số thứ tự (kể cả phần chạy tự do không gắn thanh trượt) để hiệu ứng chuyển động ghi đè */
+      const rim = rimLight();
       const byN = new Map<number, {obj: THREE.Object3D; base: THREE.Vector3; free: boolean}>();
       /** bộ dụng cụ (Set_ + Mov_) đã tải xong: trước đó bước cầm phần động phải CHỜ, không được coi là thiếu phần mà bỏ qua */
       let setLoaded = false;
@@ -208,6 +214,11 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             glassify(set.obj);
             // mỗi bộ dụng cụ tự phóng vừa bàn theo kích thước thật: bộ thấp, gọn thì to; bộ cao (giá treo) hay dài (đường ray) thì nhỏ hơn để không bị cắt
             const bb = new THREE.Box3().setFromObject(set.obj);
+            // bài Sinh: nhiều bộ phận chính (giá ống, bầu giâm, kính lúp…) là phần động nên phải tính cả chúng khi căn giữa bàn
+            if (live.file === 'bio')
+              lib.traverse((o) => {
+                if (o.name.startsWith(`Mov_${e.id}_`)) bb.union(new THREE.Box3().setFromObject(o));
+              });
             const sz = bb.getSize(new THREE.Vector3());
             const s = Math.min(1.7, Math.max(0.9, Math.min(7.4 / sz.x, 2.9 / sz.y, 3.0 / sz.z)));
             root.scale.setScalar(s);
@@ -218,47 +229,45 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             root.add(set.obj);
             setObj = set.obj;
           }
-          for (const m of BENCH_MOVES[e.id] ?? []) {
-            const name = `Mov_${e.id}_${m.n}`;
+          // phần động có hướng quay riêng trong tệp mô hình (pit-tông nằm ngang, núm quay ra trước): bọc thêm một nhóm để hiệu ứng đặt lại góc về 0 không làm mất hướng đó
+          const mount = (name: string) => {
             const src = lib.getObjectByName(name);
             const sk = partOf(lib, name);
-            if (!src || !sk) continue;
+            if (!src || !sk) return null;
             glassify(sk.obj);
-            sk.obj.position.copy(src.position);
-            root.add(sk.obj);
-            movers.push({obj: sk.obj, base: src.position.clone(), m});
-            byN.set(m.n, {obj: sk.obj, base: src.position.clone(), free: false});
+            let obj = sk.obj;
+            if (Math.abs(src.quaternion.w) < 0.9999) {
+              obj = new THREE.Group();
+              obj.add(sk.obj);
+            }
+            obj.position.copy(src.position);
+            root.add(obj);
+            return {obj, base: src.position.clone()};
+          };
+          for (const m of BENCH_MOVES[e.id] ?? []) {
+            const q = byN.get(m.n) ?? mount(`Mov_${e.id}_${m.n}`);
+            if (!q) continue;
+            movers.push({obj: q.obj, base: q.base, m});
+            byN.set(m.n, {obj: q.obj, base: q.base, free: false});
           }
           for (const n of FX_PARTS[e.id] ?? BIO_FX_PARTS[e.id] ?? []) {
-            if (byN.has(n)) continue;
-            const name = `Mov_${e.id}_${n}`;
-            const src = lib.getObjectByName(name);
-            const sk = partOf(lib, name);
-            if (!src || !sk) continue;
-            glassify(sk.obj);
-            sk.obj.position.copy(src.position);
-            root.add(sk.obj);
-            byN.set(n, {obj: sk.obj, base: src.position.clone(), free: true});
+            const q = byN.has(n) ? null : mount(`Mov_${e.id}_${n}`);
+            if (q) byN.set(n, {...q, free: true});
           }
           // phần động mà bước CHUẨN BỊ cầm đặt vào chỗ (thước, micro, lực kế, nhiệt kế…): nạp cả khi không gắn thanh trượt / hiệu ứng
           for (const s of setup) {
             const n = s.act?.part;
-            if (n === undefined || byN.has(n)) continue;
-            const name = `Mov_${e.id}_${n}`;
-            const src = lib.getObjectByName(name);
-            const sk = partOf(lib, name);
-            if (!src || !sk) continue;
-            glassify(sk.obj);
-            sk.obj.position.copy(src.position);
-            root.add(sk.obj);
-            byN.set(n, {obj: sk.obj, base: src.position.clone(), free: false});
-            setupParts.push({obj: sk.obj, base: src.position.clone()});
+            const q = n === undefined || byN.has(n) ? null : mount(`Mov_${e.id}_${n}`);
+            if (!q) continue;
+            byN.set(n!, {...q, free: false});
+            setupParts.push(q);
           }
+          layout();
           // chưa tới bước của nó thì vật nằm sẵn ở mép bàn (chưa lắp), không đứng sẵn đúng chỗ rồi mới "nhảy" ra mép bàn
           for (const [i, s] of setup.entries()) {
             const a = s.act;
             const q = a?.part !== undefined ? byN.get(a.part) : undefined;
-            if (a && q && !done[i] && !partOffs.has(q.obj)) partOffs.set(q.obj, new THREE.Vector3(spot[i][0] - q.base.x, 0.06 - q.base.y, spot[i][2] - q.base.z));
+            if (a && q && !done[i] && !partOffs.has(q.obj)) partOffs.set(q.obj, tableOff(q, i));
           }
           setLoaded = true;
           root.visible = true;
@@ -275,8 +284,15 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
        */
       let wireGrid: WireGrid | null = null;
       const WIRE_BOUNDS = [-5.2, -3, 5.2, 3];
+      /** mặt bàn tại (x, z) đang có dụng cụ đứng yên (thấp hơn 0,5) */
+      const taken = (x: number, z: number) => {
+        const g = wireGrid;
+        if (!g) return false;
+        const iv = g.iv[Math.floor((z - g.z0) / g.cell) * g.nx + Math.floor((x - g.x0) / g.cell)];
+        return !!iv && iv[0] < 0.5;
+      };
       const buildWireGrid = (): WireGrid | null => {
-        if (!setObj || !setup.some((st) => st.act?.kind === 'connect')) return null;
+        if (!setObj) return null;
         root.updateMatrixWorld(true);
         const g = newGrid(WIRE_BOUNDS[0], WIRE_BOUNDS[1], WIRE_BOUNDS[2], WIRE_BOUNDS[3], 0.05);
         const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -322,8 +338,11 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       // mỗi lần đo nhớ thông số lúc đo: dụng cụ trong cảnh (kim, số hiện, mực nhiệt kế) chỉ đúng dòng vừa ghi chừng nào thông số chưa đổi
       const sigOf = () => JSON.stringify([live.st.p, live.st.s]);
       let rowSig = '';
+      let rowsSeen = 0;
       const measure = () => {
-        rowSig = sigOf();
+        // dụng cụ chưa ở trạng thái đọc được số (chưa thăng bằng, chưa cộng hưởng…): nói lý do, không ghi dòng nào
+        const no = e.block?.(live.st.p, live.st.s);
+        if (no) return warn(no, levOn ? levHandleWorld(new THREE.Vector3()) : root.localToWorld(new THREE.Vector3(0, 1, 0)));
         live.dispatch({type: 'measure'});
       };
       // CHUẨN BỊ: các việc làm một lần trên dụng cụ (đặt, nối, treo, nhúng…), làm theo THỨ TỰ NÀO CŨNG ĐƯỢC như phòng thí nghiệm thật:
@@ -332,17 +351,33 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const setup = e.columns.length ? BENCH_SETUP[e.id] ?? [] : [];
       const after = BENCH_AFTER[e.id] ?? {};
       /** chỗ bày sẵn vật của từng việc ở mép bàn: mọi vật cùng hiện một lúc nên vật trùng chỗ được dịch ngang cho khỏi chồng lên nhau */
-      const spot = (() => {
-        const used: [number, number, number][] = [];
+      const layoutSpots = (zMax = 9, x0 = -9, x1 = 9, fixed: [number, number, number][] = []) => {
+        const used = [...fixed];
         return setup.map((st) => {
           const a = st.act;
-          if (!a || a.kind === 'press' || a.kind === 'turn' || a.kind === 'squeeze') return a?.from ?? st.at;
-          const p: [number, number, number] = [...a.from];
-          for (let k = 1; used.some((u) => Math.hypot(u[0] - p[0], u[2] - p[2]) < 0.55) && k < 12; k++) p[0] = a.from[0] + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.6;
+          if (!a || a.prop === 'self' || a.kind === 'turn' || a.kind === 'squeeze') return a?.from ?? st.at;
+          const px = Math.min(x1, Math.max(x0, a.from[0]));
+          const p: [number, number, number] = [px, a.from[1], Math.min(zMax, a.from[2])];
+          for (let k = 1; k < 16 && (p[0] < x0 || p[0] > x1 || used.some((u) => Math.hypot(u[0] - p[0], u[2] - p[2]) < 0.66)); k++) p[0] = px + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4;
           used.push(p);
           return p;
         });
-      })();
+      };
+      let spot = layoutSpots();
+      /** phần mặt bàn bày được đồ (hệ bộ dụng cụ), tính trong `layout` */
+      const area = {x0: -9, x1: 9, zf: 9};
+      /** độ lệch đưa phần động từ chỗ lắp ra chỗ bày của việc i: đáy vật chạm mặt bàn (gốc của lò xo, thước… nằm ở đầu trên nên không lấy gốc làm mốc) */
+      const tableOff = (q: {obj: THREE.Object3D; base: THREE.Vector3}, i: number) => {
+        root.updateMatrixWorld(true);
+        const now = q.obj.getWorldPosition(new THREE.Vector3());
+        const b = new THREE.Box3().setFromObject(q.obj);
+        const lo = b.min.sub(now).divideScalar(root.scale.x);
+        const hi = b.max.sub(now).divideScalar(root.scale.x);
+        // cả thân vật nằm trong mặt bàn và phía sau khay chọn
+        const x = Math.max(area.x0 - lo.x, Math.min(area.x1 - hi.x, spot[i][0]));
+        const z = Math.min(area.zf - hi.z, spot[i][2]);
+        return new THREE.Vector3(x - q.base.x, 0.012 - lo.y - q.base.y, z - q.base.z);
+      };
       const done = setup.map(() => false);
       /** việc i làm được chưa: việc phải làm trước nó (nếu có) đã xong */
       const ready = (i: number) => after[i] === undefined || done[after[i]];
@@ -352,8 +387,8 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         return i >= 0 ? i : done.findIndex((d) => !d) >= 0 ? done.findIndex((d) => !d) : setup.length;
       };
       let stage = 0;
-      let flash = 0;
       const setupDone = () => done.every(Boolean);
+      live.guard = () => (setupDone() ? null : `Chưa đo được, trên bàn còn phải: ${setup.filter((_, i) => !done[i]).map((st) => low(st.label)).join('; ')}.`);
       /** lời nhắc khi làm sai trình tự vật lí / đo khi chưa chuẩn bị xong (hiện vài giây ở chỗ vật) */
       const warnTag = k.label('', '#C4261A');
       let warnT = 0;
@@ -364,33 +399,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         warnAt = at.clone();
         warnT = 3;
       };
-      const marks = setup.map((st) => {
-        const g = new THREE.Group();
-        g.position.set(...st.at);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 10, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#FF8A3D', transparent: true, opacity: 0.95, depthTest: false}));
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({color: '#FFE27A', depthTest: false}));
-        ring.renderOrder = dot.renderOrder = 5;
-        g.add(ring, dot);
-        g.visible = false;
-        root.add(g);
-        return {g, ring, tag: k.label('', '#D9481C')};
-      });
-      const markWorld = new THREE.Vector3();
-      // bước chuẩn bị = KÉO một vật (cục cam) từ mép bàn thả vào vòng cam trên dụng cụ: thao tác nắm–kéo–thả bằng tay, không bấm một nút
-      const puck = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), new THREE.MeshStandardMaterial({color: '#FF8A3D', emissive: '#FF8A3D', emissiveIntensity: 0.6, roughness: 0.4}));
-      puck.visible = false;
-      root.add(puck);
-      const puckTag = k.label('', '#D9481C');
-      let puckFor = -1;
-      let puckHeld = -1;
-      const puckW = new THREE.Vector3();
-      const puckAt = (nx: number, ny: number, reach: number) => {
-        if (setupDone() || !puck.visible) return false;
-        root.updateMatrixWorld();
-        return P.distAt(nx, ny, root.localToWorld(puckW.copy(puck.position))) < reach;
-      };
-      const nearMark = puckAt;
-      // ---- THAO TÁC THẬT (benchActs): vật thật từ `bench-props.glb` thay cho cục cam; đặt, rót, khuấy, bóp bóng bằng cử chỉ 2D
+      // ---- THAO TÁC THẬT (benchActs): cầm vật thật từ `bench-props.glb` hoặc phần động của bộ dụng cụ; đặt, rót, khuấy, bóp bóng bằng cử chỉ 2D
       let propLib: THREE.Object3D | null = null;
       void loadModel('/models/bench-props.glb')
         .then((l) => {
@@ -453,7 +462,6 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         armed[stage] = null;
         A.for = -1;
         stage = nextOpen();
-        flash = 0.5;
       };
       /** chuyển sang làm việc j: cất trạng thái việc đang làm, lấy lại trạng thái của việc j */
       const focus = (j: number) => {
@@ -470,7 +478,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           return;
         }
         if (!a || A.for === stage || !propLib) return;
-        if (a.kind === 'press') {
+        if (a.kind === 'press' && a.prop === 'self') {
           A.for = stage;
           A.obj = null;
           return;
@@ -502,7 +510,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             A.obj = null;
             return actFinish(); // thiếu phần động: bỏ qua bước, không để học sinh kẹt
           }
-          const off = new THREE.Vector3(spot[stage][0] - q.base.x, 0.06 - q.base.y, spot[stage][2] - q.base.z);
+          const off = tableOff(q, stage);
           partOffs.set(q.obj, off);
           Object.assign(A, {for: stage, obj: q.obj, part: true, off, home: off.clone(), held: -1, prog: 0, tilt: 0.12, sq: 0, lipH: 0.3});
           return;
@@ -522,6 +530,24 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         // hộp bao đo TRƯỚC khi gắn vào bộ dụng cụ (bộ dụng cụ được phóng ×0,9–1,7): mọi kích thước dưới đây theo hệ của bộ dụng cụ
         const bb = new THREE.Box3().setFromObject(sk.obj);
         root.add(sk.obj);
+        if (a.kind === 'press') {
+          // công tắc nguồn trên bàn: phím bập bênh riêng để lật khi bấm, dây đi tới chân thiết bị
+          const key = partOf(propLib, 'Prop_rocker');
+          if (key) {
+            key.obj.position.set(0, 0.1, 0);
+            key.obj.rotation.z = -0.16;
+            key.obj.name = 'phím';
+            sk.obj.add(key.obj);
+          }
+          sk.obj.userData.led = sk.mats.find((m) => m.name === 'swled');
+          const mesh = new THREE.Mesh(new THREE.BufferGeometry(), cableMat({color: '#24262B'}));
+          mesh.castShadow = true;
+          root.add(mesh);
+          // dây ra ở chân mặt trước của thiết bị, không vắt qua màn hình hay nóc máy
+          const foot: [number, number, number] = [...(a.src ?? [setup[stage].at[0], 0.04, setup[stage].at[2]])];
+          for (let q = 0; q < 24 && taken(foot[0], foot[2]); q++) foot[2] += 0.05;
+          wires.push({mesh, obj: sk.obj, anchor: foot, h: 0.045, r: 0.016, key: '', step: stage, taut: false, pts: []});
+        }
         if (a.kind === 'connect') {
           // dây nối: một đầu cố định ở cực của thiết bị (`src`), đầu kia theo đuôi phích / đầu ống; cập nhật ở `frameAct`
           const c = a.cable ?? {color: '#C4261A', r: 0.014};
@@ -532,20 +558,25 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         }
         Object.assign(A, {part: false, for: stage, obj: sk.obj, held: -1, prog: 0, tilt: 0.12, sq: 0, stir: newStir(), pump: newSqueeze(), lipH: Math.max(0.2, bb.max.y - sk.obj.position.y)});
       };
+      /** lật phím công tắc sang "bật" và đèn báo sáng */
+      const flip = (o: THREE.Object3D) => {
+        const key = o.getObjectByName('phím');
+        if (key) key.rotation.z = 0.16;
+        (o.userData.led as THREE.MeshStandardMaterial | undefined)?.emissive.set('#FF3B1F');
+      };
+      let lost = 0;
       /** nhận một con trỏ cho bước thao tác thật; true = con trỏ đang dùng cho vật này */
       const actInput = (ptr: (typeof P.ptrs)[number], n: number, dt: number): boolean => {
         ensureProp();
         const a = curAct();
         if (a?.kind === 'press') {
-          // bấm công tắc: con trỏ ở vòng cam (đích đủ rộng cho tay) và chụm / nhấn một lần
-          const [px, py, pz] = setup[stage].at;
-          const onSwitch = ptr.active && P.distAt(ptr.ndc.x, ptr.ndc.y, worldPt(new THREE.Vector3(px, py, pz))) < Math.max(0.18, ptr.reach);
+          const g = gripOf(stage);
+          const onSwitch = ptr.active && !!g && P.distAt(ptr.ndc.x, ptr.ndc.y, g) < Math.max(0.12, ptr.reach);
           ptr.hot = ptr.hot || onSwitch;
-          if (ptr.pressed && onSwitch) {
-            actFinish();
-            return true;
-          }
-          return false;
+          if (!ptr.pressed || !onSwitch) return false;
+          if (A.obj) flip(A.obj);
+          actFinish();
+          return true;
         }
         const o = A.obj;
         if (!a || !o || A.for !== stage) return false;
@@ -560,17 +591,21 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         if (A.held !== n) return false;
         ptr.hot = true;
         const down = ptr.active && ptr.down;
+        // camera mất dấu tay thoáng qua: vật vẫn trong tay, chưa coi là buông
+        lost = !ptr.active && ptr.hand ? lost + dt : 0;
+        if (lost > 0 && lost < 0.35) return true;
+        const ease = 1 - Math.exp(-dt * 20);
         if (a.kind === 'turn') {
-          // vặn: tay vẽ vòng quanh ốc (trên mặt phẳng ngang qua ốc); ốc quay theo góc đã quét, đủ số vòng thì xong
+          // vặn: xoay quanh ốc hay miết ngang đều được; ốc quay theo quãng tay đi
           if (!down) {
             A.held = -1;
+            A.stir.at = null;
             return true;
           }
           const h = localAt(x, y, ay);
-          const c = o.parent !== root ? nutAt : new THREE.Vector3(ax, ay, az);
-          A.stir = stirStep(A.stir, h.x, h.z, c.x, c.z, 0.03, 0.9);
+          A.stir = stirStep(A.stir, h.x, h.z, true);
           A.prog = stirProgress(A.stir, a.n ?? 2);
-          o.rotation.x = A.stir.total;
+          o.rotation.x = (A.stir.total / STROKE) * 2 * Math.PI;
           if (A.prog >= 1) actFinish();
           return true;
         }
@@ -581,53 +616,68 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           return true;
         }
         if (A.part) {
-          // phần động của bộ dụng cụ: buông đúng vòng cam thì về chỗ của nó (độ lệch về 0), không thì về mép bàn
+          const hp = localAt(x, y, ay);
+          const near = Math.hypot(hp.x - ax, hp.z - az);
           if (!down) {
-            if (dropped(P.distAt(x, y, worldPt(new THREE.Vector3(ax, ay, az))), Math.max(0.18, ptr.reach))) {
+            A.held = -1;
+            if (near < MAGNET * 0.9 || dropped(P.distAt(x, y, worldPt(new THREE.Vector3(ax, ay, az))), Math.max(0.2, ptr.reach))) {
               partTo(A.off, new THREE.Vector3());
               actFinish();
-            } else {
-              A.held = -1;
-              partTo(A.off, A.home);
+              return true;
             }
+            // đặt xuống chỗ trống nào trên bàn thì nằm yên ở đó; chỗ có dụng cụ thì vật về chỗ cũ
+            const c = localCenter(o).add(A.off);
+            if (!taken(c.x, c.z)) A.home.set(A.off.x, A.home.y, A.off.z);
+            partTo(A.off, A.home);
             return true;
           }
-          const hp = localAt(x, y, ay);
+          // vật theo tay có quán tính nhẹ; lại gần chỗ của nó thì tự trượt vào khớp
           const c = localCenter(o).add(A.off);
-          A.off.x += Math.max(-3.1, Math.min(3.1, hp.x)) - c.x;
-          A.off.z += Math.max(-1.7, Math.min(2.6, hp.z)) - c.z;
-          A.off.y += (ay + 0.25 - c.y) * 0.5;
+          const m = pullIn(near);
+          const to = new THREE.Vector3(A.off.x + Math.max(-3.1, Math.min(3.1, hp.x)) - c.x, A.off.y + ay + 0.25 - c.y, A.off.z + Math.max(-1.7, Math.min(2.6, hp.z)) - c.z).multiplyScalar(1 - m);
+          A.off.lerp(to, ease);
           return true;
         }
+        const h = localAt(x, y, ay);
+        const hx = Math.max(-3.1, Math.min(3.1, h.x));
+        const hz = Math.max(-1.7, Math.min(2.6, h.z));
+        const near = Math.hypot(hx - ax, hz - az);
+        const m = pullIn(near);
+        const mix = (from: number, to: number, u: number) => from + (to - from) * u;
         if (!down) {
-          // buông: đặt vật nếu thả đúng chỗ, còn lại trả về chỗ cũ (tiến độ rót / khuấy vẫn giữ)
-          if ((a.kind === 'place' || a.kind === 'connect') && dropped(P.distAt(x, y, worldPt(new THREE.Vector3(ax, ay, az))), Math.max(0.18, ptr.reach))) {
+          A.held = -1;
+          if ((a.kind === 'place' || a.kind === 'connect') && (near < MAGNET * 0.9 || dropped(P.distAt(x, y, worldPt(new THREE.Vector3(ax, ay, az))), Math.max(0.2, ptr.reach)))) {
             goTo(o, new THREE.Vector3(...(a.rest ?? [ax, ay, az])), a.rot ?? 0);
             actFinish();
             return true;
           }
-          goTo(o, home);
-          A.held = -1;
+          // tiến độ rót / khuấy vẫn giữ; vật nằm lại chỗ trống vừa đặt, chỗ có dụng cụ thì về chỗ cũ
+          if (!taken(hx, hz) && hz > az + 0.3) spot[stage] = [hx, home.y, hz];
+          goTo(o, new THREE.Vector3(...spot[stage]));
           return true;
         }
-        // vị trí tay tính trên CÙNG mặt phẳng với vòng cam: tay đặt đúng vòng cam trên màn hình thì vật ở đúng trên chỗ đó
-        const h = localAt(x, y, ay);
-        const planeY = ay + (a.kind === 'pour' ? 0.55 : a.kind === 'stir' ? 0.1 : 0.25);
-        const hx = Math.max(-3.1, Math.min(3.1, h.x));
-        const hz = Math.max(-1.7, Math.min(2.6, h.z));
-        if (a.kind === 'place' || a.kind === 'connect') o.position.set(hx, ay + 0.2, hz);
-        else if (a.kind === 'pour') {
-          // vị trí tay = MIỆNG lọ; lọ nghiêng quanh miệng khi giữ trên dụng cụ đích
-          const over = Math.hypot(hx - ax, hz - az) < OVER_R;
+        const planeY = ay + 0.55;
+        if (a.kind === 'place' || a.kind === 'connect') {
+          const [rx, ry, rz] = a.rest ?? [ax, ay, az];
+          o.position.lerp(aw.set(mix(hx, rx, m), mix(ay + 0.2, ry + 0.02, m), mix(hz, rz, m)), ease);
+          o.rotation.y += ((a.rot ?? 0) * m - o.rotation.y) * ease;
+        } else if (a.kind === 'pour') {
+          // vị trí tay = MIỆNG lọ; lại gần miệng dụng cụ thì lọ tự canh vào giữa rồi nghiêng
+          const over = near < OVER_R;
           A.tilt = pourTilt(A.tilt, over, true, dt);
           A.prog = pourStep(A.prog, dt, over && A.tilt > 0.8, true, a.n ?? 2.2);
           o.rotation.set(0, 0, A.tilt);
-          o.position.set(hx + A.lipH * Math.sin(A.tilt), planeY - A.lipH * Math.cos(A.tilt), hz);
+          o.position.lerp(aw.set(mix(hx, ax, m * 0.9) + A.lipH * Math.sin(A.tilt), planeY - A.lipH * Math.cos(A.tilt), mix(hz, az, m * 0.9)), ease);
           if (A.prog >= 1) actFinish(home);
         } else if (a.kind === 'stir') {
-          o.position.set(hx, ay + 0.02, hz);
-          o.rotation.set((hz - az) * 0.5, 0, -(hx - ax) * 0.5);
-          A.stir = stirStep(A.stir, hx, hz, ax, az, 0.05, 0.6);
+          // đầu chày / khăn không ra khỏi lòng dụng cụ khi tay còn ở quanh đó
+          const inside = near < OVER_R;
+          const k2 = inside ? Math.min(1, 0.11 / Math.max(0.001, near)) : 1;
+          const sx = inside ? ax + (hx - ax) * k2 : hx;
+          const sz = inside ? az + (hz - az) * k2 : hz;
+          o.position.lerp(aw.set(sx, ay + (inside ? 0.02 : 0.2), sz), ease);
+          o.rotation.set((sz - az) * 1.6 * (inside ? 1 : 0), 0, -(sx - ax) * 1.6 * (inside ? 1 : 0));
+          A.stir = stirStep(A.stir, hx, hz, inside);
           A.prog = stirProgress(A.stir, a.n ?? 3);
           if (A.prog >= 1) actFinish(home);
         }
@@ -639,7 +689,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const gripOf = (j: number): THREE.Vector3 | null => {
         const a = setup[j].act;
         if (!a) return null;
-        if (a.kind === 'press') return worldPt(new THREE.Vector3(...setup[j].at)).clone();
+        if (a.kind === 'press' && a.prop === 'self') return worldPt(new THREE.Vector3(...setup[j].at)).clone();
         const S = j === stage && A.for === stage ? A : armed[j];
         const o = S?.obj;
         if (!S || !o) return null;
@@ -660,9 +710,8 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         setup.forEach((st, j) => {
           if (done[j]) return;
           const g = gripOf(j);
-          const r = st.act?.kind === 'press' ? Math.max(0.18, reach) : reach;
           const d = g ? P.distAt(nx, ny, g) : Infinity;
-          if (d < r && d < bd) {
+          if (d < reach && d < bd) {
             bd = d;
             best = j;
           }
@@ -671,25 +720,31 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       };
       // chỉ khi phát triển: chỗ cầm của vật bước hiện tại (hệ bộ dụng cụ) cho máy dò trình duyệt kéo thử từng bước chuẩn bị
       if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined')
-        Object.assign((window as unknown as {__bench: object}).__bench, {grabPt: () => (A.obj && A.for === stage ? (A.part ? localCenter(A.obj) : A.obj.parent !== root ? nutAt.clone() : A.obj.position.clone().add(new THREE.Vector3(0, A.lipH * 0.45, 0))) : null)});
-      // máy dò (chỉ bản dev): coi như đã làm xong mọi việc chuẩn bị (vật về đúng chỗ) rồi đo một lần — để chụp ảnh giữa thí nghiệm
+        Object.assign((window as unknown as {__bench: object}).__bench, {grabPt: () => (curAct()?.prop === 'self' ? new THREE.Vector3(...setup[stage].at) : A.obj && A.for === stage ? (A.part ? localCenter(A.obj) : A.obj.parent !== root ? nutAt.clone() : A.obj.position.clone().add(new THREE.Vector3(0, A.lipH * 0.45, 0))) : null)});
+      /** coi như đã làm xong mọi việc chuẩn bị (vật về đúng chỗ): dùng cho "Xem thao tác mẫu" */
+      const arrange = () => {
+        setup.forEach((st, i) => {
+          if (done[i]) return;
+          focus(i);
+          ensureProp();
+          const a = st.act;
+          if (A.for === i && A.obj && a) {
+            if (A.part) A.off.set(0, 0, 0);
+            else if (a.kind === 'press') flip(A.obj);
+            else if (a.kind === 'place' || a.kind === 'connect') A.obj.position.set(...(a.rest ?? st.at));
+          }
+          done[i] = true;
+          armed[i] = null;
+          A.for = -1;
+        });
+        stage = setup.length;
+      };
+      live.arrange = arrange;
+      // máy dò (chỉ bản dev): chuẩn bị xong rồi đo một lần — để chụp ảnh giữa thí nghiệm
       if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined')
         Object.assign((window as unknown as {__bench: object}).__bench, {
           finishAll: () => {
-            setup.forEach((st, i) => {
-              if (done[i]) return;
-              focus(i);
-              ensureProp();
-              const a = st.act;
-              if (A.for === i && A.obj && a) {
-                if (A.part) A.off.set(0, 0, 0);
-                else if (a.kind === 'place' || a.kind === 'connect') A.obj.position.set(...(a.rest ?? st.at));
-              }
-              done[i] = true;
-              armed[i] = null;
-              A.for = -1;
-            });
-            stage = setup.length;
+            arrange();
             measure();
           },
         });
@@ -711,6 +766,21 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           focus(first < setup.length && !done[first] ? first : nextOpen());
         }
         ensureProp();
+        // chất dựng sẵn trong bộ dụng cụ (nước trong khay, cát đáy bể, hạt trong bình) chỉ dâng lên theo lượng ĐÃ RÓT
+        setup.forEach((st, i) => {
+          if (!st.act?.fills || !setObj) return;
+          const v = done[i] ? 1 : A.for === i ? A.prog : armed[i]?.prog ?? 0;
+          const pourIn = (o: THREE.Object3D) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh || !st.act!.fills!.includes((m.material as THREE.Material).name)) return;
+            m.geometry.boundingBox ?? m.geometry.computeBoundingBox();
+            m.visible = v > 0.02;
+            m.scale.y = Math.max(0.02, v);
+            m.position.y = m.geometry.boundingBox!.min.y * (1 - m.scale.y);
+          };
+          setObj.traverse(pourIn);
+          byN.forEach((q) => q.obj.traverse(pourIn)); // hũ, khay là vật cầm riêng: chất trong đó cũng chờ rót
+        });
         if (tiltStep >= 0) {
           const tl = setup[tiltStep].act!.tilt!;
           if (done[tiltStep]) tiltNow = 0;
@@ -758,11 +828,12 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         const a = curAct();
         const o = A.obj;
         stream.visible = false;
-        if (a?.kind === 'press') {
-          const [px, py, pz] = setup[stage].at;
-          return actTag(worldPt(aw.set(px, py + 0.95, pz)), undefined, `${a.verb}: chụm một lần vào vòng cam (công tắc) để bật`);
-        }
-        if (!a || !o || A.for !== stage) return actTag(null);
+        // trỏ vào / đang cầm vật nào thì vật đó viền sáng và xưng tên; cách làm nằm trong tab Hướng dẫn
+        const hov = setupDone() ? -1 : A.held >= 0 ? stage : P.ptrs.map((q) => (q.active ? pendingAt(q.ndc.x, q.ndc.y, 0.12) : -1)).find((j) => j >= 0) ?? -1;
+        const S = hov >= 0 ? (hov === stage && A.for === stage ? A : armed[hov]) : null;
+        rim.want(S?.obj);
+        actTag(hov >= 0 ? gripOf(hov)?.add(new THREE.Vector3(0, 0.4, 0)) ?? null : null, undefined, hov >= 0 ? actName(e.id, hov).replace(/^./, (q) => q.toUpperCase()) : '');
+        if (!a || !o || A.for !== stage) return;
         const [ax, ay, az] = setup[stage].at;
         if (A.held < 0 && a.kind === 'pour') A.tilt += (0.12 - A.tilt) * (1 - Math.exp(-dt * 7));
         if (a.kind === 'squeeze') {
@@ -777,7 +848,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             pools.set(stage, pool);
           }
           const ph = 0.02 + 0.2 * A.prog;
-          pool.visible = A.prog > 0;
+          pool.visible = A.prog > 0 && !a.fills;
           pool.scale.set(1, ph, 1);
           pool.position.set(ax, ay - 0.28 + ph / 2, az);
           if (A.held >= 0 && A.tilt > 0.8 && A.prog < 1) {
@@ -791,59 +862,83 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           }
         }
         if (a.kind === 'turn' && a.tilt) tiltNow = a.tilt.angle * (1 - A.prog);
-        const pct = Math.round(A.prog * 100);
-        const turns = Math.min(a.n ?? 3, Math.floor((A.stir.total / (2 * Math.PI)) * 10) / 10);
-        const hint =
-          a.kind === 'connect'
-            ? a.prop === 'nozzle'
-              ? `${a.verb} ống: chụm đầu ống, kéo tới núm (vòng cam) rồi buông`
-              : `Nối dây: chụm phích, kéo tới vòng cam (chốt cần nối) rồi buông`
-          : a.kind === 'turn'
-            ? A.held >= 0 ? `Vẽ vòng tròn quanh ốc — ${turns}/${a.n ?? 2} vòng` : `${a.verb}: chụm vào ốc (vòng cam) rồi vẽ vòng tròn quanh ốc`
-          : a.kind === 'place'
-            ? `${a.verb}: chụm vật rồi kéo vào vòng cam và buông`
-            : a.kind === 'pour'
-              ? A.held >= 0 ? `Giữ yên miệng lọ trên vòng cam — đã rót ${pct} %` : `${a.verb}: chụm lọ, đưa miệng lọ tới vòng cam rồi giữ yên`
-              : a.kind === 'stir'
-                ? A.held >= 0 ? `Vẽ vòng tròn quanh vòng cam — ${turns}/${a.n ?? 3} vòng` : `${a.verb}: chụm chày (đũa), đưa vào vòng cam rồi vẽ vòng tròn`
-                : `${a.verb}: chụm giữ để bóp, nhả để phồng — ${A.pump.pumps}/${a.n ?? 5} nhịp`;
-        actTag(worldPt(aw.set(ax, ay + (a.kind === 'squeeze' ? 0.75 : 0.95) + 0.05 * Math.sin(elapsed * 4), az)), undefined, hint);
       };
       // mỗi lựa chọn của bài là một nút tròn: bấm = sang lựa chọn kế tiếp; nút cam lớn = một lần đo
       const cycle = (c: NonNullable<typeof e.choices>[number]) => {
         const at = c.options.findIndex((o) => o[0] === live.st.s[c.key]);
         live.dispatch({type: 'choose', key: c.key, value: c.options[(at + 1) % c.options.length][0]});
       };
-      // ---- CHỌN phương án bằng VẬT THẬT (benchPick): mỗi phương án là một vật trên khay ở mép bàn; cầm một vật đặt vào vòng vàng ở dụng cụ để chọn
+      // ---- CHỌN phương án bằng VẬT THẬT (benchPick): mỗi phương án là một vật trên khay ở mép bàn; cầm một vật đặt vào chỗ dùng ở dụng cụ để chọn
       const choices = e.choices ?? [];
       const targetOf = (c: (typeof choices)[number], i: number): [number, number, number] => BENCH_PICK[e.id]?.[c.key] ?? [-0.6 + i * 0.9, 0.2, 0.2];
-      const TRAY_Z = 2.0;
+      let trayZ = 2.0;
+      let trayX: [number, number] = [-3.1, 3.1];
       const toggles = choices.map((c) => isToggle(c.options.map((o) => o[1])));
       // cờ do bước chuẩn bị đặt (AUTO_FLAG): không có vật, không có vòng; cảnh tự đặt "Rồi" khi bước làm xong
       const autoStep = choices.map((c) => AUTO_FLAG[e.id]?.[c.key]);
-      const groups = choices.map((c, i) => (autoStep[i] !== undefined ? 0 : toggles[i] ? 1 : c.options.length));
+      const selector = choices.map((c) => !!SELECTOR[e.id]?.includes(c.key));
+      const merged = choices.map((c) => !!MERGED[e.id]?.includes(c.key));
+      const groups = choices.map((c, i) => (autoStep[i] !== undefined || selector[i] ? 0 : toggles[i] ? 1 : c.options.length));
       const slotsX = trayLayout(groups);
       type PickItem = {ci: number; opt: number; obj: THREE.Object3D | null; slot: THREE.Vector3; tag: ReturnType<typeof k.label>; held: boolean; label: string};
+      /** chiều cao vật (hệ bộ dụng cụ), để nhãn nằm sát ngay trên vật */
+      const tall = (o: THREE.Object3D): number => (o.userData.tall ??= (new THREE.Box3().setFromObject(o).max.y - o.getWorldPosition(new THREE.Vector3()).y) / root.scale.y);
       const pickItems: PickItem[] = choices.flatMap((c, ci) =>
         slotsX[ci].map((x, j) => {
           const opt = toggles[ci] ? 1 : j;
-          return {ci, opt, obj: null, slot: new THREE.Vector3(x, 0, TRAY_Z), tag: k.label('', '#8A6A12'), held: false, label: toggles[ci] ? `${c.label}: ${c.options[1][1]}` : c.options[opt][1]} as PickItem;
+          return {ci, opt, obj: null, slot: new THREE.Vector3(x, 0.017, trayZ), tag: k.label('', '#8A6A12'), held: false, label: e.reading ? c.label.replace(/^Đã đọc: q/, 'Q') : toggles[ci] && !/^cổng quang/i.test(c.options[0][1]) ? `${c.label}: ${c.options[1][1]}` : c.options[opt][1]} as PickItem;
         }),
       );
-      const pickRings = choices.map((c, i) => {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.028, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#E3B341', transparent: true, opacity: 0.95, depthTest: false}));
-        ring.position.set(...targetOf(c, i));
-        ring.renderOrder = 5;
-        ring.visible = autoStep[i] === undefined;
-        root.add(ring);
-        return {ring, tag: k.label('', '#8A6A12')};
-      });
-      if (pickItems.length) {
-        // khay: khay nhựa trắng ngà dọc mép bàn phía người nhìn (thấy rõ trên cả bàn đá đen lẫn bàn xám)
-        const mat = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.012, 0.46), new THREE.MeshStandardMaterial({color: '#E4E5E1', roughness: 0.55}));
-        mat.position.set(0, 0.01, TRAY_Z);
-        root.add(mat);
+      const pickSpots = choices.map((c, i) => ({at: new THREE.Vector3(...targetOf(c, i)), tag: k.label('', '#8A6A12')}));
+      const tray = pickItems.length ? new THREE.Mesh(new THREE.BoxGeometry(1, 0.012, 0.46), new THREE.MeshStandardMaterial({color: '#6B4A2E', roughness: 0.7})) : null;
+      if (tray) {
+        // khay gỗ dọc mép bàn phía người nhìn (giấy trắng, thủy tinh, kim loại đặt lên đều nổi rõ)
+        tray.scale.x = trayX[1] - trayX[0];
+        tray.position.set(0, 0.01, trayZ);
+        root.add(tray);
       }
+      /**
+       * Mỗi bộ dụng cụ phóng một tỉ lệ khác nhau nên chỗ bày vật phải tính lại trên MẶT BÀN THẬT (x −4,2…3,6; mép trước z = 2,6) khi đã biết tỉ lệ:
+       * hàng sát mép là khay chọn (cạnh các núm, đồng hồ hẹn giờ), hàng trong là vật của việc chuẩn bị và vật chỉnh thông số. Không vật nào lơ lửng ngoài bàn.
+       */
+      const layout = () => {
+        const s = root.scale.x;
+        const lx = (w: number) => (w - root.position.x) / s;
+        const lz = (w: number) => (w - root.position.z) / s;
+        const nd = timed.length + railed.length + selector.filter(Boolean).length;
+        const x0 = lx(-4.1);
+        const x1 = lx(3.5);
+        trayZ = lz(2.45);
+        if (tray) {
+          const left = nd ? lx(dialAt(nd - 1)[0] + 0.75) : x0;
+          const row = trayLayout(groups, Math.min(5.6, x1 - left - 0.5), Math.min(0.4, (x1 - left) * 0.08));
+          const all = row.flat();
+          const half = (all[all.length - 1] - all[0]) / 2 + 0.3;
+          const c = Math.min(x1 - half, Math.max(left + half, 0));
+          let i = 0;
+          for (const g of row) for (const x of g) pickItems[i++].slot.set(x + c, 0.017, trayZ);
+          trayX = [c - half, c + half];
+          tray.scale.x = 2 * half;
+          tray.position.set(c, 0.01, trayZ);
+        }
+        area.x0 = x0 + 0.05;
+        area.x1 = x1;
+        area.zf = tray ? trayZ - 0.27 : lz(2.6);
+        // hàng trong: trước mặt bộ dụng cụ, sau khay và sau các núm
+        const zIn = tray ? trayZ - 0.62 : nd ? lz(1.6) : lz(2.3);
+        for (const {si, slot} of paramItems) slot.z = Math.min(zIn + (slot.z - paramSpecs[si].pp.from[2]), slot.z);
+        // cả hàng vật dịch ngang cho nằm trọn trên mặt bàn
+        paramSpecs.forEach((_, si) => {
+          const xs = paramItems.filter((it) => it.si === si).map((it) => it.slot.x);
+          const m = 0.3;
+          const dx = Math.max(0, x0 + m - Math.min(...xs)) - Math.max(0, Math.max(...xs) - (x1 - m));
+          for (const it of paramItems) if (it.si === si) it.slot.x += dx;
+          pileAt[si].x += dx;
+          pileAt[si].z = Math.min(zIn, pileAt[si].z);
+        });
+        const taken = paramItems.map((it) => [it.slot.x, 0, it.slot.z] as [number, number, number]);
+        spot = layoutSpots(zIn, x0, x1, taken);
+      };
       let pickFail = false;
       const stateOn = (it: PickItem) => {
         const c = choices[it.ci];
@@ -854,7 +949,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         const value = toggles[it.ci] ? c.options[on ? 1 : 0][0] : c.options[it.opt][0];
         if (live.st.s[c.key] !== value) live.dispatch({type: 'choose', key: c.key, value});
       };
-      // vật chọn nằm trên MẶT dụng cụ dưới vòng vàng: bắn tia từ vòng vàng xuống bộ dụng cụ lấy độ cao (không lơ lửng); chưa tải xong thì hạ 0,1
+      // vật chọn nằm trên MẶT dụng cụ dưới chỗ dùng: bắn tia từ chỗ dùng xuống bộ dụng cụ lấy độ cao (không lơ lửng); chưa tải xong thì hạ 0,1
       const surfRay = new THREE.Raycaster();
       const surfCache = new Map<string, number>();
       const surfaceAt = (tx: number, ty: number, tz: number): number => {
@@ -879,7 +974,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           const c = choices[it.ci];
           const sk = partOf(propLib, `Prop_${pickProp(e.id, c.key, it.opt)}`);
           if (!sk) {
-            pickFail = true; // thiếu mô hình: quay về cách chạm vòng vàng để đổi, không để học sinh kẹt
+            pickFail = true; // thiếu mô hình: quay về cách chạm chỗ dùng để đổi, không để học sinh kẹt
             continue;
           }
           glassify(sk.obj, 0.2);
@@ -888,6 +983,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           sk.obj.position.copy(it.slot);
           root.add(sk.obj);
           it.obj = sk.obj;
+          it.obj.name = `pick-${pickProp(e.id, c.key, it.opt)}`;
         }
       };
       const pickWorld = new THREE.Vector3();
@@ -898,7 +994,8 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         let best: PickItem | undefined;
         let bd = reach;
         for (const it of pickItems) {
-          if (!it.obj) continue;
+          // vật "có / không" đã nhập vào bộ dụng cụ (ẩn) vẫn cầm ra lại được, nếu không thì không bỏ chọn được nữa
+          if (!it.obj || (!it.obj.visible && !toggles[it.ci])) continue;
           const d = P.distAt(nx, ny, root.localToWorld(pickWorld.copy(pickGrab(it))));
           if (d < bd) {
             bd = d;
@@ -909,7 +1006,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       };
       const pickRingAt = (nx: number, ny: number, reach: number) => {
         root.updateMatrixWorld();
-        return pickFail ? pickRings.findIndex((q) => P.distAt(nx, ny, root.localToWorld(pickWorld.copy(q.ring.position))) < reach) : -1;
+        return pickFail ? pickSpots.findIndex((q) => P.distAt(nx, ny, root.localToWorld(pickWorld.copy(q.at))) < reach) : -1;
       };
       /** nhận một con trỏ cho việc chọn bằng vật; true = con trỏ đang cầm / vừa nhả một vật chọn */
       const pickInput = (ptr: (typeof P.ptrs)[number], n: number): boolean => {
@@ -920,14 +1017,16 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           ptr.hot = true;
           if (down) {
             const ci = held.ci;
-            const [, ty] = targetOf(choices[ci], ci);
-            const h = localAt(x, y, ty);
-            pickPos.set(Math.max(-3.1, Math.min(3.1, h.x)), ty + 0.22, Math.max(-1.7, Math.min(2.6, h.z)));
+            const {at} = pickSpots[ci];
+            const h = localAt(x, y, at.y);
+            pickPos.set(Math.max(-3.1, Math.min(3.1, h.x)), at.y + 0.22, Math.max(-1.7, Math.min(2.6, h.z)));
+            // lại gần dụng cụ thì vật tự trượt vào chỗ dùng
+            pickPos.lerp(pickRest(held), 0.9 * pullIn(Math.hypot(h.x - at.x, h.z - at.z)));
             return true;
           }
-          // buông: gần vòng vàng thì chọn phương án của vật này; không thì vật về chỗ (khay, hoặc vòng vàng nếu đang là phương án chọn)
+          // buông ở dụng cụ thì chọn phương án của vật này; không thì vật về khay (hoặc về dụng cụ nếu đang là phương án chọn)
           const ci = held.ci;
-          const near = P.distAt(x, y, root.localToWorld(pickWorld.copy(pickRings[ci].ring.position))) < Math.max(0.2, ptr.reach);
+          const near = P.distAt(x, y, root.localToWorld(pickWorld.copy(pickSpots[ci].at))) < Math.max(0.24, ptr.reach);
           held.held = false;
           pickHeldBy.delete(held);
           if (near) choose(held, true);
@@ -944,6 +1043,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       };
       const pickHeldBy = new Map<PickItem, number>();
       const pickPos = new THREE.Vector3();
+      const readCard = e.reading ? k.card('#C4261A') : null;
       const framePick = (dt: number) => {
         buildPickItems();
         const f = 1 - Math.exp(-dt * 12);
@@ -957,48 +1057,56 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           if (!it.obj) continue;
           const on = stateOn(it);
           const goal = it.held ? pickPos : on ? pickRest(it) : it.slot;
-          it.obj.position.lerp(goal, it.held ? 1 : f);
+          it.obj.position.lerp(goal, it.held ? 1 - Math.exp(-dt * 20) : f);
+          if (it.held || hovered.has(it)) rim.want(it.obj);
+          it.obj.visible = !(on && !it.held && merged[it.ci] && it.obj.position.distanceTo(goal) < 0.08);
           it.obj.rotation.set(0, 0, 0);
           const c = choices[it.ci];
           root.updateMatrixWorld();
           // nhãn xen kẽ hai tầng và rút gọn cho khỏi chồng nhau; chỉ hiện đủ tên khi trỏ vào hoặc đang cầm
           const full = it.held || hovered.has(it);
-          const short = it.label.length > 16 ? `${it.label.slice(0, 15)}…` : it.label;
-          it.tag(root.localToWorld(pickWorld.copy(it.obj.position).add(new THREE.Vector3(0, full ? 0.95 : 0.5 + (pickItems.indexOf(it) % 2) * 0.32, 0))), undefined, `${on ? '✓ ' : ''}${full ? it.label : short}`);
+          const short = trayLabel(it.label);
+          it.tag(on && !full ? null : root.localToWorld(pickWorld.copy(it.obj.position).add(new THREE.Vector3(0, tall(it.obj) + (full ? 0.3 : 0.16), 0))), undefined, `${on ? '✓ ' : ''}${full ? it.label : short}`);
           void c;
+        }
+        if (readCard) {
+          const it = pickItems.find((q) => q.held) ?? pickItems.find((q) => hovered.has(q));
+          const c = it && choices[it.ci];
+          readCard(it?.obj ? root.localToWorld(pickWorld.copy(it.obj.position).add(new THREE.Vector3(0, 0.45, 0))) : null, c ? [{t: 'h', a: c.label.replace(/^Đã đọc: /, '')}, ...e.reading![c.key].map((a) => ({t: 'p' as const, a: `• ${a}`}))] : undefined);
         }
         choices.forEach((c, i) => {
           const cur = c.options.find((o) => o[0] === live.st.s[c.key])?.[1] ?? '';
           const [tx, ty, tz] = targetOf(c, i);
           root.updateMatrixWorld();
-          pickRings[i].ring.scale.setScalar(1 + 0.1 * Math.sin(performance.now() / 260 + i));
-          if (autoStep[i] !== undefined) return pickRings[i].tag(null);
-          pickRings[i].tag(root.localToWorld(pickWorld.set(tx, ty + 0.75, tz)), undefined, pickFail ? `${c.label}: ${cur} · chạm để đổi` : `Chọn "${c.label}": ${cur} — cầm một vật ở khay, đặt vào vòng vàng`);
+          if (autoStep[i] !== undefined || selector[i]) return pickSpots[i].tag(null);
+          pickSpots[i].tag(root.localToWorld(pickWorld.set(tx, ty + 0.5, tz)), undefined, pickFail ? `${c.label}: ${cur} · chạm để đổi` : e.reading ? `Chỗ đọc${cur === 'Rồi' ? ': đã đọc' : ''}` : `${c.label}: ${cur}`);
         });
       };
-      // ---- THÔNG SỐ bằng VẬT THẬT (thay cần gạt cam trên rãnh): `set` — mỗi vật một giá trị, đặt vào vòng vàng là chọn;
+      // ---- THÔNG SỐ bằng VẬT THẬT (thay cần gạt cam trên rãnh): `set` — mỗi vật một giá trị, đặt vào chỗ dùng là chọn;
       // `count` — mỗi vật một đơn vị, giá trị = số vật đang ở chỗ dùng (thả từng con cá vào bể, đặt từng mẩu mẫu lên đĩa cân, bón từng gói phân)
       type ParamItem = {si: number; j: number; obj: THREE.Object3D | null; slot: THREE.Vector3; held: boolean; tag: ReturnType<typeof k.label>};
+      /** vật to nhỏ khác nhau (lát cắt thân cây): xếp theo bề ngang thật của từng vật, cách nhau 0,08 */
+      const sizedRow = (pp: (typeof paramSpecs)[number]['pp']) => {
+        const w = pp.values!.map((v) => 0.62 * pp.size!(v) + 0.08);
+        const total = w.reduce((a, b) => a + b, 0);
+        return w.map((q, i) => w.slice(0, i).reduce((a, b) => a + b, 0) + q / 2 - total / 2);
+      };
       const paramItems: ParamItem[] = paramSpecs.flatMap(({pp}, si) => {
         const n = pp.mode === 'set' ? pp.values!.length : pp.n ?? 0;
         return Array.from({length: n}, (_, j) => {
           // chỗ bày lúc đầu: hàng ngang (set) hoặc đống / dãy hai hàng (count) quanh `from`
           const slot =
             pp.mode === 'set'
-              ? new THREE.Vector3(pp.from[0] + (j - (n - 1) / 2) * 0.4, pp.from[1], pp.from[2])
+              ? new THREE.Vector3(pp.from[0] + (pp.size ? sizedRow(pp)[j] : (j - (n - 1) / 2) * (pp.prop === 'jug' ? 0.58 : 0.4)), pp.from[1], pp.from[2])
               : pp.prop === 'fish'
                 ? new THREE.Vector3(pp.from[0] + Math.cos(j * 2.4) * 0.07 * Math.min(1, j / 3), 0.07 + 0.028 * j, pp.from[2] + Math.sin(j * 2.4) * 0.07 * Math.min(1, j / 3))
                 : new THREE.Vector3(pp.from[0] + ((j % Math.ceil(n / 2)) - (Math.ceil(n / 2) - 1) / 2) * 0.27, pp.from[1], pp.from[2] + Math.floor(j / Math.ceil(n / 2)) * 0.26 - 0.13);
           return {si, j, obj: null, slot, held: false, tag: k.label('', '#8A6A12')} as ParamItem;
         });
       });
-      const paramRings = paramSpecs.map(({pp}) => {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(pp.mode === 'count' ? 0.24 : 0.17, 0.028, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#E3B341', transparent: true, opacity: 0.95, depthTest: false}));
-        ring.position.set(pp.at[0], pp.at[1] + (pp.prop === 'fish' ? 0.45 : 0.15), pp.at[2]);
-        ring.renderOrder = 5;
-        root.add(ring);
-        return {ring, tag: k.label('', '#8A6A12'), pile: k.label('', '#8A6A12')};
-      });
+      /** giữa đống vật chờ của từng thông số (sau khi xếp lại theo mặt bàn) */
+      const pileAt = paramSpecs.map(({pp}) => new THREE.Vector3(...pp.from));
+      const paramSpots = paramSpecs.map(({pp}) => ({at: new THREE.Vector3(pp.at[0], pp.at[1] + (pp.prop === 'fish' ? 0.45 : 0.15), pp.at[2]), tag: k.label('', '#8A6A12'), pile: k.label('', '#8A6A12')}));
       // cá chờ thả nằm trong cốc nước (không nằm khô trên bàn)
       const fishCups: {si: number; obj: THREE.Object3D | null}[] = paramSpecs.map(({pp}, si) => ({si, obj: null})).filter((c) => paramSpecs[c.si].pp.prop === 'fish');
       const pVal = (si: number) => live.st.p[paramSpecs[si].p.key];
@@ -1021,7 +1129,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const paramRest = (it: ParamItem): THREE.Vector3 => {
         const {pp} = paramSpecs[it.si];
         const [tx, ty, tz] = pp.mode === 'set' ? pp.at : countSpot(pp, it.j);
-        if (pp.prop === 'fish') return new THREE.Vector3(tx, ty, tz); // cá bơi giữa nước
+        if (pp.prop === 'fish' || pp.prop === 'weed') return new THREE.Vector3(tx, ty, tz); // cá bơi giữa nước, rong cắm xuống cát (không nằm trên mặt nước)
         // khay cân / chồng gia trọng trên xe: độ cao đã biết (không dò mặt bộ dụng cụ: cân là vật rời, xe chạy)
         if (pp.scale || pp.stack) return new THREE.Vector3(tx, ty + (pp.scale ? (it.j % 3) * 0.012 : 0), tz).add(rideOff(pp, rideV));
         return new THREE.Vector3(tx, surfaceAt(tx, ty, tz), tz);
@@ -1069,15 +1177,16 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         for (const it of paramItems) {
           if (it.obj) continue;
           const {pp} = paramSpecs[it.si];
-          const sk = partOf(propLib, `Prop_${pp.prop}`);
+          const sk = pp.prop === 'ice' ? {obj: iceCube(), mats: [] as THREE.MeshStandardMaterial[]} : partOf(propLib, `Prop_${pp.prop}`);
           if (!sk) continue;
-          glassify(sk.obj, 0.2);
+          if (pp.prop !== 'ice') glassify(sk.obj, 0.2);
           const v = pp.mode === 'set' ? pp.values![it.j] : 0;
           // mẩu mẫu: cùng một lá gan gà (nâu đỏ như trong cối), không tô mỗi mẩu một màu
           const col = new THREE.Color(pp.tint ? pp.tint(v) : pp.prop === 'sample' ? ['#7A3A2A', '#83402E', '#6E3426'][it.j % 3] : pp.prop === 'fish' ? ['#E8742A', '#E8A03A', '#D9481C', '#F2C14E'][it.j % 4] : tintOf(pp.name(v), it.j));
           for (const m of sk.mats) if (m.name === 'tint') m.color.copy(col);
           // xấp phiếu dày theo số phiếu; dải giấy sắc kí: vạch chì đích dời theo quãng đường dung môi
           if (pp.grow) sk.obj.scale.set(1, Math.max(0.4, v / 50), 1);
+          if (pp.size) sk.obj.scale.setScalar(pp.size(v));
           if (pp.prop === 'fish' && it.slot.y > 0) sk.obj.scale.setScalar(0.6);
           sk.obj.position.copy(it.slot);
           root.add(sk.obj);
@@ -1131,12 +1240,14 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           if (ptr.active && ptr.down) {
             const h = localAt(x, y, pp.at[1]);
             paramPos.set(Math.max(-3.1, Math.min(3.1, h.x)), pp.at[1] + 0.25, Math.max(-1.7, Math.min(2.6, h.z)));
+            const {at} = paramSpots[held.si];
+            if (pp.mode === 'set') paramPos.lerp(paramRest(held), 0.9 * pullIn(Math.hypot(h.x - at.x, h.z - at.z)));
             return true;
           }
           held.held = false;
           paramHeldBy.delete(held);
           root.updateMatrixWorld();
-          const near = P.distAt(x, y, root.localToWorld(paramW.copy(paramRings[held.si].ring.position))) < Math.max(pp.mode === 'count' ? 0.26 : 0.2, ptr.reach);
+          const near = P.distAt(x, y, root.localToWorld(paramW.copy(paramSpots[held.si].at))) < Math.max(pp.mode === 'count' ? 0.28 : 0.24, ptr.reach);
           const c = countOf(pp, pVal(held.si));
           if (pp.mode === 'set') {
             if (near) pSet(held.si, pp.values![held.j]);
@@ -1148,6 +1259,10 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         let it = paramAt(x, y, Math.max(0.14, ptr.reach));
         if (!it) return false;
         const {pp} = paramSpecs[it.si];
+        if (pp.after !== undefined && setup[pp.after] && !done[pp.after]) {
+          warn(`Phải làm trước: ${low(setup[pp.after].label)}`, root.localToWorld(it.obj!.position.clone().add(new THREE.Vector3(0, 0.5, 0))));
+          return false;
+        }
         if (pp.mode === 'count') {
           // cầm một vật ở đống thì thành vật đầu tiên chưa dùng; cầm một vật ở chỗ dùng thì thành vật cuối đang dùng
           const c = countOf(pp, pVal(it.si));
@@ -1177,6 +1292,9 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           const {pp} = paramSpecs[it.si];
           const on = paramOn(it);
           const goal = it.held ? paramPos : on ? paramRest(it) : it.slot;
+          // móc cân chưa treo lên dụng cụ thì các quả cân của nó cũng chưa có
+          if (pp.ride !== undefined) it.obj.visible = !on || it.held || byN.get(pp.ride)?.obj.visible !== false;
+          if (pp.merged) it.obj.visible = !(on && !it.held && it.obj.position.distanceTo(goal) < 0.08);
           if (on && !it.held && pp.ride !== undefined) {
             // vật nằm trên xe: bám theo xe ngay (xe chạy nhanh), chỉ phần lệch lúc vừa đặt xuống là trôi dần về chỗ
             const lag = (it.obj.userData.lag as THREE.Vector3 | undefined) ?? it.obj.position.clone().sub(goal);
@@ -1185,8 +1303,9 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             it.obj.position.copy(goal).add(lag);
           } else {
             delete it.obj.userData.lag;
-            it.obj.position.lerp(goal, it.held ? 1 : f);
+            it.obj.position.lerp(goal, it.held ? 1 - Math.exp(-dt * 20) : f);
           }
+          if (it.held || hovered.has(it)) rim.want(it.obj);
           // mẩu mẫu trên khay cân: bỏ đĩa nhỏ riêng (mẩu nằm trong khay của cân), thu nhỏ cho vừa khay
           if (pp.scale) {
             const inBoat = on && !it.held;
@@ -1208,19 +1327,19 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           if (pp.mode === 'set') {
             const full = it.held || hovered.has(it);
             const label = pp.name(pp.values![it.j]);
-            it.tag(root.localToWorld(paramW.copy(it.obj.position).add(new THREE.Vector3(0, full ? 0.8 : 0.45 + (it.j % 2) * 0.22, 0))), undefined, `${on ? '✓ ' : ''}${full ? label : label.replace(/^(Đệm |Xấp |Giấy kẻ vạch )/, '')}`);
+            it.tag(on && !full ? null : root.localToWorld(paramW.copy(it.obj.position).add(new THREE.Vector3(0, tall(it.obj) + (full ? 0.3 : 0.16), 0))), undefined, `${on ? '✓ ' : ''}${full ? label : label.replace(/^(Đệm |Xấp |Giấy kẻ vạch )/, '')}`);
           } else it.tag(null);
         }
         paramSpecs.forEach(({p, pp}, si) => {
-          const r = paramRings[si];
-          r.ring.scale.setScalar(1 + 0.1 * Math.sin(performance.now() / 260 + si));
-          if (pp.ride !== undefined) r.ring.position.set(pp.at[0], pp.at[1] + 0.15, pp.at[2]).add(rideOff(pp, rideV));
+          const r = paramSpots[si];
+          if (pp.ride !== undefined) r.at.set(pp.at[0], pp.at[1] + 0.15, pp.at[2]).add(rideOff(pp, rideV));
           if (pp.scale) drawScale(si, paramItems.filter((it) => it.si === si && paramOn(it) && !it.held).length * (pp.unit ?? 1));
           root.updateMatrixWorld();
-          r.tag(root.localToWorld(paramW.set(pp.at[0], pp.at[1] + (pp.prop === 'fish' ? 1.0 : 0.75), pp.at[2]).add(rideOff(pp, rideV))), undefined, pp.mode === 'set' ? `${p.label}: ${pVal(si)}${p.unit ? ` ${p.unit}` : ''} — cầm một vật, đặt vào vòng vàng` : `${pp.name(pVal(si))} — đặt thêm / nhấc bớt từng vật`);
+          const gone = pp.ride !== undefined && byN.get(pp.ride)?.obj.visible === false;
+          r.tag(gone ? null : root.localToWorld(paramW.set(pp.at[0], pp.at[1] + (pp.prop === 'fish' ? 1.0 : 0.75), pp.at[2]).add(rideOff(pp, rideV))), undefined, pp.mode === 'set' ? `${p.label}: ${fmt(pVal(si), 3)}${p.unit ? ` ${p.unit}` : ''}` : pp.name(pVal(si)));
           if (pp.mode === 'count') {
             const left = (pp.n ?? 0) - countOf(pp, pVal(si));
-            r.pile(left > 0 ? root.localToWorld(paramW.set(pp.from[0], (pp.prop === 'fish' ? 0.55 : 0.45), pp.from[2])) : null, undefined, `${p.label}: còn ${left} ${pp.prop === 'fish' ? 'con' : pp.prop === 'sample' ? 'mẩu' : pp.prop === 'weight' ? 'quả' : 'gói'} — chụm một vật, kéo vào vòng vàng`);
+            r.pile(left > 0 ? root.localToWorld(paramW.copy(pileAt[si]).setY(pp.prop === 'fish' ? 0.55 : 0.4)) : null, undefined, `Còn ${left} ${pp.one ?? 'vật'}`);
           } else r.pile(null);
         });
       };
@@ -1298,9 +1417,23 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         const hov = busy >= 0 ? polarHeld[busy] : P.ptrs.map((q) => (q.active ? polarAt(q.ndc.x, q.ndc.y, 0.12) : -1)).find((h) => h >= 0) ?? -1;
         if (hov < 0) return polarTag(null);
         const arm = polar.arms[hov];
-        polarTag(polarPin(hov, polarW).add(new THREE.Vector3(0, 0.3, 0)), undefined, `Kéo ${arm.what}: ${fmt(live.st.p[arm.F], 1)} N · góc giữa hai lực ${fmt(live.st.p[polar.angle], 0)}°`);
+        polarTag(polarPin(hov, polarW).add(new THREE.Vector3(0, 0.3, 0)), undefined, `${arm.what[0].toUpperCase()}${arm.what.slice(1)}: ${fmt(live.st.p[arm.F], 1)} N · góc giữa hai lực ${fmt(live.st.p[polar.angle], 0)}°`);
       };
-      const buttons = pads(k, P, []);
+      // chọn mức trên một MÁY (tần số loa…): công tắc xoay chia nấc cùng hàng với các núm, không phải tấm thẻ
+      const buttons = pads(
+        k,
+        P,
+        choices
+          .filter((c) => SELECTOR[e.id]?.includes(c.key))
+          .map((c, j) => ({
+            at: dialAt(timed.length + railed.length + j),
+            color: '#26221E',
+            r: 0.24,
+            text: () => `${c.label}: ${c.options.find((o) => o[0] === live.st.s[c.key])?.[1] ?? ''}`,
+            press: () => cycle(c),
+            notch: () => [c.options.findIndex((o) => o[0] === live.st.s[c.key]), c.options.length] as [number, number],
+          })),
+      );
       // bộ phận chỉ có sau khi mô hình tải xong nên danh sách lấy theo từng khung hình
       const unitText = (key: string) => `${fmt(live.st.p[key], 3)}${slider(key).unit ? ` ${slider(key).unit}` : ''}`;
       // thông số thời gian: ĐỒNG HỒ HẸN GIỜ nằm trên bàn (Blender), chụm rồi kéo ngang để quay kim (một vòng 300° = cả thang)
@@ -1341,7 +1474,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             }),
           )
           .catch(() => undefined);
-      const timerGrabs = partGrabs(k, P, () => [...timers, ...dials].map((t) => t.grab), () => 1);
+      const timerGrabs = partGrabs(k, P, () => [...timers, ...dials].map((t) => t.grab), () => 1, rim);
       const timerAt = new THREE.Vector3();
       const grabs = partGrabs(
         k,
@@ -1349,6 +1482,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         // phần động còn nằm chờ ở mép bàn (việc chuẩn bị chưa làm) là vật để đặt vào chỗ, chưa phải núm chỉnh thông số
         () => movers.filter((mv) => mv.m.what && grabOf(e.id, mv.m.param)?.n === mv.m.n && !setup.some((st, i) => !done[i] && st.act?.part === mv.m.n)).map((mv) => ({obj: mv.obj, m: mv.m, read: () => unit(mv.m.param), write: (t: number) => setParam(mv.m.param, t), text: () => unitText(mv.m.param)})),
         () => root.scale.x,
+        rim,
       );
       // LÀM thí nghiệm: chạm (chụm / nhấn) vào chính dụng cụ = thực hiện thao tác của bài (thả xe, thả bi, gõ âm thoa…): thí nghiệm chạy lại từ đầu
       // và một dòng số đo được ghi. Dụng cụ để chạm: các vật chuyển động của bài (xe, bi, con lắc…), bài không có thì là cả bộ dụng cụ.
@@ -1402,7 +1536,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const lev = new THREE.Group();
       const levBase = new THREE.MeshStandardMaterial({color: knife ? '#1A1A1C' : '#2C2F33', roughness: 0.5});
       const levMetal = new THREE.MeshStandardMaterial({color: '#C98A4A', metalness: 0.8, roughness: 0.3});
-      const levHandle = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({color: '#FF8A3D', emissive: '#FF8A3D', emissiveIntensity: 0.5, roughness: 0.4}));
+      const levHandle = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshStandardMaterial({color: '#A8281C', roughness: 0.4}));
       const blade = new THREE.Group();
       if (knife) {
         const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.3), levBase);
@@ -1416,16 +1550,15 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         const bl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.025, 0.06), levMetal);
         bl.position.set(0.31, 0, 0);
         blade.add(bl);
-        // tay cầm cách điện bằng bakelite đen như khóa dao thật; ánh cam nhẹ cho biết chỗ cầm
+        // tay cầm cách điện bằng bakelite đen như khóa dao thật
         (levHandle.material as THREE.MeshStandardMaterial).color.set('#26221E');
-        (levHandle.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.28;
         levHandle.scale.set(1, 0.8, 0.8);
         levHandle.position.set(0.66, 0, 0);
         blade.add(levHandle);
         blade.position.set(0, 0.18, 0);
         lev.add(blade);
       } else if (watchAt) {
-        // đồng hồ đã có trong bộ dụng cụ: chỉ đánh dấu núm bấm bằng chấm cam nhỏ, nhấn thì núm lún xuống
+        // đồng hồ đã có trong bộ dụng cụ: núm bấm lún xuống khi nhấn
         levHandle.scale.setScalar(0.38);
         levHandle.position.set(0, 0.04, -0.2);
         lev.add(levHandle);
@@ -1452,7 +1585,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           lev.add(ring);
         }
         lev.add(cover);
-        // bút: ngòi chạm giấy dưới chấm cam (chỗ cầm), thân nghiêng về sau như tay đang cầm viết
+        // bút: ngòi chạm giấy ngay dưới chỗ cầm, thân nghiêng về sau như tay đang cầm viết
         (levHandle.material as THREE.MeshStandardMaterial).visible = false;
         const pen = new THREE.Group();
         const nib = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 12).rotateX(Math.PI), new THREE.MeshStandardMaterial({color: '#C9CED6', metalness: 0.9, roughness: 0.3}));
@@ -1461,8 +1594,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         body.position.y = 0.22;
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.1, 14), new THREE.MeshStandardMaterial({color: '#1F4FA8', roughness: 0.4}));
         cap.position.y = 0.36;
-        const grip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), levHandle.material.clone());
-        (grip.material as THREE.MeshStandardMaterial).visible = true;
+        const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.1, 14), new THREE.MeshStandardMaterial({color: '#24262B', roughness: 0.8}));
         grip.position.y = 0.12;
         pen.add(nib, body, cap, grip);
         pen.rotation.set(-0.35, 0, -0.45);
@@ -1526,11 +1658,11 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         for (const w of wires) for (const q of w.pts) circ(q[0], q[2], 0.1);
         setup.forEach((st) => {
           const s0 = st.act?.kind === 'connect' ? st.act.src : undefined;
-          if (s0) for (let t = 0; t <= 1; t += 0.1) circ(s0[0] + (st.at[0] - s0[0]) * t, s0[2] + (st.at[2] - s0[2]) * t, 0.1);
+          if (s0) for (let t = 0; t <= 1; t += 0.1) circ(s0[0] + (st.at[0] - s0[0]) * t, s0[2] + (st.at[2] - s0[2]) * t, st.act?.prop === 'nozzle' ? 0.3 : 0.1);
         });
         paramItems.forEach((it) => circ(it.slot.x, it.slot.z, 0.28));
         paramSpecs.forEach(({pp}) => circ(pp.at[0], pp.at[2], 0.3));
-        if (pickItems.length) obs.push([-3.1, TRAY_Z - 0.25, 3.1, TRAY_Z + 0.25]);
+        if (pickItems.length) obs.push([trayX[0], trayZ - 0.25, trayX[1], trayZ + 0.25]);
         choices.forEach((c, i) => {
           const t = targetOf(c, i);
           circ(t[0], t[2], 0.28);
@@ -1538,10 +1670,16 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         for (const q of byN.values()) {
           const qb = new THREE.Box3().setFromObject(q.obj);
           if (qb.isEmpty()) continue;
-          const u = root.worldToLocal(qb.min.clone());
-          const v = root.worldToLocal(qb.max.clone());
-          obs.push([Math.min(u.x, v.x), Math.min(u.z, v.z), Math.max(u.x, v.x), Math.max(u.z, v.z)]);
+          // chừa cả chỗ vật đang bày ở mép bàn lẫn chỗ nó nằm sau khi dùng
+          const po = partOffs.get(q.obj)?.clone().multiplyScalar(root.scale.x);
+          for (const d of po ? [new THREE.Vector3(), offApplied ? po.negate() : po] : [new THREE.Vector3()]) {
+            const u = root.worldToLocal(qb.min.clone().add(d));
+            const v = root.worldToLocal(qb.max.clone().add(d));
+            obs.push([Math.min(u.x, v.x), Math.min(u.z, v.z), Math.max(u.x, v.x), Math.max(u.z, v.z)]);
+          }
         }
+        // vòng kính phóng to đứng trên bàn: sổ đặt ngay sau nó thì bị che
+        for (const o of root.children) if (o.userData.lens) circ(o.position.x, o.position.z - 0.9, 0.8);
         for (const w of [...timers.map((t) => t.body.position.clone()), ...dials.map((d) => new THREE.Vector3(d.x, 0, 2.3))]) {
           const l = root.worldToLocal(w);
           circ(l.x, l.z, 0.45 / root.scale.x);
@@ -1559,7 +1697,14 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             root.localToWorld(w0.set(R[0], 0, R[1]));
             root.localToWorld(w1.set(R[2], 0, R[3]));
             if (w0.x < -4.3 || w1.x > 3.7 || w0.z < -2.5 || w1.z > 2.75) continue; // trong mặt bàn
-            let hit = R[0] < b.x && R[2] > a.x && R[1] < b.z && R[3] > a.z ? 1 : 0;
+            let hit = 0;
+            // chỗ dụng cụ đứng yên THẬT SỰ chiếm: sổ / khóa có thể nằm giữa bộ dụng cụ nhưng không đè lên hay chui dưới vật nào
+            for (let cx = R[0] - 0.05; cx <= R[2] + 0.14; cx += 0.08) for (let cz = R[1] - 0.05; cz <= R[3] + 0.12; cz += 0.08) if (taken(cx, cz)) hit += 0.1;
+            if (hit) hit += 0.6;
+            // dụng cụ cao đứng ngay phía trước thì che mất trang giấy
+            let hid = 0;
+            for (let cx = R[0]; cx <= R[2]; cx += 0.16) for (let cz = R[3]; cz <= R[3] + 0.7; cz += 0.12) if (taken(cx, cz)) hid += 0.03;
+            hit += Math.min(0.9, hid);
             for (const o of obs) if (R[0] < o[2] && R[2] > o[0] && R[1] < o[3] && R[3] > o[1]) hit++;
             const score = hit * 100 + Math.hypot(x - px, z - pz);
             if (score < bs) {
@@ -1576,6 +1721,15 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           const v = root.worldToLocal(lb.max.clone());
           levBox = [Math.min(u.x, v.x), Math.min(u.y, v.y), Math.min(u.z, v.z), Math.max(u.x, v.x), Math.min(Math.max(u.y, v.y), 0.25), Math.max(u.z, v.z)];
           levBoxKey = levBox.map((q) => q.toFixed(2)).join();
+          // khóa dao nằm TRONG mạch: hai dây cố định từ hai cực của khóa tới mạch
+          const loop = knife ? BENCH_LOOP[e.id] : undefined;
+          if (loop)
+            for (const [from, x] of [[loop.a, -0.16], [loop.b, 0.76]] as const) {
+              const pts = routeWire(from, [best[0] + x, 0.05, best[1]], wireGrid, {r: 0.014, extra: [levBox], bounds: WIRE_BOUNDS});
+              const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), 56, 0.014, 8, false), cableMat({color: loop.color}));
+              m.castShadow = true;
+              root.add(m);
+            }
         }
       };
       const levHandleWorld = (out: THREE.Vector3) => levHandle.getWorldPosition(out);
@@ -1600,9 +1754,8 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
       const HOLD = 1.0;
       const holdT: number[] = P.ptrs.map(() => 0);
       const holdLock: boolean[] = P.ptrs.map(() => false);
-      let holdShow = 0;
       const doBox = new THREE.Box3();
-      P.grabWhen((nx, ny) => sliders.grab(nx, ny) || buttons.grab(nx, ny) || grabs.grab(nx, ny) || timerGrabs.grab(nx, ny) || nearMark(nx, ny, 0.1) || actNear(nx, ny, 0.12) || !!pickAt(nx, ny, 0.12) || !!paramAt(nx, ny, 0.12) || pickRingAt(nx, ny, 0.1) >= 0 || levNear(nx, ny, 0.1) || polarAt(nx, ny, 0.12) >= 0 || (setupDone() && (pull ? pullNear(nx, ny, 0.09) : levOn ? false : onMover(nx, ny))));
+      P.grabWhen((nx, ny) => sliders.grab(nx, ny) || buttons.grab(nx, ny) || grabs.grab(nx, ny) || timerGrabs.grab(nx, ny) || actNear(nx, ny, 0.12) || !!pickAt(nx, ny, 0.12) || !!paramAt(nx, ny, 0.12) || pickRingAt(nx, ny, 0.1) >= 0 || levNear(nx, ny, 0.1) || polarAt(nx, ny, 0.12) >= 0 || (setupDone() && (pull ? pullNear(nx, ny, 0.09) : levOn ? false : onMover(nx, ny))));
 
       // chuyển động của bài: dụng cụ chạy theo quy luật vật lí của bài (benchMotion.ts)
       const fx = (BENCH_FX[e.id] ?? BIO_FX[e.id])?.({
@@ -1610,6 +1763,8 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
         root,
         // phần còn chờ học sinh đặt vào chỗ (bước chuẩn bị chưa làm) đứng yên ở mép bàn: không cho hiệu ứng làm nó chạy / trượt khi đang cần cầm
         part: (n) => (setup.some((st, i) => !done[i] && st.act?.part === n) ? undefined : byN.get(n)?.obj),
+        set: () => setObj,
+        choice: (key) => live.st.s[key],
         choiceNum: (key, dflt = 1) => {
           const label = e.choices?.find((c) => c.key === key)?.options.find((o) => o[0] === live.st.s[key])?.[1] ?? '';
           const m = /-?\d+(?:[.,]\d+)?/.exec(label);
@@ -1655,7 +1810,6 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           q.obj.scale.set(1, 1, 1);
         }
         offApplied = false;
-        holdShow = 0;
         P.ptrs.forEach((ptr) => {
           const {x, y} = ptr.ndc;
           const r = Math.max(0.09, ptr.reach); // cùng tầm với của con trỏ: chụm gần núm / nút thì vặn núm, không làm thí nghiệm
@@ -1664,35 +1818,17 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
             const j = pendingAt(x, y, Math.max(0.14, ptr.reach));
             if (j >= 0 && j !== stage) {
               if (!ready(j)) {
-                warn(`Chưa làm được "${setup[j].label}": phải ${setup[after[j]].label.toLowerCase()} trước`, gripOf(j) ?? worldPt(new THREE.Vector3(...setup[j].at)));
+                warn(`Chưa làm được "${setup[j].label}": phải ${low(setup[after[j]].label)} trước`, gripOf(j) ?? worldPt(new THREE.Vector3(...setup[j].at)));
                 return;
               }
               focus(j);
             }
           }
           if (!setupDone() && setup[stage]?.act && actInput(ptr, P.ptrs.indexOf(ptr), dt)) return;
-          if (!setupDone() && puck.visible) {
-            const n = P.ptrs.indexOf(ptr);
-            if (puckHeld < 0 && ptr.pressed && ptr.active && puckAt(x, y, Math.max(0.12, ptr.reach))) puckHeld = n;
-            if (puckHeld === n) {
-              if (ptr.active && ptr.down) {
-                const q = P.onPlane(x, y, root.localToWorld(puckW.set(0, 0.12, 0)).y, puckW);
-                root.worldToLocal(q);
-                puck.position.set(Math.max(-3, Math.min(3, q.x)), 0.12, Math.max(-1.6, Math.min(2.4, q.z)));
-                ptr.hot = true;
-              } else {
-                puckHeld = -1;
-                // vòng cam nằm trên dụng cụ (cao hơn mặt bàn): thả "vào vòng" tính theo khoảng cách trên màn hình tới vòng, không theo mặt bàn
-                root.updateMatrixWorld();
-                if (P.distAt(x, y, root.localToWorld(markWorld.set(...setup[stage].at))) < Math.max(0.14, ptr.reach * 0.9)) actFinish();
-              }
-              return;
-            }
-          }
           if (polar && polarInput(ptr, P.ptrs.indexOf(ptr))) return;
           if (pickItems.length && pickInput(ptr, P.ptrs.indexOf(ptr))) return;
           if (paramItems.length && paramInput(ptr, P.ptrs.indexOf(ptr))) return;
-          // thiếu mô hình vật chọn: chạm vòng vàng để đổi phương án kế tiếp (dự phòng)
+          // thiếu mô hình vật chọn: chạm chỗ dùng để đổi phương án kế tiếp (dự phòng)
           const rk = ptr.pressed && ptr.active ? pickRingAt(x, y, Math.max(0.1, ptr.reach)) : -1;
           if (rk >= 0) {
             cycle(choices[rk]);
@@ -1708,7 +1844,7 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
                 if (levT >= 0.95 && !levLock && !setupDone()) {
                   // đo khi chưa chuẩn bị xong: như ngoài đời, không ra số đo; nhắc việc còn thiếu
                   levLock = true;
-                  warn(`Chưa đo được: còn phải ${setup.filter((_, i) => !done[i]).map((st) => st.label.toLowerCase()).join('; ')}`, levHandleWorld(new THREE.Vector3()));
+                  warn(`Chưa đo được: còn phải ${setup.filter((_, i) => !done[i]).map((st) => low(st.label)).join('; ')}`, levHandleWorld(new THREE.Vector3()));
                 } else if (levT >= 0.95 && !levLock) {
                   levLock = true;
                   doCount++;
@@ -1769,15 +1905,19 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           ptr.hot = true;
           if (holdLock[n2]) return;
           holdT[n2] += dt;
-          holdShow = Math.max(holdShow, holdT[n2] / HOLD);
-          if (holdT[n2] >= HOLD) {
+                    if (holdT[n2] >= HOLD) {
             holdLock[n2] = true;
             holdT[n2] = 0;
             if (e.columns.length) measure();
             else pokes++;
           }
         });
-        fx?.(dt, {p: live.st.p, s: live.st.s, rows: live.st.rows.length + pokes * 1000, idle: !!pull && live.st.rows.length + pokes === 0, row: live.st.rows.length && rowSig === sigOf() ? live.st.rows[live.st.rows.length - 1] : undefined, on: knife ? setupDone() && levT >= 0.9 : undefined, ready: setupDone(), pull: pull ? (pullHeld >= 0 ? pullD : pullFrom) : 0}, elapsed);
+        // dòng mới có thể đến từ dụng cụ, từ nút Đo trên bảng hay từ thao tác mẫu
+        if (live.st.rows.length !== rowsSeen) {
+          rowsSeen = live.st.rows.length;
+          rowSig = sigOf();
+        }
+        fx?.(dt, {p: live.st.p, s: live.st.s, rows: live.st.rows.length + pokes * 1000, idle: !!pull && live.st.rows.length + pokes === 0, row: live.st.rows.length && rowSig === sigOf() ? live.st.rows[live.st.rows.length - 1] : undefined, on: knife ? setupDone() && levT >= 0.9 : undefined, ready: setupDone(), steps: done, pull: pull ? (pullHeld >= 0 ? pullD : pullFrom) : 0}, elapsed);
         // vật đang được kéo: dịch theo tay; thả ra thì bật về nhanh (hiệu ứng của bài chạy từ đầu)
         if (pull) {
           const o = pullObj();
@@ -1802,51 +1942,30 @@ function makeDef(input: HandsInput, live: Bench3DLive): SceneDef {
           }
           if (lev.visible) {
             root.updateMatrixWorld();
-            levTag(lev.localToWorld(levW.set(0.45, 0.55, 0)), undefined, watchAt ? (levHeld >= 0 ? `Đồng hồ đang chạy — ${action.toLowerCase()}` : `Nhấn núm đồng hồ bấm giây để: ${action.toLowerCase()}`) : levHeld >= 0 ? `${Math.round(levT * 100)} % — ${knife ? 'đóng hẳn khóa' : 'viết hết dòng'} để: ${action.toLowerCase()}` : `${knife ? 'Nắm tay cầm, gạt khóa xuống để' : 'Cầm bút, viết dọc dòng kẻ để ghi kết quả'}: ${action.toLowerCase()}`);
+            const lh = levHeld >= 0 || P.ptrs.some((q) => q.active && levNear(q.ndc.x, q.ndc.y, 0.12));
+            if (lh) rim.want(levHandle);
+            levTag(lh && warnT <= 0 ? lev.localToWorld(levW.set(watchAt ? 0 : 0.45, 0.55, 0)) : null, undefined, watchAt ? 'Núm đồng hồ bấm giây' : knife ? 'Tay cầm khóa dao' : 'Bút ghi sổ thí nghiệm');
           } else levTag(null);
         }
-        // cục cam của bước chuẩn bị hiện tại: đặt ở mép bàn (phía người nhìn), kéo vào vòng cam
         frameAct(dt, elapsed);
-        if (!setupDone() && !setup[stage].act) {
-          if (puckFor !== stage) {
-            puckFor = stage;
-            const [ax, , az] = setup[stage].at;
-            puck.position.set(Math.max(-2.6, Math.min(2.6, ax + (ax < 0 ? 1.1 : -1.1))), 0.12, Math.min(1.7, Math.max(az + 0.9, 1.0)));
-          }
-          puck.visible = true;
-          puck.scale.setScalar(1 + 0.08 * Math.sin(elapsed * 6));
-          root.updateMatrixWorld();
-          puckTag(root.localToWorld(puckW.copy(puck.position)).setY(puckW.y + 0.35), undefined, `Kéo vào vòng cam: ${setup[stage].label}`);
-        } else {
-          puck.visible = false;
-          puckTag(null);
-        }
         // nhãn vàng trên dụng cụ có lựa chọn: ghi lựa chọn hiện tại
         framePick(dt);
         frameParam(dt);
         framePolar();
-        // nhãn xanh trên dụng cụ cần chạm: nói rõ thao tác của bài
-        flash = Math.max(0, flash - dt);
-        // vòng cam: chỗ đặt của MỌI việc chưa làm và làm được ngay; việc đang làm nhấp nháy và có nhãn
-        marks.forEach((m, i) => {
-          m.g.visible = !done[i] && ready(i);
-          (m.ring.material as THREE.MeshBasicMaterial).opacity = i === stage ? 0.95 : 0.4;
-          if (i !== stage || done[i]) return m.tag(null);
-          m.ring.scale.setScalar(1 + 0.14 * Math.sin(elapsed * 5) + flash);
-          root.updateMatrixWorld();
-          m.tag(root.localToWorld(markWorld.set(...setup[i].at)).setY(markWorld.y + 0.5), undefined, `Đang làm: ${setup[i].label}`);
-        });
         warnT = Math.max(0, warnT - dt);
         warnTag(warnT > 0 ? warnAt.clone().setY(warnAt.y + 0.45) : null, undefined, warnText);
-        const tg = targets();
-        if (tg.length && e.columns.length && setupDone() && !levOn) {
-          const at = doBox.setFromObject(tg[0]).getCenter(new THREE.Vector3());
-          doTag(at.setY(doBox.max.y + (tg[0] === setObj ? 0.35 : 0.5)), undefined, pull ? (pullHeld >= 0 ? `Kéo ${Math.round((pullD / pull.max) * 100)} % — thả ra để: ${action.toLowerCase()}` : `Chụm vào ${pull.what}`) : holdShow > 0.02 ? `Đang ${action.toLowerCase()}… ${Math.round(Math.min(1, holdShow) * 100)} %` : `Giữ chụm để làm: ${action}`);
-        } else doTag(null);
+        // vật để kéo–thả làm thí nghiệm: trỏ vào thì viền sáng và xưng tên
+        const po = pullObj();
+        const pOver = !!po && (pullHeld >= 0 || P.ptrs.some((q) => q.active && pullNear(q.ndc.x, q.ndc.y, 0.1)));
+        if (pOver) rim.want(po);
+        if (pOver && pull) doTag(doBox.setFromObject(po!).getCenter(new THREE.Vector3()).setY(doBox.max.y + 0.4), undefined, pull.what.split(':')[0].replace(/^./, (q) => q.toUpperCase()));
+        else doTag(null);
+        rim.step(dt);
+        setProgress({id: e.id, done: done.slice(), at: setupDone() ? setup.length : stage, rows: live.st.rows.length});
         const row = live.st.rows[live.st.rows.length - 1];
-        k.caption(!setupDone() ? `${e.lesson}\nChuẩn bị (làm việc nào trước cũng được) — còn ${done.filter((d) => !d).length}/${setup.length}: ${setup.filter((_, i) => !done[i]).map((st) => st.label).join(' · ')}\nĐang làm: ${setup[stage]?.label ?? ''} · ${{place: 'chụm vật ở mép bàn, kéo vào vòng cam rồi buông', pour: 'chụm lọ, đưa miệng lọ tới vòng cam và giữ yên để rót', stir: 'chụm, đưa vào vòng cam rồi vẽ vòng tròn', squeeze: 'chụm giữ để bóp, nhả để phồng', connect: 'chụm phích / đầu ống, kéo tới chốt (núm) cần nối rồi buông', press: 'chụm một lần vào công tắc (vòng cam) để bật', turn: 'chụm vào ốc rồi vẽ vòng tròn quanh ốc để vặn'}[setup[stage]?.act?.kind ?? 'place'] ?? 'chụm cục cam rồi kéo thả vào vòng cam trên dụng cụ'}` : row ? `Lần đo ${live.st.rows.length}: ${e.columns.map((c) => `${c.label} = ${fmt(row[c.key], c.digits ?? 2)}${c.unit ? ` ${c.unit}` : ''}`).join(' · ')}
-Đổi điều kiện rồi làm lại để có lần đo tiếp` : `${e.lesson}
-Kéo bộ phận có vòng cam để chỉnh · cầm vật ở khay đặt vào vòng vàng để chọn${e.columns.length ? ` · ${pull ? `kéo ${pull.what.split(':')[0]} rồi thả` : levOn ? (knife ? 'gạt khóa dao xuống' : watchAt ? 'nhấn núm đồng hồ bấm giây' : 'cầm bút viết vào sổ') : 'giữ chụm trên dụng cụ'} để ${action.toLowerCase()} và ghi số đo` : ''}`);
+        k.caption(
+          row ? `Lần đo ${live.st.rows.length}: ${tableCols(e).map((c) => `${c.label} = ${cellText(c, row[c.key])}${c.unit ? ` ${c.unit}` : ''}`).join(' · ')}` : '',
+        );
       };
     },
   };

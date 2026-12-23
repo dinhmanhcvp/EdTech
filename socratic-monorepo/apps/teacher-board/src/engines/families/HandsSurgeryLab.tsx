@@ -163,7 +163,7 @@ const VitalsMonitor: React.FC<{live: React.MutableRefObject<SurgeryLive>}> = ({l
           EtCO₂ {Math.round(v.etco2)}
         </span>
         <span>{m.vent ? `NT ${v.rr}` : 'Ngừng thở máy'}</span>
-        <span>{v.temp.toFixed(1)}°C</span>
+        <span>{v.temp.toFixed(1).replace('.', ',')}°C</span>
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-[#CFE9DC]/80">
         <span>{cab ? (cabgVitals(live.current.cabg).pumpFlow ? `Máy ${cabgVitals(live.current.cabg).pumpFlow} L/phút` : 'Máy tim phổi tắt') : `Mất máu ${Math.round(v.loss)} mL`}</span>
@@ -246,7 +246,7 @@ export const SurgeryLab: React.FC<{Shell: React.FC<ShellProps>}> = ({Shell}) => 
 
   return (
     <Shell
-      hint="Ca mổ bắc cầu: lấy dụng cụ ở khay bên phải bằng một lần chụm, làm theo vòng cam; bước của kíp (heparin, lên máy, sốc điện, cai máy, protamine) bấm ở bảng điều khiển. Cắt lớp: tay xòe dời mặt cắt. Bóc lớp: chụm vào lớp ngoài cùng rồi kéo ra."
+      hint="Ca mổ bắc cầu: lấy dụng cụ ở khay bên phải bằng một lần chụm, làm ở chỗ đèn mổ rọi (từng bước ở tab Hướng dẫn); bước của kíp (heparin, lên máy, sốc điện, cai máy, protamine) bấm ở bảng điều khiển. Cắt lớp: tay xòe dời mặt cắt. Bóc lớp: chụm vào lớp ngoài cùng rồi kéo ra."
       render={(input, onFail) => <Surgery3D key={epoch} input={input} live={L} onFail={onFail} />}
       lens={<VitalsMonitor live={live} />}
     >
@@ -283,7 +283,7 @@ export const SurgeryLab: React.FC<{Shell: React.FC<ShellProps>}> = ({Shell}) => 
                 <span className="block">{CABG_STEPS.find((x) => x.id === cStep)!.how}</span>
                 <span className="mt-1 block text-[#4B473D]">Vì sao: {CABG_STEPS.find((x) => x.id === cStep)!.why}</span>
                 {cNeed && <span className="mt-1 block">Cần: {CABG_TOOL_NAME[cNeed].toLowerCase()} · đang cầm: {cb.tool ? CABG_TOOL_NAME[cb.tool].toLowerCase() : 'tay không'}</span>}
-                {cStep === 'plegia' && cb.plegia > 0 && <span className="block">Đã truyền {cb.plegia.toFixed(1)} s · nhịp {cb.hr}/phút</span>}
+                {cStep === 'plegia' && cb.plegia > 0 && <span className="block">Đã truyền {cb.plegia.toFixed(1).replace('.', ',')} s · nhịp {cb.hr}/phút</span>}
                 {cStep === 'arteriotomy' && cb.arteriotomy > 0 && <span className="block">Đã mở {Math.round(cb.arteriotomy * 100)} %</span>}
                 {cStep === 'anast' && <span className="block">Đã khâu {cb.stitches}/8 mũi</span>}
                 {cStep === 'drains' && <span className="block">Đã đặt {cb.drains}/2 ống</span>}

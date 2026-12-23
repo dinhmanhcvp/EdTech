@@ -148,7 +148,7 @@ export const HubStreamEventSchema = z.discriminatedUnion('type', [
 
 /** Vở ghi "Học theo SGK" (`/me/notebook`, `/classes/{cid}/notebook`): một dòng cho mỗi học liệu (mã preset / bài lab). */
 export const NotebookEntrySchema = z.object({
-  itemKey: z.string().regex(/^[A-Z0-9_]{3,64}$/), prediction: z.string().max(2000), result: z.string().max(2000), done: z.boolean(), updatedAt: z.number(),
+  itemKey: z.string().regex(/^[A-Z0-9_]{3,64}$/), prediction: z.string().max(2000), result: z.string().max(2000), report: z.string().max(4000).optional(), done: z.boolean(), updatedAt: z.number(),
 });
 export const ClassNotebookEntrySchema = NotebookEntrySchema.extend({studentId: z.string(), studentName: z.string()});
 

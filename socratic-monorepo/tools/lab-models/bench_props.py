@@ -209,8 +209,12 @@ prop('strip', [B(0.08, 0.008, 0.62, 0, 0.004, 0, PAPERM, 0.001), ell('spot', (0,
 
 # vòng bít huyết áp: băng vải đen quấn tròn, gốc ở GIỮA, trục dọc theo +x (quấn quanh cánh tay nằm ngang), miếng dán gai ở mép, ống dẫn ra ngoài
 CUFFM = mat('cuffblack', hexc('#1B1C20'), rough=0.85)
-cuff = [lathe('cuff', [(0.17, -0.25), (0.2, -0.25), (0.2, 0.25), (0.17, 0.25)], T(0, 0, 0), CUFFM, rot=(0, R90, 0), steps=40), B(0.4, 0.06, 0.1, 0, 0.19, 0.0, mat('velcro', hexc('#5A5D66'), rough=0.95), 0.01)]
-cuff.append(tube('hose', [T(0.0, 0.2, 0.0), T(0.05, 0.3, 0.12), T(0.2, 0.1, 0.4)], 0.02, CUFFM))
+# vòng bít đã quấn: vải xanh đen phồng nhẹ hai gờ (túi hơi), dải dán chéo bên ngoài, ống cao su đi ra. Vật xoay đặt SAU vật không xoay: gộp lưới giữ góc của vật đầu
+CUFFN = mat('cuffnavy', hexc('#22315C'), rough=0.9)
+cuff = [B(0.2, 0.014, 0.17, 0.1, 0.207, 0.03, mat('velcro', hexc('#8C93A6'), rough=0.95), 0.006)]
+cuff.append(lathe('cuff', [(0.178, -0.24), (0.196, -0.245), (0.208, -0.2), (0.214, -0.11), (0.203, 0), (0.214, 0.11), (0.208, 0.2), (0.196, 0.245), (0.178, 0.24), (0.178, -0.24)], T(0, 0, 0), CUFFN, rot=(0, R90, 0), steps=48))
+cuff.append(B(0.44, 0.012, 0.012, 0, 0.09, 0.19, CUFFM, 0.004))
+cuff.append(tube('hose', [T(0.05, 0.06, 0.2), T(0.1, 0.0, 0.3), T(0.2, -0.14, 0.45)], 0.018, CUFFM))
 prop('cuff', cuff)
 
 # CÂN ĐIỆN TỬ (bài tách DNA: cân khối lượng mẫu): thân nhựa trắng bo góc, dải phím xám đậm phía trước có màn LCD xanh xám (cảnh vẽ số tổng
@@ -230,6 +234,33 @@ prop('balance', bal)
 # quả gia trọng có rãnh 100 g bằng đồng thau (đặt chồng lên xe lăn): đĩa dày có rãnh xẻ tới tâm; gốc ở giữa đáy, cao 0,045
 BRASSP = mat('brassp', hexc('#C9A043'), metallic=0.9, rough=0.3)
 prop('weight', [LA([(0.012, 0), (0.07, 0), (0.072, 0.004), (0.072, 0.041), (0.07, 0.045), (0.012, 0.045)], BRASSP), B(0.075, 0.046, 0.022, 0.04, 0.0225, 0, mat('slot', hexc('#2A2418'), rough=0.8), 0)])
+
+# cụm rong đuôi chồn: năm thân cong, mỗi thân nhiều vòng lá nhỏ (cắm từng cụm vào cát: số cụm = số cây trong bể)
+wd = [ell('clump', (0, 0.012, 0), (0.05, 0.016, 0.05), mat('weedroot', hexc('#6B5A3A'), rough=0.9), seg=12)]
+for i in range(5):
+    a = i * 1.257
+    top = (0.09 * math.cos(a), 0.34 + 0.05 * (i % 3), 0.07 * math.sin(a))
+    wd.append(tube('st', [T(0, 0.01, 0), T(top[0] * 0.4, top[1] * 0.5, top[2] * 0.4), T(*top)], 0.006, LEAFG))
+    for k in range(6):
+        u = 0.25 + k * 0.14
+        wd.append(ell('wh', (top[0] * u * u * 1.0, top[1] * u, top[2] * u * u * 1.0), (0.03 - 0.002 * k, 0.012, 0.03 - 0.002 * k), LEAFG, seg=8))
+prop('weed', wd)
+
+# công tắc nguồn đặt trên bàn (dây đi tới đèn / bếp / máy): hộp nhựa trắng bo cạnh, khung đen, đèn báo; PHÍM bập bênh đỏ là vật riêng để cảnh nghiêng khi bấm
+SWM = mat('swbox', hexc('#ECE9E1'), rough=0.45)
+prop('switch', [B(0.36, 0.085, 0.24, 0, 0.0425, 0, SWM, 0.022), B(0.22, 0.012, 0.15, 0, 0.088, 0, mat('swframe', hexc('#1B1C20'), rough=0.5), 0.005), C(0.016, 0.012, 0.145, 0.088, 0.075, mat('swled', hexc('#4A1512'), rough=0.3)), C(0.022, 0.05, 0, 0.04, -0.135, RUB)] + [C(0.018, 0.008, sx * 0.13, 0.002, sz * 0.07, RUB) for sx in (-1, 1) for sz in (-1, 1)])
+prop('rocker', [B(0.18, 0.045, 0.12, 0, 0.0, 0, mat('rocker', hexc('#C4261A'), rough=0.35), 0.012), B(0.012, 0.004, 0.05, -0.05, 0.0235, 0, PAPERM, 0), C(0.02, 0.004, 0.05, 0.0225, 0, PAPERM, seg=20), C(0.013, 0.006, 0.05, 0.0225, 0, mat('rocker', hexc('#C4261A'), rough=0.35), seg=20)])
+
+# đồng hồ bấm giây cầm tay (nằm ngửa trên bàn, nút bấm quay về phía sau): vỏ đen viền cam, ô hiện số xám lục, nút khởi động đỏ, nút phụ, vòng dây đeo
+WBODY = mat('watchbody', hexc('#1F2329'), rough=0.45)
+WRIM = mat('watchrim', hexc('#E8A03A'), rough=0.45)
+WLCD = mat('watchlcd', hexc('#B9C7B2'), rough=0.35)
+prop('watch', [
+    C(0.2, 0.05, 0, 0.03, 0, WRIM, seg=48, bevel=0.012), C(0.185, 0.06, 0, 0.036, 0, WBODY, seg=48, bevel=0.012),
+    B(0.27, 0.008, 0.13, 0, 0.066, -0.01, mat('watchframe', hexc('#3A4049'), rough=0.5), 0.004), B(0.24, 0.008, 0.1, 0, 0.069, -0.01, WLCD, 0.003),
+    B(0.06, 0.04, 0.06, 0, 0.035, -0.215, LIDRED, 0.01), B(0.045, 0.032, 0.045, -0.135, 0.034, -0.165, STEELP, 0.008), B(0.045, 0.032, 0.045, 0.135, 0.034, -0.165, STEELP, 0.008),
+    B(0.1, 0.004, 0.018, 0, 0.0665, 0.1, PAPERM, 0),
+] + [ell('loop', (0.045 * math.sin(i * math.pi / 8), 0.03, 0.225 + 0.045 * (1 - math.cos(i * math.pi / 8))), (0.012, 0.008, 0.012), WRIM, seg=8) for i in range(16)])
 
 # xếp thẳng hàng để xem thử (không ảnh hưởng GLB: lưới đã xuất cùng gốc)
 export_glb('bench-props.glb')

@@ -1,6 +1,7 @@
 import {describe, it, expect} from 'vitest';
 import {CHEM_EXPERIMENTS} from '../utils/lab/chem/experiments';
 import {derive, labReducer, newLab, runScript, stepsDone, pHOf} from '../utils/lab/chem/engine';
+import {colorName} from '../utils/lab/chem/cards';
 import {RULES} from '../utils/lab/chem/rules';
 import {SPECIES, SUBSTANCES} from '../utils/lab/chem/species';
 
@@ -111,5 +112,10 @@ describe('Phòng thí nghiệm Hóa: định lượng', () => {
     expect(s.vessels[1].moles.CaCO3).toBeGreaterThan(0);
     const gone = runScript([add(0, 'na2co3', 1), add(0, 'hcl', 5), {type: 'wait', seconds: 300}]);
     expect(gone.vessels[0].moles.CO2 ?? 0).toBeLessThan(1e-6);
+  });
+  it('Mg trong acid không phản ứng với nước; tên màu đúng cách gọi trong SGK', () => {
+    const s = runScript([add(0, 'ch3cooh', 2), add(0, 'mg', 0.1), {type: 'wait', seconds: 60}]);
+    expect(s.vessels[0].moles['Mg(OH)2'] ?? 0).toBe(0);
+    expect(['#ec4899', '#cb5215', '#1e1b4b', '#92400e', '#bf586c', '#fef3c7'].map(colorName)).toEqual(['hồng', 'đỏ', 'xanh tím', 'nâu', 'hồng nhạt', 'vàng nhạt']);
   });
 });

@@ -39,6 +39,7 @@ function ready(r: Rule, v: Vessel): boolean {
   if (r.wet && v.waterMl < 0.5) return false;
   if (r.minTemp !== undefined && v.temp < r.minTemp) return false;
   if (r.needsLight && !v.light) return false;
+  if (r.absent?.some((c) => has(v, c, 1e-6))) return false;
   return (r.catalysts ?? []).every((c) => has(v, c, 1e-6));
 }
 const extentMax = (r: Rule, v: Vessel): number => {
@@ -61,7 +62,11 @@ function apply(r: Rule, v: Vessel, fraction: number, evs: Ev[]): {ext: number; g
     if (SPECIES[s]?.phase === 'g') gas += c * ext;
   }
   // kẹp ở 0 °C: dung dịch nước, nước đá không làm lạnh hơn điểm đông
-  if (r.heat) v.temp = Math.max(0, v.temp + (-r.heat * ext * 1000) / (Math.max(v.liquidMl, 2) * 4.18));
+  // còn nước thì phần nhiệt dư làm nước bay hơi: dung dịch chỉ nóng tới quanh điểm sôi (acid đặc lẫn nước sôi cao hơn 100 °C)
+  if (r.heat) {
+    const hot = v.temp + (-r.heat * ext * 1000) / (Math.max(v.liquidMl, 2) * 4.18);
+    v.temp = Math.max(0, v.waterMl > 0.3 ? Math.min(hot, Math.max(130, v.temp)) : hot);
+  }
   if (!v.fired.includes(r.id)) {
     v.fired.push(r.id);
     if (r.text) evs.push({text: r.text});
@@ -109,7 +114,7 @@ export function stepVessel(v: Vessel, dt: number, evs: Ev[]): void {
     v.temp = 25 + (v.temp - 25) * Math.exp(-dt / tau);
     for (const s of Object.keys(v.moles)) {
       if (SPECIES[s]?.phase === 'g') {
-        v.moles[s] *= Math.exp(-dt / 30);
+        v.moles[s] *= Math.exp(-dt / 45); // khí thoát dần khỏi miệng ống hở; đủ lâu để kịp đậy nút dẫn khí
         if (v.moles[s] < 1e-10) delete v.moles[s];
       }
     }
@@ -164,24 +169,29 @@ export function derive(v: Vessel): Derived {
   let g = 0;
   let b = 0;
   let wsum = 0;
-  const parts: {c: [number, number, number]; w: number}[] = [];
+  /** `w`: độ đậm (đã chặn), `q`: phần góp vào màu trộn. Chất màu mạnh át chất màu nhạt: [Fe(SCN)]²⁺ ra đỏ máu dù còn dư Fe³⁺ vàng */
+  const parts: {c: [number, number, number]; w: number; q?: number}[] = [];
   for (const [s, m] of Object.entries(v.moles)) {
     const sp = SPECIES[s];
     if (!sp || sp.phase !== 'aq' || !sp.color || V <= 0) continue;
-    const w = Math.min(1, m / V / (sp.vivid ?? 0.03));
-    if (w > 0.02) parts.push({c: hex(sp.color), w});
+    const dense = m / V / (sp.vivid ?? 0.03);
+    if (dense > 0.02) parts.push({c: hex(sp.color), w: Math.min(1, dense), q: Math.min(12, dense)});
   }
+  const top = Math.max(1, ...parts.map((p) => p.q ?? p.w)); // NO₂ tan và chất chỉ thị luôn thấy rõ bên cạnh chất màu đậm nhất
   // NO₂ tan một phần trong HNO₃ đặc cho màu vàng nâu: cùng ion Cu²⁺ (xanh lam) thành dung dịch xanh lục như khi cho đồng vào HNO₃ đặc ngoài đời
-  if ((v.moles['NO2'] ?? 0) > 1e-5 && (v.moles['HNO3(conc)'] ?? 0) > 1e-4) parts.push({c: hex('#C9A227'), w: 0.55});
+  if ((v.moles['NO2'] ?? 0) > 1e-5 && (v.moles['HNO3(conc)'] ?? 0) > 1e-4) parts.push({c: hex('#C9A227'), w: 0.55, q: 0.55 * top});
   const ind = indicatorColor(v, ph);
-  if (ind) parts.push({c: hex(ind), w: 0.9});
+  if (ind) parts.push({c: hex(ind), w: 0.9, q: 0.9 * top});
+  let qsum = 0;
   for (const p of parts) {
-    r += p.c[0] * p.w;
-    g += p.c[1] * p.w;
-    b += p.c[2] * p.w;
+    const q = p.q ?? p.w;
+    r += p.c[0] * q;
+    g += p.c[1] * q;
+    b += p.c[2] * q;
+    qsum += q;
     wsum += p.w;
   }
-  const color = wsum > 0 ? toHex([r / wsum, g / wsum, b / wsum]) : '#E0F2FE';
+  const color = qsum > 0 ? toHex([r / qsum, g / qsum, b / qsum]) : '#E0F2FE';
   const precipitates = Object.entries(v.moles)
     .filter(([s, m]) => SPECIES[s]?.phase === 's' && m > 1e-6)
     .map(([s, m]) => ({species: s, name: SPECIES[s].name, color: SPECIES[s].color ?? '#E5E7EB', mol: m}));
@@ -262,7 +272,8 @@ export function labReducer(state: LabState, a: Action): LabState {
   } else if (a.type === 'heat') {
     if (has(v, 'C2H5OH', 1e-6) || has(v, 'hexane', 1e-6)) violate(s, `Đun trực tiếp chất dễ cháy trong ${v.id}`);
     v.temp = v.liquidMl > 0.5 ? Math.min(100, v.temp + 20) : Math.min(600, v.temp + 80);
-    if (v.liquidMl > 0.5 && v.temp >= 100) evs.push({text: 'chất lỏng sôi'});
+    const boils = v.liquidMl > 0.5 && v.temp >= 100;
+    if (boils) evs.push({text: 'chất lỏng sôi'});
     stepVessel(v, 0, evs);
     flush(s, vi, evs);
     evs.length = 0;
@@ -273,6 +284,7 @@ export function labReducer(state: LabState, a: Action): LabState {
       stepVessel(w, secs, e2);
       flush(s, i, e2);
     });
+    if (boils) v.temp = 100; // lửa còn ở dưới thì vẫn sôi, không nguội giữa hai lần đun
     return s;
   } else if (a.type === 'transferGas') {
     const to = s.vessels[a.to ?? -1];
@@ -285,7 +297,10 @@ export function labReducer(state: LabState, a: Action): LabState {
           moved.push(SPECIES[sp].name);
         }
       }
-      if (moved.length) evs.push({text: `dẫn khí (${moved.join(', ')}) sang ${to.id}`});
+      const told = `dẫn khí (${moved.join(', ')}) sang ${to.id}`;
+      if (moved.length && !v.log.includes(told)) evs.push({text: told});
+      flush(s, vi, evs); // dẫn khí trước, hiện tượng ở ống nhận sau
+      evs.length = 0;
       const e2: Ev[] = [];
       stepVessel(to, 0, e2);
       flush(s, a.to ?? 0, e2);
@@ -310,7 +325,7 @@ export function labReducer(state: LabState, a: Action): LabState {
       v.liquidMl += volume;
       if (sub.kind === 'solution' || sub.kind === 'indicator') v.waterMl += amt;
       if (!s.added.includes(sub.id)) s.added.push(sub.id);
-      evs.push({text: `cho ${sub.kind === 'solid' ? `${amt} g` : `${amt} mL`} ${sub.label} vào ${v.id}`});
+      evs.push({text: `cho ${String(amt).replace('.', ',')} ${sub.kind === 'solid' ? 'g' : 'mL'} ${sub.label} vào ${v.id}`});
       s.clock += 0.5;
       stepVessel(v, 0.5, evs);
     }

@@ -179,7 +179,7 @@ export function buildDrone(scene: THREE.Scene): Model {
   for (const s of [-1, 1]) solid(P.frame.obj, box(0.94, 0.03, 0.075), '#1F2329', carbon).rotation.y = (s * Math.PI) / 4;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     solid(P.frame.obj, yCyl(0.015, 0.2, 8), '#C9CED6', {...steel, x: sx * 0.2, y: -0.11, z: sz * 0.2});
-    solid(P.frame.obj, yCyl(0.09, 0.02, 24), '#1F2329', {...carbon, x: sx * A, y: 0.02, z: sz * A});
+    solid(P.frame.obj, yCyl(0.115, 0.02, 24), '#1F2329', {...carbon, x: sx * A, y: 0.02, z: sz * A});
   }
   const spinners: {g: THREE.Group; dir: number}[] = [];
   for (const [key, dir, sign] of [['a', 1, 1], ['b', -1, -1]] as const)

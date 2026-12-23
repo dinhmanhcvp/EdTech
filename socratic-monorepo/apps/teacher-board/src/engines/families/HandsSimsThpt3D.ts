@@ -166,6 +166,27 @@ const eddy: Scene = ({k, live}) => {
   const magnet = new THREE.Group();
   const halves = [solid(magnet, yCyl(0.2, 0.2, 0.15), '#D9481C', {metal: 0.6, y: 0.075}), solid(magnet, yCyl(0.2, 0.2, 0.15), '#2F6FD0', {metal: 0.6, y: -0.075})];
   k.scene.add(magnet);
+  // nam châm nằm trên bàn cạnh giá; cầm lên, đưa tới miệng ống rồi buông thì rơi qua ống. Buông chỗ khác thì đặt lại xuống bàn
+  const REST = V(1.25, 0.16, Z);
+  const hand = REST.clone();
+  let where: 'rest' | 'hand' | 'fall' = 'rest';
+  live.anchors = {sigma: V(0, 0.9, Z), w: V(0, 1.4, Z), slit: V(0, 0.9, Z)};
+  live.drags = [
+    {
+      obj: magnet,
+      y: 0,
+      up: true,
+      move: (p) => {
+        where = 'hand';
+        hand.set(clamp(p.x, -2.5, 2.5), clamp(p.y, 0.16, 3.6), Z);
+        if (Math.abs(hand.x) < 0.3 && hand.y > 2.7) hand.set(0, Math.max(3.1, hand.y), Z); // miệng ống dẫn nam châm vào giữa
+      },
+      drop: () => {
+        if (hand.x === 0 && hand.y > 2.7) live.act('drop');
+        else where = 'rest';
+      },
+    },
+  ];
   // dụng cụ dựng bằng Blender: giá kẹp ống có khay hứng, nam châm trụ hai cực
   loadModel(PHYS)
     .then((lib) => {
@@ -177,25 +198,27 @@ const eddy: Scene = ({k, live}) => {
   k.label('Ống kim loại dài 1 m')(V(0, 3.4, Z));
   const tag = k.label('Dòng Foucault');
   let key = '';
-  // nam châm giữ ở miệng ống tới khi kéo cần "Thả nam châm"; rơi một lần rồi nằm ở khay; đổi ống thì về miệng ống chờ thả lại
   let t0: number | null = null;
   let seen = live.events.drop ?? 0;
   return (now) => {
     if (sig(live) !== key) {
       key = sig(live);
       t0 = null;
+      where = 'rest';
     }
     if ((live.events.drop ?? 0) !== seen) {
       seen = live.events.drop ?? 0;
       t0 = now;
+      where = 'fall';
     }
     const {sigma, w, slit: s} = live.v;
     const vt = terminal(sigma, w, s);
     const T = fallTime(vt);
     const t = t0 === null ? -1 : Math.min((now - t0) / 1000, T);
     const y = t < 0 ? 3 : 3 - 2.8 * Math.min(1, fallPos(vt, t));
-    magnet.position.set(0, y, Z);
-    const strength = Number.isFinite(vt) && t >= 0 && t < T ? 1 - Math.exp((-t * 9.81) / vt) : 0;
+    if (where === 'fall') magnet.position.set(0, y, Z);
+    else magnet.position.lerp(where === 'hand' ? hand : REST, 0.35);
+    const strength = where !== 'fall' ? 0 : Number.isFinite(vt) && t >= 0 && t < T ? 1 - Math.exp((-t * 9.81) / vt) : 0;
     rings.forEach((r) => {
       r.m.position.set(0, y + r.dy, Z);
       r.m.material.opacity = strength;
@@ -205,7 +228,7 @@ const eddy: Scene = ({k, live}) => {
     tube.scale.x = tube.scale.z = 1 + w / 25;
     slit.visible = s > 0.5;
     slit.scale.y = s / 100;
-    if (t0 === null) return 'Nam châm đang giữ ở miệng ống: kéo cần "Thả nam châm" để thả\nĐoán trước: ống này giữ nam châm lâu hay chóng rơi?';
+    if (t0 === null || where !== 'fall') return 'Cầm nam châm, đưa lên miệng ống rồi buông\nĐoán trước: ống này giữ nam châm lâu hay chóng rơi?';
     return `Rơi 1 m mất ${T.toFixed(2)} s (rơi tự do: 0,45 s)\nNam châm rơi làm từ thông qua thành ống biến thiên: dòng Foucault sinh lực cản`;
   };
 };
@@ -230,6 +253,7 @@ const photo: Scene = ({k, live}) => {
       filter = place(k.scene, lib, 'LampHouse', [-3, 1.9, Z], [lampBox])?.mats.find((m) => m.name === 'filter');
     })
     .catch(() => undefined);
+  live.anchors = {f: V(-2.75, 1.45, Z + 0.1), A: V(XC, 0.35, Z)};
   const N = 60;
   const light = cloud(k, 30, '#FFFFFF', 5);
   const els = cloud(k, N, '#7FD4FF', 4);
@@ -270,6 +294,7 @@ const rutherford: Scene = ({k, live}) => {
     place(k.scene, lib, 'ScintScreen', [3.62, 0, Z]);
   });
   k.label('Nguồn hạt α')(V(-3.95, 0.9, Z));
+  live.anchors = {Z: V(-2.95, 0.02, Z)};
   k.label('Màn ZnS')(V(3.62, 1, Z));
   const N = 240;
   const main = path(k, '#FF9A4D', 4, N);
@@ -376,11 +401,11 @@ const pid: Scene = ({k, live}) => {
     place(body, lib, 'BotBody', [0, 0, 0], [...body.children]);
     dress(wheel, partOf(lib, 'BotWheel'));
   });
-  board(k, 0, Z - 0.9, 6.4, 1.1);
-  k.label('Góc nghiêng θ theo thời gian (5 s)')(V(0, 0.1, Z - 1.6));
+  board(k, 0, Z - 0.55, 6.4, 1.1);
+  k.label('Góc nghiêng θ theo thời gian (5 s)')(V(0, 0.1, Z - 1.25));
   const N = 5 * PID_HZ;
   const plot = path(k, '#7FFFB0', 3, N);
-  const zero = k.line('#5E7A9A', 1.5, [-3.1, 0.06, Z - 0.9, 3.1, 0.06, Z - 0.9]);
+  const zero = k.line('#5E7A9A', 1.5, [-3.1, 0.06, Z - 0.55, 3.1, 0.06, Z - 0.55]);
   k.scene.add(zero);
   const dot = glow(k, new THREE.SphereGeometry(0.07, 12, 8), '#FFFFFF');
   let key = '';
@@ -396,7 +421,7 @@ const pid: Scene = ({k, live}) => {
       t0 = now;
       r = balance(live.v.kp, live.v.ki, live.v.kd);
       const pts: number[] = [];
-      for (let i = 0; i < N; i++) pts.push(-3.1 + (i / (N - 1)) * 6.2, 0.07, Z - 0.9 - clamp(r.th[i] * 3, -0.5, 0.5));
+      for (let i = 0; i < N; i++) pts.push(-3.1 + (i / (N - 1)) * 6.2, 0.07, Z - 0.55 - clamp(r.th[i] * 3, -0.5, 0.5));
       setLine(plot, pts);
     }
     const i = Math.min(N - 1, Math.floor((((now - t0) / 1000) % 6) * PID_HZ));
@@ -406,7 +431,7 @@ const pid: Scene = ({k, live}) => {
     wheel.rotation.z = -x / 0.35;
     body.position.set(x, 0.35, Z + 0.6);
     body.rotation.z = -th;
-    dot.position.set(-3.1 + (i / (N - 1)) * 6.2, 0.1, Z - 0.9 - clamp(th * 3, -0.5, 0.5));
+    dot.position.set(-3.1 + (i / (N - 1)) * 6.2, 0.1, Z - 0.55 - clamp(th * 3, -0.5, 0.5));
     return `θ = ${((th * 180) / Math.PI).toFixed(1)}° · ${r.fell ? 'xe ngã' : 'đang đứng'}\nMô phỏng lặp lại mỗi 6 giây với bộ hệ số hiện tại`;
   };
 };
@@ -563,13 +588,14 @@ const gel: Scene = ({k, live}) => {
     place(k.scene, lib, 'GelPSU', [3.35, 0, Z + 0.45]); // lùi ra sau công tắc dao
   });
   k.label('Cực âm (−): giếng tra mẫu')(V(-3.3, 0.1, WELL));
-  k.label('Cực dương (+)')(V(-3.1, 0.1, WELL + RUN));
+  k.label('Cực dương (+)')(V(-0.6, 0.05, WELL + RUN + 0.55));
   const lanes = LANES.map(([name, bps], i) => {
     const x = -1.5 + i;
     solid(k.scene, box(0.7, 0.05, 0.08), '#0C1118', {x, y: 0.26, z: WELL});
     k.label(name)(V(x, i % 2 ? 1.25 : 0.7, WELL - 0.35)); // so le hai tầng để nhãn không đè nhau
     return bps.map((bp) => ({bp, x, m: glow(k, box(0.7, 0.07, 0.07), i ? '#FF9A4D' : '#7FFFB0', x, 0.2, WELL), tag: i ? null : k.label(`${bp}`, '#7FFFB0', true)}));
   }).flat();
+  live.anchors = {agar: V(0, 0.05, WELL + RUN / 2)};
   // nguồn điện di: công tắc dao bật thì gel chạy, 4 phút thí nghiệm mỗi giây; lắp gel khác hoặc bật lại sau khi chạy hết thì tra mẫu mới (0 phút)
   const lamp = glow(k, new THREE.SphereGeometry(0.07, 12, 8), '#39FF6A', 3.35, 0.62, Z + 0.8);
   let seen = {start: live.events.start ?? 0, stop: live.events.stop ?? 0};
@@ -624,6 +650,9 @@ const morgan: Scene = ({k, live}) => {
     for (let j = 0; j < MAX; j++) c.pos.set([x + (p[j * 2] - 0.5) * 1.45, 0.07, Z + (p[j * 2 + 1] - 0.5) * 2.05], j * 3);
     return {c, tag: k.label(name, color === '#2A2A2A' ? undefined : color), x, name};
   });
+  // lọ ruồi của phép lai và đĩa đếm đứng ở giữa bàn, trước bốn khay phân loại
+  live.anchors = {n: V(-0.55, 0.02, Z + 2.05), d: V(0.45, 0.02, Z + 2.05)};
+  k.label('Chỗ đếm')(V(-0.05, 0.05, Z + 2.4));
   let key = '';
   let text = '';
   return () => {

@@ -33,10 +33,11 @@ export const MISHAPS: Record<string, Mishap> = Object.fromEntries([
   m('acid-into-water', 'acid', 'danger', 'Rót nước vào acid đặc', 'Nước nhẹ hơn nên nổi trên mặt acid đặc, toả nhiệt cục bộ rất mạnh làm nước sôi bùng lên và bắn tung acid.', 'Acid đặc bắn vào mắt hoặc da gây bỏng nặng, có thể mù mắt; áo quần bị thủng.', 'Quy tắc nhớ: "acid vào nước, không bao giờ ngược lại". Rót acid từ từ theo thành cốc vào nước, vừa rót vừa khuấy; luôn đeo kính và găng.'),
   m('sodium-excess', 'explosion', 'danger', 'Thả cục natri quá to', 'Natri phản ứng với nước toả rất nhiều nhiệt và khí hiđro; hiđro bốc cháy rồi nổ, bắn giọt natri hiđroxit nóng chảy ra xung quanh.', 'Giọt kiềm nóng bắn vào mắt và mặt gây bỏng hóa chất và bỏng nhiệt; vụ nổ có thể làm vỡ cốc thủy tinh.', 'Chỉ lấy mẩu natri bằng hạt đậu xanh, thấm khô dầu, dùng chậu thủy tinh dày có nắp lưới, đứng xa và đeo kính bảo hộ.'),
   m('flammable-heat', 'fire', 'danger', 'Đun trực tiếp chất dễ cháy', 'Hơi của chất dễ cháy (cồn, hexane) gặp ngọn lửa trần nên bắt lửa và bùng cháy cả ống nghiệm.', 'Lửa lan theo hơi chất lỏng, cháy lan ra bàn và quần áo; hơi cồn cháy gần như không nhìn thấy nên rất dễ bị bỏng.', 'Không dùng lửa trần đun chất dễ cháy: dùng bếp điện hoặc bể nước nóng; để lọ chất dễ cháy xa ngọn lửa; có bình chữa cháy và chăn dập lửa gần đó.'),
+  m('boil-over', 'scald', 'danger', 'Chất lỏng sôi trào khỏi ống', 'Đun đứng yên một chỗ quá lâu: hơi nước tạo thành bọt lớn ở đáy ống, đẩy cả cột chất lỏng phụt ra khỏi miệng.', 'Chất lỏng nóng 100 °C phụt xa hàng mét, gây bỏng nặng cho người đứng trước miệng ống.', 'Hơ đều cả ống rồi mới đun ở đáy, lắc nhẹ liên tục, chỉ chứa tới 1/3 ống, hướng miệng ống về phía không có người và đưa đèn ra khi vừa sôi.'),
   m('overflow', 'acid', 'warn', 'Tràn hóa chất ra bàn', 'Ống đã đầy mà vẫn rót tiếp nên dung dịch tràn ra mặt bàn.', 'Hóa chất loang trên bàn ăn mòn mặt bàn, làm trơn sàn và dính vào tay; với acid hay kiềm có thể gây bỏng da.', 'Chỉ rót tới 1/3 ống nghiệm; quan sát mức dung dịch khi rót; có khăn và dung dịch trung hòa gần đó để xử lí khi tràn.'),
   m('no-goggles', 'burn', 'warn', 'Không đeo kính bảo hộ', 'Bạn đang dùng hóa chất nguy hiểm khi chưa đeo kính bảo hộ.', 'Chỉ một giọt bắn vào mắt có thể gây tổn thương giác mạc; khi phản ứng sủi mạnh hay sôi bùng, giọt bắn rất khó tránh.', 'Đeo kính bảo hộ (chạm vào kính trên bàn) trước khi cầm bất kì chai hóa chất nào.'),
-  m('spill-acid', 'acid', 'danger', 'Đổ acid ra bàn', 'Bạn nghiêng chai khi chưa ở trên miệng dụng cụ nên acid đổ ra mặt bàn, bốc khói và loang rộng.', 'Acid ăn mòn mặt bàn, làm thủng quần áo và gây bỏng da; khói acid kích ứng mắt và đường thở.', 'Chỉ nghiêng chai khi miệng chai đã ở ngay trên miệng cốc; nếu lỡ đổ thì dùng baking soda trung hòa, lau bằng khăn ướt và đeo găng.'),
-  m('spill-base', 'acid', 'danger', 'Đổ dung dịch kiềm ra bàn', 'Bạn nghiêng chai khi chưa ở trên miệng dụng cụ nên dung dịch kiềm đổ loang ra bàn.', 'Kiềm đặc nhờn và ăn mòn da, gây bỏng sâu mà ban đầu ít đau nên dễ bị bỏ qua; rất nguy hiểm khi vào mắt.', 'Chỉ nghiêng chai khi đã ở trên miệng dụng cụ; nếu dính da, rửa nước sạch ít nhất 15 phút và báo giáo viên.'),
+  m('spill-acid', 'acid', 'danger', 'Đổ acid ra bàn', 'Bạn rót khi ống đã đầy, hoặc nghiêng chai khi chưa ở trên miệng dụng cụ, nên acid đổ ra mặt bàn, bốc khói và loang rộng.', 'Acid ăn mòn mặt bàn, làm thủng quần áo và gây bỏng da; khói acid kích ứng mắt và đường thở.', 'Chỉ nghiêng chai khi miệng chai đã ở ngay trên miệng cốc; nếu lỡ đổ thì dùng baking soda trung hòa, lau bằng khăn ướt và đeo găng.'),
+  m('spill-base', 'acid', 'danger', 'Đổ dung dịch kiềm ra bàn', 'Bạn rót khi ống đã đầy, hoặc nghiêng chai khi chưa ở trên miệng dụng cụ, nên dung dịch kiềm đổ loang ra bàn.', 'Kiềm đặc nhờn và ăn mòn da, gây bỏng sâu mà ban đầu ít đau nên dễ bị bỏ qua; rất nguy hiểm khi vào mắt.', 'Chỉ nghiêng chai khi đã ở trên miệng dụng cụ; nếu dính da, rửa nước sạch ít nhất 15 phút và báo giáo viên.'),
   m('spill-hot', 'scald', 'danger', 'Đổ nước sôi ra ngoài', 'Bạn nghiêng cốc nước nóng khi chưa ở trên bể nên nước nóng đổ ra bàn, bốc hơi nước.', 'Nước sôi 100 °C làm bỏng da ngay lập tức; bỏng hơi nước còn lan rộng hơn vì hơi nóng bay lên mặt và tay.', 'Chỉ nghiêng cốc khi đã ở sát trên bể; cầm cốc bằng kẹp hoặc găng chịu nhiệt; luôn hướng miệng cốc ra xa người.'),
   m('spill-generic', 'acid', 'warn', 'Đổ hóa chất ra bàn', 'Bạn nghiêng chai khi chưa ở trên miệng dụng cụ nên chất lỏng đổ ra bàn.', 'Hóa chất đổ ra lãng phí và có thể gây trơn, bẩn hoặc nhiễm độc tùy loại chất.', 'Chỉ nghiêng chai khi miệng chai đã ở trên miệng dụng cụ; dọn ngay chỗ đổ theo hướng dẫn của giáo viên.'),
   m('alkali-explosion', 'explosion', 'danger', 'Kim loại kiềm nổ khi gặp nước', 'Mẩu kim loại lớn hoặc kim loại hoạt động mạnh (K, Rb, Cs) phản ứng với nước quá nhanh: khí hiđro bắt lửa và nổ, bắn giọt kiềm nóng chảy.', 'Vụ nổ làm vỡ chậu thủy tinh, giọt kiềm nóng chảy bắn vào mắt và da gây bỏng nặng; rubidi và xesi còn nổ ngay khi chạm nước.', 'Chỉ dùng mẩu nhỏ bằng hạt đậu xanh, kim loại ít hoạt động (Li, Na), đứng xa sau tấm chắn và đeo kính bảo hộ.'),
@@ -73,4 +74,62 @@ export function chemMishapOf(violation: string): string | null {
 /** Chai nghiêng không đúng chỗ đổ ra bàn: loại sự cố theo bản chất chất trong chai. */
 export function spillOf(kind: 'acid' | 'base' | 'hot' | 'other'): string {
   return kind === 'acid' ? 'spill-acid' : kind === 'base' ? 'spill-base' : kind === 'hot' ? 'spill-hot' : 'spill-generic';
+}
+
+// ---------------------------------------------------------------- học sinh tự tay xử lí sự cố
+export type CareTool = 'eyewash' | 'soda' | 'citric' | 'cloth' | 'extinguisher' | 'goggles';
+export interface CareStep {
+  /** dụng cụ nào cũng xử lí được bước này */
+  tools: CareTool[];
+  t: string;
+  how: string;
+}
+const EYE: CareStep = {tools: ['eyewash'], t: 'Rửa mắt ngay', how: 'Cầm bình rửa mắt và giữ: dội nước liên tục ít nhất 15 phút, mở to mi mắt, rồi báo giáo viên và đi khám.'};
+const WIPE: CareStep = {tools: ['cloth'], t: 'Lau sạch bằng khăn ướt', how: 'Cầm khăn, chà qua lại trên vũng cho tới khi sạch.'};
+const SODA: CareStep = {tools: ['soda'], t: 'Trung hòa acid bằng NaHCO₃', how: 'Rắc bột từ mép vào giữa vũng cho tới khi hết sủi bọt.'};
+const CITRIC: CareStep = {tools: ['citric'], t: 'Trung hòa kiềm bằng acid citric loãng', how: 'Rót dung dịch acid citric loãng lên vũng kiềm.'};
+/** hóa chất văng lên cao (tới mặt người làm): đeo kính thì kính chặn, không đeo thì trúng mắt */
+export const SPLASHES = new Set(['acid-into-water', 'sodium-excess', 'alkali-explosion', 'boil-over']);
+/** Các việc phải làm theo đúng thứ tự sau một sự cố ở bàn hóa: cứu người trước, rồi trung hòa, rồi mới lau. Rỗng = không có gì để xử lí bằng tay. */
+export function careOf(id: string, goggles: boolean): CareStep[] {
+  const eye = SPLASHES.has(id) && !goggles ? [EYE] : [];
+  switch (id) {
+    case 'acid-into-water':
+    case 'spill-acid':
+      return [...eye, SODA, WIPE];
+    case 'spill-base':
+    case 'sodium-excess':
+    case 'alkali-explosion':
+      return [...eye, CITRIC, WIPE];
+    case 'overflow':
+    case 'boil-over':
+    case 'spill-generic':
+      return [...eye, WIPE];
+    case 'flammable-heat':
+      return [{tools: ['cloth', 'extinguisher'], t: 'Dập lửa', how: 'Phủ khăn ướt lên ngọn lửa hoặc dùng bình CO₂. Không hắt nước: chất lỏng nhẹ hơn nước sẽ nổi lên và cháy lan.'}];
+    case 'no-goggles':
+      return [{tools: ['goggles'], t: 'Đeo kính bảo hộ', how: 'Chạm vào kính trên bàn.'}];
+    default:
+      return [];
+  }
+}
+/** Dùng nhầm dụng cụ khi đang ở bước `step`: hậu quả nói cho học sinh biết; null = không sao. */
+export function wrongTool(id: string, step: CareStep, tool: CareTool): string | null {
+  if (step.tools.includes(tool)) return null;
+  if (id === 'flammable-heat') return tool === 'eyewash' || tool === 'citric' ? 'Hắt nước vào hexane, cồn đang cháy: chất cháy nổi lên trên nước và lan rộng hơn.' : 'Dụng cụ này không dập được lửa.';
+  if (step === EYE) return 'Người bị nạn trước: rửa mắt ngay, vũng hóa chất để sau.';
+  if (tool === 'cloth') return 'Chưa trung hòa mà lau thì hóa chất thấm qua khăn, ăn vào tay.';
+  if (tool === 'extinguisher') return 'Bình chữa cháy chỉ dùng khi có lửa.';
+  if (tool === 'eyewash') return 'Dội nước làm vũng loang rộng hơn: trung hòa tại chỗ trước.';
+  return step === CITRIC ? 'Đây là vũng kiềm: NaHCO₃ không trung hòa được, dùng acid citric loãng.' : step === SODA ? 'Đây là vũng acid: thêm acid nữa là sai, dùng NaHCO₃.' : null;
+}
+export interface CareState {
+  id: string;
+  steps: CareStep[];
+  done: number;
+  /** mắt người làm: chưa sao / giọt bắn dính trên mặt kính / trúng mắt */
+  eye: 'ok' | 'visor' | 'hit';
+  /** phần đã xong của bước đang làm, 0..1 */
+  part: number;
+  note: string;
 }

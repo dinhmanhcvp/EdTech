@@ -22,7 +22,7 @@ const ScopeFrame: React.FC<{live: LaparoLive}> = ({live}) => {
   }, []);
   return (
     <>
-      <div data-testid="lap-clock" className="pointer-events-none absolute right-4 top-24 z-10 rounded-lg bg-black/65 px-2.5 py-1 font-mono text-sm tabular-nums text-[#E8F4EE]">
+      <div data-testid="lap-clock" className="pointer-events-none absolute right-4 top-[118px] z-10 rounded-lg bg-black/65 px-2.5 py-1 font-mono text-sm tabular-nums text-[#E8F4EE]">
         {clock(live.st.t)}
       </div>
     </>
@@ -155,9 +155,9 @@ export const LaparoLab: React.FC<{Shell: React.FC<ShellProps>}> = ({Shell}) => {
         <span>Thời gian</span>
         <b>{clock(s.t)} / {clock(b.time)}</b>
         <span>Quãng đường tay trái</span>
-        <b>{s.path[0].toFixed(1)}</b>
+        <b>{s.path[0].toFixed(1).replace('.', ',')}</b>
         <span>Quãng đường tay phải</span>
-        <b>{s.path[1].toFixed(1)}</b>
+        <b>{s.path[1].toFixed(1).replace('.', ',')}</b>
         <span>Va chạm cơ quan</span>
         <b className={s.errors.collide ? 'text-[#C4261A]' : ''}>{s.errors.collide}</b>
         <span>Rơi vòng</span>

@@ -8,6 +8,7 @@ import {LineMaterial} from 'three/examples/jsm/lines/LineMaterial.js';
 import {LineSegments2} from 'three/examples/jsm/lines/LineSegments2.js';
 import {LineSegmentsGeometry} from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type {P, S} from '../../utils/presets/types';
+import {viNum} from '../../utils/lab/hands/sims/types';
 import {warm} from './labParts';
 
 /** một dòng của thẻ thông tin: h = tiêu đề, kv = cặp tên–giá trị, eq = phương trình (chữ đơn cách), p = câu thường, warn = cảnh báo */
@@ -169,17 +170,17 @@ export function layoutLabels(B: Rect, taken0: Rect[], items: {r: Rect; card?: bo
     if (r.left < B.left + 4) dx = B.left + 4 - r.left;
     if (r.right + dx > B.right - 4) dx = B.right - 4 - r.right;
     let q = moved(r, dx, dy);
-    const hit = (x: Rect) => taken.find((t) => overlap(t, x) > 0.3 * Math.min(area(t), area(x)));
-    let t = hit(q);
+    const hit = (x: Rect, part = 0.3) => taken.find((t) => overlap(t, x) > part * Math.min(area(t), area(x)));
+    // đè từ 8 % đã che chữ: thử nhích xuống dưới rồi lên trên; chỉ ẩn khi đè nặng mà cả hai chỗ đều kín
+    const t = hit(q) ?? hit(q, 0.08);
     if (t) {
-      const q2 = moved(q, 0, t.bottom + 2 - q.top);
-      if (!hit(q2) && q2.bottom <= B.bottom - 4) {
+      const q2 = [t.bottom + 2 - q.top, t.top - 2 - q.bottom].map((d) => moved(q, 0, d)).find((x) => !hit(x, 0.08) && x.bottom <= B.bottom - 4 && x.top >= B.top + 4);
+      if (q2) {
         dy += q2.top - q.top;
         q = q2;
-        t = undefined;
       }
     }
-    if (t) {
+    if (hit(q)) {
       out[i].hide = true;
       continue;
     }
@@ -271,7 +272,7 @@ export const StageShift = React.createContext(0);
 
 /** Câu gợi ý thao tác theo loại con trỏ: bảng tương tác / điện thoại không có bánh xe chuột, phóng to bằng chụm hai ngón (OrbitControls hỗ trợ sẵn). */
 export function stageHint(touch: boolean): string {
-  return touch ? 'Vuốt để xoay · chụm hai ngón để phóng · kéo vật có chấm cam để thao tác' : 'Kéo nền để xoay · lăn chuột để phóng · kéo vật có chấm cam để thao tác';
+  return touch ? 'Vuốt để xoay · chụm hai ngón để phóng · kéo dụng cụ để thao tác' : 'Kéo nền để xoay · lăn chuột để phóng · kéo dụng cụ để thao tác';
 }
 
 /** Phần tử nhãn tối thiểu để dò chạm (DOM thật, hoặc đối tượng giả trong test). */
@@ -490,7 +491,8 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         };
       },
       // max-w theo khung cảnh: nhãn dài hơn cả khung (điện thoại hẹp) thì cắt bằng "…" thay vì bị layoutLabels đẩy lọt ra mép trái
-      label: (text, color, plain = false, size, ay) => {
+      label: (raw, color, plain = false, size, ay) => {
+        const text = viNum(raw);
         const sp = document.createElement('span');
         sp.dataset.label3d = '';
         sp.className = plain
@@ -513,8 +515,9 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         const L = {el: sp, pos: new THREE.Vector3(), on: false, ay: ay ?? (plain ? 1.3 : 2), w: 0, h: 0, dirty: true, op: '0', tx: ''};
         labels.push(L);
         return (at, parent, next) => {
-          if (next !== undefined && tn.data !== next) {
-            tn.data = next;
+          const say = next === undefined ? next : viNum(next);
+          if (say !== undefined && tn.data !== say) {
+            tn.data = say;
             L.dirty = true;
           }
           L.on = !!at;
@@ -526,7 +529,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       },
       card: (color) => {
         const root = document.createElement('div');
-        root.className = `pointer-events-none absolute -translate-x-1/2 -translate-y-full w-max max-w-[min(260px,calc(100%-8px))] rounded-xl border px-3 py-2 text-[11px] leading-snug shadow-lg ${dark ? 'border-white/20 bg-[#11143A]/92 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
+        root.className = `pointer-events-none absolute -translate-x-1/2 -translate-y-full w-max max-w-[min(260px,calc(100%-8px))] rounded-xl border px-3 py-2 text-[11px] leading-snug shadow-lg ${dark ? 'border-white/20 bg-[#11143A]/95 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
         if (color) root.style.borderTop = `3px solid ${color}`;
         root.style.opacity = '0';
         el.append(root);
@@ -543,15 +546,20 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
                 ...rows.map((r) => {
                   const d = document.createElement('div');
                   if (r.t === 'h') d.className = 'text-[12px] font-semibold';
-                  else if (r.t === 'eq') d.className = 'mt-1 font-mono text-[11px] text-[#FFD27F]';
-                  else if (r.t === 'warn') d.className = 'text-[#FF8A7A]';
+                  else if (r.t === 'eq') d.className = `mt-1 font-mono text-[11px] ${dark ? 'text-[#FFD27F]' : 'text-[#7A4A00]'}`;
+                  else if (r.t === 'warn') d.className = dark ? 'text-[#FF8A7A]' : 'text-[#B3261E]';
                   else d.className = r.t === 'kv' ? 'flex gap-1.5' : 'opacity-85';
                   if (r.t === 'kv') {
                     const k = Object.assign(document.createElement('span'), {className: 'shrink-0 opacity-60', textContent: r.a});
-                    const v = Object.assign(document.createElement('span'), {textContent: r.b ?? ''});
-                    if (r.c) v.style.color = r.c;
+                    const v = Object.assign(document.createElement('span'), {textContent: viNum(r.b ?? '')});
+                    if (r.c) {
+                      // màu thật của chất là ô mẫu cạnh chữ, không tô lên chữ (chữ màu nhạt hay tối thì không đọc được)
+                      const sw = document.createElement('span');
+                      sw.style.cssText = `display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-2px;border:1px solid ${dark ? '#ffffff80' : '#1D1B1655'};background:${r.c}`;
+                      v.prepend(sw);
+                    }
                     d.append(k, v);
-                  } else d.textContent = r.a;
+                  } else d.textContent = r.t === 'eq' ? r.a : viNum(r.a);
                   return d;
                 }),
               );
@@ -565,7 +573,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         const root = document.createElement('div');
         root.dataset.testid = 'stage-callout';
         root.setAttribute('role', 'note');
-        root.className = `absolute left-0 top-0 z-10 overflow-y-auto overscroll-contain rounded-2xl border px-3.5 py-3 text-[13px] leading-snug shadow-xl backdrop-blur-sm ${dark ? 'border-white/20 bg-[#11143A]/92 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
+        root.className = `absolute left-0 top-0 z-10 overflow-y-auto overscroll-contain rounded-2xl border px-3.5 py-3 text-[13px] leading-snug shadow-xl backdrop-blur-sm ${dark ? 'border-white/20 bg-[#11143A]/95 text-[#E8E6F5]' : 'border-[#1D1B16]/15 bg-[#FBF9F4]/95 text-[#1D1B16]'}`;
         root.style.cssText += ';opacity:0;pointer-events:none;will-change:transform;transition:opacity .18s ease';
         // chạm / cuộn trong thẻ: không xoay máy quay, không chọn vật phía sau, không bỏ chọn
         for (const ev of ['pointerdown', 'pointerup', 'wheel', 'touchstart'] as const) root.addEventListener(ev, (e) => e.stopPropagation(), {passive: true});
@@ -637,7 +645,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         if (text === capText || !cap.current) return;
         capText = text;
         if (!text) return void cap.current.replaceChildren(); // không có chú thích: để khung rỗng thật sự (lớp `empty:hidden` ẩn nó)
-        const [head, ...rest] = text.split('\n');
+        const [head, ...rest] = viNum(text).split('\n');
         cap.current.replaceChildren(Object.assign(document.createElement('b'), {className: 'block text-[13px] font-semibold', textContent: head}), ...rest.map((r) => Object.assign(document.createElement('span'), {className: 'block text-xs opacity-75', textContent: r})));
       },
     };
@@ -1144,7 +1152,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     >
       {fill ? (
         // cảnh đầy khung (phòng thực hành): câu gợi ý nằm ngay dưới khung chú thích, cùng một cột, nên điện thoại hẹp không bị chồng chữ
-        <div className="pointer-events-none absolute bottom-3 left-4 flex max-w-[calc(100%-2rem)] flex-col items-start gap-1 sm:max-w-[70%]">
+        <div className="pointer-events-none absolute bottom-3 left-4 flex max-w-[calc(100%-2rem)] flex-col items-start gap-1 sm:max-w-[70%]" style={shiftRef.current ? {maxWidth: `max(10rem, min(70%, calc(100% - ${shiftRef.current}px - 2rem)))`} : undefined /* bảng điều khiển đang mở: chữ xuống dòng chứ không chui xuống dưới bảng */}>
           <div ref={cap} data-avoid-labels className="origin-bottom-left rounded-xl bg-[#11143A]/85 px-3 py-2 font-mono tabular-nums empty:hidden" />
           <span data-testid="stage-hint" className="rounded-lg bg-[#11143A]/70 px-2 py-0.5 text-[10px] leading-tight text-[#E8E6F5]">{stageHint(touch)}</span>
         </div>

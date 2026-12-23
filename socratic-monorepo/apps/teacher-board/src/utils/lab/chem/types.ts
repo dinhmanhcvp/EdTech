@@ -60,6 +60,8 @@ export interface Rule {
   wet?: boolean;
   /** chất xúc tác/điều kiện: phải có mặt, không bị tiêu thụ */
   catalysts?: string[];
+  /** đang có một trong các chất này thì phản ứng không xảy ra (chất phản ứng bị chất khác giành trước) */
+  absent?: string[];
   /** hệ số làm tăng tốc khi có xúc tác */
   /** nhiệt phản ứng, kJ trên mỗi mol tiến độ (âm = tỏa nhiệt) */
   heat?: number;

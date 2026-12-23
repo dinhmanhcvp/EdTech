@@ -33,8 +33,8 @@ export function collisionLab({k, P, live}: {k: Kit; P: ReturnType<typeof handPoi
   const bumps = BUMPERS.map((b) => solid(k.scene, new THREE.BoxGeometry(0.09, 0.14, 0.28), b.color, {rough: 0.6}));
   const spring = solid(k.scene, new THREE.CylinderGeometry(0.08, 0.08, 1, 12).rotateZ(Math.PI / 2).translate(0.5, 0, 0), '#B9BEC5', {metal: 0.8, x: WALL_FACE, y: CART_Y - 0.08, z: ZT});
   plain.push(solid(k.scene, new THREE.BoxGeometry(1.0, 0.04, 0.45), '#7A5C3A', {x: STAND[0], y: 0.02, z: STAND[1]}));
-  k.label('Quả cân 100 g: nhấc lên, đặt vào xe')(V(STAND[0], 0.12, STAND[1] + 0.5));
-  k.label('Đệm va chạm: gắn vào đầu xe 2')(V(BUMP_X[1], 0.12, STAND[1] + 0.5));
+  k.label('Quả cân 100 g: nhấc lên, đặt vào xe')(V(STAND[0], 0.05, STAND[1] + 0.85));
+  k.label('Đệm va chạm: gắn vào đầu xe 2')(V(BUMP_X[1], 0.05, STAND[1] + 0.6));
   BUMPERS.forEach((b, i) => k.label(b.name)(V(BUMP_X[i], 0.45, STAND[1] + 0.05)));
   k.label('Lò xo bắn: kéo đuôi xe 1 lùi để nén')(V(-3.0, 1.15, ZT - 0.55));
   // nút thả xe đặt xa băng: cầm xe thì dễ nhấc nhầm quả cân đang nằm trên nó

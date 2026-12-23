@@ -2,8 +2,8 @@
 
 import React, {useContext, Suspense, useEffect, useMemo, useReducer, useRef, useState} from 'react';
 import {SPECS, allOff, movePart, type AssemblyKind} from '../../utils/lab/hands/assembly';
-import {FASTENERS, KITS, TOOLS, allTight, holdingMessage, initialScrews, seated, tightCount} from '../../utils/lab/hands/fasteners';
-import {HandsError, edgeGlow, handGate, listCameras, oneEuro, pinchLatch, pinchRatio, skinAlpha, slideTravel, startHands, thumbSlide, type Pt} from '../../utils/lab/hands/handTracker';
+import {FASTENERS, KITS, TOOLS, allTight, holdingMessage, initialScrews, looseUnder, seated, tightCount} from '../../utils/lab/hands/fasteners';
+import {HandsError, edgeGlow, handGate, listCameras, oneEuro, PINCH, pinchLatch, pinchLimits, pinchRatio, skinAlpha, slideTravel, startHands, thumbSlide, type PinchLimits, type Pt} from '../../utils/lab/hands/handTracker';
 import {depthPartner, isDepthLabel, pinchRatio3, startDepth, type DepthHands, type DepthStatus} from '../../utils/lab/hands/depthHands';
 import {SAMPLE_MIRRORS, START, trace, type Mirror} from '../../utils/lab/hands/optics';
 import {SAMPLE, evaluate, explain, wireKey, type Verdict, type Wire} from '../../utils/lab/hands/threePhase';
@@ -16,6 +16,7 @@ import {GUIDE} from '../../utils/lab/hands/sims/guide';
 import {OPS, nearestOption} from '../../utils/lab/hands/sims/ops';
 import {microView} from '../../utils/lab/hands/sims/micro';
 import {derive, labReducer, newLab, stepsDone} from '../../utils/lab/chem/engine';
+import {optionOrder} from '../../utils/lab/phys/engine';
 import {CHEM_EXPERIMENTS, EXPERIMENT_BY_ID} from '../../utils/lab/chem/experiments';
 import {RULES} from '../../utils/lab/chem/rules';
 import {propertiesOf} from '../../utils/lab/chem/properties';
@@ -23,7 +24,7 @@ import {SUBSTANCES, SUB_BY_ID} from '../../utils/lab/chem/species';
 import type {ChemLive} from './HandsChem3D';
 import {CHEM_GROUPS, LESSON_GROUP} from './HandsChem3D';
 import {MicroLens} from './MicroLens';
-import {fmt, fromUnit, initial, toUnit, type SimParam} from '../../utils/lab/hands/sims/types';
+import {fmt, fromUnit, initial, toUnit, viNum, type SimParam} from '../../utils/lab/hands/sims/types';
 import type {CartLive} from './HandsCartPole3D';
 import type {SimLive} from './HandsSims3D';
 import type {OpticsLive} from './HandsOptics3D';
@@ -32,9 +33,12 @@ import type {HandsLive} from './HandsThreePhase3D';
 import {newInput, type HandsInput} from './handsKit';
 import {StageShift} from './Stage3D';
 import {BalanceLab} from './HandsBalanceLab';
-import {IncidentCard} from './Incident';
-import {MISHAPS, mishapOf} from '../../utils/lab/hands/mishap';
+import {EyeView, IncidentCard} from './Incident';
+import {MISHAPS, mishapOf, type CareState} from '../../utils/lab/hands/mishap';
 import {LabIdContext, LabManual} from './LabManual';
+import {GuessBox, LabReport} from './LabReport';
+import {useReport} from './useReport';
+import {notesOf} from '../../utils/lab/hands/report';
 import {canWebGL} from './SceneLab';
 import {benchOf} from '../../utils/lab/hands/benchMoves';
 import type {Bench3DLive} from './HandsBench3D';
@@ -105,7 +109,7 @@ function camMessage(e: unknown): string {
   const inner = e instanceof HandsError ? e.cause : e;
   const name = inner instanceof Error ? inner.name : '';
   const raw = inner instanceof Error ? `${inner.name}: ${inner.message}` : String(inner);
-  if (e instanceof HandsError && e.stage === 'model') return `Không tải được bộ nhận diện tay (lần đầu cần internet để tải tệp từ cdn.jsdelivr.net và storage.googleapis.com; kiểm tra mạng hoặc tường lửa). Chi tiết: ${raw}`;
+  if (e instanceof HandsError && e.stage === 'model') return `Không mở được bộ nhận diện tay (tệp trong thư mục hands của bảng và bản dự phòng trên mạng đều không tải được; thử tải lại trang). Chi tiết: ${raw}`;
   if (name === 'NotAllowedError') return 'Trình duyệt chưa cho phép dùng camera: bấm biểu tượng ổ khóa cạnh địa chỉ trang, chọn Camera → Cho phép, rồi tải lại trang.';
   if (name === 'NotFoundError') return 'Không thấy camera nào trên máy: cắm camera rồi thử lại.';
   if (name === 'NotReadableError') return 'Camera đang được ứng dụng hoặc tab khác dùng (Zoom, Meet, ứng dụng Camera, tab /lab khác): đóng chúng rồi bấm lại.';
@@ -343,6 +347,29 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
   const [skin, setSkin] = useState(true);
   const skinCut = useRef(skin);
   skinCut.current = skin;
+  // độ nhạy chụm theo tay người dùng: đo 2 giây thả lỏng rồi 2 giây chụm (`tuning` gom tỉ số trong lúc đo, khi đó không cầm vật)
+  const limits = useRef<PinchLimits>(PINCH);
+  const tuning = useRef<number[] | null>(null);
+  const [tune, setTune] = useState<'' | 'rest' | 'pinch' | 'ok' | 'fail'>('');
+  const tunePinch = async () => {
+    const take = async (step: 'rest' | 'pinch') => {
+      setTune(step);
+      await new Promise((r) => setTimeout(r, 1500)); // kịp đọc và đổi tư thế
+      const got: number[] = [];
+      tuning.current = got;
+      await new Promise((r) => setTimeout(r, 2000));
+      tuning.current = [];
+      return got;
+    };
+    const rest = await take('rest');
+    const m = pinchLimits(rest, await take('pinch'));
+    tuning.current = null;
+    if (m) {
+      limits.current = m;
+      remember('pinch', JSON.stringify(m));
+    }
+    setTune(m ? 'ok' : 'fail');
+  };
   const flips = useRef({flipX, flipY});
   flips.current = {flipX, flipY};
 
@@ -353,6 +380,12 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     setFlipX(stored('flipX'));
     setFlipY(stored('flipY'));
     setSizeState(storedNum('size', 0.6));
+    try {
+      const m = JSON.parse(localStorage.getItem('hands-lab-pinch') ?? 'null') as PinchLimits | null;
+      if (m && m.close > 0 && m.open > m.close) limits.current = m;
+    } catch {
+      /* dùng ngưỡng chung */
+    }
     setDepthOn(stored('depth'));
     // camera đã chọn luôn được khôi phục (cả khi lúc tải lại camera đang tắt), để nút "Bật camera tay" không rơi về camera của máy
     let id = '';
@@ -385,7 +418,7 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     const maskFilters = [0, 1].map(() => Array.from({length: 42}, () => oneEuro(2.5, 25)));
     const gates = [0, 1].map(() => handGate());
     const raised = [false, false]; // chụm thô của khung trước, để bắt đúng lúc vừa chụm
-    const latch = [0, 1].map(() => pinchLatch());
+    const latch = [0, 1].map(() => pinchLatch(() => limits.current));
     const onUi = [false, false];
     const travel = [0, 1].map(() => slideTravel());
     const hovered: (HTMLElement | null)[] = [null, null];
@@ -426,7 +459,9 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
           const raw = hands[i]?.length === 21 ? hands[i] : null;
           // vùng giữa 80 % khung hình camera phủ kín bàn ảo: tay không phải với ra sát mép ảnh, nơi nhận diện kém
           const map = (v: number, flip: boolean) => 0.5 + ((flip ? 1 - v : v) - 0.5) * 1.25;
-          const pinched = !!raw && latch[i]((depth3 ? pinchRatio3 : pinchRatio)(raw), t);
+          const ratio = raw ? (depth3 ? pinchRatio3 : pinchRatio)(raw) : 0;
+          if (raw) tuning.current?.push(ratio);
+          const pinched = !!raw && !tuning.current && latch[i](ratio, t);
           const g = gates[i](raw && raw.map((p, j) => ({x: filters[i][j * 2](map(p.x, fx), t), y: filters[i][j * 2 + 1](map(p.y, fy), t), z: p.z === undefined ? undefined : zFilters[i][j](p.z, t)})), pinched, t);
           if (g.event === 'dock') {
             filters[i] = Array.from({length: 42}, () => oneEuro(0.9, 14));
@@ -526,7 +561,7 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
     <div className="fixed inset-0 overflow-hidden bg-[#0E1030]" data-testid="hands-lab">
       {gl ? (
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 select-none"
           onPointerDownCapture={(e) => {
             const p = mouseAt(e);
             // ngón tay không có di chuột trước và đầu ngón to: thử cả các điểm quanh chỗ chạm (cùng cỡ tầm bắt của tay) trước khi coi là kéo nền xoay máy quay
@@ -554,8 +589,8 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
         <p className="absolute left-6 top-24 max-w-md rounded-2xl border border-white/20 bg-white/10 px-4 py-6 text-xs leading-relaxed text-[#E8E6F5]">Thiết bị này không dựng được cảnh 3D (cần WebGL 2). Vẫn có thể làm bài bằng các nút bên cạnh để xem kết quả.<button type="button" data-testid="gl-retry" onClick={() => setGl(canWebGL())} className="mt-3 block min-h-[44px] rounded-full border border-white/40 px-5 font-semibold text-[#FBF9F4]">Thử lại</button><span className="mt-2 block opacity-70">Nếu vẫn không được: đóng bớt tab đang dùng 3D, bật tăng tốc phần cứng của trình duyệt (Cài đặt → Hệ thống), rồi tải lại trang.</span></p>
       )}
 
-      {/* màn rộng: giữa phía trên, chừa chỗ thẻ tên bài và nút bảng điều khiển; màn hẹp (calc(100vw-520px) âm làm các thẻ dồn thành cột dọc che cảnh): dải ngang dưới thẻ tên bài */}
-      {hud && <div data-avoid-labels data-testid="lab-hud-bar" className="pointer-events-none absolute left-2 right-2 top-[76px] z-10 flex flex-wrap justify-center gap-1 lg:left-1/2 lg:right-auto lg:top-3 lg:w-[min(640px,calc(100vw-520px))] lg:-translate-x-1/2">{hud}</div>}
+      {/* màn rộng: giữa phía trên, chừa chỗ thẻ tên bài và nút bảng điều khiển; màn hẹp (không đủ chỗ giữa thẻ tên bài và nút): dải ngang dưới thẻ tên bài */}
+      {hud && <div data-avoid-labels data-testid="lab-hud-bar" className="pointer-events-none absolute left-2 right-2 top-[76px] z-10 flex flex-wrap justify-center gap-1 lg:left-[376px] lg:right-[180px] lg:top-3">{hud}</div>}
       {lens}
       <aside data-avoid-labels data-testid="lab-panel" data-open={open} className={`absolute right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] flex-col gap-2.5 overflow-y-auto text-xs tabular-nums text-[#1D1B16] [&_button]:min-h-[44px] [&_input[type=range]]:h-7 ${
         // thu gọn thì chỉ còn nút, không để lại tấm nền trắng trống che góc cảnh 3D
@@ -564,6 +599,11 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
         <button type="button" data-testid="lab-panel-toggle" aria-expanded={open} onClick={() => { setOpen(!open); remember('panel', open ? '0' : '1'); }} className={`self-end rounded-full border border-[#1D1B16]/20 bg-white px-4 font-medium hover:bg-[#F3EFE6] ${open ? '' : 'shadow-lg'}`}>
           {open ? 'Thu gọn bảng ▴' : 'Mở bảng điều khiển ▾'}
         </button>
+        {!open && (
+          <button type="button" data-testid="lab-open-guide" onClick={() => { setOpen(true); setTab('guide'); remember('panel', '1'); }} className="self-end rounded-full border border-[#1D1B16]/20 bg-white px-4 font-medium hover:bg-[#F3EFE6]">
+            Hướng dẫn
+          </button>
+        )}
         <div className={open ? 'flex flex-col gap-2.5' : 'hidden'}>
         <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full bg-[#1D1B16]/[.07] p-1">
           {([['do', 'Thao tác'], ['guide', 'Hướng dẫn']] as const).map(([k, label]) => (
@@ -574,7 +614,8 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
         </div>
         {/* phần thao tác chỉ ẩn đi (không gỡ) để giữ nguyên trạng thái thí nghiệm khi đọc hướng dẫn */}
         <div className={tab === 'do' ? 'contents' : 'hidden'}>{children}</div>
-        {tab === 'guide' && <LabManual id={labId} />}
+        {tab === 'guide' && <LabManual key={labId} id={labId} />}
+        <LabReport title={ALL_EXPERIMENTS.find(([x]) => x === labId)?.[1] ?? 'Bài thực hành'} />
         <div className="mt-1 flex flex-col gap-2 border-t border-[#1D1B16]/10 pt-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <button type="button" data-testid="hands-camera" disabled={cam === 'loading'} onClick={() => (cam === 'on' ? stopCam() : startCam())} className={BTN_GHOST}>
@@ -616,6 +657,14 @@ const HandsShell: React.FC<{hint: string; render: (input: HandsInput, onFail: ()
                 )}
               </div>
             )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button type="button" data-testid="hands-tune" disabled={cam !== 'on' || tune === 'rest' || tune === 'pinch'} onClick={() => void tunePinch()} className={BTN_GHOST}>
+                Chỉnh độ nhạy chụm
+              </button>
+              <span role="status" className={tune === 'fail' ? 'text-[#C4261A]' : 'text-[#1F7A4D]'}>
+                {{'': '', rest: 'Để MỘT bàn tay thả lỏng dưới camera…', pinch: 'Chụm ngón cái và ngón trỏ, giữ nguyên…', ok: 'Đã chỉnh theo tay bạn.', fail: 'Chưa phân biệt được hai tư thế: đưa cả bàn tay và cổ tay vào khung hình rồi thử lại.'}[tune]}
+              </span>
+            </div>
             <div className="flex flex-wrap gap-3">
               {([['flipX', 'Lật trái–phải', flipX], ['flipY', 'Lật trên–dưới', flipY]] as const).map(([k, label, v]) => (
                 <label key={k} className="inline-flex items-center gap-1.5">
@@ -820,6 +869,12 @@ const AssemblyLab: React.FC<{kind: AssemblyKind}> = ({kind}) => {
         setMistakes((m) => m + 1);
         return false;
       }
+      const loose = wasOff && looseUnder(kind, spec, live.current.screws, id);
+      if (loose) {
+        setWarn(loose);
+        setMistakes((m) => m + 1);
+        return false;
+      }
       live.current.off = r.off; // cảnh 3D đọc ngay trong khung hình này, không chờ React
       setOff(r.off);
       setWarn('');
@@ -853,7 +908,7 @@ const AssemblyLab: React.FC<{kind: AssemblyKind}> = ({kind}) => {
   const n = spec.parts.length;
 
   return (
-    <HandsShell hint="Chụm ngón cái và ngón trỏ vào một chi tiết để nhấc, kéo ra khay hoặc đưa về đúng vị trí (vòng cam) rồi nhả." render={(input, onFail) => <Assembly3D input={input} live={live.current} onFail={onFail} />}>
+    <HandsShell hint="Chụm ngón cái và ngón trỏ vào một chi tiết để nhấc, kéo ra khay hoặc đưa về chỗ bóng mờ của nó rồi nhả." render={(input, onFail) => <Assembly3D input={input} live={live.current} onFail={onFail} />}>
       <Task>{spec.task} Mỗi chi tiết được giữ bằng vít, bu-lông hay phe: chọn đúng dụng cụ trong hộp, vặn hết ra mới nhấc được; lắp lại thì đặt vào chỗ rồi siết đủ.</Task>
       <div data-testid="asm-status" data-done={done} className={`rounded-xl px-3 py-2 leading-relaxed ${done ? 'bg-[#1F7A4D]/[.09]' : 'bg-[#1D1B16]/[.05]'}`}>
         <b className={`block font-semibold ${done ? 'text-[#1F7A4D]' : ''}`}>{done ? 'Hoàn thành' : wasApart && spec.start === 'built' ? `Đang lắp lại: ${n - off.size}/${n} chi tiết` : spec.start === 'built' ? `Đang tháo: ${off.size}/${n} chi tiết` : `Đang lắp: ${n - off.size}/${n} chi tiết`}</b>
@@ -933,15 +988,15 @@ const OpticsLab: React.FC = () => {
     <HandsShell hint="Chụm vào thân gương để dời, chụm vào núm vàng ở đầu gương rồi kéo để xoay." render={(input, onFail) => <Optics3D input={input} live={live.current} onFail={onFail} />}>
       <Task>Vách đen chắn đường thẳng từ laser tới đầu thu. Dùng gương phẳng dẫn tia vòng qua vách, đi vào đúng trục ống của đầu thu (lệch không quá 6°). Thử thách: chỉ dùng 2 gương.</Task>
       <div data-testid="optics-status" data-ok={tr.aligned} className={`rounded-xl px-3 py-2 leading-relaxed ${tr.aligned ? 'bg-[#1F7A4D]/[.09]' : 'bg-[#1D1B16]/[.05]'}`}>
-        <b className={`block font-semibold ${tr.aligned ? 'text-[#1F7A4D]' : ''}`}>{tr.aligned ? `Đạt với ${used} gương: đầu thu nhận đủ tín hiệu` : tr.hit ? `Tia chạm miệng ống nhưng lệch trục ${tr.off.toFixed(1)}°` : 'Tia chưa tới đầu thu'}</b>
-        Tia phản xạ {tr.bounces.length} lần, đi {length.toFixed(2)} m. Ở mỗi gương, góc phản xạ bằng góc tới.
+        <b className={`block font-semibold ${tr.aligned ? 'text-[#1F7A4D]' : ''}`}>{tr.aligned ? `Đạt với ${used} gương: đầu thu nhận đủ tín hiệu` : tr.hit ? `Tia chạm miệng ống nhưng lệch trục ${tr.off.toFixed(1).replace('.', ',')}°` : 'Tia chưa tới đầu thu'}</b>
+        Tia phản xạ {tr.bounces.length} lần, đi {length.toFixed(2).replace('.', ',')} m. Ở mỗi gương, góc phản xạ bằng góc tới.
       </div>
       {mirrors.map((m, i) => {
         const b = tr.bounces.find((x) => x.mirror === i);
         return (
           <div key={i} className="flex flex-wrap items-center gap-1.5">
             <span className="min-w-[150px] text-[#4B473D]">
-              Gương {i + 1}: {b ? `góc tới ${b.deg.toFixed(1)}°` : 'tia chưa chạm'}
+              Gương {i + 1}: {b ? `góc tới ${b.deg.toFixed(1).replace('.', ',')}°` : 'tia chưa chạm'}
             </span>
             {([[-1, '−1°'], [-0.1, '−0,1°'], [0.1, '+0,1°'], [1, '+1°']] as const).map(([d, label]) => (
               <button key={d} type="button" aria-label={`Xoay gương ${i + 1} ${label}`} onClick={() => live.current.set(i, {...m, a: m.a + d * DEG})} className={`${BTN_GHOST} !min-h-[28px] !px-2`}>
@@ -1001,15 +1056,15 @@ const TweezersLab: React.FC = () => {
   }).join(' ');
 
   return (
-    <HandsShell hint="Chụm vào vòng đỏ (tâm bẫy laser) rồi kéo sang phải: hạt kéo sợi DNA. Thanh trượt đặt tâm bẫy chính xác." render={(input, onFail) => <Tweezers3D input={input} live={live.current} onFail={onFail} />}>
+    <HandsShell hint="Chụm vào tâm bẫy laser (chỗ tia hội tụ) rồi kéo sang phải: hạt kéo sợi DNA. Thanh trượt đặt tâm bẫy chính xác." render={(input, onFail) => <Tweezers3D input={input} live={live.current} onFail={onFail} />}>
       <Task>Kéo sợi DNA λ (16,5 µm), ghi ít nhất 6 điểm lực–độ giãn trong vùng chuỗi mềm, bấm "Khớp P" để ước lượng độ dài persistence, rồi kéo tiếp qua 65 pN để thấy DNA bị kéo giãn quá mức.</Task>
       <div data-testid="tw-status" data-ok={ok} className={`rounded-xl px-3 py-2 leading-relaxed ${ok ? 'bg-[#1F7A4D]/[.09]' : 'bg-[#1D1B16]/[.05]'}`}>
-        <b className={`block font-semibold ${ok ? 'text-[#1F7A4D]' : ''}`}>{ok ? `Đạt: P ≈ ${P.toFixed(0)} nm, đã thấy quá kéo giãn` : `Lực ${s.force.toFixed(2)} pN · độ giãn ${(s.x / 1000).toFixed(2)} µm`}</b>
+        <b className={`block font-semibold ${ok ? 'text-[#1F7A4D]' : ''}`}>{ok ? `Đạt: P ≈ ${P.toFixed(0)} nm, đã thấy quá kéo giãn` : `Lực ${s.force.toFixed(2).replace('.', ',')} pN · độ giãn ${(s.x / 1000).toFixed(2).replace('.', ',')} µm`}</b>
         Đã ghi {samples.length} điểm ({inWlc} trong vùng chuỗi mềm){fit !== null ? ` · P khớp được ≈ ${P.toFixed(0)} nm` : ''}
         {overstretched ? ' · đã vượt vùng quá kéo giãn' : ''}
       </div>
       <label className="flex flex-col gap-1">
-        <span className="text-[#4B473D]">Vị trí tâm bẫy: {(trap / 1000).toFixed(2)} µm</span>
+        <span className="text-[#4B473D]">Vị trí tâm bẫy: {(trap / 1000).toFixed(2).replace('.', ',')} µm</span>
         <input data-testid="tw-trap" type="range" min={0} max={Math.round(1.9 * DNA.L)} step={50} value={Math.round(trap)} onChange={(e) => live.current.set(Number(e.target.value))} />
       </label>
       <svg viewBox={`-30 -8 ${W + 40} ${H + 24}`} className="w-full rounded-xl bg-white" role="img" aria-label="Đồ thị lực theo độ giãn">
@@ -1066,11 +1121,11 @@ const CartPoleLab: React.FC = () => {
   const th = (L.state.th * 180) / Math.PI;
 
   return (
-    <HandsShell hint="Chụm vào vòng xanh (khi bộ điều khiển bật) hoặc vào xe (khi tắt) rồi kéo." render={(input, onFail) => <CartPole3D input={input} live={live.current} onFail={onFail} />}>
+    <HandsShell hint="Chụm vào con chạy xanh trên ray (khi bộ điều khiển bật) hoặc vào xe (khi tắt) rồi kéo." render={(input, onFail) => <CartPole3D input={input} live={live.current} onFail={onFail} />}>
       <Task>Giữ cột đứng thẳng ít nhất 10 s. Tắt bộ điều khiển để tự điều khiển bằng tay (khó!), bật lại rồi giảm kθ để thấy hệ mất ổn định, rồi tìm bộ hệ số vẫn đứng được dưới cú đẩy.</Task>
       <div data-testid="cp-status" data-ok={ok} data-fell={L.fell} className={`rounded-xl px-3 py-2 leading-relaxed ${ok ? 'bg-[#1F7A4D]/[.09]' : L.fell ? 'bg-[#C4261A]/[.08]' : 'bg-[#1D1B16]/[.05]'}`}>
-        <b className={`block font-semibold ${ok ? 'text-[#1F7A4D]' : L.fell ? 'text-[#C4261A]' : ''}`}>{L.fell ? 'Cột đã ngã' : ok ? `Đạt: đứng ${L.held.toFixed(1)} s` : `Đứng ${L.held.toFixed(1)} s`}</b>
-        θ = {th.toFixed(1)}° · x = {L.state.x.toFixed(2)} m · tổng lực phản hồi u = kx·(x−x_ref) + kv·v + kθ·θ + kω·ω
+        <b className={`block font-semibold ${ok ? 'text-[#1F7A4D]' : L.fell ? 'text-[#C4261A]' : ''}`}>{L.fell ? 'Cột đã ngã' : ok ? `Đạt: đứng ${L.held.toFixed(1).replace('.', ',')} s` : `Đứng ${L.held.toFixed(1).replace('.', ',')} s`}</b>
+        θ = {th.toFixed(1).replace('.', ',')}° · x = {L.state.x.toFixed(2).replace('.', ',')} m · tổng lực phản hồi u = kx·(x−x_ref) + kv·v + kθ·θ + kω·ω
       </div>
       <label className="inline-flex items-center gap-1.5">
         <input data-testid="cp-auto" type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
@@ -1128,7 +1183,11 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
     },
   });
   live.current.v = v;
-  const verdict = spec.evaluate(v);
+  // thiết bị chưa bật (cảnh báo qua `power`): chưa đo được gì nên không hiện số tính sẵn
+  const [power, setPower] = useState(true);
+  live.current.power = setPower;
+  const raw = power ? spec.evaluate(v) : {ok: false, head: 'Thiết bị đang tắt: chưa có số đo', lines: ['Bật nguồn trên thiết bị rồi đọc số.']};
+  const verdict = {ok: raw.ok, head: viNum(raw.head), lines: raw.lines.map(viNum)};
   // thẻ sự cố: do tham số (phát hiện thuần, chạy cả khi không có WebGL) hoặc do sự kiện trong cảnh (rót đổ, thả kim loại nổ…)
   const [incident, setIncident] = useState<string | null>(null);
   // đặt lại thí nghiệm = dựng lại cảnh 3D (xoá vũng hóa chất, hiệu ứng, vị trí vật đã kéo) chứ không chỉ trả các tham số về ban đầu
@@ -1145,8 +1204,10 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
   // tham số chọn bằng bộ phận (khối nước / thủy tinh, thấu kính A…D) hiện tên bộ phận, không hiện số: số có thể lộ đáp án (tiêu cự cần đo)
   const shown = (p: SimParam) => {
     const pick = OPS[id]?.picks.find((k) => k.id === p.id);
-    return pick ? pick.options[nearestOption(pick, v[p.id])].label : fmt(p, v[p.id]);
+    const label = pick?.options[nearestOption(pick, v[p.id])].label;
+    return label && /[^\d.,]/.test(label) ? label : fmt(p, v[p.id]); // nhãn chỉ là con số thì ghi giá trị kèm đơn vị
   };
+  useReport(spec.name, () => ['', v === spec.solution ? 'GIÁ TRỊ MẪU (không phải em làm)' : 'KẾT QUẢ ĐANG CÓ TRÊN BÀN', ...spec.params.map((p) => `${p.label}: ${shown(p)}`), verdict.head, ...verdict.lines]);
   const slide = (p: SimParam) => (
     <label key={p.id} className="flex flex-col gap-0.5">
       <span className="text-[#4B473D]">
@@ -1156,7 +1217,7 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
     </label>
   );
   return (
-    <HandsShell hint="Chụm vào con trượt trên các ray ở phía trước bàn rồi kéo sang trái hoặc phải. Chỉnh tinh con trượt màu cam (cái vừa cầm): duỗi ngón trỏ, miết ngón cái dọc ngón trỏ, tay để yên." render={(input, onFail) => <Sims3D key={epoch} input={input} live={live.current} onFail={onFail} />} lens={<>{micro && <MicroLens view={micro} />}<IncidentCard m={incident ? MISHAPS[incident] : null} onClose={() => setIncident(null)} onReset={() => {
+    <HandsShell hint="Cầm thẳng dụng cụ và mẫu vật rồi đưa vào thiết bị; núm thì vặn vòng tay hoặc giữ nút − / +. Chỉnh tinh: vẫn cầm, để tay yên và miết ngón cái dọc ngón trỏ. Từng bước nằm ở Hướng dẫn." render={(input, onFail) => <Sims3D key={epoch} input={input} live={live.current} onFail={onFail} />} lens={<>{micro && <MicroLens view={micro} />}<IncidentCard m={incident ? MISHAPS[incident] : null} onClose={() => setIncident(null)} onReset={() => {
           live.current.events = {};
           setV(initial(spec));
           setEpoch((e) => e + 1);
@@ -1168,18 +1229,18 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
             <b className="text-[#1D1B16]">Tự tay thử · </b>
             {guide.tryIt}
           </p>
-          <p>
-            <b className="text-[#1D1B16]">Em sẽ thấy · </b>
-            {guide.see}
-          </p>
+          {/* kết quả chỉ mở sau khi đã tự thử: em dự đoán trước, rồi mới đối chiếu */}
           {why ? (
             <p data-testid="sim-why" className="mt-1 rounded-lg bg-[#1D1B16]/[.05] px-2 py-1.5 text-[#1D1B16]">
+              <b>Quan sát được · </b>
+              {guide.see}
+              <br />
               <b>Kết luận · </b>
               {guide.why}
             </p>
           ) : (
             <button type="button" data-testid="sim-reveal" onClick={() => setWhy(true)} className="mt-1 font-medium text-[#2459C9] underline-offset-2 hover:underline">
-              Xem kết luận
+              Đã thử xong, xem kết quả và kết luận
             </button>
           )}
         </div>
@@ -1203,7 +1264,7 @@ const SimLab: React.FC<{id: string}> = ({id}) => {
         </div>
       )}
       <div className="flex gap-1.5">
-        <button type="button" data-testid="sim-sample" onClick={() => setV(spec.solution)} className={BTN_GHOST}>
+        <button type="button" data-testid="sim-sample" onClick={() => { setV(spec.solution); if (!power) live.current.act('start'); }} className={BTN_GHOST}>
           Đặt giá trị mẫu
         </button>
         <button type="button" data-testid="sim-reset" onClick={() => { live.current.events = {}; setV(initial(spec)); setEpoch((e) => e + 1); }} className={BTN_GHOST}>
@@ -1220,8 +1281,10 @@ const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
 const BenchLab: React.FC<{id: string}> = ({id}) => {
   const b = benchOf(id)!;
   const live = useRef({file: b.file} as Bench3DLive).current;
+  const [round, setRound] = useState(0);
+  live.restart = () => setRound((n) => n + 1);
   return (
-    <HandsShell hint="Chụm vào con trượt vàng ở mép bàn bên trái rồi kéo để đổi thông số. Chụm một lần vào nút tròn bên phải để đổi lựa chọn, vào nút cam lớn để đo. Bảng số liệu, đồ thị và câu hỏi nằm ở bảng bên phải." render={(input, onFail) => <Bench3D input={input} live={live} onFail={onFail} />}>
+    <HandsShell hint="Cầm thẳng dụng cụ trên bàn rồi làm như thí nghiệm thật; đưa tay tới gần thì dụng cụ sáng viền. Từng bước nằm ở Hướng dẫn; bảng số liệu, đồ thị và câu hỏi nằm ở bảng điều khiển." render={(input, onFail) => <Bench3D key={round} input={input} live={live} onFail={onFail} />}>
       <PhysBench id={id} experiment={b.e.id} compact live={live} />
     </HandsShell>
   );
@@ -1253,17 +1316,20 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
   const [incident, setIncident] = useState<string | null>(null);
   const [epoch, setEpoch] = useState(0); // đặt lại: dựng lại cảnh 3D để xoá vũng axit, bọt, vị trí chai và ống
   live.current.report = setIncident;
+  const [care, setCare] = useState<CareState | null>(null);
+  live.current.onCare = setCare;
   const e = exp ? EXPERIMENT_BY_ID[exp] : undefined;
   // hóa chất của bài (theo thao tác mẫu + kệ khai báo): kệ 3D bày sẵn đúng các chai này trong nhóm "Bài này"
   const only = useMemo(() => (e ? [...new Set([...(e.shelf ?? []), ...e.script.flatMap((a) => (a.type === 'add' && a.sub ? [a.sub] : []))])] : undefined), [e]);
   live.current.only = only;
+  live.current.lesson = exp;
   useEffect(() => setGroup(only?.length ? LESSON_GROUP : 'Acid'), [only]);
   const ds = useMemo(() => lab.vessels.map(derive), [lab]);
   const done = useMemo(() => (e ? stepsDone(e, lab) : []), [e, lab]);
   const equations = useMemo(() => {
     const ids = new Set<string>();
     lab.vessels.forEach((v) => v.fired.forEach((f) => ids.add(f)));
-    return [...ids].map((r) => RULE_BY_ID.get(r)?.eq).filter(Boolean) as string[];
+    return [...new Set([...ids].map((r) => RULE_BY_ID.get(r)?.eq).filter(Boolean))] as string[];
   }, [lab]);
   const s0 = SUB_BY_ID[sub];
   const props = useMemo(() => propertiesOf(sub), [sub]);
@@ -1277,18 +1343,34 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
   };
   const amount = amounts[sub] ?? s0.amounts[Math.min(1, s0.amounts.length - 1)].value;
   const av = lab.vessels[active];
+  const [sampled, setSampled] = useState(false);
   const reset = () => {
     dispatch({type: 'reset'});
+    setSampled(false);
     setAnswers({});
     setEpoch((e) => e + 1);
+    setCare(null);
+    setIncident(null);
   };
   const correct = e ? e.questions.filter((q, i) => answers[`${e.id}:${i}`] === q.answer).length : 0;
+  const guessId = `chem:${exp}`;
+  useReport(e ? `${e.lesson}: ${e.title}` : 'Bàn hóa học tự do', () => {
+    const guess = notesOf(guessId).guess[0]?.trim();
+    return [
+      ...(guess ? ['', 'DỰ ĐOÁN', guess] : []),
+      ...(sampled ? ['', '(Thao tác mẫu, không phải em làm)'] : []),
+      ...(e ? ['', `CÁC BƯỚC (${done.filter(Boolean).length}/${e.steps.length})`, ...e.steps.map((s, i) => `${done[i] ? '[x]' : '[ ]'} ${s.text}`), `Câu hỏi sau thí nghiệm: đúng ${correct}/${e.questions.length}`] : []),
+      ...(lab.violations.length ? ['', 'VI PHẠM AN TOÀN', ...lab.violations.map((q) => `- ${q}`)] : []),
+      ...(equations.length ? ['', 'PHẢN ỨNG ĐÃ XẢY RA', ...equations.map((q) => `- ${q}`)] : []),
+      ...(lab.log.length ? ['', 'NHẬT KÍ HIỆN TƯỢNG', ...lab.log.slice(-30).map((l) => `${l.t.toFixed(0)} s, ${lab.vessels[l.v].id}: ${l.text}`)] : []),
+    ];
+  });
   return (
     <HandsShell
-      hint="Chọn nhóm hóa chất ở dải màu trước kệ, chụm vào chai rồi kéo tới ống, giữ để rót. Chụm vào ống để nhấc ra thùng thải, vào vòng vàng ở miệng ống để kéo ống dẫn khí, vào đèn cồn để đun."
+      hint="Chụm vào chai, đưa tới miệng ống rồi giữ để rót. Đèn cồn, nhiệt kế, nút ống dẫn khí, điện cực: cầm lên, đưa tới ống rồi buông là ở lại đó; cầm lại để lấy ra."
       render={(input, onFail) => <Chem3D key={epoch} input={input} live={live.current} onFail={onFail} />}
-      lens={<IncidentCard m={incident ? MISHAPS[incident] : null} onClose={() => setIncident(null)} onReset={reset} />}
-      hud={<LiveHud ok={!lab.violations.length} head={lab.violations.length ? `${lab.violations.length} vi phạm an toàn` : lab.goggles ? 'Đã đeo kính bảo hộ' : 'Chưa đeo kính bảo hộ'} items={[['Đồng hồ', `${lab.clock.toFixed(0)} s`], ['Tua nhanh', `×${scale}`], [av.id, `${ds[active].temp.toFixed(0)} °C${ds[active].ph !== null ? ` · pH ${ds[active].ph!.toFixed(1)}` : ''}`]]} />}
+      lens={<><EyeView care={care} /><IncidentCard m={incident ? MISHAPS[incident] : null} onClose={() => setIncident(null)} onReset={reset} care={care} onReplay={live.current.replay && incident !== 'no-goggles' ? () => live.current.replay?.() : undefined} /></>}
+      hud={<LiveHud ok={!lab.violations.length} head={lab.violations.length ? `${lab.violations.length} vi phạm an toàn` : lab.goggles ? 'Đã đeo kính bảo hộ' : 'Chưa đeo kính bảo hộ'} items={[['Đồng hồ', `${lab.clock.toFixed(0)} s`], ['Tua nhanh', `×${scale}`], [av.id, `${ds[active].temp.toFixed(0)} °C${ds[active].ph !== null ? ` · pH ${ds[active].ph!.toFixed(1).replace('.', ',')}` : ''}`]]} />}
     >
       <Task>{e ? e.goal : `Bàn tự do: ${SUBSTANCES.length} hóa chất, ống nghiệm, cốc, đèn cồn, ống dẫn khí, thùng thải. Tự chọn chất để thử mọi phản ứng trong cơ sở dữ liệu (${RULES.length} luật), hoặc chọn một bài thí nghiệm có bước kiểm tra.`}</Task>
       <label className="flex flex-col gap-1">
@@ -1303,6 +1385,7 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
         </select>
       </label>
       {e && e.hazards.length > 0 && <p className="text-[#C4261A]">An toàn: {e.hazards.join('; ')}.</p>}
+      {e && <GuessBox key={exp} id={guessId} />}
       <div className="flex flex-wrap gap-1.5">
         {[...(only?.length ? [LESSON_GROUP] : []), ...CHEM_GROUPS].map((g) => (
           <button key={g} type="button" data-testid={`chem3d-group-${g}`} aria-pressed={group === g} onClick={() => setGroup(g)} className={PILL(group === g)}>
@@ -1372,7 +1455,7 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[#4B473D]">Tua nhanh</span>
+        <span className="text-[#4B473D]">Tua nhanh khi chờ</span>
         {[1, 10, 60].map((x) => (
           <button key={x} type="button" data-testid={`chem3d-scale-${x}`} aria-pressed={scale === x} onClick={() => setScale(x)} className={PILL(scale === x)}>
             ×{x}
@@ -1383,7 +1466,7 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
         </button>
       </div>
       <div data-testid="chem3d-readout" className="rounded-xl bg-[#1D1B16]/[.05] px-3 py-2 leading-relaxed">
-        <b className="block font-semibold">{av.id}: {ds[active].volumeMl.toFixed(1)} mL · {ds[active].temp.toFixed(0)} °C · pH {ds[active].ph === null ? '—' : ds[active].ph!.toFixed(1)}</b>
+        <b className="block font-semibold">{av.id}: {ds[active].volumeMl.toFixed(1).replace('.', ',')} mL · {ds[active].temp.toFixed(0)} °C · pH {ds[active].ph === null ? '—' : ds[active].ph!.toFixed(1).replace('.', ',')}</b>
         Mùi: {ds[active].smell.length ? ds[active].smell.join(', ') : 'không'} · Đèn thử dẫn điện: {Math.round(ds[active].conducts * 100)} %
       </div>
       <div data-testid="chem3d-log" className="rounded-xl border border-[#1D1B16]/15 bg-white px-3 py-2">
@@ -1432,7 +1515,7 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
               <div key={key} className="mt-1">
                 <p>{q.q}</p>
                 <div className="flex flex-wrap gap-1">
-                  {q.options.map((o, oi) => (
+                  {optionOrder(q).map((oi) => [q.options[oi], oi] as const).map(([o, oi]) => (
                     <button key={o} type="button" data-testid={`chem3d-q-${qi}-opt-${oi}`} onClick={() => setAnswers((a) => ({...a, [key]: oi}))} className={PILL(picked === oi)}>
                       {o}
                     </button>
@@ -1454,7 +1537,7 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
       )}
       <div className="flex gap-1.5">
         {e && (
-          <button type="button" data-testid="chem3d-sample" onClick={() => { dispatch({type: 'reset'}); for (const a of e.script) dispatch(a); }} className={BTN_GHOST}>
+          <button type="button" data-testid="chem3d-sample" onClick={() => { dispatch({type: 'reset'}); setSampled(true); for (const a of e.script) dispatch(a); }} className={BTN_GHOST}>
             Xem thao tác mẫu
           </button>
         )}

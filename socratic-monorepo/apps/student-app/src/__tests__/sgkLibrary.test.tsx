@@ -50,6 +50,28 @@ describe('danh mục học liệu theo SGK', () => {
     localStorage.clear();
   });
 
+  it('phiếu thực hành: chỉ nhận từ đúng khung lab đang mở và đúng bài', () => {
+    localStorage.clear();
+    const {unmount} = render(<SgkLibrary />);
+    fireEvent.change(screen.getByPlaceholderText(/Tìm bài/), {target: {value: 'dinh luat boyle'}});
+    fireEvent.click(screen.getByTestId('sgk-item-PHYS_LAB_BOYLE'));
+    fireEvent.change(screen.getByTestId('sgk-note-du-doan'), {target: {value: 'Nén khí thì áp suất tăng gấp đôi'}});
+    const frame = screen.getByTestId('sgk-viewer').querySelector('iframe')!;
+    const origin = new URL(frame.src).origin;
+    const send = (data: object, from: string, source: Window | null = frame.contentWindow) => fireEvent(window, new MessageEvent('message', {data, origin: from, source}));
+    const ok = {type: 'lab-report', id: 'PHYS_LAB_BOYLE', text: 'Lần | V | p'};
+    send(ok, 'http://la.vn');
+    send(ok, origin, window);
+    send({...ok, id: 'PHYS_LAB_SPEED'}, origin);
+    send({...ok, text: {}}, origin);
+    expect(screen.queryByTestId('sgk-report')).toBeNull();
+    send(ok, origin);
+    expect(screen.getByTestId('sgk-report').textContent).toContain('Lần | V | p');
+    expect(JSON.parse(localStorage.getItem('sgk_notes')!)['PHYS_LAB_BOYLE:phieu']).toBe('Lần | V | p');
+    unmount();
+    localStorage.clear();
+  });
+
   it('màn hẹp: chọn bài thì cuộn tới khung xem; màn rộng thì không', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

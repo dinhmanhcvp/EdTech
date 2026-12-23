@@ -2,7 +2,7 @@ import React from 'react';
 import {afterEach, describe, expect, it} from 'vitest';
 import {cleanup, fireEvent, render} from '@testing-library/react';
 import {HandsLab} from '../engines/families/HandsLab';
-import {MISHAPS, chemMishapOf, mishapOf, spillOf} from '../utils/lab/hands/mishap';
+import {MISHAPS, careOf, chemMishapOf, mishapOf, spillOf, wrongTool} from '../utils/lab/hands/mishap';
 import {SIMS} from '../utils/lab/hands/sims';
 import {initial} from '../utils/lab/hands/sims/types';
 import {labReducer, newLab} from '../utils/lab/chem/engine';
@@ -56,6 +56,23 @@ describe('hậu quả thao tác sai: danh mục và phát hiện', () => {
   });
 });
 
+describe('việc phải làm sau sự cố', () => {
+  it('cứu người trước, trung hòa đúng chất, rồi mới lau; có kính thì không phải rửa mắt', () => {
+    expect(careOf('acid-into-water', false).map((s) => s.tools[0])).toEqual(['eyewash', 'soda', 'cloth']);
+    expect(careOf('acid-into-water', true).map((s) => s.tools[0])).toEqual(['soda', 'cloth']);
+    expect(careOf('spill-base', true).map((s) => s.tools[0])).toEqual(['citric', 'cloth']);
+    expect(careOf('flammable-heat', true)[0].tools).toEqual(['cloth', 'extinguisher']);
+    expect(careOf('gear-shear', true)).toEqual([]);
+  });
+  it('dùng nhầm dụng cụ thì có lời báo hậu quả; dùng đúng thì không', () => {
+    const [soda] = careOf('spill-acid', true);
+    expect(wrongTool('spill-acid', soda, 'soda')).toBeNull();
+    expect(wrongTool('spill-acid', soda, 'cloth')).toContain('trung hòa');
+    expect(wrongTool('flammable-heat', careOf('flammable-heat', true)[0], 'eyewash')).toContain('lan rộng');
+    for (const id of Object.keys(MISHAPS)) for (const s of careOf(id, false)) expect(s.how.length).toBeGreaterThan(10);
+  });
+});
+
 describe('thẻ sự cố trong giao diện', () => {
   it('bộ truyền quá tải: thẻ hiện ngay với ba phần giải thích; "Đã hiểu" đóng; làm lại thì về giá trị ban đầu', () => {
     const r = render(<HandsLab experiment={'harmonic' as never} />);
@@ -66,6 +83,7 @@ describe('thẻ sự cố trong giao diện', () => {
     expect(card.getAttribute('data-level')).toBe('danger');
     expect(r.getByTestId('incident-what').textContent).toContain('Mô-men');
     expect(r.getByTestId('incident-real').textContent).toContain('robot');
+    expect(r.getByTestId('incident-figure')).toBeTruthy(); // hình so cách sai với cách đúng
     expect(r.getByTestId('incident-avoid').textContent.length).toBeGreaterThan(40);
     fireEvent.click(r.getByTestId('incident-ok'));
     expect(r.queryByTestId('incident')).toBeNull();

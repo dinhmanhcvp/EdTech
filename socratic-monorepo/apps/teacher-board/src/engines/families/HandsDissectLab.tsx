@@ -33,7 +33,7 @@ export const DissectLab: React.FC<{id: string; Shell: React.FC<ShellProps>}> = (
   const rate = beatRate(spec, st);
 
   return (
-    <Shell hint="Lấy dụng cụ ở khay bên phải bằng một lần chụm, rồi làm theo vòng cam trên mẫu. Giữ yên tay trên một cơ quan để gọi tên." render={(input, onFail) => <Dissect3D key={epoch} input={input} live={live.current} onFail={onFail} />}>
+    <Shell hint="Lấy dụng cụ ở khay bên phải bằng một lần chụm, rồi làm ở chỗ đèn rọi trên mẫu. Từng bước ở tab Hướng dẫn. Giữ yên tay trên một cơ quan để gọi tên." render={(input, onFail) => <Dissect3D key={epoch} input={input} live={live.current} onFail={onFail} />}>
       <p className="leading-relaxed text-[#4B473D]">
         <b className="block font-semibold text-[#1D1B16]">Nhiệm vụ · {spec.lesson}</b>
         {spec.goal}

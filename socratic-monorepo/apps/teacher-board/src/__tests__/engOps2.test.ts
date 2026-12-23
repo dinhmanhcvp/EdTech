@@ -162,7 +162,7 @@ describe('bảy bài kĩ thuật thao tác trực tiếp trên thiết bị', ()
 
   it('surgery: cắm cáp vệ tinh chọn độ trễ 200 ms; hai núm đổi tỉ lệ và bộ lọc', () => {
     const r = rig('surgery');
-    r.drag(V(-0.4 + 3 * 0.6, 0.1, 1.8), V(-3.38, 0.12, Z + 0.75)); // thả vào cổng bộ đẩy ống thông
+    r.drag(V(0.15 + 3 * 0.6, 0.1, 1.7), V(-3.38, 0.12, Z + 0.75)); // thả vào cổng bộ đẩy ống thông
     expect(r.live.v.delay).toBe(200);
     const K0 = r.live.v.K;
     r.drag(V(-2.7, 0.2, 1.0), V(-3.0, 0.2, 1.3));
@@ -180,7 +180,7 @@ describe('bảy bài kĩ thuật thao tác trực tiếp trên thiết bị', ()
     r.tap(V(-3.3 + 3 * 0.5, 0.1, 1.8));
     expect(r.live.v.drift).toBe(5);
     const L0 = r.live.v.L;
-    r.drag(V(-1.4, 0.2, 1.0), V(-1.7, 0.2, 1.3));
+    r.drag(V(0.3, 0.2, 1.0), V(0, 0.2, 1.3));
     expect(r.live.v.L).toBeGreaterThan(L0);
   });
 });

@@ -60,6 +60,12 @@ export function NotebookPanel({consoleClassId}: {consoleClassId: string}) {
                 </div>
                 <p className="mt-1 text-stone-700"><span className="text-stone-500">Dự đoán: </span>{e.prediction || '—'}</p>
                 <p className="text-stone-700"><span className="text-stone-500">Kết quả và giải thích: </span>{e.result || <em className="text-stone-400">chưa ghi</em>}</p>
+                {e.report && (
+                  <details data-testid="notebook-report" className="mt-1">
+                    <summary className="cursor-pointer text-stone-500">Phiếu thực hành (số liệu từ phòng lab)</summary>
+                    <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-paper p-2 font-sans text-stone-700">{e.report}</pre>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

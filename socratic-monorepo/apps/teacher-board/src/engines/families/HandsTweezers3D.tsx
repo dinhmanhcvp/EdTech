@@ -43,17 +43,24 @@ function makeDef(input: HandsInput, live: TweezersLive): SceneDef {
       const anchor = bead('#E3B341');
       anchor.position.x = ANCHOR;
       const moving = bead('#F2F2F2');
-      k.label('Hạt giữ cố định')(new THREE.Vector3(ANCHOR, 0.8, -0.2));
+      k.label('Hạt giữ cố định')(new THREE.Vector3(ANCHOR, 0.1, 0.75));
       const label = k.label('Hạt trong bẫy');
 
       const dna = k.line('#FF7A3D', 3, new Array(PTS * 3).fill(0));
       k.scene.add(dna);
-      // bẫy: vòng sáng trên mặt bàn + tia laser từ trên xuống
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.03, 10, 40).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#FF3B3B', depthTest: false, transparent: true}));
+      // bẫy quang: vật kính hội tụ chùm laser thành một điểm sáng nhỏ; hạt bị giữ ở điểm hội tụ. Cầm điểm sáng kéo thì vật kính đi theo.
+      const ring = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshBasicMaterial({color: '#FFD0C8', depthTest: false, transparent: true}));
       ring.renderOrder = 3;
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.18, 2.6, 24, 1, true), new THREE.MeshBasicMaterial({color: '#FF3B3B', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide}));
+      const lens = new THREE.Group();
+      const steel = new THREE.MeshStandardMaterial({color: '#C9CED6', metalness: 0.9, roughness: 0.28});
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 32), new THREE.MeshStandardMaterial({color: '#23262B', metalness: 0.4, roughness: 0.45}));
+      tube.position.y = 0.52;
+      const nose = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.2, 0.3, 32), steel);
+      nose.position.y = 0.12;
+      lens.add(tube, nose);
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.1, 24, 1, true), new THREE.MeshBasicMaterial({color: '#FF3B3B', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide}));
       const glow = new THREE.PointLight('#FF3B3B', 1.2, 2.5);
-      k.scene.add(ring, beam, glow);
+      k.scene.add(ring, beam, glow, lens);
 
       const P = handPointers(k, input, Y);
       const trapPos = new THREE.Vector3();
@@ -90,11 +97,12 @@ function makeDef(input: HandsInput, live: TweezersLive): SceneDef {
         moving.position.x = xm;
         trapPos.set(ANCHOR + live.trap / NM_PER_UNIT, Y, -0.2);
         ring.position.copy(trapPos);
-        beam.position.set(trapPos.x, Y + 1.3, -0.2);
+        beam.position.set(trapPos.x, Y + 0.55, -0.2);
+        lens.position.set(trapPos.x, Y + 1.08, -0.2);
         beam.rotation.x = Math.PI;
         glow.position.set(trapPos.x, Y + 0.2, -0.2);
-        ring.scale.setScalar(held.some(Boolean) ? 0.8 : 1);
-        label(v3.set(xm, 0.8, -0.2));
+        ring.scale.setScalar(held.some(Boolean) ? 1.5 : 1);
+        label(v3.set(xm, 0.1, 0.45));
 
         // sợi DNA: càng chùng càng cuộn; căng thẳng thì thẳng
         const flat: number[] = [];
@@ -106,7 +114,7 @@ function makeDef(input: HandsInput, live: TweezersLive): SceneDef {
           flat.push(ANCHOR + 0.2 + u * Math.max(len - 0.4, 0.01), Y + 0.1 * wave * Math.sin(u * 17 + 1), -0.2 + wave * Math.sin(u * 9 + now / 900) * 0.6);
         }
         setLine(dna, flat);
-        k.caption(`Lực ${s.force.toFixed(2)} pN · độ giãn ${(s.x / 1000).toFixed(2)} µm (${((s.x / DNA.L) * 100).toFixed(0)} % chiều dài)\n${s.force >= DNA.overstretch - 0.5 ? 'Quá kéo giãn: DNA duỗi thêm ~70 % ở lực gần như không đổi' : 'Chụm vào vòng đỏ rồi kéo sang phải: bẫy dẫn hạt, hạt kéo sợi DNA'}`);
+        k.caption(`Lực ${s.force.toFixed(2)} pN · độ giãn ${(s.x / 1000).toFixed(2)} µm (${((s.x / DNA.L) * 100).toFixed(0)} % chiều dài)\n${s.force >= DNA.overstretch - 0.5 ? 'Quá kéo giãn: DNA duỗi thêm ~70 % ở lực gần như không đổi' : 'Chụm vào điểm hội tụ laser rồi kéo sang phải: bẫy dẫn hạt, hạt kéo sợi DNA'}`);
       };
     },
   };

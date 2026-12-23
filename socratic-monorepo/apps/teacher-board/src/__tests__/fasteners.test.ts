@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {anchorSpots} from '../engines/families/HandsAssemblyTools';
 import {join} from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {SPECS, type AssemblyKind} from '../utils/lab/hands/assembly';
@@ -101,4 +102,22 @@ describe('chiều vặn theo chi tiết: lướt dụng cụ qua con vừa nới
     mode = nextMode(mode, true, true, [true, true]);
     expect(mode).toBe('loosen');
   });
+});
+
+it('vít nằm trên mặt thật của chi tiết: chi tiết hai khối rời thì không con nào treo ở giữa', () => {
+  const pads = [-1, 1].flatMap((s) => [0, 0.1, 0.2].flatMap((a) => [0, 0.1, 0.2].map((b) => ({x: s * (0.8 + a), y: 0.5, z: s * (0.8 + b)}))));
+  const got = anchorSpots([[-0.4, -0.3], [0.4, -0.3], [0.4, 0.3], [-0.4, 0.3]], pads, 0.6);
+  for (const [x, y, z] of got) expect(pads.some((q) => q.x === x && q.y === y && q.z === z)).toBe(true);
+  expect(new Set(got.map(String)).size).toBe(4);
+  expect(anchorSpots([[0.1, 0.2]], [], 0.6)).toEqual([[0.1, 0.6, 0.2]]);
+});
+
+it('chỗ bắt vít khai sẵn đủ số con; vít động cơ drone nằm trên đĩa đầu càng, ngoài vỏ quay', () => {
+  for (const parts of Object.values(FASTENERS)) for (const fa of Object.values(parts)) if (fa.at) expect(fa.at).toHaveLength(fa.count);
+  for (const id of ['motors_a', 'motors_b'])
+    for (const [x, , z] of FASTENERS.drone[id].at!) {
+      const r = Math.hypot(Math.abs(x) - 0.32, Math.abs(z) - 0.32);
+      expect(r).toBeGreaterThan(0.068);
+      expect(r).toBeLessThan(0.115);
+    }
 });

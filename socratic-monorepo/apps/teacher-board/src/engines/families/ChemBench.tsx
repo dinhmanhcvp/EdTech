@@ -1,6 +1,7 @@
 'use client';
 
 import React, {useMemo, useReducer, useRef, useState} from 'react';
+import {optionOrder} from '../../utils/lab/phys/engine';
 import {CHEM_EXPERIMENTS, EXPERIMENT_BY_ID} from '../../utils/lab/chem/experiments';
 import {derive, labReducer, newLab, stepsDone} from '../../utils/lab/chem/engine';
 import {RULES} from '../../utils/lab/chem/rules';
@@ -100,7 +101,7 @@ export const ChemBench: React.FC<{id: string; experiment: string | null}> = ({id
   const equations = useMemo(() => {
     const ids = new Set<string>();
     lab.vessels.forEach((v) => v.fired.forEach((f) => ids.add(f)));
-    return [...ids].map((r) => RULE_BY_ID.get(r)?.eq).filter(Boolean) as string[];
+    return [...new Set([...ids].map((r) => RULE_BY_ID.get(r)?.eq).filter(Boolean))] as string[];
   }, [lab]);
   const correct = e ? e.questions.filter((q, i) => answers[`${e.id}:${i}`] === q.answer).length : 0;
   const reset = () => {
@@ -305,7 +306,7 @@ export const ChemBench: React.FC<{id: string; experiment: string | null}> = ({id
                 <div key={key} className="mt-1" data-testid={`chem-q-${qi}`} data-correct={picked === undefined ? '' : picked === q.answer ? '1' : '0'}>
                   <p>{q.q}</p>
                   <div className="flex flex-wrap gap-1">
-                    {q.options.map((o, oi) => (
+                    {optionOrder(q).map((oi) => [q.options[oi], oi] as const).map(([o, oi]) => (
                       <button key={o} type="button" data-testid={`chem-q-${qi}-opt-${oi}`} onClick={() => setAnswers((a) => ({...a, [key]: oi}))} className={`rounded-md border px-2 py-0.5 ${picked === oi ? (oi === q.answer ? 'border-emerald-600 bg-emerald-50' : 'border-rose-500 bg-rose-50') : 'border-stone-300 bg-white'}`}>{o}</button>
                     ))}
                   </div>

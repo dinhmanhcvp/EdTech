@@ -7,6 +7,8 @@ import {INCISION, LAYERS, SURG_NAME, SURG_TOOLS, STEP_DO, STEP_TOOL, alarms, cap
 import {cardiacPhase} from './heart3d';
 import {CABG_STEPS, CABG_TOOL_NAME, cabgStep, cabgTool, cabgVitals, monitorLanes, type CabgAction, type CabgState, type CabgTool, type MonitorState} from '../../utils/lab/hands/cabg';
 import {makeCabg} from './surgCabg';
+import {setProgress} from '../../utils/lab/hands/progress';
+import {rimLight, workLight} from './rimLight';
 import {handPointers, type HandsInput} from './handsKit';
 import {oneEuro} from '../../utils/lab/hands/handTracker';
 import {glassify, loadModel} from './labParts';
@@ -38,6 +40,19 @@ const CABG_LABEL = CABG_TOOL_NAME;
 const LOUPE = new THREE.Vector3(0.15, 1.7, 1.25);
 
 const ORANGE = '#D9481C';
+/** thứ tự ca mổ và cách làm từng bước bằng tay (hiện ở tab Hướng dẫn) */
+const SURG_ORDER = ['signin', 'timeout', 'incise', 'clamp', 'suction', 'count', 'suture', 'signout'] as const;
+const CHECK_HOW = 'Cả kíp đọc to và đánh dấu từng mục ở bảng kiểm trong tab Thao tác.';
+const SURG_HOW: Record<(typeof SURG_ORDER)[number], string> = {
+  signin: CHECK_HOW,
+  timeout: CHECK_HOW,
+  incise: 'Đặt lưỡi vào đầu vạch bút, chụm và giữ rồi kéo dọc vạch: lưỡi bám theo vạch; đi lệch sang rãnh giữa hai thất sẽ cắt trúng động mạch vành.',
+  clamp: 'Đưa kẹp tới đúng chỗ máu phun và chụm một lần để kẹp.',
+  suction: 'Đưa ống hút xuống vũng dịch quanh tim, chụm và giữ để hút.',
+  count: 'Chỉ vào từng miếng gạc trong khoang rồi chụm một lần để lấy ra; hết gạc thì bấm "Xác nhận đếm đủ" ở tab Thao tác.',
+  suture: 'Đặt kim vào đầu đường rạch, chụm và giữ rồi kéo dọc đường rạch để khâu vắt.',
+  signout: CHECK_HOW,
+};
 /** dụng cụ trên khay Mayo bên phải: mũi ở x = 3,25, thân dọc +x */
 const SLOT: Record<SurgTool, number> = {scalpel: -1.2, clamp: -0.4, suction: 0.4, needle: 1.2};
 const TRAY_X = 3.25;
@@ -590,13 +605,8 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
       const poolCol = new THREE.Color();
       let placedClamp: THREE.Object3D | null = null;
 
-      const rings = Array.from({length: 2}, (_, i) => {
-        const r = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 10, 36).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: i ? '#E0202A' : ORANGE, depthTest: false, transparent: true}));
-        r.renderOrder = 5;
-        r.visible = false;
-        k.scene.add(r);
-        return r;
-      });
+      const headlamp = workLight(k.scene, 0.24);
+      const rim = rimLight();
 
       // ---- gạc trong khoang: `gz` = chỗ đang có gạc (lấy đúng miếng được chỉ vào)
       const gauzeMat = new THREE.MeshStandardMaterial({map: gauzeTexture(), roughness: 0.95, side: THREE.DoubleSide});
@@ -651,6 +661,7 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
       type Drag = {kind: 'peel'; i: number; start: THREE.Vector3; a0: number; a: number; dir: THREE.Vector2; len: number} | {kind: 'cut'; prog: number; sent: number; sew: boolean} | {kind: 'slice'} | {kind: 'suck'};
       const drag: (Drag | null)[] = P.ptrs.map(() => null);
       let lastTool: THREE.Vector3 | null = null;
+      let lift = 0.25;
       let lastLead: THREE.Vector3 | null = null;
       let lastLeadDown = false;
       let loupe = false;
@@ -749,7 +760,7 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
         // ---- nhịp tim theo monitor
         const period = 60 / Math.max(30, cv ? Math.max(1, cv.hr) : st.vitals.hr);
         const {atria, ventricles} = cardiacPhase(now / 1000, period);
-        const cf = cabg?.frame(mode === 'cabg', dt, now, lastLead, lastLeadDown, w3.set(TRAY_X, TRAY_Y, SLOT.suction)) ?? {jolt: 0, focus: null, sink: 0, pale: 0};
+        const cf = cabg?.frame(mode === 'cabg', dt, now, lastLead, lastLeadDown, w3.set(TRAY_X, TRAY_Y, SLOT.suction)) ?? {jolt: 0, focus: null, sink: 0, pale: 0, spot: null};
         // đóng ngực: tim và phổi hạ xuống lòng ngực theo hai nửa xương ức
         heartY0 ??= heart.position.y;
         heart.position.y = heartY0 - cf.sink;
@@ -845,6 +856,7 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
               let i = layerOf(part);
               if (next !== null && i !== next && i !== back && P.distAt(p.ndc.x, p.ndc.y, gripOf(next, w3)) < p.reach) i = next;
               p.hot = i >= 0 && (i === next || i === back);
+              if (p.hot) LAYERS[i].nodes.forEach((n) => rim.want(nodes.get(n)));
               if (p.pressed && i >= 0) {
                 if (i !== next && i !== back) live.dispatch({t: 'wrong', msg: `Bóc ${LAYERS[peelable(live.peeled).next ?? 0].name.toLowerCase()} trước: lớp ngoài chưa bóc thì chưa chạm được lớp trong.`});
                 else {
@@ -860,6 +872,7 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
             }
           } else if (mode === 'cabg') {
             const tray = onTray(p.ndc.x, p.ndc.y);
+            if (tray) rim.want(tools.get(tray));
             const hit = hp ? hp.point.clone() : P.onPlane(p.ndc.x, p.ndc.y, 0.3, new THREE.Vector3());
             if (p.pressed && tray) {
               const want = CABG_OF[tray];
@@ -869,6 +882,7 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
           } else {
             // phẫu thuật
             const tray = onTray(p.ndc.x, p.ndc.y);
+            if (tray) rim.want(tools.get(tray));
             const h = hp;
             const hit = h ? h.point.clone() : P.onPlane(p.ndc.x, p.ndc.y, 0.3, new THREE.Vector3());
             if (dg?.kind === 'cut') {
@@ -983,14 +997,14 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
             const tip = raw && !blade ? new THREE.Vector3(tipF[0](raw.x, ts), tipF[1](raw.y, ts), tipF[2](raw.z, ts)) : raw;
             if (tip) {
               lastTool = (lastTool ?? new THREE.Vector3()).copy(tip);
-              o.position.set(tip.x, tip.y + (blade || leadDown ? 0.02 : 0.25), tip.z);
+              lift += ((blade || leadDown ? 0.02 : 0.25) - lift) * (1 - Math.exp(-dt * 18));
+              o.position.set(tip.x, tip.y + lift, tip.z);
             }
             o.quaternion.setFromEuler(HOLD[t]);
           } else {
             o.position.set(TRAY_X, TRAY_Y, SLOT[t]);
             o.quaternion.identity();
           }
-          toolMats.get(t)!.forEach((m) => m.emissive?.set(held ? '#5A2A10' : '#000000'));
         }
 
         // ---- màng ngoài tim: rạch / khâu
@@ -1055,64 +1069,44 @@ function makeDef(input: HandsInput, live: SurgeryLive): SceneDef {
         }
         if (placedClamp) placedClamp.visible = surg && st.clamped;
 
-        // ---- vòng chỉ chỗ làm
-        const pulse = 1 + 0.12 * Math.sin(now / 180);
-        const spot: (THREE.Vector3 | null)[] = [null, null];
-        if (surg && !drag.some(Boolean)) {
-          if (step === 'incise' && cutPts.length) spot[0] = at(st.incision, new THREE.Vector3());
-          else if (step === 'suture' && cutPts.length) spot[0] = at(st.suture, new THREE.Vector3());
-          else if (step === 'suction') spot[0] = new THREE.Vector3(0.9, pool.position.y + 0.05, 1.5);
-          else if (step === 'count' && gz.length) spot[0] = gauzes[gz[0]].position.clone().setY(gauzes[gz[0]].position.y + 0.06);
-        }
-        if (bleeding) spot[1] = new THREE.Vector3(...st.nick!).add(v3.set(0, 0.04, 0));
-        if (mode === 'peel') {
-          const {next} = peelable(live.peeled);
-          if (next !== null && !drag.some(Boolean)) spot[0] = gripOf(next, new THREE.Vector3());
-        }
-        rings.forEach((r, i) => {
-          r.visible = !!spot[i];
-          if (spot[i]) {
-            r.position.copy(spot[i]!);
-            r.scale.setScalar(i ? 1 + 0.3 * ventricles : pulse);
-          }
-        });
+        // ---- đèn mổ rọi vào chỗ làm của bước hiện tại (đang chảy máu thì rọi chỗ đứt mạch)
+        let spot: THREE.Vector3 | null = null;
+        if (bleeding) spot = new THREE.Vector3(...st.nick!);
+        else if (surg) {
+          if (blade) spot = blade;
+          else if (step === 'incise' && cutPts.length) spot = at(st.incision, new THREE.Vector3());
+          else if (step === 'suture' && cutPts.length) spot = at(st.suture, new THREE.Vector3());
+          else if (step === 'suction') spot = new THREE.Vector3(0.9, pool.position.y + 0.05, 1.5);
+          else if (step === 'count' && gz.length) spot = gauzes[gz[0]].position;
+        } else if (mode === 'cabg') spot = cf.spot;
+        headlamp.aim(spot, mode === 'cabg' && cf.focus ? 0.09 : 0.24);
+        headlamp.step(dt);
+        rim.step(dt);
 
         // ---- thẻ thông tin + chú thích
         if (hoverPart) card(hoverPart.at.add(v3.set(0, 0.25, 0)), [{t: 'h', a: hoverPart.name}, {t: 'p', a: hoverPart.fn}]);
         else card(null);
-        const how =
-          mode === 'slice'
-            ? `${SLICE_NOTE[live.slice.axis]}\nTay xòe đưa ngang để dời mặt cắt, đưa lên / xuống để nghiêng; chụm một lần để ${live.slice.locked ? 'mở khóa' : 'khóa'} lát cắt. Chuột: kéo trên tim.`
-            : mode === 'peel'
-              ? (() => {
-                  const {next} = peelable(live.peeled);
-                  return next === null ? 'Đã bóc hết bốn lớp (xem tách rời). Kéo lớp vừa bóc về chỗ cũ để lắp lại.' : `Lớp ngoài cùng: ${LAYERS[next].name.toLowerCase()}. Chụm vào vòng cam (hoặc vào chính lớp đó) rồi kéo ra quá một phần ba đường để bóc.`;
-                })()
-              : step === 'done'
-                ? 'Ca mổ hoàn tất. Đưa tay lên từng bộ phận để xem tên và chức năng.'
-                : step === 'signin' || step === 'timeout' || step === 'signout'
-                  ? 'Cả kíp đọc to và đánh dấu từng mục ở bảng kiểm trong tab Thao tác.'
-                  : step === 'count'
-                    ? gz.length
-                      ? `Còn ${gz.length} miếng gạc trong khoang: chỉ vào từng miếng rồi chụm một lần để lấy ra.`
-                      : 'Đã lấy hết gạc. Bấm "Xác nhận đếm đủ" ở tab Thao tác.'
-                : st.tool !== STEP_TOOL[step]
-                  ? `Lấy ${SURG_NAME[STEP_TOOL[step]!].toLowerCase()} ở khay Mayo bên phải: đưa tay tới rồi chụm một lần.`
-                  : step === 'incise'
-                    ? 'Chụm ở vòng cam rồi kéo dọc vạch chấm: lưỡi bám đường; đi lệch sang rãnh giữa hai thất sẽ cắt trúng động mạch vành.'
-                    : step === 'clamp'
-                      ? 'Đưa kẹp tới vòng đỏ (chỗ máu phun) và chụm một lần để kẹp.'
-                      : step === 'suction'
-                        ? 'Đưa ống hút xuống vũng dịch quanh tim, chụm và giữ để hút.'
-                        : 'Chụm ở vòng cam rồi kéo dọc đường rạch để khâu vắt.';
+        // cách làm từng bước ở tab Hướng dẫn; trên cảnh chỉ còn tên bước và lời nhắc khi làm sai
+        const tell = (tasks: {t: string; how: string}[], n: number) => setProgress({id: 'heart-surgery', at: n, rows: 0, done: tasks.map((_, i) => i < n), tasks});
         if (mode === 'cabg') {
           const c = live.cabg;
           const cs = cabgStep(c);
-          const meta = CABG_STEPS.find((x) => x.id === cs);
+          const n = CABG_STEPS.findIndex((x) => x.id === cs);
           const need = cabgTool(cs);
-          const hint = cs === 'done' ? 'Ca mổ hoàn tất: xem nhận xét ở bảng điều khiển.' : need && c.tool !== need ? `Lấy ${CABG_LABEL[need].toLowerCase()} ở khay bên phải (chụm một lần), rồi: ${meta!.how}` : meta!.how;
-          k.caption(`Bắc cầu động mạch vành · ${meta ? meta.name : 'Hoàn tất'}\n${c.warn || hint}`);
-        } else k.caption(`${mode === 'surgery' ? `${STEP_DO[step]}` : mode === 'peel' ? 'Bóc tách từng lớp' : 'Cắt lớp thời gian thực'}\n${st.warn && mode !== 'slice' ? st.warn : how}`);
+          tell(CABG_STEPS.map((x) => ({t: x.name, how: need && c.tool !== need ? `Lấy ${CABG_LABEL[need].toLowerCase()} ở khay bên phải (chụm một lần), rồi: ${x.how}` : x.how})), n < 0 ? CABG_STEPS.length : n);
+          k.caption(`${n < 0 ? 'Ca bắc cầu hoàn tất' : CABG_STEPS[n].name}${c.warn ? `\n${c.warn}` : ''}`);
+        } else if (mode === 'surgery') {
+          const ids = SURG_ORDER;
+          const need = step === 'done' ? null : STEP_TOOL[step];
+          tell(ids.map((x) => ({t: STEP_DO[x], how: need && st.tool !== need ? `Lấy ${SURG_NAME[need].toLowerCase()} ở khay Mayo bên phải: đưa tay tới rồi chụm một lần.` : SURG_HOW[x]})), step === 'done' ? ids.length : ids.indexOf(step));
+          k.caption(`${STEP_DO[step]}${st.warn ? `\n${st.warn}` : ''}`);
+        } else if (mode === 'peel') {
+          tell(LAYERS.map((l) => ({t: `Bóc ${l.name.toLowerCase()}`, how: 'Chụm vào lớp ngoài cùng (lớp sáng viền), kéo ra quá một phần ba đường rồi buông. Kéo lớp vừa bóc về chỗ cũ để lắp lại.'})), live.peeled);
+          k.caption(st.warn);
+        } else {
+          tell([{t: 'Dời và nghiêng mặt cắt qua tim', how: `Tay xòe đưa ngang để dời mặt cắt, đưa lên / xuống để nghiêng; chụm một lần để ${live.slice.locked ? 'mở khóa' : 'khóa'} lát cắt. Chuột: kéo trên tim.`}], 0);
+          k.caption(SLICE_NOTE[live.slice.axis]);
+        }
       };
     },
   };

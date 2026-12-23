@@ -40,9 +40,9 @@ export const LIGO: SimSpec = {
   name: 'Sóng hấp dẫn LIGO',
   task: 'Tín hiệu sáp nhập hai lỗ đen chìm trong nhiễu. Chỉnh khối lượng hai lỗ đen của mẫu và mức nhiễu sao cho đỉnh lọc khớp mẫu vượt ngưỡng 8 (ρ ≥ 8). Rồi thử xem các cặp khối lượng khác nhau nhưng cùng khối lượng chirp có cho đỉnh như nhau không.',
   params: [
-    {id: 'm1', label: 'Khối lượng lỗ đen 1', unit: 'M☉', min: 10, max: 80, init: 20, digits: 1},
-    {id: 'm2', label: 'Khối lượng lỗ đen 2', unit: 'M☉', min: 10, max: 80, init: 20, digits: 1},
-    {id: 'n', label: 'Mức nhiễu', unit: '×', min: 1, max: 4, init: 2, digits: 1},
+    {id: 'm1', short: 'm₁', label: 'Khối lượng lỗ đen 1', unit: 'M☉', min: 10, max: 80, init: 20, digits: 1},
+    {id: 'm2', short: 'm₂', label: 'Khối lượng lỗ đen 2', unit: 'M☉', min: 10, max: 80, init: 20, digits: 1},
+    {id: 'n', short: 'Nhiễu', label: 'Mức nhiễu', unit: '×', min: 1, max: 4, init: 2, digits: 1},
   ],
   solution: {m1: 36, m2: 29, n: 1.5},
   evaluate: (v: Values) => {

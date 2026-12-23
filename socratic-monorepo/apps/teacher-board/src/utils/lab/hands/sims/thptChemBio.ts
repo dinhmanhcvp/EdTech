@@ -28,7 +28,7 @@ export const CHLORINE: SimSpec = {
 
 // ------------------------------------------------------------------ bài 12: kim loại kiềm với nước
 export const ALKALI = [
-  {sym: 'Li', M: 6.94, rho: 0.534, r: 0.25, flame: '#E0314B'},
+  {sym: 'Li', M: 6.94, rho: 0.534, r: 0.09, flame: '#E0314B'},
   {sym: 'Na', M: 22.99, rho: 0.971, r: 1, flame: '#FFC53D'},
   {sym: 'K', M: 39.1, rho: 0.862, r: 3, flame: '#B58CFF'},
   {sym: 'Rb', M: 85.47, rho: 1.532, r: 8, flame: '#D05CE0'},
@@ -72,7 +72,7 @@ export function no2(Tc: number, P: number) {
 export const NO2: SimSpec = {
   id: 'no2',
   name: 'Cân bằng NO₂ ⇌ N₂O₄',
-  task: 'Ống kín chứa hỗn hợp NO₂ (nâu đỏ) và N₂O₄ (không màu). Dùng nhiệt độ và áp suất để ống gần như mất màu: phần mol NO₂ dưới 10 %. Giải thích bằng nguyên lí Le Chatelier.',
+  task: 'Ống kín chứa hỗn hợp NO₂ (nâu đỏ) và N₂O₄ (không màu). Dùng nhiệt độ và áp suất để hầu hết NO₂ chuyển thành N₂O₄: phần mol NO₂ dưới 10 %. Giải thích bằng nguyên lí Le Chatelier.',
   params: [
     {id: 'T', label: 'Nhiệt độ bể', unit: '°C', min: 0, max: 100, init: 25, digits: 0},
     {id: 'P', label: 'Áp suất', unit: 'atm', min: 0.5, max: 5, init: 1, digits: 1},
@@ -83,8 +83,8 @@ export const NO2: SimSpec = {
     const ok = q.x < 0.1;
     return {
       ok,
-      head: ok ? `Đạt: chỉ còn ${(q.x * 100).toFixed(1)} % NO₂, ống gần như không màu` : `NO₂ chiếm ${(q.x * 100).toFixed(0)} % số phân tử: ống màu nâu`,
-      lines: [`K_p = ${q.Kp.toPrecision(2)} atm, N₂O₄ phân li ${(q.alpha * 100).toFixed(0)} %`, '2NO₂ ⇌ N₂O₄ toả nhiệt và giảm số mol khí: làm lạnh hoặc nén đều đẩy cân bằng về phía N₂O₄ không màu'],
+      head: ok ? `Đạt: chỉ còn ${(q.x * 100).toFixed(1)} % số phân tử là NO₂, hầu hết đã thành N₂O₄` : `NO₂ chiếm ${(q.x * 100).toFixed(0)} % số phân tử: ống màu nâu`,
+      lines: [`K_p = ${q.Kp.toPrecision(2)} atm, N₂O₄ phân li ${(q.alpha * 100).toFixed(0)} %`, '2NO₂ ⇌ N₂O₄ toả nhiệt và giảm số mol khí: làm lạnh hoặc nén đều đẩy cân bằng về phía N₂O₄ không màu. Màu ống theo nồng độ NO₂: làm lạnh thì nhạt rõ, còn nén làm khí đặc lại nên ống vẫn nâu dù phần mol NO₂ giảm'],
     };
   },
 };
@@ -180,7 +180,7 @@ export const MORGAN: SimSpec = {
     {id: 'n', label: 'Số ruồi con đếm được', unit: 'con', min: 20, max: 5000, init: 20, log: true, digits: 0},
     {id: 'd', label: 'Khoảng cách hai gen', unit: 'cM', min: 1, max: 50, init: 17, digits: 0},
   ],
-  solution: {n: 2300, d: 17},
+  solution: {n: 2000, d: 17},
   evaluate: (v: Values) => {
     const c = cross(v.n, v.d);
     const ok = c.se <= 0.01;

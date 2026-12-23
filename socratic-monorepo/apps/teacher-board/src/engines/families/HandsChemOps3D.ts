@@ -6,6 +6,7 @@ import {tiltFor} from '../../utils/lab/hands/handTracker';
 import {spillOf} from '../../utils/lab/hands/mishap';
 import type {SimLive} from './HandsSims3D';
 import {board, box, clamp, cloud, glass, glow, path, rnd, yCyl, Z} from './HandsSimsThpt3D';
+import {softDot} from './chemFx3D';
 import {handPointers, type Ptr} from './handsKit';
 import {V, solid, xCyl} from './handsModels';
 import {dress, glassify, labelBottle, loadModel, partOf, place, type Skin} from './labParts';
@@ -125,7 +126,7 @@ const titrationLab: Lab = ({k, P, live}) => {
   const bottles = NAOH.map((c, i) => {
     const home = V(-3.7 + i * 0.75, 0, 1.5);
     const m = solid(k.scene, based(yCyl(0.24, 0.24, 0.9), 0.9), '#BFD8E8', {x: home.x, z: home.z});
-    k.label(`NaOH ${c.toString().replace('.', ',')} M`)(V(home.x, 1.25, home.z));
+    k.label(`${c.toString().replace('.', ',')} M`)(V(home.x, 1.25, home.z));
     return {c, home, m};
   });
   board(k, 1.3, Z, 4, 2.6);
@@ -248,13 +249,19 @@ const no2Lab: Lab = ({k, P, live}) => {
   const bathTag = k.label('Bể nước');
   const pTag = k.label('Pít-tông');
   const jugs = [
-    {name: 'Nước đá', color: '#9FD8FF', rate: -25, home: V(-1.6, 0, 1.6)},
-    {name: 'Nước sôi', color: '#E5562B', rate: 25, home: V(0.4, 0, 1.6)},
+    {name: 'Nước đá', color: '#A9CFE2', rate: -25, home: V(-1.6, 0, 1.6)},
+    {name: 'Nước sôi', color: '#A9CFE2', rate: 25, home: V(0.4, 0, 1.6)},
   ].map((j) => {
     const m = solid(k.scene, based(yCyl(0.45, 0.4, 0.7), 0.7), j.color, {x: j.home.x, z: j.home.z});
     k.label(`${j.name}: cầm lên, nghiêng vào bể`)(V(j.home.x, 1.15, j.home.z));
     const stream = solid(k.scene, based(yCyl(0.04, 0.04, 1), 1), j.color, {});
     return {...j, m, stream};
+  });
+  // nước nóng nhận ra bằng HƠI NƯỚC, nước đá bằng viên đá: nước thật không đổi màu theo nhiệt độ
+  const wisps = Array.from({length: 24}, (_, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({map: softDot(), color: '#FFFFFF', transparent: true, opacity: 0, depthWrite: false}));
+    k.scene.add(s);
+    return {s, i, jug: i < 9};
   });
   loadModel(CHEM)
     .then((lib) => {
@@ -264,7 +271,8 @@ const no2Lab: Lab = ({k, P, live}) => {
       if (sk) sk.obj.position.x = -0.06;
       jugs.forEach((j) => {
         const s = wear(j.m, lib, 'Beaker', 0.8);
-        if (s) solid(s.obj, based(yCyl(0.5, 0.48, 0.6), 0.6), j.color, {y: 0.04}); // nước trong cốc
+        if (s) Object.assign(solid(s.obj, based(yCyl(0.5, 0.48, 0.6), 0.6), j.color, {y: 0.04, rough: 0.1}).material, {transparent: true, opacity: 0.38, depthWrite: false}); // nước trong cốc
+        if (s && j.rate < 0) for (const [x, z, r] of [[-0.2, 0.1, 0.4], [0.16, -0.14, 1.1], [0.12, 0.22, 0.1], [-0.12, -0.24, 0.8]]) solid(s.obj, box(0.19, 0.17, 0.18), '#F4FAFD', {rough: 0.1, x, y: 0.67, z}).rotation.set(0.15, r, 0.1);
       });
     })
     .catch(() => undefined);
@@ -304,9 +312,17 @@ const no2Lab: Lab = ({k, P, live}) => {
   const G = grips(P, [plunger, ...jugGrips]);
   return {
     grab: G.grab,
-    step(_now, dt) {
+    step(now, dt) {
       G.step(dt);
       const q = no2(live.v.T, live.v.P);
+      for (const w of wisps) {
+        const t = (now / 2600 + w.i * 0.618) % 1;
+        const from = w.jug ? jugs[1].m.position : v3.set(MID, -0.25, Z);
+        const wide = w.jug ? 0.3 : 1.7;
+        w.s.position.set(from.x + Math.sin(w.i * 2.4) * wide + Math.sin(now / 900 + w.i) * 0.06, from.y + 0.65 + t * 0.9, from.z + Math.cos(w.i * 3.7) * (w.jug ? 0.3 : 0.6));
+        w.s.scale.setScalar(0.3 + t * 0.5);
+        w.s.material.opacity = 0.36 * Math.sin(Math.PI * t) * (w.jug ? 1 : clamp((live.v.T - 45) / 45, 0, 1));
+      }
       const len = lenOf();
       gas.scale.x = len;
       gas.position.x = X0 + len / 2;
@@ -315,8 +331,7 @@ const no2Lab: Lab = ({k, P, live}) => {
       const c = (xs * live.v.P * 298) / (live.v.T + 273);
       gas.material.opacity = Math.min(0.95, 0.04 + 1.6 * c);
       piston.position.x = X0 + len + 0.06;
-      bath.material.color.set('#2F6FD0').lerp(new THREE.Color('#D9481C'), live.v.T / 100);
-      bathTag(V(MID, 0.1, Z + 1), undefined, `Bể nước ${live.v.T.toFixed(0)} °C`);
+            bathTag(V(MID, 0.1, Z + 1), undefined, `Bể nước ${live.v.T.toFixed(0)} °C`);
       pTag(V(X0 + len + 3.57, Y + 0.7, Z), undefined, `Pít-tông: ${live.v.P.toFixed(1)} atm · cầm kéo ra / đẩy vào`);
       let hint = '';
       jugs.forEach((j, i) => {
@@ -465,7 +480,7 @@ const alkaliLab: Lab = ({k, P, live}) => {
   const jars = METALS.map((sym, i) => {
     const home = V(-3.8 + i * 0.7, 0, 1.5);
     const m = solid(k.scene, based(yCyl(0.24, 0.24, 0.9), 0.9), '#C9A24B', {x: home.x, z: home.z});
-    k.label(`${sym} (ngâm dầu)`)(V(home.x, 1.25, home.z));
+    k.label(sym)(V(home.x, 1.25, home.z));
     return {sym, home, m};
   });
   const blob = solid(k.scene, new THREE.SphereGeometry(1, 20, 14), '#C9CED6', {metal: 0.9, rough: 0.25});
@@ -701,7 +716,7 @@ const bzLab: Lab = ({k, P, live}) => {
         if (ptr) hint = pour ? `Đang rót ${g.name}: ${g.id === 'f' ? `f = ${live.v.f.toFixed(2)}` : `ε = ${live.v.eps.toFixed(3)}`}` : over ? `Giữ lọ ${g.name} trên miệng cốc để rót; nhấc ra để dừng` : `Đưa lọ ${g.name} tới trên miệng cốc`;
       });
       tag(V(BX, 1.7, Z + 1.25), undefined, `f = ${live.v.f.toFixed(2).replace('.', ',')} · ε = ${live.v.eps.toFixed(3).replace('.', ',')}`);
-      rx(V(BX + 1.7, 1.9, Z), bzRows(live.v.f, live.v.eps, r.period));
+      rx(V(BX + 2.6, 1.0, Z), bzRows(live.v.f, live.v.eps, r.period));
       return `${hint || (r.period > 0 ? `Dao động, chu kì ≈ ${r.period.toFixed(1)}` : 'Không dao động: cốc đứng ở một màu')}\nĐỏ = ferroin khử, xanh = ferriin oxi hóa. Rót acid malonic / bromat để đổi f, H₂SO₄ / nước để đổi ε; đồ thị chạy lại mỗi 15 giây`;
     },
   };

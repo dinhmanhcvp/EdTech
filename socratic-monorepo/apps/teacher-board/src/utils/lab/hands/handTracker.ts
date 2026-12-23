@@ -2,14 +2,32 @@
 
 export type Pt = {x: number; y: number; /** độ sâu tương đối so với cổ tay (MediaPipe), cùng thang với x; có thể vắng */ z?: number};
 
-// shortcut: tệp wasm và mô hình tải từ CDN nên lần bật đầu cần mạng; lớp học không có mạng thì chép hai thứ này vào public/ và đổi hai hằng dưới.
-const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+/**
+ * Bộ nhận tay nằm sẵn trong `public/hands` (chép từ node_modules/@mediapipe/tasks-vision/wasm và mô hình của Google) nên lớp không có mạng vẫn dùng được;
+ * thiếu tệp thì tải từ mạng. Nâng phiên bản gói tasks-vision thì chép lại hai tệp wasm và sửa số phiên bản dưới đây.
+ */
+export const HAND_SOURCES = [
+  {wasm: '/hands', model: '/hands/hand_landmarker.task'},
+  {wasm: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm', model: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},
+];
 
 /** Khoảng cách đầu ngón cái – đầu ngón trỏ, chia cho cỡ bàn tay (cổ tay → gốc ngón giữa) để không phụ thuộc độ cao tay. */
 export const pinchRatio = (p: Pt[]): number => Math.hypot(p[4].x - p[8].x, p[4].y - p[8].y) / (Math.hypot(p[0].x - p[9].x, p[0].y - p[9].y) || 1);
 /** Hai ngưỡng (chụm < 0,3; nhả > 0,5) để tay run không làm rơi vật đang cầm. */
-export const nextPinch = (was: boolean, ratio: number): boolean => ratio < (was ? 0.5 : 0.3);
+export interface PinchLimits {close: number; open: number}
+export const PINCH: PinchLimits = {close: 0.3, open: 0.5};
+export const nextPinch = (was: boolean, ratio: number, m: PinchLimits = PINCH): boolean => ratio < (was ? m.open : m.close);
+/**
+ * Ngưỡng riêng cho tay, góc đặt và loại camera đang dùng, từ các tỉ số đo lúc THẢ LỎNG và lúc CHỤM. Bàn tay thả lỏng tự nhiên có khi chỉ
+ * 0,3–0,4 (dưới ngưỡng nhả chung 0,5) nên cầm rồi khó buông. Trả null khi quá ít khung hình hoặc hai tư thế gần như không khác nhau.
+ */
+export function pinchLimits(rest: number[], pinch: number[]): PinchLimits | null {
+  const mid = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
+  if (rest.length < 10 || pinch.length < 10) return null;
+  const p = mid(pinch);
+  const d = mid(rest) - p;
+  return d < 0.12 ? null : {close: p + 0.35 * d, open: p + 0.7 * d};
+}
 
 /** góc xoay cổ tay trong mặt phẳng ảnh (rad): 0 khi các ngón chỉ lên trên màn hình, dương khi xoay sang phải */
 export const rollOf = (p: Pt[]): number => Math.atan2(p[9].x - p[0].x, p[0].y - p[9].y);
@@ -66,11 +84,11 @@ export const PINCH_HOLD = 0.09;
  * Chụm có trễ nhả: chụm thì nhận ngay, nhưng chỉ nhả khi hai ngón đã rời nhau liên tục 90 ms.
  * Nhìn từ trên xuống, đầu ngón cái và ngón trỏ che nhau nên điểm nhận diện nhảy một hai khung hình; không có trễ thì vật đang cầm bị rơi.
  */
-export function pinchLatch(): (ratio: number, t: number) => boolean {
+export function pinchLatch(limits: () => PinchLimits = () => PINCH): (ratio: number, t: number) => boolean {
   let on = false;
   let openSince = -1;
   return (ratio, t) => {
-    if (nextPinch(on, ratio)) {
+    if (nextPinch(on, ratio, limits())) {
       on = true;
       openSince = -1;
     } else if (on) {
@@ -282,10 +300,13 @@ export async function startHands(video: HTMLVideoElement, deviceId: string | und
     let lm: import('@mediapipe/tasks-vision').HandLandmarker;
     try {
       const {FilesetResolver, HandLandmarker} = await import('@mediapipe/tasks-vision');
-      const files = await FilesetResolver.forVisionTasks(WASM);
-      const make = (delegate: 'GPU' | 'CPU') => HandLandmarker.createFromOptions(files, {baseOptions: {modelAssetPath: MODEL, delegate}, runningMode: 'VIDEO', numHands: 2});
-      // một số máy / trình duyệt không chạy được GPU: thử lại bằng CPU thay vì bỏ cuộc
-      lm = await make('GPU').catch(() => make('CPU'));
+      const load = async ({wasm, model}: (typeof HAND_SOURCES)[number]) => {
+        const files = await FilesetResolver.forVisionTasks(wasm);
+        const make = (delegate: 'GPU' | 'CPU') => HandLandmarker.createFromOptions(files, {baseOptions: {modelAssetPath: model, delegate}, runningMode: 'VIDEO', numHands: 2});
+        // một số máy / trình duyệt không chạy được GPU: thử lại bằng CPU thay vì bỏ cuộc
+        return make('GPU').catch(() => make('CPU'));
+      };
+      lm = await load(HAND_SOURCES[0]).catch(() => load(HAND_SOURCES[1]));
     } catch (e) {
       throw new HandsError('model', e);
     }

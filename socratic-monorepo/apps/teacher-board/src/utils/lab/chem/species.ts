@@ -1,3 +1,4 @@
+import {THPT_SPECIES} from './rulesThpt';
 import type {SpeciesInfo, Substance} from './types';
 
 const ion = (name: string, color?: string, charge = 1): SpeciesInfo => ({name, phase: 'aq', color, charge});
@@ -20,7 +21,7 @@ export const SPECIES: Record<string, SpeciesInfo> = {
   'Al3+': ion('ion Al³⁺', undefined, 3),
   'Pb2+': ion('ion Pb²⁺', undefined, 2),
   'Cu2+': ion('ion Cu²⁺', '#38BDF8', 2),
-  'Fe2+': ion('ion Fe²⁺', '#BEF264', 2),
+  'Fe2+': ion('ion Fe²⁺', '#C6F6B0', 2),
   'Fe3+': ion('ion Fe³⁺', '#EAB308', 3),
   'Mn2+': ion('ion Mn²⁺', '#FDE8F0', 2),
   'Cl-': ion('ion Cl⁻'),
@@ -87,7 +88,7 @@ export const SPECIES: Record<string, SpeciesInfo> = {
   'NaCl(s)': solid('NaCl rắn', '#FFFFFF'),
   'sucrose(s)': solid('đường rắn', '#FFFFFF'),
   'CaC2': solid('đất đèn CaC₂', '#6B7280'),
-  'Cu2O': solid('Cu₂O', '#B91C1C'),
+  'Cu2O': solid('Cu₂O', '#A8321A'),
   'Cu(OH)2': solid('Cu(OH)₂', '#4F8FD8'),
   'Fe(OH)2': solid('Fe(OH)₂', '#D8E6C2'),
   'Fe(OH)3': solid('Fe(OH)₃', '#8E3B12'),
@@ -212,6 +213,7 @@ export const SPECIES: Record<string, SpeciesInfo> = {
   'H2S': gas('H₂S', {smell: 'trứng thối'}),
   'NH3(g)': gas('NH₃', {smell: 'khai'}),
   'C2H2': gas('C₂H₂', {smell: 'tỏi'}),
+  ...THPT_SPECIES,
 };
 /**
  * Độ đậm màu thật theo nồng độ (M cho màu đậm hẳn trong ống nghiệm ~1,5 cm): CuSO₄ 0,1 M chỉ xanh lam nhạt, FeSO₄ gần như không màu,

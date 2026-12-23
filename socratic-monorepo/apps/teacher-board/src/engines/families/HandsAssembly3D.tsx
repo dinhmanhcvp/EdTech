@@ -8,6 +8,7 @@ import {toolKit} from './HandsAssemblyTools';
 import {dressMachine} from './HandsMachines';
 import {benchTop, handPointers, labRoom, type HandsInput} from './handsKit';
 import {V, about, buildDrone, buildEngine, buildPC, part, solid, xCyl, xRing, type Built, type Model} from './handsModels';
+import {rimLight} from './rimLight';
 import {Stage3D, type SceneDef} from './Stage3D';
 
 /** Trạng thái bài tháo lắp dùng chung giữa bảng điều khiển React và cảnh 3D. */
@@ -173,17 +174,36 @@ function makeDef(input: HandsInput, live: AssemblyLive): SceneDef {
         });
         b.obj.position.copy(live.off.has(s.id) ? b.tray : b.home);
         b.obj.scale.setScalar(b.scale ?? 1);
-        return {...b, id: s.id, mats, label: k.label(s.name), lit: false};
+        return {...b, id: s.id, mats, label: k.label(s.name)};
       });
       type PartRt = (typeof parts)[number];
-      const goal = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.02, 10, 40), new THREE.MeshBasicMaterial({color: '#D9481C', depthTest: false, transparent: true}));
-      goal.renderOrder = 3;
-      goal.visible = false;
-      k.scene.add(goal);
+      const rim = rimLight();
+      // bóng mờ đúng hình chi tiết ở chỗ lắp: thấy ngay chi tiết nằm đâu, quay hướng nào (thay cho vòng tròn chỉ chỗ)
+      const ghostMat = new THREE.MeshBasicMaterial({color: '#FFE2A8', transparent: true, opacity: 0.22, depthWrite: false});
+      const ghosts = new Map<PartRt, THREE.Object3D>();
+      const ghostOf = (h: PartRt) => {
+        let g = ghosts.get(h);
+        if (!g) {
+          g = h.obj.clone(true);
+          const extra: THREE.Object3D[] = [];
+          g.traverse((o) => {
+            if (o.userData.rim) extra.push(o);
+            if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = ghostMat;
+            o.castShadow = o.receiveShadow = false;
+            o.raycast = () => undefined;
+          });
+          extra.forEach((o) => o.removeFromParent());
+          g.position.copy(h.home);
+          k.scene.add(g);
+          ghosts.set(h, g);
+        }
+        return g;
+      };
 
       const P = handPointers(k, input, HOLD);
       const held: (PartRt | null)[] = P.ptrs.map(() => null);
       const built0 = () => live.off.size === 0;
+      const looseScrews = () => Object.values(live.screws).flat().filter((tight) => !tight).length;
       const ikMode = () => (robot || !!model.tip) && built0();
       const tip = model.tip ?? V();
       const pickRay = new THREE.Raycaster();
@@ -274,7 +294,7 @@ function makeDef(input: HandsInput, live: AssemblyLive): SceneDef {
         const ik = ikMode();
         let nowFocus: string | null = null;
         let reach: THREE.Vector3 | null = null;
-        goal.visible = false;
+        for (const g of ghosts.values()) g.visible = false;
 
         const toolCaption = tools.step(now, dt);
         P.ptrs.forEach((p, i) => {
@@ -298,13 +318,10 @@ function makeDef(input: HandsInput, live: AssemblyLive): SceneDef {
               if (p.active && near === live.off.has(h.id)) live.attempt(h.id);
               held[i] = null;
             } else {
-              h.obj.position.lerp(P.carry(p, HOLD, v3), ease);
-              if (live.off.has(h.id)) {
-                goal.visible = true;
-                goal.position.copy(h.home);
-                goal.quaternion.copy(k.camera.quaternion);
-                goal.scale.setScalar(near ? 1.5 : 1 + 0.15 * Math.sin(now / 150));
-              }
+              // gần đúng chỗ thì chi tiết tự hút vào khớp (như mặt định vị của chi tiết thật): tay run nhẹ vẫn lắp trúng
+              const seat = near && live.off.has(h.id);
+              h.obj.position.lerp(seat ? h.home : P.carry(p, HOLD, v3), seat ? 1 - Math.exp(-dt * 16) : ease);
+              if (live.off.has(h.id)) ghostOf(h).visible = true;
             }
           }
           p.hot = !!(hover ?? h);
@@ -333,7 +350,7 @@ function makeDef(input: HandsInput, live: AssemblyLive): SceneDef {
           about(m3.copy(m2), elbow, new THREE.Matrix4().makeRotationZ(ang.a2 - ang.a1 + Math.PI / 2));
           tip.set(ARM.base.x + ARM.l2, ARM.elbowY, ARM.base.z).applyMatrix4(m3);
           k.caption(`Xoay đế θ₀ = ${deg(ang.yaw)} · vai θ₁ = ${deg(ang.a1)} · khuỷu θ₂ = ${deg(ang.a1 - ang.a2)}\nChụm tay rồi kéo trên mặt bàn (hoặc kéo tay kẹp bằng chuột)`);
-        } else k.caption(text || toolCaption || (built0() ? `${live.spec.title}\nĐã lắp hoàn chỉnh` : `${live.spec.title}\nChụm vào chi tiết để nhấc, kéo ra khay hoặc về đúng vị trí rồi nhả`));
+        } else k.caption(text || toolCaption || (built0() ? `${live.spec.title}\n${looseScrews() ? `Đủ chi tiết, còn ${looseScrews()} vít chưa siết` : 'Đã lắp hoàn chỉnh'}` : live.spec.title));
 
         for (const p of parts) {
           const isHeld = held.includes(p);
@@ -345,14 +362,12 @@ function makeDef(input: HandsInput, live: AssemblyLive): SceneDef {
           } else if (!isHeld) p.obj.position.lerp(live.off.has(p.id) ? p.tray : p.home, 1 - Math.exp(-dt * 10));
           if (p.spin) p.obj.rotation.x = angle;
           const lit = isHeld || p.id === focus;
-          if (lit !== p.lit) {
-            p.lit = lit;
-            for (const m of p.mats) m.emissive.set(lit ? '#5A2408' : '#000000');
-          }
+          if (lit) rim.want(p.obj);
           if (stage) v3.setFromMatrixPosition(p.obj.matrix);
           else v3.copy(p.obj.position);
           p.label(live.names || lit ? v3.setY(v3.y + 0.3) : null);
         }
+        rim.step(dt);
       };
     },
   };

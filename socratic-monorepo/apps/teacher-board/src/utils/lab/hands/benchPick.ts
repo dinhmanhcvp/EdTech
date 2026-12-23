@@ -1,14 +1,16 @@
 /**
- * CHỌN phương án bằng cách CẦM VẬT THẬT (thay cho vòng vàng "chạm để đổi"): mỗi phương án của một lựa chọn là một vật trên khay ở mép bàn
- * (lọ thuốc thử, tiêu bản, điện trở, cuộn dây, lò xo, tấm bề mặt, âm thoa, thẻ…); học sinh chụm cầm một vật rồi đặt vào chỗ dùng (vòng vàng ở dụng cụ).
+ * CHỌN phương án bằng cách CẦM VẬT THẬT: mỗi phương án của một lựa chọn là một vật trên khay ở mép bàn
+ * (lọ thuốc thử, tiêu bản, điện trở, cuộn dây, lò xo, tấm bề mặt, âm thoa, thẻ…); học sinh chụm cầm một vật rồi đặt vào chỗ dùng (chỗ dùng ở dụng cụ).
  * Vật được đặt là phương án đang chọn, vật trước đó tự về khay. Lựa chọn kiểu "có / không" ("Chưa / Rồi", "Không thêm / Thêm…") chỉ có MỘT vật:
  * đặt vào là "có", nhấc ra / để trên khay là "không". Chỉ dùng cử chỉ 2D của webcam thường (chụm, kéo, buông).
  */
-export type PickProp = 'bottle' | 'slide' | 'resistor' | 'coil' | 'spring' | 'plate' | 'card' | 'fork' | 'jar' | 'ruler' | 'caliper' | 'objective' | 'paper' | 'pot' | 'frog' | 'butterfly' | 'grasshopper' | 'foil' | 'fish' | 'sample' | 'packet' | 'stack' | 'strip' | 'weight';
+export type PickProp = 'watch' | 'bottle' | 'slide' | 'resistor' | 'coil' | 'spring' | 'plate' | 'card' | 'fork' | 'jar' | 'ruler' | 'caliper' | 'objective' | 'paper' | 'pot' | 'frog' | 'butterfly' | 'grasshopper' | 'foil' | 'fish' | 'sample' | 'packet' | 'stack' | 'strip' | 'weight' | 'jug' | 'ice' | 'disc' | 'weed';
 
 /** vật dùng cho từng lựa chọn (mã bài → khoá lựa chọn); lựa chọn không có ở đây dùng thẻ đứng có nhãn */
 export const PICK_PROP: Record<string, Record<string, PickProp | PickProp[]>> = {
   ERROR_MEASURE: {inst: ['ruler', 'caliper']},
+  SPEED: {timer: 'watch'},
+  FREE_FALL_G: {timer: 'watch'},
   COLLISION_MOMENTUM: {type: ['spring', 'plate']},
   SOUND_FREQUENCY: {fork: 'fork'},
   FRICTION: {surf: 'plate'},
@@ -39,6 +41,12 @@ export const PICK_PROP: Record<string, Record<string, PickProp | PickProp[]>> = 
   QUADRAT: {site: 'paper'},
   COMMUNITY: {site: 'paper'},
 };
+/** lựa chọn là NẤC trên một máy (không phải vật rời): công tắc xoay ở mép bàn, chụm một lần sang nấc kế tiếp */
+export const SELECTOR: Record<string, string[]> = {SOUND_SPEED: ['f']};
+/** lựa chọn mà BỘ DỤNG CỤ đã thể hiện vật đang dùng (lò xo treo trên giá, cuộn dây trên đế…): vật nhỏ trên khay đặt vào là nhập vào bộ, không nằm chồng lên */
+export const MERGED: Record<string, string[]> = {ERROR_MEASURE: ['inst'], HOOKE: ['spring'], FRICTION: ['surf'], OHM_LAW: ['res'], EM_INDUCTION: ['N'], TRANSFORMER: ['ratio'],
+  BIOMOLECULES: ['sample'], CELL_OBSERVE: ['sample', 'obj'], PLASMOLYSIS: ['sol'], ENZYME: ['inh'], MITOSIS_SLIDE: ['sample'], YOGURT: ['st'], TRANSPIRATION: ['c'], LEAF_STARCH: ['dark', 'leaf'],
+  SEED_RESPIRATION: ['g'], TROPISM: ['ty', 'grp'], APICAL_DOMINANCE: ['cut'], METAMORPHOSIS: ['sp'], PROPAGATION: ['m', 'tr'], DNA_EXTRACT: ['filter'], CHROMOSOME_MUTATION: ['sl'], MODIFICATION: ['g']};
 /** cờ "Chưa / Rồi" do chính bước chuẩn bị đặt: làm xong bước `n` (đếm từ 0) thì cờ tự thành "Rồi" và không còn vật để đặt */
 export const AUTO_FLAG: Record<string, Record<string, number>> = {
   DNA_EXTRACT: {grind: 0, lysis: 1},
@@ -49,8 +57,8 @@ export function pickProp(expId: string, key: string, opt = 0): PickProp {
   return Array.isArray(v) ? v[Math.min(opt, v.length - 1)] : v ?? 'card';
 }
 
-/** lựa chọn kiểu có / không: hai phương án mà phương án đầu là "chưa làm / không thêm" */
-export const isToggle = (labels: string[]): boolean => labels.length === 2 && /^(chưa|không thêm)/i.test(labels[0]);
+/** lựa chọn kiểu có / không: hai phương án mà phương án đầu là "chưa làm / không thêm" hoặc dụng cụ gắn sẵn trên giá (cổng quang) */
+export const isToggle = (labels: string[]): boolean => labels.length === 2 && /^(chưa|không thêm|cổng quang)/i.test(labels[0]);
 
 /** bảng màu của các phương án (tô lên vật liệu `tint` của vật): cam, tím, lục, lam, đỏ, lơ */
 export const TINTS = ['#E8A03A', '#7A3FB0', '#3F8F3A', '#2B6BD6', '#C4261A', '#17A2B8', '#8A6A3A'];
@@ -86,10 +94,10 @@ export function trayLayout(groups: number[], width = 5.6, gap = 0.4, maxStep = 0
 
 /**
  * THÔNG SỐ SỐ chỉnh bằng VẬT THẬT (thay cho cần gạt cam trên rãnh ở các bài Sinh): thông số vẫn là `live.st.p[key]` như cũ, chỉ cách đổi là cầm vật.
- *  - `set`: mỗi vật là MỘT giá trị (lọ đệm pH 5, xấp 100 phiếu, dải giấy kẻ vạch đích 8 cm): đặt vật vào vòng vàng là chọn giá trị đó, vật cũ về khay.
+ *  - `set`: mỗi vật là MỘT giá trị (lọ đệm pH 5, xấp 100 phiếu, dải giấy kẻ vạch đích 8 cm): đặt vật vào chỗ dùng là chọn giá trị đó, vật cũ về khay.
  *  - `count`: mỗi vật là MỘT đơn vị (một con cá, một mẩu mẫu 5 g, một gói phân 25 kg/ha): giá trị = số vật đang nằm ở chỗ dùng × `unit`
  *    (không nhỏ hơn min của thông số); đặt thêm một vật là cộng, nhấc một vật ra là trừ — như thả từng con cá vào bể, đặt từng mẩu lên đĩa cân.
- * `from`: chỗ bày vật lúc đầu (giữa hàng / đống), `at`: chỗ dùng (vòng vàng), `box`: count — nửa bề rộng (x, z) vùng rải vật ở chỗ dùng. Hệ bộ dụng cụ.
+ * `from`: chỗ bày vật lúc đầu (giữa hàng / đống), `at`: chỗ dùng, `box`: count — nửa bề rộng (x, z) vùng rải vật ở chỗ dùng. Hệ bộ dụng cụ.
  */
 export interface ParamPick {
   prop: PickProp;
@@ -112,6 +120,12 @@ export interface ParamPick {
   grow?: boolean;
   /** set: tô màu vật theo giá trị (lọ đệm: chỉ thị vạn năng đỏ → tím) */
   tint?: (v: number) => string;
+  /** set: cỡ của vật theo giá trị (lát cắt thân cây theo đường kính) */
+  size?: (v: number) => number;
+  /** set: đặt xong thì vật nhập vào dụng cụ (dải giấy treo trong ống đong do cảnh vẽ), không nằm lại bên cạnh */
+  merged?: boolean;
+  /** bước chuẩn bị phải xong trước khi dùng vật (thả cá sau khi bể đã có nước) */
+  after?: number;
   /** count: giá trị khi chưa đặt vật nào (khối lượng riêng của xe lăn): giá trị = base + số vật × unit */
   base?: number;
   /** count: vật CHỒNG lên nhau theo chiều cao này (quả gia trọng có rãnh) thay vì rải trên lưới */
@@ -125,15 +139,33 @@ export interface ParamPick {
 export const BALANCE = {pan: [0, 0.156, -0.06] as const, lcd: {x: -0.09, y: 0.109, z: 0.2, w: 0.2, h: 0.07}};
 /** màu chỉ thị vạn năng theo pH (đỏ acid → lục trung tính → tím kiềm) */
 export const phTint = (ph: number): string => ['#D7301F', '#E8603A', '#F08C2E', '#E9C23A', '#9BC43A', '#3F9F48', '#2E8C8C', '#2B6BD6', '#4B3FB0', '#6A2E9E'][Math.max(0, Math.min(9, Math.round(ph) - 2))];
+const vn = (v: number) => (Math.round(v * 100) / 100).toLocaleString('vi-VN');
 export const PARAM_PICK: Record<string, Record<string, ParamPick>> = {
-  ENZYME: {pH: {prop: 'bottle', mode: 'set', values: [3, 5, 7, 9, 11], name: (v) => `Đệm pH ${v}`, where: 'giá ống trong bể (vòng vàng)', from: [-0.3, 0, 0.95], at: [-0.25, 0.25, 0.5], tint: phTint}},
-  VIRUS_SURVEY: {n: {prop: 'stack', mode: 'set', values: [20, 50, 100, 150, 200], name: (v) => `Xấp ${v} phiếu`, where: 'bàn tổng hợp (vòng vàng)', from: [-1.0, 0, 0.95], at: [0.7, 0.35, -0.35], grow: true}},
-  PIGMENT: {ds: {prop: 'strip', mode: 'set', values: [4, 6, 8, 10], name: (v) => `Giấy kẻ vạch ${v} cm`, where: 'miệng ống đong dung môi (vòng vàng)', from: [-0.2, 0, 0.95], at: [0.8, 0.35, 0.35]}},
-  DNA_EXTRACT: {mass: {prop: 'sample', mode: 'count', unit: 5, n: 10, one: 'mẩu gan gà 5 g trên đĩa nhỏ', name: (v) => `Cân: ${v} g`, where: 'khay của cân điện tử (vòng vàng)', from: [-1.2, 0, 1.0], at: [-1.2, BALANCE.pan[1], 0.45], box: [0.125, 0.12], scale: true}},
-  // NEWTON2: khối lượng xe = xe 0,3 kg + từng quả gia trọng 100 g chồng lên xe (đi theo xe khi xe chạy)
-  NEWTON2: {m: {prop: 'weight', mode: 'count', unit: 0.1, base: 0.3, n: 5, stack: 0.045, ride: 2, one: 'quả gia trọng 100 g', name: (v) => `Xe + gia trọng: ${Math.round(v * 10) / 10} kg`, where: 'mặt xe lăn (vòng vàng)', from: [-0.6, 0, 1.0], at: [-1.78, 1.12, 0], box: [0, 0]}},
-  MODIFICATION: {N: {prop: 'packet', mode: 'count', unit: 25, n: 8, one: 'gói phân đạm đủ bón 25 kg/ha', name: (v) => `Đã bón ${v} kg/ha`, where: 'hàng chậu (vòng vàng)', from: [-0.5, 0, 1.0], at: [0.9, 0.05, 0.5], box: [0.45, 0.1]}},
-  MINI_ECOSYSTEM: {fi: {prop: 'fish', mode: 'count', unit: 1, n: 10, one: 'con cá nhỏ', name: (v) => `Trong bể: ${v} cá`, where: 'bể kính (vòng vàng)', from: [1.0, 0, 0.95], at: [-0.5, 0.45, 0.1], box: [0.85, 0.22]}},
+  ENZYME: {pH: {prop: 'bottle', mode: 'set', values: [3, 5, 7, 9, 11], name: (v) => `Đệm pH ${v}`, where: 'giá ống trong bể', from: [-0.3, 0, 0.95], at: [0.1, 0.25, 0.55], tint: phTint}},
+  VIRUS_SURVEY: {n: {prop: 'stack', mode: 'set', values: [20, 50, 100, 150, 200], name: (v) => `Xấp ${v} phiếu`, where: 'bàn tổng hợp', from: [-1.0, 0, 0.95], at: [1.7, 0.2, -0.3], grow: true}},
+  PIGMENT: {ds: {prop: 'strip', mode: 'set', values: [4, 6, 8, 10], name: (v) => `Giấy kẻ vạch ${v} cm`, where: 'miệng ống đong dung môi', from: [-0.2, 0, 0.95], at: [0.8, 0.35, 0.35], merged: true}},
+  DNA_EXTRACT: {mass: {prop: 'sample', mode: 'count', unit: 5, n: 10, one: 'mẩu gan gà 5 g trên đĩa nhỏ', name: (v) => `Cân: ${v} g`, where: 'khay của cân điện tử', from: [-1.2, 0, 1.0], at: [-1.2, BALANCE.pan[1], 0.45], box: [0.125, 0.12], scale: true}},
+  // NEWTON2: khối lượng hệ (xe + quả cân treo) = 0,3 kg + từng quả gia trọng 100 g chồng lên xe (đi theo xe khi xe chạy); lực kéo = móc 10 g + từng quả 10 g
+  NEWTON2: {
+    m: {prop: 'weight', mode: 'count', unit: 0.1, base: 0.3, n: 5, stack: 0.045, ride: 2, one: 'quả gia trọng 100 g', name: (v) => `Khối lượng hệ (xe + quả cân treo): ${vn(v)} kg`, where: 'mặt xe lăn', from: [-1.0, 0, 1.0], at: [-1.78, 1.12, 0], box: [0, 0]},
+    F: {prop: 'weight', mode: 'count', unit: 0.1, base: 0.1, n: 4, stack: 0.045, ride: 1, one: 'quả cân 10 g (0,1 N)', name: (v) => `Lực kéo F: ${vn(v)} N`, where: 'móc treo ở đầu dây', from: [0.6, 0, 1.0], at: [2.44, 0.69, 0], box: [0, 0]},
+  },
+  FRICTION: {m: {prop: 'weight', mode: 'count', unit: 0.2, base: 0.2, n: 4, stack: 0.045, ride: 2, one: 'quả cân 200 g', name: (v) => `Khối gỗ + quả cân: ${vn(v)} kg`, where: 'mặt khối gỗ', from: [1.6, 0, 1.0], at: [-0.8, 0.36, 0], box: [0, 0]}},
+  HOOKE: {m: {prop: 'weight', mode: 'count', unit: 0.05, base: 0.05, n: 5, stack: 0.045, ride: 2, one: 'quả cân 50 g', name: (v) => `Đang treo: ${Math.round(v * 1000)} g`, where: 'móc treo dưới lò xo', from: [-1.0, 0, 0.9], at: [0, 1.26, -0.2], box: [0, 0]}},
+  LEVER_MOMENT: {
+    m1: {prop: 'weight', mode: 'count', unit: 0.1, base: 0.1, n: 4, stack: 0.045, ride: 1, one: 'quả cân 100 g', name: (v) => `m₁ = ${vn(v)} kg`, where: 'móc cân bên trái', from: [-1.4, 0, 1.0], at: [0, 1.2, 0], box: [0, 0]},
+    m2: {prop: 'weight', mode: 'count', unit: 0.1, base: 0.1, n: 4, stack: 0.045, ride: 3, one: 'quả cân 100 g', name: (v) => `m₂ = ${vn(v)} kg`, where: 'móc cân bên phải', from: [1.0, 0, 1.0], at: [1.2, 1.2, 0], box: [0, 0]},
+  },
+  LATENT_HEAT_FUSION: {
+    mi: {prop: 'ice', mode: 'count', unit: 10, n: 6, one: 'viên nước đá 10 g', name: (v) => `Trên cân: ${v} g nước đá`, where: 'đĩa cân', from: [1.0, 0, 1.1], at: [2.0, 0.26, 0], box: [0.14, 0.1]},
+    T1: {prop: 'jug', mode: 'set', values: [40, 50, 60, 70], name: (v) => `Nước ${v} °C`, where: 'chỗ cạnh nhiệt lượng kế', from: [-1.45, 0, 1.15], at: [-0.3, 0.2, 0.4], tint: (v) => ({40: '#BFE0F0', 50: '#E3D9C9', 60: '#EDC2A0', 70: '#EFA27C'})[v] ?? '#BFE0F0'},
+  },
+  MODIFICATION: {N: {prop: 'packet', mode: 'count', unit: 25, n: 8, one: 'gói phân đạm đủ bón 25 kg/ha', name: (v) => `Đã bón ${v} kg/ha`, where: 'hàng chậu', from: [-0.5, 0, 1.0], at: [-1.4, 0.05, 0.05], box: [0.9, 0.05]}},
+  TREE_AGE: {D: {prop: 'disc', mode: 'set', values: [10, 20, 30, 40, 50, 60], name: (v) => `Lát cắt thân ${v} cm`, where: 'tấm gỗ kê', from: [-0.45, 0, 1.25], at: [0, 0.05, 0], size: (v) => (v * 0.0065) / 0.31}},
+  MINI_ECOSYSTEM: {
+    pl: {prop: 'weed', mode: 'count', unit: 1, n: 10, after: 1, one: 'cụm rong', name: (v) => `Trong bể: ${v} cụm rong`, where: 'đáy bể', from: [-1.7, 0, 1.0], at: [-0.5, 0.1, -0.12], box: [0.95, 0.24]},
+    fi: {after: 1, prop: 'fish', mode: 'count', unit: 1, n: 10, one: 'con cá nhỏ', name: (v) => `Trong bể: ${v} cá`, where: 'bể kính', from: [1.0, 0, 0.95], at: [-0.5, 0.45, 0.1], box: [0.85, 0.22]},
+  },
 };
 /** count: số vật đang ở chỗ dùng ứng với giá trị v */
 export const countOf = (pp: ParamPick, v: number): number => Math.max(0, Math.min(pp.n ?? 0, Math.round((v - (pp.base ?? 0)) / (pp.unit || 1))));
@@ -154,3 +186,9 @@ export function countSpot(pp: ParamPick, i: number): [number, number, number] {
   const z = pp.at[2] - bz + (rows > 1 ? (2 * bz * r) / (rows - 1) : bz) + (c % 2 ? 0.02 : -0.02);
   return [x, pp.at[1], z];
 }
+
+/** nhãn ngắn của vật trên khay: quá 18 kí tự thì bỏ phần chú thêm sau dấu phẩy / ngoặc, còn dài nữa mới cắt */
+export const trayLabel = (label: string): string => {
+  const main = label.length > 18 ? label.split(/, | \(/)[0] : label;
+  return main.length > 18 ? `${main.slice(0, 17).trimEnd()}…` : main;
+};

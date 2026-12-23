@@ -20,7 +20,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     steps: [
       {text: 'Đeo kính bảo hộ, cho nước và phenolphthalein vào cốc và Ống 2', done: (c) => c.state.goggles && c.added('water') && c.added('pp')},
       {text: 'Cho mẩu natri nhỏ vào cốc nước và quan sát', done: (c) => c.seen('Na nóng chảy')},
-      {text: 'Cho magnesium vào Ống 2 (nước lạnh): phản ứng rất chậm, không đổi màu', done: (c) => c.added('mg') && c.seen('Mg tan chậm') && c.state.clock >= 60},
+      {text: 'Cho magnesium vào Ống 2 (nước lạnh): phản ứng rất chậm, không đổi màu', done: (c) => c.added('mg') && c.seen('Mg phản ứng rất chậm') && c.state.clock >= 60},
       {text: 'Đun nóng Ống 2: dung dịch hóa hồng', done: (c) => pink(c, 1)},
     ],
     questions: [
@@ -36,7 +36,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     lesson: 'Hóa 10, bài 19',
     title: 'Ảnh hưởng của nhiệt độ đến tốc độ phản ứng (Mg + nước)',
     goal: 'So sánh tốc độ phản ứng của Mg với nước ở nhiệt độ thường và khi đun nóng.',
-    hazards: ['Đun nhẹ, không để chất lỏng sôi mạnh bắn ra'],
+    hazards: ['Đun nhẹ, không để chất lỏng sôi mạnh bắn ra', 'Đeo kính khi đun'],
     steps: [
       {text: 'Cho 10 mL nước, 2 giọt phenolphthalein và magnesium vào Ống 1 và Ống 2', done: (c) => c.added('mg') && c.has(0, 'Mg') && c.has(1, 'Mg')},
       {text: 'Đun nóng Ống 2, giữ Ống 1 ở nhiệt độ phòng', done: (c) => c.d[1].temp > c.d[0].temp + 10 || c.state.clock >= 30},
@@ -45,7 +45,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     questions: [{q: 'Tăng nhiệt độ thì tốc độ phản ứng thay đổi thế nào?', options: ['Tăng', 'Giảm', 'Không đổi', 'Tăng rồi giảm ngay'], answer: 0, why: 'Nhiệt độ tăng làm nhiều phân tử đạt năng lượng hoạt hóa hơn nên tốc độ tăng (khoảng 2–3 lần khi tăng 10 °C).'}],
     keywords: /mg (?:tac dung )?(?:voi )?nuoc (?:nong|lanh|o nhiet do)|magnesium (?:tac dung )?(?:voi )?nuoc (?:nong|lanh)/,
     examples: ['thí nghiệm Mg tác dụng với nước nóng và nước lạnh'],
-    script: [add(0, 'water', 10), add(0, 'pp', 0.1), add(0, 'mg', 0.1), add(1, 'water', 10), add(1, 'pp', 0.1), add(1, 'mg', 0.1), ...heat(1, 3), wait(60)],
+    script: [GOG, add(0, 'water', 10), add(0, 'pp', 0.1), add(0, 'mg', 0.1), add(1, 'water', 10), add(1, 'pp', 0.1), add(1, 'mg', 0.1), ...heat(1, 3), wait(60)],
   },
   {
     id: 'CL2_I2_STARCH',
@@ -132,7 +132,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     lesson: 'Hóa 10, bài 19',
     title: 'Ảnh hưởng của nồng độ đến tốc độ phản ứng (Na₂S₂O₃ + H₂SO₄)',
     goal: 'So sánh thời gian dung dịch bắt đầu đục (lưu huỳnh tách ra) khi dùng Na₂S₂O₃ ở ba nồng độ.',
-    hazards: ['Có thể sinh khí SO₂ nhẹ: làm nơi thoáng'],
+    hazards: ['Có thể sinh khí SO₂ nhẹ: làm nơi thoáng', 'Đeo kính khi rót H₂SO₄'],
     steps: [
       {text: 'Cho 5 mL Na₂S₂O₃ 0,05 M, 0,10 M, 0,30 M vào ba ống', done: (c) => c.added('na2s2o3_005') && c.added('na2s2o3_010') && c.added('na2s2o3_030')},
       {text: 'Thêm 5 mL H₂SO₄ vào từng ống và đợi', done: (c) => c.added('h2so4') && c.state.clock >= 60},
@@ -141,7 +141,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     questions: [{q: 'Khi tăng nồng độ chất phản ứng thì tốc độ phản ứng', options: ['tăng', 'giảm', 'không đổi', 'chỉ tăng với chất khí'], answer: 0, why: 'Nồng độ lớn hơn làm số va chạm hiệu quả nhiều hơn.'}],
     keywords: /anh huong cua nong do den toc do phan ung|na2s2o3 (?:tac dung )?(?:voi )?h2so4|thoi gian dung dich bat dau duc/,
     examples: ['Na2S2O3 tác dụng với H2SO4 đo thời gian đục'],
-    script: [add(0, 'na2s2o3_005', 5), add(1, 'na2s2o3_010', 5), add(2, 'na2s2o3_030', 5), add(0, 'h2so4', 5), add(1, 'h2so4', 5), add(2, 'h2so4', 5), wait(200)],
+    script: [GOG, add(0, 'na2s2o3_005', 5), add(1, 'na2s2o3_010', 5), add(2, 'na2s2o3_030', 5), add(0, 'h2so4', 5), add(1, 'h2so4', 5), add(2, 'h2so4', 5), wait(200)],
   },
   {
     id: 'RATE_SURFACE',
@@ -226,7 +226,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     id: 'ACID_BASE_INDICATOR',
     lesson: 'Hóa 11, bài 2',
     title: 'Chất chỉ thị acid – base và pH của dung dịch muối',
-    goal: 'Dùng quỳ tím, phenolphthalein, methyl da cam thử HCl, NaOH, acetic acid và dung dịch CH₃COONa.',
+    goal: 'Dùng quỳ tím và phenolphthalein thử HCl, NaOH và dung dịch CH₃COONa.',
     hazards: ['Đeo kính khi dùng acid và base'],
     steps: [
       {text: 'Nhỏ quỳ tím vào HCl: đỏ; vào NaOH: xanh', done: (c) => c.added('litmus') && c.d[0].ph !== null && (c.d[0].ph as number) < 5 && c.d[1].ph !== null && (c.d[1].ph as number) > 8},
@@ -242,7 +242,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     id: 'S_FE_HEAT',
     lesson: 'Hóa 11, bài 7',
     title: 'Sulfur tác dụng với sắt khi đun nóng',
-    goal: 'Đun hỗn hợp bột sắt và lưu huỳnh, quan sát chất rắn màu đen FeS tạo thành.',
+    goal: 'Đun hỗn hợp bột sắt và lưu huỳnh (tốt nhất theo tỉ lệ khối lượng 7 : 4), quan sát chất rắn màu đen FeS tạo thành.',
     hazards: ['Đun ống khô: cầm kẹp gỗ, hướng miệng ống ra xa người', 'Đeo kính'],
     steps: [
       {text: 'Cho bột sắt và bột lưu huỳnh vào Ống 1', done: (c) => c.added('fe') && c.added('s')},
@@ -252,7 +252,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     questions: [{q: 'Trong phản ứng Fe + S → FeS, lưu huỳnh đóng vai trò gì?', options: ['Chất oxi hóa', 'Chất khử', 'Chất xúc tác', 'Dung môi'], answer: 0, why: 'S nhận electron (0 → −2) nên là chất oxi hóa; Fe là chất khử.'}, QS_SAFE],
     keywords: /sulfur tac dung (?:voi )?(?:sat|iron)|luu huynh tac dung (?:voi )?sat|dun (?:hon hop )?bot sat (?:va )?luu huynh|phan ung fe va s/,
     examples: ['thí nghiệm sulfur tác dụng với sắt', 'đun bột sắt và lưu huỳnh'],
-    script: [GOG, add(0, 'fe', 0.5), add(0, 's', 0.5), ...heat(0, 5)],
+    script: [GOG, add(0, 'fe', 0.7), add(0, 's', 0.4), ...heat(0, 5)],
   },
   {
     id: 'CU_H2SO4_CONC',
@@ -309,7 +309,7 @@ export const CHEM_EXPERIMENTS: Experiment[] = [
     hazards: ['Hexane dễ cháy, bromine độc: làm nơi thoáng, tránh lửa'],
     steps: [
       {text: 'Cho hexane và nước bromine vào Ống 1: chưa phản ứng', done: (c) => c.added('hexane') && c.added('br2w') && c.has(0, 'Br2(aq)')},
-      {text: 'Chiếu sáng Ống 1: bromine nhạt màu dần', done: (c) => c.state.vessels[0].light && c.seen('bromine nhạt màu')},
+      {text: 'Chiếu sáng Ống 1: bromine nhạt màu dần', done: (c) => c.seen('bromine nhạt màu')},
       {text: 'Hexane với KMnO₄ (Ống 2): màu tím không đổi', done: (c) => c.added('kmno4') && c.has(1, 'MnO4-')},
     ],
     questions: [{q: 'Loại phản ứng đặc trưng của alkane là gì?', options: ['Phản ứng thế (cần ánh sáng hoặc nhiệt)', 'Phản ứng cộng', 'Phản ứng trùng hợp', 'Phản ứng với dung dịch KMnO₄'], answer: 0, why: 'Alkane chỉ có liên kết σ bền nên chỉ tham gia phản ứng thế, cháy và cracking.'}, QS_SAFE],

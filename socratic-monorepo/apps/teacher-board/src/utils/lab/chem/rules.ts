@@ -1,3 +1,4 @@
+import {NO_H2_WITH_NITRATE, THPT_RULES} from './rulesThpt';
 import type {Rule} from './types';
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
@@ -21,8 +22,8 @@ const PRECIP: Rule[] = [
   precip('Ca2+', 2, 'OH-', 1, 'Ca(OH)2(s)', 'Ca²⁺ + 2OH⁻ → Ca(OH)₂↓', 'xuất hiện kết tủa trắng Ca(OH)₂'),
   {id: 'p:Ag+OH-', priority: 4, reactants: {'Ag+': 2, 'OH-': 2}, products: {Ag2O: 1}, eq: '2Ag⁺ + 2OH⁻ → Ag₂O↓ + H₂O', text: 'xuất hiện kết tủa nâu đen Ag₂O'},
   precip('Ag+', 1, 'Cl-', 1, 'AgCl', 'Ag⁺ + Cl⁻ → AgCl↓', 'xuất hiện kết tủa trắng AgCl'),
-  precip('Ca2+', 1, 'F-', 2, 'CaF2', 'Ca²⁺ + 2F⁻ → CaF₂↓', 'xuất hiện kết tủa trắng CaF₂ (ít tan)'),
-  precip('Pb2+', 1, 'F-', 2, 'PbF2', 'Pb²⁺ + 2F⁻ → PbF₂↓', 'xuất hiện kết tủa trắng PbF₂'),
+  precip('Ca2+', 2, 'F-', 1, 'CaF2', 'Ca²⁺ + 2F⁻ → CaF₂↓', 'xuất hiện kết tủa trắng CaF₂ (ít tan)'),
+  precip('Pb2+', 2, 'F-', 1, 'PbF2', 'Pb²⁺ + 2F⁻ → PbF₂↓', 'xuất hiện kết tủa trắng PbF₂'),
   precip('Ag+', 1, 'Br-', 1, 'AgBr', 'Ag⁺ + Br⁻ → AgBr↓', 'xuất hiện kết tủa vàng nhạt AgBr'),
   precip('Ag+', 1, 'I-', 1, 'AgI', 'Ag⁺ + I⁻ → AgI↓', 'xuất hiện kết tủa vàng AgI'),
   precip('Pb2+', 2, 'Cl-', 1, 'PbCl2', 'Pb²⁺ + 2Cl⁻ → PbCl₂↓', 'xuất hiện kết tủa trắng PbCl₂'),
@@ -119,10 +120,10 @@ const NEW_RULES: Rule[] = [
   precip('Ag+', 1, 'CrO4 2-', 2, 'Ag2CrO4', '2Ag⁺ + CrO₄²⁻ → Ag₂CrO₄↓', 'xuất hiện kết tủa đỏ gạch Ag₂CrO₄'),
   {id: 'cro4-h', priority: 3, reactants: {'CrO4 2-': 2, 'H+': 2}, products: {'Cr2O7 2-': 1}, eq: '2CrO₄²⁻ + 2H⁺ ⇌ Cr₂O₇²⁻ + H₂O', text: 'màu vàng của chromate chuyển sang da cam (dichromate) khi thêm acid'},
   {id: 'cr2o7-oh', priority: 3, reactants: {'Cr2O7 2-': 1, 'OH-': 2}, products: {'CrO4 2-': 2}, eq: 'Cr₂O₇²⁻ + 2OH⁻ ⇌ 2CrO₄²⁻ + H₂O', text: 'màu da cam trở lại vàng khi thêm base'},
-  {id: 'phenol-br', priority: 4, reactants: {C6H5OH: 1, 'Br2(aq)': 3}, products: {tribromophenol: 1}, eq: 'C₆H₅OH + 3Br₂ → C₆H₂Br₃OH↓ + 3HBr', text: 'màu cam của nước brom mất ngay, xuất hiện kết tủa trắng 2,4,6-tribromophenol'},
+  {id: 'phenol-br', priority: 4, reactants: {C6H5OH: 1, 'Br2(aq)': 3}, products: {tribromophenol: 1, 'H+': 3, 'Br-': 3}, eq: 'C₆H₅OH + 3Br₂ → C₆H₂Br₃OH↓ + 3HBr', text: 'màu cam của nước brom mất ngay, xuất hiện kết tủa trắng 2,4,6-tribromophenol'},
   {id: 'phenol-fe3', priority: 4, reactants: {C6H5OH: 6, 'Fe3+': 1}, products: {'Fe-phenol': 1}, eq: '6C₆H₅OH + Fe³⁺ → [Fe(OC₆H₅)₆]³⁻ + 6H⁺', text: 'dung dịch xuất hiện màu tím đặc trưng (nhận biết phenol)'},
   {id: 'phenol-oh', priority: 2, reactants: {C6H5OH: 1, 'OH-': 1}, products: {'C6H5O-': 1}, eq: 'C₆H₅OH + OH⁻ → C₆H₅O⁻ + H₂O', text: 'phenol (đục nhẹ) tan, tạo dung dịch trong suốt natri phenolat: phenol có tính acid yếu'},
-  {id: 'benzene-br', priority: 6, k: 0.003, catalysts: ['Fe'], reactants: {C6H6: 1, 'Br2(aq)': 1}, products: {C6H5Br: 1}, eq: 'C₆H₆ + Br₂ → C₆H₅Br + HBr (xúc tác bột Fe)', text: 'màu cam của brom nhạt dần, có khói trắng HBr; không có bột sắt thì benzene KHÔNG làm mất màu nước brom'},
+  {id: 'benzene-br', priority: 6, k: 0.003, catalysts: ['Fe'], reactants: {C6H6: 1, 'Br2(aq)': 1}, products: {C6H5Br: 1, 'H+': 1, 'Br-': 1}, eq: 'C₆H₆ + Br₂ → C₆H₅Br + HBr (xúc tác bột Fe)', text: 'màu cam của brom nhạt dần, có khói trắng HBr; không có bột sắt thì benzene KHÔNG làm mất màu nước brom'},
   {id: 'esterify', priority: 6, k: 0.004, minTemp: 60, catalysts: ['H2SO4(conc)'], reactants: {CH3COOH: 1, C2H5OH: 1}, products: {CH3COOC2H5: 1}, eq: 'CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O (H₂SO₄ đặc, đun nóng)', text: 'có mùi thơm dịu của este (ethyl acetate), lớp chất lỏng nhẹ không tan nổi lên trên'},
   {id: 'oxalic-mno4-slow', priority: 6, k: 0.002, rateSpecies: ['MnO4-'], reactants: {H2C2O4: 5, 'MnO4-': 2, 'H+': 6}, products: {CO2: 10, 'Mn2+': 2}, eq: '5H₂C₂O₄ + 2MnO₄⁻ + 6H⁺ → 10CO₂↑ + 2Mn²⁺ + 8H₂O', text: 'màu tím nhạt đi rất chậm lúc đầu'},
   {id: 'oxalic-mno4-auto', priority: 6, k: 0.08, rateSpecies: ['MnO4-'], catalysts: ['Mn2+'], reactants: {H2C2O4: 5, 'MnO4-': 2, 'H+': 6}, products: {CO2: 10, 'Mn2+': 2}, eq: '5H₂C₂O₄ + 2MnO₄⁻ + 6H⁺ → 10CO₂↑ + 2Mn²⁺ + 8H₂O (Mn²⁺ xúc tác)', text: 'sau một lúc màu tím mất nhanh, sủi bọt CO₂: Mn²⁺ tạo ra làm phản ứng tự tăng tốc'},
@@ -131,7 +132,7 @@ const NEW_RULES: Rule[] = [
   {id: 'hcooh-hco3', priority: 2, reactants: {'HCO3-': 1, HCOOH: 1}, products: {CO2: 1, 'HCOO-': 1}, eq: 'HCO₃⁻ + HCOOH → HCOO⁻ + CO₂↑ + H₂O', text: 'sủi bọt khí không màu (CO₂)'},
   {id: 'hcooh-oh', priority: 1, reactants: {HCOOH: 1, 'OH-': 1}, products: {'HCOO-': 1}, eq: 'HCOOH + OH⁻ → HCOO⁻ + H₂O', text: 'mùi xốc của acid nhạt dần, dung dịch ấm lên', heat: -55},
   {id: 'hcooh-mg', priority: 6, k: 0.0008, rateSpecies: ['HCOOH'], reactants: {Mg: 1, HCOOH: 2}, products: {'Mg2+': 1, 'HCOO-': 2, H2: 1}, eq: 'Mg + 2HCOOH → (HCOO)₂Mg + H₂↑', text: 'Mg tan, sủi bọt khí H₂'},
-  {id: 'hcooh-tollens', priority: 6, k: 0.05, minTemp: 50, reactants: {'Ag(NH3)2+': 2, HCOOH: 1}, products: {'Ag-mirror': 2}, eq: 'HCOOH + 2[Ag(NH₃)₂]⁺ → CO₂ + 2Ag↓ + 4NH₃ + H₂O (đun nóng)', text: 'có lớp bạc sáng bóng bám thành ống: formic acid có nhóm –CHO nên tráng bạc được (acetic acid thì không)'},
+  {id: 'hcooh-tollens', priority: 6, k: 0.05, minTemp: 50, reactants: {'Ag(NH3)2+': 2, HCOOH: 1}, products: {'Ag-mirror': 2, 'CO3 2-': 1, 'NH4+': 4}, eq: 'HCOOH + 2[Ag(NH₃)₂]OH → (NH₄)₂CO₃ + 2Ag↓ + 2NH₃ + H₂O (đun nóng)', text: 'có lớp bạc sáng bóng bám thành ống: formic acid có nhóm –CHO nên tráng bạc được (acetic acid thì không)'},
   {id: 'hcooh-mno4', priority: 6, k: 0.03, rateSpecies: ['MnO4-'], reactants: {HCOOH: 5, 'MnO4-': 2, 'H+': 6}, products: {CO2: 5, 'Mn2+': 2}, eq: '5HCOOH + 2MnO₄⁻ + 6H⁺ → 5CO₂↑ + 2Mn²⁺ + 8H₂O', text: 'màu tím của KMnO₄ nhạt dần, sủi bọt CO₂: formic acid có tính khử'},
   {id: 'citric-hco3', priority: 2, reactants: {citric: 1, 'HCO3-': 3}, products: {CO2: 3, 'Cit3-': 1}, eq: 'H₃Cit + 3HCO₃⁻ → Cit³⁻ + 3CO₂↑ + 3H₂O', text: 'sủi bọt mạnh khí CO₂ (viên sủi: citric acid + NaHCO₃)'},
   {id: 'citric-co3', priority: 2, reactants: {citric: 2, 'CO3 2-': 3}, products: {CO2: 3, 'Cit3-': 2}, eq: '2H₃Cit + 3CO₃²⁻ → 2Cit³⁻ + 3CO₂↑ + 3H₂O', text: 'sủi bọt khí không màu (CO₂)'},
@@ -196,7 +197,7 @@ const NEW_RULES: Rule[] = [
   {id: 'biuret-peptide', priority: 5, reactants: {peptide: 1, 'Cu(OH)2': 1}, products: {'Cu-biuret': 1}, eq: 'polypeptide + Cu(OH)₂ → phức màu tím (phản ứng biuret)', text: 'dung dịch xuất hiện màu tím: len là protein'},
   {id: 'cotton-char', priority: 6, k: 0.02, catalysts: ['H2SO4(conc)'], reactants: {'cotton(s)': 1}, products: {'C(char)': 1}, eq: '(C₆H₁₀O₅)ₙ → 6nC + 5nH₂O (H₂SO₄ đặc hút nước)', text: 'sợi bông hóa đen: H₂SO₄ đặc hút nước làm cellulose bị than hóa; bông không tan trong kiềm'},
   {id: 'novolac', priority: 6, k: 0.005, minTemp: 80, catalysts: ['H+'], reactants: {C6H5OH: 1, HCHO: 1}, products: {'novolac(s)': 1}, eq: 'nC₆H₅OH + nHCHO → nhựa novolac + nH₂O (H⁺, đun nóng)', text: 'dung dịch đục dần rồi tách ra khối nhựa dẻo màu hồng nhạt: trùng ngưng phenol với formaldehyde'},
-  {id: 'hcho-tollens', priority: 6, k: 0.05, minTemp: 50, reactants: {'Ag(NH3)2+': 4, HCHO: 1}, products: {'Ag-mirror': 4, 'CO3 2-': 1}, eq: 'HCHO + 4[Ag(NH₃)₂]OH → (NH₄)₂CO₃ + 4Ag↓ + 6NH₃ + 2H₂O', text: 'có lớp bạc sáng bóng bám thành ống: một phân tử formaldehyde cho tới 4 Ag'},
+  {id: 'hcho-tollens', priority: 6, k: 0.05, minTemp: 50, reactants: {'Ag(NH3)2+': 4, HCHO: 1}, products: {'Ag-mirror': 4, 'CO3 2-': 1, 'NH4+': 6, 'NH3(aq)': 2}, eq: 'HCHO + 4[Ag(NH₃)₂]OH → (NH₄)₂CO₃ + 4Ag↓ + 6NH₃ + 2H₂O', text: 'có lớp bạc sáng bóng bám thành ống: một phân tử formaldehyde cho tới 4 Ag'},
   {id: 'nylon', priority: 4, reactants: {HMDA: 1, adipoyl: 1}, products: {'nylon66(s)': 1, 'Cl-': 2, 'H+': 2}, eq: 'nH₂N[CH₂]₆NH₂ + nClOC[CH₂]₄COCl → nilon-6,6 + 2nHCl', text: 'ở mặt tiếp xúc hai chất lỏng xuất hiện ngay một màng trắng dai, kéo lên được thành sợi (nilon-6,6: trùng ngưng)'},
   // ---- thụ động hóa Fe, Al trong acid đặc nguội
   {id: 'fe-passive-hno3', priority: 2, catalysts: ['HNO3(conc)'], reactants: {Fe: 1}, products: {'Fe(passive)': 1}, eq: 'Fe + HNO₃ đặc, nguội → không tan (thụ động hóa)', text: 'sắt KHÔNG tan trong HNO₃ đặc nguội: một màng oxide bền phủ kín bề mặt; sắt đã thụ động cũng không đẩy được Cu²⁺ khỏi dung dịch'},
@@ -209,7 +210,7 @@ const NEW_RULES: Rule[] = [
 
 export const RULES: Rule[] = [
   // trung hòa và acid–base (ưu tiên 1)
-  {id: 'neut', priority: 1, reactants: {'H+': 1, 'OH-': 1}, products: {}, eq: 'H⁺ + OH⁻ → H₂O', text: 'không có kết tủa hay khí; ống nghiệm ấm lên vì phản ứng trung hòa tỏa nhiệt (có chất chỉ thị thì thấy đổi màu)', heat: -57.3},
+  {id: 'neut', priority: 1, reactants: {'H+': 1, 'OH-': 1}, products: {}, eq: 'H⁺ + OH⁻ → H₂O', text: 'không có kết tủa hay khí; dung dịch ấm lên vì phản ứng trung hòa tỏa nhiệt (có chất chỉ thị thì thấy đổi màu)', heat: -57.3},
   {id: 'neut-ac', priority: 1, reactants: {CH3COOH: 1, 'OH-': 1}, products: {'CH3COO-': 1}, eq: 'CH₃COOH + OH⁻ → CH₃COO⁻ + H₂O', text: 'mùi giấm nhạt dần, dung dịch ấm lên', heat: -55},
   {id: 'nh3-h', priority: 1, reactants: {'NH3(aq)': 1, 'H+': 1}, products: {'NH4+': 1}, eq: 'NH₃ + H⁺ → NH₄⁺', text: 'mùi khai mất dần, dung dịch vẫn trong suốt không màu'},
   {id: 'h2so4-dil', priority: 1, wet: true, reactants: {'H2SO4(conc)': 1}, products: {'H+': 2, 'SO4 2-': 1}, eq: 'H₂SO₄ đặc + nước → 2H⁺ + SO₄²⁻', heat: -75, text: 'ống nghiệm nóng lên rất mạnh khi acid đặc gặp nước'},
@@ -230,7 +231,7 @@ export const RULES: Rule[] = [
   {id: 'co2-limewater', priority: 2, reactants: {CO2: 1, 'Ca(OH)2(aq)': 1}, products: {CaCO3: 1}, eq: 'CO₂ + Ca(OH)₂ → CaCO₃↓ + H₂O', text: 'nước vôi trong vẩn đục (CaCO₃)'},
   // kim loại với nước
   {id: 'na-water', priority: 3, wet: true, reactants: {Na: 2}, products: {'Na+': 2, 'OH-': 2, H2: 1}, eq: '2Na + 2H₂O → 2NaOH + H₂↑', heat: -368, text: 'Na nóng chảy thành giọt tròn, chạy trên mặt nước, sủi bọt khí H₂ rất mạnh, dung dịch kiềm'},
-  {id: 'mg-water', priority: 6, wet: true, k: 0.0002, reactants: {Mg: 1}, products: {'Mg(OH)2': 1, H2: 1}, eq: 'Mg + 2H₂O → Mg(OH)₂ + H₂↑', text: 'Mg tan chậm, có ít bọt khí H₂, dung dịch hóa kiềm yếu'},
+  {id: 'mg-water', priority: 6, wet: true, absent: ['H+', 'CH3COOH', 'HCOOH'], k: 0.00004, reactants: {Mg: 1}, products: {'Mg(OH)2': 1, H2: 1}, eq: 'Mg + 2H₂O → Mg(OH)₂ + H₂↑', text: 'Mg phản ứng rất chậm với nước, vài bọt khí H₂ bám trên bề mặt; đun nóng thì nhanh hơn và dung dịch hóa kiềm yếu'},
   // halogen và oxi hóa khử (ưu tiên 3)
   {id: 'cl2-br', priority: 3, reactants: {'Cl2(aq)': 1, 'Br-': 2}, products: {'Cl-': 2, 'Br2(aq)': 1}, eq: 'Cl₂ + 2Br⁻ → 2Cl⁻ + Br₂', text: 'dung dịch chuyển sang màu cam (Br₂ được giải phóng)'},
   {id: 'cl2-i', priority: 3, reactants: {'Cl2(aq)': 1, 'I-': 2}, products: {'Cl-': 2, 'I2(aq)': 1}, eq: 'Cl₂ + 2I⁻ → 2Cl⁻ + I₂', text: 'dung dịch chuyển sang màu nâu (I₂ được giải phóng)'},
@@ -258,7 +259,7 @@ export const RULES: Rule[] = [
   {id: 'biuret', priority: 5, reactants: {protein: 1, 'Cu(OH)2': 1}, products: {'Cu-biuret': 1}, eq: 'peptide + Cu(OH)₂ → phức màu tím (phản ứng biuret)', text: 'dung dịch xuất hiện màu tím đặc trưng (phản ứng biuret)'},
   {id: 'aniline-br', priority: 4, reactants: {aniline: 1, 'Br2(aq)': 3}, products: {tribromoaniline: 1, 'Br-': 3, 'H+': 3}, eq: 'C₆H₅NH₂ + 3Br₂ → C₆H₂Br₃NH₂↓ + 3HBr', text: 'nước bromine mất màu, xuất hiện kết tủa trắng 2,4,6-tribromoaniline'},
   {id: 'c2h2-br', priority: 4, reactants: {C2H2: 1, 'Br2(aq)': 2}, products: {C2H2Br4: 1}, eq: 'C₂H₂ + 2Br₂ → C₂H₂Br₄', text: 'nước bromine mất màu (C₂H₂ có liên kết ba)'},
-  {id: 'tollens', priority: 6, k: 0.05, minTemp: 50, catalysts: [], reactants: {'Ag(NH3)2+': 2, CH3CHO: 1}, products: {'Ag-mirror': 2, 'CH3COO-': 1}, eq: 'CH₃CHO + 2[Ag(NH₃)₂]OH → CH₃COONH₄ + 2Ag↓ + 3NH₃ + H₂O', text: 'có lớp bạc sáng bóng bám thành ống nghiệm (phản ứng tráng bạc)'},
+  {id: 'tollens', priority: 6, k: 0.05, minTemp: 50, catalysts: [], reactants: {'Ag(NH3)2+': 2, CH3CHO: 1}, products: {'Ag-mirror': 2, 'CH3COO-': 1, 'NH4+': 3, 'NH3(aq)': 1}, eq: 'CH₃CHO + 2[Ag(NH₃)₂]OH → CH₃COONH₄ + 2Ag↓ + 3NH₃ + H₂O', text: 'có lớp bạc sáng bóng bám thành ống nghiệm (phản ứng tráng bạc)'},
   {id: 'hexane-br', priority: 6, k: 0.01, needsLight: true, reactants: {hexane: 1, 'Br2(aq)': 1}, products: {C6H13Br: 1, 'Br-': 1, 'H+': 1}, eq: 'C₆H₁₄ + Br₂ → C₆H₁₃Br + HBr (ánh sáng)', text: 'dưới ánh sáng nước bromine nhạt màu dần, có khói trắng HBr'},
   {id: 'starch-hydrolysis', priority: 6, k: 0.02, minTemp: 90, catalysts: ['H+'], reactants: {starch: 1}, products: {glucose: 1}, eq: '(C₆H₁₀O₅)ₙ + nH₂O → nC₆H₁₂O₆ (H⁺, đun nóng)', text: 'tinh bột bị thủy phân thành glucose khi đun với acid'},
   // chất xúc tác và tốc độ
@@ -272,7 +273,8 @@ export const RULES: Rule[] = [
   {id: 'cu-h2so4', priority: 6, k: 0.01, minTemp: 80, reactants: {Cu: 1, 'H2SO4(conc)': 2}, products: {'Cu2+': 1, 'SO4 2-': 1, SO2: 1}, eq: 'Cu + 2H₂SO₄ (đặc) → CuSO₄ + SO₂↑ + 2H₂O', text: 'Cu tan khi đun nóng, thoát khí SO₂ mùi hắc, dung dịch chuyển xanh lam'},
   {id: 'cac2-water', priority: 6, wet: true, k: 0.02, reactants: {CaC2: 1}, products: {C2H2: 1, 'Ca(OH)2(aq)': 1}, eq: 'CaC₂ + 2H₂O → C₂H₂↑ + Ca(OH)₂', text: 'thoát khí C₂H₂ mạnh (mùi tỏi)'},
   ...ACID_DISSOLVE,
-  ...METAL_ACID,
+  ...METAL_ACID.map((m) => (NO_H2_WITH_NITRATE.includes(m.id) ? {...m, absent: ['NO3-']} : m)),
   ...DISPLACEMENT,
   ...NEW_RULES,
+  ...THPT_RULES,
 ];

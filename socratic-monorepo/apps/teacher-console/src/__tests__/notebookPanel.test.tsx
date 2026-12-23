@@ -22,7 +22,7 @@ describe('vở ghi SGK của lớp', () => {
     hub.classNotebook.mockResolvedValue([
       {itemKey: 'CHEM_LAB_TOLLENS', prediction: 'Có lớp bạc', result: 'Bạc bám thành ống khi đun nhẹ', done: true, updatedAt: 1, studentId: 's1', studentName: 'An'},
       {itemKey: 'PHYS_SHM', prediction: 'Chu kì không đổi', result: '', done: false, updatedAt: 2, studentId: 's1', studentName: 'An'},
-      {itemKey: 'PHYS_SHM', prediction: 'Chu kì tăng', result: '', done: false, updatedAt: 3, studentId: 's2', studentName: 'Bảo'},
+      {itemKey: 'PHYS_SHM', prediction: 'Chu kì tăng', result: '', report: 'Lần | t (s)\n1 | 0,94', done: false, updatedAt: 3, studentId: 's2', studentName: 'Bảo'},
     ]);
     render(<NotebookPanel consoleClassId="c1" />);
     const groups = await screen.findAllByTestId('notebook-student');
@@ -33,6 +33,9 @@ describe('vở ghi SGK của lớp', () => {
     expect(await an.findByText('Thực hành: Phản ứng tráng bạc của aldehyde')).toBeInTheDocument();
     expect(an.getByText('Bạc bám thành ống khi đun nhẹ')).toBeInTheDocument();
     expect(an.getAllByText('chưa ghi')).toHaveLength(1);
+    // phiếu thực hành chỉ hiện ở bài có nộp
+    expect(an.queryByTestId('notebook-report')).toBeNull();
+    expect(within(groups[1]).getByTestId('notebook-report').textContent).toContain('1 | 0,94');
   });
 
   it('lớp chưa có vở thì hướng dẫn; lỗi máy chủ thì báo câu tiếng Việt', async () => {

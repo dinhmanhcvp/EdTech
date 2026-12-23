@@ -19,10 +19,10 @@ export type CholePhase = 'expose' | 'cvs' | 'duct' | 'artery' | 'bed' | 'bag';
 export const CHOLE_PHASES: {id: CholePhase; name: string; how: string}[] = [
   {id: 'expose', name: 'Mở phúc mạc, làm lộ cửa sổ an toàn', how: 'Móc đốt: giữ chụm và quét vùng giữa ống và động mạch, không chạm vào hai cấu trúc đó.'},
   {id: 'cvs', name: 'Xác nhận góc nhìn an toàn (CVS)', how: 'Kẹp phẫu tích (tay phải) chạm lần lượt vào ống túi mật và động mạch túi mật: chỉ hai cấu trúc này đi vào túi mật thì mới được kẹp.'},
-  {id: 'duct', name: 'Kẹp và cắt ống túi mật', how: 'Tay trái giữ ống ở vòng cam. Đặt đủ 3 clip rồi đổi sang kéo, cắt giữa hai nhóm clip.'},
+  {id: 'duct', name: 'Kẹp và cắt ống túi mật', how: 'Tay trái kẹp ống ở chỗ đèn rọi và kéo nhẹ cho căng. Đặt đủ 3 clip rồi đổi sang kéo, cắt giữa hai nhóm clip.'},
   {id: 'artery', name: 'Kẹp và cắt động mạch túi mật', how: 'Đặt đủ 3 clip lên động mạch rồi dùng kéo cắt ở đoạn giữa.'},
   {id: 'bed', name: 'Bóc túi mật khỏi giường gan', how: 'Tay trái kéo túi mật, móc đốt quét dọc dải mô nối. Không đốt lấn sang gan.'},
-  {id: 'bag', name: 'Cho túi mật vào túi lấy bệnh phẩm', how: 'Tay trái kẹp túi mật đã bóc, đưa vào miệng túi (vòng cam) rồi nhả: túi tự thắt miệng để rút ra qua lỗ trocar.'},
+  {id: 'bag', name: 'Cho túi mật vào túi lấy bệnh phẩm', how: 'Tay trái kẹp túi mật đã bóc, đưa vào miệng túi rồi nhả: túi tự thắt miệng để rút ra qua lỗ trocar.'},
 ];
 export const RIGHT_TOOL_NAME: Record<RightTool, string> = {grasper: 'Kẹp phẫu tích', clip: 'Kìm đặt clip', scissors: 'Kéo nội soi', hook: 'Móc đốt điện'};
 
@@ -312,7 +312,7 @@ function stepClip(n: LapState, inp: LapInput, pressed: boolean[]) {
     return;
   }
   if (!inp.grip[0] || distXZ(inp.tips[0], ANCHOR) > 0.6) {
-    n.warn = 'Tay trái giữ ống ở vòng cam để kéo căng trước.';
+    n.warn = 'Tay trái kẹp ống ở chỗ đèn rọi và kéo căng trước.';
     return;
   }
   if (inp.right === 'clip') {

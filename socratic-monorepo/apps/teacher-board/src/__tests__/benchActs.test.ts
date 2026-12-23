@@ -1,9 +1,10 @@
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {describe, expect, it} from 'vitest';
-import {OVER_R, dropped, wirePath, newSqueeze, newStir, pourStep, pourTilt, squash, squeezeStep, stirProgress, stirStep} from '../utils/lab/hands/benchActs';
+import {MAGNET, OVER_R, STROKE, dropped, pullIn, wirePath, newSqueeze, newStir, pourStep, pourTilt, squash, squeezeStep, stirProgress, stirStep} from '../utils/lab/hands/benchActs';
 import {BENCH_SETUP, benchManual} from '../utils/lab/hands/benchMoves';
 
+const ALL = Object.keys(BENCH_SETUP).flatMap((id) => [`PHYS_LAB_${id}`, `BIO_LAB_${id}`]);
 const nodes = (file: string): Set<string> => {
   const b = readFileSync(join(__dirname, '../../public/models', file));
   return new Set((JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as {nodes: {name: string}[]}).nodes.map((n) => n.name));
@@ -21,24 +22,22 @@ describe('thao tác thật trong bước chuẩn bị (đặt, rót, khuấy, b�
     expect(pourTilt(1.3, false, true, 1)).toBeLessThan(0.2);
   });
 
-  it('khuấy: đủ số vòng quanh tâm (cả hai chiều, qua mốc ±π), bỏ qua vùng chết và ngoài dụng cụ', () => {
+  it('khuấy / nghiền: tính theo quãng tay, xoay tròn hay miết qua lại đều được; rung tay và lúc ở ngoài thì không cộng', () => {
     let s = newStir();
-    const turn = (n: number, dir: 1 | -1, r = 0.3) => {
-      for (let i = 0; i <= n * 40; i++) {
-        const a = dir * ((i / 40) * 2 * Math.PI) + 3; // bắt đầu gần mốc ±π
-        s = stirStep(s, 1 + r * Math.cos(a), 2 + r * Math.sin(a), 1, 2);
-      }
-    };
-    turn(1.5, 1);
-    expect(stirProgress(s, 3)).toBeCloseTo(0.5, 1);
-    turn(1.5, -1);
-    expect(stirProgress(s, 3)).toBe(1);
-    // sát tâm (rung tay) và ngoài dụng cụ: không cộng
-    const before = newStir();
-    let q = before;
-    for (let i = 0; i < 100; i++) q = stirStep(q, 1 + 0.02 * Math.cos(i), 2 + 0.02 * Math.sin(i), 1, 2);
-    for (let i = 0; i < 100; i++) q = stirStep(q, 1 + 1.4 * Math.cos(i * 0.3), 2 + 1.4 * Math.sin(i * 0.3), 1, 2);
+    for (let i = 0; i < 400 && s.total < STROKE; i++) s = stirStep(s, 0.1 * Math.sin(i * 0.3), 0, true); // miết qua lại
+    expect(stirProgress(s, 2)).toBeCloseTo(0.5, 1);
+    for (let i = 0; i < 400 && s.total < 2 * STROKE; i++) s = stirStep(s, 0.1 * Math.cos(i * 0.3), 0.1 * Math.sin(i * 0.3), true); // xoay tròn
+    expect(stirProgress(s, 2)).toBe(1);
+    let q = newStir();
+    for (let i = 0; i < 200; i++) q = stirStep(q, 0.0015 * (i % 2), 0, true); // rung tay
+    for (let i = 0; i < 200; i++) q = stirStep(q, i, 0, false); // ngoài dụng cụ
     expect(q.total).toBe(0);
+  });
+
+  it('vật hút vào khớp khi lại gần: xa thì theo tay hoàn toàn, trùng chỗ thì vào hẳn, tăng đều', () => {
+    expect(pullIn(MAGNET)).toBe(0);
+    expect(pullIn(0)).toBe(1);
+    for (let d = 0.05; d < MAGNET; d += 0.05) expect(pullIn(d)).toBeLessThan(pullIn(d - 0.05));
   });
 
   it('bóp bóng: mỗi lần chụm rồi nhả là một nhịp, giữ chụm mãi không bơm thêm; bóng xẹp khi bóp rồi phồng lại', () => {
@@ -131,14 +130,16 @@ describe('thao tác thật trong bước chuẩn bị (đặt, rót, khuấy, b�
     expect(t('PHYS_LAB_HOOKE')).toContain('SỔ THÍ NGHIỆM');
     expect(t('PHYS_LAB_PENDULUM_G')).toContain('ĐỒNG HỒ BẤM GIÂY');
     for (const id of ['PHYS_LAB_SPEED', 'PHYS_LAB_OHM_LAW', 'BIO_LAB_ENZYME']) expect(t(id)).not.toMatch(/nút cam|thanh trượt/);
-    expect(t('PHYS_LAB_LATENT_HEAT_FUSION')).toContain('Lau bằng giấy thấm');
+    expect(t('PHYS_LAB_LATENT_HEAT_FUSION')).toContain('giấy thấm');
   });
 
   it('hướng dẫn của bài nói đúng thao tác thật (rót, khuấy, bóp, đặt), không còn "cục cam" cho bước đã đổi', () => {
     const t = (id: string) => (benchManual(id)?.tools ?? []).join(' ');
-    expect(t('BIO_LAB_ENZYME')).toContain('Rót');
-    expect(t('BIO_LAB_DNA_EXTRACT')).toContain('Khuấy');
-    expect(t('BIO_LAB_CIRCULATION')).toContain('Bóp');
-    expect(t('BIO_LAB_CELL_OBSERVE')).toContain('Đặt');
+    expect(t('BIO_LAB_ENZYME')).toContain('lọ tự nghiêng và rót');
+    expect(t('BIO_LAB_DNA_EXTRACT')).toContain('di qua di lại');
+    expect(t('BIO_LAB_CIRCULATION')).toContain('bóng bơm để bóp');
+    expect(t('BIO_LAB_CELL_OBSERVE')).toContain('vật tự vào khớp');
+    // chỉ dẫn không còn trỏ tới vòng treo trên dụng cụ
+    for (const e of ALL) expect(t(e), e).not.toMatch(/vòng (cam|vàng)|cục cam/);
   });
 });

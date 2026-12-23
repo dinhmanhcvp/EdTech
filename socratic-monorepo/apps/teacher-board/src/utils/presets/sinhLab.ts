@@ -41,7 +41,7 @@ export const SINH_LAB_PRESETS: Record<string, PresetSpec> = {
       {
         family: 'PHYS_BENCH',
         engine: 'BIOLOGY',
-        title: `Thực hành: ${e.title}`,
+        title: `Thực hành: ${e.title.replace(/^Thực hành /, '')}`,
         question: BIO_LAB_QUESTIONS[e.id] ?? `Sau khi làm "${e.title}", nhóm đối chứng cho em biết điều gì, và kết quả có đủ để rút ra kết luận chưa?`,
         keywords: new RegExp(`(?:thi nghiem|thuc hanh|lam thi nghiem).*(?:${e.keywords.source})`),
         examples: e.examples.map((x) => (WITH_PREFIX.test(x) ? x : `thí nghiệm ${x}`)),

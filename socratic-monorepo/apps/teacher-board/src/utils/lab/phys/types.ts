@@ -7,6 +7,8 @@ export interface Col {
   label: string;
   unit?: string;
   digits?: number;
+  /** cột mã hóa (loại mẫu, có / không): tên hiện trong bảng thay cho con số */
+  labels?: Record<number, string>;
 }
 
 export interface Result {
@@ -23,6 +25,8 @@ export interface PhysState {
   rows: Row[];
   /** số lần đã đo (dùng làm hạt giống nhiễu: mỗi lần đo cho số khác nhau nhưng lặp lại được) */
   count: number;
+  /** hạt giống riêng của phiên đo: mỗi em ra bộ số khác nhau (không khai = 0: thao tác mẫu và kiểm thử luôn ra cùng số) */
+  seed?: number;
 }
 
 export type PhysAction =
@@ -54,6 +58,15 @@ export interface PhysExperiment {
   columns: Col[];
   /** một lần đo: giá trị thật cộng nhiễu ngẫu nhiên, làm tròn theo độ chia nhỏ nhất của dụng cụ */
   measure: (p: P, s: S, rng: () => number, n: number) => Row;
+  /**
+   * điều kiện phải giữ nguyên trong MỘT loạt đo (bề mặt, lò xo, điện trở, khối lượng xe…): khoá của `choices` hoặc `sliders`.
+   * Mỗi dòng nhớ điều kiện lúc đo; bước làm, kết quả và đồ thị chỉ tính các dòng cùng điều kiện đang chọn, không trộn hai loạt.
+   */
+  series?: string;
+  /** nội dung tờ hướng dẫn phải đọc, theo khoá của lựa chọn "Đã đọc…" */
+  reading?: Record<string, string[]>;
+  /** dụng cụ chưa ở trạng thái đọc được số (thanh chưa thăng bằng, dây chưa có sóng dừng…): câu nói vì sao; null = đo được */
+  block?: (p: P, s: S) => string | null;
   viewBox: [number, number];
   scene: (p: P, s: S, last: Row | null) => Shape[];
   results: (rows: Row[], p: P, s: S) => Result[];

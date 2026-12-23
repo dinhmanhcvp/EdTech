@@ -1,3 +1,4 @@
+import {stringAmp, stringF1, tubeDb} from '../../utils/lab/phys/experiments';
 import * as THREE from 'three';
 import type {PhysExperiment} from '../../utils/lab/phys/types';
 import {BENCH_POLAR, equilibrant, fitAngles, initAngles} from '../../utils/lab/hands/forceBoard';
@@ -23,6 +24,8 @@ export interface FxLive {
   on?: boolean;
   /** đã chuẩn bị xong (nối đủ dây, cắm đủ ống); bỏ trống = coi như xong */
   ready?: boolean;
+  /** từng bước chuẩn bị đã xong chưa (theo thứ tự BENCH_SETUP); bỏ trống = coi như xong hết */
+  steps?: boolean[];
   /** bài kéo–thả (BENCH_PULL): vật đang bị kéo lệch khỏi chỗ xuất phát bao nhiêu (đơn vị bộ dụng cụ, theo chiều kéo); cảnh tự dời vật, hiệu ứng chỉ cần cho phần nối với vật (dây) */
   pull?: number;
 }
@@ -31,6 +34,10 @@ export interface FxCtx {
   root: THREE.Group;
   /** phần động `Mov_<MÃ>_<n>` (nếu đã tải): đã đặt theo thanh trượt trong khung hình này, mã có thể ghi đè */
   part: (n: number) => THREE.Object3D | undefined;
+  /** bộ dụng cụ đứng yên `Set_<MÃ>` (null khi chưa tải xong) */
+  set?: () => THREE.Object3D | null;
+  /** mã phương án đang chọn */
+  choice?: (key: string) => string;
   /** số đầu tiên trong nhãn của lựa chọn đang chọn (vd. "10 Ω" → 10) */
   choiceNum: (key: string, dflt?: number) => number;
 }
@@ -50,7 +57,6 @@ export const FX_PARTS: Record<string, number[]> = {
   PROJECTILE_HORIZONTAL: [2],
   ERROR_MEASURE: [1],
   SOUND_FREQUENCY: [1, 2, 4],
-  SOUND_SPEED: [2],
   EMF_INTERNAL_R: [2, 3],
   OHM_LAW: [1, 2],
   EM_INDUCTION: [1, 2],
@@ -79,8 +85,8 @@ export const mat = (color: string, o: {emissive?: number; opacity?: number; meta
   new THREE.MeshStandardMaterial({color, emissive: color, emissiveIntensity: o.emissive ?? 0.25, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1, metalness: o.metal ?? 0.1, roughness: 0.4});
 
 /** đàn hạt nhỏ (InstancedMesh): `put(i, x, y, z)` đặt từng hạt */
-export function dots(root: THREE.Object3D, n: number, r: number, color: string, glow = 0.5) {
-  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 10, 8), mat(color, {emissive: glow}), n);
+export function dots(root: THREE.Object3D, n: number, r: number, color: string, glow = 0.5, geo: THREE.BufferGeometry = new THREE.SphereGeometry(r, 10, 8)) {
+  const mesh = new THREE.InstancedMesh(geo, mat(color, {emissive: glow}), n);
   mesh.frustumCulled = false;
   root.add(mesh);
   const m = new THREE.Matrix4();
@@ -136,11 +142,34 @@ export function display(root: THREE.Object3D, x: number, y: number, z: number, w
     last = text;
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.fillStyle = color;
-    ctx.font = `700 ${Math.round(cv.height * 0.72)}px ui-monospace, Consolas, monospace`;
+    // chữ dài thì thu nhỏ cho vừa mặt hiển thị (chữ đơn cách rộng ≈ 0,56 cỡ chữ)
+    ctx.font = `700 ${Math.round(Math.min(cv.height * 0.72, (cv.width * 0.94) / (0.56 * Math.max(1, text.length))))}px ui-monospace, Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(text, cv.width / 2, cv.height / 2 + 2);
     tex.needsUpdate = true;
+  };
+}
+/**
+ * Số thời gian hiện trên dụng cụ ĐANG CHỌN: cổng quang thì đồng hồ hiện số của giá; bấm tay thì ô LCD của đồng hồ bấm giây (vật `pick-watch`
+ * của khay, tải sau) còn đồng hồ hiện số để trống. `text(digits)` trả chuỗi với số chữ số thập phân của dụng cụ.
+ */
+function timerShow(c: FxCtx, gate: (text: string) => void, digits: number) {
+  let lcd: ((text: string) => void) | null = null;
+  return (text: (digits: number) => string) => {
+    const hand = c.choice?.('timer') === 'watch';
+    if (!lcd) {
+      const w = c.root.getObjectByName('pick-watch');
+      if (w) {
+        const face = new THREE.Group();
+        face.position.set(0, 0.075, -0.01);
+        face.rotation.x = -Math.PI / 2;
+        w.add(face);
+        lcd = display(face, 0, 0, 0, 0.23, 0.095, '#16211A');
+      }
+    }
+    gate(hand ? '' : text(digits));
+    lcd?.(hand ? text(2) : '0,00');
   };
 }
 /** vòng sóng phẳng nằm trên mặt nước, lớn dần rồi mờ đi */
@@ -360,7 +389,7 @@ export const BENCH_FX: Record<string, FxBuild> = {
   SPEED: (c) => {
     const lamp1 = led(c.root, -1.2, 0.64, 0.225, '#39FF6A');
     const lamp2 = led(c.root, 0, 0.64, 0.225, '#39FF6A');
-    const show = display(c.root, 1.8, 0.12, 1.0075, 0.56, 0.13);
+    const show = timerShow(c, display(c.root, 1.8, 0.12, 1.0075, 0.56, 0.13), 3);
     const K = 4;
     const v = 0.35 * K;
     const END = 2.3;
@@ -391,7 +420,7 @@ export const BENCH_FX: Record<string, FxBuild> = {
       lamp2.mesh.position.x = x2;
       lamp2(Math.abs(x - x2) < 0.08 && lift === 0);
       const passed = t > (x2 + 2) / v;
-      show(t < 0 ? '0,000' : passed ? fix(val(L, M(L), 't'), 3) : x > -1.2 ? fix((x + 1.2) / v, 3) : '0,000');
+      show((d) => fix(t < 0 ? 0 : passed ? val(L, M(L), 't') : x > -1.2 ? (x + 1.2) / v : 0, d));
     };
   },
 
@@ -399,7 +428,7 @@ export const BENCH_FX: Record<string, FxBuild> = {
   FREE_FALL_G: (c) => {
     const mag = led(c.root, 0.11, 2.2, -0.2, '#FF4A3A', 0.02);
     const lamp = led(c.root, 0.19, 0, 0.05, '#39FF6A');
-    const show = display(c.root, 1.6, 0.12, 0.6575, 0.56, 0.13);
+    const show = timerShow(c, display(c.root, 1.6, 0.12, 0.6575, 0.56, 0.13), 4);
     const run = since();
     const M = model(c);
     const g = G * 2;
@@ -428,7 +457,7 @@ export const BENCH_FX: Record<string, FxBuild> = {
       mag(t < 0 || t > tLand + 2.1);
       lamp.mesh.position.y = gy;
       lamp(Math.abs(y - gy) < 0.06 && dx === 0);
-      show(t < 0 ? '0,0000' : t >= tg ? fix(val(L, M(L), 't'), 4) : fix(t, 4));
+      show((d) => fix(t < 0 ? 0 : t >= tg ? val(L, M(L), 't') : t, d));
     };
   },
 
@@ -554,23 +583,18 @@ export const BENCH_FX: Record<string, FxBuild> = {
     };
   },
 
-  // ống cộng hưởng: pit-tông được kéo tới vị trí cộng hưởng thứ nhất l₁ rồi thứ hai l₂ (thước dọc ống: 0,05 đơn vị = 1 cm), màng loa rung
+  // ống cộng hưởng: học sinh kéo pit-tông; máy đo mức âm đặt cạnh miệng ống chỉ to nhất khi cột khí cộng hưởng. Bật loa rồi mới có âm.
   SOUND_SPEED: (c) => {
-    const run = since();
-    const M = model(c);
-    const K = 0.05;
-    const MOUTH = -1.4;
-    let x = MOUTH + 0.9;
-    return (dt, L, T) => {
-      const pis = c.part(2);
-      const t = run(L, T);
-      const m = M(L);
-      const l1 = val(L, m, 'l1');
-      const l2 = val(L, m, 'l2');
-      // chưa đo: pit-tông ở sát miệng ống; đang đo: kéo ra l₁ (dừng nghe), rồi l₂ và để ở đó
-      const goal = t < 0 ? MOUTH + 0.15 : t < 2.4 ? MOUTH + l1 * K : MOUTH + l2 * K;
-      x += (goal - x) * (1 - Math.exp(-dt * 2.2));
-      if (pis) pis.position.x = x + 0.0008 * Math.sin(T * 90);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.1), new THREE.MeshStandardMaterial({color: '#2A2D33', roughness: 0.5}));
+    body.position.set(-1.1, 0.25, 0.72);
+    c.root.add(body);
+    const db = display(c.root, -1.1, 0.33, 0.7725, 0.36, 0.1);
+    const hz = display(c.root, -1.9, 0.12, 0.2525, 0.42, 0.11);
+    return (_dt, L, T) => {
+      const f = Number(L.s.f ?? 1000);
+      const on = L.ready !== false;
+      hz(on ? `${f} Hz` : '— Hz');
+      db(on ? `${fix(tubeDb(L.p.l, f) + 0.2 * Math.sin(T * 5), 1)} dB` : '— dB');
     };
   },
 
@@ -636,7 +660,27 @@ export const BENCH_FX: Record<string, FxBuild> = {
   // khối gỗ được lực kế kéo trượt đều một quãng rồi dừng; kính trơn hơn gỗ, cao su ráp hơn (giật nhẹ khi bắt đầu trượt)
   FRICTION: (c) => {
     const run = since();
+    // mặt phẳng dùng chung một tấm trong bộ dụng cụ: đổi chất liệu theo tấm học sinh đặt (gỗ có vân, kính bóng, cao su mờ)
+    let slab: THREE.MeshStandardMaterial | undefined;
+    let wood: {color: THREE.Color; map: THREE.Texture | null; rough: number} | undefined;
+    let shown = '';
+    const surface = (s: string) => {
+      if (!slab)
+        c.root.getObjectByName('Set_FRICTION')?.traverse((o) => {
+          const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+          if (m?.name === 'wood') slab = m;
+        });
+      if (!slab || s === shown) return;
+      wood ??= {color: slab.color.clone(), map: slab.map, rough: slab.roughness};
+      shown = s;
+      slab.map = s === 'wood' ? wood.map : null;
+      if (s === 'wood') slab.color.copy(wood.color);
+      else slab.color.set(s === 'glass' ? '#BFE3F2' : '#26282C');
+      slab.roughness = s === 'wood' ? wood.rough : s === 'glass' ? 0.04 : 0.95;
+      slab.needsUpdate = true;
+    };
     return (_dt, L, T) => {
+      surface(L.s.surf);
       const blk = c.part(2);
       const str = c.part(3);
       const w = c.part(1);
@@ -650,7 +694,10 @@ export const BENCH_FX: Record<string, FxBuild> = {
       else if (t >= 3.1 && t < 4) dx = 0.7 * (1 - smooth((t - 3.1) / 0.9));
       if (blk) blk.position.x = -0.8 + dx;
       if (w) w.position.x += dx;
-      if (str) str.scale.x = Math.max(0.05, (0.72 - dx) / 0.72);
+      if (str) {
+        str.scale.x = Math.max(0.05, (0.72 - dx) / 0.72);
+        str.visible = L.ready !== false; // chưa móc lực kế thì chưa có dây kéo
+      }
     };
   },
 
@@ -673,8 +720,10 @@ export const BENCH_FX: Record<string, FxBuild> = {
       const b = 0.25 * dl * Math.exp(-1.6 * t) * Math.cos(w * t);
       const sp = c.part(1);
       const wt = c.part(2);
+      // lò xo chưa treo lên giá thì chưa có gì để móc quả cân
+      if (wt) wt.visible = !!sp;
       // phần động đã được đặt theo thanh trượt (tuyến tính theo m): ghi đè bằng độ dãn thật của lò xo đang chọn
-      if (sp) sp.scale.y = (0.72 + dl + b) / 0.72;
+      if (sp) sp.scale.set(k > 50 ? 1.35 : 1, (0.72 + dl + b) / 0.72, k > 50 ? 1.35 : 1);
       if (wt) wt.position.y += 0.648 * ((L.p.m - 0.05) / 0.25) - dl - b;
     };
   },
@@ -754,20 +803,19 @@ export const BENCH_FX: Record<string, FxBuild> = {
     };
   },
 
-  // đòn bẩy nghiêng về bên có mômen lớn hơn; sau khi dịch quả cân phải tới d₂ (số ghi vào bảng) thì thanh nằm ngang. Thước: 0,04 đơn vị = 1 cm
+  // đòn bẩy nghiêng về bên có mômen lớn hơn, nằm ngang khi m₁d₁ = m₂d₂. Chưa treo hai móc cân thì thanh trống. Thước: 0,04 đơn vị = 1 cm
   LEVER_MOMENT: (c) => {
     let th = 0;
     let om = 0;
-    let x2 = 1.2;
-    const hinge = new THREE.Vector3(0, 1.5, 0);
     return (dt, L) => {
-      // chưa tìm vị trí cân bằng cho bộ số liệu này: quả cân phải treo ở lỗ 30 cm; đã đo: ở đúng d₂ ghi vào bảng (giới hạn trong chiều dài thanh)
-      const d2 = L.row ? clamp(L.row.d2, 2, 44) : 30;
-      x2 += (d2 * 0.04 - x2) * (1 - Math.exp(-dt * 3));
+      const left = c.part(1);
+      const right = c.part(3);
+      if (left) left.visible = !!right;
       const M1 = L.p.m1 * L.p.d1;
-      const M2 = (L.p.m2 ?? 0.2) * (x2 / 0.04);
-      // bên trái nặng hơn thì đầu trái chúc xuống (quay ngược chiều kim đồng hồ: góc dương)
-      const target = clamp(((M1 - M2) / (M1 + M2)) * 0.9, -0.22, 0.22);
+      const M2 = (L.p.m2 ?? 0.2) * (L.p.d2 ?? 30);
+      // bên trái nặng hơn thì đầu trái chúc xuống (quay ngược chiều kim đồng hồ: góc dương); lệch dưới 3 % thì ma sát ở trục giữ thanh nằm ngang
+      const q = (M1 - M2) / (M1 + M2);
+      const target = !right || Math.abs(q) < 0.016 ? 0 : clamp(q * 0.9, -0.22, 0.22);
       for (let k = 0; k < 4; k++) {
         const a = -14 * (th - target) - 2.4 * om;
         om += (a * dt) / 4;
@@ -775,18 +823,9 @@ export const BENCH_FX: Record<string, FxBuild> = {
       }
       const beam = c.part(2);
       if (beam) beam.rotation.z = th;
-      const attach = (x: number) => new THREE.Vector3(hinge.x + x * Math.cos(th), hinge.y + x * Math.sin(th), 0);
-      const left = c.part(1);
-      if (left) {
-        const a = attach(left.position.x);
-        left.position.x = a.x;
-        left.position.y += a.y - hinge.y;
-      }
-      const right = c.part(3);
-      if (right) {
-        const a = attach(x2);
-        right.position.set(a.x, 1.5 + (a.y - hinge.y), 0);
-      }
+      if (left) left.position.y += left.position.x * Math.sin(th);
+      if (left) left.position.x *= Math.cos(th);
+      if (right) right.position.set(L.p.d2 * 0.04 * Math.cos(th), 1.5 + L.p.d2 * 0.04 * Math.sin(th), 0);
     };
   },
 
@@ -917,30 +956,32 @@ export const BENCH_FX: Record<string, FxBuild> = {
     };
   },
 
-  // sợi dây giữa cần rung và cầu chặn: máy phát bật ở tần số cơ bản f₁ = v/(2L) thì dây rung thành MỘT bụng (hai nút ở hai đầu); mắt thấy dây nhòe thành hình thoi
+  // sợi dây giữa cần rung và cầu chặn: máy phát chạy ở tần số học sinh vặn; gần f₁ thì dây nhòe thành MỘT bụng, gần 2f₁ thành hai bụng, xa cộng hưởng chỉ rung nhẹ
   STANDING_WAVE: (c) => {
     const N = 64;
     const cord = new THREE.MeshStandardMaterial({color: '#EDE7D6', roughness: 0.6});
     const wire = strand(c.root, N, 0.007, cord);
     const blurMat = new THREE.MeshBasicMaterial({color: '#EDE7D6', transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false});
     const hi = strand(c.root, N, 1, blurMat, true);
-    const run = since();
+    const hz = display(c.root, -2.2, 0.35, 0.2625, 0.3, 0.1);
     let amp = 0;
     return (dt, L, T) => {
-      const on = run(L, T) >= 0 && L.ready !== false;
-      amp += ((on ? 0.13 : 0) - amp) * (1 - Math.exp(-dt * 3));
+      const on = L.ready !== false;
+      const n = Math.max(1, Math.round(L.p.f / stringF1(L.p.L)));
+      hz(`${fix(L.p.f, 1)} Hz`);
+      amp += ((on ? (0.13 * stringAmp(L.p.f, L.p.L)) / Math.sqrt(n) : 0) - amp) * (1 - Math.exp(-dt * 3));
       const len = 3.8 * clamp(L.p.L, 0.4, 1);
       wire.mesh.visible = hi.mesh.visible = L.ready !== false;
       for (let i = 0; i < N; i++) {
         const x = -1.9 + (3.9 * i) / (N - 1);
         // chỉ đoạn dây giữa cần rung và cầu chặn dao động; phần sau cầu căng thẳng tới ròng rọc
-        const s = x + 1.9 <= len ? Math.sin((Math.PI * (x + 1.9)) / len) : 0;
+        const s = x + 1.9 <= len ? Math.sin((n * Math.PI * (x + 1.9)) / len) : 0;
         wire.put(i, x, 0.78 + amp * s * Math.cos(T * 21), 0);
         // dải nhòe: đỉnh trên và dưới của đường bao (ghi trực tiếp hai mép dải)
         hi.put(i, x, 0.78, 0);
         const p = hi.mesh.geometry.attributes.position as THREE.BufferAttribute;
-        p.setY(i * 2, 0.78 + amp * s);
-        p.setY(i * 2 + 1, 0.78 - amp * s);
+        p.setY(i * 2, 0.78 + amp * Math.abs(s));
+        p.setY(i * 2 + 1, 0.78 - amp * Math.abs(s));
       }
       wire.done();
       hi.done();
@@ -980,11 +1021,13 @@ export const BENCH_FX: Record<string, FxBuild> = {
   // biển báo, bình chữa cháy, tủ sơ cứu đứng yên như trong phòng thật (không có đèn nhấp nháy hay quầng sáng)
   SAFETY: () => () => undefined,
 
-  // thước kẹp: hàm động khép vào thanh rồi mở ra chậm (đang đo); đã ghi số đo thì giữ nguyên ở thanh
+  // thước kẹp: hàm động khép sát đầu thanh (thanh từ x = −0,8 dài 12,35 cm); mỗi lần đo lại thì nới hàm ra rồi khép vào như làm thật
   ERROR_MEASURE: (c) => {
+    const run = since();
     return (_dt, L, T) => {
+      const t = run(L, T);
       const j = c.part(1);
-      if (j) j.position.x = L.rows > 0 ? -0.8 : -0.2 - 0.6 * (0.5 + 0.5 * Math.sin(T * 0.9));
+      if (j) j.position.x = 0.465 + (t >= 0 && t < 1.2 ? 0.18 * Math.sin((t / 1.2) * Math.PI) : 0);
     };
   },
 };

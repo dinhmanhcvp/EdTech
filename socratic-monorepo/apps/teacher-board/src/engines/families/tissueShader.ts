@@ -16,7 +16,13 @@ float tisNoise(vec3 x) {
   return mix(mix(mix(tisHash(i), tisHash(i + vec3(1, 0, 0)), f.x), mix(tisHash(i + vec3(0, 1, 0)), tisHash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(tisHash(i + vec3(0, 0, 1)), tisHash(i + vec3(1, 0, 1)), f.x), mix(tisHash(i + vec3(0, 1, 1)), tisHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-float tisFbm(vec3 p) { return 0.5 * tisNoise(p) + 0.25 * tisNoise(p * 2.03) + 0.125 * tisNoise(p * 4.01) + 0.0625 * tisNoise(p * 8.02); }
+// gợn nhỏ hơn một điểm ảnh thì bỏ (nhìn từ xa nó thành nhiễu hạt lấm tấm trên cánh hoa, da)
+float tisFbm(vec3 p) {
+  float w = length(fwidth(p));
+  float s = 0.0; float a = 0.5; float f = 1.0;
+  for (int i = 0; i < 4; i++) { s += a * mix(tisNoise(p * f), 0.5, smoothstep(0.25, 0.7, w * f)); a *= 0.5; f *= 2.01; }
+  return s;
+}
 vec3 tisPerturb(vec3 surfPos, vec3 n, vec2 dHdxy, float faceDir) {
   vec3 sx = dFdx(surfPos); vec3 sy = dFdy(surfPos);
   vec3 r1 = cross(sy, n); vec3 r2 = cross(n, sx);

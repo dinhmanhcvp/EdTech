@@ -31,12 +31,16 @@ describe('tab Hướng dẫn của phòng thực hành', () => {
     fireEvent.click(r.getByTestId('lab-panel-guide'));
     expect(r.getByTestId('lab-manual').textContent).toContain('Mục tiêu');
     expect(r.getByTestId('lab-step-0').getAttribute('data-open')).toBe('true');
+    expect(r.getByTestId('lab-step-0').textContent).not.toContain('Giải thích');
+    fireEvent.click(r.getByTestId('lab-step-check'));
     expect(r.getByTestId('lab-step-0').textContent).toContain('Giải thích');
     expect(r.getByTestId('lab-step-1').textContent).not.toContain('Giải thích');
     expect(r.queryByTestId('lab-conclude')).toBeNull();
     const n = MANUAL.balance.steps.length;
     for (let i = 1; i < n; i++) fireEvent.click(r.getByTestId('lab-step-next'));
     expect(r.getByTestId(`lab-step-${n - 1}`).getAttribute('data-open')).toBe('true');
+    expect(r.queryByTestId('lab-conclude')).toBeNull();
+    fireEvent.click(r.getByTestId('lab-step-check'));
     expect(r.getByTestId('lab-conclude').textContent).toContain('Kết luận');
     fireEvent.click(r.getByTestId('lab-panel-do'));
     expect(r.queryByTestId('lab-manual')).toBeNull();
@@ -63,7 +67,7 @@ describe('tab Hướng dẫn của phòng thực hành', () => {
     expect(toolsOf('photo').join(' ')).toContain('Tấm catot');
     for (const id of ['collision', 'chlorine', 'alkali', 'no2', 'titration', 'differential', 'turbine', 'stirling', 'balance', 'optics', 'chem', 'bz', 'tweezers', 'three-phase', 'motor', 'engine', 'robot', 'drone', 'pc', 'cartpole']) expect(MANUAL[id].tools!.length, id).toBeGreaterThanOrEqual(2);
     expect(toolsOf('thomson').join(' ')).toContain('Núm xoay');
-    expect(toolsOf('photo').join(' ')).toContain('Ổ lắp');
+    expect(toolsOf('photo').join(' ')).toContain('tự khớp vào');
     expect(BASICS.length).toBeGreaterThanOrEqual(5);
   });
 
@@ -80,9 +84,15 @@ describe('tab Hướng dẫn của phòng thực hành', () => {
     expect(r.getByTestId('lab-step-0').textContent).not.toContain('Giải thích');
   });
 
-  it('bài không phải hóa vẫn hiện mục Quan sát và Giải thích trong tab Hướng dẫn', () => {
-    const r = render(<HandsLab experiment={'balance' as never} />);
+  it('bài không phải hóa: dự đoán trước, đối chiếu mới thấy Quan sát và Giải thích; qua tab khác dự đoán vẫn còn', () => {
+    const r = render(<HandsLab experiment={'optics' as never} />);
     fireEvent.click(r.getByTestId('lab-panel-guide'));
+    expect(r.queryByTestId('lab-step-see')).toBeNull();
+    fireEvent.change(r.getByTestId('lab-step-guess'), {target: {value: 'tia lệch gấp đôi'}});
+    fireEvent.click(r.getByTestId('lab-panel-do'));
+    fireEvent.click(r.getByTestId('lab-panel-guide'));
+    fireEvent.click(r.getByTestId('lab-step-check'));
+    expect(r.getByTestId('lab-step-guessed').textContent).toContain('tia lệch gấp đôi');
     expect(r.queryByTestId('lab-in-scene')).toBeNull();
     expect(r.getByTestId('lab-step-see').textContent).toContain('Quan sát');
     expect(r.getByTestId('lab-step-0').textContent).toContain('Giải thích');

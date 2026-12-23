@@ -2,7 +2,7 @@ import {PHYS_BY_ID} from '../utils/lab/phys/experiments';
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {describe, expect, it} from 'vitest';
-import {AUTO_FLAG, PARAM_PICK, PICK_PROP, TINTS, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLayout} from '../utils/lab/hands/benchPick';
+import {AUTO_FLAG, PARAM_PICK, PICK_PROP, TINTS, countOf, countSpot, countValue, isToggle, pickProp, tintOf, trayLabel, trayLayout} from '../utils/lab/hands/benchPick';
 import {BENCH_MOVES, grabOf, isTimeUnit} from '../utils/lab/hands/benchMoves';
 import {BENCH_PICK, benchManual} from '../utils/lab/hands/benchMoves';
 import {BIO_EXPERIMENTS} from '../utils/lab/bio/experiments';
@@ -41,7 +41,7 @@ describe('chọn phương án bằng cách cầm vật thật', () => {
     expect(tintOf('Giống B', 9)).toBe(TINTS[9 % TINTS.length]);
   });
 
-  it('mọi lựa chọn của mọi bài có vật trong bench-props.glb, có chỗ đặt (vòng vàng) trong phạm vi bàn', () => {
+  it('mọi lựa chọn của mọi bài có vật trong bench-props.glb, có chỗ đặt trong phạm vi bàn', () => {
     const g = glbNodes();
     for (const k of new Set([...Object.values(PICK_PROP).flatMap((m) => Object.values(m).flat()), 'card'])) expect(g.has(`Prop_${k}`), k).toBe(true);
     let n = 0;
@@ -70,7 +70,7 @@ describe('chọn phương án bằng cách cầm vật thật', () => {
     expect(pickProp('KHÔNG_CÓ', 'x')).toBe('card');
   });
 
-  it('hướng dẫn nói đúng cách chọn: cầm vật đặt vào vòng vàng, không còn "công tắc xoay chạm để đổi"', () => {
+  it('hướng dẫn nói đúng cách chọn: cầm vật đặt vào dụng cụ, không còn "công tắc xoay chạm để đổi"', () => {
     const t = (id: string) => (benchManual(id)?.tools ?? []).join(' ');
     expect(t('BIO_LAB_CELL_OBSERVE')).toContain('cầm một vật');
     expect(t('BIO_LAB_ENZYME')).toContain('nhấc ra để về khay');
@@ -87,13 +87,14 @@ describe('chọn phương án bằng cách cầm vật thật', () => {
         expect(!!(grabOf(e.id, p.key) || isTimeUnit(p.unit) || pp), `${e.id}.${p.key}`).toBe(true);
         expect((BENCH_MOVES[e.id] ?? []).some((m) => m.param === p.key && m.n === 9), `${e.id}.${p.key} còn cần gạt`).toBe(false);
       }
-    for (const id of ['ENZYME', 'VIRUS_SURVEY', 'PIGMENT', 'DNA_EXTRACT', 'MODIFICATION', 'MINI_ECOSYSTEM']) expect(Object.keys(PARAM_PICK[id] ?? {}).length, id).toBe(1);
+    for (const id of ['ENZYME', 'VIRUS_SURVEY', 'PIGMENT', 'DNA_EXTRACT', 'MODIFICATION', 'TREE_AGE']) expect(Object.keys(PARAM_PICK[id] ?? {}).length, id).toBe(1);
+    expect(Object.keys(PARAM_PICK.MINI_ECOSYSTEM)).toEqual(['pl', 'fi']);
     for (const [id, m] of Object.entries(PARAM_PICK))
       for (const [key, pp] of Object.entries(m)) {
         // thông số của bài Sinh hoặc (gia trọng trên xe) bài Lí
         const sl = (bio[id] ?? PHYS_BY_ID[id]).sliders.find((x) => x.key === key)!;
         expect(sl, `${id}.${key}`).toBeTruthy();
-        expect(g.has(`Prop_${pp.prop}`), pp.prop).toBe(true);
+        if (pp.prop !== 'ice') expect(g.has(`Prop_${pp.prop}`), pp.prop).toBe(true); // viên nước đá do cảnh tự dựng
         // vật nằm trong bàn; chỗ dùng không trùng chỗ bày
         for (const at of [pp.from, pp.at]) expect(Math.abs(at[0]) <= 3.2 && Math.abs(at[2]) <= 1.5, `${id}.${key}`).toBe(true);
         expect(Math.hypot(pp.from[0] - pp.at[0], pp.from[2] - pp.at[2]), `${id}.${key}`).toBeGreaterThan(0.3);
@@ -114,5 +115,15 @@ describe('chọn phương án bằng cách cầm vật thật', () => {
     expect(man('BIO_LAB_MINI_ECOSYSTEM')).toContain('con cá');
     expect(man('BIO_LAB_ENZYME')).toContain('Đệm pH 5');
     expect(man('BIO_LAB_DNA_EXTRACT')).not.toContain('Núm vặn');
+  });
+});
+
+describe('nhãn khay', () => {
+  it('rút ngắn xong các lựa chọn trong một bài vẫn phân biệt được với nhau', () => {
+    for (const e of [...PHYS_EXPERIMENTS, ...BIO_EXPERIMENTS])
+      for (const c of e.choices ?? []) {
+        const s = c.options.map((o) => trayLabel(String(o[1])));
+        expect(new Set(s).size, `${e.id}.${c.key}: ${s.join(' | ')}`).toBe(s.length);
+      }
   });
 });

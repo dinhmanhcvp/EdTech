@@ -63,7 +63,7 @@ describe('bàn hóa học tự do trong phòng thực hành tay', () => {
     fireEvent.change(r.getByTestId('chem3d-sub'), {target: {value: 'caco3_f'}});
     fireEvent.click(r.getByTestId('chem3d-add'));
     fireEvent.click(r.getByTestId('chem3d-discard'));
-    expect(r.getByTestId('chem3d-readout').textContent).toContain('0.0 mL');
+    expect(r.getByTestId('chem3d-readout').textContent).toContain('0,0 mL');
     fireEvent.click(r.getByTestId('chem3d-transfer'));
     fireEvent.click(r.getByTestId('chem3d-reset'));
     expect(r.getByTestId('chem3d-log').textContent).toContain('Chưa có thao tác');

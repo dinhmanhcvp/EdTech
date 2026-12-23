@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {DWELL, FASTENERS, KITS, TOOLS, canTurn, driveRev, nextMode, orderMistake, toolFor, toolMistake, type Dir, type Fastener, type ToolId} from '../../utils/lab/hands/fasteners';
+import {blockersToRemove} from '../../utils/lab/hands/assembly';
 import {wrapAngle} from '../../utils/lab/hands/handTracker';
 import type {AssemblyLive} from './HandsAssembly3D';
 import {handPointers} from './handsKit';
@@ -49,6 +50,19 @@ interface ToolRt {
   spin: number;
 }
 
+type Spot = {x: number; y: number; z: number};
+/** Chỗ đặt từng con vít: điểm mặt thật gần chỗ mong muốn nhất, ưu tiên mặt cao (dụng cụ với tới từ trên), hai con cách nhau ít nhất 0,09. Không có điểm nào: đặt ở `top`. */
+export function anchorSpots(want: number[][], spots: Spot[], top: number): [number, number, number][] {
+  const taken: Spot[] = [];
+  return want.map(([x, z]) => {
+    const cost = (q: Spot) => Math.hypot(q.x - x, q.z - z) + 0.4 * (top - q.y) + (taken.some((k) => Math.hypot(k.x - q.x, k.z - q.z) < 0.09) ? 10 : 0);
+    const best = spots.reduce<Spot | null>((b, q) => (!b || cost(q) < cost(b) ? q : b), null);
+    if (!best) return [x, top, z];
+    taken.push(best);
+    return [best.x, best.y, best.z];
+  });
+}
+
 /** `partAt(nx, ny)`: khoảng cách màn hình tới chi tiết gần nhất (0 = ngay dưới con trỏ); chi tiết gần hơn dụng cụ thì chụm vào là cầm chi tiết, không cầm dụng cụ */
 export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<typeof handPointers>; live: AssemblyLive; parts: {id: string; obj: THREE.Group}[]; ik: () => boolean; partAt?: (nx: number, ny: number) => number}) {
   const fa = FASTENERS[live.kind];
@@ -59,7 +73,7 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
   // giá dài gần hết mặt bàn (bàn x ∈ [−4,6; 3,8]); dụng cụ xếp theo bề rộng thật (`layoutRack`)
   solid(k.scene, new THREE.BoxGeometry(RACK_X1 - RACK_X0 + 0.3, 0.1, 0.6), '#8A5B35', {rough: 0.6, x: (RACK_X0 + RACK_X1) / 2, y: 0.05, z: RACK.z});
   // nhãn ở mép trước bàn, dưới giá: không che dụng cụ
-  k.label('Hộp dụng cụ: chụm để cầm, chọn đúng cỡ')(V(RACK_X0 + 1.2, -0.75, RACK.z + 0.45));
+  k.label('Hộp dụng cụ')(V(RACK_X0 + 1.2, -0.75, RACK.z + 0.45));
   // khay từ nằm TRONG mặt bàn (bàn x ≤ 3,8; z ≤ 2,9), sau đầu phải giá dụng cụ (giá z ≥ 2,25): trước đây ở (3,2; RACK.z) chìa ra ngoài mép bàn và đè lên giá
   const DISH_S = 0.8;
   const dish = V(3.3, 0.02, 1.35); // lùi xa giá để dụng cụ dựng đứng ở cuối giá không che khay
@@ -107,14 +121,16 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
       box.setFromObject(t.obj);
       // tua vít dựng đứng chỉ rộng bằng cán trên trục x nhưng nhìn nghiêng thì chiếm chỗ hơn: tối thiểu 0,34
       const w = box.max.x - box.min.x;
-      return {w: Math.max(0.34, w), minX: box.min.x - Math.max(0, 0.34 - w) / 2, cz: (box.min.z + box.max.z) / 2};
+      // cảo ba chấu có chấu thò xuống dưới gốc mô hình: nhấc lên cho đứng trên giá, không xuyên mặt bàn
+      const sink = RACK.y - box.min.y;
+      return {w: Math.max(0.34, w), up: sink > 0.1 ? sink : 0, minX: box.min.x - Math.max(0, 0.34 - w) / 2, cz: (box.min.z + box.max.z) / 2};
     });
     const total = ext.reduce((a, e) => a + e.w, 0) + RACK_GAP * (tools.length - 1);
     const s = Math.min(1, (RACK_X1 - RACK_X0) / total);
     let x = RACK_X0 + ((RACK_X1 - RACK_X0) - total * s) / 2;
     tools.forEach((t, i) => {
       const e = ext[i];
-      t.home.set(x - e.minX * s, RACK.y, RACK.z - e.cz * s);
+      t.home.set(x - e.minX * s, RACK.y + e.up * s, RACK.z - e.cz * s);
       t.obj.scale.setScalar(s);
       t.obj.position.copy(t.home);
       x += (e.w + RACK_GAP) * s;
@@ -124,18 +140,33 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
 
   // ---- ốc vít trên từng chi tiết (đặt trên mặt trên của hộp bao chi tiết, theo vòng quanh để thứ tự đường chéo có nghĩa)
   const screws: ScrewRt[] = [];
+  const ray = new THREE.Raycaster();
   /** vị trí các con vít của một nhóm trên mặt trên của hộp bao `root` (toạ độ hệ chi tiết), xếp vòng quanh để thứ tự đường chéo có nghĩa */
-  const anchorsOf = (p: {obj: THREE.Group}, f: Fastener, root: THREE.Object3D): THREE.Vector3[] => {
+  const anchorsOf = (p: {id: string; obj: THREE.Group}, f: Fastener, root: THREE.Object3D): THREE.Vector3[] => {
+    if (f.at) return f.at.map(([x, y, z]) => V(x, y, z));
     p.obj.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root);
     box.applyMatrix4(new THREE.Matrix4().copy(p.obj.matrixWorld).invert());
     const c = box.getCenter(V());
     const s = box.getSize(V());
     const ring: [number, number][] = f.count === 1 ? [[0, 0]] : f.count === 2 ? [[-1, 0], [1, 0]] : f.count === 4 ? [[-1, -1], [1, -1], [1, 1], [-1, 1]] : [[-1, -1], [0, -1], [1, -1], [1, 1], [0, 1], [-1, 1]];
-    return Array.from({length: f.count}, (_, i) => {
-      const [ux, uz] = ring[i % ring.length];
-      return V(c.x + ux * Math.min(0.42, Math.max(0.06, s.x * 0.28)), box.max.y + 0.01, c.z + uz * Math.min(0.32, Math.max(0.06, s.z * 0.28)));
+    // vít nằm trên MẶT THẬT của chi tiết: quét lưới tia thẳng đứng, giữ các điểm nằm trên chỗ phẳng (bốn ô bên cạnh cùng độ cao)
+    const down = V(0, -1, 0).transformDirection(p.obj.matrixWorld);
+    const own = new Set<THREE.Object3D>();
+    for (const sc of screws) if (sc.part === p.id) for (const o of [sc.g, sc.hole]) o.traverse((q) => own.add(q));
+    const N = 17;
+    const grid: (THREE.Vector3 | null)[] = Array.from({length: N * N}, (_, n) => {
+      ray.set(V(box.min.x + (s.x * ((n % N) + 0.5)) / N, box.max.y + 0.5, box.min.z + (s.z * (Math.floor(n / N) + 0.5)) / N).applyMatrix4(p.obj.matrixWorld), down);
+      const hit = ray.intersectObject(root, true).find((h) => !own.has(h.object) && h.object.visible);
+      return hit ? p.obj.worldToLocal(hit.point.clone()) : null;
     });
+    const flat = grid.flatMap((h, n) => (h && [[n % N > 0, n - 1], [n % N < N - 1, n + 1], [true, n - N], [true, n + N]].every(([ok, m]) => ok && Math.abs((grid[m as number]?.y ?? -9) - h.y) < 0.02) ? [h] : []));
+    const spots = flat.length >= f.count ? flat : grid.filter((h): h is THREE.Vector3 => !!h);
+    return anchorSpots(
+      Array.from({length: f.count}, (_, i) => ring[i % ring.length]).map(([ux, uz]) => [c.x + ux * Math.min(0.42, Math.max(0.06, s.x * 0.28)), c.z + uz * Math.min(0.32, Math.max(0.06, s.z * 0.28))]),
+      spots,
+      box.max.y,
+    ).map(([x, y, z]) => V(x, y + 0.01, z));
   };
   for (const p of parts) {
     const f = fa[p.id];
@@ -143,11 +174,17 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
     anchorsOf(p, f, p.obj).forEach((anchor, i) => {
       const g = new THREE.Group();
       g.position.copy(anchor);
-      g.scale.setScalar(SCALE[f.tool]);
+      const size = SCALE[f.tool] * (f.size ?? 1);
+      g.scale.setScalar(size);
       g.userData.keep = true; // không bị ẩn khi chi tiết được mặc mô hình thật (HandsMachines)
       p.obj.add(g);
       solid(g, new THREE.CylinderGeometry(0.05, 0.05, 0.04, 12), '#C9CED6', {metal: 0.9, rough: 0.3, y: 0.02});
-      const hole = new THREE.Mesh(new THREE.TorusGeometry(0.06 * SCALE[f.tool], 0.012, 8, 20).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({color: '#7FD4FF', transparent: true, opacity: 0.9, depthTest: false}));
+// lỗ ren còn trống: miệng ren thép, lòng lỗ tối
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.066 * size, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#B9BEC5', transparent: true, depthTest: false}));
+      const bore = new THREE.Mesh(new THREE.CircleGeometry(0.045 * size, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: '#14161A', transparent: true, depthTest: false}));
+      bore.renderOrder = 5;
+      bore.userData.keep = true;
+      hole.add(bore);
       hole.position.copy(anchor);
       hole.renderOrder = 4;
       hole.visible = false;
@@ -231,6 +268,11 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
     }
     return best;
   };
+  /** tên chi tiết đang lắp đè lên (đầu vít bị che, dụng cụ không với tới), hoặc undefined */
+  const coveredBy = (id: string) => {
+    const [top] = blockersToRemove(live.spec, live.off, id);
+    return top && live.spec.parts.find((p) => p.id === top)?.name;
+  };
   const said = (e: (typeof eng)[number], text: string, now: number) => {
     if (e.warn === text && now - e.warnAt < 2500) return;
     e.warn = text;
@@ -309,6 +351,7 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
         // chọn đầu vít gần mũi nhất trên màn hình (chỉ chi tiết đang lắp)
         let best: ScrewRt | null = null;
         let bd = SNAP;
+        let under: ScrewRt | null = null;
         const aw = V();
         // con vừa vặn xong bị khoá cho tới khi mũi dụng cụ rời khỏi nó (không thì giữ chuột sẽ siết lại ngay)
         if (e.lock && scr(goal, anchorWorld(e.lock, aw)) > SNAP * 1.4) e.lock = null;
@@ -317,12 +360,15 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
           // chỉ nhận con vít đúng chiều đang làm của chi tiết: lướt qua con vừa nới thì không siết lại
           if (!canTurn(mode.get(sc.part) ?? 'loosen', live.screws[sc.part]?.[sc.idx] ?? false)) continue;
           const d = scr(goal, anchorWorld(sc, aw));
-          if (d < bd) {
+          if (d >= bd) continue;
+          if (coveredBy(sc.part)) under = sc;
+          else {
             bd = d;
             best = sc;
           }
         }
         let hint = `Đang cầm ${TOOLS[held.id].name}. Đưa mũi tới một đầu vít cần tháo (hoặc ô xanh cần siết).${e.sticky ? ' Bấm chỗ trống để trả dụng cụ về hộp.' : ''}`;
+        if (!best && under) hint = `Đầu ${under.fa.what} đang bị ${coveredBy(under.part)} che: tháo ${coveredBy(under.part)} ra trước.`;
         let engaged: ScrewRt | null = null;
         let dir: Dir = 'loosen';
         if (best) {
@@ -397,7 +443,7 @@ export function toolKit({k, P, live, parts, ik, partAt}: {k: Kit; P: ReturnType<
         const on = !live.off.has(sc.part);
         const turning = sc.prog > 0.001;
         sc.g.visible = on && (inState || turning);
-        sc.hole.visible = on && anyHeld && !inState && mode.get(sc.part) === 'tighten';
+        sc.hole.visible = on && anyHeld && !inState && !coveredBy(sc.part) && mode.get(sc.part) === 'tighten';
         if (turning) {
           const t = Math.min(1, sc.prog);
           const lift = inState ? t : 1 - t; // đang nới: nhô dần lên; đang siết: hạ dần xuống

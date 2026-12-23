@@ -13,9 +13,41 @@ const lcd = (x: number, y: number, w: number, text: string): Shape[] => [box(x, 
 const table = (y: number): Shape => ln(30, y, 530, y, {stroke: '#78716C', w: 4});
 const fmt = (v: number | undefined, d: number, u = '') => (v === undefined ? '—' : `${f(v, d)}${u ? ` ${u}` : ''}`);
 const near = (a: number, b: number, tol: number) => Math.abs(a - b) <= tol;
+/** hệ số ma sát trượt gỗ – mặt phẳng của bài FRICTION */
+const MU: Record<string, number> = {wood: 0.25, glass: 0.12, rubber: 0.7};
+/** nhiệt độ phòng thực hành (đọc trên nhiệt kế, không chỉnh được) */
+export const ROOM_T = 25;
+/** ống cộng hưởng một đầu kín: chỗ âm to thứ n ở l = (2n − 1)λ/4 − 0,6 cm (hiệu chỉnh miệng ống); trả về chỗ gần `l` nhất */
+export const tubePeak = (l: number, fr: number): {n: number; l: number} => {
+  const lam = ((331 + 0.6 * ROOM_T) / fr) * 100;
+  const n = Math.max(1, Math.round((l + 0.6) / (lam / 2) + 0.5));
+  return {n, l: ((2 * n - 1) * lam) / 4 - 0.6};
+};
+/** mức âm máy đo chỉ khi cột khí dài `l` (cm) */
+export const tubeDb = (l: number, fr: number): number => 55 + 28 / (1 + ((l - tubePeak(l, fr).l) / 1.4) ** 2);
+/** sợi dây hai đầu cố định, tốc độ sóng 48 m/s: tần số của sóng dừng một bụng */
+export const stringF1 = (L: number): number => 48 / (2 * L);
+/** biên độ rung tỉ đối (0–1) khi máy phát chạy ở `fr`: lớn khi gần một bội của f₁ */
+export const stringAmp = (fr: number, L: number): number => {
+  const f1 = stringF1(L);
+  return 1 / (1 + ((fr - Math.max(1, Math.round(fr / f1)) * f1) / 1.1) ** 2);
+};
 const safe = {q: 'Trước khi bật nguồn điện của bộ thí nghiệm em phải làm gì?', options: ['Nhờ giáo viên kiểm tra mạch', 'Bật luôn cho nhanh', 'Chạm thử vào dây dẫn', 'Tháo hết thiết bị bảo vệ'], answer: 0, why: 'Chỉ cấp điện khi mạch đã được kiểm tra và được giáo viên cho phép.'};
 
 /** Các bài thực hành và thí nghiệm có đo đạc của Vật lí 10–12: số đo có nhiễu và sai số dụng cụ, làm lại cho số khác. */
+/**
+ * Chọn dụng cụ đo thời gian: cổng quang điện tự ghi, hay bấm đồng hồ bằng tay. Hai lần bấm lệch nhau ngẫu nhiên vì phản xạ của người bấm
+ * (độ lệch chuẩn cỡ 0,1 s), đồng hồ chỉ hiện tới 0,01 s: cùng một bài mà sai số tỉ đối khác hẳn, để học sinh tự so và bàn cách đo.
+ */
+const TIMER = {key: 'timer', label: 'Đo thời gian bằng', value: 'gate', options: [['gate', 'Cổng quang điện'], ['watch', 'Đồng hồ bấm giây']] as [string, string][]};
+/** thời gian đo được; `t` thật, `sigma`/`res` của cổng quang. 0,05 s: hai lần bấm liền nhau không thể nhanh hơn */
+const timed = (t: number, sigma: number, res: number, s: Record<string, string>, rng: () => number) => (s.timer === 'watch' ? Math.max(0.05, noisy(t, 0.1, 0.01, rng)) : Math.max(res, noisy(t, sigma, res, rng)));
+const handNote = (rows: readonly Record<string, number>[]) => {
+  const t = mean(rows.map((r) => r.t));
+  return `Bấm đồng hồ bằng tay lệch cỡ 0,1 s vì phản xạ, bằng khoảng ${f(10 / t, 0)} % của ${f(t)} s cần đo. Đổi sang cổng quang điện, đo lại rồi so sai số tỉ đối.`;
+};
+const TIMER_Q = {q: 'Vì sao đo bằng cổng quang điện cho các lần đo sát nhau hơn bấm đồng hồ?', options: ['Không phụ thuộc phản xạ của người bấm', 'Cổng quang làm vật đi đều hơn', 'Đồng hồ bấm giây chạy chậm', 'Cổng quang đo quãng đường dài hơn'], answer: 0, why: 'Phản xạ của tay lệch cỡ 0,1 s mỗi lần, đáng kể so với thời gian ngắn cần đo; cổng quang đóng ngắt bằng ánh sáng nên lệch chỉ cỡ mili giây. Kéo dài quãng đo thì sai số tỉ đối của cách bấm tay giảm.'};
+
 export const PHYS_EXPERIMENTS: PhysExperiment[] = [
   {
     id: 'SAFETY',
@@ -30,6 +62,11 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
       {key: 'r2', label: 'Đã đọc: quy tắc về cháy nổ và hóa chất', value: 'no', options: [['no', 'Chưa'], ['yes', 'Rồi']]},
       {key: 'r3', label: 'Đã đọc: quy tắc về thiết bị quang, nhiệt', value: 'no', options: [['no', 'Chưa'], ['yes', 'Rồi']]},
     ],
+    reading: {
+      r1: ['Chỉ cắm nguồn sau khi giáo viên đã kiểm tra mạch.', 'Ngắt nguồn trước khi nối, tháo hay sửa dây.', 'Tay khô, không chạm vào chốt kim loại đang có điện.', 'Chọn thang đo lớn nhất trước rồi mới giảm dần.', 'Thấy khói, mùi khét: ngắt nguồn, báo giáo viên, không dùng nước.'],
+      r2: ['Để chất dễ cháy xa đèn cồn và nguồn nhiệt.', 'Đậy nắp để tắt đèn cồn, không thổi.', 'Không nếm, không ngửi trực tiếp hóa chất.', 'Biết chỗ để bình chữa cháy, tủ sơ cứu và lối thoát.', 'Hóa chất dính da: rửa ngay dưới vòi nước nhiều phút, báo giáo viên.'],
+      r3: ['Không nhìn thẳng vào tia laser, không chiếu về phía người khác.', 'Không chạm tay vào mặt thấu kính, gương; cầm ở cạnh.', 'Dùng kẹp hoặc găng khi cầm vật vừa đun.', 'Đặt nhiệt kế, đồ thủy tinh xa mép bàn.', 'Thủy tinh vỡ: không nhặt bằng tay trần, báo giáo viên.'],
+    },
     columns: [],
     measure: () => ({}),
     viewBox: [560, 200],
@@ -59,7 +96,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Thanh kim loại, thước thẳng chia 1 mm, thước kẹp chia 0,02 mm',
     sliders: [],
     choices: [{key: 'inst', label: 'Dụng cụ đo', value: 'ruler', options: [['ruler', 'Thước thẳng (độ chia 1 mm)'], ['caliper', 'Thước kẹp (độ chia 0,02 mm)']]}],
-    columns: [{key: 'inst', label: 'Dụng cụ (1 thước, 2 kẹp)'}, {key: 'L', label: 'Chiều dài L', unit: 'cm', digits: 3}],
+    columns: [{key: 'inst', label: 'Dụng cụ', labels: {1: 'thước thẳng', 2: 'thước kẹp'}}, {key: 'L', label: 'Chiều dài L', unit: 'cm', digits: 3}],
     measure: (_p, s, rng) => (s.inst === 'ruler' ? {inst: 1, L: noisy(12.347, 0.04, 0.1, rng)} : {inst: 2, L: noisy(12.347, 0.003, 0.002, rng)}),
     viewBox: [560, 200],
     scene: (_p, s, last) => [box(60, 80, 12.347 * 30, 24, '#94A3B8', C.ink), ...(s.inst === 'ruler' ? [box(50, 110, 400, 20, '#FDE68A', C.ink)] : [box(50, 40, 410, 12, '#CBD5E1', C.ink), box(60 + 12.347 * 30, 40, 14, 50, '#94A3B8', C.ink)]), ...lcd(380, 150, 150, last ? `L = ${f(last.L, 3)} cm` : 'L = —')],
@@ -97,11 +134,13 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     title: 'Thực hành đo tốc độ của vật chuyển động',
     goal: 'Dùng hai cổng quang điện đo thời gian xe đi qua quãng đường s, tính tốc độ trung bình và vẽ đồ thị s theo t.',
     hazards: [],
-    apparatus: 'Đường ray, xe, hai cổng quang điện, đồng hồ đo thời gian hiện số',
+    apparatus: 'Đường ray, xe, hai cổng quang điện, đồng hồ đo thời gian hiện số, đồng hồ bấm giây',
+    choices: [TIMER],
+    series: 'timer',
     sliders: [{key: 's', label: 'Khoảng cách hai cổng quang s', unit: 'm', min: 0.1, max: 0.8, step: 0.05, value: 0.3}],
     columns: [{key: 's', label: 's', unit: 'm', digits: 2}, {key: 't', label: 't', unit: 's', digits: 3}, {key: 'v', label: 'v = s/t', unit: 'm/s', digits: 3}],
-    measure: (p, _s, rng) => {
-      const t = Math.max(0.001, noisy(p.s / 0.35, 0.004, 0.001, rng));
+    measure: (p, s, rng) => {
+      const t = timed(p.s / 0.35, 0.004, 0.001, s, rng);
       return {s: p.s, t, v: p.s / t};
     },
     viewBox: [560, 200],
@@ -113,17 +152,18 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
       return [
         {key: 'vmean', label: 'Tốc độ trung bình v̄', value: mean(v), unit: 'm/s', digits: 3},
         {key: 'dv', label: 'Δv (trung bình |vᵢ − v̄|)', value: meanAbsDev(v), unit: 'm/s', digits: 3},
+        {key: 'rel', label: 'Sai số tỉ đối Δv / v̄', value: (100 * meanAbsDev(v)) / mean(v), unit: '%', digits: 1},
         {key: 'vfit', label: 'Tốc độ từ độ dốc đồ thị s–t', value: fit.slope, unit: 'm/s', digits: 3},
         {key: 'r2', label: 'Hệ số tương quan R²', value: fit.r2, digits: 4},
       ];
     },
-    verdict: (c) => (near(c.results.vfit, 0.35, 0.02) ? {ok: true, text: `v ≈ ${f(c.results.vfit, 3)} m/s phù hợp giá trị chuẩn 0,350 m/s.`} : {ok: false, text: `v = ${f(c.results.vfit, 3)} m/s lệch khỏi 0,350 m/s: đo thêm ở các khoảng cách khác nhau.`}),
+    verdict: (c) => (c.s.timer === 'watch' ? {ok: near(c.results.vfit, 0.35, 0.02), text: `v = ${f(c.results.vfit, 3)} m/s. ${handNote(c.rows)}`} : near(c.results.vfit, 0.35, 0.02) ? {ok: true, text: `v ≈ ${f(c.results.vfit, 3)} m/s phù hợp giá trị chuẩn 0,350 m/s.`} : {ok: false, text: `v = ${f(c.results.vfit, 3)} m/s lệch khỏi 0,350 m/s: đo thêm ở các khoảng cách khác nhau.`}),
     steps: [
       {text: 'Đo ít nhất 4 lần', done: (c) => c.rows.length >= 4},
       {text: 'Đo ở ít nhất 3 khoảng cách s khác nhau', done: (c) => c.distinct('s') >= 3},
       {text: 'Đồ thị s–t gần thẳng (R² > 0,99)', done: (c) => c.results.r2 > 0.99},
     ],
-    questions: [{q: 'Độ dốc của đồ thị s theo t cho biết đại lượng nào?', options: ['Tốc độ', 'Gia tốc', 'Khối lượng', 'Quãng đường'], answer: 0, why: 'Với chuyển động đều s = vt nên hệ số góc của đường thẳng s–t chính là tốc độ.'}],
+    questions: [TIMER_Q, {q: 'Độ dốc của đồ thị s theo t cho biết đại lượng nào?', options: ['Tốc độ', 'Gia tốc', 'Khối lượng', 'Quãng đường'], answer: 0, why: 'Với chuyển động đều s = vt nên hệ số góc của đường thẳng s–t chính là tốc độ.'}],
     keywords: /thuc hanh do toc do (?:cua )?vat chuyen dong|do toc do cua xe bang cong quang|cong quang dien do toc do|do toc do xe bang cong quang/,
     examples: ['thực hành đo tốc độ của vật chuyển động', 'đo tốc độ xe bằng cổng quang điện'],
     script: [setp('s', 0.2), M, setp('s', 0.3), M, setp('s', 0.4), M, setp('s', 0.5), M, setp('s', 0.6), M],
@@ -134,11 +174,13 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     title: 'Thực hành đo gia tốc rơi tự do',
     goal: 'Thả vật từ các độ cao khác nhau qua cổng quang điện, đo thời gian rơi và xác định g.',
     hazards: ['Đặt khay đỡ dưới trụ rơi để tránh hỏng thiết bị và đập vào chân'],
-    apparatus: 'Giá đỡ, nam châm điện, trụ thép, cổng quang điện, đồng hồ hiện số, thước',
+    apparatus: 'Giá đỡ, nam châm điện, trụ thép, cổng quang điện, đồng hồ hiện số, đồng hồ bấm giây, thước',
+    choices: [TIMER],
+    series: 'timer',
     sliders: [{key: 'h', label: 'Độ cao thả h', unit: 'm', min: 0.2, max: 0.8, step: 0.05, value: 0.4}],
     columns: [{key: 'h', label: 'h', unit: 'm', digits: 2}, {key: 't', label: 't', unit: 's', digits: 4}, {key: 't2', label: 't²', unit: 's²', digits: 4}, {key: 'g', label: 'g = 2h/t²', unit: 'm/s²', digits: 2}],
-    measure: (p, _s, rng) => {
-      const t = noisy(Math.sqrt((2 * p.h) / G), 0.0012, 0.0001, rng);
+    measure: (p, s, rng) => {
+      const t = timed(Math.sqrt((2 * p.h) / G), 0.0012, 0.0001, s, rng);
       return {h: p.h, t, t2: t * t, g: (2 * p.h) / (t * t)};
     },
     viewBox: [560, 240],
@@ -150,17 +192,18 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
       return [
         {key: 'gmean', label: 'Gia tốc trung bình ḡ', value: mean(g), unit: 'm/s²', digits: 2},
         {key: 'dg', label: 'Δg (trung bình |gᵢ − ḡ|)', value: meanAbsDev(g), unit: 'm/s²', digits: 2},
+        {key: 'rel', label: 'Sai số tỉ đối Δg / ḡ', value: (100 * meanAbsDev(g)) / mean(g), unit: '%', digits: 1},
         {key: 'gfit', label: 'g từ độ dốc đồ thị h–t² (g = 2·độ dốc)', value: 2 * fit.slope, unit: 'm/s²', digits: 2},
         {key: 'r2', label: 'R²', value: fit.r2, digits: 4},
       ];
     },
-    verdict: (c) => (near(c.results.gfit, G, 0.25) ? {ok: true, text: `g ≈ ${f(c.results.gfit)} m/s² khớp giá trị 9,79 m/s².`} : {ok: false, text: `g = ${f(c.results.gfit)} m/s² lệch giá trị 9,79 m/s²: đo thêm ở nhiều độ cao.`}),
+    verdict: (c) => (c.s.timer === 'watch' ? {ok: near(c.results.gfit, G, 0.25), text: `g = ${f(c.results.gfit)} m/s². ${handNote(c.rows)}`} : near(c.results.gfit, G, 0.25) ? {ok: true, text: `g ≈ ${f(c.results.gfit)} m/s² khớp giá trị 9,79 m/s².`} : {ok: false, text: `g = ${f(c.results.gfit)} m/s² lệch giá trị 9,79 m/s²: đo thêm ở nhiều độ cao.`}),
     steps: [
       {text: 'Đo ít nhất 5 lần', done: (c) => c.rows.length >= 5},
       {text: 'Dùng ít nhất 3 độ cao h khác nhau', done: (c) => c.distinct('h') >= 3},
       {text: 'Xác định g từ đồ thị h–t²', done: (c) => Number.isFinite(c.results.gfit)},
     ],
-    questions: [{q: 'Vì sao dùng trụ thép nặng mà không dùng tờ giấy?', options: ['Giảm ảnh hưởng của lực cản không khí', 'Để tăng gia tốc', 'Vì giấy không rơi', 'Để g lớn hơn'], answer: 0, why: 'Vật nặng gọn chịu lực cản không khí rất nhỏ so với trọng lượng nên rơi gần như tự do.'}],
+    questions: [TIMER_Q, {q: 'Vì sao dùng trụ thép nặng mà không dùng tờ giấy?', options: ['Giảm ảnh hưởng của lực cản không khí', 'Để tăng gia tốc', 'Vì giấy không rơi', 'Để g lớn hơn'], answer: 0, why: 'Vật nặng gọn chịu lực cản không khí rất nhỏ so với trọng lượng nên rơi gần như tự do.'}],
     keywords: /thuc hanh do gia toc roi tu do|do gia toc roi tu do bang cong quang|xac dinh g bang thi nghiem roi tu do|do g bang cong quang/,
     examples: ['thực hành đo gia tốc rơi tự do', 'đo g bằng cổng quang điện'],
     script: [setp('h', 0.3), M, setp('h', 0.4), M, setp('h', 0.5), M, setp('h', 0.6), M, setp('h', 0.7), M],
@@ -186,11 +229,12 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     viewBox: [560, 240],
     scene: (p, _s, last) => {
       const ox = 240;
-      const oy = 150;
-      const k = 24;
+      const oy = 115;
+      const k = 20;
       const e1: [number, number] = [ox + p.F1 * k, oy];
       const e2: [number, number] = [ox + p.F2 * k * Math.cos(rad(p.a)), oy - p.F2 * k * Math.sin(rad(p.a))];
-      return [arrow(ox, oy, e1[0], e1[1], C.blue, 3), arrow(ox, oy, e2[0], e2[1], C.red, 3), arrow(ox, oy, ox - 90 * 1, oy + 40, C.green, 3), dot(ox, oy, 8, '#FFFFFF'), ring(ox, oy, 8), txt(e1[0] + 14, e1[1] + 16, `F₁ = ${f(p.F1, 1)} N`, {size: 11}), txt(e2[0] + 14, e2[1] - 6, `F₂ = ${f(p.F2, 1)} N`, {size: 11}), txt(ox - 110, oy + 62, 'lực kế thứ ba (đo F)', {size: 11}), ...lcd(380, 180, 150, last ? `F = ${f(last.Fm)} N` : 'F = —')];
+      const e3: [number, number] = [3 * ox - e1[0] - e2[0], 3 * oy - e1[1] - e2[1]]; // vòng nhẫn cân bằng: lực thứ ba ngược hướng hợp lực
+      return [arrow(ox, oy, e1[0], e1[1], C.blue, 3), arrow(ox, oy, e2[0], e2[1], C.red, 3), arrow(ox, oy, e3[0], e3[1], C.green, 3), dot(ox, oy, 8, '#FFFFFF'), ring(ox, oy, 8), txt(e1[0] + 14, e1[1] + 16, `F₁ = ${f(p.F1, 1)} N`, {size: 11}), txt(e2[0] + 14, e2[1] - 6, `F₂ = ${f(p.F2, 1)} N`, {size: 11}), txt(Math.max(70, e3[0] - 60), Math.min(232, e3[1] + 16), 'lực kế thứ ba (đo F)', {size: 11}), ...lcd(380, 180, 150, last ? `F = ${f(last.Fm)} N` : 'F = —')];
     },
     results: (rows) => [
       {key: 'dmean', label: 'Trung bình |F đo − F tính|', value: mean(rows.map((r) => Math.abs(r.dF))), unit: 'N', digits: 3},
@@ -220,7 +264,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
       {key: 'v1', label: 'Tốc độ xe 1 trước va chạm', unit: 'm/s', min: 0.2, max: 0.8, step: 0.1, value: 0.5},
     ],
     choices: [{key: 'type', label: 'Loại va chạm', value: 'elastic', options: [['elastic', 'Đàn hồi (lò xo)'], ['soft', 'Mềm (dính vào nhau)']]}],
-    columns: [{key: 'e', label: 'Loại (1 đàn hồi, 0 mềm)'}, {key: 'p0', label: 'p trước', unit: 'kg·m/s', digits: 3}, {key: 'p1', label: 'p sau', unit: 'kg·m/s', digits: 3}, {key: 'dp', label: '|Δp|/p', unit: '%', digits: 2}, {key: 'k0', label: 'Wđ trước', unit: 'J', digits: 4}, {key: 'k1', label: 'Wđ sau', unit: 'J', digits: 4}],
+    columns: [{key: 'e', label: 'Loại', labels: {1: 'đàn hồi', 0: 'mềm'}}, {key: 'p0', label: 'p trước', unit: 'kg·m/s', digits: 3}, {key: 'p1', label: 'p sau', unit: 'kg·m/s', digits: 3}, {key: 'dp', label: '|Δp|/p', unit: '%', digits: 2}, {key: 'k0', label: 'Wđ trước', unit: 'J', digits: 4}, {key: 'k1', label: 'Wđ sau', unit: 'J', digits: 4}],
     measure: (p, s, rng) => {
       const e = s.type === 'elastic' ? 1 : 0;
       const u1 = (p.m1 * p.v1 + p.m2 * 0 + p.m2 * e * (0 - p.v1)) / (p.m1 + p.m2);
@@ -265,6 +309,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Âm thoa, micro, dao động kí',
     sliders: [{key: 'td', label: 'Thang thời gian', unit: 'ms/ô', min: 0.2, max: 2, step: 0.1, value: 0.5}],
     choices: [{key: 'fork', label: 'Âm thoa', value: 'f440', options: [['f440', 'Âm thoa ghi 440 Hz'], ['f512', 'Âm thoa ghi 512 Hz']]}],
+    series: 'fork',
     columns: [{key: 'td', label: 'Thang', unit: 'ms/ô', digits: 1}, {key: 'N', label: 'Số ô một chu kì', unit: 'ô', digits: 1}, {key: 'T', label: 'T', unit: 'ms', digits: 3}, {key: 'f', label: 'f = 1/T', unit: 'Hz', digits: 1}],
     measure: (p, s, rng) => {
       const ft = s.fork === 'f440' ? 439.6 : 511.2;
@@ -301,37 +346,37 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     id: 'SOUND_SPEED',
     lesson: 'Lí 11, bài 15',
     title: 'Thực hành đo tốc độ truyền âm',
-    goal: 'Dùng ống cộng hưởng tìm hai vị trí cộng hưởng liên tiếp, suy ra bước sóng và tốc độ âm.',
+    goal: 'Kéo pit-tông dọc ống cộng hưởng, tìm các vị trí âm nghe to nhất, suy ra bước sóng và tốc độ âm.',
     hazards: ['Không đưa mặt sát miệng ống khi bật loa'],
-    apparatus: 'Ống cộng hưởng có pit-tông, loa phát tần số, thước đo, nhiệt kế',
-    sliders: [{key: 'T', label: 'Nhiệt độ phòng', unit: '°C', min: 10, max: 35, step: 1, value: 20}],
+    apparatus: 'Ống cộng hưởng có pit-tông, loa phát tần số, thước đo, máy đo mức âm, nhiệt kế',
+    sliders: [{key: 'l', label: 'Vị trí pit-tông (chiều dài cột khí)', unit: 'cm', min: 2, max: 60, step: 0.2, value: 2}],
     choices: [{key: 'f', label: 'Tần số loa', value: '1000', options: [['500', '500 Hz'], ['1000', '1000 Hz'], ['1500', '1500 Hz']]}],
-    columns: [{key: 'f', label: 'f', unit: 'Hz', digits: 0}, {key: 'l1', label: 'l₁', unit: 'cm', digits: 1}, {key: 'l2', label: 'l₂', unit: 'cm', digits: 1}, {key: 'lam', label: 'λ = 2(l₂ − l₁)', unit: 'cm', digits: 1}, {key: 'v', label: 'v = λf', unit: 'm/s', digits: 1}],
-    measure: (p, s, rng) => {
-      const f0 = Number(s.f);
-      const lam = ((331 + 0.6 * p.T) / f0) * 100;
-      const l1 = noisy(lam / 4 + 0.8, 0.25, 0.1, rng);
-      const l2 = noisy(l1 + lam / 2, 0.25, 0.1, rng);
-      const lamM = 2 * (l2 - l1);
-      return {f: f0, l1, l2, lam: lamM, v: (lamM * f0) / 100};
-    },
+    columns: [{key: 'f', label: 'f', unit: 'Hz', digits: 0}, {key: 'n', label: 'Lần nghe to thứ', digits: 0}, {key: 'l', label: 'Chiều dài cột khí l', unit: 'cm', digits: 1}, {key: 'dB', label: 'Mức âm', unit: 'dB', digits: 0}],
+    block: (p, s) => (Math.abs(p.l - tubePeak(p.l, Number(s.f)).l) <= 1 ? null : `Mức âm mới ${f(tubeDb(p.l, Number(s.f)), 0)} dB, chưa cộng hưởng: dịch pit-tông tới chỗ âm to nhất rồi mới ghi`),
+    measure: (p, s) => ({f: Number(s.f), n: tubePeak(p.l, Number(s.f)).n, l: p.l, dB: tubeDb(p.l, Number(s.f))}),
     viewBox: [560, 200],
-    scene: (p, s, last) => [box(100, 90, 300, 30, '#E0F2FE', C.ink), box(40, 80, 50, 50, '#334155'), txt(65, 110, `${s.f} Hz`, {size: 10, fill: '#fff'}), ...(last ? [ln(100 + last.l1 * 3, 85, 100 + last.l1 * 3, 125, {stroke: C.red, w: 3}), ln(100 + last.l2 * 3 * 0.6 + 40, 85, 100 + last.l2 * 3 * 0.6 + 40, 125, {stroke: C.red, w: 3})] : []), txt(300, 70, `nhiệt độ ${f(p.T, 0)} °C`, {size: 12}), ...lcd(380, 150, 150, last ? `v = ${f(last.v, 1)} m/s` : 'v = —')],
-    results: (rows, p) => [
-      {key: 'vmean', label: 'Tốc độ âm trung bình v̄', value: mean(rows.map((r) => r.v)), unit: 'm/s', digits: 1},
-      {key: 'dv', label: 'Δv', value: meanAbsDev(rows.map((r) => r.v)), unit: 'm/s', digits: 1},
-      {key: 'ref', label: 'Tốc độ âm theo nhiệt độ (v = 331 + 0,6t)', value: 331 + 0.6 * p.T, unit: 'm/s', digits: 1},
-    ],
-    verdict: (c) => (near(c.results.vmean, c.results.ref, 8) ? {ok: true, text: `v̄ = ${f(c.results.vmean, 1)} m/s phù hợp ${f(c.results.ref, 1)} m/s ở nhiệt độ phòng.`} : {ok: false, text: `v̄ = ${f(c.results.vmean, 1)} m/s lệch ${f(c.results.ref, 1)} m/s: đo thêm vài lần.`}),
+    scene: (p, s) => [box(100, 90, 390, 30, '#E0F2FE', C.ink), box(40, 80, 50, 50, '#334155'), txt(65, 110, `${s.f} Hz`, {size: 10, fill: '#fff'}), box(100 + p.l * 6, 90, 12, 30, C.ink), ln(112 + p.l * 6, 105, 540, 105, {stroke: C.grey, w: 4}), txt(300, 70, `phòng ${ROOM_T} °C · l = ${f(p.l, 1)} cm`, {size: 12}), ...lcd(380, 150, 150, `${f(tubeDb(p.l, Number(s.f)), 0)} dB`)],
+    results: (rows) => {
+      const lams = [...new Set(rows.map((r) => r.f))].flatMap((fr) => {
+        const g = rows.filter((r) => r.f === fr);
+        return new Set(g.map((r) => r.n)).size >= 2 ? [{fr, lam: 2 * linearFit(g.map((r) => r.n), g.map((r) => r.l)).slope}] : [];
+      });
+      return [
+        ...lams.map((q) => ({key: `lam${q.fr}`, label: `λ ở ${q.fr} Hz = 2 × khoảng cách hai chỗ nghe to liên tiếp`, value: q.lam, unit: 'cm', digits: 1})),
+        {key: 'vmean', label: 'Tốc độ âm trung bình v̄ = λf', value: mean(lams.map((q) => (q.lam * q.fr) / 100)), unit: 'm/s', digits: 0},
+        {key: 'ref', label: `Tốc độ âm ở ${ROOM_T} °C (v = 331 + 0,6t)`, value: 331 + 0.6 * ROOM_T, unit: 'm/s', digits: 0},
+      ];
+    },
+    verdict: (c) => (near(c.results.vmean, c.results.ref, 0.045 * c.results.ref) ? {ok: true, text: `v̄ = ${f(c.results.vmean, 0)} m/s phù hợp ${f(c.results.ref, 0)} m/s ở nhiệt độ phòng (lệch dưới 4,5 %).`} : {ok: false, text: `v̄ = ${f(c.results.vmean, 0)} m/s lệch ${f(c.results.ref, 0)} m/s: chỉnh pit-tông tới đúng chỗ mức âm cao nhất rồi ghi lại.`}),
     steps: [
-      {text: 'Đo ít nhất 4 lần', done: (c) => c.rows.length >= 4},
-      {text: 'Dùng ít nhất 2 tần số loa khác nhau', done: (c) => c.distinct('f') >= 2},
-      {text: 'Tính v theo λ và f', done: (c) => Number.isFinite(c.results.vmean)},
+      {text: 'Tìm được ít nhất 2 vị trí âm to nhất ở cùng một tần số', done: (c) => c.rows.some((r) => c.rows.some((q) => q.f === r.f && q.n !== r.n))},
+      {text: 'Làm như vậy với ít nhất 2 tần số loa', done: (c) => new Set(c.rows.filter((r) => c.rows.some((q) => q.f === r.f && q.n !== r.n)).map((r) => r.f)).size >= 2},
+      {text: 'Tính bước sóng λ rồi v = λf', done: (c) => Number.isFinite(c.results.vmean)},
     ],
     questions: [{q: 'Khoảng cách giữa hai vị trí cộng hưởng liên tiếp bằng:', options: ['λ/2', 'λ', 'λ/4', '2λ'], answer: 0, why: 'Hai vị trí cộng hưởng liên tiếp của cột không khí cách nhau nửa bước sóng.'}],
     keywords: /thuc hanh do toc do truyen am|do toc do am bang ong cong huong|ong cong huong do toc do am/,
     examples: ['thực hành đo tốc độ truyền âm', 'đo tốc độ âm bằng ống cộng hưởng'],
-    script: [ch('f', '500'), M, M, ch('f', '1000'), M, M, ch('f', '1500'), M],
+    script: [ch('f', '500'), setp('l', 16.6), M, setp('l', 51.4), M, ch('f', '1000'), setp('l', 8), M, setp('l', 25.4), M, setp('l', 42.6), M],
   },
   {
     id: 'EMF_INTERNAL_R',
@@ -377,7 +422,8 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     goal: 'Kéo xe bằng các lực khác nhau, đo gia tốc và xác định khối lượng từ độ dốc đồ thị a–F.',
     hazards: ['Chặn xe ở cuối đường ray'],
     apparatus: 'Đường ray, xe, quả cân treo, ròng rọc, cổng quang',
-    sliders: [{key: 'F', label: 'Lực kéo F (trọng lượng quả cân treo)', unit: 'N', min: 0.1, max: 0.5, step: 0.1, value: 0.3}, {key: 'm', label: 'Khối lượng xe m', unit: 'kg', min: 0.3, max: 0.8, step: 0.1, value: 0.5}],
+    sliders: [{key: 'F', label: 'Lực kéo F (trọng lượng quả cân treo)', unit: 'N', min: 0.1, max: 0.5, step: 0.1, value: 0.3}, {key: 'm', label: 'Khối lượng hệ m (xe + quả cân treo)', unit: 'kg', min: 0.3, max: 0.8, step: 0.1, value: 0.5}],
+    series: 'm',
     columns: [{key: 'F', label: 'F', unit: 'N', digits: 2}, {key: 'm', label: 'm', unit: 'kg', digits: 1}, {key: 'a', label: 'a', unit: 'm/s²', digits: 3}],
     measure: (p, _s, rng) => ({F: p.F, m: p.m, a: Math.max(0.001, noisy(p.F / p.m, 0.012, 0.001, rng))}),
     viewBox: [560, 220],
@@ -388,12 +434,12 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
       return [
         {key: 'slope', label: 'Độ dốc đồ thị a–F', value: fit.slope, unit: 'kg⁻¹', digits: 3},
         {key: 'mfit', label: 'Khối lượng m = 1/độ dốc', value: 1 / fit.slope, unit: 'kg', digits: 3},
-        {key: 'mset', label: 'Khối lượng xe cân được', value: p.m, unit: 'kg', digits: 2},
+        {key: 'mset', label: 'Khối lượng hệ cân được', value: p.m, unit: 'kg', digits: 2},
       ];
     },
-    verdict: (c) => (Math.abs(c.results.mfit - c.results.mset) / c.results.mset < 0.07 ? {ok: true, text: `m = ${f(c.results.mfit, 3)} kg khớp khối lượng xe ${f(c.results.mset)} kg: a tỉ lệ thuận với F.`} : {ok: false, text: 'Độ dốc chưa khớp 1/m: giữ nguyên m và đo ở nhiều lực khác nhau.'}),
+    verdict: (c) => (Math.abs(c.results.mfit - c.results.mset) / c.results.mset < 0.07 ? {ok: true, text: `m = ${f(c.results.mfit, 3)} kg khớp khối lượng hệ ${f(c.results.mset)} kg: a tỉ lệ thuận với F.`} : {ok: false, text: 'Độ dốc chưa khớp 1/m: giữ nguyên m và đo ở nhiều lực khác nhau.'}),
     steps: [
-      {text: 'Đo ít nhất 5 lần ở cùng khối lượng xe', done: (c) => c.rows.length >= 5 && c.distinct('m') === 1},
+      {text: 'Đo ít nhất 5 lần ở cùng khối lượng hệ', done: (c) => c.rows.length >= 5 && c.distinct('m') === 1},
       {text: 'Dùng ít nhất 4 lực F khác nhau', done: (c) => c.distinct('F') >= 4},
       {text: 'Xác định m từ độ dốc đồ thị', done: (c) => Number.isFinite(c.results.mfit)},
     ],
@@ -411,9 +457,10 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Lực kế, khối gỗ, các quả cân, các tấm bề mặt gỗ, kính, cao su',
     sliders: [{key: 'm', label: 'Khối lượng vật (kể cả quả cân)', unit: 'kg', min: 0.2, max: 1.0, step: 0.2, value: 0.4}],
     choices: [{key: 'surf', label: 'Bề mặt', value: 'wood', options: [['wood', 'Gỗ'], ['glass', 'Kính'], ['rubber', 'Cao su']]}],
+    series: 'surf',
     columns: [{key: 'N', label: 'Áp lực N', unit: 'N', digits: 2}, {key: 'F', label: 'Lực ma sát F', unit: 'N', digits: 2}],
     measure: (p, s, rng) => {
-      const mu = s.surf === 'wood' ? 0.25 : s.surf === 'glass' ? 0.12 : 0.7;
+      const mu = MU[s.surf];
       const N = p.m * G;
       return {N, F: Math.max(0.05, noisy(mu * N, 0.04, 0.05, rng))};
     },
@@ -428,8 +475,9 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
       ];
     },
     verdict: (c) => {
-      const truth = 0.25;
-      return near(c.results.mu, truth, 0.05) ? {ok: true, text: `μ ≈ ${f(c.results.mu, 3)}: phù hợp bề mặt gỗ (≈ 0,25).`} : {ok: false, text: `μ = ${f(c.results.mu, 3)}. Chọn một bề mặt, đo ở nhiều khối lượng và so sánh giữa các bề mặt.`};
+      const truth = MU[c.s.surf];
+      const name = {wood: 'gỗ', glass: 'kính', rubber: 'cao su'}[c.s.surf];
+      return near(c.results.mu, truth, 0.05) ? {ok: true, text: `μ ≈ ${f(c.results.mu, 3)}: phù hợp mặt ${name} (≈ ${f(truth)}). Đổi mặt phẳng rồi đo lại để so sánh các bề mặt.`} : {ok: false, text: `μ = ${f(c.results.mu, 3)} lệch giá trị của mặt ${name}: kiểm tra lại các lần đo bị lệch khỏi đường thẳng.`};
     },
     steps: [
       {text: 'Đo ít nhất 4 lần với cùng một bề mặt', done: (c) => c.rows.length >= 4},
@@ -450,6 +498,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Giá treo, lò xo, các quả cân 50 g, thước milimét',
     sliders: [{key: 'm', label: 'Khối lượng quả cân treo', unit: 'kg', min: 0.05, max: 0.3, step: 0.05, value: 0.1}],
     choices: [{key: 'spring', label: 'Lò xo', value: 'soft', options: [['soft', 'Lò xo mềm'], ['stiff', 'Lò xo cứng']]}],
+    series: 'spring',
     columns: [{key: 'F', label: 'F = mg', unit: 'N', digits: 3}, {key: 'dl', label: 'Độ giãn Δl', unit: 'm', digits: 4}],
     measure: (p, s, rng) => {
       const k = s.spring === 'soft' ? 30 : 80;
@@ -469,7 +518,10 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
         {key: 'r2', label: 'R²', value: fit.r2, digits: 4},
       ];
     },
-    verdict: (c) => (c.results.k > 25 && c.results.k < 35) || (c.results.k > 70 && c.results.k < 90) ? {ok: true, text: `k ≈ ${f(c.results.k, 1)} N/m (lò xo ${c.results.k < 50 ? 'mềm ≈ 30 N/m' : 'cứng ≈ 80 N/m'}).`} : {ok: false, text: `k = ${f(c.results.k, 1)} N/m chưa hợp lí: đo thêm ở nhiều khối lượng khác nhau.`},
+    verdict: (c) => {
+      const k = c.s.spring === 'stiff' ? 80 : 30;
+      return near(c.results.k, k, k * 0.15) ? {ok: true, text: `k ≈ ${f(c.results.k, 1)} N/m (lò xo ${k === 30 ? 'mềm' : 'cứng'}, ≈ ${k} N/m).`} : {ok: false, text: `k = ${f(c.results.k, 1)} N/m chưa hợp lí: đo thêm ở nhiều khối lượng khác nhau.`};
+    },
     steps: [
       {text: 'Đo ít nhất 5 lần', done: (c) => c.rows.length >= 5},
       {text: 'Dùng ít nhất 4 khối lượng khác nhau', done: (c) => c.distinct('F') >= 4},
@@ -560,6 +612,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Nguồn một chiều điều chỉnh được, điện trở, ampe kế, vôn kế',
     sliders: [{key: 'U', label: 'Hiệu điện thế U', unit: 'V', min: 1, max: 10, step: 1, value: 5}],
     choices: [{key: 'res', label: 'Điện trở cần đo', value: 'r47', options: [['r47', 'Điện trở X'], ['r100', 'Điện trở Y']]}],
+    series: 'res',
     columns: [{key: 'U', label: 'U', unit: 'V', digits: 1}, {key: 'I', label: 'I', unit: 'A', digits: 3}, {key: 'R', label: 'U/I', unit: 'Ω', digits: 1}],
     measure: (p, s, rng) => {
       const R = s.res === 'r47' ? 47 : 100;
@@ -577,7 +630,10 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
         {key: 'r2', label: 'R² của đồ thị I–U', value: fit.r2, digits: 4},
       ];
     },
-    verdict: (c) => (near(c.results.R, 47, 3) || near(c.results.R, 100, 6) ? {ok: true, text: `R ≈ ${f(c.results.R, 1)} Ω, I tỉ lệ thuận với U.`} : {ok: false, text: `R = ${f(c.results.R, 1)} Ω chưa hợp lí: đo thêm nhiều giá trị U.`}),
+    verdict: (c) => {
+      const R = c.s.res === 'r100' ? 100 : 47;
+      return near(c.results.R, R, R * 0.06) ? {ok: true, text: `R ≈ ${f(c.results.R, 1)} Ω, I tỉ lệ thuận với U.`} : {ok: false, text: `R = ${f(c.results.R, 1)} Ω chưa hợp lí: đo thêm nhiều giá trị U.`};
+    },
     steps: [
       {text: 'Đo ít nhất 5 lần', done: (c) => c.rows.length >= 5},
       {text: 'Dùng ít nhất 4 hiệu điện thế khác nhau', done: (c) => c.distinct('U') >= 4},
@@ -624,7 +680,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     lesson: 'Lí 12, bài 10',
     title: 'Thí nghiệm định luật Charles: thể tích khí theo nhiệt độ',
     goal: 'Làm nóng khí ở áp suất không đổi, đo thể tích theo nhiệt độ và ngoại suy nhiệt độ không tuyệt đối.',
-    hazards: ['Dùng nước nóng đã đun sẵn, tránh bỏng', 'Không làm kín hoàn toàn bình khí khi đun'],
+    hazards: ['Dùng nước nóng đã đun sẵn, tránh bỏng', 'Pit-tông phải trượt tự do, không chốt pit-tông khi đun: khí nóng lên mà không nở được sẽ làm bật nút'],
     apparatus: 'Bình khí nối ống xi lanh, cốc nước nóng, nhiệt kế, thước chia thể tích',
     sliders: [{key: 'T', label: 'Nhiệt độ khí', unit: '°C', min: 20, max: 80, step: 10, value: 30}],
     columns: [{key: 'T', label: 't', unit: '°C', digits: 0}, {key: 'V', label: 'V', unit: 'mL', digits: 1}],
@@ -734,7 +790,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
       {key: 'v', label: 'Tốc độ truyền sóng trung bình v̄', value: mean(rows.map((r) => r.v)), unit: 'cm/s', digits: 1},
       {key: 'dv', label: 'Δv', value: meanAbsDev(rows.map((r) => r.v)), unit: 'cm/s', digits: 1},
     ],
-    verdict: (c) => (near(c.results.v, 30, 3) ? {ok: true, text: `v̄ ≈ ${f(c.results.v, 1)} cm/s: không phụ thuộc tần số, đúng với sóng trên mặt nước.`} : {ok: false, text: `v̄ = ${f(c.results.v, 1)} cm/s lệch: đo thêm ở nhiều tần số.`}),
+    verdict: (c) => (near(c.results.v, 30, 3) ? {ok: true, text: `v̄ ≈ ${f(c.results.v, 1)} cm/s: gần như không đổi trong khoảng tần số đã đo (tần số tăng thì bước sóng giảm).`} : {ok: false, text: `v̄ = ${f(c.results.v, 1)} cm/s lệch: đo thêm ở nhiều tần số.`}),
     steps: [
       {text: 'Đo ít nhất 5 lần', done: (c) => c.rows.length >= 5},
       {text: 'Dùng ít nhất 3 tần số khác nhau', done: (c) => c.distinct('f') >= 3},
@@ -752,18 +808,22 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     goal: 'Tìm tần số cộng hưởng cơ bản của dây có chiều dài khác nhau và xác định tốc độ truyền sóng.',
     hazards: [],
     apparatus: 'Sợi dây căng, máy phát dao động, thước',
-    sliders: [{key: 'L', label: 'Chiều dài dây', unit: 'm', min: 0.4, max: 1.0, step: 0.1, value: 0.6}],
+    sliders: [{key: 'L', label: 'Chiều dài dây', unit: 'm', min: 0.4, max: 1.0, step: 0.1, value: 0.6}, {key: 'f', label: 'Tần số máy phát', unit: 'Hz', min: 20, max: 70, step: 0.5, value: 20}],
     columns: [{key: 'L', label: 'L', unit: 'm', digits: 2}, {key: 'f1', label: 'f₁ (một bụng)', unit: 'Hz', digits: 1}, {key: 'iL', label: '1/L', unit: 'm⁻¹', digits: 3}, {key: 'v', label: 'v = 2Lf₁', unit: 'm/s', digits: 1}],
-    measure: (p, _s, rng) => {
-      const f1 = noisy(48 / (2 * p.L), 0.6, 0.1, rng);
-      return {L: p.L, f1, iL: 1 / p.L, v: 2 * p.L * f1};
+    block: (p) => {
+      const n = p.f / stringF1(p.L);
+      if (Math.abs(p.f - stringF1(p.L)) <= 1) return null;
+      return Math.abs(p.f - 2 * stringF1(p.L)) <= 1 ? 'Dây đang có hai bụng sóng: hạ tần số tới khi chỉ còn một bụng' : n < 1 ? 'Dây rung yếu, chưa có sóng dừng một bụng: tăng dần tần số' : 'Dây rung yếu, chưa có sóng dừng một bụng: giảm dần tần số';
     },
+    measure: (p) => ({L: p.L, f1: p.f, iL: 1 / p.L, v: 2 * p.L * p.f}),
     viewBox: [560, 220],
-    scene: (p, _s, last) => {
+    scene: (p) => {
+      const k = Math.max(1, Math.round(p.f / stringF1(p.L)));
+      const amp = 38 * stringAmp(p.f, p.L);
       const pts: [number, number][] = [];
-      for (let i = 0; i <= 120; i++) pts.push([60 + (i / 120) * p.L * 380, 100 - 38 * Math.sin((Math.PI * i) / 120)]);
+      for (let i = 0; i <= 120; i++) pts.push([60 + (i / 120) * p.L * 380, 100 - amp * Math.sin((k * Math.PI * i) / 120)]);
       const pts2: [number, number][] = pts.map(([x, y]) => [x, 200 - y]);
-      return [poly(pts, {stroke: C.blue, w: 2.4, close: false}), poly(pts2, {stroke: C.blue, w: 1.2, close: false, dash: '4 3'}), dot(60, 100, 5), dot(60 + p.L * 380, 100, 5), txt(60 + (p.L * 380) / 2, 40, `L = ${f(p.L, 1)} m`, {size: 12}), ...lcd(330, 150, 190, last ? `f₁ = ${f(last.f1, 1)} Hz` : 'f₁ = —')];
+      return [poly(pts, {stroke: C.blue, w: 2.4, close: false}), poly(pts2, {stroke: C.blue, w: 1.2, close: false, dash: '4 3'}), dot(60, 100, 5), dot(60 + p.L * 380, 100, 5), txt(60 + (p.L * 380) / 2, 40, `L = ${f(p.L, 1)} m`, {size: 12}), ...lcd(330, 150, 190, `f = ${f(p.f, 1)} Hz`)];
     },
     chart: {x: 'iL', y: 'f1', xLabel: '1/L (m⁻¹)', yLabel: 'f₁ (Hz)', fit: true},
     results: (rows) => {
@@ -783,7 +843,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     questions: [{q: 'Sóng dừng trên dây hai đầu cố định có chiều dài L, tần số cơ bản:', options: ['f₁ = v/(2L)', 'f₁ = v/L', 'f₁ = 2v/L', 'f₁ = v/(4L)'], answer: 0, why: 'Chiều dài dây bằng nửa bước sóng: L = λ/2.'}],
     keywords: /thi nghiem song dung (?:tren )?(?:soi )?day|do toc do song bang song dung|tan so co ban cua day/,
     examples: ['thí nghiệm sóng dừng trên sợi dây', 'đo tốc độ sóng bằng sóng dừng'],
-    script: [setp('L', 0.4), M, setp('L', 0.5), M, setp('L', 0.7), M, setp('L', 0.9), M, setp('L', 1.0), M],
+    script: [setp('L', 0.4), setp('f', 60), M, setp('L', 0.5), setp('f', 48), M, setp('L', 0.7), setp('f', 34.5), M, setp('L', 0.9), setp('f', 26.5), M, setp('L', 1.0), setp('f', 24), M],
   },
   {
     id: 'CAPACITOR_RC',
@@ -794,17 +854,19 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     apparatus: 'Tụ 100 µF, điện trở, nguồn 6 V, vôn kế, đồng hồ bấm giây',
     sliders: [{key: 't', label: 'Thời gian nạp t', unit: 's', min: 0.5, max: 6, step: 0.5, value: 2}],
     choices: [{key: 'R', label: 'Điện trở nạp', value: '22', options: [['10', '10 kΩ'], ['22', '22 kΩ'], ['47', '47 kΩ']]}],
+    series: 'R',
     columns: [{key: 'R', label: 'R', unit: 'kΩ', digits: 0}, {key: 't', label: 't', unit: 's', digits: 1}, {key: 'U', label: 'U', unit: 'V', digits: 2}, {key: 'y', label: 'ln(1 − U/E)', digits: 3}],
     measure: (p, s, rng) => {
       const tau = Number(s.R) * 1e3 * 100e-6;
       const U = Math.min(5.95, Math.max(0.05, noisy(6 * (1 - Math.exp(-p.t / tau)), 0.03, 0.05, rng)));
-      return {R: Number(s.R), t: p.t, U, y: Math.log(Math.max(1e-3, 1 - U / 6))};
+      return {R: Number(s.R), t: p.t, U, y: U < 5.7 ? Math.log(1 - U / 6) : NaN};
     },
     viewBox: [560, 220],
     scene: (p, s, last) => [poly([[60, 60], [380, 60], [380, 170], [60, 170], [60, 60]], {stroke: C.ink, w: 2, close: false}), box(40, 95, 40, 40, '#FFFFFF', C.ink), txt(60, 120, '6 V', {size: 12, bold: true}), box(150, 48, 70, 24, C.blue), txt(185, 64, `${s.R} kΩ`, {size: 11, fill: '#fff'}), ln(300, 130, 300, 170, {stroke: C.ink, w: 3}), ln(280, 130, 320, 130, {stroke: C.ink, w: 3}), ln(280, 142, 320, 142, {stroke: C.ink, w: 3}), txt(340, 138, '100 µF', {size: 11, anchor: 'start'}), txt(200, 100, `t = ${f(p.t, 1)} s`, {size: 12}), ...lcd(100, 185, 170, last ? `U = ${f(last.U, 2)} V` : 'U = —')],
     chart: {x: 't', y: 'y', xLabel: 't (s)', yLabel: 'ln(1 − U/E)', fit: true},
     results: (rows, _p, s) => {
-      const rr = rows.filter((r) => String(r.R) === s.R);
+      // tụ đã nạp gần đầy (U sát E) thì ln(1 − U/E) chỉ còn là sai số của vôn kế: không đưa vào đường thẳng
+      const rr = rows.filter((r) => String(r.R) === s.R && Number.isFinite(r.y));
       const fit = linearFit(rr.map((r) => r.t), rr.map((r) => r.y));
       return [
         {key: 'tau', label: 'Hằng số thời gian τ = −1/độ dốc (điện trở đang chọn)', value: -1 / fit.slope, unit: 's', digits: 2},
@@ -865,15 +927,19 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     goal: 'Treo vật ở hai bên trục quay, tìm vị trí cân bằng và kiểm tra quy tắc moment.',
     hazards: [],
     apparatus: 'Thanh có trục quay, các quả cân, thước',
-    sliders: [{key: 'm1', label: 'Quả cân bên trái m₁', unit: 'kg', min: 0.1, max: 0.5, step: 0.1, value: 0.3}, {key: 'd1', label: 'Cánh tay đòn bên trái d₁', unit: 'cm', min: 10, max: 40, step: 10, value: 20}, {key: 'm2', label: 'Quả cân bên phải m₂', unit: 'kg', min: 0.1, max: 0.5, step: 0.1, value: 0.2}],
+    sliders: [{key: 'm1', label: 'Quả cân bên trái m₁', unit: 'kg', min: 0.1, max: 0.5, step: 0.1, value: 0.3}, {key: 'd1', label: 'Cánh tay đòn bên trái d₁', unit: 'cm', min: 10, max: 40, step: 10, value: 20}, {key: 'm2', label: 'Quả cân bên phải m₂', unit: 'kg', min: 0.1, max: 0.5, step: 0.1, value: 0.2}, {key: 'd2', label: 'Cánh tay đòn bên phải d₂', unit: 'cm', min: 5, max: 45, step: 0.5, value: 40}],
     columns: [{key: 'm1', label: 'm₁', unit: 'kg', digits: 1}, {key: 'd1', label: 'd₁', unit: 'cm', digits: 0}, {key: 'm2', label: 'm₂', unit: 'kg', digits: 1}, {key: 'd2', label: 'd₂ cân bằng', unit: 'cm', digits: 1}, {key: 'ratio', label: 'M₂/M₁', digits: 3}],
-    measure: (p, _s, rng) => {
-      const d2 = noisy((p.m1 * p.d1) / p.m2, 0.3, 0.1, rng);
-      return {m1: p.m1, d1: p.d1, m2: p.m2, d2, ratio: (p.m2 * d2) / (p.m1 * p.d1)};
+    block: (p) => {
+      const q = (p.m2 * p.d2) / (p.m1 * p.d1);
+      if (Math.abs(q - 1) <= 0.03) return null;
+      if (q < 1 && p.m2 * 45 < p.m1 * p.d1 * 0.97) return 'Kéo quả cân phải ra hết thanh vẫn chưa thăng bằng: thêm quả cân bên phải hoặc bớt bên trái';
+      if (q > 1 && p.m2 * 5 > p.m1 * p.d1 * 1.03) return 'Quả cân phải đã sát trục mà vẫn nặng hơn: bớt quả cân bên phải';
+      return q < 1 ? 'Thanh còn nghiêng về bên trái: dịch quả cân phải ra xa trục' : 'Thanh còn nghiêng về bên phải: dịch quả cân phải lại gần trục';
     },
+    measure: (p) => ({m1: p.m1, d1: p.d1, m2: p.m2, d2: p.d2, ratio: (p.m2 * p.d2) / (p.m1 * p.d1)}),
     viewBox: [560, 220],
     scene: (p, _s, last) => {
-      const d2 = last ? last.d2 : (p.m1 * p.d1) / p.m2;
+      const d2 = p.d2;
       return [ln(60, 100, 460, 100, {stroke: C.ink, w: 7}), poly([[260, 100], [240, 150], [280, 150]], {fill: '#E7E5E4', stroke: C.grey}), box(260 - p.d1 * 4 - 12, 104, 24, 20 + p.m1 * 50, C.blue), box(260 + d2 * 4 - 12, 104, 24, 20 + p.m2 * 50, C.orange), txt(260 - p.d1 * 4, 92, `${f(p.d1, 0)} cm`, {size: 10}), txt(260 + d2 * 4, 92, `${f(d2, 1)} cm`, {size: 10}), ...lcd(330, 160, 190, last ? `M₂/M₁ = ${f(last.ratio, 3)}` : '—')];
     },
     results: (rows) => [
@@ -889,7 +955,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     questions: [{q: 'Điều kiện cân bằng của vật có trục quay cố định là:', options: ['Tổng moment theo chiều kim đồng hồ bằng tổng moment ngược chiều', 'Tổng lực bằng 0', 'Khối lượng hai bên bằng nhau', 'Cánh tay đòn hai bên bằng nhau'], answer: 0, why: 'Quy tắc moment: M = F·d, cân bằng khi ΣM thuận = ΣM nghịch.'}],
     keywords: /thi nghiem moment luc|thi nghiem don bay|dieu kien can bang cua don bay|thanh co truc quay can bang/,
     examples: ['thí nghiệm moment lực', 'thí nghiệm điều kiện cân bằng của đòn bẩy'],
-    script: [setp('m1', 0.3), setp('d1', 20), setp('m2', 0.2), M, setp('m2', 0.3), M, setp('d1', 30), M, setp('m1', 0.4), M, setp('m2', 0.4), M],
+    script: [setp('m1', 0.3), setp('d1', 20), setp('m2', 0.2), setp('d2', 30), M, setp('m2', 0.3), setp('d2', 20), M, setp('d1', 30), setp('d2', 30), M, setp('m1', 0.4), setp('d2', 40), M, setp('m2', 0.4), setp('d2', 30), M],
   },
   {
     id: 'PROJECTILE_HORIZONTAL',
@@ -934,7 +1000,7 @@ export const PHYS_EXPERIMENTS: PhysExperiment[] = [
     lesson: 'Lí 12, bài 17–18',
     title: 'Thí nghiệm máy biến áp: tỉ số điện áp và số vòng dây',
     goal: 'Đặt điện áp xoay chiều vào cuộn sơ cấp, đo điện áp cuộn thứ cấp và so với tỉ số số vòng dây.',
-    hazards: ['Chỉ dùng điện áp xoay chiều thấp (dưới 12 V)', 'Không chạm vào cuộn dây khi bật nguồn'],
+    hazards: ['Điện áp vào cuộn sơ cấp không quá 12 V', 'Cuộn thứ cấp nhiều vòng có thể ra tới gần 48 V: không chạm vào cuộn dây khi bật nguồn'],
     apparatus: 'Lõi sắt hình chữ U, cuộn dây sơ cấp và thứ cấp, nguồn xoay chiều, vôn kế xoay chiều',
     sliders: [{key: 'U1', label: 'Điện áp sơ cấp U₁', unit: 'V', min: 2, max: 12, step: 2, value: 6}],
     choices: [{key: 'ratio', label: 'Số vòng sơ cấp : thứ cấp', value: '1:2', options: [['2:1', '200 : 100 (hạ áp)'], ['1:1', '200 : 200'], ['1:2', '200 : 400 (tăng áp)'], ['1:4', '200 : 800 (tăng áp)']]}],

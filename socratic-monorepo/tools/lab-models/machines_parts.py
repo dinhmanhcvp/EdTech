@@ -340,10 +340,10 @@ for s in (-1, 1):
 for sx in (-1, 1):
     for sz in (-1, 1):
         mx, mz = sx * A_, sz * A_
-        fr.append(Y('mount', 0.09, 0.02, mx, 0.02, mz, CARBON, bevel=0.005, seg=40))
+        fr.append(Y('mount', 0.115, 0.02, mx, 0.02, mz, CARBON, bevel=0.005, seg=40))
         for k in range(4):
             a = D(45 + 90 * k)
-            fr.append(Y('mscrew', 0.008, 0.01, mx + 0.065 * math.cos(a), 0.035, mz + 0.065 * math.sin(a), LGRAY, bevel=0.001, seg=8))
+            fr.append(Y('mscrew', 0.008, 0.01, mx + 0.092 * math.cos(a), 0.033, mz + 0.092 * math.sin(a), LGRAY, bevel=0.001, seg=8))
         fr.append(Y('leg', 0.015, 0.2, sx * 0.2, -0.11, sz * 0.2, LGRAY, seg=12))
         fr.append(Y('foot', 0.032, 0.022, sx * 0.2, -0.22, sz * 0.2, RUBBER, seg=16))
         fr.append(Y('post', 0.012, 0.06, sx * 0.13, -0.025, sz * 0.13, GOLD, seg=10))
@@ -408,9 +408,8 @@ mb = [B('pcb', 1.2, 0.03, 1.3, 0, 0, 0, PCBG, bevel=0.004), B('socket', 0.26, 0.
       B('chipset', 0.16, 0.05, 0.16, 0.38, 0.04, 0.36, DGRAY, bevel=0.006), B('atx24', 0.05, 0.1, 0.3, 0.56, 0.06, 0.0, WHITE, bevel=0.004)]
 for i in range(6):
     mb.append(B('vrmfin', 0.1, 0.12, 0.02, -0.55, 0.07, -0.5 + i * 0.075, LGRAY, bevel=0.002))
-for sx in (-1, 1):
-    for sz in (-1, 1):
-        mb.append(Y('mount', 0.03, 0.012, sx * 0.55, 0.02, sz * 0.6, GOLD, seg=16))
+for mx, mz in ((-0.42, -0.6), (0.15, -0.6), (0.55, -0.6), (0.55, 0.2), (0.18, 0.2), (-0.55, 0.2)):  # khớp FASTENERS.pc.mainboard.at
+    mb.append(Y('mount', 0.04, 0.012, mx, 0.02, mz, GOLD, seg=16))
 part('PcMainboard', mb, R_P)
 part('PcCpu', [B('ihs', 0.2, 0.02, 0.2, 0, 0, 0, LGRAY, bevel=0.004), B('mark', 0.06, 0.004, 0.012, 0, 0.012, 0.06, BLACKP, bevel=0.001), B('tri', 0.02, 0.004, 0.02, -0.08, 0.012, 0.08, GOLD, bevel=0.001)], R_P)
 cl = [B('base', 0.3, 0.02, 0.3, 0, -0.12, 0, COPPER, bevel=0.003)]

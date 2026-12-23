@@ -248,56 +248,56 @@
   "id": "PHYS_LAB_ERROR_MEASURE",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành tính sai số trong phép đo, ghi kết quả đo",
+  "title": "Thực hành: tính sai số trong phép đo, ghi kết quả đo",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành tính sai số trong phép đo, ghi kết quả đo\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
   "id": "PHYS_LAB_SPEED",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành đo tốc độ của vật chuyển động",
+  "title": "Thực hành: đo tốc độ của vật chuyển động",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành đo tốc độ của vật chuyển động\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
   "id": "PHYS_LAB_FREE_FALL_G",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành đo gia tốc rơi tự do",
+  "title": "Thực hành: đo gia tốc rơi tự do",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành đo gia tốc rơi tự do\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
   "id": "PHYS_LAB_FORCE_COMPOSITION",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành tổng hợp lực",
+  "title": "Thực hành: tổng hợp lực",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành tổng hợp lực\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
   "id": "PHYS_LAB_COLLISION_MOMENTUM",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành xác định động lượng của vật trước và sau va chạm",
+  "title": "Thực hành: xác định động lượng của vật trước và sau va chạm",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành xác định động lượng của vật trước và sau va chạm\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
   "id": "PHYS_LAB_SOUND_FREQUENCY",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành đo tần số của sóng âm",
+  "title": "Thực hành: đo tần số của sóng âm",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành đo tần số của sóng âm\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
   "id": "PHYS_LAB_SOUND_SPEED",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành đo tốc độ truyền âm",
+  "title": "Thực hành: đo tốc độ truyền âm",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành đo tốc độ truyền âm\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
   "id": "PHYS_LAB_EMF_INTERNAL_R",
   "engine": "PHYSICS",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành đo suất điện động và điện trở trong của pin điện hóa",
+  "title": "Thực hành: đo suất điện động và điện trở trong của pin điện hóa",
   "question": "Trước khi đo: dùng lí thuyết dự đoán kết quả của bài \"Thực hành đo suất điện động và điện trở trong của pin điện hóa\". Sau khi đo: ghi bảng số liệu và sai số của chính em. Kết quả của em lệch dự đoán bao nhiêu, nguồn sai số chính là gì? Một bạn bảo \"lệch tức là làm sai\" — em dùng số liệu của mình để phản biện thế nào?"
  },
  {
@@ -430,161 +430,161 @@
   "id": "BIO_LAB_BIOMOLECULES",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành nhận biết một số phân tử sinh học",
+  "title": "Thực hành: nhận biết một số phân tử sinh học",
   "question": "Trước khi nhỏ thuốc thử: em đoán mẫu nào chứa tinh bột, đường khử, protein, lipid. Sau khi làm: ghi màu từng ống của em, so với ống nước cất. Một mẫu của em đổi màu rất nhạt — em kết luận \"có\" hay \"không\"? Ống đối chứng giúp em quyết định thế nào?"
  },
  {
   "id": "BIO_LAB_CELL_OBSERVE",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành quan sát tế bào dưới kính hiển vi",
+  "title": "Thực hành: quan sát tế bào dưới kính hiển vi",
   "question": "Trước khi quan sát: em đoán tế bào nào lớn nhất trong ba loại. Sau khi đo: ghi kích thước em đo được ở từng loại. Bạn em nói \"tế bào miệng không có thành nên nhìn không rõ là do kính kém\" — từ tiêu bản của em, em phản biện thế nào?"
  },
  {
   "id": "BIO_LAB_PLASMOLYSIS",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành thí nghiệm co và phản co nguyên sinh",
+  "title": "Thực hành: thí nghiệm co và phản co nguyên sinh",
   "question": "Trước khi nhỏ muối: em đoán khối nguyên sinh chất sẽ co hay phồng, khoảng bao nhiêu phần trăm? Sau khi làm: ghi tỉ lệ diện tích em đo trước, sau khi nhỏ muối và sau khi nhỏ lại nước cất. Nếu lần thứ hai không phản co được, em nghi tế bào đã gặp chuyện gì?"
  },
  {
   "id": "BIO_LAB_ENZYME",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành ảnh hưởng của nhiệt độ, pH, chất ức chế đến hoạt tính enzyme amylase",
+  "title": "Thực hành: ảnh hưởng của nhiệt độ, pH, chất ức chế đến hoạt tính enzyme amylase",
   "question": "Trước khi ủ: em đoán ở nhiệt độ và pH nào iodine hết xanh tím nhanh nhất? Sau khi làm: ghi thời gian em đo ở từng điều kiện. Bạn em nói \"nhiệt độ càng cao enzyme càng mạnh\" — số liệu của em ủng hộ đến mức nào và gãy ở đâu?"
  },
  {
   "id": "BIO_LAB_MITOSIS_SLIDE",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành làm và quan sát tiêu bản quá trình nguyên phân và giảm phân",
+  "title": "Thực hành: làm và quan sát tiêu bản quá trình nguyên phân và giảm phân",
   "question": "Trước khi đếm: em đoán chỉ số phân bào ở chóp rễ khoảng bao nhiêu phần trăm? Sau khi đếm: ghi số tế bào phân chia trên tổng số ở từng thị trường của em. Các thị trường của em chênh nhau bao nhiêu, và vì sao không được lấy kết quả của một thị trường đẹp nhất?"
  },
  {
   "id": "BIO_LAB_YOGURT",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành làm sữa chua và theo dõi quá trình lên men",
+  "title": "Thực hành: làm sữa chua và theo dõi quá trình lên men",
   "question": "Trước khi ủ: em đoán pH của ống có men và ống không men sẽ thay đổi thế nào theo giờ? Sau khi làm: ghi pH em đo ở các mốc. Một bạn nói \"ủ càng nóng sữa chua càng nhanh\" — số liệu ở các nhiệt độ của em có ủng hộ không?"
  },
  {
   "id": "BIO_LAB_VIRUS_SURVEY",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành điều tra một số bệnh do virus và tuyên truyền phòng chống",
+  "title": "Thực hành: điều tra một số bệnh do virus và tuyên truyền phòng chống",
   "question": "Trước khi khảo sát: em đoán bệnh nào người ta biết cách phòng ít nhất. Sau khi khảo sát: ghi tỉ lệ em thu được cho từng bệnh và cỡ mẫu. Từ số liệu của em, chọn một bệnh để tuyên truyền và nói vì sao; nếu nhóm bạn chọn bệnh khác thì số liệu nào của em giúp hai nhóm tranh luận?"
  },
  {
   "id": "BIO_LAB_TRANSPIRATION",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành thí nghiệm thoát hơi nước ở lá",
+  "title": "Thực hành: thí nghiệm thoát hơi nước ở lá",
   "question": "Trước khi cân: em đoán bôi vaseline mặt trên hay mặt dưới lá thì cây mất nước ít hơn. Sau khi làm: ghi lượng nước mất em cân được ở từng lô. Từ số liệu của em, khí khổng tập trung ở đâu? Lô nào là đối chứng, và nếu thiếu lô đó em có kết luận được không?"
  },
  {
   "id": "BIO_LAB_PIGMENT",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành tách chiết sắc tố quang hợp bằng sắc kí giấy",
+  "title": "Thực hành: tách chiết sắc tố quang hợp bằng sắc kí giấy",
   "question": "Trước khi chạy sắc kí: em đoán vạch màu nào đi xa nhất. Sau khi chạy: ghi quãng đường dung môi và từng vạch, tính Rf của em. Nếu lần chạy của bạn có Rf khác của em, em kiểm tra những yếu tố nào trước khi kết luận ai sai?"
  },
  {
   "id": "BIO_LAB_LEAF_STARCH",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành thử tinh bột ở lá (vai trò của ánh sáng trong quang hợp)",
+  "title": "Thực hành: thử tinh bột ở lá (vai trò của ánh sáng trong quang hợp)",
   "question": "Trước khi thử iodine: em vẽ dự đoán phần lá nào sẽ xanh tím. Sau khi làm: tả kết quả trên lá của em. Một bạn quên để cây trong tối trước và thấy cả lá đều xanh tím, rồi kết luận \"ánh sáng không cần cho quang hợp\" — sai ở đâu?"
  },
  {
   "id": "BIO_LAB_SEED_RESPIRATION",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành hô hấp ở hạt nảy mầm",
+  "title": "Thực hành: hô hấp ở hạt nảy mầm",
   "question": "Trước khi làm: em đoán ống nước vôi nào vẩn đục trước. Sau khi làm: ghi mức độ vẩn đục hoặc lượng CO₂ em đo ở từng nhiệt độ. Bạn em hỏi \"sao không dùng hạt khô làm đối chứng mà phải luộc chín?\" — em trả lời thế nào?"
  },
  {
   "id": "BIO_LAB_CIRCULATION",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành đo mạch và huyết áp trước và sau vận động",
+  "title": "Thực hành: đo mạch và huyết áp trước và sau vận động",
   "question": "Trước khi chạy: em đoán mạch của mình tăng lên bao nhiêu nhịp/phút. Sau khi đo: ghi mạch và huyết áp lúc nghỉ, ngay sau chạy, sau 5 phút nghỉ của chính em. So với bạn cùng nhóm, ai hồi phục nhanh hơn và điều đó có thể nói gì? Kết luận đó dựa trên một lần đo đã chắc chưa?"
  },
  {
   "id": "BIO_LAB_TROPISM",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành cảm ứng ở thực vật: hướng sáng, hướng trọng lực, hướng nước",
+  "title": "Thực hành: cảm ứng ở thực vật: hướng sáng, hướng trọng lực, hướng nước",
   "question": "Trước khi bố trí: em đoán góc uốn của cây mầm sau 3 ngày. Sau khi làm: ghi góc em đo theo từng ngày ở lô thí nghiệm và lô đối chứng. Nếu lô đối chứng của em cũng uốn cong, em nghi bố trí có vấn đề gì?"
  },
  {
   "id": "BIO_LAB_APICAL_DOMINANCE",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành bấm ngọn, tỉa cành (ưu thế ngọn)",
+  "title": "Thực hành: bấm ngọn, tỉa cành (ưu thế ngọn)",
   "question": "Trước khi bấm ngọn: em đoán số cành bên sẽ thay đổi thế nào. Sau khi theo dõi: ghi số cành và chiều cao của hai lô theo thời gian. Bạn em nói \"bấm ngọn làm cây khỏe hơn\" — số liệu của em cho thấy \"khỏe hơn\" theo nghĩa nào, và với cây lấy gỗ thì sao?"
  },
  {
   "id": "BIO_LAB_TREE_AGE",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành tính tuổi cây qua vòng gỗ",
+  "title": "Thực hành: tính tuổi cây qua vòng gỗ",
   "question": "Trước khi đếm: em đoán cây đường kính lớn nhất bao nhiêu tuổi. Sau khi đếm: ghi số vòng em đếm và vẽ đồ thị theo đường kính. Dùng đồ thị của em ước tính tuổi một cây đường kính khác; vì sao ước tính đó có thể sai với cây trồng ở nơi khác?"
  },
  {
   "id": "BIO_LAB_METAMORPHOSIS",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành quan sát quá trình biến thái ở động vật",
+  "title": "Thực hành: quan sát quá trình biến thái ở động vật",
   "question": "Trước khi theo dõi: em đoán con non của loài nào giống con trưởng thành nhất. Sau khi theo dõi: ghi các giai đoạn và số ngày em ghi nhận cho từng loài. Bạn em xếp châu chấu vào biến thái hoàn toàn — dấu hiệu nào trong ghi chép của em giúp em phản biện?"
  },
  {
   "id": "BIO_LAB_PROPAGATION",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành nhân giống vô tính và thụ phấn cho cây",
+  "title": "Thực hành: nhân giống vô tính và thụ phấn cho cây",
   "question": "Trước khi làm: em đoán tỉ lệ thành công của từng lô. Sau khi làm: ghi tỉ lệ em thu được ở từng cặp lô có/không xử lí. Lô nào cho chênh lệch lớn nhất? Nếu một lô chỉ có 2 cây thay vì 20, em còn tin kết luận đến đâu?"
  },
  {
   "id": "BIO_LAB_DNA_EXTRACT",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành tách chiết DNA",
+  "title": "Thực hành: tách chiết DNA",
   "question": "Trước khi làm: em đoán bỏ bước nào sẽ làm lượng DNA giảm nhiều nhất. Sau khi làm: ghi lượng DNA em thu được khi làm đủ bước và khi bỏ từng bước. Kết quả của em có đúng như dự đoán không, và số liệu đó cho thấy bước ấy đóng vai trò gì?"
  },
  {
   "id": "BIO_LAB_CHROMOSOME_MUTATION",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành quan sát đột biến số lượng nhiễm sắc thể trên tiêu bản",
+  "title": "Thực hành: quan sát đột biến số lượng nhiễm sắc thể trên tiêu bản",
   "question": "Trước khi đếm: em đoán các tiêu bản đột biến có số nhiễm sắc thể bao nhiêu. Sau khi đếm: ghi số em đếm được ở từng tiêu bản. Nếu hai bạn đếm cùng một tế bào ra hai số khác nhau, em sẽ làm gì để chọn số đúng, và vì sao phải đếm ở kì giữa?"
  },
  {
   "id": "BIO_LAB_MODIFICATION",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành thí nghiệm về thường biến ở cây trồng",
+  "title": "Thực hành: thí nghiệm về thường biến ở cây trồng",
   "question": "Trước khi trồng: em đoán giống nào tăng năng suất mạnh hơn khi bón thêm phân. Sau khi làm: vẽ đường mức phản ứng từ số liệu của em. Bạn em nói \"bón càng nhiều phân năng suất càng cao\" — đồ thị của em có điểm nào bác bỏ không?"
  },
  {
   "id": "BIO_LAB_QUADRAT",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành xác định kiểu phân bố và ước tính mật độ, kích thước quần thể",
+  "title": "Thực hành: xác định kiểu phân bố và ước tính mật độ, kích thước quần thể",
   "question": "Trước khi đếm: em đoán quần thể phân bố đều, ngẫu nhiên hay theo nhóm. Sau khi đếm: ghi số cá thể từng ô, tính trung bình và phương sai của em. Nếu em chỉ đặt ô ở chỗ thấy nhiều cây, kết quả ước tính kích thước quần thể bị lệch về phía nào?"
  },
  {
   "id": "BIO_LAB_COMMUNITY",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành tìm hiểu một số đặc trưng cơ bản của quần xã",
+  "title": "Thực hành: tìm hiểu một số đặc trưng cơ bản của quần xã",
   "question": "Trước khi tính: em đoán khu nào có độ đa dạng cao nhất. Sau khi đếm: ghi số loài, loài ưu thế và chỉ số Simpson em tính được cho từng khu. Một bạn nói \"nhiều cá thể thì đa dạng\" — số liệu khu nào của em bác bỏ câu đó?"
  },
  {
   "id": "BIO_LAB_MINI_ECOSYSTEM",
   "engine": "BIOLOGY",
   "family": "PHYS_BENCH",
-  "title": "Thực hành: Thực hành thiết kế một hệ sinh thái nhân tạo (bể cá)",
+  "title": "Thực hành: thiết kế một hệ sinh thái nhân tạo (bể cá)",
   "question": "Trước khi chạy 7 ngày: dự đoán bố trí nào của em giữ được cá khỏe. Sau khi chạy: ghi oxygen hòa tan và tình trạng cá với bố trí của em, rồi đổi một yếu tố và chạy lại. Bể của em có thật sự tự duy trì không, hay vẫn phụ thuộc thứ gì từ bên ngoài?"
  },
  {

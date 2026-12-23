@@ -1,4 +1,6 @@
 """Vở ghi "Học theo SGK": học sinh lưu/đọc vở của mình, giáo viên đọc vở cả lớp mình (lớp của giáo viên khác → 404)."""
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Path
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,6 +19,7 @@ class NoteBody(BaseModel):
     prediction: str = Field(default="", max_length=2000)
     result: str = Field(default="", max_length=2000)
     done: bool = False
+    report: Optional[str] = Field(default=None, max_length=4000)  # phiếu thực hành của phòng lab; không gửi = giữ phiếu cũ
 
 
 @router.get("/me/notebook")
@@ -26,7 +29,7 @@ def my_notebook(claims: dict = Depends(student)):
 
 @router.put("/me/notebook/{item_key}")
 def save_note(req: NoteBody, item_key: str = ITEM_KEY, claims: dict = Depends(student)):
-    return notebook.save(claims["subject"], item_key, req.prediction, req.result, req.done)
+    return notebook.save(claims["subject"], item_key, req.prediction, req.result, req.done, req.report)
 
 
 @router.get("/classes/{class_id}/notebook")

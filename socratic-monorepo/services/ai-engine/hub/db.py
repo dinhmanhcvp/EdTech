@@ -87,6 +87,10 @@ def connect() -> sqlite3.Connection:
             if "code" not in {r[1] for r in conn.execute("PRAGMA table_info(students)")}:
                 conn.execute("ALTER TABLE students ADD COLUMN code TEXT NOT NULL DEFAULT ''")
                 conn.commit()
+            # phiếu thực hành (dự đoán từng bước + số liệu đo) do phòng lab nộp, tách khỏi lời học sinh tự viết
+            if "report" not in {r[1] for r in conn.execute("PRAGMA table_info(notebook_entries)")}:
+                conn.execute("ALTER TABLE notebook_entries ADD COLUMN report TEXT NOT NULL DEFAULT ''")
+                conn.commit()
             _READY.add(str(path))
     return conn
 

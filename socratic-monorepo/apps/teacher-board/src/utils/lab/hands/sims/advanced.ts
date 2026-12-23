@@ -55,8 +55,8 @@ export const FOC: SimSpec = {
   task: 'Đưa động cơ lên 12 000 vòng/phút với mô-men ít nhất 12 N·m, mà điện áp không vượt giới hạn của bộ nghịch lưu và dòng không quá 100 A. Gợi ý: dòng i_d âm làm yếu từ thông.',
   params: [
     {id: 'rpm', label: 'Tốc độ', unit: 'vòng/phút', min: 1000, max: 15000, init: 6000, digits: 0},
-    {id: 'iq', label: 'Dòng i_q (sinh mô-men)', unit: 'A', min: 0, max: 100, init: 40, digits: 0},
-    {id: 'id', label: 'Dòng i_d (từ thông)', unit: 'A', min: -100, max: 0, init: 0, digits: 0},
+    {id: 'iq', label: 'Dòng sinh mô-men iq', unit: 'A', min: 0, max: 100, init: 40, digits: 0},
+    {id: 'id', label: 'Dòng khử từ id', unit: 'A', min: -100, max: 0, init: 0, digits: 0},
   ],
   solution: {rpm: 12000, iq: 40, id: -80},
   evaluate: (v: Values) => {
@@ -98,7 +98,7 @@ export const STIRLING: SimSpec = {
   params: [
     {id: 'p', label: 'Áp suất nạp', unit: 'bar', min: 1, max: 100, init: 1, log: true, digits: 0},
     {id: 'Th', label: 'Nhiệt độ nguồn nóng', unit: '°C', min: 300, max: 800, init: 400, digits: 0},
-    {id: 'gas', label: 'Khí (1 không khí · 2 N₂ · 3 He · 4 H₂)', unit: '', min: 1, max: 4, init: 1, digits: 0},
+    {id: 'gas', label: 'Khí công tác', unit: '', min: 1, max: 4, init: 1, digits: 0},
   ],
   solution: {p: 100, Th: 800, gas: 4},
   evaluate: (v: Values) => {
@@ -128,7 +128,7 @@ export const HARMONIC: SimSpec = {
     {id: 'rpm', label: 'Tốc độ động cơ', unit: 'vòng/phút', min: 500, max: 6000, init: 3000, digits: 0},
     {id: 'load', label: 'Mô-men tải', unit: '% danh định', min: 0, max: 150, init: 50, digits: 0},
   ],
-  solution: {zf: 320, rpm: 3200, load: 50},
+  solution: {zf: 300, rpm: 3000, load: 50},
   evaluate: (v: Values) => {
     const h = harmonic(v.zf, v.rpm, v.load);
     const ok = h.ratio >= 150 && Math.abs(h.out - 20) <= 1 && v.load <= 100;
@@ -172,7 +172,7 @@ export const FATIGUE: SimSpec = {
   params: [
     {id: 'ds', label: 'Biên độ ứng suất Δσ', unit: 'MPa', min: 50, max: 300, init: 200, digits: 0},
     {id: 'a0', label: 'Vết nứt ban đầu', unit: 'mm', min: 0.5, max: 5, init: 2, log: true, digits: 1},
-    {id: 'alloy', label: 'Vật liệu (1 nhôm · 2 thép · 3 titan)', unit: '', min: 1, max: 3, init: 1, digits: 0},
+    {id: 'alloy', label: 'Vật liệu', unit: '', min: 1, max: 3, init: 1, digits: 0},
   ],
   solution: {ds: 80, a0: 0.5, alloy: 3},
   evaluate: (v: Values) => {
@@ -181,7 +181,7 @@ export const FATIGUE: SimSpec = {
     return {
       ok,
       head: `${ok ? 'Đạt: ' : ''}${f.m.name} gãy sau ${Math.round(f.cycles).toLocaleString('vi-VN')} chu kì`,
-      lines: [`ΔK ban đầu ${f.dK.toFixed(1)} MPa√m; gãy giòn khi vết nứt dài ${(f.ac * 1000).toFixed(1)} mm (K đạt K_IC = ${f.m.K})`, 'da/dN = C·ΔK³: tốc độ nứt tăng theo lập phương của ứng suất, nên giảm tải một nửa thì tuổi thọ tăng 8 lần. Hằng số vật liệu cỡ sách giáo trình'],
+      lines: [`ΔK ban đầu ${f.dK.toFixed(1)} MPa√m; gãy giòn khi vết nứt dài ${(f.ac * 1000).toFixed(1)} mm (K đạt K_IC = ${f.m.K})`, 'da/dN = C·ΔK³: tốc độ nứt tăng theo lập phương của ứng suất, nên giảm tải một nửa thì tuổi thọ tăng ít nhất 8 lần. Hằng số vật liệu cỡ sách giáo trình'],
     };
   },
 };
@@ -221,7 +221,7 @@ export const SHOCK: SimSpec = {
     {id: 'M', label: 'Số Mach', unit: '', min: 0.8, max: 4, init: 0.8, digits: 2},
     {id: 'deg', label: 'Nửa góc mũi nêm', unit: '°', min: 5, max: 45, init: 15, digits: 0},
   ],
-  solution: {M: 3, deg: 20},
+  solution: {M: 3, deg: 25},
   evaluate: (v: Values) => {
     const s = shock(v.M, v.deg);
     const ok = s.beta !== null && s.pr >= 3;
@@ -249,7 +249,7 @@ export const QUADRUPED: SimSpec = {
     {id: 'h', label: 'Chiều cao trọng tâm', unit: 'm', min: 0.15, max: 0.45, init: 0.4, digits: 2},
     {id: 'F', label: 'Lực đạp ngang', unit: 'N', min: 0, max: 200, init: 60, digits: 0},
   ],
-  solution: {mu: 0.8, h: 0.25, F: 60},
+  solution: {mu: 0.9, h: 0.25, F: 60},
   evaluate: (v: Values) => {
     const q = quadruped(v.mu, v.h, v.F);
     const ok = v.F >= 60 && !q.slip && !q.tip;
@@ -283,8 +283,8 @@ export const SURGERY: SimSpec = {
     const ok = s.err <= 0.05;
     return {
       ok,
-      head: `${ok ? 'Đạt: ' : ''}đầu kim lệch ${s.err.toFixed(3)} mm`,
-      lines: [`Run còn lại ${s.tremor.toFixed(3)} mm + trễ ${s.lag.toFixed(3)} mm`, 'Δx_dụng cụ = Δx_tay / K; bộ lọc khấc trừ thành phần 8–12 Hz của run sinh lí. Mô hình cộng sai số đơn giản, chưa có phản hồi lực'],
+      head: `${ok ? 'Đạt: ' : ''}đầu kim lệch ${s.err.toFixed(3).replace('.', ',')} mm`,
+      lines: [`Run còn lại ${s.tremor.toFixed(3).replace('.', ',')} mm + trễ ${s.lag.toFixed(3).replace('.', ',')} mm`, 'Δx_dụng cụ = Δx_tay / K; bộ lọc khấc trừ thành phần 8–12 Hz của run sinh lí. Mô hình cộng sai số đơn giản, chưa có phản hồi lực'],
     };
   },
 };
@@ -303,7 +303,7 @@ export const SLAM: SimSpec = {
     {id: 'drift', label: 'Độ trôi đo quãng đường', unit: '%', min: 0.5, max: 5, init: 3, digits: 1},
     {id: 'L', label: 'Chiều dài vòng chạy', unit: 'm', min: 10, max: 200, init: 100, digits: 0},
     {id: 'feats', label: 'Số điểm đặc trưng nhận lại', unit: '', min: 20, max: 500, init: 50, log: true, digits: 0},
-    {id: 'closure', label: 'Đóng vòng lặp (0 tắt · 1 bật)', unit: '', min: 0, max: 1, init: 0, digits: 0},
+    {id: 'closure', label: 'Đóng vòng lặp', unit: '', min: 0, max: 1, init: 0, digits: 0},
   ],
   solution: {drift: 3, L: 100, feats: 500, closure: 1},
   evaluate: (v: Values) => {

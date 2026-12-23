@@ -189,7 +189,7 @@ export interface ParentReport {
 }
 
 /** Một dòng vở ghi "Học theo SGK" của học sinh (khớp `ClassNotebookEntrySchema` của packages/types/src/hub.ts). */
-export interface ClassNotebookEntry {itemKey: string; prediction: string; result: string; done: boolean; updatedAt: number; studentId: string; studentName: string}
+export interface ClassNotebookEntry {itemKey: string; prediction: string; result: string; report?: string; done: boolean; updatedAt: number; studentId: string; studentName: string}
 export type Subject = 'MATH' | 'PHYSICS' | 'CHEMISTRY' | 'BIOLOGY';
 export type PlanItem =
   | {id: string; type: 'formula'; latex: string; caption?: string}

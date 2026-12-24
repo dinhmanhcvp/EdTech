@@ -35,15 +35,30 @@ describe('B11 chấm bài: dấu trên bài làm', () => {
     expect(lineBox(bb, local, 1)).toEqual({ x0: 110, x1: 400, y0: 186, y1: 234 });
   });
 
-  it('nhãn lỗi đặt bên trái khi còn chỗ, bên phải khi bài sát mép', () => {
+  it('dấu đặt bên trái khi còn chỗ, bên phải khi bài sát mép', () => {
     const bb = { x0: 150, y0: 90, x1: 400, y1: 330 };
     const { unmount } = render(<GradeMarks result={result} boxes={local.lines.map((_, i) => lineBox(bb, local, i))} onOpen={() => undefined} />);
-    expect(screen.getByTestId('grade-arrow-first').getAttribute('data-side')).toBe('left');
-    expect(screen.getByTestId('grade-arrow-first').textContent).toContain('Sai ở bước 2');
-    expect(screen.getByTestId('grade-arrow-2').textContent).toContain('Hệ quả');
+    expect(screen.getByTestId('grade-s-1').getAttribute('data-side')).toBe('left');
+    expect(screen.getByTestId('grade-s-1').getAttribute('aria-label')).toContain('chưa đúng');
+    expect(screen.getByTestId('grade-s-2').getAttribute('aria-label')).toContain('hệ quả');
     unmount();
     const edge = { x0: 20, y0: 90, x1: 400, y1: 330 };
     render(<GradeMarks result={result} boxes={local.lines.map((_, i) => lineBox(edge, local, i))} onOpen={() => undefined} />);
-    expect(screen.getByTestId('grade-arrow-first').getAttribute('data-side')).toBe('right');
+    expect(screen.getByTestId('grade-s-1').getAttribute('data-side')).toBe('right');
+  });
+
+  it('bài nhiều ý: mỗi ý một nhãn, chạm nhãn mở chỗ sai của ý đó; vị trí tính theo chiều cao thật của trang', () => {
+    const opened: number[] = [];
+    const parts = [
+      { label: 'a', from: 0, to: 0, status: 'ok', right: 1, total: 1, first_error: null, note: '' },
+      { label: 'b', from: 1, to: 2, status: 'error', right: 0, total: 2, first_error: 1, note: '' },
+    ] as GradeResult['parts'];
+    render(<GradeMarks result={{ ...result, parts }} boxes={local.lines.map((_, i) => lineBox({ x0: 150, y0: 90, x1: 400, y1: 330 }, local, i))} onOpen={(i) => opened.push(i)} height={1350} />);
+    expect(screen.getByTestId('grade-part-a').textContent).toContain('✓');
+    screen.getByTestId('grade-part-b').click();
+    screen.getByTestId('grade-overall').click();
+    expect(opened).toEqual([1, -1]);
+    expect(screen.getByTestId('grade-overall').textContent).toContain('đúng 1/2 ý');
+    expect(parseFloat(screen.getByTestId('grade-s-1').style.top)).toBeCloseTo((210 / 1350) * 100, 1); // trang dài gấp đôi: dấu vẫn đúng dòng
   });
 });

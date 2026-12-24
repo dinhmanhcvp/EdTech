@@ -11,6 +11,9 @@ import {VERTEX_LABELS, planeStats} from './inlineShape';
 import {KIND_LABEL, evalConstructs} from './planeConstruct';
 import {detectFacts} from './geoClaims';
 import {goalOf} from './geoCoach';
+import {figureOf, figureSections} from './figureMark';
+import type {LiveState} from './liveModel';
+import {modelContext, type ModelContext} from './modelQa';
 
 export const BOARD_W = 1200;
 export const BOARD_H = 675;
@@ -37,6 +40,8 @@ export interface BoardItem {
   constructs?: string[];
   facts?: string[];
   solid?: {kind: string; dims: Record<string, number | undefined>};
+  /** thiết diện đi qua các đỉnh của khối, lớn nhất đứng đầu: "ABC'D': hình chữ nhật, diện tích lớn nhất…" */
+  sections?: string[];
   geo?: {problem?: string; parts: string[]; edges: string[]; /** điểm có thật trên hình */ points?: string[]; /** quan hệ đo được trên hình (⊥, ∥, =, trung điểm…) */ facts?: string[]; /** điều cần chứng minh */ goal?: string};
   /** nét viết tay chưa nhận dạng: số lượng */
   count?: number;
@@ -51,6 +56,9 @@ export interface BoardContext {
   /** gợi ý giải Socratic (mọi môn): đề, dạng bài máy đoán, bước Polya hiện tại, điều học sinh vừa viết */
   problem?: string;
   problem_type?: string;
+  type_subject?: string;
+  /** câu hỏi gợi mở và bẫy hay gặp của đúng dạng bài (utils/socraticBank.ts) */
+  type_guide?: {given: string; plan: string[]; step: string; check: string; pitfalls: string[]};
   stage?: string;
   student_note?: string;
   simulation?: {
@@ -60,7 +68,7 @@ export interface BoardContext {
     params: Record<string, number>;
     parameters: {key: string; label: string; unit: string; min: number; max: number}[];
     meta: Record<string, string | number | boolean>;
-  };
+  } & Partial<ModelContext>;
 }
 
 const clip = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -123,6 +131,12 @@ function solidItem(s: Stroke): BoardItem {
       ...(goal ? {goal: clip(goal.text, 200)} : {}),
     };
   }
+  const fig = s.typeset && figureOf(sh, s.typeset.w, s.typeset.h);
+  if (fig) {
+    item.names ??= fig.labels.slice(0, 30);
+    const cuts = figureSections(fig);
+    if (cuts.length) item.sections = cuts.map((c) => `${c.id}: ${c.say}`);
+  }
   return item;
 }
 
@@ -153,6 +167,8 @@ export function buildBoardContext(input: {
   params?: Record<string, number>;
   subject?: string | null;
   lesson?: BoardContext['lesson'];
+  /** trạng thái mô hình đang mở (utils/liveModel.ts) */
+  live?: LiveState | null;
 }): BoardContext {
   const items: BoardItem[] = [];
   let ink = 0;
@@ -173,7 +189,7 @@ export function buildBoardContext(input: {
   const sel = (input.selected ?? []).map((s) => s.id).filter((id) => ids.has(id));
   if (sel.length) ctx.selection = {item_ids: sel};
   const sim = simulationOf(input.blueprint, input.params);
-  if (sim) ctx.simulation = sim;
+  if (sim) ctx.simulation = input.live ? {...sim, ...modelContext(input.live)} : sim;
   if (input.subject) ctx.subject = input.subject;
   if (input.lesson) ctx.lesson = input.lesson;
   return ctx;
@@ -191,14 +207,15 @@ export function summarizeContext(ctx: BoardContext): string[] {
     else if (it.kind === 'formula') chips.push(it.plain ? `¶ ${clip(it.text || '', 34)}` : `ƒ ${clip(it.text || it.latex, 28)}`);
     else if (it.kind === 'ink') chips.push(`✎ ${it.count} nét chưa nhận dạng`);
   }
-  if (ctx.simulation) chips.push(`▶ Mô phỏng ${ctx.simulation.templateId.replace(/^[A-Z]+_/, '').toLowerCase()}`);
+  if (ctx.simulation) chips.push(`▶ ${ctx.simulation.title ? clip(ctx.simulation.title, 40) : `Mô phỏng ${ctx.simulation.templateId.replace(/^[A-Z]+_/, '').toLowerCase()}`}`);
   if (picked) chips.unshift('▭ Vùng đang chọn');
   return chips.slice(0, 8);
 }
 
 /** Câu hỏi gợi ý bám theo những gì đang có trên bảng (không phải danh sách cố định). */
 export function suggestQuestions(ctx: BoardContext): string[] {
-  const out: string[] = [];
+  // mô hình đang mở có câu hỏi soạn sẵn đúng bài: đứng đầu, vì trả lời được cả khi chưa bật AI
+  const out: string[] = (ctx.selection ? [] : ctx.simulation?.asks ?? []).slice(0, 2).map((a) => a.q);
   const picked = ctx.selection ? new Set(ctx.selection.item_ids) : null;
   const items = ctx.items.filter((i) => !picked || picked.has(i.id));
   const plane = items.find((i) => i.kind === 'plane');

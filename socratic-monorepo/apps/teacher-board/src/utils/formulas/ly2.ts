@@ -30,7 +30,7 @@ LY2_THEORIES.PHYS_FLUID_PRESSURE = {
     rho: ft('Khối lượng riêng ρ của chất lỏng', 'Khối lượng của một mét khối chất lỏng: dầu ≈ 800, nước 1000, thủy ngân 13 600 kg/m³. Màu của bể đổi theo ρ.', ['liquid'], (c) => V(c.p.rho, 'kg/m³')),
     g: ft('Gia tốc trọng trường g', 'g ≈ 9,8 m/s²: hệ số đổi khối lượng thành trọng lượng; áp suất chất lỏng do chính trọng lượng của cột chất lỏng gây ra.', [], (c) => V(G, 'm/s²')),
     h: ft('Độ sâu h', 'Khoảng cách THẲNG ĐỨNG từ mặt thoáng tới điểm xét (chấm đỏ), không phải khoảng cách dọc theo thành bể.', ['depth'], (c) => V(c.p.h, 'm')),
-    Fa: ft('Lực đẩy Archimedes F_A', 'Lực của chất lỏng đẩy vật hướng lên, bằng trọng lượng phần chất lỏng bị vật chiếm chỗ. Mũi tên xanh lá; vẽ cùng tỉ lệ với P. Số trong ô là cho khối 1 lít.', ['arrowFa', 'sub'], (c) => V(c.p.rho * G * 0.001 * fl(c).sub, 'N', 'khối 1 L')),
+    Fa: ft('Lực đẩy Archimedes F_A', 'Lực của chất lỏng đẩy vật hướng lên, bằng trọng lượng phần chất lỏng bị vật chiếm chỗ. Mũi tên xanh lá; vẽ cùng tỉ lệ với P. Số trong ô là cho khối 1 L.', ['arrowFa', 'sub'], (c) => V(c.p.rho * G * 0.001 * fl(c).sub, 'N', 'khối 1 L')),
     Vc: ft('Thể tích phần chìm V_chìm', 'Thể tích chất lỏng bị vật chiếm chỗ. Vật chìm hẳn thì bằng cả thể tích V; vật nổi thì chỉ phần nằm dưới mặt thoáng (vùng vàng).', ['sub'], (c) => V(fl(c).sub * 100, '% thể tích')),
     P: ft('Trọng lượng P của vật', 'Lực hút của Trái Đất lên khối, hướng xuống (mũi tên đỏ). Nổi cân bằng thì P = F_A; chìm thì P lớn hơn F_A.', ['arrowP'], (c) => V(c.p.rhoO * G * 0.001, 'N', 'khối 1 L')),
     rhoO: ft('Khối lượng riêng ρ_v của vật', 'Khối lượng riêng trung bình của vật. So với ρ chất lỏng: nhỏ hơn thì nổi, lớn hơn thì chìm, bằng nhau thì lơ lửng.', ['cube'], (c) => V(c.p.rhoO, 'kg/m³')),

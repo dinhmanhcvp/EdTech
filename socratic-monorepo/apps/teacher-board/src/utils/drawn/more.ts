@@ -6,6 +6,7 @@
 import {angle, boxOf, dist, headAxis, insidePoly, lenOf, mid, minus, project, toPath, type Pt, spread} from './ink';
 import {P, boxPts, hatchPts, ringPts, type Fig, type Found} from './mech';
 import {MOLS, METALS} from './sceneMore';
+import type {Mole} from './vsepr';
 import {artOf, CHAINS} from './sceneLife';
 import {clamp, endsOf, gapTo, hatchOf, headsAt, leftover, round, tiltOf, topDown, toSeg, type Blob, type Look, type Note, type Seg} from './shapes';
 
@@ -368,9 +369,9 @@ export const strings: Read = (L, subject) => {
 };
 
 // ------------------------------------------------------------------ hai điện tích
-export const charges: Read = (L, subject) => {
-  if (subject === 'MATH' || subject === 'BIOLOGY') return null;
-  const {span, tol, loops, segs, D} = L;
+/** các vòng tròn có dấu + hay − bên trong */
+export function signed(L: Look): {b: Blob; s: number; ids: number[]}[] {
+  const {span, loops, segs, D} = L;
   const round_ = loops.filter((b) => (b.kind === 'circle' || b.kind === 'oval' || b.kind === 'blob') && b.ob.w < 1.5 * b.ob.h && b.size > 0.06 * span && b.size < 0.42 * span);
   /** dấu trong vòng: +1, −1, 0 khi không có */
   const sign = (b: Blob): {s: number; ids: number[]} => {
@@ -380,7 +381,12 @@ export const charges: Read = (L, subject) => {
     if (ids.length === 1 && flat.length === 1) return {s: -1, ids};
     return {s: ids.length === 2 && flat.length === 1 && up.length === 1 && dist(mid(flat[0].a, flat[0].b), mid(up[0].a, up[0].b)) < 0.35 * b.size ? 1 : 0, ids};
   };
-  const q = round_.map((b) => ({b, ...sign(b)})).filter((v) => v.s).sort((p, r) => p.b.c.x - r.b.c.x);
+  return round_.map((b) => ({b, ...sign(b)})).filter((v) => v.s);
+}
+export const charges: Read = (L, subject) => {
+  if (subject === 'MATH' || subject === 'BIOLOGY') return null;
+  const {tol, D} = L;
+  const q = signed(L).sort((p, r) => p.b.c.x - r.b.c.x);
   if (q.length !== 2 || Math.max(q[0].b.size, q[1].b.size) > 2 * Math.min(q[0].b.size, q[1].b.size)) return null;
   const [l, r] = q;
   const gap = dist(l.b.c, r.b.c);
@@ -549,11 +555,12 @@ export const cells: Read = (L, subject): Found | null => {
 export const lewis: Read = (L, subject) => {
   if (subject && subject !== 'CHEMISTRY') return null;
   const {D, span, loops, segs} = L;
-  if (D.length < 4 || D.length > 60) return null;
+  if (D.length < 4 || D.length > 80) return null;
   // các nét chạm nhau là một chữ; vạch liên kết đứng riêng, không chạm chữ nào
   const box = D.map((ps) => boxOf(ps));
+  let tall = span;
   const touch = (i: number, j: number) => {
-    const lim = 0.012 * span + 2;
+    const lim = Math.min(0.012 * span + 2, 0.2 * tall);
     const [p, q] = [box[i], box[j]];
     return p.x0 < q.x1 + lim && p.x1 > q.x0 - lim && p.y0 < q.y1 + lim && p.y1 > q.y0 - lim && D[i].some((a) => toPath(a, D[j]) < lim);
   };
@@ -568,6 +575,28 @@ export const lewis: Read = (L, subject) => {
   };
   const groups: number[][] = [];
   const left = new Set(D.map((_, i) => i));
+  // chữ H ba nét rời: hai vạch đứng song song và một vạch ngang nối giữa thân hai vạch
+  const bars = D.map((_, i) => straight(i)).filter((s): s is Seg => !!s && s.len < 0.3 * span);
+  for (const r of bars.filter((s) => s.tilt < 32)) {
+    const [p, q] = r.a.x < r.b.x ? [r.a, r.b] : [r.b, r.a];
+    const post = (at: Pt) => bars.filter((s) => {
+      if (s === r || !left.has(s.i) || s.tilt < 58) return false;
+      const [t, d] = topDown(s);
+      const f = (at.y - t.y) / (d.y - t.y || 1);
+      return f > 0.18 && f < 0.82 && r.len < 1.15 * s.len && Math.abs(t.x + (d.x - t.x) * f - at.x) < 0.3 * s.len;
+    }).sort((v, w) => project(at, v.a, v.b).d - project(at, w.a, w.b).d)[0];
+    const [v, w] = [post(p), post(q)];
+    if (!left.has(r.i) || !v || !w || v === w || Math.max(v.len, w.len) > 1.7 * Math.min(v.len, w.len)) continue;
+    groups.push([v.i, w.i, r.i]);
+    [v, w, r].forEach((s) => left.delete(s.i));
+  }
+  // cỡ chữ: các nét cong và thân chữ H; vạch thẳng dài hơn hẳn một chữ luôn là liên kết, kể cả khi chạm chữ
+  const tops = [...D.flatMap((_, i) => (left.has(i) && !straight(i) && box[i].size > 0.035 * span ? [box[i].size] : [])), ...groups.map((g) => box[g[0]].size)].sort((p, q) => p - q);
+  if (tops.length > 2) tall = tops[tops.length >> 1];
+  for (const i of [...left]) {
+    const s = tops.length > 2 && straight(i);
+    if (s && s.len > 1.25 * tall) (groups.push([i]), left.delete(i));
+  }
   for (const i of left) {
     const g = [i];
     left.delete(i);
@@ -577,7 +606,7 @@ export const lewis: Read = (L, subject) => {
   const lone = groups.filter((g) => g.length === 1 && straight(g[0]) && box[g[0]].size > 0.05 * span && box[g[0]].size < 0.5 * span).map((g) => straight(g[0])!);
   const dots = groups.filter((g) => g.length === 1 && box[g[0]].size < 0.035 * span).map((g) => g[0]);
   let atoms = groups.filter((g) => !lone.some((s) => s.i === g[0]) && !dots.includes(g[0])).map((g) => ({g: [...g], b: boxOf(g.flatMap((i) => D[i]))}));
-  if (atoms.length < 2 || atoms.length > 9 || !lone.length) return null;
+  if (atoms.length < 2 || atoms.length > 14 || !lone.length) return null;
   const h = atoms.map((a) => a.b.y1 - a.b.y0).sort((p, q) => p - q)[atoms.length >> 1];
   const nearest = (p: Pt, d: Pt, reach: number) => {
     let best = {k: -1, u: Infinity};
@@ -627,8 +656,8 @@ export const lewis: Read = (L, subject) => {
   const degree = atoms.map((_, k) => links.filter((q) => q.a === k || q.b === k).length);
   atoms = atoms.map((a) => ({...a, b: boxOf(a.g.flatMap((i) => D[i]))}));
   const c = degree.indexOf(Math.max(...degree));
-  // một nguyên tử trung tâm, mọi nguyên tử khác nối thẳng vào nó
-  if (links.some((q) => q.a !== c && q.b !== c) || degree[c] > 4) return null;
+  // một nguyên tử trung tâm, mọi nguyên tử khác nối thẳng vào nó; còn lại là phân tử nhiều trung tâm
+  const single = links.every((q) => q.a === c || q.b === c) && degree[c] <= 4;
   // cụm chữ không có liên kết: số thứ tự, chữ ghi thêm
   const stars = links.map((q) => ({k: q.a === c ? q.b : q.a, n: q.n}));
   const mean = atoms.filter((_, k) => degree[k]).map((a) => a.b.size);
@@ -648,6 +677,41 @@ export const lewis: Read = (L, subject) => {
     if (g.length === 1 && own.length === 3 && own.filter((s) => s.tilt > 62).length === 2) return 'N';
     return '';
   };
+  // phân tử bất kì: chữ chưa đọc ra thì đoán theo số liên kết (4 → C, 3 → N, 2 → O, 1 → H)
+  const linked = atoms.map((_, k) => k).filter((k) => degree[k]);
+  const whole = (el: (k: number) => string): {g: Mole; known: boolean} => {
+    const sum = (k: number) => links.reduce((s, q) => s + (q.a === k || q.b === k ? q.n : 0), 0);
+    const els = linked.map((k) => ({read: el(k), own: el(k) || ['H', 'H', 'O', 'N', 'C', 'P', 'S'][Math.min(6, sum(k))]}));
+    return {
+      known: els.every((q) => q.read),
+      g: {atoms: linked.map((k, i) => ({el: els[i].own, x: Math.round(atoms[k].b.c.x), y: Math.round(atoms[k].b.c.y)})), bonds: links.map((q) => [linked.indexOf(q.a), linked.indexOf(q.b), q.n])},
+    };
+  };
+  const elAt = (k: number, notes: Note[]) => {
+    const off = (n: Note, i: number) => Math.hypot(Math.max(atoms[i].b.x0 - n.c.x, 0, n.c.x - atoms[i].b.x1), Math.max(atoms[i].b.y0 - n.c.y, 0, n.c.y - atoms[i].b.y1));
+    const t = notes.filter((n) => off(n, k) < 0.6 * h && atoms.every((_, i) => off(n, i) >= off(n, k))).map((n) => plain(n.text)).join('');
+    return /^(Cl|Br|Be|Al|Si|Xe|H|O|N|C|S|P|F|B|I)$/.exec(t)?.[1] ?? (/^[0o]$/.test(t) ? 'O' : '');
+  };
+  if (!single) {
+    // cây liền một khối, không vòng; các chữ phải là kí hiệu nguyên tử chứ không phải nhóm CH₃, OH
+    if (degree[c] > 6 || links.length !== linked.length - 1 || linked.some((k) => !linked.includes(c) || atoms[k].b.x1 - atoms[k].b.x0 > 1.7 * h)) return null;
+    const seen = new Set([c]);
+    for (const k of seen) links.forEach((q) => (q.a === k ? seen.add(q.b) : q.b === k && seen.add(q.a)));
+    if (seen.size !== linked.length) return null;
+    const first = whole(guessEl);
+    const ends = linked.filter((k) => degree[k] === 1);
+    if (!subject && ends.filter((k) => guessEl(k)).length < 0.6 * ends.length) return null;
+    if (degree[c] < 5 && ends.filter((k) => guessEl(k)).length < 0.4 * ends.length) return null;
+    return {
+      label: 'Cấu trúc phân tử', sure: subject === 'CHEMISTRY' && !atoms.some((a, k) => !degree[k] && a.b.size > 0.6 * h), used: new Set([...bonds.map((q) => q.s.i), ...dots]), slots: [],
+      fig: {kind: 'mole', num: {}, g: first.g, guess: !first.known},
+      tidy: [...bonds.map(({s}) => [s.a, s.b]), ...dots.map((i) => D[i])],
+      refine: (f, notes) => {
+        const q = whole((k) => elAt(k, notes) || guessEl(k));
+        return {...f, g: q.g, guess: !q.known};
+      },
+    };
+  }
   const choose = (mid_: string, outer: string[]) => {
     const score = (id: string) => {
       const m = MOLS[id];
@@ -678,13 +742,14 @@ export const lewis: Read = (L, subject) => {
     label: 'Cấu trúc phân tử', sure: !loose && (subject === 'CHEMISTRY' || (known(hint) && first.s >= 8)), used, slots: [], fig,
     tidy: [...bonds.map(({s}) => [s.a, s.b]), ...dots.map((i) => D[i])],
     refine: (f, notes) => {
-      const el = (k: number) => {
-        const b = atoms[k].b;
-        const t = notes.filter((n) => n.c.x > b.x0 - 0.2 * h && n.c.x < b.x1 + 0.2 * h && n.c.y > b.y0 - 0.2 * h && n.c.y < b.y1 + 0.2 * h).map((n) => plain(n.text)).join('');
-        return /^(Cl|H|O|N|C|S|P|F|B)$/.exec(t)?.[1] ?? /^(?:0|o)$/.exec(t)?.[0].replace(/./, 'O') ?? '';
-      };
+      const el = (k: number) => elAt(k, notes);
       const own = {c: el(c) || hint.c, e: stars.map((q, i) => el(q.k) || hint.e[i])};
       const got = choose(own.c, own.e);
+      // đọc đủ chữ mà không trùng chất nào trong bảng: dựng đúng phân tử đã vẽ
+      const m = MOLS[got.id];
+      const sort = (e: string[], o: number[]) => e.map((x, i) => x + o[i]).sort().join();
+      const exact = got.s >= 0 && [[own.c, own.e], [own.e[0], [own.c]]].some(([x, e], i) => (!i || stars.length === 1) && x === m.c && sort(e as string[], stars.map((q) => q.n)) === sort(m.e, m.o));
+      if (known(own) && !exact) return {kind: 'mole', num: {}, g: whole((k) => el(k) || guessEl(k)).g, guess: false};
       return got.s < 0 ? f : {...f, mol: got.id, guess: !known(own)};
     },
   };
@@ -693,61 +758,6 @@ const scoreFlip = (id: string, a: string, b: string[], order: string) => {
   const m = MOLS[id];
   if (m.e.length !== 1) return -9;
   return (String(m.o[0]) === order ? 4 : 0) + (a === m.e[0] ? 4 : a ? -4 : 0) + (b[0] === m.c ? 2 : b[0] ? -3 : 0);
-};
-
-// ------------------------------------------------------------------ khung lai (Punnett)
-export const punnett: Read = (L, subject) => {
-  if (subject && subject !== 'BIOLOGY') return null;
-  const {span, tol, segs, loops} = L;
-  const big = (s: Seg) => s.len > 0.42 * span;
-  const rows = segs.filter((s) => big(s) && s.tilt < 9);
-  const cols = segs.filter((s) => big(s) && s.tilt > 81);
-  // bảng gộp nét kẻ trùng nhau: khung một nét và vạch kẻ thêm
-  const lines = (ss: Seg[], at: (s: Seg) => number) => {
-    const v = ss.map((s) => ({v: at(s), i: s.i})).sort((p, q) => p.v - q.v);
-    const out: {v: number; ids: number[]}[] = [];
-    v.forEach((q) => {
-      const last = out[out.length - 1];
-      if (last && q.v - last.v < 1.1 * tol) last.ids.push(q.i);
-      else out.push({v: q.v, ids: [q.i]});
-    });
-    return out;
-  };
-  const [H, V] = [lines(rows, (s) => mid(s.a, s.b).y), lines(cols, (s) => mid(s.a, s.b).x)];
-  // không kẻ viền ngoài: hai vạch chéo nhau hay lưới bên trong vẫn là bảng, nhưng cần biết đang dạy Sinh
-  if (H.length !== V.length || H.length < 3 || H.length > 6) return null;
-  const even = (q: {v: number}[]) => {
-    const d = q.slice(1).map((p, i) => p.v - q[i].v);
-    return Math.max(...d) < 2 * Math.min(...d);
-  };
-  if (!even(H) || !even(V)) return null;
-  const used = new Set([...H, ...V].flatMap((q) => q.ids));
-  const {big: rest, labels} = leftover(L, used);
-  if (rest.length || (subject !== 'BIOLOGY' && labels.length < 4) || loops.some((b) => b.size > 0.6 * span && b.kind !== 'box')) return null;
-  const [x0, x1, y0, y1] = [V[0].v, V[V.length - 1].v, H[0].v, H[H.length - 1].v];
-  const n = H.length - 1;
-  // ô tiêu đề nằm trong bảng: 3×3 cho một gene, 5×5 cho hai gene
-  const genes = n >= 4 ? 2 : 1;
-  const step = (x1 - x0) / n;
-  const headed = n === 3 || n === 5;
-  return {
-    label: 'Khung lai (Punnett)', sure: subject === 'BIOLOGY', used, slots: [], fig: {kind: 'cross', num: {}, genes},
-    tidy: [boxPts(x0, y0, x1, y1), ...Array.from({length: n - 1}, (_, i) => [P(x0, y0 + ((y1 - y0) * (i + 1)) / n), P(x1, y0 + ((y1 - y0) * (i + 1)) / n)]), ...Array.from({length: n - 1}, (_, i) => [P(x0 + step * (i + 1), y0), P(x0 + step * (i + 1), y1)])],
-    // giao tử bố ở hàng trên, giao tử mẹ ở cột trái
-    refine: (f, notes) => {
-      const [hx, hy] = headed ? [x0 + step, y0 + (y1 - y0) / n] : [x0, y0];
-      const read = (own: Note[]) => {
-        const t = own.map((q) => plain(q.text).replace(/[^AaBb]/g, '')).filter((q) => q.length === genes);
-        if (t.length < 2) return null;
-        const pair = (i: number, big_: string) => [...new Set(t.map((q) => q[i]))].sort((p) => (p === big_ ? -1 : 1));
-        const gene = (i: number, big_: string) => { const p = pair(i, big_); return p.length > 1 ? p.join('') : p[0] + p[0]; };
-        return gene(0, 'A') + (genes === 2 ? gene(1, 'B') : '');
-      };
-      const top = read(notes.filter((q) => q.c.y < hy && q.c.x > hx).sort((p, q) => p.c.x - q.c.x));
-      const side = read(notes.filter((q) => q.c.x < hx && q.c.y > hy).sort((p, q) => p.c.y - q.c.y));
-      return top || side ? {...f, pick: {...(side ? {p1: side} : {}), ...(top ? {p2: top} : {})}} : f;
-    },
-  };
 };
 
 // ------------------------------------------------------------------ sơ đồ tuần hoàn

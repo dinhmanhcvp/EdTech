@@ -326,7 +326,7 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
     terms: {
       nho: ft('Vòng nhỏ', 'Động mạch phổi chở máu nghèo oxygen, tĩnh mạch phổi chở máu giàu oxygen: ngược với các mạch khác.', []),
       lon: ft('Vòng lớn', `Máu rời tim với khoảng ${bloodAt(0).o2}% hemoglobin gắn oxygen, trở về còn khoảng 75% khi nghỉ ngơi.`, []),
-      Q: ft('Lưu lượng tim', 'Khoảng 5 lít mỗi phút khi nghỉ, bằng gần hết lượng máu trong cơ thể.', [], (c) => V(c.p.hr * 0.07, 'lít/phút')),
+      Q: ft('Lưu lượng tim', 'Khoảng 5 L/phút khi nghỉ, bằng gần hết lượng máu trong cơ thể.', [], (c) => V(c.p.hr * 0.07, 'L/phút')),
       f: ft('Nhịp tim', 'Tăng khi vận động để đưa máu tới cơ nhanh hơn.', [], (c) => V(c.p.hr, 'lần/phút')),
     },
     marks: {},
@@ -340,6 +340,131 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
     terms: {
       H: ft('Hiệu suất sinh thái', 'Trung bình khoảng 10%. Phần còn lại mất qua hô hấp, chất thải và phần không ăn được.', [], (c) => V(c.p.eff, '%')),
       E: ft('Năng lượng ở sinh vật sản xuất', 'Giảm rất nhanh theo từng bậc nên chuỗi thức ăn thường không dài quá 5 bậc.', [], (c) => V(c.p.e0, 'kcal')),
+    },
+    marks: {},
+  },
+  DRAWN_RIG: {
+    intro: 'Xét riêng từng vật: vẽ đủ lực lên nó rồi viết định luật II Newton. Dây không dãn nối các phương trình lại với nhau.',
+    lines: [
+      {title: 'Định luật II Newton cho từng vật', tex: `${t('F', '\\sum \\vec F')} = m\\,${t('a', '\\vec a')}`},
+      {title: 'Dây không dãn, ròng rọc nhẹ', tex: `${t('day', 'T_1 = T_2\\;;\\; a_1 = a_2')}`},
+      {title: 'Ma sát trượt', tex: `F_{ms} = ${t('mu', '\\mu')}\\,${t('N', 'N')}`},
+      {title: 'Lò xo ghép', tex: `${t('ss', 'k_{ss} = k_1 + k_2')}\\;;\\quad ${t('nt', '\\dfrac{1}{k_{nt}} = \\dfrac{1}{k_1} + \\dfrac{1}{k_2}')}`},
+    ],
+    terms: {
+      F: ft('Hợp lực lên một vật', 'Cộng véctơ mọi lực đặt lên riêng vật đó: trọng lực, phản lực, lực căng dây, ma sát, lực đàn hồi.', []),
+      a: ft('Gia tốc a', 'Hai vật nối bằng một dây không dãn vắt qua ròng rọc cố định có gia tốc cùng độ lớn.', []),
+      day: ft('Ràng buộc của dây', 'Trên cùng một sợi dây nhẹ, lực căng ở mọi chỗ bằng nhau. Qua ròng rọc động, vật đi được nửa quãng đường của đầu dây.', []),
+      mu: ft('Hệ số ma sát μ', 'Tùy hai bề mặt tiếp xúc, không phụ thuộc diện tích tiếp xúc.', []),
+      N: ft('Phản lực N', 'Lực mặt đỡ ép lại vật, vuông góc với mặt. Trên mặt nghiêng: N = mg·cos α.', []),
+      ss: ft('Lò xo song song', 'Cùng chịu tải nên hệ cứng hơn từng lò xo.', []),
+      nt: ft('Lò xo nối tiếp', 'Mỗi lò xo đều dãn nên hệ mềm hơn từng lò xo.', []),
+    },
+    marks: {},
+  },
+  DRAWN_BENCH: {
+    intro: 'Đi lần lượt từng dụng cụ: ảnh của dụng cụ trước là vật của dụng cụ sau.',
+    lines: [
+      {title: 'Mỗi lần tạo ảnh', tex: `\\dfrac{1}{${t('f', 'f')}} = \\dfrac{1}{${t('d', 'd')}} + \\dfrac{1}{${t('dp', "d'")}}`},
+      {title: 'Chuyển sang dụng cụ kế tiếp', tex: `${t('noi', "d_2 = \\ell - d_1'")}`},
+      {title: 'Số phóng đại của hệ', tex: `${t('k', "k = k_1 k_2 \\;;\\; k_i = -\\dfrac{d_i'}{d_i}")}`},
+      {title: 'Thấu kính ghép sát', tex: `${t('D', 'D = D_1 + D_2')}`},
+    ],
+    terms: {
+      f: ft('Tiêu cự f', 'Dương với thấu kính hội tụ và gương lõm, âm với thấu kính phân kì và gương lồi.', []),
+      d: ft('Khoảng cách vật d', 'Dương khi vật thật, âm khi vật ảo (chùm tia tới đang hội tụ về phía sau kính).', []),
+      dp: ft("Khoảng cách ảnh d'", 'Dương khi ảnh thật, âm khi ảnh ảo.', []),
+      noi: ft('Vật của dụng cụ sau', 'ℓ là khoảng cách giữa hai dụng cụ. Nếu ra số âm thì ảnh trước nằm quá dụng cụ sau và trở thành vật ảo.', []),
+      k: ft('Số phóng đại k', 'Dương: ảnh cùng chiều vật; âm: ngược chiều. Trị số cho biết ảnh cao gấp mấy lần vật.', []),
+      D: ft('Độ tụ', 'Bằng nghịch đảo của tiêu cự tính theo mét, đơn vị điôp.', []),
+    },
+    marks: {},
+  },
+  DRAWN_PATH: {
+    intro: 'Ở mỗi mặt gặp phải, dựng pháp tuyến rồi áp dụng định luật phản xạ hoặc khúc xạ tại đúng mặt ấy.',
+    lines: [
+      {title: 'Phản xạ', tex: `${t('px', "i' = i")}`},
+      {title: 'Khúc xạ', tex: `${t('n', 'n_1')}\\sin i = n_2\\sin r`},
+      {title: 'Phản xạ toàn phần', tex: `${t('gh', '\\sin i_{gh} = \\dfrac{n_2}{n_1}\\quad (n_1 > n_2)')}`},
+      {title: 'Lăng kính', tex: `${t('D', 'D = i_1 + i_2 - A')}`},
+    ],
+    terms: {
+      px: ft('Góc phản xạ bằng góc tới', 'Cả hai góc tính từ pháp tuyến, không tính từ mặt gương.', []),
+      n: ft('Chiết suất n', 'Càng lớn thì ánh sáng đi trong đó càng chậm và tia càng gần pháp tuyến.', []),
+      gh: ft('Góc tới hạn', 'Đi từ môi trường chiết suất lớn sang nhỏ, góc tới lớn hơn góc này thì không còn tia khúc xạ.', []),
+      D: ft('Góc lệch qua lăng kính', 'A là góc ở đỉnh. Góc lệch nhỏ nhất khi tia đi đối xứng qua lăng kính.', []),
+    },
+    marks: {},
+  },
+  DRAWN_SUM: {
+    intro: 'Tách mỗi lực thành phần ngang và phần đứng, cộng riêng từng phương rồi ghép lại.',
+    lines: [
+      {title: 'Hai thành phần của mỗi lực', tex: `${t('Fx', 'F_x = F\\cos\\alpha')}\\;;\\quad ${t('Fy', 'F_y = F\\sin\\alpha')}`},
+      {title: 'Hợp lực', tex: `${t('R', 'R = \\sqrt{\\left(\\sum F_x\\right)^2 + \\left(\\sum F_y\\right)^2}')}`},
+      {title: 'Điều kiện cân bằng', tex: `${t('cb', '\\sum F_x = 0\\;;\\; \\sum F_y = 0')}`},
+    ],
+    terms: {
+      Fx: ft('Thành phần ngang', 'Bóng của mũi tên lực trên trục nằm ngang; hướng sang trái thì mang dấu âm.', []),
+      Fy: ft('Thành phần đứng', 'Bóng của mũi tên lực trên trục thẳng đứng; hướng xuống thì mang dấu âm.', []),
+      R: ft('Hợp lực R', 'Một lực thay được cho tất cả. Nối đuôi các mũi tên theo thứ tự nào cũng ra cùng một hợp lực.', []),
+      cb: ft('Cân bằng', 'Hợp lực bằng 0: vật đứng yên hoặc chuyển động thẳng đều. Các mũi tên nối đuôi nhau khép thành vòng kín.', []),
+    },
+    marks: {},
+  },
+  DRAWN_FIELD: {
+    intro: 'Mỗi điện tích gây ra lực và điện trường như thể chỉ có một mình nó. Cộng véctơ tất cả lại là kết quả.',
+    lines: [
+      {title: 'Định luật Coulomb', tex: `${t('F', 'F = k\\dfrac{|q_1 q_2|}{r^2}')}`},
+      {title: 'Điện trường của một điện tích', tex: `${t('E', 'E = k\\dfrac{|q|}{r^2}')}`},
+      {title: 'Chồng chất điện trường', tex: `${t('sum', '\\vec E = \\vec E_1 + \\vec E_2 + \\dots')}`},
+      {title: 'Điện thế', tex: `${t('V', 'V = \\sum k\\dfrac{q_i}{r_i}')}`},
+    ],
+    terms: {
+      F: ft('Lực tương tác F', 'Cùng dấu đẩy nhau, trái dấu hút nhau. Khoảng cách gấp đôi thì lực còn một phần tư. k = 9·10⁹ N·m²/C².', []),
+      E: ft('Cường độ điện trường E', 'Hướng ra xa điện tích dương, hướng về điện tích âm.', []),
+      sum: ft('Nguyên lí chồng chất', 'Cộng theo quy tắc véctơ, không cộng thẳng các con số.', []),
+      V: ft('Điện thế V', 'Là số có dấu, cộng như số thường. Chỗ điện trường bằng 0 thì điện thế không nhất thiết bằng 0.', []),
+    },
+    marks: {},
+  },
+  DRAWN_STEPS: {
+    intro: 'Mỗi đỉnh là một trạng thái chuyển tiếp, mỗi hố giữa hai đỉnh là một chất trung gian.',
+    lines: [
+      {title: 'Tốc độ của một bước', tex: `k_i = A_i\\,e^{-${t('Ea', 'E_{a,i}')}/RT}`},
+      {title: 'Tốc độ cả phản ứng', tex: `${t('cham', 'v \\approx v_{\\text{bước chậm nhất}}')}`},
+      {title: 'Biến thiên enthalpy', tex: `${t('dH', '\\Delta H = \\Delta H_1 + \\Delta H_2 + \\dots')}`},
+    ],
+    terms: {
+      Ea: ft('Năng lượng hoạt hoá của bước', 'Độ cao phải leo từ hố ngay trước tới đỉnh của bước đó.', []),
+      cham: ft('Bước quyết định tốc độ', 'Bước chậm nhất, thường là bước có năng lượng hoạt hoá lớn nhất. Làm nhanh bước khác không giúp được nhiều.', []),
+      dH: ft('Biến thiên enthalpy ΔH', 'Chỉ tính từ chất đầu tới sản phẩm cuối, không phụ thuộc số bước và chiều cao các đỉnh.', []),
+    },
+    marks: {},
+  },
+  DRAWN_MOLE: {
+    intro: 'Đếm số nhóm electron quanh nguyên tử trung tâm (mỗi liên kết đơn, đôi, ba đều tính là một nhóm) rồi suy ra hình dạng.',
+    lines: [
+      {title: 'Công thức VSEPR', tex: `AX_{${t('X', 'n')}}E_{${t('E', 'm')}}`},
+      {title: 'Hình học theo số nhóm', tex: `${t('hinh', '2: 180^\\circ\\;;\\; 3: 120^\\circ\\;;\\; 4: 109{,}5^\\circ')}`},
+      {title: 'Cặp electron riêng', tex: `${t('goc', 'NH_3: 107^\\circ\\;;\\; H_2O: 104{,}5^\\circ')}`},
+    ],
+    terms: {
+      X: ft('Số nguyên tử gắn vào', 'Đếm nguyên tử, không đếm số gạch: liên kết đôi, ba vẫn chỉ là một.', []),
+      E: ft('Số cặp electron riêng', 'Chiếm chỗ trong không gian nhưng không tính vào tên hình dạng.', []),
+      hinh: ft('Góc khi không có cặp riêng', 'Hai nhóm: thẳng; ba nhóm: tam giác phẳng; bốn nhóm: tứ diện.', []),
+      goc: ft('Góc bị ép nhỏ lại', 'Cặp electron riêng đẩy mạnh hơn cặp dùng chung nên các liên kết bị ép sát nhau hơn.', []),
+    },
+    marks: {},
+  },
+  DRAWN_WEB: {
+    intro: 'Mũi tên chỉ chiều năng lượng: từ loài bị ăn sang loài ăn nó. Nhiều chuỗi có mắt xích chung ghép thành lưới.',
+    lines: [
+      {title: 'Hiệu suất sinh thái', tex: `${t('H', 'H = \\dfrac{E_{\\text{bậc sau}}}{E_{\\text{bậc trước}}}\\cdot 100\\%')}`},
+      {title: 'Năng lượng tới bậc thứ n', tex: `${t('En', 'E_n \\approx E_1\\cdot 0{,}1^{\\,n-1}')}`},
+    ],
+    terms: {
+      H: ft('Hiệu suất sinh thái', 'Khoảng 10%: phần còn lại mất qua hô hấp, chất thải và phần không ăn được.', []),
+      En: ft('Năng lượng còn lại', 'Mỗi bậc chỉ còn khoảng một phần mười nên chuỗi thức ăn hiếm khi quá 5 mắt xích.', []),
     },
     marks: {},
   },

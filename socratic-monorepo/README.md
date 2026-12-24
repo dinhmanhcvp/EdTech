@@ -101,7 +101,7 @@ npm run dev:ai         # http://localhost:8000
 |---|---|
 | **Trực quan** | Đổi phần đã khoanh (công thức, từ khóa, phương trình, đề bài, hình vẽ) thành mô hình. Có gợi ý "Không phải mô hình này?" để đổi |
 | **Chuyển LaTeX** | Chữ viết tay thành công thức; ký tự máy phân vân hiện phương án để chạm đổi |
-| **Chấm bài** | Chấm từng bước, chỉ ra bước sai đầu tiên, giải thích và cách sửa |
+| **Chấm bài** | Chấm từng dòng, từng ý và cả bài cho Toán, Lí, Hóa, Sinh: dòng đúng có ✓, dòng sai có nút S; chạm S mở câu hỏi dẫn dắt, lí thuyết và công thức để tự sửa, không cho sẵn đáp số. Máy kiểm trước, AI đọc lập luận bổ sung sau |
 | **Môn** | Tự động, hoặc khóa vào Toán, Lí, Hóa, Sinh để đọc đúng ngữ cảnh |
 | **Giọng nói** | Đọc công thức, nói đề để dựng mô hình ngay lúc nói, đổi thanh trượt bằng lời, hỏi AI |
 | **Hỏi đáp AI** | Trả lời theo đúng công thức, hình, số đo và mô hình đang có trên bảng; có chế độ gợi ý giải kiểu Socratic cho mọi môn |
@@ -115,8 +115,8 @@ Khi mở, mô hình tự chọn chỗ trống để không đè lên chữ đang
 
 - **Từ đề bài:** đọc đề tiếng Việt viết đủ câu, tóm tắt bằng kí hiệu hoặc gõ không dấu; hình phẳng, đường tròn, hình không gian. Chạy trong trình duyệt, không cần AI.
 - **Từ nét vẽ:** nét tay thành hình ngay tại chỗ, giữ dáng và tỉ lệ đã vẽ; vẽ thêm nét lên hình đã dựng.
-- **Từ sơ đồ mạch điện:** vẽ tay mạch một chiều rồi bấm Trực quan: nét thành kí hiệu chuẩn, mô hình cùng bố cục mở bên cạnh, dòng điện chạy trên từng nhánh; chạm linh kiện để đổi số, chạm khóa để đóng, mở. Số ghi tay (R₁ = 20 Ω) do AI đọc; không có mạng thì dùng số mặc định.
-- **Từ hình vẽ Lí, Hóa, Sinh:** khoanh hình vẽ tay rồi bấm Trực quan, nét thành hình gọn, mô hình chạy được mở bên cạnh theo đúng bố cục đã vẽ. Vật lí: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, con lắc lò xo, vật trong chất lỏng, ròng rọc, thấu kính, gương phẳng, khúc xạ, đồ thị chuyển động, ống dây và lõi sắt, rơi tự do, ném, kéo vật trên sàn, va chạm, tổng hợp hai lực, vật treo hai dây, hai điện tích, chuyển động tròn. Hóa học: công thức khung hữu cơ (cả nhiều vòng benzene), công thức Lewis, vỏ nguyên tử, giản đồ năng lượng, điện phân, pin điện hóa. Sinh học: phả hệ, sơ đồ lai, vòng tuần hoàn, chuỗi thức ăn, đường tăng trưởng quần thể. Số ghi cạnh hình (2 kg, f = 15 cm) được điền vào mô hình; hình có hai cách hiểu thì bảng hỏi một chạm.
+- **Từ sơ đồ mạch điện:** vẽ tay mạch bất kì rồi bấm Trực quan, mạch ghép tự do chứ không theo mẫu có sẵn: pin, nguồn xoay chiều, điện trở, biến trở, chiết áp, nhiệt điện trở, quang điện trở, đèn, động cơ, cầu chì, khóa, ampe kế, vôn kế, điện kế, tụ, cuộn cảm, máy biến áp, điốt, LED; nét thành kí hiệu chuẩn, mô hình cùng bố cục mở bên cạnh, dòng điện chạy trên từng nhánh; chạm linh kiện để đổi số, chạm khóa để đóng, mở. Số ghi tay (R₁ = 20 Ω) do AI đọc; không có mạng thì dùng số mặc định.
+- **Từ hình vẽ Lí, Hóa, Sinh:** khoanh hình vẽ tay rồi bấm Trực quan, nét thành hình gọn, mô hình chạy được mở bên cạnh theo đúng bố cục đã vẽ. Vật lí: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, con lắc lò xo, vật trong chất lỏng, ròng rọc, thấu kính, gương phẳng, khúc xạ, đồ thị chuyển động, ống dây và lõi sắt, rơi tự do, ném, kéo vật trên sàn, va chạm, tổng hợp hai lực, vật treo hai dây, chuyển động tròn; ghép tự do: hệ vật nối dây và ròng rọc, nhiều lực, nhiều điện tích, quang hệ nhiều kính, tia sáng qua nhiều mặt. Hóa học: công thức khung hữu cơ (cả nhiều vòng benzene), công thức Lewis, vỏ nguyên tử, giản đồ năng lượng, điện phân, pin điện hóa. Sinh học: phả hệ, sơ đồ lai, vòng tuần hoàn, chuỗi và lưới thức ăn, đường tăng trưởng quần thể. Số ghi cạnh hình (2 kg, f = 15 cm) được điền vào mô hình; hình có hai cách hiểu thì bảng hỏi một chạm.
 - **Dựng tự do:** điểm, đoạn, đường thẳng, tia, vectơ, trung trực, phân giác, song song, vuông góc, tiếp tuyến, đa giác, đường tròn; phép tịnh tiến, quay, vị tự, đối xứng.
 - **Kéo đỉnh giữ tính chất:** vuông góc, bằng nhau, song song, tiếp xúc được giữ khi kéo.
 - **Xem từng phần** của đề, đo độ dài và góc, hoàn tác riêng cho hình.
@@ -140,8 +140,11 @@ Cách viết đề và ví dụ: [`docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md`](../docs
 - **Phòng học trực tiếp:** học sinh vào `/join/<mã>`, thấy mô hình đồng bộ, được giao quyền điều khiển, bình chọn, nộp bài vẽ tay.
 - **Khung sư phạm** chèn một chạm: Polya, POE, CER, phiếu ra cửa 3-2-1, tiến trình tiết, câu hỏi Bloom.
 - **Chuẩn bị và lưu:** thư viện bài (nối kho của giáo viên khi đã ghép tiết), giáo án thành trang bảng, đóng gói dữ liệu cuối tiết.
+- **Tổng kết cuối tiết một chạm:** đọc lại toàn bộ phần đã viết trong tiết, kể cả phần đã lau; phần trọng tâm thầy cô khoanh đứng đầu kèm kiến thức đi cùng.
+- **Bài kiểm tra 5 đến 10 phút theo lối Socratic:** lấy từ ngân hàng câu hỏi soạn sẵn cho từng mô hình, bám Chương trình GDPT 2018, không tốn phí AI; có câu đúng/sai bốn ý, câu phản biện, và câu sâu cho phần thầy cô khoanh trọng tâm; thầy cô xem trước và bỏ câu không ưng; học sinh quét QR làm bài, có mô hình 2D để thử ngay trong câu, có phím kí hiệu và công thức trên điện thoại; sai thì nhận câu dẫn từng bước kèm lí thuyết rồi thử lại; bảng hiện số đếm cả lớp và câu, ý nên chữa lại.
 - **Tua lại bài giảng**, tạo vi bài giảng có dàn bài, sơ đồ và lời giảng; xuất tệp `.socr`; QR để học sinh xem lại tiết.
-- **Đọc cho học sinh khiếm thị:** màn hình ghi ngắn, giọng đọc mô tả đủ mô hình và phần vừa thay đổi.
+- **Đọc cho học sinh khiếm thị:** màn hình ghi ngắn, giọng đọc mô tả đủ mô hình và phần vừa thay đổi; mỗi mô hình có lời tả nhìn thấy gì, chuyện gì xảy ra, cảm nhận bằng tay ra sao, cùng câu hỏi gợi mở.
+- **AI và giọng nói điều khiển mô hình:** câu trả lời nhắc tới phần nào thì phần đó nổi lên trên hình (ví dụ thiết diện ABC′D′ của hình hộp); nói "tăng chiều dài dây", "chạy", "đặt lại" là mô hình làm theo.
 - **Học theo giáo viên:** nét viết và lựa chọn mô hình đã sửa được nhớ ngay trên máy.
 
 ### 3.6 Các trang khác của ứng dụng bảng
@@ -185,6 +188,7 @@ Khung cảm ứng hồng ngoại gắn trên bảng phấn, hình chiếu ở m�
 - **Dải nút dán mép bảng:** Trực quan, Hoàn tác, Xóa phần vừa viết, Hỏi AI, Trang mới, Tay điều khiển. In tại `/khung/in`.
 - **Chỉ vẽ, đặt tay, lau:** đặt tay yên trên hình vừa vẽ là mô hình mở và tự chạy; cầm vật thì dừng, buông tay thì chạy tiếp; vẽ thêm nét thì mô hình đổi theo; lau hết hình thì mô hình tự cất.
 - **Trực quan không cần khoanh:** lấy phần vừa viết, đặt mô hình cạnh chữ và giữ nguyên nét phấn. Hình có nhiều cách hiểu thì chạm Trực quan lần nữa để đổi.
+- **Khoanh tròn, bảng tự hiểu ý:** khoanh hình dựng được thì mở mô hình; khoanh chữ, công thức hay hình đã mở thì đánh dấu trọng tâm cho phần tổng kết. Khoanh hai vòng luôn là trọng tâm; khoanh lại là đổi ý.
 - **Khung bên chỉ để đọc:** hiện giá trị, số đo, lý thuyết; nút cần dùng nằm ngay dưới hình.
 
 Phần cứng đã đo tín hiệu: XS Technology VG-32B-100P. Đề xuất thiết kế: [`docs/BANG_PHAN_DE_XUAT_THIET_KE.md`](../docs/BANG_PHAN_DE_XUAT_THIET_KE.md).

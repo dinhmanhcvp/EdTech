@@ -37,6 +37,8 @@ if (typeof HTMLCanvasElement !== 'undefined') {
         scale: () => {},
         fillText: () => {},
         strokeText: () => {},
+        createLinearGradient: () => ({ addColorStop: () => {} }),
+        createRadialGradient: () => ({ addColorStop: () => {} }),
         measureText: (text: string) => ({ width: text.length * 8 }),
         setLineDash: () => {},
         getLineDash: () => [],

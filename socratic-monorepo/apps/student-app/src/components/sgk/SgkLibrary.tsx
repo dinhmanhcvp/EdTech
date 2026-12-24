@@ -196,7 +196,7 @@ export function SgkLibrary() {
         <label className="relative flex-1 min-w-[180px] max-w-sm">
           <span className="sr-only">Tìm bài</span>
           <Search aria-hidden className="w-4 h-4 text-mute absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bài, ví dụ: sóng dừng" className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-rule bg-white text-sm focus:outline-none focus:ring-2 focus:ring-ink/20" />
+          <input data-no-symbols value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bài, ví dụ: sóng dừng" className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-rule bg-white text-sm focus:outline-none focus:ring-2 focus:ring-ink/20" />
         </label>
         {!needle && <span className="ml-auto text-xs text-mute">Đã học {doneInGrade}/{inGrade.length}</span>}
       </div>

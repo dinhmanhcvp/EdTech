@@ -7,6 +7,7 @@ import type {CanvasMark} from '../utils/formulas';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {fmtNum} from '../utils/mathExpr';
+import {useLiveModel, type LivePart} from '../utils/liveModel';
 import type {SolidKind} from '../utils/localRouter';
 import {RANGE_CLASS, rangeFill, usePrefersReducedMotion} from './visualKit';
 import {
@@ -25,6 +26,9 @@ import {
   getCrossSectionPresets,
   len,
   makeSolid,
+  namedFigure,
+  vertexSections,
+  type NamedFigure,
   surfaceArea,
   volume,
   mulMM,
@@ -232,6 +236,35 @@ export const GeometryEngine: React.FC<Props> = ({blueprint, isHologram}) => {
     setPlaneOffset(d);
     setMode('section');
   };
+
+  // câu hỏi gợi mở, AI, giọng nói gọi tên đỉnh ("ABC'D'", "AC'", "ABCD"): hình tự cắt thiết diện, tô mặt, kẻ đoạn
+  const partOf = (f: NamedFigure): LivePart =>
+    f.kind === 'segment' ? {id: f.name, label: `Đoạn ${f.name}`, say: `Dài ${fmtNum(f.length, 2)}`}
+      : f.kind === 'face' ? {id: f.name, label: `Mặt ${f.name}`, say: `Diện tích ${fmtNum(f.area, 2)}`}
+        : {id: f.name, label: `Thiết diện ${f.name}`, say: `${f.shape}, diện tích ${fmtNum(f.area, 2)}`};
+  const sections = useMemo(() => vertexSections(solid).slice(0, 24), [solid]);
+  const marked = useRef(false);
+  useLiveModel(() => ({
+    id: 'GEO_SOLID',
+    parts: sections.map(partOf),
+    readouts: [['Thể tích', fmtNum(volume(solid), 2)], ['Diện tích toàn phần', fmtNum(surfaceArea(solid), 2)], ...(mode === 'section' && crossSection.valid ? [['Thiết diện đang cắt', `${crossSection.shapeName}, diện tích ${fmtNum(crossSection.area, 2)}`] as [string, string]] : [])],
+    names: solid.labels,
+    find: (name) => {
+      const f = /thiết diện.*lớn nhất/i.test(name) ? sections[0] : namedFigure(solid, name.replace(/^\s*(?:đoạn|cạnh|đường|mặt phẳng|mặt|thiết diện|mp)\s*/i, ''));
+      return f && partOf(f);
+    },
+    mark: (name) => {
+      const f = name ? namedFigure(solid, name) : null;
+      if (!f && !marked.current) return; // chưa làm nổi gì: đừng động vào hình thầy cô đang dựng
+      marked.current = !!f;
+      setCustomSegments((q) => [...q.filter((x) => x.id !== 'live-mark'), ...(f?.kind === 'segment' ? [{id: 'live-mark', fromId: `V-${f.ids[0]}`, toId: `V-${f.ids[1]}`, color: '#DC2626'}] : [])]);
+      setSelFace(f?.kind === 'face' ? f.face : null);
+      if (f?.kind === 'section') applySectionPreset(f.normal, f.d);
+      else setMode(f?.kind === 'segment' ? 'ghost' : 'solid');
+      uRef.current = 0; // đang trải phẳng thì gập lại: tên đỉnh chỉ đúng trên khối
+      setUUi(0);
+    },
+  }));
 
   // unfold: u thật (ref, đọc trong vòng vẽ) + u hiển thị cho thanh trượt
   const reducedMotion = usePrefersReducedMotion();

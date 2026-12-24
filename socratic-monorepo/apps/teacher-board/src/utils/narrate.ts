@@ -3,6 +3,9 @@
  * và những gì vừa đổi khi thầy thao tác; cùng câu đó vào một vùng `aria-live` ẩn cho máy đọc màn hình.
  * Bật / tắt lưu ở localStorage, dùng chung cho mọi mô hình trên bảng.
  */
+import {speechText} from '@socratic/types';
+export {speechText};
+
 export const NARRATE_KEY = 'socratic.narrate';
 const listeners = new Set<(on: boolean) => void>();
 
@@ -25,46 +28,6 @@ export function setNarrate(on: boolean): void {
 export function onNarrate(f: (on: boolean) => void): () => void {
   listeners.add(f);
   return () => listeners.delete(f);
-}
-
-// đơn vị sau con số → chữ, để giọng tiếng Việt đọc đúng (dài trước ngắn: mT trước T)
-const UNITS: [string, string][] = [
-  ['m/s²', 'mét trên giây bình phương'], ['m/s', 'mét trên giây'], ['km/h', 'ki-lô-mét trên giờ'], ['mol/L', 'mol trên lít'],
-  ['µm', 'mi-crô-mét'], ['nm', 'na-nô-mét'], ['mm', 'mi-li-mét'], ['cm', 'xăng-ti-mét'], ['km', 'ki-lô-mét'],
-  ['mT', 'mi-li-tét-la'], ['µT', 'mi-crô-tét-la'], ['mA', 'mi-li-am-pe'], ['kJ', 'ki-lô-jun'], ['kg', 'ki-lô-gam'], ['Hz', 'héc'], ['kPa', 'ki-lô-pát-xcan'],
-  ['°C', 'độ C'], ['°', 'độ'], ['%', 'phần trăm'], ['Ω', 'ôm'], ['T', 'tét-la'], ['A', 'am-pe'], ['V', 'vôn'], ['W', 'oát'], ['J', 'jun'], ['N', 'niu-tơn'],
-  ['K', 'ken-vin'], ['Pa', 'pát-xcan'], ['s', 'giây'], ['m', 'mét'], ['g', 'gam'], ['L', 'lít'],
-];
-const esc = (u: string) => u.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-const UNIT_RE = new RegExp(`(\\d)\\s*(${UNITS.map(([u]) => esc(u)).join('|')})(?![\\p{L}\\d])`, 'gu');
-const UNIT_OF = new Map(UNITS);
-
-const SIGNS: Record<string, string> = {
-  '≈': 'xấp xỉ', '×': 'nhân', '→': 'thành', '⇌': 'cân bằng với', '⇔': 'tương đương', '=': 'bằng', '+': 'cộng', '<': 'nhỏ hơn', '>': 'lớn hơn', '≤': 'nhỏ hơn hoặc bằng', '≥': 'lớn hơn hoặc bằng',
-  '≫': 'lớn hơn nhiều', '∝': 'tỉ lệ với', '√': 'căn', '∪': 'hợp', '∩': 'giao', '⊥': 'vuông góc', '′': 'phẩy', '|': ',', '▶': '', '\u20d7': '',
-};
-const SIGN_RE = /[≈×→⇌⇔=+<>≤≥≫∝√∪∩⊥′|▶\u20d7]/g;
-
-/** Chữ hiện trên bảng → câu đọc: đơn vị thành chữ, kí hiệu thành lời. */
-export function speechText(s: string): string {
-  return s
-    .replace(UNIT_RE, (_, d: string, u: string) => `${d} ${UNIT_OF.get(u)}`)
-    .replace(/(\d)\s*·\s*(?=10[⁻⁰¹²³⁴-⁹])/g, '$1 nhân ')
-    // điện tích ion (Cu²⁺, OH⁻) trước, số mũ (10⁻⁵, m²) sau
-    .replace(/([²³⁴-⁹]?)([⁺⁻])(?![⁰¹²³⁴-⁹])/g, (_, n: string, sign: string) => ` ${n ? `${'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(n)} ` : ''}${sign === '⁺' ? 'cộng' : 'trừ'} `)
-    .replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080))
-    .replace(/\s−\s/g, ' trừ ')
-    .replace(SIGN_RE, (c) => ` ${SIGNS[c]} `)
-    .replace(/[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (x) => ` mũ ${[...x].map((c) => (c === '⁻' ? 'âm ' : String('⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)))).join('')} `)
-    .replace(/(\d)\s*[−–-]\s*(?=\d)/g, '$1 đến ')
-    .replace(/[−–-](?=\d)/g, 'âm ')
-    .replace(/[$\\{}]/g, ' ')
-    .replace(/mét\s+mũ 2(?!\d)/g, 'mét vuông')
-    .replace(/mét\s+mũ 3(?!\d)/g, 'mét khối')
-    .replace(/·/g, ', ')
-    .replace(/\s+/g, ' ')
-    .replace(/\s+(?=[,.;:?!)])/g, '')
-    .trim();
 }
 
 /** Giọng tiếng Việt của máy / trình duyệt (danh sách giọng nạp muộn: nghe `voiceschanged`). */

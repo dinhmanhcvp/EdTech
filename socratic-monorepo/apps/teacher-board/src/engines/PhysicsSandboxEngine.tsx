@@ -11,6 +11,7 @@ import { formatCanvasMath } from '../utils/canvasMath';
 import { lensCase, principalRays, specialPoints, thinLensImage, type LensKind } from '../utils/thinLens';
 import { pendulumStartAngle } from '../utils/pendulumAngle';
 import { MathText } from '../components/ui/MathText';
+import { quizTrial } from '../utils/quizTrial';
 import { TheoryPanel, TheoryToggle, useTheory } from './families/TheoryPanel';
 import { marksOf, type CanvasMark } from '../utils/formulas';
 import { cVeil } from '../utils/formulas/canvasHl';
@@ -1345,7 +1346,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
   return (
     <div className="relative w-full max-w-[620px] flex flex-col items-center">
       {/* Subject Content Ribbon */}
-      <div className={isHologram ? "hidden" : "w-full flex items-center justify-between px-3 py-1.5 mb-2 bg-white/95 backdrop-blur-md rounded-2xl border border-[#1D1B16]/15 shadow-[0_2px_12px_-2px_rgba(20,20,19,0.04)] flex-wrap gap-2"}>
+      <div className={isHologram || quizTrial() ? "hidden" : "w-full flex items-center justify-between px-3 py-1.5 mb-2 bg-white/95 backdrop-blur-md rounded-2xl border border-[#1D1B16]/15 shadow-[0_2px_12px_-2px_rgba(20,20,19,0.04)] flex-wrap gap-2"}>
         <div className="flex items-center gap-2">
           <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold">
             Nội dung Vật lý:
@@ -1430,33 +1431,33 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
       {/* Pill-shaped Glass HUD Overlay for PHYS_PROJECTILE */}
       {currentMode === 'PROJECTILE' && (
-        <div className={`absolute top-2 left-3 rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-[11px] font-mono pointer-events-none z-10 flex-wrap ${
+        <div className={`${isHologram ? 'absolute top-2 left-3' : 'mb-2 w-full'} rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-[11px] font-mono pointer-events-none z-10 flex-wrap ${
           isHologram
             ? 'bg-stone-900/10 dark:bg-black/30 backdrop-blur-xs border border-stone-400/20 text-stone-800 dark:text-stone-200 shadow-none'
             : 'bg-white/95 backdrop-blur-md border border-[#E6E4DD] text-stone-800 shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)]'
         }`}>
           <div className="flex items-center gap-1">
-            <span className="text-stone-500"><MathText text="H_{\max}:" /></span>{' '}
+            <span className="text-stone-500"><MathText text="$H_{\max}$:" /></span>{' '}
             <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.hMax)} m</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
-            <span className="text-stone-500"><MathText text="L_{\max}:" /></span>{' '}
+            <span className="text-stone-500"><MathText text="$L_{\max}$:" /></span>{' '}
             <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.lMax)} m</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
-            <span className="text-stone-500"><MathText text="t_{\text{bay}}:" /></span>{' '}
+            <span className="text-stone-500"><MathText text="$t_{\text{bay}}$:" /></span>{' '}
             <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.tFlight)} s</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
-            <span className="text-stone-500"><MathText text="W_đ:" /></span>{' '}
+            <span className="text-stone-500"><MathText text="$W_{\text{đ}}$:" /></span>{' '}
             <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums">{vn(hud.wKin)} J</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
-            <span className="text-stone-500"><MathText text="W_t:" /></span>{' '}
+            <span className="text-stone-500"><MathText text="$W_t$:" /></span>{' '}
             <span className="text-rose-700 dark:text-rose-400 font-bold tabular-nums">{vn(hud.wPot)} J</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
@@ -1469,7 +1470,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
       {/* Pill-shaped Glass HUD Overlay for PHYS_RLC_PHASOR */}
       {currentMode === 'RLC_PHASOR' && (
-        <div className={`absolute top-2 right-3 rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-[11px] font-mono pointer-events-none z-10 flex-wrap ${
+        <div className={`${isHologram ? 'absolute top-2 right-3' : 'mb-2 w-full'} rounded-xl px-3 py-1.5 flex items-center gap-2.5 text-[11px] font-mono pointer-events-none z-10 flex-wrap ${
           isHologram
             ? 'bg-stone-900/10 dark:bg-black/30 backdrop-blur-xs border border-stone-400/20 text-stone-800 dark:text-stone-200 shadow-none'
             : 'bg-white/95 backdrop-blur-md border border-[#E6E4DD] text-stone-800 shadow-[0_4px_24px_-4px_rgba(20,20,19,0.06)]'
@@ -1485,7 +1486,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />
           <div className="flex items-center gap-1">
-            <span className="text-stone-500"><MathText text="\cos\varphi:" /></span>{' '}
+            <span className="text-stone-500"><MathText text="$\cos\varphi$:" /></span>{' '}
             <span className="text-stone-900 dark:text-stone-100 font-bold tabular-nums">{vn(hud.rlcCosPhi)}</span>
           </div>
           <div className="w-[1px] h-3 bg-stone-300 dark:bg-stone-700" />

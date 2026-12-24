@@ -1,0 +1,218 @@
+# S01 | NB | quy luật phân li | không sai
+đề: Cho P: Aa × Aa, alen A trội hoàn toàn. Tìm tỉ lệ kiểu gen, kiểu hình F1.
+đáp: 1 : 2 : 1 và 3 : 1
+. P: Aa \times Aa
+. G: A, a \quad A, a
++ F_1: 1AA : 2Aa : 1aa
++ \text{Kiểu hình: 3 trội : 1 lặn}
+
+# S02 | NB | quy luật phân li | quên gộp hai ô dị hợp
+đề: Cho P: Aa × Aa. Tìm tỉ lệ kiểu gen F1.
+đáp: 1 : 2 : 1
+. P: Aa \times Aa
+S[cross] F_1: 1AA : 1Aa : 1aa
+
+# S03 | TH | phép lai phân tích | sai tỉ lệ
+đề: Cho P: Aa × aa. Tìm tỉ lệ kiểu gen F1.
+đáp: 1 : 1
+. P: Aa \times aa
+S[cross] F_1: 3Aa : 1aa
+
+# S04 | TH | phép lai phân tích | không sai, viết theo phân số
+đề: Cho P: Aa × aa. Tìm tỉ lệ kiểu gen F1.
+đáp: 1 : 1
+. P: Aa \times aa
++ F_1: \frac{1}{2}Aa : \frac{1}{2}aa
+
+# S05 | TH | trội hoàn toàn | kiểu hình lấy nguyên tỉ lệ sai
+đề: Cho P: Aa × Aa, A quy định hoa đỏ trội hoàn toàn so với a hoa trắng.
+đáp: 3 : 1
+. P: Aa \times Aa
++ F_1: 1AA : 2Aa : 1aa
+S[pheno] \text{Kiểu hình: 2 đỏ : 1 trắng}
+
+# S06 | TH | hai cặp gen phân li độc lập | không sai
+đề: Cho P: AaBb × AaBb, các gen trội hoàn toàn. Tìm tỉ lệ kiểu hình.
+đáp: 9 : 3 : 3 : 1
+. P: AaBb \times AaBb
++ \text{Tỉ lệ kiểu hình: } 9 : 3 : 3 : 1
+
+# S07 | TH | hai cặp gen phân li độc lập | nhầm với lai phân tích
+đề: Cho P: AaBb × AaBb, các gen trội hoàn toàn. Tìm tỉ lệ kiểu hình.
+đáp: 9 : 3 : 3 : 1
+. P: AaBb \times AaBb
+S[pheno] \text{Tỉ lệ kiểu hình: } 1 : 1 : 1 : 1
+
+# S08 | TH | lai phân tích hai cặp gen | không sai
+đề: Cho P: AaBb × aabb. Tìm tỉ lệ kiểu gen.
+đáp: 1 : 1 : 1 : 1
+. P: AaBb \times aabb
++ F_1: 1AaBb : 1Aabb : 1aaBb : 1aabb
+
+# S09 | VD | di truyền liên kết giới tính | không sai
+đề: Người mẹ mang gen bệnh, bố bình thường: X^A X^a × X^A Y.
+đáp: 1 : 1 : 1 : 1
+. P: X^AX^a \times X^AY
++ F_1: 1X^AX^A : 1X^AX^a : 1X^AY : 1X^aY
+
+# S10 | VD | di truyền liên kết giới tính | cho con trai nhận X từ bố
+đề: Người mẹ mang gen bệnh, bố bình thường: X^A X^a × X^A Y.
+đáp: 1 : 1 : 1 : 1
+. P: X^AX^a \times X^AY
+S[cross] F_1: 1X^AX^A : 1X^AX^a : 2X^AY
+
+# S11 | NB | phiên mã | không sai
+đề: Mạch khuôn 3' TAC GGA TTX 5'. Viết trình tự mRNA.
+đáp: 5' AUG XXU AAG 3'
+. \text{Mạch khuôn: 3' TAC GGA TTX 5'}
++ \text{mRNA: 5' AUG XXU AAG 3'}
+
+# S12 | NB | phiên mã | dùng T thay cho U
+đề: Mạch khuôn 3' TAC GGA TTX 5'. Viết trình tự mRNA.
+đáp: 5' AUG XXU AAG 3'
+. \text{Mạch khuôn: 3' TAC GGA TTX 5'}
+S[complement] \text{mRNA: 5' AUG XXU TAG 3'}
+
+# S13 | TH | nhân đôi DNA | ghép nhầm A với G
+đề: Một mạch DNA có trình tự ATG XXT AAG. Viết mạch bổ sung.
+đáp: TAX GGA TTX
+. \text{Mạch 1: ATG XXT AAG}
+S[complement] \text{Mạch 2: TAX GGA GGX}
+
+# S14 | TH | cấu trúc gen | không sai
+đề: Gen có A = 600, G = 900. Tính tổng số nuclêôtit và số liên kết hydrogen.
+đáp: N = 3000; H = 3900
+. A = 600; G = 900
++ N = 2A + 2G = 2 \cdot 600 + 2 \cdot 900 = 3000
++ H = 2A + 3G = 2 \cdot 600 + 3 \cdot 900 = 3900
+
+# S15 | TH | cấu trúc gen | quên nhân hai mạch
+đề: Gen có A = 600, G = 900. Tính tổng số nuclêôtit.
+đáp: 3000
+. A = 600; G = 900
+S[formula] N = A + G = 600 + 900 = 1500
+
+# S16 | TH | cấu trúc gen | đảo hệ số liên kết hydrogen
+đề: Gen có A = 600, G = 900. Tính số liên kết hydrogen.
+đáp: 3900
+. A = 600; G = 900
+S[formula] H = 3A + 2G = 3 \cdot 600 + 2 \cdot 900 = 3600
+
+# S17 | TH | chiều dài gen | quên chia hai
+đề: Gen có N = 3000 nuclêôtit. Tính chiều dài gen.
+đáp: 5100
+. N = 3000
+S[formula] L = N \cdot 3,4 = 3000 \cdot 3,4 = 10200
+
+# S18 | TH | chiều dài gen | không sai
+đề: Gen có N = 3000 nuclêôtit. Tính chiều dài gen.
+đáp: 5100
+. N = 3000
++ L = \frac{N}{2} \cdot 3,4 = 1500 \cdot 3,4 = 5100
+
+# S19 | VD | di truyền quần thể | quên nhân 2 ở kiểu gen dị hợp
+đề: Quần thể cân bằng có p = 0,6; q = 0,4. Viết cấu trúc di truyền.
+đáp: 0,36; 0,48; 0,16
+. p = 0,6; q = 0,4
+S[hardy_sum] 0,36AA : 0,24Aa : 0,16aa
+
+# S20 | VD | di truyền quần thể | không sai
+đề: Quần thể cân bằng có p = 0,6; q = 0,4. Viết cấu trúc di truyền.
+đáp: 0,36; 0,48; 0,16
+. p = 0,6; q = 0,4
+. 0,36AA : 0,48Aa : 0,16aa
+
+# S21 | VD | bài nhiều ý | ý a đúng, ý b sai theo ý a
+đề: Cho P: AaBb × Aabb. a) Tỉ lệ kiểu gen của cặp A. b) Tỉ lệ kiểu hình chung.
+đáp: a) 1 : 2 : 1; b) 3 : 3 : 1 : 1
+. a) P: Aa \times Aa
++ F_1: 1AA : 2Aa : 1aa
+. b) P: AaBb \times Aabb
+S[pheno] \text{Tỉ lệ kiểu hình: } 9 : 3 : 3 : 1
+
+# S22 | TH | sinh lí thực vật | chỉ AI chấm được
+đề: Cây xanh hô hấp vào thời gian nào?
+đáp: cả ngày và đêm
+s \text{Cây xanh chỉ hô hấp vào ban đêm, ban ngày chỉ quang hợp}
+
+# S23 | TH | tuần hoàn | chỉ AI chấm được
+đề: Vì sao máu trong tĩnh mạch chủ có màu đỏ thẫm?
+đáp: vì hemoglobin ít gắn oxygen
+s \text{Vì máu ít oxygen có màu xanh nên nhìn thẫm hơn}
+
+# S24 | NB | sinh thái | không sai, chỉ có chữ
+đề: Sắp xếp chuỗi thức ăn gồm: cỏ, châu chấu, ếch, rắn.
+đáp: cỏ, châu chấu, ếch, rắn
+. \text{Cỏ} \rightarrow \text{châu chấu} \rightarrow \text{ếch} \rightarrow \text{rắn}
+
+# S25 | VD | xác suất di truyền | không sai
+đề: Bố mẹ Aa × Aa. Tính xác suất sinh con có kiểu hình lặn, rồi hai con đều lặn.
+đáp: 1/4; 1/16
+. P: Aa \times Aa
++ F_1: 1AA : 2Aa : 1aa
+. P = \frac{1}{4} \cdot \frac{1}{4} = \frac{1}{16}
+
+# S26 | VD | xác suất di truyền | cộng thay vì nhân hai biến cố độc lập
+đề: Bố mẹ Aa × Aa. Tính xác suất hai con đều có kiểu hình lặn.
+đáp: 1/16
+. P: Aa \times Aa
+s P = \frac{1}{4} + \frac{1}{4} = \frac{1}{2}
+
+# S27 | VD | nguyên phân | không sai
+đề: Một tế bào 2n = 8 nguyên phân 3 lần. Tính số tế bào con và số nhiễm sắc thể trong các tế bào con.
+đáp: 8; 64
+. \text{Số tế bào con: } 2^3 = 8
+. \text{Số NST: } 8 \cdot 8 = 64
+
+# S28 | VD | nguyên phân | nhân thay vì lấy lũy thừa
+đề: Một tế bào 2n = 8 nguyên phân 3 lần. Tính số tế bào con.
+đáp: 8
+S \text{Số tế bào con: } 2^3 = 6
+
+# S29 | VDC | quần thể nhiều ý | ý b sai
+đề: Quần thể có 0,36AA : 0,48Aa : 0,16aa. a) Tính tần số alen A. b) Tính tần số alen a.
+đáp: a) 0,6; b) 0,4
+. a) p = 0,36 + \frac{0,48}{2} = 0,6
+S b) q = 0,16 + \frac{0,48}{2} = 0,64
+
+# S30 | VD | trội không hoàn toàn | không sai
+đề: Hoa đỏ AA, hồng Aa, trắng aa. Cho P: Aa × Aa. Tìm tỉ lệ kiểu hình.
+đáp: 1 đỏ : 2 hồng : 1 trắng
+. P: Aa \times Aa
++ F_1: 1AA : 2Aa : 1aa
++ \text{Kiểu hình: 1 đỏ : 2 hồng : 1 trắng}
+
+# S31 | TH | phép lai thuần chủng | không sai
+đề: Cho P: AA × aa. Tìm F1.
+đáp: 100% Aa
+. P: AA \times aa
++ F_1: 100\% Aa
+
+# S32 | TH | phép lai thuần chủng | cho F1 phân tính
+đề: Cho P: AA × aa. Tìm F1.
+đáp: 100% Aa
+. P: AA \times aa
+S[cross] F_1: 1AA : 1aa
+
+# S33 | VD | hai cặp gen | tỉ lệ kiểu gen AABB sai
+đề: Cho P: AaBb × AaBb. Tính tỉ lệ cây có kiểu gen AABB.
+đáp: 1/16
+. P: AaBb \times AaBb
+. \frac{1}{4} \cdot \frac{1}{4} = \frac{1}{16}
+
+# S34 | TH | dịch mã | tính số amino acid sai phép chia
+đề: mRNA trưởng thành có 1500 nuclêôtit. Tính số bộ ba.
+đáp: 500
+S \text{Số bộ ba} = \frac{1500}{3} = 450
+
+# S35 | VD | hiệu suất sinh thái | không sai
+đề: Sinh vật sản xuất tích lũy 12000 kcal, sinh vật tiêu thụ bậc 1 tích lũy 1200 kcal. Tính hiệu suất.
+đáp: 10 %
+. H = \frac{1200}{12000} \cdot 100\% = 10\%
+
+# S36 | NB | tuần hoàn | không sai, bài viết bằng chữ
+đề: Nêu đường đi của máu trong vòng tuần hoàn phổi.
+đáp: thất phải, động mạch phổi, mao mạch phổi, tĩnh mạch phổi, nhĩ trái
+. \text{Máu từ thất phải theo động mạch phổi đến phổi}
+. \text{Ở phổi máu nhận oxygen và thải carbon dioxide}
+. \text{Máu theo tĩnh mạch phổi về nhĩ trái}

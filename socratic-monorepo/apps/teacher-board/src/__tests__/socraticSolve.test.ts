@@ -126,11 +126,12 @@ describe('thang gợi ý Polya và chẩn đoán', () => {
 
 describe('nhận xét một bước làm: câu hỏi, không sửa hộ', () => {
   it('bước sai → hỏi theo loại lỗi, chi tiết chỉ nằm ở detail', () => {
-    const r = reviewFromGrade({status: 'error', kind: 'sign', title: 'Sai dấu khi chuyển vế', explain: 'Chuyển vế phải đổi dấu.', fix: 'x = 3'});
+    const r = reviewFromGrade({status: 'error', kind: 'sign', title: 'Sai dấu khi chuyển vế', explain: 'Chuyển vế phải đổi dấu.', ask: ['Số nào vừa đổi vế, trước đó nó mang dấu gì?', 'Thay thử lại có đúng không?'], theory: ['Quy tắc chuyển vế'], fix: 'x = 3'} as Parameters<typeof reviewFromGrade>[0]);
     expect(r.verdict).toBe('miss');
     expect(r.question).toMatch(/dấu/);
-    expect(r.question).not.toContain('x = 3');
-    expect(r.detail).toContain('x = 3');
+    expect(r.question).toContain('Số nào vừa đổi vế');
+    expect(r.detail).toContain('Quy tắc chuyển vế');
+    expect(`${r.question} ${r.detail}`).not.toContain('x = 3'); // không cho kết quả, kể cả khi xem chi tiết
   });
   it('bước đúng → hỏi vì sao; không chắc → hỏi lí do', () => {
     expect(reviewFromGrade({status: 'ok'}).verdict).toBe('ok');

@@ -5,14 +5,24 @@ import {level, mend, type Mended} from './mend';
 import {bohr, organic, pedigree} from './chembio';
 import {graphs} from './graph';
 import type {Pt, StrokeLike} from './ink';
-import {chain, charges, cells, circulation, fall, forces, lewis, orbit, punnett, pushOrHit, strings, thrownArc} from './more';
+import {chain, charges, cells, circulation, fall, forces, lewis, orbit, pushOrHit, strings, thrownArc} from './more';
 import {buoyancy, incline, lever, pendulum, pulley, springMass, type Fig, type Found} from './mech';
 import {lens, mirror, refraction} from './optics';
+import {bench, path} from './readLight';
+import {punnett, web} from './readLife';
+import {field, manyForces} from './readMany';
+import {fieldScene, stepsScene, sumScene} from './sceneMany';
+import {webScene} from './sceneWeb';
+import {benchScene, pathScene} from './sceneLight';
 import {bohrScene, organicScene, pedigreeScene} from './sceneChemBio';
-import {chainScene, circulationScene, crossScene} from './sceneLife';
+import {crossScene} from './sceneCross';
+import {chainScene, circulationScene} from './sceneLife';
 import {borrow, galvanicScene, lewisScene, pushScene, throwScene} from './sceneMore';
 import {buoyScene, inclineScene, leverScene, pendulumScene, pulleyScene, springScene} from './sceneMech';
 import {energyScene, growthScene, lensScene, mirrorScene, motionScene, refractionScene} from './sceneOptics';
+import {rigOf} from './readRig';
+import {rigScene} from './sceneRig';
+import {moleScene} from './sceneMole';
 import {solenoid, solenoidScene} from './solenoid';
 import {fillSlots, leftover, look, notesFromText, notesOf, type Note} from './shapes';
 
@@ -34,9 +44,12 @@ export const KINDS: Record<string, Kind> = {
   spring: {engine: 'PHYSICS', title: 'Con lắc lò xo vừa vẽ', scene: springScene, ask: 'Trước khi tăng biên độ: em đoán chu kì tăng, giảm hay giữ nguyên? Sau khi thử: ghi chu kì ở hai biên độ. Bạn em nói "kéo xa hơn thì dao động lâu hơn", số của em nói gì?'},
   buoy: {engine: 'PHYSICS', title: 'Vật trong chất lỏng vừa vẽ', scene: buoyScene, ask: 'Trước khi đổi chất lỏng: em đoán lực đẩy tăng hay giảm khi chất lỏng nặng hơn? Sau khi thử: ghi trọng lượng và lực đẩy. Bạn em nói "vật chìm thì không có lực đẩy", hãy dùng số để phản bác.'},
   pulley: {engine: 'PHYSICS', title: 'Ròng rọc vừa vẽ', scene: pulleyScene, ask: 'Trước khi chạy: em đoán hệ sẽ chuyển động thế nào, lực kéo dây so với trọng lượng ra sao? Sau khi thử: ghi các số đọc được. Bạn em nói "ròng rọc nào cũng làm nhẹ đi một nửa", hãy phản biện.'},
+  rig: {engine: 'PHYSICS', title: 'Hệ vật vừa vẽ', scene: rigScene, ask: 'Trước khi thả tay: em đoán từng vật đi về phía nào, dây nào căng nhất? Sau khi thử: ghi gia tốc và lực căng em đọc được. Bạn em nói "lực căng dây luôn bằng trọng lượng vật treo", số của em nói gì?'},
   lens: {engine: 'PHYSICS', title: 'Thấu kính vừa vẽ', scene: lensScene, ask: 'Trước khi dời vật: em đoán ảnh đổi thế nào khi vật tới gần kính? Sau khi thử: ghi d, d′ và tính chất ảnh ở hai vị trí. Bạn em nói "ảnh ảo thì luôn nhỏ hơn vật", số của em nói gì?'},
   mirror: {engine: 'PHYSICS', title: 'Tia sáng trên gương vừa vẽ', scene: mirrorScene, ask: 'Trước khi quay tia tới: em đoán góc giữa hai tia đổi bao nhiêu khi góc tới tăng 10°? Sau khi thử: ghi số đọc được. Bạn em đo góc tới từ mặt gương, bạn sai ở đâu?'},
   refraction: {engine: 'PHYSICS', title: 'Tia khúc xạ vừa vẽ', scene: refractionScene, ask: 'Trước khi tăng góc tới: em đoán góc khúc xạ có tăng theo đúng tỉ lệ không? Sau khi thử: ghi hai cặp góc. Bạn em nói "góc tới gấp đôi thì góc khúc xạ gấp đôi", hãy kiểm tra.'},
+  bench: {engine: 'PHYSICS', title: 'Quang hệ vừa vẽ', scene: benchScene, ask: 'Trước khi dời vật: em đoán ảnh cuối cùng là thật hay ảo, cùng hay ngược chiều với vật? Sau khi thử: ghi vị trí ảnh qua từng kính. Bạn em nói "ảnh qua kính thứ nhất là ảnh ảo thì kính thứ hai không tạo ảnh được nữa", số liệu của em có đồng ý không?'},
+  path: {engine: 'PHYSICS', title: 'Đường tia sáng vừa vẽ', scene: pathScene, ask: 'Trước khi quay tia tới: em đoán tia ló lệch về phía nào, có lúc nào tia không ló ra được không? Sau khi thử: ghi góc tới và góc khúc xạ ở từng mặt. Bạn em nói "góc tới càng lớn thì tia lệch càng nhiều", số liệu của em có đồng ý không?'},
   motion: {engine: 'PHYSICS', title: 'Đồ thị chuyển động vừa vẽ', scene: motionScene, ask: 'Trước khi chạy: em đoán đoạn nào vật chuyển động nhanh dần, đều, chậm dần? Sau khi chạy: ghi độ dốc và diện tích ở một đoạn. Bạn em nói "đồ thị đi xuống là vật đi lùi", đúng hay sai?'},
   energy: {engine: 'CHEMISTRY', title: 'Giản đồ năng lượng vừa vẽ', scene: energyScene, ask: 'Trước khi thêm xúc tác: em đoán đại lượng nào đổi, đại lượng nào giữ nguyên? Sau khi thử: ghi Eₐ và ΔH trước, sau. Bạn em nói "xúc tác làm phản ứng toả nhiều nhiệt hơn", số của em nói gì?'},
   organic: {engine: 'CHEMISTRY', title: 'Phân tử hữu cơ vừa vẽ', scene: organicScene, ask: 'Trước khi đổi nhóm: em đoán công thức phân tử thay đổi thế nào? Sau khi thử: ghi công thức và loại hợp chất của hai nhóm khác nhau. Bạn em đếm thiếu H vì "không thấy vẽ", hãy giải thích.'},
@@ -48,12 +61,17 @@ export const KINDS: Record<string, Kind> = {
   push: {engine: 'PHYSICS', title: 'Kéo vật trên sàn vừa vẽ', scene: pushScene, ask: 'Trước khi kéo: em đoán kéo nhẹ mà vật chưa trượt thì lực ma sát bằng bao nhiêu? Sau khi thử: ghi lực kéo lúc vật vừa trượt với hai khối lượng. Bạn em nói "vật đứng yên thì không có ma sát", số của em nói gì?'},
   collide: {engine: 'PHYSICS', title: 'Hai vật va chạm vừa vẽ', scene: borrow('PHYS_COLLISION_1D'), as: 'PHYS_COLLISION_1D', ask: 'Trước khi chạy: em đoán sau va chạm mỗi vật đi về phía nào? Sau khi thử: ghi tổng động lượng trước và sau. Bạn em nói "va chạm mềm làm mất động lượng", số của em nói gì?'},
   forces: {engine: 'PHYSICS', title: 'Hai lực vừa vẽ', scene: borrow('PHYS_FORCE_COMPOSITION', {mode: 'sum'}), as: 'PHYS_FORCE_COMPOSITION', ask: 'Trước khi đổi góc: em đoán hợp lực lớn lên hay nhỏ đi khi hai lực mở rộng góc? Sau khi thử: ghi hợp lực ở hai góc. Bạn em nói "hợp lực luôn bằng tổng hai lực", số của em nói gì?'},
+  sum: {engine: 'PHYSICS', title: 'Nhiều lực vừa vẽ', scene: sumScene, ask: 'Trước khi nối đuôi các véctơ: em đoán vật có cân bằng không, nếu không thì đi về phía nào? Sau khi thử: ghi hợp lực trước và sau khi xoay một lực. Bạn em nói "càng nhiều lực thì hợp lực càng lớn", số của em có đồng ý không?'},
+  field: {engine: 'PHYSICS', title: 'Hệ điện tích vừa vẽ', scene: fieldScene, ask: 'Trước khi dời điểm M: em đoán ở đâu điện trường bằng 0? Sau khi thử: ghi cường độ điện trường ở ba vị trí. Bạn em nói "chỗ điện trường bằng 0 thì điện thế cũng bằng 0", số của em nói gì?'},
+  steps: {engine: 'CHEMISTRY', title: 'Phản ứng nhiều bước vừa vẽ', scene: stepsScene, ask: 'Trước khi hạ đỉnh: em đoán bước nào chậm nhất, vì sao? Sau khi thử: ghi năng lượng hoạt hoá từng bước trước và sau. Bạn em nói "hạ đỉnh nào cũng làm phản ứng nhanh lên như nhau", hãy phản biện bằng số liệu.'},
+  web: {engine: 'BIOLOGY', title: 'Lưới thức ăn vừa vẽ', scene: webScene, ask: 'Trước khi bỏ một loài: em đoán loài nào tăng, loài nào mất theo, loài nào vẫn trụ được? Sau khi thử: ghi thay đổi của từng loài. Bạn em nói "mất một loài thì cả lưới sụp đổ", em đồng ý khi nào và phản bác khi nào?'},
   strings: {engine: 'PHYSICS', title: 'Vật treo hai dây vừa vẽ', scene: borrow('PHYS_FORCE_COMPOSITION', {mode: 'balance'}), as: 'PHYS_FORCE_COMPOSITION', ask: 'Trước khi dời đầu dây: em đoán dây càng nằm ngang thì lực căng tăng hay giảm? Sau khi thử: ghi lực căng ở hai góc. Bạn em nói "hai dây chia đôi trọng lượng nên mỗi dây chịu một nửa", đúng khi nào?'},
   charges: {engine: 'PHYSICS', title: 'Hai điện tích vừa vẽ', scene: borrow('PHYS_ELECTRIC_FIELD'), as: 'PHYS_ELECTRIC_FIELD', ask: 'Trước khi dời điện tích: em đoán lực đổi bao nhiêu lần khi khoảng cách giảm một nửa? Sau khi thử: ghi hai số đọc được. Bạn em nói "đường sức có thể cắt nhau", hãy phản biện bằng hình.'},
   orbit: {engine: 'PHYSICS', title: 'Chuyển động tròn vừa vẽ', scene: borrow('PHYS_CIRCULAR_MOTION', {mode: 'circle'}), as: 'PHYS_CIRCULAR_MOTION', ask: 'Trước khi đổi bán kính: em đoán tốc độ và gia tốc hướng tâm thay đổi thế nào? Sau khi thử: ghi số ở hai bán kính. Bạn em nói "quay đều nên không có gia tốc", hãy phản biện.'},
   electrolysis: {engine: 'CHEMISTRY', title: 'Bình điện phân vừa vẽ', scene: borrow('CHEM_ELECTROLYSIS'), as: 'CHEM_ELECTROLYSIS', ask: 'Trước khi đóng điện: em đoán chất nào xuất hiện ở mỗi điện cực? Sau khi thử: ghi khối lượng thu được ở hai cường độ dòng điện. Bạn em nói "cực âm hút ion âm", hãy phản biện.'},
   galvanic: {engine: 'CHEMISTRY', title: 'Pin điện hóa vừa vẽ', scene: galvanicScene, ask: 'Trước khi nhấc cầu muối: em đoán vôn kế thay đổi thế nào? Sau khi thử: ghi số chỉ lúc có và không có cầu muối. Bạn em nói "electron chạy qua cầu muối", hãy phản biện bằng điều em thấy.'},
   lewis: {engine: 'CHEMISTRY', title: 'Cấu trúc phân tử vừa vẽ', scene: lewisScene, ask: 'Trước khi xoay phân tử: em đoán phân tử thẳng, gấp khúc hay chóp? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "viết công thức thẳng hàng thì phân tử thẳng", hãy phản biện.'},
+  mole: {engine: 'CHEMISTRY', title: 'Phân tử vừa vẽ', scene: moleScene, ask: 'Trước khi xoay phân tử: em đếm quanh nguyên tử trung tâm có mấy nhóm electron, và đoán hình dạng? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "cứ bốn nguyên tử bao quanh thì phân tử là tứ diện", số liệu của em có đồng ý không?'},
   cross: {engine: 'BIOLOGY', title: 'Sơ đồ lai vừa vẽ', scene: crossScene, ask: 'Trước khi thu hoạch: em đoán tỉ lệ kiểu hình ở đời con? Sau khi thử: ghi số hạt mỗi loại khi mới thu 20 hạt và khi đủ 200 hạt. Bạn em nói "cứ 4 hạt phải có đúng 1 hạt xanh", số của em nói gì?'},
   circulation: {engine: 'BIOLOGY', title: 'Sơ đồ tuần hoàn vừa vẽ', scene: circulationScene, ask: 'Trước khi dẫn hồng cầu đi: em đoán máu đổi màu ở đâu? Sau khi thử: ghi nơi máu nhận và nhả oxygen. Bạn em nói "động mạch nào cũng chứa máu đỏ tươi", hãy tìm một động mạch phản bác.'},
   chain: {engine: 'BIOLOGY', title: 'Chuỗi thức ăn vừa vẽ', scene: chainScene, ask: 'Trước khi bỏ một loài: em đoán loài nào tăng, loài nào giảm? Sau khi thử: ghi thay đổi của từng loài. Bạn em nói "bớt thú ăn thịt thì cây cỏ được lợi", đúng hay sai trong chuỗi này?'},
@@ -94,7 +112,7 @@ function fill(hit: Found, notes: Note[], reach: number): Fig {
     delete num.h;
   }
   // chiều mũi tên, dấu ghi trong vòng quyết định dấu của số viết cạnh
-  if (hit.fig.kind === 'collide' || hit.fig.kind === 'charges') Object.keys(got).forEach((k) => hit.fig.num[k] < 0 && (num[k] = -Math.abs(got[k])));
+  if (hit.fig.kind === 'collide' || hit.fig.kind === 'charges' || hit.fig.kind === 'field') Object.keys(got).forEach((k) => hit.fig.num[k] < 0 && (num[k] = -Math.abs(got[k])));
   if (hit.fig.kind === 'buoy' && 'm' in num) {
     if (!('rho' in got)) num.rho = Number(((num.m / num.V) * 1e6).toPrecision(4));
     else if (!('V' in got)) num.V = Number(((num.m / num.rho) * 1e6).toPrecision(4));
@@ -142,11 +160,13 @@ function recognize(ink: StrokeLike[], o: ReadOptions): Drawn[] {
   const {subject} = o;
   // ống dây đứng trước lò xo: lõi chạm miệng ống trông như vật gắn đầu lò xo
   // lò xo đứng trước con lắc đơn: lò xo treo cũng là một nét thẳng đứng nối trần với vật
-  const one = [...(subject === 'MATH' ? [] : [(q: typeof L) => thrownArc(q, subject)]), lever, incline, solenoid, springMass, pendulum, buoyancy, pulley, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
-  let hits: Found[] = one.slice(0, 1);
+  const one = [...(subject === 'MATH' ? [] : [(q: typeof L) => thrownArc(q, subject)]), lever, incline, solenoid, springMass, pendulum, buoyancy, pulley, bench, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
+  // hệ ghép: nhận khi nó giải thích được nhiều nét hơn bộ đọc hình đơn (bộ đọc ròng rọc bỏ qua vật thứ ba treo bên dưới)
+  const whole = subject === 'MATH' ? null : rigOf(L);
+  let hits: Found[] = whole && (!one.length || whole.used.size > one[0].used.size || (whole.used.size === one[0].used.size && !['pulley', 'spring', 'incline', 'lever'].includes(one[0].fig.kind))) ? [whole] : one.slice(0, 1);
   // các hình đọc thêm đứng sau: không giành hình mà bộ đọc cũ đã nhận
   if (!hits.length && subject !== 'MATH')
-    for (const f of [cells, charges, orbit, strings, pushOrHit, fall, punnett, circulation, chain]) {
+    for (const f of [cells, field, charges, orbit, strings, pushOrHit, fall, punnett, circulation, chain, web]) {
       const h = f(L, subject);
       if (h) {
         hits = [h];
@@ -156,7 +176,7 @@ function recognize(ink: StrokeLike[], o: ReadOptions): Drawn[] {
   if (!hits.length && subject === 'CHEMISTRY') hits = [lewis(L, subject)].filter((h): h is Found => !!h);
   if (!hits.length && subject !== 'MATH') hits = [organic(L, subject === 'CHEMISTRY')].filter((h): h is Found => !!h);
   if (!hits.length && subject !== 'MATH') hits = graphs(L);
-  if (!hits.length && subject !== 'MATH') hits = [forces(L, subject) ?? lewis(L, subject)].filter((h): h is Found => !!h);
+  if (!hits.length && subject !== 'MATH') hits = [forces(L, subject) ?? manyForces(L, subject) ?? path(L) ?? lewis(L, subject)].filter((h): h is Found => !!h);
   const out = hits.map((h): Drawn => {
     const {labels} = leftover(L, h.used);
     const notes = [...(o.typed ?? []), ...notesOf(L, labels, o.read)];

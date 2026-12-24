@@ -8,6 +8,8 @@ import {ORGAN_DETAIL} from '../../utils/presets/organDetail';
 import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL} from './SceneLab';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {quizTrial} from '../../utils/quizTrial';
+import {useLiveModel} from '../../utils/liveModel';
 import {introOf, useNarration} from './Narration';
 import {marksOf} from '../../utils/formulas';
 import {useHandPoint} from './HandControl';
@@ -109,7 +111,7 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
   const [flowOn, setFlowOn] = useState(true);
   const reduced = usePrefersReducedMotion();
   const atlas = data.atlas;
-  const has3d = ANATOMY_3D.has(id) || !!atlas;
+  const has3d = !quizTrial() && (ANATOMY_3D.has(id) || !!atlas);
   const [in3d, setIn3d] = useState(false);
   /** tim: xem mặt ngoài (mạch vành, cơ tim) hay bổ dọc (buồng, van, dòng máu) */
   const [heartView, setHeartView] = useState<'cut' | 'ext'>('cut');
@@ -150,6 +152,17 @@ const SystemView: React.FC<{id: string; data: AnatomyData; initialSel: string | 
     introOf(id, [`Hình gồm: ${data.parts.map((x) => x.label).join(', ')}`, data.flow && `Có dòng chảy: ${data.flow.label}`, data.tour?.length && `Thứ tự đi theo: ${data.tour.map((x) => data.parts.find((q) => q.id === x)?.label ?? x).join(', rồi ')}`, data.note]),
     [...(quiz ? [['Hãy tìm', nameOf(quiz.ask)] as [string, string]] : []), ...(part ? [['Đang chỉ vào', partWords(part)] as [string, string]] : [])],
   );
+  // câu hỏi, AI, giọng nói gọi tên bộ phận → chọn đúng bộ phận ấy (mở lại nhóm đang ẩn nếu cần)
+  useLiveModel(() => ({
+    id,
+    parts: data.parts.filter((x) => x.label).map((x) => ({id: x.id, label: x.label, say: x.body})),
+    readouts: part ? [['Đang chỉ vào', part.label]] : [],
+    mark: (k) => {
+      const g = k && atlas?.groups.find((x) => x.ids.includes(k));
+      if (g && hide.includes(g.id)) setHide(hide.filter((x) => x !== g.id));
+      setSel(k);
+    },
+  }));
   // Công thức liên quan: chạm một đại lượng thì chọn bộ phận tương ứng (tô nổi, thẻ chú giải) như khi chạm vào hình
   const thA = useTheory(id);
   useEffect(() => {
@@ -420,10 +433,11 @@ const OrganDetailView: React.FC<{organ: string; initialSub?: string; crumbs: Rea
   const [tour, setTour] = useState<number | null>(null);
   const [in3d, setIn3d] = useState(false);
   useEffect(() => {
-    if (canWebGL()) setIn3d(true);
+    if (!quizTrial() && canWebGL()) setIn3d(true);
   }, []);
   const part = d.parts.find((x) => x.id === sel) ?? null;
   useNarration(`Cấu tạo chi tiết, gồm: ${d.parts.map((x) => x.label).join(', ')}${d.note ? `. ${d.note}` : ''}`, part ? [['Đang chỉ vào', partWords(part)]] : []);
+  useLiveModel(() => ({id: organ, title: d.title, parts: d.parts.map((x) => ({id: x.id, label: x.label, say: x.body})), mark: setSel}));
   const state3d = React.useMemo(
     () => ({sel: sel ?? '', flow: '1', ...Object.fromEntries(d.parts.flatMap((x) => [[`L:${x.id}`, x.label], [`T:${x.id}`, x.title], [`B:${x.id}`, x.body], [`F:${x.id}`, x.facts ? JSON.stringify(x.facts) : '']]))}),
     [sel, d.parts],

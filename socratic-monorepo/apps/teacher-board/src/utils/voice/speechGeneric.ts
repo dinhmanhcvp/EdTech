@@ -212,7 +212,7 @@ export function interpretGeneric(transcript: string, id: string): GenericResult 
   return interpretControls(transcript, controlsOf(id), id);
 }
 
-function interpretControls(transcript: string, ctls: Control[], id: string): GenericResult | null {
+export function interpretControls(transcript: string, ctls: Control[], id: string): GenericResult | null {
   if (!ctls.length) return null;
   const raws = ctls.map(labelWords);
   const keys = new Set(raws.map((w) => w.keyTok));

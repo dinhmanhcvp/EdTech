@@ -76,6 +76,10 @@ export function buildClassroomSnapshot(lesson: MicroLesson, notes?: LessonNotes 
   };
   if (notes?.summary?.trim()) snapshot.summary = clip(notes.summary, 500);
   if (notes?.key_points.length) snapshot.keyPoints = notes.key_points.slice(0, 8).map((k) => clip(k, 240));
+  else if (lesson.focus?.length) snapshot.keyPoints = lesson.focus.slice(0, 8).map((f) => clip(f.title, 240));
+  if (lesson.focus?.length) snapshot.focus = lesson.focus.slice(0, 12);
+  if (lesson.boards?.length) snapshot.boards = lesson.boards.slice(0, 10);
+  if (lesson.quiz?.questions.length) snapshot.quiz = lesson.quiz;
   if (notes?.review_questions.length) snapshot.reviewQuestions = notes.review_questions.slice(0, 8).map((q) => clip(q, 240));
   return snapshot;
 }
@@ -133,4 +137,15 @@ export async function publishRecap(snapshot: ClassroomSnapshot, fetchImpl: typeo
   const {code} = (await res.json()) as {code?: string};
   if (!code) throw new SnapshotPublishError('Máy chủ không trả mã xem lại.');
   return {code, sections: snapshot.boardSnapshots.length};
+}
+
+export interface QuizResults {
+  students: number;
+  questions: {id: string; answered: number; first?: number; after_hint?: number; choices?: number[]; items?: number[]; self?: number[]}[];
+}
+/** Cả lớp làm bài kiểm tra cuối tiết tới đâu (chỉ có số đếm, không có tên). */
+export async function fetchQuizResults(code: string, fetchImpl: typeof fetch = fetch): Promise<QuizResults> {
+  const r = await fetchImpl(`${apiBase()}/api/v1/student/recap/${encodeURIComponent(code)}/results`, {headers: authHeaders(), cache: 'no-store'});
+  if (!r.ok) throw new SnapshotPublishError(`Máy chủ trả lỗi ${r.status}.`, r.status);
+  return (await r.json()) as QuizResults;
 }

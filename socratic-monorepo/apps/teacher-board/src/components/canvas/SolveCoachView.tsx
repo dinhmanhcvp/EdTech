@@ -58,7 +58,7 @@ export const SolveCoachView: React.FC<{
     pushCoach(`Bẫy hay gặp: ${pitfallQuestion(ty, st.pitfall)}`);
   };
 
-  const ctxFor = (note?: string): BoardContext => ({...getContext(), problem, problem_type: ty.label, stage: STAGE_TITLE[st.level], ...(note ? {student_note: note} : {})});
+  const ctxFor = (note?: string): BoardContext => ({...getContext(), problem, problem_type: ty.label, type_subject: ty.subject, type_guide: {given: ty.given, plan: ty.plan, step: ty.step, check: ty.check, pitfalls: ty.pitfalls}, stage: STAGE_TITLE[st.level], ...(note ? {student_note: note} : {})});
   const askAi = async (level: number, note?: string) => {
     setBusy(true);
     try {

@@ -50,7 +50,7 @@ export function LoginForm({onLogin}: {onLogin: (s: HubStudent) => void}) {
   return (
     <form onSubmit={submit} className="mx-auto flex w-full max-w-sm flex-col gap-2 rounded-xl border border-stone-200 bg-white p-4">
       <label className="text-sm font-semibold text-stone-800" htmlFor="login-code">Mã học sinh</label>
-      <input id="login-code" data-testid="login-code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters"
+      <input id="login-code" data-no-symbols data-testid="login-code" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters"
         autoCorrect="off" spellCheck={false} enterKeyHint="go" maxLength={12}
         className="rounded-lg border border-stone-300 px-3 py-2.5 font-mono text-lg uppercase tracking-widest placeholder:font-sans placeholder:text-base placeholder:normal-case placeholder:tracking-normal" placeholder="Mã thầy cô phát" />
       <p className="text-xs text-mute">Mã gồm 6 chữ và số, thầy cô phát cho từng em. Chưa có mã thì hỏi thầy cô.</p>

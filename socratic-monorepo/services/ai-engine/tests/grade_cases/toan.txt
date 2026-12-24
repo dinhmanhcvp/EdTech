@@ -1,0 +1,510 @@
+# T01 | NB | phương trình bậc nhất | không sai
+đề: Giải phương trình 2x + 3 = 7
+đáp: x = 2
+. 2x + 3 = 7
++ 2x = 7 - 3
++ 2x = 4
++ x = 2
+
+# T02 | NB | phương trình bậc nhất | chuyển vế không đổi dấu
+đề: Giải phương trình 2x + 3 = 7
+đáp: x = 2
+. 2x + 3 = 7
+S[sign_move] 2x = 7 + 3
+> 2x = 10
+> x = 5
+
+# T03 | NB | phương trình bậc nhất | lấy vế phải trừ hệ số
+đề: Giải phương trình 5x = 20
+đáp: x = 4
+. 5x = 20
+S[divide] x = 15
+
+# T04 | TH | phương trình có ngoặc | bỏ ngoặc quên đổi dấu
+đề: Giải phương trình 5 - (x - 2) = 4
+đáp: x = 3
+. 5 - (x - 2) = 4
+S[sign_move] 5 - x - 2 = 4
+> 3 - x = 4
+> x = -1
+
+# T05 | TH | phương trình có ngoặc | nhân sót một số hạng
+đề: Giải phương trình 3(x + 2) = 15
+đáp: x = 3
+. 3(x+2) = 15
+S 3x + 2 = 15
+> 3x = 13
+> x = \frac{13}{3}
+
+# T06 | TH | phương trình có mẫu | không sai
+đề: Giải phương trình x/2 + x/3 = 5
+đáp: x = 6
+. \frac{x}{2} + \frac{x}{3} = 5
++ 3x + 2x = 30
++ 5x = 30
++ x = 6
+
+# T07 | TH | phương trình có mẫu | quy đồng quên nhân vế phải
+đề: Giải phương trình x/2 + x/3 = 5
+đáp: x = 6
+. \frac{x}{2} + \frac{x}{3} = 5
+S \Rightarrow 3x + 2x = 5
+> 5x = 5
+> x = 1
+
+# T08 | TH | phương trình bậc hai | không sai, dùng biệt thức
+đề: Giải phương trình x² − 5x + 6 = 0
+đáp: x = 2; x = 3
+. x^2 - 5x + 6 = 0
++ \Delta = b^2 - 4ac = 25 - 24 = 1
++ x_1 = \frac{5+1}{2} = 3
++ x_2 = \frac{5-1}{2} = 2
++ S = \{2; 3\}
+
+# T09 | TH | phương trình bậc hai | tính sai biệt thức
+đề: Giải phương trình x² − 5x + 6 = 0
+đáp: x = 2; x = 3
+. x^2 - 5x + 6 = 0
+S[delta] \Delta = b^2 - 4ac = 25 - 12 = 13
+
+# T10 | TH | phương trình bậc hai | quên dấu âm của b
+đề: Giải phương trình x² − 5x + 6 = 0
+đáp: x = 2; x = 3
+. x^2 - 5x + 6 = 0
++ \Delta = (-5)^2 - 4 \cdot 1 \cdot 6 = 1
+S[roots] x_1 = \frac{-5+1}{2} = -2
+
+# T11 | TH | phương trình bậc hai | dấu của c làm sai biệt thức, kết luận vô nghiệm
+đề: Giải phương trình x² + 2x − 3 = 0
+đáp: x = 1; x = -3
+. x^2 + 2x - 3 = 0
+S[delta] \Delta = 2^2 - 4 \cdot 1 \cdot 3 = 4 - 12 = -8
+> \text{Phương trình vô nghiệm}
+
+# T12 | TH | phương trình tích | chia hai vế cho ẩn, mất nghiệm
+đề: Giải phương trình x² = 3x
+đáp: x = 0; x = 3
+. x^2 = 3x
+S[lost_root] x = 3
+
+# T13 | TH | phương trình tích | không sai, viết từng trường hợp
+đề: Giải phương trình x² = 3x
+đáp: x = 0; x = 3
+. x^2 = 3x
++ x^2 - 3x = 0
++ x(x - 3) = 0
++ x = 0 \text{ hoặc } x - 3 = 0
++ x = 0 \text{ hoặc } x = 3
+
+# T14 | TH | phương trình bình phương | quên nghiệm âm
+đề: Giải phương trình x² = 16
+đáp: x = 4; x = -4
+. x^2 = 16
+S[lost_root] x = 4
+
+# T15 | VD | phương trình chứa căn | quên loại nghiệm ngoại lai
+đề: Giải phương trình √(x + 3) = x − 3
+đáp: x = 6
+. \sqrt{x+3} = x - 3
++ \Rightarrow x + 3 = (x-3)^2
++ x + 3 = x^2 - 6x + 9
++ x^2 - 7x + 6 = 0
+S[extraneous] x = 1 \text{ hoặc } x = 6
+
+# T16 | VD | phương trình chứa căn | không sai, có thử lại
+đề: Giải phương trình √(x + 3) = x − 3
+đáp: x = 6
+. \sqrt{x+3} = x - 3
++ x + 3 = (x-3)^2
++ x^2 - 7x + 6 = 0
+. x = 1 \text{ (loại)}
++ x = 6
+
+# T17 | VD | phương trình chứa căn | khai triển sai bình phương của hiệu
+đề: Giải phương trình √(x + 3) = x − 3
+đáp: x = 6
+. \sqrt{x+3} = x - 3
++ x + 3 = (x-3)^2
+S[square_sum] x + 3 = x^2 + 9
+> x^2 - x + 6 = 0
+
+# T18 | TH | hằng đẳng thức | bình phương của tổng
+đề: Khai triển (x + 3)²
+đáp: x^2 + 6x + 9
+. (x+3)^2
+S[square_sum] = x^2 + 9
+
+# T19 | TH | rút gọn biểu thức | rút gọn từng số hạng
+đề: Rút gọn A = (x² − 9)/(x − 3)
+đáp: x + 3
+. A = \frac{x^2 - 9}{x - 3}
+S[identity] A = x - 3
+
+# T20 | TH | rút gọn biểu thức | không sai
+đề: Rút gọn A = (x² − 9)/(x − 3)
+đáp: x + 3
+. A = \frac{x^2 - 9}{x - 3}
++ A = \frac{(x-3)(x+3)}{x-3} = x + 3
+
+# T21 | TH | bất phương trình | quên đổi chiều
+đề: Giải bất phương trình −2x + 3 < 7
+đáp: x > -2
+. -2x + 3 < 7
++ -2x < 4
+S[flip] x < -2
+
+# T22 | TH | bất phương trình | mất dấu bằng
+đề: Giải bất phương trình 3x − 6 ≥ 0
+đáp: x \ge 2
+. 3x - 6 \ge 0
++ 3x \ge 6
+S[endpoint] x > 2
+
+# T23 | VD | bất phương trình bậc hai | lấy nhầm miền trong khoảng hai nghiệm
+đề: Giải bất phương trình x² − 4x + 3 > 0
+đáp: x < 1 hoặc x > 3
+. x^2 - 4x + 3 > 0
+S[region] 1 < x < 3
+
+# T24 | VD | bất phương trình bậc hai | không sai
+đề: Giải bất phương trình x² − 4x + 3 > 0
+đáp: x < 1 hoặc x > 3
+. x^2 - 4x + 3 > 0
++ x < 1 \text{ hoặc } x > 3
++ S = (-\infty; 1) \cup (3; +\infty)
+
+# T25 | TH | hệ phương trình | trừ hai phương trình sai vế phải
+đề: Giải hệ x + y = 5 và x − y = 1
+đáp: x = 3; y = 2
+. \begin{cases} x + y = 5 \\ x - y = 1 \end{cases}
+S[system] 2x = 4
+> x = 2
+
+# T26 | TH | hệ phương trình | không sai, phương pháp thế
+đề: Giải hệ 2x + y = 7 và x − y = 2
+đáp: x = 3; y = 1
+. 2x + y = 7
+. x - y = 2
++ x = y + 2
++ 2(y + 2) + y = 7
++ 3y = 3
++ y = 1
++ x = 3
+
+# T27 | TH | phương trình mũ | không sai
+đề: Giải phương trình 2^x = 8
+đáp: x = 3
+. 2^x = 8
++ 2^x = 2^3
++ x = 3
+
+# T28 | TH | phương trình logarit | nhân cơ số với vế phải
+đề: Giải phương trình log₂(x − 1) = 3
+đáp: x = 9
+. \log_2(x - 1) = 3
+S[log_rule] x - 1 = 6
+> x = 7
+
+# T29 | VD | phương trình logarit | quên điều kiện xác định
+đề: Giải phương trình log₂x + log₂(x − 2) = 3
+đáp: x = 4
+. \log_2 x + \log_2 (x-2) = 3
++ \log_2 [x(x-2)] = 3
++ x(x-2) = 8
++ x^2 - 2x - 8 = 0
+S[extraneous] x = 4 \text{ hoặc } x = -2
+
+# T30 | VD | phương trình lượng giác | thiếu một họ nghiệm
+đề: Giải phương trình sin x = 1/2
+đáp: x = π/6 + k2π; x = 5π/6 + k2π
+. \sin x = \frac{1}{2}
+S[missing_family] x = \frac{\pi}{6} + k2\pi
+
+# T31 | VD | phương trình lượng giác | không sai
+đề: Giải phương trình 2cos x − 1 = 0
+đáp: x = ±π/3 + k2π
+. 2\cos x - 1 = 0
++ \cos x = \frac{1}{2}
++ x = \frac{\pi}{3} + k2\pi \text{ hoặc } x = -\frac{\pi}{3} + k2\pi
+
+# T32 | TH | đạo hàm | quên nhân số mũ
+đề: Tính đạo hàm của y = x³ − 3x² + 2
+đáp: y' = 3x^2 - 6x
+. y = x^3 - 3x^2 + 2
+S[derivative] y' = 3x^2 - 3x
+
+# T33 | VD | cực trị hàm số | không sai
+đề: Tìm cực trị của hàm số y = x³ − 3x² + 2
+đáp: (0; 2) và (2; -2)
+. y = x^3 - 3x^2 + 2
++ y' = 3x^2 - 6x
++ y' = 0 \Leftrightarrow 3x^2 - 6x = 0 \Leftrightarrow x = 0 \text{ hoặc } x = 2
++ y(0) = 2; y(2) = -2
+
+# T34 | VD | cực trị hàm số | tính sai giá trị cực tiểu
+đề: Tìm giá trị cực tiểu của hàm số y = x³ − 3x² + 2
+đáp: -2
+. y = x^3 - 3x^2 + 2
++ y' = 3x^2 - 6x
++ y' = 0 \Leftrightarrow x = 0; x = 2
+S[evaluate] y(2) = 2
+
+# T35 | VDC | cực trị hàm số | đạo hàm sai kéo theo các bước sau
+đề: Tìm các điểm cực trị của f(x) = x⁴ − 2x² + 1
+đáp: x = 0; x = 1; x = -1
+. f(x) = x^4 - 2x^2 + 1
+S[derivative] f'(x) = 4x^3 - 2x
+> f'(x) = 0 \Leftrightarrow 2x(2x^2 - 1) = 0
+
+# T36 | TH | nguyên hàm | dùng nhầm quy tắc đạo hàm
+đề: Tìm nguyên hàm của x²
+đáp: x^3/3 + C
+S[antiderivative] \int x^2 dx = 2x + C
+
+# T37 | NB | nguyên hàm | thiếu hằng số
+đề: Tìm họ nguyên hàm của 2x
+đáp: x^2 + C
+~[missing_c] \int 2x dx = x^2
+
+# T38 | TH | tích phân | không sai
+đề: Tính tích phân của x² từ 0 đến 3
+đáp: 9
++ \int_0^3 x^2 dx = \left. \frac{x^3}{3} \right|_0^3 = 9
+
+# T39 | TH | tích phân | quên chia cho số mũ mới
+đề: Tính tích phân của x² từ 0 đến 3
+đáp: 9
+S[integral] \int_0^3 x^2 dx = \left. x^3 \right|_0^3 = 27
+
+# T40 | TH | tổ hợp, xác suất | không sai
+đề: Lấy ngẫu nhiên 3 học sinh trong 10 học sinh có 4 nữ. Tính xác suất được 3 nữ.
+đáp: 1/30
++ n(\Omega) = C_{10}^3 = 120
++ n(A) = C_4^3 = 4
+. P(A) = \frac{4}{120} = \frac{1}{30}
+
+# T41 | TH | tổ hợp, xác suất | tính sai tổ hợp, xác suất lớn hơn 1
+đề: Lấy ngẫu nhiên 2 viên bi trong 5 viên bi có 3 bi đỏ. Tính xác suất được 2 bi đỏ.
+đáp: 3/10
++ n(\Omega) = C_5^2 = 10
+S[combination] n(A) = C_3^2 = 6
+. P(A) = \frac{6}{10}
+
+# T42 | TH | cấp số cộng | sai số lần cộng công sai
+đề: Cho cấp số cộng có u₁ = 3, d = 2. Tính u₁₀.
+đáp: 21
+. u_1 = 3; d = 2
+S[sequence] u_{10} = u_1 + 10d = 23
+
+# T43 | TH | cấp số cộng | không sai
+đề: Cho cấp số cộng có u₁ = 3, d = 2. Tính u₁₀.
+đáp: 21
+. u_1 = 3; d = 2
+. u_{10} = u_1 + 9d = 3 + 9 \cdot 2 = 21
+
+# T44 | TH | tọa độ vectơ | lấy điểm đầu trừ điểm cuối
+đề: Cho A(1; 2; 3), B(3; 5; 4). Tìm tọa độ vectơ AB.
+đáp: (2; 3; 1)
+. A(1; 2; 3), B(3; 5; 4)
+S[vector_order] \overrightarrow{AB} = (-2; -3; -1)
+
+# T45 | VD | bài nhiều ý | ý a đúng, ý b sai, ý c đúng
+đề: a) Giải x + 1 = 3. b) Giải 2x = 8. c) Giải x² = 9.
+đáp: a) x = 2; b) x = 4; c) x = 3, x = -3
+. a) x + 1 = 3
++ x = 2
+. b) 2x = 8
+S[divide] x = 6
+. c) x^2 = 9
++ x = 3 \text{ hoặc } x = -3
+
+# T46 | VD | thể tích khối nón, trụ | tính sai lũy thừa
+đề: Tính thể tích khối trụ có r = 3 cm, h = 5 cm
+đáp: 45π
+. r = 3; h = 5
+S V = \pi r^2 h = \pi \cdot 6 \cdot 5 = 30\pi
+
+# T47 | TH | định lí Pythagore | cộng cạnh trước khi bình phương
+đề: Tam giác ABC vuông tại A, AB = 3 cm, AC = 4 cm. Tính BC.
+đáp: 5
+s BC^2 = (AB + AC)^2
+
+# T48 | TH | định lí Pythagore | không sai
+đề: Tam giác ABC vuông tại A, AB = 3 cm, AC = 4 cm. Tính BC.
+đáp: 5
+. AB = 3; AC = 4
+. BC^2 = AB^2 + AC^2 = 3^2 + 4^2 = 25
+. BC = 5
+
+# T49 | VDC | tham số m | chỉ AI chấm được
+đề: Tìm m để phương trình x² − 2x + m = 0 có hai nghiệm phân biệt
+đáp: m < 1
+. x^2 - 2x + m = 0
+. \Delta' = 1 - m
+s \Delta' > 0 \Leftrightarrow m > 1
+
+# T50 | TH | giới hạn | thay thẳng số vào dạng vô định
+đề: Tính giới hạn của (x² − 4)/(x − 2) khi x dần tới 2
+đáp: 4
+S[limit] \lim_{x \to 2} \frac{x^2-4}{x-2} = 0
+
+# T51 | TH | giới hạn | không sai
+đề: Tính giới hạn của (x² − 4)/(x − 2) khi x dần tới 2
+đáp: 4
++ \lim_{x \to 2} \frac{x^2-4}{x-2} = \lim_{x \to 2} (x+2) = 4
+
+# T52 | VD | đặt ẩn phụ | không sai, máy không được báo sai
+đề: Giải phương trình x⁴ − 5x² + 4 = 0
+đáp: x = ±1; x = ±2
+. x^4 - 5x^2 + 4 = 0
+. \text{Đặt } t = x^2, t \ge 0
+. t^2 - 5t + 4 = 0
+. t = 1 \text{ hoặc } t = 4
+. \text{Với } t = 1: x^2 = 1 \Leftrightarrow x = \pm 1
+. \text{Với } t = 4: x^2 = 4 \Leftrightarrow x = \pm 2
+
+# T53 | VD | phương trình chứa ẩn ở mẫu | không loại giá trị làm mẫu bằng 0
+đề: Giải phương trình x²/(x − 1) = 1/(x − 1)
+đáp: x = -1
+. \frac{x^2}{x-1} = \frac{1}{x-1}
++ x^2 = 1
+S[extraneous] x = 1 \text{ hoặc } x = -1
+
+# T54 | TH | phép tính số | sai thứ tự phép tính
+đề: Tính 2 + 3 · 4
+đáp: 14
+S[arith] 2 + 3 \cdot 4 = 20
+
+# T55 | TH | thống kê | tính trung bình sai phép chia
+đề: Tính trung bình cộng của 6, 7, 8, 9
+đáp: 7,5
+S[arith_frac] \bar{x} = \frac{6+7+8+9}{4} = \frac{30}{4} = 7
+
+# T56 | VD | bài giải có câu chữ | không sai
+đề: Một hình chữ nhật có chiều dài hơn chiều rộng 3 m, diện tích 40 m². Tìm chiều rộng.
+đáp: 5
+. \text{Gọi chiều rộng là } x (x > 0)
+. \text{Ta có phương trình: } x(x+3) = 40
++ x^2 + 3x - 40 = 0
+. x = 5
+. \text{Vậy chiều rộng là 5 m}
+
+# T57 | VDC | khảo sát hàm số nhiều ý | ý c sai giá trị
+đề: Cho hàm số y = x³ − 3x + 2. a) Tính đạo hàm. b) Tìm các điểm cực trị. c) Tính giá trị cực đại, cực tiểu.
+đáp: a) 3x² − 3; b) x = ±1; c) 4 và 0
+. y = x^{3} - 3x + 2
++ a) y' = 3x^{2} - 3
++ b) y' = 0 \Leftrightarrow 3x^{2} - 3 = 0 \Leftrightarrow x = \pm 1
++ c) y(-1) = 4
+S[evaluate] y(1) = -4
+
+# T58 | VDC | phương trình mũ, đặt ẩn phụ | không sai
+đề: Giải phương trình 4^x − 5·2^x + 4 = 0
+đáp: x = 0; x = 2
+. 4^{x} - 5 \cdot 2^{x} + 4 = 0
+. \text{Đặt } t = 2^{x} \, (t > 0)
+. t^{2} - 5t + 4 = 0
+. \Leftrightarrow t = 1 \text{ hoặc } t = 4
+. \text{Với } t = 1 \Rightarrow x = 0
+. \text{Với } t = 4 \Rightarrow x = 2
+
+# T59 | VD | phương trình chứa ẩn ở mẫu | khử mẫu sai một vế
+đề: Giải phương trình 3/(x − 1) = 2/(x + 1)
+đáp: x = -5
+. \frac{3}{x-1} = \frac{2}{x+1}
+S 3(x-1) = 2(x+1)
+> 3x - 3 = 2x + 2
+> x = 5
+
+# T60 | VD | phương trình chứa ẩn ở mẫu | không sai
+đề: Giải phương trình 3/(x − 1) = 2/(x + 1)
+đáp: x = -5
+. \frac{3}{x-1} = \frac{2}{x+1} \quad (x \neq \pm 1)
++ 3(x+1) = 2(x-1)
++ 3x + 3 = 2x - 2
++ x = -5
+
+# T61 | VD | giá trị lượng giác | không sai, bài chỉ có chữ và số
+đề: Cho sin a = 3/5, a là góc nhọn. Tính cos a.
+đáp: 4/5
+. \sin^2 a + \cos^2 a = 1
+. \cos^2 a = 1 - \frac{9}{25} = \frac{16}{25}
+. \cos a = \frac{4}{5}
+
+# T62 | VDC | tích phân từng phần | không sai
+đề: Tính tích phân của x·e^x từ 0 đến 1
+đáp: 1
+. I = \int_0^1 x e^x dx
+. u = x; dv = e^x dx
+. I = \left. x e^x \right|_0^1 - \int_0^1 e^x dx = e - (e - 1) = 1
+
+# T63 | VD | tích phân đa thức | sai dấu khi thay cận
+đề: Tính tích phân của 2x − 1 từ 1 đến 3
+đáp: 6
+S[integral] \int_{1}^{3} (2x-1) dx = \left. (x^2 - x) \right|_1^3 = 6 + 0 + 2 = 8
+
+# T64 | VD | hệ bậc hai | không sai
+đề: Giải hệ x + y = 3 và xy = 2
+đáp: (1; 2), (2; 1)
+. \begin{cases} x + y = 3 \\ xy = 2 \end{cases}
++ y = 3 - x
++ x(3 - x) = 2
++ x^2 - 3x + 2 = 0
+. x = 1 \text{ hoặc } x = 2
+
+# T65 | VD | Viète | sai dấu tổng hai nghiệm
+đề: Cho phương trình x² − 7x + 10 = 0 có hai nghiệm x₁, x₂. Tính x₁ + x₂ và x₁x₂.
+đáp: 7; 10
+. x^2 - 7x + 10 = 0
+. x_1 x_2 = 10
+s x_1 + x_2 = -7
+
+# T66 | TH | rút gọn căn | không sai
+đề: Rút gọn √50 − √18
+đáp: 2√2
++ \sqrt{50} - \sqrt{18} = 5\sqrt{2} - 3\sqrt{2} = 2\sqrt{2}
+
+# T67 | TH | rút gọn căn | trừ dưới dấu căn
+đề: Rút gọn √50 − √18
+đáp: 2√2
+S \sqrt{50} - \sqrt{18} = \sqrt{32} = 4\sqrt{2}
+
+# T68 | VD | phương trình mặt phẳng | không sai, máy để AI chấm
+đề: Viết phương trình mặt phẳng qua A(1; 0; 2), vectơ pháp tuyến n = (2; −1; 3)
+đáp: 2x − y + 3z − 8 = 0
+. 2(x - 1) - (y - 0) + 3(z - 2) = 0
+. \Leftrightarrow 2x - y + 3z - 8 = 0
+
+# T69 | VD | phương trình mặt phẳng | cộng sai hằng số
+đề: Viết phương trình mặt phẳng qua A(1; 0; 2), vectơ pháp tuyến n = (2; −1; 3)
+đáp: 2x − y + 3z − 8 = 0
+. 2(x - 1) - (y - 0) + 3(z - 2) = 0
+s \Leftrightarrow 2x - y + 3z - 4 = 0
+
+# T70 | VD | bất phương trình logarit | quên điều kiện
+đề: Giải bất phương trình log₂(x − 1) < 3
+đáp: 1 < x < 9
+. \log_2 (x-1) < 3
+. x - 1 < 8
+S[domain] x < 9
+
+# T71 | VDC | giá trị lớn nhất, nhỏ nhất | không sai
+đề: Tìm giá trị lớn nhất của f(x) = −x² + 4x + 1 trên [0; 3]
+đáp: 5
+. f(x) = -x^2 + 4x + 1
++ f'(x) = -2x + 4
++ f'(x) = 0 \Leftrightarrow x = 2
++ f(0) = 1; f(2) = 5; f(3) = 4
+. \max f(x) = 5
+
+# T72 | TH | đạo hàm của thương | lấy thương các đạo hàm
+đề: Tính đạo hàm của y = (2x + 1)/(x − 3)
+đáp: -7/(x-3)^2
+. y = \frac{2x+1}{x-3}
+S[derivative] y' = \frac{2}{1} = 2
+
+# T73 | TH | đạo hàm hàm hợp | quên đạo hàm bên trong
+đề: Tính đạo hàm của y = (2x + 1)³
+đáp: 6(2x+1)^2
+. y = (2x+1)^3
+S[derivative] y' = 3(2x+1)^2

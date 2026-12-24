@@ -67,6 +67,8 @@ export interface Stroke {
   width: number;
   /** nét bút dạ quang: vẽ DƯỚI mực, không bao giờ là chữ viết khi nhận dạng / chấm / trực quan (utils/inkConvert.ts sourceStrokes) */
   highlight?: boolean;
+  /** vòng khoanh trọng tâm trên bảng phấn (utils/chalkCircle.ts): `ids` nét được khoanh, `t` lúc khoanh (ms từ đầu tiết), `gone` điểm đã bị lau */
+  circle?: {ids: string[]; t: number; text?: string; latex?: string; sim?: string; gone?: number[]};
   typeset?: TypesetMeta;
   /** có `shape` thì `typeset` chỉ giữ w/h để chọn, tẩy, di chuyển như công thức chuẩn */
   shape?: ShapeMeta;

@@ -1,6 +1,7 @@
 /** Hệ trục và đường vẽ tay → đồ thị có nghĩa: chuyển động (x, v, a theo t), năng lượng phản ứng, tăng trưởng quần thể. */
 import {angle, boxOf, dist, lenOf, minus, project, type Pt} from './ink';
 import {P, type Fig, type Found} from './mech';
+import {turnsOf} from './sceneMany';
 import {bends, clamp, headsAt, leftover, round, topDown, type Look, type Note, type Seg} from './shapes';
 
 /** điểm trên đồ thị theo tỉ lệ của trục: u = 1 ở đầu trục hoành, v = 1 ở đầu trục tung */
@@ -111,7 +112,7 @@ function curveOf(L: Look, A: Axes): {pts: UV[]; poly: boolean} | null {
   return {poly: false, pts: pts.map(([u, c], i): UV => [u, i && i < N ? round((pts[i - 1][1] + 2 * c + pts[i + 1][1]) / 4, 0.001) : c])};
 }
 
-export const GRAPH_KINDS = {motion: 'Đồ thị chuyển động', energy: 'Giản đồ năng lượng phản ứng', growth: 'Đường cong tăng trưởng'} as const;
+export const GRAPH_KINDS = {steps: 'Giản đồ năng lượng nhiều bước', motion: 'Đồ thị chuyển động', energy: 'Giản đồ năng lượng phản ứng', growth: 'Đường cong tăng trưởng'} as const;
 
 /** hợp với hình dạng nào: có đỉnh giữa hai mức phẳng → năng lượng phản ứng; tăng dần → tăng trưởng */
 export function shapeOf(pts: UV[]): {hump: boolean; rise: boolean} {
@@ -174,6 +175,12 @@ export function graphs(L: Look): Found[] {
   const [a, b, top] = [v[0], v[v.length - 1], Math.max(...v)];
   const motion = make('motion', {X: 10, Y: 10});
   const energy = hump ? make('energy', {Ea: Math.max(5, round((top - a) * 200, 5)), dH: round((b - a) * 200, 5)}) : null;
+  // từ hai đỉnh trở lên: phản ứng nhiều bước, mỗi hố là một chất trung gian
+  const turns = hump ? turnsOf(c.pts) : [];
+  if (turns.length > 4 && turns.length % 2 && turns.length < 12) {
+    const num = Object.fromEntries(turns.slice(1).map((i, k) => [k + 2 === turns.length ? 'dH' : k % 2 ? `I${(k + 1) / 2}` : `T${k / 2 + 1}`, round((v[i] - a) * 200, 5)]));
+    return [{...make('steps', num, {turns}), slots: turns.slice(1).map((i, k) => ({key: k + 2 === turns.length ? 'dH' : k % 2 ? `I${(k + 1) / 2}` : `T${k / 2 + 1}`, dim: 'energy' as const, sym: k + 2 === turns.length ? 'ΔH' : k % 2 ? `I${(k + 1) / 2}` : `T${k / 2 + 1}`, at: at(c.pts[i])})), refine: undefined}];
+  }
   const growth = rise ? make('growth', {X: 20, Y: 1000}) : null;
   return [...(c.poly && !hump ? [motion] : []), ...(energy ? [energy] : []), ...(growth && !c.poly ? [growth] : []), ...(c.poly && !hump ? [] : [motion]), ...(growth && c.poly ? [growth] : [])];
 }

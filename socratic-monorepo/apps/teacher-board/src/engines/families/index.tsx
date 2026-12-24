@@ -3,6 +3,7 @@
 import React from 'react';
 import type {SimulationBlueprint} from '@socratic/types';
 import {PRESETS, isLabTemplate} from '../../utils/presets';
+import {quizTrial} from '../../utils/quizTrial';
 import {LabMoved} from '../LabMoved';
 import type {PresetFamily} from '../../utils/presets';
 import {AnatomyFlow} from './AnatomyFlow';
@@ -18,7 +19,9 @@ import {TrialLab} from './TrialLab';
 /** Dựng engine cho một blueprint preset; trả null nếu templateId không phải preset. `lab` = đang ở trang /lab: chỉ ở đó bài thực hành mới dựng thật, trên bảng chỉ có thẻ dẫn sang. */
 export const PresetEngine: React.FC<{blueprint: SimulationBlueprint; lab?: boolean}> = ({blueprint, lab}) => {
   const id = blueprint.templateId;
-  const spec = Object.prototype.hasOwnProperty.call(PRESETS, id) ? PRESETS[id] : undefined;
+  const full = Object.prototype.hasOwnProperty.call(PRESETS, id) ? PRESETS[id] : undefined;
+  // đang làm bài kiểm tra: bỏ câu kết luận và "Em sẽ thấy", để em tự rút ra từ hình và số đo
+  const spec = React.useMemo(() => (full && quizTrial() ? ({...full, data: {...full.data, note: undefined, see: undefined}} as typeof full) : full), [full]);
   if (!spec) return null;
   if (!lab && isLabTemplate(id)) return <LabMoved id={id} title={spec.title} />;
   switch (spec.family) {

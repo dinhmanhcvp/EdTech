@@ -59,3 +59,14 @@ def test_latex_to_plain_handles_the_decorations_teachers_type():
     assert latex_to_plain(r'\frac{1}{2}mv^{2}') == '((1)/(2))mv^(2)'
     assert latex_to_plain(r'\vec{F} = m\vec{a}') == 'F = ma'
     assert latex_to_plain(r'\text{Fe} + \sqrt{x}') == 'Fe + sqrt(x)'
+
+
+def test_symbols_from_the_student_keypad_are_read():
+    from hub.assignments.grader import grade_short
+
+    same = [("2√3", r"2\sqrt{3}"), ("x = 2√3", r"x = 2\sqrt{3}"), ("½mv²", r"\frac{1}{2}mv^{2}"), ("3·10⁻⁵", r"3\cdot 10^{-5}"), ("v₀ = 5", "v_0 = 5"), ("√x + 1", r"\sqrt{x}+1"), ("ω²A", r"\omega^2 A")]
+    assert [a for a, b in same if check_formula(a, b) is not True] == []
+    short = [("2√3", r"2\sqrt{3}"), ("√3/2", r"\frac{\sqrt{3}}{2}"), ("π/3", r"\frac{\pi}{3}"), ("2π", r"2\pi"), ("1,5·10³", "1500"), ("2·10⁻³ m", "0.002")]
+    assert [a for a, b in short if grade_short(a, b) is not True] == []
+    assert grade_short("3√2", r"2\sqrt{3}") is False
+    assert grade_short("3·4", "12") is None  # vẫn là phép tính, chưa phải đáp số

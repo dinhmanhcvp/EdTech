@@ -37,18 +37,21 @@ describe('Gợi ý giải Socratic (mọi môn)', () => {
     expect(screen.getByTestId('solve-log').textContent).toContain('③ Thực hiện');
   });
 
-  it('bước làm sai: hỏi theo loại lỗi, KHÔNG nêu cách sửa; chi tiết chỉ hiện khi bấm xem', async () => {
-    const gradeFn = grade([{status: 'error', kind: 'sign', title: 'Sai dấu khi chuyển vế', explain: 'Chuyển vế đổi dấu.', fix: 'Đúng là 2x = 4'}]);
+  it('bước làm sai: hỏi theo loại lỗi, KHÔNG nêu cách sửa; bấm xem chi tiết thì có thêm câu hỏi và lí thuyết, vẫn không có dòng đúng', async () => {
+    const gradeFn = grade([{status: 'error', kind: 'sign', title: 'Sai dấu khi chuyển vế', explain: 'Chuyển vế đổi dấu.', ask: ['Số 3 đang mang dấu gì?', 'Trừ 3 ở mấy vế?'], theory: ['Quy tắc chuyển vế'], fix: 'Đúng là 2x = 4'}]);
     setup('Giải phương trình 2x + 3 = 7', {gradeFn: gradeFn as never});
     fireEvent.click(screen.getByTestId('solve-stuck-compute'));
     fireEvent.change(screen.getByTestId('solve-input'), {target: {value: '2x = 10'}});
     fireEvent.click(screen.getByTestId('solve-check'));
     await waitFor(() => expect(screen.getByTestId('solve-detail')).toBeInTheDocument());
     const t = screen.getByTestId('solve-log').textContent!;
-    expect(t).toMatch(/dấu/);
+    expect(t).toContain('Số 3 đang mang dấu gì?');
     expect(t).not.toContain('2x = 4');
     fireEvent.click(screen.getByTestId('solve-detail'));
-    expect(screen.getByTestId('solve-log').textContent).toContain('2x = 4');
+    const more = screen.getByTestId('solve-log').textContent!;
+    expect(more).toContain('Trừ 3 ở mấy vế?');
+    expect(more).toContain('Quy tắc chuyển vế');
+    expect(more).not.toContain('2x = 4');
   });
 
   it('bước đúng: hỏi vì sao và sang mức kế', async () => {

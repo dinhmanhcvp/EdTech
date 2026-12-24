@@ -25,9 +25,10 @@ const recognition = {
 const graded = {
   status: 'GRADED', subject: 'MATH_ALGEBRA', final_correct: false, summary: 'Sai dấu khi chuyển vế.', first_error: 1,
   steps: [
-    {index: 0, latex: '2x+3=7', status: 'ok', kind: 'other', title: '', explain: '', fix: '', corrected: '', source: 'ai'},
-    {index: 1, latex: '2x=7+3', status: 'error', kind: 'transform', title: 'Sai dấu khi chuyển vế', explain: 'Chuyển $+3$ sang vế phải phải đổi dấu.', fix: 'Viết $2x = 7 - 3$.', corrected: '2x = 7 - 3', source: 'machine'},
+    {index: 0, latex: '2x+3=7', status: 'ok', kind: 'other', title: '', explain: '', fix: '', corrected: '', ask: [], theory: [], source: 'ai'},
+    {index: 1, latex: '2x=7+3', status: 'error', kind: 'transform', title: 'Sai dấu khi chuyển vế', explain: 'Chuyển $+3$ sang vế phải phải đổi dấu.', fix: 'Viết $2x = 7 - 3$.', corrected: '2x = 7 - 3', ask: ['Số 3 đang mang dấu gì trước khi đổi vế?', 'Cộng hay trừ 3 ở cả hai vế?', 'Thay lại vào dòng trên có đúng không?'], theory: ['Chuyển vế thì đổi dấu.'], source: 'machine'},
   ],
+  parts: [{label: '', from: 0, to: 1, status: 'error', right: 1, total: 2, first_error: 1, note: 'Xem lại bước chuyển vế.'}],
 };
 
 let gradeBody: any = null;
@@ -48,7 +49,7 @@ afterEach(() => {
 });
 
 describe('chấm bài: xác nhận ký tự phân vân rồi chấm theo từng bước', () => {
-  it('ký tự phân vân hiện thanh chọn ngay dưới ký tự; chọn xong tự chấm, bôi đỏ bước sai, mở cửa sổ giải thích', async () => {
+  it('ký tự phân vân hiện thanh chọn ngay dưới ký tự; chọn xong tự chấm, tick dòng đúng, nút S ở dòng sai, chạm S mới mở hướng dẫn', async () => {
     mockFetch();
     render(<SmartboardCanvas initialStrokes={strokes} initialSelectedStrokes={strokes} />);
     const bar = await screen.findByTestId('uncertain-bar');
@@ -72,18 +73,23 @@ describe('chấm bài: xác nhận ký tự phân vân rồi chấm theo từng 
     expect(screen.queryByTestId('uncertain-bar')).toBeNull();
 
     expect(await screen.findByTestId('grade-mark-error')).toBeTruthy(); // bôi đỏ dòng sai
-    expect(screen.getByTestId('grade-arrow-first').textContent).toContain('Sai ở bước 2');
+    expect(screen.getAllByTestId('grade-mark-ok')).toHaveLength(1);
+    expect(screen.getByTestId('grade-s-1').textContent).toBe('S');
+    expect(screen.getByTestId('grade-overall').textContent).toContain('Cả bài chưa đúng · đúng 1/2 dòng');
+    expect(screen.queryByTestId('step-explain-window')).toBeNull(); // không tự bật, chờ chạm nút S
+    fireEvent.click(screen.getByTestId('grade-s-1'));
     const win = await screen.findByTestId('step-explain-window');
     expect(win.textContent).toContain('Sai dấu khi chuyển vế');
     expect(screen.getByTestId('explain-why')).toBeTruthy();
-    expect(screen.getByTestId('explain-fix')).toBeTruthy();
-    expect(screen.getByTestId('explain-corrected')).toBeTruthy();
+    expect(screen.getByTestId('explain-ask').querySelectorAll('li')).toHaveLength(3);
+    expect(screen.getByTestId('explain-theory').textContent).toContain('đổi dấu');
+    expect(win.textContent).not.toContain('7 - 3'); // không hiện dòng đúng, cách sửa có sẵn: học sinh tự sửa
     expect(win.textContent).toContain('máy kiểm chứng');
     fireEvent.click(screen.getByTestId('explain-close'));
     expect(screen.queryByTestId('step-explain-window')).toBeNull();
-    // chạm mũi tên mở lại cửa sổ
-    fireEvent.click(screen.getByTestId('grade-arrow-first'));
-    expect(await screen.findByTestId('step-explain-window')).toBeTruthy();
+    // nhãn cả bài mở nhận xét chung
+    fireEvent.click(screen.getByTestId('grade-overall'));
+    expect((await screen.findByTestId('step-explain-window')).textContent).toContain('Xem lại bước chuyển vế.');
   });
 
   it('"Giữ như AI đọc" bỏ qua các ký tự phân vân và chấm luôn', async () => {

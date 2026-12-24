@@ -29,6 +29,7 @@ def init_store() -> None:
         CREATE TABLE IF NOT EXISTS student_errors (id TEXT PRIMARY KEY, student_id TEXT NOT NULL, concept TEXT NOT NULL, diagnosis TEXT NOT NULL, subject TEXT NOT NULL, occurrences INTEGER NOT NULL DEFAULT 1, last_seen REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS student_events (id TEXT PRIMARY KEY, student_id TEXT NOT NULL, event_type TEXT NOT NULL, payload TEXT NOT NULL, created_at REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS classroom_snapshots (class_id TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS quiz_answers (code TEXT NOT NULL, sid TEXT NOT NULL, qid TEXT NOT NULL, tries INTEGER NOT NULL, first INTEGER, last INTEGER, self INTEGER, updated_at REAL NOT NULL, PRIMARY KEY(code,sid,qid));
         """)
 
 

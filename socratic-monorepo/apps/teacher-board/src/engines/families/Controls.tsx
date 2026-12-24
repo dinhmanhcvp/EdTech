@@ -4,6 +4,7 @@ import React from 'react';
 import type {Controls, P, S} from '../../utils/presets/types';
 import {Slider} from '../StemModelEngines';
 import {QLabel} from '../LabelMode';
+import type {LiveControl} from '../../utils/liveModel';
 
 export const initialP = (c: Controls): P => ({
   ...Object.fromEntries((c.sliders ?? []).map((q) => [q.key, q.value])),
@@ -60,6 +61,13 @@ export const ChalkBar: React.FC<{c: Controls; p: P; s: S; setP: (k: string, v: n
 
 /** Thanh trượt, công tắc, ô chọn, ô nhập: dùng chung cho các họ engine có điều khiển. testid = `${prefix}-param-${key}`. */
 export const shown = (w: [string, string[]] | undefined, s: S) => !w || w[1].includes(s[w[0]]);
+
+/** Điều khiển đang hiện của một họ engine khai bằng dữ liệu → dạng chung cho AI, giọng nói, câu hỏi. */
+export const liveControls = (c: Controls, p: P, s: S): LiveControl[] => [
+  ...(c.choices ?? []).filter((q) => shown(q.when, s)).map((q): LiveControl => ({key: q.key, label: q.label, kind: 'choice', value: s[q.key], options: q.options})),
+  ...(c.sliders ?? []).filter((q) => shown(q.when, s)).map((q): LiveControl => ({key: q.key, label: q.label, kind: 'number', value: p[q.key], unit: q.unit, min: q.min, max: q.max, step: q.step})),
+  ...(c.toggles ?? []).filter((q) => shown(q.when, s)).map((q): LiveControl => ({key: q.key, label: q.label, kind: 'toggle', value: p[q.key]})),
+];
 
 export const ControlPanel: React.FC<{prefix: string; c: Controls; p: P; s: S; setP: (k: string, v: number) => void; setS: (k: string, v: string) => void}> = ({prefix, c, p, s, setP, setS}) => {
   const p0 = initialP(c);

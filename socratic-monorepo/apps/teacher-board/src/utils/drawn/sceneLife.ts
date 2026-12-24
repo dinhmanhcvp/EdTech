@@ -5,125 +5,6 @@ import {ball, rabbit, type XY} from './look';
 import type {Fig} from './mech';
 import {W, slider} from './sceneMech';
 
-// ------------------------------------------------------------------ sơ đồ lai
-/** giao tử theo thứ tự viết quen dùng: 1 gene → 2, 2 gene → 4 (giữ cả giao tử trùng để khung đủ ô) */
-export const gametes = (g: string): string[] => (g.length === 2 ? [g[0], g[1]] : [0, 1].flatMap((i) => [2, 3].map((j) => g[i] + g[j])));
-const join = (a: string, b: string) => [...a].map((x, i) => (x < b[i] ? x + b[i] : b[i] + x)).join('');
-/** hạt vàng (A) hay xanh (a), vỏ trơn (B) hay nhăn (b) */
-const look = (g: string) => ({yellow: g.includes('A'), smooth: g.length < 4 || g.includes('B')});
-const word = (g: string) => {
-  const q = look(g);
-  return `${q.yellow ? 'vàng' : 'xanh'}${g.length === 4 ? (q.smooth ? ', trơn' : ', nhăn') : ''}`;
-};
-export const offspring = (a: string, b: string) => {
-  const all = gametes(a).flatMap((x) => gametes(b).map((y) => join(x, y)));
-  const count = (f: (g: string) => string) => {
-    const m = new Map<string, number>();
-    all.forEach((g) => m.set(f(g), (m.get(f(g)) ?? 0) + 1));
-    return [...m.entries()].sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1));
-  };
-  const k = (v: [string, number][]) => {
-    const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : x);
-    const d = v.reduce((s, q) => gcd(s, q[1]), 0) || 1;
-    return v.map(([g, n]): [string, number] => [g, n / d]);
-  };
-  return {all, geno: k(count((g) => g)), pheno: k(count(word))};
-};
-const pea = (x: number, y: number, r: number, g: string): Shape[] => {
-  const q = look(g);
-  const col = q.yellow ? '#E8BE3A' : '#6FAE3F';
-  if (q.smooth) return ball(x, y, r, col);
-  const pts = Array.from({length: 25}, (_, i): XY => {
-    const a = (i * Math.PI) / 12;
-    const k = r * (1 + 0.13 * Math.sin(a * 6));
-    return [x + k * Math.cos(a), y + k * Math.sin(a)];
-  });
-  return [poly(pts, {fill: col, grad: [shadeHex(col, 0.35), col, shadeHex(col, -0.35)], stroke: shadeHex(col, -0.5), w: 1.1, close: true}), ...[-0.4, 0.15, 0.5].map((k): Shape => ({t: 'path', d: `M${x - r * 0.55} ${y + r * k} q${r * 0.5} ${-r * 0.35} ${r * 1.05} 0`, stroke: shadeHex(col, -0.4), w: 1}))];
-};
-/** cây đậu mang quả mở cho thấy hạt */
-const plant = (x: number, y: number, g: string, sway: number): Shape[] => {
-  const s = sway * 3;
-  const leaf = (lx: number, ly: number, d: 1 | -1): Shape => ({t: 'path', d: `M${lx} ${ly} q${d * 12} -15 ${d * 30} -9 q${-d * 8} 17 ${-d * 30} 9 Z`, fill: '#5E9A3C', grad: ['#9CCB72', '#4C8230'], stroke: '#3C6A26', w: 0.9});
-  const pod = [-2, -1, 0, 1, 2].flatMap((i) => pea(x + 8 + i * 13, y - 40, 6.4, g));
-  return [
-    {t: 'path', d: `M${x - 34} ${y} l6 26 h56 l6 -26 Z`, fill: '#B8734F', grad: ['#D9966F', '#8E5236'], stroke: '#6E3E28', w: 1.1},
-    {t: 'path', d: `M${x} ${y} Q${x - 6} ${y - 40} ${x + s} ${y - 96}`, stroke: '#4C8230', w: 4.2},
-    leaf(x - 1, y - 18, -1), leaf(x - 2, y - 58, -1), leaf(x + s * 0.7, y - 76, 1),
-    {t: 'path', d: `M${x + s} ${y - 96} c-15 -13 -8 -26 0 -21 c8 -5 15 8 0 21`, fill: '#F4EEF8', stroke: '#A58CC0', w: 1.1},
-    {t: 'path', d: `M${x - 28} ${y - 40} q36 -21 74 0 q-36 21 -74 0 Z`, fill: '#8DBB5C', grad: ['#B9D98C', '#7FAE4E'], stroke: '#4C8230', w: 1.3}, ...pod,
-  ];
-};
-const rng = (seed: number) => {
-  let s = seed;
-  return () => (s = (s * 48271) % 2147483647) / 2147483647;
-};
-export function crossScene(fig: Fig): SceneData {
-  const two = fig.genes === 2;
-  const own = (fig.pick ?? {}) as S;
-  const options = (two ? ['AABB', 'AaBb', 'Aabb', 'aaBb', 'aabb'] : ['AA', 'Aa', 'aa']).map((g): [string, string] => [g, g]);
-  const H = 470;
-  const n = two ? 4 : 2;
-  const [gx, gy, side] = [300, 62, 296];
-  const c = side / n;
-  /** mẫu 200 hạt: mỗi hạt bốc ngẫu nhiên một giao tử mỗi bên */
-  const picks = (() => {
-    const r = rng(20231);
-    return Array.from({length: 200}, () => [Math.floor(r() * n), Math.floor(r() * n)]);
-  })();
-  const upto = (t: number) => Math.min(200, Math.floor(t * 8));
-  return {
-    viewBox: [W, H],
-    choices: [{key: 'p1', label: 'Kiểu gene cây mẹ', value: own.p1 ?? options[1][0], options}, {key: 'p2', label: 'Kiểu gene cây bố', value: own.p2 ?? options[1][0], options}],
-    time: {max: 25, autoplay: true, label: 'Thu hoạch hạt'},
-    draw: (_p, t, s) => {
-      const [m, f] = [gametes(s.p1), gametes(s.p2)];
-      const O = offspring(s.p1, s.p2);
-      const got = upto(t);
-      const now = got > 0 && got < 200 ? picks[got - 1] : null;
-      const out: Shape[] = [{t: 'rect', x: 12, y: 12, w: 196, h: 346, rx: 12, fill: '#E4EFD6', grad: ['#EAF3F8', '#E4EFD6', '#C9DDB0'], stroke: '#B7CC9A', sw: 1}];
-      ([['♀', s.p1, 142, C.rose], ['♂', s.p2, 314, C.blue]] as const).forEach(([sex, g, y, col], i) => out.push(...plant(92, y, g, Math.sin(t * 1.4 + i * 2)), txt(178, y - 66, sex, {size: 24, bold: true, fill: col}), txt(178, y - 40 + 10, g, {size: two ? 16 : 20, bold: true}), txt(178, y + 2, word(g).replace(', ', ' '), {size: 12, bold: true, fill: C.grey})));
-      // khung Punnett: giao tử bố trên hàng ngang, giao tử mẹ ở cột dọc
-      out.push({t: 'rect', x: gx - 46, y: gy - 38, w: side + 52, h: side + 44, rx: 10, fill: '#FBF7EC', stroke: '#D8CDB2', sw: 1.1});
-      f.forEach((g, i) => out.push({t: 'circle', cx: gx + c * (i + 0.5), cy: gy - 18, r: 16, fill: '#DCE8FA', stroke: C.blue, w: 1.5, o: 1}, txt(gx + c * (i + 0.5), gy - 12.5, g, {size: two ? 14 : 17, bold: true, fill: C.blue, halo: false})));
-      m.forEach((g, j) => out.push({t: 'circle', cx: gx - 23, cy: gy + c * (j + 0.5), r: 16, fill: '#F9DCE6', stroke: C.rose, w: 1.5, o: 1}, txt(gx - 23, gy + c * (j + 0.5) + 5.5, g, {size: two ? 14 : 17, bold: true, fill: C.rose, halo: false})));
-      for (let j = 0; j < n; j++)
-        for (let i = 0; i < n; i++) {
-          const g = join(m[j], f[i]);
-          const hot = now && now[0] === j && now[1] === i;
-          const [x, y] = [gx + i * c, gy + j * c];
-          out.push({t: 'rect', x: x + 1.5, y: y + 1.5, w: c - 3, h: c - 3, rx: 6, fill: hot ? '#FFE7A8' : look(g).yellow ? '#FDF3CF' : '#E3F0D3', stroke: hot ? '#E0982A' : '#CFC4A6', sw: hot ? 2.6 : 1});
-          out.push(...pea(x + c / 2, y + c * 0.4, two ? 15 : 34, g), txt(x + c / 2, y + c * 0.88, g, {size: two ? 14 : 20, bold: true}));
-        }
-      // hạt thu được thật so với tỉ lệ lí thuyết
-      const tally = new Map(O.pheno.map(([w]) => [w, 0]));
-      for (let k = 0; k < got; k++) {
-        const w = word(join(m[picks[k][0]], f[picks[k][1]]));
-        tally.set(w, (tally.get(w) ?? 0) + 1);
-      }
-      const total = O.pheno.reduce((a, q) => a + q[1], 0);
-      const bw = Math.min(280, 596 / O.pheno.length);
-      O.pheno.forEach(([w, k], i) => {
-        const x = 22 + i * bw;
-        const share = got ? tally.get(w)! / got : 0;
-        const eg = O.all.find((g) => word(g) === w)!;
-        out.push(...pea(x + 14, 396, 11, eg), txt(x + 32, 401, `${w}: ${tally.get(w)} hạt`, {size: two ? 13 : 15, bold: true, anchor: 'start'}), {t: 'rect', x: x + 4, y: 414, w: bw - 22, h: 13, rx: 6, fill: '#E6E2D8'}, {t: 'rect', x: x + 4, y: 414, w: (bw - 22) * share, h: 13, rx: 6, fill: look(eg).yellow ? '#E8BE3A' : '#6FAE3F'}, ln(x + 4 + ((bw - 22) * k) / total, 410, x + 4 + ((bw - 22) * k) / total, 431, {stroke: C.red, w: 2.2}));
-      });
-      out.push(txt(W / 2, 456, `Kiểu hình ${O.pheno.map((q) => q[1]).join(' : ')} (vạch đỏ là tỉ lệ lí thuyết, đã thu ${got} hạt)`, {size: 15, bold: true, fill: C.green}));
-      return out;
-    },
-    readouts: [
-      {label: 'Giao tử của cây mẹ', value: (_p, _t, s) => [...new Set(gametes(s.p1))].join(', ')},
-      {label: 'Giao tử của cây bố', value: (_p, _t, s) => [...new Set(gametes(s.p2))].join(', ')},
-      {label: 'Tỉ lệ kiểu gene', value: (_p, _t, s) => offspring(s.p1, s.p2).geno.map(([g, k]) => `${k} ${g}`).join(' : ')},
-      {label: 'Tỉ lệ kiểu hình', value: (_p, _t, s) => offspring(s.p1, s.p2).pheno.map(([g, k]) => `${k} ${g}`).join(' : ')},
-    ],
-    grip: {key: 'p2', name: 'thẻ cây bố', tray: true},
-    tryIt: 'Đổi thẻ cây bố, đoán tỉ lệ hạt trước khi thu hoạch.',
-    see: 'Thu ít hạt thì tỉ lệ thật lệch nhiều. Thu càng nhiều hạt càng gần tỉ lệ lí thuyết.',
-    note: `Đậu Hà Lan: A hạt vàng trội hoàn toàn so với a hạt xanh${two ? ', B vỏ trơn trội hoàn toàn so với b vỏ nhăn, hai gene phân li độc lập' : ''}.`,
-  };
-}
-
 // ------------------------------------------------------------------ sơ đồ tuần hoàn
 /** đường đi của máu: tâm thất trái → cơ thể → tâm nhĩ phải → tâm thất phải → phổi → tâm nhĩ trái → tâm thất trái */
 const ROUTE: {p: XY; at: string; o2: number; mmHg: string}[] = [
@@ -235,15 +116,16 @@ export function circulationScene(_fig: Fig): SceneData {
 }
 
 // ------------------------------------------------------------------ chuỗi thức ăn
-type Art = 'plant' | 'insect' | 'rabbit' | 'frog' | 'snake' | 'eagle' | 'mouse' | 'fish' | 'cat';
+type Art = 'plant' | 'insect' | 'rabbit' | 'frog' | 'snake' | 'eagle' | 'mouse' | 'fish' | 'cat' | 'goat' | 'shrimp' | 'bird' | 'worm' | 'human';
 const KNOWN: [RegExp, Art][] = [
-  [/cỏ|lúa|cây|ngô|rau|tảo|lá|thực vật|co\b|lua/i, 'plant'], [/châu chấu|sâu|cào cào|bọ|côn trùng|chau chau|sau\b/i, 'insect'], [/thỏ|tho\b|nai|hươu|dê|bò/i, 'rabbit'], [/ếch|nhái|cóc|ech/i, 'frog'], [/rắn|ran\b/i, 'snake'],
-  [/đại bàng|diều|cú|chim|gà|dai bang|ga\b/i, 'eagle'], [/chuột|chuot/i, 'mouse'], [/cá(?!o)|tôm|ca\b/i, 'fish'], [/mèo|cáo|hổ|sói|báo|cao\b|ho\b|meo/i, 'cat'],
+  [/người|con người/i, 'human'], [/chim|gà|vịt|cò|ga\b/i, 'bird'], [/sâu|giun|sau\b/i, 'worm'], [/nai|hươu|dê|bò(?! sát)|cừu|trâu|ngựa/i, 'goat'], [/tôm|cua|giáp xác/i, 'shrimp'],
+  [/cỏ|lúa|cây|ngô|rau|tảo|lá|thực vật|co\b|lua/i, 'plant'], [/châu chấu|cào cào|bọ|côn trùng|chau chau/i, 'insect'], [/thỏ|tho\b/i, 'rabbit'], [/ếch|nhái|cóc|ech/i, 'frog'], [/rắn|ran\b/i, 'snake'],
+  [/đại bàng|diều|cú|dai bang/i, 'eagle'], [/chuột|chuot/i, 'mouse'], [/cá(?!o)|ca\b/i, 'fish'], [/mèo|cáo|hổ|sói|báo|cao\b|ho\b|meo/i, 'cat'],
 ];
 export const artOf = (name: string): Art | null => KNOWN.find(([r]) => r.test(name))?.[1] ?? null;
 export const CHAINS: Record<number, string[]> = {3: ['Cỏ', 'Thỏ', 'Cáo'], 4: ['Cỏ', 'Châu chấu', 'Ếch', 'Rắn'], 5: ['Cỏ', 'Châu chấu', 'Ếch', 'Rắn', 'Đại bàng'], 6: ['Cỏ', 'Châu chấu', 'Chuột', 'Ếch', 'Rắn', 'Đại bàng']};
 /** hình con vật cao khoảng 60·k, chân ở y */
-function beast(a: Art, x: number, y: number, k: number, t: number): Shape[] {
+export function beast(a: Art, x: number, y: number, k: number, t: number): Shape[] {
   const path = (d: (X: (v: number) => number, Y: (v: number) => number) => string, col: string, w = 1.1): Shape => ({t: 'path', d: d((v) => Math.round((x + v * k) * 10) / 10, (v) => Math.round((y + v * k) * 10) / 10), fill: col, grad: [shadeHex(col, 0.35), col, shadeHex(col, -0.25)], stroke: shadeHex(col, -0.5), w});
   const line = (d: (X: (v: number) => number, Y: (v: number) => number) => string, col: string, w: number): Shape => ({t: 'path', d: d((v) => x + v * k, (v) => y + v * k), stroke: col, w});
   const eye = (dx: number, dy: number): Shape[] => [{t: 'circle', cx: x + dx * k, cy: y + dy * k, r: 2.6 * k, fill: '#FFFFFF', o: 1}, {t: 'circle', cx: x + (dx + 0.6) * k, cy: y + dy * k, r: 1.4 * k, fill: '#1D1B16', o: 1}];
@@ -257,6 +139,24 @@ function beast(a: Art, x: number, y: number, k: number, t: number): Shape[] {
     case 'eagle': return [path((X, Y) => `M${X(0)} ${Y(-26)} Q${X(-20)} ${Y(-60 - s * 5)} ${X(-52)} ${Y(-52 - s * 8)} Q${X(-34)} ${Y(-26)} ${X(-4)} ${Y(-14)} Z`, '#7A5636'), path((X, Y) => `M${X(4)} ${Y(-26)} Q${X(22)} ${Y(-60 - s * 5)} ${X(52)} ${Y(-52 - s * 8)} Q${X(36)} ${Y(-26)} ${X(8)} ${Y(-14)} Z`, '#7A5636'), path((X, Y) => `M${X(-12)} ${Y(0)} Q${X(-10)} ${Y(-30)} ${X(4)} ${Y(-34)} Q${X(16)} ${Y(-28)} ${X(12)} ${Y(0)} Z`, '#5E3F26'), path((X, Y) => `M${X(-6)} ${Y(-32)} Q${X(4)} ${Y(-50)} ${X(15)} ${Y(-38)} L${X(26)} ${Y(-33)} L${X(14)} ${Y(-30)} Q${X(4)} ${Y(-24)} ${X(-6)} ${Y(-32)} Z`, '#F1EADB'), ...eye(8, -38)];
     case 'mouse': return [line((X, Y) => `M${X(-26)} ${Y(-6)} q${-16 * k} ${-2 * k} ${-20 * k} ${(-14 + s * 2) * k}`, '#C98F86', 2.4 * k), path((X, Y) => `M${X(-30)} ${Y(0)} Q${X(-34)} ${Y(-28)} ${X(-4)} ${Y(-28)} Q${X(20)} ${Y(-28)} ${X(36)} ${Y(-6)} Q${X(30)} ${Y(0)} ${X(-30)} ${Y(0)} Z`, '#8E8780'), path((X, Y) => `M${X(6)} ${Y(-26)} a${8 * k} ${9 * k} 0 1 1 ${15 * k} ${5 * k} Z`, '#C9A79E'), ...eye(23, -14)];
     case 'fish': return [path((X, Y) => `M${X(-22)} ${Y(-20)} L${X(-44)} ${Y(-36 - s * 2)} L${X(-42)} ${Y(-4 + s * 2)} Z`, '#D98B2A'), path((X, Y) => `M${X(-26)} ${Y(-20)} Q${X(2)} ${Y(-46)} ${X(38)} ${Y(-20)} Q${X(2)} ${Y(4)} ${X(-26)} ${Y(-20)} Z`, '#E2A63D'), ...eye(24, -23)];
+    case 'goat': return [
+      line((X, Y) => `M${X(-22)} ${Y(-20)} V${Y(0)} M${X(-14)} ${Y(-18)} V${Y(0)} M${X(8)} ${Y(-18)} V${Y(0)} M${X(15)} ${Y(-20)} V${Y(0)}`, '#6E5640', 4.6 * k),
+      line((X, Y) => `M${X(26)} ${Y(-50)} q${-4 * k} ${-14 * k} ${-16 * k} ${-13 * k} M${X(30)} ${Y(-50)} q${-1 * k} ${-15 * k} ${-12 * k} ${-18 * k}`, '#4A3A2A', 3 * k),
+      path((X, Y) => `M${X(-28)} ${Y(-14)} Q${X(-34)} ${Y(-38)} ${X(-8)} ${Y(-37)} L${X(10)} ${Y(-38)} L${X(22)} ${Y(-52)} L${X(34)} ${Y(-50)} L${X(44)} ${Y(-38)} L${X(38)} ${Y(-34)} L${X(28)} ${Y(-36)} Q${X(24)} ${Y(-12)} ${X(10)} ${Y(-14)} Z`, '#C9B08A'),
+      line((X, Y) => `M${X(-30)} ${Y(-32)} q${-6 * k} ${(-8 + s) * k} ${-3 * k} ${-12 * k} M${X(38)} ${Y(-34)} q${2 * k} ${6 * k} ${-2 * k} ${10 * k}`, '#6E5640', 2.6 * k), ...eye(31, -45)];
+    case 'shrimp': return [
+      line((X, Y) => `M${X(-6)} ${Y(-14)} l${-4 * k} ${12 * k} M${X(2)} ${Y(-14)} l${-1 * k} ${13 * k} M${X(10)} ${Y(-15)} l${2 * k} ${13 * k} M${X(18)} ${Y(-18)} l${5 * k} ${12 * k}`, '#B5482A', 1.8 * k),
+      path((X, Y) => `M${X(36)} ${Y(-26)} Q${X(14)} ${Y(-44)} ${X(-12)} ${Y(-34)} Q${X(-32)} ${Y(-24)} ${X(-28)} ${Y(-4)} L${X(-38)} ${Y(-2 + s)} L${X(-30)} ${Y(5)} L${X(-20)} ${Y(-2)} Q${X(-20)} ${Y(-14)} ${X(-4)} ${Y(-14)} Q${X(20)} ${Y(-14)} ${X(36)} ${Y(-26)} Z`, '#E58A5E'),
+      line((X, Y) => `M${X(-14)} ${Y(-33)} q${4 * k} ${8 * k} ${2 * k} ${17 * k} M${X(-3)} ${Y(-37)} q${5 * k} ${10 * k} ${3 * k} ${22 * k} M${X(9)} ${Y(-38)} q${4 * k} ${11 * k} ${1 * k} ${22 * k} M${X(34)} ${Y(-27)} q${14 * k} ${(-14 + s * 2) * k} ${-6 * k} ${-24 * k} M${X(34)} ${Y(-26)} q${18 * k} ${(-6 + s * 2) * k} ${12 * k} ${-24 * k}`, '#A8401F', 1.5 * k), ...eye(25, -29)];
+    case 'bird': return [
+      line((X, Y) => `M${X(-2)} ${Y(-10)} V${Y(0)} M${X(7)} ${Y(-10)} V${Y(0)} M${X(-2)} ${Y(0)} h${6 * k} M${X(7)} ${Y(0)} h${6 * k}`, '#C2751A', 2.2 * k),
+      path((X, Y) => `M${X(-20)} ${Y(-20)} L${X(-44)} ${Y(-34 + s)} L${X(-34)} ${Y(-16)} Z`, '#4F7FA8'),
+      path((X, Y) => `M${X(-26)} ${Y(-22)} Q${X(-10)} ${Y(-2)} ${X(12)} ${Y(-9)} Q${X(28)} ${Y(-18)} ${X(28)} ${Y(-36)} Q${X(26)} ${Y(-50)} ${X(13)} ${Y(-47)} Q${X(3)} ${Y(-44)} ${X(0)} ${Y(-33)} Q${X(-10)} ${Y(-28)} ${X(-26)} ${Y(-22)} Z`, '#6E9FC8'),
+      path((X, Y) => `M${X(-18)} ${Y(-20)} Q${X(-4)} ${Y(-34 - s * 3)} ${X(12)} ${Y(-26)} Q${X(4)} ${Y(-10)} ${X(-18)} ${Y(-20)} Z`, '#3F6F98'), path((X, Y) => `M${X(27)} ${Y(-41)} L${X(40)} ${Y(-36)} L${X(27)} ${Y(-33)} Z`, '#E2A63D'), ...eye(19, -40)];
+    case 'worm': return [0, 1, 2, 3, 4, 5].flatMap((i) => [line((X, Y) => `M${X(-28 + i * 11)} ${Y(-6)} v${6 * k}`, '#4C6E22', 2 * k), ...ball(x + (-28 + i * 11) * k, y + (-11 - 7 * Math.abs(Math.sin(i * 0.9 + t * 1.6))) * k, 8.6 * k, i === 5 ? '#C9862A' : '#9CC04A')]).concat(eye(30, -16 - 3 * Math.abs(Math.sin(4.5 + t * 1.6))));
+    case 'human': return [
+      line((X, Y) => `M${X(-5)} ${Y(-22)} L${X(-8)} ${Y(0)} M${X(5)} ${Y(-22)} L${X(8)} ${Y(0)}`, '#3B4A66', 7 * k), line((X, Y) => `M${X(-9)} ${Y(-42)} L${X(-19)} ${Y(-24 + s * 2)} M${X(9)} ${Y(-42)} L${X(19)} ${Y(-24 - s * 2)}`, '#E8B98C', 4.6 * k),
+      path((X, Y) => `M${X(-11)} ${Y(-20)} L${X(-12)} ${Y(-42)} Q${X(0)} ${Y(-50)} ${X(12)} ${Y(-42)} L${X(11)} ${Y(-20)} Z`, '#5B84B5'), ...ball(x, y - 57 * k, 9.5 * k, '#E8B98C'), path((X, Y) => `M${X(-10)} ${Y(-57)} Q${X(-9)} ${Y(-70)} ${X(1)} ${Y(-69)} Q${X(11)} ${Y(-68)} ${X(10)} ${Y(-57)} Q${X(4)} ${Y(-63)} ${X(-10)} ${Y(-57)} Z`, '#3A2A1E')];
     case 'cat': return [line((X, Y) => `M${X(-30)} ${Y(-20)} q${-22 * k} ${-6 * k} ${-16 * k} ${(-28 + s * 3) * k}`, '#C9702E', 9 * k), line((X, Y) => `M${X(-22)} ${Y(-14)} V${Y(0)} M${X(12)} ${Y(-14)} V${Y(0)}`, '#A8551C', 6 * k), path((X, Y) => `M${X(-32)} ${Y(-8)} Q${X(-34)} ${Y(-32)} ${X(-6)} ${Y(-30)} L${X(16)} ${Y(-32)} Q${X(24)} ${Y(-10)} ${X(14)} ${Y(-7)} Z`, '#D9813A'), path((X, Y) => `M${X(8)} ${Y(-30)} L${X(9)} ${Y(-52)} L${X(18)} ${Y(-43)} L${X(28)} ${Y(-52)} L${X(31)} ${Y(-34)} L${X(44)} ${Y(-25)} Q${X(24)} ${Y(-14)} ${X(8)} ${Y(-30)} Z`, '#D9813A'), ...eye(26, -33)];
   }
 }

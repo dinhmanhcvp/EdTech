@@ -7,6 +7,7 @@
  * Hàm thuần (không đụng React) để kiểm thử được.
  */
 import type {Point, Stroke} from './lassoGeometry';
+import {keepCircles} from './chalkCircle';
 
 export type EraserKind = 'round' | 'wipe' | 'stroke' | 'area';
 
@@ -76,6 +77,17 @@ export function eraseInZone(strokes: Stroke[], z: EraseZone, whole: boolean): St
       next.push(s);
       continue;
     }
+    // vòng khoanh trọng tâm không bị cắt vụn: lau quá 40% vòng mới là bỏ khoanh
+    if (s.circle) {
+      const gone = new Set(s.circle.gone);
+      s.points.forEach((p, i) => inZone(p, z) && gone.add(i));
+      if (gone.size === (s.circle.gone?.length ?? 0)) next.push(s);
+      else {
+        changed = true;
+        if (!whole && gone.size <= 0.4 * s.points.length) next.push({...s, circle: {...s.circle, gone: [...gone]}});
+      }
+      continue;
+    }
     if (s.typeset) {
       if (blockHit(s, z)) changed = true;
       else next.push(s);
@@ -106,5 +118,9 @@ export function eraseInZone(strokes: Stroke[], z: EraseZone, whole: boolean): St
     if (cur.length > 1) pieces.push(cur);
     pieces.forEach((pts, k) => next.push({...s, id: `${s.id}~${k}-${Math.random().toString(36).slice(2, 6)}`, points: pts}));
   }
-  return changed ? next : strokes;
+  if (!changed) return strokes;
+  const circles = next.filter((s) => s.circle);
+  if (!circles.length) return next;
+  const kept = new Set(keepCircles(circles, next.filter((s) => !s.circle && !s.highlight)));
+  return next.filter((s) => !s.circle || kept.has(s));
 }

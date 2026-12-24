@@ -7,7 +7,10 @@
 import React, {useEffect, useState} from 'react';
 import {Check, ExternalLink, QrCode, Share2, X} from 'lucide-react';
 import type {BoardJournalData} from '../../utils/vectorJournal';
-import {buildMicroLesson} from '../../utils/microLesson';
+import type {ClassQuiz} from '@socratic/types';
+import {prepareRecap} from '../../utils/lessonQuiz';
+import type {FocusItem} from '../../utils/lessonFocus';
+import {QuizLive} from './RecapQuiz';
 import {buildClassroomSnapshot, publishRecap} from '../../utils/classroomSnapshot';
 import {studentAppUrl} from '../../utils/apiBase';
 
@@ -15,6 +18,8 @@ const toQr = async (text: string) => (await import('qrcode')).default.toDataURL(
 
 interface Props {
   getJournal: () => BoardJournalData;
+  getFocus?: () => FocusItem[];
+  prepareFn?: typeof prepareRecap;
   /** tên lớp của tiết đã ghép (nếu có) — không có thì để trống, không tự điền lớp mẫu */
   className?: string;
   /** tên tiết đã ghép (nếu có), làm tiêu đề mặc định */
@@ -28,9 +33,9 @@ type State =
   | {s: 'loading'}
   | {s: 'empty'}
   | {s: 'error'; msg: string}
-  | {s: 'ok'; link: string; qr: string; sections: number; title: string};
+  | {s: 'ok'; link: string; qr: string; sections: number; title: string; code: string; focus: number; quiz?: ClassQuiz | null};
 
-export const RecapQrModal: React.FC<Props> = ({getJournal, className, lessonTitle, onClose, recapFn = publishRecap, qrFn = toQr}) => {
+export const RecapQrModal: React.FC<Props> = ({getJournal, getFocus, prepareFn = prepareRecap, className, lessonTitle, onClose, recapFn = publishRecap, qrFn = toQr}) => {
   const [st, setSt] = useState<State>({s: 'loading'});
   const [copied, setCopied] = useState(false);
   const [run, setRun] = useState(0);
@@ -39,7 +44,8 @@ export const RecapQrModal: React.FC<Props> = ({getJournal, className, lessonTitl
     let off = false;
     (async () => {
       setSt({s: 'loading'});
-      const lesson = buildMicroLesson(getJournal());
+      const lesson = await prepareFn(getJournal(), getFocus?.() ?? []);
+      if (off) return;
       if (!lesson || lesson.sections.length === 0) {
         if (!off) setSt({s: 'empty'});
         return;
@@ -49,7 +55,7 @@ export const RecapQrModal: React.FC<Props> = ({getJournal, className, lessonTitl
         const r = await recapFn(buildClassroomSnapshot({...lesson, title}, null, {className: className ?? ''}));
         const link = studentAppUrl(`r/${r.code}`);
         const qr = await qrFn(link);
-        if (!off) setSt({s: 'ok', link, qr, sections: r.sections, title});
+        if (!off) setSt({s: 'ok', link, qr, sections: r.sections, title, code: r.code, focus: lesson.focus?.length ?? 0, quiz: lesson.quiz});
       } catch (e) {
         if (!off) setSt({s: 'error', msg: e instanceof Error ? e.message : 'Không đóng gói được tiết học.'});
       }
@@ -78,7 +84,7 @@ export const RecapQrModal: React.FC<Props> = ({getJournal, className, lessonTitl
           </button>
         </div>
 
-        {st.s === 'loading' && <p data-testid="recap-qr-loading" className="py-10 text-center text-sm text-stone-500">Đang đóng gói nội dung trên bảng…</p>}
+        {st.s === 'loading' && <p data-testid="recap-qr-loading" className="py-10 text-center text-sm text-stone-500">Đang đọc bảng, tổng hợp trọng tâm và soạn bài kiểm tra…</p>}
 
         {st.s === 'empty' && (
           <p data-testid="recap-qr-empty" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900 leading-relaxed">
@@ -105,9 +111,11 @@ export const RecapQrModal: React.FC<Props> = ({getJournal, className, lessonTitl
             </div>
             <div className="rounded-xl bg-[#F8F7F4] border border-[#E6E4DD] p-3 text-xs text-stone-700 flex flex-col gap-1">
               <div><span className="text-stone-500">Bài:</span> <b>{st.title}</b>{className ? ` · ${className}` : ''}</div>
-              <div data-testid="recap-scenes-count"><span className="text-stone-500">Gồm:</span> {st.sections} phần lấy từ bảng (công thức, hình, mô phỏng, chữ)</div>
+              <div data-testid="recap-scenes-count"><span className="text-stone-500">Gồm:</span> {st.sections} phần lấy từ bảng (công thức, hình, mô phỏng, chữ){st.focus ? `, ${st.focus} phần trọng tâm` : ''}</div>
+              {st.quiz && <div data-testid="recap-quiz-info"><span className="text-stone-500">Kiểm tra:</span> {st.quiz.questions.length} câu, khoảng {st.quiz.minutes} phút, mở ngay trên trang này</div>}
               <div className="text-stone-500">Học sinh quét mã bằng camera điện thoại, không cần đăng nhập. Muốn kèm lời giảng/câu ôn tập do AI viết: mở "Vi bài giảng".</div>
             </div>
+            {st.quiz && <QuizLive code={st.code} quiz={st.quiz} />}
             <div className="flex items-center gap-2">
               <button
                 type="button"

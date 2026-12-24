@@ -1,8 +1,12 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {arrangement, solve, type Circuit, type PartState} from '../utils/circuit/netlist';
 import {nameParts, parseLabel, recognizeCircuit, tidyStrokes, relabel} from '../utils/circuit/sketchCircuit';
 import {circleStrokePoints} from '../utils/sketchSolid';
-import {CASES, pen, type Ink} from './circuitInk.fixture';
+import {CASES, PARTS, pen, type Ink} from './circuitInk.fixture';
+import {asHand} from './handInk.fixture';
+
+// hàng trăm nét tay mỗi bài: chạy cả bộ cùng lúc thì chậm gấp nhiều lần chạy riêng
+vi.setConfig({testTimeout: 120_000});
 
 type Pen = ReturnType<typeof pen>;
 const SEEDS = Array.from({length: 24}, (_, i) => i + 1);
@@ -43,16 +47,35 @@ describe('đọc sơ đồ mạch vẽ tay', () => {
     expect(total(more.circuit)).toBeCloseTo(2.4, 2);
   });
 
-  it('chữ ghi sát linh kiện không bị coi là dây, không làm sai mạch, không mất khỏi bảng', () => {
-    const LABELS: [string, (p: Pen) => Ink[]][] = [
-      ['khóa K mở, ampe kế, vôn kế đo hai đầu đèn', (p) => [...p.word(170, 55, 26, 'K'), ...p.word(130, 205, 24, 'E=12V')]],
-      ['hộp vẽ bốn nét', (p) => [...p.word(215, 42, 28, 'R=20Ω'), ...p.word(130, 195, 24, '12V')]],
-      ['R₁ nt (R₂ ∥ R₃)', (p) => [...p.word(150, 66, 26, 'R₁=20Ω'), ...p.word(350, 22, 24, 'R₂=10Ω'), ...p.word(126, 225, 24, 'E')]],
-      ['khóa K là đoạn cuối của nét dây', (p) => [...p.word(200, 50, 24, 'K'), ...p.word(424, 225, 28, 'R=10Ω')]],
-      ['không nguồn, hai đầu A B', (p) => [...p.word(150, 145, 26, 'R₁=20Ω'), ...p.word(350, 88, 24, 'R₂')]],
-    ];
-    const bad: string[] = [];
-    for (const [name, labels] of LABELS)
+  for (const [name, [draw, want]] of Object.entries(PARTS))
+    it(`${name}: đọc đúng cả nét tay, vẽ gọn lại vẫn đọc ra như cũ`, () => {
+      let [neat, hand] = [0, 0];
+      for (let seed = 1; seed <= 12; seed++) {
+        const a = recognizeCircuit(draw(pen(seed)));
+        if (a && kinds(a.circuit) === want && kinds(recognizeCircuit(tidyStrokes(a.circuit).map((points) => ({points})))!.circuit) === want) neat++;
+        const b = recognizeCircuit(asHand(seed, () => draw(pen(seed))));
+        if (b && kinds(b.circuit) === want) hand++;
+      }
+      expect(neat).toBe(12);
+      expect(hand).toBeGreaterThanOrEqual(9);
+    });
+  it('khóa hai vị trí: chốt chung là đầu nối với tụ, không phải với nguồn', () => {
+    const c = recognizeCircuit(PARTS['khóa hai vị trí, tụ, cuộn cảm'][0](pen(3)))!.circuit;
+    const k = c.parts.find((q) => q.kind === 'spdt')!;
+    const cap = c.parts.find((q) => q.kind === 'capacitor')!;
+    expect(k.a.x).toBeCloseTo(cap.a.x, 0);
+  });
+
+  const LABELS: [string, (p: Pen) => Ink[]][] = [
+    ['khóa K mở, ampe kế, vôn kế đo hai đầu đèn', (p) => [...p.word(170, 55, 26, 'K'), ...p.word(130, 205, 24, 'E=12V')]],
+    ['hộp vẽ bốn nét', (p) => [...p.word(215, 42, 28, 'R=20Ω'), ...p.word(130, 195, 24, '12V')]],
+    ['R₁ nt (R₂ ∥ R₃)', (p) => [...p.word(150, 66, 26, 'R₁=20Ω'), ...p.word(350, 22, 24, 'R₂=10Ω'), ...p.word(126, 225, 24, 'E')]],
+    ['khóa K là đoạn cuối của nét dây', (p) => [...p.word(200, 50, 24, 'K'), ...p.word(424, 225, 28, 'R=10Ω')]],
+    ['không nguồn, hai đầu A B', (p) => [...p.word(150, 145, 26, 'R₁=20Ω'), ...p.word(350, 88, 24, 'R₂')]],
+  ];
+  for (const [name, labels] of LABELS)
+    it(`chữ ghi sát linh kiện không bị coi là dây, không làm sai mạch, không mất khỏi bảng: ${name}`, () => {
+      const bad: string[] = [];
       for (const seed of SEEDS) {
         const p = pen(seed);
         const ink = CASES[name][0](p);
@@ -62,8 +85,8 @@ describe('đọc sơ đồ mạch vẽ tay', () => {
         const got = r ? `${kinds(r.circuit)} ${total(r.circuit).toFixed(2)} sót ${notes.map((_, k) => k).filter((k) => !r.labels.includes(ink.length + k)).join()}` : 'null';
         if (got !== `${want} ${amps.toFixed(2)} sót `) bad.push(`${name} ${seed}: ${got}`);
       }
-    expect(bad).toEqual([]);
-  });
+      expect(bad).toEqual([]);
+    });
 
   it('cực dương ở phía vạch dài', () => {
     const at = (plus: 1 | -1) => {

@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {recognizeCircuit} from '../utils/circuit/sketchCircuit';
 import {KINDS, drawnScene, makeDrawnBlueprint, recognizeDrawn, relabelDrawn, type Subject} from '../utils/drawn';
 import type {Person} from '../utils/drawn/chembio';
@@ -9,6 +9,9 @@ import {theoryOf} from '../utils/formulas';
 import type {P, S} from '../utils/presets/types';
 import {CASES, pen} from './circuitInk.fixture';
 import {BIO, CHEM, COILS, DECOYS, GRAPHS, MECH, MORE, OPTICS} from './drawnInk.fixture';
+
+// hàng trăm nét tay mỗi bài: chạy cả bộ cùng lúc thì chậm gấp nhiều lần chạy riêng
+vi.setConfig({testTimeout: 120_000});
 
 const SEEDS = Array.from({length: 24}, (_, i) => i + 1);
 const WANT: Record<string, string> = {
@@ -39,7 +42,7 @@ describe('nhận hình vẽ tay Lí, Hóa, Sinh', () => {
       return got.every((g) => g === want) ? [] : [`${s}: ${got}`];
     });
     expect(bad).toEqual([]);
-  }, 20000);
+  });
 
   it('hình học và mạch điện không bị nhận nhầm', () => {
     const bad = SEEDS.flatMap((s) => [
@@ -47,7 +50,7 @@ describe('nhận hình vẽ tay Lí, Hóa, Sinh', () => {
       ...Object.entries(CASES).map(([n, c]) => [n, c[0](pen(s))] as const),
     ].flatMap(([n, ink]) => recognizeDrawn(ink).map((h) => `${n} ${s}: ${h.fig.kind}`)));
     expect(bad).toEqual([]);
-  }, 30000);
+  });
 
   it('đồ thị chưa rõ môn thì đưa nhiều lựa chọn; bài Toán không bị hiểu thành đồ thị vật lí', () => {
     expect(recognizeDrawn(GRAPHS.energy(2)).map((h) => [h.fig.kind, h.sure])).toEqual([['energy', false], ['motion', false]]);

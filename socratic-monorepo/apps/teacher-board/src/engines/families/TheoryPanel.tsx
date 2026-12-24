@@ -5,6 +5,8 @@ import katex from 'katex';
 import type {FCtx, FLine, Theory} from '../../utils/formulas';
 import {fmtVal, hlIds, theoryOf, valueOf} from '../../utils/formulas';
 import {BTN_GHOST} from './Controls';
+import {useLiveModel} from '../../utils/liveModel';
+import {quizTrial} from '../../utils/quizTrial';
 
 /**
  * Nút "Lý thuyết" + khung công thức dùng chung cho mọi họ engine.
@@ -22,7 +24,7 @@ export interface TheoryState {
 
 /** Trạng thái "Lý thuyết" của một mô hình: bộ công thức (nếu có), đang mở hay không, đại lượng đang chọn. */
 export function useTheory(id: string): TheoryState {
-  const th = useMemo(() => theoryOf(id), [id]);
+  const th = useMemo(() => (quizTrial() ? null : theoryOf(id)), [id]);
   const [open, setOpenRaw] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   // đổi mô hình (vd. đổi chế độ của một engine) thì bỏ chọn cũ
@@ -31,6 +33,9 @@ export function useTheory(id: string): TheoryState {
     setOpenRaw(v);
     if (!v) setActive(null);
   }, []);
+  // các đại lượng có hình đi kèm = bộ phận mà câu hỏi, AI, giọng nói làm nổi được
+  const parts = useMemo(() => Object.entries(th?.terms ?? {}).filter(([, q]) => q.hl.length).map(([k, q]) => ({id: k, label: q.name, say: q.say})), [th]);
+  useLiveModel(() => ({id, parts, mark: parts.length ? setActive : undefined}));
   return {th, open, setOpen, active, setActive};
 }
 

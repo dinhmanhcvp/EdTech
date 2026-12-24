@@ -72,5 +72,6 @@ export function useBoardJournal(strokes: Stroke[], isDrawing: boolean, sim: Jour
     return data;
   }, []);
 
-  return { snapshot, eventCount };
+  const now = useCallback(() => recorderRef.current!.getElapsedTime(), []);
+  return { snapshot, eventCount, now };
 }

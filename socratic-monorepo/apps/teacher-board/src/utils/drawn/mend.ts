@@ -33,7 +33,8 @@ function once(ps: Pt[], span: number): Pt[] {
     const old = ps.slice(0, i + 1);
     if (L - s < 0.03 * span) continue;
     const off = ps.slice(i + 1).map((p) => toPath(p, old));
-    if (Math.max(...off) < 0.02 * span && off.reduce((a, b) => a + b, 0) / off.length < 0.009 * span) return old;
+    // nét ngắn thì so theo chính nó, nếu không cánh mũi tên nhỏ cũng bị coi là đồ lại
+    if (Math.max(...off) < Math.min(0.02 * span, 0.12 * s) && off.reduce((a, b) => a + b, 0) / off.length < 0.009 * span) return old;
   }
   return ps;
 }
@@ -95,6 +96,7 @@ export function mend(ink: StrokeLike[], corner = false): Mended {
     again = false;
     const len = P.map(lenOf);
     const bs = P.map((ps) => boxOf(ps));
+    const whole = P.map((ps, k) => len[k] > 1.7 * bs[k].size && !!coilOf(ps));
     const straight = P.map((ps, i) => dist(ps[0], ps[ps.length - 1]) > 0.93 * len[i]);
     /** khe cố ý: ở giữa có vạch pin, bóng đèn, chữ. Một nét cắt ngang hay gạch chéo bám bên cạnh thì không tính */
     const filled = (m: Pt, d: number, i: number, j: number, dir: Pt) => {
@@ -118,6 +120,8 @@ export function mend(ink: StrokeLike[], corner = false): Mended {
         if (hi < 0.045 * span || lo < 0.025 * span || (hi < 0.11 * span && dashes(i, j))) continue;
         // nét đã tự khép kín (vòng tròn, hộp một nét) không nối thêm với nét nào
         if ([i, j].some((k) => dist(P[k][0], P[k][P[k].length - 1]) < 0.08 * bs[k].size)) continue;
+        // hai lò xo trọn vẹn đặt nối tiếp nhau: để nguyên hai chiếc
+        if (whole[i] && whole[j]) continue;
         for (const ti of [true, false])
           for (const tj of [false, true]) {
             const [p, q] = [P[i][ti ? P[i].length - 1 : 0], P[j][tj ? P[j].length - 1 : 0]];

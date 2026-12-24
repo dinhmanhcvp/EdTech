@@ -1,11 +1,14 @@
+import json
 import secrets
 from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from student_context import context_snapshot, get_profile, list_errors, roadmap, record_error, record_event, save_profile, save_snapshot, get_snapshot
+from routers.lesson_quiz import answer_space, public_quiz
 from security import require_roles
 
 MAX_BOARD_SNAPSHOTS = 40
+MAX_RECAP_BYTES = 900_000  # dàn bài + bản viết tay của cả tiết
 router = APIRouter(prefix="/api/v1/student", tags=["Student Board Context"])
 
 def _assert_subject(student_id: str, claims: dict) -> None:
@@ -70,7 +73,8 @@ def update_classroom_snapshot(req: SnapshotUpdate, _claims: dict = Depends(requi
         raise HTTPException(status_code=422, detail="snapshot_requires_boardSnapshots_and_studentWork")
     if len(req.snapshot["boardSnapshots"]) > MAX_BOARD_SNAPSHOTS:
         raise HTTPException(status_code=422, detail="snapshot_too_many_boardSnapshots")
-    return {"status": "saved", "snapshot": save_snapshot(req.class_id, req.snapshot)}
+    # bài kiểm tra chỉ đi theo bản xem lại (có chấm phía máy chủ); ảnh chụp lớp gửi thẳng cho học sinh nên không mang đáp án
+    return {"status": "saved", "snapshot": save_snapshot(req.class_id, {k: v for k, v in req.snapshot.items() if k != "quiz"})}
 
 
 def _checked_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
@@ -78,6 +82,15 @@ def _checked_snapshot(snapshot: Dict[str, Any]) -> Dict[str, Any]:
         raise HTTPException(status_code=422, detail="snapshot_requires_boardSnapshots_and_studentWork")
     if len(snapshot["boardSnapshots"]) > MAX_BOARD_SNAPSHOTS:
         raise HTTPException(status_code=422, detail="snapshot_too_many_boardSnapshots")
+    if len(json.dumps(snapshot)) > MAX_RECAP_BYTES:
+        raise HTTPException(status_code=422, detail="snapshot_too_large")
+    if (quiz := snapshot.get("quiz")) is not None:
+        qs = quiz.get("questions") if isinstance(quiz, dict) else None
+        ok = isinstance(qs, list) and all(
+            isinstance(q, dict) and isinstance(q.get("id"), str) and isinstance(q.get("q"), str) and isinstance(q.get("options"), list)
+            and type(q.get("answer")) is int and (not q["options"] or 0 <= q["answer"] < answer_space(q)) for q in qs)
+        if not ok:
+            raise HTTPException(status_code=422, detail="snapshot_bad_quiz")
     return snapshot
 
 
@@ -95,4 +108,4 @@ def read_recap(code: str) -> Dict[str, Any]:
     snap = get_snapshot(f"recap-{code}") if 0 < len(code) <= 40 else None
     if snap is None:
         raise HTTPException(status_code=404, detail="recap_not_found")
-    return {"snapshot": snap}
+    return {"snapshot": public_quiz(snap)}

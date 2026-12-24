@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { setupHiDpiCanvas } from './visualKit';
 import {hudCard, roundRectPath, stageFill} from '../utils/canvasKit';
+import { quizTrial } from '../utils/quizTrial';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
 import { Sparkles, Layers, RotateCw, Eye } from 'lucide-react';
 import { formatCanvasMath } from '../utils/canvasMath';
@@ -984,7 +985,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
   return (
     <div className="flex flex-col gap-2 w-full">
       {/* Molecule Preset Pills (only shown if molecular mode) */}
-      <div className="flex items-center justify-between gap-2 px-1">
+      <div className={quizTrial() ? 'hidden' : 'flex items-center justify-between gap-2 px-1'}>
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold">
             Chế độ Hóa học:

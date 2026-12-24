@@ -4,6 +4,7 @@ import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import type {TableData} from '../../utils/presets/types';
 import {useChalkOn, useHold} from './HandControl';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {useLiveModel} from '../../utils/liveModel';
 import {introOf, useNarration, viNum} from './Narration';
 import {marksOf} from '../../utils/formulas';
 import type {FlowMark} from '../../utils/formulas/engines18';
@@ -81,6 +82,7 @@ export const TableLab: React.FC<{id: string; data: TableData}> = ({id, data}) =>
   });
   // Công thức liên quan: chạm đại lượng thì khoanh các ô liên quan
   const thT = useTheory(id);
+  useLiveModel(() => ({id, parts: data.cells.map((c) => ({id: c.id, label: c.title, say: c.body})), mark: (k) => k && setSel(k)}));
   useNarration(
     introOf(id, [`Bảng ${data.rows} hàng, ${data.cols} cột, ${data.cells.length} ô, chia thành các nhóm: ${data.groups.map((g) => g.label).join(', ')}`, data.note]),
     cell

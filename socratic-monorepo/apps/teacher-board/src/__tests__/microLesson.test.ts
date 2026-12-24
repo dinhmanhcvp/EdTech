@@ -28,7 +28,7 @@ describe('buildMicroLesson', () => {
     const all = l.sections.flatMap((s) => s.moments);
     expect(all.map((m) => m.kind)).toEqual(['formula', 'plane', 'sim']);
     expect(all[1].detail).toBe('AB = 4, BC = 5, CA = 3; S = 6');
-    expect(all[2].label).toBe('Vật lí: projectile');
+    expect(all[2].label).toBe('Chuyển động ném');
   });
 
   it('mô phỏng mới, xóa bảng, hoặc nghỉ lâu thì sang phần mới; liên tục thì cùng phần', () => {

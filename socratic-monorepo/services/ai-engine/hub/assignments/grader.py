@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from formula_check import _parse, check_formula, latex_to_plain
 
 _NUMBER = re.compile(r"^[+-]?\d+(?:[.,]\d+)?(?:/\d+)?$")
+# đáp số viết gọn bằng kí hiệu vẫn là đáp số chứ không phải phép tính: 2√3, √3/2, π/3, 2π/3, 1,5·10⁻³
+_CLOSED = re.compile(r"^[+-]?(?:(?:\d+(?:[.,]\d+)?\*?)?(?:sqrt\(\d+\)|pi)(?:/\d+)?|\d+(?:[.,]\d+)?\*10\^(?:\d+|\(-?\d+\)))$")
 
 # Đơn vị học sinh hay gõ sau đáp số ("19,6 m/s", "30m", "45°"): chỉ bỏ khi phần sau con số là đơn vị quen thuộc,
 # nên "2x" hay "3·4" vẫn không thành con số.
@@ -78,7 +80,7 @@ def grade_short(text: str, answer: str) -> Optional[bool]:
     key_value = _constant(answer)
     if key_value is not None:  # đáp số là một con số: câu trả lời phải là con số (có thể kèm tên đại lượng, đơn vị), không phải phép tính
         cleaned = _NAMED.sub("", plain, count=1).replace(" ", "")
-        if not _NUMBER.match(cleaned):
+        if not (_NUMBER.match(cleaned) or _CLOSED.match(cleaned)):
             return None
         got = _constant(cleaned.replace(",", "."))
         return None if got is None else _equal(got, key_value)

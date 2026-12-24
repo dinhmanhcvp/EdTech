@@ -38,6 +38,7 @@ from routers.recognize_ink import router as recognize_ink_router
 from routers.board_qa import router as board_qa_router
 from routers.grade_steps import router as grade_steps_router
 from routers.lesson_notes import router as lesson_notes_router
+from routers.lesson_quiz import router as lesson_quiz_router
 from routers.similar_problems import router as similar_problems_router
 from routers.console import router as console_router
 from routers.classroom_ws import router as classroom_ws_router
@@ -110,6 +111,7 @@ app.include_router(recognize_ink_router)
 app.include_router(board_qa_router)
 app.include_router(grade_steps_router)
 app.include_router(lesson_notes_router)
+app.include_router(lesson_quiz_router)
 app.include_router(similar_problems_router)
 app.include_router(console_router)
 app.include_router(classroom_ws_router)

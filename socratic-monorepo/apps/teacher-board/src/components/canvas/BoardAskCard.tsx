@@ -5,8 +5,11 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Mic, MicOff, Play, RotateCw, Send, Sparkles, X} from 'lucide-react';
 import {MathView} from '../common/MathView';
 import {MathText} from '../ui/MathText';
-import {answerDigest, askBoard, BoardQaError, type BoardQaResponse, type BoardQaTurn} from '../../utils/boardQa';
+import {answerDigest, askBoard, BoardQaError, type BoardQaAction, type BoardQaResponse, type BoardQaTurn} from '../../utils/boardQa';
 import {suggestQuestions, summarizeContext, type BoardContext} from '../../utils/boardContext';
+import {liveState} from '../../utils/liveModel';
+import {answerFromStory, modelActs, sayAfter, showOnModel} from '../../utils/modelQa';
+import {narrateOn, speak} from '../../utils/narrate';
 
 interface Turn {
   id: number;
@@ -15,6 +18,8 @@ interface Turn {
   read: string[];
   status: 'loading' | 'done' | 'error';
   res?: BoardQaResponse;
+  /** đã làm gì trên mô hình theo câu trả lời */
+  did?: string;
   error?: string;
 }
 
@@ -37,6 +42,9 @@ export interface BoardAskCardProps {
   askFn?: typeof askBoard;
 }
 
+/** mô phỏng chưa khai điều khiển này ở đầu nối: đi đường thanh trượt cũ của bảng */
+const oldSlider = (key: string) => !liveState()?.controls.some((c) => c.key === key);
+
 const SOURCE_LABEL = (r: BoardQaResponse) =>
   r.source === 'offline' ? 'Máy tự tính từ những gì có trên bảng (AI chưa bật)' : `${r.source === 'gemini' ? 'Gemini' : 'OpenRouter'}${r.model ? ` · ${r.model}` : ''}`;
 
@@ -54,6 +62,18 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
   const chips = useMemo(() => (openCtx ? summarizeContext(openCtx) : []), [openCtx]);
   const suggestions = useMemo(() => (openCtx ? suggestQuestions(openCtx) : []), [openCtx]);
 
+  /** Hiện câu trả lời và làm luôn trên mô hình những gì câu trả lời nói tới (làm nổi, chỉnh, chạy). */
+  const finish = async (id: number, res: BoardQaResponse) => {
+    const acts = modelActs(res.answer.actions);
+    setTurns((p) => p.map((t) => (t.id === id ? {...t, status: 'done', res} : t)));
+    if (narrateOn()) speak([res.answer.think, res.answer.think ? '' : [res.answer.headline, ...res.answer.steps].join('. ')].filter(Boolean).join('. '), true);
+    for (const a of acts) if (a.do === 'set' && typeof a.value === 'number' && oldSlider(a.key)) onSetParam?.(a.key, a.value);
+    const done = await showOnModel(acts);
+    const did = done.filter((r) => r.ok).map((r) => r.say).join('. ');
+    if (did) setTurns((p) => p.map((t) => (t.id === id ? {...t, did} : t)));
+    sayAfter(acts, done.filter((r, k) => r.ok && acts[k].do === 'mark').map((r) => r.say).join('. '));
+  };
+
   const ask = async (text: string) => {
     const q = text.trim();
     if (!q) return;
@@ -67,9 +87,12 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
     abort.current = ctl;
     try {
       const res = await askFn({question: q, context: ctx, history, subject, signal: ctl.signal});
-      setTurns((p) => p.map((t) => (t.id === id ? {...t, status: 'done', res} : t)));
+      const own = res.source === 'offline' ? answerFromStory(q, liveState()) : null;
+      await finish(id, own ? {answer: own, source: 'offline'} : res);
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return;
+      const own = answerFromStory(q, liveState());
+      if (own) return void finish(id, {answer: own, source: 'offline'});
       const msg = e instanceof BoardQaError ? e.message : 'Có lỗi khi hỏi AI. Thử lại nhé.';
       setTurns((p) => p.map((t) => (t.id === id ? {...t, status: 'error', error: msg} : t)));
     }
@@ -163,7 +186,7 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
                 </button>
               </div>
             )}
-            {t.status === 'done' && t.res && <AnswerView res={t.res} onAsk={(s) => void ask(s)} onVisualize={onVisualize} onSetParam={onSetParam} onConstruct={onConstruct} />}
+            {t.status === 'done' && t.res && <AnswerView res={t.res} did={t.did} onAsk={(s) => void ask(s)} onVisualize={onVisualize} onSetParam={onSetParam} onConstruct={onConstruct} />}
           </div>
         ))}
         <div ref={endRef} />
@@ -202,11 +225,34 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
   );
 };
 
-const AnswerView: React.FC<{res: BoardQaResponse; onAsk: (q: string) => void; onVisualize: (text: string) => void; onSetParam?: (key: string, value: number) => void; onConstruct?: (tool: string, names: string[]) => void}> = ({res, onAsk, onVisualize, onSetParam, onConstruct}) => {
+const AnswerView: React.FC<{res: BoardQaResponse; did?: string; onAsk: (q: string) => void; onVisualize: (text: string) => void; onSetParam?: (key: string, value: number) => void; onConstruct?: (tool: string, names: string[]) => void}> = ({res, did, onAsk, onVisualize, onSetParam, onConstruct}) => {
   const a = res.answer;
+  const [open, setOpen] = useState(!a.think);
+  const run = async (act: BoardQaAction) => {
+    if (act.type === 'visualize') return onVisualize(act.text);
+    if (act.type === 'construct') return onConstruct?.(act.tool, act.names);
+    if (act.type === 'set_param' && typeof act.value === 'number' && oldSlider(act.key)) return onSetParam?.(act.key, act.value);
+    await showOnModel(modelActs([act]));
+  };
   return (
     <div className="flex flex-col gap-2 rounded-2xl rounded-bl-md border border-[#E6E4DD] bg-[#FBFAF7] p-3" data-testid="board-ask-answer" data-source={res.source}>
-      {a.headline && (
+      {a.think && (
+        <div className="text-[13px] font-semibold leading-snug text-stone-900" data-testid="board-ask-think">
+          <span className="mr-1 text-[11px] font-bold text-amber-700">Nghĩ thử:</span>
+          <MathText text={a.think} />
+        </div>
+      )}
+      {did && (
+        <div className="rounded-lg bg-[#F6E9E2] px-2.5 py-1.5 text-[12px] text-[#7C3A06]" data-testid="board-ask-did" role="status">
+          <b>Trên hình: </b>{did}
+        </div>
+      )}
+      {!open && (
+        <button type="button" data-testid="board-ask-open" onClick={() => { setOpen(true); if (narrateOn()) speak([a.headline, ...a.steps].join('. '), true); }} className="min-h-[44px] rounded-lg border border-[#DCD9D0] bg-white px-3 text-[12px] font-semibold text-stone-800 hover:bg-blue-50">
+          Xem lời giải đáp
+        </button>
+      )}
+      {open && a.headline && (
         <div className="text-[13px] font-bold leading-snug text-stone-900" data-testid="board-ask-headline">
           <MathText text={a.headline} />
         </div>
@@ -216,7 +262,7 @@ const AnswerView: React.FC<{res: BoardQaResponse; onAsk: (q: string) => void; on
           <MathText text={a.clarify} />
         </div>
       )}
-      {a.steps.length > 0 && (
+      {open && a.steps.length > 0 && (
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-[12px] leading-relaxed text-stone-700" data-testid="board-ask-steps">
           {a.steps.map((s, i) => (
             <li key={i}>
@@ -225,7 +271,7 @@ const AnswerView: React.FC<{res: BoardQaResponse; onAsk: (q: string) => void; on
           ))}
         </ol>
       )}
-      {a.formula_latex && (
+      {open && a.formula_latex && (
         <div className="overflow-x-auto rounded-lg border border-[#E6E4DD] bg-white px-2.5 py-1.5 text-[13px]" data-testid="board-ask-formula">
           <MathView latex={a.formula_latex} />
         </div>
@@ -238,9 +284,9 @@ const AnswerView: React.FC<{res: BoardQaResponse; onAsk: (q: string) => void; on
       {a.actions.length > 0 && (
         <div className="flex flex-col gap-1.5" data-testid="board-ask-actions">
           {a.actions.map((act, i) => (
-            <button key={i} type="button" data-testid="board-ask-action" onClick={() => (act.type === 'set_param' ? onSetParam?.(act.key, act.value) : act.type === 'construct' ? onConstruct?.(act.tool, act.names) : onVisualize(act.text))} className="flex min-h-[40px] items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3 text-left text-[12px] font-semibold text-cyan-900 transition hover:bg-cyan-100 active:scale-[0.99]">
+            <button key={i} type="button" data-testid="board-ask-action" onClick={() => void run(act)} className="flex min-h-[40px] items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3 text-left text-[12px] font-semibold text-cyan-900 transition hover:bg-cyan-100 active:scale-[0.99]">
               <Play className="h-3 w-3 fill-current" /> {act.label}
-              <span className="ml-auto text-[10px] font-normal text-cyan-700">{act.type === 'set_param' ? 'chỉnh mô phỏng' : act.type === 'construct' ? 'vẽ thêm trên hình' : 'minh họa lên bảng'}</span>
+              <span className="ml-auto text-[10px] font-normal text-cyan-700">{act.type === 'set_param' ? 'chỉnh mô phỏng' : act.type === 'highlight' ? 'làm nổi trên hình' : act.type === 'run' ? 'trên mô hình' : act.type === 'construct' ? 'vẽ thêm trên hình' : 'minh họa lên bảng'}</span>
             </button>
           ))}
         </div>

@@ -5,9 +5,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {SmartboardCanvas} from '../components/canvas/SmartboardCanvas';
 import {CHALK_CMD, installChalkFrame} from '../utils/chalkFrame';
 import {AUTO_INK_SCENES} from '../utils/autoInkPresets';
-import {BIO, CHEM, DECOYS, GRAPHS, MECH, MORE, OPTICS} from './drawnInk.fixture';
+import {BIO, CHEM, DECOYS, GRAPHS, MECH, MORE, OPTICS, sketchPad, write as words} from './drawnInk.fixture';
 import {asHand} from './handInk.fixture';
 import {CASES, pen, type Ink} from './circuitInk.fixture';
+
+// hàng trăm nét tay mỗi bài: chạy cả bộ cùng lúc thì chậm gấp nhiều lần chạy riêng
+vi.setConfig({testTimeout: 120_000});
 
 type P = {x: number; y: number};
 let off = () => {};
@@ -83,12 +86,12 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
     await rest(mid);
     expect(await opened()).toBe(name);
     expect(screen.queryByTestId('sketch-alts')).toBeNull();
-  }, 20000);
+  });
 
   it('viên bi vẽ cách xa mặt đất vẫn là một hình', async () => {
     await rest(await write(MORE.fall(3), 1.6));
     expect(await opened()).toBe('PHYS_FREE_FALL');
-  }, 20000);
+  });
 
   it('cầm vật trên hình phấn: mô hình dừng chờ, buông tay là chạy', async () => {
     const mid = await write(MECH.pendulum(3));
@@ -102,7 +105,7 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
     expect(running()).toBe(false);
     await up({x: mid.x + 60, y: mid.y});
     expect(running()).toBe(true);
-  }, 20000);
+  });
 
   it('vẽ thêm một nét vào vòng benzene: mô hình đổi sang toluene, không chạm gì thêm', async () => {
     const full = CHEM.toluene(3);
@@ -113,7 +116,7 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
     await write(full.slice(-1), 1, full);
     await wait(2200);
     expect(screen.getByTestId('scene-lab').textContent).toMatch(/tolu/i);
-  }, 20000);
+  });
 
   it('dòng chữ, tam giác: đặt tay lên không mở gì', async () => {
     await rest(await write(asHand(4, () => DECOYS.triangle(4))));
@@ -123,7 +126,7 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
     await rest(await write(words.slice(0, 12)));
     await wait(600);
     expect(model()).toBeNull();
-  }, 20000);
+  });
 
   it('lau hết hình thì mô hình tự cất', async () => {
     const mid = await write(OPTICS.lens(3));
@@ -135,7 +138,7 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
     await act(async () => send('pointerup', id, at(229), 160));
     await wait(1600);
     expect(model()).toBeNull();
-  }, 20000);
+  });
 
   it('đồ thị chưa rõ môn: mở cách khả dĩ nhất, chạm Trực quan lần nữa là đổi cách hiểu', async () => {
     await rest(await write(GRAPHS.energy(3)));
@@ -144,5 +147,66 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
     await wait(300);
     expect(model()).not.toBe(first);
     expect(screen.queryByTestId('sketch-alts')).toBeNull();
-  }, 20000);
+  });
+});
+
+describe('khoanh phấn: tự phân biệt trực quan với trọng tâm', () => {
+  /** vòng khoanh tay quanh phần vừa viết */
+  const circle = async (ink: Ink[], turns = 1, k = 1, ms = 1400) => {
+    const all = ink.flatMap((s) => s.points);
+    const [w, h] = [(Math.max(...all.map((p) => p.x)) - Math.min(...all.map((p) => p.x))) * k, (Math.max(...all.map((p) => p.y)) - Math.min(...all.map((p) => p.y))) * k];
+    const n = 64 * turns;
+    const q = Array.from({length: n + 1}, (_, i) => {
+      const a = -1.4 + (i / n) * 2 * Math.PI * turns;
+      const fat = (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
+      const r = 1 + 0.04 * Math.sin(3 * a);
+      return {x: 80 + w / 2 + (w / 2 + 34) * r * fat(Math.cos(a)), y: 140 + h / 2 + (h / 2 + 30) * r * fat(Math.sin(a))};
+    });
+    await act(async () => {
+      const i = ++id;
+      send('pointerdown', i, q[0], 1);
+      q.slice(1).forEach((p) => send('pointermove', i, p, 1));
+      send('pointerup', i, q.at(-1)!, 1);
+    });
+    await wait(ms);
+  };
+  const said = () => document.body.textContent ?? '';
+
+  it('khoanh hình con lắc: mở mô hình; khoanh lại lần nữa: thành trọng tâm, mô hình giữ nguyên', async () => {
+    const ink = MECH.pendulum(3);
+    await write(ink);
+    expect(model()).toBeNull();
+    await circle(ink);
+    expect(said()).toMatch(/Trực quan phần vừa khoanh/);
+    expect(await opened()).toBe('DRAWN_PENDULUM');
+    await circle(ink);
+    expect(said()).toMatch(/Đã đánh dấu trọng tâm \(phần này đã dựng mô hình\)/);
+    expect(model()).toBe('DRAWN_PENDULUM');
+  });
+
+  it('khoanh hai vòng quanh hình chưa dựng: chỉ nhấn trọng tâm, không mở gì', async () => {
+    const ink = MECH.pendulum(3);
+    await write(ink);
+    await circle(ink, 2);
+    expect(said()).toMatch(/Đã đánh dấu trọng tâm \(khoanh hai vòng\)/);
+    await wait(800);
+    expect(model()).toBeNull();
+  });
+
+  it('vẽ tiếp ngay vào trong vòng thì không phải khoanh', async () => {
+    const ink = words(sketchPad(2), 100, 200, 40, 'SOSO');
+    await write(ink);
+    await circle(ink, 1, 1, 200);
+    await write(ink.slice(0, 1));
+    await wait(1400);
+    expect(said()).not.toMatch(/Đã đánh dấu trọng tâm/);
+  });
+
+  it('khoanh dòng chữ viết tay: trọng tâm', async () => {
+    const ink = words(sketchPad(2), 100, 200, 40, 'SOSO');
+    await write(ink);
+    await circle(ink);
+    expect(said()).toMatch(/Đã đánh dấu trọng tâm/);
+    expect(model()).toBeNull();
+  });
 });

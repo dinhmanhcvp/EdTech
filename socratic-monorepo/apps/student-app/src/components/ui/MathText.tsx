@@ -164,6 +164,8 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
     // Now inspect non-delimited segments for naked LaTeX tokens or equations
     const finalSegments: { isMath: boolean; content: string }[] = [];
 
+    // Pattern for naked math tokens or equations in Vietnamese prose:
+    // e.g. \alpha, v_0, \omega, 45^\circ, \sqrt{...}, Fe_3O_4 + HNO_3, Z = \sqrt{...}, T = 2\pi\sqrt{l/g}
     const nakedMathPattern = /(\\?[a-zA-Z0-9_\^\{\}\+\-\*\/\(\)\.,]+(?:\s*[=><⇌→\+\-]\s*\\?[a-zA-Z0-9_\^\{\}\+\-\*\/\(\)\.,]+)+|\\[a-zA-Z]+(?:\{[^}]*\})*|\b[a-zA-Z]_[0-9a-zA-Z]+\b|\b[a-zA-Z]\^[0-9]+\b|\b[0-9]+(?:\^[0-9]+|\^\\circ|°)\b|\b(?:Fe3O4|Fe2O3|HNO3|H2O|CO2|O2|N2|NH3)\b)/g;
 
     for (const part of parts) {
@@ -176,7 +178,14 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
 
         while ((subMatch = nakedMathPattern.exec(textChunk)) !== null) {
           const matchedStr = subMatch[0];
+          // bắt đầu giữa một từ (chữ Việt có dấu nằm ngoài [a-zA-Z]: "diện tích = 24" → không cắt thành "ch = 24") hoặc sau dấu nhân "·" → để nguyên chữ
+          const prev = subMatch.index > 0 ? textChunk[subMatch.index - 1] : '';
+          // hoặc bị cắt nửa chừng ở "p = mật độ", "y = ax² + bx", "F = 2 × 3": để nguyên cả công thức, đừng nửa chữ toán nửa chữ thường
+          const next = textChunk.slice(subMatch.index + subMatch[0].length);
+          const midWord = /[\p{L}\p{N}·]/u.test(prev) || /^[\p{L}\p{N}⁺⁻₊₋]|^\s*[×−·÷√]/u.test(next) || /[×−÷√]\s*$/u.test(textChunk.slice(0, subMatch.index));
+          // Avoid matching plain English/Vietnamese single words unless they have math symbols
           const isRealMath =
+            !midWord && (
             matchedStr.includes('\\') ||
             matchedStr.includes('_') ||
             matchedStr.includes('^') ||
@@ -184,7 +193,7 @@ export const MathText: React.FC<MathTextProps> = ({ text, className = '' }) => {
             matchedStr.includes('→') ||
             matchedStr.includes('⇌') ||
             matchedStr.includes('°') ||
-            /^(Fe3O4|Fe2O3|HNO3|H2O|CO2|O2|N2|NH3)$/.test(matchedStr);
+            /^(Fe3O4|Fe2O3|HNO3|H2O|CO2|O2|N2|NH3)$/.test(matchedStr));
 
           if (isRealMath) {
             if (subMatch.index > subLast) {

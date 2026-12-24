@@ -21,7 +21,11 @@ import { evaluateDynamicSocraticCue, triggerSocraticAcousticFeedback } from '../
 import { apiBase } from '../../utils/apiBase';
 import { RANGE_CLASS, rangeFill } from '../../engines/visualKit';
 import { HandRangeDriver } from '../../engines/families/HandControl';
-import { NarrateToggle, useNarration, viNum } from '../../engines/families/Narration';
+import { NarrateToggle, storyLines, useNarration, viNum } from '../../engines/families/Narration';
+import { domHandle, liveState, useLiveModel, useLiveVersion } from '../../utils/liveModel';
+import { storyOf } from '../../utils/story';
+import { quizTrial } from '../../utils/quizTrial';
+import { StoryPanel } from './StoryPanel';
 
 export interface SimulationWidgetProps {
   blueprint: SimulationBlueprint;
@@ -302,6 +306,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   onGripPointerUp,
 }) => {
   const isHolo = displayMode === 'HOLOGRAM';
+  /** học sinh mở trong lúc làm bài: chỉ hình và số đo, không gợi ý, không lời giải */
+  const trial = quizTrial();
   const AdvancedEngine = Object.prototype.hasOwnProperty.call(ADVANCED_TEMPLATES, blueprint.templateId);
   const isPresetTemplate = Object.prototype.hasOwnProperty.call(PRESETS, blueprint.templateId);
   const movedToLab = !lab && isLabTemplate(blueprint.templateId);
@@ -331,6 +337,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   });
 
   const [showSocratic, setShowSocratic] = useState<boolean>(false);
+  /** thẻ câu hỏi nằm dưới thanh công cụ khi còn chỗ, để không che hình lúc bấm "Xem trên hình" */
+  const [cueBelow, setCueBelow] = useState(false);
   // Chế độ lớp học: chữ và nút to hơn cho cả lớp nhìn từ xa; nhớ lựa chọn trên máy này
   const [classroom, setClassroom] = useState<boolean>(() => {
     try {
@@ -407,10 +415,10 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   }, [blueprint.templateId, params, activeFormula]);
 
   useEffect(() => {
-    if (dynamicCue) {
+    if (dynamicCue && !trial) {
       triggerSocraticAcousticFeedback(dynamicCue);
     }
-  }, [dynamicCue]);
+  }, [dynamicCue, trial]);
 
   useEffect(() => {
     setParams((prev) => {
@@ -448,7 +456,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   };
 
   const handleReset = () => {
-    if (AdvancedEngine) setEngineRevision((revision) => revision + 1);
+    // mô hình tự giữ trạng thái: dựng lại từ đầu (trước đây nút này không có tác dụng với chúng)
+    if (SELF_CONTROLLED.has(blueprint.templateId)) setEngineRevision((revision) => revision + 1);
     const resetVals: Record<string, number> = {};
     activeParameters.forEach((p) => {
       resetVals[p.key] = p.defaultValue;
@@ -505,10 +514,26 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
     parameters: activeParameters,
   }), [blueprint, activeFormula, activeParameters]);
 
-  // đọc cho HS khiếm thị: mô hình có khai báo sẵn (preset) tự đọc chi tiết; loại còn lại đọc tên, câu hỏi, tham số
+  // cảnh dựng bằng SceneLab và các họ preset tự khai điều khiển, tự đọc; engine còn lại: thanh trượt bên dưới, hoặc điều khiển engine tự vẽ trên trang
+  const selfTold = isPresetTemplate || DRAWN_IDS.includes(blueprint.templateId) || blueprint.templateId === 'PHYS_CIRCUIT_SKETCH';
+  const handRootRef = useRef<HTMLDivElement>(null);
+  useLiveModel(() => {
+    const base = {id: blueprint.templateId, title: getTopicDisplayName(activeBlueprint), reset: selfTold ? undefined : handleReset};
+    if (selfTold) return base;
+    if (SELF_CONTROLLED.has(blueprint.templateId)) return {...base, ...(handRootRef.current ? domHandle(handRootRef.current) : {})};
+    return {
+      ...base,
+      controls: activeParameters.map((q) => ({key: q.key, label: q.label, kind: 'number' as const, value: params[q.key] ?? q.defaultValue, unit: q.unit, min: q.min, max: q.max, step: q.step})),
+      set: (k, v) => handleParamChange(k, Number(v)),
+    };
+  });
+  useLiveVersion(); // engine nạp chậm: đăng ký xong thì có lời mô tả
+  const storyId = selfTold ? undefined : liveState()?.stories.find(storyOf);
+
+  // đọc cho HS khiếm thị: mô hình có khai báo sẵn (preset) tự đọc chi tiết; loại còn lại đọc tên, câu hỏi, lời mô tả, tham số
   useNarration(
-    isPresetTemplate ? '' : [`Mô hình ${getTopicDisplayName(activeBlueprint)}`, blueprint.socraticQuestion && `Câu hỏi: ${blueprint.socraticQuestion}`, activeParameters.length > 0 && `Thầy cô có thể thay đổi: ${activeParameters.map((q) => `${q.label}, từ ${viNum(q.min)} đến ${viNum(q.max)} ${q.unit ?? ''}`).join('; ')}`].filter(Boolean).join('. '),
-    isPresetTemplate ? [] : activeParameters.map((q): [string, string] => [q.label, `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()]),
+    selfTold ? '' : [`Mô hình ${getTopicDisplayName(activeBlueprint)}`, blueprint.socraticQuestion && `Câu hỏi: ${blueprint.socraticQuestion}`, storyId && storyLines(storyId).join(' '), activeParameters.length > 0 && `Thầy cô có thể thay đổi: ${activeParameters.map((q) => `${q.label}, từ ${viNum(q.min)} đến ${viNum(q.max)} ${q.unit ?? ''}`).join('; ')}`].filter(Boolean).join('. '),
+    selfTold ? [] : activeParameters.map((q): [string, string] => [q.label, `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()]),
   );
 
   const handleWidgetPointerDown = (e: React.PointerEvent) => {
@@ -521,7 +546,6 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
     onGripPointerDown?.(e);
   };
 
-  const handRootRef = useRef<HTMLDivElement>(null);
   return (
     <div
       ref={handRootRef}
@@ -590,7 +614,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
 
           <div className="flex items-center gap-2 flex-wrap">
             {/* Breathing Socratic Cue Lightbulb */}
-            <button
+            {!trial && <button
               data-testid="socratic-cue-btn"
               onClick={() => setShowSocratic(!showSocratic)}
               className={`px-2.5 py-1 rounded-lg flex items-center gap-1.5 text-xs font-medium transition border cursor-pointer shadow-sm ${
@@ -602,7 +626,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             >
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
               <span>Gợi ý Socratic</span>
-            </button>
+            </button>}
 
             {/* Reset button */}
             <button
@@ -631,7 +655,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             </button>}
 
             {/* Thêm: tùy chọn ít dùng */}
-            <button
+            {!trial && <button
               type="button"
               data-testid="sim-more-btn"
               aria-expanded={moreOpen}
@@ -640,7 +664,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               title="Thêm tùy chọn: đồ họa, mức kiến thức, nửa bảng, đóng gói bài giảng"
             >
               Thêm {moreOpen ? '▴' : '▾'}
-            </button>
+            </button>}
             {/* Close button if modal */}
             {onClose && (
               <button
@@ -762,7 +786,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
       )}
 
       {/* Thanh quan sát: câu hỏi gợi mở luôn hiện sẵn (học sinh biết cần nhìn vào đâu); bấm để xem đầy đủ */}
-      {!isHolo && !showSocratic && blueprint.socraticQuestion && (
+      {!isHolo && !trial && !showSocratic && blueprint.socraticQuestion && (
         <button
           type="button"
           data-testid="observe-bar"
@@ -813,7 +837,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
       )}
 
       {/* Section 8: Dynamic Reactive Socratic Cue Banner (Hidden in Hologram to focus purely on visual simulation) */}
-      {dynamicCue && (
+      {dynamicCue && !trial && (
         <div
           data-testid="dynamic-socratic-cue"
           className={
@@ -878,6 +902,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               <div className="text-[10px] text-amber-700/70 mt-1.5 font-mono">
                 (Chạm vào hộp thoại hoặc nút ✕ bên phải để đóng)
               </div>
+              <StoryPanel />
             </div>
           </div>
           <button
@@ -908,7 +933,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             svgContent={blueprint.custom_interactive_svg}
           />
         ) : (
-          <LabelModeProvider subject={blueprint.engine}>
+          <LabelModeProvider key={engineRevision} subject={blueprint.engine}>
           <React.Suspense fallback={<div data-testid="engine-loading" className="flex min-h-[200px] items-center justify-center text-xs text-[#4B473D]">Đang tải mô phỏng…</div>}>
             {blueprint.engine === 'MATH' && blueprint.templateId === 'MATH_GRAPH' && (
               <GraphEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} isHologram={isHolo} />
@@ -1084,10 +1109,11 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             <div
               data-testid="socratic-content"
               onClick={() => setShowSocratic(false)}
-              className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 w-[min(440px,94%)] px-3.5 py-2.5 rounded-2xl bg-white/96 backdrop-blur border border-amber-200 shadow-[0_10px_30px_-8px_rgba(20,20,19,0.3)] text-[13px] leading-snug text-[#78350F] font-serif cursor-pointer z-10"
+              className={`absolute ${cueBelow ? 'top-full mt-2' : 'bottom-full mb-2'} max-h-[56vh] overflow-y-auto left-1/2 -translate-x-1/2 w-[min(440px,94%)] px-3.5 py-2.5 rounded-2xl bg-white/96 backdrop-blur border border-amber-200 shadow-[0_10px_30px_-8px_rgba(20,20,19,0.3)] text-[13px] leading-snug text-[#78350F] font-serif cursor-pointer z-10`}
               title="Chạm để ẩn"
             >
               <MathText text={blueprint.socraticQuestion} />
+              <StoryPanel />
             </div>
           )}
           <div
@@ -1122,7 +1148,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               </>
             )}
             <NarrateToggle className="w-6 h-6 rounded-full text-[12px]" />
-            <button type="button" data-testid="holo-ctx-socratic-btn" onClick={() => setShowSocratic((v) => !v)} className={`w-6 h-6 rounded-full text-[12px] font-bold cursor-pointer ${showSocratic ? 'bg-amber-100 text-amber-700' : 'hover:bg-stone-100 text-stone-700'}`} title="Câu hỏi gợi mở Socratic">?</button>
+            <button type="button" data-testid="holo-ctx-socratic-btn" onClick={(e) => { setCueBelow(window.innerHeight - e.currentTarget.getBoundingClientRect().bottom > 280); setShowSocratic((v) => !v); }} className={`w-6 h-6 rounded-full text-[12px] font-bold cursor-pointer ${showSocratic ? 'bg-amber-100 text-amber-700' : 'hover:bg-stone-100 text-stone-700'}`} title="Câu hỏi gợi mở Socratic">?</button>
             <button type="button" data-testid="holo-ctx-reset-btn" onClick={handleReset} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 flex items-center justify-center cursor-pointer" title="Đặt lại thông số gốc"><RotateCcw className="w-3.5 h-3.5" /></button>
             {onToggleDisplayMode && (
               <button type="button" data-testid="holo-ctx-dock-btn" onClick={onToggleDisplayMode} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 cursor-pointer text-[13px]" title="Ghim sang nửa bảng">◫</button>

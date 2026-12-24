@@ -22,6 +22,7 @@ export async function askLessonNotes(lesson: MicroLesson, subject?: string | nul
       body: JSON.stringify({
         title: lesson.title.slice(0, 160),
         subject_hint: subject ?? lesson.subject ?? undefined,
+        focus: lesson.focus?.slice(0, 12).map((f) => `${f.title}${f.formula ? ` $${f.formula}$` : ''}`.slice(0, 400)),
         sections: lesson.sections.slice(0, 12).map((s) => ({
           title: s.title.slice(0, 200),
           moments: s.moments.slice(0, 12).map((m) => ({kind: m.kind, label: m.label.slice(0, 200), detail: (m.detail ?? '').slice(0, 400), t: Math.round(m.t / 1000)})),

@@ -80,3 +80,12 @@ export const SocraticCueButton: React.FC<SocraticCueButtonProps> = ({
     </button>
   );
 };
+
+/** Nét viết tay thu gọn (InkPic của @socratic/types): mỗi nét là dãy phẳng [x0, y0, x1, y1, …] trong khung w × h. */
+export const InkView: React.FC<{ink: {w: number; h: number; p: number[][]}; label: string; className?: string}> = ({ink, label, className = ''}) => (
+  <svg role="img" aria-label={label} viewBox={`0 0 ${ink.w} ${ink.h}`} className={className} fill="none" stroke="currentColor" strokeWidth={Math.max(2.5, ink.w / 260)} strokeLinecap="round" strokeLinejoin="round">
+    {ink.p.map((q, i) => (
+      <polyline key={i} points={q.reduce((s, v, k) => s + (k % 2 ? `,${v}` : ` ${v}`), '').trim()} />
+    ))}
+  </svg>
+);

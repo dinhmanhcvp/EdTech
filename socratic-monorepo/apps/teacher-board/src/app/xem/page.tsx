@@ -11,6 +11,7 @@ import {installChalkFrame, loadChalkFrame} from '../../utils/chalkFrame';
 
 /**
  * Một mô phỏng đứng riêng, không có bảng viết: `/xem?id=<mã preset>`. App học sinh nhúng trang này (iframe) ở tab "Học theo SGK".
+ * `&thu=1`: mở trong lúc làm bài kiểm tra cuối tiết, mã nào của bảng cũng mở được (utils/trialModel), bản 2D, ẩn mọi lời giải (utils/quizTrial).
  * Bài thực hành thì chuyển sang `/lab?bai=` để luôn dựng 3D.
  * `/xem?q=<câu gõ như trên bảng>` mở mô phỏng lõi cũ (ném xiên, con lắc, RLC…) qua đúng bộ định tuyến của bảng; bộ định tuyến chỉ nạp khi có `q`
  * nên gói của `?id=` không nặng thêm. Tên cơ quan (`?q=môn vị`, `?q=gan`) đi qua cùng bộ định tuyến nên mở atlas đúng hệ, bộ phận tô nổi sẵn. Máy dò `tools/board-probe/sweep.js` dùng đường này để chụp mọi template.
@@ -62,6 +63,17 @@ export default function ViewSimPage() {
       };
     }
     const raw = qs.get('id') ?? '';
+    if (qs.get('thu') === '1' && !Object.prototype.hasOwnProperty.call(PRESETS, raw)) {
+      let live = true;
+      void import('../../utils/trialModel').then((m) => {
+        if (!live) return;
+        setRouted(m.trialBlueprint(raw));
+        setId(raw);
+      });
+      return () => {
+        live = false;
+      };
+    }
     if (Object.prototype.hasOwnProperty.call(PRESETS, raw) && isLabTemplate(raw)) {
       window.location.replace(labHref(raw));
       return;

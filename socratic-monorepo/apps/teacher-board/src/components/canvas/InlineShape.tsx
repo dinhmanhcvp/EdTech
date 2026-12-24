@@ -10,6 +10,8 @@ import {DEFAULT_ORBIT} from '../../utils/geometryProblem';
 import {LABEL_R, clampLabelOffset, defaultLabelOffset} from '../../utils/geoLabels';
 import {BUNDLES, KIND_COLOR, KIND_LABEL, addConstructs, arcPath, distToPolygon, evalConstructs, hasConstruct, nearestSide, polygonBundles, toggleConstruct, type ConstructKind, type PlaneConstruct} from '../../utils/planeConstruct';
 import {measureAngle, measureDistance} from '../../utils/geoTools';
+import {figureOf, figureSections, markOf} from '../../utils/figureMark';
+import {useLiveModel} from '../../utils/liveModel';
 
 interface Props {
   stroke: Stroke;
@@ -108,6 +110,21 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
   const constructs = s.plane?.constructs;
   const drawn = useMemo(() => (s.kind === 'plane' ? evalConstructs(verts, constructs) : null), [s.kind, verts, constructs]);
   const [build, setBuild] = useState(false);
+  // làm nổi một phần của hình theo tên (AI trả lời, giọng nói); chỉ lưu tên nên kéo hay xoay hình thì phần nổi chạy theo
+  const [marked, setMarked] = useState<string | null>(null);
+  const figure = useMemo(() => figureOf(s, w, h), [s, w, h]);
+  const glow = useMemo(() => (marked && figure ? markOf(figure, marked) : null), [marked, figure]);
+  useLiveModel(() => ({
+    id: stroke.id,
+    board: true,
+    find: (name) => {
+      if (!figure) return null;
+      const big = /thiết diện.*lớn nhất/i.test(name) ? figureSections(figure, 1)[0] : undefined;
+      const m = markOf(figure, big?.id ?? name);
+      return m && (big ? {...m, say: `${m.say} Diện tích lớn nhất trong các thiết diện đi qua các đỉnh.`} : m);
+    },
+    mark: setMarked,
+  }));
   const [menu, setMenu] = useState<{kind: 'v' | 's'; i: number} | null>(null);
   // kéo từ cạnh này sang cạnh khác (chế độ dựng hình) = cắt hình; cutLine là đường đang kéo
   const cutDrag = useRef<{i: number; t: number; sx: number; sy: number; moved: boolean; last: P2 | null} | null>(null);
@@ -401,6 +418,12 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                   onPointerCancel={up}
                 />
               ))}
+            </g>
+          )}
+          {glow && (
+            <g data-testid="figure-glow" data-name={glow.id} style={{pointerEvents: 'none'}} stroke="#D97757" strokeLinejoin="round" strokeLinecap="round">
+              {glow.pts.length > 1 && <polyline points={[...glow.pts, ...(glow.open || glow.pts.length < 3 ? [] : [glow.pts[0]])].map((p) => `${p.x},${p.y}`).join(' ')} fill={glow.open || glow.pts.length < 3 ? 'none' : '#D97757'} fillOpacity={0.32} strokeWidth={5} />}
+              {(glow.pts.length < 3 || glow.open) && glow.pts.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={7} fill="#D97757" />)}
             </g>
           )}
           {s.kind === 'solid' && sk && (

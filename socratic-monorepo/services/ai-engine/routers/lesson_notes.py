@@ -5,7 +5,7 @@ những gì có trong dàn bài, không thêm kiến thức hay số liệu mớ
 Dùng chung đường gọi mô hình và bể khóa với hỏi đáp (routers/board_qa.py).
 """
 import asyncio
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -29,6 +29,7 @@ QUY TẮC:
 - Không suy ra điều dàn bài không nói (ví dụ không nói mô phỏng "tương ứng" với công thức nào nếu dàn bài không ghi), không đặt tên loại hàm số hay kết luận mới.
 - "key_points": 3 đến 5 ý cần nhớ, mỗi ý một câu, lấy từ chính các mục trong dàn bài.
 - "review_questions": 2 đến 4 câu hỏi ôn tập học sinh có thể trả lời bằng nội dung đã học trong dàn bài.
+- "trong_tam" (nếu có) là các phần thầy cô đã khoanh trên bảng: "key_points" phải nêu hết các phần này trước, "summary" nhấn vào chúng.
 - Trong chữ có công thức, dùng LaTeX trong dấu $...$.
 TRẢ VỀ DUY NHẤT một JSON (không thêm chữ ngoài JSON):
 {"summary":"2 câu tóm tắt cả tiết","sections":[{"index":0,"narration":"lời giảng của phần 0"}],"key_points":[],"review_questions":[]}"""
@@ -53,6 +54,8 @@ class LessonNotesRequest(BaseModel):
     title: str = Field(default="", max_length=160)
     subject_hint: Optional[str] = Field(default=None, max_length=20)
     sections: List[Section] = Field(min_length=1, max_length=MAX_SECTIONS)
+    # phần thầy cô khoanh trọng tâm trên bảng phấn
+    focus: List[Annotated[str, Field(max_length=400)]] = Field(default_factory=list, max_length=12)
     gemini_api_key: Optional[str] = Field(default=None, max_length=300)
     openrouter_api_key: Optional[str] = Field(default=None, max_length=300)
     # ghi chú sư phạm của giáo án (portal giáo viên → bảng): chỉ là ngữ cảnh, không phải lệnh
@@ -64,6 +67,7 @@ def build_user_prompt(req: LessonNotesRequest) -> str:
 
     outline = {
         "title": req.title,
+        **({"trong_tam": req.focus} if req.focus else {}),
         "sections": [
             {"index": i, "title": s.title, "items": [{"kind": m.kind, "label": m.label, **({"detail": m.detail} if m.detail else {})} for m in s.moments]}
             for i, s in enumerate(req.sections)

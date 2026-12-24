@@ -709,6 +709,52 @@ export function getCrossSectionPresets(solid: Solid): CrossSectionPreset[] {
   });
 }
 
+/** Hình gọi bằng tên các đỉnh: "AC'" là đoạn, "ABCD" là mặt, "ABC'D'" là thiết diện. */
+export type NamedFigure =
+  | {kind: 'segment'; name: string; ids: [number, number]; length: number}
+  | {kind: 'face'; name: string; face: number; area: number}
+  | {kind: 'section'; name: string; normal: V3; d: number; area: number; shape: string};
+
+/** Đọc tên theo các đỉnh của khối (A', A₁, A1 là một); null khi tên lạ, hoặc các đỉnh không cùng nằm trên một mặt phẳng. */
+export function namedFigure(solid: Solid, raw: string): NamedFigure | null {
+  const name = raw.replace(/[()\s]/g, '').replace(/[₁1’′]/g, "'");
+  if (!/^(?:[A-Z]'?){2,}$/.test(name)) return null;
+  const ids = name.match(/[A-Z]'?/g)!.map((l) => solid.labels.indexOf(l));
+  if (ids.includes(-1) || new Set(ids).size < ids.length) return null;
+  const v = ids.map((i) => solid.verts[i]);
+  if (ids.length === 2) return {kind: 'segment', name, ids: [ids[0], ids[1]], length: len(sub(v[0], v[1]))};
+  if (len(cross(sub(v[1], v[0]), sub(v[2], v[0]))) < 1e-6) return null;
+  const pl = planeFromThreePoints(v[0], v[1], v[2]);
+  const on = (p: V3) => Math.abs(dot(pl.normal, p) - pl.d) < 1e-6;
+  if (!v.every(on)) return null;
+  const face = solid.faces.findIndex((f) => f.every((i) => on(solid.verts[i])));
+  if (face >= 0) return {kind: 'face', name, face, area: computeCrossSection(solid, pl.normal, pl.d).area};
+  const cs = computeCrossSection(solid, pl.normal, pl.d);
+  return cs.valid ? {kind: 'section', name, ...pl, area: cs.area, shape: cs.shapeName} : null;
+}
+
+/** Mọi thiết diện có tất cả các đỉnh là đỉnh của khối (mặt chéo, tam giác qua ba đỉnh…), lớn nhất đứng đầu. */
+export function vertexSections(solid: Solid): Extract<NamedFigure, {kind: 'section'}>[] {
+  const out = new Map<string, Extract<NamedFigure, {kind: 'section'}>>();
+  const n = solid.verts.length;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+    const [a, b, c] = [i, j, k].map((x) => solid.verts[x]);
+    if (len(cross(sub(b, a), sub(c, a))) < 1e-6) continue;
+    const pl = planeFromThreePoints(a, b, c);
+    const cs = computeCrossSection(solid, pl.normal, pl.d);
+    const ids = cs.vertices.map((q) => solid.verts.findIndex((w) => len(sub(w, q.pos3D)) < 1e-4));
+    if (ids.length < 3 || ids.includes(-1) || solid.faces.some((f) => ids.every((x) => f.includes(x)))) continue;
+    const key = [...ids].sort((x, y) => x - y).join();
+    if (out.has(key)) continue;
+    // gọi tên từ đỉnh đầu bảng chữ cái, đi về phía đỉnh kề nhỏ hơn: ABC'D' chứ không phải C'BAD'
+    const at = ids.indexOf(Math.min(...ids));
+    const ring = [...ids.slice(at), ...ids.slice(0, at)];
+    const name = (ring[1] < ring[ring.length - 1] ? ring : [ring[0], ...ring.slice(1).reverse()]).map((x) => solid.labels[x]).join('');
+    out.set(key, {kind: 'section', name, ...pl, area: cs.area, shape: cs.shapeName});
+  }
+  return [...out.values()].sort((x, y) => y.area - x.area);
+}
+
 /** Tâm mặt cầu đi qua các đỉnh (mọi khối trong danh sách đều nội tiếp được mặt cầu). */
 export function circumcenter(verts: V3[]): V3 {
   // |x − v0|² = |x − vi|² ⇒ 2(vi − v0)·x = |vi|² − |v0|²: chọn ba phương trình độc lập nhất rồi giải Cramer

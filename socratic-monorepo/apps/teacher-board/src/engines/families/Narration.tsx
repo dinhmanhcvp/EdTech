@@ -3,6 +3,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {PRESETS} from '../../utils/presets';
 import type {P, PresetParam, S} from '../../utils/presets/types';
+import {storyOf} from '../../utils/story';
+import {quizTrial} from '../../utils/quizTrial';
 import {changedLines, changePhrase, narrateOn, onNarrate, setNarrate, speak, viVoice} from '../../utils/narrate';
 
 /** Sau lần đổi cuối bao lâu thì đọc (tay thầy còn đang kéo thì chưa đọc, khỏi đọc dồn từng bước). */
@@ -11,9 +13,16 @@ export const NARRATE_SETTLE_MS = 1100;
 export const viNum = (v: number): string => v.toLocaleString('vi-VN', {maximumFractionDigits: 3});
 const unitOf = (u?: string) => (u ? ` ${u}` : '');
 
+/** Ba phần lời của kho mô tả, thành câu để đọc. */
+export const storyLines = (id: string): string[] => {
+  const t = storyOf(id);
+  // đang làm bài kiểm tra: chỉ tả hình, không kể trước điều sẽ xảy ra
+  if (t && quizTrial()) return t.see ? [`Hình trông như sau. ${t.see}`] : [];
+  return t ? [t.see && `Hình trông như sau. ${t.see}`, t.happen && `Điều xảy ra. ${t.happen}`, t.feel && `Dễ hình dung hơn. ${t.feel}`].filter(Boolean) : [];
+};
 /** Lời giới thiệu mô hình: màn hình ghi gọn, giọng đọc nói đủ — tên, câu hỏi, rồi các ý riêng của từng loại mô hình. */
-export const introOf = (id: string, parts: (string | false | 0 | null | undefined)[]): string =>
-  [PRESETS[id] && `Mô hình ${PRESETS[id].title}`, PRESETS[id]?.question && `Câu hỏi: ${PRESETS[id].question}`, ...parts].filter((x): x is string => !!x).map((x) => x.trim().replace(/([^.?!…])$/, '$1.')).join(' ');
+export const introOf = (id: string, parts: (string | false | 0 | null | undefined)[], story = id): string =>
+  [PRESETS[id] && `Mô hình ${PRESETS[id].title}`, PRESETS[id]?.question && `Câu hỏi: ${PRESETS[id].question}`, ...storyLines(story), ...parts].filter((x): x is string => !!x).map((x) => x.trim().replace(/([^.?!…])$/, '$1.')).join(' ');
 /** "Thầy cô có thể thay đổi: …, từ … đến …" */
 export const rangesOf = (q: PresetParam[] | undefined): string =>
   q?.length ? `Thầy cô có thể thay đổi: ${q.map((x) => `${x.label}, từ ${viNum(x.min)} đến ${viNum(x.max)}${unitOf(x.unit)}`).join('; ')}` : '';

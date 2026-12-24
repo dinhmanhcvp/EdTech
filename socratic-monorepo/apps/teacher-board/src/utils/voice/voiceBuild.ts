@@ -23,6 +23,8 @@ export interface VoiceBuildDeps {
   deliver(text: string): void;
   /** yêu cầu canvas dừng phiên nghe và hiện lời báo */
   finish(notice: string | null): void;
+  /** lời này là lệnh cho mô hình đang mở (tăng, giảm, chọn, làm nổi, chạy…): chờ dứt câu rồi giao đi, không đọc như số liệu mới */
+  isOrder?(text: string): boolean;
   publish?: (id: string, params: Record<string, number>) => void;
   /** im bao lâu thì tự kết thúc khi đã đủ mọi số của mô hình */
   quietMs?: number;
@@ -39,6 +41,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   const quietMs = deps.quietMs ?? 5000;
   const patientMs = deps.patientMs ?? 15000;
   const idleMs = deps.idleMs ?? 2200;
+  const orderMs = Math.min(idleMs, 1300); // lệnh ngắn: dứt lời là làm
   let published: Record<string, number> = {};
   let requestedId: string | null = null;
   let last: ReturnType<typeof interpretSpeech> = null;
@@ -60,7 +63,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
 
   let seen = '';
   /** chữ đổi mà chưa thành mô hình: đếm lại thời gian im từ lúc này */
-  const armIdle = () => {
+  const armIdle = (ms = idleMs) => {
     if (last || !buf.text()) return;
     if (idle) clearTimeout(idle);
     idle = setTimeout(() => {
@@ -68,7 +71,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       done = true;
       deps.deliver(buf.text());
       deps.finish(null);
-    }, idleMs);
+    }, ms);
   };
 
   const update = () => {
@@ -76,11 +79,12 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     const text = buf.text();
     const changed = text !== seen;
     seen = text;
-    const r = interpretSpeech(text, deps.getOpenId());
+    const order = !requestedId && !!text && !!deps.isOrder?.(text);
+    const r = order ? null : interpretSpeech(text, deps.getOpenId());
     last = r;
     if (!r) {
       if (changed) {
-        armIdle();
+        armIdle(order ? orderMs : idleMs);
         // lời thường cũng hiện chữ đang nghe (trước đây im lặng tới lúc giao đi: trên điện thoại tưởng mic không nghe)
         if (text) deps.banner(`Đang nghe: “${clip(text)}”`);
       }

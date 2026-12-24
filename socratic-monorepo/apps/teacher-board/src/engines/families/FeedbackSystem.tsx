@@ -7,6 +7,8 @@ import {fmtNum} from '../../utils/mathExpr';
 import type {FeedbackData, P, Phase} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
+import {liveControls} from './Controls';
+import {useLiveModel, type LiveControl} from '../../utils/liveModel';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {introOf, paramLines, rangesOf, useNarration} from './Narration';
 import {ChartMarkLayer} from './ChartMarks';
@@ -111,6 +113,13 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
     },
   });
 
+  useLiveModel(() => ({
+    id,
+    controls: [...liveControls({sliders: data.params}, vals, {}), ...data.toggles.map((q): LiveControl => ({key: q.key, label: q.label, kind: 'toggle', value: on[q.key] ? 1 : 0}))],
+    readouts: [[v.label, `${fmtNum(series[i], 3)} ${v.unit}`], ['Mức hiện tại', PHASE_NAME[phase]], ...boxes],
+    set: (k, x) => (data.toggles.some((q) => q.key === k) ? setOn((o) => ({...o, [k]: !!Number(x)})) : setVals((o) => ({...o, [k]: Number(x)}))),
+    reset: () => (setVals(Object.fromEntries(data.params.map((q) => [q.key, q.value]))), setOn(Object.fromEntries(data.toggles.map((q) => [q.key, q.value])))),
+  }));
   useNarration(
     introOf(id, [`Đại lượng được điều hòa là ${v.label}, mức chuẩn ${fmtNum(v.setpoint, 3)} ${v.unit}, khoảng bình thường từ ${fmtNum(v.band[0], 3)} đến ${fmtNum(v.band[1], 3)}`, `Tác động: ${data.eventLabel}`, rangesOf(data.params), data.note]),
     [

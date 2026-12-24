@@ -5,7 +5,8 @@ import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {GripRing, HandControl, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import type {TrialData} from '../../utils/presets/types';
 import {CHART_BG} from '../visualKit';
-import {ChalkBar, ControlPanel, initialP, initialS} from './Controls';
+import {ChalkBar, ControlPanel, initialP, initialS, liveControls} from './Controls';
+import {useLiveModel} from '../../utils/liveModel';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {introOf, paramLines, rangesOf, useNarration} from './Narration';
 import {marksOf, type TrialMark} from '../../utils/formulas';
@@ -79,6 +80,14 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
   // "Lý thuyết": ctx.t = số lần đã thử; mark chọn thanh / vạch lí thuyết / đường tần suất
   const th = useTheory(id);
   const chalk = useChalkOn(); // bảng phấn: ô chọn thành nút (phấn không mở được danh sách thả)
+  useLiveModel(() => ({
+    id,
+    controls: liveControls(data, p, s),
+    readouts: [['Số lần đã thử', String(n)], ...outs.map((o, k): [string, string] => [o.label, `${n ? `tần suất ${pct(counts[k] / n)}, ` : ''}xác suất lí thuyết ${pct(theory[k] ?? 0)}`])],
+    set: (k, v) => change(() => (typeof v === 'string' ? setSs((x) => ({...x, [k]: v})) : setPs((x) => ({...x, [k]: v})))),
+    run: (on) => on && add(100),
+    reset: () => reset(run.seed),
+  }));
   useNarration(
     introOf(id, [`Thí nghiệm ngẫu nhiên, mỗi lần thử có thể ra: ${outs.map((o) => o.label).join(', ')}`, rangesOf(data.sliders), data.note]),
     [

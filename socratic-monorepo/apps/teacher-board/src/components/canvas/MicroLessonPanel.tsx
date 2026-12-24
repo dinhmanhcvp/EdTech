@@ -1,20 +1,30 @@
 'use client';
 
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 // thư viện mã QR (~70 kB) chỉ nạp khi thật sự cần tạo mã, không nằm trong gói tải lần đầu
 const QRCode = {toDataURL: async (text: string, options?: import('qrcode').QRCodeToDataURLOptions): Promise<string> => (await import('qrcode')).default.toDataURL(text, options)};
 import {Archive, BookOpen, Copy, Download, QrCode, Send, Sparkles, X} from 'lucide-react';
+import type {ClassQuiz} from '@socratic/types';
 import type {BoardJournalData} from '../../utils/vectorJournal';
-import {buildMicroLesson, fmtClock, lessonMindMap, lessonToMarkdown, type LessonNotes, type MicroLesson, type MomentKind} from '../../utils/microLesson';
+import {fmtClock, lessonMindMap, lessonToMarkdown, type LessonNotes, type MicroLesson, type MomentKind} from '../../utils/microLesson';
 import {askLessonNotes} from '../../utils/lessonNotes';
 import {buildClassroomSnapshot, publishClassroomSnapshot, publishRecap} from '../../utils/classroomSnapshot';
 import {studentAppUrl} from '../../utils/apiBase';
+import {fullLesson} from '../../utils/lessonRecap';
+import {prepareRecap} from '../../utils/lessonQuiz';
+import type {FocusItem} from '../../utils/lessonFocus';
+import {InkView} from '@socratic/ui';
+import {QuizLive, QuizPreview} from './RecapQuiz';
 import {MathView} from '../common/MathView';
 import {MathText} from '../ui/MathText';
 
 interface Props {
   /** lấy nhật ký tiết học hiện tại (cùng nguồn với thanh tua lại) */
   getJournal: () => BoardJournalData;
+  /** các phần thầy cô khoanh trọng tâm trong tiết */
+  getFocus?: () => FocusItem[];
+  /** đọc cả bảng và dựng bài kiểm tra; thay được khi kiểm thử */
+  prepareFn?: typeof prepareRecap;
   /** thay được khi kiểm thử */
   askFn?: typeof askLessonNotes;
   /** gửi dàn bài sang học sinh (Mode 2); thay được khi kiểm thử */
@@ -33,19 +43,40 @@ const COLOR: Record<MomentKind, string> = {formula: '#2563EB', plane: '#059669',
  * tải về Markdown để gửi học sinh. Dàn bài và sơ đồ chỉ liệt kê đúng những gì có thật trong nhật ký; lời giảng chỉ có khi người dùng
  * bấm "AI viết lời giảng" (AI diễn đạt lại dàn bài, không có AI thì không bịa).
  */
-export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLessonNotes, publishFn = publishClassroomSnapshot, recapFn = publishRecap, onSavePackage}) => {
+type Tab = 'focus' | 'outline' | 'boards' | 'quiz' | 'map';
+const NO_FOCUS = (): FocusItem[] => [];
+
+export const MicroLessonPanel: React.FC<Props> = ({getJournal, getFocus = NO_FOCUS, prepareFn = prepareRecap, askFn = askLessonNotes, publishFn = publishClassroomSnapshot, recapFn = publishRecap, onSavePackage}) => {
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<'outline' | 'map'>('outline');
+  const [tab, setTab] = useState<Tab | null>(null);
   const [title, setTitle] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [notes, setNotes] = useState<LessonNotes | null>(null);
   const [ai, setAi] = useState<{state: 'idle' | 'loading' | 'error'; msg?: string; source?: string}>({state: 'idle'});
   const [pub, setPub] = useState<{state: 'idle' | 'loading' | 'ok' | 'error'; msg?: string}>({state: 'idle'});
-  const [recap, setRecap] = useState<{state: 'idle' | 'loading' | 'ok' | 'error'; msg?: string; link?: string; qr?: string}>({state: 'idle'});
+  const [recap, setRecap] = useState<{state: 'idle' | 'loading' | 'ok' | 'error'; msg?: string; link?: string; qr?: string; code?: string; quiz?: ClassQuiz | null}>({state: 'idle'});
   const [pkg, setPkg] = useState<{state: 'idle' | 'loading' | 'ok' | 'error'; msg?: string}>({state: 'idle'});
 
   // lấy bản ghi mới mỗi lần mở (bảng vẫn đang ghi tiếp)
-  const lesson = useMemo(() => (open ? buildMicroLesson(getJournal()) : null), [open, getJournal]);
+  const quick = useMemo(() => (open ? fullLesson(getJournal(), getFocus(), []) : null), [open, getJournal, getFocus]);
+  // vừa mở là tự đọc chữ viết tay cả tiết và dựng bài kiểm tra; trong lúc chờ vẫn xem được dàn bài
+  const [full, setFull] = useState<MicroLesson | null>(null);
+  const [reading, setReading] = useState(false);
+  const ready = useRef<Promise<MicroLesson | null>>(Promise.resolve(null));
+  useEffect(() => {
+    if (!open) return;
+    let off = false;
+    setFull(null);
+    setReading(true);
+    ready.current = prepareFn(getJournal(), getFocus()).catch(() => null);
+    void ready.current.then((l) => {
+      if (off) return;
+      setFull(l);
+      setReading(false);
+    });
+    return () => { off = true; };
+  }, [open, getJournal, getFocus, prepareFn]);
+  const lesson = full ?? quick;
   const map = useMemo(() => (lesson ? lessonMindMap({...lesson, title: title.trim() || lesson.title}) : null), [lesson, title]);
 
   if (!open) {
@@ -54,6 +85,7 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
         data-testid="micro-lesson-open"
         onClick={() => {
           setTitle('');
+          setTab(null);
           setNote(null);
           setNotes(null);
           setAi({state: 'idle'});
@@ -71,6 +103,14 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
     );
   }
 
+  const view: Tab = tab ?? (lesson?.focus?.length ? 'focus' : 'outline');
+  const tabs: [Tab, string][] = lesson ? [
+    ...(lesson.focus?.length ? [['focus', `Trọng tâm (${lesson.focus.length})`] as [Tab, string]] : []),
+    ['outline', 'Dàn bài'],
+    ...(lesson.boards?.length ? [['boards', 'Bảng viết'] as [Tab, string]] : []),
+    ...(lesson.quiz ? [['quiz', `Kiểm tra ${lesson.quiz.minutes} phút`] as [Tab, string]] : []),
+    ['map', 'Sơ đồ tư duy'],
+  ] : [];
   const finalTitle = lesson ? title.trim() || lesson.title : '';
   const markdown = lesson ? lessonToMarkdown({...lesson, title: finalTitle}, notes) : '';
 
@@ -110,10 +150,12 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
     if (!lesson) return;
     setRecap({state: 'loading'});
     try {
-      const r = await recapFn(buildClassroomSnapshot({...lesson, title: finalTitle}, notes));
+      // chưa đọc xong bảng thì chờ, để mã QR có đủ trọng tâm và bài kiểm tra
+      const all = full ?? (await ready.current) ?? lesson;
+      const r = await recapFn(buildClassroomSnapshot({...all, title: title.trim() || all.title}, notes));
       const link = studentAppUrl(`r/${r.code}`);
       const qr = await QRCode.toDataURL(link, {margin: 1, width: 320, color: {dark: '#18181B', light: '#FFFFFF'}});
-      setRecap({state: 'ok', link, qr, msg: `Đã đóng gói ${r.sections} phần. Học sinh quét mã để xem lại cả tiết.`});
+      setRecap({state: 'ok', link, qr, code: r.code, quiz: all.quiz, msg: all.quiz ? `Học sinh quét mã để làm bài kiểm tra ${all.quiz.minutes} phút và xem lại cả tiết (${r.sections} phần).` : `Đã đóng gói ${r.sections} phần. Học sinh quét mã để xem lại cả tiết.`});
     } catch (e) {
       setRecap({state: 'error', msg: e instanceof Error ? e.message : 'Không đóng gói được tiết học.'});
     }
@@ -170,22 +212,46 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
               </p>
             )}
             <div className="flex gap-1.5" role="tablist">
-              {(['outline', 'map'] as const).map((k) => (
+              {tabs.map(([k, name]) => (
                 <button
                   key={k}
                   role="tab"
                   data-testid={`micro-lesson-tab-${k}`}
-                  aria-selected={tab === k}
+                  aria-selected={view === k}
                   onClick={() => setTab(k)}
                   className="rounded-lg px-3 py-1 text-xs font-semibold text-stone-600 hover:bg-stone-100 aria-selected:bg-blue-600 aria-selected:text-white"
                 >
-                  {k === 'outline' ? 'Dàn bài' : 'Sơ đồ tư duy'}
+                  {name}
                 </button>
               ))}
+              {reading && <span data-testid="micro-lesson-reading" role="status" className="self-center text-[11px] text-stone-500">Đang đọc bảng và soạn bài kiểm tra…</span>}
             </div>
 
             <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-stone-200 bg-stone-50/60 p-3">
-              {tab === 'outline' ? (
+              {view === 'quiz' && lesson.quiz ? (
+                <QuizPreview quiz={lesson.quiz} onChange={(quiz) => setFull({...lesson, quiz})} />
+              ) : view === 'boards' ? (
+                <ul className="flex flex-col gap-3">
+                  {(lesson.boards ?? []).map((b, i) => (
+                    <li key={b.t} data-testid="micro-lesson-board">
+                      <p className="mb-1 text-xs font-semibold text-stone-700">Lượt bảng {i + 1} <span className="font-mono text-[11px] font-normal text-stone-500">{fmtClock(b.t)}</span></p>
+                      <InkView ink={b.ink} label={`Bản viết tay lượt bảng ${i + 1}`} className="max-h-72 w-full rounded-lg bg-white p-2 text-stone-800 ring-1 ring-stone-200" />
+                    </li>
+                  ))}
+                </ul>
+              ) : view === 'focus' ? (
+                <ol className="flex flex-col gap-3">
+                  {(lesson.focus ?? []).map((f, i) => (
+                    <li key={f.id} data-testid="micro-lesson-focus" className="rounded-lg bg-white p-3 ring-1 ring-amber-300">
+                      <div className="text-sm font-semibold text-stone-900">{i + 1}. <MathText text={f.title} /> <span className="font-mono text-[11px] font-normal text-stone-500">{fmtClock(f.t)}</span></div>
+                      <InkView ink={f.ink} label={`Bản viết tay phần trọng tâm ${i + 1}`} className="my-2 max-h-32 w-full rounded bg-amber-50 p-2 text-stone-800" />
+                      {f.formula && <div className="text-[13px]"><MathView latex={f.formula} /></div>}
+                      {f.model && <p className="text-[11px] text-stone-500">Kiến thức từ mô hình: {f.model}</p>}
+                      {f.points.map((p) => <p key={p} className="mt-1 text-[13px] leading-snug text-stone-700">{p}</p>)}
+                    </li>
+                  ))}
+                </ol>
+              ) : view === 'outline' ? (
                 <ol data-testid="micro-lesson-outline" className="flex flex-col gap-3">
                   {lesson.sections.map((s, i) => (
                     <li key={`${s.start}-${i}`} data-testid="micro-lesson-section">
@@ -350,6 +416,7 @@ export const MicroLessonPanel: React.FC<Props> = ({getJournal, askFn = askLesson
                   </div>
                 </div>
               )}
+              {recap.state === 'ok' && recap.code && recap.quiz && <QuizLive code={recap.code} quiz={recap.quiz} />}
               {pub.state === 'ok' && (
                 <span data-testid="micro-lesson-published" role="status" className="text-[11px] text-emerald-700">
                   {pub.msg}

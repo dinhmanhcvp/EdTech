@@ -1,0 +1,283 @@
+# L01 | NB | định luật II Newton | không sai
+đề: Vật có m = 2 kg chịu hợp lực F = 10 N. Tính gia tốc.
+đáp: 5 m/s²
++ a = \frac{F}{m} = \frac{10}{2} = 5\ \text{m/s}^2
+
+# L02 | NB | định luật II Newton | đảo tử và mẫu
+đề: Vật có m = 2 kg chịu hợp lực F = 10 N. Tính gia tốc.
+đáp: 5 m/s²
+S[formula] a = \frac{m}{F} = \frac{2}{10} = 0,2\ \text{m/s}^2
+
+# L03 | NB | định luật II Newton | thay số nhầm chỗ
+đề: Vật có m = 2 kg chịu hợp lực F = 10 N. Tính gia tốc.
+đáp: 5 m/s²
+S[substitute] a = \frac{F}{m} = \frac{2}{10} = 0,2\ \text{m/s}^2
+
+# L04 | NB | định luật II Newton | sai đơn vị gia tốc
+đề: Vật có m = 2 kg chịu hợp lực F = 10 N. Tính gia tốc.
+đáp: 5 m/s²
+S[unit_wrong] a = \frac{F}{m} = \frac{10}{2} = 5\ \text{m/s}
+
+# L05 | TH | chuyển động đều | quên đổi km/h
+đề: Xe chạy đều v = 36 km/h trong t = 10 s. Tính quãng đường.
+đáp: 100 m
+. v = 36\ \text{km/h}; t = 10\ \text{s}
+S[unit_convert] s = v \cdot t = 36 \cdot 10 = 360\ \text{m}
+
+# L06 | TH | chuyển động đều | không sai, có đổi đơn vị
+đề: Xe chạy đều v = 36 km/h trong t = 10 s. Tính quãng đường.
+đáp: 100 m
++ v = 36\ \text{km/h} = 10\ \text{m/s}
++ s = v \cdot t = 10 \cdot 10 = 100\ \text{m}
+
+# L07 | TH | đổi đơn vị | đổi sai km/h sang m/s
+đề: Đổi 72 km/h ra m/s
+đáp: 20 m/s
+S[unit_convert] v = 72\ \text{km/h} = 25\ \text{m/s}
+
+# L08 | TH | chuyển động biến đổi đều | không sai
+đề: Vật có v₀ = 5 m/s, a = 2 m/s². Tính vận tốc sau t = 3 s.
+đáp: 11 m/s
+. v_0 = 5\ \text{m/s}; a = 2\ \text{m/s}^2; t = 3\ \text{s}
++ v = v_0 + at = 5 + 2 \cdot 3 = 11\ \text{m/s}
+
+# L09 | TH | chuyển động biến đổi đều | sai thứ tự phép tính
+đề: Vật có v₀ = 5 m/s, a = 2 m/s². Tính vận tốc sau t = 3 s.
+đáp: 11 m/s
+. v_0 = 5\ \text{m/s}; a = 2\ \text{m/s}^2; t = 3\ \text{s}
+S v = v_0 + at = 5 + 2 \cdot 3 = 21\ \text{m/s}
+
+# L10 | VD | chuyển động biến đổi đều | quên hệ số một phần hai
+đề: Vật xuất phát từ nghỉ với a = 2 m/s². Tính quãng đường sau t = 4 s.
+đáp: 16 m
+S[formula] s = at^2 = 2 \cdot 4^2 = 32\ \text{m}
+
+# L11 | VD | chuyển động biến đổi đều | không bình phương thời gian
+đề: Vật có v₀ = 3 m/s, a = 2 m/s². Tính quãng đường sau t = 4 s.
+đáp: 28 m
+S[formula] s = v_0 t + \frac{1}{2} a t
+
+# L12 | TH | rơi tự do | không sai, có căn
+đề: Vật rơi tự do từ h = 20 m, lấy g = 10 m/s². Tính vận tốc chạm đất.
+đáp: 20 m/s
+. h = 20\ \text{m}; g = 10\ \text{m/s}^2
++ v = \sqrt{2gh} = \sqrt{2 \cdot 10 \cdot 20} = 20\ \text{m/s}
+
+# L13 | TH | rơi tự do | quên số 2 trong căn
+đề: Vật rơi tự do từ h = 20 m, lấy g = 10 m/s². Tính vận tốc chạm đất.
+đáp: 20 m/s
+S[formula] v = \sqrt{gh}
+
+# L14 | TH | động năng | quên hệ số một phần hai
+đề: Vật m = 2 kg chuyển động với v = 3 m/s. Tính động năng.
+đáp: 9 J
+S[formula] W_đ = mv^2 = 2 \cdot 3^2 = 18\ \text{J}
+
+# L15 | TH | động năng | không bình phương vận tốc khi thay số
+đề: Vật m = 2 kg chuyển động với v = 3 m/s. Tính động năng.
+đáp: 9 J
+. m = 2\ \text{kg}; v = 3\ \text{m/s}
+S[substitute] W_đ = \frac{1}{2}mv^2 = \frac{1}{2} \cdot 2 \cdot 3 = 3\ \text{J}
+
+# L16 | VD | bảo toàn cơ năng | nhiều ý, sai ý b
+đề: Vật m = 0,5 kg thả rơi từ h = 5 m, g = 10 m/s². a) Tính thế năng ban đầu. b) Tính vận tốc chạm đất.
+đáp: a) 25 J; b) 10 m/s
++ a) W_t = mgh = 0,5 \cdot 10 \cdot 5 = 25\ \text{J}
+S[formula] b) v = 2gh = 2 \cdot 10 \cdot 5 = 100\ \text{m/s}
+
+# L17 | NB | định luật Ohm | nhân thay vì chia
+đề: Điện trở R = 6 Ω mắc vào U = 12 V. Tính cường độ dòng điện.
+đáp: 2 A
+S[formula] I = U \cdot R = 12 \cdot 6 = 72\ \text{A}
+
+# L18 | TH | định luật Ohm toàn mạch | bỏ quên điện trở trong
+đề: Nguồn có E = 12 V, r = 1 Ω, mạch ngoài R = 5 Ω. Tính cường độ dòng điện.
+đáp: 2 A
+s I = \frac{E}{R} = \frac{12}{5} = 2,4\ \text{A}
+
+# L19 | TH | định luật Ohm toàn mạch | không sai
+đề: Nguồn có E = 12 V, r = 1 Ω, mạch ngoài R = 5 Ω. Tính cường độ dòng điện.
+đáp: 2 A
++ I = \frac{E}{R + r} = \frac{12}{5 + 1} = 2\ \text{A}
+
+# L20 | TH | điện trở song song | cộng thẳng như nối tiếp
+đề: R₁ = 3 Ω và R₂ = 6 Ω mắc song song. Tính điện trở tương đương.
+đáp: 2 Ω
+S[formula] R = R_1 + R_2 = 3 + 6 = 9\ \Omega
+
+# L21 | TH | con lắc đơn | đảo tỉ số trong căn
+đề: Con lắc đơn l = 1 m, g = 10 m/s². Tính chu kì.
+đáp: 1,99 s
+S[formula] T = 2\pi\sqrt{\frac{g}{l}}
+
+# L22 | TH | con lắc đơn | không sai, làm tròn
+đề: Con lắc đơn l = 1 m, g = 10 m/s². Tính chu kì.
+đáp: 1,99 s
+. l = 1\ \text{m}; g = 10\ \text{m/s}^2
++ T = 2\pi\sqrt{\frac{l}{g}} = 2\pi\sqrt{\frac{1}{10}} \approx 1,99\ \text{s}
+
+# L23 | VD | con lắc lò xo | quên đổi gam ra kilôgam
+đề: Con lắc lò xo có k = 40 N/m, m = 100 g. Tính tần số góc.
+đáp: 20 rad/s
+. k = 40\ \text{N/m}; m = 100\ \text{g}
+S \omega = \sqrt{\frac{k}{m}} = \sqrt{\frac{40}{100}} = 0,63\ \text{rad/s}
+
+# L24 | TH | bước sóng | nhân tần số thay vì chia
+đề: Sóng có v = 340 m/s, f = 170 Hz. Tính bước sóng.
+đáp: 2 m
+S[formula] \lambda = v \cdot f = 340 \cdot 170 = 57800\ \text{m}
+
+# L25 | TH | khoảng vân | đảo D và a
+đề: Giao thoa khe Young có D = 2 m, a = 1 mm, bước sóng 0,5 µm. Tính khoảng vân.
+đáp: 1 mm
+S[formula] i = \frac{\lambda a}{D}
+
+# L26 | TH | nhiệt lượng | không sai, số lớn
+đề: Tính nhiệt lượng đun m = 2 kg nước từ 20 °C đến 80 °C, c = 4200 J/(kg.K).
+đáp: 504000 J
+. m = 2\ \text{kg}; c = 4200
++ \Delta t = 80 - 20 = 60
++ Q = m.c.\Delta t = 2.4200.60 = 504000\ \text{J}
+
+# L27 | VD | đẳng áp | dùng độ C thay cho kelvin
+đề: Khí có V₁ = 2 L ở t₁ = 27 °C, đun đẳng áp đến 127 °C. Tính V₂.
+đáp: 2,67 L
+s \frac{V_1}{27} = \frac{V_2}{127}
+
+# L28 | TH | đẳng nhiệt | lập sai tỉ số
+đề: Khí có p₁ = 1 atm, V₁ = 6 L, nén đẳng nhiệt còn V₂ = 2 L. Tính p₂.
+đáp: 3 atm
+S[formula] \frac{p_1}{V_1} = \frac{p_2}{V_2}
+
+# L29 | TH | định luật Coulomb | quên bình phương khoảng cách
+đề: Hai điện tích q₁, q₂ cách nhau r. Viết biểu thức lực tương tác.
+đáp: k q_1 q_2 / r^2
+S[formula] F = k\frac{q_1 q_2}{r}
+
+# L30 | TH | tổng trở | cộng cảm kháng với dung kháng
+đề: Mạch RLC nối tiếp có R = 30 Ω, cảm kháng 80 Ω, dung kháng 40 Ω. Tính tổng trở.
+đáp: 50 Ω
+S[formula] Z = \sqrt{R^2 + (Z_L + Z_C)^2}
+
+# L31 | TH | tổng trở | không sai
+đề: Mạch RLC nối tiếp có R = 30 Ω, cảm kháng 80 Ω, dung kháng 40 Ω. Tính tổng trở.
+đáp: 50 Ω
+. R = 30\ \Omega; Z_L = 80\ \Omega; Z_C = 40\ \Omega
++ Z = \sqrt{R^2 + (Z_L - Z_C)^2} = \sqrt{30^2 + 40^2} = 50\ \Omega
+
+# L32 | VD | hai bước liên tiếp | bước đầu sai, bước sau đúng theo số sai
+đề: Vật m = 2 kg chịu hợp lực F = 10 N từ nghỉ. Tính vận tốc sau t = 4 s.
+đáp: 20 m/s
+. m = 2\ \text{kg}; F = 10\ \text{N}; t = 4\ \text{s}; v_0 = 0
+S[formula] a = F \cdot m = 10 \cdot 2 = 20\ \text{m/s}^2
+> v = v_0 + at = 0 + 20 \cdot 4 = 80\ \text{m/s}
+
+# L33 | VD | ma sát trên mặt ngang | không sai, nhiều bước
+đề: Vật m = 2 kg trượt trên mặt ngang, hệ số ma sát 0,2, g = 10 m/s². Tính lực ma sát.
+đáp: 4 N
+. m = 2\ \text{kg}; g = 10\ \text{m/s}^2; \mu = 0,2
+. N = P = mg = 2 \cdot 10 = 20\ \text{N}
++ F_{ms} = \mu N = 0,2 \cdot 20 = 4\ \text{N}
+
+# L34 | TH | công suất | nhân với thời gian
+đề: Máy thực hiện công A = 600 J trong t = 30 s. Tính công suất.
+đáp: 20 W
+S[formula] P = A \cdot t = 600 \cdot 30 = 18000\ \text{W}
+
+# L35 | TH | phóng xạ | không sai
+đề: Chất phóng xạ có N₀ = 800 hạt, chu kì bán rã T = 2 ngày. Tính số hạt còn lại sau t = 6 ngày.
+đáp: 100
+. N_0 = 800; T = 2; t = 6
++ N = N_0 \cdot 2^{-\frac{t}{T}} = 800 \cdot 2^{-3} = 100
+
+# L36 | TH | thấu kính | trừ thay vì cộng
+đề: Thấu kính hội tụ, vật cách thấu kính d, ảnh thật cách d'. Viết công thức thấu kính.
+đáp: 1/f = 1/d + 1/d'
+S[formula] \frac{1}{f} = \frac{1}{d} - \frac{1}{d_p}
+
+# L37 | TH | kết quả làm tròn khác nhau | không sai, máy không được bắt lỗi làm tròn
+đề: Tính trọng lượng của vật m = 1,5 kg, g = 9,8 m/s²
+đáp: 14,7 N
+. m = 1,5\ \text{kg}; g = 9,8\ \text{m/s}^2
++ P = mg = 1,5 \cdot 9,8 = 14,7\ \text{N}
+
+# L38 | VDC | ném ngang | nhiều ý, sai ở ý c
+đề: Ném ngang vật với v₀ = 15 m/s từ h = 20 m, g = 10 m/s². a) Thời gian rơi. b) Tầm xa. c) Vận tốc chạm đất.
+đáp: a) 2 s; b) 30 m; c) 25 m/s
++ a) t = \sqrt{\frac{2h}{g}} = \sqrt{\frac{2 \cdot 20}{10}} = 2\ \text{s}
+. b) L = v_0 t = 15 \cdot 2 = 30\ \text{m}
+s c) v = v_0 + gt = 15 + 10 \cdot 2 = 35\ \text{m/s}
+
+# L39 | VDC | mạch điện nhiều ý | ý a đúng, ý b dùng nhầm công thức công suất
+đề: Mạch có R₁ = 4 Ω nối tiếp R₂ = 8 Ω, đặt vào U = 24 V. a) Tính điện trở tương đương. b) Tính I. c) Tính công suất toàn mạch.
+đáp: a) 12 Ω; b) 2 A; c) 48 W
++ a) R = R_1 + R_2 = 4 + 8 = 12\ \Omega
++ b) I = \frac{U}{R} = \frac{24}{12} = 2\ \text{A}
+S[formula] c) P = \frac{U}{I} = \frac{24}{2} = 12\ \text{W}
+
+# L40 | VDC | mặt phẳng nghiêng | không sai
+đề: Vật m = 1 kg trượt không ma sát trên mặt phẳng nghiêng 30°, g = 10 m/s². Tính gia tốc và vận tốc sau t = 2 s từ nghỉ.
+đáp: 5 m/s²; 10 m/s
+. m = 1\ \text{kg}; g = 10\ \text{m/s}^2
+. a = g \sin\alpha = 10 \cdot \sin 30^\circ = 5\ \text{m/s}^2
+. v = v_0 + at = 0 + 5 \cdot 2 = 10\ \text{m/s}
+
+# L41 | VD | va chạm mềm | không sai
+đề: Vật m₁ = 2 kg chuyển động v₁ = 3 m/s va chạm mềm vật m₂ = 1 kg đứng yên. Tính vận tốc sau va chạm.
+đáp: 2 m/s
+. m_1 v_1 = (m_1 + m_2) v
+. v = \frac{m_1 v_1}{m_1 + m_2} = \frac{2 \cdot 3}{2 + 1} = 2\ \text{m/s}
+
+# L42 | VD | va chạm mềm | bỏ quên khối lượng vật thứ hai khi thay số
+đề: Vật m₁ = 2 kg chuyển động v₁ = 3 m/s va chạm mềm vật m₂ = 1 kg đứng yên. Tính vận tốc sau va chạm.
+đáp: 2 m/s
+. m_1 = 2\ \text{kg}; v_1 = 3\ \text{m/s}; m_2 = 1\ \text{kg}
+S v = \frac{m_1 v_1}{m_1 + m_2} = \frac{2 \cdot 3}{2} = 3\ \text{m/s}
+
+# L43 | VD | dao động điều hòa | không sai
+đề: Vật dao động x = 5cos(4πt) cm. Tính chu kì và tốc độ cực đại.
+đáp: 0,5 s; 62,8 cm/s
+. A = 5\ \text{cm}; \omega = 4\pi\ \text{rad/s}
++ T = \frac{2\pi}{\omega} = \frac{2\pi}{4\pi} = 0,5\ \text{s}
++ v_{max} = \omega A = 4\pi \cdot 5 \approx 62,8\ \text{cm/s}
+
+# L44 | VD | dao động điều hòa | chu kì đảo tử mẫu
+đề: Vật dao động có tần số góc 4π rad/s. Tính chu kì.
+đáp: 0,5 s
+S[formula] T = \frac{\omega}{2\pi} = \frac{4\pi}{2\pi} = 2\ \text{s}
+
+# L45 | TH | công cơ học | không sai, có góc
+đề: Kéo vật bằng lực F = 100 N hợp phương ngang 60°, đi được s = 5 m. Tính công.
+đáp: 250 J
+. A = F s \cos\alpha = 100 \cdot 5 \cdot \cos 60^\circ = 250\ \text{J}
+
+# L46 | TH | công cơ học | bỏ quên góc
+đề: Kéo vật bằng lực F = 100 N hợp phương ngang 60°, đi được s = 5 m. Tính công.
+đáp: 250 J
+s A = F s = 100 \cdot 5 = 500\ \text{J}
+
+# L47 | TH | áp suất chất lỏng | không sai
+đề: Tính áp suất nước ở độ sâu h = 2 m, khối lượng riêng 1000 kg/m³, g = 10 m/s²
+đáp: 20000 Pa
+. p = \rho g h = 1000 \cdot 10 \cdot 2 = 20000\ \text{Pa}
+
+# L48 | TH | khí lí tưởng | không sai
+đề: Khí có p₁ = 1 atm, V₁ = 6 L, T₁ = 300 K; sau đó V₂ = 4 L, T₂ = 400 K. Tính p₂.
+đáp: 2 atm
++ \frac{p_1 V_1}{T_1} = \frac{p_2 V_2}{T_2}
+. p_2 = \frac{p_1 V_1 T_2}{T_1 V_2} = \frac{1 \cdot 6 \cdot 400}{300 \cdot 4} = 2\ \text{atm}
+
+# L49 | VD | cảm ứng điện từ | không sai
+đề: Từ thông qua mạch giảm đều từ 0,06 Wb về 0 trong 0,02 s. Tính suất điện động cảm ứng.
+đáp: 3 V
+. e = \left| \frac{\Delta \Phi}{\Delta t} \right| = \frac{0,06}{0,02} = 3\ \text{V}
+
+# L50 | TH | gia tốc hướng tâm | quên bình phương vận tốc
+đề: Vật chuyển động tròn đều v = 4 m/s, r = 2 m. Tính gia tốc hướng tâm.
+đáp: 8 m/s²
+S[formula] a_{ht} = \frac{v}{r} = \frac{4}{2} = 2\ \text{m/s}^2
+
+# L51 | VD | năng lượng hạt nhân | không sai
+đề: Độ hụt khối 0,002 u, lấy 1u = 931,5 MeV/c². Tính năng lượng tỏa ra.
+đáp: 1,863 MeV
+. \Delta E = \Delta m c^2 = 0,002 \cdot 931,5 = 1,863\ \text{MeV}

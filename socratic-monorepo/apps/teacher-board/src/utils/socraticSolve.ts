@@ -120,12 +120,12 @@ export interface StepReview {
 }
 
 /** Nhận xét kết quả chấm (từ máy chủ) cho MỘT bước, dưới dạng câu hỏi. */
-export function reviewFromGrade(step: {status: string; kind?: string; title?: string; explain?: string; fix?: string} | undefined): StepReview {
+export function reviewFromGrade(step: {status: string; kind?: string; title?: string; explain?: string; ask?: string[]; theory?: string[]} | undefined): StepReview {
   if (!step) return {verdict: 'unknown', question: 'Tôi chưa kiểm tra được bước này. Em tự kiểm tra bằng cách thử số hoặc đổi cách làm nhé; bước đó dựa vào điều gì?'};
   if (step.status === 'ok') return {verdict: 'ok', question: 'Bước này hợp lí. Em nói vì sao em được phép làm như vậy, rồi bước kế tiếp của em là gì?'};
   if (step.status === 'warn' || step.status === 'unchecked') return {verdict: 'unknown', question: `Tôi chưa chắc chắn về bước này${step.title ? ` (${step.title})` : ''}. Em giải thích lí do em làm vậy được không?`};
-  const q = KIND_QUESTION[step.kind ?? ''] ?? 'Em xem lại bước này: có điều kiện hay quy tắc nào em chưa dùng đúng?';
-  return {verdict: 'miss', question: `${step.title ? `Ở bước này có chỗ chưa ổn (${step.title}). ` : 'Ở bước này có chỗ chưa ổn. '}${q}`, detail: [step.explain, step.fix].filter(Boolean).join(' ')};
+  const q = step.ask?.[0] ?? KIND_QUESTION[step.kind ?? ''] ?? 'Em xem lại bước này: có điều kiện hay quy tắc nào em chưa dùng đúng?';
+  return {verdict: 'miss', question: `${step.title ? `Ở bước này có chỗ chưa ổn (${step.title}). ` : 'Ở bước này có chỗ chưa ổn. '}${q}`, detail: [step.explain, ...(step.ask ?? []).slice(1), ...(step.theory ?? [])].filter(Boolean).join(' ')};
 }
 
 /** Nhận xét NGOẠI TUYẾN cho một dòng là phương trình hóa học: đếm nguyên tử, không báo hệ số đúng. */

@@ -6,6 +6,8 @@ import {usePrefersReducedMotion} from '../visualKit';
 import {StageBackdrop, canWebGL, renderShape} from './SceneLab';
 import {GripRing, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {quizTrial} from '../../utils/quizTrial';
+import {useLiveModel} from '../../utils/liveModel';
 import {introOf, useNarration} from './Narration';
 import {marksOf} from '../../utils/formulas';
 import type {FlowMark} from '../../utils/formulas/engines18';
@@ -57,7 +59,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const reduced = usePrefersReducedMotion();
-  const has3d = PROCESS_3D.has(id);
+  const has3d = PROCESS_3D.has(id) && !quizTrial();
   const [in3d, setIn3d] = useState(false);
   useEffect(() => {
     if (has3d && canWebGL()) setIn3d(true);
@@ -65,6 +67,14 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
   const last = data.steps.length - 1;
   // Công thức liên quan: chạm đại lượng thì nhảy tới bước có hình đó và khoanh các vật liên quan
   const thP = useTheory(id);
+  useLiveModel(() => ({
+    id,
+    controls: [{key: 'step', label: 'Bước', kind: 'choice', value: String(step + 1), options: data.steps.map((x, i) => [String(i + 1), x.title])}],
+    readouts: [['Bước đang xem', `${data.steps[step].title}. ${data.steps[step].body}`]],
+    set: (_, v) => (setPlaying(false), setStep(Number(v) - 1)),
+    run: (on) => (on && step >= last && setStep(0), setPlaying(on)),
+    reset: () => (setPlaying(false), setStep(0)),
+  }));
   useNarration(introOf(id, [`Quá trình có ${data.steps.length} bước: ${data.steps.map((x) => x.title).join('; ')}`, data.note]), [['Bước', `thứ ${step + 1} trên ${data.steps.length}. ${data.steps[step].title}. ${data.steps[step].body}`]]);
   const hl = thP.active && thP.th ? marksOf<FlowMark>(thP.th as never, thP.active, {p: {}, s: {}, t: step}) : [];
   const hlIds = new Set(hl.flatMap((q) => q.ids));

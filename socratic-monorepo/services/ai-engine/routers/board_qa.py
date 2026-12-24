@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from llm import gemini_rest
 from llm.model_router import model_router
+from llm.socratic_guides import guide_for
 from llm.key_pool import call_openrouter_text, classify_error_cooldown, global_key_pool
 
 router = APIRouter(prefix="/api/v1/canvas", tags=["Board Q&A"])
@@ -33,6 +34,7 @@ _GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:g
 _CALL_TIMEOUT_S = 14.0
 MAX_CONTEXT_CHARS = 20000
 MAX_ACTIONS = 3
+MAX_MODEL_ACTIONS = 4
 MAX_STEPS = 6
 
 SYSTEM_PROMPT = """Bạn là trợ lý đứng cạnh bảng thông minh của giáo viên THPT (Toán, Vật lí, Hóa học, Sinh học).
@@ -58,7 +60,7 @@ QUY TẮC
 6. "actions": chỉ khi việc mở mô phỏng giúp ích. Mỗi hành động {"type":"visualize","label":"...","text":"..."} với "text" là câu ngắn mà bộ định tuyến hiểu
    (ví dụ "đồ thị y = x^2 - 3 và y = sin x", "ném xiên", "hình lập phương"). Tối đa 3.
    Khi BẢNG_JSON có "simulation" và câu hỏi nhờ chỉnh/thử một đại lượng, thêm {"type":"set_param","label":"...","key":"<khóa trong simulation.parameters>","value":số}
-   (chỉ dùng khóa có thật; giá trị nằm trong min–max; giáo viên bấm mới áp dụng).
+   (chỉ dùng khóa có thật; giá trị nằm trong min–max).
 6b. Khi câu hỏi dạng "X trông như thế nào / cấu trúc ra sao" về nguyên tử, phân tử, tinh thể, khối không gian, HÃY kèm một "actions" mở mô hình đó
    (giáo viên bấm mới mở) rồi giải thích bám theo mô hình. Khi được nhờ vẽ một hình mà không nêu số đo, đừng hỏi lại số đo: dùng kích thước mặc định trong "text".
 
@@ -217,6 +219,46 @@ def _known_names(ctx: Dict[str, Any]) -> set:
     return names
 
 
+_VERTS = re.compile(r"[A-Z]'?")
+
+
+def _known_part(part: str, ctx: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+    """(id, nhãn) của bộ phận có thật: theo id, theo nhãn, hoặc tên ghép từ các đỉnh của khối hay hình trên bảng (AC', ABC'D', góc BAC)."""
+    sim = ctx.get("simulation") or {}
+    if not part:
+        return None
+    for p in sim.get("parts") or []:
+        if isinstance(p, dict) and part.casefold() in (str(p.get("id")).casefold(), str(p.get("label")).casefold()):
+            return str(p["id"]), str(p.get("label") or p["id"])
+    angle = re.match(r"\s*(?:góc|∠)\s*", part, re.I)
+    name = re.sub(r"[\s()]", "", re.sub(r"[₁1’′]", "'", part[angle.end():] if angle else part))
+    found = _VERTS.findall(name)
+    if "".join(found) != name or len(set(found)) != len(found) or (angle and len(found) != 3):
+        return None
+    # mọi đỉnh phải thuộc CÙNG một hình, không ghép đỉnh của hai hình
+    for owner in [sim, *[it for it in ctx.get("items") or [] if isinstance(it, dict)]]:
+        names = {re.sub(r"[₁1’′]", "'", str(n)) for n in owner.get("names") or []}
+        if found and set(found) <= names:
+            return (f"góc {name}" if angle else name,) * 2
+    return None
+
+
+def _known_choice(value: Any, spec: Dict[str, Any]) -> Any:
+    if spec.get("kind") == "toggle":
+        return 1 if str(value).strip().lower() in ("1", "1.0", "true", "bật") else 0 if str(value).strip().lower() in ("0", "0.0", "false", "tắt") else None
+    for o in spec.get("options") or []:
+        if isinstance(o, (list, tuple)) and len(o) == 2 and str(value).strip().casefold() in (str(o[0]).casefold(), str(o[1]).casefold()):
+            return str(o[0])
+    return None
+
+
+def _cap_actions(actions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Việc tự làm trên mô hình và nút bấm đề nghị đếm riêng, không chèn mất chỗ của nhau."""
+    live = [a for a in actions if a["type"] in ("highlight", "run", "set_param")]
+    rest = [a for a in actions if a not in live]
+    return live[:MAX_MODEL_ACTIONS] + rest[:MAX_ACTIONS]
+
+
 def clean_answer(raw: Dict[str, Any], ctx: Dict[str, Any]) -> Dict[str, Any]:
     """Chuẩn hóa JSON của mô hình: cắt độ dài, loại hành động ngoài danh sách cho phép, chỉ giữ tên điểm có thật trên bảng."""
     known = _known_names(ctx)
@@ -224,7 +266,8 @@ def clean_answer(raw: Dict[str, Any], ctx: Dict[str, Any]) -> Dict[str, Any]:
     if known:
         highlights = [h for h in highlights if h in known]
     actions: List[Dict[str, Any]] = []
-    sim_params = {p.get("key"): p for p in ((ctx or {}).get("simulation") or {}).get("parameters") or [] if isinstance(p, dict)}
+    sim = (ctx or {}).get("simulation") or {}
+    sim_params = {p.get("key"): p for p in [*(sim.get("parameters") or []), *(sim.get("controls") or [])] if isinstance(p, dict)}
     for a in raw.get("actions") or []:
         if not isinstance(a, dict):
             continue
@@ -235,8 +278,23 @@ def clean_answer(raw: Dict[str, Any], ctx: Dict[str, Any]) -> Dict[str, Any]:
             if tool in CONSTRUCT_NEED and len(names) == CONSTRUCT_NEED[tool] and known and all(n in known for n in names) and len(set(names)) == len(names):
                 actions.append({"type": "construct", "tool": tool, "names": names, "label": (str(a.get("label") or "").strip()[:80] or f"{tool} {''.join(names)}")})
             continue
+        if a.get("type") == "highlight":
+            part = _known_part(str(a.get("part") or "").strip(), ctx or {})
+            if part:
+                actions.append({"type": "highlight", "part": part[0], "label": str(a.get("label") or "").strip()[:80] or f"Làm nổi {part[1]}"})
+            continue
+        if a.get("type") == "run":
+            if sim.get("can_run"):
+                on = a.get("on") is not False
+                actions.append({"type": "run", "on": on, "label": "Chạy mô hình" if on else "Dừng mô hình"})
+            continue
         if a.get("type") == "set_param":
             spec = sim_params.get(a.get("key"))
+            if spec and spec.get("kind") in ("choice", "toggle"):
+                value = _known_choice(a.get("value"), spec)
+                if value is not None:
+                    actions.append({"type": "set_param", "key": spec["key"], "value": value, "label": str(a.get("label") or "").strip()[:80] or str(spec.get("label") or spec["key"])})
+                continue
             try:
                 value = float(a.get("value"))
             except (TypeError, ValueError):
@@ -253,13 +311,15 @@ def clean_answer(raw: Dict[str, Any], ctx: Dict[str, Any]) -> Dict[str, Any]:
         if text:
             actions.append({"type": "visualize", "label": (str(a.get("label") or text).strip()[:80]), "text": text})
     ids = {str(it.get("id")) for it in (ctx or {}).get("items") or [] if isinstance(it, dict)}
+    think = str(raw.get("think") or "").strip()[:300]
     return {
         "headline": str(raw.get("headline") or "").strip()[:400],
         "steps": _strs(raw.get("steps"), MAX_STEPS, 500),
         "formula_latex": str(raw.get("formula_latex") or "").strip()[:400],
         "highlights": highlights,
         "follow_ups": _strs(raw.get("follow_ups"), 3, 140),
-        "actions": actions[:MAX_ACTIONS],
+        "actions": _cap_actions(actions),
+        "think": think if "?" in think else "",
         "clarify": str(raw.get("clarify") or "").strip()[:240],
         "used": [u for u in _strs(raw.get("used"), 8, 40) if not ids or u in ids],
     }
@@ -472,8 +532,9 @@ async def ask_board(request: Request):
     user = build_user_prompt(req)
     if guided:
         user += f"\n\nhint_level: {level}"
+    system = (COACH_PROMPT if coach else SOLVE_PROMPT if solve else SYSTEM_PROMPT) + guide_for(req.context, req.subject_hint, model=not guided)
     try:
-        llm = await run_in_threadpool(_llm_json, COACH_PROMPT if coach else SOLVE_PROMPT if solve else SYSTEM_PROMPT, user, g, o)  # gọi mô hình chặn tới ~14 s: không giữ vòng lặp sự kiện
+        llm = await run_in_threadpool(_llm_json, system, user, g, o)  # gọi mô hình chặn tới ~14 s: không giữ vòng lặp sự kiện
     except Exception:
         llm = None
     parsed = _extract_json(llm[0]) if llm else None

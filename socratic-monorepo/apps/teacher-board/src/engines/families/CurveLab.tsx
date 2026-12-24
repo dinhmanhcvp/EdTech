@@ -8,7 +8,9 @@ import {handGrab} from '../../utils/chalkFrame';
 import type {CurveData, P} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
-import {Readouts} from './Controls';
+import {Readouts, liveControls} from './Controls';
+import {useLiveModel} from '../../utils/liveModel';
+import {effects} from '../../utils/story';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {niceTicks} from '../../utils/presets/physKit';
 import {sig4} from '../../utils/presets/sceneKit';
@@ -107,6 +109,14 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
       ...(data.readouts ?? []).map((r): [string, string] => [r.label, r.value(vals)]),
     ],
   );
+  useLiveModel(() => ({
+    id,
+    effects: () => effects(liveControls({sliders: data.params}, vals, {}), vals, (q) => (data.readouts ?? []).map((r) => [r.label, r.value(q)])),
+    controls: liveControls({sliders: data.params}, vals, {}),
+    readouts: (data.readouts ?? []).map((r) => [r.label, r.value(vals)]),
+    set: (k, v) => setVals((x) => ({...x, [k]: Number(v)})),
+    reset: () => setVals(Object.fromEntries(data.params.map((q) => [q.key, q.value]))),
+  }));
   // bảng phấn: tay đặt lên vạch con trỏ hoặc lên một đường thì cầm nó (chuột, thanh trượt giữ nguyên)
   const svgRef = useRef<SVGSVGElement>(null);
   const [chip, setChip] = useState('__cur');

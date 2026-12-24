@@ -4,7 +4,7 @@ import {P, hatchPts, type Found} from './mech';
 import {clamp, endsOf, hatchOf, headsAt, leftover, round, toSeg, topDown, type Look, type Seg} from './shapes';
 
 /** mũi tên ở đầu p của đoạn s (nét rời hay vẽ liền): >0 mũi chĩa ra ngoài, <0 mũi chĩa vào trong, 0 không có */
-function tipAt(L: Look, s: Seg, p: Pt, used: Set<number>): {strokes: number[]; dir: number} {
+export function tipAt(L: Look, s: Seg, p: Pt, used: Set<number>): {strokes: number[]; dir: number} {
   const inner = dist(p, s.a) < dist(p, s.b) ? s.b : s.a;
   const h = headsAt(L, p, inner, new Set([...used, s.i]));
   if (h.strokes.length) return {strokes: h.strokes, dir: Math.sign(h.out)};
@@ -16,40 +16,51 @@ function tipAt(L: Look, s: Seg, p: Pt, used: Set<number>): {strokes: number[]; d
   return {strokes: [], dir: Math.sign(out)};
 }
 /** đầu mũi tên hai cánh gọn */
-const headPts = (p: Pt, u: Pt, s = 12): Pt[] => [P(p.x - u.x * s - u.y * s * 0.6, p.y - u.y * s + u.x * s * 0.6), p, P(p.x - u.x * s + u.y * s * 0.6, p.y - u.y * s - u.x * s * 0.6)];
+export const headPts = (p: Pt, u: Pt, s = 12): Pt[] => [P(p.x - u.x * s - u.y * s * 0.6, p.y - u.y * s + u.x * s * 0.6), p, P(p.x - u.x * s + u.y * s * 0.6, p.y - u.y * s - u.x * s * 0.6)];
 /** trục: đoạn ngang dài; vẽ một nét gần thẳng */
-const longFlat = (L: Look, min: number, tilt = 9) => L.segs.filter((s) => s.tilt < tilt && s.len > min * L.span).sort((p, q) => q.len - p.len);
+export const longFlat = (L: Look, min: number, tilt = 9) => L.segs.filter((s) => s.tilt < tilt && s.len > min * L.span).sort((p, q) => q.len - p.len);
+
+/** một kính trên trục: chỗ cắt trục, chiều cao, loại, các nét đã dùng */
+export interface OnAxis {x: number; h: number; sign: 1 | -1; strokes: number[]}
+/** mọi thấu kính cắt trục: nét đứng có mũi tên hai đầu, hoặc vòng dẹt */
+export function glassesOn(L: Look, axis: Seg): OnAxis[] {
+  const {span, loops, segs} = L;
+  const yAt = (x: number) => axis.a.y + ((axis.b.y - axis.a.y) * (x - axis.a.x)) / (axis.b.x - axis.a.x || 1);
+  const [ax0, ax1] = [Math.min(axis.a.x, axis.b.x), Math.max(axis.a.x, axis.b.x)];
+  const glasses: OnAxis[] = [];
+  for (const s of segs) {
+    if (s.tilt < 77 || s.len < 0.16 * span) continue;
+    const [t, d] = topDown(s);
+    const x = mid(t, d).x;
+    const y = yAt(x);
+    if (x < ax0 || x > ax1 || Math.min(y - t.y, d.y - y) < 0.24 * s.len) continue;
+    const own = new Set([axis.i]);
+    const [a, b] = [tipAt(L, s, t, own), tipAt(L, s, d, own)];
+    if (!a.dir || !b.dir || a.dir !== b.dir) continue;
+    glasses.push({x, h: s.len, sign: a.dir > 0 ? 1 : -1, strokes: [s.i, ...a.strokes, ...b.strokes]});
+  }
+  for (const b of loops) {
+    const [w, h] = [b.x1 - b.x0, b.y1 - b.y0];
+    const y = yAt(b.c.x);
+    if (b.strokes.includes(axis.i) || h < 0.16 * span || h < 1.7 * w || Math.min(y - b.y0, b.y1 - y) < 0.24 * h || b.c.x < ax0 || b.c.x > ax1) continue;
+    // rìa mỏng, giữa dày: hội tụ; rìa dày, giữa mỏng: phân kì
+    const wide = (f0: number, f1: number) => {
+      // đo từng lát mỏng: vòng vẽ nghiêng không làm phần rìa trông dày thêm
+      const cuts = Array.from({length: 4}, (_, k) => b.pts.filter((p) => p.y > b.y0 + (f0 + ((f1 - f0) * k) / 4) * h && p.y < b.y0 + (f0 + ((f1 - f0) * (k + 1)) / 4) * h).map((p) => p.x)).filter((xs) => xs.length > 1).map((xs) => Math.max(...xs) - Math.min(...xs));
+      return cuts.length ? cuts.reduce((q, v) => q + v, 0) / cuts.length : 0;
+    };
+    const [m, e] = [wide(0.4, 0.6), Math.max(wide(0.04, 0.2), wide(0.8, 0.96))];
+    if (m > 1.15 * e || e > 1.15 * m) glasses.push({x: b.c.x, h, sign: m > e ? 1 : -1, strokes: b.strokes});
+  }
+  return glasses;
+}
 
 export function lens(L: Look): Found | null {
-  const {span, tol, loops, segs} = L;
+  const {span, tol, segs} = L;
   for (const axis of longFlat(L, 0.5).slice(0, 3)) {
     const yAt = (x: number) => axis.a.y + ((axis.b.y - axis.a.y) * (x - axis.a.x)) / (axis.b.x - axis.a.x || 1);
     const [ax0, ax1] = [Math.min(axis.a.x, axis.b.x), Math.max(axis.a.x, axis.b.x)];
-    interface Glass {x: number; h: number; sign: 1 | -1; strokes: number[]}
-    const glasses: Glass[] = [];
-    for (const s of segs) {
-      if (s.tilt < 77 || s.len < 0.16 * span) continue;
-      const [t, d] = topDown(s);
-      const x = mid(t, d).x;
-      const y = yAt(x);
-      if (x < ax0 || x > ax1 || Math.min(y - t.y, d.y - y) < 0.24 * s.len) continue;
-      const own = new Set([axis.i]);
-      const [a, b] = [tipAt(L, s, t, own), tipAt(L, s, d, own)];
-      if (!a.dir || !b.dir || a.dir !== b.dir) continue;
-      glasses.push({x, h: s.len, sign: a.dir > 0 ? 1 : -1, strokes: [s.i, ...a.strokes, ...b.strokes]});
-    }
-    for (const b of loops) {
-      const [w, h] = [b.x1 - b.x0, b.y1 - b.y0];
-      const y = yAt(b.c.x);
-      if (b.strokes.includes(axis.i) || h < 0.16 * span || h < 1.7 * w || Math.min(y - b.y0, b.y1 - y) < 0.24 * h || b.c.x < ax0 || b.c.x > ax1) continue;
-      // rìa mỏng, giữa dày: hội tụ; rìa dày, giữa mỏng: phân kì
-      const wide = (f0: number, f1: number) => {
-        const xs = b.pts.filter((p) => p.y > b.y0 + f0 * h && p.y < b.y0 + f1 * h).map((p) => p.x);
-        return xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
-      };
-      const [m, e] = [wide(0.4, 0.6), Math.max(wide(0.04, 0.2), wide(0.8, 0.96))];
-      if (m > 1.15 * e || e > 1.15 * m) glasses.push({x: b.c.x, h, sign: m > e ? 1 : -1, strokes: b.strokes});
-    }
+    const glasses = glassesOn(L, axis);
     for (const g of glasses.sort((p, q) => q.h - p.h)) {
       const used = new Set([axis.i, ...g.strokes]);
       [axis.a, axis.b].forEach((p) => tipAt(L, axis, p, used).strokes.forEach((i) => used.add(i)));

@@ -240,3 +240,43 @@ def test_offline_computes_right_triangle_and_equations_from_the_board():
     assert "x = -2, x = 2" in bq.grounded_fallback("Giải phương trình x^2 - 4 = 0", ink)["headline"]
     open_q = bq.grounded_fallback("Vì sao bầu trời xanh?", ctx)["headline"]
     assert "chưa thể trả lời" in open_q and "Gemini" not in open_q  # không dùng tên nhà cung cấp/khóa với giáo viên
+
+
+LIVE_CTX = {"subject": "MATH", "items": [], "simulation": {
+    "templateId": "GEO_SOLID", "engine": "GEOMETRY", "title": "Hình hộp chữ nhật", "names": ["A", "B", "C", "D", "A'", "B'", "C'", "D'"],
+    "controls": [{"key": "a", "label": "Cạnh a", "kind": "number", "value": 3, "min": 1, "max": 5},
+                 {"key": "mode", "label": "Chế độ", "kind": "choice", "value": "x", "options": [["x", "Khai triển"], ["cut", "Thiết diện"]]},
+                 {"key": "net", "label": "Lưới", "kind": "toggle", "value": 0}],
+    "parts": [{"id": "ABC'D'", "label": "Thiết diện ABC'D'", "say": "diện tích 14,42"}], "can_run": True, "asks": []}}
+
+
+def test_answers_change_the_open_model_with_validated_actions(client, monkeypatch):
+    fake = _fake_llm({"headline": "Thiết diện ABC'D' lớn nhất.", "think": "Vì sao thiết diện này lớn hơn mặt đáy?", "steps": ["So các cạnh."], "actions": [
+        {"type": "highlight", "part": "Thiết diện ABC'D'"}, {"type": "highlight", "part": "AC₁", "label": "Đường chéo"}, {"type": "highlight", "part": "XYZ"},
+        {"type": "set_param", "key": "a", "value": 99, "label": "a"}, {"type": "set_param", "key": "mode", "value": "Thiết diện"}, {"type": "set_param", "key": "mode", "value": "lạ"},
+        {"type": "run", "on": True}, {"type": "visualize", "label": "Vẽ", "text": "hình hộp"}]})
+    monkeypatch.setattr(bq, "_llm_json", fake)
+    a = client.post("/api/v1/canvas/ask-board", json={"question": "Thiết diện nào lớn nhất?", "context": LIVE_CTX}).json()["answer"]
+    assert [(x["type"], x.get("part") or x.get("value")) for x in a["actions"]] == [("highlight", "ABC'D'"), ("highlight", "AC'"), ("set_param", 5.0), ("set_param", "cut"), ("visualize", None)]
+    assert a["think"].endswith("?")
+    assert "MÔ HÌNH ĐANG MỞ" in fake.calls[0][0] and "MÔN TOÁN" in fake.calls[0][0] and "MÔN VẬT LÍ" not in fake.calls[0][0]
+
+
+def test_figures_drawn_on_the_board_are_highlighted_by_vertex_names_of_one_figure():
+    ctx = {"items": [{"id": "1", "kind": "solid", "names": ["S", "A", "B", "C"]}, {"id": "2", "kind": "plane", "names": ["M", "N", "P"]}]}
+    acts = lambda part: bq.clean_answer({"actions": [{"type": "highlight", "part": part}]}, ctx)["actions"]
+    assert acts("SAB")[0]["part"] == "SAB" and acts("góc MNP")[0]["part"] == "góc MNP"
+    assert acts("SAM") == [] and acts("tam giác lạ") == [] and acts("") == []
+    assert bq.clean_answer({"actions": [{"type": "run"}], "think": "Đây là câu kể."}, ctx)["think"] == ""
+
+
+def test_each_subject_and_problem_type_gets_its_own_socratic_guide(client, monkeypatch):
+    from llm.socratic_guides import SUBJECT_GUIDE, guide_for
+    seen = {guide_for({"simulation": {"engine": s, "controls": [{"key": "a"}]}}, None, True) for s in ("MATH", "PHYSICS", "CHEMISTRY", "BIOLOGY")}
+    assert len(seen) == 4 and all("Hiểu lầm hay gặp" in g for g in seen) and len(SUBJECT_GUIDE) >= 10
+    fake = _fake_llm({"headline": "Em thử lập biệt thức xem?", "steps": [], "actions": []})
+    monkeypatch.setattr(bq, "_llm_json", fake)
+    ctx = {**SOLVE_CTX, "type_subject": "MATH", "type_guide": {"plan": ["Dạng nào?"]}}
+    client.post("/api/v1/canvas/ask-board", json={"question": "Gợi ý", "context": ctx, "mode": "solve"})
+    system, user = fake.calls[0]
+    assert "MÔN TOÁN" in system and "type_guide" in system and "MÔ HÌNH ĐANG MỞ" not in system and "Dạng nào?" in user

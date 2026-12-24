@@ -14,6 +14,8 @@ import { drawConstructsOnCtx, evalConstructs } from '../../utils/planeConstruct'
 import { type BoardView, FIT_VIEW, clampView, zoomAt, panBy, bufferQuality, boardHeight, fitContent } from '../../utils/boardView';
 import { BoardViewControls } from './BoardViewControls';
 import { looksLikeWords, matchViName } from '../../utils/viKeywords';
+import { circledInk, decideCircle, joinedCircles, CIRCLE_IDLE_MS } from '../../utils/chalkCircle';
+import { syncFocus, type FocusItem } from '../../utils/lessonFocus';
 import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
@@ -36,6 +38,10 @@ import { GeoCoachPanel } from './GeoCoachPanel';
 import { GradeMarks, StepExplainWindow, UncertainBars } from './GradeOverlay';
 import { applyPick, gradeSteps, lineBox, type GradeResult } from '../../utils/gradeUi';
 import { buildBoardContext } from '../../utils/boardContext';
+import { liveFind, liveState } from '../../utils/liveModel';
+import { sayAfter, showOnModel, STORY_CMD, type StoryCmdEvent } from '../../utils/modelQa';
+import { isOrder, voiceOrders } from '../../utils/voice/modelVoice';
+import { speak } from '../../utils/narrate';
 import { ClassroomPanel } from './ClassroomPanel';
 import { useClassroom } from '../../hooks/useClassroom';
 import { slimBlueprint } from '../../utils/classroomState';
@@ -62,7 +68,8 @@ import { ResourcePanel } from '../resources/ResourcePanel';
 import { PrepPanel } from './PrepPanel';
 import { ConsoleLibraryPanel } from './ConsoleLibraryPanel';
 import { packageFromLesson } from '../../utils/periodPackage';
-import { buildMicroLesson, type MicroLesson } from '../../utils/microLesson';
+import type { MicroLesson } from '../../utils/microLesson';
+import { fullLesson } from '../../utils/lessonRecap';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
 import { learnFromCorrection, preferredRoute, rememberRoute, syncPersonalGlyphs } from '../../utils/personalLearning';
@@ -350,6 +357,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   // kết quả đọc đã dùng để chấm (AI hoặc bộ đọc cục bộ) — để đặt dấu đúng/sai lên đúng dòng của bài làm
   const [gradeSrc, setGradeSrc] = useState<ConvertResult | null>(null);
   const [explainIdx, setExplainIdx] = useState<number | null>(null);
+  const gradeTurnRef = useRef(0); // lượt chấm hiện tại; kết quả của lượt cũ về muộn thì bỏ
   const [gradePending, setGradePending] = useState(false);
   const [isGrading, setIsGrading] = useState(false);
   // Phân tầng nhận dạng: Vision trước, bản cục bộ chỉ khi Vision hỏng/không có khóa
@@ -1084,6 +1092,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         for (const stroke of paintStrokes) {
           if (stroke.typeset || stroke.points.length < 2 || isHighlight(stroke) !== pass) continue;
           const isSelected = selIds.has(stroke.id);
+          if (stroke.circle) {
+            // phần trọng tâm thầy cô khoanh: nền sáng vàng trong vòng, viền cam
+            ctx.save();
+            ctx.beginPath();
+            stroke.points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+            ctx.fill();
+            ctx.restore();
+          }
           if (pass) paintStroke(ctx, stroke.points, isSelected ? 'rgba(37, 99, 235, 0.22)' : stroke.color, stroke.width);
           else paintStroke(ctx, stroke.points, isSelected ? '#2563EB' : stroke.color, stroke.width + (isSelected ? 2 : 0), isShapeToolStroke(stroke));
         }
@@ -1898,27 +1916,38 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const keepAllUncertain = () => setAiVisionResult((r) => (r ? { ...r, uncertain: [] } : r));
   const runGrade = async (r: ConvertResult) => {
     setIsGrading(true);
+    const turn = ++gradeTurnRef.current;
     const lines = r.lines.map((l) => l.latex || l.text);
     // bài hình: gửi kèm đề và quan hệ đo được trên hình + kiểm chứng số từng dòng (bằng chứng cho AI chấm)
-    const out = await gradeSteps(lines, subjectLock ?? undefined, fetch, figureContext(strokes, lines) ?? undefined);
+    const ctx = figureContext(strokes, lines) ?? undefined;
+    // máy kiểm trước (dưới một giây) để dấu hiện ngay; AI đọc lập luận rồi bổ sung vào sau
+    let done = false;
+    void gradeSteps(lines, subjectLock ?? undefined, fetch, { ...ctx, machineOnly: true }).then((quick) => {
+      if (!quick || done || turn !== gradeTurnRef.current) return;
+      setGradeSrc(r);
+      setGradeResult(quick);
+    });
+    const out = await gradeSteps(lines, subjectLock ?? undefined, fetch, ctx);
+    done = true;
+    if (turn !== gradeTurnRef.current) return; // đã bỏ vùng chọn hoặc chấm lần khác
     setIsGrading(false);
     if (!out) return flashError('Chưa chấm được: không kết nối được máy chủ chấm bài. Kiểm tra mạng rồi thử lại.');
     setGradeSrc(r);
     setGradeResult(out);
-    setExplainIdx(out.first_error ?? null);
-    if (out.first_error === null) {
-      const unchecked = out.steps.filter((x, i) => i > 0 && x.status === 'unchecked').length;
-      flashInfo(
-        out.final_correct === false
-          ? 'Các bước hợp lý nhưng đáp số cuối chưa đúng, xem nhận xét.'
+    const wrong = out.steps.filter((x) => x.status === 'error').length;
+    const unchecked = out.steps.filter((x) => x.status === 'unchecked' && !x.neutral).length;
+    flashInfo(
+      wrong > 0
+        ? `Có ${wrong} chỗ sai. Chạm nút S ở dòng đó để mở câu hỏi gợi ý sửa.`
+        : out.final_correct === false
+          ? 'Các bước hợp lý nhưng đáp số cuối chưa đúng, xem nhận xét cả bài.'
           : out.status === 'OFFLINE'
             ? unchecked > 0
-              ? `Máy chưa thấy bước sai; ${unchecked} bước máy không tự kiểm được (để xám) — thầy cô xem lại.`
+              ? `Máy chưa thấy chỗ sai; ${unchecked} dòng máy không tự kiểm được, thầy cô xem lại.`
               : `Máy kiểm: các bước biến đổi đúng${out.final_correct ? ', đáp số đúng' : ''}.`
-            : 'Bài làm hợp lý, chưa thấy bước sai.',
-        5000,
-      );
-    }
+            : 'Bài làm hợp lý, chưa thấy chỗ sai.',
+      5000,
+    );
   };
   const startGrading = async () => {
     if (selectedStrokes.length === 0) {
@@ -1953,6 +1982,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   }, [gradePending, aiVisionResult]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (selectedStrokes.length === 0) {
+      gradeTurnRef.current += 1;
+      setIsGrading(false);
       setGradeResult(null);
       setExplainIdx(null);
       setGradePending(false);
@@ -2537,7 +2568,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     pkgCount.current = -1;
     const id = window.setInterval(() => {
       if (journalCount.current === pkgCount.current) return;
-      const lesson = buildMicroLesson(journal.snapshot());
+      const lesson = fullLesson(journal.snapshot(), focusRef.current, []);
       if (!lesson) return;
       const at = journalCount.current;
       void savePackage(session.boardToken, packageFromLesson(lesson, { title: session.title, planId: session.prep?.plan?.id }))
@@ -3042,7 +3073,29 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     other: 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
   };
   // Nói → dựng mô hình ngay lúc nói (đòn bẩy…): xem utils/voice/voiceBuild.ts. Lời không phải mô hình đi đường cũ: hỏi đáp hoặc Trực quan.
+  /** Lời nói là lệnh cho mô hình đang mở (hay hình trên bảng): làm ngay, báo đã làm gì. Trả false nếu không phải lệnh. */
+  const runVoiceOrder = (text: string): boolean => {
+    const o = voiceOrders(text, liveState(), liveFind);
+    if (!o) return false;
+    setIsVoiceQaOpen(false);
+    const tell = (t: string) => stopVoice(t.length > 180 ? `${t.slice(0, 180)}…` : t, 5000);
+    if ('say' in o) {
+      tell(o.say);
+      speak(o.say, true); // thầy cô bảo đọc thì đọc, dù chế độ đọc đang tắt
+    } else if ('story' in o) {
+      tell('Đang đọc câu hỏi của mô hình…');
+      window.dispatchEvent(new CustomEvent<StoryCmdEvent>(STORY_CMD, { detail: { cmd: o.story, tell } }));
+    } else {
+      stopVoice(null);
+      void showOnModel(o.acts, false).then((r) => {
+        flashInfo(r.map((x) => x.say).join('. '), 5000);
+        sayAfter(o.acts, r.filter((x, k) => !x.ok || o.acts[k].do !== 'set').map((x) => x.say).join('. '));
+      });
+    }
+    return true;
+  };
   const deliverUtterance = (text: string) => {
+    if (!askNextRef.current && runVoiceOrder(text)) return;
     stopVoice(`Đã nghe: "${text}"`, 2500);
     // chạm ô Hỏi AI trên bảng phấn: câu nói kế tiếp luôn là câu hỏi
     const asked = askNextRef.current;
@@ -3124,6 +3177,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     let gotText = false;
     const vb = createVoiceBuild({
       getOpenId: () => openIdRef.current,
+      isOrder: (t) => !askNextRef.current && isOrder(t, liveState(), liveFind),
       openTemplate: (id) => {
         setIsVoiceQaOpen(false);
         setActiveBlueprint(makePresetBlueprint(id));
@@ -3684,7 +3738,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     return Object.keys(m).length ? m : undefined;
   }, [room.state.role, room.state.params, aiParams]);
   const getBoardContext = useCallback(
-    () => buildBoardContext({ strokes, selected: selectedStrokes, blueprint: activeBlueprint, params: simParams, subject: subjectLock, lesson: lessonContext(session) }),
+    () => buildBoardContext({ strokes, selected: selectedStrokes, blueprint: activeBlueprint, params: simParams, subject: subjectLock, lesson: lessonContext(session), live: liveState() }),
     [strokes, selectedStrokes, activeBlueprint, simParams, subjectLock, session],
   );
 
@@ -4035,8 +4089,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const vizDoneRef = useRef(new Set<string>());
   const askNextRef = useRef(false);
   const chalkCmdRef = useRef<Record<ChalkCmd, () => void>>(null!);
+  /** khối phấn nào đã dựng ra mô hình nào */
+  const shownRef = useRef<{ ids: Set<string>; from: SimulationBlueprint | null; sim: string }[]>([]);
+  useEffect(() => {
+    const q = shownRef.current.at(-1);
+    if (q && !q.sim && activeBlueprint && activeBlueprint !== q.from) q.sim = activeBlueprint.templateId;
+  }, [activeBlueprint]);
   const vizBlock = (block: Stroke[]) => {
     block.forEach((s) => vizDoneRef.current.add(s.id));
+    shownRef.current.push({ ids: new Set(block.map((s) => s.id)), from: activeBlueprint, sim: '' });
     const b = bboxOfStrokes(block);
     const pad = 14;
     setLassoLoop([{x: b.x0 - pad, y: b.y0 - pad}, {x: b.x1 + pad, y: b.y0 - pad}, {x: b.x1 + pad, y: b.y1 + pad}, {x: b.x0 - pad, y: b.y1 + pad}, {x: b.x0 - pad, y: b.y0 - pad}]);
@@ -4109,6 +4170,85 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const b = toInk(z.x1, z.y1);
     return strokesRef.current.some((q) => q.points.some((p) => p.x >= a.x && p.x <= b.x && p.y >= a.y && p.y <= b.y));
   };
+  /**
+   * Khoanh bằng phấn, không có nút nào: máy tự biết đó là vòng khoanh (utils/chalkCircle.ts) rồi tự chọn trực quan hay nhấn trọng tâm.
+   * Vẽ tiếp ngay vào vòng thì đó là hình đang vẽ dở, không phải khoanh.
+   */
+  const circleRef = useRef<{ id: string; ids: string[]; turns: number } | null>(null);
+  const focusRef = useRef<FocusItem[]>([]);
+  const getFocus = useCallback(() => focusRef.current, []);
+  const lastInkRef = useRef(strokes);
+  const settleCircle = async () => {
+    const c = circleRef.current;
+    circleRef.current = null;
+    const all = strokesRef.current;
+    const ids = new Set(c?.ids);
+    const inside = all.filter((s) => ids.has(s.id));
+    if (!c || !inside.length || !all.some((s) => s.id === c.id)) return;
+    const old = all.filter((s) => s.circle?.ids.some((x) => ids.has(x))).map((s) => s.id);
+    const shown = [...shownRef.current].reverse().find((q) => q.sim && inside.filter((s) => q.ids.has(s.id)).length >= 0.6 * inside.length);
+    const mark = { ids: c.ids, t: journal.now(), ...(shown ? { sim: shown.sim } : {}) };
+    // sáng lên ngay cho thầy thấy máy đã hiểu; đọc chữ xong mà là để trực quan thì vòng biến mất và mô hình mở ra
+    setStrokes((prev) => prev.filter((s) => !old.includes(s.id)).map((s) => (s.id === c.id ? { ...s, highlight: true, color: '#F59E0B', width: Math.max(4, s.width), circle: mark } : s)));
+    const src = sourceStrokes(inside);
+    const got = await decideCircle(src, c.turns, {
+      shown: !!shown,
+      again: old.length > 0,
+      figure: (q) => {
+        if (inkSig(q)) return true;
+        const b = bboxOfStrokes(q);
+        if (Math.min(b.x1 - b.x0, b.y1 - b.y0) < 90) return false; // cỡ một chữ
+        const f = frameStrokes(q);
+        return (detectSolidSketch(f)?.confidence ?? 0) >= 0.72 || (f.length <= 8 && (detectPlaneShapeFromStrokes(f)?.confidence ?? 0) >= 0.78);
+      },
+      local: (q) => {
+        const t = recognizeLocal(q).lines.map((l) => l.latex).join(' \\\\ ');
+        return looksLikeWords(t) ? matchViName(t)?.canon ?? '' : t;
+      },
+      ai: async (q) => {
+        const r = await Promise.race([recognizeWithAi(q), new Promise<null>((ok) => setTimeout(() => ok(null), 9000))]);
+        return r?.lines.length ? { text: r.lines.map((l) => l.text).join('\n'), latex: r.lines.map((l) => l.latex).join(' \\\\ ') } : null;
+      },
+      routes: (t) => !!t.trim() && (!!matchInstantStemBlueprint(t) || !!parseGeometryProblem(t).scene),
+    });
+    const now = strokesRef.current;
+    if (!now.some((s) => s.id === c.id)) return; // đã lau hoặc hoàn tác trong lúc đọc
+    if (got.to === 'visualize') {
+      setStrokes((prev) => prev.filter((s) => s.id !== c.id));
+      vizBlock(now.filter((s) => ids.has(s.id)));
+      return flashInfo(`Trực quan phần vừa khoanh (${got.why}). Khoanh lại lần nữa để đánh dấu trọng tâm.`, 4500);
+    }
+    const sim = shown?.sim || (got.text || got.latex ? matchInstantStemBlueprint(got.latex || got.text)?.templateId : undefined);
+    setStrokes((prev) => prev.map((s) => (s.id === c.id ? { ...s, circle: { ...mark, text: got.text, latex: got.latex, ...(sim ? { sim } : {}) } } : s)));
+    flashInfo(`Đã đánh dấu trọng tâm (${got.why}), cuối tiết sẽ tổng hợp lại.`, 3500);
+  };
+  const settleRef = useRef(settleCircle);
+  settleRef.current = settleCircle;
+  useEffect(() => {
+    const prev = lastInkRef.current;
+    lastInkRef.current = strokes;
+    focusRef.current = syncFocus(focusRef.current, strokes);
+    const one = strokes.length === prev.length + 1 && strokes[strokes.length - 2] === prev[prev.length - 1] ? strokes[strokes.length - 1] : null;
+    if (!one || one.highlight || one.typeset || !chalkActive()) return;
+    const c = circleRef.current;
+    if (c) {
+      const loop = prev.find((s) => s.id === c.id);
+      const [a, b] = [bboxOfStrokes([one]), loop && bboxOfStrokes([loop])];
+      // nét ngắn khép nốt chỗ hở của vòng: vẫn là khoanh
+      if (loop && [one.points[0], one.points[one.points.length - 1]].every((p) => loop.points.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 16)) && Math.max(a.x1 - a.x0, a.y1 - a.y0) < 80) return setStrokes((q) => q.filter((s) => s.id !== one.id));
+      if (b && a.x0 < b.x1 + 14 && a.x1 > b.x0 - 14 && a.y0 < b.y1 + 14 && a.y1 > b.y0 - 14) circleRef.current = null;
+      else void settleRef.current();
+    }
+    const joined = joinedCircles(one, strokes.filter((s) => s.circle));
+    if (joined.length) return setStrokes((q) => q.map((s) => (joined.includes(s.id) ? { ...s, highlight: undefined, color: one.color, width: one.width, circle: undefined } : s)));
+    const hit = circledInk(one, sourceStrokes(prev));
+    if (hit) circleRef.current = { id: one.id, ids: hit.inside.map((s) => s.id), turns: hit.turns };
+  }, [strokes]);
+  useEffect(() => {
+    if (!circleRef.current) return;
+    const t = setTimeout(() => void settleRef.current(), CIRCLE_IDLE_MS);
+    return () => clearTimeout(t);
+  }, [strokes]);
   const chalkBoardRef = useRef({ chalkTouch, chalkWipe, inkUnder, followInk });
   chalkBoardRef.current = { chalkTouch, chalkWipe, inkUnder, followInk };
   // chờ ngừng tay một lát mới đọc lại: đang viết dở "m = 2" thì chưa phải là số
@@ -4577,9 +4717,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               return (
                 <>
                   {(aiVisionResult?.uncertain?.length ?? 0) > 0 && (
-                    <UncertainBars items={aiVisionResult!.uncertain!} bbox={bb} gradePending={gradePending} onPick={pickUncertain} onKeepAll={keepAllUncertain} />
+                    <UncertainBars items={aiVisionResult!.uncertain!} bbox={bb} gradePending={gradePending} onPick={pickUncertain} onKeepAll={keepAllUncertain} height={boardH} />
                   )}
-                  {gradeResult && gradeSrc && <GradeMarks result={gradeResult} boxes={gradeSrc.lines.map((_, i) => lineBox(bb, gradeSrc, i))} onOpen={setExplainIdx} />}
+                  {gradeResult && gradeSrc && <GradeMarks result={gradeResult} boxes={gradeSrc.lines.map((_, i) => lineBox(bb, gradeSrc, i))} onOpen={setExplainIdx} height={boardH} pending={isGrading} />}
                 </>
               );
             })()}
@@ -4826,7 +4966,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
           )}
 
           <VectorTimeTravelBar getJournal={journal.snapshot} eventCount={journal.eventCount} />
-          <MicroLessonPanel getJournal={journal.snapshot} onSavePackage={session ? savePeriodPackage : undefined} />
+          <MicroLessonPanel getJournal={journal.snapshot} getFocus={getFocus} onSavePackage={session ? savePeriodPackage : undefined} />
           {session ? (
             <ConsoleLibraryPanel token={session.boardToken} defaultFolder={session.classInfo?.name ?? ''} getPages={withCurrentPage} loadPages={loadLessonPages} />
           ) : (
@@ -5383,6 +5523,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       {isQrModalOpen && (
         <RecapQrModal
           getJournal={journal.snapshot}
+          getFocus={getFocus}
           className={session?.classInfo?.name}
           lessonTitle={session?.title}
           onClose={() => setIsQrModalOpen(false)}

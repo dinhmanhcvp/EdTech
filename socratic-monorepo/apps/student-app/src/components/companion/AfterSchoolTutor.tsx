@@ -90,7 +90,7 @@ const SAMPLE_EXERCISES: HomeworkExercise[] = [
     title: 'Cân bằng Oxi hóa Sắt & Bảo toàn Electron',
     subject: 'CHEMISTRY',
     classContextLatex: '4\\text{Fe} + 3\\text{O}_2 \\rightarrow 2\\text{Fe}_2\\text{O}_3',
-    problemStatement: 'Khi đốt cháy 11,2 g bột sắt trong bình chứa 4,48 lít khí Oxi đktc. Xác định chất còn dư và khối lượng oxit sắt thu được.',
+    problemStatement: 'Khi đốt cháy 11,2 g bột sắt trong bình chứa 4,48 L khí Oxi đktc. Xác định chất còn dư và khối lượng oxit sắt thu được.',
     difficulty: 'STANDARD',
     kcId: 'CHEM_REDOX',
     steps: [

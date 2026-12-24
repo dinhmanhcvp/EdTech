@@ -6,9 +6,12 @@ import {GripRing, gripPoint, gripsOf, HandControl, Tray, trayOptions, useChalkOn
 import {loadChalkFrame} from '../../utils/chalkFrame';
 import type {Grab3} from './Stage3D';
 import type {SceneData, Shape} from '../../utils/presets/types';
-import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, shown} from './Controls';
+import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, liveControls, shown} from './Controls';
+import {useLiveModel} from '../../utils/liveModel';
+import {sceneEffects} from '../../utils/story';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
+import {quizTrial} from '../../utils/quizTrial';
 import {introOf, paramLines, rangesOf, useNarration} from './Narration';
 import {chalkHold} from '../../utils/chalkHold';
 import {marksOf} from '../../utils/formulas';
@@ -254,7 +257,8 @@ export const canWebGL = () => {
 };
 
 /** Cảnh SVG sinh từ hàm thuần của (tham số, thời gian): dùng cho hình học, cơ–điện–nhiệt, cấu trúc phân tử, ống nghiệm ảo... */
-export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) => {
+/** `story`: mã lời mô tả khi khác `id` (hình vẽ tay mượn mã của mô hình có sẵn nhưng bố cục khác). */
+export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> = ({id, data, story = id}) => {
   const [p, setPs] = useState(() => initialP(data));
   const [s, setSs] = useState(() => initialS(data));
   const [t, setT] = useState(0);
@@ -268,7 +272,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   const glass = data.stage === 'glass';
   const [showNote, setShowNote] = useState(false);
   const uid = useId().replace(/:/g, '');
-  const View3D = HAS_3D.has(id) || !!data.view3d;
+  const View3D = !quizTrial() && (HAS_3D.has(id) || !!data.view3d);
   const [in3d, setIn3d] = useState(false);
   useEffect(() => {
     if (View3D && !data.flat && canWebGL()) setIn3d(true);
@@ -319,9 +323,11 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   /** thời gian đưa cho hình và số đọc: liên tục qua các vòng lặp */
   const tt = tm?.loop ? t + lap * tm.max : t;
   const chalk = useChalkOn(); // bảng phấn: lý thuyết hiện sẵn cho HS đọc; kết luận vẫn chờ thầy mở (HS dự đoán trước)
+  // câu "tăng … thì …" của lời giới thiệu tính một lần ở trạng thái mở đầu: lời không được đổi giữa chừng kẻo đọc lại từ đầu
+  const intro0 = useMemo(() => sceneEffects(data, liveControls(data, initialP(data), initialS(data)), initialP(data), initialS(data)), [data]);
   // đọc cho HS khiếm thị: đại lượng thầy chỉnh, và số đo (đang chạy thì bỏ số đo đổi theo thời gian, đọc không kịp)
   useNarration(
-    introOf(id, [rangesOf(data.sliders), data.tryIt && `Cách thử: ${data.tryIt}`, data.see && `Điều cần để ý: ${data.see}`, 'Sau đây là các giá trị hiện tại']),
+    introOf(id, [rangesOf(data.sliders), data.tryIt && `Cách thử: ${data.tryIt}`, data.see && `Điều cần để ý: ${data.see}`, ...intro0, 'Sau đây là các giá trị hiện tại'], story),
     [
       ...(data.choices ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]])).map((q): [string, string] => [q.label, q.options.find(([v]) => v === s[q.key])?.[1] ?? s[q.key]]),
       ...paramLines(data.sliders, p, s),
@@ -364,6 +370,20 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   const readouts = data.readouts?.filter((r) => shown(r.when, s));
 
   const setP = (k: string, v: number) => setPs((x) => ({...x, [k]: v}));
+  const play = (on: boolean) => {
+    if (on && tm && t >= tm.max) setT(0);
+    setPlaying(on);
+  };
+  useLiveModel(() => ({
+    id,
+    story,
+    effects: () => sceneEffects(data, liveControls(data, p, s), p, s),
+    controls: liveControls(data, p, s),
+    readouts: (readouts ?? []).map((r) => [r.label, r.value(p, tt, s)]),
+    set: onSet,
+    run: tm && play,
+    reset: () => (setPs(initialP(data)), setSs(initialS(data)), setT(0), setLap(0)),
+  }));
   const setS = (k: string, v: string) => setSs((x) => ({...x, [k]: v}));
   const onTap = (e: React.MouseEvent<SVGSVGElement>) => {
     const m = data.tap && svgRef.current?.getScreenCTM()?.inverse();
@@ -374,7 +394,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData}> = ({id, data}) =>
   };
   const sliders = (data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]));
   const playBtn = tm && (
-    <button type="button" data-testid="scene-play" onClick={() => { if (!playing && t >= tm.max) setT(0); setPlaying((x) => !x); }} className={`${BTN} w-16 shrink-0`}>
+    <button type="button" data-testid="scene-play" onClick={() => play(!playing)} className={`${BTN} w-16 shrink-0`}>
       {playing ? 'Dừng' : 'Chạy'}
     </button>
   );

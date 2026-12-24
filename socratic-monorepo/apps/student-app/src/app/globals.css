@@ -17,6 +17,8 @@ body {
   color: #1B1F27;
   letter-spacing: -0.015em;
   font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  /* phông này tự đổi "5x" thành "5×": sai nghĩa trong công thức */
+  font-variant-ligatures: no-contextual;
   overflow-x: hidden;
 }
 

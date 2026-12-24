@@ -7,8 +7,11 @@ import type {BoardContext} from './boardContext';
 
 export type BoardQaAction =
   | {type: 'visualize'; label: string; text: string}
-  /** Chỉnh một tham số của mô phỏng đang mở (máy chủ đã kiểm khóa và kẹp giá trị theo min–max). */
-  | {type: 'set_param'; label: string; key: string; value: number}
+  /** Chỉnh một điều khiển của mô hình đang mở: số, mã lựa chọn, hoặc 1/0 (máy chủ đã kiểm khóa và kẹp giá trị theo min–max). */
+  | {type: 'set_param'; label: string; key: string; value: number | string}
+  /** làm nổi một bộ phận: mã bộ phận, hoặc tên ghép từ các đỉnh (AC', ABC'D') */
+  | {type: 'highlight'; label: string; part: string}
+  | {type: 'run'; label: string; on: boolean}
   /** vẽ đường phụ trên hình (chế độ coach); máy chủ đã kiểm dụng cụ, số điểm và tên điểm có thật */
   | {type: 'construct'; label: string; tool: string; names: string[]};
 
@@ -21,6 +24,8 @@ export interface BoardQaAnswer {
   actions: BoardQaAction[];
   clarify: string;
   used: string[];
+  /** câu hỏi cho học sinh nghĩ trước khi mở lời giải đáp */
+  think?: string;
 }
 
 export interface BoardQaResponse {

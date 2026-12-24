@@ -23,9 +23,25 @@ except ImportError:  # pragma: no cover - sympy is a hard dependency of the engi
     SYMPY_AVAILABLE = False
 
 _UNICODE = {
-    "−": "-", "–": "-", "×": "*", "·": "*", "⋅": "*", "÷": "/", "²": "^2", "³": "^3", "√": "sqrt",
+    "−": "-", "–": "-", "×": "*", "·": "*", "⋅": "*", "÷": "/", "√": "sqrt",
     "μ": "mu", "α": "alpha", "β": "beta", "γ": "gamma", "ω": "omega", "π": "pi", "θ": "theta", "λ": "lam",
+    "φ": "phi", "ρ": "rho", "ε": "epsilon", "Δ": "Delta ", "≤": "<=", "≥": ">=",
 }
+_SUP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ", "0123456789+-n")
+_SUBS = str.maketrans("₀₁₂₃₄₅₆₇₈₉ₙₓ", "0123456789nx")
+_VULGAR = {"½": "(1/2)", "⅓": "(1/3)", "⅔": "(2/3)", "¼": "(1/4)", "¾": "(3/4)"}
+
+
+def symbols_to_plain(text: str) -> str:
+    """Kí hiệu gõ từ hàng phím của app học sinh → chữ thường: x² → x^2, 10⁻⁵ → 10^(-5), 2√3 → 2√(3), ½ → (1/2), v₀ → v0."""
+    t = text or ""
+    for src, dst in _VULGAR.items():
+        t = t.replace(src, dst)
+    t = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+", lambda m: (lambda p: f"^{p}" if len(p) == 1 else f"^({p})")(m.group(0).translate(_SUP)), t)
+    t = re.sub(r"√\s*(\d+(?:[.,]\d+)?|[A-Za-z])", r"√(\1)", t)
+    return t.translate(_SUBS)
+
+
 _DECORATIONS = r"vec|bar|overline|hat|dot|ddot|tilde|mathrm|mathbf|mathit|boldsymbol|text|operatorname"
 _SPACING = re.compile(r"\\(?:left|right|quad|qquad|,|;|:|!| )")
 _DECORATION = re.compile(r"\\(?:" + _DECORATIONS + r")\s*\{([^{}]*)\}")
@@ -37,7 +53,7 @@ _SUB_SINGLE = re.compile(r"_([A-Za-z0-9])")
 
 def latex_to_plain(text: str) -> str:
     """Reduce teacher LaTeX (and student plain text) to a form SymPy can parse."""
-    t = text or ""
+    t = symbols_to_plain(text)
     for src, dst in _UNICODE.items():
         t = t.replace(src, dst)
     t = _SPACING.sub(" ", t)

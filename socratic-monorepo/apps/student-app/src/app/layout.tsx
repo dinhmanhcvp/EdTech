@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import {SymbolBar} from '../components/ui/SymbolBar';
 
 /** Địa chỉ Render (rỗng khi chạy cục bộ). Nối sớm + gọi /ping ngay khi HTML được phân tích: máy chủ ngủ bắt đầu thức dậy SONG SONG với việc tải gói JS thay vì sau đó. */
 const BACKEND = (process.env.NEXT_PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
@@ -34,6 +35,7 @@ export default function RootLayout({
       </head>
       <body className="bg-paper text-ink min-h-screen antialiased selection:bg-sunk selection:text-ink">
         {children}
+        <SymbolBar />
       </body>
     </html>
   );

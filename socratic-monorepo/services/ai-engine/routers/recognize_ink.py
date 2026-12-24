@@ -84,7 +84,7 @@ def _cache_put(key: str, value: Dict[str, Any]) -> None:
 
 def _gemini_rest(model: str, key: str, prompt: str, jpeg: bytes, timeout: float) -> str:
     """Một lần generateContent qua REST (xem llm/gemini_rest.py). Lỗi HTTP ném ra urllib.error.HTTPError (có .code) để phân loại cooldown."""
-    return gemini_rest.generate_image(model, key, prompt, jpeg, timeout, max_tokens=700)
+    return gemini_rest.generate_image(model, key, prompt, jpeg, timeout, max_tokens=4000)  # bài giải dài 15–20 dòng: 700 cắt cụt JSON
 
 
 PROMPT = (

@@ -72,8 +72,10 @@ import type { MicroLesson } from '../../utils/microLesson';
 import { fullLesson } from '../../utils/lessonRecap';
 import { PLAN_TEXT, contentBottom as pageContentBottom, currentSection, itemStrokes, pageHasContent, planSectionPages, planToPages } from '../../utils/planPages';
 import { PRESETS, makePresetBlueprint } from '../../utils/presets';
+import { userModelFor } from '../../utils/userModels';
 import { learnFromCorrection, preferredRoute, rememberRoute, syncPersonalGlyphs } from '../../utils/personalLearning';
 import { RoutePickChip } from './RoutePickChip';
+import { ModelJobsChip } from './ModelJobsChip';
 import { createVoiceBuild } from '../../utils/voice/voiceBuild';
 import { startStt } from '../../utils/voice/stt/manager';
 import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
@@ -174,9 +176,14 @@ export function matchInstantStemBlueprint(effectiveHint: string): SimulationBlue
   return bp && fillFromText(bp, effectiveHint);
 }
 
+/** chữ đệm đầu câu, không phải tên mô hình */
+const FILLER = /^\s*(?:(?:hãy|vẽ|dựng|trực quan hóa|trực quan|mô phỏng|khảo sát|xem|hiện tượng|bài toán|quá trình|sự|phân tử|hợp chất|cấu trúc)\s+)+/i;
+
 function matchInstantBlueprint(effectiveHint: string): SimulationBlueprint | null {
   const raw = (effectiveHint || '').trim();
   if (!raw) return null;
+  const asked = userModelFor(raw.replace(FILLER, ''));
+  if (asked) return makePresetBlueprint(asked);
   // "ethylene" gõ một mình trên bảng là chất, không phải hoocmon thực vật (câu nói về hoocmon vẫn mở mô hình cũ)
   if (/^(?:ethylene|ethylen|etylen|etilen)$/i.test(raw)) return substanceBlueprint(raw);
   const norm = canonicalFormula(raw);
@@ -211,7 +218,7 @@ function matchInstantStemBlueprintCore(effectiveHint: string): SimulationBluepri
   }
 
   // 1a. Bỏ chữ đệm đầu câu ("phân tử NH3", "hiện tượng thẩm thấu", "mô phỏng …") rồi định tuyến lại phần còn lại
-  const stripped = raw.replace(/^\s*(?:(?:hãy|vẽ|dựng|trực quan hóa|trực quan|mô phỏng|khảo sát|xem|hiện tượng|bài toán|quá trình|sự|phân tử|hợp chất|cấu trúc)\s+)+/i, '');
+  const stripped = raw.replace(FILLER, '');
   if (stripped && stripped !== raw) {
     const sd = routeLocally(stripped);
     if (sd) return sd;
@@ -4328,6 +4335,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       {routePick && activeBlueprint && activeBlueprint.templateId === routePick.from && (
         <RoutePickChip query={routePick.query} from={routePick.from} onPick={pickOtherModel} onDismiss={() => setRoutePick(null)} />
       )}
+      <ModelJobsChip onOpen={(id) => { setRoutePick(null); setActiveBlueprint(makePresetBlueprint(id)); }} />
       {/* CHỮ VIẾT TAY → CÔNG THỨC CHUẨN */}
       {convertCtx && (
         <InkConvertPanel

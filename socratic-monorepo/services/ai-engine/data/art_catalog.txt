@@ -1,0 +1,71 @@
+sky: nền trời có mây mỏng và sương chân trời; gốc góc trên trái, đặt đầu tiên. w=640 (40…1200), h=360 (30…900), color=#7FBDEB
+sun: Mặt Trời có quầng sáng; gốc ở tâm. r=24 (8…80)
+cloud: đám mây bông; dark 0 = trắng, 1 = mây mưa đen; gốc giữa đáy. w=120 (30…320), dark=0 (0…1)
+rain: màn mưa rơi trong ô w × h, rơi theo thời gianhời gian; gốc giữa cạnh trên, đặt ngay dưới mây. w=90 (20…400), h=90 (20…400), n=18 (4…60), color=#4C97D8
+vapor: hơi nước hoặc khí bốc lên, uốn lượn theo thời gian; gốc giữa đáy. w=80 (10…300), h=80 (20…260), n=4 (1…10), color=#5BA7DE
+mountain: dãy núi ba đỉnh có mặt sáng, mặt khuất, tuyết trên đỉnh (snow 0–1); gốc giữa đáy. w=280 (60…900), h=120 (30…400), snow=0.35 (0…0.8), color=#7D8AA0
+hill: đồi cỏ lượn sóng có cụm cỏ, kín tới đáy ô w × h; gốc góc trên trái; mặt đất cao khoảng 0,15h–0,6h dưới gốc. w=640 (40…1200), h=120 (20…500), seed=1 (0…20), color=#79AE4C
+sea: mặt nước (biển, hồ) có sóng theo thời gian, sẫm dần xuống đáy; gốc góc trên trái, mặt nước ở y = 0. w=320 (30…1200), h=120 (12…600), color=#2F86C8
+shore: bờ cát thoải từ đất liền (trái) xuống nước (phải), che chỗ đất giáp biển; gốc góc trên trái, đặt x ĐÚNG ở mép phải của đất, y ở mặt đất, khai sau đất và biển. w=120 (30…500), h=140 (20…500), color=#E3C58C
+stream: dòng nước chảy trên mặt đất, xuôi từ trên trái xuống dưới phải, loang rộng dần, sóng chạy theo thời gian; h = độ hạ; gốc ở đầu nguồn. w=160 (40…600), h=50 (0…300), color=#3E95DE
+stoma: khí khổng nhìn từ mặt lá: hai tế bào hạt đậu có lục lạp, nhân, thành trong dày; open 0 = đóng, 1 = mở; gốc ở tâm khe. r=50 (16…160), open=1 (0…1), color=#7DB85A
+drop: giọt nước có vệt sáng; gốc ở tâm phần tròn. r=11 (3…60), color=#3E95DE
+soil: mặt cắt đất: lớp mùn, đất, sét, đá gốc, có sỏi; water 0–1 = phần dày đã ngậm nước ngầm từ đáy lên; gốc góc trên trái. w=640 (40…1200), h=140 (30…600), water=0 (0…1)
+tree: cây tán rộng; gốc giữa đáy thân. h=120 (30…320), color=#4F9140
+pine: cây thông; gốc giữa đáy thân. h=120 (30…320), color=#2F7350
+plant: cây con có lá so le; roots 1 = vẽ cả rễ dưới gốc; gốc là chỗ thân chạm đất. h=90 (20…260), roots=0 (0…1), sway=0 (-1…1)
+leaf: một chiếc lá nằm ngang có gân; gốc ở cuống lá bên trái. w=120 (16…400), color=#5E9A3C
+grass: bụi cỏ; gốc giữa đáy. w=60 (10…300), h=20 (6…80), sway=0 (-1…1), color=#6FA544
+fish: con cá bơi sang trái; gốc ở tâm thân. w=54 (14…220), tail=0 (-1…1), color=#E58A3A
+person: người đứng nhìn thẳng; arm (độ) = góc nâng tay phải của hình, 0 là buông, 90 là giơ ngang; color = màu áo; gốc giữa hai chân. h=110 (30…320), arm=8 (0…170), color=#3E7CC4
+eye: mắt người quan sát nhìn ngang sang trái; gốc ở giữa giác mạc. w=44 (16…140)
+house: ngôi nhà mái ngói; color = màu mái; gốc giữa đáy. w=100 (30…320), color=#C2553A
+factory: nhà máy hai ống khói nhả khói theo thời gian; smoke 0–1 = lượng khói; gốc giữa đáy. w=140 (40…400), smoke=0.6 (0…1), color=#9A6A54
+windmill: tua-bin gió ba cánh; angle (độ) = góc quay cánh, cho tăng theo thời gian; gốc giữa đáy cột. h=170 (50…340), angle=0
+boat: thuyền buồm; gốc ở mép nước giữa thân. w=100 (24…320), color=#A8562E
+base: đế gỗ viền đen có chân cao su, ốc, mặt trên nhìn hơi chếch; gốc giữa mặt đặt dụng cụ. w=440 (60…640), h=16 (8…40), color=#A8683A
+cylinder: ống trụ thủy tinh đứng có đai kim loại, vạch chia, chất lỏng tới level 0–1; color = màu chất lỏng; gốc giữa đáy; lòng ống từ y = -6 tới y = -h+6. w=90 (14…320), h=150 (30…340), level=0.6 (0…1), ticks=8 (0…20), color=#3E95DE
+piston: pít-tông kim loại có gioăng, cần đẩy dài rod hướng lên, núm ở đầu cần; w nhỏ hơn lòng ống trụ khoảng 4; gốc giữa mặt dưới pít-tông. w=84 (10…320), rod=90 (0…320), color=#A7B0BB
+rod: thanh kim loại tròn từ gốc tới (dx, dy), hai đầu có chốt; dx, dy đổi theo biểu thức thì thanh quay. dx=120 (-640…640), dy=0 (-640…640), w=8 (2…30), pins=1 (0…1), color=#9AA3AE
+handle: tay gạt từ gốc (chốt quay) tới (dx, dy), đầu ngoài bọc nhựa màu để cầm. dx=120 (-640…640), dy=-20 (-640…640), w=8 (3…24), color=#C8452C
+pipe: ống kim loại từ gốc tới (dx, dy); bend 1 = đi ngang trước rồi đi đứng, 2 = đi đứng trước rồi đi ngang; flow 1 = thấy dòng nước chạy theo thời gian (âm = chảy ngược). dx=120 (-640…640), dy=0 (-640…640), w=14 (5…50), bend=0 (0…2), flow=0 (-1…1), color=#B08D3C
+flap: van một chiều dạng lá bản lề; angle (độ) 0 = đóng nằm ngang, dương = bật lên; gốc ở bản lề bên trái. w=28 (8…120), angle=0 (-90…90), color=#C8452C
+valve: khóa nước bằng đồng có tay vặn đỏ, nằm giữa một ống ngang; gốc ở tâm thân van. w=46 (16…140)
+gauge: đồng hồ đo kim; value 0–1 quay kim từ trái sang phải; label = đơn vị ghi trên mặt; gốc ở tâm mặt đồng hồ. r=30 (12…90), value=0.3 (0…1)
+gear: bánh răng; angle (độ) = góc quay; gốc ở tâm. r=36 (10…140), teeth=14 (6…40), angle=0, color=#8E99A8
+stand: giá thí nghiệm: đế nặng, cột thép, tay ngang dài arm ở đỉnh để treo vật; gốc giữa chân cột; đầu tay ngang ở (arm, -h+14). h=220 (60…340), arm=90 (-300…300)
+motor: động cơ hoặc máy phát điện nằm ngang có gân tản nhiệt, trục ra bên phải; angle (độ) quay puli; gốc giữa đáy. w=90 (30…260), angle=0, color=#3E7CA8
+magnet: nam châm thẳng nửa đỏ chữ N, nửa xanh chữ S; flip 1 = đổi hai cực; gốc ở tâm. w=100 (24…300), h=28 (10…80), flip=0 (0…1)
+bulb: bóng đèn sợi đốt; glow 0–1 = độ sáng; gốc ở tâm bầu thủy tinh, đui đèn phía dưới. r=16 (7…60), glow=0.6 (0…1)
+battery: pin khô nằm ngang, cực dương bên phải; gốc ở tâm. w=70 (24…220), color=#C9862B
+thermometer: nhiệt kế đứng; value 0–1 = mức cột chất lỏng; gốc ở tâm bầu dưới. h=130 (40…320), value=0.4 (0…1), color=#CC3B2F
+mirror: gương phẳng dài len, mặt sáng hướng theo angle (độ, 0 = hướng sang phải, 90 = hướng lên); gốc ở giữa mặt gương. len=90 (16…340), angle=0 (-360…360)
+lens: thấu kính thủy tinh đứng; bulge > 0 hội tụ, < 0 phân kì (0,1 mỏng – 1 dày); gốc ở quang tâm. h=130 (24…340), bulge=0.4 (-1…1)
+rope: dây thừng từ gốc tới (dx, dy). dx=0 (-640…640), dy=100 (-640…640), w=3.4 (1.5…12), color=#B98A4E
+tank: bể kính chứa chất lỏng, mặt sóng theo thời gian; gốc giữa đáy. w=200 (40…620), h=100 (24…320), level=0.7 (0…1), color=#4FA3DD
+beaker: cốc thủy tinh có mỏ, chất lỏng tới level; gốc giữa miệng cốc. w=80 (24…260), h=96 (24…300), level=0.6 (0…1), color=#6FB6E8
+testTube: ống nghiệm, có bọt khí theo thời gian; gốc giữa miệng ống. h=110 (30…260), level=0.5 (0…1), bubbles=0 (0…12), color=#6FB6E8
+dropper: ống nhỏ giọt bầu cao su; drop 0–1 = giọt đang rơi; gốc ở đầu ống. drop=0 (0…1), color=#BFE3FF
+burner: đèn khí có lửa cháy theo thời gian; gốc giữa đáy đế. flame=90 (20…160)
+candle: nến đang cháy; gốc giữa đáy. h=80 (20…240)
+spring: lò xo thép cuộn từ gốc tới (dx, dy); đổi dx, dy thì lò xo dãn nén. dx=0 (-600…600), dy=110 (-340…340), coils=9 (3…24), r=11 (4…40), color=#9AA3AE
+pulley: ròng rọc; angle (độ) quay; hang > 0 = giá treo dài hang phía trên; gốc ở tâm. r=26 (8…90), angle=0, hang=0 (0…300)
+wheel: bánh xe có nan; angle (độ) quay; gốc ở tâm. r=22 (6…120), angle=0
+cart: xe lăn thí nghiệm; roll = quãng đường đã lăn; gốc ở đáy bánh, giữa xe. w=80 (30…260), h=32 (14…100), roll=0, color=#3E7CC4
+car: ô tô nhìn ngang, mũi sang phải; roll = quãng đường đã lăn; gốc ở đáy bánh, giữa xe. roll=0, color=#C8452C
+block: khối hộp gỗ hoặc kim loại có mặt trên, mặt bên; gốc giữa đáy. w=60 (10…400), h=40 (8…300), color=#B98952
+mass: quả nặng trụ có móc treo; gốc ở đỉnh móc, vật treo xuống dưới. w=36 (12…140), h=34 (10…160), color=#C9A227
+ball: viên bi, quả cầu; gốc ở tâm. r=14 (3…120), color=#C8452C
+ground: mặt bàn, mặt đường nằm ngang có gạch chéo; gốc ở giữa mép trên. w=400 (20…1200)
+ruler: thước ngang n khoảng, vạch ghi số từ 0; gốc ở vạch 0. w=200 (40…620), n=10 (2…50)
+forceMeter: lực kế lò xo treo đứng; value 0–1; gốc ở đỉnh, móc ở (0, h). h=110 (60…260), value=0.4 (0…1)
+resistor: điện trở có vòng màu nằm ngang; gốc ở tâm. w=70 (30…200), color=#D8B98A
+arrow: mũi tên cong thon đầu từ gốc tới (dx, dy); bend = độ cong. dx=80 (-640…640), dy=0 (-360…360), bend=0 (-200…200), w=2.6 (1…10), color=#D9481C
+rabbit: con thỏ nhỏ; gốc ở chân. k=2 (0.6…8), color=#B08A63
+cell: tế bào cắt ngang có màng, nhân, bào quan; pinch 0–1 = thắt đôi; gốc ở tâm. rx=80 (16…260), ry=56 (14…170), pinch=0 (0…1), color=#FBF0C8
+bacterium: vi khuẩn hình que có roi, vùng nhân, plasmid; gốc ở tâm. w=90 (24…320), h=38 (12…130), color=#E3EEDC
+chromosome: nhiễm sắc thể kép hình chữ X; gốc ở tâm động. p=22 (6…90), q=32 (8…120), w=11 (4…36), color=#7C5CC4
+dna: đoạn xoắn kép DNA nằm ngang; gốc ở đầu trái, giữa hai mạch. w=180 (40…600), amp=16 (6…50), phase=0
+enzyme: enzyme có trung tâm hoạt động khuyết; gốc ở tâm. r=26 (8…110), color=#5B9BD5
+neuron: nơ-ron có sợi trục bao myelin dài w sang phải; gốc ở tâm thân. w=180 (60…560), color=#E0A75E
+virus: thực khuẩn thể; gốc ở đĩa gốc, đầu hướng lên. k=1 (0.4…4)

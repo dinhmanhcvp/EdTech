@@ -68,6 +68,14 @@ def test_default_models_avoid_the_slow_ones(monkeypatch):
     assert gemini_rest.vision_models() == ["a", "b"]
 
 
+def test_viec_can_nghi_van_chan_model_nghi_het_token(monkeypatch):
+    seen = []
+    monkeypatch.setattr(gemini_rest, "_post", lambda model, key, payload, timeout: seen.append(payload["generationConfig"].get("thinkingConfig")) or {})
+    for model in ("gemini-3-flash-preview", "gemini-3.6-flash"):
+        gemini_rest.generate(model, "k", [], 1, think=True)
+    assert seen == [{"thinkingLevel": "low"}, None]
+
+
 def test_400_about_thinking_retries_without_it(monkeypatch):
     seen = []
 

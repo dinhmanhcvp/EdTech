@@ -103,6 +103,8 @@ export interface ProcessFrame {
   scale?: number;
   /** thay bộ hình của vật `shapes` từ bước này (vd. NST dãn xoắn → co xoắn) */
   shapes?: Shape[];
+  /** hình tự chuyển động theo giây (mưa, sóng, khói) thay cho `shapes`; `shapes` = lúc đứng yên */
+  live?: (t: number) => Shape[];
 }
 export interface ProcessItem {
   id: string;
@@ -119,6 +121,7 @@ export interface ProcessItem {
   label?: string;
   /** vật 'shapes': hình vẽ; nhãn (nếu có) đặt tại (lx, ly) tương đối gốc */
   shapes?: Shape[];
+  live?: ProcessFrame['live'];
   lx?: number;
   ly?: number;
   /** căn chữ của nhãn ('text' mặc định 'start', vật khác 'middle') */

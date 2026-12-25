@@ -47,7 +47,9 @@ def test_nop_duyet_tai(client):
 
 
 def test_tu_choi_du_lieu_hong(client):
-    for body in ({"spec": {**SPEC, "id": "../x"}, "glb": GLB}, {"spec": {"schema": 1, "id": "a"}, "glb": GLB},
+    flat = {**SPEC, "id": "chi-2d", "only2d": True}  # cảnh 3D không đạt: không kèm GLB
+    assert client.post(URL, json={"spec": flat, "glb": ""}, headers=ADMIN).json()["version"] == 1
+    for body in ({"spec": flat, "glb": GLB}, {"spec": SPEC, "glb": ""}, {"spec": {**SPEC, "id": "../x"}, "glb": GLB}, {"spec": {"schema": 1, "id": "a"}, "glb": GLB},
                  {"spec": SPEC, "glb": base64.b64encode(b"<html>" + bytes(40)).decode()}, {"spec": SPEC, "glb": "không phải base64"}):
         assert client.post(URL, json=body, headers=ADMIN).status_code == 422, body["spec"].get("id")
     assert client.post(f"{URL}/khong-co/1/review", json={"action": "approve"}, headers=ADMIN).status_code == 404

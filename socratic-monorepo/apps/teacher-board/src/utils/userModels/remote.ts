@@ -3,11 +3,11 @@ import {apiBase} from '../apiBase';
 import {PRESETS} from '../presets';
 import {checkModel, presetIdOf} from './compile';
 import {registerUserModel} from './index';
-import type {UserModelSpec} from './types';
+import type {AnyUserModel} from './types';
 
 const root = () => `${apiBase()}/api/v1/hub/models`;
 
-function problems(spec: UserModelSpec): string[] {
+function problems(spec: AnyUserModel): string[] {
   try {
     return checkModel(spec);
   } catch (e) {
@@ -18,7 +18,7 @@ function problems(spec: UserModelSpec): string[] {
 async function fetchApproved(fetchImpl: typeof fetch): Promise<string[]> {
   const res = await fetchImpl(root());
   if (!res.ok) throw new Error(`hub ${res.status}`);
-  const {models} = (await res.json()) as {models: {id: string; version: number; spec: UserModelSpec}[]};
+  const {models} = (await res.json()) as {models: {id: string; version: number; spec: AnyUserModel}[]};
   const added: string[] = [];
   for (const m of models) {
     const spec = {...m.spec, glb: `${root()}/${m.id}/${m.version}/model.glb`};
@@ -53,13 +53,14 @@ export async function loadPreview(mid: string, version: string, key: string, fet
   const q = `?key=${encodeURIComponent(key)}`;
   const res = await fetchImpl(`${path}${q}`).catch(() => null);
   if (!res?.ok) return null;
-  const row = (await res.json()) as {version: number; state: string; spec: UserModelSpec};
+  const row = (await res.json()) as {version: number; state: string; spec: AnyUserModel};
   const spec = {...row.spec, glb: `${path}/model.glb${q}`};
   const errors = problems(spec);
   // không dựng được thì vẫn trả danh sách lỗi cho người duyệt đọc
   let id = '';
   try {
     id = registerUserModel(spec);
+    if (row.state !== 'approved') PRESETS[id].title += ' (AI dựng, chưa duyệt)';
   } catch {
     /* đã có trong errors */
   }

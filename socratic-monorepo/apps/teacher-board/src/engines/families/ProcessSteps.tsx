@@ -1,9 +1,9 @@
 'use client';
 
 import React, {Suspense, useEffect, useRef, useState} from 'react';
-import type {ProcessData, ProcessFrame, ProcessItem} from '../../utils/presets/types';
+import type {ProcessData, ProcessFrame, ProcessItem, Shape} from '../../utils/presets/types';
 import {usePrefersReducedMotion} from '../visualKit';
-import {StageBackdrop, canWebGL, renderShape} from './SceneLab';
+import {StageBackdrop, canWebGL, paleInk, renderShape} from './SceneLab';
 import {GripRing, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {quizTrial} from '../../utils/quizTrial';
@@ -53,6 +53,18 @@ export function solvePath(path: [number, number][], u: number, x: number, y: num
 }
 /** kéo ngang bao nhiêu đơn vị hình thì qua một bước (vật không có đường đi) */
 export const STEP_PULL = 90;
+
+/** hình tự chuyển động trong lúc một bước đứng yên; đồng hồ riêng nên cả sân khấu không phải vẽ lại */
+const LiveShapes: React.FC<{draw: (t: number) => Shape[]}> = ({draw}) => {
+  const reduced = usePrefersReducedMotion();
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    if (reduced) return;
+    const id = setInterval(() => setT((v) => v + 0.05), 50);
+    return () => clearInterval(id);
+  }, [reduced]);
+  return <>{draw(t).map((sh, i) => renderShape(sh, i))}</>;
+};
 
 /** Chuỗi bước/chu trình: các vật xuất hiện, di chuyển, đổi nhãn/màu theo bước; chạy tay hoặc tự động. */
 export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, data}) => {
@@ -180,7 +192,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
           const h = it.h ?? 0;
           const rot = (f ?? it.frames[0])?.rot ?? 0;
           const sc = (f ?? it.frames[0])?.scale ?? 1;
-          const shapes = f?.shapes ?? it.shapes;
+          const {shapes, live} = f?.shapes ? f : it;
           const anchor = it.anchor ?? (it.kind === 'text' ? 'start' : 'middle');
           return (
             <g
@@ -197,7 +209,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
               {hlIds.has(it.id) && f && <circle r={Math.max(18, (it.r ?? 0) + 8, Math.min(60, Math.max(w, h) / 2 + 8))} cx={it.kind === 'rect' || it.kind === 'pill' ? w / 2 : 0} cy={it.kind === 'rect' || it.kind === 'pill' ? h / 2 : 0} fill="none" stroke="#D9481C" strokeWidth="3" strokeDasharray="6 4" data-testid="process-hl" />}
               {it.kind === 'circle' && <circle r={it.r ?? 10} fill={fill} stroke={it.stroke} strokeWidth="2" style={{filter: 'drop-shadow(0 2px 2px rgba(29,27,22,.18))'}} />}
               {(it.kind === 'rect' || it.kind === 'pill') && <rect width={w} height={h} rx={it.kind === 'pill' ? h / 2.4 : 6} fill={fill} stroke={it.stroke} strokeWidth="2" style={{filter: 'drop-shadow(0 2px 2px rgba(29,27,22,.18))'}} />}
-              {it.kind === 'shapes' && shapes?.map((sh, i) => renderShape(sh, i))}
+              {it.kind === 'shapes' && (live && f?.o ? <LiveShapes draw={live} /> : shapes?.map((sh, i) => renderShape(sh, i)))}
               {label && (
                 <text
                   x={it.kind === 'shapes' ? it.lx ?? 0 : it.kind === 'text' ? 0 : it.kind === 'circle' ? 0 : w / 2}
@@ -206,8 +218,9 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
                   fontSize={it.size ?? 12}
                   fontWeight="600"
                   fill={it.kind === 'text' || it.kind === 'shapes' ? it.fill : '#292524'}
-                  stroke={it.kind === 'text' || it.kind === 'shapes' ? '#FBF9F4' : undefined}
-                  strokeWidth={it.kind === 'text' || it.kind === 'shapes' ? 3 : undefined}
+                  stroke={it.kind === 'text' || it.kind === 'shapes' ? (paleInk(it.fill) ? '#1D1B16' : '#FBF9F4') : undefined}
+                  strokeOpacity={paleInk(it.fill) ? 0.35 : 1}
+                  strokeWidth={it.kind === 'text' || it.kind === 'shapes' ? (paleInk(it.fill) ? 1.6 : 3) : undefined}
                   strokeLinejoin="round"
                   paintOrder="stroke"
                 >

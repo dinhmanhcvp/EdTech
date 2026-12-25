@@ -1,4 +1,4 @@
-"""Kho mô hình khai báo bằng dữ liệu (UserModelSpec + GLB): nộp bản nháp → người duyệt → bảng tải bản đã duyệt.
+"""Kho mô hình khai báo bằng dữ liệu (spec của một họ mô hình, kèm GLB nếu là SCENE_LAB): nộp bản nháp → người duyệt → bảng tải bản đã duyệt.
 Thiết kế: docs/superpowers/specs/2026-12-20-agent-dung-mo-hinh-design.md.
 
 Máy chủ chỉ giữ và kiểm khung (mã, cỡ, đúng là GLB); cổng kiểm khoa học / hiển thị chạy trong trình duyệt bằng engine thật
@@ -21,11 +21,18 @@ MAX_SPEC = 200_000
 MAX_GLB = 6_000_000
 MAX_NOTE = 500
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
-_REQUIRED = ("title", "subject", "keywords", "examples", "params", "vars", "predict", "view2d", "build", "view3d", "parts", "phenomena", "readouts", "checks")
+_COMMON = ("title", "subject", "keywords", "examples", "predict")
+_COMPUTED = ("params", "vars", "readouts", "checks")
+# họ mô hình -> phần bắt buộc; chỉ SCENE_LAB có cảnh 3D nên cần GLB
+_REQUIRED = {"SCENE_LAB": _COMMON + _COMPUTED + ("view2d", "build", "view3d", "parts", "phenomena"),
+             "CURVE_LAB": _COMMON + _COMPUTED + ("curve",), "PROCESS_STEPS": _COMMON + ("process",)}
 
 
 def submit(spec: Dict[str, Any], glb_b64: str) -> Dict[str, Any]:
-    if not isinstance(spec, dict) or spec.get("schema") != 1 or not _ID.match(str(spec.get("id", ""))) or any(k not in spec for k in _REQUIRED):
+    if not isinstance(spec, dict) or spec.get("schema") != 1 or not _ID.match(str(spec.get("id", ""))):
+        raise ValueError("bad_spec")
+    family = str(spec.get("family") or "SCENE_LAB")
+    if family not in _REQUIRED or any(k not in spec for k in _REQUIRED[family]):
         raise ValueError("bad_spec")
     text = json.dumps(spec, ensure_ascii=False, allow_nan=False)
     if len(text.encode()) > MAX_SPEC:
@@ -36,7 +43,7 @@ def submit(spec: Dict[str, Any], glb_b64: str) -> Dict[str, Any]:
         raise ValueError("bad_glb")
     if len(glb) > MAX_GLB:
         raise ValueError("glb_too_large")
-    if len(glb) < 20 or glb[:4] != b"glTF":
+    if (len(glb) < 20 or glb[:4] != b"glTF") if family == "SCENE_LAB" and spec.get("only2d") is not True else glb:
         raise ValueError("bad_glb")
     mid = spec["id"]
     with LOCK, connect() as conn:

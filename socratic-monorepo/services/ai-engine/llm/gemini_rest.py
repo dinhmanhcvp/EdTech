@@ -110,7 +110,10 @@ def generate(
     cfg: Dict[str, Any] = {"temperature": 0, "maxOutputTokens": max_tokens}
     if json_mode:
         cfg["responseMimeType"] = "application/json"
-    th = None if think else thinking_config(model)
+    th = thinking_config(model)
+    if think:
+        # đo 25/12/2026: để tự do hoặc "medium", model này nghĩ hết 38.400 trên 40.000 token rồi trả JSON cụt; "low" trả đủ
+        th = {"thinkingLevel": "low"} if model.lower().startswith("gemini-3-flash") else None
     if th:
         cfg["thinkingConfig"] = th
     payload: Dict[str, Any] = {"contents": [{"parts": parts}], "generationConfig": cfg}

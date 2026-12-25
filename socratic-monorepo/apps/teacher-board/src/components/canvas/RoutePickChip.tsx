@@ -3,6 +3,8 @@
 import React, {useMemo, useState} from 'react';
 import {Search, Shuffle, X} from 'lucide-react';
 import {PRESETS, fold} from '../../utils/presets';
+import {templateLabel} from '../../utils/microLesson';
+import {covers} from '../../utils/userModels/compile';
 import {requestModel} from '../../utils/userModels/request';
 
 /** Xếp mô hình gần với câu giáo viên đã viết: số từ trùng trong tên + câu mẫu của mô hình. */
@@ -34,6 +36,15 @@ export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; 
   const suggested = useMemo(() => rankModels(query, from), [query, from]);
   const found = useMemo(() => (q.trim().length >= 2 ? rankModels(q, from, 8) : []), [q, from]);
   const list = q.trim().length >= 2 ? found : suggested;
+  // câu là một cái tên (không phải công thức) mà mô hình đang mở không mang tên đó: bảng chưa có, cho nhờ dựng bằng một lần chạm
+  const missing = useMemo(
+    () => /^[\p{L}\d\s-]{3,40}$/u.test(query) && /\s/.test(query) && !covers(query, PRESETS[from]?.title ?? templateLabel(from), PRESETS[from]?.examples),
+    [query, from],
+  );
+  const send = (text: string) => {
+    setReply('Đang gửi…');
+    void requestModel(text).then(setReply);
+  };
 
   if (!open) {
     return (
@@ -41,6 +52,12 @@ export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; 
         <button type="button" data-testid="route-pick-open" onClick={() => setOpen(true)} className="flex items-center gap-1.5 font-semibold text-violet-700 hover:underline">
           <Shuffle className="h-3.5 w-3.5" /> Không phải mô hình này?
         </button>
+        {missing && !reply && (
+          <button type="button" data-testid="model-ask-direct" onClick={() => send(query)} className="ml-1 rounded-full bg-violet-700 px-2.5 py-1 font-semibold text-white">
+            Nhờ dựng “{query}”
+          </button>
+        )}
+        {reply && <span role="status" data-testid="model-ask-reply" className="ml-1">{reply}</span>}
         <button type="button" aria-label="Ẩn" onClick={onDismiss} className="rounded-full p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-600">
           <X className="h-3.5 w-3.5" />
         </button>
@@ -74,8 +91,7 @@ export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; 
         className="flex flex-col gap-1.5 border-t border-stone-100 pt-2"
         onSubmit={(e) => {
           e.preventDefault();
-          setReply('Đang gửi…');
-          void requestModel(wanted.trim()).then(setReply);
+          send(wanted.trim());
         }}
       >
         <p className="text-[11px] text-stone-500">Chưa có mô hình cần tìm? Nhờ dựng mới. Chỉ đoạn chữ trong ô này được gửi đi.</p>

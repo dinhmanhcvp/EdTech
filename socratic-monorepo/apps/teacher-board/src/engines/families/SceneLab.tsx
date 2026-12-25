@@ -2,10 +2,10 @@
 
 import React, {Suspense, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
-import {GripRing, gripPoint, gripsOf, HandControl, Tray, trayOptions, useChalkOn, useSceneGrip} from './HandControl';
+import {GripRing, gripPoint, gripsOf, HandControl, solveGripAll, toView, Tray, trayOptions, useChalkOn, useSceneGrip} from './HandControl';
 import {loadChalkFrame} from '../../utils/chalkFrame';
 import type {Grab3} from './Stage3D';
-import type {SceneData, Shape} from '../../utils/presets/types';
+import type {Grip, SceneData, Shape} from '../../utils/presets/types';
 import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, liveControls, shown} from './Controls';
 import {useLiveModel} from '../../utils/liveModel';
 import {sceneEffects} from '../../utils/story';
@@ -71,6 +71,13 @@ function paintOf(sh: {grad?: string[]; gdir?: 'v' | 'h' | 'r'}): [React.ReactNod
  * Vẽ một hình của cảnh. Thẩm mỹ chung (học từ các bài trực quan của bai-giang): nét màu có quầng mờ như phát sáng nhẹ, khối cầu có điểm sáng cho có khối,
  * chữ có viền nền để luôn đọc được trên đường kẻ. `night` = sân khấu tối: mực đổi sang ánh sáng lạnh.
  */
+/** chữ trắng hoặc gần trắng: viền sáng quanh chữ sẽ nuốt mất nét chữ, phải dùng viền sẫm */
+export function paleInk(fill?: string): boolean {
+  if (/^#f{3}$/i.test(fill ?? '')) return true;
+  const c = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(fill ?? '');
+  return !!c && 0.299 * parseInt(c[1], 16) + 0.587 * parseInt(c[2], 16) + 0.114 * parseInt(c[3], 16) > 205;
+}
+
 export function renderShape(sh: Shape, i: number, night = false): React.ReactNode {
   const ink = night ? '#E8E6F5' : INK;
   switch (sh.t) {
@@ -144,7 +151,7 @@ export function renderShape(sh: Shape, i: number, night = false): React.ReactNod
     }
     case 'text': {
       // chữ trắng nằm trên thân vật màu (nhãn "5 kg" trên xe): viền sáng làm chữ nhòe thành mảng trắng, nên chữ trắng dùng viền sẫm mảnh
-      const white = /^#f{3}(f{3})?$/i.test(sh.fill ?? '');
+      const white = night ? /^#f{3}(f{3})?$/i.test(sh.fill ?? '') : paleInk(sh.fill);
       return (
         <text
           key={i}
@@ -272,7 +279,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const glass = data.stage === 'glass';
   const [showNote, setShowNote] = useState(false);
   const uid = useId().replace(/:/g, '');
-  const View3D = !quizTrial() && (HAS_3D.has(id) || !!data.view3d);
+  const View3D = !quizTrial() && (HAS_3D.has(id) || (!!data.view3d && !data.view3d.only2d));
   const [in3d, setIn3d] = useState(false);
   useEffect(() => {
     if (View3D && !data.flat && canWebGL()) setIn3d(true);
@@ -358,7 +365,8 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
       setPlaying(!on);
     },
   });
-  const rings = chalkOn ? grips.filter((g) => !g.tray).map((g) => ({g, q: g.show?.(p, s, tt) ?? gripPoint(data, p, s, tt, g)})) : [];
+  // mô hình khai báo bằng dữ liệu: vòng cầm luôn hiện, chuột / bút / ngón tay kéo được ngay trên hình 2D
+  const rings = chalkOn || data.view3d ? grips.filter((g) => !g.tray).map((g) => ({g, q: g.show?.(p, s, tt) ?? gripPoint(data, p, s, tt, g)})) : [];
   // "Lý thuyết": đại lượng đang chọn trong công thức → hình làm nổi vẽ chồng lên cảnh SVG (không có ở bản 3D)
   const theory = useTheory(id);
   // chạm một đại lượng trong công thức khi đang xem 3D: tự về 2D để thấy lớp làm nổi (lớp này chỉ vẽ trên hình 2D)
@@ -392,6 +400,26 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
     if (typeof hit[1] === 'string') setS(hit[0], hit[1]);
     else setP(hit[0], hit[1]);
   };
+  const held = useRef<{g: Grip; dx: number; dy: number} | null>(null);
+  const drag2d = data.view3d && grips.length ? {
+    onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => {
+      const q = toView(svgRef.current, e.clientX, e.clientY);
+      if (!q) return;
+      const near = rings.flatMap(({g, q: at}) => (at ? [{g, dx: at[0] - q[0], dy: at[1] - q[1]}] : [])).sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))[0];
+      if (!near || Math.hypot(near.dx, near.dy) > 45) return;
+      held.current = near;
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => {
+      const h = held.current;
+      const q = h && toView(svgRef.current, e.clientX, e.clientY);
+      if (h && q) for (const [k, v] of Object.entries(solveGripAll(data, p, s, [q[0] + h.dx, q[1] + h.dy], tt, h.g))) onSet(k, v);
+    },
+    onPointerUp: () => void (held.current = null),
+    onPointerCancel: () => void (held.current = null),
+    style: {touchAction: 'none'},
+  } : undefined;
   const sliders = (data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]));
   const playBtn = tm && (
     <button type="button" data-testid="scene-play" onClick={() => play(!playing)} className={`${BTN} w-16 shrink-0`}>
@@ -413,10 +441,10 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
       )}
       {View3D && in3d ? (
         <Suspense fallback={<div className={`w-full aspect-[560/340] rounded-2xl border border-[#1D1B16]/15 ${night ? 'bg-[#0B0E2A]' : 'bg-[#EEEAE0]'}`} />}>
-          {data.view3d ? <UserScene3D spec={data.view3d} p={p} t={tt} s={s} onFail={() => setIn3d(false)} /> : <Scene3D id={id} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} />}
+          {data.view3d ? <UserScene3D spec={data.view3d} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} /> : <Scene3D id={id} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} />}
         </Suspense>
       ) : (
-      <svg ref={svgRef} onClick={data.tap && onTap} data-interactive={data.tap ? 'true' : undefined} viewBox={`0 0 ${vw} ${vh}`} className={`w-full ${data.tap ? 'cursor-pointer' : ''} rounded-2xl border ${night ? 'border-[#1B1B4B]' : 'border-[#1D1B16]/15'}`} data-testid="scene-svg" data-shapes={shapes.length} data-stage={night ? 'night' : glass ? 'glass' : 'studio'}>
+      <svg ref={svgRef} {...drag2d} onClick={data.tap && onTap} data-interactive={data.tap || drag2d ? 'true' : undefined} viewBox={`0 0 ${vw} ${vh}`} className={`w-full ${data.tap ? 'cursor-pointer' : ''} rounded-2xl border ${night ? 'border-[#1B1B4B]' : 'border-[#1D1B16]/15'}`} data-testid="scene-svg" data-shapes={shapes.length} data-stage={night ? 'night' : glass ? 'glass' : 'studio'}>
         <StageBackdrop vw={vw} vh={vh} night={night} glass={glass} id={uid} />
         <g opacity={marks.length ? 0.38 : 1} style={{transition: 'opacity .15s'}}>
           <SceneShapes shapes={shapes} id={uid} vw={vw} vh={vh} night={night} />

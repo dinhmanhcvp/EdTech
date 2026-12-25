@@ -1,5 +1,6 @@
-"""Hàng việc "nhờ dựng mô hình": giáo viên gửi từ khóa → tiến trình dựng nhận việc → agent soạn bản vẽ (hub/model_agent.py)
-→ tiến trình dựng Blender + cổng máy → nộp thành bản nháp chờ duyệt (hub/models.py). Không có bước nào tự đưa lên bảng.
+"""Hàng việc "nhờ dựng mô hình": giáo viên gửi từ khóa → tiến trình dựng nhận việc → agent chọn họ và soạn bản vẽ (hub/model_agent.py)
+→ tiến trình dựng Blender + cổng máy + ảnh cho agent soi → nộp thành bản nháp chờ duyệt (hub/models.py).
+Người đã nhờ mở thử được bản nháp của chính việc đó (`mine`); kho chung vẫn chỉ có bản được duyệt.
 """
 from __future__ import annotations
 
@@ -82,41 +83,76 @@ def _building(jid: str) -> Any:
     return r
 
 
-def draft(jid: str, errors: List[str]) -> Dict[str, Any]:
-    """Soạn (lần đầu) hoặc sửa theo lỗi cổng máy. Trần lượt gọi AI tính trên cả việc."""
+def _spender(r: Any):
+    """Đếm lượt gọi AI của cả việc; quá trần thì dừng. Công tắc MODEL_AGENT tắt thì không lượt nào chạy."""
     if os.getenv("MODEL_AGENT", "off").strip().lower() not in ("on", "1", "true"):
         raise PermissionError("agent_off")
-    r = _building(jid)
     used = [r["calls"]]
 
     def spend() -> None:
-        if used[0] >= _cap("MODEL_JOB_CALLS", 8):
+        if used[0] >= _cap("MODEL_JOB_CALLS", 28):
             raise model_agent.AgentError("hết lượt gọi AI cho việc này")
         used[0] += 1
         with LOCK, connect() as conn:
-            conn.execute("UPDATE model_jobs SET calls=?, updated_at=? WHERE id=?", (used[0], clock.now(), jid))
+            conn.execute("UPDATE model_jobs SET calls=?, updated_at=? WHERE id=?", (used[0], clock.now(), r["id"]))
 
+    return spend
+
+
+def plan(jid: str) -> Dict[str, Any]:
+    """Chọn họ mô hình và các mô hình có sẵn gần nhất để học theo."""
+    r = _building(jid)
+    return model_agent.plan(r["keyword"], r["subject"], _spender(r))
+
+
+def draft(jid: str, errors: List[str], chosen: Optional[Dict[str, Any]] = None, near: Optional[List[str]] = None) -> Dict[str, Any]:
+    """Soạn (lần đầu, theo `chosen` của `plan`) hoặc sửa theo lỗi cổng máy / lỗi nhìn thấy trên ảnh. Trần lượt gọi AI tính trên cả việc."""
+    r = _building(jid)
+    spend = _spender(r)
     previous = json.loads(r["spec"]) if r["spec"] else None
     if previous and errors:
-        spec = model_agent.repair(previous, [str(e)[:300] for e in errors][:20], spend)
+        spec = model_agent.repair(previous, [str(e)[:500] for e in errors][:20], spend)
     else:
-        spec = model_agent.create(r["keyword"], r["fkey"], r["subject"], spend)
+        spec = model_agent.create(r["keyword"], r["fkey"], r["subject"], spend, chosen or {"family": "SCENE_LAB"}, near or [])
     with LOCK, connect() as conn:
         conn.execute("UPDATE model_jobs SET spec=?, updated_at=? WHERE id=?", (json.dumps(spec, ensure_ascii=False), clock.now(), jid))
     return spec
 
 
-def finish(jid: str, glb_b64: str, view: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """`view`: máy quay do tiến trình dựng đo từ khung bao thật (AI đoán hay sai)."""
+def critique(jid: str, images: List[str], reference: str = "") -> List[str]:
+    r = _building(jid)
+    if not r["spec"]:
+        raise ValueError("no_draft")
+    return model_agent.critique(json.loads(r["spec"]), images, _spender(r), reference)
+
+
+def mine(jid: str) -> Dict[str, Any]:
+    """Trạng thái một việc cho người đã gửi. Mã việc ngẫu nhiên, chỉ trả cho người đã nhờ, nên có mã là đủ để xem bản nháp của nó."""
+    with connect() as conn:
+        r = conn.execute("SELECT * FROM model_jobs WHERE id=?", (jid,)).fetchone()
+        if not r:
+            raise KeyError(jid)
+        m = conn.execute("SELECT id, version, state, key FROM user_models WHERE id=? AND version=?",
+                         (json.loads(r["spec"])["id"], r["model_version"])).fetchone() if r["model_version"] else None
+    return {**{k: v for k, v in _public(r).items() if k in ("id", "keyword", "state")},
+            "model": {"id": m["id"], "version": m["version"], "state": m["state"], "key": m["key"]} if m else None}
+
+
+def finish(jid: str, glb_b64: str, view: Optional[Dict[str, Any]] = None, chosen: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """`view`: máy quay do tiến trình dựng đo từ khung bao thật (AI đoán hay sai). `chosen`: bản đạt trước đó, khi lần sửa theo ảnh lại hỏng."""
     r = _building(jid)
     if not r["spec"]:
         raise ValueError("no_draft")
     spec = json.loads(r["spec"])
-    if view:
+    if chosen:
+        if chosen.get("id") != spec["id"]:
+            raise ValueError("wrong_model")
+        spec = chosen
+    if view and "view3d" in spec:
         spec["view3d"].update(view)
     out = models.submit(spec, glb_b64)
     with LOCK, connect() as conn:
-        conn.execute("UPDATE model_jobs SET state='submitted', error='', model_version=?, updated_at=? WHERE id=?", (out["version"], clock.now(), jid))
+        conn.execute("UPDATE model_jobs SET state='submitted', error='', spec=?, model_version=?, updated_at=? WHERE id=?", (json.dumps(spec, ensure_ascii=False), out["version"], clock.now(), jid))
     return out
 
 

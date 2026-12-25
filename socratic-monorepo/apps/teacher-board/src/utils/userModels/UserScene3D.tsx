@@ -2,13 +2,15 @@
 
 import React, {useMemo, useState} from 'react';
 import * as THREE from 'three';
-import {Stage3D, type SceneDef} from '../../engines/families/Stage3D';
+import {nearestValue} from '../../engines/families/HandControl';
+import {Stage3D, type Grab3, type SceneDef} from '../../engines/families/Stage3D';
+import {grip} from '../../engines/families/dragKit';
 import {glassify, loadModel} from '../../engines/families/labParts';
 import type {P, S} from '../presets/types';
-import {evaluator} from './compile';
+import {evaluator, turnOf} from './compile';
 import type {UserModelSpec} from './types';
 
-/** Cảnh 3D của một mô hình khai báo bằng dữ liệu: GLB do from_spec.py dựng, các nút co giãn / dời / quay theo biểu thức. */
+/** Cảnh 3D của một mô hình khai báo bằng dữ liệu: GLB do from_spec.py dựng, các nút co giãn / dời / quay theo biểu thức, vật cầm kéo được. */
 export function userScene(spec: UserModelSpec): SceneDef {
   const view = spec.view3d;
   return {
@@ -50,17 +52,36 @@ export function userScene(spec: UserModelSpec): SceneDef {
       });
       const labels = (view.labels ?? []).map((l) => ({l, draw: k.label('', '#6B7080')}));
       const card = k.callout();
+      // vật cầm: chấm cam đặt đúng chỗ `at3`; rê tới đâu thì thanh trượt nhận giá trị đưa vật tới gần tia nhìn qua điểm tay nhất
+      let now: {p: P; t: number} = {p: {}, t: 0};
+      const ray = new THREE.Ray();
+      const cand = new THREE.Vector3();
+      const grips = (spec.grips ?? []).map((g, i) => {
+        const ball = grip(i ? '#2459C9' : '#FF8A4C', i ? 0.12 : 0.15);
+        k.scene.add(ball);
+        const sl = spec.params.find((q) => q.key === g.key)!;
+        k.drag(ball, {
+          onMove: (pt) => {
+            ray.set(k.camera.position, pt.clone().sub(k.camera.position).normalize());
+            k.set(g.key, nearestValue(sl, now.p[g.key], (v) => ray.distanceSqToPoint(cand.set(...ev.vec(g.at3, ev.env({...now.p, [g.key]: v}, now.t))))));
+          },
+        });
+        return {g, ball};
+      });
       const from = new THREE.Vector3();
       const to = new THREE.Vector3();
       const at = new THREE.Vector3();
-      return ({p, s}) => {
-        const env = ev.env(p);
+      return ({p, t, s}) => {
+        now = {p, t};
+        const env = ev.env(p, t);
+        for (const {g, ball} of grips) ball.position.set(...ev.vec(g.at3, env));
         for (const b of view.bind) {
           const n = nodes.get(b.node);
           if (!n) continue;
           if (b.position) n.obj.position.set(...ev.vec(b.position, env));
           if (b.scale) n.obj.scale.set(...ev.vec(b.scale, env));
-          if (b.rotationZ !== undefined) n.obj.rotation.z = ev.num(b.rotationZ, env);
+          const [rx, ry, rz] = turnOf(b).map((e) => ev.num(e, env));
+          n.obj.rotation.set(rx, ry, rz);
         }
         for (const {a, arrow, label} of arrows) {
           from.set(...ev.vec(a.from, env));
@@ -85,7 +106,7 @@ export function userScene(spec: UserModelSpec): SceneDef {
   };
 }
 
-const UserScene3D: React.FC<{spec: UserModelSpec; p: P; t: number; s: S; onFail: () => void}> = ({spec, s, ...rest}) => {
+const UserScene3D: React.FC<{spec: UserModelSpec; p: P; t: number; s: S; onFail: () => void; onSet: (key: string, value: number | string) => void; grab: React.MutableRefObject<Grab3 | null>}> = ({spec, s, ...rest}) => {
   const def = useMemo(() => userScene(spec), [spec]);
   const [part, setPart] = useState('');
   const withPart = useMemo(() => ({...s, part}), [s, part]);

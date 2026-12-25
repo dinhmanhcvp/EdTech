@@ -1,6 +1,6 @@
 # Thiết kế: agent dựng mô hình trực quan còn thiếu, tự cải thiện theo dữ liệu sử dụng
 
-2026-12-20 · **Chờ thầy duyệt** · chưa có dòng mã nào theo tài liệu này.
+2026-12-20 · **Đã duyệt** · tới 2026-12-25 đã có: nhờ dựng, tra nguồn, dựng, kiểm, duyệt, chọn họ, kho hình 2D, mượn linh kiện 3D, tự soi ảnh, người nhờ mở thử. Chưa có: vòng cải thiện theo dữ liệu sử dụng, nút Báo sai, sửa bằng lời, các họ còn lại.
 
 Nối tiếp ba bản ý tưởng trong `socratic-monorepo/docs/ideas/` (`TU_THEM_MO_HINH_TRUC_QUAN.md`, `AGENT_DUNG_MO_HINH.md`, `VONG_QUAY_SU_DUNG.md`) và phần đã làm Q1/Q2 (`hub/quality.py`, `personalLearning.ts`). Chỗ nào tài liệu này khác bản ý tưởng thì theo tài liệu này.
 

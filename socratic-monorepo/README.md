@@ -175,7 +175,7 @@ Bảng có **138 mô hình soạn theo bài học** (danh mục đầy đủ g�
 
 **Mô hình lõi:** đồ thị nhiều hàm, sóng lượng giác, conic, bảng biến thiên, quy hoạch tuyến tính, boxplot, cobweb, khối đa diện, khối tròn xoay; ném xiên, con lắc đơn và kép, mặt phẳng nghiêng, thấu kính, RLC, giao thoa sóng nước, nhiễu xạ, Coriolis, đồ thị p–V; phân tử VSEPR, mạng tinh thể, trường tinh thể, S<sub>N</sub>2, cyclohexane, Le Chatelier, pin Daniell; quang hợp, chu kì tim, DNA, Punnett, Hardy–Weinberg, operon Lac, thẩm thấu, khí khổng, chuỗi truyền electron, Lotka–Volterra, truyền tin tế bào.
 
-**Thêm mô hình còn thiếu:** giáo viên gửi yêu cầu từ bảng → AI tra nguồn được phép và viết mô hình bằng **dữ liệu**, không viết mã → máy kiểm tra → người giữ mã quản trị duyệt → bảng mới tải về. Cần tiến trình dựng Blender riêng (`tools/lab-models/model_worker.py`).
+**Thêm mô hình còn thiếu:** giáo viên gửi yêu cầu từ bảng → AI chọn kiểu mô hình hợp nhất (cảnh thí nghiệm 2D và 3D, đồ thị, hoặc chuỗi bước), học theo hai mô hình gần nhất đã có, tra nguồn được phép rồi viết mô hình bằng **dữ liệu**, không viết mã; hình ghép từ kho hình 2D vẽ sẵn và linh kiện 3D của các mô hình làm tay → máy kiểm tra và chụp ảnh, AI tự soi ảnh rồi sửa → người đã nhờ mở thử trên bảng của mình → người giữ mã quản trị duyệt → mọi bảng tải về. Cần tiến trình dựng Blender riêng (`tools/lab-models/model_worker.py`).
 
 ---
 

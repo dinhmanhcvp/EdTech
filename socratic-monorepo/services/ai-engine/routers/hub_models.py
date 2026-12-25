@@ -42,9 +42,25 @@ class Ask(BaseModel):
     subject: str = Field(default="", max_length=40)
 
 
+class Plan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    family: str = Field(pattern="^(SCENE_LAB|CURVE_LAB|PROCESS_STEPS)$")
+    near: List[str] = Field(default_factory=list, max_length=3)
+    vi: List[str] = Field(default_factory=list, max_length=3)
+    en: List[str] = Field(default_factory=list, max_length=3)
+
+
 class Draft(BaseModel):
     model_config = ConfigDict(extra="forbid")
     errors: List[str] = Field(default_factory=list, max_length=40)
+    plan: Optional[Plan] = None
+    near: List[str] = Field(default_factory=list, max_length=3)
+
+
+class Photos(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    images: List[str] = Field(min_length=1, max_length=2)
+    reference: str = ""  # ảnh mô hình làm tay gần nhất, làm chuẩn mức đẹp
 
 
 class Glb(BaseModel):
@@ -60,6 +76,7 @@ class View(BaseModel):
 
 class Built(Glb):
     view: Optional[View] = None
+    spec: Optional[Dict[str, Any]] = None
 
 
 class Reason(BaseModel):
@@ -67,20 +84,31 @@ class Reason(BaseModel):
     reason: str = Field(max_length=2000)
 
 
-@router.post("/requests")
-def ask(req: Ask, x_board_token: Optional[str] = Header(default=None), x_board_access: Optional[str] = Header(default=None)):
-    """Chỉ bảng đã ghép tiết hoặc đã mở bằng mã giáo viên mới gửi được (tính hạn mức theo giáo viên)."""
+def board_teacher(x_board_token: Optional[str] = Header(default=None), x_board_access: Optional[str] = Header(default=None)) -> str:
+    """Bảng đã ghép tiết hoặc đã mở bằng mã giáo viên."""
     period = console_db().period_by_board(x_board_token) if x_board_token else None
     opened = console_db().board_access_teacher(x_board_access) if (x_board_access and not period) else None
     teacher = period["teacher_id"] if period else opened["id"] if opened else None
     if not teacher:
         raise HTTPException(status_code=401, detail="teacher_board_required")
+    return str(teacher)
+
+
+@router.post("/requests")
+def ask(req: Ask, teacher: str = Depends(board_teacher)):
+    """Gửi việc; hạn mức tính theo giáo viên."""
     try:
-        return model_jobs.request(str(teacher), req.keyword, req.subject)
+        return model_jobs.request(teacher, req.keyword, req.subject)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
     except PermissionError as e:
         raise HTTPException(status_code=429, detail=str(e))
+
+
+@router.get("/requests/{jid}", dependencies=[Depends(board_teacher)])
+def asked(jid: str):
+    """Người đã nhờ theo dõi việc của mình; dựng xong thì nhận khóa mở thử bản nháp."""
+    return _job(lambda: model_jobs.mine(jid))
 
 
 def _job(action):
@@ -108,12 +136,22 @@ def claim():
 
 @router.post("/jobs/{jid}/draft", dependencies=[Depends(admin)])
 def draft(jid: str, req: Draft):
-    return {"spec": _job(lambda: model_jobs.draft(jid, req.errors))}
+    return {"spec": _job(lambda: model_jobs.draft(jid, req.errors, req.plan.model_dump() if req.plan else None, req.near))}
+
+
+@router.post("/jobs/{jid}/plan", dependencies=[Depends(admin)])
+def plan(jid: str):
+    return _job(lambda: model_jobs.plan(jid))
+
+
+@router.post("/jobs/{jid}/critique", dependencies=[Depends(admin)])
+def critique(jid: str, req: Photos):
+    return {"issues": _job(lambda: model_jobs.critique(jid, req.images, req.reference))}
 
 
 @router.post("/jobs/{jid}/finish", dependencies=[Depends(admin)])
 def finish(jid: str, req: Built):
-    return _job(lambda: model_jobs.finish(jid, req.glb, req.view.model_dump() if req.view else None))
+    return _job(lambda: model_jobs.finish(jid, req.glb, req.view.model_dump() if req.view else None, req.spec))
 
 
 @router.post("/jobs/{jid}/fail", dependencies=[Depends(admin)])
@@ -155,6 +193,6 @@ def one(mid: str, version: int, key: str = ""):
 @router.get("/{mid}/{version}/model.glb")
 def glb(mid: str, version: int, key: str = ""):
     data = models.glb(mid, version, key)
-    if data is None:
+    if not data:  # họ không có cảnh 3D
         raise HTTPException(status_code=404, detail="not_found")
     return Response(content=data, media_type="model/gltf-binary")

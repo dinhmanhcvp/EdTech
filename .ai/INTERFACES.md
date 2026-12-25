@@ -250,6 +250,19 @@ Chỉ phía bảng, không có API máy chủ. Thư mục `apps/teacher-board/sr
 - Tiến trình dựng (`X-Admin-Token`): `GET /jobs`, `POST /jobs/claim`, `/jobs/{id}/draft {errors[]}` (AI chạy ở máy chủ; 503 `agent_off`, 502 lỗi AI), `/jobs/{id}/finish {glb, view?}` → bản nháp, `/jobs/{id}/fail {reason}`.
 - Cổng máy ngoài trình duyệt: `MODEL_SPEC=<json> npx vitest run src/__tests__/userModelGate.test.ts` → `<json>.gate.json`.
 
+### Agent chọn họ, mượn linh kiện, tự soi ảnh (đợt 4, 2026-12-24)
+- `AnyUserModel` = `UserModelSpec` (`family` SCENE_LAB) | `UserCurveSpec` (CURVE_LAB, `curve`) | `UserProcessSpec` (PROCESS_STEPS, `process`). Hai họ sau không có GLB: `POST /models` nhận `glb: ""`, `model.glb` trả 404.
+- `UserModelSpec` thêm `time? {max, loop?, autoplay?, label?, unit?}` (biến `t` trong hình 2D và `view3d.bind`), `grips [{key, name, at:[Expr, Expr], at3:V3}]` (vật cầm kéo ở 2D và 3D), `bind.rotationX/Y/Z`. Tên dành riêng: `t`, `x`, `e`, `pi`. `checks` cho lệch 0,5%.
+- `userModelFor(câu)`: câu trùng trọn tên đã nhờ dựng thì mở mô hình `USER_…` trước bộ định tuyến gốc. `covers(câu, tên, câu mẫu)`: mô hình có đúng tên được hỏi không; cổng chỉ từ chối dựng khi `covers` đúng.
+- Cổng máy nhận thêm `{keyword}` → `{errors}`, `{near: [mã]}` → `{near: [trích dữ liệu mô hình có sẵn]}`; mô hình đạt thì kèm `pose` và `<json>.2d.html` (hình 2D ở nhiều trạng thái).
+- `from_spec.py`: phép `part` (`"tệp/tên"` trong danh sách `PARTS`, `at` = tâm đáy, `scale`), `spec.pose`, ảnh ghép bốn góc, `STATS.materials`, `catalogue()`, `glb_nodes(tệp)`.
+- Tiến trình dựng: `/jobs/{id}/plan` → `{family, near, vi, en}`; `/jobs/{id}/draft {errors, plan?, near?}`; `/jobs/{id}/critique {images: [png base64, tối đa 2]}` → `{issues}`; `/jobs/{id}/finish {glb, view?, spec?}` (`spec` = bản đã đạt cần nộp).
+- Người đã nhờ: `GET /models/requests/{id}` (cùng quyền với lúc gửi) → `{id, keyword, state, model: {id, version, state, key} | null}`. Bảng giữ việc đã gửi ở localStorage `svb_model_jobs`, thẻ `ModelJobsChip`.
+- **Kho hình 2D** `userModels/art.ts` (25/12): `{"t":"art","art":"<tên>","x","y","scale?","o?","color?","label?",…tham số}` dùng trong `view2d.shapes` và `shapes` của vật / khung PROCESS_STEPS. `ART` = bảng hình (thêm hình: thêm một mục có `note`, `args`, `draw`); `drawArt`, `expandArt(shapes, giây)`, `artErrors`, `artCatalogue`. Sửa kho thì chạy `UPDATE_PRESET_CATALOG=1` với `userArt.test.ts` để ghi lại `services/ai-engine/data/art_catalog.txt` (agent đọc tệp này); `ART_SHEET=<tệp.html>` ghi trang xem cả kho.
+- **`UserModelSpec.only2d`** (25/12): cảnh 3D chưa đạt cổng thì `model_worker.py` nộp bản chỉ mở hình 2D: `glb` rỗng, bảng ẩn nút 3D, vẫn cầm vật được. `models.submit` nhận GLB rỗng chỉ khi có cờ này. `checks[].equals` nhận số hoặc phép tính theo số và thanh trượt.
+- `ProcessItem.live?` / `ProcessFrame.live?: (giây) → Shape[]`: hình tự chuyển động trong lúc bước đứng yên (mưa, sóng, khói).
+- Cổng máy trả lại hình sơ sài (dưới 60 nét hoặc dưới 8 mảng chuyển sắc ở trạng thái ít nét nhất); `{near}` ghi thêm `.2d.html` = ảnh các mô hình làm tay gần nhất, gửi vào `/critique {images, reference}` làm chuẩn mức đẹp.
+
 
 ## Khung cảm ứng trên bảng phấn (2026-12-21)
 - (24/12, ít thao tác) `REST_MS`: tay yên trên hình cũng phát `CHALK_TOUCH`. `readableBlock(strokes, đọc, gaps?) → {block, got} | null`, `recentBlock(…, gap, seeds?)`. `Grip.release: 'play'` = cầm thì dừng, buông thì chạy, kể cả khi cầm trên hình phấn (`chalkHoldTarget` nhận `onHold`). `SceneData.flat` = mở bản 2D trước dù có bản 3D; `Grip.tray` = khay thẻ dưới hình; `ProcessData.hold`, `FeedbackData.hold`, `TrialData.holdName` = vật cầm của các họ khác. `chalkInk.under(vùng)` cho khung biết chỗ đó có nét phấn không. `drawn/mend.ts`: `mend(ink) → {ink, from}`, `level(ink)`; `hasSupport(L)` = có trần / tường gạch chéo.

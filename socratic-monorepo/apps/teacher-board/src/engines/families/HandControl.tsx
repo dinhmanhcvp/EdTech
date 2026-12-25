@@ -386,17 +386,11 @@ export function gripPoint(data: Pick<SceneData, 'grip' | 'draw' | 'choices'>, p:
 /** các vật cầm của nội dung đang chọn, vật chính đứng đầu */
 export const gripsOf = (data: Pick<SceneData, 'grip'>, s: S): Grip[] => (data.grip ? [data.grip, ...(data.grip.alt ?? [])].filter((g) => !g.when || g.when[1].includes(s[g.when[0]])) : []);
 
-/** giá trị của `key` (trong thang thanh trượt) đưa vật cầm tới gần điểm `pt` (toạ độ viewBox) nhất: dò thưa cả thang, rồi dò kĩ quanh chỗ gần nhất */
-export function solveGrip(data: Pick<SceneData, 'sliders' | 'choices' | 'grip' | 'draw'>, p: P, s: S, pt: [number, number], t = 0, g: Grip | undefined = data.grip): number | null {
-  const sl = g && data.sliders?.find((q) => q.key === g.key);
-  if (!g || !sl) return null;
-  const dist = (v: number) => {
-    const q = gripPoint(data, {...p, [g.key]: v}, s, t, g);
-    return q ? (q[0] - pt[0]) ** 2 + (q[1] - pt[1]) ** 2 : Infinity;
-  };
+/** giá trị trong thang của thanh trượt làm `dist` nhỏ nhất: dò thưa cả thang, rồi dò kĩ quanh chỗ gần nhất */
+export function nearestValue(sl: {min: number; max: number; step: number}, from: number, dist: (v: number) => number): number {
   const span = sl.max - sl.min;
   const n = Math.min(61, Math.max(2, Math.round(span / sl.step) + 1));
-  let best = Number(p[g.key]);
+  let best = from;
   let bd = Infinity;
   for (let i = 0; i < n; i++) {
     const v = sl.min + (span * i) / (n - 1);
@@ -404,12 +398,23 @@ export function solveGrip(data: Pick<SceneData, 'sliders' | 'choices' | 'grip' |
     if (d < bd) [bd, best] = [d, v];
   }
   const h = span / (n - 1);
+  const mid = best;
   for (let i = -10; i <= 10; i++) {
-    const v = Math.min(sl.max, Math.max(sl.min, best + (h * i) / 10));
+    const v = Math.min(sl.max, Math.max(sl.min, mid + (h * i) / 10));
     const d = dist(v);
     if (d < bd) [bd, best] = [d, v];
   }
   return best;
+}
+
+/** giá trị của `key` (trong thang thanh trượt) đưa vật cầm tới gần điểm `pt` (toạ độ viewBox) nhất */
+export function solveGrip(data: Pick<SceneData, 'sliders' | 'choices' | 'grip' | 'draw'>, p: P, s: S, pt: [number, number], t = 0, g: Grip | undefined = data.grip): number | null {
+  const sl = g && data.sliders?.find((q) => q.key === g.key);
+  if (!g || !sl) return null;
+  return nearestValue(sl, Number(p[g.key]), (v) => {
+    const q = gripPoint(data, {...p, [g.key]: v}, s, t, g);
+    return q ? (q[0] - pt[0]) ** 2 + (q[1] - pt[1]) ** 2 : Infinity;
+  });
 }
 
 /** mọi đại lượng / lựa chọn mà vật `g` điều khiển, khi đưa vật tới gần `pt` nhất */

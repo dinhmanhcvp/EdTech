@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "family": "CURVE_LAB",
+ "id": "mau-do-thi",
+ "engine": "PHYSICS",
+ "title": "Vật nóng nguội dần trong phòng",
+ "subject": "Vật lí",
+ "grade": 12,
+ "keywords": ["mau do thi vat nong nguoi dan"],
+ "examples": ["mẫu đồ thị vật nóng nguội dần"],
+ "params": [
+  {"key": "T0", "label": "Nhiệt độ ban đầu T0", "unit": "°C", "min": 40, "max": 100, "step": 5, "value": 90},
+  {"key": "Tm", "label": "Nhiệt độ phòng Tm", "unit": "°C", "min": 5, "max": 35, "step": 1, "value": 25},
+  {"key": "k", "label": "Hệ số nguội k", "unit": "1/phút", "min": 0.02, "max": 0.2, "step": 0.01, "value": 0.06}
+ ],
+ "vars": {"half": "ln(2)/k", "T20": "Tm + (T0 - Tm)*exp(-k*20)"},
+ "predict": "Trước khi kéo thử: cốc nước 90 °C nguội nhanh nhất ở những phút đầu hay những phút cuối? Vì sao?",
+ "see": "Đường cong dốc ở đầu rồi thoải dần và tiến tới nhiệt độ phòng, không cắt xuống dưới.",
+ "note": "Tốc độ nguội tỉ lệ với độ chênh nhiệt độ: T = Tm + (T0 − Tm)·e^(−k·t). Sau mỗi khoảng ln2/k, độ chênh còn một nửa.",
+ "curve": {
+  "xLabel": "Thời gian t (phút)",
+  "yLabel": "Nhiệt độ T (°C)",
+  "xRange": [0, 60],
+  "yRange": [0, 105],
+  "curves": [
+   {"id": "T", "label": "Nhiệt độ của vật", "color": "#D9481C", "expr": "Tm + (T0 - Tm)*exp(-k*x)"},
+   {"id": "Tm", "label": "Nhiệt độ phòng", "color": "#2459C9", "expr": "Tm", "dashed": true}
+  ]
+ },
+ "readouts": [
+  {"label": "Thời gian để độ chênh còn một nửa", "expr": "half", "unit": "phút"},
+  {"label": "Nhiệt độ sau 20 phút", "expr": "T20", "unit": "°C"}
+ ],
+ "checks": [
+  {"set": {"T0": 80, "Tm": 20, "k": 0.1}, "expect": "half*k", "equals": 0.6931471805599453},
+  {"set": {"T0": 100, "Tm": 20, "k": 0.05}, "expect": "T20", "equals": 49.43035529371539}
+ ],
+ "sources": [],
+ "assumptions": ["Nhiệt độ phòng không đổi, vật nguội đều toàn khối."]
+}

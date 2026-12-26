@@ -30,7 +30,7 @@ const mesh = (k: Kit, geo: THREE.BufferGeometry, color: string, x: number, y: nu
 
 /**
  * Thao tác trực tiếp như trên bàn thí nghiệm thật (thay thanh trượt và nút bấm):
- * - bộ phận (quả cân, tấm catot, ống, lá kim loại…) là VẬT: cầm lên, đặt vào ổ lắp trên thiết bị; thả ra ngoài ổ thì vật về khay;
+ * - bộ phận (quả cân, tấm cathode, ống, lá kim loại…) là VẬT: cầm lên, đặt vào ổ lắp trên thiết bị; thả ra ngoài ổ thì vật về khay;
  * - đại lượng liên tục là NÚM XOAY (đưa tay vòng quanh núm; miết ngón cái chỉnh tinh);
  * - khởi động / tắt là CẦN GẠT của công tắc dao: cầm cần gạt sang bên kia;
  * - cú đẩy, cú đạp là KÉO CẦN rồi buông: kéo giãn dây cao su, buông tay thì cần bật về và tác động lên thiết bị.

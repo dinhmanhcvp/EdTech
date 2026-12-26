@@ -250,7 +250,7 @@ class Lab:
         acid = next((f for f in left if f in ("HCl", "H2SO4")), None)
         if metal and acid and "H2" in right:
             if metal in _LAZY:
-                return Mark(BAD, "activity", {"metal": metal}, f"{metal} đứng sau H trong dãy hoạt động, không đẩy được H2 khỏi axit")
+                return Mark(BAD, "activity", {"metal": metal}, f"{metal} đứng sau H trong dãy hoạt động, không đẩy được H2 khỏi acid")
             if metal == "Fe" and any(f in ("FeCl3", "Fe2(SO4)3") for f in right):
                 return Mark(BAD, "iron_valence", {}, "Fe tác dụng với HCl, H2SO4 loãng tạo muối Fe(II)")
         if metal and len(left) == 2 and not acid:

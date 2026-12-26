@@ -1,7 +1,7 @@
 import type {SimSpec} from './types';
 
 /**
- * Thao tác trực tiếp thay cho thanh trượt (nhóm Vật lí): tham số rời rạc là BỘ PHẬN để chọn (chạm vào quả cân, tấm catot, ống, lá kim loại…),
+ * Thao tác trực tiếp thay cho thanh trượt (nhóm Vật lí): tham số rời rạc là BỘ PHẬN để chọn (chạm vào quả cân, tấm cathode, ống, lá kim loại…),
  * tham số liên tục là NÚM XOAY (xoay tay quanh núm). Tham số không khai báo ở `picks` tự thành núm xoay.
  */
 export interface PickOption {
@@ -68,7 +68,7 @@ export const OPS: Record<string, OpsDef> = {
   photo: {
     picks: [
       {id: 'f', title: 'Đèn chiếu', options: [opt('Đỏ', 4.3, '#E5392B'), opt('Vàng', 5.2, '#E3B341'), opt('Lục', 5.7, '#2E9B57'), opt('Lam', 6.5, '#2459C9'), opt('Tím', 7.5, '#6B4BC8'), opt('UV', 10, '#C2184A')]},
-      {id: 'A', title: 'Tấm catot', options: [opt('Cs', 1.95, '#E3B341'), opt('K', 2.3, '#B9BEC5'), opt('Na', 2.75, '#C9CED6'), opt('Zn', 4.3, '#8A93A6'), opt('Cu', 4.7, '#C8722A')]},
+      {id: 'A', title: 'Tấm cathode', options: [opt('Cs', 1.95, '#E3B341'), opt('K', 2.3, '#B9BEC5'), opt('Na', 2.75, '#C9CED6'), opt('Zn', 4.3, '#8A93A6'), opt('Cu', 4.7, '#C8722A')]},
     ],
   },
   rutherford: {picks: [{id: 'Z', title: 'Lá kim loại', options: [opt('Al', 13, '#C9CED6'), opt('Fe', 26, '#8A93A6'), opt('Ag', 47, '#DADDE2'), opt('Au', 79, '#E3B341'), opt('Pb', 82, '#5B6270')]}]},

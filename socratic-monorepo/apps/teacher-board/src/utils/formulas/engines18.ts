@@ -126,11 +126,11 @@ ENGINE18_THEORIES.CHEM_METALLURGY = {
     {title: 'Tổng quát', tex: `${t('all', 'Fe_2O_3 + 3CO \\to 2Fe + 3CO_2')}`},
   ],
   terms: {
-    z1: ft('Khử oxit sắt bậc cao', 'Ở phần trên của lò, CO khử Fe₂O₃ thành Fe₃O₄. Tất cả các giai đoạn khử đều dùng CO làm chất khử.', ['z1']),
+    z1: ft('Khử iron oxide bậc cao', 'Ở phần trên của lò, CO khử Fe₂O₃ thành Fe₃O₄. Tất cả các giai đoạn khử đều dùng CO làm chất khử.', ['z1']),
     z2: ft('Khử Fe₃O₄ thành FeO', 'Cùng lúc ở vùng này đá vôi bị nhiệt phân thành CaO và CO₂; CaO sẽ kết hợp với SiO₂ tạo xỉ.', ['z2']),
     z3: ft('Khử FeO thành sắt', 'Giai đoạn cuối: FeO bị CO khử thành sắt kim loại, đồng thời CaO tạo xỉ CaSiO₃ nổi trên gang lỏng.', ['z3']),
     c: ft('Vùng cháy', 'Than cốc cháy tỏa nhiệt làm nóng lò; CO₂ sinh ra gặp than nóng đỏ thành CO, chính là chất khử cho các vùng phía trên.', ['comb']),
-    all: ft('Phương trình tổng quát', 'Cộng các giai đoạn khử ta được Fe₂O₃ + 3CO → 2Fe + 3CO₂. Tỉ lệ khối lượng: 160 g Fe₂O₃ cho 112 g sắt, tức sắt chiếm 70 % khối lượng quặng hematit tinh khiết.', ['z1', 'z2', 'z3'], v(70, '%', '112/160')),
+    all: ft('Phương trình tổng quát', 'Cộng các giai đoạn khử ta được Fe₂O₃ + 3CO → 2Fe + 3CO₂. Tỉ lệ khối lượng: 160 g Fe₂O₃ cho 112 g sắt, tức sắt chiếm 70 % khối lượng quặng hematite tinh khiết.', ['z1', 'z2', 'z3'], v(70, '%', '112/160')),
   },
   marks: {z1: m(['zone1']), z2: m(['zone2']), z3: m(['zone3', 'hearth']), comb: m(['combustion'])},
 };
@@ -223,7 +223,7 @@ ENGINE18_THEORIES.BIO_SUCCESSION_CYCLES = {
   ],
   terms: {
     fix: ft('Cố định đạm', 'Enzyme nitrogenase của vi khuẩn cố định đạm bẻ liên kết ba bền của N₂ để tạo NH₃; quá trình rất tốn năng lượng (16 ATP cho mỗi phân tử N₂) và chỉ diễn ra khi thiếu O₂.', ['fix']),
-    nit: ft('Nitrate hóa', 'Hai nhóm vi khuẩn hiếu khí nối tiếp oxi hóa amoni thành nitrite rồi thành nitrate, dạng đạm mà rễ cây hấp thụ dễ nhất.', ['nit', 'plant']),
+    nit: ft('Nitrate hóa', 'Hai nhóm vi khuẩn hiếu khí nối tiếp oxi hóa ammonium thành nitrite rồi thành nitrate, dạng đạm mà rễ cây hấp thụ dễ nhất.', ['nit', 'plant']),
     den: ft('Phản nitrate hóa', 'Trong đất ngập nước thiếu O₂, vi khuẩn dùng NO₃⁻ làm chất nhận electron và trả N₂ về khí quyển, khép kín chu trình.', ['den']),
   },
   marks: {fix: m(['fix'], 1), nit: m(['nit'], 2), plant: m(['plant'], 2), den: m(['den', 'dien'], 4)},
@@ -238,10 +238,10 @@ ENGINE18_THEORIES.CHEM_INDUSTRIAL_PROCESS = {
     {title: 'Pha loãng oleum', tex: `${t('f4', 'H_2S_2O_7 + H_2O \\to 2H_2SO_4')}`},
   ],
   terms: {
-    f1: ft('Đốt nguyên liệu', 'Lưu huỳnh (hoặc quặng pirit) cháy trong không khí khô tạo SO₂; phản ứng tỏa nhiệt mạnh.', ['fur']),
+    f1: ft('Đốt nguyên liệu', 'Lưu huỳnh (hoặc quặng pyrite) cháy trong không khí khô tạo SO₂; phản ứng tỏa nhiệt mạnh.', ['fur']),
     f2: ft('Cân bằng SO₂ ⇄ SO₃', 'Phản ứng thuận tỏa nhiệt và giảm số mol khí nên theo nguyên lí Le Chatelier nhiệt độ thấp, áp suất cao có lợi; thực tế chọn khoảng 450 °C, 1–2 atm cùng xúc tác V₂O₅ để đủ nhanh mà hiệu suất vẫn cao.', ['con']),
-    f3: ft('Hấp thụ SO₃', 'Không dùng nước trực tiếp vì tạo sương mù axit rất khó thu; SO₃ được hấp thụ vào H₂SO₄ 98 % tạo oleum H₂S₂O₇.', ['abs']),
-    f4: ft('Pha loãng oleum', 'Pha oleum với lượng nước vừa đủ để có axit thương phẩm H₂SO₄ nồng độ mong muốn.', ['dil']),
+    f3: ft('Hấp thụ SO₃', 'Không dùng nước trực tiếp vì tạo sương mù acid rất khó thu; SO₃ được hấp thụ vào H₂SO₄ 98 % tạo oleum H₂S₂O₇.', ['abs']),
+    f4: ft('Pha loãng oleum', 'Pha oleum với lượng nước vừa đủ để có acid thương phẩm H₂SO₄ nồng độ mong muốn.', ['dil']),
   },
   marks: {fur: m(['furnace'], 0), con: m(['conv'], 1), abs: m(['abs'], 2), dil: m(['dil'], 3)},
 };
@@ -280,14 +280,14 @@ ENGINE18_THEORIES.PHYS_EM_SPECTRUM = {
 ENGINE18_THEORIES.CHEM_ELECTROCHEM_SERIES = {
   intro: 'Thế điện cực chuẩn cho biết chiều phản ứng và sức điện động của pin. Ví dụ trên bảng: pin Zn–Cu.',
   lines: [
-    {title: 'Sức điện động chuẩn', tex: `${t('E', 'E^\\circ_{pin}')} = E^\\circ_{catot} - E^\\circ_{anot}`},
+    {title: 'Sức điện động chuẩn', tex: `${t('E', 'E^\\circ_{pin}')} = E^\\circ_{cathode} - E^\\circ_{anode}`},
     {title: 'Ví dụ pin Zn–Cu', tex: `E^\\circ = ${t('cu', '+0{,}34')} - (${t('zn', '-0{,}76')}) = 1{,}10\\ \\text{V}`},
     {title: 'Công điện và hằng số cân bằng', tex: `${t('dg', '\\Delta G^\\circ')} = -nFE^\\circ,\\quad \\lg K = \\dfrac{nE^\\circ}{0{,}0592}`},
   ],
   terms: {
-    E: ft('Sức điện động chuẩn', 'Cặp có E° lớn hơn là catot (xảy ra sự khử), cặp có E° nhỏ hơn là anot (xảy ra sự oxi hóa); hiệu hai giá trị luôn dương với phản ứng tự xảy ra.', ['zc']),
-    cu: ft('E° của Cu²⁺/Cu', 'Đồng có E° dương lớn hơn kẽm nên Cu²⁺ bị khử ở catot.', ['cu'], v(0.34, 'V')),
-    zn: ft('E° của Zn²⁺/Zn', 'Kẽm có E° âm hơn đồng nên Zn bị oxi hóa thành Zn²⁺ ở anot, electron chạy từ Zn sang Cu qua dây dẫn.', ['zn'], v(-0.76, 'V')),
+    E: ft('Sức điện động chuẩn', 'Cặp có E° lớn hơn là cathode (xảy ra sự khử), cặp có E° nhỏ hơn là anode (xảy ra sự oxi hóa); hiệu hai giá trị luôn dương với phản ứng tự xảy ra.', ['zc']),
+    cu: ft('E° của Cu²⁺/Cu', 'Đồng có E° dương lớn hơn kẽm nên Cu²⁺ bị khử ở cathode.', ['cu'], v(0.34, 'V')),
+    zn: ft('E° của Zn²⁺/Zn', 'Kẽm có E° âm hơn đồng nên Zn bị oxi hóa thành Zn²⁺ ở anode, electron chạy từ Zn sang Cu qua dây dẫn.', ['zn'], v(-0.76, 'V')),
     dg: ft('Biến thiên năng lượng tự do', 'ΔG° = −nFE° (F = 96 485 C/mol). Với pin Zn–Cu, n = 2 nên ΔG° ≈ −212 kJ/mol; E° > 0 đồng nghĩa ΔG° < 0, phản ứng tự xảy ra. Ở 25 °C, lg K = nE°/0,0592.', ['zc'], v(-212, 'kJ/mol', '-2 × 96485 × 1,10')),
   },
   marks: {zc: m(['Zn', 'Cu']), cu: m(['Cu']), zn: m(['Zn'])},

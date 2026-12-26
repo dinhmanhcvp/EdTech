@@ -46,7 +46,7 @@ export function fallPair(h: number, place: string, air: boolean, t: number) {
     const vt = inAir ? terminalSpeed(kind, place) : Infinity;
     const tEnd = fallDuration(h, pl.g, vt);
     const st = fallState(pl.g, Math.min(t, tEnd), vt);
-    return {s: Math.min(h, st.s), v: t >= tEnd ? st.v : st.v, tEnd, landed: t >= tEnd, vt};
+    return {s: Math.min(h, st.s), v: st.v, tEnd, landed: t >= tEnd, vt};
   };
   return {g: pl.g, inAir, ball: one('ball'), feather: one('feather')};
 }
@@ -139,13 +139,12 @@ export const LY_FALL_PRESETS: Record<string, PresetSpec> = {
         const sway = st.inAir && !st.feather.landed ? 7 * Math.sin(t * 5.2) : 0;
         out.push(...ballShape(128, Y(st.ball.s)), ...featherShape(188 + sway, Y(st.feather.s) - 6));
         if (!st.ball.landed && st.ball.v > 0.05) out.push(arrow(146, Y(st.ball.s), 146, Y(st.ball.s) + Math.min(64, 6 + st.ball.v * 1.5), C.red, 2.4), txt(152, Y(st.ball.s) + 4, `v = ${f1(st.ball.v)} m/s`, {size: 10, anchor: 'start', fill: C.red}));
-        if (st.ball.landed) out.push(txt(128, BOT + 30, `chạm đất: ${f2(st.ball.tEnd)} s`, {size: 10, fill: C.blue}));
-        if (st.feather.landed && st.inAir) out.push(txt(214, BOT + 30, `${f2(st.feather.tEnd)} s`, {size: 10, fill: C.gold}));
-        out.push(txt(128, TOP - 6, 'bi thép', {size: 10, fill: C.ink}), txt(188, TOP - 6, 'lông chim', {size: 10, fill: C.ink}));
+        // tên hai vật dưới mặt đất, chạm đất thì ghi thêm giờ chạm
+        out.push(txt(112, BOT + 32, `bi thép${st.ball.landed ? `: ${f2(st.ball.tEnd)} s` : ''}`, {size: 11, bold: true, fill: C.blue}), txt(210, BOT + 32, `lông chim${st.feather.landed ? `: ${f2(st.feather.tEnd)} s` : ''}`, {size: 11, bold: true, fill: '#8A6A12'}));
         // đồ thị s(t), v(t) của viên bi; lông chim (nét vàng) khi có không khí
         const tc = Math.min(t, tAll);
-        out.push(...miniGraph(292, 28, 240, 118, (u) => Math.min(p.h, fallState(st.g, Math.min(u, st.ball.tEnd), st.ball.vt).s), 0, tAll, C.blue, 's(t) = ½gt²  (m)', tc, [0, p.h]));
-        out.push(...miniGraph(292, 176, 240, 118, (u) => fallState(st.g, Math.min(u, st.ball.tEnd), st.ball.vt).v, 0, tAll, C.red, 'v(t) = gt  (m/s)', tc, [0, impactSpeed(p.h, st.g)]));
+        out.push(...miniGraph(292, 28, 240, 118, (u) => Math.min(p.h, fallState(st.g, Math.min(u, st.ball.tEnd), st.ball.vt).s), 0, tAll, C.blue, st.inAir ? 's(t) của bi thép  (m)' : 's(t) = ½gt²  (m)', tc, [0, p.h]));
+        out.push(...miniGraph(292, 176, 240, 118, (u) => fallState(st.g, Math.min(u, st.ball.tEnd), st.ball.vt).v, 0, tAll, C.red, st.inAir ? 'v(t) của bi thép  (m/s)' : 'v(t) = gt  (m/s)', tc, [0, impactSpeed(p.h, st.g)]));
         if (st.inAir) {
           const X = (u: number) => 292 + (u / tAll) * 240;
           const n = 60;
@@ -161,14 +160,22 @@ export const LY_FALL_PRESETS: Record<string, PresetSpec> = {
           const st = fallPair(p.h, s.g, s.air === 'air', t);
           return `${f2(st.ball.s)} m · ${f2(st.ball.v)} m/s`;
         }},
-        {label: 'Thời gian rơi t = √(2h/g)', value: (p, _t, s) => `${f2(fallTime(p.h, (FALL_PLACES[s.g] ?? FALL_PLACES.earth).g))} s`},
-        {label: 'Vận tốc chạm đất v = √(2gh)', value: (p, _t, s) => `${f2(impactSpeed(p.h, (FALL_PLACES[s.g] ?? FALL_PLACES.earth).g))} m/s`},
+        {label: 'Thời gian rơi của bi thép', value: (p, _t, s) => { const st = fallPair(p.h, s.g, s.air === 'air', 0); return `${f2(st.ball.tEnd)} s${st.inAir ? ' (có lực cản)' : ''}`; }},
+        {label: 'Vận tốc chạm đất của bi thép', value: (p, _t, s) => { const st = fallPair(p.h, s.g, s.air === 'air', 1e4); return `${f2(st.ball.v)} m/s${st.inAir ? ' (có lực cản)' : ''}`; }},
         {label: 'Tỉ số quãng đường mỗi khoảng Δt', value: (_p, _t, s) => (s.air === 'air' && (FALL_PLACES[s.g]?.rho ?? 1) > 0 ? 'bi thép ≈ 1 : 3 : 5 : 7 · lông chim gần đều' : '1 : 3 : 5 : 7 …')},
         {label: 'Lông chim', value: (p, t, s) => {
           const st = fallPair(p.h, s.g, s.air === 'air', t);
           return st.inAir ? `rơi ${f2(st.feather.tEnd)} s (bi thép ${f2(st.ball.tEnd)} s)` : 'rơi cùng lúc với bi thép';
         }},
       ],
+      tell: (p, t, s) => {
+        const st = fallPair(p.h, s.g, s.air === 'air', t);
+        const where = {moon: 'Mặt Trăng', mars: 'Sao Hỏa'}[s.g];
+        if (t < 1e-3) return `Viên bi thép và chiếc lông chim đang được giữ ở cùng một độ cao${where ? ` trên ${where}` : ''}, ${st.inAir ? 'xung quanh là không khí' : 'xung quanh không có không khí'}. Buông tay là cả hai cùng rơi.`;
+        if (!st.inAir) return st.ball.landed ? 'Viên bi và lông chim vừa chạm đáy cùng một lúc, nghe như một tiếng.' : `Viên bi và lông chim rơi sát bên nhau, lúc nào cũng ngang nhau và mỗi lúc một nhanh${where ? ', nhưng chậm hơn hẳn ở Trái Đất vì nơi này hút yếu hơn' : ''}. Không có không khí cản lại nên nặng hay nhẹ đều rơi như nhau.`;
+        if (!st.ball.landed) return 'Viên bi lao xuống mỗi lúc một nhanh, lông chim rơi lả tả phía trên. Không khí đẩy ngược lên gần bằng trọng lượng của lông chim nên nó không nhanh thêm được nữa.';
+        return st.feather.landed ? 'Lông chim giờ mới chạm đất, viên bi đã nằm đó từ trước. Không khí cản lông chim nhiều hơn hẳn so với trọng lượng nhỏ của nó.' : 'Viên bi đã chạm đất, lông chim vẫn còn lơ lửng, rơi chậm và đều. Lực cản của không khí vừa bằng trọng lượng của nó.';
+      },
       note: 'Rơi tự do là sự rơi chỉ dưới tác dụng của trọng lực: chuyển động thẳng nhanh dần đều, không vận tốc đầu, gia tốc g như nhau với mọi vật ở cùng một nơi. Trong không khí lực cản tăng theo vận tốc nên vật nhẹ, diện tích lớn (lông chim) sớm đạt vận tốc giới hạn; viên bi thép gần như vẫn rơi tự do. Mặt Trăng không có khí quyển: búa và lông chim của tàu Apollo 15 chạm đất cùng lúc.',
     },
   },

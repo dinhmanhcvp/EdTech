@@ -86,10 +86,10 @@ describe('hàng rào Socratic', () => {
 
 describe('cân hóa học', () => {
   it('bên nặng hơn có chấm đỏ đô, bên nhẹ hổ phách; cân bằng thì cả khung xanh lục bảo', () => {
-    const {rerender} = render(<ChemicalBalanceScale leftAtomsCount={2} rightAtomsCount={3} elementName="Oxi" feedbackText="hãy tìm BCNN" />);
+    const {rerender} = render(<ChemicalBalanceScale leftAtomsCount={2} rightAtomsCount={3} elementName="Oxygen" feedbackText="hãy tìm BCNN" />);
     expect(screen.getAllByTestId('atom-dots').map((d) => d.dataset.tone)).toEqual(['light', 'heavy']);
     expect(screen.getByTestId('chemical-balance-scale')).toHaveAttribute('data-balanced', '0');
-    rerender(<ChemicalBalanceScale leftAtomsCount={6} rightAtomsCount={6} elementName="Oxi" feedbackText="x" />);
+    rerender(<ChemicalBalanceScale leftAtomsCount={6} rightAtomsCount={6} elementName="Oxygen" feedbackText="x" />);
     expect(screen.getAllByTestId('atom-dots').map((d) => d.dataset.tone)).toEqual(['ok', 'ok']);
     expect(screen.getByTestId('chemical-balance-scale')).toHaveAttribute('data-balanced', '1');
     expect(screen.getByTestId('chemical-balance-scale')).toHaveClass('border-mastery');

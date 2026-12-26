@@ -18,11 +18,11 @@ CACHED_TEMPLATES = [
             r"cân bằng.*fe.*o2",
             r"fe\s*\+\s*o2",
             r"oxi hóa.*sắt",
-            r"bảo toàn.*nguyên tố.*oxi"
+            r"bảo toàn.*nguyên tố.*oxi|bảo toàn.*nguyên tố.*oxygen"
         ],
         "scaffolding_response": {
-            "socratic_question": "Em hãy đếm xem trong phân tử Fe2O3 ở vế phải có bao nhiêu nguyên tử Oxi, và làm sao để vế trái có số nguyên tử Oxi tương đương?",
-            "expected_concept": "Bảo toàn số nguyên tử Oxi bằng bội chung nhỏ nhất (BCNN = 6)",
+            "socratic_question": "Em hãy đếm xem trong phân tử Fe2O3 ở vế phải có bao nhiêu nguyên tử Oxygen, và làm sao để vế trái có số nguyên tử Oxygen tương đương?",
+            "expected_concept": "Bảo toàn số nguyên tử Oxygen bằng bội chung nhỏ nhất (BCNN = 6)",
             "visual_debugger_type": "CHEMICAL_BALANCE_SCALE",
             "hint": "Tìm bội chung nhỏ nhất của chỉ số 2 (trong O2) và 3 (trong Fe2O3)."
         }

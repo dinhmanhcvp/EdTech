@@ -19,7 +19,7 @@ ENGINE9_THEORIES.ENGINE_LAC = {
     {title: 'Sản phẩm', tex: `${t('genes', 'lacZ,\\ lacY,\\ lacA')} \\rightarrow \\beta\\text{-galactosidase, permease, transacetylase}`},
   ],
   terms: {
-    lac: ft('Lactose', 'Đường sữa, là chất cảm ứng của operon; chỉ khi có lactose, tế bào mới cần sản xuất enzim phân giải nó.', ['lacI'], (c) => yn(c.p.lac)),
+    lac: ft('Lactose', 'Đường sữa, là chất cảm ứng của operon; chỉ khi có lactose, tế bào mới cần sản xuất enzyme phân giải nó.', ['lacI'], (c) => yn(c.p.lac)),
     allo: ft('Allolactose', 'Dạng đồng phân của lactose, gắn vào chất ức chế làm nó đổi hình và không bám được toán tử nữa.', ['rep'], (c) => yn(c.p.allo)),
     rep: ft('Chất ức chế R (gen lacI)', 'Protein do gen điều hòa lacI tạo ra; bám vào toán tử O thì chặn RNA polymerase. Đột biến lacI⁻ làm R hỏng nên operon luôn mở.', ['rep'], (c) => V(c.p.bound ? 'đang BÁM toán tử' : 'không bám')),
     op: ft('Toán tử O', 'Đoạn ADN nằm giữa promoter và các gen cấu trúc, là chỗ R bám vào. Đột biến lacOᶜ làm R không nhận ra O.', ['op']),

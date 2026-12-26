@@ -210,7 +210,7 @@ export default function StudentAppPage() {
                 gritScore={88}
                 narrativeText="Hôm nay An đã kiên trì thử 4 lần để cân bằng phản ứng oxi hóa Sắt (Fe + O2 -> Fe2O3) và vượt qua cổng giải thích bản chất bảo toàn nguyên tử!"
                 conversationStarters={[
-                  'Hôm nay con đã khám phá ra quy luật nào để cân bằng số nguyên tử Oxi?',
+                  'Hôm nay con đã khám phá ra quy luật nào để cân bằng số nguyên tử Oxygen?',
                   'Tại sao tổng khối lượng trước và sau phản ứng của gỉ sắt lại không thay đổi?',
                   'Cảm giác của con khi nghe thấy tiếng bíp +50 Hạt Eureka thế nào?',
                 ]}

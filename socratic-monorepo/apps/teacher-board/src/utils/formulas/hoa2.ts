@@ -118,8 +118,8 @@ HOA2_THEORIES.CHEM_HALOGEN_LAB = {
     {title: 'Màu kết tủa', tex: `${t('col', `AgCl\\ \\text{trắng},\\ AgBr\\ \\text{vàng nhạt},\\ AgI\\ \\text{vàng}`)}`, when: (c) => c.s.reagent === 'ag'},
   ],
   terms: {
-    ox: ft('Dãy tính oxi hóa halogen', 'Từ flo xuống iot bán kính nguyên tử tăng nên khả năng nhận electron giảm. Halogen mạnh hơn oxi hóa được ion halide của halogen yếu hơn.', ['reag'], (c) => V(HALOGEN_SALTS.map(([k]) => k).join(' > '))),
-    disp: ft('Phản ứng đẩy halogen', 'Cl₂ đẩy được Br₂ và I₂, Br₂ chỉ đẩy được I₂. Dung dịch đổi màu (cam: brom, nâu: iot) báo hiệu có phản ứng; không có phản ứng thì màu thuốc thử giữ nguyên.', ['reag', 'result'], (c) => V(hg(c).occurs ? 'có phản ứng' : 'không phản ứng')),
+    ox: ft('Dãy tính oxi hóa halogen', 'Từ fluorine xuống iodine bán kính nguyên tử tăng nên khả năng nhận electron giảm. Halogen mạnh hơn oxi hóa được ion halide của halogen yếu hơn.', ['reag'], (c) => V(HALOGEN_SALTS.map(([k]) => k).join(' > '))),
+    disp: ft('Phản ứng đẩy halogen', 'Cl₂ đẩy được Br₂ và I₂, Br₂ chỉ đẩy được I₂. Dung dịch đổi màu (cam: bromine, nâu: iodine) báo hiệu có phản ứng; không có phản ứng thì màu thuốc thử giữ nguyên.', ['reag', 'result'], (c) => V(hg(c).occurs ? 'có phản ứng' : 'không phản ứng')),
     ppt: ft('Kết tủa AgX', 'Ion bạc kết hợp với Cl⁻, Br⁻, I⁻ cho kết tủa khó tan; riêng AgF tan nên không có kết tủa. Đây là cách nhận biết ion halide (trừ F⁻).', ['salt', 'result'], (c) => V(c.s.salt === 'F' ? 'không kết tủa' : 'có kết tủa')),
     col: ft('Màu kết tủa', 'AgCl trắng, AgBr vàng nhạt, AgI vàng: màu đậm dần khi xuống nhóm, giúp phân biệt ba halide bằng mắt thường.', ['result'], (c) => V(({F: 'không có', Cl: 'trắng', Br: 'vàng nhạt', I: 'vàng'} as Record<string, string>)[c.s.salt])),
   },
@@ -138,18 +138,18 @@ HOA2_THEORIES.CHEM_VIRTUAL_TESTTUBE = {
   lines: [
     {title: 'Kết tủa hydroxide', tex: `${t('oh', `M^{n+} + nOH^{-} \\to M(OH)_n\\downarrow`)}`, when: (c) => c.s.reagent === 'naoh'},
     {title: 'Tính lưỡng tính', tex: `${t('amph', `Al(OH)_3 + OH^{-} \\to [Al(OH)_4]^{-}\\ (\\text{tan})`)}`, when: (c) => c.s.reagent === 'naoh'},
-    {title: 'Ion amoni', tex: `${t('nh3', `NH_4^{+} + OH^{-} \\to NH_3\\uparrow + H_2O`)}`, when: (c) => c.s.reagent === 'naoh'},
-    {title: 'Ion sunfat, cacbonat với bari', tex: `${t('ba', `Ba^{2+} + SO_4^{2-} \\to BaSO_4\\downarrow`)}`, when: (c) => c.s.reagent === 'bacl2'},
-    {title: 'Ion clorua với bạc', tex: `${t('ag', `Ag^{+} + Cl^{-} \\to AgCl\\downarrow`)}`, when: (c) => c.s.reagent === 'agno3'},
-    {title: 'Ion cacbonat với acid', tex: `${t('gas', `CO_3^{2-} + 2H^{+} \\to CO_2\\uparrow + H_2O`)}`, when: (c) => c.s.reagent === 'hcl'},
+    {title: 'Ion ammonium', tex: `${t('nh3', `NH_4^{+} + OH^{-} \\to NH_3\\uparrow + H_2O`)}`, when: (c) => c.s.reagent === 'naoh'},
+    {title: 'Ion sulfate, carbonate với barium', tex: `${t('ba', `Ba^{2+} + SO_4^{2-} \\to BaSO_4\\downarrow`)}`, when: (c) => c.s.reagent === 'bacl2'},
+    {title: 'Ion chloride với bạc', tex: `${t('ag', `Ag^{+} + Cl^{-} \\to AgCl\\downarrow`)}`, when: (c) => c.s.reagent === 'agno3'},
+    {title: 'Ion carbonate với acid', tex: `${t('gas', `CO_3^{2-} + 2H^{+} \\to CO_2\\uparrow + H_2O`)}`, when: (c) => c.s.reagent === 'hcl'},
   ],
   terms: {
     oh: ft('Tạo kết tủa hydroxide', 'Nhiều ion kim loại tạo hydroxide ít tan với màu đặc trưng: Cu(OH)₂ xanh lam, Fe(OH)₃ nâu đỏ, Fe(OH)₂ trắng xanh, Mg(OH)₂ trắng. Màu giúp nhận biết ion.', ['sample', 'result'], (c) => V(ttv(c))),
     amph: ft('Hydroxide lưỡng tính', 'Al(OH)₃ và Zn(OH)₂ tan trong NaOH dư vì tạo ion phức tan [Al(OH)₄]⁻, [Zn(OH)₄]²⁻; Mg(OH)₂ hay Cu(OH)₂ thì không tan. Bật "Cho dư thuốc thử" để thấy kết tủa tan.', ['result'], (c) => V(c.p.excess === 1 ? 'đã cho dư thuốc thử' : 'chưa cho dư')),
-    nh3: ft('Nhận biết NH₄⁺', 'Kiềm đun nhẹ giải phóng khí NH₃ mùi khai, làm xanh quỳ tím ẩm: phản ứng đặc trưng của muối amoni.', ['result'], (c) => V(tt(c).gas ? 'có khí NH₃' : 'không có khí')),
-    ba: ft('Thuốc thử Ba²⁺', 'Ion bari tạo kết tủa trắng với sunfat (BaSO₄, không tan trong acid) và cacbonat (BaCO₃, tan trong acid mạnh, sủi khí CO₂), nên phân biệt được hai ion này.', ['sample', 'result'], (c) => V(ttv(c))),
-    ag: ft('Thuốc thử Ag⁺', 'Ag⁺ cho kết tủa trắng AgCl với ion clorua (hóa đen ngoài sáng, tan trong NH₃); với cacbonat cho Ag₂CO₃ tan trong acid.', ['sample', 'result'], (c) => V(ttv(c))),
-    gas: ft('Khí CO₂ thoát ra', 'Acid mạnh đẩy gốc cacbonat thành H₂CO₃ không bền, phân hủy thành CO₂ và H₂O nên sủi bọt; khí làm đục nước vôi trong.', ['result'], (c) => V(tt(c).gas ? 'có khí CO₂' : 'không có khí')),
+    nh3: ft('Nhận biết NH₄⁺', 'Kiềm đun nhẹ giải phóng khí NH₃ mùi khai, làm xanh quỳ tím ẩm: phản ứng đặc trưng của muối ammonium.', ['result'], (c) => V(tt(c).gas ? 'có khí NH₃' : 'không có khí')),
+    ba: ft('Thuốc thử Ba²⁺', 'Ion barium tạo kết tủa trắng với sulfate (BaSO₄, không tan trong acid) và carbonate (BaCO₃, tan trong acid mạnh, sủi khí CO₂), nên phân biệt được hai ion này.', ['sample', 'result'], (c) => V(ttv(c))),
+    ag: ft('Thuốc thử Ag⁺', 'Ag⁺ cho kết tủa trắng AgCl với ion chloride (hóa đen ngoài sáng, tan trong NH₃); với carbonate cho Ag₂CO₃ tan trong acid.', ['sample', 'result'], (c) => V(ttv(c))),
+    gas: ft('Khí CO₂ thoát ra', 'Acid mạnh đẩy gốc carbonate thành H₂CO₃ không bền, phân hủy thành CO₂ và H₂O nên sủi bọt; khí làm đục nước vôi trong.', ['result'], (c) => V(tt(c).gas ? 'có khí CO₂' : 'không có khí')),
   },
   marks: {
     sample: () => tubeBox(120),
@@ -280,7 +280,7 @@ HOA2_THEORIES.CHEM_LIPID_SOAP = {
     {title: 'Nước cứng', tex: `${t('hard', `2RCOO^{-} + Ca^{2+} \\to (RCOO)_2Ca\\downarrow`)}`, when: (c) => c.p.hard === 1},
   ],
   terms: {
-    sap: ft('Xà phòng hóa', 'Thủy phân chất béo (triglyceride) bằng kiềm tạo glycerol và muối natri của acid béo, chính là xà phòng. Phản ứng một chiều vì muối tạo thành tách khỏi cân bằng.', ['oil'], () => V('3 mol NaOH cho 1 mol chất béo')),
+    sap: ft('Xà phòng hóa', 'Thủy phân chất béo (triglyceride) bằng kiềm tạo glycerol và muối sodium của acid béo, chính là xà phòng. Phản ứng một chiều vì muối tạo thành tách khỏi cân bằng.', ['oil'], () => V('3 mol NaOH cho 1 mol chất béo')),
     tail: ft('Đuôi hydrocarbon kị nước', 'Gốc R dài, không phân cực, hòa tan trong dầu mỡ nên cắm vào giọt dầu (các nét đen hướng vào tâm).', ['tails'], (c) => V(sb(c).n, undefined, 'phân tử bám quanh giọt dầu')),
     head: ft('Đầu –COO⁻Na⁺ ưa nước', 'Nhóm ion phân cực, hút các phân tử nước nên quay ra ngoài; lớp đầu mang điện cùng dấu đẩy nhau giữ cho giọt dầu phân tán trong nước (chấm xanh ngoài cùng).', ['heads'], (c) => V(sb(c).n, undefined, 'phân tử bám quanh giọt dầu')),
     cmc: ft('Nồng độ micelle tới hạn', 'Từ nồng độ này các phân tử xà phòng tự tập hợp thành micelle bao kín giọt dầu và kéo nó ra khỏi vải; dưới ngưỡng thì chỉ có phân tử rời rạc.', ['shell'], (c) => V(Math.round(sb(c).eff), '%', 'nồng độ hiệu dụng (100 % = ngưỡng)')),
@@ -310,7 +310,7 @@ HOA2_THEORIES.CHEM_CARBOHYDRATE = {
   ],
   terms: {
     f: ft('Công thức phân tử', 'Glucose C₆H₁₂O₆ có phân tử khối 180; nhóm chức gồm 1 nhóm aldehyde và 5 nhóm hydroxyl, nên là monosaccharide loại aldohexose.', [], () => V('C₆H₁₂O₆ · 180')),
-    cho: ft('Nhóm –CH=O', 'Ở dạng mạch hở C1 là nhóm aldehyde, cho phản ứng tráng bạc và làm mất màu nước brom. Ở dạng vòng nhóm này đã mất, C1 trở thành nhóm hemiacetal.', ['cho'], (c) => V(cs(c).open ? 'còn nhóm –CHO' : 'đã đóng vòng (hemiacetal)')),
+    cho: ft('Nhóm –CH=O', 'Ở dạng mạch hở C1 là nhóm aldehyde, cho phản ứng tráng bạc và làm mất màu nước bromine. Ở dạng vòng nhóm này đã mất, C1 trở thành nhóm hemiacetal.', ['cho'], (c) => V(cs(c).open ? 'còn nhóm –CHO' : 'đã đóng vòng (hemiacetal)')),
     oh: ft('Năm nhóm –OH', 'Các nhóm –OH liền kề hòa tan Cu(OH)₂ tạo dung dịch xanh lam; một trong số chúng (ở C5) tham gia đóng vòng.', ['ohs'], () => V(5, undefined, 'nhóm –OH')),
     cyc: ft('Đóng vòng', 'Nhóm –OH ở C5 cộng vào nhóm C=O ở C1 tạo vòng sáu cạnh gồm 5 C và 1 O (nguyên tử O đỉnh trên bên phải), gọi là dạng pyranose.', ['ringO'], (c) => V(cs(c).open ? 'mạch hở: chưa vòng' : 'vòng 6 cạnh')),
     eq: ft('Cân bằng α ⇌ hở ⇌ β', 'Trong dung dịch ba dạng chuyển hóa qua lại: khoảng 36 % α, 64 % β, mạch hở dưới 0,01 %. Dù rất ít, dạng mạch hở vẫn cho phản ứng tráng bạc vì cân bằng bị kéo sang phải.', [], () => V('α 36 % · β 64 %')),
@@ -340,7 +340,7 @@ HOA2_THEORIES.CHEM_POLYMER = {
     {title: 'Nước giải phóng (trùng ngưng nylon-6,6)', tex: `${t('water', `n_{H_2O} = 2n - 1`)}`, when: (c) => c.s.p === 'nylon'},
   ],
   terms: {
-    rx: ft('Loại phản ứng', 'Trùng hợp: các monome có liên kết bội cộng vào nhau, không có sản phẩm phụ (PE, PVC). Trùng ngưng: monome có ≥ 2 nhóm chức, mỗi lần nối giải phóng một phân tử nhỏ như H₂O (nylon-6,6).', ['units'], (c) => V(pl(c).P.type)),
+    rx: ft('Loại phản ứng', 'Trùng hợp: các monomer có liên kết bội cộng vào nhau, không có sản phẩm phụ (PE, PVC). Trùng ngưng: monomer có ≥ 2 nhóm chức, mỗi lần nối giải phóng một phân tử nhỏ như H₂O (nylon-6,6).', ['units'], (c) => V(pl(c).P.type)),
     n: ft('Số mắt xích n', 'Số đơn vị lặp lại trong một mạch (ô trên hình, dấu ]ₙ ở cuối); polymer thật có n từ hàng trăm đến hàng chục nghìn.', ['bracket'], (c) => V(pl(c).n)),
     M: ft('Phân tử khối polymer', 'Bằng số mắt xích nhân khối lượng một mắt xích; polymer là hỗn hợp các mạch dài ngắn khác nhau nên phân tử khối là giá trị trung bình.', ['first', 'units'], (c) => V(polymerMass(pl(c).P, pl(c).n), undefined, `mắt xích ${nf(pl(c).P.mUnit)}`)),
     water: ft('Số phân tử nước', 'Mỗi mắt xích nylon-6,6 gồm hai liên kết amide, nối n mắt xích tách ra 2n − 1 phân tử H₂O (các chấm xanh bên dưới).', ['water'], (c) => V(waterReleased(pl(c).P, pl(c).n))),
@@ -359,23 +359,23 @@ const el = (c: FCtx) => {
   return {cell, melt: c.s.cell === 'al2o3', n: molElectrons(c.p.I, c.p.tm), m: productMass(cell, c.p.I, c.p.tm), v: anodeLitres(cell, c.p.I, c.p.tm)};
 };
 HOA2_THEORIES.CHEM_ELECTROLYSIS = {
-  intro: 'Dòng điện từ nguồn một chiều: catot (−) nối cực âm, nhận electron (khử); anot (+) nhận electron từ ion (oxi hóa).',
+  intro: 'Dòng điện từ nguồn một chiều: cathode (−) nối cực âm, nhận electron (khử); anode (+) nhận electron từ ion (oxi hóa).',
   lines: [
     {title: 'Điện lượng', tex: `${t('Q', `Q = I\\,t`)}`},
     {title: 'Số mol electron', tex: `${t('ne', `n_e = \\dfrac{I\\,t}{F}`)}`},
     {title: 'Hằng số Faraday', tex: `${t('F', `F = 96\\,485\\ \\text{C/mol}`)}`},
-    {title: 'Khối lượng chất ở catot', tex: `${t('m', `m = \\dfrac{A\\,I\\,t}{n\\,F}`)}`},
-    {title: 'Thể tích khí ở anot', tex: `${t('V', `V = n_{\\text{khí}} \\times 24{,}79\\ \\text{L}`)}`},
-    {title: 'Nửa phản ứng', tex: `${t('cath', `\\text{Catot (−): khử}`)}\\;,\\qquad ${t('an', `\\text{Anot (+): oxi hóa}`)}`},
+    {title: 'Khối lượng chất ở cathode', tex: `${t('m', `m = \\dfrac{A\\,I\\,t}{n\\,F}`)}`},
+    {title: 'Thể tích khí ở anode', tex: `${t('V', `V = n_{\\text{khí}} \\times 24{,}79\\ \\text{L}`)}`},
+    {title: 'Nửa phản ứng', tex: `${t('cath', `\\text{Cathode (−): khử}`)}\\;,\\qquad ${t('an', `\\text{Anode (+): oxi hóa}`)}`},
   ],
   terms: {
     Q: ft('Điện lượng Q = It', 'Lượng điện tích đã chạy qua bình: cường độ nhân thời gian (đổi ra giây). Điện lượng tỉ lệ thuận với lượng chất sinh ra.', ['source'], (c) => V(c.p.I * c.p.tm * 60, 'C')),
     ne: ft('Số mol electron', 'Mỗi mol electron mang điện tích F, nên n = Q/F. Từ n suy ra số mol chất ở mỗi điện cực theo tỉ lệ nửa phản ứng.', ['source'], (c) => V(el(c).n, 'mol')),
     F: ft('Hằng số Faraday', 'Điện tích của một mol electron: 96 485 C/mol (≈ 1,602·10⁻¹⁹ C × 6,022·10²³).', ['source'], () => V(FARADAY, 'C/mol')),
-    m: ft('Khối lượng chất ở catot', 'm = A·I·t/(n·F) với A là khối lượng mol, n là số electron cho một nguyên tử: kim loại bám lên catot hay khí H₂ bay ra; mô hình lấy lượng sinh ra ở dung dịch.', ['cathode', 'prodC'], (c) => V(el(c).m, 'g', el(c).cell.cName)),
-    V: ft('Thể tích khí ở anot', 'Số mol khí ở anot bằng n_e nhân hệ số (Cl₂: 1/2, O₂: 1/4); nhân 24,79 L/mol ở điều kiện chuẩn (25 °C, 1 bar).', ['anode', 'prodA'], (c) => V(el(c).v, 'L', el(c).cell.aName)),
-    cath: ft('Nửa phản ứng ở catot', 'Cực âm hút cation: nhận electron và bị khử. Ví dụ Cu²⁺ + 2e → Cu; với dung dịch muối của kim loại mạnh, nước bị khử thành H₂.', ['cathode'], (c) => V(el(c).cell.cathode)),
-    an: ft('Nửa phản ứng ở anot', 'Cực dương hút anion: nhường electron và bị oxi hóa (Cl⁻ thành Cl₂, nước thành O₂). Electron chạy qua dây dẫn về catot.', ['anode'], (c) => V(el(c).cell.anode)),
+    m: ft('Khối lượng chất ở cathode', 'm = A·I·t/(n·F) với A là khối lượng mol, n là số electron cho một nguyên tử: kim loại bám lên cathode hay khí H₂ bay ra; mô hình lấy lượng sinh ra ở dung dịch.', ['cathode', 'prodC'], (c) => V(el(c).m, 'g', el(c).cell.cName)),
+    V: ft('Thể tích khí ở anode', 'Số mol khí ở anode bằng n_e nhân hệ số (Cl₂: 1/2, O₂: 1/4); nhân 24,79 L/mol ở điều kiện chuẩn (25 °C, 1 bar).', ['anode', 'prodA'], (c) => V(el(c).v, 'L', el(c).cell.aName)),
+    cath: ft('Nửa phản ứng ở cathode', 'Cực âm hút cation: nhận electron và bị khử. Ví dụ Cu²⁺ + 2e → Cu; với dung dịch muối của kim loại mạnh, nước bị khử thành H₂.', ['cathode'], (c) => V(el(c).cell.cathode)),
+    an: ft('Nửa phản ứng ở anode', 'Cực dương hút anion: nhường electron và bị oxi hóa (Cl⁻ thành Cl₂, nước thành O₂). Electron chạy qua dây dẫn về cathode.', ['anode'], (c) => V(el(c).cell.anode)),
   },
   marks: {
     source: () => hRect(230, 6, 100, 44, {rx: 6}),

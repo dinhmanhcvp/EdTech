@@ -96,7 +96,7 @@ export const ConceptCheckGate: React.FC<ConceptCheckGateProps> = ({
     },
     {
       id: 'c',
-      label: 'c) Khi tăng nhiệt độ, số nguyên tử Oxi ở vế sản phẩm sẽ tự tăng lên để cân bằng áp suất.',
+      label: 'c) Khi tăng nhiệt độ, số nguyên tử Oxygen ở vế sản phẩm sẽ tự tăng lên để cân bằng áp suất.',
       correctVal: false,
       explanation: 'Sai, nhiệt độ chỉ ảnh hưởng đến tốc độ hoặc chuyển dịch cân bằng, không thể tạo thêm nguyên tử mới.',
     },

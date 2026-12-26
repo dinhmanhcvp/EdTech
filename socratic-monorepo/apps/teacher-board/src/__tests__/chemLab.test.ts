@@ -87,11 +87,11 @@ describe('Phòng thí nghiệm Hóa: định lượng', () => {
     expect((hot.vessels[0].moles['Mg(OH)2'] ?? 0)).toBeGreaterThan((cold.vessels[0].moles['Mg(OH)2'] ?? 0) * 5);
   });
 
-  it('an toàn: không đeo kính, rót nước vào acid đặc, dùng quá nhiều natri đều bị ghi nhận', () => {
+  it('an toàn: không đeo kính, rót nước vào acid đặc, dùng quá nhiều sodium đều bị ghi nhận', () => {
     const s = runScript([add(0, 'h2so4_conc', 2), add(0, 'water', 5), add(1, 'water', 10), add(1, 'na', 0.5)]);
     expect(s.violations.join(' | ')).toMatch(/kính bảo hộ/);
     expect(s.violations.join(' | ')).toMatch(/Rót nước vào acid đặc/);
-    expect(s.violations.join(' | ')).toMatch(/natri/);
+    expect(s.violations.join(' | ')).toMatch(/sodium/);
     const safe = runScript([{type: 'goggles', on: true}, add(0, 'water', 5), add(0, 'h2so4_conc', 1)]);
     expect(safe.violations).toEqual([]);
   });

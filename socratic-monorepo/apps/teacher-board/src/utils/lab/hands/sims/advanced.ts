@@ -351,7 +351,7 @@ export function oregonator(f: number, eps: number) {
 export const BZ: SimSpec = {
   id: 'bz',
   name: 'Phản ứng dao động BZ',
-  task: 'Dung dịch Belousov–Zhabotinsky đang đứng yên một màu. Chỉnh hệ số f (tỉ lệ bromomalonic/bromat) để dung dịch tự đổi màu đỏ ↔ xanh tuần hoàn. Dao động chỉ có trong một khoảng f: tìm hai bờ của khoảng đó.',
+  task: 'Dung dịch Belousov–Zhabotinsky đang đứng yên một màu. Chỉnh hệ số f (tỉ lệ bromomalonic/bromate) để dung dịch tự đổi màu đỏ ↔ xanh tuần hoàn. Dao động chỉ có trong một khoảng f: tìm hai bờ của khoảng đó.',
   params: [
     {id: 'f', label: 'Hệ số f', unit: '', min: 0.2, max: 4, init: 3.5, digits: 2},
     {id: 'eps', label: 'Tỉ lệ thời gian ε', unit: '', min: 0.02, max: 0.2, init: 0.04, log: true, digits: 3},
@@ -363,7 +363,7 @@ export const BZ: SimSpec = {
     return {
       ok,
       head: ok ? `Đạt: dao động với chu kì ≈ ${r.period.toFixed(1)} đơn vị thời gian` : 'Không dao động: dung dịch dừng ở một màu',
-      lines: [`Biên độ chất xúc tác bị oxi hoá: ${r.amp.toFixed(2)}`, 'Mô hình Oregonator rút gọn hai biến, tham số minh hoạ. Phản ứng thật: bromat oxi hoá acid malonic với xúc tác ferroin (đỏ ↔ xanh)'],
+      lines: [`Biên độ chất xúc tác bị oxi hoá: ${r.amp.toFixed(2)}`, 'Mô hình Oregonator rút gọn hai biến, tham số minh hoạ. Phản ứng thật: bromate oxi hoá acid malonic với xúc tác ferroin (đỏ ↔ xanh)'],
     };
   },
 };

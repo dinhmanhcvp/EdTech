@@ -30,7 +30,7 @@ export const COLLISION: SimSpec = {
   },
 };
 
-// ------------------------------------------------------------------ bài 3: ống tia catot Thomson đo e/m
+// ------------------------------------------------------------------ bài 3: ống tia cathode Thomson đo e/m
 export const EM = 1.75882e11;
 const PLATE_GAP = 0.01;
 const PLATE_LEN = 0.08;
@@ -44,7 +44,7 @@ export function beam(U: number, I: number, Ua: number) {
 }
 export const THOMSON: SimSpec = {
   id: 'thomson',
-  name: 'Ống tia catot đo e/m',
+  name: 'Ống tia cathode đo e/m',
   task: 'Điện trường giữa hai bản làm chùm electron lệch. Tăng dòng điện cuộn Helmholtz cho tới khi lực từ cân bằng lực điện, chùm tia đi thẳng trở lại (lệch dưới 0,5 mm). Khi đó v = E/B, từ đó tính ra e/m.',
   params: [
     {id: 'U', short: 'U bản', label: 'Hiệu điện thế hai bản', unit: 'V', min: 0, max: 400, init: 200, digits: 0},
@@ -114,10 +114,10 @@ export const photoCurrent = (f: number, A: number, U: number): number => (stopU(
 export const PHOTO: SimSpec = {
   id: 'photo',
   name: 'Quang điện đo hằng số Planck',
-  task: 'Chiếu ánh sáng vào catot rồi tăng dần điện áp hãm cho tới khi dòng quang điện vừa về 0 (sai không quá 0,05 V). Từ U_h tính ra h. Thử giảm tần số xuống dưới giới hạn quang điện: tăng cường độ sáng có ích gì không?',
+  task: 'Chiếu ánh sáng vào cathode rồi tăng dần điện áp hãm cho tới khi dòng quang điện vừa về 0 (sai không quá 0,05 V). Từ U_h tính ra h. Thử giảm tần số xuống dưới giới hạn quang điện: tăng cường độ sáng có ích gì không?',
   params: [
     {id: 'f', label: 'Tần số ánh sáng', unit: '·10¹⁴ Hz', min: 4, max: 12, init: 6.5, digits: 2},
-    {id: 'A', label: 'Công thoát catot', unit: 'eV', min: 1.9, max: 4.7, init: 1.95, digits: 2},
+    {id: 'A', label: 'Công thoát cathode', unit: 'eV', min: 1.9, max: 4.7, init: 1.95, digits: 2},
     {id: 'U', label: 'Điện áp hãm', unit: 'V', min: 0, max: 3, init: 0, digits: 2},
     {id: 'P', label: 'Cường độ sáng', unit: '%', min: 10, max: 100, init: 50, digits: 0},
   ],

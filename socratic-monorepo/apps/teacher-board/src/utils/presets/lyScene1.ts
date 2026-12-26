@@ -1,3 +1,4 @@
+import {forceLayer} from '../drawn/labels';
 import type {P, PresetSpec, Shape} from './types';
 import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt} from './sceneKit';
 import {collisionRun, dampedShm, frictionForce, longitudinal, standingMode, standingU} from './physKit';
@@ -217,6 +218,21 @@ export function leverGeometry(p: Record<string, number>) {
   const tick = steps.find((st) => st * k >= 9) ?? 1;
   return {M, left, right, k, cx, cy, ang, groundY, tick, size1, size2, resting};
 }
+
+/** bề dài xe trên đệm (px, 40 px là 1 m) */
+const cartW = (m: number) => 34 + m * 4;
+/** hai xe trên đệm ở thời điểm t; một xe tới đầu đệm thì cả hình dừng ở đúng lúc ấy, vận tốc vẫn là vận tốc thật chứ không về 0 */
+const trackRun = (p: P, t: number) => {
+  const [u1, u2] = collide(p.m1, p.v1, p.m2, p.v2, p.e);
+  const [lo, hi] = [cartW(p.m1) / 40, 11 - cartW(p.m2) / 40];
+  const at = (q: number) => collisionRun(p.v1, p.v2, u1, u2, q, lo, hi);
+  const {tc} = at(0);
+  const hit = Number.isFinite(tc);
+  const [q, v1, v2] = hit ? [at(tc), u1, u2] : [at(0), p.v1, p.v2];
+  const room = (x: number, v: number) => (v > 1e-9 ? (hi - x) / v : v < -1e-9 ? (x - lo) / -v : Infinity);
+  const end = (hit ? tc : 0) + Math.min(room(q.a, v1), room(q.b, v2));
+  return {...at(Math.min(t, Math.max(0, end - 1e-6))), ended: t >= end};
+};
 
 export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
   PHYS_KINEMATICS_1D: {
@@ -453,12 +469,17 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const ray = (deg_: number, q: number): [number, number] => [ox + q * Math.cos(rad(deg_)), oy - q * Math.sin(rad(deg_))];
           for (let d = 0; d <= 180; d += 10) out.push(ln(...ray(d, d % 30 ? 47 : 43), ...ray(d, 52), {stroke: '#8A6F45', w: d % 30 ? 0.8 : 1.3}));
           out.push(poly(Array.from({length: 37}, (_, i) => ray(i * 5, 52)), {stroke: '#8A6F45', w: 1, close: false}));
-          if (p.a > 0) out.push(poly([[ox, oy], ...Array.from({length: 19}, (_, i) => ray((p.a * i) / 18, 30))], {fill: C.gold, o: 0.35, close: true}), txt(...ray(p.a / 2, p.a < 25 ? 66 : 40), `${f1(p.a, 0)}°`, {size: 11, bold: true}));
+          if (p.a > 0) out.push(poly([[ox, oy], ...Array.from({length: 19}, (_, i) => ray((p.a * i) / 18, 30))], {fill: C.gold, o: 0.35, close: true}));
           out.push(poly([e1, r, e2], {fill: C.green, o: 0.08, close: true}), poly([e1, r, e2], {stroke: '#6E6248', dash: '5 4', w: 1.4, close: false}));
-          out.push(arrow(ox, oy, e1[0], e1[1], C.blue, 3.4), arrow(ox, oy, e2[0], e2[1], C.red, 3.4), arrow(ox, oy, r[0], r[1], C.green, 4.4));
-          out.push(ring(ox, oy, 9, '#6F7783', 3.4), dot(ox, oy, 3.5, '#3D424A'));
           const F = resultant(p.F1, p.F2, p.a);
-          out.push(txt(e1[0] - 4, e1[1] + 20, `F₁ = ${f1(p.F1)} N`, {fill: C.blue, bold: true}), txt(e2[0], e2[1] - 12, `F₂ = ${f1(p.F2)} N`, {fill: C.red, bold: true}), txt(Math.min(494, r[0] + 14), r[1] - 12, `F = ${f1(F)} N`, {fill: C.green, bold: true, size: 15}));
+          const L = forceLayer(out, 560, 320);
+          const way = (e: [number, number]): [number, number] => { const z = Math.hypot(e[0] - ox, e[1] - oy) || 1; return [(e[0] - ox) / z, (e[1] - oy) / z]; };
+          L.force([ox, oy], way(r), F * k, `F = ${f1(F)} N`, C.green);
+          L.force([ox, oy], way(e1), p.F1 * k, `F₁ = ${f1(p.F1)} N`, C.blue);
+          L.force([ox, oy], way(e2), p.F2 * k, `F₂ = ${f1(p.F2)} N`, C.red);
+          if (p.a > 0) L.note(`${f1(p.a, 0)}°`, [ray(p.a / 2, 41), ray(p.a / 2, 66), ray(p.a * 0.75, 66), ray(p.a * 0.25, 66), [ox + 34, oy + 14], [ox - 34, oy + 14]], '#5C4A1C', 12);
+          out.push(ring(ox, oy, 9, '#6F7783', 3.4), dot(ox, oy, 3.5, '#3D424A'));
+          L.done();
         } else {
           const aL = p.al;
           const [T1, T2] = tensions(p.F1, aL, p.b);
@@ -470,16 +491,21 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const bx = Math.min(514, px + (py - top) * Math.tan(rad(p.b)));
           const ay = py - (px - ax) / Math.tan(rad(aL));
           const by = py - (bx - px) / Math.tan(rad(p.b));
+          // dây xòe quá trần thì buộc vào cột hai bên, không để đầu dây lơ lửng
+          for (const [x, y] of [[ax - 9, ay], [bx, by]]) if (y > top + 8) out.push({t: 'rect', x, y: top, w: 9, h: y - top + 14, rx: 2, fill: '#6B5136', grad: ['#8A6B49', '#5A4430'], gdir: 'h', stroke: '#3E2F20', sw: 1});
           out.push(...beam(40, 520, top, 12), ln(ax, ay, px, py, {stroke: '#7A5C3A', w: 2.4}), ln(bx, by, px, py, {stroke: '#7A5C3A', w: 2.4}), ln(px, py, px, py + 14, {stroke: '#7A5C3A', w: 2.4}));
           out.push(ln(px, py - 62, px, py, {stroke: C.grey, dash: '3 3', w: 1}), txt(px - 50, py + 18, `dây trái ${f1(aL, 0)}°`, {size: 10, fill: C.blue, anchor: 'end'}), txt(px + 72, py + 18, `dây phải ${f1(p.b, 0)}°`, {size: 10, fill: C.red, anchor: 'start'}));
           const mw = 30 + p.F1 * 1.2;
           const mh = 22 + p.F1 * 1.1;
           out.push(...mass(px, py + 8, mw, mh, BRASS), dot(px, py, 3.5, '#4A4F58'));
-          const s2 = Math.min(5, 150 / Math.max(T1, T2, p.F1));
+          const s2 = Math.min(5, 150 / Math.max(T1, T2), 62 / p.F1); // ba lực cùng một tỉ lệ
           const d1x = -Math.sin(rad(aL));
           const d1y = -Math.cos(rad(aL));
-          out.push(arrow(px, py, px + d1x * T1 * s2, py + d1y * T1 * s2, C.blue, 2.6), arrow(px, py, px + Math.sin(rad(p.b)) * T2 * s2, py - Math.cos(rad(p.b)) * T2 * s2, C.red, 2.6), arrow(px + mw / 2 + 12, py + 18, px + mw / 2 + 12, py + 18 + p.F1 * s2, C.green, 2.6));
-          out.push(txt(px + d1x * T1 * s2 - 12, py + d1y * T1 * s2 - 6, 'T₁', {fill: C.blue, bold: true}), txt(px + Math.sin(rad(p.b)) * T2 * s2 + 12, py - Math.cos(rad(p.b)) * T2 * s2 - 6, 'T₂', {fill: C.red, bold: true}), txt(px + mw / 2 + 26, py + 30 + (p.F1 * s2) / 2, 'P', {fill: C.green, bold: true}));
+          const L = forceLayer(out, 560, 320);
+          L.force([px, py], [d1x, d1y], T1 * s2, 'T₁', C.blue, undefined, 34);
+          L.force([px, py], [Math.sin(rad(p.b)), -Math.cos(rad(p.b))], T2 * s2, 'T₂', C.red, undefined, 34);
+          L.force([px, py + 20 + mh], [0, 1], p.F1 * s2, 'P', C.green);
+          L.done();
         }
         return out;
       },
@@ -490,6 +516,17 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           return `${f2(t1)} · ${f2(t2)} N`;
         }},
       ],
+      tell: (p, _t, s) => {
+        if (s.mode === 'sum') {
+          const [F, big] = [resultant(p.F1, p.F2, p.a), Math.max(p.F1, p.F2)];
+          if (p.a < 3) return 'Hai lực cùng kéo vòng nhẫn về một phía nên cộng dồn vào nhau. Kéo như thế chẳng khác một lực duy nhất mạnh bằng cả hai gộp lại.';
+          if (p.a > 177) return F < 0.05 ? 'Hai lực mạnh bằng nhau kéo về hai phía ngược nhau, như kéo co bất phân thắng bại. Chúng khử hết nhau, vòng nhẫn đứng yên.' : 'Hai lực kéo về hai phía ngược nhau nên khử bớt nhau. Phần còn dư kéo vòng nhẫn về phía lực mạnh hơn.';
+          return `Hai lực kéo vòng nhẫn về hai hướng khác nhau, vòng nhẫn bị kéo theo hướng nằm giữa${Math.abs(p.F1 - p.F2) < 0.1 ? ', chia đôi góc' : ', ngả về phía lực mạnh hơn'}. ${F > big + 0.05 ? 'Hợp lực mạnh hơn từng lực, nhưng yếu hơn hai lực gộp lại.' : 'Hợp lực không mạnh hơn nổi lực lớn, vì hai lực đã khử nhau khá nhiều.'}`;
+        }
+        const [t1, t2] = tensions(p.F1, p.al, p.b);
+        const over = Math.max(t1, t2) > 1.02 * p.F1 ? 'đã hơn cả trọng lượng của vật' : 'vẫn kém trọng lượng của vật';
+        return Math.abs(p.al - p.b) < 0.5 ? `Vật treo đứng yên, hai dây xòe đều hai bên nên căng như nhau. Sức căng mỗi dây ${over}.` : `Vật treo đứng yên nhưng hai dây căng khác nhau. Dây bên ${p.al < p.b ? 'trái' : 'phải'} dốc đứng hơn nên gánh nhiều hơn, sức căng của nó ${over}.`;
+      },
       note: 'Hai lực cùng hướng cho hợp lực lớn nhất F₁ + F₂, ngược hướng cho nhỏ nhất |F₁ − F₂|. Vật treo cân bằng khi T⃗₁ + T⃗₂ + P⃗ = 0.',
     },
   },
@@ -815,10 +852,9 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
       ],
       time: {max: 6, label: 'Thời gian', unit: 's'},
       draw: (p, t) => {
-        const [u1, u2] = collide(p.m1, p.v1, p.m2, p.v2, p.e);
-        const w = (m: number) => 34 + m * 4;
+        const w = cartW;
         // đệm dài 11 m (40 px/m); hai xe xuất phát cách nhau đúng (v₁ − v₂)·tc nên chạm nhau THẬT rồi mới đổi vận tốc
-        const run = collisionRun(p.v1, p.v2, u1, u2, t, w(p.m1) / 40, 11 - w(p.m2) / 40);
+        const run = trackRun(p, t);
         const a = 40 + run.a * 40;
         const b = 40 + run.b * 40;
         const h = (m: number) => 18 + m * 1.6;
@@ -826,13 +862,17 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         out.push(...cart(a - w(p.m1), 200, w(p.m1), h(p.m1), C.blue, a, `${f1(p.m1)} kg`), ...cart(b, 200, w(p.m2), h(p.m2), C.orange, b, `${f1(p.m2)} kg`));
         const top1 = 200 - h(p.m1) - 26;
         const top2 = 200 - h(p.m2) - 26;
-        if (Math.abs(run.va) > 0.05) out.push(arrow(a - w(p.m1) / 2, top1, a - w(p.m1) / 2 + run.va * 10, top1, C.blue, 2.6));
+        const [ca, cb] = [a - w(p.m1) / 2, b + w(p.m2) / 2];
+        const tip = (c: number, v: number) => Math.min(552, Math.max(8, c + v * 10));
+        if (Math.abs(run.va) > 0.05) out.push(arrow(ca, top1, tip(ca, run.va), top1, C.blue, 2.6));
         out.push(gripMark(a - w(p.m1) / 2 + run.va * 10, top1)); // bảng phấn: cầm đầu mũi tên v₁
-        if (Math.abs(run.vb) > 0.05) out.push(arrow(b + w(p.m2) / 2, top2, b + w(p.m2) / 2 + run.vb * 10, top2, C.orange, 2.6));
-        out.push(txt(a - w(p.m1) / 2, top1 - 8, `${f1(run.va)} m/s`, {size: 10, fill: C.blue}), txt(b + w(p.m2) / 2, top2 - 8, `${f1(run.vb)} m/s`, {size: 10, fill: C.orange}));
+        if (Math.abs(run.vb) > 0.05) out.push(arrow(cb, top2, tip(cb, run.vb), top2, C.orange, 2.6));
+        const L = forceLayer(out, 560, 280);
+        L.note(`${f1(run.va)} m/s`, [[ca, top1 - 13], [ca - 16, top1 - 13], [ca, top1 - 30]], C.blue, 12);
+        L.note(`${f1(run.vb)} m/s`, [[cb, top2 - 13], [cb + 16, top2 - 13], [cb, top2 - 30], [cb, top2 - 46]], '#B4540A', 12);
         if (run.hit && t - run.tc < 0.25) for (let i = 0; i < 6; i++) out.push(ln(a + 6 * Math.cos(i), 170 + 6 * Math.sin(i * 2.1), a + 16 * Math.cos(i), 170 + 16 * Math.sin(i * 2.1), {stroke: C.gold, w: 2}));
-        out.push(txt(280, 262, !Number.isFinite(run.tc) ? 'hai xe không tiến lại gần nhau: không va chạm' : run.hit ? 'sau va chạm' : `trước va chạm (chạm lúc t = ${f2(run.tc)} s)`, {size: 12, fill: C.grey}));
-        return out;
+        out.push(txt(280, 262, !Number.isFinite(run.tc) ? 'hai xe không tiến lại gần nhau: không va chạm' : run.ended ? 'một xe đã tới đầu đệm, hình dừng ở đây' : run.hit ? 'sau va chạm' : `trước va chạm (chạm lúc t = ${f2(run.tc)} s)`, {size: 12, bold: true, fill: '#5B5F66'}));
+        return L.done();
       },
       readouts: [
         {label: 'Vận tốc sau va chạm v₁′ · v₂′', value: (p) => {
@@ -851,6 +891,17 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           return `${f2(0.5 * p.m1 * p.v1 ** 2 + 0.5 * p.m2 * p.v2 ** 2)} · ${f2(0.5 * p.m1 * u1 ** 2 + 0.5 * p.m2 * u2 ** 2)} J`;
         }},
       ],
+      tell: (p, t) => {
+        const run = trackRun(p, t);
+        const side = (v: number) => (v > 0 ? 'sang phải' : 'sang trái');
+        const heavy = p.m1 === p.m2 ? 'Hai xe nặng như nhau.' : `Xe bên ${p.m1 > p.m2 ? 'trái' : 'phải'} nặng hơn.`;
+        if (!Number.isFinite(run.tc)) return 'Hai xe không tiến lại gần nhau nên không có va chạm. Mỗi xe cứ giữ nguyên vận tốc của mình.';
+        if (!run.hit) return `${p.v1 > 0 && p.v2 < 0 ? 'Hai xe đang lao vào nhau.' : p.v2 === 0 ? 'Xe bên phải đứng yên, xe bên trái đang chạy tới nó.' : p.v1 === 0 ? 'Xe bên trái đứng yên, xe bên phải đang chạy tới nó.' : `Hai xe cùng chạy ${side(p.v1)}, xe phía sau nhanh hơn nên đang đuổi kịp xe trước.`} ${heavy}`;
+        const [u1, u2] = collide(p.m1, p.v1, p.m2, p.v2, p.e);
+        const after = (name: string, v: number, u: number) => `${name} ${Math.abs(u) < 0.05 ? 'gần như đứng lại' : v * u < 0 ? `bật ngược ${side(u)}` : `đi ${side(u)}${v ? (Math.abs(u) > Math.abs(v) + 0.02 ? ' nhanh hơn trước' : Math.abs(u) < Math.abs(v) - 0.02 ? ' chậm hơn trước' : '') : ''}`}`;
+        const first = p.e < 0.01 ? `Hai xe dính vào nhau, ${Math.abs(u1) < 0.05 ? 'cùng đứng lại' : `cùng trôi ${side(u1)}`}.` : `Hai xe vừa chạm nhau rồi tách ra: ${after('xe trái', p.v1, u1)}, ${after('xe phải', p.v2, u2)}.`;
+        return `${first} ${p.m1 === p.m2 ? 'Hai xe nặng như nhau nên vận tốc đổi nhiều như nhau.' : 'Hai xe đẩy nhau mạnh như nhau, nên xe nhẹ đổi vận tốc nhiều hơn.'}`;
+      },
       note: 'Động lượng p = mv của hệ kín luôn bảo toàn. Chỉ va chạm đàn hồi (e = 1) bảo toàn động năng; va chạm mềm (e = 0) hai vật dính nhau và mất nhiều động năng nhất.',
     },
   },
@@ -896,8 +947,11 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push({t: 'circle', cx: x + 2, cy: y + 3, r: rb, fill: '#1D1B16', o: 0.18}, {t: 'circle', cx: x, cy: y, r: rb, fill: C.blue, grad: ['#A9C1F5', C.blue, '#173A8C'], gdir: 'r', stroke: '#173A8C', w: 1}, gripMark(x, y)); // bảng phấn: kéo vật ra xa tâm = bán kính lớn
           // thước tỉ lệ 1 m
           out.push(ln(40, 300, 40 + PXM, 300, {stroke: C.grey, w: 1.6}), ln(40, 295, 40, 305, {stroke: C.grey, w: 1.2}), ln(40 + PXM, 295, 40 + PXM, 305, {stroke: C.grey, w: 1.2}), txt(40 + PXM / 2, 293, '1 m', {size: 10, fill: C.grey}));
-          out.push(arrow(x, y, x - Math.sin(ang) * Math.min(80, v * 14), y - Math.cos(ang) * Math.min(80, v * 14), C.green, 2.6), arrow(x, y, x + (cx - x) * Math.min(0.6, ((v * v) / p.r) * 0.05), y + (cy - y) * Math.min(0.6, ((v * v) / p.r) * 0.05), C.red, 2.6));
-          out.push(txt(x - Math.sin(ang) * Math.min(80, v * 14) + 8, y - Math.cos(ang) * Math.min(80, v * 14), 'v⃗', {fill: C.green, bold: true}), txt(x + (cx - x) * 0.4 + Math.sin(ang) * 15, y + (cy - y) * 0.4 + Math.cos(ang) * 15 + 4, 'a⃗ht', {fill: C.red, bold: true}));
+          const L = forceLayer(out, 560, 320);
+          const a = Math.min(0.6 * R, R * ((v * v) / p.r) * 0.05);
+          L.force([x, y], [-Math.sin(ang), -Math.cos(ang)], Math.min(80, v * 14), 'v⃗', C.green, undefined, rb + 4);
+          L.force([x, y], [-Math.cos(ang), Math.sin(ang)], a, 'a⃗ht', C.red, undefined, rb + 4);
+          L.done();
         } else {
           const Rr = (6371 + p.hk) / 6371;
           const k = 22;
@@ -920,6 +974,14 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {label: 'Gia tốc hướng tâm · lực hướng tâm', when: ['mode', ['circle']], value: (p) => `${f2((4 * Math.PI ** 2 * p.r) / p.T ** 2)} m/s² · ${f2((p.m * 4 * Math.PI ** 2 * p.r) / p.T ** 2)} N`},
         {label: 'Vệ tinh: tốc độ · chu kì', when: ['mode', ['sat']], value: (p) => `${f2(orbitSpeed(p.hk) / 1000)} km/s · ${f2(orbitPeriodH(p.hk))} giờ`},
       ],
+      tell: (p, _t, s) => {
+        if (s.mode === 'sat') {
+          const T = orbitPeriodH(p.hk);
+          return `Vệ tinh bay vòng quanh Trái Đất, ${T < 3 ? `chỉ hơn ${f1(Math.floor(T * 60), 0)} phút là hết một vòng` : `mỗi vòng khoảng ${f1(T, 0)} giờ`}. Trọng lực luôn kéo nó về phía Trái Đất, nhưng nó lao ngang đủ nhanh nên cứ rơi vòng mãi mà không chạm đất.`;
+        }
+        const pull = (4 * Math.PI ** 2 * p.r) / p.T ** 2 / G;
+        return `Vật quay tròn quanh chốt, ${p.T < 1 ? 'vù vù, chưa đầy một giây một vòng' : `mỗi vòng ${f1(p.T, 1)} giây`}, nhanh đều nhưng luôn đổi hướng. Dây lúc nào cũng kéo nó vào tâm, sức kéo ${pull > 1.1 ? 'mạnh hơn trọng lượng của vật' : pull > 0.9 ? 'cỡ trọng lượng của vật' : 'nhẹ hơn trọng lượng của vật'}; dây đứt là nó văng thẳng đi.`;
+      },
       note: 'Hướng của a⃗ luôn hướng vào tâm, v⃗ tiếp tuyến: tốc độ không đổi nhưng hướng thay đổi nên có gia tốc. Vệ tinh địa tĩnh ở độ cao ≈ 35 800 km có chu kì 24 giờ.',
     },
   },

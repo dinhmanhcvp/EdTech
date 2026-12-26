@@ -51,7 +51,7 @@ ENGINE6_THEORIES.ENGINE_OSMOSIS = {
   terms: {
     pi: ft('Áp suất thẩm thấu Π', 'Tỉ lệ với nồng độ chất tan (i là hệ số điện li, NaCl phân li thành 2 ion nên i ≈ 2). Dung dịch càng đặc thì Π càng lớn và càng hút nước.', ['cell'], (c) => V(c.p.piIn, 'atm', `\\Pi_{trong}`)),
     dir: ft('Chiều đi của nước', 'So sánh áp suất thẩm thấu trong và ngoài tế bào: nước đi về phía có Π lớn hơn (nồng độ chất tan cao hơn).', ['cell'], (c) => V(flowName(c.p.flow))),
-    turg: ft('Áp suất trương P', 'Tế bào thực vật có thành xenlulozơ nên không vỡ; nước vào đến khi thành tế bào đẩy lại cân bằng, tế bào căng chắc (trương).', ['cell'], (c) => V(c.p.turgor, 'atm')),
+    turg: ft('Áp suất trương P', 'Tế bào thực vật có thành cellulose nên không vỡ; nước vào đến khi thành tế bào đẩy lại cân bằng, tế bào căng chắc (trương).', ['cell'], (c) => V(c.p.turgor, 'atm')),
     vol: ft('Thể tích hồng cầu V', 'Hồng cầu không có thành: nhược trương thì phồng và có thể vỡ (tan huyết), ưu trương thì teo nhăn; đẳng trương (0,9 % NaCl) giữ nguyên.', ['cell'], (c) => V(c.p.vol)),
   },
   marks: {

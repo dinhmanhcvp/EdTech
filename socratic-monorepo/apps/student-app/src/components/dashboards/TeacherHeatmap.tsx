@@ -34,7 +34,7 @@ export const TeacherHeatmap: React.FC<TeacherHeatmapProps> = ({ students }: Teac
       );
     }
 
-    setPushedToast('Đã đẩy bài toán Cân bằng Oxi (72% học sinh sai tối qua) lên Smartboard lớp!');
+    setPushedToast('Đã đẩy bài toán Cân bằng Oxygen (72% học sinh sai tối qua) lên Smartboard lớp!');
     setTimeout(() => setPushedToast(null), 3500);
 
     try {
@@ -44,7 +44,7 @@ export const TeacherHeatmap: React.FC<TeacherHeatmapProps> = ({ students }: Teac
         subject: 'CHEMISTRY',
         step_index: 2,
         status: 'friction',
-        concept: 'Đẩy bài toán Cân bằng Oxi lên Bảng lớp (72% điểm nghẽn)',
+        concept: 'Đẩy bài toán Cân bằng Oxygen lên Bảng lớp (72% điểm nghẽn)',
       };
 
       fetch('/api/v1/heatmap/event', {
@@ -93,7 +93,7 @@ export const TeacherHeatmap: React.FC<TeacherHeatmapProps> = ({ students }: Teac
         <div className="flex items-center gap-2 flex-wrap">
           <div className="bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-md text-brand-700 text-xs font-mono flex items-center gap-1.5 font-medium">
             <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />
-            <span>Cảnh báo điểm nghẽn: 72% kẹt ở cân bằng Oxi</span>
+            <span>Cảnh báo điểm nghẽn: 72% kẹt ở cân bằng Oxygen</span>
           </div>
           <button
             type="button"
@@ -113,7 +113,7 @@ export const TeacherHeatmap: React.FC<TeacherHeatmapProps> = ({ students }: Teac
             <th className="pb-2.5 px-3">Học sinh</th>
             <th className="pb-2.5 px-3">Toán: Sóng Sin</th>
             <th className="pb-2.5 px-3">Lý: Ném Xiên</th>
-            <th className="pb-2.5 px-3">Hóa: Cân bằng Oxi</th>
+            <th className="pb-2.5 px-3">Hóa: Cân bằng Oxygen</th>
             <th className="pb-2.5 px-3">Sinh: Khí khổng</th>
             <th className="pb-2.5 px-3 text-right">Chỉ số Grit</th>
           </tr>

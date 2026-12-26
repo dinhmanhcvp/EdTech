@@ -64,7 +64,7 @@ describe('tab Hướng dẫn của phòng thực hành', () => {
     }
     // bài dùng bộ thao tác chung thì danh sách dụng cụ tự sinh phải nhắc đúng tên núm / khay / ổ lắp của bài
     expect(toolsOf('photo').join(' ')).toContain('Điện áp hãm');
-    expect(toolsOf('photo').join(' ')).toContain('Tấm catot');
+    expect(toolsOf('photo').join(' ')).toContain('Tấm cathode');
     for (const id of ['collision', 'chlorine', 'alkali', 'no2', 'titration', 'differential', 'turbine', 'stirling', 'balance', 'optics', 'chem', 'bz', 'tweezers', 'three-phase', 'motor', 'engine', 'robot', 'drone', 'pc', 'cartpole']) expect(MANUAL[id].tools!.length, id).toBeGreaterThanOrEqual(2);
     expect(toolsOf('thomson').join(' ')).toContain('Núm xoay');
     expect(toolsOf('photo').join(' ')).toContain('tự khớp vào');

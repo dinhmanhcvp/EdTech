@@ -15,7 +15,7 @@ import {setLine, type CardRow, type Kit} from './Stage3D';
 /**
  * Bốn bài Hóa THPT làm bằng THAO TÁC trên dụng cụ thật (mô hình Blender `chem-parts.glb`), không còn thanh trượt trên bàn:
  * chuẩn độ (rót NaOH vào buret, bóp khóa nhỏ giọt), NO₂ ⇌ N₂O₄ (đẩy pít-tông, rót nước nóng / đá vào bể),
- * clo khô – clo ẩm (mở khóa phễu, đổi bình rửa khí, thả vải vào bình), kim loại kiềm (lấy thỏi kim loại, cắt, thả vào chậu).
+ * chlorine khô – chlorine ẩm (mở khóa phễu, đổi bình rửa khí, thả vải vào bình), kim loại kiềm (lấy thỏi kim loại, cắt, thả vào chậu).
  * Cảnh luôn vẽ theo `live.v`, thao tác chỉ ghi vào `live.v`: thanh trượt dự phòng ở bảng bên vẫn điều khiển được cùng một trạng thái.
  */
 type Hands = ReturnType<typeof handPointers>;
@@ -352,7 +352,7 @@ const no2Lab: Lab = ({k, P, live}) => {
   };
 };
 
-// ------------------------------------------------------------------ clo khô và clo ẩm: mở khóa phễu, đổi bình rửa khí, thả vải vào bình
+// ------------------------------------------------------------------ chlorine khô và chlorine ẩm: mở khóa phễu, đổi bình rửa khí, thả vải vào bình
 const chlorineLab: Lab = ({k, P, live}) => {
   const GEN = V(-2.9, 0, Z);
   const SLOT = V(-1.1, 0, Z);
@@ -449,11 +449,11 @@ const chlorineLab: Lab = ({k, P, live}) => {
         if (ptr) hint = 'Đặt bình rửa khí vào giữa đường ống rồi buông tay';
       });
       cloth.position.lerp(holdingCloth ? P.carry(holdingCloth, 1.9, v3) : inJar ? v3.set(JAR.x, 0.75, Z) : OUT, holdingCloth ? 0.5 : 0.25);
-      clothTag(v3.set(cloth.position.x, cloth.position.y + 0.9, cloth.position.z), undefined, inJar ? `Vải trong bình ${t.toFixed(0)} s: mất ${(b * 100).toFixed(0)} % màu` : 'Vải màu: thả vào bình khí clo');
+      clothTag(v3.set(cloth.position.x, cloth.position.y + 0.9, cloth.position.z), undefined, inJar ? `Vải trong bình ${t.toFixed(0)} s: mất ${(b * 100).toFixed(0)} % màu` : 'Vải màu: thả vào bình khí chlorine');
       if (holdingCloth) hint = 'Thả vải vào bình khí để bắt đầu tính giờ; thả ra ngoài là thay mảnh vải mới';
-      if (G.by(cockGrip)) hint = `Đang nhỏ HCl đặc: khí clo trong bình ${cl.toFixed(0)} %`;
+      if (G.by(cockGrip)) hint = `Đang nhỏ HCl đặc: khí chlorine trong bình ${cl.toFixed(0)} %`;
       rx(V(JAR.x, 2.3, Z), chlorineRows(wet, cl, b, t, inJar));
-      return `${hint || (inJar ? `Vải mất ${(b * 100).toFixed(0)} % màu sau ${t.toFixed(0)} s trong khí clo ${cl.toFixed(0)} %` : 'Vải đang ở ngoài bình')}\n${wet ? 'Clo ẩm: Cl₂ + H₂O ⇌ HCl + HClO, HClO tẩy màu' : 'Clo khô (đã qua H₂SO₄ đặc): không có HClO nên không tẩy màu. Thử đổi bình rửa khí sang bình nước'}`;
+      return `${hint || (inJar ? `Vải mất ${(b * 100).toFixed(0)} % màu sau ${t.toFixed(0)} s trong khí chlorine ${cl.toFixed(0)} %` : 'Vải đang ở ngoài bình')}\n${wet ? 'Chlorine ẩm: Cl₂ + H₂O ⇌ HCl + HClO, HClO tẩy màu' : 'Chlorine khô (đã qua H₂SO₄ đặc): không có HClO nên không tẩy màu. Thử đổi bình rửa khí sang bình nước'}`;
     },
   };
 };
@@ -467,7 +467,7 @@ const alkaliLab: Lab = ({k, P, live}) => {
   const LEFT = TILE.x - 0.5;
   const plain = [glass(k, yCyl(1.4, 1.4, 0.9, true), '#BFD8E8', 0.22, C.x, 0.45, Z)];
   const water = glass(k, yCyl(1.32, 1.32, 0.55), '#BFE3F5', 0.75, C.x, 0.36, Z);
-  k.label('Chậu nước có phenolphtalein')(V(C.x, 0.1, Z + 1.75));
+  k.label('Chậu nước có phenolphthalein')(V(C.x, 0.1, Z + 1.75));
   solid(k.scene, box(1.5, 0.06, 0.8), '#F4F1EA', {rough: 0.3, x: TILE.x + 0.1, y: 0.03, z: TILE.z});
   for (let i = 0; i <= 20; i += 5) k.label(`${i}`, '#8B91B8', true)(V(LEFT + i * MM, 0.08, TILE.z + 0.5));
   k.label('Tấm cắt (mm): kéo dao để chọn cỡ mẩu')(V(TILE.x + 0.1, 0.08, TILE.z - 0.65));
@@ -579,7 +579,7 @@ const alkaliLab: Lab = ({k, P, live}) => {
       rx(V(C.x, 1.9, Z), alkaliRows(a.m.sym, live.v.d, a.level, a.pH, !!react, pink));
       if (hint) return `${hint}\nLấy lọ kim loại đặt lên tấm cắt, kéo dao chọn cỡ mẩu, rồi cầm mẩu thả vào chậu`;
       if (react) return `${a.m.sym} ${live.v.d.toFixed(1)} mm: ${a.level === 3 ? 'NỔ, ngoài đời đây là tai nạn bỏng kiềm' : a.level === 2 ? `H₂ bốc cháy, ngọn lửa mang màu của ${a.m.sym}` : a.level === 1 ? 'nóng chảy, vo tròn chạy trên mặt nước' : 'sủi bọt êm trên mặt nước'}\n2${a.m.sym} + 2H₂O → 2${a.m.sym}OH + H₂↑ · pH ≈ ${a.pH.toFixed(1)}`;
-      return `${pink > 0.02 ? `Dung dịch sau phản ứng: phenolphtalein ${pink > 0.3 ? 'hồng rõ' : 'hồng nhạt'}` : 'Nước trong chậu còn không màu'}\nLấy lọ kim loại đặt lên tấm cắt, kéo dao chọn cỡ mẩu, rồi cầm mẩu thả vào chậu nước`;
+      return `${pink > 0.02 ? `Dung dịch sau phản ứng: phenolphthalein ${pink > 0.3 ? 'hồng rõ' : 'hồng nhạt'}` : 'Nước trong chậu còn không màu'}\nLấy lọ kim loại đặt lên tấm cắt, kéo dao chọn cỡ mẩu, rồi cầm mẩu thả vào chậu nước`;
     },
   };
 };
@@ -717,7 +717,7 @@ const bzLab: Lab = ({k, P, live}) => {
       });
       tag(V(BX, 1.7, Z + 1.25), undefined, `f = ${live.v.f.toFixed(2).replace('.', ',')} · ε = ${live.v.eps.toFixed(3).replace('.', ',')}`);
       rx(V(BX + 2.6, 1.0, Z), bzRows(live.v.f, live.v.eps, r.period));
-      return `${hint || (r.period > 0 ? `Dao động, chu kì ≈ ${r.period.toFixed(1)}` : 'Không dao động: cốc đứng ở một màu')}\nĐỏ = ferroin khử, xanh = ferriin oxi hóa. Rót acid malonic / bromat để đổi f, H₂SO₄ / nước để đổi ε; đồ thị chạy lại mỗi 15 giây`;
+      return `${hint || (r.period > 0 ? `Dao động, chu kì ≈ ${r.period.toFixed(1)}` : 'Không dao động: cốc đứng ở một màu')}\nĐỏ = ferroin khử, xanh = ferriin oxi hóa. Rót acid malonic / bromate để đổi f, H₂SO₄ / nước để đổi ε; đồ thị chạy lại mỗi 15 giây`;
     },
   };
 };

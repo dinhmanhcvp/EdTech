@@ -19,7 +19,7 @@ export type SolidLook =
   // kết tủa sinh ra trong dung dịch
   | 'gel' // keo bông, xốp, lắng chậm, lớp dày (hydroxide kim loại)
   | 'curd' // vón cục như sữa đông, lắng nhanh (AgCl, AgBr, AgI, protein đông tụ, cặn xà phòng)
-  | 'fine' // hạt mịn, lắng thành lớp mỏng chặt (BaSO₄, CaCO₃, sunfua…)
+  | 'fine' // hạt mịn, lắng thành lớp mỏng chặt (BaSO₄, CaCO₃, sulfide…)
   | 'colloid'; // keo lơ lửng làm đục, không lắng (lưu huỳnh keo)
 
 export const SOLID_LOOK: Record<string, SolidLook> = {

@@ -2,7 +2,7 @@ import type {Shape} from '../presets/types';
 import {pendulumT, slide} from '../drawn/sceneMech';
 import {bloodAt} from '../drawn/sceneLife';
 import {cell, MOLS, pushed, thrown} from '../drawn/sceneMore';
-import {snell} from '../drawn/sceneOptics';
+import {incidence, snell} from '../drawn/sceneOptics';
 import {ft, t, V} from './dsl';
 import type {Theory} from './types';
 
@@ -41,6 +41,46 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       mu: ft('Hệ số ma sát trượt μ', 'Phụ thuộc vật liệu và độ nhám của hai mặt tiếp xúc, không phụ thuộc diện tích tiếp xúc.', [], (c) => V(c.p.mu)),
       a: ft('Gia tốc a', 'Không chứa khối lượng m: vật nặng và vật nhẹ trượt như nhau.', [], (c) => V(slide(c.p).a, 'm/s²')),
       dk: ft('Khi nào vật bắt đầu trượt', 'Khi phần kéo xuống thắng ma sát nghỉ cực đại. Nếu chưa đủ, ma sát nghỉ đúng bằng phần kéo xuống và vật đứng yên.', []),
+    },
+    marks: {},
+  },
+  // mạch điện vẽ tay có nguồn xoay chiều (mạch một chiều dùng PHYS_CIRCUIT_SKETCH)
+  DRAWN_CIRCUIT_AC: {
+    intro: 'Trong mạch xoay chiều, tụ điện và cuộn cảm cũng cản dòng như điện trở, nhưng làm dòng và điện áp lệch nhịp. Số đo trên hình là giá trị hiệu dụng.',
+    lines: [
+      {title: 'Định luật Ohm cho đoạn mạch xoay chiều', tex: `${t('I', 'I')} = \\dfrac{U}{${t('Z', 'Z')}}`},
+      {title: 'Tụ điện và cuộn cảm cản dòng', tex: `${t('ZC', 'Z_C = \\dfrac{1}{2\\pi f C}')}\\;;\\quad ${t('ZL', 'Z_L = 2\\pi f L')}`},
+      {title: 'Khi các linh kiện mắc nối tiếp', tex: `Z = \\sqrt{R^2 + (Z_L - Z_C)^2}`},
+      {title: 'Độ lệch pha (mắc nối tiếp)', tex: `${t('phi', '\\tan\\varphi = \\dfrac{Z_L - Z_C}{R}')}`},
+      {title: 'Công suất tiêu thụ', tex: `${t('P', 'P = U\\,I\\cos\\varphi')}`},
+      {title: 'Nếu có máy biến áp lí tưởng', tex: `${t('N', '\\dfrac{U_1}{U_2} = \\dfrac{N_1}{N_2}')}`},
+    ],
+    terms: {
+      I: ft('Cường độ dòng điện hiệu dụng I', 'Bằng cường độ của dòng một chiều làm điện trở nóng lên như nhau trong cùng thời gian. I = I₀/√2.', []),
+      Z: ft('Tổng trở Z', 'Mức cản dòng của cả đoạn mạch xoay chiều, đơn vị ôm (Ω).', []),
+      ZC: ft('Dung kháng', 'Tần số hoặc điện dung càng lớn thì tụ cản dòng càng ít. Dòng một chiều có f = 0 nên không qua được tụ.', []),
+      ZL: ft('Cảm kháng', 'Tần số hoặc độ tự cảm càng lớn thì cuộn cảm cản dòng càng nhiều. Với dòng một chiều, cuộn cảm chỉ như một đoạn dây.', []),
+      phi: ft('Độ lệch pha φ', 'φ dương thì điện áp lên đỉnh trước dòng điện, φ âm thì lên đỉnh sau. Khi Z_L = Z_C thì hai bên cùng nhịp và dòng lớn nhất.', []),
+      P: ft('Công suất P', 'Chỉ điện trở tiêu thụ điện năng. Tụ điện và cuộn cảm lưu năng lượng rồi trả lại nên công suất trung bình bằng 0.', []),
+      N: ft('Máy biến áp', 'Cuộn nào nhiều vòng hơn thì điện áp hiệu dụng ở cuộn ấy lớn hơn.', []),
+    },
+    marks: {},
+  },
+  DRAWN_INCLINE_BALL: {
+    intro: 'Bi đặc lăn được là nhờ ma sát: ma sát hướng lên dốc làm bi quay, nên bi xuống chậm hơn một vật trượt không ma sát.',
+    lines: [
+      {title: 'Hai thành phần của trọng lực', tex: `${t('Px', 'P_x = mg\\sin\\alpha')}\\;;\\quad ${t('Py', 'P_y = mg\\cos\\alpha = N')}`},
+      {title: 'Ma sát khi lăn không trượt', tex: `${t('fms', 'F_{ms}')} = \\tfrac{2}{7}\\,mg\\sin\\alpha \\le ${t('mu', '\\mu')}\\,N`},
+      {title: 'Gia tốc khi lăn không trượt', tex: `${t('a', 'a')} = \\tfrac{5}{7}\\,g\\sin\\alpha`},
+      {title: 'Điều kiện lăn không trượt', tex: `${t('dk', '\\tan\\alpha \\le 3{,}5\\,\\mu')}`},
+    ],
+    terms: {
+      Px: ft('Thành phần kéo xuống', 'Song song với mặt nghiêng. Góc càng lớn, thành phần này càng lớn.', [], (c) => V(slide(c.p, true).px, 'N')),
+      Py: ft('Thành phần ép vào mặt nghiêng', 'Vuông góc với mặt nghiêng, cân bằng với phản lực N.', [], (c) => V(slide(c.p, true).n, 'N')),
+      fms: ft('Lực ma sát', 'Khi bi lăn không trượt, đây là ma sát nghỉ, vừa đủ làm bi quay. Dốc quá thì bi vừa lăn vừa trượt, ma sát bằng μN.', [], (c) => V(slide(c.p, true).fms, 'N')),
+      mu: ft('Hệ số ma sát μ', 'Phụ thuộc vật liệu và độ nhám của hai mặt tiếp xúc. Khi bi lăn không trượt, gia tốc không phụ thuộc μ.', [], (c) => V(c.p.mu)),
+      a: ft('Gia tốc a', 'Nhỏ hơn g·sin α vì một phần tác dụng của trọng lực dùng để làm bi quay. Khi bi đã trượt thì a = g(sin α − μcos α).', [], (c) => V(slide(c.p, true).a, 'm/s²')),
+      dk: ft('Khi nào bi lăn không trượt', 'Khi ma sát nghỉ cần có chưa vượt quá μN. Dốc hơn mức ấy, bi vừa lăn vừa trượt.', []),
     },
     marks: {},
   },
@@ -116,7 +156,7 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       {title: 'Độ tụ', tex: `${t('D', 'D = \\dfrac{1}{f}')}`},
     ],
     terms: {
-      f: ft('Tiêu cự f', 'Khoảng cách từ quang tâm tới tiêu điểm. Quy ước dương với kính hội tụ, âm với kính phân kì.', [], (c) => V(c.p.f, 'cm')),
+      f: ft('Tiêu cự f', 'Khoảng cách từ quang tâm tới tiêu điểm. Quy ước dương với kính hội tụ, âm với kính phân kì.', [], (c) => V(c.p.f, 'cm (độ lớn)')),
       d: ft('Khoảng cách vật d', 'Đo từ vật tới quang tâm của thấu kính, luôn dương với vật thật.', [], (c) => V(c.p.d, 'cm')),
       dp: ft('Khoảng cách ảnh d′', 'Dương: ảnh thật, hứng được trên màn. Âm: ảnh ảo, cùng phía với vật.', []),
       k: ft('Số phóng đại k', 'Âm: ảnh ngược chiều vật. Dương: ảnh cùng chiều. Độ lớn cho biết ảnh to gấp mấy lần vật.', []),
@@ -131,8 +171,8 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       {title: 'Ảnh qua gương phẳng', tex: `${t('S', "SH = S'H")}`},
     ],
     terms: {
-      ip: ft('Góc phản xạ i′', 'Góc giữa tia phản xạ và pháp tuyến, luôn bằng góc tới.', [], (c) => V(c.p.i, '°')),
-      i: ft('Góc tới i', 'Góc giữa tia tới và pháp tuyến tại điểm tới, không phải góc với mặt gương.', [], (c) => V(c.p.i, '°')),
+      ip: ft('Góc phản xạ i′', 'Góc giữa tia phản xạ và pháp tuyến, luôn bằng góc tới.', [], (c) => V(incidence(c.p), '°')),
+      i: ft('Góc tới i', 'Góc giữa tia tới và pháp tuyến tại điểm tới, không phải góc với mặt gương.', [], (c) => V(incidence(c.p), '°')),
       S: ft('Ảnh S′ đối xứng với S', 'Ảnh ảo, nằm sau gương, cách gương đúng bằng khoảng cách từ S tới gương (H là chân đường vuông góc).', []),
     },
     marks: {},
@@ -176,8 +216,8 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
     ],
     terms: {
       dH: ft('Biến thiên enthalpy ΔH', 'Âm: toả nhiệt. Dương: thu nhiệt. Chất xúc tác không làm đổi ΔH.', [], (c) => V(c.p.dH, 'kJ/mol')),
-      Ea: ft('Năng lượng hoạt hoá chiều thuận', 'Năng lượng tối thiểu để va chạm có hiệu quả.', []),
-      En: ft('Năng lượng hoạt hoá chiều nghịch', 'Tính từ mức năng lượng của sản phẩm lên đỉnh.', []),
+      Ea: ft('Năng lượng hoạt hóa chiều thuận', 'Năng lượng tối thiểu để va chạm có hiệu quả.', []),
+      En: ft('Năng lượng hoạt hóa chiều nghịch', 'Tính từ mức năng lượng của sản phẩm lên đỉnh.', []),
       k: ft('Vì sao Eₐ nhỏ thì nhanh', 'Eₐ nằm trên số mũ, nên giảm Eₐ một ít cũng làm tốc độ tăng rất nhiều.', []),
     },
     marks: {},
@@ -185,13 +225,13 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
   DRAWN_ORGANIC: {
     intro: 'Đọc công thức khung: mỗi góc, mỗi đầu mạch là một nguyên tử carbon, H gắn với carbon được ngầm hiểu.',
     lines: [
-      {title: 'Hoá trị', tex: `${t('ht', '\\text{C: }4\\;;\\quad \\text{N: }3\\;;\\quad \\text{O: }2\\;;\\quad \\text{H, halogen: }1')}`},
-      {title: 'Độ bất bão hoà của CₓHᵧ', tex: `${t('k', 'k = \\dfrac{2x + 2 - y}{2}')}`},
+      {title: 'Hóa trị', tex: `${t('ht', '\\text{C: }4\\;;\\quad \\text{N: }3\\;;\\quad \\text{O: }2\\;;\\quad \\text{H, halogen: }1')}`},
+      {title: 'Độ bất bão hòa của CₓHᵧ', tex: `${t('k', 'k = \\dfrac{2x + 2 - y}{2}')}`},
       {title: 'Vòng benzene', tex: `${t('bz', '\\text{C}_6\\text{H}_6\\text{: }6\\text{ liên kết C–C như nhau}')}`},
     ],
     terms: {
       ht: ft('Đếm H còn thiếu', 'Số H gắn vào carbon bằng 4 trừ tổng số liên kết đã vẽ tại carbon đó.', []),
-      k: ft('Độ bất bão hoà k', 'Mỗi vòng hoặc mỗi liên kết π tính là 1. Benzene có 1 vòng và 3 liên kết π nên k = 4.', []),
+      k: ft('Độ bất bão hòa k', 'Mỗi vòng hoặc mỗi liên kết π tính là 1. Benzene có 1 vòng và 3 liên kết π nên k = 4.', []),
       bz: ft('Vòng tròn trong hình sáu cạnh', 'Cho biết sáu electron π dùng chung cho cả vòng, nên độ dài sáu liên kết bằng nhau.', []),
     },
     marks: {},
@@ -199,7 +239,7 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
   DRAWN_BOHR: {
     intro: 'Electron được xếp vào từng lớp, bắt đầu từ lớp gần hạt nhân nhất.',
     lines: [
-      {title: 'Nguyên tử trung hoà', tex: `${t('Z', '\\text{số electron} = \\text{số proton} = Z')}`},
+      {title: 'Nguyên tử trung hòa', tex: `${t('Z', '\\text{số electron} = \\text{số proton} = Z')}`},
       {title: 'Số electron tối đa của lớp n', tex: `${t('n', '2n^2')}`},
       {title: 'Vị trí trong bảng tuần hoàn (nhóm A)', tex: `${t('vt', '\\text{chu kì} = \\text{số lớp}\\;;\\quad \\text{nhóm} = \\text{số electron lớp ngoài cùng}')}`},
     ],
@@ -254,6 +294,36 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
     },
     marks: {},
   },
+  DRAWN_PUSH_CART: {
+    intro: 'Bánh xe lăn trên sàn nên lực cản rất nhỏ, kéo nhẹ là xe đã chạy nhanh dần.',
+    lines: [
+      {title: 'Phản lực của sàn ngang', tex: `${t('N', 'N')} = mg`},
+      {title: 'Lực ma sát lăn', tex: `${t('tr', 'F_{ms}')} = ${t('mu', '\\mu')}\\,N`},
+      {title: 'Định luật II Newton', tex: `${t('a', 'a')} = \\dfrac{F - F_{ms}}{m}`},
+    ],
+    terms: {
+      N: ft('Phản lực N', 'Sàn đỡ xe, vuông góc với mặt sàn. Sàn ngang và lực kéo ngang thì N bằng trọng lượng.', [], (c) => V(pushed(c.p, 'cart').N, 'N')),
+      tr: ft('Lực ma sát lăn', 'Giá trị ứng với lực kéo đang chọn. Kéo chưa thắng ma sát thì ma sát đúng bằng lực kéo và xe đứng yên.', [], (c) => V(pushed(c.p, 'cart').fms, 'N')),
+      mu: ft('Hệ số ma sát lăn μ', 'Nhỏ hơn hệ số ma sát trượt nhiều lần, vì thế người ta lắp bánh xe.', [], (c) => V(c.p.mu)),
+      a: ft('Gia tốc a', 'Phần lực kéo còn dư sau khi thắng ma sát làm xe nhanh dần. Bỏ qua phần lực làm bánh xe quay.', [], (c) => V(pushed(c.p, 'cart').a, 'm/s²')),
+    },
+    marks: {},
+  },
+  DRAWN_PUSH_BALL: {
+    intro: 'Kéo bi ở tâm: ma sát giữ cho điểm chạm sàn không trượt, nhờ vậy bi quay và lăn đi.',
+    lines: [
+      {title: 'Phản lực của sàn ngang', tex: `${t('N', 'N')} = mg`},
+      {title: 'Ma sát khi lăn không trượt', tex: `${t('tr', 'F_{ms}')} = \\tfrac{2}{7}F \\le ${t('mu', '\\mu')}\\,N`},
+      {title: 'Định luật II Newton', tex: `${t('a', 'a')} = \\dfrac{F - F_{ms}}{m} = \\dfrac{5F}{7m}`},
+    ],
+    terms: {
+      N: ft('Phản lực N', 'Sàn đỡ bi, vuông góc với mặt sàn. Sàn ngang và lực kéo ngang thì N bằng trọng lượng.', [], (c) => V(pushed(c.p, 'ball').N, 'N')),
+      tr: ft('Lực ma sát', 'Khi bi lăn không trượt, đây là ma sát nghỉ, vừa đủ làm bi quay. Kéo quá mạnh thì bi vừa lăn vừa trượt, ma sát bằng μN.', [], (c) => V(pushed(c.p, 'ball').fms, 'N')),
+      mu: ft('Hệ số ma sát μ', 'Phụ thuộc vật liệu và độ nhám hai mặt tiếp xúc. Bi còn lăn không trượt thì gia tốc không phụ thuộc μ.', [], (c) => V(c.p.mu)),
+      a: ft('Gia tốc a', 'Nhỏ hơn F/m vì ma sát hướng ngược lực kéo. Khi bi đã trượt thì F_ms = μN, không còn bằng 2F/7.', [], (c) => V(pushed(c.p, 'ball').a, 'm/s²')),
+    },
+    marks: {},
+  },
   DRAWN_THROW: {
     intro: 'Tách chuyển động thành hai phần độc lập: theo phương ngang đều, theo phương đứng chịu gia tốc g.',
     lines: [
@@ -274,7 +344,7 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
   DRAWN_GALVANIC: {
     intro: 'Hai kim loại khác nhau nhúng trong dung dịch muối của chúng tạo ra dòng điện.',
     lines: [
-      {title: 'Cực âm (anode): oxi hoá', tex: `${t('am', 'M \\to M^{n+} + ne')}`},
+      {title: 'Cực âm (anode): oxi hóa', tex: `${t('am', 'M \\to M^{n+} + ne')}`},
       {title: 'Cực dương (cathode): khử', tex: `${t('duong', 'M^{n+} + ne \\to M')}`},
       {title: 'Suất điện động chuẩn', tex: `${t('E', 'E^\\circ_{\\text{pin}}')} = E^\\circ_{(+)} - E^\\circ_{(-)}`},
     ],
@@ -386,13 +456,13 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       {title: 'Phản xạ', tex: `${t('px', "i' = i")}`},
       {title: 'Khúc xạ', tex: `${t('n', 'n_1')}\\sin i = n_2\\sin r`},
       {title: 'Phản xạ toàn phần', tex: `${t('gh', '\\sin i_{gh} = \\dfrac{n_2}{n_1}\\quad (n_1 > n_2)')}`},
-      {title: 'Lăng kính', tex: `${t('D', 'D = i_1 + i_2 - A')}`},
+      {title: 'Lăng kính', tex: `${t('D', 'D = i_1 + r_2 - A')}`},
     ],
     terms: {
       px: ft('Góc phản xạ bằng góc tới', 'Cả hai góc tính từ pháp tuyến, không tính từ mặt gương.', []),
       n: ft('Chiết suất n', 'Càng lớn thì ánh sáng đi trong đó càng chậm và tia càng gần pháp tuyến.', []),
       gh: ft('Góc tới hạn', 'Đi từ môi trường chiết suất lớn sang nhỏ, góc tới lớn hơn góc này thì không còn tia khúc xạ.', []),
-      D: ft('Góc lệch qua lăng kính', 'A là góc ở đỉnh. Góc lệch nhỏ nhất khi tia đi đối xứng qua lăng kính.', []),
+      D: ft('Góc lệch qua lăng kính', 'A là góc ở đỉnh, r₂ là góc của tia ló ở mặt thứ hai. Góc lệch nhỏ nhất khi tia đi đối xứng qua lăng kính.', []),
     },
     marks: {},
   },
@@ -435,8 +505,8 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       {title: 'Biến thiên enthalpy', tex: `${t('dH', '\\Delta H = \\Delta H_1 + \\Delta H_2 + \\dots')}`},
     ],
     terms: {
-      Ea: ft('Năng lượng hoạt hoá của bước', 'Độ cao phải leo từ hố ngay trước tới đỉnh của bước đó.', []),
-      cham: ft('Bước quyết định tốc độ', 'Bước chậm nhất, thường là bước có năng lượng hoạt hoá lớn nhất. Làm nhanh bước khác không giúp được nhiều.', []),
+      Ea: ft('Năng lượng hoạt hóa của bước', 'Độ cao phải leo từ hố ngay trước tới đỉnh của bước đó.', []),
+      cham: ft('Bước quyết định tốc độ', 'Bước chậm nhất, thường là bước có năng lượng hoạt hóa lớn nhất. Làm nhanh bước khác không giúp được nhiều.', []),
       dH: ft('Biến thiên enthalpy ΔH', 'Chỉ tính từ chất đầu tới sản phẩm cuối, không phụ thuộc số bước và chiều cao các đỉnh.', []),
     },
     marks: {},

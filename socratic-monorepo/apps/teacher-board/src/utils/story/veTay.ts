@@ -1,8 +1,8 @@
 /** Hình thầy cô vẽ tay (hình nào mượn nguyên cảnh của mô hình có sẵn thì dùng lời của mô hình đó, xem `KINDS[…].as`). Bố cục do người vẽ quyết định nên `T` tả cách đọc hình; số liệu cụ thể do mô hình tự đọc. */
 export const VE_TAY = String.raw`
 # PHYS_CIRCUIT_SKETCH
-T: Mạch điện giữ đúng chỗ thầy cô đã vẽ: nguồn, dây dẫn và các linh kiện nối với nhau thành vòng kín. Các chấm chạy trên dây cho biết chiều dòng điện, chạy càng nhanh thì dòng càng lớn. Số đo ghi ngay cạnh từng linh kiện.
-H: Khóa đóng thì dòng điện đi từ cực dương của nguồn, qua các linh kiện rồi về cực âm. Gặp chỗ rẽ thì dòng chia ra, nhánh dễ đi được phần nhiều hơn. Khóa mở thì cả phần mạch ấy ngừng.
+T: Mạch điện giữ đúng chỗ thầy cô đã vẽ: nguồn, dây dẫn và các linh kiện nối với nhau thành vòng kín. Các hạt nhỏ chạy trong dây theo chiều dòng điện: chỗ dòng lớn thì chạy nhanh, chỗ hở mạch thì đứng yên. Đèn nhận công suất lớn thì sáng mạnh, nhỏ thì mờ.
+H: Mạch khép kín thì dòng điện đi từ cực dương của nguồn, qua các linh kiện rồi về cực âm. Gặp chỗ rẽ thì dòng chia ra, nhánh dễ đi được phần nhiều hơn. Chỗ nào hở, như khóa đang mở, thì cả phần mạch ấy ngừng.
 V: Dòng nước trong ống: điện trở là đoạn ống hẹp, nối tiếp là đi qua lần lượt, song song là chia thành hai ống cùng lúc.
 ? Nếu mở khóa hoặc tháo một bóng đèn thì những chỗ nào mất điện? | Lần theo đường đi của dòng điện, có còn vòng kín nào không? | Chỉ các phần không còn vòng kín
 ? Ampe kế phải mắc thế nào với linh kiện cần đo, còn vôn kế? | Cái nào đo thứ chảy qua, cái nào đo độ chênh hai đầu? | Ampe kế nối tiếp, vôn kế song song
@@ -17,8 +17,8 @@ V: Đưa chiếc đinh lại gần nam châm: tay thấy bị kéo đi, càng g�
 ? Muốn nam châm khỏe hơn thì làm những cách nào? | Dòng điện, số vòng dây, lõi. | Tăng dòng, thêm vòng dây, có lõi sắt
 
 # DRAWN_LEVER
-T: Thanh đòn tựa trên điểm đỡ, các vật đặt hoặc treo đúng chỗ đã vẽ ở hai bên.
-H: Mỗi vật làm thanh quay về phía mình, tác dụng bằng trọng lượng nhân khoảng cách tới điểm tựa. Bên nào lớn hơn thì bên ấy hạ xuống.
+T: Thanh đòn tựa trên điểm đỡ, các vật và các lực đặt đúng chỗ đã vẽ.
+H: Mỗi lực làm thanh quay quanh điểm tựa, tác dụng bằng độ lớn của lực nhân khoảng cách tới điểm tựa. Chiều nào mạnh hơn thì thanh quay theo chiều ấy.
 V: Chơi bập bênh: bạn nhẹ ngồi xa hơn thì cân được bạn nặng.
 ? Muốn nâng vật nặng bằng lực nhỏ thì đặt điểm tựa gần đâu? | Cánh tay đòn của vật nặng nên dài hay ngắn? | Gần vật nặng
 ? Hai bạn 30 kg và 40 kg ngồi bập bênh, ai phải ngồi gần trục hơn? | So hai tích. | Bạn 40 kg
@@ -26,7 +26,7 @@ V: Chơi bập bênh: bạn nhẹ ngồi xa hơn thì cân được bạn nặng
 
 # DRAWN_INCLINE
 T: Vật nằm trên mặt dốc đã vẽ, các mũi tên lực xuất phát từ vật: trọng lực chỉ thẳng xuống, phản lực vuông góc mặt dốc, ma sát dọc mặt dốc.
-H: Phần trọng lực dọc dốc kéo vật xuống. Nó lớn hơn ma sát nghỉ cực đại thì vật trượt nhanh dần, nhỏ hơn thì vật đứng yên.
+H: Phần trọng lực dọc dốc kéo vật xuống. Nó lớn hơn ma sát nghỉ cực đại thì khối hộp trượt nhanh dần, nhỏ hơn thì đứng yên. Viên bi thì dốc nào cũng lăn xuống.
 V: Nâng dần một đầu quyển sách có cục tẩy ở trên cho tới khi cục tẩy trượt.
 ? Dốc nghiêng hơn thì phần ép vào mặt dốc tăng hay giảm? | Dốc dựng đứng thì vật còn ép không? | Giảm
 ? Vật đứng yên trên dốc thì ma sát bằng bao nhiêu? | Các lực dọc dốc phải thế nào? | Bằng đúng phần trọng lực kéo dọc dốc
@@ -73,8 +73,8 @@ V: Hai đội kéo co cầm chung một sợi dây: bên mạnh hơn lùi lại,
 ? Muốn cả hệ đứng yên thì cần điều kiện gì? | Hai phía kéo nhau thế nào, có ma sát không? | Lực kéo hai phía chênh nhau không quá ma sát nghỉ cực đại
 
 # DRAWN_LENS
-T: Trục chính nằm ngang, thấu kính dựng đứng, vật là mũi tên ở đúng chỗ đã vẽ. Ba tia sáng từ đầu vật cho biết chỗ có ảnh.
-H: Dời vật lại gần tiêu điểm thì ảnh chạy ra xa và to lên, qua tiêu điểm thì ảnh lật sang cùng phía với vật và cùng chiều.
+T: Trục chính nằm ngang, thấu kính dựng đứng, vật là cây nến ở đúng chỗ đã vẽ. Các tia sáng từ ngọn nến qua kính, chỗ chúng gặp nhau là chỗ có ảnh.
+H: Với kính hội tụ, dời vật lại gần tiêu điểm thì ảnh chạy ra xa và to lên, qua tiêu điểm thì ảnh lật sang cùng phía với vật và cùng chiều.
 V: Đưa kính lúp từ trang giấy ra xa mắt dần: chữ to lên rồi lộn ngược.
 ? Ảnh thật và ảnh ảo khác nhau ở điểm nào? | Có hứng được lên màn không? | Ảnh thật hứng được trên màn
 ? Vật nằm trong khoảng tiêu cự của thấu kính hội tụ thì ảnh thế nào? | Nhớ kính lúp. | Ảo, cùng chiều, lớn hơn vật
@@ -90,7 +90,7 @@ V: Trò chuyền tin: người sau chỉ nghe được điều người ngay tr�
 
 # DRAWN_MIRROR
 T: Mặt gương ở đúng chỗ đã vẽ, đường nét đứt vuông góc với gương là pháp tuyến. Tia tới đi vào một bên pháp tuyến, tia phản xạ đi ra bên kia.
-H: Xoay tia tới thì tia phản xạ xoay theo, hai góc với pháp tuyến luôn bằng nhau.
+H: Xoay tia tới thì tia phản xạ xoay theo, hai góc với pháp tuyến luôn bằng nhau. Giữ nguyên đèn mà quay gương thì tia phản xạ quét nhanh gấp đôi gương.
 V: Đập quả bóng xuống sàn chếch bao nhiêu thì nó nảy ra chếch bấy nhiêu ở phía bên kia.
 ? Tia tới vuông góc với gương thì tia phản xạ đi đâu? | Góc tới bằng mấy? | Quay ngược lại đường cũ
 ? Góc tới tính từ mặt gương hay từ pháp tuyến? | Đường nét đứt để làm gì? | Từ pháp tuyến
@@ -98,10 +98,10 @@ V: Đập quả bóng xuống sàn chếch bao nhiêu thì nó nảy ra chếch 
 
 # DRAWN_REFRACTION
 T: Đường nằm ngang là mặt phân cách hai môi trường, đường nét đứt vuông góc với nó là pháp tuyến. Tia sáng tới mặt phân cách thì gãy khúc.
-H: Đi từ không khí vào nước, tia gãy lại gần pháp tuyến. Đi từ nước ra không khí thì gãy ra xa, tới một góc nào đó thì không ra được nữa mà phản xạ hết.
+H: Sang môi trường chiết suất lớn hơn, như từ không khí vào nước, tia gãy lại gần pháp tuyến. Sang môi trường chiết suất nhỏ hơn thì gãy ra xa, tới một góc nào đó thì không ra được nữa mà phản xạ hết.
 V: Đẩy xe từ sân gạch xéo vào bãi cát: bánh chạm cát trước bị chậm lại nên xe quay hướng.
 ? Chiếc thìa trong cốc nước trông như bị gãy, vì sao? | Tia sáng từ phần chìm ra mắt đi thẳng không? | Vì ánh sáng khúc xạ khi ra khỏi nước
-? Khi nào xảy ra phản xạ toàn phần? | Đi từ môi trường nào sang môi trường nào? | Từ chiết suất lớn sang nhỏ và góc tới lớn hơn góc giới hạn
+? Khi nào xảy ra phản xạ toàn phần? | Đi từ môi trường nào sang môi trường nào? | Từ chiết suất lớn sang nhỏ và góc tới lớn hơn góc tới hạn
 ? Tia tới vuông góc mặt phân cách thì có gãy không? | Hai bánh xe chạm cát cùng lúc. | Không
 
 # DRAWN_PATH
@@ -129,12 +129,12 @@ V: Đẩy hòn đá qua gò đất: phải gắng sức tới đỉnh gò, qua �
 ? Năng lượng hoạt hóa đo từ đâu tới đâu? | Đứng ở chân đồi nhìn lên. | Từ chất đầu tới đỉnh
 
 # DRAWN_ORGANIC
-T: Mạch carbon là đường gấp khúc hoặc vòng đã vẽ, mỗi góc là một nguyên tử carbon, hai vạch song song là liên kết đôi, chữ ở đầu mạch là nhóm chức.
-H: Đếm góc để ra số carbon, thêm hiđro cho đủ bốn liên kết mỗi carbon thì ra công thức phân tử.
+T: Bên trái là công thức khung đã vẽ: mỗi góc và mỗi đầu mạch là một nguyên tử carbon, hai vạch song song là liên kết đôi, chữ ở đầu mạch là nhóm chức. Bên phải là chính phân tử ấy dựng bằng quả cầu và thanh nối, xoay được.
+H: Đếm góc để ra số carbon, thêm hydrogen cho đủ bốn liên kết mỗi carbon thì ra công thức phân tử.
 V: Bộ que ghép: mỗi mấu nối có đúng bốn lỗ cắm.
 ? Mỗi góc trên hình là nguyên tử gì? | Vì sao không ghi chữ? | Carbon
-? Liên kết đôi làm số hiđro tăng hay giảm? | Mỗi carbon chỉ có bốn chỗ. | Giảm
-? Nhóm chức quyết định điều gì? | Rượu và ete cùng công thức phân tử nhưng khác gì? | Tính chất hóa học
+? Liên kết đôi làm số hydrogen tăng hay giảm? | Mỗi carbon chỉ có bốn chỗ. | Giảm
+? Nhóm chức quyết định điều gì? | Alcohol và ether cùng công thức phân tử nhưng khác gì? | Tính chất hóa học
 
 # DRAWN_BOHR
 T: Hạt nhân ở giữa, các vòng tròn quanh nó là các lớp electron, các chấm trên vòng là electron.
@@ -146,7 +146,7 @@ V: Rạp hát: hàng ghế gần sân khấu kín chỗ trước.
 
 # DRAWN_GROWTH
 T: Trục ngang là thời gian, trục đứng là số cá thể. Đường đã vẽ có dạng chữ J hoặc chữ S, có thể có vạch ngang là sức chứa.
-H: Ít cá thể thì tăng nhanh dần, gần tới sức chứa thì chậm lại và dừng quanh vạch đó.
+H: Còn rộng chỗ thì càng đông càng tăng nhanh, đường vọt lên thành chữ J. Môi trường có giới hạn thì gần tới sức chứa đường chậm lại rồi dừng quanh vạch đó, thành chữ S.
 V: Khách vào một căn phòng nhỏ: lúc đầu ào ào, sau phải có người ra mới có người vào.
 ? Đường chữ S phẳng ra vì sao? | Thức ăn và chỗ ở còn đủ không? | Vì chạm sức chứa của môi trường
 ? Lúc nào quần thể tăng nhanh nhất? | Tìm chỗ dốc nhất. | Khi số cá thể bằng nửa sức chứa
@@ -162,7 +162,7 @@ V: Kể chuyện gia đình từ ông bà tới cháu, đời nào ở tầng �
 
 # DRAWN_THROW
 T: Vật xuất phát ở điểm đã vẽ, đường cong là quỹ đạo tới khi chạm đất.
-H: Phương ngang đi đều, phương đứng chịu trọng lực, ghép lại thành đường cong.
+H: Phương đứng chịu trọng lực, phương ngang đi đều nếu bỏ qua lực cản, ghép lại thành đường cong. Có lực cản thì vật chậm dần theo phương ngang nên rơi gần hơn.
 V: Hất hòn bi khỏi mép bàn: nó vừa đi ra xa vừa rơi xuống.
 ? Hai viên bi cùng rời mép bàn, một viên được hất ngang, một viên thả rơi. Viên nào chạm đất trước? | Phương đứng của hai viên có khác nhau không? | Cùng lúc | chạy
 ? Ở điểm cao nhất, gia tốc bằng bao nhiêu? | Trọng lực có tạm nghỉ không? | Vẫn bằng g
@@ -170,8 +170,8 @@ V: Hất hòn bi khỏi mép bàn: nó vừa đi ra xa vừa rơi xuống.
 
 # DRAWN_PUSH
 T: Vật trên mặt sàn ngang, mũi tên lực kéo theo hướng đã vẽ, mũi tên ma sát ngược lại.
-H: Kéo nhẹ thì ma sát nghỉ vừa bằng lực kéo và vật đứng yên. Kéo mạnh quá ngưỡng thì vật bật đi, sau đó ma sát trượt nhỏ hơn và không đổi.
-V: Đẩy cái tủ: ấn mãi không nhúc nhích, rồi bỗng nó trượt và đẩy tiếp thấy nhẹ hơn.
+H: Kéo nhẹ thì ma sát nghỉ vừa bằng lực kéo và vật đứng yên. Kéo mạnh quá ngưỡng thì vật trượt nhanh dần, còn ma sát trượt giữ nguyên, không lớn theo lực kéo nữa. Xe có bánh chỉ chịu ma sát lăn, nhỏ hơn nhiều, nên kéo nhẹ cũng chạy.
+V: Đẩy cái tủ: ấn nhẹ thì nó không nhúc nhích, phải ấn mạnh quá một mức nào đó nó mới trượt.
 ? Kéo 10 N mà vật chưa trượt thì ma sát nghỉ là bao nhiêu? | Vật đứng yên thì hợp lực bằng mấy? | 10 N
 ? Kéo chếch lên có lợi gì? | Vật ép xuống sàn nhiều hay ít hơn? | Giảm lực ép nên giảm ma sát
 ? Vật đang chạy đều thì lực kéo và ma sát thế nào? | Có gia tốc không? | Bằng nhau
@@ -209,7 +209,7 @@ V: Đứng giữa mấy chiếc quạt: gió em thấy là tổng gió của t�
 ? Điện trường bằng không thì điện thế có bằng không không? | Điện thế cộng như số, không có hướng. | Không nhất thiết
 
 # DRAWN_GALVANIC
-T: Hai cốc dung dịch, hai thanh kim loại, dây nối và cầu muối như hình vẽ. Đồng hồ chỉ hiệu điện thế.
+T: Hai cốc dung dịch đặt cạnh nhau, mỗi cốc nhúng một thanh kim loại. Dây dẫn phía trên nối hai thanh qua vôn kế, cầu muối hình chữ U úp bắc ngang hai cốc và nhấc lên được.
 H: Kim loại hoạt động hơn tan ra và đẩy electron qua dây sang thanh kia, ở đó ion kim loại nhận electron rồi bám vào.
 V: Hai bể nước cao thấp nối ống, nước tự chảy.
 ? Cực âm của pin là kim loại nào? | Ai nhường electron? | Kim loại hoạt động mạnh hơn
@@ -225,7 +225,7 @@ V: Buộc mấy quả bóng bay chung một cuống: chúng tự xòe ra cách �
 ? Phân tử có liên kết phân cực thì cả phân tử có chắc phân cực không? | Các phía có kéo cân nhau không? | Không, nếu đối xứng thì triệt tiêu
 
 # DRAWN_CROSS
-T: Khung lai như hình đã vẽ: hàng đầu là giao tử của một bên, cột đầu là giao tử của bên kia, mỗi ô là một kiểu gene của con.
+T: Bên trái là mẹ ở trên, bố ở dưới. Bên phải là khung lai: hàng đầu là giao tử của bố, cột đầu là giao tử của mẹ, mỗi ô là một kiểu gene của con. Dưới cùng là các thanh đếm số con từng loại.
 H: Hai giao tử bất kì gặp nhau với khả năng như nhau. Đếm ô là ra tỉ lệ.
 V: Bốc mỗi túi một viên bi rồi ghép thành đôi.
 ? Bố mẹ dị hợp một cặp gene thì mấy phần con mang tính trạng lặn? | Đếm ô không có chữ hoa. | Một phần tư
@@ -233,15 +233,15 @@ V: Bốc mỗi túi một viên bi rồi ghép thành đôi.
 ? Muốn biết cây trội là AA hay Aa thì lai với cây nào? | Cây nào không giấu được gì? | Cây aa, gọi là lai phân tích
 
 # DRAWN_CIRCULATION
-T: Tim ở giữa, phổi một phía, các cơ quan phía kia, mạch máu nối thành hai vòng như hình vẽ. Máu giàu oxi màu đỏ, nghèo oxi màu xanh.
-H: Tim phải đẩy máu lên phổi lấy oxi, tim trái đẩy máu giàu oxi đi khắp người rồi máu trở về tim phải.
+T: Tim cắt dọc ở giữa, hai lá phổi ở trên, các cơ quan ở dưới, mạch máu nối thành hai vòng. Nửa phải của tim chứa máu nghèo oxygen, nửa trái chứa máu giàu oxygen, giữa hai nửa có vách ngăn.
+H: Tim phải đẩy máu lên phổi lấy oxygen, tim trái đẩy máu giàu oxygen đi khắp người rồi máu trở về tim phải.
 V: Xe đưa thư chạy hai tuyến: một tuyến về kho lấy hàng, một tuyến đi giao từng nhà.
 ? Máu qua tim mấy lần trong một vòng đầy đủ? | Đếm từ tâm thất trái về lại tâm thất trái. | Hai lần | chạy
-? Tĩnh mạch phổi mang máu giàu hay nghèo oxi? | Máu vừa ở đâu ra? | Giàu oxi
-? Vì sao phải ngăn máu đỏ với máu xanh? | Trộn lẫn thì cơ quan nhận được bao nhiêu oxi? | Để cơ quan nhận máu nhiều oxi nhất
+? Tĩnh mạch phổi mang máu giàu hay nghèo oxygen? | Máu vừa ở đâu ra? | Giàu oxygen
+? Vì sao phải ngăn nửa trái với nửa phải của tim? | Trộn lẫn thì cơ quan nhận được bao nhiêu oxygen? | Để cơ quan nhận máu nhiều oxygen nhất
 
 # DRAWN_CHAIN
-T: Các loài xếp thành hàng, mũi tên đi từ loài bị ăn sang loài ăn nó.
+T: Các loài xếp thành hàng ngang, sinh vật sản xuất ở đầu bên trái, mũi tên đi từ loài bị ăn sang loài ăn nó. Dưới mỗi loài là cột số lượng và năng lượng, dưới cùng là lớp đất có nấm và vi khuẩn phân giải.
 H: Năng lượng đi theo mũi tên, mỗi bước chỉ còn khoảng một phần mười.
 V: Chuyền xô nước thủng qua nhiều người.
 ? Mất loài ở giữa chuỗi thì loài ngay trước và ngay sau thế nào? | Ai mất kẻ thù, ai mất thức ăn? | Loài trước tăng, loài sau giảm
@@ -257,7 +257,7 @@ V: Mạng nhện: gảy một sợi thì cả mạng rung.
 ? Trong lưới, sinh vật nào chỉ có mũi tên đi ra? | Ai không ăn ai? | Sinh vật sản xuất
 
 # DRAWN_STEPS
-T: Đường năng lượng đi từ chất đầu bên trái tới sản phẩm bên phải, có nhiều ngọn đồi nối nhau. Mỗi ngọn đồi là một bước phản ứng, mỗi hố giữa hai ngọn đồi là một chất trung gian. Ngọn tô đỏ là bước chậm nhất.
+T: Đường năng lượng đi từ chất đầu bên trái tới sản phẩm bên phải, có nhiều ngọn đồi nối nhau. Mỗi ngọn đồi là một bước phản ứng, mỗi hố giữa hai ngọn đồi là một chất trung gian. Ngọn khó leo nhất, tô đậm, là bước chậm nhất.
 H: Các phân tử phải leo lần lượt từng ngọn. Ngọn khó leo nhất giữ cả đoàn lại nên quyết định tốc độ chung. Hạ đúng ngọn ấy thì phản ứng nhanh hẳn lên.
 V: Đoàn người leo qua nhiều con dốc nối nhau: cả đoàn tới nơi sớm hay muộn là do con dốc khó nhất.
 ? Phản ứng có ba ngọn đồi thì có mấy chất trung gian? | Đếm số hố nằm giữa các ngọn. | Hai

@@ -28,7 +28,7 @@ export const cellEmf = (a: number, b: number) => Math.abs(a - b);
 const ION_DATA: [string, string, string, string, string][] = [
   ['Sc³⁺', 'd⁰', 'không màu', '#F5F5F4', 'không có electron d nên không hấp thụ ánh sáng nhìn thấy'],
   ['Ti³⁺', 'd¹', 'tím', '#C4B5FD', '[Ti(H₂O)₆]³⁺ tím'],
-  ['Cr³⁺', 'd³', 'lục (tím trong dạng hexaaqua)', '#86EFAC', '[Cr(H₂O)₆]³⁺ tím, đổi sang lục khi tạo phức clorua'],
+  ['Cr³⁺', 'd³', 'lục (tím trong dạng hexaaqua)', '#86EFAC', '[Cr(H₂O)₆]³⁺ tím, đổi sang lục khi tạo phức chloride'],
   ['Mn²⁺', 'd⁵', 'hồng rất nhạt', '#FBCFE8', '[Mn(H₂O)₆]²⁺ hồng nhạt'],
   ['Fe³⁺', 'd⁵', 'vàng nâu', '#FCD34D', '[Fe(H₂O)₆]³⁺ vàng nâu; thành đỏ máu với SCN⁻'],
   ['Fe²⁺', 'd⁶', 'lục nhạt', '#BEF264', '[Fe(H₂O)₆]²⁺ lục nhạt'],
@@ -100,7 +100,7 @@ export const HOA_TABLE_PRESETS: Record<string, PresetSpec> = {
         group: e0 < -1.5 ? 'strong' : e0 < 0 ? 'mid' : e0 === 0 ? 'h' : 'noble',
         title: `Cặp ${couple}: E° = ${String(e0).replace('.', ',').replace('-', '−')} V`,
         body: e0 < 0 ? `Dạng khử ${sym} có tính khử mạnh hơn H₂: đẩy được hydrogen khỏi dung dịch acid loãng.` : e0 === 0 ? 'Cặp chuẩn để so sánh, quy ước E° = 0,00 V.' : `Dạng oxi hóa mạnh hơn H⁺; ${sym} không tan trong acid loãng không có tính oxi hóa.`,
-        props: {e0, rule: 'cặp có E° nhỏ hơn đóng vai trò cực âm (anot), cặp có E° lớn hơn là cực dương (catot)'},
+        props: {e0, rule: 'cặp có E° nhỏ hơn đóng vai trò cực âm (anode), cặp có E° lớn hơn là cực dương (cathode)'},
       })),
       note: 'Quy tắc α: chất oxi hóa mạnh nhất phản ứng với chất khử mạnh nhất. Suất điện động chuẩn của pin: E°pin = E°(cực dương) − E°(cực âm); ví dụ pin Zn–Cu: 0,34 − (−0,76) = 1,10 V.',
     },

@@ -275,6 +275,11 @@ export const LeChatelierEngine: React.FC<Props> = () => {
     const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
     return x - Math.floor(x);
   };
+  // 40 ô (8 × 5) trộn sẵn: NO₂ lấy từ đầu, N₂O₄ lấy từ cuối; tối đa 26 + 13 phân tử nên không hai phân tử nào chung ô.
+  const spot = (n: number) => {
+    const c = (n * 17) % 40;
+    return `translate(${100 + ((c % 8) + 0.44 + 0.12 * rnd(n, 1)) * 25},${pistonYe + 10 + ((Math.floor(c / 8) + 0.3 + 0.4 * rnd(n, 2)) / 5) * Math.max(8, gasHe - 20)})`;
+  };
   const shiftText = {forward: 'Cân bằng đang chuyển dịch theo chiều THUẬN (→ N₂O₄, màu nhạt dần)', reverse: 'Cân bằng đang chuyển dịch theo chiều NGHỊCH (→ NO₂, màu đậm dần)', none: 'Hệ ở trạng thái cân bằng'}[view.shift];
   const cMax = Math.max(0.08, ...hist.map((h) => h.c));
   const t0 = hist.length ? hist[0].t : 0;
@@ -298,9 +303,8 @@ export const LeChatelierEngine: React.FC<Props> = () => {
         <svg viewBox="0 0 400 300" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="lc-svg">
           <defs>
             <VisualDefs id={uid} />
-            <SphereGrad id={`${uid}-no2a`} light="#FDBA74" base="#C2410C" dark="#7C2D12" />
-            <SphereGrad id={`${uid}-no2b`} light="#FB923C" base="#9A3412" dark="#431407" />
-            <SphereGrad id={`${uid}-n2o4`} light="#F1F5F9" base="#94A3B8" dark="#475569" />
+            <SphereGrad id={`${uid}-n`} light="#BFDBFE" base="#2563EB" dark="#1E3A8A" />
+            <SphereGrad id={`${uid}-o`} light="#FECACA" base="#DC2626" dark="#7F1D1D" />
             <linearGradient id={`${uid}-gas`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#7C2D12" stopOpacity="0.7" />
               <stop offset="1" stopColor="#7C2D12" stopOpacity="1" />
@@ -321,17 +325,29 @@ export const LeChatelierEngine: React.FC<Props> = () => {
           <rect x="90" y="25" width="220" height="250" fill={`url(#${uid}-glass)`} pointerEvents="none" />
           <rect x="88" y="270" width="224" height="10" rx="3" fill={`url(#${uid}-steel)`} stroke="#57534E" strokeWidth="1" />
           {Array.from({length: no2n}, (_, i) => (
-            <g key={`n${i}`} transform={`translate(${104 + rnd(i, 1) * 192},${pistonYe + 10 + rnd(i, 2) * Math.max(8, gasHe - 22)})`}>
-              <circle r="4.6" fill={`url(#${uid}-no2b)`} />
-              <circle cx="7" cy="2" r="3.6" fill={`url(#${uid}-no2a)`} />
+            <g key={`n${i}`} transform={spot(i)}>
+              {/* NO₂ gấp khúc, góc ONO 134° */}
+              <g transform={`rotate(${rnd(i, 7) * 360})`}>
+                <circle cx="-5.7" cy="2.4" r="3.7" fill={`url(#${uid}-o)`} />
+                <circle cx="5.7" cy="2.4" r="3.7" fill={`url(#${uid}-o)`} />
+                <circle r="4" fill={`url(#${uid}-n)`} />
+              </g>
               {!reduced && <animateTransform attributeName="transform" type="translate" additive="sum" values="0,0;3,-3;-2,2;0,0" keyTimes="0;0.33;0.66;1" calcMode="spline" keySplines="0.4 0 0.6 1;0.4 0 0.6 1;0.4 0 0.6 1" dur={`${1.1 + rnd(i, 3)}s`} repeatCount="indefinite" />}
             </g>
           ))}
           {Array.from({length: n2o4n}, (_, i) => (
-            <g key={`d${i}`} transform={`translate(${108 + rnd(i, 4) * 184},${pistonYe + 10 + rnd(i, 5) * Math.max(8, gasHe - 22)})`}>
-              <line x1="3" y1="0" x2="6" y2="0" stroke="#475569" strokeWidth="2.4" strokeLinecap="round" />
-              <circle r="4.3" fill={`url(#${uid}-n2o4)`} stroke="#475569" strokeWidth="0.8" />
-              <circle cx="9" r="4.3" fill={`url(#${uid}-n2o4)`} stroke="#475569" strokeWidth="0.8" />
+            <g key={`d${i}`} transform={spot(39 - i)}>
+              {/* N₂O₄ phẳng: hai nhóm NO₂ nối nhau qua liên kết N–N */}
+              <g transform={`rotate(${rnd(i, 8) * 360})`}>
+                <line x1="-4" y1="0" x2="4" y2="0" stroke="#1E3A8A" strokeWidth="2.2" />
+                {[-1, 1].map((k) => (
+                  <g key={k}>
+                    <circle cx={k * 6.4} cy="-5" r="3.4" fill={`url(#${uid}-o)`} />
+                    <circle cx={k * 6.4} cy="5" r="3.4" fill={`url(#${uid}-o)`} />
+                    <circle cx={k * 4.2} r="3.7" fill={`url(#${uid}-n)`} />
+                  </g>
+                ))}
+              </g>
               {!reduced && <animateTransform attributeName="transform" type="translate" additive="sum" values="0,0;-2,3;3,-1;0,0" keyTimes="0;0.33;0.66;1" calcMode="spline" keySplines="0.4 0 0.6 1;0.4 0 0.6 1;0.4 0 0.6 1" dur={`${1.4 + rnd(i, 6)}s`} repeatCount="indefinite" />}
             </g>
           ))}
@@ -434,7 +450,7 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
   const swap = (side: 0 | 1, metal: string) => {
     const c = side === 0 ? daniellCell(metal, cell.cathode.metal) : daniellCell(cell.anode.metal, metal);
     if (c) {
-      setMetals([c.anode.metal, c.cathode.metal]); // kim loại có E° thấp hơn luôn là anot
+      setMetals([c.anode.metal, c.cathode.metal]); // kim loại có E° thấp hơn luôn là anode
       reset();
     }
   };
@@ -530,12 +546,12 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
       </svg>
       <div className={`${card} flex flex-col gap-2`}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="flex items-center gap-1">Anot (−)
+          <label className="flex items-center gap-1">Anode (−)
             <select data-testid="daniell-anode" value={cell.anode.metal} onChange={(e) => swap(0, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
               {ELECTRODES.map((m) => <option key={m.metal} value={m.metal}>{m.metal}</option>)}
             </select>
           </label>
-          <label className="flex items-center gap-1">Catot (+)
+          <label className="flex items-center gap-1">Cathode (+)
             <select data-testid="daniell-cathode" value={cell.cathode.metal} onChange={(e) => swap(1, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
               {ELECTRODES.map((m) => <option key={m.metal} value={m.metal}>{m.metal}</option>)}
             </select>

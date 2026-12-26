@@ -29,14 +29,14 @@ async def stream_socratic_guidance(student_message: str, context: dict) -> Async
     if is_giving_up:
         response_tokens = [
             "Không ", "sao ", "cả. ", "Chúng ", "ta ", "cùng ", "gỡ ", "rối ", "nhé. ", 
-            "Hãy ", "nhìn ", "vào ", "hệ ", "số ", "của ", "Oxi ", "ở ", "vế ", "trái, ", 
+            "Hãy ", "nhìn ", "vào ", "hệ ", "số ", "của ", "Oxygen ", "ở ", "vế ", "trái, ", 
             "em ", "thấy ", "nó ", "đang ", "là ", "số ", "chẵn ", "hay ", "lẻ?"
         ]
     else:
         response_tokens = [
             "Hướng ", "tư ", "duy ", "của ", "em ", "rất ", "tốt! ", 
             "Nhưng ", "hãy ", "kiểm ", "tra ", "lại ", "Định ", "luật ", "bảo ", "toàn ", "khối ", "lượng. ",
-            "Nếu ", "vế ", "phải ", "có ", "3 ", "nguyên ", "tử ", "Oxi, ", "thì ", "vế ", "trái ", "phải ", "nhân ", "hệ ", "số ", "mấy?"
+            "Nếu ", "vế ", "phải ", "có ", "3 ", "nguyên ", "tử ", "Oxygen, ", "thì ", "vế ", "trái ", "phải ", "nhân ", "hệ ", "số ", "mấy?"
         ]
 
     # Mô phỏng việc Stream từng Token từ LLM (như ChatGPT) về Mobile App

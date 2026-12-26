@@ -35,7 +35,7 @@ const ENTRIES: Entry[] = [
   ['<(?:hệ vận động|bộ xương(?: người)?|xương người|hệ xương|hệ cơ xương)>', {preset: BODY, part: 'skeletal'}],
   ['<(?:hệ nội tiết|tuyến nội tiết)>', {preset: BODY, part: 'endocrine'}],
   // ---- dạ dày: phần nhỏ → mở thẳng khung chi tiết
-  ['<(?:dịch vị|dịch dạ dày|axit dạ dày|acid dạ dày|hcl dạ dày)>', {preset: DIG, part: 'stomach', detail: 'stomach', sub: 'juice'}],
+  ['<(?:dịch vị|dịch dạ dày|acid dạ dày|acid dạ dày|hcl dạ dày)>', {preset: DIG, part: 'stomach', detail: 'stomach', sub: 'juice'}],
   ['<tâm vị>', {preset: DIG, part: 'stomach', detail: 'stomach', sub: 'cardia'}],
   ['<(?:đáy vị|phình vị|thượng vị)>', {preset: DIG, part: 'stomach', detail: 'stomach', sub: 'fundus'}],
   ['<thân vị>', {preset: DIG, part: 'stomach', detail: 'stomach', sub: 'body'}],

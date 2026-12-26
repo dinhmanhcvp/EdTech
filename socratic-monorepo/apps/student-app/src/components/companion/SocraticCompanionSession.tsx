@@ -295,7 +295,7 @@ export const SocraticCompanionSession: React.FC<SocraticCompanionSessionProps> =
           activeProblem.subject === 'PHYSICS'
             ? 'Hãy quan sát thành phần ma sát F_ms = μN trên Mô phỏng bên trái.'
             : activeProblem.subject === 'CHEMISTRY'
-            ? 'Hãy quan sát số nguyên tử Oxi trên Cân thăng bằng bên trái.'
+            ? 'Hãy quan sát số nguyên tử Oxygen trên Cân thăng bằng bên trái.'
             : activeProblem.subject === 'MATH'
             ? 'Hãy kiểm tra tọa độ tâm đối xứng qua gốc O(0,0).'
             : 'Hãy xem trạng thái của protein ức chế trên sơ đồ Operon.',
@@ -628,8 +628,8 @@ export const SocraticCompanionSession: React.FC<SocraticCompanionSessionProps> =
                     <ChemicalBalanceScale
                       leftAtomsCount={Math.max(0, (serverVisualDebugger?.payload?.left_atoms?.O ?? 2) + balanceAdj.left)}
                       rightAtomsCount={Math.max(0, (serverVisualDebugger?.payload?.right_atoms?.O ?? 3) + balanceAdj.right)}
-                      elementName="Oxi (O)"
-                      feedbackText={serverFeedback || "Vế phải đang có 3 Oxi, vế trái chỉ có 2. Hãy tìm BCNN là 6!"}
+                      elementName="Oxygen (O)"
+                      feedbackText={serverFeedback || "Vế phải đang có 3 Oxygen, vế trái chỉ có 2. Hãy tìm BCNN là 6!"}
                       onAdjustLeft={(d) => setBalanceAdj((a) => ({ ...a, left: a.left + d }))}
                       onAdjustRight={(d) => setBalanceAdj((a) => ({ ...a, right: a.right + d }))}
                       onApplyBalanced={() => setFormulaInput('4Fe + 3O₂ → 2Fe₂O₃')}

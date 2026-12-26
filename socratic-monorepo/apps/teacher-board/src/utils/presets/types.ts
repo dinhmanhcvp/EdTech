@@ -238,6 +238,14 @@ export interface SceneData extends Controls {
   view3d?: import('../userModels/types').UserModelSpec;
   /** `when`: chỉ hiện (và chỉ đọc) số đo khi lựa chọn S[khóa] nằm trong danh sách, như thanh trượt */
   readouts?: {label: string; value: (p: P, t: number, s: S) => string; when?: [string, string[]]}[];
+  /**
+   * Hiện tượng NGAY LÚC NÀY, kể cho học sinh không nhìn thấy hình (hiện trên khung mô hình và đọc thành tiếng): cái gì ở đâu, đang đi về phía nào,
+   * nhanh hay chậm, mạnh hay yếu, VÌ SAO như thế. 1–3 câu trọn nghĩa, không dựa vào màu hay "như hình", không đọc lại dãy số đo.
+   * Phải đổi theo p, t, s: đổi thanh trượt làm hiện tượng khác đi thì lời cũng khác đi.
+   */
+  tell?: (p: P, t: number, s: S) => string;
+  /** lời "Bản chất" ghép theo đúng thứ có trong hình vẽ tay; không có thì lấy lời trong kho `story` */
+  why?: string;
   note?: string;
   /**
    * Vật cầm trên bảng phấn: vòng cam đặt đúng lên vật (lõi sắt, xe, quả lắc…); tay đặt trúng vòng rồi kéo → đại lượng `key` nhận giá trị
@@ -250,6 +258,10 @@ export interface SceneData extends Controls {
   };
   /** chạm vào hình (toạ độ viewBox): trả [khóa, giá trị mới] của một lựa chọn (chuỗi) hay đại lượng / công tắc (số); null = chỗ không chạm được */
   tap?: (x: number, y: number, p: P, s: S) => [string, number | string] | null;
+  /** mọi nút chọn, công tắc đều có chỗ chạm ngay trên hình: khung hẹp thì ẩn hàng nút, dành chỗ cho cảnh */
+  tapAll?: true;
+  /** bộ công thức riêng khi cùng một mô hình mà vật khác bản chất (bi lăn, xe có bánh); không có thì theo mã mô hình */
+  theory?: string;
 }
 
 // ---------------------------------------------------------------- TRIAL_LAB

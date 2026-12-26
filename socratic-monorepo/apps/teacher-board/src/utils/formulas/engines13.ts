@@ -20,13 +20,13 @@ ENGINE13_THEORIES.ENGINE_SIGNAL = {
   terms: {
     lig: ft('Phối tử (ligand)', 'Phân tử tín hiệu ngoài tế bào (ví dụ epinephrine) gắn vào thụ thể ở mặt ngoài màng mà không cần vào tế bào.', ['lig'], (c) => V(c.p.lig ? 'đang gắn' : 'chưa có')),
     gpcr: ft('Thụ thể GPCR', 'Protein xuyên màng 7 lần; khi phối tử gắn vào, nó đổi hình và kích hoạt G-protein ở mặt trong màng.', ['gpcr'], (c) => on(c.p.gpcr)),
-    ga: ft('Gα-GTP', 'Được kích hoạt khi đổi GDP lấy GTP, tách khỏi phức βγ rồi di chuyển sang bật enzim đích. Tự thủy phân GTP thành GDP để tắt tín hiệu.', ['galpha'], (c) => V(c.p.ga ? 'Gα-GTP (tách rời)' : 'Gα-GDP (bất hoạt)')),
-    ac: ft('Adenylate cyclase', 'Enzim gắn màng, được Gα-GTP kích hoạt, biến ATP thành cAMP.', ['ac']),
-    camp: ft('cAMP', 'Chất truyền tin thứ hai: một enzim hoạt động tạo ra rất nhiều cAMP, nên tín hiệu được khuếch đại mạnh.', ['camp'], (c) => V(c.p.camp, '% mức tối đa')),
-    pka: ft('Protein kinase A', 'cAMP gắn vào PKA làm nó hoạt động, phosphoryl hóa các enzim và dẫn đến phân giải glycogen thành glucose.', ['pka'], (c) => on(c.p.pka)),
+    ga: ft('Gα-GTP', 'Được kích hoạt khi đổi GDP lấy GTP, tách khỏi phức βγ rồi di chuyển sang bật enzyme đích. Tự thủy phân GTP thành GDP để tắt tín hiệu.', ['galpha'], (c) => V(c.p.ga ? 'Gα-GTP (tách rời)' : 'Gα-GDP (bất hoạt)')),
+    ac: ft('Adenylate cyclase', 'Enzyme gắn màng, được Gα-GTP kích hoạt, biến ATP thành cAMP.', ['ac']),
+    camp: ft('cAMP', 'Chất truyền tin thứ hai: một enzyme hoạt động tạo ra rất nhiều cAMP, nên tín hiệu được khuếch đại mạnh.', ['camp'], (c) => V(c.p.camp, '% mức tối đa')),
+    pka: ft('Protein kinase A', 'cAMP gắn vào PKA làm nó hoạt động, phosphoryl hóa các enzyme và dẫn đến phân giải glycogen thành glucose.', ['pka'], (c) => on(c.p.pka)),
     fas: ft('Thụ thể chết Fas', 'Khi FasL gắn vào, Fas kích hoạt đường apoptosis bên ngoài; đây là con đường khác hẳn GPCR.', ['fas'], (c) => V(c.p.apo ? 'có FasL' : 'chưa kích hoạt')),
     c8: ft('Caspase-8', 'Caspase khởi đầu, được kích hoạt ngay sau thụ thể Fas.', ['casp'], (c) => on(c.p.casp)),
-    c3: ft('Caspase-3', 'Caspase thực thi: cắt nhiều protein của tế bào và hoạt hóa enzim cắt ADN, dẫn tới chết tế bào theo chương trình.', ['casp'], (c) => on(c.p.casp)),
+    c3: ft('Caspase-3', 'Caspase thực thi: cắt nhiều protein của tế bào và hoạt hóa enzyme cắt ADN, dẫn tới chết tế bào theo chương trình.', ['casp'], (c) => on(c.p.casp)),
   },
   marks: {
     lig: () => hRing(68, 48, 16),

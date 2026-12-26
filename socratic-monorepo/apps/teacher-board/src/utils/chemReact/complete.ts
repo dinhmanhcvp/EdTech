@@ -1,7 +1,7 @@
 /**
  * Hoàn thành phương trình hóa học từ chữ người dùng viết:
  *  - chỉ vế trái ("Cu + HNO3 đặc"), vế trái có chỗ trống ("Fe + ? → FeCl3"), thiếu sản phẩm ("Fe + HCl → FeCl2 + ?"),
- *    chỉ các chất chính ("KMnO4 + HCl" → máy thêm H₂O… nếu cần), câu tiếng Việt ("cho sắt tác dụng với axit clohiđric", "nhiệt phân thuốc tím");
+ *    chỉ các chất chính ("KMnO4 + HCl" → máy thêm H₂O… nếu cần), câu tiếng Việt ("cho sắt tác dụng với hydrochloric acid", "nhiệt phân thuốc tím");
  *  - tra danh mục phản ứng (có điều kiện đặc/loãng/t°/dư…), không có thì dùng luật tổng quát;
  *  - cân bằng, suy ra thí nghiệm mô phỏng, hiện tượng, ΔH, và các phương án điều kiện khác để giáo viên chuyển.
  * Không đoán bừa: không khớp danh mục hay luật thì trả kết quả "chưa dự đoán chắc".
@@ -22,7 +22,7 @@ export interface CatalogEntry {
   right: string[];
   /** hệ số ghi sẵn trong dòng (null = máy cân bằng) */
   written: number[] | null;
-  /** hệ số dạng chữ của phản ứng polime ("n", "2n"), cùng thứ tự trái rồi phải; null nếu không phải polime */
+  /** hệ số dạng chữ của phản ứng polymer ("n", "2n"), cùng thứ tự trái rồi phải; null nếu không phải polymer */
   coefText: (string | null)[] | null;
   coefs: number[] | null;
   cond: string[];
@@ -40,7 +40,7 @@ const splitSide = (t: string) =>
     .map((x) => x.trim())
     .filter(Boolean)
     .map((x) => {
-      // hệ số "n", "2n" của phản ứng polime: cân bằng theo một mắt xích (n = 1), hiển thị giữ chữ n
+      // hệ số "n", "2n" của phản ứng polymer: cân bằng theo một mắt xích (n = 1), hiển thị giữ chữ n
       const m = /^(\d*n|\d+)?((?:[A-Z]|[[(]).*)$/.exec(x);
       if (!m) return {f: x, c: null, t: null};
       const raw = m[1];
@@ -200,9 +200,9 @@ export interface Query {
   verb: boolean;
   /** chất viết lặp ("Gly + Gly") */
   repeat: Set<string>;
-  /** viết kiểu polime (hệ số n) hoặc nói "trùng hợp / trùng ngưng" */
+  /** viết kiểu polymer (hệ số n) hoặc nói "trùng hợp / trùng ngưng" */
   poly: boolean;
-  /** tên chỉ cả nhóm chất ("đường", "axit"): cần hỏi lại */
+  /** tên chỉ cả nhóm chất ("đường", "acid"): cần hỏi lại */
   choose?: Choose;
   /** đoạn không đọc ra chất nào */
   unknown: string[];
@@ -216,7 +216,7 @@ export interface Choose {
   options: {formula: string; label: string}[];
 }
 
-const VERB = /(?<!\p{L})(?:tác dụng|phản ứng|cho .{1,60}?(?:vào|tác dụng|với)|nhỏ .{1,40}?vào|sục .{1,40}?vào|đốt|nhiệt phân|điện phân|nung|hòa tan|ngâm|thả|dẫn .{1,40}?qua|lên men|thủy phân|xà phòng hóa|este hóa|tráng bạc|hoàn thành|viết phương trình|sản phẩm)(?!\p{L})/iu;
+const VERB = /(?<!\p{L})(?:tác dụng|phản ứng|cho .{1,60}?(?:vào|tác dụng|với)|nhỏ .{1,40}?vào|sục .{1,40}?vào|đốt|nhiệt phân|điện phân|nung|hòa tan|ngâm|thả|dẫn .{1,40}?qua|lên men|thủy phân|xà phòng hóa|este hóa|ester hóa|tráng bạc|hoàn thành|viết phương trình|sản phẩm)(?!\p{L})/iu;
 const OPEN_TOKEN = /^(?:\?+|…|\.{2,}|x|y|z|\(\?\))$/i;
 const ROMAN = /^[IVX]+$/;
 
@@ -408,7 +408,7 @@ function scoreEntry(q: Query, e: CatalogEntry): number | null {
   else for (const f of extra) s -= IMPLICIT.has(f) ? 1.5 : 4;
   if (q.left.length && extra.length && !q.leftOpen && q.left.length < 2 && e.left.length > 1 && !q.cond.has('t°') && !q.cond.has('đp')) s -= 1;
   s += q.right.length * 2;
-  // polime chỉ khi người viết hệ số n / nói trùng hợp; chất viết lặp ("Gly + Gly") hợp với dòng có hệ số 2
+  // polymer chỉ khi người viết hệ số n / nói trùng hợp; chất viết lặp ("Gly + Gly") hợp với dòng có hệ số 2
   if (e.coefText && !q.poly) s -= 2;
   if (q.poly && !e.coefText && !e.none) s -= 3;
   for (const f of q.repeat) if (e.written && (e.written[e.left.indexOf(f)] ?? 1) >= 2) s += 2;
@@ -417,7 +417,7 @@ function scoreEntry(q: Query, e: CatalogEntry): number | null {
   const eConc = CONC.find((c) => ec.has(c));
   if (uConc && eConc && uConc !== eConc) return null;
   if (uConc && !eConc && e.left.some((f) => f === 'HNO3' || f === 'H2SO4')) {
-    if (uConc === 'đặc' && e.left.includes('H2SO4')) return null; // H₂SO₄ đặc không theo luật axit loãng
+    if (uConc === 'đặc' && e.left.includes('H2SO4')) return null; // H₂SO₄ đặc không theo luật acid loãng
     s -= 1;
   }
   if (uConc && eConc === uConc) s += 3;
@@ -452,7 +452,7 @@ function scoreEntry(q: Query, e: CatalogEntry): number | null {
     const [k] = c.split(':');
     if ((k === 'dư' || k === 'thiếu') && !e.cond.includes(c)) s -= 1;
   }
-  if (q.cond.has('t°') && !eHot && !eDp && !e.cond.some((c) => /°|tia lửa|crackinh/.test(c))) s -= 0.5;
+  if (q.cond.has('t°') && !eHot && !eDp && !e.cond.some((c) => /°|tia lửa|cracking/.test(c))) s -= 0.5;
   if (q.cond.has('t°') && eHot) s += 0.5;
   if (e.none && !uConc && !uCold) s -= 0.2;
   return s;
@@ -487,9 +487,9 @@ export interface ReactionResult {
   test?: boolean;
   /** chất đại diện cho hỗn hợp người viết gọi tên ("dầu ăn") */
   nameNote?: string;
-  /** hệ số dạng chữ của phản ứng polime ("n", "2n"), cùng thứ tự left rồi right */
+  /** hệ số dạng chữ của phản ứng polymer ("n", "2n"), cùng thứ tự left rồi right */
   coefText?: (string | null)[];
-  /** phương trình viết theo công thức cấu tạo (polime, peptit) */
+  /** phương trình viết theo công thức cấu tạo (polymer, peptide) */
   show?: string;
   /** phương trình ion đầy đủ / thu gọn (phản ứng trong dung dịch) */
   ionic?: IonicEquation;
@@ -537,17 +537,17 @@ function modernize(core: ReactionCore): {core: ReactionCore; legacy?: string} {
 export function relatedModel(core: ReactionCore, coefText?: (string | null)[] | null): {id: string; label: string} | undefined {
   const all = [...core.left, ...core.right];
   const cls = all.map((f) => substance(f)?.cls);
-  if (coefText || /trùng hợp|trùng ngưng/.test(core.kind)) return {id: 'CHEM_POLYMER', label: 'Mô hình polime: trùng hợp và trùng ngưng'};
-  if (/peptit|biure/.test(core.kind) || cls.includes('amino axit')) return {id: 'CHEM_AMINO_PROTEIN', label: 'Mô hình amino axit, peptit, điểm đẳng điện'};
+  if (coefText || /trùng hợp|trùng ngưng/.test(core.kind)) return {id: 'CHEM_POLYMER', label: 'Mô hình polymer: trùng hợp và trùng ngưng'};
+  if (/peptide|biuret/.test(core.kind) || cls.includes('amino acid')) return {id: 'CHEM_AMINO_PROTEIN', label: 'Mô hình amino acid, peptide, điểm đẳng điện'};
   if (/điện phân/.test(core.kind)) return {id: 'CHEM_ELECTROLYSIS', label: 'Mô hình điện phân và định luật Faraday'};
   if (/xà phòng hóa/.test(core.kind) && cls.includes('chất béo')) return {id: 'CHEM_LIPID_SOAP', label: 'Mô hình chất béo, xà phòng, micelle'};
   if (core.left.includes('C3H6') && core.left.some((f) => f === 'HBr' || f === 'HCl' || f === 'H2O')) return {id: 'CHEM_ORGANIC_REACTIONS', label: 'Mô hình cơ chế cộng theo quy tắc Markovnikov'};
-  if (all.some((f) => f === 'C6H12O6' || f === 'C12H22O11')) return {id: 'CHEM_CARBOHYDRATE', label: 'Mô hình cấu tạo glucozơ mạch hở, mạch vòng'};
+  if (all.some((f) => f === 'C6H12O6' || f === 'C12H22O11')) return {id: 'CHEM_CARBOHYDRATE', label: 'Mô hình cấu tạo glucose mạch hở, mạch vòng'};
   if (all.some((f) => f.includes('[') && /Cu|Zn|Ag|Cr|Fe|Ni|Co/.test(f))) return {id: 'CHEM_TRANSITION_COMPLEX', label: 'Mô hình phức chất và màu của ion kim loại chuyển tiếp'};
   if (/nhiệt nhôm/.test(core.kind) || (core.left.includes('CO') && core.left.some((f) => /^Fe\d*O\d*$/.test(f)))) return {id: 'CHEM_METALLURGY', label: 'Mô hình lò cao luyện gang'};
-  if (core.left.includes('SO2') && core.left.includes('O2')) return {id: 'CHEM_INDUSTRIAL_PROCESS', label: 'Mô hình sản xuất axit sunfuric'};
+  if (core.left.includes('SO2') && core.left.includes('O2')) return {id: 'CHEM_INDUSTRIAL_PROCESS', label: 'Mô hình sản xuất sulfuric acid'};
   if (/kim loại \+ muối/.test(core.kind)) return {id: 'CHEM_ELECTROCHEM_SERIES', label: 'Mô hình dãy điện hóa của kim loại'};
-  if (/trung hòa/.test(core.kind) && core.left.some((f) => f === 'HCl' || f === 'H2SO4' || f === 'HNO3') && core.left.some((f) => f === 'NaOH' || f === 'KOH')) return {id: 'CHEM_EQUILIBRIUM_TITRATION', label: 'Chuẩn độ axit – bazơ (phòng thực hành)'};
+  if (/trung hòa/.test(core.kind) && core.left.some((f) => f === 'HCl' || f === 'H2SO4' || f === 'HNO3') && core.left.some((f) => f === 'NaOH' || f === 'KOH')) return {id: 'CHEM_EQUILIBRIUM_TITRATION', label: 'Chuẩn độ acid – base (phòng thực hành)'};
   return undefined;
 }
 
@@ -650,7 +650,7 @@ export function resolveQuery(q: Query): ReactionResult | null {
       // phương án khác: cùng chất tham gia với phản ứng được chọn (chỉ được khác nhau ở H₂O, O₂)
       const diff = [...s.e.left.filter((f) => !best.e.left.includes(f)), ...best.e.left.filter((f) => !s.e.left.includes(f))];
       if (diff.some((f) => f !== 'H2O' && f !== 'O2')) continue;
-      if (!!s.e.coefText !== !!best.e.coefText) continue; // polime chỉ gợi ý phản ứng polime
+      if (!!s.e.coefText !== !!best.e.coefText) continue; // polymer chỉ gợi ý phản ứng polymer
       seen.add(lab);
       alts.push({entryId: s.e.id, label: lab});
       if (alts.length >= 6) break;
@@ -696,7 +696,7 @@ const NOT_BARE = new Set(['tin']);
 
 /**
  * Cả câu chỉ là MỘT chất ("ethanol", "tính chất của dầu ăn", "C2H4") → công thức + ghi chú đại diện;
- * chỉ là tên một nhóm chất ("axit", "đường") → `choose`; null nếu không phải.
+ * chỉ là tên một nhóm chất ("acid", "đường") → `choose`; null nếu không phải.
  */
 export function bareSubstance(raw: string): {formula: string; note: string; choose?: Choose} | null {
   const t = raw

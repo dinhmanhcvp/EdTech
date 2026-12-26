@@ -1,7 +1,7 @@
 /**
  * Phương trình ion đầy đủ và ion thu gọn cho phản ứng trong dung dịch nước.
- * Quy ước SGK: chỉ viết dạng ion các chất điện li mạnh tan trong nước (axit mạnh, kiềm, muối tan); giữ dạng phân tử
- * chất kết tủa, chất khí, nước, chất điện li yếu (CH₃COOH, HF, H₂S, H₃PO₄…), oxit, kim loại, phức chất ít phân li, chất hữu cơ.
+ * Quy ước SGK: chỉ viết dạng ion các chất điện li mạnh tan trong nước (acid mạnh, kiềm, muối tan); giữ dạng phân tử
+ * chất kết tủa, chất khí, nước, chất điện li yếu (CH₃COOH, HF, H₂S, H₃PO₄…), oxide, kim loại, phức chất ít phân li, chất hữu cơ.
  * H₂SO₄ đặc viết dạng phân tử. Ion có mặt ở cả hai vế (ion không tham gia) được lược bỏ, rồi chia cho ước chung.
  */
 import {ionsOf} from './rules';
@@ -70,7 +70,7 @@ export function ionsOfSpecies(f: string, opts: {concH2SO4?: boolean; product?: b
   if (f === 'H2SO4' && opts.concH2SO4) return null;
   if (STRONG_ACID[f]) return STRONG_ACID[f];
   if (MANUAL[f]) return MANUAL[f];
-  // muối natri/kali của axit hữu cơ: XCOONa → Na⁺ + XCOO⁻
+  // muối sodium/potassium của acid hữu cơ: XCOONa → Na⁺ + XCOO⁻
   const carbox = /^(.+COO)(Na|K)$/.exec(f);
   if (carbox && /C/.test(carbox[1]) && !ionsOf(f)) return [[`${carbox[2]}+`, 1], [`${carbox[1]}-`, 1]];
   const io = ionsOf(f);

@@ -1,7 +1,7 @@
 'use client';
 /**
  * Thí nghiệm mô phỏng 3D của Phòng phản ứng (cùng mô tả `Visual` với bản 2D): ống nghiệm / cốc / đốt trong bình khí /
- * nung trên đèn cồn / điện phân / bình cầu khí / mạch polime, kèm chai hóa chất dán nhãn của các chất tham gia.
+ * nung trên đèn cồn / điện phân / bình cầu khí / mạch polymer, kèm chai hóa chất dán nhãn của các chất tham gia.
  * Dụng cụ dựng bằng Blender (`tools/lab-models/reaction_parts.py` → `reaction-parts.glb`); mẩu rắn, kết tủa, bọt, khí vẽ bằng
  * `chemFx3D` (cùng bộ với bàn Hóa). Xoay, phóng bằng chuột hay ngón tay (khung Stage3D chung của bảng).
  * `clock()` trả 0 (trước) / 1 (sau) để dừng ở một mốc, null = chạy theo thời gian; dựng lại cảnh (đổi `key`) là chạy lại từ đầu.
@@ -281,7 +281,7 @@ export function reactionDef(v: Visual, opts: SceneOpts): SceneDef {
             liqMat.opacity = aFrom + (aTo - aFrom) * p;
           });
 
-          // lớp không tan nổi trên mặt (dầu mỡ, este, benzen; xà phòng rắn)
+          // lớp không tan nổi trên mặt (dầu mỡ, ester, benzene; xà phòng rắn)
           if (v.layer) {
             const ly = v.layer;
             const soap = ly.mode === 'soap';
@@ -413,8 +413,8 @@ export function reactionDef(v: Visual, opts: SceneOpts): SceneDef {
               const wire = new THREE.CatmullRomCurve3([post, new THREE.Vector3(post.x * 2.1, 0.3, -0.6), new THREE.Vector3(x * 2.2, 1.1, -0.3), new THREE.Vector3(x * 1.3, 1.36, -0.05), top]);
               root.add(mesh(new THREE.TubeGeometry(wire, 64, 0.016, 10, false), std(i ? '#DC2626' : '#111827', {roughness: 0.4})));
             });
-            addLabel('catot (−)', new THREE.Vector3(ex[0] - 0.2, 1.05, 0.3), '#1F2937');
-            addLabel('anot (+)', new THREE.Vector3(ex[1] + 0.2, 1.05, 0.3), '#B91C1C');
+            addLabel('cathode (−)', new THREE.Vector3(ex[0] - 0.2, 1.05, 0.3), '#1F2937');
+            addLabel('anode (+)', new THREE.Vector3(ex[1] + 0.2, 1.05, 0.3), '#B91C1C');
             const cath = v.gases.find((g) => g.formula === 'H2');
             const an = v.gases.find((g) => g.formula !== 'H2');
             if (cath) {
@@ -435,7 +435,7 @@ export function reactionDef(v: Visual, opts: SceneOpts): SceneDef {
                 coat.visible = p > 0.08;
                 coat.scale.set(0.82 + 0.25 * p, 1, 0.82 + 0.25 * p);
               });
-              addLabel(`${pretty(metal.formula)} bám vào catot`, new THREE.Vector3(ex[0] - 0.5, 0.2, 0.35), '#92400E', (p) => p > 0.3);
+              addLabel(`${pretty(metal.formula)} bám vào cathode`, new THREE.Vector3(ex[0] - 0.5, 0.2, 0.35), '#92400E', (p) => p > 0.3);
             }
           }
 
@@ -621,7 +621,7 @@ export function reactionDef(v: Visual, opts: SceneOpts): SceneDef {
           addLabel(v.smoke ? `khói ${pretty(v.ppt?.formula ?? '')}`.trim() : 'sản phẩm', new THREE.Vector3(-0.95, 1.05, 0.2), '#92400E', (p) => p >= 0.5 && !opts.none);
         }
 
-        // ================================================== polime / peptit: hạt mắt xích nối thành mạch
+        // ================================================== polymer / peptide: hạt mắt xích nối thành mạch
         if (setup === 'poly' && v.poly) {
           const info = v.poly;
           const peptide = !/n$/.test(info.product) && !!info.byproduct;

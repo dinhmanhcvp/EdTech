@@ -65,21 +65,21 @@ describe('Student Socratic Companion & Dashboards (Phase 4)', () => {
       <ChemicalBalanceScale
         leftAtomsCount={2}
         rightAtomsCount={3}
-        elementName="Oxi (O)"
-        feedbackText="Vế phải đang thừa 1 nguyên tử Oxi"
+        elementName="Oxygen (O)"
+        feedbackText="Vế phải đang thừa 1 nguyên tử Oxygen"
       />
     );
 
-    expect(screen.getByText('2 Oxi (O)')).toBeTruthy();
-    expect(screen.getByText('3 Oxi (O)')).toBeTruthy();
-    expect(screen.getByText(/Vế phải đang thừa 1 nguyên tử Oxi/)).toBeTruthy();
+    expect(screen.getByText('2 Oxygen (O)')).toBeTruthy();
+    expect(screen.getByText('3 Oxygen (O)')).toBeTruthy();
+    expect(screen.getByText(/Vế phải đang thừa 1 nguyên tử Oxygen/)).toBeTruthy();
 
     // Rerender with balanced equation
     rerender(
       <ChemicalBalanceScale
         leftAtomsCount={6}
         rightAtomsCount={6}
-        elementName="Oxi (O)"
+        elementName="Oxygen (O)"
         feedbackText="Cân bằng"
       />
     );
@@ -159,13 +159,13 @@ describe('Student Socratic Companion & Dashboards (Phase 4)', () => {
       <ParentPulse
         studentName="Nguyễn Văn An"
         gritScore={88}
-        narrativeText="An đã kiên trì thử 4 lần để cân bằng phản ứng Sắt và Oxi."
-        conversationStarters={['Hôm nay con đã khám phá ra quy luật nào về Oxi?']}
+        narrativeText="An đã kiên trì thử 4 lần để cân bằng phản ứng Sắt và Oxygen."
+        conversationStarters={['Hôm nay con đã khám phá ra quy luật nào về Oxygen?']}
       />
     );
     expect(screen.getByText('88 / 100')).toBeTruthy();
     expect(screen.getByText(/An đã kiên trì thử 4 lần/)).toBeTruthy();
-    expect(screen.getByText(/Hôm nay con đã khám phá ra quy luật nào về Oxi?/)).toBeTruthy();
+    expect(screen.getByText(/Hôm nay con đã khám phá ra quy luật nào về Oxygen?/)).toBeTruthy();
   });
 
   /**
@@ -219,7 +219,7 @@ describe('Student Socratic Companion & Dashboards (Phase 4)', () => {
       <ChemicalBalanceScale
         leftAtomsCount={6}
         rightAtomsCount={6}
-        elementName="Oxi (O)"
+        elementName="Oxygen (O)"
         feedbackText="Cân bằng"
         onAdjustLeft={onAdjustLeft}
         onAdjustRight={onAdjustRight}
@@ -264,7 +264,7 @@ describe('Student Socratic Companion & Dashboards (Phase 4)', () => {
     fireEvent.click(pushBtn);
 
     const toast = screen.getByTestId('pushed-board-toast');
-    expect(toast.textContent).toContain('Đã đẩy bài toán Cân bằng Oxi');
+    expect(toast.textContent).toContain('Đã đẩy bài toán Cân bằng Oxygen');
 
     // 2. Parent Pulse fireworks cheer
     render(
@@ -524,8 +524,8 @@ describe('Student Socratic Companion & Dashboards (Phase 4)', () => {
     fireEvent.click(screen.getByTestId('director-wrong-btn'));
     const wrapper = () => screen.getByTestId('balance-scale-wrapper');
     const scale = () => within(wrapper()).getByTestId('chemical-balance-scale');
-    expect(scale().textContent).toContain('2 Oxi (O)');
-    expect(scale().textContent).toContain('3 Oxi (O)');
+    expect(scale().textContent).toContain('2 Oxygen (O)');
+    expect(scale().textContent).toContain('3 Oxygen (O)');
     // vế trái +2 hai lần = 6, vế phải +3 một lần = 6
     fireEvent.click(within(wrapper()).getByTestId('adjust-left-plus'));
     fireEvent.click(within(wrapper()).getByTestId('adjust-left-plus'));
@@ -534,7 +534,7 @@ describe('Student Socratic Companion & Dashboards (Phase 4)', () => {
     expect(within(wrapper()).getByTestId('apply-balanced-btn')).toBeTruthy();
     // không âm khi bấm trừ quá tay
     for (let i = 0; i < 6; i++) fireEvent.click(within(wrapper()).getByTestId('adjust-left-minus'));
-    expect(scale().textContent).toContain('0 Oxi (O)');
+    expect(scale().textContent).toContain('0 Oxygen (O)');
   });
 });
 

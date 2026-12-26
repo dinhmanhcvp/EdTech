@@ -12,20 +12,20 @@ const one = (f: CanvasMark): CanvasMark[] => [f];
 // ============================================================ ADN
 // p: unzip (%), pairs (20), gc, at (số cặp), sep (số cặp đã tách); L: cx, top, bot
 ENGINE16_THEORIES.ENGINE_BIO_DNA = {
-  intro: 'Hai mạch ADN bắt cặp bổ sung bằng liên kết hiđro: A–T có 2, G–C có 3. Chạm một đại lượng để thấy phần tương ứng của chuỗi xoắn.',
+  intro: 'Hai mạch ADN bắt cặp bổ sung bằng liên kết hydrogen: A–T có 2, G–C có 3. Chạm một đại lượng để thấy phần tương ứng của chuỗi xoắn.',
   lines: [
     {title: 'Nguyên tắc bổ sung', tex: `${t('at', 'A = T\\ (2\\ \\text{liên kết H})')},\\qquad ${t('gc', 'G \\equiv C\\ (3\\ \\text{liên kết H})')}`},
     {title: 'Quy tắc Chargaff', tex: `\\dfrac{A + G}{T + C} = 1`},
-    {title: 'Tổng số liên kết hiđro', tex: `${t('H', 'H')} = 2\\,N_{AT} + 3\\,N_{GC}`},
+    {title: 'Tổng số liên kết hydrogen', tex: `${t('H', 'H')} = 2\\,N_{AT} + 3\\,N_{GC}`},
     {title: 'Kích thước chuỗi xoắn B', tex: `\\text{0,34 nm}/\\text{cặp};\\quad ${t('pitch', '3{,}4\\ \\text{nm}/\\text{vòng}')} = 10\\ \\text{cặp}`},
     {title: 'Mức tách mạch (helicase)', tex: `${t('sep', 'số\\ cặp\\ đã\\ tách')} = \\dfrac{\\text{độ\\ tách}}{100}\\cdot N`},
   ],
   terms: {
-    at: ft('Cặp A–T', 'Adenin bắt đôi với timin bằng 2 liên kết hiđro; vì cặp này ít liên kết hơn nên đoạn giàu A–T dễ tách mạch hơn.', ['helix'], (c) => V(c.p.at, 'cặp')),
-    gc: ft('Cặp G–C', 'Guanin bắt đôi với xitozin bằng 3 liên kết hiđro, bền hơn A–T; ADN giàu G–C có nhiệt độ nóng chảy cao hơn.', ['helix'], (c) => V(c.p.gc, 'cặp')),
-    H: ft('Tổng liên kết hiđro', 'Mỗi cặp A–T góp 2, mỗi cặp G–C góp 3; tính trên các cặp đang hiển thị.', ['helix'], (c) => V(2 * c.p.at + 3 * c.p.gc)),
+    at: ft('Cặp A–T', 'Adenin bắt đôi với timin bằng 2 liên kết hydrogen; vì cặp này ít liên kết hơn nên đoạn giàu A–T dễ tách mạch hơn.', ['helix'], (c) => V(c.p.at, 'cặp')),
+    gc: ft('Cặp G–C', 'Guanin bắt đôi với xitozin bằng 3 liên kết hydrogen, bền hơn A–T; ADN giàu G–C có nhiệt độ nóng chảy cao hơn.', ['helix'], (c) => V(c.p.gc, 'cặp')),
+    H: ft('Tổng liên kết hydrogen', 'Mỗi cặp A–T góp 2, mỗi cặp G–C góp 3; tính trên các cặp đang hiển thị.', ['helix'], (c) => V(2 * c.p.at + 3 * c.p.gc)),
     pitch: ft('Bước xoắn 3,4 nm', 'Một vòng xoắn dài 3,4 nm gồm 10 cặp nuclêôtit, mỗi cặp cách nhau 0,34 nm; đường kính chuỗi khoảng 2 nm.', ['pitch'], (c) => V(nf(0.34 * c.p.pairs, 3), 'nm', `${c.p.pairs}\\ \\text{cặp}`)),
-    sep: ft('Vùng helicase đã tách', 'Enzim helicase phá liên kết hiđro, tách hai mạch thành chạc sao chép; thanh trượt điều khiển phần trăm đoạn đã tách.', ['fork'], (c) => V(c.p.sep, 'cặp', `${nf(c.p.unzip, 3)}\\ \\%`)),
+    sep: ft('Vùng helicase đã tách', 'Enzyme helicase phá liên kết hydrogen, tách hai mạch thành chạc sao chép; thanh trượt điều khiển phần trăm đoạn đã tách.', ['fork'], (c) => V(c.p.sep, 'cặp', `${nf(c.p.unzip, 3)}\\ \\%`)),
   },
   marks: {
     helix: () => one((g) => box(g, 190, 14, 200, 312)),
@@ -45,7 +45,7 @@ ENGINE16_THEORIES.ENGINE_BIO_LEAF = {
     {title: 'Khí khổng', tex: `${t('st', 'T > 45\\,^\\circ C \\Rightarrow \\text{khí\\ khổng\\ đóng}')}`},
   ],
   terms: {
-    f: ft('Hệ số nhiệt độ f(T)', 'Dạng parabol cực đại bằng 1 tại 30 °C và về 0 ở 10 °C và 50 °C; enzim quang hợp hoạt động tốt nhất ở nhiệt độ vừa phải.', ['peak'], (c) => V(nf(c.p.f, 3))),
+    f: ft('Hệ số nhiệt độ f(T)', 'Dạng parabol cực đại bằng 1 tại 30 °C và về 0 ở 10 °C và 50 °C; enzyme quang hợp hoạt động tốt nhất ở nhiệt độ vừa phải.', ['peak'], (c) => V(nf(c.p.f, 3))),
     T: ft('Nhiệt độ T', 'Điểm đỏ trên đồ thị cho nhiệt độ đang đặt; càng xa 30 °C hiệu suất càng thấp.', ['now'], (c) => V(c.p.T, '°C')),
     I: ft('Cường độ ánh sáng I', 'Phần trăm so với ánh sáng tối đa; trong mô hình này R tỉ lệ thuận với I (chưa tính điểm bão hòa ánh sáng).', ['now'], (c) => V(c.p.I, '%')),
     R: ft('Cường độ quang hợp R', 'Tích của hệ số nhiệt độ và ánh sáng, tính theo phần trăm mức tối đa; là độ cao điểm đỏ trên đồ thị.', ['now'], (c) => V(c.p.R, '%')),

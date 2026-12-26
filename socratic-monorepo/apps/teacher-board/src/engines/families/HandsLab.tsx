@@ -1314,7 +1314,7 @@ const ChemLab: React.FC<{initial?: string}> = ({initial = ''}) => {
   });
   Object.assign(live.current, {lab, group, scale, active});
   const [incident, setIncident] = useState<string | null>(null);
-  const [epoch, setEpoch] = useState(0); // đặt lại: dựng lại cảnh 3D để xoá vũng axit, bọt, vị trí chai và ống
+  const [epoch, setEpoch] = useState(0); // đặt lại: dựng lại cảnh 3D để xoá vũng acid, bọt, vị trí chai và ống
   live.current.report = setIncident;
   const [care, setCare] = useState<CareState | null>(null);
   live.current.onCare = setCare;

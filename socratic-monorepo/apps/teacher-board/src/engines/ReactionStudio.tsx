@@ -15,10 +15,11 @@ import {drawExperiment} from './reactionExperimentDraw';
 import {matchChemEquation, type EquationMeta} from '../utils/chemBalanceBlueprint';
 import {condLabel, entriesWith, fromEntry, reactionFromEntryId, type ReactionResult} from '../utils/chemReact/complete';
 import {phenomena, pretty, type Phenomenon} from '../utils/chemReact/visual';
-import {substance} from '../utils/chemReact/substances';
+import {showName, substance} from '../utils/chemReact/substances';
 import {hexOf} from '../utils/chemReact/colors';
 import {propertyCard} from '../utils/chemReact/properties';
 import {parseFormula, sideCounts} from '../utils/chemEquation';
+import {liveChanged, useLiveModel} from '../utils/liveModel';
 
 interface Props {
   blueprint: SimulationBlueprint;
@@ -44,7 +45,7 @@ function Formula({f, coef}: {f: string; coef?: number | string | null}) {
 }
 
 function Equation({r, showCoefs}: {r: ReactionResult; showCoefs: boolean}) {
-  // polime: hệ số chữ "n", "2n" luôn hiện (là một phần cách viết); còn lại theo nút "hiện hệ số"
+  // polymer: hệ số chữ "n", "2n" luôn hiện (là một phần cách viết); còn lại theo nút "hiện hệ số"
   const c = (i: number) => (r.coefText ? r.coefText[i] : showCoefs && r.coefs ? r.coefs[i] : undefined);
   const nL = r.left.length;
   return (
@@ -201,8 +202,17 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blueprint]);
 
-  const reagents = useMemo(() => (r ? r.left.map((f) => ({formula: f, name: substance(f)?.viName ?? substance(f)?.name ?? f})) : []), [r]);
+  const reagents = useMemo(() => (r ? r.left.map((f) => ({formula: f, name: showName(f)})) : []), [r]);
   const signs = useMemo(() => (r ? phenomena(r.visual, r.none, r.dH) : []), [r]);
+
+  // lời mô tả đi theo cái đang hiện: thí nghiệm, thẻ một chất, câu hỏi chọn chất; chỉ tab Cân bằng mới là chiếc cân hai đĩa
+  const one = !r && ask.substance ? substance(ask.substance) : undefined;
+  const oneCard = one && propertyCard(one);
+  const onScale = tab === 'bal' && (r ? true : !(ask.substance || ask.choose));
+  const tell = onScale ? '' : r ? r.observations.map((o) => o.replace(/\.$/, '')).join('. ') + '.' : one ? `${pretty(one.formula)}, ${showName(one.formula)}: ${oneCard!.physical.join(', ')}.` : ask.note ?? '';
+  const why = onScale ? undefined : r ? (r.none ? r.note || undefined : undefined) : oneCard?.chemical.slice(0, 2).join('. ');
+  useLiveModel(() => ({id: 'CHEM_BALANCE_SCALE', ...(tell && {story: 'CHEM_REACTION', tell: () => tell, why})}));
+  useEffect(() => liveChanged(), [tell]);
 
   const expLabels = useMemo(() => {
     if (!r) return {start: '', added: undefined as string | undefined};
@@ -268,7 +278,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
     if (got?.meta.reaction) pick(got.meta.reaction);
     else if (got) setChosen(got.meta);
     else {
-      // lựa chọn là một chất đứng một mình (bảng hỏi "axit" là gì) → thẻ chất đó
+      // lựa chọn là một chất đứng một mình (bảng hỏi "acid" là gì) → thẻ chất đó
       setChosen({...meta, choose: undefined, substance: text, note: ''});
     }
   };

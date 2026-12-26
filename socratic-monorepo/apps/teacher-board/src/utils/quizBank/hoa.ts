@@ -124,7 +124,7 @@ export const HOA = String.raw`
 @ Hóa học 12 · Nguyên tố nhóm IA và IIA
 ? Màu ngọn lửa: Li đỏ tía, Na vàng, K tím nhạt, Ca đỏ cam, Ba lục. Nước cứng chứa nhiều Ca²⁺, Mg²⁺; làm mềm là đưa hai ion này ra khỏi nước, chẳng hạn bằng cách tạo muối không tan.
 = Kim loại nhóm IA, IIA và hợp chất. | Phân biệt: tính chất của nguyên tử tự do, của đơn chất, hay của ion trong muối?
-+ Có thể nhận biết ion Na⁺, K⁺ bằng màu ngọn lửa | Natri cho màu vàng, potassium cho màu tím
++ Có thể nhận biết ion Na⁺, K⁺ bằng màu ngọn lửa | Sodium cho màu vàng, potassium cho màu tím
 - Bảo quản sodium bằng cách ngâm trong nước để ngăn không khí | Sodium phản ứng mãnh liệt với nước; phải ngâm trong dầu hỏa
 - Đun sôi làm mềm được mọi loại nước cứng | Chỉ làm mềm nước có tính cứng tạm thời
 + Trong nhóm IIA, từ magnesium tới barium, muối carbonate càng khó bị nhiệt phân | Độ bền nhiệt của muối carbonate tăng dần
@@ -162,7 +162,7 @@ export const HOA = String.raw`
 
 # CHEM_LIPID_SOAP
 @ Hóa học 12 · Ester – lipid, xà phòng và chất giặt rửa
-? Chất béo là trieste của glycerol với acid béo: (RCOO)₃C₃H₅ + 3NaOH → 3RCOONa + C₃H₅(OH)₃. Chất giặt rửa có đầu ưa nước và đuôi kị nước, kéo vết dầu vào nước.
+? Chất béo là triester của glycerol với acid béo: (RCOO)₃C₃H₅ + 3NaOH → 3RCOONa + C₃H₅(OH)₃. Chất giặt rửa có đầu ưa nước và đuôi kị nước, kéo vết dầu vào nước.
 = Chất béo, xà phòng và chất giặt rửa tổng hợp. | Nhìn phân tử: đầu nào ưa nước, đuôi nào kị nước, và gặp Ca²⁺ thì sao?
 + Thủy phân chất béo trong kiềm luôn thu được glycerol | Chất béo là triester của glycerol với acid béo
 - Xà phòng làm sạch vì phản ứng hóa học biến dầu mỡ thành chất tan | Nó bao quanh giọt dầu thành hạt nhỏ phân tán trong nước, dầu vẫn là dầu
@@ -504,7 +504,7 @@ export const HOA = String.raw`
 @ Hóa học 12 · Tách kim loại, sự ăn mòn kim loại
 ? Tách kim loại là khử ion kim loại: nhiệt luyện dùng C, CO, H₂ cho kim loại hoạt động trung bình; điện phân nóng chảy cho kim loại hoạt động mạnh. Fe₂O₃ + 3CO → 2Fe + 3CO₂. Khối lượng thực tế = lí thuyết × hiệu suất.
 = Tách kim loại từ quặng và luyện gang. | Kim loại này hoạt động mạnh hay trung bình? Chất nào đủ sức lấy oxygen của oxide?
-+ Trong lò cao, carbon monoxide khử oxide sắt thành sắt | CO lấy oxygen của quặng và thành CO₂
++ Trong lò cao, carbon monoxide khử iron oxide thành sắt | CO lấy oxygen của quặng và thành CO₂
 - Có thể dùng CO để tách nhôm từ Al₂O₃ | Aluminium hoạt động mạnh nên phải điện phân nóng chảy
 - Gang cứng nhưng giòn vì chứa ít carbon hơn thép | Gang chứa nhiều carbon hơn, từ khoảng 2% trở lên
 + Tái chế nhôm tốn ít năng lượng hơn nhiều so với tách từ quặng | Chỉ cần nấu chảy, không phải điện phân

@@ -840,7 +840,7 @@ export const MAY = String.raw`
 . H₂O
 . HCl
 
-# CHEM_BALANCE_SCALE
+# CHEM_BALANCE_SCALE CHEM_REACTION
 @ Khoa học tự nhiên 8 · Định luật bảo toàn khối lượng, phương trình hóa học
 ? Tổng khối lượng chất phản ứng = tổng khối lượng sản phẩm, tính cả chất khí. Cân bằng: số nguyên tử mỗi nguyên tố ở hai vế bằng nhau; nên cân bằng nguyên tố đứng một mình sau cùng.
 = Cân bằng phương trình hóa học. | Đếm riêng từng loại nguyên tử ở hai vế, chỉ được đổi hệ số đứng trước.

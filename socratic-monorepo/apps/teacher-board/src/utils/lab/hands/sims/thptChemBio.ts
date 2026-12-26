@@ -2,16 +2,16 @@ import type {SimSpec, Values} from './types';
 
 /** Các bài Hóa – Sinh THPT của danh mục `NGHIEN_CUU_THI_NGHIEM_STEAM_THPT_CHUAN_GDPT2018.md` (bài 11–16). Logic thuần, mô hình định tính đúng chiều. */
 
-// ------------------------------------------------------------------ bài 11: clo khô và clo ẩm
-/** phần màu đã mất của mảnh vải; shortcut: tốc độ tỉ lệ độ ẩm × nồng độ clo, chỉnh để clo ẩm đậm đặc tẩy trắng trong ~2 s (không phải số đo) */
+// ------------------------------------------------------------------ bài 11: chlorine khô và chlorine ẩm
+/** phần màu đã mất của mảnh vải; shortcut: tốc độ tỉ lệ độ ẩm × nồng độ chlorine, chỉnh để chlorine ẩm đậm đặc tẩy trắng trong ~2 s (không phải số đo) */
 export const bleach = (humid: number, cl: number, t: number): number => 1 - Math.exp(-1.5 * (humid / 100) * (cl / 100) * t);
 export const CHLORINE: SimSpec = {
   id: 'chlorine',
-  name: 'Clo khô và clo ẩm',
-  task: 'Mảnh vải màu đặt trong bình khí clo đã làm khô bằng H₂SO₄ đặc. Làm cho vải mất màu hoàn toàn (trên 95 %). Thứ gì thực sự tẩy màu: Cl₂ hay một chất khác?',
+  name: 'Chlorine khô và chlorine ẩm',
+  task: 'Mảnh vải màu đặt trong bình khí chlorine đã làm khô bằng H₂SO₄ đặc. Làm cho vải mất màu hoàn toàn (trên 95 %). Thứ gì thực sự tẩy màu: Cl₂ hay một chất khác?',
   params: [
     {id: 'humid', label: 'Độ ẩm của khí', unit: '%', min: 0, max: 100, init: 0, digits: 0},
-    {id: 'cl', label: 'Nồng độ khí clo', unit: '%', min: 10, max: 100, init: 50, digits: 0},
+    {id: 'cl', label: 'Nồng độ khí chlorine', unit: '%', min: 10, max: 100, init: 50, digits: 0},
     {id: 't', label: 'Thời gian tiếp xúc', unit: 's', min: 0, max: 30, init: 10, digits: 0},
   ],
   solution: {humid: 100, cl: 100, t: 10},
@@ -20,8 +20,8 @@ export const CHLORINE: SimSpec = {
     const ok = b >= 0.95;
     return {
       ok,
-      head: ok ? 'Đạt: vải bị tẩy trắng' : v.humid < 1 ? 'Clo khô: vải không mất màu dù để bao lâu' : `Vải mất ${(b * 100).toFixed(0)} % màu`,
-      lines: ['Cl₂ + H₂O ⇌ HCl + HClO; chính HClO (oxi hoá mạnh) tẩy màu, nên clo khô không tẩy được', 'Khí clo rất độc: ngoài đời phải làm trong tủ hút. Tốc độ tẩy ở đây là mô hình định tính'],
+      head: ok ? 'Đạt: vải bị tẩy trắng' : v.humid < 1 ? 'Chlorine khô: vải không mất màu dù để bao lâu' : `Vải mất ${(b * 100).toFixed(0)} % màu`,
+      lines: ['Cl₂ + H₂O ⇌ HCl + HClO; chính HClO (oxi hoá mạnh) tẩy màu, nên chlorine khô không tẩy được', 'Khí chlorine rất độc: ngoài đời phải làm trong tủ hút. Tốc độ tẩy ở đây là mô hình định tính'],
     };
   },
 };
@@ -45,7 +45,7 @@ export function alkali(metal: number, d: number) {
 export const ALKALI_WATER: SimSpec = {
   id: 'alkali',
   name: 'Kim loại kiềm với nước',
-  task: 'Thả mẩu kim loại kiềm vào cốc nước có phenolphtalein. Chọn kim loại và cỡ mẩu để dung dịch hồng rõ (pH ≥ 11) mà khí H₂ KHÔNG bốc cháy hay nổ. Đi dần từ Li tới Cs: quy luật là gì?',
+  task: 'Thả mẩu kim loại kiềm vào cốc nước có phenolphthalein. Chọn kim loại và cỡ mẩu để dung dịch hồng rõ (pH ≥ 11) mà khí H₂ KHÔNG bốc cháy hay nổ. Đi dần từ Li tới Cs: quy luật là gì?',
   params: [
     {id: 'metal', label: 'Kim loại (1 Li · 2 Na · 3 K · 4 Rb · 5 Cs)', unit: '', min: 1, max: 5, init: 2, digits: 0},
     {id: 'd', label: 'Cỡ mẩu kim loại', unit: 'mm', min: 1, max: 20, init: 10, digits: 1},
@@ -112,7 +112,7 @@ export const TITRATION: SimSpec = {
     return {
       ok,
       head: ok ? `Đạt: dừng ở ${v.V.toFixed(2)} mL, pH = ${pH.toFixed(1)}` : `pH = ${pH.toFixed(2)} · ${v.V < Veq ? 'còn dư acid' : 'đã quá điểm tương đương'}`,
-      lines: [`Điểm tương đương: V = n(HCl)/C(NaOH) = ${Veq.toFixed(2)} mL`, 'Phenolphtalein không màu dưới pH 8,2 và hồng trên đó. Gần điểm tương đương lượng H⁺ dư gần bằng 0 nên một giọt base đổi pH vài đơn vị'],
+      lines: [`Điểm tương đương: V = n(HCl)/C(NaOH) = ${Veq.toFixed(2)} mL`, 'Phenolphthalein không màu dưới pH 8,2 và hồng trên đó. Gần điểm tương đương lượng H⁺ dư gần bằng 0 nên một giọt base đổi pH vài đơn vị'],
     };
   },
 };

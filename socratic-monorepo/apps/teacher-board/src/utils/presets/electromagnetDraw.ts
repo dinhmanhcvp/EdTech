@@ -66,7 +66,7 @@ export function drawElectromagnet(p: {N: number; I: number; x: number}, t: numbe
       if (q) out.push(head(X(q.x), Y(q.y), -q.a, 4.5 + 2 * lv, LINE, 0.5 + 0.5 * lv));
     }
   });
-  if (on && lines.length) out.push(txt(X(-15), Y(13.5), 'đường sức từ', {size: 11, fill: LINE}));
+  if (on && lines.length) out.push(txt(X(-20), Y(10.5) + 4, 'đường sức từ', {size: 12, fill: LINE}));
 
   // kim nam châm thử: quay theo B tại chỗ, đậm khi từ trường ở đó mạnh; tắt điện thì chỉ hướng Bắc địa lí (lên trên)
   const w = wiresOf(p.N, p.I, p.x);
@@ -85,9 +85,10 @@ export function drawElectromagnet(p: {N: number; I: number; x: number}, t: numbe
   const step = (COIL_L * K) / turns;
   const top = Y(COIL_R);
   const bot = Y(-COIL_R);
-  for (let i = 0; i <= turns; i++) {
+  // vòng sau nối chân vòng trước với đỉnh vòng kế bên trái: dòng điện từ cực dương vào đầu phải, đi xuống ở mặt trước, dần sang trái
+  for (let i = 1; i <= turns; i++) {
     const x = X(-COIL_L / 2) + i * step;
-    out.push({t: 'line', x1: x + step * 0.5, y1: top, x2: x, y2: bot, stroke: '#7A4A12', w: 2.2, o: 0.55});
+    out.push({t: 'line', x1: x - step * 0.5, y1: top, x2: x, y2: bot, stroke: '#7A4A12', w: 2.2, o: 0.55});
   }
 
   // lõi sắt: trụ thép, hai đầu nhuốm màu cực khi bị từ hóa, miền từ bên trong xếp hàng theo B
@@ -115,19 +116,19 @@ export function drawElectromagnet(p: {N: number; I: number; x: number}, t: numbe
       const y = cy0 + ((r + 0.5) * ch) / 2;
       out.push({t: 'line', x1: x - Math.cos(a) * 3.5, y1: y + Math.sin(a) * 3.5, x2: x + Math.cos(a) * 3.5, y2: y - Math.sin(a) * 3.5, stroke: '#2B2823', w: 1.1, arrow: true, o: 0.55 + 0.4 * mag});
     }
-  out.push(txt(cx0 + cw / 2, Math.max(cy0 + ch, bot) + 14, mag > 0.05 ? 'lõi sắt (bị từ hóa)' : 'lõi sắt', {size: 10.5, fill: '#4B5058'}));
+  out.push(txt(cx0 + cw / 2, Math.max(cy0 + ch, bot) + 14, mag > 0.05 ? 'lõi sắt nhiễm từ' : 'lõi sắt', {size: 11.5, bold: true, fill: '#4B5058'}));
 
   // cuộn dây: nửa trước (đồng sáng), mũi tên chiều dòng điện trên vài vòng
   for (let i = 0; i <= turns; i++) {
     const x = X(-COIL_L / 2) + i * step;
     // vòng phía trước trong mờ: vẫn thấy lõi và miền từ bên trong ống
-    out.push({t: 'line', x1: x, y1: top, x2: x + step * 0.5, y2: bot, stroke: COPPER, w: 2.2, o: 0.5});
+    out.push({t: 'line', x1: x + step * 0.5, y1: top, x2: x, y2: bot, stroke: COPPER, w: 2.2, o: 0.5});
   }
   if (on)
     for (const i of [1, Math.round(turns / 2), turns - 1]) {
       const x = X(-COIL_L / 2) + (i + 0.25) * step;
       // nhìn từ trước: dòng điện trên mặt trước chạy xuống khi I > 0 (quy tắc nắm tay phải cho B hướng sang phải)
-      const a = Math.atan2(bot - top, step * 0.5) * 1 + (sg > 0 ? 0 : Math.PI);
+      const a = Math.atan2(bot - top, -step * 0.5) + (sg > 0 ? 0 : Math.PI);
       out.push(head(x, (top + bot) / 2, a, 5, C.red));
     }
 
@@ -136,12 +137,12 @@ export function drawElectromagnet(p: {N: number; I: number; x: number}, t: numbe
   const rx = X(COIL_L / 2) + step * 0.5;
   const by0 = 318;
   out.push(
-    {t: 'poly', pts: [[lx, bot], [lx, by0], [CX - 26, by0]], stroke: COPPER, w: 2},
-    {t: 'poly', pts: [[rx, bot], [rx, by0], [CX + 26, by0]], stroke: COPPER, w: 2},
+    {t: 'poly', pts: [[lx, bot], [lx, by0], [CX - 26, by0]], stroke: COPPER, w: 2, close: false},
+    {t: 'poly', pts: [[rx, top], [rx, by0], [CX + 26, by0]], stroke: COPPER, w: 2, close: false},
     {t: 'rect', x: CX - 26, y: by0 - 14, w: 52, h: 28, rx: 5, fill: '#2B2823'},
     txt(CX - 15, by0 + 5, sg > 0 ? '−' : '+', {size: 15, bold: true, fill: sg > 0 ? '#9DB4E8' : '#FF8A65'}),
     txt(CX + 15, by0 + 5, sg > 0 ? '+' : '−', {size: 15, bold: true, fill: sg > 0 ? '#FF8A65' : '#9DB4E8'}),
-    txt(CX, by0 + 28, `nguồn · I = ${f1(Math.abs(p.I))} A · N = ${p.N} vòng`, {size: 10.5, fill: C.ink}),
+    txt(CX, by0 + 28, `nguồn · I = ${f1(Math.abs(p.I))} A · N = ${p.N} vòng`, {size: 12, fill: C.ink}),
   );
   // hạt mang dòng điện chạy trên dây nối (nhanh hơn khi I lớn)
   if (on) {
@@ -168,25 +169,25 @@ export function drawElectromagnet(p: {N: number; I: number; x: number}, t: numbe
     const dir = p.x > 0 ? -1 : 1;
     const len = 14 + 50 * pull * Math.min(1, B0 / 0.02);
     const ax = dir > 0 ? cx0 + cw : cx0;
-    out.push(arrow(ax, CY + 48, ax + dir * len, CY + 48, C.red, 3), txt(ax + (dir * len) / 2, CY + 63, 'lực hút', {size: 10.5, fill: C.red, bold: true}));
+    out.push(arrow(ax, CY + 48, ax + dir * len, CY + 48, C.red, 3), txt(ax + (dir * len) / 2, CY + 65, 'lực hút', {size: 12, fill: C.red, bold: true}));
   }
 
   // thước đo B (thang log 0,01 mT → 1,6 T)
-  const mx = 588;
+  const mx = 612;
   const mt = 24;
   const mh = 230;
   const yOf = (b: number) => mt + mh - (b > 0 ? Math.max(0, Math.min(1, (Math.log10(b) + 5) / (Math.log10(1.6) + 5))) : 0) * mh;
   out.push(
-    {t: 'rect', x: mx - 34, y: mt - 18, w: 80, h: mh + 64, rx: 10, fill: '#FBF9F4', stroke: '#D6D1C4', sw: 1},
+    {t: 'rect', x: 554, y: mt - 18, w: 84, h: mh + 64, rx: 10, fill: '#FBF9F4', stroke: '#D6D1C4', sw: 1},
     {t: 'rect', x: mx - 7, y: mt, w: 14, h: mh, rx: 7, fill: '#EDE9DF'},
     {t: 'rect', x: mx - 7, y: yOf(B), w: 14, h: mt + mh - yOf(B), rx: 7, grad: ['#6C8CFF', '#2459C9'], fill: LINE},
-    txt(mx + 6, mt - 5, 'B', {size: 12, bold: true, fill: C.ink}),
-    txt(mx, mt + mh + 18, B >= 1 ? `${f1(B, 2)} T` : `${f1(B * 1000, B < 0.01 ? 2 : 0)} mT`, {size: 12, bold: true, fill: LINE}),
+    txt(mx, mt - 4, 'B', {size: 12, bold: true, fill: C.ink}),
+    txt(596, mt + mh + 19, B >= 1 ? `${f1(B, 2)} T` : `${f1(B * 1000, B < 0.01 ? 2 : 0)} mT`, {size: 13, bold: true, fill: LINE}),
   );
-  for (const [b, s] of [[1, '1 T'], [0.1, '100 mT'], [0.01, '10 mT'], [0.001, '1 mT']] as const) out.push({t: 'line', x1: mx - 12, y1: yOf(b), x2: mx - 7, y2: yOf(b), stroke: '#8A857A', w: 1}, txt(mx - 14, yOf(b) + 3, s, {size: 8, fill: '#8A857A', anchor: 'end'}));
+  for (const [b, s] of [[1, '1 T'], [0.1, '100 mT'], [0.01, '10 mT'], [0.001, '1 mT']] as const) out.push({t: 'line', x1: mx - 12, y1: yOf(b), x2: mx - 7, y2: yOf(b), stroke: '#8A857A', w: 1}, txt(mx - 14, yOf(b) + 4, s, {size: 11, fill: '#6F6A60', anchor: 'end'}));
   if (on) {
-    out.push({t: 'line', x1: mx - 10, y1: yOf(B0), x2: mx + 12, y2: yOf(B0), stroke: C.orange, w: 2, dash: '3 2'}, txt(mx + 14, yOf(B0) + 3, 'B₀', {size: 9, fill: C.orange, anchor: 'start'}));
-    if (B / B0 > 1.5) out.push(txt(mx, mt + mh + 34, `×${f1(B / B0, 0)} nhờ lõi`, {size: 10, bold: true, fill: C.red}));
-  } else out.push(txt(mx, mt + mh + 34, 'tắt dòng', {size: 10, fill: '#8A857A'}));
+    out.push({t: 'line', x1: mx - 10, y1: yOf(B0), x2: mx + 12, y2: yOf(B0), stroke: C.orange, w: 2, dash: '3 2'}, txt(mx + 11, yOf(B0) + 4, 'B₀', {size: 11, bold: true, fill: C.orange, anchor: 'start'}));
+    if (B / B0 > 1.5) out.push(txt(596, mt + mh + 36, `×${f1(B / B0, 0)} nhờ lõi`, {size: 11, bold: true, fill: C.red}));
+  } else out.push(txt(596, mt + mh + 36, 'tắt dòng', {size: 11, fill: '#8A857A'}));
   return out;
 }

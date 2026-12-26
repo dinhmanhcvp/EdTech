@@ -33,7 +33,7 @@ const PRECIP: Rule[] = [
   precip('Ba2+', 2, 'CO3 2-', 2, 'BaCO3', 'Ba²⁺ + CO₃²⁻ → BaCO₃↓', 'xuất hiện kết tủa trắng BaCO₃'),
   precip('Ca2+', 2, 'CO3 2-', 2, 'CaCO3', 'Ca²⁺ + CO₃²⁻ → CaCO₃↓', 'xuất hiện kết tủa trắng CaCO₃'),
   precip('Mg2+', 2, 'CO3 2-', 2, 'MgCO3', 'Mg²⁺ + CO₃²⁻ → MgCO₃↓', 'xuất hiện kết tủa trắng MgCO₃'),
-  precip('Cu2+', 2, 'CO3 2-', 2, 'CuCO3', 'Cu²⁺ + CO₃²⁻ → CuCO₃↓', 'xuất hiện kết tủa xanh lục CuCO₃ (bazơ)'),
+  precip('Cu2+', 2, 'CO3 2-', 2, 'CuCO3', 'Cu²⁺ + CO₃²⁻ → CuCO₃↓', 'xuất hiện kết tủa xanh lục CuCO₃ (base)'),
   {id: 'p:Ag+CO3', priority: 4, reactants: {'Ag+': 2, 'CO3 2-': 1}, products: {Ag2CO3: 1}, eq: '2Ag⁺ + CO₃²⁻ → Ag₂CO₃↓', text: 'xuất hiện kết tủa trắng ngà Ag₂CO₃'},
   {id: 'p:Al+CO3', priority: 4, reactants: {'Al3+': 2, 'CO3 2-': 3}, products: {'Al(OH)3': 2, CO2: 3}, eq: '2Al³⁺ + 3CO₃²⁻ + 3H₂O → 2Al(OH)₃↓ + 3CO₂↑', text: 'có kết tủa keo trắng Al(OH)₃ và sủi bọt khí CO₂'},
   precip('Cu2+', 2, 'S2-', 2, 'CuS', 'Cu²⁺ + S²⁻ → CuS↓', 'xuất hiện kết tủa đen CuS'),
@@ -100,14 +100,14 @@ const METAL_ACID: Rule[] = [
   {id: 'ma:Mg+AcOH', priority: 6, k: 0.0005, rateSpecies: ['CH3COOH'], reactants: {Mg: 1, CH3COOH: 2}, products: {'Mg2+': 1, 'CH3COO-': 2, H2: 1}, eq: 'Mg + 2CH₃COOH → (CH₃COO)₂Mg + H₂↑', text: 'Mg tan, sủi bọt khí H₂'},
 ];
 
-/** Đợt bổ sung: oxit kim loại, acid HNO₃, phosphate, chromate, phenol, benzene, este hóa, oxalic + KMnO₄ (tự xúc tác). */
+/** Đợt bổ sung: oxide kim loại, acid HNO₃, phosphate, chromate, phenol, benzene, ester hóa, oxalic + KMnO₄ (tự xúc tác). */
 const NEW_RULES: Rule[] = [
   {id: 'cuo-h', priority: 6, k: 0.02, minTemp: 40, rateSpecies: ['H+'], reactants: {CuO: 1, 'H+': 2}, products: {'Cu2+': 1}, eq: 'CuO + 2H⁺ → Cu²⁺ + H₂O', text: 'bột đen tan dần khi đun nóng nhẹ, dung dịch chuyển xanh lam (Cu²⁺)'},
   {id: 'fe2o3-h', priority: 6, k: 0.005, minTemp: 50, rateSpecies: ['H+'], reactants: {Fe2O3: 1, 'H+': 6}, products: {'Fe3+': 2}, eq: 'Fe₂O₃ + 6H⁺ → 2Fe³⁺ + 3H₂O', text: 'bột nâu đỏ tan chậm khi đun nóng, dung dịch chuyển vàng nâu (Fe³⁺)'},
   {id: 'cao-water', priority: 3, wet: true, reactants: {CaO: 1}, products: {'Ca(OH)2(aq)': 1}, eq: 'CaO + H₂O → Ca(OH)₂', heat: -65, text: 'tỏa rất nhiều nhiệt, vôi sống tan và vỡ vụn, tạo nước vôi (hơi đục)'},
   {id: 'cao-h', priority: 3, reactants: {CaO: 1, 'H+': 2}, products: {'Ca2+': 1}, eq: 'CaO + 2H⁺ → Ca²⁺ + H₂O', heat: -190, text: 'vôi sống tan nhanh trong acid, ống nóng lên mạnh'},
   {id: 'naoh-s-dissolve', priority: 1, wet: true, reactants: {'NaOH(s)': 1}, products: {'Na+': 1, 'OH-': 1}, eq: 'NaOH (rắn) → Na⁺ + OH⁻', heat: -44.5, text: 'viên NaOH tan nhanh, ống nghiệm nóng lên rõ rệt'},
-  {id: 'ca-water', priority: 3, wet: true, k: 0.05, reactants: {Ca: 1}, products: {'Ca(OH)2(aq)': 1, H2: 1}, eq: 'Ca + 2H₂O → Ca(OH)₂ + H₂↑', heat: -414, text: 'canxi chìm, sủi bọt khí H₂ đều, dung dịch đục dần vì Ca(OH)₂ ít tan'},
+  {id: 'ca-water', priority: 3, wet: true, k: 0.05, reactants: {Ca: 1}, products: {'Ca(OH)2(aq)': 1, H2: 1}, eq: 'Ca + 2H₂O → Ca(OH)₂ + H₂↑', heat: -414, text: 'calcium chìm, sủi bọt khí H₂ đều, dung dịch đục dần vì Ca(OH)₂ ít tan'},
   {id: 'ca-h', priority: 3, reactants: {Ca: 1, 'H+': 2}, products: {'Ca2+': 1, H2: 1}, eq: 'Ca + 2H⁺ → Ca²⁺ + H₂↑', heat: -543, text: 'sủi bọt khí H₂ rất mạnh, ống nóng lên'},
   {id: 'hno3-dil', priority: 1, wet: true, reactants: {'HNO3(conc)': 1}, products: {'H+': 1, 'NO3-': 1}, eq: 'HNO₃ đặc + nước → H⁺ + NO₃⁻', heat: -33, text: 'pha loãng HNO₃ đặc: ống nóng lên (luôn rót acid vào nước)'},
   {id: 'cu-hno3-conc', priority: 3, reactants: {Cu: 1, 'HNO3(conc)': 4}, products: {'Cu2+': 1, 'NO3-': 2, NO2: 2}, eq: 'Cu + 4HNO₃ (đặc) → Cu(NO₃)₂ + 2NO₂↑ + 2H₂O', heat: -150, text: 'đồng tan nhanh, dung dịch xanh lục, thoát khí NO₂ màu nâu đỏ, mùi hắc (rất độc)'},
@@ -120,11 +120,11 @@ const NEW_RULES: Rule[] = [
   precip('Ag+', 1, 'CrO4 2-', 2, 'Ag2CrO4', '2Ag⁺ + CrO₄²⁻ → Ag₂CrO₄↓', 'xuất hiện kết tủa đỏ gạch Ag₂CrO₄'),
   {id: 'cro4-h', priority: 3, reactants: {'CrO4 2-': 2, 'H+': 2}, products: {'Cr2O7 2-': 1}, eq: '2CrO₄²⁻ + 2H⁺ ⇌ Cr₂O₇²⁻ + H₂O', text: 'màu vàng của chromate chuyển sang da cam (dichromate) khi thêm acid'},
   {id: 'cr2o7-oh', priority: 3, reactants: {'Cr2O7 2-': 1, 'OH-': 2}, products: {'CrO4 2-': 2}, eq: 'Cr₂O₇²⁻ + 2OH⁻ ⇌ 2CrO₄²⁻ + H₂O', text: 'màu da cam trở lại vàng khi thêm base'},
-  {id: 'phenol-br', priority: 4, reactants: {C6H5OH: 1, 'Br2(aq)': 3}, products: {tribromophenol: 1, 'H+': 3, 'Br-': 3}, eq: 'C₆H₅OH + 3Br₂ → C₆H₂Br₃OH↓ + 3HBr', text: 'màu cam của nước brom mất ngay, xuất hiện kết tủa trắng 2,4,6-tribromophenol'},
+  {id: 'phenol-br', priority: 4, reactants: {C6H5OH: 1, 'Br2(aq)': 3}, products: {tribromophenol: 1, 'H+': 3, 'Br-': 3}, eq: 'C₆H₅OH + 3Br₂ → C₆H₂Br₃OH↓ + 3HBr', text: 'màu cam của nước bromine mất ngay, xuất hiện kết tủa trắng 2,4,6-tribromophenol'},
   {id: 'phenol-fe3', priority: 4, reactants: {C6H5OH: 6, 'Fe3+': 1}, products: {'Fe-phenol': 1}, eq: '6C₆H₅OH + Fe³⁺ → [Fe(OC₆H₅)₆]³⁻ + 6H⁺', text: 'dung dịch xuất hiện màu tím đặc trưng (nhận biết phenol)'},
-  {id: 'phenol-oh', priority: 2, reactants: {C6H5OH: 1, 'OH-': 1}, products: {'C6H5O-': 1}, eq: 'C₆H₅OH + OH⁻ → C₆H₅O⁻ + H₂O', text: 'phenol (đục nhẹ) tan, tạo dung dịch trong suốt natri phenolat: phenol có tính acid yếu'},
-  {id: 'benzene-br', priority: 6, k: 0.003, catalysts: ['Fe'], reactants: {C6H6: 1, 'Br2(aq)': 1}, products: {C6H5Br: 1, 'H+': 1, 'Br-': 1}, eq: 'C₆H₆ + Br₂ → C₆H₅Br + HBr (xúc tác bột Fe)', text: 'màu cam của brom nhạt dần, có khói trắng HBr; không có bột sắt thì benzene KHÔNG làm mất màu nước brom'},
-  {id: 'esterify', priority: 6, k: 0.004, minTemp: 60, catalysts: ['H2SO4(conc)'], reactants: {CH3COOH: 1, C2H5OH: 1}, products: {CH3COOC2H5: 1}, eq: 'CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O (H₂SO₄ đặc, đun nóng)', text: 'có mùi thơm dịu của este (ethyl acetate), lớp chất lỏng nhẹ không tan nổi lên trên'},
+  {id: 'phenol-oh', priority: 2, reactants: {C6H5OH: 1, 'OH-': 1}, products: {'C6H5O-': 1}, eq: 'C₆H₅OH + OH⁻ → C₆H₅O⁻ + H₂O', text: 'phenol (đục nhẹ) tan, tạo dung dịch trong suốt sodium phenolate: phenol có tính acid yếu'},
+  {id: 'benzene-br', priority: 6, k: 0.003, catalysts: ['Fe'], reactants: {C6H6: 1, 'Br2(aq)': 1}, products: {C6H5Br: 1, 'H+': 1, 'Br-': 1}, eq: 'C₆H₆ + Br₂ → C₆H₅Br + HBr (xúc tác bột Fe)', text: 'màu cam của bromine nhạt dần, có khói trắng HBr; không có bột sắt thì benzene KHÔNG làm mất màu nước bromine'},
+  {id: 'esterify', priority: 6, k: 0.004, minTemp: 60, catalysts: ['H2SO4(conc)'], reactants: {CH3COOH: 1, C2H5OH: 1}, products: {CH3COOC2H5: 1}, eq: 'CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O (H₂SO₄ đặc, đun nóng)', text: 'có mùi thơm dịu của ester (ethyl acetate), lớp chất lỏng nhẹ không tan nổi lên trên'},
   {id: 'oxalic-mno4-slow', priority: 6, k: 0.002, rateSpecies: ['MnO4-'], reactants: {H2C2O4: 5, 'MnO4-': 2, 'H+': 6}, products: {CO2: 10, 'Mn2+': 2}, eq: '5H₂C₂O₄ + 2MnO₄⁻ + 6H⁺ → 10CO₂↑ + 2Mn²⁺ + 8H₂O', text: 'màu tím nhạt đi rất chậm lúc đầu'},
   {id: 'oxalic-mno4-auto', priority: 6, k: 0.08, rateSpecies: ['MnO4-'], catalysts: ['Mn2+'], reactants: {H2C2O4: 5, 'MnO4-': 2, 'H+': 6}, products: {CO2: 10, 'Mn2+': 2}, eq: '5H₂C₂O₄ + 2MnO₄⁻ + 6H⁺ → 10CO₂↑ + 2Mn²⁺ + 8H₂O (Mn²⁺ xúc tác)', text: 'sau một lúc màu tím mất nhanh, sủi bọt CO₂: Mn²⁺ tạo ra làm phản ứng tự tăng tốc'},
   // ---- acid hữu cơ
@@ -137,10 +137,10 @@ const NEW_RULES: Rule[] = [
   {id: 'citric-hco3', priority: 2, reactants: {citric: 1, 'HCO3-': 3}, products: {CO2: 3, 'Cit3-': 1}, eq: 'H₃Cit + 3HCO₃⁻ → Cit³⁻ + 3CO₂↑ + 3H₂O', text: 'sủi bọt mạnh khí CO₂ (viên sủi: citric acid + NaHCO₃)'},
   {id: 'citric-co3', priority: 2, reactants: {citric: 2, 'CO3 2-': 3}, products: {CO2: 3, 'Cit3-': 2}, eq: '2H₃Cit + 3CO₃²⁻ → 2Cit³⁻ + 3CO₂↑ + 3H₂O', text: 'sủi bọt khí không màu (CO₂)'},
   {id: 'citric-oh', priority: 1, reactants: {citric: 1, 'OH-': 3}, products: {'Cit3-': 1}, eq: 'H₃Cit + 3OH⁻ → Cit³⁻ + 3H₂O', text: 'không đổi màu; dung dịch ấm lên và hết vị chua', heat: -150},
-  {id: 'benzoic-oh', priority: 5, reactants: {'C6H5COOH(s)': 1, 'OH-': 1}, products: {'C6H5COO-': 1}, eq: 'C₆H₅COOH (rắn) + OH⁻ → C₆H₅COO⁻ + H₂O', text: 'bột trắng ít tan trong nước tan hết trong NaOH, tạo natri benzoat'},
+  {id: 'benzoic-oh', priority: 5, reactants: {'C6H5COOH(s)': 1, 'OH-': 1}, products: {'C6H5COO-': 1}, eq: 'C₆H₅COOH (rắn) + OH⁻ → C₆H₅COO⁻ + H₂O', text: 'bột trắng ít tan trong nước tan hết trong NaOH, tạo sodium benzoate'},
   {id: 'benzoate-h', priority: 4, reactants: {'C6H5COO-': 1, 'H+': 1}, products: {'C6H5COOH(s)': 1}, eq: 'C₆H₅COO⁻ + H⁺ → C₆H₅COOH↓', text: 'xuất hiện kết tủa trắng acid benzoic (acid mạnh đẩy acid yếu, ít tan)'},
   {id: 'benzoic-hco3', priority: 6, k: 0.01, reactants: {'C6H5COOH(s)': 1, 'HCO3-': 1}, products: {'C6H5COO-': 1, CO2: 1}, eq: 'C₆H₅COOH + HCO₃⁻ → C₆H₅COO⁻ + CO₂↑ + H₂O', text: 'bột trắng tan dần, sủi bọt khí CO₂'},
-  {id: 'oleic-br', priority: 6, k: 0.03, reactants: {oleic: 1, 'Br2(aq)': 1}, products: {'oleic-Br2': 1}, eq: 'C₁₇H₃₃COOH + Br₂ → C₁₇H₃₃Br₂COOH', text: 'màu cam của nước brom nhạt dần rồi mất màu: oleic acid có nối đôi C=C (stearic acid thì không)'},
+  {id: 'oleic-br', priority: 6, k: 0.03, reactants: {oleic: 1, 'Br2(aq)': 1}, products: {'oleic-Br2': 1}, eq: 'C₁₇H₃₃COOH + Br₂ → C₁₇H₃₃Br₂COOH', text: 'màu cam của nước bromine nhạt dần rồi mất màu: oleic acid có nối đôi C=C (stearic acid thì không)'},
   {id: 'stearic-oh', priority: 6, k: 0.01, minTemp: 60, reactants: {'stearic(s)': 1, 'OH-': 1}, products: {stearate: 1}, eq: 'C₁₇H₃₅COOH + OH⁻ → C₁₇H₃₅COO⁻ + H₂O (đun nóng)', text: 'sáp tan dần khi đun nóng với kiềm, tạo xà phòng (muối stearate)'},
   // ---- amine và amino acid
   {id: 'mea-h', priority: 1, reactants: {CH3NH2: 1, 'H+': 1}, products: {'CH3NH3+': 1}, eq: 'CH₃NH₂ + H⁺ → CH₃NH₃⁺', text: 'mùi tanh giảm dần: methylamine là base, bị acid trung hòa'},
@@ -153,11 +153,11 @@ const NEW_RULES: Rule[] = [
   {id: 'aniline-oh', priority: 2, reactants: {'C6H5NH3+': 1, 'OH-': 1}, products: {aniline: 1}, eq: 'C₆H₅NH₃⁺ + OH⁻ → C₆H₅NH₂ + H₂O', text: 'dung dịch trong trở lại: base mạnh hơn đẩy aniline ra khỏi muối'},
   {id: 'gly-h', priority: 1, reactants: {Gly: 1, 'H+': 1}, products: {'GlyH+': 1}, eq: 'H₂NCH₂COOH + H⁺ → ⁺H₃NCH₂COOH', text: 'glycine nhận H⁺ ở nhóm –NH₂: có tính base'},
   {id: 'gly-oh', priority: 1, reactants: {Gly: 1, 'OH-': 1}, products: {'Gly-': 1}, eq: 'H₂NCH₂COOH + OH⁻ → H₂NCH₂COO⁻ + H₂O', text: 'glycine nhường H⁺ ở nhóm –COOH: có tính acid (lưỡng tính)'},
-  // ---- este và chất béo: thủy phân, xà phòng hóa
-  {id: 'ester-oh', priority: 6, k: 0.002, minTemp: 60, reactants: {CH3COOC2H5: 1, 'OH-': 1}, products: {'CH3COO-': 1, C2H5OH: 1}, eq: 'CH₃COOC₂H₅ + NaOH → CH₃COONa + C₂H₅OH (đun nóng)', text: 'lớp este nổi phía trên tan dần, mất mùi thơm, dung dịch thành đồng nhất: thủy phân trong kiềm là một chiều'},
-  {id: 'ester-h', priority: 6, k: 0.00005, minTemp: 70, catalysts: ['H+'], reactants: {CH3COOC2H5: 1}, products: {CH3COOH: 1, C2H5OH: 1}, eq: 'CH₃COOC₂H₅ + H₂O ⇌ CH₃COOH + C₂H₅OH (H⁺, đun nóng)', text: 'lớp este vơi rất chậm và vẫn còn mùi thơm: thủy phân trong acid là thuận nghịch, không hoàn toàn'},
+  // ---- ester và chất béo: thủy phân, xà phòng hóa
+  {id: 'ester-oh', priority: 6, k: 0.002, minTemp: 60, reactants: {CH3COOC2H5: 1, 'OH-': 1}, products: {'CH3COO-': 1, C2H5OH: 1}, eq: 'CH₃COOC₂H₅ + NaOH → CH₃COONa + C₂H₅OH (đun nóng)', text: 'lớp ester nổi phía trên tan dần, mất mùi thơm, dung dịch thành đồng nhất: thủy phân trong kiềm là một chiều'},
+  {id: 'ester-h', priority: 6, k: 0.00005, minTemp: 70, catalysts: ['H+'], reactants: {CH3COOC2H5: 1}, products: {CH3COOH: 1, C2H5OH: 1}, eq: 'CH₃COOC₂H₅ + H₂O ⇌ CH₃COOH + C₂H₅OH (H⁺, đun nóng)', text: 'lớp ester vơi rất chậm và vẫn còn mùi thơm: thủy phân trong acid là thuận nghịch, không hoàn toàn'},
   {id: 'fat-oh', priority: 6, k: 0.002, minTemp: 80, reactants: {'fat(s)': 1, 'OH-': 3}, products: {stearate: 3, glycerol: 1}, eq: '(C₁₇H₃₅COO)₃C₃H₅ + 3NaOH → 3C₁₇H₃₅COONa + C₃H₅(OH)₃ (đun nóng)', text: 'mỡ tan dần khi đun với kiềm, dung dịch sánh và có bọt: xà phòng hóa tạo xà phòng và glycerol'},
-  {id: 'soap-ca', priority: 4, reactants: {stearate: 2, 'Ca2+': 1}, products: {'Ca-stearate': 1}, eq: '2C₁₇H₃₅COO⁻ + Ca²⁺ → (C₁₇H₃₅COO)₂Ca↓', text: 'xuất hiện kết tủa trắng canxi stearate: nước cứng làm xà phòng mất tác dụng'},
+  {id: 'soap-ca', priority: 4, reactants: {stearate: 2, 'Ca2+': 1}, products: {'Ca-stearate': 1}, eq: '2C₁₇H₃₅COO⁻ + Ca²⁺ → (C₁₇H₃₅COO)₂Ca↓', text: 'xuất hiện kết tủa trắng calcium stearate: nước cứng làm xà phòng mất tác dụng'},
   {id: 'soap-h', priority: 4, reactants: {stearate: 1, 'H+': 1}, products: {'stearic(s)': 1}, eq: 'C₁₇H₃₅COO⁻ + H⁺ → C₁₇H₃₅COOH↓', text: 'acid béo tách ra thành váng trắng: acid mạnh đẩy acid béo khỏi xà phòng'},
   // ---- amide và urea
   {id: 'amide-oh', priority: 6, k: 0.002, minTemp: 80, reactants: {CH3CONH2: 1, 'OH-': 1}, products: {'CH3COO-': 1, 'NH3(aq)': 1}, eq: 'CH₃CONH₂ + NaOH → CH₃COONa + NH₃↑ (đun nóng)', text: 'đun với kiềm: amide bị thủy phân, có khí mùi khai làm xanh quỳ ẩm'},
@@ -174,8 +174,8 @@ const NEW_RULES: Rule[] = [
   {id: 'lys-h', priority: 1, reactants: {Lys: 1, 'H+': 2}, products: {'LysH2 2+': 1}, eq: 'Lys + 2H⁺ → LysH₂²⁺', text: 'lysine có hai nhóm –NH₂ nên nhận tới hai H⁺: dung dịch lysine làm quỳ tím hóa xanh'},
   {id: 'lys-oh', priority: 1, reactants: {Lys: 1, 'OH-': 1}, products: {'Lys-': 1}, eq: 'Lys + OH⁻ → Lys⁻ + H₂O', text: 'không thấy thay đổi bằng mắt; pH giảm dần so với kiềm ban đầu vì nhóm COOH của lysine đã trung hòa OH⁻'},
   {id: 'glu-h', priority: 1, reactants: {Glu: 1, 'H+': 1}, products: {'GluH+': 1}, eq: 'Glu + H⁺ → GluH⁺', text: 'không thấy thay đổi bằng mắt; pH tăng so với acid ban đầu vì nhóm NH₂ của glutamic acid đã nhận H⁺'},
-  {id: 'glu-oh', priority: 1, reactants: {Glu: 1, 'OH-': 1}, products: {'Glu-': 1}, eq: 'HOOC[CH₂]₂CH(NH₂)COOH + NaOH → mononatri glutamat + H₂O', text: 'glutamic acid có hai nhóm –COOH nên làm quỳ tím hóa đỏ; trung hòa một nấc tạo mononatri glutamat (mì chính)'},
-  {id: 'glu-oh2', priority: 1, reactants: {'Glu-': 1, 'OH-': 1}, products: {'Glu2-': 1}, eq: 'mononatri glutamat + NaOH → đinatri glutamat + H₂O', text: 'không thấy thay đổi bằng mắt; nhóm COOH thứ hai bị trung hòa, dung dịch bớt kiềm'},
+  {id: 'glu-oh', priority: 1, reactants: {Glu: 1, 'OH-': 1}, products: {'Glu-': 1}, eq: 'HOOC[CH₂]₂CH(NH₂)COOH + NaOH → monosodium glutamate + H₂O', text: 'glutamic acid có hai nhóm –COOH nên làm quỳ tím hóa đỏ; trung hòa một nấc tạo monosodium glutamate (mì chính)'},
+  {id: 'glu-oh2', priority: 1, reactants: {'Glu-': 1, 'OH-': 1}, products: {'Glu2-': 1}, eq: 'monosodium glutamate + NaOH → disodium glutamate + H₂O', text: 'không thấy thay đổi bằng mắt; nhóm COOH thứ hai bị trung hòa, dung dịch bớt kiềm'},
   {id: 'glu-hco3', priority: 2, reactants: {Glu: 1, 'HCO3-': 1}, products: {'Glu-': 1, CO2: 1}, eq: 'Glu + HCO₃⁻ → Glu⁻ + CO₂↑ + H₂O', text: 'sủi bọt khí CO₂: glutamic acid mạnh hơn H₂CO₃'},
   {id: 'ala-h', priority: 1, reactants: {Ala: 1, 'H+': 1}, products: {'AlaH+': 1}, eq: 'CH₃CH(NH₂)COOH + H⁺ → CH₃CH(NH₃⁺)COOH', text: 'không thấy thay đổi bằng mắt; pH tăng so với acid ban đầu vì nhóm NH₂ của alanine đã nhận H⁺'},
   {id: 'ala-oh', priority: 1, reactants: {Ala: 1, 'OH-': 1}, products: {'Ala-': 1}, eq: 'CH₃CH(NH₂)COOH + OH⁻ → CH₃CH(NH₂)COO⁻ + H₂O', text: 'alanine lưỡng tính như glycine: tác dụng được với cả acid và base'},
@@ -189,16 +189,16 @@ const NEW_RULES: Rule[] = [
   {id: 'mea-hno2', priority: 3, reactants: {'CH3NH3+': 1, 'NO2-': 1}, products: {CH3OH: 1, N2: 1}, eq: 'CH₃NH₂ + HNO₂ → CH₃OH + N₂↑ + H₂O', text: 'sủi bọt khí N₂ ngay cả khi lạnh: amine béo bậc một không cho muối diazonium bền như aniline'},
   // ---- nitro hóa benzene
   {id: 'nitration', priority: 6, k: 0.01, minTemp: 50, catalysts: ['H2SO4(conc)'], reactants: {C6H6: 1, 'HNO3(conc)': 1}, products: {C6H5NO2: 1}, eq: 'C₆H₆ + HNO₃ (đặc) → C₆H₅NO₂ + H₂O (H₂SO₄ đặc, 50–60 °C)', text: 'xuất hiện chất lỏng sánh màu vàng nhạt, mùi hạnh nhân đắng, nặng hơn nước (nitrobenzene, độc)'},
-  // ---- polime
+  // ---- polymer
   {id: 'pe-melt', priority: 5, minTemp: 110, reactants: {'PE(s)': 1}, products: {'PE(melt)': 1}, eq: 'PE (rắn) → PE (chảy nhớt) khi đun nóng', text: 'mẩu PE mềm ra rồi chảy thành chất lỏng nhớt, để nguội lại rắn: nhựa nhiệt dẻo; PE không tác dụng với acid và kiềm'},
-  {id: 'pvc-oh', priority: 6, k: 0.002, minTemp: 80, reactants: {'PVC(s)': 1, 'OH-': 1}, products: {'polyene(s)': 1, 'Cl-': 1}, eq: '(C₂H₃Cl)ₙ + nNaOH → (C₂H₂)ₙ + nNaCl + nH₂O (đun nóng)', text: 'đun với kiềm: mẩu PVC ngả nâu, clo tách ra thành ion Cl⁻ trong dung dịch (acid hóa bằng HNO₃ rồi thử AgNO₃)'},
+  {id: 'pvc-oh', priority: 6, k: 0.002, minTemp: 80, reactants: {'PVC(s)': 1, 'OH-': 1}, products: {'polyene(s)': 1, 'Cl-': 1}, eq: '(C₂H₃Cl)ₙ + nNaOH → (C₂H₂)ₙ + nNaCl + nH₂O (đun nóng)', text: 'đun với kiềm: mẩu PVC ngả nâu, chlorine tách ra thành ion Cl⁻ trong dung dịch (acid hóa bằng HNO₃ rồi thử AgNO₃)'},
   {id: 'pvc-heat', priority: 6, k: 0.05, minTemp: 200, reactants: {'PVC(s)': 1}, products: {'polyene(s)': 1, 'HCl(g)': 1}, eq: '(C₂H₃Cl)ₙ → (C₂H₂)ₙ + nHCl↑ (nung nóng)', text: 'PVC hóa nâu đen, thoát khói trắng mùi xốc (HCl)'},
   {id: 'wool-oh', priority: 6, k: 0.002, minTemp: 80, catalysts: ['OH-'], reactants: {'wool(s)': 1}, products: {peptide: 1}, eq: 'sợi len (protein) + H₂O → polypeptide tan (OH⁻, đun nóng)', text: 'sợi len tan dần trong kiềm nóng (liên kết peptide bị thủy phân); sợi bông thì không tan'},
   {id: 'biuret-peptide', priority: 5, reactants: {peptide: 1, 'Cu(OH)2': 1}, products: {'Cu-biuret': 1}, eq: 'polypeptide + Cu(OH)₂ → phức màu tím (phản ứng biuret)', text: 'dung dịch xuất hiện màu tím: len là protein'},
   {id: 'cotton-char', priority: 6, k: 0.02, catalysts: ['H2SO4(conc)'], reactants: {'cotton(s)': 1}, products: {'C(char)': 1}, eq: '(C₆H₁₀O₅)ₙ → 6nC + 5nH₂O (H₂SO₄ đặc hút nước)', text: 'sợi bông hóa đen: H₂SO₄ đặc hút nước làm cellulose bị than hóa; bông không tan trong kiềm'},
   {id: 'novolac', priority: 6, k: 0.005, minTemp: 80, catalysts: ['H+'], reactants: {C6H5OH: 1, HCHO: 1}, products: {'novolac(s)': 1}, eq: 'nC₆H₅OH + nHCHO → nhựa novolac + nH₂O (H⁺, đun nóng)', text: 'dung dịch đục dần rồi tách ra khối nhựa dẻo màu hồng nhạt: trùng ngưng phenol với formaldehyde'},
   {id: 'hcho-tollens', priority: 6, k: 0.05, minTemp: 50, reactants: {'Ag(NH3)2+': 4, HCHO: 1}, products: {'Ag-mirror': 4, 'CO3 2-': 1, 'NH4+': 6, 'NH3(aq)': 2}, eq: 'HCHO + 4[Ag(NH₃)₂]OH → (NH₄)₂CO₃ + 4Ag↓ + 6NH₃ + 2H₂O', text: 'có lớp bạc sáng bóng bám thành ống: một phân tử formaldehyde cho tới 4 Ag'},
-  {id: 'nylon', priority: 4, reactants: {HMDA: 1, adipoyl: 1}, products: {'nylon66(s)': 1, 'Cl-': 2, 'H+': 2}, eq: 'nH₂N[CH₂]₆NH₂ + nClOC[CH₂]₄COCl → nilon-6,6 + 2nHCl', text: 'ở mặt tiếp xúc hai chất lỏng xuất hiện ngay một màng trắng dai, kéo lên được thành sợi (nilon-6,6: trùng ngưng)'},
+  {id: 'nylon', priority: 4, reactants: {HMDA: 1, adipoyl: 1}, products: {'nylon66(s)': 1, 'Cl-': 2, 'H+': 2}, eq: 'nH₂N[CH₂]₆NH₂ + nClOC[CH₂]₄COCl → nylon-6,6 + 2nHCl', text: 'ở mặt tiếp xúc hai chất lỏng xuất hiện ngay một màng trắng dai, kéo lên được thành sợi (nylon-6,6: trùng ngưng)'},
   // ---- thụ động hóa Fe, Al trong acid đặc nguội
   {id: 'fe-passive-hno3', priority: 2, catalysts: ['HNO3(conc)'], reactants: {Fe: 1}, products: {'Fe(passive)': 1}, eq: 'Fe + HNO₃ đặc, nguội → không tan (thụ động hóa)', text: 'sắt KHÔNG tan trong HNO₃ đặc nguội: một màng oxide bền phủ kín bề mặt; sắt đã thụ động cũng không đẩy được Cu²⁺ khỏi dung dịch'},
   {id: 'al-passive-hno3', priority: 2, catalysts: ['HNO3(conc)'], reactants: {Al: 1}, products: {'Al(passive)': 1}, eq: 'Al + HNO₃ đặc, nguội → không tan (thụ động hóa)', text: 'nhôm KHÔNG tan trong HNO₃ đặc nguội (thụ động hóa): vì thế dùng thùng nhôm, thùng sắt chở HNO₃ đặc'},

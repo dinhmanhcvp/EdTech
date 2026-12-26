@@ -215,7 +215,7 @@ export const THPT_RULES: Rule[] = [
   r('c2h2-ag', 3, {C2H2: 1, 'Ag(NH3)2+': 2}, {Ag2C2: 1, 'NH4+': 2, 'NH3(aq)': 2}, 'C₂H₂ + 2[Ag(NH₃)₂]⁺ → Ag₂C₂↓ + 2NH₄⁺ + 2NH₃', 'xuất hiện kết tủa vàng nhạt Ag₂C₂ (alkyne có H ở liên kết ba đầu mạch); chất này nổ khi khô, phải hủy bằng HCl'),
   r('c2h2-mno4-h', 3, {C2H2: 1, 'MnO4-': 2, 'H+': 6}, {CO2: 2, 'Mn2+': 2}, 'C₂H₂ + 2MnO₄⁻ + 6H⁺ → 2CO₂↑ + 2Mn²⁺ + 4H₂O', 'thuốc tím mất màu'),
   r('c2h2-mno4', 4, {C2H2: 3, 'MnO4-': 8}, {'C2O4 2-': 3, MnO2: 8, 'OH-': 2}, '3C₂H₂ + 8MnO₄⁻ → 3C₂O₄²⁻ + 8MnO₂↓ + 2OH⁻ + 2H₂O', 'thuốc tím mất màu, có kết tủa nâu đen MnO₂'),
-  r('na-ethanol', 4, {Na: 2, C2H5OH: 2}, {'Na+': 2, 'C2H5O-': 2, H2: 1}, '2C₂H₅OH + 2Na → 2C₂H₅O⁻ + 2Na⁺ + H₂↑', 'natri chìm, tan dần và sủi bọt khí H₂ êm hơn nhiều so với khi cho vào nước', {k: 0.02}),
+  r('na-ethanol', 4, {Na: 2, C2H5OH: 2}, {'Na+': 2, 'C2H5O-': 2, H2: 1}, '2C₂H₅OH + 2Na → 2C₂H₅O⁻ + 2Na⁺ + H₂↑', 'sodium chìm, tan dần và sủi bọt khí H₂ êm hơn nhiều so với khi cho vào nước', {k: 0.02}),
   r('ethoxide-water', 2, {'C2H5O-': 1}, {C2H5OH: 1, 'OH-': 1}, 'C₂H₅O⁻ + H₂O → C₂H₅OH + OH⁻', 'dung dịch có tính kiềm (phenolphthalein hóa hồng)', {wet: true}),
   r('cuo-ethanol', 6, {CuO: 1, C2H5OH: 1}, {Cu: 1, CH3CHO: 1}, 'C₂H₅OH + CuO → CH₃CHO + Cu + H₂O (đun nóng)', 'CuO đen chuyển thành đồng đỏ, có mùi hắc của acetaldehyde', {k: 0.01, minTemp: 65, absent: ['H+', 'CH3COOH']}),
 ];

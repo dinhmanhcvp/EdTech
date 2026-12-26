@@ -265,7 +265,7 @@ V: Chở gạo bằng xe đạp: mỗi chuyến chở được nhiều hơn thì
 ? Tăng áp lên thì dòng thứ cấp thế nào? Có được thêm năng lượng không? | Công suất hai bên của máy lí tưởng so với nhau ra sao? | Dòng giảm, công suất không tăng | @I2
 
 # PHYS_NUCLEAR_BINDING
-T: Trục ngang là số khối từ nhẹ tới nặng, trục đứng là năng lượng liên kết riêng. Đường cong vọt lên rất nhanh ở các hạt nhân nhẹ, đạt đỉnh quanh sắt, số khối 56, rồi hạ xuống thoai thoải về phía urani.
+T: Trục ngang là số khối từ nhẹ tới nặng, trục đứng là năng lượng liên kết riêng. Đường cong vọt lên rất nhanh ở các hạt nhân nhẹ, đạt đỉnh quanh sắt, số khối 56, rồi hạ xuống thoai thoải về phía uranium.
 H: Hạt nhân ở đỉnh là bền nhất. Hạt nhân nhẹ hợp lại thì đi lên đỉnh, đó là nhiệt hạch. Hạt nhân rất nặng vỡ ra thì cũng đi lên đỉnh, đó là phân hạch. Cả hai đều tỏa năng lượng.
 V: Hai phía của một ngọn đồi ngược: hòn bi ở bờ nào cũng lăn về chỗ trũng nhất, và khi lăn thì tỏa năng lượng.
 ? Hạt nhân có năng lượng liên kết lớn hơn có chắc bền hơn không? | Chia đều cho số nuclôn thì sao? | Không, phải so năng lượng liên kết riêng | @eps

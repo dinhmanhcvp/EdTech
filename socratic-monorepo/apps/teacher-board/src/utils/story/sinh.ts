@@ -41,11 +41,11 @@ V: Chìa khóa vừa ổ thì mở được. Nung chảy chìa khóa đi thì h�
 ? Vì sao nhánh xuống dốc hơn nhánh lên? | Mất hình dạng xảy ra từ từ hay nhanh? | Vì biến tính xảy ra rất nhanh khi vượt ngưỡng | @topt
 
 # BIO_LIGHT_COMPENSATION
-T: Trục ngang là cường độ ánh sáng, trục đứng là lượng khí cacbonic cây hấp thụ. Đường cong bắt đầu dưới 0 ở bên trái, cắt trục tại điểm bù, đi lên rồi phẳng ra ở điểm bão hòa. Có hai đường cho hai nhóm cây C3 và C4.
-H: Trong tối cây chỉ hô hấp, nhả khí cacbonic. Sáng dần lên, quang hợp bù vừa đủ hô hấp là điểm bù. Sáng hơn nữa cây tích lũy chất hữu cơ, tới một mức thì tăng sáng cũng không nhanh hơn.
+T: Trục ngang là cường độ ánh sáng, trục đứng là lượng khí carbon dioxide cây hấp thụ. Đường cong bắt đầu dưới 0 ở bên trái, cắt trục tại điểm bù, đi lên rồi phẳng ra ở điểm bão hòa. Có hai đường cho hai nhóm cây C3 và C4.
+H: Trong tối cây chỉ hô hấp, nhả khí carbon dioxide. Sáng dần lên, quang hợp bù vừa đủ hô hấp là điểm bù. Sáng hơn nữa cây tích lũy chất hữu cơ, tới một mức thì tăng sáng cũng không nhanh hơn.
 V: Ví tiền: tiền vào bằng tiền ra là điểm bù, vào nhiều hơn ra thì mới để dành được.
 ? Tại điểm bù ánh sáng cây có lớn lên không? | Tiền vào và tiền ra thế nào? | Không, vì quang hợp chỉ bằng hô hấp | @comp
-? Vì sao tăng ánh sáng mãi mà quang hợp không tăng thêm? | Còn thứ gì khác bị thiếu? | Vì khí cacbonic và enzyme trở thành giới hạn | @sat
+? Vì sao tăng ánh sáng mãi mà quang hợp không tăng thêm? | Còn thứ gì khác bị thiếu? | Vì khí carbon dioxide và enzyme trở thành giới hạn | @sat
 ? Hô hấp mạnh hơn thì điểm bù dời về đâu? | Cần nhiều hay ít ánh sáng hơn để bù? | Dời về phía ánh sáng mạnh hơn | rd=5;@rd
 
 # BIO_IMMUNE_RESPONSE
@@ -58,7 +58,7 @@ V: Lần đầu học bơi thì chật vật, nhiều năm sau xuống nước l
 
 # BIO_ACTION_POTENTIAL
 T: Trục ngang là thời gian tính bằng mili giây, trục đứng là điện thế màng. Đường nằm ngang ở khoảng âm 70 milivôn, dựng đứng vọt lên tới dương 30 rồi lao xuống, hơi thấp hơn mức nghỉ rồi trở về.
-H: Kích thích đủ mạnh thì cổng natri mở, ion natri ùa vào làm màng đảo cực. Sau đó cổng kali mở, ion kali đi ra kéo điện thế trở lại.
+H: Kích thích đủ mạnh thì cổng sodium mở, ion sodium ùa vào làm màng đảo cực. Sau đó cổng potassium mở, ion potassium đi ra kéo điện thế trở lại.
 V: Xếp quân domino: đẩy nhẹ quá thì quân đầu lắc rồi đứng yên, đẩy đủ mạnh thì đổ cả hàng, và đẩy mạnh hơn nữa thì quân cũng đổ như thế.
 ? Kích thích dưới ngưỡng thì có xung không? | Quân domino đầu tiên có đổ không? | Không | stim=8;@thr
 ? Kích thích mạnh gấp đôi ngưỡng thì xung có cao gấp đôi không? | Nhớ quy tắc tất cả hoặc không. | Không, xung cao như nhau | stim=40;@stim
@@ -81,12 +81,12 @@ V: Một nhà máy: nhân là phòng giám đốc, ribosome là công nhân, lư
 ? Màng sinh chất cho mọi chất đi qua như nhau không? | Người gác cổng làm việc gì? | Không, nó có tính thấm chọn lọc | @membrane
 
 # BIO_HEART_CIRCULATION
-T: Tim ở giữa gồm bốn buồng: hai tâm nhĩ ở trên, hai tâm thất ở dưới. Bên phải của tim nằm ở bên trái hình, tô xanh vì máu nghèo oxi; bên trái của tim nằm ở bên phải hình, tô đỏ vì máu giàu oxi. Phổi ở phía trên, các cơ quan ở phía dưới, mạch máu nối thành hai vòng.
-H: Máu nghèo oxi từ cơ thể về tâm nhĩ phải, xuống tâm thất phải, được bơm lên phổi lấy oxi. Máu giàu oxi về tâm nhĩ trái, xuống tâm thất trái, được bơm mạnh đi khắp cơ thể.
+T: Tim ở giữa gồm bốn buồng: hai tâm nhĩ ở trên, hai tâm thất ở dưới. Bên phải của tim nằm ở bên trái hình, tô xanh vì máu nghèo oxygen; bên trái của tim nằm ở bên phải hình, tô đỏ vì máu giàu oxygen. Phổi ở phía trên, các cơ quan ở phía dưới, mạch máu nối thành hai vòng.
+H: Máu nghèo oxygen từ cơ thể về tâm nhĩ phải, xuống tâm thất phải, được bơm lên phổi lấy oxygen. Máu giàu oxygen về tâm nhĩ trái, xuống tâm thất trái, được bơm mạnh đi khắp cơ thể.
 V: Đặt hai ngón tay lên cổ tay, mỗi nhịp đập là một lần tâm thất trái bóp. Hai tiếng thình thịch là tiếng các van đóng lại.
 ? Vì sao thành tâm thất trái dày hơn tâm thất phải? | Ai phải đẩy máu đi xa hơn? | Vì phải bơm máu đi khắp cơ thể | @lv
-? Động mạch phổi chứa máu giàu hay nghèo oxi? | Máu đang trên đường đi lấy hay đi giao oxi? | Nghèo oxi | @pa
-? Khi chạy, tim đập nhanh hơn để làm gì? | Lượng máu bơm mỗi phút bằng nhịp tim nhân với gì? | Tăng cung lượng tim, đưa nhiều oxi tới cơ | @hr
+? Động mạch phổi chứa máu giàu hay nghèo oxygen? | Máu đang trên đường đi lấy hay đi giao oxygen? | Nghèo oxygen | @pa
+? Khi chạy, tim đập nhanh hơn để làm gì? | Lượng máu bơm mỗi phút bằng nhịp tim nhân với gì? | Tăng cung lượng tim, đưa nhiều oxygen tới cơ | @hr
 
 # BIO_NEPHRON
 T: Phía trên bên trái là chiếc cốc tròn gọi là nang Bowman, trong cốc là búi mao mạch gọi là cầu thận, tiểu động mạch đi vào từ bên trái. Từ cốc, ống thận màu vàng uốn khúc đi xuống rồi nối vào ống góp đứng ở bên phải, dưới cùng là bể thận. Mao mạch bao quanh ống thận.
@@ -146,8 +146,8 @@ V: Đứng bật dậy sau khi ngồi lâu, em thấy choáng một thoáng rồ
 
 # BIO_METABOLISM_PATHWAYS
 T: Khung bầu là tế bào chất. Bên trái là phân tử glucose sáu carbon, ở giữa nó bị tách thành hai mảnh ba carbon, bên phải là hai ngả lên men: thành lactic hoặc thành rượu.
-H: Tế bào tốn 2 ATP để mở đầu rồi thu về 4, lãi 2 ATP. Không có oxi thì tế bào phải lên men để lấy lại NAD cho đường phân chạy tiếp.
-V: Chạy nước rút, đùi mỏi rát: cơ đang thiếu oxi và lên men lactic. Bột bánh nở phồng: nấm men nhả khí cacbonic.
+H: Tế bào tốn 2 ATP để mở đầu rồi thu về 4, lãi 2 ATP. Không có oxygen thì tế bào phải lên men để lấy lại NAD cho đường phân chạy tiếp.
+V: Chạy nước rút, đùi mỏi rát: cơ đang thiếu oxygen và lên men lactic. Bột bánh nở phồng: nấm men nhả khí carbon dioxide.
 ? Lên men có tạo thêm ATP không? Vậy tế bào lên men để làm gì? | Thứ gì cần quay vòng cho đường phân? | Không, để tái tạo NAD | step=3;@nadh
 ? Muối dưa và làm sữa chua dùng kiểu lên men nào? | Vị chua từ đâu ra? | Lên men lactic | step=4;@lac
 ? Từ một glucose, đường phân lãi mấy ATP? | Thu 4, đã chi 2. | 2 ATP | @atp
@@ -166,15 +166,15 @@ H: Năng lượng từ sét biến khí đơn giản thành chất hữu cơ, c�
 V: Nhỏ dầu vào nước rồi lắc: các giọt tròn tự hình thành, giống những chiếc túi đầu tiên.
 ? Thí nghiệm Miller chứng tỏ điều gì? | Trong bình ban đầu có amino acid không? | Chất hữu cơ có thể hình thành từ chất vô cơ | step=2
 ? Bằng chứng nào cho thấy ti thể từng là vi khuẩn? | Ti thể có DNA riêng dạng gì? | Có DNA vòng, ribosome 70S và màng kép | step=5
-? Ngày nay sự sống có tự sinh ra từ chất vô cơ như xưa không? | Khí quyển nay có gì mà xưa không có? | Hầu như không, vì điều kiện đã khác: có oxi và có sinh vật tiêu thụ chất hữu cơ | step=1
+? Ngày nay sự sống có tự sinh ra từ chất vô cơ như xưa không? | Khí quyển nay có gì mà xưa không có? | Hầu như không, vì điều kiện đã khác: có oxygen và có sinh vật tiêu thụ chất hữu cơ | step=1
 
 # BIO_SUCCESSION_CYCLES
-T: Nửa trên là bầu trời chứa phân tử nitơ, nửa dưới là đất, góc dưới bên phải là đất ngập nước thiếu oxi. Mũi tên nitơ đi từ trời xuống đất, qua cây, rồi quay về trời.
-H: Vi khuẩn nốt sần và sét biến nitơ của không khí thành đạm. Vi khuẩn đất chuyển đạm thành nitrat cho rễ cây hút. Xác sinh vật phân hủy trả đạm về đất. Ở đất ngập úng, vi khuẩn khác biến nitrat thành nitơ bay về trời.
+T: Nửa trên là bầu trời chứa phân tử nitrogen, nửa dưới là đất, góc dưới bên phải là đất ngập nước thiếu oxygen. Mũi tên nitrogen đi từ trời xuống đất, qua cây, rồi quay về trời.
+H: Vi khuẩn nốt sần và sét biến nitrogen của không khí thành đạm. Vi khuẩn đất chuyển đạm thành nitrate cho rễ cây hút. Xác sinh vật phân hủy trả đạm về đất. Ở đất ngập úng, vi khuẩn khác biến nitrate thành nitrogen bay về trời.
 V: Tiền trong một khu chợ: chuyền từ tay người này sang tay người khác, không mất đi.
-? Cây có lấy trực tiếp nitơ trong không khí được không? | Nitơ có liên kết ba rất bền. | Không, phải nhờ vi khuẩn cố định đạm | step=2;@fix
+? Cây có lấy trực tiếp nitrogen trong không khí được không? | Nitrogen có liên kết ba rất bền. | Không, phải nhờ vi khuẩn cố định đạm | step=2;@fix
 ? Vì sao trồng đậu làm đất tốt lên? | Rễ đậu có gì? | Có vi khuẩn nốt sần cố định đạm | step=2
-? Vì sao phải làm đất tơi xốp, tránh ngập úng? | Vi khuẩn nào ưa thiếu oxi? | Để hạn chế vi khuẩn phản nitrat làm mất đạm | step=5;@den
+? Vì sao phải làm đất tơi xốp, tránh ngập úng? | Vi khuẩn nào ưa thiếu oxygen? | Để hạn chế vi khuẩn phản nitrate làm mất đạm | step=5;@den
 
 # BIO_MENDEL_EXTENDED
 T: Phía trên là khay chứa các cá thể con vừa sinh ra. Bên dưới là các thanh cho mỗi loại kiểu hình: phần đã ra và vạch lí thuyết. Bên cạnh là đường tần suất theo số con.
@@ -370,7 +370,7 @@ V: Cùng một công thức bánh, lò nóng khác nhau thì bánh vàng nhạt 
 
 # BIO_RESPIRATORY_SYSTEM
 T: Mũi ở trên cùng, khí quản là ống thẳng đi xuống giữa ngực, chia thành hai phế quản vào hai lá phổi hai bên. Trong phổi, phế nang là các túi nhỏ li ti như chùm nho. Dưới cùng là cơ hoành cong ngang.
-H: Hít vào: cơ hoành hạ xuống, lồng ngực nở ra, không khí tràn vào. Ở phế nang, oxi ngấm vào máu, khí cacbonic từ máu ra. Thở ra: cơ hoành vồng lên, phổi xẹp bớt.
+H: Hít vào: cơ hoành hạ xuống, lồng ngực nở ra, không khí tràn vào. Ở phế nang, oxygen ngấm vào máu, khí carbon dioxide từ máu ra. Thở ra: cơ hoành vồng lên, phổi xẹp bớt.
 V: Đặt tay lên bụng rồi hít sâu: bụng phồng ra vì cơ hoành đang đẩy xuống.
 ? Khi hít vào, cơ hoành đi lên hay đi xuống? | Lồng ngực cần rộng ra. | Đi xuống | @diaphragm
 ? Vì sao phổi cần hàng trăm triệu phế nang nhỏ thay vì một túi to? | Nhớ chuyện khoai tây cắt nhỏ. | Để có diện tích trao đổi khí rất lớn | @alveoli
@@ -402,7 +402,7 @@ V: Bưu điện trung tâm, đường quốc lộ và những con ngõ nhỏ t�
 
 # BIO_BODY_SYSTEMS
 T: Dáng người đứng thẳng quay mặt về phía người xem. Não và tủy sống ở đầu và lưng, hai lá phổi ở ngực, tim giữa hai phổi, dạ dày và ruột ở bụng, hai thận hai bên lưng, khung xương bao quanh.
-H: Các hệ phối hợp: khi em chạy, hệ vận động làm việc, hệ hô hấp lấy thêm oxi, hệ tuần hoàn chở đi, hệ thần kinh chỉ huy, hệ bài tiết thải chất thừa.
+H: Các hệ phối hợp: khi em chạy, hệ vận động làm việc, hệ hô hấp lấy thêm oxygen, hệ tuần hoàn chở đi, hệ thần kinh chỉ huy, hệ bài tiết thải chất thừa.
 V: Một đội bóng: mỗi người một vị trí, thiếu một người là cả đội rối.
 ? Khi chạy, những hệ nào phải làm việc mạnh hơn? | Em thấy gì ở ngực, ở da, ở chân? | Vận động, hô hấp, tuần hoàn, và hệ thần kinh điều khiển | @circulatory
 ? Hệ nào điều hòa chậm nhưng kéo dài bằng hormone? | Tuyến giáp, tuyến tụy thuộc hệ nào? | Hệ nội tiết | @endocrine
@@ -442,11 +442,11 @@ V: Gập khuỷu tay và đặt tay kia lên bắp tay: em thấy cơ nhị đ�
 
 # BIO_CIRCULATION_BODY
 T: Hình người trong suốt. Tim ở ngực, từ tim động mạch màu đỏ tỏa ra đầu, tay, thận và chân; tĩnh mạch màu xanh đi song song trở về tim.
-H: Tim bơm máu vào động mạch chủ, chia nhỏ dần thành mao mạch, giao oxi rồi theo tĩnh mạch về tim. Tĩnh mạch chân có van để máu không tụt xuống.
+H: Tim bơm máu vào động mạch chủ, chia nhỏ dần thành mao mạch, giao oxygen rồi theo tĩnh mạch về tim. Tĩnh mạch chân có van để máu không tụt xuống.
 V: Bắt mạch ở cổ, ở cổ tay, ở mu bàn chân: cùng một nhịp tim truyền đi khắp nơi.
 ? Đứng lâu thì chân sưng, vì sao? | Máu ở chân phải đi lên chống lại cái gì? | Vì máu khó trở về tim ngược trọng lực | @leg_veins
 ? Bắt mạch ở cổ là sờ vào mạch nào? | Mạch nào đưa máu lên não? | Động mạch cảnh | @carotid
-? Mạch nào đưa máu từ tim tới phổi? | Nó mang máu nghèo oxi. | Động mạch phổi | @pulmonary
+? Mạch nào đưa máu từ tim tới phổi? | Nó mang máu nghèo oxygen. | Động mạch phổi | @pulmonary
 
 # BIO_NERVOUS_BODY
 T: Hình người với não ở trên, tủy sống dọc lưng, từ đó các dây thần kinh màu vàng tỏa thành chùm ở vai xuống tay và ở thắt lưng xuống chân.

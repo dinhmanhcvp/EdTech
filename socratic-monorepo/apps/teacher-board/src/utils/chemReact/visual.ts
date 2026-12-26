@@ -17,13 +17,13 @@ export interface Visual {
   liquidToName?: string;
   /** chất rắn ban đầu (bị tan / đổi màu) */
   solid?: {formula: string; color: string; colorName: string; consumed: boolean};
-  /** màu chất rắn sau phản ứng (nung, khử oxit) */
+  /** màu chất rắn sau phản ứng (nung, khử oxide) */
   solidTo?: {formula: string; color: string; colorName: string};
   deposit?: {formula: string; color: string; colorName: string};
   ppt?: {formula: string; color: string; colorName: string};
   gas?: {formula: string; color: string | null; colorName: string; smell?: string};
   gasIn?: {formula: string; color: string | null};
-  /** mọi khí sinh ra (điện phân: khí ở catot và anot) */
+  /** mọi khí sinh ra (điện phân: khí ở cathode và anode) */
   gases: {formula: string; color: string | null}[];
   /** dung dịch thứ hai nhỏ vào (ống nghiệm) */
   drop?: {formula: string; color: string | null};
@@ -33,14 +33,14 @@ export interface Visual {
   /** có đun nóng (đèn cồn dưới dụng cụ) */
   heated?: boolean;
   /**
-   * Chất lỏng / chất rắn không tan tách lớp: este, chất béo, hiđrocacbon thơm nổi trên dung dịch nước.
+   * Chất lỏng / chất rắn không tan tách lớp: ester, chất béo, hydrocarbon thơm nổi trên dung dịch nước.
    * `appear` = lớp sinh ra dần, `vanish` = lớp tan dần, `stay` = còn nguyên, `soap` = lớp xà phòng rắn nổi lên
    */
   layer?: {formula: string; color: string; mode: 'appear' | 'vanish' | 'stay' | 'soap'};
   heat: 'exo' | 'endo' | 'none';
   /** độ tăng nhiệt độ minh họa trên nhiệt kế (°C) */
   tempDelta: number;
-  /** trùng hợp / trùng ngưng / tạo liên kết peptit: các mắt xích nối thành mạch, chất nhỏ tách ra */
+  /** trùng hợp / trùng ngưng / tạo liên kết peptide: các mắt xích nối thành mạch, chất nhỏ tách ra */
   poly?: {monomers: string[]; product: string; byproduct?: string};
 }
 
@@ -122,7 +122,7 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
   const fromName = H.from ?? (fromS ? (fromS.aqColor ?? fromS.color) : 'không màu');
   const toName = H.to ?? (toS ? (toS.aqColor ?? toS.color) : fromS && L.includes(fromS.formula) ? 'không màu' : fromName);
 
-  // chất tan được đem dùng ở dạng dung dịch (thuốc tím, glucozơ…): không vẽ thành mẩu rắn "tan dần"
+  // chất tan được đem dùng ở dạng dung dịch (thuốc tím, glucose…): không vẽ thành mẩu rắn "tan dần"
   const inSolution = (f: string) => !METALS.has(f) && substance(f)?.soluble === 'tan' && (!!H.from || !!H.gasin || L.some((g) => g !== f && stateOf(g) === 'aq'));
   const solidF = H.solid ?? L.find((f) => stateOf(f) === 's' && !inSolution(f) && !(setup === 'burn' && f !== 'S' && f !== 'C' && f !== 'P' && !METALS.has(f)));
   const solidS = solidF ? substance(solidF) : undefined;
@@ -134,7 +134,7 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
   const deposit = depF ? {formula: depF, colorName: nameColor(depF), color: hexOf(nameColor(depF)) ?? '#9CA3AF'} : undefined;
 
   const layer = layerOf(r, setup);
-  const pptF = H.ppt ?? (setup === 'tube' || setup === 'beaker' || setup === 'gas' ? P.find((f) => f !== depF && f !== layer?.formula && !METALS.has(f) && stateOf(f) === 's' && f !== 'C' && f !== 'I2') : undefined); // I₂ sinh ra tan trong dung dịch muối iotua (vàng nâu)
+  const pptF = H.ppt ?? (setup === 'tube' || setup === 'beaker' || setup === 'gas' ? P.find((f) => f !== depF && f !== layer?.formula && !METALS.has(f) && stateOf(f) === 's' && f !== 'C' && f !== 'I2') : undefined); // I₂ sinh ra tan trong dung dịch muối iodide (vàng nâu)
   const pptS = pptF ? substance(pptF) : undefined;
   const ppt = pptF ? {formula: pptF, colorName: pptS?.color ?? 'trắng', color: hexOf(pptS?.color ?? 'trắng') ?? '#F5F5F4'} : undefined;
 
@@ -192,19 +192,19 @@ export function deriveVisual(r: ReactionCore): {visual: Visual; dH?: number} {
   };
 }
 
-/** Lớp không tan nhìn thấy được (chỉ những trường hợp chắc chắn: chất béo, este, benzen / toluen trong ống nghiệm, cốc). */
+/** Lớp không tan nhìn thấy được (chỉ những trường hợp chắc chắn: chất béo, ester, benzene / toluene trong ống nghiệm, cốc). */
 function layerOf(r: ReactionCore, setup: Setup): Visual['layer'] {
   if (setup !== 'tube' && setup !== 'beaker') return undefined;
   const cls = (f: string) => substance(f)?.cls;
   const of = (f: string, mode: NonNullable<Visual['layer']>['mode']) => ({formula: f, color: hexOf(substance(f)?.color) ?? '#FDE68A', mode});
-  const oily = r.left.find((f) => cls(f) === 'chất béo' || cls(f) === 'este' || cls(f) === 'aren');
+  const oily = r.left.find((f) => cls(f) === 'chất béo' || cls(f) === 'ester' || cls(f) === 'arene');
   if (r.none) return oily ? of(oily, 'stay') : undefined;
   if (oily && /xà phòng hóa/.test(r.kind) && cls(oily) === 'chất béo') {
     const soap = r.right.find((f) => cls(f) === 'muối');
     return soap ? of(soap, 'soap') : of(oily, 'vanish');
   }
-  if (oily && /xà phòng hóa|thủy phân/.test(r.kind) && cls(oily) !== 'aren') return of(oily, 'vanish');
-  const ester = r.right.find((f) => cls(f) === 'este');
+  if (oily && /xà phòng hóa|thủy phân/.test(r.kind) && cls(oily) !== 'arene') return of(oily, 'vanish');
+  const ester = r.right.find((f) => cls(f) === 'ester');
   return ester ? of(ester, 'appear') : undefined;
 }
 

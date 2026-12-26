@@ -251,7 +251,7 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
         expectedAnswerClean: '3Fe(+8/3)->3Fe(+3)+1e',
         expectedLatex: '3\\text{Fe}^{+8/3} \\rightarrow 3\\text{Fe}^{+3} + 1e^-',
         hintStrike1:
-          'Trong Fe₃O₄ (FeO·Fe₂O₃), số oxi hóa của Oxi là -2. Gọi số oxi hóa trung bình của Fe là x: 3x + 4(-2) = 0.',
+          'Trong Fe₃O₄ (FeO·Fe₂O₃), số oxi hóa của Oxygen là -2. Gọi số oxi hóa trung bình của Fe là x: 3x + 4(-2) = 0.',
         hintStrike2:
           'x = +8/3. Khi lên Fe(+3), 3 nguyên tử Fe sẽ nhường: 3 × (3 - 8/3) = 1 electron!',
         microStepLifeline: {
@@ -264,18 +264,18 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
       },
       {
         index: 2,
-        title: 'Viết quá trình nhận electron của Nitơ',
+        title: 'Viết quá trình nhận electron của Nitrogen',
         phaseLabel: 'BƯỚC 02 / 04 • QUÁ TRÌNH KHỬ (NHẬN ELECTRON)',
         socraticPrompt:
-          'Nitơ trong HNO₃ có số oxi hóa +5 giảm xuống bao nhiêu trong phân tử khí NO? Viết quá trình nhận electron.',
+          'Nitrogen trong HNO₃ có số oxi hóa +5 giảm xuống bao nhiêu trong phân tử khí NO? Viết quá trình nhận electron.',
         expectedAnswerClean: 'N(+5)+3e->N(+2)',
         expectedLatex: '\\text{N}^{+5} + 3e^- \\rightarrow \\text{N}^{+2}',
         hintStrike1:
-          'Trong NO, Oxi có số oxi hóa -2. Do phân tử trung hòa điện, số oxi hóa của Nitơ trong NO là bao nhiêu?',
+          'Trong NO, Oxygen có số oxi hóa -2. Do phân tử trung hòa điện, số oxi hóa của Nitrogen trong NO là bao nhiêu?',
         hintStrike2:
           'Số oxi hóa của N giảm từ +5 xuống +2. Quá trình nhận: N(+5) + (5 - 2)e = N(+5) + 3e → N(+2).',
         microStepLifeline: {
-          questionA: 'Số oxi hóa của Nitơ trong khí NO là:',
+          questionA: 'Số oxi hóa của Nitrogen trong khí NO là:',
           answerA: '+2',
           questionB: 'Số electron mà 1 ion N(+5) nhận để thành N(+2) là:',
           answerB: '3e',
@@ -313,9 +313,9 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
         hintStrike1:
           'Có 3 phân tử Fe₃O₄ nghĩa là có 9 nguyên tử Fe ➔ Điền 9 vào Fe(NO₃)₃. Tổng N ở vế phải là 9 × 3 + 1 = 28!',
         hintStrike2:
-          'Điền 28 vào HNO₃ ➔ Vế trái có 28 H ➔ Điền 14 vào H₂O. Kiểm tra số Oxi ở hai vế: 3×4 + 28×3 = 96 = 9×9 + 1 + 14!',
+          'Điền 28 vào HNO₃ ➔ Vế trái có 28 H ➔ Điền 14 vào H₂O. Kiểm tra số Oxygen ở hai vế: 3×4 + 28×3 = 96 = 9×9 + 1 + 14!',
         microStepLifeline: {
-          questionA: 'Tổng số nguyên tử Nitơ ở vế phải (trong Fe(NO₃)₃ và NO) là:',
+          questionA: 'Tổng số nguyên tử Nitrogen ở vế phải (trong Fe(NO₃)₃ và NO) là:',
           answerA: '28',
           questionB: 'Phương trình phân tử cân bằng hoàn chỉnh là:',
           answerB: '3Fe3O4 + 28HNO3 -> 9Fe(NO3)3 + NO + 14H2O',
@@ -349,7 +349,7 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
         {
           condition: 'Nhiệt độ phản ứng tổng hợp NH₃ tăng (Le Chatelier)',
           behavior: 'N₂ + 3H₂ ⇌ 2NH₃ (ΔH < 0) chuyển dịch sang trái',
-          physicalMeaning: 'Phản ứng tỏa nhiệt thì tăng nhiệt độ làm giảm hiệu suất tạo amoniac.',
+          physicalMeaning: 'Phản ứng tỏa nhiệt thì tăng nhiệt độ làm giảm hiệu suất tạo ammonia.',
         },
       ],
     },
@@ -362,7 +362,7 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
     targetKeywords: ['bảo toàn electron', 'chất khử nhường e', 'chất oxi hóa nhận e', 'chuyển dịch cân bằng'],
     causalBlocks: [
       { id: 1, step: 'Bước A', text: 'Quá trình nhường: Fe₃O₄ đóng vai trò chất khử, 3 nguyên tử Fe nhường 1 electron.' },
-      { id: 2, step: 'Bước B', text: 'Quá trình nhận: Axit nitric HNO₃ đóng vai trò chất oxi hóa, N⁺⁵ nhận 3 electron tạo khí NO.' },
+      { id: 2, step: 'Bước B', text: 'Quá trình nhận: Nitric acid HNO₃ đóng vai trò chất oxi hóa, N⁺⁵ nhận 3 electron tạo khí NO.' },
       { id: 3, step: 'Bước C', text: 'Bảo toàn điện tích: Tổng số electron nhường bằng tổng electron nhận (3e), số oxi hóa 2 vế trung hòa tuyệt đối.' },
     ],
     trapStatements: [
@@ -370,7 +370,7 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
         id: 'a',
         label: 'a) Trong phản ứng trên, toàn bộ 28 phân tử HNO₃ đều đóng vai trò chất oxi hóa nhận electron.',
         correctVal: false,
-        explanation: 'SAI: Chỉ có 1 phân tử HNO₃ đóng vai trò chất oxi hóa (tạo 1 NO), còn lại 27 phân tử đóng vai trò môi trường tạo muối nitrat.',
+        explanation: 'SAI: Chỉ có 1 phân tử HNO₃ đóng vai trò chất oxi hóa (tạo 1 NO), còn lại 27 phân tử đóng vai trò môi trường tạo muối nitrate.',
       },
       {
         id: 'b',
@@ -728,7 +728,7 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
     subtitle: 'Khảo sát số nguyên tử hai vế và thăng bằng hệ số phản ứng',
     difficultyBadge: 'Chuẩn THPT',
     problemStatement:
-      'Cho sắt tác dụng với khí oxi tạo thành gỉ sắt: $\\text{Fe} + \\text{O}_2 \\rightarrow \\text{Fe}_2\\text{O}_3$. Hãy cân bằng phản ứng và giải thích bảo toàn khối lượng.',
+      'Cho sắt tác dụng với khí oxygen tạo thành gỉ sắt: $\\text{Fe} + \\text{O}_2 \\rightarrow \\text{Fe}_2\\text{O}_3$. Hãy cân bằng phản ứng và giải thích bảo toàn khối lượng.',
     givenParameters: {
       Reactants: 'Fe, O₂',
       Product: 'Fe₂O₃',
@@ -742,7 +742,7 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
           'Em hãy nhập phương trình cân bằng cho phản ứng Fe + O₂ → Fe₂O₃.',
         expectedAnswerClean: '4fe+3o2->2fe2o3',
         expectedLatex: '4\\text{Fe} + 3\\text{O}_2 \\rightarrow 2\\text{Fe}_2\\text{O}_3',
-        hintStrike1: 'Quan sát số nguyên tử Oxi ở hai đĩa cân: BCNN của 2 và 3 là 6!',
+        hintStrike1: 'Quan sát số nguyên tử Oxygen ở hai đĩa cân: BCNN của 2 và 3 là 6!',
         hintStrike2: 'Nhân 3 cho O₂ (3×2=6) và 2 cho Fe₂O₃ (2×3=6), sau đó nhân 4 cho Fe.',
         microStepLifeline: {
           questionA: 'BCNN của 2 nguyên tử O và 3 nguyên tử O là:',
@@ -778,7 +778,7 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
       explanation: 'Bảo toàn số mol nguyên tố Fe và O ở hai vế phương trình.',
       limitingCases: [
         {
-          condition: 'Oxi dư',
+          condition: 'Oxygen dư',
           behavior: 'Fe cháy hoàn toàn thành Fe₂O₃',
           physicalMeaning: 'Phản ứng xảy ra hoàn toàn sinh ra gỉ sắt.',
         },
@@ -791,13 +791,13 @@ export const SOCRATIC_PROBLEMS: SocraticProblem[] = [
     targetKeywords: ['bảo toàn khối lượng', 'số nguyên tử', 'hệ số tỉ lượng'],
     causalBlocks: [
       { id: 1, step: 'Bước A', text: 'Đếm số nguyên tử: Fe vế trái là 1, vế phải là 2. O vế trái là 2, vế phải là 3.' },
-      { id: 2, step: 'Bước B', text: 'Tìm BCNN cho Oxi: 2 × 3 = 6 ➔ 3O₂ và 2Fe₂O₃.' },
+      { id: 2, step: 'Bước B', text: 'Tìm BCNN cho Oxygen: 2 × 3 = 6 ➔ 3O₂ và 2Fe₂O₃.' },
       { id: 3, step: 'Bước C', text: 'Cân bằng sắt: 2 × 2 = 4 Fe ➔ 4Fe.' },
     ],
     trapStatements: [
       {
         id: 'a',
-        label: 'a) Sau phản ứng tổng khối lượng chất rắn tăng lên vì sắt đã liên kết với oxi từ không khí.',
+        label: 'a) Sau phản ứng tổng khối lượng chất rắn tăng lên vì sắt đã liên kết với oxygen từ không khí.',
         correctVal: true,
         explanation: 'ĐÚNG: Khối lượng Fe₂O₃ = m_Fe + m_O₂ phản ứng.',
       },

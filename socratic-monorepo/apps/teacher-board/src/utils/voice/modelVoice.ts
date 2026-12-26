@@ -80,7 +80,7 @@ export function voiceOrder(text: string, st: LiveState | null, find: (name: stri
   if (story && /^(?:doc |xem |cho )?(?:y chinh|dap an|ket luan)$/.test(s)) return {story: 'key'};
   if (st && /^(?:doc|cho biet|bao)? ?(?:cac |lai )?(?:so do|so lieu|ket qua|gia tri)(?: hien tai| luc nay| tren hinh)?$/.test(s)) return {say: readoutsText(st) || 'Mô hình này chưa có số đo để đọc.'};
   if (st && /^(?:doc |hay )?(?:mo ta|ta|dien ta)(?: lai| hinh| mo hinh| hien tuong| thi nghiem| nay| tren bang| dang mo| di| cho (?:cac )?(?:em|ban|lop))*$/.test(s))
-    return {say: [st.title, story?.see, story?.happen, `Lúc này: ${st.controls.map((c) => `${c.label} ${controlText(c)}`).join(', ')}`, readoutsText(st)].filter(Boolean).join('. ')};
+    return {say: [st.title, story?.see, st.why ?? story?.happen, `Lúc này: ${st.controls.map((c) => `${c.label} ${controlText(c)}`).join(', ')}`, readoutsText(st)].filter(Boolean).join('. ')};
   if (ASKING.test(f)) return null;
 
   if (/^(?:bo|tat|thoi|xoa)(?: phan)? ?(?:lam noi|danh dau|to mau|to sang|highlight)/.test(s)) return {acts: [{do: 'clear'}]};

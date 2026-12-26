@@ -58,7 +58,7 @@ export function propertiesOf(id: string): Properties | null {
   // vai trò xúc tác: chất không bị tiêu thụ nhưng làm phản ứng khác xảy ra nhanh
   for (const r of RULES) if (r.catalysts?.some((c) => mine.has(c)) && !reactions.some((x) => x.id === r.id)) reactions.push({id: r.id, eq: r.eq, text: r.text, conditions: ['đóng vai trò xúc tác, không bị tiêu thụ', ...conditionsOf(r).filter((c) => !c.startsWith('cần xúc tác'))], partners: [], heat: r.heat});
   const notes: string[] = [];
-  if (sub.id === 'pp') notes.push('Phenolphtalein: không màu khi pH < 8,2; hồng tím khi pH ≥ 8,2 (nhận biết dung dịch base).');
+  if (sub.id === 'pp') notes.push('Phenolphthalein: không màu khi pH < 8,2; hồng tím khi pH ≥ 8,2 (nhận biết dung dịch base).');
   if (sub.id === 'mo') notes.push('Methyl da cam: đỏ khi pH < 3,1; cam khi 3,1–4,4; vàng khi pH > 4,4.');
   if (sub.id === 'litmus') notes.push('Quỳ tím: đỏ khi pH < 5; tím khi 5–8; xanh khi pH > 8.');
   if (['pp', 'mo', 'litmus'].includes(sub.id)) reactions.push({id: `${sub.id}-ph`, eq: 'màu của chỉ thị đổi theo pH của dung dịch', text: notes[0], conditions: ['cho vào dung dịch đã có acid hoặc base'], partners: SUBSTANCES.filter((x) => x.group === 'Acid' || x.group === 'Base').slice(0, 8)});

@@ -4,7 +4,7 @@ import {glassMaterial} from './labParts';
 
 /**
  * Vật thật cho từng lựa chọn của các bài khám phá (thay cục nhựa màu cắm vào ổ): khối bán trụ, thấu kính có khung, ống kim loại,
- * kính lọc, tấm catot, lá kim loại căng trên khung, mũi nêm, lọ mẫu, bản gel, lọ ruồi.
+ * kính lọc, tấm cathode, lá kim loại căng trên khung, mũi nêm, lọ mẫu, bản gel, lọ ruồi.
  * `big`: tỉ lệ khi đã tới thiết bị (ở khay bày cỡ nhỏ cho vừa bàn, đưa lại gần thiết bị thì về đúng cỡ).
  * `seat`: thiết bị tự vẽ vật đã lắp nên vật trong tay ẩn đi khi vào chỗ.
  */

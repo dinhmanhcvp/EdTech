@@ -401,7 +401,7 @@ function makeDef(input: HandsInput, live: ChemLive): SceneDef {
           place();
         }
         if (seen !== live.lab) {
-          // phản ứng dữ dội (cháy, nổ, natri chạy trên nước) thì ống chớp sáng một nhịp
+          // phản ứng dữ dội (cháy, nổ, sodium chạy trên nước) thì ống chớp sáng một nhịp
           for (const e of live.lab.log.slice(seenLog)) if (/nổ|cháy|bùng|giọt tròn|chạy trên/i.test(e.text) && vessels[e.v]) vessels[e.v].flashAt = now;
           seenLog = live.lab.log.length;
           seen = live.lab;

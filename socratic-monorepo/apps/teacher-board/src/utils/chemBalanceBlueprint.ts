@@ -5,7 +5,7 @@
  */
 import {planEquation, parseEquation, parseFormula, normalizeEquation, type Atoms} from './chemEquation';
 import {bareSubstance, completeReaction, normalizeStructural, parseQuery, type ReactionResult} from './chemReact/complete';
-import {substance} from './chemReact/substances';
+import {showName} from './chemReact/substances';
 
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 /** "Al2(SO4)3" → "Al₂(SO₄)₃" */
@@ -66,7 +66,7 @@ const latexOf = (sp: {formula: string; coef: number | null}[]) => sp.map((s) => 
 
 /** Câu chữ thường (không có "+"/"→") chỉ được coi là phương trình khi có động từ phản ứng và không phải bài thực hành/chuẩn độ. */
 const NOT_NATURAL = /thực hành|thí nghiệm|chuẩn độ|titration|tốc độ|toc do/iu;
-/** chủ đề do mô hình chuyên đề có sẵn của mô-đun Hóa lo (polime, amino axit/protein, xà phòng, Markovnikov…): câu chữ thường không mở Phòng phản ứng */
+/** chủ đề do mô hình chuyên đề có sẵn của mô-đun Hóa lo (polymer, amino acid/protein, xà phòng, Markovnikov…): câu chữ thường không mở Phòng phản ứng */
 const TOPIC = /trùng hợp|trùng ngưng|polime|polymer|peptit|peptide|protein|amino acid|amino axit|đẳng điện|điện di|micelle|markovnikov|carbocation|cơ chế|mắt xích|nylon|nilon/iu;
 
 /** Từ chữ → kế hoạch hiển thị: ưu tiên bộ hoàn thành phương trình (danh mục + luật), sau đó luật cũ. */
@@ -77,11 +77,11 @@ function planFromText(raw0: string): {plan: ReturnType<typeof planEquation>; rea
   const q = parseQuery(raw);
   // "Gly + Ala", "glyxin + HCl": tên chất nối bằng dấu "+" / mũi tên cũng là phương trình
   const nameForm = !!q && /\+|→|->|=>|⟶/.test(raw) && q.left.length + q.right.length >= 2 && !NOT_NATURAL.test(raw);
-  // "nC2H4", "nH2N[CH2]5COOH": phản ứng polime viết hệ số n
+  // "nC2H4", "nH2N[CH2]5COOH": phản ứng polymer viết hệ số n
   const polyForm = !!q && /(?:^|\s)\d*n(?:[A-Z]|[[(][A-Z])/.test(raw) && !NOT_NATURAL.test(raw);
   const formulaForm = !!text || polyForm || nameForm || (openForm && !!q && q.left.length + q.right.length > 0);
   // câu chữ thường: cần động từ phản ứng và ít nhất hai chất; một chất chỉ khi là nhiệt phân / đốt / lên men / thủy phân
-  // ("điện phân dung dịch NaCl", "phản ứng cộng HBr vào anken", "trùng hợp etilen" để mô hình chuyên đề lo)
+  // ("điện phân dung dịch NaCl", "phản ứng cộng HBr vào alkene", "trùng hợp ethylene" để mô hình chuyên đề lo)
   const singleOk = /nhiệt phân|nung|đốt|cháy|lên men|thủy phân|thuỷ phân|tráng bạc/iu.test(raw);
   // mô hình Faraday có sẵn chỉ có ba hệ (CuSO₄, NaCl dung dịch, Al₂O₃): điện phân chất khác thì phải ra đúng chất đó
   const otherCell = !!q && q.left.length === 1 && /điện phân/iu.test(raw) && !/^(?:CuSO4|Al2O3)$/.test(q.left[0]) && !(q.left[0] === 'NaCl' && !/nóng chảy/iu.test(raw));
@@ -124,7 +124,7 @@ export function matchChemSubstance(raw: string): ChemEquationMatch | null {
     const c = got.choose;
     return openStudio('Chọn chất', `\\text{${c.word}}`, {species: speciesOf(c.options.map((o) => o.formula)), choose: {word: c.word, options: c.options.map((o) => ({label: o.label, text: o.formula}))}, note: `“${c.word}” có thể là nhiều chất. Thầy/cô chọn một:`}, `“${c.word}” gồm những chất nào?`);
   }
-  const name = substance(got.formula)?.viName ?? substance(got.formula)?.name ?? got.formula;
+  const name = showName(got.formula);
   return openStudio(`Chất: ${name}`, latexOf([{formula: got.formula, coef: null}]), {species: speciesOf([got.formula]), substance: got.formula, note: got.note}, `Em biết ${name} tham gia những phản ứng nào? Hãy dự đoán hiện tượng trước khi bấm xem.`);
 }
 
@@ -146,7 +146,7 @@ function matchUnclear(raw: string): ChemEquationMatch | null {
 }
 
 export function matchChemEquation(text: string): ChemEquationMatch | null {
-  // "axit clohiđric nồng độ 0,5 mol/l": nồng độ, lượng chất không phải tên chất
+  // "hydrochloric acid nồng độ 0,5 mol/l": nồng độ, lượng chất không phải tên chất
   const raw = text.replace(/\s*(?:có\s+)?nồng độ\s+\d+(?:[.,]\d+)?\s*(?:mol\s*\/\s*l(?:ít)?|M|%)?(?!\p{L})/giu, '');
   const unclear = matchUnclear(raw);
   if (unclear) return unclear;

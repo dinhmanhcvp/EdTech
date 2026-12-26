@@ -6,6 +6,7 @@ import pytest
 
 from grade_cases import load
 from routers import grade_steps as gs
+from step_check import check_lines
 from step_check.formulas import BY_ID
 from step_check.guides import CONCEPT, G, MISSING
 
@@ -125,3 +126,24 @@ def test_bai_dung_khong_bi_ai_gan_dau_oan():
     words = gs.GradeStepsRequest(lines=[gs.GradeLine(text=x) for x in ("Lá có diệp lục", "Nên lá màu xanh", "Vậy lá quang hợp được")], subject="BIOLOGY")
     out = gs.merge(words, gs.machine_report(words.lines, "BIOLOGY", ""), said("carry"))  # "sai theo dòng trên" khi không dòng nào sai
     assert out["steps"][2]["status"] == "ok"
+
+
+@pytest.mark.parametrize("tail, bad", [
+    ([r"\text{Vậy } x = 3"], None),
+    ([r"S = \{3\}"], None),
+    (["x_1 = 3", "x_2 = -1", r"\text{Vậy } x = 3"], None),
+    ([], (3, "extraneous")),
+    ([r"\text{Vậy } x = 3, x = -1"], (4, "extraneous")),
+    ([r"\text{Vậy } x = -1"], (4, "extraneous")),
+    (["x_1 = -1", "x_2 = 3"], (5, "extraneous")),  # kể rời từng nghiệm, chưa loại nghiệm nào
+])
+def test_ket_luan_da_bo_nghiem_ngoai_lai_thi_khong_bao_sai(tail, bad):
+    lines = [r"\sqrt{2x+3} = x", "2x + 3 = x^2", "x^2 - 2x - 3 = 0", r"x = 3 \text{ hoặc } x = -1", *tail]
+    got = check_lines(lines, "MATH")
+    assert [(i, m.rule) for i, m in sorted(got["marks"].items()) if m.status == "error"] == ([bad] if bad else [])
+    assert got["parts"][0]["final"] is (bad is None)
+
+
+def test_bo_nghiem_ngoai_lai_nhung_bo_ca_nghiem_dung():
+    got = check_lines([r"\frac{x(x-1)(x-2)}{x} = 0", "x(x-1)(x-2) = 0", r"x = 0 \text{ hoặc } x = 1 \text{ hoặc } x = 2", r"\text{Vậy } x = 1"], "MATH")
+    assert "lost_root" in {m.rule for m in got["marks"].values() if m.status == "error"}

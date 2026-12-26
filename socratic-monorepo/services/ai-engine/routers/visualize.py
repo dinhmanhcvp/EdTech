@@ -209,7 +209,7 @@ OFFLINE_TEMPLATE_REGISTRY: Dict[str, Dict[str, Any]] = {
         "recognizedLatex": "\\text{Rate} \\propto C_M \\cdot e^{-\\frac{E_a}{RT}}",
         "parameters": [
             { "key": "temperature", "label": "Nhiệt độ (T)", "unit": "°C", "defaultValue": 25.0, "min": 10.0, "max": 80.0, "step": 5.0 },
-            { "key": "concentration", "label": "Nồng độ axit (C_M)", "unit": "M", "defaultValue": 1.5, "min": 0.2, "max": 5.0, "step": 0.2 },
+            { "key": "concentration", "label": "Nồng độ acid (C_M)", "unit": "M", "defaultValue": 1.5, "min": 0.2, "max": 5.0, "step": 0.2 },
             { "key": "surfaceArea", "label": "Diện tích hạt", "unit": "m²/g", "defaultValue": 3.0, "min": 1.0, "max": 10.0, "step": 1.0 }
         ],
         "socraticQuestion": "Tại sao tăng nhiệt độ lại làm số bọt khí thoát ra trong một giây tăng lên theo hàm số mũ?",
@@ -226,7 +226,7 @@ OFFLINE_TEMPLATE_REGISTRY: Dict[str, Dict[str, Any]] = {
             { "key": "c2", "label": "Hệ số O₂", "unit": "", "defaultValue": 1.0, "min": 1.0, "max": 6.0, "step": 1.0 },
             { "key": "c3", "label": "Hệ số Fe₂O₃", "unit": "", "defaultValue": 2.0, "min": 1.0, "max": 4.0, "step": 1.0 }
         ],
-        "socraticQuestion": "Chiếc cân đang lệch về phía nào? Em cần chọn bội chung nhỏ nhất là mấy để số Oxi hai vế thăng bằng?",
+        "socraticQuestion": "Chiếc cân đang lệch về phía nào? Em cần chọn bội chung nhỏ nhất là mấy để số Oxygen hai vế thăng bằng?",
         "targetParam": "c2",
         "subject": "CHEMISTRY"
     },
@@ -239,7 +239,7 @@ OFFLINE_TEMPLATE_REGISTRY: Dict[str, Dict[str, Any]] = {
             { "key": "thetaY", "label": "Xoay trục Y", "unit": "rad", "defaultValue": 0.0, "min": 0.0, "max": 6.28, "step": 0.2 },
             { "key": "thetaX", "label": "Xoay trục X", "unit": "rad", "defaultValue": 0.0, "min": -1.57, "max": 1.57, "step": 0.1 }
         ],
-        "socraticQuestion": "Liên kết giữa nguyên tử Sắt và Oxi là liên kết ion hay cộng hóa trị? Số oxi hóa của Sắt là bao nhiêu?",
+        "socraticQuestion": "Liên kết giữa nguyên tử Sắt và Oxygen là liên kết ion hay cộng hóa trị? Số oxi hóa của Sắt là bao nhiêu?",
         "targetParam": "thetaY",
         "subject": "CHEMISTRY"
     },
@@ -490,7 +490,7 @@ def generate_bespoke_interactive_svg(topic: str, recognized_latex: str = "", par
             '<g transform="translate(210, 175)">'
             '<circle cx="0" cy="0" r="105" fill="none" stroke="#10B981" stroke-width="4" stroke-dasharray="8,4"/>'
             '<text x="0" y="-8" font-family="monospace" font-size="13" font-weight="bold" fill="#0F172A" text-anchor="middle">CHU TRÌNH KREBS</text>'
-            '<text x="0" y="10" font-family="monospace" font-size="9" fill="#64748B" text-anchor="middle">(Axit Citric / TCA Cycle)</text>'
+            '<text x="0" y="10" font-family="monospace" font-size="9" fill="#64748B" text-anchor="middle">(Citric acid / TCA Cycle)</text>'
             '<rect x="-40" y="-140" width="80" height="24" rx="4" fill="#FEF3C7" stroke="#FDE68A"/><text x="0" y="-124" font-family="monospace" font-size="9" font-weight="bold" fill="#92400E" text-anchor="middle">Acetyl-CoA (2C)</text>'
             '<rect x="55" y="-105" width="75" height="24" rx="4" fill="#DCFCE7" stroke="#86EFAC"/><text x="92" y="-89" font-family="monospace" font-size="9" font-weight="bold" fill="#166534" text-anchor="middle">Citrate (6C)</text>'
             '<rect x="75" y="10" width="85" height="24" rx="4" fill="#DCFCE7" stroke="#86EFAC"/><text x="117" y="26" font-family="monospace" font-size="9" font-weight="bold" fill="#166534" text-anchor="middle">α-Ketoglutarate(5C)</text>'

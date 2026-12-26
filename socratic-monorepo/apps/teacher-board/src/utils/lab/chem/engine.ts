@@ -310,7 +310,7 @@ export function labReducer(state: LabState, a: Action): LabState {
     const amt = a.amount ?? 1;
     if (!sub) return s;
     if (sub.hazard && !s.goggles) violate(s, `Chưa đeo kính bảo hộ khi dùng ${sub.label}`);
-    if (sub.id === 'na' && amt > 0.1) violate(s, 'Dùng quá nhiều natri: chỉ lấy mẩu bằng hạt đậu');
+    if (sub.id === 'na' && amt > 0.1) violate(s, 'Dùng quá nhiều sodium: chỉ lấy mẩu bằng hạt đậu');
     if ((sub.kind === 'solution' || sub.kind === 'indicator') && has(v, 'H2SO4(conc)', 1e-6)) violate(s, 'Rót nước vào acid đặc: phải rót acid vào nước');
     const volume = sub.kind === 'solid' ? 0 : amt;
     if (v.liquidMl + volume > v.capacityMl) {

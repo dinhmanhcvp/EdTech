@@ -85,12 +85,12 @@ export function halogenResult(salt: string, reagent: string): LabResult {
     return {liquid: CLEAR, precip: p[0], kind: 'curd', text: `${p[1]}: Ag⁺ + X⁻ → AgX↓.`};
   }
   if (reagent === 'cl2') {
-    if (salt === 'Br') return {liquid: COLOR_OF.Br, text: 'Cl₂ + 2NaBr → 2NaCl + Br₂: dung dịch chuyển cam (brom được đẩy ra).'};
-    if (salt === 'I') return {liquid: COLOR_OF.I, text: 'Cl₂ + 2NaI → 2NaCl + I₂: dung dịch nâu sẫm (iot được đẩy ra).'};
-    return {liquid: COLOR_OF.Cl, text: 'Cl₂ không oxi hóa được F⁻ hay Cl⁻: không có phản ứng, vẫn là nước clo vàng lục nhạt.'};
+    if (salt === 'Br') return {liquid: COLOR_OF.Br, text: 'Cl₂ + 2NaBr → 2NaCl + Br₂: dung dịch chuyển cam (bromine được đẩy ra).'};
+    if (salt === 'I') return {liquid: COLOR_OF.I, text: 'Cl₂ + 2NaI → 2NaCl + I₂: dung dịch nâu sẫm (iodine được đẩy ra).'};
+    return {liquid: COLOR_OF.Cl, text: 'Cl₂ không oxi hóa được F⁻ hay Cl⁻: không có phản ứng, vẫn là nước chlorine vàng lục nhạt.'};
   }
-  if (salt === 'I') return {liquid: COLOR_OF.I, text: 'Br₂ + 2NaI → 2NaBr + I₂: dung dịch nâu sẫm (iot được đẩy ra).'};
-  return {liquid: COLOR_OF.Br, text: 'Br₂ không đẩy được F⁻ hoặc Cl⁻ khỏi muối: không có phản ứng, vẫn là nước brom màu cam.'};
+  if (salt === 'I') return {liquid: COLOR_OF.I, text: 'Br₂ + 2NaI → 2NaBr + I₂: dung dịch nâu sẫm (iodine được đẩy ra).'};
+  return {liquid: COLOR_OF.Br, text: 'Br₂ không đẩy được F⁻ hoặc Cl⁻ khỏi muối: không có phản ứng, vẫn là nước bromine màu cam.'};
 }
 
 export const TUBE_SOLUTIONS: [string, string, string][] = [
@@ -139,7 +139,7 @@ export function testTubeResult(sol: string, reagent: string, excess: boolean): L
     return no();
   }
   if (sol === 'CO3') return {liquid: base, gas: true, text: 'CO₃²⁻ + 2H⁺ → CO₂↑ + H₂O: sủi bọt khí không màu, làm đục nước vôi trong.'};
-  return no(' (HCl chỉ phát hiện được muối cacbonat, sunfit, sunfua)');
+  return no(' (HCl chỉ phát hiện được muối carbonate, sulfite, sulfide)');
 }
 
 // ------------------------------------------------------------------ phổ IR và MS
@@ -174,11 +174,11 @@ function lonePairs(m: Molecule, i: number): number[] {
 
 export const FLAMES: Record<string, {label: string; name: string; color: string; inner: string; wave: string; use: string}> = {
   Li: {label: 'Li⁺ (muối lithium)', name: 'đỏ tía', color: '#DC2626', inner: '#7F1D1D', wave: '≈ 670 nm', use: 'pháo hoa đỏ, nhận biết lithium'},
-  Na: {label: 'Na⁺ (muối natri)', name: 'vàng tươi', color: '#FACC15', inner: '#CA8A04', wave: '≈ 589 nm', use: 'đèn đường natri, nhận biết natri'},
-  K: {label: 'K⁺ (muối kali)', name: 'tím', color: '#A78BFA', inner: '#6D28D9', wave: '≈ 404 nm (tím); vạch 766 nm đỏ sẫm mắt khó thấy', use: 'pháo hoa tím; quan sát qua kính coban để loại màu vàng của natri'},
-  Ca: {label: 'Ca²⁺ (muối canxi)', name: 'đỏ cam (đỏ gạch)', color: '#EA580C', inner: '#9A3412', wave: '≈ 620 nm', use: 'pháo hoa cam, nhận biết canxi'},
-  Sr: {label: 'Sr²⁺ (muối stronti)', name: 'đỏ son', color: '#E11D48', inner: '#881337', wave: '≈ 650 nm', use: 'pháo sáng tín hiệu màu đỏ'},
-  Ba: {label: 'Ba²⁺ (muối bari)', name: 'lục vàng', color: '#A3E635', inner: '#4D7C0F', wave: '≈ 524 nm', use: 'pháo hoa xanh lục'},
+  Na: {label: 'Na⁺ (muối sodium)', name: 'vàng tươi', color: '#FACC15', inner: '#CA8A04', wave: '≈ 589 nm', use: 'đèn đường sodium, nhận biết sodium'},
+  K: {label: 'K⁺ (muối potassium)', name: 'tím', color: '#A78BFA', inner: '#6D28D9', wave: '≈ 404 nm (tím); vạch 766 nm đỏ sẫm mắt khó thấy', use: 'pháo hoa tím; quan sát qua kính cobalt để loại màu vàng của sodium'},
+  Ca: {label: 'Ca²⁺ (muối calcium)', name: 'đỏ cam (đỏ gạch)', color: '#EA580C', inner: '#9A3412', wave: '≈ 620 nm', use: 'pháo hoa cam, nhận biết calcium'},
+  Sr: {label: 'Sr²⁺ (muối strontium)', name: 'đỏ son', color: '#E11D48', inner: '#881337', wave: '≈ 650 nm', use: 'pháo sáng tín hiệu màu đỏ'},
+  Ba: {label: 'Ba²⁺ (muối barium)', name: 'lục vàng', color: '#A3E635', inner: '#4D7C0F', wave: '≈ 524 nm', use: 'pháo hoa xanh lục'},
   Cu: {label: 'Cu²⁺ (muối đồng)', name: 'lục lam', color: '#2DD4BF', inner: '#0F766E', wave: '≈ 510–530 nm', use: 'pháo hoa xanh lục, nhận biết đồng'},
 };
 
@@ -353,13 +353,13 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
     engine: 'CHEMISTRY',
     title: 'Ống nghiệm ảo: nhận biết halide và phản ứng đẩy halogen',
     question: 'Trước khi nhỏ: em đoán màu kết tủa của AgNO₃ với NaCl, NaBr, NaI và có ống nào không kết tủa. Sau khi làm: ghi màu thật em thấy ở từng ống. Một bạn nói "nước bromine đẩy được chlorine ra khỏi NaCl" — ống nào em làm được để kiểm tra, và kết quả của em nói gì?',
-    keywords: /nhan biet (?:ion )?halide|nhan biet ion halogenua|phan ung day halogen|halogen day halogen|tinh oxi hoa cua halogen|nuoc clo|nuoc brom|ket tua agcl|agbr|\bagi\b/,
-    examples: ['nhận biết ion halide', 'phản ứng đẩy halogen', 'nước clo và muối bromide', 'kết tủa AgCl AgBr'],
+    keywords: /nhan biet (?:ion )?halide|nhan biet ion halogenua|phan ung day halogen|halogen day halogen|tinh oxi hoa cua halogen|nuoc (?:clo|chlorine)|nuoc brom(?:ine)?|ket tua agcl|agbr|\bagi\b/,
+    examples: ['nhận biết ion halide', 'phản ứng đẩy halogen', 'nước chlorine và muối bromide', 'kết tủa AgCl AgBr'],
     data: {
       viewBox: [560, 280],
       choices: [
-        {key: 'salt', label: 'Muối natri', value: 'Br', options: HALOGEN_SALTS.map(([k, l]) => [k, l] as [string, string])},
-        {key: 'reagent', label: 'Thuốc thử', value: 'ag', options: [['ag', 'Dung dịch AgNO₃'], ['cl2', 'Nước clo'], ['br2', 'Nước brom']]},
+        {key: 'salt', label: 'Muối sodium', value: 'Br', options: HALOGEN_SALTS.map(([k, l]) => [k, l] as [string, string])},
+        {key: 'reagent', label: 'Thuốc thử', value: 'ag', options: [['ag', 'Dung dịch AgNO₃'], ['cl2', 'Nước chlorine'], ['br2', 'Nước bromine']]},
       ],
       toggles: [{key: 'mix', label: 'Trộn hai ống', value: false}],
       draw: (p, _t, s) => {
@@ -470,7 +470,7 @@ export const HOA_SCENE1_PRESETS: Record<string, PresetSpec> = {
     family: 'SCENE_LAB',
     engine: 'CHEMISTRY',
     title: 'Thử màu ngọn lửa của kim loại kiềm, kiềm thổ và đồng',
-    question: 'Trước khi đốt: em đoán muối kali và muối natri cho ngọn lửa màu gì? Sau khi thử: ghi màu ngọn lửa em thấy với từng muối. Một bạn dùng màu ngọn lửa để khẳng định mẫu chỉ có kali nhưng ngọn lửa vàng rực — vì sao kết luận đó chưa chắc, em cần làm gì thêm?',
+    question: 'Trước khi đốt: em đoán muối potassium và muối sodium cho ngọn lửa màu gì? Sau khi thử: ghi màu ngọn lửa em thấy với từng muối. Một bạn dùng màu ngọn lửa để khẳng định mẫu chỉ có potassium nhưng ngọn lửa vàng rực — vì sao kết luận đó chưa chắc, em cần làm gì thêm?',
     keywords: /mau ngon lua|thu mau ngon lua|phan ung mau ngon lua|kim loai kiem|kim loai kiem tho|nuoc cung|phao hoa/,
     examples: ['màu ngọn lửa', 'thử màu ngọn lửa', 'kim loại kiềm', 'kim loại kiềm thổ'],
     data: {

@@ -1,5 +1,5 @@
 /**
- * Cách gọi ngoài bảng chất: tên đời sống, chính tả khác ("ethylene", "etylen"), tên đại diện cho hỗn hợp ("dầu ăn"),
+ * Cách gọi ngoài bảng chất: tên đời sống, tên và chính tả cũ ("ethylene", "etylen"), tên đại diện cho hỗn hợp ("dầu ăn"),
  * tên chỉ cả nhóm ("đường", "axit") — nhóm thì bảng hỏi lại, không tự chọn.
  * Khóa viết có dấu; so khớp bỏ dấu (xem `foldVi`).
  */
@@ -57,31 +57,49 @@ export const EXTRA_NAMES: Record<string, string> = {
 
 /** hỗn hợp được lấy một chất đại diện: bảng phải nói rõ */
 export const REPRESENTS: Record<string, string> = {
-  'dầu ăn': 'Dầu ăn là hỗn hợp nhiều chất béo; bảng lấy triolein (gốc axit béo không no) làm đại diện.',
-  'dầu dừa': 'Dầu dừa là hỗn hợp chất béo; bảng lấy tripanmitin làm đại diện (gốc no).',
-  'mỡ lợn': 'Mỡ lợn là hỗn hợp chất béo; bảng lấy tristearin (gốc axit béo no) làm đại diện.',
+  'dầu ăn': 'Dầu ăn là hỗn hợp nhiều chất béo; bảng lấy triolein (gốc acid béo không no) làm đại diện.',
+  'dầu dừa': 'Dầu dừa là hỗn hợp chất béo; bảng lấy tripalmitin làm đại diện (gốc no).',
+  'mỡ lợn': 'Mỡ lợn là hỗn hợp chất béo; bảng lấy tristearin (gốc acid béo no) làm đại diện.',
   'mỡ động vật': 'Mỡ động vật là hỗn hợp chất béo; bảng lấy tristearin làm đại diện.',
   'mỡ bò': 'Mỡ bò là hỗn hợp chất béo; bảng lấy tristearin làm đại diện.',
   mỡ: 'Mỡ là hỗn hợp chất béo; bảng lấy tristearin làm đại diện.',
 };
 EXTRA_NAMES['mỡ'] = '(C17H35COO)3C3H5';
 
-/** tên chỉ cả một nhóm chất: phải hỏi lại [công thức, nhãn] */
+/** tên chỉ cả một nhóm chất: phải hỏi lại [công thức, nhãn]; khóa có cả tên cũ để nhận chữ */
+const ACIDS: [string, string][] = [['HCl', 'hydrochloric acid'], ['H2SO4', 'sulfuric acid'], ['HNO3', 'nitric acid'], ['CH3COOH', 'acetic acid']];
+const BASES: [string, string][] = [['NaOH', 'sodium hydroxide'], ['KOH', 'potassium hydroxide'], ['Ca(OH)2', 'calcium hydroxide']];
+const ALCOHOLS: [string, string][] = [['C2H5OH', 'ethanol'], ['CH3OH', 'methanol'], ['C3H5(OH)3', 'glycerol']];
+const FE_OXIDES: [string, string][] = [['FeO', 'iron(II) oxide'], ['Fe2O3', 'iron(III) oxide'], ['Fe3O4', 'oxide sắt từ']];
+const FE_OH: [string, string][] = [['Fe(OH)2', 'iron(II) hydroxide'], ['Fe(OH)3', 'iron(III) hydroxide']];
+const FE_CL: [string, string][] = [['FeCl2', 'iron(II) chloride'], ['FeCl3', 'iron(III) chloride']];
+const FE_SO4: [string, string][] = [['FeSO4', 'iron(II) sulfate'], ['Fe2(SO4)3', 'iron(III) sulfate']];
+const CU_OXIDES: [string, string][] = [['CuO', 'copper(II) oxide'], ['Cu2O', 'copper(I) oxide']];
 export const GROUPS: Record<string, [string, string][]> = {
-  đường: [['C12H22O11', 'saccarozơ (đường ăn)'], ['C6H12O6', 'glucozơ (đường nho)']],
-  'chất béo': [['(C17H33COO)3C3H5', 'triolein (dầu, lỏng)'], ['(C17H35COO)3C3H5', 'tristearin (mỡ, rắn)'], ['(C15H31COO)3C3H5', 'tripanmitin']],
-  axit: [['HCl', 'axit clohiđric'], ['H2SO4', 'axit sunfuric'], ['HNO3', 'axit nitric'], ['CH3COOH', 'axit axetic']],
-  bazơ: [['NaOH', 'natri hiđroxit'], ['KOH', 'kali hiđroxit'], ['Ca(OH)2', 'canxi hiđroxit']],
-  kiềm: [['NaOH', 'natri hiđroxit'], ['KOH', 'kali hiđroxit'], ['Ca(OH)2', 'canxi hiđroxit']],
+  đường: [['C12H22O11', 'saccharose (đường ăn)'], ['C6H12O6', 'glucose (đường nho)']],
+  'chất béo': [['(C17H33COO)3C3H5', 'triolein (dầu, lỏng)'], ['(C17H35COO)3C3H5', 'tristearin (mỡ, rắn)'], ['(C15H31COO)3C3H5', 'tripalmitin']],
+  acid: ACIDS,
+  axit: ACIDS,
+  base: BASES,
+  bazơ: BASES,
+  kiềm: BASES,
   vôi: [['CaO', 'vôi sống CaO'], ['Ca(OH)2', 'vôi tôi Ca(OH)₂'], ['CaCO3', 'đá vôi CaCO₃']],
-  ancol: [['C2H5OH', 'ethanol'], ['CH3OH', 'methanol'], ['C3H5(OH)3', 'glixerol']],
-  'oxit sắt': [['FeO', 'sắt(II) oxit'], ['Fe2O3', 'sắt(III) oxit'], ['Fe3O4', 'oxit sắt từ']],
-  'sắt oxit': [['FeO', 'sắt(II) oxit'], ['Fe2O3', 'sắt(III) oxit'], ['Fe3O4', 'oxit sắt từ']],
-  'sắt hiđroxit': [['Fe(OH)2', 'sắt(II) hiđroxit'], ['Fe(OH)3', 'sắt(III) hiđroxit']],
-  'sắt clorua': [['FeCl2', 'sắt(II) clorua'], ['FeCl3', 'sắt(III) clorua']],
-  'sắt sunfat': [['FeSO4', 'sắt(II) sunfat'], ['Fe2(SO4)3', 'sắt(III) sunfat']],
-  'oxit đồng': [['CuO', 'đồng(II) oxit'], ['Cu2O', 'đồng(I) oxit']],
-  'đồng oxit': [['CuO', 'đồng(II) oxit'], ['Cu2O', 'đồng(I) oxit']],
+  alcohol: ALCOHOLS,
+  ancol: ALCOHOLS,
+  'iron oxide': FE_OXIDES,
+  'oxide sắt': FE_OXIDES,
+  'oxit sắt': FE_OXIDES,
+  'sắt oxit': FE_OXIDES,
+  'iron hydroxide': FE_OH,
+  'sắt hiđroxit': FE_OH,
+  'iron chloride': FE_CL,
+  'sắt clorua': FE_CL,
+  'iron sulfate': FE_SO4,
+  'sắt sunfat': FE_SO4,
+  'copper oxide': CU_OXIDES,
+  'oxide đồng': CU_OXIDES,
+  'oxit đồng': CU_OXIDES,
+  'đồng oxit': CU_OXIDES,
 };
 
 /** công thức gõ chữ thường không lẫn với từ tiếng Việt / tiếng Anh ("cao" là chữ, không phải CaO) */

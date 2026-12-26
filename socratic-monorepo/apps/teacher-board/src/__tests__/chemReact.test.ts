@@ -65,12 +65,12 @@ describe('dữ liệu chất và muối sinh từ bảng ion', () => {
     expect(substance('BaSO4')?.soluble).toBe('không');
     expect(substance('CuSO4')?.aqColor).toBe('xanh lam');
     expect(substance('NaCl')?.hf?.aq).toBeCloseTo(-407.3, 1);
-    expect(substance('NaOH')?.cls).toBe('bazơ kiềm');
-    expect(substance('Al(OH)3')?.cls).toBe('hiđroxit lưỡng tính');
+    expect(substance('NaOH')?.cls).toBe('base kiềm');
+    expect(substance('Al(OH)3')?.cls).toBe('hydroxide lưỡng tính');
   });
   it('thẻ tính chất gộp tính chất riêng, theo anion và theo nhóm', () => {
     const c = propertyCard(substance('AgNO3')!);
-    expect(c.chemical.join(' ')).toContain('halogenua');
+    expect(c.chemical.join(' ')).toContain('halide');
     expect(c.chemical.join(' ')).toContain('Bị nhiệt phân');
     expect(propertyCard(substance('HNO3')!).chemical.join(' ')).toContain('thụ động');
     expect(propertyCard(substance('Na')!).hazard).toBeTruthy();

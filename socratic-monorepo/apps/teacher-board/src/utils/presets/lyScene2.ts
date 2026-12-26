@@ -59,7 +59,7 @@ export function alphaPath(d0: number, b: number, steps = 1400): [number, number]
   return out;
 }
 
-/** Đường sức điện: xuất phát quanh các điện tích dương (hoặc âm nếu không có dương) bằng bước nhỏ. */
+/** Đường sức điện, điểm nào cũng theo chiều E (từ dương sang âm). Vẽ từ phía dấu có tổng điện tích lớn hơn, số đường tỉ lệ với độ lớn điện tích để mật độ đường so sánh được. */
 export function fieldLines(charges: {x: number; y: number; q: number}[], bounds: [number, number, number, number], perCharge = 12): [number, number][][] {
   const E = (x: number, y: number): [number, number] => {
     let ex = 0;
@@ -74,14 +74,14 @@ export function fieldLines(charges: {x: number; y: number; q: number}[], bounds:
     }
     return [ex, ey];
   };
-  const pos = charges.filter((c) => c.q > 0);
-  const sources = pos.length ? pos : charges.filter((c) => c.q < 0);
-  const sign = pos.length ? 1 : -1;
+  const sign = charges.reduce((s, c) => s + c.q, 0) < 0 ? -1 : 1;
+  const sources = charges.filter((c) => c.q * sign > 0);
   const lines: [number, number][][] = [];
   for (const c of sources) {
-    const n = Math.max(4, Math.round(perCharge * (Math.abs(c.q) / 3 + 0.5)));
+    const n = Math.max(4, Math.round((perCharge * Math.abs(c.q)) / 2));
     for (let i = 0; i < n; i++) {
-      const a = (2 * Math.PI * i) / n + 0.01;
+      // lệch nửa bước: không đường nào nằm đúng trục nối, chỗ hai điện tích cùng dấu triệt tiêu nhau
+      const a = (2 * Math.PI * (i + 0.5)) / n;
       let x = c.x + 10 * Math.cos(a);
       let y = c.y + 10 * Math.sin(a);
       const pts: [number, number][] = [[x, y]];
@@ -94,7 +94,7 @@ export function fieldLines(charges: {x: number; y: number; q: number}[], bounds:
         if (x < bounds[0] || x > bounds[2] || y < bounds[1] || y > bounds[3]) break;
         if (charges.some((o) => o !== c && o.q * sign < 0 && Math.hypot(x - o.x, y - o.y) < 9)) break;
       }
-      lines.push(pts);
+      lines.push(sign > 0 ? pts : pts.reverse());
     }
   }
   return lines;
@@ -117,6 +117,9 @@ const loopPoint = (pts: [number, number][], u: number): [number, number] => {
   return pts[0];
 };
 
+/** nửa khoảng cách hai điện tích trên hình (px); chừa chỗ hai bên cho mũi tên lực đẩy */
+export const chargeHalf = (d: number) => 25 + d * 170;
+
 export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
   PHYS_ELECTRIC_FIELD: {
     family: 'SCENE_LAB',
@@ -133,13 +136,32 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         {key: 'd', label: 'Khoảng cách', unit: 'm', min: 0.2, max: 1, step: 0.05, value: 0.5},
       ],
       // bảng phấn: cầm điện tích q₂ kéo xa gần (vị trí tính thẳng, không gọi lại hình vẽ có lần đường sức)
-      grip: {key: 'd', at: (p) => [280 + 25 + p.d * 220, 160]},
+      grip: {key: 'd', at: (p) => [280 + chargeHalf(p.d), 160]},
       draw: (p) => {
-        const half = 25 + p.d * 220;
+        const half = chargeHalf(p.d);
         const cs = [{x: 280 - half, y: 160, q: p.q1}, {x: 280 + half, y: 160, q: p.q2}].filter((c) => c.q !== 0);
         const out: Shape[] = [];
-        for (const pts of fieldLines(cs, [10, 10, 550, 310], 12)) out.push(poly(pts, {stroke: '#7C93C9', w: 1.2, close: false}));
-        for (const c of [{x: 280 - half, q: p.q1}, {x: 280 + half, q: p.q2}]) out.push(dot(c.x, 160, 14, c.q > 0 ? C.red : c.q < 0 ? C.blue : C.grey), txt(c.x, 165, c.q > 0 ? '+' : c.q < 0 ? '−' : '0', {fill: '#fff', size: 16, bold: true}));
+        // quầng sáng quanh hạt: điện tích càng lớn quầng càng rộng
+        for (const c of cs) out.push({t: 'circle', cx: c.x, cy: 160, r: 24 + 9 * Math.abs(c.q), fill: c.q > 0 ? C.red : C.blue, grad: c.q > 0 ? ['rgba(217,72,28,0.34)', 'rgba(217,72,28,0)'] : ['rgba(36,89,201,0.32)', 'rgba(36,89,201,0)'], gdir: 'r', o: 0.85});
+        for (const pts of fieldLines(cs, [10, 10, 550, 310], 12)) {
+          out.push(poly(pts, {stroke: '#7C93C9', w: 1.4, close: false}));
+          const k = Math.floor(pts.length / 2);
+          if (pts.length < 12) continue;
+          const [[x0, y0], [x1, y1]] = [pts[k - 2], pts[k + 2]];
+          const a = Math.atan2(y1 - y0, x1 - x0);
+          out.push(poly([0, 2.5, -2.5].map((z, i): [number, number] => [pts[k][0] + Math.cos(a + z) * (i ? 5 : 7), pts[k][1] + Math.sin(a + z) * (i ? 5 : 7)]), {fill: '#4A66AE', close: true}));
+        }
+        const F = coulomb(p.q1, p.q2, p.d);
+        for (const [x, q, s, name] of [[280 - half, p.q1, -1, 'q₁'], [280 + half, p.q2, 1, 'q₂']] as const) {
+          out.push(dot(x, 160, 15, q > 0 ? C.red : q < 0 ? C.blue : C.grey), txt(x, 166, q > 0 ? '+' : q < 0 ? '−' : '0', {fill: '#fff', size: 18, bold: true}), txt(x, 196, `${name} = ${f1(q)} µC`, {size: 13, bold: true, halo: true}));
+          if (!F) continue;
+          // hai lực trực đối: luôn dài bằng nhau dù hai điện tích khác nhau
+          const u = F > 0 ? s : -s;
+          const L = Math.min(22 + 20 * Math.sqrt(Math.abs(F)), F > 0 ? 70 : half - 24);
+          out.push(arrow(x + u * 16, 160, x + u * (16 + L), 160, C.green, 4), txt(x + u * (16 + L / 2), 148, 'F', {size: 14, bold: true, fill: C.green, halo: true}));
+        }
+        const [l, r] = [280 - half, 280 + half];
+        out.push(ln(l, 292, r, 292, {stroke: C.ink, w: 1.4}), ln(l, 286, l, 298, {stroke: C.ink, w: 1.4}), ln(r, 286, r, 298, {stroke: C.ink, w: 1.4}), txt(280, 286, `r = ${f2(p.d)} m`, {size: 13, bold: true, halo: true}));
         return out;
       },
       readouts: [
@@ -147,7 +169,16 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         {label: 'Tương tác', value: (p) => (p.q1 * p.q2 > 0 ? 'đẩy nhau (cùng dấu)' : p.q1 * p.q2 < 0 ? 'hút nhau (trái dấu)' : 'không tương tác')},
         {label: 'Khi khoảng cách tăng gấp đôi lực còn', value: (p) => `${f3(Math.abs(coulomb(p.q1, p.q2, 2 * p.d)))} N${p.q1 * p.q2 ? ' (giảm 4 lần)' : ''}`},
       ],
-      note: 'Đường sức đi ra từ điện tích dương, đi vào điện tích âm, không cắt nhau; chỗ đường sức dày điện trường mạnh.',
+      tell: (p) => {
+        if (!p.q1 && !p.q2) return 'Cả hai hạt đều không mang điện nên quanh chúng không có điện trường, không hạt nào bị hút hay đẩy.';
+        const one = p.q1 || p.q2;
+        if (!p.q1 || !p.q2) return `Chỉ hạt bên ${p.q1 ? 'trái' : 'phải'} mang điện ${one > 0 ? 'dương, đường sức tỏa thẳng ra mọi phía như gai nhím' : 'âm, đường sức từ mọi phía chụm thẳng vào nó'}. Hạt kia không mang điện nên không có lực điện.`;
+        const F = Math.abs(coulomb(p.q1, p.q2, p.d));
+        const how = F > 0.8 ? 'rất mạnh' : F < 0.08 ? 'rất yếu' : 'vừa phải';
+        const same = Math.abs(p.q1) === Math.abs(p.q2) ? 'Hai lực dài bằng nhau, ngược chiều' : 'Dù điện tích lớn nhỏ khác nhau, hai lực vẫn bằng nhau, ngược chiều';
+        return p.q1 * p.q2 < 0 ? `Hạt ${p.q1 > 0 ? 'trái dương, hạt phải âm' : 'trái âm, hạt phải dương'} nên hút nhau ${how}, đường sức cong từ hạt dương sang hạt âm. ${same}.` : `Hai hạt cùng ${p.q1 > 0 ? 'dương' : 'âm'} nên đẩy nhau ${how}, đường sức hai bên uốn né nhau, chừa một khoảng trống ở giữa. ${same}.`;
+      },
+      note: 'Đường sức đi ra từ điện tích dương, đi vào điện tích âm, không cắt nhau; chỗ đường sức dày điện trường mạnh. Điện tích lớn gấp đôi thì vẽ số đường gấp đôi.',
     },
   },
 
@@ -511,6 +542,15 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
       time: {max: 10, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
       draw: (p, t) => drawElectromagnet({N: p.N, I: p.I, x: p.x}, t),
       grip: {key: 'x', at: (p) => emGripAt({x: p.x})},
+      tell: (p) => {
+        if (!p.I) return 'Dòng điện đang tắt nên cuộn dây không còn là nam châm, lõi sắt nằm im, không bị hút. Các kim nam châm nhỏ đều quay về hướng Bắc.';
+        const {pull, f, B} = electromagnet(p.N, p.I, p.x);
+        const side = p.x < 0 ? 'bên trái' : 'bên phải';
+        const poles = `Dòng điện biến cuộn dây thành nam châm, cực Bắc ở đầu ${p.I > 0 ? 'phải' : 'trái'}, cực Nam ở đầu ${p.I > 0 ? 'trái' : 'phải'}.`;
+        if (f === 1) return `${poles} Lõi sắt ở chính giữa, hai bên kéo ngang nhau nên đứng yên; từ trường mạnh nhất${B >= 1.6 ? ' và sắt đã nhiễm từ hết mức' : ''}.`;
+        if (f > 0) return `${poles} Lõi sắt đã vào một phần nên nhiễm từ, bị kéo mạnh từ ${side} vào giữa, từ trường tăng vọt.`;
+        return `${poles} Lõi sắt ${pull > 0 ? `đã tới gần miệng ống ${side}, bắt đầu bị kéo nhẹ vào trong` : `còn ở xa ${side} nên chưa bị hút, từ trường trong ống còn yếu`}.`;
+      },
       readouts: [
         {label: 'Cảm ứng từ ở tâm ống B', value: (p) => {
           const {B} = electromagnet(p.N, p.I, p.x);

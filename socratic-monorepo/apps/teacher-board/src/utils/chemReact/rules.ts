@@ -1,6 +1,6 @@
 /**
- * Luật tổng quát (dùng khi danh mục không có phản ứng): trao đổi ion theo bảng tính tan, kim loại + axit / muối / phi kim / nước,
- * oxit + nước / axit / bazơ, khử oxit kim loại bằng H₂ – CO – C, và một số phản ứng hữu cơ theo nhóm chức.
+ * Luật tổng quát (dùng khi danh mục không có phản ứng): trao đổi ion theo bảng tính tan, kim loại + acid / muối / phi kim / nước,
+ * oxide + nước / acid / base, khử oxide kim loại bằng H₂ – CO – C, và một số phản ứng hữu cơ theo nhóm chức.
  * Trung thực: chỉ trả sản phẩm khi luật chắc; không chắc thì trả null để bảng nói "chưa dự đoán chắc".
  */
 import {parseFormula} from '../chemEquation';
@@ -46,7 +46,7 @@ const isSoluble = (f: string): boolean => {
   const io = ION_MAP.get(f);
   if (io && io.cat !== 'H') return solubility(io.cat, io.an) === 'tan';
   const s = substance(f);
-  return s ? s.state === 'aq' || s.soluble === 'tan' || (s.state === 'l' && s.cls === 'axit cacboxylic') : false;
+  return s ? s.state === 'aq' || s.soluble === 'tan' || (s.state === 'l' && s.cls === 'carboxylic acid') : false;
 };
 const insoluble = (f: string): boolean => {
   const io = ION_MAP.get(f);
@@ -77,14 +77,14 @@ const atomsOnly = (f: string, allowed: string[]) => {
   return at && Object.keys(at).every((e) => allowed.includes(e)) ? at : null;
 };
 const sub = (n: number) => (n > 1 ? String(n) : '');
-function hydrocarbonType(f: string): 'ankan' | 'anken' | 'ankin' | 'aren' | null {
+function hydrocarbonType(f: string): 'alkane' | 'alkene' | 'alkyne' | 'arene' | null {
   const s = substance(f);
-  if (s && ['ankan', 'anken', 'ankin', 'aren'].includes(s.cls)) return s.cls as 'ankan';
+  if (s && ['alkane', 'alkene', 'alkyne', 'arene'].includes(s.cls)) return s.cls as 'alkane';
   const at = atomsOnly(f, ['C', 'H']);
   if (!at || !at.C || !at.H) return null;
-  if (at.H === 2 * at.C + 2) return 'ankan';
-  if (at.H === 2 * at.C && at.C >= 2) return 'anken';
-  if (at.H === 2 * at.C - 2 && at.C >= 2) return 'ankin';
+  if (at.H === 2 * at.C + 2) return 'alkane';
+  if (at.H === 2 * at.C && at.C >= 2) return 'alkene';
+  if (at.H === 2 * at.C - 2 && at.C >= 2) return 'alkyne';
   return null;
 }
 
@@ -111,12 +111,12 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     const x = other(m);
     if (x === 'O2') {
       if (m === 'Au' || m === 'Pt' || m === 'Ag') return {none: true, kind: 'không phản ứng', note: `${m} không bị oxi hóa bởi O₂`};
-      if (OXIDE[m]) return {products: [OXIDE[m]], kind: 'phản ứng hóa hợp với oxi', note: 'kim loại tác dụng với oxi tạo oxit', cond: ['t°']};
+      if (OXIDE[m]) return {products: [OXIDE[m]], kind: 'phản ứng hóa hợp với oxygen', note: 'kim loại tác dụng với oxygen tạo oxide', cond: ['t°']};
     }
     if (HALOGEN_AN[x]) {
       const z = x === 'I2' ? VAL_LOW[m] : VAL_HIGH[m];
       const p = z ? salt(m, z, HALOGEN_AN[x]) : null;
-      if (p) return {products: [p], kind: 'phản ứng hóa hợp với halogen', note: x === 'I2' ? 'iot oxi hóa yếu: kim loại lên hóa trị thấp' : 'halogen oxi hóa kim loại lên hóa trị cao nhất', cond: ['t°']};
+      if (p) return {products: [p], kind: 'phản ứng hóa hợp với halogen', note: x === 'I2' ? 'iodine oxi hóa yếu: kim loại lên hóa trị thấp' : 'halogen oxi hóa kim loại lên hóa trị cao nhất', cond: ['t°']};
     }
     if (x === 'S') {
       const z = m === 'Cu' ? 2 : VAL_LOW[m];
@@ -130,12 +130,12 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     if (!isMetal(m) || other(m) !== 'H2O') continue;
     if (WATER_METALS.has(m)) {
       const p = salt(m, VAL_LOW[m], 'OH');
-      if (p) return {products: [p, 'H2'], kind: 'phản ứng với nước', note: 'kim loại kiềm, kiềm thổ (trừ Be, Mg) tan trong nước tạo bazơ và H₂'};
+      if (p) return {products: [p, 'H2'], kind: 'phản ứng với nước', note: 'kim loại kiềm, kiềm thổ (trừ Be, Mg) tan trong nước tạo base và H₂'};
     }
     return {none: true, kind: 'không phản ứng', note: `${m} không tác dụng với nước ở nhiệt độ thường`};
   }
 
-  // ---------- kim loại + axit không có tính oxi hóa mạnh
+  // ---------- kim loại + acid không có tính oxi hóa mạnh
   for (const m of R) {
     if (!isMetal(m)) continue;
     const acid = other(m);
@@ -143,11 +143,11 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     if (!io || io.cat !== 'H') continue;
     const oxidizing = acid === 'HNO3' || (acid === 'H2SO4' && cond.has('đặc'));
     if (oxidizing) return null; // để danh mục lo (sản phẩm khử phụ thuộc nồng độ)
-    if (ACTIVITY.indexOf(m) > ACTIVITY.indexOf('H') || m === 'Au' || m === 'Pt') return {none: true, kind: 'không phản ứng', note: `${m} đứng sau H trong dãy hoạt động hóa học nên không đẩy được H₂ ra khỏi axit`};
+    if (ACTIVITY.indexOf(m) > ACTIVITY.indexOf('H') || m === 'Au' || m === 'Pt') return {none: true, kind: 'không phản ứng', note: `${m} đứng sau H trong dãy hoạt động hóa học nên không đẩy được H₂ ra khỏi acid`};
     if (['CO3', 'SO3', 'S', 'NO2'].includes(io.an.sym)) return null;
     const p = salt(m, VAL_LOW[m], io.an.sym);
     if (!p) return null;
-    return {products: [p, 'H2'], kind: 'phản ứng thế (kim loại + axit)', note: m === 'Fe' ? 'Fe tạo muối sắt(II) với axit không có tính oxi hóa mạnh' : 'kim loại đứng trước H đẩy H₂ ra khỏi axit'};
+    return {products: [p, 'H2'], kind: 'phản ứng thế (kim loại + acid)', note: m === 'Fe' ? 'Fe tạo muối sắt(II) với acid không có tính oxi hóa mạnh' : 'kim loại đứng trước H đẩy H₂ ra khỏi acid'};
   }
 
   // ---------- kim loại + dung dịch muối
@@ -167,7 +167,7 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     return {products: [p, c.sym], kind: 'phản ứng thế (kim loại + muối)', note: `${m} đứng trước ${c.sym} trong dãy hoạt động nên đẩy ${c.sym} ra khỏi dung dịch muối`};
   }
 
-  // ---------- oxit
+  // ---------- oxide
   const oxideOf = (f: string) => {
     const at = parseFormula(f);
     if (!at || !at.O || Object.keys(at).length !== 2) return null;
@@ -179,14 +179,14 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
   if (has('H2O')) {
     const o = other('H2O');
     const ox = oxideOf(o);
-    if (o in ACID_OXIDE) return {products: [ACID_OXIDE[o]], kind: 'oxit axit + nước', note: 'oxit axit tan trong nước tạo axit'};
+    if (o in ACID_OXIDE) return {products: [ACID_OXIDE[o]], kind: 'oxide acid + nước', note: 'oxide acid tan trong nước tạo acid'};
     if (ox && WATER_METALS.has(ox.el) && Number.isInteger(ox.z)) {
       const p = salt(ox.el, ox.z, 'OH');
-      if (p) return {products: [p], kind: 'oxit bazơ + nước', note: 'oxit của kim loại kiềm, kiềm thổ tan trong nước tạo bazơ (kiềm)'};
+      if (p) return {products: [p], kind: 'oxide base + nước', note: 'oxide của kim loại kiềm, kiềm thổ tan trong nước tạo base (kiềm)'};
     }
     if (ox && VAL_LOW[ox.el]) return {none: true, kind: 'không phản ứng', note: `${o} không tác dụng với nước`};
   }
-  // oxit bazơ + axit
+  // oxide base + acid
   for (const o of R) {
     const ox = oxideOf(o);
     const acid = other(o);
@@ -196,9 +196,9 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     if ((ox.el === 'Fe' && ox.z === 2 && (acid === 'HNO3' || cond.has('đặc'))) || ['CO3', 'SO3', 'S'].includes(io.an.sym)) return null;
     const p = salt(ox.el, ox.z, io.an.sym);
     if (!p) return null;
-    return {products: [p, 'H2O'], kind: 'oxit bazơ + axit', note: 'oxit bazơ tác dụng với axit tạo muối và nước'};
+    return {products: [p, 'H2O'], kind: 'oxide base + acid', note: 'oxide base tác dụng với acid tạo muối và nước'};
   }
-  // oxit axit + bazơ kiềm / oxit bazơ
+  // oxide acid + base kiềm / oxide base
   for (const o of R) {
     if (!(o in ACID_OXIDE_AN)) continue;
     const bse = other(o);
@@ -206,25 +206,25 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     if (io && io.cat !== 'H' && io.an.sym === 'OH' && (isSoluble(bse) || bse === 'Ca(OH)2')) {
       const c = io!.cat as Cation;
       const p = salt(c.sym, c.z, ACID_OXIDE_AN[o]);
-      if (p) return {products: [p, 'H2O'], kind: 'oxit axit + bazơ', note: 'oxit axit tác dụng với dung dịch bazơ tạo muối trung hòa và nước (bazơ dư)'};
+      if (p) return {products: [p, 'H2O'], kind: 'oxide acid + base', note: 'oxide acid tác dụng với dung dịch base tạo muối trung hòa và nước (base dư)'};
     }
     const ox = oxideOf(bse);
     if (ox && WATER_METALS.has(ox.el)) {
       const p = salt(ox.el, ox.z, ACID_OXIDE_AN[o]);
-      if (p) return {products: [p], kind: 'oxit axit + oxit bazơ', note: 'oxit axit tác dụng với oxit bazơ tạo muối'};
+      if (p) return {products: [p], kind: 'oxide acid + oxide base', note: 'oxide acid tác dụng với oxide base tạo muối'};
     }
   }
-  // khử oxit kim loại bằng H₂, CO, C
+  // khử oxide kim loại bằng H₂, CO, C
   for (const red of ['H2', 'CO', 'C']) {
     if (!has(red)) continue;
     const o = other(red);
     const ox = oxideOf(o);
     if (!ox || !VAL_HIGH[ox.el]) continue;
-    if (ACTIVITY.indexOf(ox.el) <= ACTIVITY.indexOf('Al')) return {none: true, kind: 'không phản ứng', note: `${red} không khử được oxit của kim loại mạnh (từ Al trở về trước)`};
-    return {products: [ox.el, red === 'H2' ? 'H2O' : 'CO2'], kind: 'khử oxit kim loại', note: `${red} khử oxit của kim loại đứng sau Al thành kim loại ở nhiệt độ cao`, cond: ['t°']};
+    if (ACTIVITY.indexOf(ox.el) <= ACTIVITY.indexOf('Al')) return {none: true, kind: 'không phản ứng', note: `${red} không khử được oxide của kim loại mạnh (từ Al trở về trước)`};
+    return {products: [ox.el, red === 'H2' ? 'H2O' : 'CO2'], kind: 'khử oxide kim loại', note: `${red} khử oxide của kim loại đứng sau Al thành kim loại ở nhiệt độ cao`, cond: ['t°']};
   }
 
-  // ---------- trao đổi ion (axit, bazơ, muối)
+  // ---------- trao đổi ion (acid, base, muối)
   const ia = ION_MAP.get(a);
   const ib = ION_MAP.get(b);
   if (ia && ib && !(ia.cat === 'H' && ib.cat === 'H')) {
@@ -235,11 +235,11 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     const acidA = ca === 'H' ? a : cb === 'H' ? b : null;
     const solidR = [a, b].filter(insoluble);
     if (solidR.length) {
-      // chất không tan chỉ tan trong axit mạnh khi anion là của axit yếu / dễ bay hơi hoặc là bazơ
+      // chất không tan chỉ tan trong acid mạnh khi anion là của acid yếu / dễ bay hơi hoặc là base
       const s = solidR[0];
       const io = ION_MAP.get(s)!;
       const okSolid = acidA && STRONG_ACIDS.has(acidA) && solidR.length === 1 && (['CO3', 'SO3', 'OH', 'PO4', 'F'].includes(io.an.sym) || (io.an.sym === 'S' && io.cat !== 'H' && ['Fe', 'Zn', 'Mn'].includes(io.cat.sym)));
-      if (!okSolid) return {none: true, kind: 'không phản ứng', note: `${s} không tan nên không xảy ra phản ứng trao đổi${acidA ? ' (axit không hòa tan được chất này)' : ''}`};
+      if (!okSolid) return {none: true, kind: 'không phản ứng', note: `${s} không tan nên không xảy ra phản ứng trao đổi${acidA ? ' (acid không hòa tan được chất này)' : ''}`};
     }
     const p1 = combine(ca, ib.an);
     const p2 = combine(cb, ia.an);
@@ -251,12 +251,12 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     const weak = prods.filter((p) => ['CH3COOH', 'HF', 'HNO2', 'H3PO4', 'H2S'].includes(p) && acidA && STRONG_ACIDS.has(acidA));
     const strongAcidOut = prods.find((p) => STRONG_ACIDS.has(p));
     if (strongAcidOut && ppt.length && ppt.some((x) => ['CO3', 'SO3', 'S', 'OH', 'PO4'].includes(ION_MAP.get(x)?.an.sym ?? '') && !(ION_MAP.get(x)?.an.sym === 'S' && ['Cu', 'Pb', 'Ag'].includes((ION_MAP.get(x)?.cat as Cation)?.sym)))) {
-      return {none: true, kind: 'không phản ứng', note: `kết tủa ${ppt.join(', ')} sẽ tan ngay trong axit mạnh ${strongAcidOut} sinh ra`};
+      return {none: true, kind: 'không phản ứng', note: `kết tủa ${ppt.join(', ')} sẽ tan ngay trong acid mạnh ${strongAcidOut} sinh ra`};
     }
     if (!ppt.length && !gas.length && !water && !weak.length) return {none: true, kind: 'không phản ứng', note: 'sản phẩm đều tan, không có kết tủa, khí hay nước nên phản ứng trao đổi không xảy ra'};
     const kind = water && acidA && (ia.an.sym === 'OH' || ib.an.sym === 'OH') ? 'phản ứng trung hòa' : 'phản ứng trao đổi';
-    const why = [ppt.length ? `tạo kết tủa ${ppt.join(', ')}` : '', gas.length ? `tạo khí ${gas.join(', ')}` : '', water && kind !== 'phản ứng trung hòa' ? 'tạo nước' : '', weak.length ? `tạo axit yếu ${weak.join(', ')}` : ''].filter(Boolean).join(', ');
-    return {products: prods, kind, note: kind === 'phản ứng trung hòa' ? `axit + bazơ → muối + nước${why ? `, ${why}` : ''}` : `điều kiện trao đổi ion được thỏa mãn: ${why}`};
+    const why = [ppt.length ? `tạo kết tủa ${ppt.join(', ')}` : '', gas.length ? `tạo khí ${gas.join(', ')}` : '', water && kind !== 'phản ứng trung hòa' ? 'tạo nước' : '', weak.length ? `tạo acid yếu ${weak.join(', ')}` : ''].filter(Boolean).join(', ');
+    return {products: prods, kind, note: kind === 'phản ứng trung hòa' ? `acid + base → muối + nước${why ? `, ${why}` : ''}` : `điều kiện trao đổi ion được thỏa mãn: ${why}`};
   }
 
   // ---------- hữu cơ theo nhóm chức
@@ -267,25 +267,25 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     const at = parseFormula(h);
     if (!t || !at) continue;
     const n = at.C;
-    if (t === 'ankan' && (x === 'Cl2' || x === 'Br2') && n <= 4) return {products: [`C${sub(n)}H${2 * n + 1}${x === 'Cl2' ? 'Cl' : 'Br'}`, x === 'Cl2' ? 'HCl' : 'HBr'], kind: 'phản ứng thế', note: 'ankan thế với halogen khi chiếu sáng (sản phẩm thế một lần)', cond: ['as']};
-    if (t === 'anken' && x === 'Br2') return {products: [`C${sub(n)}H${2 * n}Br2`], kind: 'phản ứng cộng', note: 'anken làm mất màu nước brom'};
-    if (t === 'anken' && x === 'H2') return {products: [`C${sub(n)}H${2 * n + 2}`], kind: 'phản ứng cộng', note: 'cộng hiđro có xúc tác Ni', cond: ['t°', 'xt:Ni']};
-    if (t === 'anken' && (x === 'HBr' || x === 'HCl')) return {products: [`C${sub(n)}H${2 * n + 1}${x === 'HBr' ? 'Br' : 'Cl'}`], kind: 'phản ứng cộng', note: 'cộng HX (anken bất đối xứng theo quy tắc Markovnikov)'};
-    if (t === 'ankin' && x === 'Br2') return {products: [`C${sub(n)}H${2 * n - 2}Br4`], kind: 'phản ứng cộng', note: 'ankin cộng tối đa 2 phân tử Br₂ (nước brom mất màu)'};
-    if (t === 'ankin' && x === 'H2') return {products: [`C${sub(n)}H${2 * n + 2}`], kind: 'phản ứng cộng', note: 'cộng hiđro hoàn toàn (xúc tác Ni)', cond: ['t°', 'xt:Ni']};
-    if (t === 'ankan' && x === 'Br2' && !cond.has('as')) return {none: true, kind: 'không phản ứng', note: 'ankan không làm mất màu nước brom'};
+    if (t === 'alkane' && (x === 'Cl2' || x === 'Br2') && n <= 4) return {products: [`C${sub(n)}H${2 * n + 1}${x === 'Cl2' ? 'Cl' : 'Br'}`, x === 'Cl2' ? 'HCl' : 'HBr'], kind: 'phản ứng thế', note: 'alkane thế với halogen khi chiếu sáng (sản phẩm thế một lần)', cond: ['as']};
+    if (t === 'alkene' && x === 'Br2') return {products: [`C${sub(n)}H${2 * n}Br2`], kind: 'phản ứng cộng', note: 'alkene làm mất màu nước bromine'};
+    if (t === 'alkene' && x === 'H2') return {products: [`C${sub(n)}H${2 * n + 2}`], kind: 'phản ứng cộng', note: 'cộng hydrogen có xúc tác Ni', cond: ['t°', 'xt:Ni']};
+    if (t === 'alkene' && (x === 'HBr' || x === 'HCl')) return {products: [`C${sub(n)}H${2 * n + 1}${x === 'HBr' ? 'Br' : 'Cl'}`], kind: 'phản ứng cộng', note: 'cộng HX (alkene bất đối xứng theo quy tắc Markovnikov)'};
+    if (t === 'alkyne' && x === 'Br2') return {products: [`C${sub(n)}H${2 * n - 2}Br4`], kind: 'phản ứng cộng', note: 'alkyne cộng tối đa 2 phân tử Br₂ (nước bromine mất màu)'};
+    if (t === 'alkyne' && x === 'H2') return {products: [`C${sub(n)}H${2 * n + 2}`], kind: 'phản ứng cộng', note: 'cộng hydrogen hoàn toàn (xúc tác Ni)', cond: ['t°', 'xt:Ni']};
+    if (t === 'alkane' && x === 'Br2' && !cond.has('as')) return {none: true, kind: 'không phản ứng', note: 'alkane không làm mất màu nước bromine'};
   }
-  // ancol / axit cacboxylic theo đuôi công thức
+  // alcohol / carboxylic acid theo đuôi công thức
   const tail = (f: string, t: string) => f.endsWith(t) && f.length > t.length;
   for (const r of R) {
     const x = other(r);
     if (tail(r, 'COOH')) {
       const base = r.slice(0, -4);
-      if (x === 'NaOH' || x === 'KOH') return {products: [`${base}COO${x === 'NaOH' ? 'Na' : 'K'}`, 'H2O'], kind: 'phản ứng trung hòa', note: 'axit cacboxylic tác dụng với bazơ'};
-      if (x === 'Na' || x === 'K') return {products: [`${base}COO${x}`, 'H2'], kind: 'phản ứng thế', note: 'axit cacboxylic tác dụng với kim loại kiềm giải phóng H₂'};
-      if (x === 'Na2CO3' || x === 'NaHCO3' || x === 'K2CO3') return {products: [`${base}COO${x.startsWith('K') ? 'K' : 'Na'}`, 'CO2', 'H2O'], kind: 'phản ứng trao đổi', note: 'axit cacboxylic mạnh hơn axit cacbonic: sủi bọt CO₂'};
+      if (x === 'NaOH' || x === 'KOH') return {products: [`${base}COO${x === 'NaOH' ? 'Na' : 'K'}`, 'H2O'], kind: 'phản ứng trung hòa', note: 'carboxylic acid tác dụng với base'};
+      if (x === 'Na' || x === 'K') return {products: [`${base}COO${x}`, 'H2'], kind: 'phản ứng thế', note: 'carboxylic acid tác dụng với kim loại kiềm giải phóng H₂'};
+      if (x === 'Na2CO3' || x === 'NaHCO3' || x === 'K2CO3') return {products: [`${base}COO${x.startsWith('K') ? 'K' : 'Na'}`, 'CO2', 'H2O'], kind: 'phản ứng trao đổi', note: 'carboxylic acid mạnh hơn carbonic acid: sủi bọt CO₂'};
     }
-    if (tail(r, 'OH') && !tail(r, 'COOH') && atomsOnly(r, ['C', 'H', 'O']) && (x === 'Na' || x === 'K')) return {products: [`${r.slice(0, -2)}O${x}`, 'H2'], kind: 'phản ứng thế', note: 'ancol tác dụng với kim loại kiềm giải phóng H₂'};
+    if (tail(r, 'OH') && !tail(r, 'COOH') && atomsOnly(r, ['C', 'H', 'O']) && (x === 'Na' || x === 'K')) return {products: [`${r.slice(0, -2)}O${x}`, 'H2'], kind: 'phản ứng thế', note: 'alcohol tác dụng với kim loại kiềm giải phóng H₂'};
   }
   return null;
 }

@@ -20,6 +20,8 @@ const SIGNS: Record<string, string> = {
 };
 const SIGN_RE = /[≈×→⇌⇔=+<>≤≥≫∝√∪∩⊥′½|▶\u20d7]/g;
 
+const ROMAN: Record<string, string> = {I: 'một', II: 'hai', III: 'ba', IV: 'bốn', V: 'năm', VI: 'sáu', VII: 'bảy'};
+
 /** Chữ hiện trên bảng → câu đọc: đơn vị thành chữ, kí hiệu thành lời. */
 /** kiểu gene, giao tử: nghe mà không nhìn thì phải phân biệt được chữ hoa, chữ thường */
 const spell = (g: string) => [...g].map((c) => `${c} ${c === c.toUpperCase() ? 'hoa' : 'thường'}`).join(' ');
@@ -39,6 +41,8 @@ export function speechText(s: string): string {
     .replace(/(\d)\s*·\s*(?=10[⁻⁰¹²³⁴-⁹])/g, '$1 nhân ')
     // điện tích ion (Cu²⁺, OH⁻) trước, số mũ (10⁻⁵, m²) sau
     .replace(/([²³⁴-⁹]?)([⁺⁻])(?![⁰¹²³⁴-⁹])/g, (_, n: string, sign: string) => ` ${n ? `${'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(n)} ` : ''}${sign === '⁺' ? 'cộng' : 'trừ'} `)
+    // hóa trị trong tên chất: "copper(II) sulfate" → "copper hai sulfate"
+    .replace(/(?<=\p{L})\((I{1,3}|IV|VI{0,2})\)/gu, (_, r: string) => ` ${ROMAN[r]}`)
     .replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 0x2080))
     .replace(/\s−\s/g, ' trừ ')
     .replace(SIGN_RE, (c) => ` ${SIGNS[c]} `)

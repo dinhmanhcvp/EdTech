@@ -3,7 +3,7 @@ import {ft, nf, t, V} from './dsl';
 import {cArrow, cLine, cPath, cRing, cSpan, cTag} from './canvasHl';
 import type {CanvasMark, FCtx, Theory} from './types';
 
-/** Công thức cho ChemistryLabEngine (canvas 620×340): chuẩn độ axit–bazơ, tốc độ phản ứng & năng lượng hoạt hóa, mô hình phân tử 3D. */
+/** Công thức cho ChemistryLabEngine (canvas 620×340): chuẩn độ acid–base, tốc độ phản ứng & năng lượng hoạt hóa, mô hình phân tử 3D. */
 export const ENGINE17_THEORIES: Record<string, Theory<CanvasMark[]>> = {};
 export const ENGINE17_CTX: Record<string, FCtx[]> = {};
 const one = (f: CanvasMark): CanvasMark[] => [f];
@@ -26,19 +26,19 @@ ENGINE17_THEORIES.ENGINE_CHEM_TITR = {
   intro: 'Chuẩn độ HCl bằng NaOH: pH đổi chậm rồi nhảy vọt quanh điểm tương đương. Chạm một đại lượng để thấy nó trên đường cong chuẩn độ.',
   lines: [
     {title: 'Điểm tương đương', tex: `C_a\\,V_a = C_b\\,${t('Veq', 'V_{tđ}')}`},
-    {title: 'Trước tương đương (dư axit)', tex: `${t('pre', 'pH')} = -\\lg\\dfrac{C_aV_a - C_bV_b}{V_a + V_b}`},
-    {title: 'Tại tương đương (axit mạnh – bazơ mạnh)', tex: `${t('eq', 'pH = 7')}`},
-    {title: 'Sau tương đương (dư bazơ)', tex: `${t('post', 'pH')} = 14 + \\lg\\dfrac{C_bV_b - C_aV_a}{V_a + V_b}`},
-    {title: 'Chỉ thị (phenolphtalein)', tex: `${t('ind', '8{,}2 \\le pH \\le 10')}:\\ \\text{chuyển từ không màu sang hồng}`},
+    {title: 'Trước tương đương (dư acid)', tex: `${t('pre', 'pH')} = -\\lg\\dfrac{C_aV_a - C_bV_b}{V_a + V_b}`},
+    {title: 'Tại tương đương (acid mạnh – base mạnh)', tex: `${t('eq', 'pH = 7')}`},
+    {title: 'Sau tương đương (dư base)', tex: `${t('post', 'pH')} = 14 + \\lg\\dfrac{C_bV_b - C_aV_a}{V_a + V_b}`},
+    {title: 'Chỉ thị (phenolphthalein)', tex: `${t('ind', '8{,}2 \\le pH \\le 10')}:\\ \\text{chuyển từ không màu sang hồng}`},
     {title: 'Điểm đang xét', tex: `${t('Vb', 'V_b')},\\quad ${t('now', 'pH_{hiện\\ tại}')}`},
   ],
   terms: {
     Veq: ft('Thể tích tương đương', 'Lúc số mol OH⁻ đã thêm vừa bằng số mol H⁺ ban đầu (CₐVₐ = C_bV_b); với 25 mL HCl 0,1 M và NaOH 0,1 M thì V_tđ = 25 mL.', ['eq'], (c) => V(c.p.Veq, 'mL')),
-    pre: ft('pH trước tương đương', 'Còn dư H⁺: nồng độ H⁺ là số mol dư chia tổng thể tích. pH tăng rất chậm vì axit còn nhiều.', ['left'], (c) => (c.p.Vb < c.p.Veq - 0.05 ? V(nf(c.p.pH, 3)) : V('không áp dụng'))),
-    eq: ft('pH tại điểm tương đương', 'Chỉ còn muối NaCl của axit mạnh và bazơ mạnh nên dung dịch trung tính, pH = 7; đường cong dốc đứng ở đây.', ['eq'], (c) => V(7)),
-    post: ft('pH sau tương đương', 'Dư OH⁻: tính [OH⁻] từ số mol bazơ dư, rồi pH = 14 − pOH. pH cũng tăng chậm dần khi bazơ dư nhiều.', ['right'], (c) => (c.p.Vb > c.p.Veq + 0.05 ? V(nf(c.p.pH, 3)) : V('không áp dụng'))),
-    ind: ft('Khoảng đổi màu của chỉ thị', 'Phenolphtalein đổi màu trong khoảng pH 8,2–10 nằm gọn trong bước nhảy, nên dừng đúng lúc dung dịch vừa hồng nhạt là xấp xỉ điểm tương đương.', ['band']),
-    Vb: ft('Thể tích bazơ đã thêm', 'Điều chỉnh bằng thanh trượt; mực chất lỏng trong buret hạ xuống theo.', ['now'], (c) => V(c.p.Vb, 'mL')),
+    pre: ft('pH trước tương đương', 'Còn dư H⁺: nồng độ H⁺ là số mol dư chia tổng thể tích. pH tăng rất chậm vì acid còn nhiều.', ['left'], (c) => (c.p.Vb < c.p.Veq - 0.05 ? V(nf(c.p.pH, 3)) : V('không áp dụng'))),
+    eq: ft('pH tại điểm tương đương', 'Chỉ còn muối NaCl của acid mạnh và base mạnh nên dung dịch trung tính, pH = 7; đường cong dốc đứng ở đây.', ['eq'], (c) => V(7)),
+    post: ft('pH sau tương đương', 'Dư OH⁻: tính [OH⁻] từ số mol base dư, rồi pH = 14 − pOH. pH cũng tăng chậm dần khi base dư nhiều.', ['right'], (c) => (c.p.Vb > c.p.Veq + 0.05 ? V(nf(c.p.pH, 3)) : V('không áp dụng'))),
+    ind: ft('Khoảng đổi màu của chỉ thị', 'Phenolphthalein đổi màu trong khoảng pH 8,2–10 nằm gọn trong bước nhảy, nên dừng đúng lúc dung dịch vừa hồng nhạt là xấp xỉ điểm tương đương.', ['band']),
+    Vb: ft('Thể tích base đã thêm', 'Điều chỉnh bằng thanh trượt; mực chất lỏng trong buret hạ xuống theo.', ['now'], (c) => V(c.p.Vb, 'mL')),
     now: ft('pH hiện tại', 'Giá trị trên đường cong ứng với V_b đang đặt (điểm tròn trắng).', ['now'], (c) => V(nf(c.p.pH, 3))),
   },
   marks: {
@@ -91,11 +91,11 @@ ENGINE17_CTX.ENGINE_CHEM_REACT = [
 // ============================================================ Mô hình phân tử 3D (giải thích, không có hình làm nổi vì phân tử xoay liên tục)
 // p: TK; s: name, shape, angle, hyb, note
 const MOL: Record<string, {name: string; shape: string; angle: string; hyb: string; note: string}> = {
-  BENZENE: {name: 'benzen C₆H₆', shape: 'vòng lục giác phẳng', angle: '120°', hyb: 'sp²', note: 'Sáu electron π không định cư chung cả vòng nên các liên kết C–C đều dài như nhau (0,139 nm), giữa độ dài đơn và đôi.'},
+  BENZENE: {name: 'benzene C₆H₆', shape: 'vòng lục giác phẳng', angle: '120°', hyb: 'sp²', note: 'Sáu electron π không định cư chung cả vòng nên các liên kết C–C đều dài như nhau (0,139 nm), giữa độ dài đơn và đôi.'},
   WATER: {name: 'nước H₂O', shape: 'gấp khúc (chữ V)', angle: '104,5°', hyb: 'sp³ (2 cặp electron tự do)', note: 'Hai cặp electron tự do đẩy mạnh hơn cặp liên kết nên góc H–O–H nhỏ hơn 109,5°; phân tử phân cực.'},
-  METHANE: {name: 'metan CH₄', shape: 'tứ diện đều', angle: '109,5°', hyb: 'sp³', note: 'Bốn liên kết C–H giống hệt nhau, đối xứng nên phân tử không phân cực.'},
-  AMMONIA: {name: 'amoniac NH₃', shape: 'chóp tam giác', angle: '107°', hyb: 'sp³ (1 cặp electron tự do)', note: 'Một cặp electron tự do ép góc H–N–H xuống 107°; phân tử phân cực và tạo được liên kết hiđro.'},
-  ETHANOL: {name: 'etanol C₂H₅OH', shape: 'hai C tứ diện nối với nhóm O–H gấp khúc', angle: '≈ 109°', hyb: 'sp³ (C và O)', note: 'Nhóm –OH phân cực tạo liên kết hiđro nên etanol sôi cao hơn nhiều so với đimetyl ete cùng công thức phân tử.'},
+  METHANE: {name: 'methane CH₄', shape: 'tứ diện đều', angle: '109,5°', hyb: 'sp³', note: 'Bốn liên kết C–H giống hệt nhau, đối xứng nên phân tử không phân cực.'},
+  AMMONIA: {name: 'ammonia NH₃', shape: 'chóp tam giác', angle: '107°', hyb: 'sp³ (1 cặp electron tự do)', note: 'Một cặp electron tự do ép góc H–N–H xuống 107°; phân tử phân cực và tạo được liên kết hydrogen.'},
+  ETHANOL: {name: 'ethanol C₂H₅OH', shape: 'hai C tứ diện nối với nhóm O–H gấp khúc', angle: '≈ 109°', hyb: 'sp³ (C và O)', note: 'Nhóm –OH phân cực tạo liên kết hydrogen nên ethanol sôi cao hơn nhiều so với dimethyl ether cùng công thức phân tử.'},
 };
 export const CHEM_MOL = MOL;
 ENGINE17_THEORIES.ENGINE_CHEM_MOL = {

@@ -59,8 +59,8 @@ describe('thẻ phản ứng trên dụng cụ của năm bài hóa thao tác ri
       expect(rows[0].t).toBe('h');
       expect(rows.some((r) => r.t === 'eq')).toBe(true);
     }
-    expect(early.find((r) => r.a === 'Phenolphtalein:')?.b).toContain('không màu');
-    expect(late.find((r) => r.a === 'Phenolphtalein:')?.b).toContain('hồng');
+    expect(early.find((r) => r.a === 'Phenolphthalein:')?.b).toContain('không màu');
+    expect(late.find((r) => r.a === 'Phenolphthalein:')?.b).toContain('hồng');
     expect(titrationRows(5, 0.1, 1.5).some((r) => r.a === 'HCl:')).toBe(true); // tính chất vật lí của chất ngay trên thẻ
     expect(chlorineRows(true, 60, 0.4, 12, true)[1].a).toContain('HClO');
     expect(chlorineRows(false, 60, 0, 12, true)[1].a).not.toContain('HClO ');

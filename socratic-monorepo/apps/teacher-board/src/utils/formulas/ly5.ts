@@ -2,6 +2,7 @@ import type {Shape} from '../presets/types';
 import {C} from '../presets/sceneKit';
 import {closestApproach, effectiveK, electromagnet, emfPeak, lorentzPeriod, lorentzRadius, scatterAngle, vRmsN2, wireField, wireForcePerLength} from '../presets/lyScene2';
 import {lorentzAngle} from '../presets/physKit';
+import {emGripAt} from '../presets/electromagnetDraw';
 import {ft, nf, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
 import {arrowsOf, circlesOf, hAll, hArrow, hDisc, hGuide, hRect, hRing, hSpan, hTag, linesOf, lit, litAll, polysOf, textsOf} from './hl';
@@ -163,8 +164,8 @@ LY5_THEORIES.PHYS_ELECTROMAGNET = {
   },
   marks: {
     coil: (c) => litAll(linesOf(c, C.orange)),
-    core: (c) => hAll(hRect(280 + c.p.x * 8 - 44, 137, 88, 26), hTag(280 + c.p.x * 8, 128, 'lõi sắt')),
-    field: () => hAll(hRect(60, 40, 440, 220, {rx: 110})),
+    core: (c) => hAll(hRect(emGripAt(c.p as {x: number})[0] - 57, 145, 114, 30), hTag(emGripAt(c.p as {x: number})[0], 136, 'lõi sắt')),
+    field: () => hAll(hRect(16, 6, 530, 296, {rx: 60})),
   },
 };
 

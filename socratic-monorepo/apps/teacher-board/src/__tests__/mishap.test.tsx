@@ -38,7 +38,7 @@ describe('hậu quả thao tác sai: danh mục và phát hiện', () => {
 
   it('mọi vi phạm an toàn của bàn hóa có hậu quả tương ứng; câu lạ thì không', () => {
     expect(chemMishapOf('Rót nước vào acid đặc: phải rót acid vào nước')).toBe('acid-into-water');
-    expect(chemMishapOf('Dùng quá nhiều natri: chỉ lấy mẩu bằng hạt đậu')).toBe('sodium-excess');
+    expect(chemMishapOf('Dùng quá nhiều sodium: chỉ lấy mẩu bằng hạt đậu')).toBe('sodium-excess');
     expect(chemMishapOf('Đun trực tiếp chất dễ cháy trong Ống 1')).toBe('flammable-heat');
     expect(chemMishapOf('Làm đầy tràn Ống 2')).toBe('overflow');
     expect(chemMishapOf('Chưa đeo kính bảo hộ khi dùng HCl')).toBe('no-goggles');

@@ -132,9 +132,9 @@ V: Nói qua khe cửa hé: đứng lệch sang bên vẫn nghe tiếng, vì són
 T: Một nguyên tử ở giữa, các nguyên tử khác nối vào nó bằng que, cặp electron riêng vẽ như cánh hoa phồng. Xoay được để xem mọi phía.
 H: Các nhóm electron đẩy nhau nên dàn ra xa nhất có thể: 2 nhóm thẳng hàng, 3 nhóm thành tam giác phẳng, 4 nhóm thành tứ diện. Cặp electron riêng đẩy mạnh hơn nên bóp góc lại.
 V: Buộc các quả bóng bay vào nhau ở cuống: 2 quả nằm thẳng, 3 quả thành ngôi sao phẳng, 4 quả tự xòe thành tứ diện.
-? Vì sao góc trong phân tử nước nhỏ hơn trong metan? | Trên oxi có mấy cặp electron riêng? | Vì hai cặp electron riêng đẩy mạnh hơn | @E
+? Vì sao góc trong phân tử nước nhỏ hơn trong methane? | Trên oxygen có mấy cặp electron riêng? | Vì hai cặp electron riêng đẩy mạnh hơn | @E
 ? Bốn nhóm electron không có cặp riêng thì dạng gì? | Nhớ bốn quả bóng bay. | Tứ diện | @shape
-? Khí cacbonic có liên kết phân cực, vì sao cả phân tử không phân cực? | Hai bên kéo ngược nhau. | Vì hai liên kết đối xứng triệt tiêu | @mu
+? Khí carbon dioxide có liên kết phân cực, vì sao cả phân tử không phân cực? | Hai bên kéo ngược nhau. | Vì hai liên kết đối xứng triệt tiêu | @mu
 
 # ENGINE_DANIELL
 T: Hai cốc dung dịch, mỗi cốc một thanh kim loại. Dây dẫn nối hai thanh qua vôn kế ở trên, cầu muối hình chữ U úp nối hai dung dịch.
@@ -169,12 +169,12 @@ V: Bấm máy tính phím căn bậc hai liên tục: số trên màn hình ti�
 ? Đổi giá trị đầu thì điểm hội tụ có đổi không? | Thử hai điểm xuất phát gần nhau. | Thường không, nếu ở cùng vùng hút | @x0
 
 # ENGINE_STOMATA
-T: Hai tế bào hình hạt đậu úp vào nhau, giữa chúng là lỗ khí. Khí cacbonic đi vào, hơi nước đi ra qua lỗ ấy.
+T: Hai tế bào hình hạt đậu úp vào nhau, giữa chúng là lỗ khí. Khí carbon dioxide đi vào, hơi nước đi ra qua lỗ ấy.
 H: Đủ sáng và đủ nước thì hai tế bào no nước, cong lên, lỗ mở. Thiếu nước thì xẹp xuống, lỗ khép lại.
 V: Bơm căng hai quả bóng dài buộc hai đầu vào nhau: chúng cong ra và hở một khe ở giữa.
 ? Trưa nắng gắt, đất khô thì khí khổng làm gì? | Giữ nước hay lấy khí quan trọng hơn lúc ấy? | Khép lại để giữ nước | stomata-moisture=10;@ap
-? Khí khổng khép thì quang hợp bị ảnh hưởng thế nào? | Nguyên liệu nào đi vào qua đó? | Giảm, vì thiếu khí cacbonic | @co2
-? Ban đêm khí khổng của đa số cây thế nào? | Cây có cần khí cacbonic để quang hợp lúc ấy không? | Khép lại | stomata-light=0;@turg
+? Khí khổng khép thì quang hợp bị ảnh hưởng thế nào? | Nguyên liệu nào đi vào qua đó? | Giảm, vì thiếu khí carbon dioxide | @co2
+? Ban đêm khí khổng của đa số cây thế nào? | Cây có cần khí carbon dioxide để quang hợp lúc ấy không? | Khép lại | stomata-light=0;@turg
 
 # ENGINE_OSMOSIS
 T: Tế bào nằm trong dung dịch muối. Kích thước tế bào và mũi tên nước cho biết nước đang đi vào hay đi ra.
@@ -220,16 +220,16 @@ V: Quán đông khách thì mở thêm quán, nhiều quán quá thì khách chi
 T: Năm vạch ngang là năm orbital d, bị tách thành hai nhóm: ba vạch thấp và hai vạch cao trong phức bát diện. Mũi tên là electron.
 H: Phối tử mạnh kéo hai nhóm xa nhau, electron chịu ghép đôi ở dưới nên spin thấp. Phối tử yếu thì electron rải lên cả hai nhóm nên spin cao.
 V: Nhà hai tầng: cầu thang thấp thì khách rải cả hai tầng, cầu thang quá cao thì khách chịu ngồi chung ghế tầng dưới.
-? Phối tử xianua mạnh thì phức spin cao hay thấp? | Cầu thang cao hay thấp? | Spin thấp | @spin
+? Phối tử cyanide mạnh thì phức spin cao hay thấp? | Cầu thang cao hay thấp? | Spin thấp | @spin
 ? Nhiều electron độc thân thì phức bị nam châm hút mạnh hay yếu? | Mỗi electron như một nam châm nhỏ. | Mạnh | @mu
 ? Màu của phức liên quan tới khoảng cách nào? | Electron nhảy từ đâu lên đâu? | Độ tách giữa hai nhóm | @delta
 
 # ENGINE_ETC
 T: Màng trong ti thể nằm ngang, trên màng có các phức protein nối tiếp và cỗ máy ATP synthase. Một phía màng tích nhiều ion H+.
-H: Electron chuyền tay nhau dọc các phức, mỗi lần chuyền lại bơm H+ sang một bên. H+ chảy ngược về qua ATP synthase làm nó quay và ép ra ATP. Oxi đứng cuối nhận electron thành nước.
+H: Electron chuyền tay nhau dọc các phức, mỗi lần chuyền lại bơm H+ sang một bên. H+ chảy ngược về qua ATP synthase làm nó quay và ép ra ATP. Oxygen đứng cuối nhận electron thành nước.
 V: Đập thủy điện: bơm nước lên hồ rồi cho chảy xuống làm quay tua-bin.
-? Thiếu oxi thì dây chuyền thế nào? | Ai nhận electron cuối cùng? | Bị tắc, ngừng tạo ATP | @o2
-? Xianua giết người rất nhanh vì sao? | Nó chặn ở đâu? | Chặn chuỗi truyền electron nên tế bào hết ATP | @cn
+? Thiếu oxygen thì dây chuyền thế nào? | Ai nhận electron cuối cùng? | Bị tắc, ngừng tạo ATP | @o2
+? Cyanide giết người rất nhanh vì sao? | Nó chặn ở đâu? | Chặn chuỗi truyền electron nên tế bào hết ATP | @cn
 ? Màng bị thủng để H+ chảy tự do thì ATP ra sao? | Nước hồ rò hết thì tua-bin có quay không? | Không tạo được ATP, năng lượng thành nhiệt | @dnp
 
 # ENGINE_CYCLOHEXANE
@@ -237,7 +237,7 @@ T: Vòng sáu carbon gập như chiếc ghế tựa. Mỗi carbon có một liê
 H: Vòng lật từ ghế này sang ghế kia, liên kết trục thành xích đạo và ngược lại. Nhóm thế to thích chỗ xích đạo vì rộng rãi hơn.
 V: Chiếc ghế bố gập: bẻ một đầu lên, đầu kia xuống.
 ? Vì sao vòng không nằm phẳng? | Góc thích hợp của carbon là bao nhiêu độ? | Để góc gần 109,5° và tránh che khuất | @ang
-? Nhóm metyl ở vị trí nào bền hơn? | Chỗ nào ít va chạm hơn? | Xích đạo | @eq
+? Nhóm methyl ở vị trí nào bền hơn? | Chỗ nào ít va chạm hơn? | Xích đạo | @eq
 ? Khi vòng lật thì liên kết trục thành gì? | Ghế lật ngược. | Thành xích đạo | @ax
 
 # ENGINE_SIGNAL
@@ -289,12 +289,12 @@ V: Cầu thang xoắn: hai tay vịn là hai mạch, bậc thang là cặp base.
 ? Trong DNA mạch kép, A chiếm 20% thì G chiếm bao nhiêu? | A bằng T, G bằng C, tổng 100%. | 30% | @H
 
 # ENGINE_BIO_LEAF
-T: Lá cây dưới ánh sáng, có khí khổng nhận khí cacbonic và nhả oxi, bên cạnh là đồ thị cường độ quang hợp.
+T: Lá cây dưới ánh sáng, có khí khổng nhận khí carbon dioxide và nhả oxygen, bên cạnh là đồ thị cường độ quang hợp.
 H: Sáng hơn thì quang hợp mạnh hơn tới một mức. Ấm vừa phải là tốt nhất, nóng quá thì khí khổng khép và enzyme yếu đi.
-V: Bếp ăn: lửa là ánh sáng, nguyên liệu là nước và khí cacbonic, món ăn là đường. Thiếu một thứ là bếp chậm lại.
-? Oxi cây nhả ra lấy từ nước hay từ khí cacbonic? | Phân tử nào bị tách ở pha sáng? | Từ nước | @R
+V: Bếp ăn: lửa là ánh sáng, nguyên liệu là nước và khí carbon dioxide, món ăn là đường. Thiếu một thứ là bếp chậm lại.
+? Oxygen cây nhả ra lấy từ nước hay từ khí carbon dioxide? | Phân tử nào bị tách ở pha sáng? | Từ nước | @R
 ? Trời rất nóng thì quang hợp giảm, vì sao? | Cửa nào khép lại? | Khí khổng khép và enzyme giảm hoạt tính | temperature=45;@st
-? Tăng ánh sáng mà quang hợp không tăng nữa thì cần thêm gì? | Còn nguyên liệu nào thiếu? | Khí cacbonic hoặc nhiệt độ thích hợp | light=100;@I
+? Tăng ánh sáng mà quang hợp không tăng nữa thì cần thêm gì? | Còn nguyên liệu nào thiếu? | Khí carbon dioxide hoặc nhiệt độ thích hợp | light=100;@I
 
 # ENGINE_BIO_HEART
 T: Quả tim co bóp theo nhịp, kèm đồ thị áp suất trong tâm thất trái và động mạch chủ theo thời gian.
@@ -313,12 +313,12 @@ V: Nhặt bỏ viên bi đen ra khỏi túi: lúc còn nhiều thì nhặt nhanh
 ? Chọn lọc mạnh hơn thì đường cong thế nào? | Dốc hơn hay thoải hơn? | Dốc hơn lúc đầu | @s
 
 # ENGINE_CHEM_TITR
-T: Đồ thị pH theo thể tích bazơ thêm vào: nằm thấp và gần phẳng, rồi dựng đứng vọt lên, rồi lại gần phẳng ở trên cao. Bên cạnh là buret nhỏ giọt vào bình.
-H: Lúc đầu acid còn nhiều, thêm bazơ pH tăng rất ít. Gần điểm tương đương thì một giọt cũng làm pH nhảy vọt và chất chỉ thị đổi màu.
+T: Đồ thị pH theo thể tích base thêm vào: nằm thấp và gần phẳng, rồi dựng đứng vọt lên, rồi lại gần phẳng ở trên cao. Bên cạnh là buret nhỏ giọt vào bình.
+H: Lúc đầu acid còn nhiều, thêm base pH tăng rất ít. Gần điểm tương đương thì một giọt cũng làm pH nhảy vọt và chất chỉ thị đổi màu.
 V: Đổ nước vào cốc đã gần tràn: đổ mãi không sao, tới giọt cuối thì tràn ra.
-? Điểm tương đương nghĩa là gì? | Số mol acid và bazơ lúc ấy thế nào? | Acid và bazơ vừa phản ứng hết với nhau | @eq
+? Điểm tương đương nghĩa là gì? | Số mol acid và base lúc ấy thế nào? | Acid và base vừa phản ứng hết với nhau | @eq
 ? Vì sao gần cuối phải nhỏ từng giọt? | Đường cong ở đó dốc hay phẳng? | Vì pH nhảy rất nhanh, dễ quá tay | Vb=19;@now
-? Acid mạnh với bazơ mạnh thì pH tại điểm tương đương bằng bao nhiêu? | Trong bình chỉ còn muối trung hòa và nước. | Bằng 7 | @Veq
+? Acid mạnh với base mạnh thì pH tại điểm tương đương bằng bao nhiêu? | Trong bình chỉ còn muối trung hòa và nước. | Bằng 7 | @Veq
 
 # ENGINE_CHEM_REACT
 T: Các phân tử chuyển động và va chạm trong bình, đi kèm giản đồ năng lượng có ngọn đồi hoạt hóa.
@@ -332,17 +332,25 @@ V: Hai thẻ dán gai phải ép đủ mạnh và đúng mặt thì mới dính.
 T: Phân tử vẽ bằng quả cầu và que trong không gian, xoay được mọi phía.
 H: Số nhóm electron quanh nguyên tử trung tâm quyết định hình dạng và góc liên kết.
 V: Nặn đất và que tăm: 4 que cắm cách đều quanh cục đất thì thành tứ diện, dựng lên bàn đứng vững trên ba chân.
-? Metan có hình dạng gì? | 4 que cách đều nhau. | Tứ diện đều
-? Vì sao amoniac hình chóp mà không phẳng? | Trên nitơ còn cặp electron nào? | Vì có một cặp electron riêng đẩy xuống
-? Khí cacbonic thẳng hay gấp khúc? | Carbon có cặp electron riêng không? | Thẳng
+? Methane có hình dạng gì? | 4 que cách đều nhau. | Tứ diện đều
+? Vì sao ammonia hình chóp mà không phẳng? | Trên nitrogen còn cặp electron nào? | Vì có một cặp electron riêng đẩy xuống
+? Khí carbon dioxide thẳng hay gấp khúc? | Carbon có cặp electron riêng không? | Thẳng
 
 # CHEM_BALANCE_SCALE
 T: Chiếc cân hai đĩa: đĩa trái là các chất tham gia, đĩa phải là sản phẩm. Mỗi loại nguyên tử vẽ thành các viên cùng màu để đếm.
 H: Đổi hệ số thì số viên trên đĩa đổi theo. Khi mỗi loại nguyên tử ở hai đĩa bằng nhau thì cân thăng bằng.
 V: Xếp đồ chơi lắp ghép: tháo mô hình cũ ra bao nhiêu mảnh thì mô hình mới dùng đúng bấy nhiêu mảnh.
-? Đốt sắt trong oxi tạo Fe₂O₃, mỗi phân tử sản phẩm cần mấy nguyên tử sắt? | Đọc chỉ số đứng sau chữ Fe. | 2 nguyên tử
+? Đốt sắt trong oxygen tạo Fe₂O₃, mỗi phân tử sản phẩm cần mấy nguyên tử sắt? | Đọc chỉ số đứng sau chữ Fe. | 2 nguyên tử
 ? Vì sao chỉ được đổi hệ số, không được đổi chỉ số trong công thức? | Đổi H₂O thành H₂O₂ thì còn là nước không? | Vì đổi chỉ số là thành chất khác
 ? Cân bằng xong thì khối lượng hai bên thế nào? | Số nguyên tử mỗi loại hai bên ra sao? | Bằng nhau
+
+# CHEM_REACTION
+T: Dụng cụ thí nghiệm đặt giữa bàn, các lọ hóa chất ghi công thức đứng bên cạnh. Nhãn nổi trên hình chỉ khí bay ra, chất rắn tạo thành và nhiệt độ.
+H: Các chất gặp nhau thì liên kết cũ đứt ra, các nguyên tử nối lại theo cách khác thành chất mới. Dấu hiệu là đổi màu, có khí, có chất rắn mới hoặc nóng lên.
+V: Thả viên sủi vào cốc nước: tay cầm cốc thấy lạnh, tai nghe tiếng xèo của khí thoát ra.
+? Dấu hiệu nào cho biết đã có chất mới tạo thành? | Để ý màu, bọt khí, chất rắn và nhiệt độ trước và sau. | Đổi màu, có khí, có kết tủa hoặc tỏa nhiệt
+? Khối lượng các chất trước và sau phản ứng thế nào nếu làm trong bình kín? | Có nguyên tử nào mất đi hay sinh thêm không? | Bằng nhau
+? Muốn phản ứng xảy ra nhanh hơn thì làm thế nào? | Nghĩ tới nhiệt độ, nồng độ, độ nhỏ của hạt. | Đun nóng, tăng nồng độ, nghiền nhỏ chất rắn
 
 # CHEM_SN2_MECHANISM
 T: Nguyên tử carbon ở giữa. Nhóm tấn công tiến tới từ một phía, nhóm rời đi ở phía đối diện. Bên cạnh là giản đồ năng lượng có một đỉnh.

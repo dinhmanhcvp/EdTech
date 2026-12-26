@@ -86,7 +86,7 @@ def get_latest_note() -> Dict[str, Any]:
                 "template_id": "CHEM_REACTION",
                 "formula": "4Fe + 3O2 -> 2Fe2O3",
                 "parameters": {"Fe": 4, "O2": 3, "Fe2O3": 2},
-                "socratic_questions": ["Tại sao số nguyên tử Oxi ở 2 vế phải bằng nhau?"],
+                "socratic_questions": ["Tại sao số nguyên tử Oxygen ở 2 vế phải bằng nhau?"],
                 "key_insights": [
                     "Bảo toàn khối lượng: Tổng số nguyên tử mỗi nguyên tố trước và sau phản ứng là bất biến.",
                     "Hệ số cân bằng tối giản: 4, 3, 2."
@@ -152,7 +152,7 @@ def get_classroom_heatmap() -> Dict[str, Any]:
         "classroom_id": "12A1",
         "title": "Ma trận Nhận thức KHTN (Real-time Grit Matrix)",
         "active_students": 40,
-        "bottleneck": f"{bottleneck_pct}% kẹt ở cân bằng Oxi",
+        "bottleneck": f"{bottleneck_pct}% kẹt ở cân bằng Oxygen",
         "students": default_students,
         "live_events_count": len(_HEATMAP_EVENTS)
     }

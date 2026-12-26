@@ -375,7 +375,7 @@ export function vesselFx(g: THREE.Group, r: number, h: number, speciesOf: Specie
         pc.mesh.scale.setScalar(pc.look === 'powder' ? sz : sz);
         if (pc.look === 'powder') pc.mesh.scale.set(sz, sz * 0.6, sz);
         if (pc.look === 'float-metal' && lh > 0.02) {
-          // natri nổi, chạy vòng trên mặt nước khi đang phản ứng, nhỏ dần thành giọt tròn
+          // sodium nổi, chạy vòng trên mặt nước khi đang phản ứng, nhỏ dần thành giọt tròn
           const run = d.bubbles > 0.05 ? t * 2.6 : 0;
           pc.mesh.position.set(Math.cos(run + pc.spin) * r * 0.45, surface - sz * 0.25, Math.sin(run + pc.spin) * r * 0.45);
           pc.mesh.rotation.y = run * 2;

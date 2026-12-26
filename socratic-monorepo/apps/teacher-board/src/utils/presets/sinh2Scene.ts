@@ -238,8 +238,8 @@ export const SINH2_SCENE_PRESETS: Record<string, PresetSpec> = {
     engine: 'BIOLOGY',
     title: 'Vận chuyển các chất qua màng sinh chất',
     question: 'Trước khi đổi nồng độ: em đoán chất đi theo chiều nào khi không có ATP? Sau khi thử: ghi chiều chuyển động em đọc được ở ba cách vận chuyển, có và không có ATP. Bạn em nói "chất luôn đi từ nơi nồng độ cao tới nơi nồng độ thấp" — trường hợp nào của em bác bỏ?',
-    keywords: /van chuyen (?:cac chat )?qua mang|khuech tan tang cuong|van chuyen chu dong|van chuyen thu dong|bom natri|kenh protein|mang kham dong|gradient nong do/,
-    examples: ['vận chuyển các chất qua màng', 'khuếch tán tăng cường', 'vận chuyển chủ động', 'bơm natri kali'],
+    keywords: /van chuyen (?:cac chat )?qua mang|khuech tan tang cuong|van chuyen chu dong|van chuyen thu dong|bom (?:natri|sodium)|kenh protein|mang kham dong|gradient nong do/,
+    examples: ['vận chuyển các chất qua màng', 'khuếch tán tăng cường', 'vận chuyển chủ động', 'bơm sodium potassium'],
     data: {
       viewBox: [560, 320],
       choices: [{key: 'm', label: 'Cách vận chuyển', value: 'passive', options: [['passive', 'Khuếch tán qua lớp kép'], ['facil', 'Khuếch tán tăng cường (kênh)'], ['active', 'Vận chuyển chủ động (bơm)']]}],

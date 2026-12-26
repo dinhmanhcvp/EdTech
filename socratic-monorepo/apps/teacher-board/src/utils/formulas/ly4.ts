@@ -1,6 +1,6 @@
 import type {Shape} from '../presets/types';
 import {C} from '../presets/sceneKit';
-import {K_COULOMB, circuit, coulomb} from '../presets/lyScene2';
+import {K_COULOMB, chargeHalf, circuit, coulomb} from '../presets/lyScene2';
 import {ft, nf, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
 import {arrowsOf, hAll, hGuide, hRect, hRing, hSpan, hTag, linesOf, litAll, polysOf} from './hl';
@@ -10,7 +10,7 @@ export const LY4_THEORIES: Record<string, Theory<Shape[]>> = {};
 
 // ================================================================== Điện trường và định luật Coulomb
 const ef = (c: FCtx) => {
-  const half = 25 + c.p.d * 220;
+  const half = chargeHalf(c.p.d);
   return {half, xa: 280 - half, xb: 280 + half};
 };
 LY4_THEORIES.PHYS_ELECTRIC_FIELD = {
@@ -32,9 +32,9 @@ LY4_THEORIES.PHYS_ELECTRIC_FIELD = {
   marks: {
     q1: (c) => (c.p.q1 !== 0 ? hAll(hRing(ef(c).xa, 160, 22), hTag(ef(c).xa, 128, `q₁ = ${nf(c.p.q1)} µC`)) : hRing(ef(c).xa, 160, 22)),
     q2: (c) => (c.p.q2 !== 0 ? hAll(hRing(ef(c).xb, 160, 22), hTag(ef(c).xb, 128, `q₂ = ${nf(c.p.q2)} µC`)) : hRing(ef(c).xb, 160, 22)),
-    dist: (c) => hAll(hSpan(ef(c).xa, 196, ef(c).xb, 196, `r = ${nf(c.p.d)} m`), hGuide(ef(c).xa, 176, ef(c).xa, 196), hGuide(ef(c).xb, 176, ef(c).xb, 196)),
+    dist: (c) => hAll(hSpan(ef(c).xa, 292, ef(c).xb, 292, `r = ${nf(c.p.d)} m`), hGuide(ef(c).xa, 202, ef(c).xa, 292), hGuide(ef(c).xb, 202, ef(c).xb, 292)),
     pair: (c) => hAll(hRing(ef(c).xa, 160, 22), hRing(ef(c).xb, 160, 22)),
-    lines: (c) => litAll(polysOf(c, '#7C93C9').slice(0, 24)),
+    lines: (c) => litAll(polysOf(c, '#7C93C9')),
   },
 };
 

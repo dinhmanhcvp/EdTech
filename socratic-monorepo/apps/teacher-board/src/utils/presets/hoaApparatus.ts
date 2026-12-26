@@ -1,5 +1,5 @@
 import type {Shape} from './types';
-import {C, STEEL, arrow, beaker, bunsen, bunsenTop, cylH, dot, flame, groundShadow, shadeHex, tubeFull, txt} from './sceneKit';
+import {C, STEEL, arrow, beaker, bunsen, bunsenTop, cylH, flame, groundShadow, shadeHex, tubeFull, txt} from './sceneKit';
 
 /**
  * Dụng cụ thật cho các cảnh Hóa 2D (thay hộp / vòng trừu tượng): phản ứng oxi hóa – khử trong cốc, ống, bình khí; bình điện phân có nguồn,
@@ -100,7 +100,7 @@ export function redoxScene(key: string, x: number, y: number, t: number, u: numb
 export interface CellLook {
   kind: 'aq' | 'melt';
   liquid: string;
-  /** màu khí ở catot / anot (null = kim loại bám) */
+  /** màu khí ở cathode / anode (null = kim loại bám) */
   cGas: string | null;
   aGas: string | null;
   deposit?: string;
@@ -112,44 +112,67 @@ export const CELL_LOOK: Record<string, CellLook> = {
   al2o3: {kind: 'melt', liquid: '#F59E0B', cGas: null, aGas: '#FFFFFF', deposit: '#D6DAE0'},
 };
 /**
- * Bình điện phân có nguồn một chiều (cực − nối catot), dây dẫn, điện cực; dung dịch nhạt màu dần khi Cu²⁺ bị khử (`fade` 0–1),
- * kim loại bám catot dày theo khối lượng, bọt khí đúng màu, ion dương chạy về catot, ion âm về anot.
+ * Bình điện phân có nguồn một chiều (cực − nối cathode), dây dẫn, điện cực; dung dịch nhạt màu dần khi Cu²⁺ bị khử (`fade` 0–1),
+ * kim loại bám cathode dày theo khối lượng, bọt khí đúng màu, ion dương chạy về cathode, ion âm về anode; `amp` = cường độ dòng (A).
  */
-export function electrolysisCell(cell: string, t: number, depositPx: number, fade: number): Shape[] {
+export function electrolysisCell(cell: string, t: number, depositPx: number, fade: number, amp = 2): Shape[] {
   const L = CELL_LOOK[cell];
+  const spent = cell === 'cuso4' && fade >= 1; // hết Cu²⁺ thì ở cathode H⁺ nhận electron, sủi H₂
+  const gasN = Math.round(4 + amp);
   const out: Shape[] = [];
   const cxC = 206;
   const cxA = 356;
   const top = 96;
   // nguồn điện một chiều có hai cực
-  out.push(...groundShadow(280, 52, 56, 4), {t: 'rect', x: 230, y: 6, w: 100, h: 44, rx: 6, fill: '#2B2823', grad: ['#3F3B35', '#1D1B16']}, {t: 'rect', x: 244, y: 14, w: 40, h: 16, rx: 2, fill: '#9AE6B4'}, txt(264, 27, '6,0 V', {size: 10, bold: true, fill: '#14532D'}));
+  out.push(...groundShadow(280, 52, 56, 4), {t: 'rect', x: 230, y: 6, w: 100, h: 44, rx: 6, fill: '#2B2823', grad: ['#3F3B35', '#1D1B16']}, {t: 'rect', x: 244, y: 14, w: 40, h: 16, rx: 2, fill: '#9AE6B4'}, txt(264, 27, '6,0 V', {size: 11, bold: true, fill: '#14532D'}));
   out.push({t: 'circle', cx: 300, cy: 38, r: 6, fill: '#2459C9', o: 1}, {t: 'circle', cx: 318, cy: 38, r: 6, fill: '#D9481C', o: 1}, txt(300, 24, '−', {size: 13, bold: true, fill: '#FFFFFF'}), txt(318, 24, '+', {size: 13, bold: true, fill: '#FFFFFF'}));
   out.push({t: 'path', d: `M300 44 V60 H${cxC} V${top - 40}`, stroke: '#2459C9', w: 2.2}, {t: 'path', d: `M318 44 V66 H${cxA} V${top - 40}`, stroke: '#D9481C', w: 2.2});
+  // electron: từ cực âm của nguồn xuống cathode, từ anode về cực dương; dòng càng lớn càng dày
+  const feed = Math.round(1 + amp / 2.5);
+  for (let i = 0; i < feed; i++) {
+    const u = (t * 0.25 + i / feed) % 1;
+    const [a, b] = [u * 110, u * 60];
+    for (const [x, y] of [a < 16 ? [300, 44 + a] : [316 - a, 60], b < 38 ? [cxA - b, 66] : [318, 104 - b]]) out.push({t: 'circle', cx: x, cy: y, r: 5, fill: '#3F6FD8', stroke: '#1E3F8F', w: 0.8}, {t: 'line', x1: x - 2.6, y1: y, x2: x + 2.6, y2: y, stroke: '#FFFFFF', w: 1.5});
+  }
+  const pill = (x: number, y: number, s: string, plus: boolean): Shape[] => {
+    const w = s.length > 3 ? 32 : 26;
+    return [{t: 'rect', x: x - w / 2, y: y - 8.5, w, h: 17, rx: 8.5, fill: plus ? '#C2452A' : '#2F5FB8'}, txt(x, y + 4, s, {size: 11, bold: true, fill: '#FFFFFF', halo: false})];
+  };
   if (L.kind === 'melt') {
-    // thùng thép lót than (catot), criolit nóng chảy phát sáng, khối anot than chì
+    // thùng thép lót than (cathode), cryolite nóng chảy phát sáng, khối anode than chì
     out.push({t: 'rect', x: 130, y: 120, w: 300, h: 160, rx: 6, fill: '#3F3F46', grad: ['#52525B', '#27272A']}, {t: 'rect', x: 142, y: 128, w: 276, h: 140, rx: 4, fill: '#18181B'});
     out.push({t: 'rect', x: 150, y: 150, w: 260, h: 90, fill: '#F59E0B', grad: ['#FDBA74', '#F97316', '#EA580C'], gdir: 'v', o: 0.95});
-    out.push({t: 'rect', x: 150, y: 240 - depositPx * 0.6, w: 260, h: 22 + depositPx * 0.6, fill: L.deposit!, grad: ['#EEF1F4', '#B8BEC6']}, txt(280, 262, 'Al lỏng (đáy là catot than)', {size: 10, bold: true}));
+    out.push({t: 'rect', x: 150, y: 240 - depositPx * 0.6, w: 260, h: 22 + depositPx * 0.6, fill: L.deposit!, grad: ['#EEF1F4', '#B8BEC6']}, txt(280, 257, 'Al lỏng, đáy là cathode than', {size: 11, bold: true}));
     out.push({t: 'rect', x: cxA - 18, y: top - 40, w: 36, h: 120, rx: 2, fill: '#3F3F46', grad: cylH('#52525B'), gdir: 'h'}, {t: 'path', d: `M${cxC} ${top - 40} V124`, stroke: '#2459C9', w: 4});
-    out.push(...bubbles(cxA, 196, 50, t, 8, 30, '#FFFFFF'), txt(214, 176, 'criolit + Al₂O₃ ≈ 950 °C', {size: 10, fill: '#7C2D12', bold: true, anchor: 'start'}));
+    out.push(...bubbles(cxA, 196, 50, t, gasN, 30, '#FFFFFF'), txt(160, 168, 'cryolite + Al₂O₃, 950 °C', {size: 11, fill: '#7C2D12', bold: true, anchor: 'start'}));
+    // Al³⁺ xuống đáy, O²⁻ sang thanh than
+    for (let i = 0; i < 3; i++) {
+      const f = (t / 5 + i / 3) % 1;
+      out.push(...pill(178 + i * 42, 188 + 36 * f, 'Al³⁺', true), ...pill(286 + 36 * f, 190 + i * 19, 'O²⁻', false));
+    }
   } else {
     const liquid = cell === 'cuso4' ? mixHex(L.liquid, CHEM_COLOR.water, fade) : L.liquid;
     out.push(...beaker(280, top, 300, 184, liquid, 0.78));
-    if (L.membrane) out.push({t: 'line', x1: 280, y1: top + 44, x2: 280, y2: top + 178, stroke: '#78716C', w: 2.4, dash: '6 4'}, txt(280, top + 36, 'màng ngăn', {size: 10, fill: '#57534E'}));
+    if (L.membrane) out.push({t: 'line', x1: 280, y1: top + 44, x2: 280, y2: top + 178, stroke: '#78716C', w: 2.4, dash: '6 4'}, txt(280, top + 34, 'màng ngăn', {size: 11, fill: '#57534E'}));
     out.push({t: 'rect', x: cxC - 7, y: top - 40, w: 14, h: 190, rx: 2, fill: '#57534E', grad: cylH('#6B6B6B'), gdir: 'h'}, {t: 'rect', x: cxA - 7, y: top - 40, w: 14, h: 190, rx: 2, fill: '#57534E', grad: cylH('#6B6B6B'), gdir: 'h'});
-    if (L.deposit) out.push({t: 'rect', x: cxC - 9, y: top + 150 - depositPx * 2, w: 18, h: depositPx * 2 + 4, rx: 3, fill: L.deposit, grad: cylH(L.deposit), gdir: 'h'});
-    if (L.cGas) out.push(...bubbles(cxC, top + 146, 100, t, 7, 16, L.cGas));
-    if (L.aGas) out.push(...bubbles(cxA, top + 146, 100, t + 0.4, 7, 16, L.aGas));
-    // ion: dương (đỏ) về catot, âm (lam) về anot
-    for (let i = 0; i < 6; i++) {
-      const f = (((t / 4 + i / 6) % 1) + 1) % 1;
-      // màng trao đổi cation: chỉ Na⁺ qua màng; anion Cl⁻ chạy trong ngăn anot
-      const a0 = L.membrane ? 290 : cxC + 16;
-      out.push(dot(cxA - 16 - 118 * f, top + 70 + (i % 3) * 26, 4.2, C.red), dot(a0 + (cxA - 16 - a0) * f, top + 82 + (i % 3) * 26, 4.2, C.blue));
+    // kim loại bám đều quanh phần nhúng, dày dần và sần lên
+    if (L.deposit) {
+      const k = 1 + depositPx / 5;
+      out.push({t: 'rect', x: cxC - 7 - k, y: top + 50, w: 14 + 2 * k, h: 102 + k, rx: 3, fill: L.deposit, grad: cylH(L.deposit), gdir: 'h'});
+      for (let i = 0; i < 18; i++) out.push({t: 'circle', cx: cxC + (i % 2 ? 1 : -1) * (6.4 + k), cy: top + 54 + i * 5.7, r: 1.2 + k * 0.32 * (1 + (i % 3) * 0.3), fill: L.deposit});
     }
-    out.push(txt(280, top + 196, 'đỏ: ion dương → catot · lam: ion âm → anot', {size: 10, fill: '#57534E'}));
+    if (L.cGas || spent) out.push(...bubbles(cxC, top + 146, 100, t, gasN, 26, '#FFFFFF'));
+    if (L.aGas) out.push(...bubbles(cxA, top + 146, 100, t + 0.4, gasN, 26, L.aGas));
+    // ion dương về cathode, ion âm về anode, mỗi loại một hàng ngang
+    for (let i = 0; i < 3; i++) {
+      const f = (t / 6 + i / 3) % 1;
+      // màng trao đổi cation: chỉ Na⁺ qua màng; Cl⁻ chạy trong ngăn anode
+      const a0 = L.membrane ? 302 : cxC + 34;
+      const plus = L.membrane ? 'Na⁺' : i < Math.ceil(3 * (1 - fade)) ? 'Cu²⁺' : 'H⁺';
+      out.push(...pill(cxA - 32 - 86 * f, top + 60 + i * 40, plus, true), ...pill(a0 + (cxA - 32 - a0) * f, top + 80 + i * 40, L.membrane ? 'Cl⁻' : 'SO₄²⁻', false));
+    }
   }
-  out.push(txt(cxC, top - 46, 'catot (−)', {size: 12, fill: C.blue, bold: true, anchor: 'end'}), txt(cxA, top - 46, 'anot (+)', {size: 12, fill: C.red, bold: true, anchor: 'start'}));
+  out.push(txt(cxC - 12, top - 28, 'cathode (−)', {size: 12, fill: C.blue, bold: true, anchor: 'end'}), txt(cxA + 22, top - 28, 'anode (+)', {size: 12, fill: C.red, bold: true, anchor: 'start'}));
   return out;
 }
 

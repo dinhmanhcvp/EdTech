@@ -10,7 +10,7 @@
   "id": "CHEM_LAB_NA_MG_WATER",
   "engine": "CHEMISTRY",
   "family": "CHEM_BENCH",
-  "title": "Thực hành: So sánh tính kim loại của natri và magnesium (phản ứng với nước)",
+  "title": "Thực hành: So sánh tính kim loại của sodium và magnesium (phản ứng với nước)",
   "question": "Trước khi làm: em đoán Na hay Mg làm phenolphthalein hóa hồng trước? Sau khi làm: ghi lại ống của em hồng sau bao lâu và có cần đun không. Một bạn nói \"Mg không phản ứng với nước\" — kết quả của em ủng hộ hay bác bỏ câu đó, và câu đúng phải sửa thế nào?"
  },
  {
@@ -1285,7 +1285,7 @@
   "engine": "CHEMISTRY",
   "family": "SCENE_LAB",
   "title": "Thử màu ngọn lửa của kim loại kiềm, kiềm thổ và đồng",
-  "question": "Trước khi đốt: em đoán muối kali và muối natri cho ngọn lửa màu gì? Sau khi thử: ghi màu ngọn lửa em thấy với từng muối. Một bạn dùng màu ngọn lửa để khẳng định mẫu chỉ có kali nhưng ngọn lửa vàng rực — vì sao kết luận đó chưa chắc, em cần làm gì thêm?"
+  "question": "Trước khi đốt: em đoán muối potassium và muối sodium cho ngọn lửa màu gì? Sau khi thử: ghi màu ngọn lửa em thấy với từng muối. Một bạn dùng màu ngọn lửa để khẳng định mẫu chỉ có potassium nhưng ngọn lửa vàng rực — vì sao kết luận đó chưa chắc, em cần làm gì thêm?"
  },
  {
   "id": "CHEM_ORGANIC_STRUCTURE",
@@ -1313,14 +1313,14 @@
   "engine": "CHEMISTRY",
   "family": "SCENE_LAB",
   "title": "Polymer: trùng hợp và trùng ngưng",
-  "question": "Trước khi đổi số mắt xích: em đoán trùng ngưng nylon-6,6 khác trùng hợp PE ở sản phẩm phụ nào? Sau khi thử: ghi phân tử khối và số phân tử nước giải phóng em đọc được với hai giá trị n. Một bạn nói \"phân tử khối polymer bằng n nhân phân tử khối monome trong mọi trường hợp\" — số liệu nylon của em bác bỏ thế nào?"
+  "question": "Trước khi đổi số mắt xích: em đoán trùng ngưng nylon-6,6 khác trùng hợp PE ở sản phẩm phụ nào? Sau khi thử: ghi phân tử khối và số phân tử nước giải phóng em đọc được với hai giá trị n. Một bạn nói \"phân tử khối polymer bằng n nhân phân tử khối monomer trong mọi trường hợp\" — số liệu nylon của em bác bỏ thế nào?"
  },
  {
   "id": "CHEM_ELECTROLYSIS",
   "engine": "CHEMISTRY",
   "family": "SCENE_LAB",
   "title": "Điện phân và định luật Faraday",
-  "question": "Trước khi điện phân CuSO₄: em đoán ở catot và anot sinh ra chất gì? Sau khi thử: ghi số mol electron và lượng chất em đọc được với hai bộ I, t. Bạn em nói \"tăng gấp đôi cường độ dòng điện thì phải chạy gấp đôi thời gian\" — số liệu Faraday của em nói ngược lại thế nào?"
+  "question": "Trước khi điện phân CuSO₄: em đoán ở cathode và anode sinh ra chất gì? Sau khi thử: ghi số mol electron và lượng chất em đọc được với hai bộ I, t. Bạn em nói \"tăng gấp đôi cường độ dòng điện thì phải chạy gấp đôi thời gian\" — số liệu Faraday của em nói ngược lại thế nào?"
  },
  {
   "id": "CHEM_ENERGETICS",
@@ -1418,7 +1418,7 @@
   "engine": "CHEMISTRY",
   "family": "ANATOMY_FLOW",
   "title": "Lò cao luyện gang: các vùng phản ứng",
-  "question": "Trước khi đi theo lò cao: em đoán chất nào trực tiếp khử oxide sắt ở phần lớn lò? Sau khi xem: ghi các vùng nhiệt độ và phản ứng em đọc được, chỗ em đoán sai. Bạn em nói \"đá vôi cho vào để cung cấp carbon\" — vai trò thật của đá vôi em thấy trong mô phỏng là gì?"
+  "question": "Trước khi đi theo lò cao: em đoán chất nào trực tiếp khử iron oxide ở phần lớn lò? Sau khi xem: ghi các vùng nhiệt độ và phản ứng em đọc được, chỗ em đoán sai. Bạn em nói \"đá vôi cho vào để cung cấp carbon\" — vai trò thật của đá vôi em thấy trong mô phỏng là gì?"
  },
  {
   "id": "MATH_UNIT_CIRCLE",

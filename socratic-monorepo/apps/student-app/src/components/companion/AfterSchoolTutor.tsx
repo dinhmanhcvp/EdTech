@@ -90,7 +90,7 @@ const SAMPLE_EXERCISES: HomeworkExercise[] = [
     title: 'Cân bằng Oxi hóa Sắt & Bảo toàn Electron',
     subject: 'CHEMISTRY',
     classContextLatex: '4\\text{Fe} + 3\\text{O}_2 \\rightarrow 2\\text{Fe}_2\\text{O}_3',
-    problemStatement: 'Khi đốt cháy 11,2 g bột sắt trong bình chứa 4,48 L khí Oxi đktc. Xác định chất còn dư và khối lượng oxit sắt thu được.',
+    problemStatement: 'Khi đốt cháy 11,2 g bột sắt trong bình chứa 4,48 L khí Oxygen đktc. Xác định chất còn dư và khối lượng iron oxide thu được.',
     difficulty: 'STANDARD',
     kcId: 'CHEM_REDOX',
     steps: [
@@ -587,8 +587,8 @@ export const AfterSchoolTutor: React.FC<AfterSchoolTutorProps> = ({
                     <ChemicalBalanceScale
                       leftAtomsCount={4}
                       rightAtomsCount={6}
-                      elementName="Oxi (O)"
-                      feedbackText="Quan sát cân đĩa: Số nguyên tử Oxi ở hai vế đang chênh lệch."
+                      elementName="Oxygen (O)"
+                      feedbackText="Quan sát cân đĩa: Số nguyên tử Oxygen ở hai vế đang chênh lệch."
                     />
                   )}
 
@@ -692,7 +692,7 @@ export const AfterSchoolTutor: React.FC<AfterSchoolTutorProps> = ({
                     Cần ôn ngay tối nay
                   </span>
                 </div>
-                <p className="text-[11px] text-stone-500">Độ thành thạo 45%. Có điểm nghẽn về phân biệt số mol Fe và Oxi.</p>
+                <p className="text-[11px] text-stone-500">Độ thành thạo 45%. Có điểm nghẽn về phân biệt số mol Fe và Oxygen.</p>
               </div>
 
               <div className="p-4 rounded-xl border border-stone-200 bg-white flex flex-col gap-2">

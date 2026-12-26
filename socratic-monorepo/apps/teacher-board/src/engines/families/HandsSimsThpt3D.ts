@@ -104,7 +104,7 @@ const collision: Scene = ({k, live}) => {
   };
 };
 
-// ------------------------------------------------------------------ ống tia catot Thomson
+// ------------------------------------------------------------------ ống tia cathode Thomson
 const thomson: Scene = ({k, live}) => {
   const Y = 0.8;
   const plain: THREE.Object3D[] = [glass(k, xCyl(0.6, 0.6, 6), '#BFD8E8', 0.18, 0, Y, Z), solid(k.scene, xCyl(0.12, 0.12, 0.5), '#6B7380', {metal: 0.8, x: -3.1, y: Y, z: Z})];
@@ -241,9 +241,9 @@ const photo: Scene = ({k, live}) => {
   const lampBox = solid(k.scene, box(0.6, 0.4, 0.5), '#3A3F47', {x: -3, y: 1.9, z: Z});
   k.label('Đèn + kính lọc sắc')(V(-3, 2.5, Z));
   const cellPlain: THREE.Object3D[] = [solid(k.scene, box(0.08, 1.2, 1.2), '#9AA3AE', {metal: 0.8, x: XC - 0.04, y: Y, z: Z})];
-  k.label('Catot')(V(XC, 1.8, Z));
+  k.label('Cathode')(V(XC, 1.8, Z));
   cellPlain.push(solid(k.scene, box(0.08, 1.2, 1.2), '#6B7380', {metal: 0.8, x: XA + 0.04, y: Y, z: Z}));
-  k.label('Anot')(V(XA, 1.8, Z));
+  k.label('Anode')(V(XA, 1.8, Z));
   cellPlain.push(glass(k, xCyl(0.9, 0.9, XA - XC + 0.8), '#BFD8E8', 0.12, (XA + XC) / 2, Y, Z));
   // dụng cụ dựng bằng Blender: tế bào quang điện có đế và cọc đấu dây; hộp đèn trên chân, kính lọc đổi màu theo ánh sáng đang chiếu
   let filter: THREE.MeshStandardMaterial | undefined;
@@ -436,7 +436,7 @@ const pid: Scene = ({k, live}) => {
   };
 };
 
-// ------------------------------------------------------------------ clo khô và clo ẩm
+// ------------------------------------------------------------------ chlorine khô và chlorine ẩm
 const chlorine: Scene = ({k, live}) => {
   glass(k, yCyl(0.5, 0.5, 0.9), '#BFD8E8', 0.25, -2.7, 0.5, Z);
   solid(k.scene, yCyl(0.45, 0.45, 0.4), '#6B2A7A', {x: -2.7, y: 0.25, z: Z});
@@ -464,7 +464,7 @@ const chlorine: Scene = ({k, live}) => {
     drops.flush(Math.round((humid / 100) * 80));
     acid.visible = humid < 1;
     dryTag(V(-1.1, 1.7, Z), undefined, humid < 1 ? 'H₂SO₄ đặc làm khô khí' : 'Bỏ bình làm khô: khí ẩm');
-    return `Vải mất ${(b * 100).toFixed(0)} % màu sau ${t.toFixed(0)} s\n${humid < 1 ? 'Clo khô: không có HClO nên không tẩy màu' : 'Clo ẩm: Cl₂ + H₂O ⇌ HCl + HClO, HClO tẩy màu'}`;
+    return `Vải mất ${(b * 100).toFixed(0)} % màu sau ${t.toFixed(0)} s\n${humid < 1 ? 'Chlorine khô: không có HClO nên không tẩy màu' : 'Chlorine ẩm: Cl₂ + H₂O ⇌ HCl + HClO, HClO tẩy màu'}`;
   };
 };
 
@@ -499,7 +499,7 @@ const alkaliScene: Scene = ({k, live}) => {
     }
     burst.flush(a.level === 3 ? 90 : 0);
     tag(V(x, 1.7 + r, z), undefined, `${a.m.sym} ${live.v.d.toFixed(1)} mm`);
-    return `pH ≈ ${a.pH.toFixed(1)}: phenolphtalein ${a.pH > 8.2 ? 'chuyển hồng' : 'chưa đổi màu'}\n${a.level === 3 ? 'NỔ: ngoài đời đây là tai nạn bỏng kiềm' : a.level === 2 ? `H₂ bốc cháy, ngọn lửa mang màu của ${a.m.sym}` : 'Kim loại nhẹ hơn nước nên nổi và chạy trên mặt nước'}`;
+    return `pH ≈ ${a.pH.toFixed(1)}: phenolphthalein ${a.pH > 8.2 ? 'chuyển hồng' : 'chưa đổi màu'}\n${a.level === 3 ? 'NỔ: ngoài đời đây là tai nạn bỏng kiềm' : a.level === 2 ? `H₂ bốc cháy, ngọn lửa mang màu của ${a.m.sym}` : 'Kim loại nhẹ hơn nước nên nổi và chạy trên mặt nước'}`;
   };
 };
 
@@ -574,7 +574,7 @@ const titration: Scene = ({k, live}) => {
     naoh.position.y = 1.3 + naoh.scale.y;
     sol.material.color.set('#F2F6F8').lerp(new THREE.Color('#E84F9A'), clamp((pH - 8.2) / 1.8, 0, 1));
     drop.position.set(X, 1.25 - ((now / 500) % 1) * 0.7, Z);
-    return `pH = ${pH.toFixed(2)} sau ${vol.toFixed(2)} mL NaOH\nDung dịch ${pH > 8.2 ? 'đã chuyển hồng' : 'còn không màu'} (phenolphtalein đổi màu ở pH 8,2)`;
+    return `pH = ${pH.toFixed(2)} sau ${vol.toFixed(2)} mL NaOH\nDung dịch ${pH > 8.2 ? 'đã chuyển hồng' : 'còn không màu'} (phenolphthalein đổi màu ở pH 8,2)`;
   };
 };
 

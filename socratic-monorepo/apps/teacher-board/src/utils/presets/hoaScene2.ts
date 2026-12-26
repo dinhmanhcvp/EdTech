@@ -1,5 +1,5 @@
 import type {PresetSpec, Shape} from './types';
-import {C, box, dot, f1, f2, f3, gripMark, ln, poly, rad, seeded, txt} from './sceneKit';
+import {C, box, dot, f1, f2, f3, gripMark, ln, poly, rad, seeded, sig4, txt} from './sceneKit';
 import {electrolysisCell} from './hoaApparatus';
 
 // ------------------------------------------------------------------ hợp chất hữu cơ
@@ -35,7 +35,7 @@ export interface Cell {
   label: string;
   cathode: string;
   anode: string;
-  /** mol sản phẩm catot / anot trên 1 mol electron, khối lượng mol catot */
+  /** mol sản phẩm cathode / anode trên 1 mol electron, khối lượng mol cathode */
   cMol: number;
   cM: number;
   cName: string;
@@ -46,14 +46,14 @@ export interface Cell {
   note: string;
 }
 export const CELLS: Record<string, Cell> = {
-  nacl: {label: 'Dung dịch NaCl có màng ngăn', cathode: '2H₂O + 2e → H₂ + 2OH⁻', anode: '2Cl⁻ → Cl₂ + 2e', cMol: 1 / 2, cM: 2.016, cName: 'H₂', aMol: 1 / 2, aName: 'Cl₂', note: 'Thu được NaOH ở catot, khí H₂ và Cl₂: nền tảng công nghiệp chlor–kiềm.'},
-  cuso4: {label: 'Dung dịch CuSO₄, điện cực trơ', cathode: 'Cu²⁺ + 2e → Cu', anode: '2H₂O → O₂ + 4H⁺ + 4e', cMol: 1 / 2, cM: 63.546, cName: 'Cu', aMol: 1 / 4, aName: 'O₂', limit: 0.25, note: 'Kim loại đồng bám catot; dung dịch trở nên acid dần vì sinh H⁺ ở anot.'},
-  al2o3: {label: 'Al₂O₃ nóng chảy (criolit)', cathode: 'Al³⁺ + 3e → Al', anode: '2O²⁻ → O₂ + 4e', cMol: 1 / 3, cM: 26.982, cName: 'Al', aMol: 1 / 4, aName: 'O₂', note: 'Nhôm lỏng chảy xuống đáy; O₂ đốt cháy dần anot than chì nên phải thay định kì.'},
+  nacl: {label: 'Dung dịch NaCl có màng ngăn', cathode: '2H₂O + 2e → H₂ + 2OH⁻', anode: '2Cl⁻ → Cl₂ + 2e', cMol: 1 / 2, cM: 2.016, cName: 'H₂', aMol: 1 / 2, aName: 'Cl₂', note: 'Thu được NaOH ở cathode, khí H₂ và Cl₂: nền tảng công nghiệp chlor–kiềm.'},
+  cuso4: {label: 'Dung dịch CuSO₄, điện cực trơ', cathode: 'Cu²⁺ + 2e → Cu', anode: '2H₂O → O₂ + 4H⁺ + 4e', cMol: 1 / 2, cM: 63.546, cName: 'Cu', aMol: 1 / 4, aName: 'O₂', limit: 0.25, note: 'Kim loại đồng bám cathode; dung dịch trở nên acid dần vì sinh H⁺ ở anode.'},
+  al2o3: {label: 'Al₂O₃ nóng chảy (cryolite)', cathode: 'Al³⁺ + 3e → Al', anode: '2O²⁻ → O₂ + 4e', cMol: 1 / 3, cM: 26.982, cName: 'Al', aMol: 1 / 4, aName: 'O₂', note: 'Nhôm lỏng chảy xuống đáy; O₂ đốt cháy dần anode than chì nên phải thay định kì.'},
 };
 /** Số mol electron đã qua mạch: n = It/F. */
 export const molElectrons = (I: number, tMin: number) => (I * tMin * 60) / FARADAY;
 export const productMass = (cell: Cell, I: number, tMin: number) => Math.min(molElectrons(I, tMin) * cell.cMol, cell.limit ?? Infinity) * cell.cM;
-/** Lít H₂ sinh ra ở catot sau khi ion kim loại đã hết (2H⁺ + 2e → H₂). */
+/** Lít H₂ sinh ra ở cathode sau khi ion kim loại đã hết (2H⁺ + 2e → H₂). */
 export const lateHydrogen = (cell: Cell, I: number, tMin: number) => Math.max(0, molElectrons(I, tMin) - (cell.limit ?? Infinity) / cell.cMol) * 0.5 * 24.79;
 export const anodeLitres = (cell: Cell, I: number, tMin: number) => molElectrons(I, tMin) * cell.aMol * 24.79;
 /** Phần Cu²⁺ đã bị khử trong 0,5 L CuSO₄ 0,5 M (0,25 mol): 0 → dung dịch xanh như đầu, 1 → hết màu. */
@@ -218,7 +218,7 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
     family: 'SCENE_LAB',
     engine: 'CHEMISTRY',
     title: 'Polymer: trùng hợp và trùng ngưng',
-    question: 'Trước khi đổi số mắt xích: em đoán trùng ngưng nylon-6,6 khác trùng hợp PE ở sản phẩm phụ nào? Sau khi thử: ghi phân tử khối và số phân tử nước giải phóng em đọc được với hai giá trị n. Một bạn nói "phân tử khối polymer bằng n nhân phân tử khối monome trong mọi trường hợp" — số liệu nylon của em bác bỏ thế nào?',
+    question: 'Trước khi đổi số mắt xích: em đoán trùng ngưng nylon-6,6 khác trùng hợp PE ở sản phẩm phụ nào? Sau khi thử: ghi phân tử khối và số phân tử nước giải phóng em đọc được với hai giá trị n. Một bạn nói "phân tử khối polymer bằng n nhân phân tử khối monomer trong mọi trường hợp" — số liệu nylon của em bác bỏ thế nào?',
     keywords: /trung hop|trung ngung|polymer\b|polime|mat xich|nhua pvc|nylon|to nilon|cao su luu hoa/,
     examples: ['trùng hợp', 'trùng ngưng', 'polymer', 'mắt xích', 'nylon-6,6'],
     data: {
@@ -228,7 +228,7 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
       draw: (p, _t, s) => {
         const sp = POLYMERS[s.p];
         const n = Math.round(p.n);
-        const out: Shape[] = [txt(280, 30, `monome: ${sp.monomer}`, {size: 12, fill: C.grey})];
+        const out: Shape[] = [txt(280, 30, `monomer: ${sp.monomer}`, {size: 12, fill: C.grey})];
         const w = 460 / Math.max(n, 3);
         for (let i = 0; i < n; i++) {
           const x = 50 + i * w;
@@ -249,7 +249,7 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         {label: 'Phân tử khối M = n × M mắt xích', value: (p, _t, s) => `${f1(polymerMass(POLYMERS[s.p], Math.round(p.n)))} (mắt xích ${f1(POLYMERS[s.p].mUnit)})`},
         {label: 'Số phân tử nước giải phóng', value: (p, _t, s) => String(waterReleased(POLYMERS[s.p], Math.round(p.n)))},
       ],
-      note: 'Trùng hợp: monome có liên kết bội cộng vào nhau, không tạo sản phẩm phụ. Trùng ngưng: monome có ≥ 2 nhóm chức, mỗi lần nối giải phóng một phân tử nhỏ như H₂O.',
+      note: 'Trùng hợp: monomer có liên kết bội cộng vào nhau, không tạo sản phẩm phụ. Trùng ngưng: monomer có ≥ 2 nhóm chức, mỗi lần nối giải phóng một phân tử nhỏ như H₂O.',
     },
   },
 
@@ -257,8 +257,8 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
     family: 'SCENE_LAB',
     engine: 'CHEMISTRY',
     title: 'Điện phân và định luật Faraday',
-    question: 'Trước khi điện phân CuSO₄: em đoán ở catot và anot sinh ra chất gì? Sau khi thử: ghi số mol electron và lượng chất em đọc được với hai bộ I, t. Bạn em nói "tăng gấp đôi cường độ dòng điện thì phải chạy gấp đôi thời gian" — số liệu Faraday của em nói ngược lại thế nào?',
-    keywords: /dien phan|dinh luat faraday ve dien phan|ma dien|tinh luyen dong|dieu che nhom|chlor[- ]?kiem|catot|anot|cuc am|cuc duong cua binh dien phan/,
+    question: 'Trước khi điện phân CuSO₄: em đoán ở cathode và anode sinh ra chất gì? Sau khi thử: ghi số mol electron và lượng chất em đọc được với hai bộ I, t. Bạn em nói "tăng gấp đôi cường độ dòng điện thì phải chạy gấp đôi thời gian" — số liệu Faraday của em nói ngược lại thế nào?',
+    keywords: /dien phan|dinh luat faraday ve dien phan|ma dien|tinh luyen dong|dieu che nhom|chlor[- ]?kiem|catot|anot|(?:^| )(?:cathode|anode)\b|cuc am|cuc duong cua binh dien phan/,
     examples: ['điện phân', 'điện phân dung dịch NaCl', 'mạ điện', 'điều chế nhôm'],
     data: {
       viewBox: [560, 320],
@@ -275,18 +275,25 @@ export const HOA_SCENE2_PRESETS: Record<string, PresetSpec> = {
         // lớp kim loại bám dày theo khối lượng (thang log cho khỏi tràn), dung dịch CuSO₄ nhạt dần theo phần Cu²⁺ đã bị khử (0,5 L × 0,5 M = 0,25 mol)
         const dep = Math.min(30, Math.log10(m * 100 + 1) * 10);
         const fade = s.cell === 'cuso4' ? cuFade(p.I, p.tm) : 0;
-        const out: Shape[] = electrolysisCell(s.cell, t, dep, fade);
-        out.push(txt(206, 310, cell.cName, {size: 13, bold: true, fill: C.blue}), txt(356, 310, cell.aName, {size: 13, bold: true, fill: C.red}));
+        const out: Shape[] = electrolysisCell(s.cell, t, dep, fade, p.I);
+        out.push(txt(206, 304, fade >= 1 ? 'hết Cu²⁺, sinh H₂' : `sinh ra ${cell.cName}`, {size: 13, bold: true, fill: C.blue}), txt(356, 304, `sinh ra ${cell.aName}`, {size: 13, bold: true, fill: C.red}));
         // núm trượt chỉnh dòng của nguồn (bảng phấn cầm núm kéo ngang = I)
         const hx = 410 + ((p.I - 0.5) / 9.5) * 120;
-        out.push(ln(410, 28, 530, 28, {stroke: '#57534E', w: 4}), {t: 'circle', cx: hx, cy: 28, r: 8, fill: '#2B2823', o: 1}, txt(470, 14, `chỉnh dòng: I = ${f1(p.I)} A`, {size: 10, fill: '#57534E'}), gripMark(hx, 28));
+        out.push(ln(410, 28, 530, 28, {stroke: '#57534E', w: 4}), {t: 'circle', cx: hx, cy: 28, r: 8, fill: '#2B2823', o: 1}, txt(470, 14, `chỉnh dòng: I = ${f1(p.I)} A`, {size: 11, fill: '#57534E'}), gripMark(hx, 28));
         return out;
       },
       readouts: [
-        {label: 'Catot · anot', value: (_p, _t, s) => `${CELLS[s.cell].cathode} · ${CELLS[s.cell].anode}`},
-        {label: 'Số mol electron n = It/F', value: (p) => `${f3(molElectrons(p.I, p.tm))} mol`},
-        {label: 'Chất tạo ra ở catot · khí ở anot', value: (p, _t, s) => `${f2(productMass(CELLS[s.cell], p.I, p.tm))} g ${CELLS[s.cell].cName} · ${f2(anodeLitres(CELLS[s.cell], p.I, p.tm))} L ${CELLS[s.cell].aName} (25 °C)${lateHydrogen(CELLS[s.cell], p.I, p.tm) > 0 ? `; đã hết Cu²⁺, catot sinh thêm ${f2(lateHydrogen(CELLS[s.cell], p.I, p.tm))} L H₂` : ''}`},
+        {label: 'Ở cathode · ở anode', value: (p, _t, s) => `${lateHydrogen(CELLS[s.cell], p.I, p.tm) > 0 ? '2H⁺ + 2e → H₂' : CELLS[s.cell].cathode} · ${CELLS[s.cell].anode}`},
+        {label: 'Số mol electron n = It/F', value: (p) => `${sig4(Math.round(molElectrons(p.I, p.tm) * 1e5) / 1e5)} mol`},
+        {label: 'Chất ở cathode · khí ở anode', value: (p, _t, s) => `${f2(productMass(CELLS[s.cell], p.I, p.tm))} g ${CELLS[s.cell].cName} · ${f3(anodeLitres(CELLS[s.cell], p.I, p.tm))} L ${CELLS[s.cell].aName} (25 °C)${lateHydrogen(CELLS[s.cell], p.I, p.tm) > 0 ? `; đã hết Cu²⁺, cathode sinh thêm ${f2(lateHydrogen(CELLS[s.cell], p.I, p.tm))} L H₂` : ''}`},
       ],
+      tell: (p, _t, s) => {
+        const cell = CELLS[s.cell];
+        if (s.cell === 'nacl') return 'Ở cathode, nước nhận electron nên khí hydrogen sủi lên và để lại ion OH⁻. Ở anode, ion Cl⁻ nhường electron thành khí chlorine; màng ngăn giữ khí này không gặp NaOH.';
+        if (s.cell === 'al2o3') return 'Ion Al³⁺ nhận electron ở đáy bể là cathode, thành aluminium lỏng. Ion O²⁻ nhường electron ở anode thành khí oxygen, khí này đốt mòn dần thanh than.';
+        if (lateHydrogen(cell, p.I, p.tm) > 0) return 'Ion Cu²⁺ đã hết nên copper không bám thêm, thay vào đó khí hydrogen sủi lên ở cathode. Ở anode vẫn sủi khí oxygen, dung dịch đã thành acid.';
+        return `Ion Cu²⁺ đi về cathode, nhận electron thành copper bám quanh thanh, sau ${f1(p.tm)} phút được ${f2(productMass(cell, p.I, p.tm))} g. Ở anode, nước nhường electron nên khí oxygen sủi lên.`;
+      },
       note: 'm = A·I·t/(n·F): khối lượng tỉ lệ thuận với điện lượng Q = It. ' + 'NaCl có màng ngăn tạo NaOH, H₂, Cl₂; CuSO₄ (0,5 L dung dịch 0,5 M) dùng mạ và tinh luyện đồng; Al₂O₃ nóng chảy điều chế nhôm.',
     },
   },

@@ -235,7 +235,7 @@ export function interpretControls(transcript: string, ctls: Control[], id: strin
       if (!/^\d$/.test(last) || (tokens[m.at] !== last && tokens[m.at] !== SPELLED[Number(last)])) return false;
       return n >= 2 && spelled(w.seq.slice(0, -1)).join(' ') === spelled(tokens.slice(Math.max(0, m.at - n + 1), m.at)).join(' ');
     });
-  const isotope = (m: Mention) => !m.unit && /^(?:c|u|cacbon|carbon|urani|uranium|iot|coban|cobalt|radi|poloni|heli)$/.test(tokens[m.at - 1] ?? ''); // "cacbon 14" là tên đồng vị
+  const isotope = (m: Mention) => !m.unit && /^(?:c|u|cacbon|carbon|urani|uranium|iot|iodine|coban|cobalt|radi|radium|poloni|polonium|heli|helium)$/.test(tokens[m.at - 1] ?? ''); // "carbon 14" là tên đồng vị
   const ms = mentionsOf(tokens, families).filter((m) => !isLabelDigit(m) && !(isotope(m) && !keys.has(tokens[m.at - 1])) && (m.unit || m.end - m.at !== 1 || /\d/.test(tokens[m.at]) || !labelVocab.has(tokens[m.at])));
   if (!ms.length) return null;
 

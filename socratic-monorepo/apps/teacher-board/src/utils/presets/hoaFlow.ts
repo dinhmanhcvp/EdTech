@@ -7,13 +7,13 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
     engine: 'CHEMISTRY',
     title: 'Sản xuất sulfuric acid theo phương pháp tiếp xúc',
     question: 'Trước khi bấm qua các công đoạn: em đoán vì sao người ta không hấp thụ SO₃ trực tiếp bằng nước? Sau khi đi hết: ghi điều kiện từng công đoạn em đọc được và chỗ em đoán sai. Bạn em nói "tăng nhiệt độ thật cao cho phản ứng nhanh là tốt nhất" — với phản ứng toả nhiệt 2SO₂ + O₂ ⇌ 2SO₃, em phản biện thế nào?',
-    keywords: /san xuat (?:sulfuric acid|h2so4|axit sunfuric)|phuong phap tiep xuc|oleum|san xuat amoniac|san xuat axit nitric|quy trinh san xuat acid/,
+    keywords: /san xuat (?:sulfuric acid|h2so4|axit sunfuric)|phuong phap tiep xuc|oleum|san xuat am(?:oniac|monia)|san xuat (?:axit nitric|nitric acid)|quy trinh san xuat acid/,
     examples: ['sản xuất sulfuric acid', 'phương pháp tiếp xúc', 'oleum', 'quy trình sản xuất acid'],
     data: {
       viewBox: [640, 280],
       hold: {name: 'nguyên tử S', token: 'S', path: [[112, 76], [272, 76], [446, 150], [538, 234], [480, 64]]},
       steps: [
-        {title: 'Đốt nguyên liệu lấy SO₂', body: 'Đốt lưu huỳnh (hoặc quặng pirit FeS₂) trong không khí khô: S + O₂ → SO₂. Khí được làm sạch bụi và hơi nước để không làm hỏng xúc tác.'},
+        {title: 'Đốt nguyên liệu lấy SO₂', body: 'Đốt lưu huỳnh (hoặc quặng pyrite FeS₂) trong không khí khô: S + O₂ → SO₂. Khí được làm sạch bụi và hơi nước để không làm hỏng xúc tác.'},
         {title: 'Oxi hóa SO₂ thành SO₃', body: '2SO₂ + O₂ ⇌ 2SO₃ (ΔH < 0) ở 450–500 °C, xúc tác V₂O₅. Nhiệt độ vừa phải giữ tốc độ đủ nhanh mà cân bằng vẫn thuận lợi cho SO₃.'},
         {title: 'Hấp thụ SO₃ bằng H₂SO₄ 98 %', body: 'SO₃ được hấp thụ vào H₂SO₄ đặc tạo oleum H₂SO₄·nSO₃. Không dùng nước vì SO₃ + H₂O tỏa nhiều nhiệt, tạo sương mù acid khó thu hồi.'},
         {title: 'Pha loãng oleum', body: 'Pha oleum với lượng nước thích hợp để được H₂SO₄ có nồng độ mong muốn: H₂SO₄·nSO₃ + nH₂O → (n + 1)H₂SO₄.'},
@@ -29,8 +29,8 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
     engine: 'CHEMISTRY',
     title: 'Cộng HBr vào propene theo quy tắc Markovnikov',
     question: 'Trước khi xem cơ chế: em đoán HBr cộng vào propene cho sản phẩm chính nào? Sau khi xem: ghi carbocation trung gian em thấy và chỗ em đoán sai. Một bạn thuộc quy tắc Markovnikov nhưng không giải thích được — độ bền carbocation em vừa xem giúp em giải thích thế nào?',
-    keywords: /quy tac markovnikov|markovnikov|phan ung cong (?:hbr|vao anken|hydrogen halide)|carbocation|phan ung the va cong|phan ung este hoa|phan ung trung hop anken/,
-    examples: ['quy tắc Markovnikov', 'phản ứng cộng HBr vào anken', 'carbocation'],
+    keywords: /quy tac markovnikov|markovnikov|phan ung cong (?:hbr|vao (?:anken|alkene)|hydrogen halide)|carbocation|phan ung the va cong|phan ung ester? hoa|phan ung trung hop (?:anken|alkene)/,
+    examples: ['quy tắc Markovnikov', 'phản ứng cộng HBr vào alkene', 'carbocation'],
     data: {
       viewBox: [640, 280],
       hold: {name: 'phân tử HBr', token: 'HBr', path: [[400, 60], [250, 70], [110, 72], [110, 130], [180, 200]]},
@@ -42,7 +42,7 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
         {title: 'Quy tắc Markovnikov', body: 'Trong phản ứng cộng HX vào alkene bất đối, H gắn vào C mang nhiều H hơn, X gắn vào C mang ít H hơn. Sản phẩm phụ 1-bromopropane chỉ chiếm rất ít.'},
       ],
       items: organicItems(),
-      note: 'Quy tắc Markovnikov là hệ quả của độ bền carbocation trung gian. Các phản ứng đặc trưng khác: thế (alkane + Cl₂, ánh sáng), cộng (alkene + H₂, Br₂), este hóa (acid + alcohol ⇌ ester + H₂O, H₂SO₄ đặc).',
+      note: 'Quy tắc Markovnikov là hệ quả của độ bền carbocation trung gian. Các phản ứng đặc trưng khác: thế (alkane + Cl₂, ánh sáng), cộng (alkene + H₂, Br₂), ester hóa (acid + alcohol ⇌ ester + H₂O, H₂SO₄ đặc).',
     },
   },
 
@@ -97,8 +97,8 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
     family: 'ANATOMY_FLOW',
     engine: 'CHEMISTRY',
     title: 'Lò cao luyện gang: các vùng phản ứng',
-    question: 'Trước khi đi theo lò cao: em đoán chất nào trực tiếp khử oxide sắt ở phần lớn lò? Sau khi xem: ghi các vùng nhiệt độ và phản ứng em đọc được, chỗ em đoán sai. Bạn em nói "đá vôi cho vào để cung cấp carbon" — vai trò thật của đá vôi em thấy trong mô phỏng là gì?',
-    keywords: /lo cao|luyen gang|luyen thep|san xuat gang|tach kim loai|an mon dien hoa|hop kim|quang sat|khu oxit kim loai/,
+    question: 'Trước khi đi theo lò cao: em đoán chất nào trực tiếp khử iron oxide ở phần lớn lò? Sau khi xem: ghi các vùng nhiệt độ và phản ứng em đọc được, chỗ em đoán sai. Bạn em nói "đá vôi cho vào để cung cấp carbon" — vai trò thật của đá vôi em thấy trong mô phỏng là gì?',
+    keywords: /lo cao|luyen gang|luyen thep|san xuat gang|tach kim loai|an mon dien hoa|hop kim|quang sat|khu oxi(?:t|de) kim loai/,
     examples: ['lò cao luyện gang', 'sản xuất gang', 'luyện thép', 'ăn mòn điện hóa'],
     data: {
       viewBox: [520, 440],
@@ -106,13 +106,13 @@ export const HOA_FLOW_PRESETS: Record<string, PresetSpec> = {
       flow: {label: 'Nguyên liệu đi xuống, khí CO đi lên', color: '#EA580C', d: 'M230 50 V360 M290 380 V60'},
       parts: [
         {id: 'charge', label: 'Cửa nạp liệu', d: 'M200 20 H320 V60 H200 Z', fill: '#E7E5E4', stroke: '#44403C', labelAt: [330, 44], title: 'Cửa nạp liệu', body: 'Nạp từ trên xuống: quặng sắt (Fe₂O₃, Fe₃O₄), than cốc và đá vôi. Khí lò (CO, CO₂, N₂) thoát ra ở đỉnh và được tận dụng.', facts: [['Nguyên liệu', 'quặng sắt, than cốc, đá vôi']]},
-        {id: 'zone1', label: 'Vùng 200–700 °C', d: 'M185 60 H335 V140 H185 Z', fill: '#FDE68A', stroke: '#A16207', labelAt: [345, 104], title: 'Vùng 200–700 °C', body: 'CO khử oxit sắt bậc cao: 3Fe₂O₃ + CO → 2Fe₃O₄ + CO₂.', facts: [['Phản ứng', '3Fe₂O₃ + CO → 2Fe₃O₄ + CO₂']]},
+        {id: 'zone1', label: 'Vùng 200–700 °C', d: 'M185 60 H335 V140 H185 Z', fill: '#FDE68A', stroke: '#A16207', labelAt: [345, 104], title: 'Vùng 200–700 °C', body: 'CO khử iron oxide bậc cao: 3Fe₂O₃ + CO → 2Fe₃O₄ + CO₂.', facts: [['Phản ứng', '3Fe₂O₃ + CO → 2Fe₃O₄ + CO₂']]},
         {id: 'zone2', label: 'Vùng 700–1000 °C', d: 'M170 140 H350 V215 H170 Z', fill: '#FDBA74', stroke: '#C2410C', labelAt: [358, 180], title: 'Vùng 700–1000 °C', body: 'Fe₃O₄ + CO → 3FeO + CO₂. Đá vôi phân hủy: CaCO₃ → CaO + CO₂.', facts: [['Phản ứng', 'Fe₃O₄ + CO → 3FeO + CO₂'], ['Đá vôi', 'CaCO₃ → CaO + CO₂']]},
         {id: 'zone3', label: 'Vùng 1000–1500 °C', d: 'M155 215 H365 V290 H155 Z', fill: '#FCA5A5', stroke: '#B91C1C', labelAt: [372, 256], title: 'Vùng 1000–1500 °C', body: 'FeO + CO → Fe + CO₂. Tạo xỉ: CaO + SiO₂ → CaSiO₃ (xỉ nổi trên gang lỏng).', facts: [['Phản ứng', 'FeO + CO → Fe + CO₂'], ['Xỉ', 'CaO + SiO₂ → CaSiO₃']]},
         {id: 'combustion', label: 'Vùng cháy ≈ 1800 °C', d: 'M170 290 H350 V350 H170 Z', fill: '#EF4444', stroke: '#7F1D1D', labelAt: [358, 322], title: 'Vùng cháy', body: 'Không khí nóng thổi vào đốt than cốc: C + O₂ → CO₂; rồi CO₂ + C → 2CO tạo chất khử CO.', facts: [['Phản ứng', 'C + O₂ → CO₂; CO₂ + C → 2CO']]},
         {id: 'hearth', label: 'Nồi lò, gang lỏng', d: 'M190 350 H330 V395 H190 Z', fill: '#9CA3AF', stroke: '#1F2937', labelAt: [340, 376], title: 'Nồi lò', body: 'Gang lỏng (Fe với 2–5 % C) chảy xuống đáy, xỉ nhẹ hơn nổi lên trên; cả hai được tháo ra qua lỗ riêng.', facts: [['Gang', '2–5 % C'], ['Tháo', 'gang và xỉ qua hai lỗ riêng']]},
       ],
-      note: 'Khử oxit sắt bằng CO là phản ứng chủ yếu trong lò cao; thép được luyện từ gang bằng cách oxi hóa bớt carbon và tạp chất. Ăn mòn điện hóa của sắt xảy ra khi có cặp Fe–C hoặc Fe–kim loại yếu hơn trong dung dịch điện li.',
+      note: 'Khử iron oxide bằng CO là phản ứng chủ yếu trong lò cao; thép được luyện từ gang bằng cách oxi hóa bớt carbon và tạp chất. Ăn mòn điện hóa của sắt xảy ra khi có cặp Fe–C hoặc Fe–kim loại yếu hơn trong dung dịch điện li.',
     },
   },
 };

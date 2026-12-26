@@ -4,41 +4,41 @@ export const HOA = String.raw`
 T: Các hàng ô vuông xếp từ dưới lên theo năng lượng tăng dần: 1s ở dưới cùng, rồi 2s, 2p, 3s, 3p, 4s, 3d, 4p. Mỗi ô chứa nhiều nhất hai mũi tên, một lên một xuống, mỗi mũi tên là một electron. Bên phải ghi tên và số hiệu nguyên tử.
 H: Electron vào chỗ thấp trước. Trong một hàng có nhiều ô thì mỗi ô nhận một electron trước đã, rồi mới ghép đôi.
 V: Lên xe buýt: ai cũng chọn hàng gần cửa trước, và mỗi người ngồi riêng một ghế đôi cho tới khi hết ghế trống mới ngồi cạnh người khác.
-? Nitơ có 3 electron ở phân lớp 2p thì xếp thế nào? | Nhớ chuyện ghế đôi trên xe buýt. | Mỗi ô một electron, cùng chiều mũi tên | z=7;@hund
+? Nitrogen có 3 electron ở phân lớp 2p thì xếp thế nào? | Nhớ chuyện ghế đôi trên xe buýt. | Mỗi ô một electron, cùng chiều mũi tên | z=7;@hund
 ? Vì sao một ô không có ba electron? | Một mũi tên lên, một mũi tên xuống, còn kiểu nào nữa? | Vì nguyên lí Pauli chỉ cho hai electron có spin ngược nhau | @pauli
-? Kali có electron cuối cùng vào 3d hay 4s? | Hàng nào thấp hơn trên hình? | 4s | z=19;@auf
+? Potassium có electron cuối cùng vào 3d hay 4s? | Hàng nào thấp hơn trên hình? | 4s | z=19;@auf
 
 # CHEM_BONDING
 T: Phân tử vẽ thành các quả cầu nối nhau bằng gạch: mỗi gạch là một cặp electron dùng chung. Các chấm nhỏ cạnh nguyên tử là cặp electron chưa liên kết.
 H: Hai nguyên tử lại gần thì hút nhau, tới khoảng cách vừa phải thì bền nhất; ép gần quá thì đẩy nhau. Chênh lệch độ âm điện lớn thì electron bị kéo hẳn sang một bên thành liên kết ion.
 V: Hai bạn cùng giữ một quả bóng là dùng chung. Một bạn khỏe hơn giật hẳn quả bóng về mình là cho nhận.
-? Phân tử nitơ có mấy cặp electron dùng chung? | Mỗi nguyên tử N còn thiếu mấy electron để đủ 8? | Ba cặp | m=N2;@ord
-? Vì sao phân tử nước gấp khúc mà không thẳng? | Đếm số cặp electron chưa liên kết trên oxi. | Vì hai cặp electron riêng trên oxi đẩy các liên kết lại gần nhau | m=H2O;@lone
-? Natri clorua là liên kết gì? | So độ âm điện của natri và clo. | Liên kết ion | m=NaCl;@den
+? Phân tử nitrogen có mấy cặp electron dùng chung? | Mỗi nguyên tử N còn thiếu mấy electron để đủ 8? | Ba cặp | m=N2;@ord
+? Vì sao phân tử nước gấp khúc mà không thẳng? | Đếm số cặp electron chưa liên kết trên oxygen. | Vì hai cặp electron riêng trên oxygen đẩy các liên kết lại gần nhau | m=H2O;@lone
+? Sodium chloride là liên kết gì? | So độ âm điện của sodium và chlorine. | Liên kết ion | m=NaCl;@den
 
 # CHEM_REDOX
 T: Phía trên là cốc dung dịch với thanh kim loại nhúng vào. Phía dưới có hai khung: khung đỏ bên trái là chất khử, khung xanh bên phải là chất oxi hóa, mũi tên ở giữa mang các hạt electron chạy từ trái sang phải. Dưới cùng là phương trình hóa học.
 H: Chất khử nhường electron nên số oxi hóa tăng, chất oxi hóa nhận electron nên số oxi hóa giảm. Số electron nhường luôn bằng số electron nhận.
 V: Chuyền bóng: có người chuyền thì phải có người bắt, và số bóng chuyền đi bằng số bóng bắt được.
 ? Chất bị oxi hóa là chất nhường hay nhận electron? | Số oxi hóa của nó tăng hay giảm? | Nhường electron | r=zncu;@red
-? Thả thanh đồng vào dung dịch bạc nitrat thì thấy gì? | Kim loại nào hoạt động mạnh hơn? | Bạc bám lên đồng, dung dịch xanh dần | r=cuag;chạy
+? Thả thanh đồng vào dung dịch silver nitrate thì thấy gì? | Kim loại nào hoạt động mạnh hơn? | Bạc bám lên đồng, dung dịch xanh dần | r=cuag;chạy
 ? Vì sao phải cân bằng số electron trước rồi mới cân bằng phương trình? | Electron có thể mất đi giữa đường không? | Vì electron được bảo toàn | @cons
 
 # CHEM_HALOGEN_LAB
 T: Giá gỗ có ba ống nghiệm. Ống thứ nhất đựng muối halide, ống thứ hai đựng thuốc thử, ống bên phải là nơi trộn hai chất.
-H: Trộn với bạc nitrat: clorua cho kết tủa trắng, bromua vàng nhạt, iotua vàng đậm, còn florua thì không kết tủa. Trộn với nước clo thì clo đẩy brom và iot ra khỏi muối, dung dịch đổi màu.
+H: Trộn với silver nitrate: chloride cho kết tủa trắng, bromide vàng nhạt, iodide vàng đậm, còn fluoride thì không kết tủa. Trộn với nước chlorine thì chlorine đẩy bromine và iodine ra khỏi muối, dung dịch đổi màu.
 V: Kết tủa như bột phấn khuấy vào nước: đục lên rồi lắng xuống đáy, cầm ống lên lắc thấy cặn sánh lại.
-? Ba lọ mất nhãn chứa muối clorua, bromua, iotua. Dùng thuốc thử nào phân biệt được cả ba? | Thuốc thử nào cho ba màu kết tủa khác nhau? | Bạc nitrat | reagent=ag;salt=I;mix=1;@col
-? Brom có đẩy được clo ra khỏi natri clorua không? | Chất nào có tính oxi hóa mạnh hơn? | Không | salt=Cl;reagent=br2;mix=1;@ox
-? Vì sao không nhận ra ion florua bằng bạc nitrat? | Bạc florua tan hay không tan? | Vì bạc florua tan tốt | salt=F;reagent=ag;mix=1;@ppt
+? Ba lọ mất nhãn chứa muối chloride, bromide, iodide. Dùng thuốc thử nào phân biệt được cả ba? | Thuốc thử nào cho ba màu kết tủa khác nhau? | Silver nitrate | reagent=ag;salt=I;mix=1;@col
+? Bromine có đẩy được chlorine ra khỏi sodium chloride không? | Chất nào có tính oxi hóa mạnh hơn? | Không | salt=Cl;reagent=br2;mix=1;@ox
+? Vì sao không nhận ra ion fluoride bằng silver nitrate? | Silver fluoride tan hay không tan? | Vì silver fluoride tan tốt | salt=F;reagent=ag;mix=1;@ppt
 
 # CHEM_VIRTUAL_TESTTUBE
 T: Giá gỗ có ba ống nghiệm: ống thứ nhất là dung dịch cần nhận biết, ống thứ hai là thuốc thử, ống bên phải là hỗn hợp sau khi nhỏ.
 H: Nhỏ thuốc thử vào, có khi xuất hiện kết tủa màu, có khi sủi bọt khí, có khi không có gì. Cho dư thuốc thử thì kết tủa nhôm và kẽm lại tan ra.
-V: Kết tủa thì sờ thấy cặn mịn như bột; khí thoát ra thì nghe xèo xèo như mở chai nước ngọt; khí amoniac thì có mùi khai.
-? Kết tủa của ion đồng với natri hiđroxit có màu gì? | Nhớ màu dung dịch đồng sunfat. | Xanh lam | sol=Cu;reagent=naoh;mix=1;@oh
-? Phân biệt ion nhôm với ion magie bằng natri hiđroxit thế nào? | Nhỏ thêm cho dư thì kết tủa nào tan? | Cho dư, kết tủa nhôm tan còn kết tủa magie không tan | sol=Al;reagent=naoh;mix=1;excess=1;@amph
-? Nhỏ acid vào muối cacbonat thì nghe và thấy gì? | Khí nào thoát ra? | Sủi bọt khí cacbonic | sol=CO3;reagent=hcl;mix=1;@gas
+V: Kết tủa thì sờ thấy cặn mịn như bột; khí thoát ra thì nghe xèo xèo như mở chai nước ngọt; khí ammonia thì có mùi khai.
+? Kết tủa của ion đồng với sodium hydroxide có màu gì? | Nhớ màu dung dịch copper(II) sulfate. | Xanh lam | sol=Cu;reagent=naoh;mix=1;@oh
+? Phân biệt ion nhôm với ion magnesium bằng sodium hydroxide thế nào? | Nhỏ thêm cho dư thì kết tủa nào tan? | Cho dư, kết tủa nhôm tan còn kết tủa magnesium không tan | sol=Al;reagent=naoh;mix=1;excess=1;@amph
+? Nhỏ acid vào muối carbonate thì nghe và thấy gì? | Khí nào thoát ra? | Sủi bọt khí carbon dioxide | sol=CO3;reagent=hcl;mix=1;@gas
 
 # CHEM_SPECTRA
 T: Đồ thị phổ hồng ngoại: trục ngang là số sóng giảm dần từ 4000 bên trái xuống 500 bên phải, đường cong nằm trên cao và thụt xuống thành các hõm. Mỗi hõm ứng với một loại liên kết. Vạch cam là chỗ đang đọc.
@@ -50,35 +50,35 @@ V: Gõ vào từng cốc nước đầy vơi khác nhau: mỗi cốc kêu một 
 
 # CHEM_ALKALI_EARTH
 T: Đèn khí ở giữa, ngọn lửa bốc thẳng lên. Bên phải là sợi dây kim loại chấm muối đưa vào ngọn lửa. Ngọn lửa đổi màu theo loại muối, tên ion ghi ở trên cùng.
-H: Nhiệt đẩy electron lên mức cao. Khi rơi về mức thấp, nó phát ra ánh sáng có màu riêng: liti đỏ, natri vàng, kali tím, canxi đỏ cam, bari lục.
+H: Nhiệt đẩy electron lên mức cao. Khi rơi về mức thấp, nó phát ra ánh sáng có màu riêng: lithium đỏ, sodium vàng, potassium tím, calcium đỏ cam, barium lục.
 V: Đẩy viên bi lên bậc thang rồi để nó rơi xuống: mỗi độ cao cho một tiếng khác nhau. Pháo hoa nhiều màu là nhờ trộn nhiều muối kim loại.
-? Ngọn lửa vàng chói thường báo có kim loại nào? | Muối ăn rơi vào bếp ga thì lửa màu gì? | Natri | ion=Na;@lam
-? Ánh sáng tím của kali có năng lượng photon lớn hay nhỏ hơn ánh sáng đỏ của liti? | Bước sóng nào ngắn hơn? | Lớn hơn | ion=K;@E
+? Ngọn lửa vàng chói thường báo có kim loại nào? | Muối ăn rơi vào bếp ga thì lửa màu gì? | Sodium | ion=Na;@lam
+? Ánh sáng tím của potassium có năng lượng photon lớn hay nhỏ hơn ánh sáng đỏ của lithium? | Bước sóng nào ngắn hơn? | Lớn hơn | ion=K;@E
 ? Vì sao mỗi kim loại cho một màu riêng? | Khoảng cách giữa các bậc thang có giống nhau không? | Vì các mức năng lượng của mỗi nguyên tố khác nhau | @trans
 
 # CHEM_ORGANIC_STRUCTURE
-T: Công thức khung: mạch carbon là đường gấp khúc, mỗi góc và mỗi đầu mút là một nguyên tử carbon, hiđro không ghi. Nhóm chức được tô nền tròn. Tên và công thức phân tử ở bên dưới.
+T: Công thức khung: mạch carbon là đường gấp khúc, mỗi góc và mỗi đầu mút là một nguyên tử carbon, hydrogen không ghi. Nhóm chức được tô nền tròn. Tên và công thức phân tử ở bên dưới.
 H: Nhóm chức quyết định tính chất hóa học. Cùng công thức phân tử mà nối khác nhau thì thành chất khác, gọi là đồng phân.
 V: Cùng một bộ que xếp hình, ghép cách khác thì thành đồ vật khác.
 ? Butane và isobutane khác nhau ở đâu? | Đếm số carbon rồi xem mạch thẳng hay có nhánh. | Cùng công thức phân tử, khác mạch carbon | m=isobutane;@iso
 ? Nhóm chức nào làm giấm có vị chua? | Tên của acid acetic nói lên điều gì? | Nhóm carboxyl | m=acetic;hl=1;@grp
-? Benzen có độ bất bão hòa bằng mấy? | Một vòng và ba liên kết đôi. | Bằng 4 | m=benzene;@k
+? Benzene có độ bất bão hòa bằng mấy? | Một vòng và ba liên kết đôi. | Bằng 4 | m=benzene;@k
 
 # CHEM_LIPID_SOAP
 T: Ở giữa là giọt dầu mỡ màu nâu. Quanh nó là các phân tử xà phòng xếp như tia mặt trời: đuôi cắm vào dầu, đầu tròn xanh hướng ra nước. Vài phân tử còn bơi rời bên ngoài. Cột bên phải cho biết nồng độ xà phòng.
 H: Khi đủ xà phòng, các phân tử vây kín giọt dầu thành quả cầu nhỏ gọi là micelle, nước cuốn cả quả cầu đi. Nước cứng thì xà phòng bị kết tủa nên kém bọt.
 V: Tay dính mỡ rửa nước không thì vẫn nhờn. Thêm xà phòng rồi xoa, tay hết nhờn vì mỡ đã bị bọc lại và trôi đi.
-? Đầu nào của phân tử xà phòng cắm vào dầu? | Phần nào giống dầu mỡ hơn? | Đuôi hiđrocacbon | c=130;@tail
+? Đầu nào của phân tử xà phòng cắm vào dầu? | Phần nào giống dầu mỡ hơn? | Đuôi hydrocarbon | c=130;@tail
 ? Vì sao dùng quá ít xà phòng thì không sạch mỡ? | Có đủ phân tử để vây kín giọt dầu không? | Chưa tới nồng độ tạo micelle | c=50;@cmc
-? Giặt bằng nước cứng thì sao? | Ion canxi làm gì với xà phòng? | Tạo kết tủa, tốn xà phòng và ít bọt | hard=1;@hard
+? Giặt bằng nước cứng thì sao? | Ion calcium làm gì với xà phòng? | Tạo kết tủa, tốn xà phòng và ít bọt | hard=1;@hard
 
 # CHEM_CARBOHYDRATE
-T: Vòng sáu cạnh của glucose: đỉnh trên bên phải là oxi, đỉnh ngoài cùng bên phải là carbon số 1, các nhóm OH chĩa lên hoặc xuống. Có thể đổi sang dạng mạch hở là một chuỗi sáu carbon.
+T: Vòng sáu cạnh của glucose: đỉnh trên bên phải là oxygen, đỉnh ngoài cùng bên phải là carbon số 1, các nhóm OH chĩa lên hoặc xuống. Có thể đổi sang dạng mạch hở là một chuỗi sáu carbon.
 H: Trong nước, mạch hở tự cuộn lại thành vòng. Khi khép vòng, nhóm OH ở carbon số 1 quay xuống thì gọi là alpha, quay lên thì gọi là beta. Hai dạng chuyển qua lại lẫn nhau.
 V: Chiếc thắt lưng để thẳng hoặc cài lại thành vòng: vẫn là chiếc thắt lưng ấy. Khóa cài có thể ở mặt trên hoặc mặt dưới.
 ? Dạng alpha và beta khác nhau ở nhóm nào? | Nhìn carbon số 1. | Hướng của nhóm OH ở carbon số 1 | form=beta;@an
 ? Vì sao glucose có phản ứng tráng bạc? | Dạng mạch hở có nhóm chức gì ở đầu? | Vì có nhóm aldehyde ở dạng mạch hở | form=open;@cho
-? Tinh bột và xenlulozơ đều từ glucose mà ta chỉ tiêu hóa được tinh bột, vì sao? | Chúng nối bằng dạng alpha hay beta? | Tinh bột nối alpha, xenlulozơ nối beta mà ta không có enzyme cắt | form=alpha;@cyc
+? Tinh bột và cellulose đều từ glucose mà ta chỉ tiêu hóa được tinh bột, vì sao? | Chúng nối bằng dạng alpha hay beta? | Tinh bột nối alpha, cellulose nối beta mà ta không có enzyme cắt | form=alpha;@cyc
 
 # CHEM_POLYMER
 T: Một hàng ô chữ nhật nối đuôi nhau trong ngoặc vuông, mỗi ô là một mắt xích giống hệt nhau, chữ n nhỏ ở góc cho biết số mắt xích.
@@ -89,12 +89,12 @@ V: Móc các kẹp giấy thành sợi xích dài. Mỗi kẹp là một mắt x
 ? Phân tử nhỏ phải có đặc điểm gì để trùng hợp được? | Tay nào mở ra để nắm? | Có liên kết đôi hoặc vòng kém bền | p=pvc;@rx
 
 # CHEM_ELECTROLYSIS
-T: Bể dung dịch có hai điện cực: catot nối cực âm ở bên trái, anot nối cực dương ở bên phải, nguồn điện ở phía trên. Trong dung dịch, chấm đỏ là ion dương chạy sang catot, chấm xanh là ion âm chạy sang anot. Đồng bám trên catot, khí sủi trên anot.
-H: Dòng điện ép phản ứng không tự xảy ra phải xảy ra. Ion dương nhận electron ở catot, ion âm hoặc nước nhường electron ở anot. Điện chạy càng lâu, càng mạnh thì chất bám càng nhiều.
-V: Nam châm hai đầu kéo hai loại bi về hai phía. Bên anot nghe sủi lăn tăn, bên catot kim loại dày lên.
-? Kim loại bám ở điện cực nào? | Ion kim loại mang điện gì? | Catot | cell=cuso4;@cath
+T: Bể dung dịch có hai điện cực: cathode nối cực âm ở bên trái, anode nối cực dương ở bên phải, nguồn điện ở phía trên. Trong dung dịch, ion dương trôi sang cathode, ion âm trôi sang anode. Đồng bám trên cathode, khí sủi trên anode.
+H: Dòng điện ép phản ứng không tự xảy ra phải xảy ra. Ion dương nhận electron ở cathode, ion âm hoặc nước nhường electron ở anode. Điện chạy càng lâu, càng mạnh thì chất bám càng nhiều.
+V: Nam châm hai đầu kéo hai loại bi về hai phía. Bên anode nghe sủi lăn tăn, bên cathode kim loại dày lên.
+? Kim loại bám ở điện cực nào? | Ion kim loại mang điện gì? | Cathode | cell=cuso4;@cath
 ? Thời gian điện phân gấp đôi thì khối lượng đồng thế nào? | Lượng electron chạy qua tăng mấy lần? | Gấp đôi | cell=cuso4;tm=60;@m
-? Điện phân dung dịch muối ăn có thu được natri kim loại không? | Ở catot, nước hay ion natri dễ nhận electron hơn? | Không, nước bị khử tạo khí hiđro | cell=nacl;@cath
+? Điện phân dung dịch muối ăn có thu được sodium kim loại không? | Ở cathode, nước hay ion sodium dễ nhận electron hơn? | Không, nước bị khử tạo khí hydrogen | cell=nacl;@cath
 
 # CHEM_ENERGETICS
 T: Trục ngang là tiến trình phản ứng từ chất đầu bên trái tới sản phẩm bên phải, trục đứng là năng lượng. Đường cong leo lên một ngọn đồi rồi đi xuống. Thêm xúc tác thì có đường thứ hai với ngọn đồi thấp hơn.
@@ -125,7 +125,7 @@ T: Trục ngang là nồng độ, trục đứng là độ pH. Có đường c�
 H: Acid mạnh phân li hết nên pH thấp hơn acid yếu cùng nồng độ. Dung dịch đệm thì pH gần như không đổi khi pha loãng.
 V: Nếm giấm loãng thì chua nhẹ, cùng lượng acid mạnh thì cháy da. Dung dịch đệm như tấm đệm mút: ấn vào vẫn giữ hình.
 ? Cùng nồng độ, acid mạnh hay acid yếu có pH thấp hơn? | Loại nào nhả ra nhiều ion H+ hơn? | Acid mạnh | @strong
-? Khi lượng acid và bazơ liên hợp bằng nhau thì pH của đệm bằng bao nhiêu? | Lôgarit của 1 bằng mấy? | Bằng pKa | ratio=1;@buf
+? Khi lượng acid và base liên hợp bằng nhau thì pH của đệm bằng bao nhiêu? | Lôgarit của 1 bằng mấy? | Bằng pKa | ratio=1;@buf
 ? pKa lớn hơn nghĩa là acid mạnh hơn hay yếu hơn? | Nó nhả H+ dễ hay khó? | Yếu hơn | pKa=9;@pKa
 
 # CHEM_BOILING_POINTS
@@ -138,7 +138,7 @@ V: Các mảnh dán gai dính nhau thì khó giật ra, còn hai tờ giấy tr�
 
 # CHEM_AMINO_PROTEIN
 T: Trục ngang là pH từ 0 tới 14, trục đứng là điện tích của amino acid. Đường cong bắt đầu ở cộng 1 bên trái, qua một đoạn gần như bằng 0 ở giữa, rồi xuống trừ 1 bên phải.
-H: Môi trường acid thì phân tử nhận thêm H+ nên mang điện dương, môi trường bazơ thì mất H+ nên mang điện âm. Ở điểm đẳng điện thì điện tích tổng bằng 0 và nó không chạy về cực nào.
+H: Môi trường acid thì phân tử nhận thêm H+ nên mang điện dương, môi trường base thì mất H+ nên mang điện âm. Ở điểm đẳng điện thì điện tích tổng bằng 0 và nó không chạy về cực nào.
 V: Miếng bọt biển ở chỗ nhiều nước thì ngậm nước, ở chỗ khô thì nhả nước. Ở đây nước là H+.
 ? Ở pH thấp, amino acid chạy về cực nào? | Lúc ấy nó mang điện gì? | Cực âm, vì mang điện dương | pH=1;@mig
 ? Ở điểm đẳng điện thì sao? | Điện tích tổng bằng mấy? | Không dịch chuyển | pH=6;@pI
@@ -149,19 +149,19 @@ T: Bảng gồm nhiều ô vuông: 18 cột là các nhóm, 7 hàng là các chu
 H: Đi từ trái sang phải trong một hàng, nguyên tử nhỏ lại và giữ electron chặt hơn. Đi từ trên xuống trong một cột, nguyên tử to ra và dễ mất electron hơn.
 V: Lịch tháng: mỗi cột là cùng một thứ trong tuần nên có việc giống nhau, mỗi hàng là một tuần.
 ? Vì sao các nguyên tố trong cùng một cột có tính chất giống nhau? | Đếm số electron ở lớp ngoài cùng. | Vì có cùng số electron hóa trị
-? Nguyên tử nào to hơn: natri hay clo? | Chúng cùng hàng, ai có nhiều proton hơn để kéo electron vào? | Natri
-? Nguyên tố có độ âm điện lớn nhất nằm ở góc nào của bảng? | Bỏ qua cột khí hiếm. | Góc trên bên phải, là flo
+? Nguyên tử nào to hơn: sodium hay chlorine? | Chúng cùng hàng, ai có nhiều proton hơn để kéo electron vào? | Sodium
+? Nguyên tố có độ âm điện lớn nhất nằm ở góc nào của bảng? | Bỏ qua cột khí hiếm. | Góc trên bên phải, là fluorine
 
 # CHEM_ELECTROCHEM_SERIES
-T: Các ô xếp thành dãy từ kim loại hoạt động mạnh nhất tới kém nhất: liti, kali ở đầu, vàng ở cuối, hiđro đứng ở giữa làm mốc bằng 0.
-H: Kim loại đứng trước đẩy được kim loại đứng sau ra khỏi muối. Kim loại đứng trước hiđro thì đẩy được hiđro ra khỏi acid loãng.
+T: Các ô xếp thành dãy từ kim loại hoạt động mạnh nhất tới kém nhất: lithium, potassium ở đầu, vàng ở cuối, hydrogen đứng ở giữa làm mốc bằng 0.
+H: Kim loại đứng trước đẩy được kim loại đứng sau ra khỏi muối. Kim loại đứng trước hydrogen thì đẩy được hydrogen ra khỏi acid loãng.
 V: Trò kéo co giành electron: ai đứng cuối dãy thì giữ chặt, ai đứng đầu dãy thì dễ buông tay.
-? Thả đinh sắt vào dung dịch đồng sunfat có phản ứng không? | Sắt đứng trước hay sau đồng? | Có, đồng bám lên đinh | @cu
+? Thả đinh sắt vào dung dịch copper(II) sulfate có phản ứng không? | Sắt đứng trước hay sau đồng? | Có, đồng bám lên đinh | @cu
 ? Pin kẽm đồng có suất điện động chuẩn bao nhiêu? | Lấy thế của cực dương trừ thế của cực âm. | 1,10 V | @E
-? Vì sao đồng không tan trong acid clohiđric loãng? | Đồng đứng trước hay sau hiđro? | Vì đứng sau hiđro
+? Vì sao đồng không tan trong acid clohiđric loãng? | Đồng đứng trước hay sau hydrogen? | Vì đứng sau hydrogen
 
 # CHEM_TRANSITION_COMPLEX
-T: Các ô tô đúng màu của ion trong nước: đồng hai xanh lam, sắt hai lục nhạt, sắt ba vàng nâu, niken lục, coban hồng, còn kẽm và scanđi không màu.
+T: Các ô tô đúng màu của ion trong nước: đồng hai xanh lam, sắt hai lục nhạt, sắt ba vàng nâu, nickel lục, cobalt hồng, còn kẽm và scanđi không màu.
 H: Phân lớp d chưa đầy thì electron nhảy giữa hai mức, hấp thụ một phần ánh sáng trắng, phần còn lại là màu ta thấy. Phân lớp d rỗng hoặc đầy thì không nhảy được nên không màu.
 V: Mắt kính màu: kính giữ lại một số màu và cho màu còn lại đi qua.
 ? Vì sao dung dịch kẽm không màu? | Phân lớp d của nó đã đầy chưa? | Vì d đã đầy 10 electron nên không có bước nhảy | @d10
@@ -170,19 +170,19 @@ V: Mắt kính màu: kính giữ lại một số màu và cho màu còn lại �
 
 # CHEM_INDUSTRIAL_PROCESS
 T: Dây chuyền chạy từ trái sang phải qua các tháp và lò: lò đốt, tháp tiếp xúc, tháp hấp thụ, bể pha loãng.
-H: Đốt lưu huỳnh hoặc quặng pirit được khí lưu huỳnh đioxit. Khí này gặp oxi trên xúc tác vanađi oxit ở khoảng 450 °C thành lưu huỳnh trioxit. Cho acid đặc hấp thụ nó thành oleum, rồi pha loãng ra acid sunfuric.
+H: Đốt lưu huỳnh hoặc quặng pyrite được khí sulfur dioxide. Khí này gặp oxygen trên xúc tác vanadium oxide ở khoảng 450 °C thành sulfur trioxide. Cho acid đặc hấp thụ nó thành oleum, rồi pha loãng ra acid sunfuric.
 V: Bếp ăn dây chuyền: người sơ chế, người nấu, người bày đĩa; phần thừa quay lại nồi.
-? Vì sao không cho lưu huỳnh trioxit tan thẳng vào nước? | Phản ứng tỏa nhiệt mạnh sẽ tạo ra gì trong không khí? | Tạo sương mù acid khó hấp thụ, nên dùng acid đặc | step=3;@f3
+? Vì sao không cho sulfur trioxide tan thẳng vào nước? | Phản ứng tỏa nhiệt mạnh sẽ tạo ra gì trong không khí? | Tạo sương mù acid khó hấp thụ, nên dùng acid đặc | step=3;@f3
 ? Phản ứng tỏa nhiệt, sao không chạy ở nhiệt độ thật thấp cho lợi cân bằng? | Tốc độ lúc ấy ra sao? | Vì quá chậm, 450 °C là chỗ dung hòa | step=2;@f2
 ? Khi pha loãng acid phải đổ cái gì vào cái gì? | Nước mà sôi bùng lên thì bắn đi đâu? | Đổ từ từ acid vào nước, không làm ngược lại | step=4;@f4
 
 # CHEM_ORGANIC_REACTIONS
 T: Bên trái là phân tử propene có liên kết đôi và phân tử HBr. Mũi tên dẫn sang hai hướng tạo thành hai cation, rồi tới sản phẩm chính bên phải.
-H: Liên kết đôi chộp lấy H trước. H gắn vào carbon đã nhiều H hơn vì để lại cation bền hơn ở carbon giữa. Sau đó ion bromua gắn vào chính chỗ dương ấy.
+H: Liên kết đôi chộp lấy H trước. H gắn vào carbon đã nhiều H hơn vì để lại cation bền hơn ở carbon giữa. Sau đó ion bromide gắn vào chính chỗ dương ấy.
 V: Hai con đường cùng tới đích, một đường đèo cao, một đường đèo thấp: hầu hết mọi người đi đường đèo thấp.
-? Hiđro gắn vào carbon nào của liên kết đôi? | Carbon nào đang có nhiều hiđro hơn? | Carbon đầu mạch, có nhiều hiđro hơn | step=2
+? Hydrogen gắn vào carbon nào của liên kết đôi? | Carbon nào đang có nhiều hydrogen hơn? | Carbon đầu mạch, có nhiều hydrogen hơn | step=2
 ? Vì sao cation ở giữa mạch bền hơn cation ở đầu mạch? | Có bao nhiêu nhóm đẩy electron về phía nó? | Vì có hai nhóm alkyl đẩy electron về | step=3
-? Sản phẩm chính là 1-bromopropan hay 2-bromopropan? | Brom gắn vào đâu? | 2-bromopropan | step=5
+? Sản phẩm chính là 1-bromopropan hay 2-bromopropan? | Bromine gắn vào đâu? | 2-bromopropan | step=5
 
 # CHEM_SCIENCE_PROCESS
 T: Sáu trạm nối thành vòng: đặt vấn đề, giả thuyết, thiết kế thí nghiệm, thu dữ liệu, phân tích, công bố.
@@ -202,9 +202,9 @@ V: Vung nồi canh đọng nước: hơi gặp chỗ nguội thì thành giọt.
 
 # CHEM_METALLURGY
 T: Lò cao hình tháp: trên đỉnh là cửa đổ quặng, than cốc và đá vôi; giữa là ba vùng nóng dần xuống dưới; gần đáy là vùng cháy có ống thổi khí nóng; dưới cùng là nồi chứa gang lỏng, xỉ nổi ở trên.
-H: Khí nóng thổi vào đốt than cốc tạo khí cacbon oxit bay lên. Khí này lấy dần oxi của quặng đang rơi xuống, quặng thành sắt, hòa thêm cacbon thành gang lỏng chảy xuống đáy.
+H: Khí nóng thổi vào đốt than cốc tạo khí carbon monoxide bay lên. Khí này lấy dần oxygen của quặng đang rơi xuống, quặng thành sắt, hòa thêm carbon thành gang lỏng chảy xuống đáy.
 V: Hai dòng người đi ngược chiều trên cầu thang: quặng đi xuống, khí đi lên, gặp nhau suốt quãng đường nên trao đổi được nhiều.
-? Chất nào thật sự lấy oxi của quặng sắt? | Than cốc cháy tạo ra khí gì? | Khí cacbon oxit | @c
+? Chất nào thật sự lấy oxygen của quặng sắt? | Than cốc cháy tạo ra khí gì? | Khí carbon monoxide | @c
 ? Vì sao phải cho đá vôi vào lò? | Trong quặng còn lẫn đất cát. | Để tạo xỉ kéo tạp chất ra | @charge
 ? Vì sao gang lỏng nằm dưới xỉ? | So khối lượng riêng. | Vì gang nặng hơn xỉ | @hearth
 `;

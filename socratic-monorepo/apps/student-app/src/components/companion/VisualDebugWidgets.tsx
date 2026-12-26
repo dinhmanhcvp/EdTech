@@ -1556,7 +1556,7 @@ export const VisualDebuggerWorkbench: React.FC<VisualDebuggerWorkbenchProps> = (
             <ChemicalBalanceScale
               leftAtomsCount={6}
               rightAtomsCount={6}
-              elementName="Oxi (O) & 3e⁻"
+              elementName="Oxygen (O) & 3e⁻"
               feedbackText="Cân bằng hoàn hảo! Hai vế cùng thăng bằng 6 O và 3e⁻ trao đổi."
             />
           )}

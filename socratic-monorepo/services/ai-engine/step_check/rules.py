@@ -113,6 +113,17 @@ class Chain:
     tainted: bool = False
     has_param: bool = False
 
+    def concluded(self, rejected: List[Any]) -> FrozenSet[Any]:
+        """Nghiệm ở lần kết luận cuối: đã kể đủ nghiệm mà viết lại một phần là đã chọn, còn kể rời từng dòng thì gộp."""
+        seen: FrozenSet[Any] = frozenset()
+        now: FrozenSet[Any] = frozenset()
+        for k in sorted(self.solved):
+            s = frozenset(v for v in self.solved[k] if not any(_close(v, r) for r in rejected))
+            if s:
+                now = s if now and subset(seen, now) and subset(s, now) else now | s
+                seen |= s
+        return now
+
 
 class Checker:
     def __init__(self, lines: List[str], subject: str = "", problem: str = "", marks: Optional[Dict[int, Mark]] = None):
@@ -931,6 +942,8 @@ class Checker:
             kept = [v for v in done if not any(_close(v, r) for r in self.rejected)]
             if c.tainted:
                 continue
+            if not subset(frozenset(kept), c.root):  # có nghiệm ngoại lai: xem kết luận cuối đã bỏ nó chưa
+                kept = list(c.concluded(self.rejected))
             extra = [v for v in kept if not any(_close(v, r) for r in c.root)]
             last = max(c.solved)
             if extra:
@@ -1045,6 +1058,7 @@ class Checker:
             if c.tainted:
                 return [Mark(OK, "transform", {"tainted": "1"})] if same_set(got, c.ref) else [Mark()]
             if same_set(got, frozenset(kept)) or same_set(got, c.root):
+                c.solved[self.i] = got
                 return [Mark(OK, "transform")]
             if self.rejected or self.sub_var:
                 return [Mark()]

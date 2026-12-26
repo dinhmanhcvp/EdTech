@@ -127,7 +127,7 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
     engine: 'CHEMISTRY',
     title: 'Cân bằng hóa học tổng quát: thương số phản ứng Q so với hằng số K',
     question: 'Trước khi đổi Q ban đầu: em đoán khi Q < K phản ứng chạy theo chiều nào? Sau khi thử: ghi chiều phản ứng em đọc được với ba giá trị lg Q. Một bạn nói "ở trạng thái cân bằng phản ứng dừng hẳn" — mô phỏng và số liệu của em phản biện thế nào?',
-    keywords: /hang so can bang|thuong so phan ung|kc cua phan ung|so sanh q va k|tong hop amoniac|haber/,
+    keywords: /hang so can bang|thuong so phan ung|kc cua phan ung|so sanh q va k|tong hop am(?:oniac|monia)|haber/,
     examples: ['hằng số cân bằng', 'thương số phản ứng Q', 'quá trình Haber tổng hợp ammonia'],
     data: {
       xLabel: 'thời gian (đơn vị tùy ý)',
@@ -156,7 +156,7 @@ export const HOA_CURVE_PRESETS: Record<string, PresetSpec> = {
     engine: 'CHEMISTRY',
     title: 'pH của acid mạnh, acid yếu và dung dịch đệm',
     question: 'Trước khi đổi pKa: em đoán acid yếu 0,1 M có pH bằng 1 như acid mạnh không? Sau khi thử: ghi pH và phần trăm phân li em đọc được với hai pKa, và pH đệm với hai tỉ lệ [A⁻]/[HA]. Bạn em nói "acid yếu là acid loãng" — số liệu của em bác bỏ thế nào?',
-    keywords: /phan ung trung hoa|thang ph\b|do ph\b|acid yeu|axit yeu|acid manh|dung dich dem|hang so phan li acid|\bpka\b|su dien li/,
+    keywords: /phan ung trung hoa|thang ph\b|do ph\b|acid yeu|axit yeu|acid manh|axit manh|dung dich dem|hang so phan li acid|\bpka\b|su dien li/,
     examples: ['thang pH', 'acid yếu', 'dung dịch đệm', 'hằng số phân li acid pKa'],
     data: {
       xLabel: 'lg C (nồng độ acid, mol/L)',

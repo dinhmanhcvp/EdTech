@@ -562,7 +562,7 @@ export const VE_TAY = String.raw`
 
 # DRAWN_CROSS
 @ Sinh học 12 · Thí nghiệm của Mendel
-? Lai phân tích Aa × aa cho 1/2 mỗi loại; n con độc lập thì xác suất nhân lên n lần. Nhóm máu: Iᴬ, Iᴮ đồng trội; Iᴼ lặn; nhóm O chỉ có một kiểu gene.
+? Lai phân tích Aa × aa cho 1/2 mỗi loại; n con độc lập thì xác suất nhân lên n lần. Nhóm máu: Iᴬ, Iᴮ đồng trội; i lặn (có sách viết Iᴼ); nhóm O chỉ có một kiểu gene.
 = Sơ đồ lai vẽ bằng bảng ô vuông. | Viết giao tử của từng bên trước, rồi mới điền ô.
 + Cơ thể Aa giảm phân tạo hai loại giao tử với tỉ lệ bằng nhau | Một nửa A, một nửa a
 - Lai AA với aa thì đời con có tỉ lệ 3 trội : 1 lặn | Toàn bộ là Aa, kiểu hình trội
@@ -573,7 +573,7 @@ export const VE_TAY = String.raw`
 * Khá chắc, vì cây dị hợp vẫn cho được kết quả này, dù hiếm
 . Tuyệt đối chắc chắn, vì không có cây con nào hoa trắng
 . Không thể kết luận gì, vì lai phân tích luôn cho 1 : 1
-! Bố nhóm máu A, mẹ nhóm máu B sinh con đầu nhóm máu O. Xác suất con thứ hai có nhóm máu AB là bao nhiêu? | Con nhóm O cho biết kiểu gene của bố mẹ là gì? | Bố IᴬIᴼ, mẹ IᴮIᴼ. Đời con: 1/4 AB, 1/4 A, 1/4 B, 1/4 O. Vậy 1/4.
+! Bố nhóm máu A, mẹ nhóm máu B sinh con đầu nhóm máu O. Xác suất con thứ hai có nhóm máu AB là bao nhiêu? | Con nhóm O cho biết kiểu gene của bố mẹ là gì? | Bố Iᴬi, mẹ Iᴮi. Đời con: 1/4 AB, 1/4 A, 1/4 B, 1/4 O. Vậy 1/4.
 > Con nhóm O có kiểu gene gì, nhận allele nào từ mỗi người? | Vậy kiểu gene của bố và của mẹ là gì? | Lập bảng bốn ô: ô nào cho nhóm AB?
 * 1/4
 . 1/2

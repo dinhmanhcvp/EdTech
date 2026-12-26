@@ -48,6 +48,8 @@ To ensure architectural clarity, the entire system is strictly partitioned into 
 - **Primary host:** `socratic-monorepo/apps/teacher-board` (runs on 86" smartboards and podium PCs).
 - **Core scope:**
   - Interactive digital chalkboard with zero-background Holographic HUD (`bg-transparent`, palm rejection, pointer capture).
+  - Đọc nguyên đề Lí, Hóa, Sinh bằng lời, gõ hoặc khoanh (`utils/problem/`, thuần tính toán) → mô hình đúng số liệu; đọc bằng lời thì từng vật hiện ngay khi được nhắc tới (`props.ts`), rồi ghép thành mô hình; mô hình dựng từ đề không hiện số tính ra (`utils/problem/veil.ts`).
+  - Bảng phấn với khung cảm ứng (`utils/chalkFrame.ts`, `utils/chalkHold.ts`): mọi hình vẽ có vật cầm ngay trên nét phấn (`InkGrip`).
   - Rapid handwriting & solid shape recognition (`detectSolidFromStrokes`, `recognizeSketch`, local routing in < 15ms).
   - 10 Advanced STEM Engines (3D Oxyz, Riemann Revolve, Euler Geometry, SN2 Mechanism, Crystal Lattice, CFT Complex, Cyclohexane, ETC/ATP, Lotka-Volterra, GPCR/Apoptosis).
   - OCR Handwriting Recognition with Confidence Logic: Low confidence (< 0.85 or ambiguous) triggers 1-tap candidate swap chips (`Z ⇄ 2`, `n ⇄ \pi`, `l ⇄ 1`, `5 ⇄ S`, etc.); normal confidence (>= 0.85) bypasses modal directly into simulation.

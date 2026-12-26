@@ -846,7 +846,7 @@ function placePath(d: string, x: number, y: number, k: number): string {
     return `${cmd}${out.map((q) => Math.round(q * 100) / 100).join(' ')}`;
   });
 }
-function place(s: Shape, x: number, y: number, k: number, fade: number): Shape {
+export function place(s: Shape, x: number, y: number, k: number, fade: number): Shape {
   const o = fade < 1 && s.t !== 'text' ? {o: (s.o ?? 1) * fade} : {};
   switch (s.t) {
     case 'line': return {...s, ...o, x1: s.x1 * k + x, y1: s.y1 * k + y, x2: s.x2 * k + x, y2: s.y2 * k + y, w: (s.w ?? 1.7) * k};

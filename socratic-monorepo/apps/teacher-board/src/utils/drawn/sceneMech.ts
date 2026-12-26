@@ -1,5 +1,5 @@
 /** Hình cơ học đọc từ nét vẽ → mô hình chạy được, giữ bố cục đã vẽ. Lấy g = 10 m/s² (con lắc đơn: g chỉnh được). */
-import {BRASS, C, WOOD, arrow, coil, dot, f1, f2, gripMark, groundShadow, ln, mass, poly, pulley, rad, sig4, txt} from '../presets/sceneKit';
+import {BRASS, C, WOOD, arrow, coil, dot, f1, f2, gripMark, groundShadow, ln, mass, poly, pulley, rad, sig4, txt, kg} from '../presets/sceneKit';
 import type {P, PresetParam, SceneData, Shape} from '../presets/types';
 import {forceLayer, textBox} from './labels';
 import {BLUE, RUST, ball, body, box3, bubbles, forceMeter, plank, support, tank, wedge, type XY} from './look';
@@ -126,7 +126,7 @@ export function leverScene(fig: Fig): SceneData {
           late.push((L) => L.force([x, press ? y - way * (len + 20) : y], [0, way], len + 14, `F${n > 2 ? '₁₂₃₄₅₆'[i] : ''} = ${f1(F)} N`, col, q.side, Math.abs(x - ox) < 30 ? 46 : 20)); // sát điểm tựa: nhãn né giá đỡ
           return;
         }
-        const label = `${f1(p[`m${i}`], 2)} kg`;
+        const label = kg(p[`m${i}`]);
         const inner = s > 34 ? label : undefined;
         if (q.hang) {
           out.push(ln(x, y, x, c[1] - s / 2 - (q.round ? 0 : 10), {stroke: '#6B5B45', w: 2}));
@@ -267,7 +267,7 @@ export function inclineScene(fig: Fig): SceneData {
         if (Math.abs(g.x - q.x) * (L / p.len) > 8) ghost(g.x);
       }
       const show = p.show === 1;
-      const label = `${f1(p.m, 2)} kg`;
+      const label = kg(p.m);
       out.push(...(round ? marble(c, HH, BLUE, (dir * q.spun * L) / p.len / HH, show ? undefined : label) : box3(c, flat, HW, HH, BLUE, {label: show ? undefined : label})));
       out.push(txt(W / 2 + dir * 130, 24, {lên: `${It} ${round ? go : 'chạy'} lên dốc và chậm dần`, đỉnh: `${It} vừa lên tới đỉnh dốc`, yên: 'Vật đứng yên: ma sát nghỉ đủ giữ vật', thả: `Thả tay là ${it} ${round && !p.mu ? 'trượt' : go} xuống`, xuống: !round ? 'Vật trượt nhanh dần đều xuống' : !q.slip ? 'Bi lăn không trượt, nhanh dần đều' : p.mu ? 'Bi vừa lăn vừa trượt, nhanh dần đều' : 'Mặt dốc trơn: bi trượt mà không quay', chân: `${It} vừa tới chân dốc, tốc độ ${f2(q.v)} m/s`}[q.way], {size: 15, bold: true, fill: q.way === 'yên' ? '#B45309' : C.green}), gripMark(c[0], c[1]));
       const F = forceLayer(out, W, H);
@@ -458,7 +458,7 @@ export function springScene(fig: Fig): SceneData {
     time: {max: 20, loop: true, autoplay: true, label: 'Thời gian', unit: 's'},
     draw: (p, t) => {
       const show = p.show === 1;
-      const label = `${f2(p.m)} kg`;
+      const label = kg(p.m);
       const s = Math.min(8, 60 / p.A);
       const b = 40 + 18 * Math.cbrt(p.m);
       const out: Shape[] = [];
@@ -646,7 +646,7 @@ export function pulleyScene(fig: Fig): SceneData {
   const over = (x: number, y: number): Shape => ({t: 'path', d: `M${x - r} ${y} A${r} ${r} 0 0 1 ${x + r} ${y}`, stroke: ROPE, w: 4});
   const load3 = (x: number, y: number, m: number, top: number, name: string): Shape[] => {
     const s = size(m, top);
-    return [...mass(x, y - 3, s * 1.1, s, name === 'm₂' ? '#B8734F' : BRASS, `${f1(m, 2)} kg`), ...(name ? [txt(x, y + s + 28, name, {size: 14, bold: true, fill: C.grey})] : [])];
+    return [...mass(x, y - 3, s * 1.1, s, name === 'm₂' ? '#B8734F' : BRASS, kg(m)), ...(name ? [txt(x, y + s + 28, name, {size: 14, bold: true, fill: C.grey})] : [])];
   };
   const cx = W / 2;
   if (two) {

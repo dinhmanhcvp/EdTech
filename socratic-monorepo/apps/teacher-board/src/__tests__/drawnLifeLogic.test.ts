@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {initialP, initialS} from '../engines/families/Controls';
-import {KINDS, recognizeDrawn} from '../utils/drawn';
+import {KINDS, drawnScene, recognizeDrawn} from '../utils/drawn';
 import {chainsOf, crowd, isDecay, ripple, type Link} from '../utils/drawn/foodWeb';
 import {solvePedigree, type Mode} from '../utils/drawn/genetics';
 import type {Fig} from '../utils/drawn/mech';
@@ -320,5 +320,41 @@ describe('công thức Lewis: bộ đọc chữ hay đọc O thành C, và ngư�
     // H thêm vào không chồng lên nguyên tử khác
     const g = fillH(chain(['C', 'C', 'C', 'C'], [1, 1, 1]));
     g.atoms.forEach((a, i) => g.atoms.forEach((b, j) => i < j && expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(45)));
+  });
+});
+
+describe('vật trên hình phấn đi theo tay, đúng chiều', () => {
+  const held = (name: string) => {
+    const [hit] = recognizeDrawn(MORE[name](1), {subject: name.startsWith('circulation') ? 'BIOLOGY' : undefined});
+    const d = drawnScene(hit.fig);
+    const was = {...initialP(d), ...initialS(d)};
+    /** đặt tay giữa vật `who` rồi đưa đi (dx, dy) */
+    return (who: string, dx: number, dy: number) => {
+      const g = hit.grips!(hit.fig.num).find((q) => q.name === who)!;
+      const from = {x: (g.box.x0 + g.box.x1) / 2, y: (g.box.y0 + g.box.y1) / 2};
+      const out = g.move({x: from.x + dx, y: from.y + dy}, from, was);
+      return (k: string) => Number(out[k]) - Number(was[k]);
+    };
+  };
+  it('kéo lên, kéo ra, quay đúng hướng', () => {
+    expect(held('fall')('vật rơi', 0, -60)('h')).toBeGreaterThan(0);
+    expect(held('throwUp')('mũi tên vận tốc', 0, -60)('a')).toBeGreaterThan(0);
+    expect(held('collide')('xe bên trái', 0, -60)('m1')).toBeGreaterThan(0);
+    expect(held('collide')('vận tốc xe bên phải', 40, 0)('v2')).toBeGreaterThan(0);
+    expect(held('charges')('điện tích bên trái', -60, 0)('d')).toBeGreaterThan(0);
+    expect(held('charges')('điện tích bên phải', 60, 0)('d')).toBeGreaterThan(0);
+    expect(held('forces')('lực F₂', -60, -20)('a')).toBeGreaterThan(0);
+    expect(held('forces')('lực F₁', 60, 0)('F1')).toBeGreaterThan(0);
+    expect(held('strings')('đầu dây trái', -60, 0)('al')).toBeGreaterThan(0);
+    expect(held('strings')('đầu dây phải', 60, 0)('b')).toBeGreaterThan(0);
+    expect(held('orbit')('vật quay', 40, -40)('r')).toBeGreaterThan(0);
+  });
+  it('hồng cầu tới đúng chỗ tay đặt trên sơ đồ', () => {
+    const go = held('circulation');
+    // hình mẫu: phổi ở (300, 110), cơ thể ở (300, 480); tim ở giữa
+    for (const [dx, dy, at] of [[0, -240, 'mao mạch phổi'], [0, 140, 'mao mạch các cơ quan']] as const) {
+      const c = go('tâm thất trái', dx - 30, dy - 27.5)('c');
+      expect(bloodAt(c / 100).at).toBe(at);
+    }
   });
 });

@@ -3,7 +3,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {driveRange, HAND_MOVE_PX, handBus, handFocus, handGrab, loadChalkFrame, type GrabTarget, type HandPos} from '../../utils/chalkFrame';
 import type {Grip, P, S, SceneData, Shape} from '../../utils/presets/types';
 import type {Grab3} from './Stage3D';
-import {chalkHold, inHold, type ChalkHold} from '../../utils/chalkHold';
+import {chalkHold, gripUnder, inHold, type ChalkHold, type InkGrip} from '../../utils/chalkHold';
 import {snapToControl} from '../../utils/voice/useVoiceParams';
 
 export interface HandTarget {
@@ -524,48 +524,64 @@ export function useHandPoint(o: HandPointOpts) {
  * Vật cầm là HÌNH PHẤN trên bảng (chalkHold): lõi, vật, tia sáng đã vẽ. Tay ở đâu trên hình vẽ thì vật trong mô hình ở đúng chỗ đó.
  * Tay nằm yên thì không đổi gì (có thể đang tì để ghi chú lên hình).
  */
-export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 'sliders' | 'grip'>; p: P; set: (key: string, v: number) => void; onHold?: (g: Grip, on: boolean) => void}): GrabTarget {
-  let held: {h: ChalkHold; key: string; from: [number, number]; off: number; was: number; moved: boolean} | null = null;
-  const find = (x: number, y: number) => {
+export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 'sliders' | 'grip'>; p: P; s?: S; set: (key: string, v: number | string) => void; onHold?: (g: Grip, on: boolean) => void}): GrabTarget {
+  type Vals = Record<string, number | string>;
+  let held: {h: ChalkHold; from: [number, number]; go: (x: number, y: number) => Vals; was: Vals; touched: Set<string>; g: Grip | undefined; moved: boolean} | null = null;
+  const find = (x: number, y: number): {h: ChalkHold; item: InkGrip | null} | null => {
     const {id, data} = get();
-    const h = data.grip ? chalkHold(id) : null;
-    return h?.value && inHold(h, x, y) ? h : null;
+    const h = chalkHold(id);
+    if (!h) return null;
+    const item = gripUnder(h, x, y);
+    return item || (data.grip && h.value && inHold(h, x, y)) ? {h, item} : null;
   };
   return {
     onChalk: true,
     hit: (x, y) => (find(x, y) ? 0 : null),
     start: (x, y) => {
-      const h = find(x, y);
-      const {data, p} = get();
-      if (!h?.value || !data.grip) return;
+      const f = find(x, y);
+      if (!f) return;
+      const {h, item} = f;
+      const {data, p, s} = get();
+      const was: Vals = {...p, ...s};
+      const base = {h, was, touched: new Set<string>(), moved: false, from: [x, y] as [number, number]};
+      if (item) {
+        const a = h.toInk(x, y);
+        held = {...base, g: data.grip, go: (u, v) => item.move(h.toInk(u, v), a, was)};
+        return;
+      }
+      if (!h.value || !data.grip) return;
+      const {value, half = 0} = h;
       const key = data.grip.key;
-      const v = h.value(h.toInk(x, y));
-      const half = h.half ?? 0;
+      const v = value(h.toInk(x, y));
       const drawn = data.sliders?.find((q) => q.key === key)?.value ?? p[key];
       // cầm vào thân vật (chỗ nó đang ở, hoặc chỗ đã vẽ): giữ khoảng lệch; đặt chỗ khác: vật tới ngay dưới tay
       const c = [p[key], drawn].find((q) => half > 0 && Math.abs(q - v) <= half);
-      held = {h, key, from: [x, y], off: c === undefined ? 0 : c - v, was: p[key], moved: false};
+      const off = c === undefined ? 0 : c - v;
+      held = {...base, g: data.grip, go: (u, w) => ({[key]: value(h.toInk(u, w)) + off})};
     },
     move: (x, y) => {
-      if (!held?.h.value) return;
+      if (!held) return;
       if (!held.moved && Math.hypot(x - held.from[0], y - held.from[1]) >= HAND_MOVE_PX) {
         held.moved = true;
-        const {data, onHold} = get();
-        if (data.grip) onHold?.(data.grip, true);
+        if (held.g) get().onHold?.(held.g, true);
       }
-      if (held.moved) get().set(held.key, held.h.value(held.h.toInk(x, y)) + held.off);
+      if (!held.moved) return;
+      for (const [k, v] of Object.entries(held.go(x, y))) {
+        if (typeof v === 'number' && !Number.isFinite(v)) continue;
+        held.touched.add(k);
+        get().set(k, v);
+      }
     },
     // buông tay: hiện tượng chạy từ chỗ vừa đặt vật
     end: () => {
-      const {data, onHold} = get();
-      if (held?.moved && data.grip) onHold?.(data.grip, false);
+      if (held?.moved && held.g) get().onHold?.(held.g, false);
       held = null;
     },
     cancel: () => {
-      const {data, onHold, set} = get();
       if (held?.moved) {
-        set(held.key, held.was);
-        if (data.grip) onHold?.(data.grip, false);
+        const {was, g} = held;
+        held.touched.forEach((k) => k in was && get().set(k, was[k]));
+        if (g) get().onHold?.(g, false);
       }
       held = null;
     },

@@ -32,7 +32,7 @@ import {TOAN_CURVE_PRESETS} from './toanCurve';
 import {TOAN_SCENE1_PRESETS} from './toanScene1';
 import {TOAN_SCENE2_PRESETS} from './toanScene2';
 import {TOAN_TRIAL_PRESETS} from './toanTrial';
-import type {PresetSpec} from './types';
+import type {CurveData, PresetSpec} from './types';
 
 export type {PresetSpec, PresetFamily} from './types';
 
@@ -130,3 +130,21 @@ export const isLabTemplate = (templateId: string): boolean => {
   return f === 'CHEM_BENCH' || f === 'PHYS_BENCH' || LAB_EXTRA.has(templateId);
 };
 export const labHref = (templateId: string): string => `/lab?bai=${encodeURIComponent(templateId)}`;
+
+/** mở bài với số liệu và phương án cho sẵn; số ngoài thang thì nới thang, không kẹp thành số khác */
+/** `set.unit` = ["năm", "ngày"]: đề đo bằng đơn vị khác của bài thì đổi chữ đơn vị ở trục, thanh trượt và ô số đo */
+export function withNumbers<D extends object>(source: D, set: Record<string, unknown>): D {
+  const data = Array.isArray(set.unit) ? inUnit(source as unknown as CurveData, set.unit[0], set.unit[1]) as unknown as D : source;
+  const fit = <Q extends {key: string}>(q: Q): Q => {
+    const v = set[q.key];
+    const r = q as Q & {min?: number; max?: number; options?: [string, string][]};
+    if (r.options) return r.options.some(([k]) => k === v) ? {...q, value: v} : q;
+    return typeof v === 'number' && Number.isFinite(v) && r.min !== undefined && r.max !== undefined ? {...q, value: v, min: Math.min(r.min, v), max: Math.max(r.max, v)} : q;
+  };
+  const d = data as {sliders?: {key: string}[]; params?: {key: string}[]; choices?: {key: string}[]; texts?: {key: string; value: string; maxLength?: number}[]};
+  return {...data, ...(d.sliders && {sliders: d.sliders.map(fit)}), ...(d.params && {params: d.params.map(fit)}), ...(d.choices && {choices: d.choices.map(fit)}), ...(d.texts && {texts: d.texts.map((q) => (typeof set[q.key] === 'string' ? {...q, value: (set[q.key] as string).slice(0, q.maxLength)} : q))})};
+}
+const inUnit = (d: CurveData, from: string, to: string): CurveData => ({
+  ...d, xLabel: d.xLabel.replace(from, to), params: d.params.map((q) => (q.unit === from ? {...q, unit: to} : q)),
+  readouts: d.readouts?.map((q) => ({...q, value: (p) => q.value(p).replace(from, to)})),
+});

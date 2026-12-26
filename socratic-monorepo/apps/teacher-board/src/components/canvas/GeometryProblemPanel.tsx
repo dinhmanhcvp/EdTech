@@ -6,6 +6,7 @@ import {buildScene, type GeoScene} from '../../utils/geometryProblem';
 import type {V3} from '../../utils/solids';
 import {canUnfold, polygonStats, sliceSection} from '../../utils/netUnfold';
 import {dragTarget3, addArc, addLineCircle, addPointOnCircle, addFreePoint, addSector, addSegmentLen, addSemicircle, toggleHidden, addBisector, addCircleOf, addLineAB, addPolygon, addRegularPolygon, addTangentsFrom, addTransform, addVector, toggleLabel, addFoot, addIntersection, addLineThrough, addMidline, addPerpBisector, addReflection, addTangent, measurePolygon, addMidpoint, moveFreePoint, removePoint, addPointOnSegment, addRequirement, addSection, addSegment, measureAngle, measureDistance, partChips, sceneGrew, setPartShown, showUpTo, setPointT, solidStats, toTikz, togglePart, selectPartUpTo, setLabelOffset, visibleNames, measureAngleLinePlane, measureDihedral, measureDistPointLine, measureDistPointPlane} from '../../utils/geoTools';
+import {problemModel} from '../../utils/problem';
 
 export type GeoTool = 'segment' | 'midpoint' | 'onEdge' | 'foot' | 'section' | 'midline' | 'delete' | 'perpbis' | 'bisector' | 'parallel' | 'perpline' | 'inter' | 'circle' | 'circle3' | 'tangent' | 'reflline' | 'reflpt' | 'line' | 'ray' | 'vector' | 'polygon' | 'reg4' | 'reg5' | 'reg6' | 'regn' | 'compass' | 'tangents' | 'translate' | 'rot90' | 'rot60' | 'dil2' | 'dilhalf' | 'label' | 'point' | 'hide' | 'seglen' | 'circlecr' | 'semi' | 'sector' | 'rotate' | 'dilate' | 'area' | 'perim' | 'dist' | 'angle' | 'dpl' | 'dln' | 'alp' | 'dih' | 'arc' | 'lcircle' | 'oncircle';
 
@@ -94,6 +95,8 @@ interface Props {
   initialText?: string;
   onClose: () => void;
   onCreate?: (scene: GeoScene, upTo: number, source: string) => void;
+  /** đề Lí, Hóa, Sinh: mở mô hình đúng số liệu thay vì vẽ hình */
+  onProblem?: (source: string) => void;
   onApply?: (scene: GeoScene, upTo: number) => void;
   onDeleteFigure?: () => void;
   onPickConfig?: (cfg: GeoPickConfig | null) => void;
@@ -188,10 +191,11 @@ function normalizeParts(scene: GeoScene, upTo?: number): {scene: GeoScene; upTo:
   return {scene: showUpTo(scene, upTo), upTo: last};
 }
 
-export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initialText, onClose, onCreate, onApply, onDeleteFigure, onPickConfig, onController, onOpen3D, figureId}) => {
+export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initialText, onClose, onCreate, onProblem, onApply, onDeleteFigure, onPickConfig, onController, onOpen3D, figureId}) => {
   // ---------------- chế độ MỚI: nhập đề
   const [text, setText] = useState(initialText ?? '');
   const [drawAll, setDrawAll] = useState(false);
+  const told = useMemo(() => (mode === 'new' && onProblem && text.trim() ? problemModel(text) : null), [mode, text]); // eslint-disable-line react-hooks/exhaustive-deps
   const built = useMemo(() => (mode === 'new' && text.trim() ? buildScene(text) : null), [mode, text]);
 
   // ---------------- chế độ SỬA: lịch sử, công cụ, chọn điểm
@@ -530,7 +534,7 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
     return (
       <div data-testid="geo-problem-dialog" className={box} style={{width: 340}}>
         <div className="flex items-center gap-2">
-          <b className="text-sm">Vẽ hình từ đề bài</b>
+          <b className="text-sm">Dựng từ đề bài</b>
           <button className="ml-auto text-stone-400 hover:text-stone-700" onClick={onClose} title="Đóng">
             <X className="w-4 h-4" />
           </button>
@@ -540,13 +544,18 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={6}
-          placeholder="Dán hoặc gõ đề. Hiểu cả dạng tóm tắt (GT/KL) và ký hiệu ⊥ ∥ ∩ ≡ ∈ ∠ △…"
+          placeholder="Dán hoặc gõ đề Toán, Lí, Hóa, Sinh. Hiểu cả dạng tóm tắt và ký hiệu ⊥ ∥ ∩ ∠ △…"
           className="w-full rounded-lg border border-[#DCD9D0] px-2 py-1.5 outline-none focus:border-blue-500 font-mono text-[12px]"
         />
         <button className="self-start text-[11px] text-blue-700 hover:underline" onClick={() => setText(SAMPLE)}>
           Điền đề mẫu
         </button>
-        {built && (
+        {told && (
+          <div data-testid="problem-preview" className="rounded-lg bg-stone-50 border border-[#E6E4DD] p-2 text-emerald-700">
+            {told.bp.meta?.told as string}
+          </div>
+        )}
+        {built && !told && (
           <div data-testid="geo-problem-preview" className="rounded-lg bg-stone-50 border border-[#E6E4DD] p-2 flex flex-col gap-1">
             {built.scene ? (
               <>
@@ -568,11 +577,11 @@ export const GeometryProblemPanel: React.FC<Props> = ({mode, scene, upTo, initia
         </label>
         <button
           data-testid="geo-problem-draw"
-          disabled={!built?.scene}
-          onClick={() => built?.scene && onCreate?.(built.scene, drawAll ? built.scene.parts.length - 1 : 0, text)}
+          disabled={!told && !built?.scene}
+          onClick={() => told ? onProblem?.(text) : built?.scene && onCreate?.(built.scene, drawAll ? built.scene.parts.length - 1 : 0, text)}
           className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 disabled:opacity-40"
         >
-          Vẽ lên bảng
+          {told ? 'Mở mô hình' : 'Vẽ lên bảng'}
         </button>
       </div>
     );

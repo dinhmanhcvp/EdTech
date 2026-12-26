@@ -1,5 +1,5 @@
 import type {P, PresetSpec, Shape} from './types';
-import {C, arrow, batteryV, box, deg, dot, f1, f2, f3, gripMark, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt} from './sceneKit';
+import {coulomb as micro, C, arrow, batteryV, box, deg, dot, f1, f2, f3, gripMark, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt} from './sceneKit';
 
 /** con chạy biến trở dưới điện trở (cx, cy) dài len: vị trí theo R trong [1, 50] Ω, kèm dấu cầm cho bảng phấn */
 const rheostat = (cx: number, cy: number, len: number, R: number): Shape[] => {
@@ -153,7 +153,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         }
         const F = coulomb(p.q1, p.q2, p.d);
         for (const [x, q, s, name] of [[280 - half, p.q1, -1, 'q₁'], [280 + half, p.q2, 1, 'q₂']] as const) {
-          out.push(dot(x, 160, 15, q > 0 ? C.red : q < 0 ? C.blue : C.grey), txt(x, 166, q > 0 ? '+' : q < 0 ? '−' : '0', {fill: '#fff', size: 18, bold: true}), txt(x, 196, `${name} = ${f1(q)} µC`, {size: 13, bold: true, halo: true}));
+          out.push(dot(x, 160, 15, q > 0 ? C.red : q < 0 ? C.blue : C.grey), txt(x, 166, q > 0 ? '+' : q < 0 ? '−' : '0', {fill: '#fff', size: 18, bold: true}), txt(x, 196, `${name} = ${micro(q)}`, {size: 13, bold: true, halo: true}));
           if (!F) continue;
           // hai lực trực đối: luôn dài bằng nhau dù hai điện tích khác nhau
           const u = F > 0 ? s : -s;

@@ -1,6 +1,6 @@
 /** Cảnh cho các hình đọc thêm: kéo vật trên mặt ngang, ném vật, pin điện hóa, công thức Lewis; và các bài sẵn có mượn theo số liệu của hình. */
-import {PRESETS} from '../presets';
-import {C, WOOD, beaker, cylH, f1, f2, f3, gripMark, groundShadow, ln, miniGraph, poly, rad, shadeHex, txt, wheel} from '../presets/sceneKit';
+import {PRESETS, withNumbers} from '../presets';
+import {C, WOOD, beaker, cylH, f1, f2, f3, gripMark, groundShadow, ln, miniGraph, poly, rad, shadeHex, txt, wheel, kg} from '../presets/sceneKit';
 import type {P, S, SceneData, Shape} from '../presets/types';
 import {forceLayer} from './labels';
 import {BLUE, ball, body, box3, support, type XY} from './look';
@@ -11,24 +11,21 @@ import {EL_NAME, inSight, polarTell, shapeTell} from './vsepr';
 /** bài sẵn có, mở đúng số liệu (và phương án) của hình vừa vẽ */
 export const borrow = (id: string, pick: S = {}) => (fig: Fig): SceneData => {
   const d = PRESETS[id].data as SceneData;
-  const own = {...pick, ...(fig.pick as S | undefined)};
-  return {
-    ...d,
-    flat: true,
-    sliders: d.sliders?.map((q) => (Number.isFinite(fig.num[q.key]) ? {...q, value: fig.num[q.key], min: Math.min(q.min, fig.num[q.key]), max: Math.max(q.max, fig.num[q.key])} : q)),
-    choices: d.choices?.map((c) => (own[c.key] ? {...c, value: own[c.key]} : c)),
-  };
+  return {...withNumbers(d, {...fig.num, ...pick, ...(fig.pick as S | undefined)}), flat: true};
 };
 
 // ------------------------------------------------------------------ kéo vật trên mặt ngang
 type Pulled = 'box' | 'cart' | 'ball';
 /** `ball`: bi đặc kéo ở tâm, ma sát nghỉ làm nó quay (2/7 lực kéo) cho tới khi vượt μN */
 export const pushed = (p: P, what: Pulled = 'box') => {
-  const N = p.m * G;
+  // lực kéo chếch lên góc `ang`: phần đứng đỡ bớt vật, phần ngang mới kéo vật đi
+  const al = rad(p.ang ?? 0);
+  const N = Math.max(0, p.m * G - p.F * Math.sin(al));
+  const Fx = p.F * Math.cos(al);
   const top = p.mu * N;
   if (what === 'ball' && (2 / 7) * p.F <= top + 1e-9) return {N, top, moves: p.F > 0, slip: false, fms: (2 / 7) * p.F, a: ((5 / 7) * p.F) / p.m};
-  const moves = p.F > top + 1e-9;
-  return {N, top, moves, slip: moves, fms: moves ? top : p.F, a: moves ? (p.F - top) / p.m : 0};
+  const moves = Fx > top + 1e-9;
+  return {N, top, moves, slip: moves, fms: moves ? top : Fx, a: moves ? (Fx - top) / p.m : 0};
 };
 export function pushScene(fig: Fig): SceneData {
   const dir = fig.dir as 1 | -1;
@@ -51,11 +48,13 @@ export function pushScene(fig: Fig): SceneData {
   const size = (m: number) => 44 + 16 * Math.cbrt(m);
   const half = (m: number) => size(m) * (cart ? 0.62 : 0.5);
   const Fs = slider('F', 'Lực kéo F', 'N', 0, Math.max(30, 3 * fig.num.F), 0.5, fig.num.F);
-  const hand = (p: P, x: number): XY => [x + dir * (half(p.m) + 48 + 38 * (p.F / Fs.max)), y - size(p.m) / 2];
+  const slant = fig.num.ang !== undefined && !round;
+  const reach = (p: P) => 48 + 38 * (p.F / Fs.max);
+  const hand = (p: P, x: number): XY => [x + dir * (half(p.m) + reach(p) * Math.cos(rad(p.ang ?? 0))), y - size(p.m) / 2 - reach(p) * Math.sin(rad(p.ang ?? 0))];
   return {
     viewBox: [W, H],
     ...(cart ? {theory: 'DRAWN_PUSH_CART'} : round ? {theory: 'DRAWN_PUSH_BALL'} : {}),
-    sliders: [Fs, slider('m', `Khối lượng ${it}`, 'kg', 0.5, 20, 0.5, fig.num.m), cart ? slider('mu', 'Hệ số ma sát lăn μ', '', 0, 0.2, 0.01, fig.num.mu) : slider('mu', 'Hệ số ma sát μ', '', 0, 0.8, 0.05, fig.num.mu)],
+    sliders: [Fs, slider('m', `Khối lượng ${it}`, 'kg', 0.5, 20, 0.5, fig.num.m), ...(slant ? [slider('ang', 'Góc của lực kéo với phương ngang', '°', 0, 80, 5, fig.num.ang)] : []), cart ? slider('mu', 'Hệ số ma sát lăn μ', '', 0, 0.2, 0.01, fig.num.mu) : slider('mu', 'Hệ số ma sát μ', '', 0, 0.8, 0.05, fig.num.mu)],
     toggles: [{key: 'show', label: 'Hiện các lực', value: true}],
     time: {max: 4, autoplay: true, label: 'Thời gian', unit: 's'},
     draw: (p, t) => {
@@ -79,24 +78,27 @@ export function pushScene(fig: Fig): SceneData {
       else if (round) out.push(...marble([x, cy], s / 2, BLUE, spin));
       else out.push(...body([x, cy], s, false, WOOD, undefined, [1, 0], true));
       // khối lượng in ở nửa trên của vật: mũi tên P đi từ giữa vật xuống
-      out.push(txt(x, cy - s * 0.16, `${f1(p.m, 2)} kg`, {size: 13, bold: true, fill: '#FFFFFF'}));
+      out.push(txt(x, cy - s * 0.16, kg(p.m), {size: 13, bold: true, fill: '#FFFFFF'}));
       // dây, lực kế nằm ngang: lò xo dãn theo lực, tay cầm vòng ở đầu
       const a = x + dir * half(p.m);
-      const [m0, m1] = [a + dir * 16, a + dir * 40];
-      const zig: XY[] = Array.from({length: 17}, (_, i) => [m0 + ((h[0] - dir * 10 - m0) * i) / 16, cy + (i % 2 ? 5 : -5)]);
-      out.push(ln(a, cy, m0, cy, {stroke: '#5E4322', w: 2.4}), poly(zig, {stroke: '#6F7783', w: 1.8, close: false}), {t: 'rect', x: Math.min(m0, m1), y: cy - 13, w: 24, h: 26, rx: 5, fill: '#F6EFD9', grad: ['#FBF7E8', '#D9CBA0'], stroke: '#7E6A33', sw: 1.4}, {t: 'circle', cx: h[0], cy, r: 10, stroke: '#4A4F58', w: 4});
+      const [ca, sa] = [dir * Math.cos(rad(p.ang ?? 0)), -Math.sin(rad(p.ang ?? 0))];
+      // dọc dây d, lệch ngang dây e
+      const on = (d: number, e = 0): XY => [a + ca * d - sa * e, cy + sa * d + ca * e];
+      const zig: XY[] = Array.from({length: 17}, (_, i) => on(16 + ((reach(p) - 26) * i) / 16, i % 2 ? 5 : -5));
+      out.push(ln(a, cy, ...on(16), {stroke: '#5E4322', w: 2.4}), poly(zig, {stroke: '#6F7783', w: 1.8, close: false}), poly([on(16, -13), on(40, -13), on(40, 13), on(16, 13)], {fill: '#F6EFD9', grad: ['#FBF7E8', '#D9CBA0'], stroke: '#7E6A33', w: 1.4, close: true}), {t: 'circle', cx: h[0], cy: h[1], r: 10, stroke: '#4A4F58', w: 4});
+      if (p.ang) out.push(ln(a, cy, a + dir * 74, cy, {stroke: C.grey, w: 1.2, dash: '4 4'}), txt(a + dir * 92, cy - 8, `${f1(p.ang)}°`, {size: 13, bold: true, fill: C.grey}));
       const say = p.F === 0 ? 'Cầm vòng lực kế kéo từ từ' : !q.moves ? `${It} đứng yên: ma sát nghỉ lớn đúng bằng lực kéo` : q.done ? `${It} đã đi hết ${ROOM} m, tốc độ ${f2(q.v)} m/s` : `${It} ${!round ? go : !q.slip ? 'lăn không trượt,' : p.mu ? 'vừa lăn vừa trượt,' : 'trượt mà không quay,'} nhanh dần đều`;
       out.push(txt(W / 2, 28, say, {size: 17, bold: true, fill: q.moves ? C.green : '#B45309'}));
-      if (!cart) out.push(...miniGraph(150, 320, 340, 76, (F) => Math.min(round ? (2 / 7) * F : F, q.top), 0, Fs.max, C.purple, `Lực ma sát theo lực kéo F (0 đến ${f1(Fs.max)} N)`, p.F, [0, Math.max(q.top * 1.3, 10)]));
+      if (!cart) out.push(...miniGraph(150, 320, 340, 76, (F) => Math.min(round ? (2 / 7) * F : F * Math.abs(ca), pushed({...p, F}, what).top), 0, Fs.max, C.purple, `Lực ma sát theo lực kéo F (0 đến ${f1(Fs.max)} N)`, p.F, [0, Math.max(p.mu * p.m * G * 1.3, 10)]));
       out.push(gripMark(h[0], h[1]));
       const L = forceLayer(out, W, H);
       if (p.show === 1) {
         const k = 84 / Fs.max;
-        const kv = Math.min(k, 68 / q.N);
-        L.force([x, cy], [0, 1], q.N * kv, `P = ${f1(q.N)} N`, C.red);
+        const kv = Math.min(k, 68 / (p.m * G));
+        L.force([x, cy], [0, 1], p.m * G * kv, `P = ${f1(p.m * G)} N`, C.red);
         L.force([x, y - s], [0, -1], q.N * kv, `N = ${f1(q.N)} N`, C.blue);
         // F và Fms cùng một tỉ lệ: đứng yên thì dài bằng nhau, trượt thì thấy F dài hơn
-        L.force([h[0] + dir * 12, cy], [dir, 0], p.F * k, `F = ${f1(p.F)} N`, C.green);
+        L.force(on(reach(p) + 12), [ca, sa], p.F * k, `F = ${f1(p.F)} N`, C.green);
         L.force([x - dir * (round ? 0 : half(p.m)), y - (round ? 3 : 6)], [-dir, 0], q.fms * k, `Fms = ${f1(q.fms)} N`, C.purple);
       }
       return L.done();
@@ -123,7 +125,7 @@ export function pushScene(fig: Fig): SceneData {
     grip: {key: 'F', name: 'vòng lực kế', release: 'play', at: (p) => [x0 + dir * (110 + (p.F / Fs.max) * 300), y - 30], show: (p, _s, t) => hand(p, x0 + dir * run(p, t).x * PX)},
     tryIt: round ? 'Cầm vòng lực kế kéo mạnh dần và nhìn chấm đỏ trên bi: lúc nào bi bắt đầu vừa lăn vừa trượt?' : `Cầm vòng lực kế kéo tăng dần từ 0, đọc số lúc ${it} vừa ${go}.`,
     see: cart ? 'Ma sát lăn rất nhỏ nên kéo nhẹ xe đã chạy. Cùng một lực kéo, xe nặng hơn thì nhanh lên chậm hơn.' : round ? 'Kéo nhẹ mấy bi cũng lăn. Kéo quá mạnh thì vòng quay không theo kịp, bi vừa lăn vừa trượt.' : 'Khi vật chưa trượt, ma sát nghỉ tăng theo lực kéo. Vật đã trượt thì ma sát không đổi dù kéo mạnh hơn.',
-    note: cart ? 'Lấy g = 10 m/s². Lực ma sát lăn bằng μN với μ rất nhỏ, coi như không đổi khi xe chạy; bỏ qua khối lượng của bánh xe.' : round ? 'Lấy g = 10 m/s². Bi là quả cầu đặc, dây kéo ở tâm; coi ma sát nghỉ cực đại bằng ma sát trượt, bỏ qua ma sát lăn.' : 'Lấy g = 10 m/s², coi ma sát nghỉ cực đại bằng ma sát trượt. Vật quá nặng thì mũi tên P và N được vẽ rút ngắn.',
+    note: cart ? 'Lấy g = 10 m/s². Lực ma sát lăn bằng μN với μ rất nhỏ, coi như không đổi khi xe chạy; bỏ qua khối lượng của bánh xe.' : round ? 'Lấy g = 10 m/s². Bi là quả cầu đặc, dây kéo ở tâm; coi ma sát nghỉ cực đại bằng ma sát trượt, bỏ qua ma sát lăn.' : `Lấy g = 10 m/s², coi ma sát nghỉ cực đại bằng ma sát trượt. ${slant ? 'Lực kéo chếch lên đỡ bớt vật nên N = P − F·sin α, chỉ phần F·cos α kéo vật đi. ' : ''}Vật quá nặng thì mũi tên P và N được vẽ rút ngắn.`,
   };
 }
 

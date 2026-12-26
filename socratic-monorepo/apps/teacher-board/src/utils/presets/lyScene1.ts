@@ -1,6 +1,6 @@
 import {forceLayer} from '../drawn/labels';
 import type {P, PresetSpec, Shape} from './types';
-import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt} from './sceneKit';
+import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt, sig4, kg} from './sceneKit';
 import {collisionRun, dampedShm, frictionForce, longitudinal, standingMode, standingU} from './physKit';
 const cylH_ = () => ['#4A4F58', '#C9CED6', '#8E96A1', '#3D424A'];
 
@@ -174,7 +174,12 @@ export function springPose(mode: string, k1: number, k2: number, m: number) {
   return {top, real, mid: 0, bottom: top + 70 + Math.min(140, real * PX), rest: top + 70, clipped: real * PX > 140};
 }
 /** Sóng trên dây 10 m: v do dây quyết định; sóng truyền có λ = v/f, sóng dừng n bụng có λ = 2L/n nên f = n·v/(2L). */
-export const waveOf = (p: P, mode: string) => (mode === 'standing' ? {lam: 20 / p.n, f: (p.n * p.v) / 20} : {lam: p.v / p.f, f: p.f});
+export const waveReal = (p: P, mode: string) => (mode === 'standing' ? {lam: (2 * (p.L ?? 10)) / p.n, f: (p.n * p.v) / (2 * (p.L ?? 10))} : {lam: p.v / p.f, f: p.f});
+/** sóng trên khung vẽ: đoạn dây L luôn trải đủ 10 phần, rung nhanh hơn 1,5 Hz thì chiếu chậm lại cho mắt kịp nhìn */
+export const waveOf = (p: P, mode: string) => {
+  const {lam, f} = waveReal(p, mode);
+  return {lam: (lam * 10) / (p.L ?? 10), f: Math.min(f, 1.5)};
+};
 
 
 // ---------------------------------------------------------------- đòn bẩy: bố cục theo đúng hai cánh tay đòn
@@ -587,8 +592,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           // số kg ghi trên thân quả cân (quả cân chạm sàn thì chữ đặt dưới sẽ đè vạch sàn)
           out.push(ln(q[0], q[1] + 5, q[0], q[1] + LEVER_STRING, {stroke: '#4A4F58', w: 1.6}), ...mass(q[0], q[1] + LEVER_STRING - 2, sz.w, sz.h, col), txt(q[0], q[1] + LEVER_STRING + sz.h * 0.62 + 4, lab, {size: sz.w < 40 ? 9.5 : 11, bold: true}));
         };
-        hang(r(-p.d1), p.m1, g.size1, '#4F7BD9', `${f1(p.m1)} kg`);
-        hang(r(p.d2), p.m2, g.size2, BRASS, `${f1(p.m2)} kg`);
+        hang(r(-p.d1), p.m1, g.size1, '#4F7BD9', kg(p.m1, 1));
+        hang(r(p.d2), p.m2, g.size2, BRASS, kg(p.m2, 1));
         const q2 = r(p.d2);
         out.push(gripMark(q2[0], q2[1] + LEVER_STRING + g.size2.h / 2)); // bảng phấn: cầm quả cân phải dời dọc thanh
         const M = g.M;
@@ -634,7 +639,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const fms = frictionForce(p.F, p.m, p.mu);
           const k = 1.8; // 60 N (lớn nhất) dài 108 px: hai mũi tên cùng tỉ lệ, luôn nằm trong khung
           out.push(gripMark(px + 96 + p.F * k, 168)); // bảng phấn: cầm đầu dây kéo, kéo xa = lực lớn
-          out.push(...ground(40, 520, 200, true), ...cart(px, 200, 90, 34, C.blue, px, `${f1(p.m)} kg`));
+          out.push(...ground(40, 520, 200, true), ...cart(px, 200, 90, 34, C.blue, px, kg(p.m, 1)));
           if (p.F > 0) out.push(ln(px + 90, 168, px + 96, 168, {stroke: '#7A5C3A', w: 2}), arrow(px + 96, 168, px + 96 + p.F * k, 168, C.green, 3), txt(px + 104 + p.F * k, 164, 'F', {fill: C.green, bold: true}));
           if (fms > 0) out.push(arrow(px + 8, 206, px + 8 - fms * k, 206, C.red, 3), txt(px + 8 - (fms * k) / 2, 226, a > 0 ? 'Fms (trượt)' : 'Fms (nghỉ) = F', {fill: C.red, bold: true, size: 11}));
           out.push(txt(280, 270, `v = ${f2(a * t)} m/s    x = ${f2(x)} m`, {size: 12}));
@@ -689,7 +694,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         }
         // cỡ quả cân theo căn bậc ba khối lượng (như đòn bẩy): 5 kg không còn tràn khung
         const {w: mw, h: mh} = leverMassSize(p.m * 2);
-        out.push(...mass(280, bottom - 2, mw, mh, BRASS, `${f1(p.m)} kg`), gripMark(280, bottom + mh / 2)); // bảng phấn: kéo quả cân xuống
+        out.push(...mass(280, bottom - 2, mw, mh, BRASS, kg(p.m, 1)), gripMark(280, bottom + mh / 2)); // bảng phấn: kéo quả cân xuống
         out.push(arrow(280 + mw / 2 + 14, bottom + 14, 280 + mw / 2 + 14, bottom + 14 + Math.min(40, p.m * G * 1.2), C.red, 2.4), txt(280 + mw / 2 + 26, bottom + 30, 'P', {size: 12, fill: C.red, bold: true}));
         out.push(ln(380, rest, 440, rest, {stroke: C.grey, dash: '3 3', w: 1}), txt(444, rest - 4, 'chưa treo', {size: 10, fill: C.grey, anchor: 'start'}));
         const dlText = `Δl = ${real < 1 ? `${f1(real * 100)} cm` : `${f2(real)} m`}`;
@@ -859,7 +864,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const b = 40 + run.b * 40;
         const h = (m: number) => 18 + m * 1.6;
         const out: Shape[] = [...ground(40, 480, 200, false, 7), ...ruler(40, 480, 207, 22, (i) => (i % 4 === 0 ? String(i / 2) : null)), txt(500, 230, 'm', {size: 10, fill: '#78716C'})];
-        out.push(...cart(a - w(p.m1), 200, w(p.m1), h(p.m1), C.blue, a, `${f1(p.m1)} kg`), ...cart(b, 200, w(p.m2), h(p.m2), C.orange, b, `${f1(p.m2)} kg`));
+        out.push(...cart(a - w(p.m1), 200, w(p.m1), h(p.m1), C.blue, a, kg(p.m1, 1)), ...cart(b, 200, w(p.m2), h(p.m2), C.orange, b, kg(p.m2, 1)));
         const top1 = 200 - h(p.m1) - 26;
         const top2 = 200 - h(p.m2) - 26;
         const [ca, cb] = [a - w(p.m1) / 2, b + w(p.m2) / 2];
@@ -1038,7 +1043,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
     engine: 'PHYSICS',
     title: 'Sóng cơ: sóng ngang, sóng dọc và sóng dừng',
     question: 'Trước khi tăng tần số: em đoán bước sóng thay đổi thế nào khi tốc độ truyền giữ nguyên? Sau khi thử: ghi λ, f, v em đọc được ở hai tần số. Bạn em nói "sóng truyền đi thì các phần tử môi trường cũng đi theo sóng" — khi em theo dõi một điểm trên dây, em thấy gì?',
-    keywords: /song co\b(?!.*giao thoa)|song ngang|song doc|song dung|buoc song|toc do truyen song|phuong trinh song|song am\b/,
+    keywords: /song co\b(?!.*giao thoa)|song ngang|song doc|song dung|buoc song(?!.*(?:cong thoat|quang dien|photon|quang pho))|toc do truyen song|phuong trinh song|song am\b/,
     examples: ['sóng cơ', 'sóng ngang và sóng dọc', 'sóng dừng', 'bước sóng'],
     data: {
       viewBox: [560, 300],
@@ -1048,6 +1053,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
       sliders: [
         {key: 'v', label: 'Tốc độ truyền sóng v', unit: 'm/s', min: 1, max: 3, step: 0.25, value: 1.5},
         {key: 'f', label: 'Tần số f', unit: 'Hz', min: 0.5, max: 1.5, step: 0.25, value: 0.75, when: ['mode', ['travel', 'long']]},
+        {key: 'L', label: 'Đoạn dây trên hình L', unit: 'm', min: 1, max: 10, step: 0.5, value: 10},
         {key: 'n', label: 'Số bụng sóng n', min: 1, max: 10, step: 1, value: 4, when: ['mode', ['standing']]},
         {key: 'A', label: 'Biên độ', unit: 'm', min: 0.2, max: 1, step: 0.1, value: 0.6},
       ],
@@ -1058,6 +1064,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const cy = 150;
         const out: Shape[] = [ln(x0, cy, x0 + 10 * k, cy, {stroke: C.light})];
         const {lam, f} = waveOf(p, s.mode);
+        const real = waveReal(p, s.mode);
+        const slow = real.f > 1.5 ? txt(x0 + 5 * k, 284, `Dây rung ${sig4(real.f)} lần mỗi giây, hình đang chiếu chậm ${sig4(Number((real.f / 1.5).toPrecision(2)))} lần`, {size: 11, fill: C.grey}) : null;
         const kk = (2 * Math.PI) / lam;
         const w = 2 * Math.PI * f;
         const pts: [number, number][] = [];
@@ -1101,16 +1109,17 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           // hai đầu dây kẹp chặt vào giá (cần rung biên độ rất nhỏ coi như nút)
           for (const xe of [x0, x0 + 10 * k]) out.push({t: 'rect', x: xe + (xe === x0 ? -12 : 0), y: cy - 40, w: 12, h: 80, rx: 2, fill: '#6F7783', grad: ['#A9B0BA', '#4A4F58'], gdir: 'h'});
           for (let n = 0; n <= sm.n; n++) out.push(dot(x0 + n * (sm.lam / 2) * k, cy, 4.5, C.red));
-          out.push(txt(x0 + 5 * k, 262, `chấm đỏ: nút (đứng yên) · ${sm.n} bụng · L = ${sm.n}·λ/2, λ = ${f2(sm.lam)} m`, {size: 11, fill: C.grey}));
+          out.push(txt(x0 + 5 * k, 262, `chấm đỏ: nút (đứng yên) · ${sm.n} bụng · L = ${sm.n}·λ/2, λ = ${sig4(real.lam)} m`, {size: 11, fill: C.grey}));
         }
+        if (slow) out.push(slow);
         return out;
       },
       readouts: [
-        {label: 'Bước sóng λ = v/f', when: ['mode', ['travel', 'long']], value: (p, _t, s) => `${f2(waveOf(p, s.mode).lam)} m`},
-        {label: 'Bước sóng λ = 2L/n (dây dài L = 10 m)', when: ['mode', ['standing']], value: (p, _t, s) => `${f2(waveOf(p, s.mode).lam)} m`},
-        {label: 'Tần số phải rung f = n·v/(2L)', when: ['mode', ['standing']], value: (p, _t, s) => `${f2(waveOf(p, s.mode).f)} Hz`},
-        {label: 'Chu kì T = 1/f', value: (p, _t, s) => `${f2(1 / waveOf(p, s.mode).f)} s`},
-        {label: 'Khoảng cách hai nút liên tiếp λ/2', when: ['mode', ['standing']], value: (p, _t, s) => `${f2(waveOf(p, s.mode).lam / 2)} m`},
+        {label: 'Bước sóng λ = v/f', when: ['mode', ['travel', 'long']], value: (p, _t, s) => `${sig4(waveReal(p, s.mode).lam)} m`},
+        {label: 'Bước sóng λ = 2L/n', when: ['mode', ['standing']], value: (p, _t, s) => `${sig4(waveReal(p, s.mode).lam)} m`},
+        {label: 'Tần số phải rung f = n·v/(2L)', when: ['mode', ['standing']], value: (p, _t, s) => `${sig4(waveReal(p, s.mode).f)} Hz`},
+        {label: 'Chu kì T = 1/f', value: (p, _t, s) => `${sig4(1 / waveReal(p, s.mode).f)} s`},
+        {label: 'Khoảng cách hai nút liên tiếp λ/2', when: ['mode', ['standing']], value: (p, _t, s) => `${sig4(waveReal(p, s.mode).lam / 2)} m`},
       ],
       note: 'Sóng truyền năng lượng và pha dao động, các phần tử chỉ dao động quanh vị trí cân bằng. Sóng dừng: hai nút (chấm đỏ) cách nhau λ/2.',
     },

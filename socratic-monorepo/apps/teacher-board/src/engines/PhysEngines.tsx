@@ -9,6 +9,7 @@ import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
 import {MarkLayer} from './families/MarkLayer';
 import {marksOf} from '../utils/formulas';
 import type {Shape} from '../utils/presets/types';
+import {useVeil, veilText} from '../utils/problem/veil';
 import {CHART_BG, GroundShadow, SphereGrad, VisualDefs, useEased, usePrefersReducedMotion, useUid} from './visualKit';
 import {
   along,
@@ -19,7 +20,9 @@ import {
   dpPositions,
   dpStep,
   envelope,
+  gasFromVT,
   intensity,
+  makeProcess,
   ottoCycle,
   principalHalfWidth,
   principalOrders,
@@ -43,13 +46,16 @@ const J = (v: number) => `${Math.round(v).toLocaleString('vi-VN')} J`;
 
 // ====================================================================== KHÍ p–V
 const KIND_NAME: Record<string, string> = {isothermal: 'đẳng nhiệt', isobaric: 'đẳng áp', isochoric: 'đẳng tích', adiabatic: 'đoạn nhiệt'};
-type CycleMode = CycleKind | 'triangleRev';
+type CycleMode = CycleKind | 'triangleRev' | 'one';
+/** một quá trình theo số của đề: trạng thái đầu (atm, lít, K) và thể tích hoặc áp suất cuối */
+type OneStep = {kind: 'isothermal' | 'isobaric' | 'isochoric'; n: number; T: number; V: number; to: number};
 
 export const GasEngine: React.FC<Props> = ({blueprint}) => {
-  const preset = (blueprint.meta?.cycle as CycleKind | undefined) ?? 'carnot';
+  const one = blueprint.meta?.gas as OneStep | undefined;
+  const preset: CycleMode = one ? 'one' : (blueprint.meta?.cycle as CycleKind | undefined) ?? 'carnot';
   const [mode, setMode] = useState<CycleMode>(preset);
   const [diatomic, setDiatomic] = useState(false);
-  const [n, setN] = useState(1);
+  const [n, setN] = useState(one?.n ?? 1);
   const [Th, setTh] = useState(600);
   const [tcRaw, setTc] = useState(300);
   // nguồn lạnh luôn thấp hơn nguồn nóng ít nhất 50 K; số trên thanh trượt là số đang dùng để tính
@@ -60,6 +66,8 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
   const gamma = diatomic ? 7 / 5 : 5 / 3;
   const cv = diatomic ? 2.5 : 1.5;
   const V1 = 5;
+  const veil = useVeil();
+  const vt = (x: string, strict = false) => (veil ? veilText(x, veil.given, strict) : x);
   const uid = useUid();
   const reduced = usePrefersReducedMotion();
   useEffect(() => {
@@ -67,10 +75,11 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
   }, [reduced]);
 
   const procs: Process[] = useMemo(() => {
+    if (mode === 'one' && one) return [makeProcess(one.kind, gasFromVT(n, one.V, one.T), one.to, n, gamma)];
     if (mode === 'carnot') return carnotCycle(n, Th, Tc, V1, V1 * ratio, gamma);
     if (mode === 'otto') return ottoCycle(n, Tc, V1 * ratio, ratio, Math.max(Th * 3, Tc * ratio ** (gamma - 1) + 200), gamma).map((p) => p);
     return triangleCycle(n, Th, V1, V1 * ratio, gamma, mode === 'triangle');
-  }, [mode, n, Th, Tc, ratio, gamma]);
+  }, [mode, n, Th, Tc, ratio, gamma, one]);
   const stats = useMemo(() => cycleStats(procs, n, cv, gamma), [procs, n, cv, gamma]);
 
   useEffect(() => {
@@ -114,7 +123,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="gas-engine" data-eta={stats.eta.toFixed(4)} data-wnet={stats.Wnet.toFixed(2)} data-cycle={mode} data-closure={stats.closureError.toExponential(1)}>
       <div className="flex flex-wrap items-center gap-2">
-        {([['carnot', 'Carnot'], ['otto', 'Otto'], ['triangle', 'Tam giác (động cơ)'], ['triangleRev', 'Tam giác (ngược)']] as [CycleMode, string][]).map(([k, l]) => (
+        {([...(one ? [['one', 'Theo đề']] : []), ['carnot', 'Carnot'], ['otto', 'Otto'], ['triangle', 'Tam giác (động cơ)'], ['triangleRev', 'Tam giác (ngược)']] as [CycleMode, string][]).map(([k, l]) => (
           <button key={k} data-testid={`gas-cycle-${k}`} onClick={() => setMode(k)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${mode === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>{l}</button>
         ))}
         <label className="flex items-center gap-1.5 text-xs ml-auto">Khí
@@ -147,14 +156,14 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
           <rect x="104" y="6" width="12" height={Math.max(0, 205 - gasH - 18)} fill={`url(#${uid}-metal)`} pointerEvents="none" />
           <rect x="40" y={205 - gasH - 12} width="140" height="12" rx="3" fill={`url(#${uid}-steel)`} stroke="#57534E" />
           <rect x="44" y={205 - gasH - 10} width="132" height="2.5" rx="1.2" fill="#fff" opacity="0.5" pointerEvents="none" />
-          <text x="6" y="226" fontSize="10" fill="#57534E">T = {fmtNum(cur.T, 4)} K · V = {fmtNum(cur.V, 3)} L</text>
+          <text x="6" y="226" fontSize="10" fill="#57534E">{vt(`T = ${fmtNum(cur.T, 4)} K · V = ${fmtNum(cur.V, 3)} L`)}</text>
         </svg>
         <svg viewBox="0 0 370 232" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="gas-pv">
           <line x1="44" y1="200" x2="350" y2="200" stroke="#57534E" />
           <line x1="44" y1="200" x2="44" y2="12" stroke="#57534E" />
           <text x="340" y="216" fontSize="10" fill="#57534E">V (L)</text>
           <text x="4" y="16" fontSize="10" fill="#57534E">p (atm)</text>
-          <path d={path + ' Z'} fill={stats.Wnet >= 0 ? '#2459C9' : '#E11D48'} opacity="0.13" />
+          <path d={mode === 'one' ? 'M0,0' : path + ' Z'} fill={stats.Wnet >= 0 ? '#2459C9' : '#E11D48'} opacity="0.13" />
           <path d={path} fill="none" stroke="#1D4ED8" strokeWidth="2.4" />
           {procs.map((p, i) => {
             const mid = along(p, 0.5, n, gamma);
@@ -163,7 +172,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
           })}
           {procs.map((p, i) => <circle key={`c${i}`} cx={sx(p.from.V)} cy={sy(p.from.p)} r="3.4" fill="#1D1B16" />)}
           <circle cx={sx(cur.V)} cy={sy(cur.p)} r="6.5" fill="#E11D48" stroke="#fff" strokeWidth="2" data-testid="gas-point" />
-          <text x="130" y="228" fontSize="10" fill={stats.Wnet >= 0 ? '#1D4ED8' : '#BE123C'}>{stats.Wnet >= 0 ? 'Chiều kim đồng hồ: khí sinh công' : 'Ngược chiều kim đồng hồ: nhận công'}</text>
+          <text x="130" y="228" fontSize="10" fill={stats.Wnet >= 0 ? '#1D4ED8' : '#BE123C'}>{mode === 'one' ? `Từ ${vt(`${fmtNum(procs[0].from.p, 3)} atm; ${fmtNum(procs[0].from.V, 3)} L`)} đến ${vt(`${fmtNum(cur.p, 3)} atm; ${fmtNum(cur.V, 3)} L`)}` : stats.Wnet >= 0 ? 'Chiều kim đồng hồ: khí sinh công' : 'Ngược chiều kim đồng hồ: nhận công'}</text>
           <MarkLayer marks={tmarks} />
         </svg>
       </div>
@@ -173,12 +182,12 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
           {procs.map((p, i) => (
             <tr key={i} className={`border-t border-[#F0EEE8] ${i === seg ? 'bg-amber-50' : ''}`}>
               <td className="px-3 py-1">{i + 1}. {KIND_NAME[p.kind]}</td>
-              <td className="text-right px-2">{J(stats.per[i].W)}</td>
-              <td className="text-right px-2">{J(stats.per[i].dU)}</td>
-              <td className={`text-right px-2 ${stats.per[i].Q >= 0 ? 'text-rose-700' : 'text-sky-700'}`}>{J(stats.per[i].Q)}</td>
+              <td className="text-right px-2">{vt(J(stats.per[i].W), true)}</td>
+              <td className="text-right px-2">{vt(J(stats.per[i].dU), true)}</td>
+              <td className={`text-right px-2 ${stats.per[i].Q >= 0 ? 'text-rose-700' : 'text-sky-700'}`}>{vt(J(stats.per[i].Q), true)}</td>
             </tr>
           ))}
-          <tr className="border-t-2 border-stone-300 font-bold">
+          <tr className={mode === 'one' ? 'hidden' : 'border-t-2 border-stone-300 font-bold'}>
             <td className="px-3 py-1">Cả chu trình</td>
             <td className="text-right px-2" data-testid="gas-wnet">{J(stats.Wnet)}</td>
             <td className="text-right px-2">{J(stats.per.reduce((s, x) => s + x.dU, 0))}</td>
@@ -187,15 +196,15 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
         </tbody>
       </table>
       <div className={`${card} flex flex-col gap-2`}>
-        <div className="flex items-center gap-4 text-xs font-mono">
+        <div className={mode === 'one' ? 'hidden' : 'flex items-center gap-4 text-xs font-mono'}>
           <span data-testid="gas-eta" className="font-bold text-stone-900">Hiệu suất η = {stats.Wnet > 0 ? `${fmtNum(stats.eta * 100, 4)} %` : '— (không phải động cơ)'}</span>
           <span className="text-stone-500">η Carnot cùng T cực trị = {fmtNum(carnotEta * 100, 4)} %</span>
         </div>
-        <Slider testid="gas-pos" label="Vị trí trên chu trình" value={u} min={0} max={0.999} step={0.001} onChange={(v) => { setPlay(false); setU(v); }} fmt={(v) => `${Math.round(v * 100)}%`} />
-        <Slider testid="gas-n" label="Số mol khí" value={n} min={0.5} max={3} step={0.1} onChange={setN} fmt={(v) => `${fmtNum(v, 3)} mol`} />
-        {mode !== 'otto' && <Slider testid="gas-th" label={mode === 'carnot' ? 'Nhiệt độ nguồn nóng' : 'Nhiệt độ đẳng nhiệt'} value={Th} min={350} max={900} step={10} onChange={setTh} fmt={(v) => `${v} K`} />}
+        <Slider testid="gas-pos" label={mode === 'one' ? 'Vị trí trên quá trình' : 'Vị trí trên chu trình'} value={u} min={0} max={0.999} step={0.001} onChange={(v) => { setPlay(false); setU(v); }} fmt={(v) => `${Math.round(v * 100)}%`} />
+        <Slider testid="gas-n" label="Số mol khí" value={n} min={Math.min(0.5, one?.n ?? 1)} max={Math.max(3, one?.n ?? 1)} step={one ? 0.001 : 0.1} onChange={setN} fmt={(v) => (v === one?.n ? vt(`${fmtNum(v, 3)} mol`) : `${fmtNum(v, 3)} mol`)} />
+        {mode !== 'otto' && mode !== 'one' && <Slider testid="gas-th" label={mode === 'carnot' ? 'Nhiệt độ nguồn nóng' : 'Nhiệt độ đẳng nhiệt'} value={Th} min={350} max={900} step={10} onChange={setTh} fmt={(v) => `${v} K`} />}
         {mode === 'carnot' && <Slider testid="gas-tc" label="Nhiệt độ nguồn lạnh" value={Tc} min={200} max={Th - 50} step={10} onChange={setTc} fmt={(v) => `${v} K`} />}
-        <Slider testid="gas-ratio" label={mode === 'otto' ? 'Tỉ số nén r' : 'Tỉ số V₂/V₁'} value={ratio} min={mode === 'otto' ? 2 : 1.5} max={mode === 'otto' ? 12 : 6} step={0.1} onChange={setRatio} fmt={(v) => fmtNum(v, 3)} />
+        {mode !== 'one' && <Slider testid="gas-ratio" label={mode === 'otto' ? 'Tỉ số nén r' : 'Tỉ số V₂/V₁'} value={ratio} min={mode === 'otto' ? 2 : 1.5} max={mode === 'otto' ? 12 : 6} step={0.1} onChange={setRatio} fmt={(v) => fmtNum(v, 3)} />}
         <p className="text-[11px] text-stone-500">Thử: tăng nhiệt độ nguồn nóng hoặc hạ nguồn lạnh thì η của Carnot tăng; không chu trình nào vượt η Carnot cùng hai nhiệt độ cực trị. Chạy chu trình tam giác theo hai chiều để thấy khí sinh công hay nhận công.</p>
         <div className="flex"><TheoryToggle state={th} /></div>
         <TheoryPanel state={th} ctx={tctx} />

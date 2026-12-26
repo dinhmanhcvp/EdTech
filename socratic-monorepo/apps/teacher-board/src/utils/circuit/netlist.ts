@@ -73,8 +73,10 @@ export interface Solution {
   u2: Record<string, [number, number]>;
 }
 
+/** điện trở nhỏ nhất của nguồn. Khóa đóng, ampe kế phải nhỏ hơn hẳn: chập mạch thì sụt áp nằm trong nguồn, linh kiện mắc song song không còn điện áp */
+const R_SOURCE = 1e-4;
 /** điện trở quy ước của ampe kế / khóa đóng, và của vôn kế / diode phân cực ngược (khóa mở, cầu chì đứt: hở hẳn, điện trở vô cùng) */
-const R_CLOSED = 1e-4;
+const R_CLOSED = 1e-8;
 const R_OPEN = 1e10;
 /** một chiều đã ổn định: tụ coi như điện trở rất lớn tỉ lệ 1/C, nên các tụ nối tiếp chia hiệu điện thế đúng như khi cùng điện tích */
 const R_FULL = 1e7;
@@ -103,6 +105,10 @@ const ohms = (k: PartKind, s: PartState): number => {
       return R_CLOSED;
     case 'voltmeter':
       return R_OPEN;
+    case 'battery':
+    case 'terminals':
+    case 'ac':
+      return s.closed === false ? Infinity : Math.max(s.r ?? 0, R_SOURCE);
     default:
       return s.closed === false ? Infinity : Math.max(s.r ?? 0, R_CLOSED); // đèn, LED đã cháy: hở mạch
   }

@@ -1,6 +1,6 @@
 // Đóng vai thầy đứng trước bảng phấn: viết bằng phấn (nét tay tự nhiên), đặt tay, nhấc tay, lau. Không bấm nút nào trên màn hình.
 import React from 'react';
-import {act, cleanup, render, screen} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {SmartboardCanvas} from '../components/canvas/SmartboardCanvas';
 import {CHALK_CMD, installChalkFrame} from '../utils/chalkFrame';
@@ -89,6 +89,17 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
     await rest(mid);
     expect(await opened()).toBe(name);
     expect(screen.queryByTestId('sketch-alts')).toBeNull();
+  });
+
+  it('đóng mô hình rồi đặt tay lại lên đúng hình đó: mở lại được', async () => {
+    const mid = await write(MECH.pendulum(3));
+    await rest(mid);
+    await opened();
+    await act(async () => fireEvent.click(screen.getByTestId('holo-ctx-close-btn')));
+    await wait(300);
+    expect(model()).toBeNull();
+    await rest(mid);
+    expect(await opened()).toBe('DRAWN_PENDULUM');
   });
 
   it('viên bi vẽ cách xa mặt đất vẫn là một hình', async () => {

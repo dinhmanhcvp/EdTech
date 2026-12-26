@@ -379,3 +379,55 @@ describe('va chạm, hợp lực, chuyển động tròn', () => {
     near(read(d, 'Gia tốc', p, 0, {mode: 'circle'}), (2 * Math.PI * 1.5 * (2 * Math.PI)) / 2 / 2);
   });
 });
+
+describe('cầm vật trên hình phấn', () => {
+  const held = (name: string) => {
+    const fig = figOf(name);
+    const hit = recognizeDrawn(RIGS[name] ? RIGS[name][0](sketchPad(3)) : (MECH[name] ?? MORE[name])(3), {subject: 'PHYSICS'})[0];
+    const d = drawnScene(fig);
+    const was = {...initialP(d), ...initialS(d)};
+    const grips = hit.grips!(hit.fig.num);
+    /** cầm vật `name` rồi đưa tay đi (dx, dy): đại lượng nào đổi bao nhiêu */
+    const pull = (who: string, dx: number, dy: number) => {
+      const g = grips.find((q) => q.name === who)!;
+      const from = {x: (g.box.x0 + g.box.x1) / 2, y: (g.box.y0 + g.box.y1) / 2};
+      return Object.fromEntries(Object.entries(g.move({x: from.x + dx, y: from.y + dy}, from, was)).map(([k, v]) => [k, Number(v) - Number(was[k])]));
+    };
+    return {d, was, grips, pull};
+  };
+
+  it('mọi hệ vật ghép: mỗi vật một chỗ cầm, khóa có thật, đặt tay chưa đi thì không đổi', () => {
+    for (const name of Object.keys(RIGS)) {
+      const {d, grips, pull} = held(name);
+      const bodies = (figOf(name) as unknown as {bodies: unknown[]}).bodies.length;
+      expect(grips.filter((q) => /^vật/.test(q.name)).length, name).toBe(bodies);
+      for (const g of grips) for (const [k, v] of Object.entries(pull(g.name, 0, 0))) {
+        expect(d.sliders!.some((q) => q.key === k), `${name} ${g.name}: ${k}`).toBe(true);
+        expect(v, `${name} ${g.name}: ${k}`).toBeCloseTo(0, 6);
+      }
+    }
+  });
+
+  it('vật đi theo tay: đòn bẩy, ròng rọc, chỗ thả trên dốc, lực kéo', () => {
+    const lever = held('lever');
+    // vật bên trái đưa ra xa điểm tựa (sang trái), vật bên phải đưa sang phải: cánh tay đòn đều dài ra
+    expect(lever.pull('vật 1', -40, 0).d0).toBeGreaterThan(0);
+    expect(lever.pull('vật 2', 40, 0).d1).toBeGreaterThan(0);
+    const two = held('pulleyTwo');
+    expect(two.pull('vật m₁', 0, -30).y0).toBeGreaterThan(0);
+    expect(two.pull('vật m₂', 0, -30).y0).toBeLessThan(0);
+    expect(held('pulleyOne').pull('đầu dây', 0, 30).s).toBeGreaterThan(0);
+    expect(held('pulleyMove').pull('đầu dây', 0, -30).s).toBeGreaterThan(0);
+    // dốc cao bên trái: xuống theo dốc (sang phải) là xa đỉnh hơn
+    expect(held('incline').pull('vật', 40, 23).x0).toBeGreaterThan(0);
+    const press = held('vật chồng lên vật, lực kéo vật dưới');
+    expect(press.pull('lực F', 40, 0).F1).toBeGreaterThan(0);
+  });
+
+  it('kéo dọc dây con lắc đổi chiều dài, đưa ngang đổi góc', () => {
+    const q = held('pendulum');
+    expect(q.pull('quả nặng', 40, 70).l).toBeGreaterThan(0.1);
+    expect(q.pull('quả nặng', 30, -17).a0).toBeGreaterThan(3);
+    expect(q.pull('quả nặng', 8, -4).l).toBe(0);
+  });
+});

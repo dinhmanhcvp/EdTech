@@ -6,6 +6,7 @@ import {GRIP_HIT_PX, HandControl, reaches, useChalkOn} from './HandControl';
 import {handGrab} from '../../utils/chalkFrame';
 
 import type {CurveData, P} from '../../utils/presets/types';
+import {useVeil, veilCurve, veiledKey, veilSpoken} from '../../utils/problem/veil';
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
 import {Readouts, liveControls} from './Controls';
@@ -86,7 +87,10 @@ export function curveGripAt(data: CurveData, p: P, cur: number, X: number, Y: nu
 }
 
 /** Đồ thị đáp ứng có thanh trượt tham số, con trỏ x và bảng giá trị: dùng chung cho nhiều mô phỏng. */
-export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) => {
+export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: full}) => {
+  // dựng từ đề bài: che số tính ra, dáng đồ thị giữ nguyên
+  const veil = useVeil();
+  const data = useMemo(() => (veil ? veilCurve(full, veil) : full), [full, veil]);
   const [vals, setVals] = useState<P>(() => Object.fromEntries(data.params.map((q) => [q.key, q.value])));
   const [cur, setCur] = useState(0.35);
   useVoiceParams(id, data.params, (k, v) => setVals((x) => (x[k] === v ? x : {...x, [k]: v})));
@@ -102,16 +106,16 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
   useNarration(
     introOf(id, [`Đồ thị có trục ngang là ${data.xLabel}, trục đứng là ${data.yLabel}`, `Gồm ${data.curves.length} đường: ${data.curves.map((c) => c.label).join('; ')}`, rangesOf(data.params), data.note]),
     [
-      ...paramLines(data.params, vals),
-      ...data.curves.map((c): [string, string] => [`Đường ${c.label}`, curveWords(Array.from({length: 81}, (_, i) => x0 + ((x1 - x0) * i) / 80).map((x) => [x, c.fn(x, vals)]), (v) => fmt(v))]),
+      ...paramLines(data.params, vals, {}, veil),
+      ...data.curves.map((c): [string, string] => [`Đường ${c.label}`, curveWords(Array.from({length: 81}, (_, i) => x0 + ((x1 - x0) * i) / 80).map((x) => [x, c.fn(x, vals)]), (v) => fmt(v))]).map(([l, w]): [string, string] => [l, veil ? veilSpoken(w, veil.given, true) : w]),
       [`Con trỏ ở ${data.xLabel}`, fmt(xc)],
-      ...data.curves.map((c): [string, string] => [`Tại con trỏ, ${c.label}`, Number.isFinite(c.fn(xc, vals)) ? fmt(c.fn(xc, vals)) : 'không xác định']),
+      ...(veil ? [] : data.curves).map((c): [string, string] => [`Tại con trỏ, ${c.label}`, Number.isFinite(c.fn(xc, vals)) ? fmt(c.fn(xc, vals)) : 'không xác định']),
       ...(data.readouts ?? []).map((r): [string, string] => [r.label, r.value(vals)]),
     ],
   );
   useLiveModel(() => ({
     id,
-    effects: () => effects(liveControls({sliders: data.params}, vals, {}), vals, (q) => (data.readouts ?? []).map((r) => [r.label, r.value(q)])),
+    effects: () => effects(liveControls({sliders: data.params}, vals, {}), vals, (q) => (full.readouts ?? []).map((r) => [r.label, r.value(q)])),
     controls: liveControls({sliders: data.params}, vals, {}),
     readouts: (data.readouts ?? []).map((r) => [r.label, r.value(vals)]),
     set: (k, v) => setVals((x) => ({...x, [k]: Number(v)})),
@@ -266,7 +270,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
           <span key={c.id} className="flex items-center gap-1.5">
             <i className="inline-block w-5 h-0.5" style={{background: c.color}} />
             <span className="text-stone-700">{c.label}</span>
-            <b data-testid={`curve-value-${c.id}`} className="font-mono tabular-nums" style={{color: c.color}}>{Number.isFinite(c.fn(xc, vals)) ? fmt(c.fn(xc, vals), 3) : '—'}</b>
+            <b data-testid={`curve-value-${c.id}`} className="font-mono tabular-nums" style={{color: c.color}}>{veil ? '' : Number.isFinite(c.fn(xc, vals)) ? fmt(c.fn(xc, vals), 3) : '—'}</b>
           </span>
         ))}
       </div>
@@ -285,10 +289,11 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data}) =>
             min={q.min}
             max={q.max}
             step={q.step}
+            fmt={veiledKey(veil, q, vals) ? () => '?' : undefined}
             onChange={(v) => setVals((s) => ({...s, [q.key]: v}))}
           />
         ))}
-        {chalk && data.params.length > 0 && <Readouts prefix="curve-set" items={paramLines(data.params, vals)} />}
+        {chalk && data.params.length > 0 && <Readouts prefix="curve-set" items={paramLines(data.params, vals, {}, veil)} />}
         {data.readouts && <Readouts prefix="curve" items={data.readouts.map((r) => [r.label, r.value(vals)])} />}
         <LabelFooter labels={[data.xLabel, ...data.params.map((q) => `${q.label}${q.unit ? ` (${q.unit})` : ''}`), ...(data.readouts ?? []).map((r) => r.label)]} />
         </LabelSet>

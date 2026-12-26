@@ -1,5 +1,8 @@
 // Khung cảm ứng trên bảng phấn: vết nhỏ là nét phấn, vết to là tay / vật điều khiển mô hình
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {createElement} from 'react';
+import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
+import KhungPage from '../app/khung/page';
 import {applyMap, CHALK_CMD, CHALK_STATS_KEY, CHALK_TOUCH, CHALK_WIPE, type ChalkWipe, INK_STALE_MS, REST_MS, TOUCH_MS, loadChalkFrame, CHALK_FRAME_KEY, cornerFromHold, GROUP_MS, HAND_MODE_IDLE_MS, HAND_WAIT_MS, handBus, handGrab, homography, installChalkFrame, loadChalkStats, thresholdBetween, type HandPos, chalkInk, GRAB_ATTR, poseLimits, poseOf} from '../utils/chalkFrame';
 
 // khung lắp xoay 90° như khung thật đo ngày 21/12: viết ngang trên bảng ra nét dọc trên màn
@@ -791,5 +794,99 @@ describe('Chế độ bảng phấn', () => {
     T('pointerup', 332, 740, 1710);
     s.un();
     un();
+  });
+});
+
+describe('Sự cố ở bảng', () => {
+  let off = () => {};
+  let board: HTMLDivElement;
+  const orig = document.elementFromPoint;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    board = document.createElement('div');
+    document.body.appendChild(board);
+    document.elementFromPoint = () => board;
+    off = installChalkFrame({on: true, handPx: 40, fistPx: 2, openPx: 900});
+  });
+  afterEach(() => {
+    off();
+    vi.useRealTimers();
+    document.elementFromPoint = orig;
+    board.remove();
+  });
+  const T = (type: string, id: number, x: number, y: number, w: number, t: number) =>
+    board.dispatchEvent(Object.defineProperty(ptr(type, {id, x, y, w}), 'timeStamp', {value: t}));
+  const watch = () => {
+    const got: HandPos[] = [];
+    const wipe: ChalkWipe[] = [];
+    const onWipe = (e: Event) => wipe.push((e as CustomEvent<ChalkWipe>).detail);
+    window.addEventListener(CHALK_WIPE, onWipe);
+    const unsub = handBus.subscribe((h) => got.push(h));
+    return {got, wipe, un: () => (unsub(), window.removeEventListener(CHALK_WIPE, onWipe))};
+  };
+
+  it('khung quên báo nhấc phấn: vài giây sau đặt tay vẫn điều khiển được', () => {
+    const s = watch();
+    T('pointerdown', 401, 100, 100, 1, 1000);
+    T('pointermove', 401, 120, 100, 1, 1010);
+    T('pointerdown', 402, 160, 120, 90, 9000);
+    T('pointermove', 402, 300, 120, 90, 9600);
+    expect(s.got.length).toBeGreaterThan(0);
+    T('pointerup', 402, 300, 120, 90, 9700);
+    s.un();
+  });
+
+  it('một người đang viết, người khác đặt tay ở đầu kia bảng: vẫn điều khiển được', () => {
+    const s = watch();
+    T('pointerdown', 411, 50, 100, 1, 1000);
+    T('pointerdown', 412, 700, 400, 90, 1100);
+    T('pointermove', 411, 60, 100, 1, 1200);
+    T('pointermove', 412, 850, 400, 90, 1700);
+    expect(s.got.length).toBeGreaterThan(0);
+    T('pointerup', 412, 850, 400, 90, 1800);
+    T('pointerup', 411, 60, 100, 1, 1900);
+    s.un();
+  });
+
+  it('lau bằng một tay khi có tay khác để yên đầu kia bảng: không xóa khoảng giữa hai tay', () => {
+    const s = watch();
+    T('pointerdown', 421, 50, 100, 90, 1000);
+    T('pointerdown', 422, 800, 400, 90, 1010);
+    [880, 790, 880, 790, 880].forEach((x, i) => T('pointermove', 422, x, 400, 90, 1100 + i * 50));
+    expect(s.wipe.length).toBeGreaterThan(0);
+    expect(s.wipe.filter((z) => z.x0 < 500)).toEqual([]);
+    T('pointerup', 421, 50, 100, 90, 1500);
+    T('pointerup', 422, 880, 400, 90, 1510);
+    s.un();
+  });
+
+  it('tắt chế độ khi đang cầm: buông vật, lần bật sau không còn dính', () => {
+    const s = watch();
+    T('pointerdown', 431, 300, 300, 90, 1000);
+    T('pointermove', 431, 420, 300, 90, 1600);
+    expect(s.got.at(-1)?.down).toBe(true);
+    off();
+    expect(s.got.at(-1)?.down).toBe(false);
+    s.un();
+  });
+
+  it('chạm bốn góc sai thứ tự (hai góc đổi chỗ): không nhận', () => {
+    expect(homography([[0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95]], [[0, 0], [1, 0], [1, 1], [0, 1]])).toBeNull();
+  });
+});
+
+describe('Trang /khung', () => {
+  it('khung quên báo nhấc lúc hiệu chỉnh: chạm lại vẫn chốt được góc', async () => {
+    vi.stubGlobal('fetch', async () => ({}));
+    const {container} = render(createElement(KhungPage));
+    fireEvent.click(screen.getByText('Hiệu chỉnh 4 góc'));
+    const T = (type: string, id: number, t: number) =>
+      act(async () => void window.dispatchEvent(Object.defineProperty(ptr(type, {id, x: 10, y: 10, w: 1}), 'timeStamp', {value: t})));
+    await T('pointerdown', 1, 1000);
+    await T('pointerdown', 2, 8000);
+    await T('pointerup', 2, 8700);
+    expect(container.textContent).toContain('(2/4)');
+    cleanup();
+    vi.unstubAllGlobals();
   });
 });

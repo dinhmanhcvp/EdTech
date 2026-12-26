@@ -5,7 +5,8 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { SimulationBlueprint, SimParamConfig, CurriculumLevel } from '@socratic/types';
 import { RotateCcw, FileText, CheckCircle2, Sparkles } from 'lucide-react';
 // các engine nạp theo nhu cầu (mỗi engine một gói), tách khỏi gói tải lần đầu của bảng
-import { DRAWN_IDS, KINDS } from '../../utils/drawn';
+import { DRAWN_IDS as DRAWN_ONLY, KINDS } from '../../utils/drawn';
+import { PROPS_ID } from '../../utils/problem/props';
 import { CircuitEngine, DrawnEngine, MathPlotEngine, GraphEngine, GeometryEngine, PunnettEngine, HardyWeinbergEngine, LinearProgrammingEngine, CobwebEngine, VseprEngine, LeChatelierEngine, DaniellEngine, StomataEngine, OsmosisEngine, OperonLacEngine, BoxplotEngine, VariationTableEngine, GasEngine, DoublePendulumEngine, CoriolisEngine, FraunhoferEngine, PhysicsSandboxEngine, ChemistryLabEngine, BioSystemEngine, PresetEngine, AdvancedEngineById } from '../../engines/lazyEngines';
 import { LabelModeProvider } from '../../engines/LabelMode';
 import {LEGACY_BLUEPRINTS} from '../../utils/legacyBlueprints';
@@ -26,6 +27,7 @@ import { domHandle, liveState, useLiveModel, useLiveVersion } from '../../utils/
 import { storyOf } from '../../utils/story';
 import { quizTrial } from '../../utils/quizTrial';
 import { DescribePanel, FloatContext } from './DescribePanel';
+import { VeilContext, veiledKey, type Given } from '../../utils/problem/veil';
 import { StoryPanel } from './StoryPanel';
 
 export interface SimulationWidgetProps {
@@ -199,7 +201,11 @@ export function getCurriculumParameters(
   return [...baseParams, ...additions];
 }
 
-function getTopicDisplayName(blueprint: SimulationBlueprint): string {
+/** mô hình dựng từ đề đọc / gõ dùng chung kho với hình vẽ tay nhưng không ai vẽ nó */
+const getTopicDisplayName = (bp: SimulationBlueprint): string => (bp.meta?.fromProblem ? topicName(bp).replace(/ VỪA VẼ$/, ' THEO ĐỀ BÀI') : topicName(bp));
+const DRAWN_IDS = [...DRAWN_ONLY, PROPS_ID];
+/** tên hiện trên thanh tiêu đề */
+function topicName(blueprint: SimulationBlueprint): string {
   const t = blueprint.templateId;
   if (Object.prototype.hasOwnProperty.call(ADVANCED_TEMPLATES, t)) return ADVANCED_TEMPLATES[t as AdvancedId].title;
   if (Object.prototype.hasOwnProperty.call(PRESETS, t)) {
@@ -213,6 +219,7 @@ function getTopicDisplayName(blueprint: SimulationBlueprint): string {
   if (t === 'MATH_GRAPH') return 'TOÁN HỌC • ĐỒ THỊ HÀM SỐ NHIỀU ĐƯỜNG & GIAO ĐIỂM';
   if (t === 'GEO_SOLID') return 'TOÁN HỌC • HÌNH HỌC KHÔNG GIAN: KHỐI ĐA DIỆN 3D';
   if (t === 'PHYS_CIRCUIT_SKETCH') return 'VẬT LÍ • MẠCH ĐIỆN VỪA VẼ';
+  if (t === PROPS_ID) return 'ĐỀ BÀI • CÁC VẬT TRONG ĐỀ';
   if (DRAWN_IDS.includes(t)) {
     const k = Object.values(KINDS)[DRAWN_IDS.indexOf(t)];
     return `${{PHYSICS: 'VẬT LÍ', CHEMISTRY: 'HÓA HỌC', BIOLOGY: 'SINH HỌC'}[k.engine]} • ${k.title.toUpperCase()}`;
@@ -519,6 +526,16 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
     recognizedLatex: activeFormula,
     parameters: activeParameters,
   }), [blueprint, activeFormula, activeParameters]);
+
+  // mô hình dựng từ đề bài: chỉ hiện số đề cho, số tính ra để học sinh tính (`utils/problem/veil.ts`)
+  const given = blueprint.meta?.given as Given[] | undefined;
+  const veilKey = given ? JSON.stringify([given, Object.keys((blueprint.meta?.set as object) ?? {}), !!blueprint.meta?.set]) : '';
+  const veil = useMemo(() => {
+    if (!veilKey) return null;
+    const [g, keys, preset] = JSON.parse(veilKey) as [Given[], string[], boolean];
+    return {given: g, set: preset ? keys : undefined};
+  }, [veilKey]);
+  const shownParam = (q: SimParamConfig, v: number) => (veiledKey(veil, {...q, value: q.defaultValue}, {[q.key]: v}) ? '?' : paramText(v, q.unit));
 
   // cảnh dựng bằng SceneLab và các họ preset tự khai điều khiển, tự đọc; engine còn lại: thanh trượt bên dưới, hoặc điều khiển engine tự vẽ trên trang
   const selfTold = isPresetTemplate || DRAWN_IDS.includes(blueprint.templateId) || blueprint.templateId === 'PHYS_CIRCUIT_SKETCH';
@@ -939,6 +956,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             svgContent={blueprint.custom_interactive_svg}
           />
         ) : (
+          <VeilContext.Provider value={veil}>
           <FloatContext.Provider value={float}>
           <LabelModeProvider key={engineRevision} subject={blueprint.engine}>
           <React.Suspense fallback={<div data-testid="engine-loading" className="flex min-h-[200px] items-center justify-center text-xs text-[#4B473D]">Đang tải mô phỏng…</div>}>
@@ -958,7 +976,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             {blueprint.templateId === 'MATH_STAT_BOXPLOT' && <BoxplotEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
             {blueprint.templateId === 'MATH_VARIATION_TABLE' && <VariationTableEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
             {AdvancedEngine && <AdvancedEngineById key={`${blueprint.templateId}-${engineRevision}`} id={blueprint.templateId} blueprint={activeBlueprint} />}
-            {isPresetTemplate && <PresetEngine key={`${blueprint.templateId}-${engineRevision}`} lab={lab} blueprint={activeBlueprint} />}
+            {isPresetTemplate && <PresetEngine key={`${blueprint.templateId}-${engineRevision}-${JSON.stringify(activeBlueprint.meta?.set ?? '')}`} lab={lab} blueprint={activeBlueprint} />}
             {movedToLab && !isPresetTemplate && <LabMoved id={blueprint.templateId} title="Chuẩn độ acid – base" />}
             {blueprint.engine === 'MATH' && !AdvancedEngine && !isPresetTemplate && !['MATH_GRAPH', 'MATH_LINEAR_PROGRAMMING', 'MATH_COBWEB_CHAOS', 'MATH_STAT_BOXPLOT', 'MATH_VARIATION_TABLE'].includes(blueprint.templateId) && (
               <MathPlotEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} isHologram={isHolo} />
@@ -984,6 +1002,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
           </React.Suspense>
           </LabelModeProvider>
           </FloatContext.Provider>
+          </VeilContext.Provider>
         )}
       </div>
 
@@ -1024,7 +1043,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                   style={rangeFill(Number(currentVal), p.min, p.max)}
                 />
                 <button data-testid={`slider-plus-${p.key}`} type="button" onClick={() => { if (autoPlayKey === p.key) setAutoPlayKey(null); handleParamChange(p.key, Math.min(p.max, Number((currentVal + p.step).toFixed(4)))); }} className="w-5 h-5 rounded-full text-stone-600 hover:bg-stone-200/70 text-xs font-bold flex items-center justify-center cursor-pointer shrink-0">+</button>
-                <span data-testid={`param-val-${p.key}`} className="font-mono tabular-nums text-[11px] text-blue-700 font-bold shrink-0 min-w-[44px] text-right">{paramText(currentVal, p.unit)}{p.unit ? ` ${p.unit}` : ''}</span>
+                <span data-testid={`param-val-${p.key}`} className="font-mono tabular-nums text-[11px] text-blue-700 font-bold shrink-0 min-w-[44px] text-right">{shownParam(p, currentVal)}{p.unit ? ` ${p.unit}` : ''}</span>
                 <button type="button" data-testid={`param-autoplay-${p.key}`} aria-pressed={autoPlayKey === p.key} onClick={() => setAutoPlayKey((cur) => (cur === p.key ? null : p.key))} className={`w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center cursor-pointer shrink-0 ${autoPlayKey === p.key ? 'bg-amber-400 text-stone-950' : 'text-blue-700 hover:bg-blue-500/10'}`} title={autoPlayKey === p.key ? 'Dừng tự động biến thiên' : 'Tự động biến thiên (Auto-Play)'}>{autoPlayKey === p.key ? '⏸' : '▶'}</button>
               </div>
             );
@@ -1058,7 +1077,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                     {autoPlayKey === p.key ? '⏸ Dừng' : '▶ Tự chạy'}
                   </button>
                   <span data-testid={`param-val-${p.key}`} className={`font-mono tabular-nums font-bold text-blue-700 ${classroom ? 'text-2xl' : 'text-base'}`}>
-                    {paramText(currentVal, p.unit)} {p.unit}
+                    {shownParam(p, currentVal)} {p.unit}
                   </span>
                 </div>
               </div>

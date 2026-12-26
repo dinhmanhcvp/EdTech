@@ -953,7 +953,7 @@ export const AiFab: React.FC<AiFabProps> = ({
               <Lasso className="w-4 h-4" />,
               () => (selectionCount > 0 ? onDrawSelected?.() : onLasso()),
             ),
-            sub('typed', 'Gõ đề', 'Dán hoặc gõ đề bài (đủ hoặc tóm tắt) để dựng hình', <FileText className="w-4 h-4" />, () => onGeoNew?.()),
+            sub('typed', 'Gõ đề', 'Dán hoặc gõ đề Toán, Lí, Hóa, Sinh: dựng hình hoặc mở mô hình đúng số liệu', <FileText className="w-4 h-4" />, () => onGeoNew?.()),
             // các chức năng chuyên sâu luôn hiện để biết có gì; mờ cho tới khi có hình
             sub('tools', 'Dựng', 'Cần có hình trước: vẽ từ vùng khoanh hoặc gõ đề', <Ruler className="w-4 h-4" />, () => undefined, {disabled: true}),
             sub('measure', 'Đo', 'Cần có hình trước: đo độ dài và góc', <Compass className="w-4 h-4" />, () => undefined, {disabled: true}),

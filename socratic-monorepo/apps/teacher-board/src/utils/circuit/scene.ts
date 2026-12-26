@@ -5,9 +5,9 @@
  */
 import type {SimulationBlueprint} from '@socratic/types';
 import type {Grip, P, S, SceneData, Shape} from '../presets/types';
-import {C, dot, f1, ln, poly, shadeHex, txt} from '../presets/sceneKit';
+import {C, dot, f1, ln, poly, shadeHex, txt, farad} from '../presets/sceneKit';
 import {advance, isDiode, rest, type Circuit, type Mem, type Part, type Pt, type Solution} from './netlist';
-import {amp, arrangement, circuitModel, detailOf, endsOf, glowOf, hertz, inWords, isLoad, isSeries, isSource, key, keyOf, modeOf, NOUN, num, phase, rangeFor, read, readoutsOf, slidersOf, stageOf, volt, wayOf, type CircuitState} from './model';
+import {amp, arrangement, circuitModel, detailOf, endsOf, glowOf, hertz, inWords, isLoad, isSeries, isSource, key, keyOf, mainKeyOf, modeOf, NOUN, num, phase, rangeFor, read, readoutsOf, slidersOf, stageOf, volt, wayOf, type CircuitState} from './model';
 import {arrange, boxOf, LINE, textWidth, track, wrap, type Anchor, type Box, type Note, type Spot, type XY} from './layout';
 import {coilLine} from './sketchCircuit';
 import {sourceTell, tellOf, whyOf} from './tell';
@@ -255,7 +255,7 @@ export function circuitScene(c: Circuit): SceneData {
       case 'ac':
         return cap(`${f1(v('e'), 1)} V`, '240 V', {more: `${f1(st.st[q.id].f!, 0)} Hz`, like: ['240 V', '200 Hz']});
       case 'capacitor':
-        return cap(`${f1(v('c'), 2)} µF`, top('c', 'µF'));
+        return cap(farad(v('c')), top('c', 'µF'));
       case 'inductor':
         return cap(`${f1(v('l'), 3)} H`, top('l', 'H', 3));
       case 'transformer':
@@ -320,8 +320,7 @@ export function circuitScene(c: Circuit): SceneData {
     rows.map((s, j) => txt(anchor === 'start' ? l : anchor === 'end' ? r : (l + r) / 2, (t + b) / 2 + (j - (rows.length - 1) / 2) * size * LINE + size * 0.35, s, {size, bold: true, fill, anchor}));
 
   // ---- vật cầm: thanh kéo nằm cạnh linh kiện đang chọn (biến trở con chạy thì cầm chính con chạy)
-  const resonant = mode === 'ac' && stores.length > 0;
-  const mainKey = (q: Part) => (q.kind === 'pot' ? key(q, 'x') : q.kind === 'ac' && resonant ? key(q, 'f') : sliders.find((s) => s.when?.[1][0] === q.id)?.key);
+  const mainKey = mainKeyOf(c, sliders);
   const tracks = new Map(parts.flatMap((d, i): [string, {from: XY; to: XY}][] => {
     const s = d.q.kind !== 'pot' && mainKey(d.q);
     return s ? [[d.q.id, track(anchorOf(d), i, bodies, spotsOf(parts.map((o) => captionOf(o, startP, first, first.sol as Solution))).map((x) => x.box), area)]] : [];

@@ -7,12 +7,21 @@ import {angle, boxOf, dist, headAxis, insidePoly, lenOf, mid, minus, project, to
 import {P, boxPts, hatchPts, ringPts, type Fig, type Found} from './mech';
 import {MOLS, METALS} from './sceneMore';
 import type {Mole} from './vsepr';
-import {artOf, CHAINS} from './sceneLife';
+import {artOf, CHAINS, uOfPlace} from './sceneLife';
+import {CELLS} from '../presets/hoaScene2';
+import type {InkGrip} from '../chalkHold';
+import {around, slide, swing} from './grips';
 import {clamp, endsOf, gapTo, hatchOf, headsAt, leftover, round, tiltOf, topDown, toSeg, type Blob, type Look, type Note, type Seg} from './shapes';
 
 export type Subj = 'PHYSICS' | 'CHEMISTRY' | 'BIOLOGY' | 'MATH' | undefined;
 type Read = (L: Look, subject: Subj) => Found | null;
 const sgn = (v: number): 1 | -1 => (v < 0 ? -1 : 1);
+/** đại lượng không có vị trí trên hình (khối lượng, cường độ dòng điện…): kéo LÊN là tăng */
+const UP: Pt = {x: 0, y: -1};
+/** bỏ qua `zone` đơn vị đầu: vật vừa đi ngang (đại lượng chính) vừa đi dọc (đại lượng phụ) không bị run tay làm đổi cái phụ */
+const past = (d: number, zone: number) => Math.sign(d) * Math.max(0, Math.abs(d) - zone);
+/** chọn mục cách mục đang chọn `by` bậc, không vượt hai đầu danh sách */
+const nth = (list: string[], was: number | string, by: number) => list[clamp(list.indexOf(String(was)) + Math.round(by), 0, list.length - 1)];
 const isBody = (b: Blob) => b.kind !== 'triangle' && b.ob.w < 2.6 * b.ob.h && b.ob.fill > 0.55;
 const bodyAt = (b: Blob, c: Pt): Pt[] => (b.kind === 'circle' ? ringPts(c, (b.ob.w + b.ob.h) / 4) : boxPts(c.x - (b.x1 - b.x0) / 2, c.y - (b.y1 - b.y0) / 2, c.x + (b.x1 - b.x0) / 2, c.y + (b.y1 - b.y0) / 2));
 const headPts = (a: Pt, b: Pt, s = 12): Pt[] => {
@@ -99,6 +108,7 @@ export const fall: Read = (L, subject) => {
       fig: {kind: 'fall', num: {h: 20}},
       slots: [{key: 'h', dim: 'length', sym: 'h', at: P(c.x, (c.y + gy) / 2)}, {key: 'h', dim: 'length', sym: 's', at: P(c.x, (c.y + gy) / 2)}],
       hold: (p, v) => clamp(((gy - p.y) / (gy - b.y1 || 1)) * v.h, 1, 100),
+      grips: (num) => [slide('vật rơi', around(b.pts), 'h', UP, num.h / Math.max(1, gy - b.y1))],
       tidy: [bodyAt(b, c), ...ground(gy, Math.min(f.a.x, f.b.x), Math.max(f.a.x, f.b.x)), [P(c.x, b.y1 + 8), P(c.x, b.y1 + 8 + 0.35 * (gy - b.y1))], headPts(P(c.x, b.y1), P(c.x, b.y1 + 8 + 0.35 * (gy - b.y1)))],
     };
   }
@@ -206,6 +216,28 @@ export const thrownArc: Read = (L, subject) => {
       fig: {kind: 'throw', num: {v: 10, a, h}, dir},
       slots: [{key: 'v', dim: 'speed', sym: 'v0', at: from}, {key: 'v', dim: 'speed', sym: 'v', at: from}, {key: 'a', dim: 'angle', sym: 'α', at: from}, {key: 'h', dim: 'length', sym: 'h', at: P(from.x, (from.y + gy) / 2)}],
       hold: (p) => clamp((Math.atan2(from.y - p.y, (p.x - from.x) * dir) * 180) / Math.PI, h ? -60 : 0, 85),
+      grips: (num) => {
+        const arrow = pointed.find((q) => along(q, from));
+        const px = arrow ? arrow.len / (num.v || 10) : 10; // đơn vị bảng cho mỗi m/s
+        // ngọn vận tốc đi theo tay: đổi góc và tốc độ cùng lúc
+        const aim = (name: string, box: InkGrip['box']): InkGrip => ({
+          name, box, move: (to, at, was) => {
+            const w = (Number(was.a) * Math.PI) / 180;
+            const x = Number(was.v) * Math.cos(w) + ((to.x - at.x) * dir) / px;
+            const y = Number(was.v) * Math.sin(w) - (to.y - at.y) / px;
+            return {v: Math.hypot(x, y), a: (Math.atan2(y, x) * 180) / Math.PI};
+          },
+        });
+        const ball = balls[0] ? around(balls[0].pts) : around([from], 18);
+        // bi: có mũi tên riêng thì bi là độ cao chỗ ném
+        const lift = (name: string, box: InkGrip['box']) => slide(name, box, 'h', UP, num.h / Math.max(1, gy - from.y));
+        return [
+          // thân mũi tên vẽ từ tâm bi hay bị nối liền vào đường bay: khi đó lấy đoạn đầu đường bay làm chỗ cầm
+          aim('mũi tên vận tốc', around(arrow ? [arrow.a, arrow.b] : [from, P(from.x + dir * 0.2 * span * Math.cos((num.a * Math.PI) / 180), from.y - 0.2 * span * Math.sin((num.a * Math.PI) / 180))], 12)),
+          num.h ? lift('vật ném', ball) : aim('vật ném', ball),
+          ...(num.h ? [lift('bờ cao', around([P(from.x, from.y + R), P(from.x, gy)], 14))] : []),
+        ];
+      },
       tidy: [pts, ringPts(P(from.x, from.y), R), ...ground(gy, Math.min(b.x0 - 30, floor.a.x, floor.b.x), Math.max(b.x1 + 30, floor.a.x, floor.b.x)), ...(h ? [[P(from.x, from.y + R), P(from.x, gy)]] : [])],
     };
   }
@@ -259,6 +291,10 @@ export const pushOrHit: Read = (L, subject): Found | null => {
     return {
       label: 'Hai vật va chạm', sure: true, used, fig: {kind: 'collide', num: {m1, m2, v1, v2}},
       slots: [{key: 'm1', dim: 'mass', sym: 'm1', at: A.c}, {key: 'm2', dim: 'mass', sym: 'm2', at: B.c}, {key: 'v1', dim: 'speed', sym: 'v1', at: P(A.c.x, A.y0)}, {key: 'v2', dim: 'speed', sym: 'v2', at: P(B.c.x, B.y0)}],
+      grips: (num) => ([[A, va, 'm1', 'v1', 'trái'], [B, vb, 'm2', 'v2', 'phải']] as const).flatMap(([b, q, m, v, side]) => [
+        slide(`xe bên ${side}`, around([...b.pts, ...wheels.filter((o) => o.c.x > b.x0 - o.size && o.c.x < b.x1 + o.size).flatMap((o) => o.pts)], 4), m, UP, 9 / 200),
+        ...(q ? [slide(`vận tốc xe bên ${side}`, around([q.a, q.b], 12), v, P(1, 0), (Math.abs(num[v]) || 5) / q.len)] : []),
+      ]),
       tidy: [bodyAt(A, cy(A)), bodyAt(B, cy(B)), ...ground(gy, Math.min(f.a.x, f.b.x), Math.max(f.a.x, f.b.x)), ...pull(A, v1), ...pull(B, v2)],
     };
   }
@@ -279,6 +315,14 @@ export const pushOrHit: Read = (L, subject): Found | null => {
     label: wheels.length ? 'Kéo xe trên mặt ngang' : 'Kéo vật trên mặt ngang', sure: true, used, fig: {kind: 'push', num: {F: 10, m: 2, mu: wheels.length ? 0.05 : 0.3}, dir, body: what},
     slots: [{key: 'F', dim: 'force', sym: 'F', at: e}, {key: 'm', dim: 'mass', sym: 'm', at: c}, {key: 'mu', dim: 'none', sym: 'μ', at: P(c.x, gy)}, {key: 'm', dim: 'force', sym: 'P', at: c, k: 0.1}],
     hold: (p, v) => clamp((((p.x - s.x) * dir) / dist(s, e)) * v.F, 0, 60),
+    grips: (num) => {
+      const pull = own[0].find((q) => sgn(q.b.x - q.a.x) === dir)!;
+      return [
+        slide('lực kéo', around([pull.a, pull.b], 12), 'F', P(dir, 0), num.F / dist(s, e)),
+        slide(what === 'cart' ? 'xe' : what === 'ball' ? 'bi' : 'vật', around([...b.pts, ...wheels.flatMap((o) => o.pts)], 4), 'm', UP, 19.5 / 200),
+        slide('mặt sàn', around([f.a, f.b], 14), 'mu', UP, (what === 'cart' ? 0.2 : 0.8) / 200),
+      ];
+    },
     tidy: [bodyAt(b, c), ...wheels.map((o) => ringPts(P(o.c.x, gy - o.size / 2), o.size / 2)), ...ground(gy, Math.min(f.a.x, f.b.x, e.x), Math.max(f.a.x, f.b.x, e.x)), [s, e], headPts(s, e)],
   };
 };
@@ -337,8 +381,20 @@ export const forces: Read = (L, subject) => {
   const same = Math.min(f1.len, f2.len) / top > 0.88;
   const F = (r: Arrow) => (same ? 10 : clamp(round((10 * r.len) / top, 0.5), 1, 20));
   const to = (r: Arrow) => P(O.x + (r.b.x - r.a.x), O.y + (r.b.y - r.a.y));
+  // F₂ quay theo chiều nào thì góc giữa hai lực tăng
+  const turns = sgn((f1.b.x - f1.a.x) * (f2.b.y - f2.a.y) - (f1.b.y - f1.a.y) * (f2.b.x - f2.a.x));
+  /** đầu mũi tên lực đi theo tay: xa gốc là lực mạnh hơn, quay quanh gốc là đổi góc */
+  const tip = (name: string, r: Arrow, key: 'F1' | 'F2', sense: number, size: number): InkGrip => ({
+    name,
+    box: around([r.b, P(r.b.x + 0.35 * (O.x - r.b.x), r.b.y + 0.35 * (O.y - r.b.y))], 16),
+    move: (to, from, was) => {
+      const turn = Math.atan2(to.y - O.y, to.x - O.x) - Math.atan2(from.y - O.y, from.x - O.x);
+      return {[key]: Number(was[key]) + ((dist(to, O) - dist(from, O)) * size) / r.len, a: Number(was.a) + (sense * Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI};
+    },
+  });
   return {
     label: 'Hợp hai lực', sure: true, used, fig: {kind: 'forces', num: {F1: F(f1), F2: F(f2), a: w}},
+    grips: (num) => [tip('lực F₁', f1, 'F1', -turns, num.F1), tip('lực F₂', f2, 'F2', turns, num.F2)],
     slots: [{key: 'F1', dim: 'force', sym: 'F1', at: f1.b}, {key: 'F2', dim: 'force', sym: 'F2', at: f2.b}, {key: 'a', dim: 'angle', sym: 'α', at: O}],
     tidy: [f1, f2].flatMap((r) => [[O, to(r)], headPts(O, to(r))]).concat(dot.some((b) => dist(b.c, O) < 1.6 * tol + b.size / 2) ? [ringPts(O, 7)] : []),
   };
@@ -371,6 +427,11 @@ export const strings: Read = (L, subject) => {
     return {
       label: 'Vật treo bằng hai dây', sure: true, used, fig: {kind: 'strings', num: {F1: 10, al: lean(tl), b: lean(tr)}},
       slots: [{key: 'F1', dim: 'force', sym: 'P', at: b.c}, {key: 'F1', dim: 'mass', sym: 'm', at: b.c, k: 10}, {key: 'al', dim: 'angle', sym: 'α', at: mid(tl, knot)}, {key: 'b', dim: 'angle', sym: 'β', at: mid(tr, knot)}],
+      grips: () => [
+        slide('vật treo', around(b.pts), 'F1', UP, 19 / 200),
+        swing('đầu dây trái', around([tl, P(tl.x + 0.35 * (knot.x - tl.x), tl.y + 0.35 * (knot.y - tl.y))], 16), 'al', knot, -1),
+        swing('đầu dây phải', around([tr, P(tr.x + 0.35 * (knot.x - tr.x), tr.y + 0.35 * (knot.y - tr.y))], 16), 'b', knot, 1),
+      ],
       tidy: [[top[0], knot], [top[1], knot], ...(drop ? [[knot, P(c.x, c.y - (b.y1 - b.y0) / 2)]] : []), bodyAt(b, c), ...(flat ? [[P(tl.x - 34, y), P(tr.x + 34, y)], ...hatchPts(P(tl.x - 34, y), P(tr.x + 34, y), 1)] : [...bar(tl), ...bar(tr)])],
     };
   }
@@ -416,6 +477,15 @@ export const charges: Read = (L, subject) => {
     label: 'Hai điện tích', sure: true, used, fig: {kind: 'charges', num: {q1: 3 * l.s, q2: 3 * r.s, d: 0.5}},
     slots: [{key: 'q1', dim: 'none', sym: 'q1', at: l.b.c}, {key: 'q2', dim: 'none', sym: 'q2', at: r.b.c}, {key: 'd', dim: 'length', sym: 'r', at: mid(l.b.c, r.b.c)}, {key: 'd', dim: 'length', sym: 'd', at: mid(l.b.c, r.b.c)}],
     hold: (p, v) => clamp((dist(p, l.b.c) / gap) * v.d, 0.2, 1),
+    // đi ngang: ra xa hay lại gần điện tích kia; đưa hẳn lên, xuống: đổi trị số điện tích
+    grips: (num) => ([[l, r, 'q1', 'trái'], [r, l, 'q2', 'phải']] as const).map(([me, other, key, side]): InkGrip => ({
+      name: `điện tích bên ${side}`,
+      box: around(me.b.pts, 4),
+      move: (to, from, was) => ({
+        d: Number(was.d) + (((to.x - from.x) * (me.b.c.x - other.b.c.x) + (to.y - from.y) * (me.b.c.y - other.b.c.y)) / gap) * (num.d / gap),
+        [key]: Number(was[key]) + (past(from.y - to.y, 40) * 10) / 200,
+      }),
+    })),
     tidy: q.flatMap((v) => [ringPts(v.b.c, (v.b.ob.w + v.b.ob.h) / 4), ...mark(v.b, v.s)]),
   };
 };
@@ -451,6 +521,14 @@ export const orbit: Read = (L, subject) => {
     label: 'Chuyển động tròn đều', sure: subject === 'PHYSICS' || arrows.length > 0, used, fig: {kind: 'orbit', num: {r: 1, T: 2, m: 0.5}},
     slots: [{key: 'r', dim: 'length', sym: 'r', at: mid(c, at)}, {key: 'r', dim: 'length', sym: 'R', at: mid(c, at)}, {key: 'T', dim: 'time', sym: 'T', at: c}, {key: 'm', dim: 'mass', sym: 'm', at}],
     hold: (p, v) => clamp((dist(p, c) / r) * v.r, 0.2, 2),
+    grips: (num) => {
+      const speed = arrows.find((a) => Math.abs(angle(minus(a.b, a.a), minus(m.c, c)) - 90) < 35);
+      return [
+        {name: 'vật quay', box: around(m.pts, 8), move: (to, from, was) => ({r: Number(was.r) + ((dist(to, c) - dist(from, c)) * num.r) / r})},
+        // kéo dài mũi tên vận tốc = quay nhanh hơn: chu kì ngắn lại đúng tỉ lệ
+        ...(speed ? [{name: 'mũi tên vận tốc', box: around([speed.a, speed.b], 12), move: (to, from, was) => ({T: (Number(was.T) * speed.len) / Math.max(0.25 * speed.len, speed.len + ((to.x - from.x) * (speed.b.x - speed.a.x) + (to.y - from.y) * (speed.b.y - speed.a.y)) / speed.len)})} satisfies InkGrip] : []),
+      ];
+    },
     tidy: [ringPts(c, r), ringPts(at, R), [c, edge], [at, tip], headPts(at, tip)],
   };
 };
@@ -535,6 +613,17 @@ export const cells: Read = (L, subject): Found | null => {
         const pick = {L: l ?? (r === 'Zn' ? 'Cu' : 'Zn'), R: r ?? (l === 'Cu' ? 'Ag' : 'Cu')};
         return {...f, pick};
       },
+      grips: () => {
+        const tubePts = [...bridge.flatMap((i) => L.D[i]), ...(tube?.pts ?? [])];
+        const metals = Object.keys(METALS); // xếp theo thế điện cực tăng dần
+        return [
+          slide('cầu muối', around(tubePts), 'br', UP, 100 / Math.max(60, deep - lip)),
+          ...([[A.t, rods[0], 'L', 'cl', 'trái'], [B.t, rods[1], 'R', 'cr', 'phải']] as const).flatMap(([t, rod, metal, conc, side]): InkGrip[] => [
+            {name: `điện cực ${side}`, box: around([P(rod.x, Math.max(rod.top, lip - 10)), P(rod.x, rod.bottom)], 14), move: (to, from, was) => ({[metal]: nth(metals, was[metal], (from.y - to.y) / 30)})},
+            slide(`cốc ${side}`, around(tankPts(t), 4), conc, UP, 2 / 200),
+          ]),
+        ];
+      },
     };
   }
   const one = ts.find((q) => q.rods.length === 2);
@@ -551,6 +640,13 @@ export const cells: Read = (L, subject): Found | null => {
   return {
     label: 'Bình điện phân', sure: true, used, fig: {kind: 'electrolysis', num: {I: 2, tm: 30}},
     slots: [{key: 'I', dim: 'none', sym: 'I', at: P(cx, top)}, {key: 'tm', dim: 'none', sym: 't', at: P(cx, top)}],
+    grips: () => [
+      // nguồn: khoảng giữa hai dây, phía trên miệng bình
+      slide('nguồn điện', {x0: rods[0].x + 14, y0: Math.min(...above.map((q) => q.b.y0)) - 10, x1: rods[1].x - 14, y1: t.y0 - 10}, 'I', UP, 9.5 / 200),
+      // chất bám ở điện cực nhiều dần theo thời gian điện phân
+      ...rods.map((q, i) => slide(`điện cực ${i ? 'phải' : 'trái'}`, around([P(q.x, Math.max(q.top, t.y0)), P(q.x, q.bottom)], 14), 'tm', UP, 119 / 200)),
+      {name: 'bình điện phân', box: around(tankPts(t), 4), move: (to, from, was) => ({cell: nth(Object.keys(CELLS), was.cell, (to.x - from.x) / 100)})},
+    ],
     tidy: [tankPts(t), [P(t.x0, t.y0 + 0.25 * (t.y1 - t.y0)), P(t.x1, t.y0 + 0.25 * (t.y1 - t.y0))], [P(rods[0].x, rods[0].bottom), P(rods[0].x, top), P(cx - 7, top)], [P(rods[1].x, rods[1].bottom), P(rods[1].x, top), P(cx + 7, top)], [P(cx - 7, top - 20), P(cx - 7, top + 20)], [P(cx + 7, top - 11), P(cx + 7, top + 11)]],
     refine: (f, notes) => {
       const s = notes.map((n) => plain(n.text)).join(' ');
@@ -720,6 +816,11 @@ export const lewis: Read = (L, subject) => {
       label: 'Cấu trúc phân tử', sure: subject === 'CHEMISTRY' && !atoms.some((a, k) => !degree[k] && a.b.size > 0.6 * h), used: new Set([...bonds.map((q) => q.s.i), ...dots]), slots: [],
       fig: {kind: 'mole', num: {}, g: first.g, guess: !first.known},
       tidy: [...bonds.map(({s}) => [s.a, s.b]), ...dots.map((i) => D[i])],
+      grips: () => [
+        turner('phân tử', linked.map((k) => atoms[k].b)),
+        // đặt tay lên nguyên tử trung tâm nào thì xem quanh nguyên tử đó, đưa ngang để xoay
+        ...linked.flatMap((k, i) => (degree[k] > 1 ? [turner(`nguyên tử trung tâm ${i + 1}`, [atoms[k].b], (_to, _from, was): Record<string, string> => ('at' in was ? {at: String(i)} : {}))] : [])),
+      ],
       refine: (f, notes) => {
         const q = whole((k) => elOf(k, notes));
         return {...f, g: q.g, guess: !q.known};
@@ -754,6 +855,15 @@ export const lewis: Read = (L, subject) => {
   const fig: Fig = {kind: 'lewis', num: {}, mol: first.id, guess: !known(hint)};
   return {
     label: 'Cấu trúc phân tử', sure: !loose && (subject === 'CHEMISTRY' || (known(hint) && first.s >= 8)), used, slots: [], fig,
+    grips: () => [
+      turner('phân tử', atoms.filter((_, k) => degree[k]).map((a) => a.b)),
+      // nguyên tử trung tâm: đưa hẳn lên, xuống để đổi sang chất cùng số liên kết
+      turner('nguyên tử trung tâm', [atoms[c].b], (to, from, was): Record<string, string> => {
+        if (!('m' in was)) return {};
+        const same = Object.keys(MOLS).filter((id) => MOLS[id].e.length === MOLS[String(was.m)].e.length);
+        return {m: nth(same, was.m, past(from.y - to.y, 30) / 40)};
+      }),
+    ],
     tidy: [...bonds.map(({s}) => [s.a, s.b]), ...dots.map((i) => D[i])],
     refine: (f, notes) => {
       const own = {c: elOf(c, notes), e: stars.map((q) => elOf(q.k, notes))};
@@ -792,6 +902,12 @@ export function fillH(m: Mole): Mole {
   });
   return g;
 }
+/** vùng các chữ nguyên tử: đưa tay ngang là xoay phân tử (cùng thang với vật cầm của cảnh) */
+const turner = (name: string, boxes: {x0: number; y0: number; x1: number; y1: number}[], also?: InkGrip['move']): InkGrip => ({
+  name,
+  box: around(boxes.flatMap((b) => [P(b.x0, b.y0), P(b.x1, b.y1)]), 6),
+  move: (to, from, was) => ({rot: Number(was.rot) + (to.x - from.x) / 0.9, ...also?.(to, from, was)}),
+});
 const scoreFlip = (id: string, a: string, b: string[], order: string) => {
   const m = MOLS[id];
   if (m.e.length !== 1) return -9;
@@ -832,11 +948,45 @@ export const circulation: Read = (L, subject) => {
     links.push(i);
   });
   if (seen.up.size < 2 || seen.down.size < 2) return null;
+  // mỗi mạch là động mạch hay tĩnh mạch, của vòng nào: theo khối nó nối tới và bên trái hay phải của tim
+  const vessel = (upper: boolean, side: 1 | -1, fallback: Pt): Pt => {
+    const i = links.find((k) => (D[k][D[k].length >> 1].y < heart.c.y) === upper && sgn(D[k][D[k].length >> 1].x - heart.c.x) === side);
+    return i === undefined ? fallback : D[i][D[i].length >> 1];
+  };
   eat(used, ...links);
   arrowsOf(L, used, 0.02).forEach((a) => a.len < 0.17 * span && eat(used, ...a.strokes));
   if (leftover(L, used).big.length) return null;
   return {
     label: 'Sơ đồ tuần hoàn', sure: subject === 'BIOLOGY', used, slots: [], fig: {kind: 'circulation', num: {}},
+    grips: () => {
+      // nhìn từ phía trước: nửa trái của hình tim là tim phải
+      const room = (dx: 1 | -1, dy: 1 | -1) => P(heart.c.x + (dx * (heart.x1 - heart.x0)) / 4, heart.c.y + (dy * (heart.y1 - heart.y0)) / 4);
+      const lung = lungs.reduce((a, b) => (a.c.x < b.c.x ? a : b));
+      // đường máu đi vẽ trên hình của thầy, khép kín
+      const way: [Pt, string][] = [
+        [room(1, 1), 'tâm thất trái'], [vessel(false, 1, P(body.c.x + span / 8, (heart.y1 + body.y0) / 2)), 'động mạch chủ'], [body.c, 'mao mạch các cơ quan'], [vessel(false, -1, P(body.c.x - span / 8, (heart.y1 + body.y0) / 2)), 'tĩnh mạch'],
+        [room(-1, -1), 'tâm nhĩ phải'], [room(-1, 1), 'tâm thất phải'], [vessel(true, -1, P(heart.c.x - span / 8, (heart.y0 + lung.y1) / 2)), 'động mạch phổi'], [lung.c, 'mao mạch phổi'], [vessel(true, 1, P(heart.c.x + span / 8, (heart.y0 + lung.y1) / 2)), 'tĩnh mạch phổi'], [room(1, -1), 'tâm nhĩ trái'],
+      ];
+      /** tay ở điểm này của sơ đồ thì hồng cầu ở % mấy của vòng */
+      const lap = (p: Pt) => {
+        const got = way.map(([a, at], i) => {
+          const [b, next] = way[(i + 1) % way.length];
+          const [dx, dy] = [b.x - a.x, b.y - a.y];
+          const f = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+          const u = uOfPlace(at);
+          return {d: Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f), u: u + f * ((uOfPlace(next) - u + 1) % 1)};
+        }).sort((v, w) => v.d - w.d)[0];
+        return got.u * 100;
+      };
+      // hồng cầu đuổi theo tay: vừa đặt chưa nhảy, đưa một đoạn là tới đúng chỗ tay
+      const move: InkGrip['move'] = (to, from, was) => {
+        const c = Number(was.c);
+        const d = ((((lap(to) - c + 50) % 100) + 100) % 100) - 50;
+        return {c: (c + d * Math.min(1, dist(to, from) / 40) + 100) % 100};
+      };
+      const rooms = ([[-1, -1, 'tâm nhĩ phải'], [-1, 1, 'tâm thất phải'], [1, -1, 'tâm nhĩ trái'], [1, 1, 'tâm thất trái']] as const).map(([dx, dy, name]): InkGrip => ({name, box: around([P(heart.c.x, heart.c.y), P(dx < 0 ? heart.x0 : heart.x1, dy < 0 ? heart.y0 : heart.y1)], 0), move}));
+      return [...rooms, ...lungs.map((b): InkGrip => ({name: 'phổi', box: around(b.pts, 0), move})), {name: 'các cơ quan', box: around(body.pts, 0), move}];
+    },
     tidy: [...all.map((b) => (b.kind === 'box' ? boxPts(b.x0, b.y0, b.x1, b.y1) : ringPts(b.c, (b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2))), ...links.map((i) => D[i])],
   };
 };
@@ -870,6 +1020,11 @@ export const chain: Read = (L, subject) => {
   return {
     // chữ chưa đọc ra thì có thể là sơ đồ khác (ADN → ARN → protein): chờ đọc được tên loài mới tự mở
     label: 'Chuỗi thức ăn', sure: false, used, slots: [], fig: {kind: 'chain', num: {}, names: CHAINS[n], guess: true}, refine,
+    // nhấc loài nào ra khỏi chỗ là bỏ loài đó (đang bỏ rồi thì trả lại); đưa về chỗ cũ là thôi
+    grips: () => order.map((b, i): InkGrip => {
+      const box = around([P(b.x0, b.y0), P(b.x1, b.y1)]);
+      return {name: `loài thứ ${i + 1}`, box, move: (to, _from, was) => ({cut: to.x > box.x0 && to.x < box.x1 && to.y > box.y0 && to.y < box.y1 ? was.cut : was.cut === String(i) ? '-1' : String(i)})};
+    }),
     tidy: arrows.flatMap((q) => [[q.a, q.b], headPts(q.a, q.b)]),
   };
 };

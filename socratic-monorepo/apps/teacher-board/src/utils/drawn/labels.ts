@@ -78,14 +78,19 @@ export function forceLayer(out: Shape[], W: number, H: number): ForceLayer {
           const b: Box = [c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2];
           const wide: Box = [b[0] - 2, b[1] - 1, b[2] + 2, b[3] + 1];
           let cost = i * 0.5;
+          // phần phạt chỉ cộng thêm: đã không hơn chỗ tốt nhất thì thôi, khỏi xét tiếp (hàm này chạy mỗi khung hình)
+          const lost = () => !!best && cost >= best.cost;
+          if (lost()) return;
           if (wide[0] < 2 || wide[1] < 1 || wide[2] > W - 2 || wide[3] > H - 1) cost += 400;
           for (const q of boxes) if (shared(wide, q)) cost += 60 + shared(wide, q);
+          if (lost()) return;
           const pts = [0, 0.33, 0.67, 1].flatMap((u) => [0, 0.5, 1].map((v): XY => [b[0] + u * w, b[1] + v * h]));
           for (const {q, big} of solids) {
             const k = pts.filter(([x, y]) => covers(q, x, y)).length;
             // nằm trọn trên mặt gỗ rộng thì vẫn đọc rõ; vắt qua mép hay đè lên vật thì không
             if (k) cost += big && k === pts.length ? 6 : 20 + 3 * k;
           }
+          if (lost()) return;
           for (const {q, cost: z} of lines) if (Array.from({length: 25}, (_, j) => j / 24).some((u) => { const [x, y] = [q.x1 + (q.x2 - q.x1) * u, q.y1 + (q.y2 - q.y1) * u]; return x > b[0] && x < b[2] && y > b[1] && y < b[3]; })) cost += z;
           if (!best || cost < best.cost) best = {cost, c};
         });

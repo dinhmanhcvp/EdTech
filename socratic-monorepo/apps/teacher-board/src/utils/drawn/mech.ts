@@ -1,4 +1,6 @@
 /** Hình cơ học vẽ tay → số liệu của hình: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, con lắc lò xo, vật trong chất lỏng, ròng rọc. */
+import type {InkGrip} from '../chalkHold';
+import {around, slide, swing} from './grips';
 import {angle, boxOf, dist, insidePoly, mid, minus, project, type Pt} from './ink';
 import {clamp, coilOf, endsOf, gapTo, hatchOf, headsAt, leftover, round, topDown, toSeg, type Blob, type Look, type Note, type Slot} from './shapes';
 
@@ -22,6 +24,8 @@ export interface Found {
   refine?: (fig: Fig, notes: Note[]) => Fig;
   /** bảng phấn: tay ở điểm này của hình vẽ thì vật đang cầm (`grip.key` của mô hình) có giá trị bao nhiêu, theo đúng tỉ lệ hình */
   hold?: (p: Pt, num: Fig['num']) => number;
+  /** bảng phấn: từng vật trên hình cầm được riêng (xem `InkGrip`); `num` = số liệu đã điền của hình */
+  grips?: (num: Fig['num']) => InkGrip[];
   /** nửa bề dài vật cầm, theo đơn vị của `hold` */
   half?: number;
   /** vùng đặt tay khi rộng hơn chính hình vẽ (ống dây: khoảng trống hai bên để đưa lõi vào, ra) */
@@ -153,6 +157,13 @@ export function lever(L: Look): Found | null {
         // vật vẽ đúng điểm tựa: chưa có tỉ lệ riêng, lấy tỉ lệ của cả thanh
         return d > 0 && Math.abs(last.s - O) > 1 ? ((along(p) - O) / (last.s - O)) * d : (along(p) - O) * (last.s < O ? -k : k);
       },
+      grips: (v) => loads.map((q, i) => {
+        // tỉ lệ riêng của vật: số ghi trên bảng ↔ khoảng cách đã vẽ; vật sát điểm tựa thì lấy tỉ lệ cả thanh
+        const per = Math.abs(q.s - O) > 0.08 * len && v[`d${i}`] > 0 ? v[`d${i}`] / Math.abs(q.s - O) : k;
+        const foot = P(l.x + ((r.x - l.x) * q.s) / len, l.y + ((r.y - l.y) * q.s) / len);
+        const side = q.s < O ? -1 : 1;
+        return slide(q.force ? `lực F${i + 1}` : `vật ${i + 1}`, around(q.blob ? q.blob.pts : [foot, q.at], q.blob ? 10 : 16), `d${i}`, P((side * (r.x - l.x)) / len, (side * (r.y - l.y)) / len), per);
+      }),
       fig: {kind: 'lever', num, bar: [round((O * k), 0.01), round((len - O) * k, 0.01)], loads: loads.map((q) => ({side: q.s < O ? -1 : 1, hang: q.hang, force: !!q.force, up: !!q.up, press: !!q.press, round: q.blob?.kind === 'circle'}))},
     };
   }
@@ -218,6 +229,10 @@ export function incline(L: Look): Found | null {
       slots: [
         {key: 'al', dim: 'angle', sym: 'α', at: w.toe}, {key: 'm', dim: 'mass', sym: 'm', at: body.c}, {key: 'mu', dim: 'none', sym: 'μ', at: c0}, {key: 'len', dim: 'length', sym: 'l', at: mid(w.toe, w.top)}, {key: 'len', dim: 'length', sym: 's', at: mid(w.toe, w.top)}, {key: 'h', dim: 'length', sym: 'h', at: mid(w.top, foot)},
       ],
+      grips: () => [
+        slide(body.kind === 'circle' ? 'bi' : 'vật', around(body.pts), 'x0', ux, 100 / s),
+        swing('đỉnh dốc', around([w.top], 28), 'al', w.toe, dir),
+      ],
       tidy: [[w.toe, w.top, foot, w.toe], body.kind === 'circle' ? ringPts(place(0, (hw + hh) / 2), (hw + hh) / 2) : [place(-hw, 0), place(-hw, 2 * hh), place(hw, 2 * hh), place(hw, 0), place(-hw, 0)]],
     };
   }
@@ -270,6 +285,16 @@ export function pendulum(L: Look): Found | null {
     return {
       label: 'Con lắc đơn', sure: !!ceil, used,
       hold: (p) => ((th < -3 ? -1 : 1) * Math.atan2(p.x - top.x, p.y - top.y) * 180) / Math.PI,
+      grips: (v) => [{
+        name: 'quả nặng', box: around(bob.pts),
+        move: (to, from, was) => {
+          const at = (p: Pt) => Math.atan2(p.x - top.x, p.y - top.y);
+          const pull = dist(top, to) - dist(top, from);
+          // tay đưa theo cung không tròn hẳn: lệch dọc dây ít thì chưa phải đổi chiều dài
+          const long = Math.sign(pull) * Math.max(0, Math.abs(pull) - 0.12 * far);
+          return {a0: Number(was.a0) + ((th < -3 ? -1 : 1) * (at(to) - at(from)) * 180) / Math.PI, l: Number(was.l) + (long * v.l) / far};
+        },
+      }],
       fig: {kind: 'pendulum', num: {l: 1, a0, m: 0.2, g: 9.8}, side: th < -3 ? -1 : 1},
       slots: [{key: 'l', dim: 'length', sym: 'l', at: mid(top, end)}, {key: 'a0', dim: 'angle', sym: 'α', at: top}, {key: 'm', dim: 'mass', sym: 'm', at: bob.c}, {key: 'g', dim: 'none', sym: 'g', at: bob.c}],
       tidy: [[P(top.x - cw, top.y), P(top.x + cw, top.y)], ...hatchPts(P(top.x - cw, top.y), P(top.x + cw, top.y), 1), [top, near], bodyPts(bob)],
@@ -314,6 +339,11 @@ export function springMass(L: Look): Found | null {
     label: 'Con lắc lò xo', sure: !!wall, used,
     // hình không ghi tỉ lệ: coi lò xo đã vẽ dài 20 cm
     hold: (p) => (Math.abs(flat ? p.x - body.c.x : p.y - body.c.y) * 20) / dist(coil.a, coil.b),
+    grips: () => [
+      // t = 0 vật đang giữ ở +A: xa tường (nằm ngang), xuống dưới (thẳng đứng)
+      slide('vật', around(body.pts), 'A', flat ? P(dir, 0) : P(0, 1), 20 / dist(coil.a, coil.b)),
+      slide('lò xo', around(D[ci]), 'k', P(0, -1), 0.95),
+    ],
     fig: {kind: 'spring', num: {k: 40, m: 0.4, A: 4}, flat, dir, n, round: body.kind === 'circle'},
     slots: [{key: 'k', dim: 'stiff', sym: 'k', at: mid(coil.a, coil.b)}, {key: 'm', dim: 'mass', sym: 'm', at: body.c}, {key: 'A', dim: 'length', sym: 'A', at: body.c, k: 100}],
     tidy: [wa, ...hatchPts(wa[0], wa[1], flat ? (dir > 0 ? -1 : 1) : dir > 0 ? 1 : -1), zig, bodyPts(body), ...(flat ? [[P(Math.min(A.x, body.x0) - 4, body.y1), P(Math.max(A.x, body.x1) + 30, body.y1)]] : [])],
@@ -370,6 +400,17 @@ export function buoyancy(L: Look): Found | null {
     return {
       label: 'Vật trong chất lỏng', sure: true, used,
       fig: {kind: 'buoy', num: {rho, rhoL: 1000, V: 200}, hung: !!rope, round: b.kind === 'circle', size: round(clamp((b.x1 - b.x0) / w, 0.15, 0.6), 0.01), level: round(clamp((t.y1 - wy) / h, 0.35, 0.9), 0.01)},
+      grips: () => [{
+        name: 'vật', box: around(b.pts),
+        move: (to, from, was) => {
+          const tall = b.y1 - b.y0;
+          const rest = Number(was.rho) / Number(was.rhoL);
+          // z 100% ứng với đoạn vật đi được trên hình; vật chìm: tay nhấc LÊN là z tăng
+          const up = !rope && rest > 1;
+          const way = rope ? tall : up ? Math.max(b.y0 - wy, 0.5 * tall) : Math.max((1 - rest) * tall, 0.5 * tall);
+          return {z: Number(was.z) + ((up ? from.y - to.y : to.y - from.y) * 100) / way};
+        },
+      }],
       slots: [{key: 'rho', dim: 'density', sym: 'ρ', at: c}, {key: 'rho', dim: 'density', sym: 'D', at: c}, {key: 'rhoL', dim: 'density', sym: 'ρ0', at: P(t.x1, (wy + t.y1) / 2)}, {key: 'V', dim: 'volume', sym: 'V', at: c}, {key: 'm', dim: 'mass', sym: 'm', at: c}],
       tidy: [[P(t.x0, t.y0), P(t.x0, t.y1), P(t.x1, t.y1), P(t.x1, t.y0)], ...(b.y0 < wy ? [[P(t.x0, wy), P(b.x0, wy)], [P(b.x1, wy), P(t.x1, wy)]] : [[P(t.x0, wy), P(t.x1, wy)]]), bodyPts(b), ...(rope ? [[P(c.x, topDown(rope)[0].y), P(c.x, b.y0)]] : [])],
     };
@@ -415,8 +456,13 @@ export function pulley(L: Look): Found | null {
       const cy = w.c.y;
       const line = (q: typeof lt, bd?: Blob) => [P(w.c.x + q.side * r, cy), P(w.c.x + q.side * r, bd ? bd.y0 : q.end.y)];
       const num: Record<string, number> = two ? {m1, m2: m1 === m2 ? m2 + 1 : m2} : {m1: 2};
+      // mô hình vẽ 1 m bằng 65 (hai vật) hay 160 (một vật) khi bán kính là 44
+      const px = ((two ? 65 : 160) * r) / 44;
       return {
         label: 'Ròng rọc cố định', sure: true, used,
+        grips: () => (two
+          ? [slide('vật m₁', around(a!.pts), 'y0', P(0, -1), 1 / px), slide('vật m₂', around(b!.pts), 'y0', P(0, 1), 1 / px)]
+          : [slide('vật', around((a ?? b)!.pts), 's', P(0, -1), 1 / px), slide('đầu dây', around([free!.end], 26), 's', P(0, 1), 1 / px)]),
         fig: {kind: 'pulley', num, type: 'fixed', two, load: a ? -1 : 1, hang: [((a?.y0 ?? cy) - cy) / r, ((b?.y0 ?? cy) - cy) / r].map((v) => Math.round(v * 10) / 10)},
         slots: two
           ? [{key: 'm1', dim: 'mass', sym: 'm1', at: a!.c}, {key: 'm2', dim: 'mass', sym: 'm2', at: b!.c}]
@@ -437,8 +483,11 @@ export function pulley(L: Look): Found | null {
     headsAt(L, pull.end, topDown(pull.s)[1], used).strokes.forEach((i) => used.add(i));
     if (leftover(L, used).big.length) continue;
     const X = (q: typeof lt) => w.c.x + q.side * r;
+    // mô hình: vật lên 1 m vẽ 70 (bán kính 44), đầu dây phải đi gấp đôi
+    const px = (70 * r) / 44;
     return {
       label: 'Ròng rọc động', sure: true, used,
+      grips: () => [slide('vật', around(load.pts), 's', P(0, -1), 2 / px), slide('đầu dây', around([pull.end], 26), 's', P(0, -1), 1 / px)],
       fig: {kind: 'pulley', num: {m1: 4}, type: 'movable', two: false, load: pull.side},
       slots: [{key: 'm1', dim: 'mass', sym: 'm', at: load.c}, {key: 'm1', dim: 'force', sym: 'P', at: load.c, k: 0.1}],
       tidy: [ringPts(w.c, r), [P(X(fixed), w.c.y), P(X(fixed), fixed.end.y)], [P(X(pull), w.c.y), P(X(pull), pull.end.y)], [P(X(pull) - 7, pull.end.y + 12), P(X(pull), pull.end.y), P(X(pull) + 7, pull.end.y + 12)], [P(X(fixed) - 40, fixed.end.y), P(X(fixed) + 40, fixed.end.y)], ...hatchPts(P(X(fixed) - 40, fixed.end.y), P(X(fixed) + 40, fixed.end.y), 1), [w.c, P(w.c.x, load.y0)], bodyPts(load, P(w.c.x, load.c.y))],

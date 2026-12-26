@@ -1294,3 +1294,18 @@ Chọn một dụng cụ thì đĩa đóng lại để bạn chạm lên hình; 
 **Vẽ thêm trực tiếp trên hình (AI → Vẽ hình → Dụng cụ):** Đoạn nối (chạm 2 điểm), Trung điểm (2 điểm), Điểm trên cạnh (chạm vào cạnh), Chân vuông góc (điểm rồi 2 điểm của đường thẳng), Thiết diện (3 điểm); **Yêu cầu** để thêm bằng lời (ví dụ `Gọi N là trung điểm SC`); Hoàn tác / Làm lại.
 
 **Giới hạn:** chỉ chiếu xiên kiểu sách giáo khoa (chưa xoay 3D tự do); không có đường tròn, mặt cầu, mặt nón, mặt trụ; đề nhiều bước tính toán chỉ được dựng phần hình, không giải bài; câu không hiểu được hiện trong danh sách ⚠ ở ô xem trước (khi nhập đề) thay vì bị bỏ qua lặng lẽ.
+
+## Đề Vật lí, Hóa học, Sinh học
+
+Đọc đề (AI → Giọng nói), gõ đề, hoặc khoanh đề trên bảng rồi **Trực quan**. Nói trọn một đề, có số liệu và câu hỏi; không cần nói tên mô hình.
+
+- `Một vật khối lượng 2 kg trượt trên mặt phẳng nghiêng góc 30 độ, hệ số ma sát không phẩy hai. Tính gia tốc của vật.`
+- `Điện trở R1 bằng 4 ôm nối tiếp với cụm R2 song song R3, R2 bằng 6 ôm, R3 bằng 12 ôm, nguồn 12 vôn. Tính cường độ dòng điện qua mỗi điện trở.`
+- `Điện phân dung dịch copper(II) sulfate với điện cực trơ, dòng điện 5 ampe trong 16 phút. Tính khối lượng copper bám vào cathode.`
+- `Gene A quy định hoa đỏ trội hoàn toàn so với gene a quy định hoa trắng. Cho cây hoa đỏ dị hợp lai với cây hoa trắng. Tìm tỉ lệ kiểu hình.`
+
+**Khi đọc bằng lời:** nói tới vật nào, vật đó hiện ngay trên bàn; đủ tình huống thì các vật ghép thành mô hình và các số đọc sau vào thẳng mô hình đang chạy. Cứ đọc liền mạch cả đề, không cần chờ.
+
+**Soát lại:** bảng báo "Đã dựng theo đề: …" kèm các số đã lấy và số không dùng. Sai số nào thì kéo thanh trượt của số đó.
+
+**Mô hình không giải hộ:** số đề không cho hiện dấu "?". Dùng hiện tượng, mũi tên, đồ thị và công thức để hỏi học sinh, rồi các em tự tính.

@@ -11,6 +11,13 @@ export interface Skeleton {
   /** đỉnh có chữ viết cạnh mà máy chưa đọc ra */
   unread: number[];
 }
+/** nhóm chọn được ở đầu mạch */
+export const SWAP = ['CH3', 'OH', 'NH2', 'COOH', 'CHO', 'NO2', 'Cl', 'Br', 'C2H5', 'OCH3', 'SO3H', 'CN', 'F', 'I'];
+/** chỗ gắn nhóm thay được: đầu mạch nối bằng liên kết đơn, chưa viết chữ hoặc viết nhóm có trong `SWAP`; thứ tự = khoá g0, g1… */
+export const swapEnds = (m: Skeleton): number[] => m.atoms.map((_, k) => k).filter((k) => {
+  const own = m.bonds.filter(([a, b]) => a === k || b === k);
+  return own.length === 1 && own[0][2] === 1 && (m.atoms[k].g === undefined || SWAP.includes(m.atoms[k].g!));
+}).slice(0, 6);
 type El = 'C' | 'H' | 'O' | 'N' | 'S' | 'F' | 'Cl' | 'Br' | 'I';
 export const MASS: Record<El, number> = {C: 12, H: 1, O: 16, N: 14, S: 32, F: 19, Cl: 35.5, Br: 80, I: 127};
 /** nhóm nguyên tử: các nguyên tử (nguyên tử đầu gắn vào mạch), liên kết trong nhóm, chữ hiện trên hình */

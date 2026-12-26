@@ -272,3 +272,49 @@ describe('mọi hình thuộc phần này: bố cục, vật cầm, lời kể',
       }
     });
 });
+
+describe('vật cầm trên hình phấn: quang hệ, đường tia, nhiều lực, nhiều điện tích, giản đồ', () => {
+  const cases: [string, () => Parameters<typeof recognizeDrawn>[0]][] = [
+    ...Object.entries(LIGHTS).map(([k, v]): [string, () => Parameters<typeof recognizeDrawn>[0]] => [k, () => v[0](sketchPad(3))]),
+    ...Object.entries({...MANY, ...HILLS}).map(([k, v]): [string, () => Parameters<typeof recognizeDrawn>[0]] => [k, () => v.draw(sketchPad(3))]),
+  ];
+  const MINE = ['lens', 'mirror', 'refraction', 'bench', 'path', 'motion', 'energy', 'growth', 'steps', 'sum', 'field'];
+  it.each(cases)('%s: có vật cầm, mới đặt tay không nhảy, đưa tay đi thì đổi', (_name, ink) => {
+    const hit = recognizeDrawn(ink())[0];
+    if (!hit || !MINE.includes(hit.fig.kind)) return;
+    const d = drawnScene(hit.fig);
+    const was = {...initialP(d), ...initialS(d)};
+    const grips = hit.grips?.(hit.fig.num) ?? [];
+    expect(grips.length).toBeGreaterThan(0);
+    for (const g of grips) {
+      const at = {x: (g.box.x0 + g.box.x1) / 2, y: (g.box.y0 + g.box.y1) / 2};
+      for (const [k, v] of Object.entries(g.move(at, at, was))) {
+        const q = d.sliders!.find((s) => s.key === k);
+        if (q) near(Number(v), Number(was[k]), q.step + 1e-6, `${g.name} ${k} nhảy`);
+      }
+      const moved = [[70, 0], [-70, 0], [0, 70], [0, -70], [50, 50]].some(([x, y]) => Object.entries(g.move({x: at.x + x, y: at.y + y}, at, was)).some(([k, v]) => {
+        expect(k in was, `${g.name}: ${k}`).toBe(true);
+        return typeof v === 'string' ? v !== was[k] : Math.abs(v - Number(was[k])) > 1e-6;
+      }));
+      expect(moved, g.name).toBe(true);
+    }
+  });
+
+  it('vật đi đúng chiều tay', () => {
+    const hit = recognizeDrawn(OPTICS.lens(1))[0];
+    const grips = hit.grips!(hit.fig.num);
+    const was = initialP(drawnScene(hit.fig));
+    const drag = (name: string, dx: number, dy: number) => grips.find((g) => g.name.startsWith(name))!.move({x: dx, y: dy}, {x: 0, y: 0}, was);
+    // vật sáng đứng bên trái kính: đưa sang phải là lại gần kính; kéo ngọn lên là cao thêm
+    expect(Number(drag('vật sáng', 40, 0).d)).toBeLessThan(was.d);
+    expect(Number(drag('ngọn vật', 0, -40).h)).toBeGreaterThan(was.h);
+    const sum = Object.values(MANY).map((v) => recognizeDrawn(v.draw(sketchPad(3)))[0]).find((h) => h?.fig.kind === 'sum')!;
+    const d = initialP(drawnScene(sum.fig));
+    for (const g of sum.grips!(sum.fig.num)) {
+      const out = g.move({x: 40, y: 0}, {x: 0, y: 0}, d);
+      const [F, a] = Object.keys(out);
+      const x = (p: Record<string, number | string>) => Number(p[F]) * Math.cos(Number(p[a]) * R);
+      expect(x(out), g.name).toBeGreaterThan(x(d));
+    }
+  });
+});

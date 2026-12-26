@@ -6,6 +6,7 @@ import { setupHiDpiCanvas } from './visualKit';
 import {angleArc, glowPath, hatch, hudCard, lensBody, shadedBlock, stageFill} from '../utils/canvasKit';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
 import { computeProjectile } from '../utils/physics';
+import { useVeil, veilText } from '../utils/problem/veil';
 import { Waves, Zap, Compass, ArrowUpRight, Scale } from 'lucide-react';
 import { formatCanvasMath } from '../utils/canvasMath';
 import { lensCase, principalRays, specialPoints, thinLensImage, type LensKind } from '../utils/thinLens';
@@ -325,6 +326,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
   isHologram = false,
 }: Props) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const veil = useVeil();
+  const vt = (x: string) => formatCanvasMath(veil ? veilText(x, veil.given) : x);
   const timeRef = useRef<number>(0);
 
   // Motion trails for Projectile and Pendulum
@@ -530,6 +533,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
       if (currentMode === 'RIPPLE_TANK') {
         const lambda = params.lambda ?? 24; // bước sóng: 1 px trên hình = 1 mm trong khay sóng
         const freq = params.f ?? 2.5; // Frequency in Hz
+        const shown = Math.min(freq, 5); // nhanh hơn 5 Hz thì chiếu chậm cho mắt kịp nhìn
         const sourceDist = params.d ?? 130; // Distance between sources
         const deltaPhi = params.deltaPhi ?? 0; // Phase diff in rad
 
@@ -555,11 +559,11 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         const cy = tankTop + tankH / 2;
         const s1x = tankLeft + (tankW / 2) - sourceDist / 2;
         const s2x = tankLeft + (tankW / 2) + sourceDist / 2;
-        live = {kL: tankLeft, kT: tankTop, kW: tankW, kH: tankH, cy, s1x, s2x, lam: lambda, d: sourceDist, f: freq, dphi: deltaPhi, rL: 390, rR: 605, rT: 55, rB: 265, tl: t};
+        live = {kL: tankLeft, kT: tankTop, kW: tankW, kH: tankH, cy, s1x, s2x, lam: lambda, d: sourceDist, f: shown, dphi: deltaPhi, rL: 390, rR: 605, rT: 55, rB: 265, tl: t};
 
         // Render Wave Interference Field via Iso-phase Hyperbolic Fringes
         const kWave = (2 * Math.PI) / lambda;
-        const omegaWave = 2 * Math.PI * freq;
+        const omegaWave = 2 * Math.PI * shown;
 
         // Simulated water tank pool with reflections
         ctx.fillStyle = 'rgba(2, 132, 199, 0.04)';
@@ -606,7 +610,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.strokeStyle = 'rgba(14, 165, 233, 0.25)';
         // đỉnh sóng đi đúng một bước sóng trong một chu kì (v = λf); vòng của S₂ lệch theo Δφ
         for (const [sx, ph] of [[s1x, 0], [s2x, deltaPhi / (2 * Math.PI)]]) {
-          for (let r = ((((t * freq + ph) % 1) + 1) % 1) * lambda; r < waveRadiusMax; r += lambda) {
+          for (let r = ((((t * shown + ph) % 1) + 1) % 1) * lambda; r < waveRadiusMax; r += lambda) {
             ctx.beginPath();
             ctx.arc(sx, cy, r, 0, Math.PI * 2);
             ctx.stroke();
@@ -683,8 +687,8 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         // Telemetry badges
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(formatCanvasMath(`Bước sóng λ: ${lambda} mm | f: ${freq} Hz | v = λf = ${((lambda * freq) / 10).toFixed(1)} cm/s`), 16, LH - 18);
-        ctx.fillText(formatCanvasMath(`Khoảng cách 2 nguồn d: ${sourceDist} mm (${(sourceDist / lambda).toFixed(1)}λ)`), 16, LH - 6);
+        ctx.fillText(vt(`Bước sóng λ: ${lambda} mm | f: ${freq} Hz | v = λf = ${((lambda * freq) / 10).toFixed(1)} cm/s${shown < freq ? ` (chiếu chậm ${Number((freq / shown).toPrecision(2))} lần)` : ''}`), 16, LH - 18);
+        ctx.fillText(vt(`Khoảng cách 2 nguồn d: ${sourceDist} mm (${(sourceDist / lambda).toFixed(1)}λ)`), 16, LH - 6);
 
       // ==============================================================
       // 2. PHYS_RLC_PHASOR: Fresnel Vector Phasor Studio (Điện xoay chiều)
@@ -1341,7 +1345,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
     animId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animId);
-  }, [blueprint, params, currentMode, isOlympiad]);
+  }, [blueprint, params, currentMode, isOlympiad, veil]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="relative w-full max-w-[620px] flex flex-col items-center">

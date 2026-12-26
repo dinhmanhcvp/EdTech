@@ -6,7 +6,7 @@ import type {Person} from './chembio';
 import {MODES, asFraction, genoName, solvePedigree, type Mode} from './genetics';
 import {ball} from './look';
 import type {Fig} from './mech';
-import {GROUPS, cisTrans, expand, family, formula, moleculeName, space, type Skeleton} from './molecule';
+import {GROUPS, SWAP, cisTrans, expand, family, formula, moleculeName, space, swapEnds, type Skeleton} from './molecule';
 import {W, slider} from './sceneMech';
 import {EL_NAME, inSight} from './vsepr';
 
@@ -14,13 +14,10 @@ type XY = [number, number];
 const COLOR: Record<string, [string, string, number]> = {C: ['#4A4F57', '#1E2126', 13], H: ['#F4F4F2', '#9A9A94', 8.5], O: ['#E2483D', '#8E1F18', 12.5], N: ['#3F6FD8', '#1E3E8A', 12.5], S: ['#E8C22E', '#8F7410', 14], F: ['#7CCB5A', '#3F7D25', 11.5], Cl: ['#3FAE49', '#1C6B25', 14], Br: ['#A5452B', '#5E2010', 15], I: ['#7A3FA0', '#44205E', 16]};
 
 // ------------------------------------------------------------------ phân tử hữu cơ
-const CHOICES = ['CH3', 'OH', 'NH2', 'COOH', 'CHO', 'NO2', 'Cl', 'Br', 'C2H5', 'OCH3', 'SO3H', 'CN', 'F', 'I'];
 export function organicScene(fig: Fig): SceneData {
   const mol = fig.mol as Skeleton;
   const H = 420;
-  const deg = mol.atoms.map((_, k) => mol.bonds.filter(([a, b]) => a === k || b === k).length);
-  // chỗ gắn nhóm thay được: đầu mạch nối bằng liên kết đơn; mạch hở thì chỉ các đầu có chữ hay nhánh của vòng
-  const ends = mol.atoms.map((_, k) => k).filter((k) => deg[k] === 1 && mol.bonds.find(([a, b]) => a === k || b === k)![2] === 1 && (mol.atoms[k].g === undefined || CHOICES.includes(mol.atoms[k].g!))).slice(0, 6);
+  const ends = swapEnds(mol);
   const name = (i: number) => (ends.length > 1 ? `Nhóm ở đầu ${i + 1}` : 'Nhóm gắn thêm');
   const built = (s: S): Skeleton => ({...mol, atoms: mol.atoms.map((a, k) => {
     const i = ends.indexOf(k);
@@ -46,13 +43,13 @@ export function organicScene(fig: Fig): SceneData {
   const pick = (x: number, y: number) => ends.findIndex((k) => Math.hypot(flat(k)[0] - x, flat(k)[1] - y) < 30);
   return {
     viewBox: [W, H],
-    choices: ends.map((k, i) => ({key: `g${i}`, label: name(i), value: mol.atoms[k].g ?? 'CH3', options: CHOICES.map((g): [string, string] => [g, GROUPS[g].label])})),
+    choices: ends.map((k, i) => ({key: `g${i}`, label: name(i), value: mol.atoms[k].g ?? 'CH3', options: SWAP.map((g): [string, string] => [g, GROUPS[g].label])})),
     sliders: [slider('tilt', 'Nghiêng mô hình', '°', -90, 90, 5, 25)],
     toggles: [{key: 'h', label: 'Hiện nguyên tử H', value: true}, {key: 'no', label: 'Hiện kí hiệu nguyên tố', value: true}],
     time: {max: 12, loop: true, autoplay: true, label: 'Xoay mô hình', unit: 's'},
     tap: (x, y, _p, s) => {
       const i = pick(x, y);
-      return i < 0 ? null : [`g${i}`, CHOICES[(CHOICES.indexOf(s[`g${i}`]) + 1) % CHOICES.length]];
+      return i < 0 ? null : [`g${i}`, SWAP[(SWAP.indexOf(s[`g${i}`]) + 1) % SWAP.length]];
     },
     draw: (p, t, s) => {
       const {m, f, sp} = of(s);

@@ -7,9 +7,14 @@
  * - Chưa nhận ra mô hình nào: chữ không ĐỔI trong `idleMs` (tính cả chữ tạm, không chỉ chữ chốt) mà vẫn không phải mô hình → trả TOÀN BỘ chữ cho
  *   đường cũ (hỏi đáp / Trực quan). Trước đây chỉ tính từ chữ chốt: nhận giọng qua máy chủ (chỉ gửi chữ tạm tới lúc dừng) không bao giờ tự chốt,
  *   còn Chrome thì cắt câu sau 1,2 giây ngắt nghỉ.
+ * - Đọc cả một đề (`problem`): dựng tình huống trong đề và cập nhật khi nghe thêm số. Đề dùng nhiều số hơn câu tả một mô hình thì theo đề.
+ * - Đề mới đọc được một đoạn (`live`): nói tới vật, dụng cụ nào thì vật ấy hiện ngay; đủ biết tình huống thì các vật ghép thành mô hình, số chưa
+ *   đọc để dấu hỏi. Đã thành mô hình thì không lùi về các vật rời.
  * - Đã dựng mô hình: im `quietMs` thì tự kết thúc lần nghe, kèm lời báo những gì đã hiểu.
  */
+import type {SimulationBlueprint} from '@socratic/types';
 import {PRESETS} from '../presets';
+import type {ProblemModel} from '../problem';
 import {interpretSpeech} from './speechModels';
 import {TranscriptBuffer} from './stt/transcript';
 import {voiceParamBus} from './voiceParamBus';
@@ -25,6 +30,12 @@ export interface VoiceBuildDeps {
   finish(notice: string | null): void;
   /** lời này là lệnh cho mô hình đang mở (tăng, giảm, chọn, làm nổi, chạy…): chờ dứt câu rồi giao đi, không đọc như số liệu mới */
   isOrder?(text: string): boolean;
+  /** cả câu là một đề Lí, Hóa, Sinh */
+  problem?(text: string): ProblemModel | null;
+  /** đề đang đọc dở */
+  live?(text: string): ProblemModel | null;
+  /** `bp.meta.voice` không đổi trong một lần nghe: bảng cập nhật tại chỗ, không dựng lại từ đầu */
+  openProblem?(bp: SimulationBlueprint): void;
   publish?: (id: string, params: Record<string, number>) => void;
   /** im bao lâu thì tự kết thúc khi đã đủ mọi số của mô hình */
   quietMs?: number;
@@ -33,6 +44,11 @@ export interface VoiceBuildDeps {
   idleMs?: number;
 }
 
+/** câu hỏi cuối đề: thầy cô đã đọc xong phần dữ kiện */
+const ASKED = /(?:hỏi|tính|xác định|tìm|viết|vẽ|nêu|giải thích|bao nhiêu)(?!\p{L})[^.]*$/iu;
+/** số cuối câu có thể còn đọc tiếp ("5" → "50", "10 m" → "10 m/s"): bỏ ra, chờ một nhịp */
+const TAIL = /(?:^|\s)(?:(?:bằng|là|=)\s+)?-?\d[\d.,/^]*\s*(?:km|m|mét|ki ?lô ?mét|n|niu ?tơn|kg|ki ?lô ?gam|g|gam|k|ki ?lô|độ|c|j|v|w)?$/iu;
+let sessions = 0;
 const clip = (s: string, n = 90) => (s.length > n ? '…' + s.slice(-n) : s);
 
 export function createVoiceBuild(deps: VoiceBuildDeps) {
@@ -48,14 +64,32 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   let quiet: ReturnType<typeof setTimeout> | null = null;
   let idle: ReturnType<typeof setTimeout> | null = null;
   let done = false;
+  let told: ProblemModel | null = null;
+  let toldKey = '';
+  let settle: ReturnType<typeof setTimeout> | null = null;
 
   const clearTimers = () => {
     if (quiet) clearTimeout(quiet);
     if (idle) clearTimeout(idle);
-    quiet = idle = null;
+    if (settle) clearTimeout(settle);
+    quiet = idle = settle = null;
   };
 
+  const showTold = (m = told) => {
+    if (!m) return;
+    const key = JSON.stringify([m.bp.templateId, m.bp.meta]);
+    if (key === toldKey) return;
+    toldKey = key;
+    deps.openProblem?.({...m.bp, meta: {...m.bp.meta, voice: session}});
+  };
+  let session = 0;
+  /** hiểu tới đâu hiện tới đó; đã thành mô hình thì không lùi về các vật rời */
+  const readUp = (text: string) => {
+    const m = deps.problem?.(text) ?? deps.live?.(text);
+    return m && !(m.bp.meta?.props && told && !told.bp.meta?.props) ? m : null;
+  };
   const summary = () => {
+    if (told) return told.bp.meta?.told as string;
     if (!last) return '';
     const title = PRESETS[last.templateId]?.title ?? last.templateId;
     return `Đã dựng: ${title}${last.heard.length ? ' — ' + last.heard.join(' · ') : ''}`;
@@ -64,10 +98,10 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   let seen = '';
   /** chữ đổi mà chưa thành mô hình: đếm lại thời gian im từ lúc này */
   const armIdle = (ms = idleMs) => {
-    if (last || !buf.text()) return;
+    if (last || told || !buf.text()) return;
     if (idle) clearTimeout(idle);
     idle = setTimeout(() => {
-      if (done || last) return;
+      if (done || last || told) return;
       done = true;
       deps.deliver(buf.text());
       deps.finish(null);
@@ -81,6 +115,28 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     seen = text;
     const order = !requestedId && !!text && !!deps.isOrder?.(text);
     const r = order ? null : interpretSpeech(text, deps.getOpenId());
+    const pm = order ? null : (readUp(text) ?? told); // một chữ nghe nhầm giữa chừng không làm mất đề đang dựng
+    if (pm && (told || !r || pm.lead || pm.asks || pm.heard.length > Object.keys(r.params).length)) {
+      told = pm;
+      last = null;
+      if (!changed) return;
+      clearTimers();
+      deps.banner(`Đang nghe đề: “${clip(text)}”${pm.heard.length ? ' → ' + pm.heard.join(' · ') : ''}`);
+      // phần đã chắc hiện ngay theo lời; riêng số cuối câu ("5" rồi "50") chờ chữ đứng yên một nhịp
+      const sure = text.replace(TAIL, '');
+      if (sure === text) showTold();
+      else {
+        showTold(readUp(sure));
+        settle = setTimeout(() => showTold(), 450);
+      }
+      quiet = setTimeout(() => {
+        if (done) return;
+        done = true;
+        if (told?.bp.meta?.props) deps.deliver(buf.text());
+        deps.finish(summary());
+      }, ASKED.test(text) ? quietMs : patientMs);
+      return;
+    }
     last = r;
     if (!r) {
       if (changed) {
@@ -119,6 +175,9 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       buf.clear();
       voiceParamBus.reset();
       published = {};
+      session = ++sessions;
+      told = null;
+      toldKey = '';
       requestedId = null;
       last = null;
       done = false;
@@ -143,6 +202,12 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       const wasModel = !!last;
       clearTimers();
       done = true;
+      if (told) {
+        showTold();
+        // mới bày được các vật, chưa ra tình huống nào: giữ hình, giao lời cho đường cũ đọc tiếp
+        if (told.bp.meta?.props) deps.deliver(buf.text());
+        return deps.finish(summary());
+      }
       if (!wasModel && buf.text()) deps.deliver(buf.text());
       else if (wasModel) deps.finish(summary() + (last!.warnings.length ? ' — ' + last!.warnings.join(' ') : ''));
     },

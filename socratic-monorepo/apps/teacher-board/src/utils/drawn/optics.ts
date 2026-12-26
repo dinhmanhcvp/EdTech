@@ -1,5 +1,7 @@
 /** Hình quang học vẽ tay → số liệu: thấu kính với vật sáng AB, tia phản xạ trên gương phẳng, tia khúc xạ qua mặt phân cách. */
+import type {InkGrip} from '../chalkHold';
 import {boxOf, dist, mid, minus, project, type Pt} from './ink';
+import {arm, around, slide} from './grips';
 import {P, hatchPts, type Found} from './mech';
 import {clamp, endsOf, hatchOf, headsAt, leftover, round, toSeg, topDown, type Look, type Seg} from './shapes';
 
@@ -113,6 +115,14 @@ export function lens(L: Look): Found | null {
       return {
         label: g.sign > 0 ? 'Thấu kính hội tụ' : 'Thấu kính phân kì', sure: true, used, tidy,
         hold: (p, v) => ((side * (g.x - p.x)) / dpx) * v.d,
+        grips: () => [
+          slide('vật sáng AB', around([obj.foot, obj.tip]), 'd', P(-side, 0), cm),
+          // ngọn vật đi theo tay cả hai chiều: ngang đổi d, dọc đổi chiều cao
+          {name: 'ngọn vật B', box: around([obj.tip], 14), move: (to, from, was) => ({d: Number(was.d) - side * (to.x - from.x) * cm, h: Number(was.h) - up * (to.y - from.y) * cm})},
+          slide('thấu kính (kéo lên: tăng tiêu cự)', around([P(g.x, y - g.h / 2), P(g.x, y + g.h / 2)]), 'f', P(0, -1), 0.2),
+          // dấu ở 2F cũng đi đúng theo tay: f đổi theo tỉ lệ khoảng cách của dấu tới quang tâm
+          ...marks.map((m) => slide('tiêu điểm', around([m.b.c]), 'f', P(Math.sign(m.b.c.x - g.x), 0), (cm * (fpx ?? m.r)) / m.r)),
+        ],
         fig: {kind: 'lens', num: {d, f, h}, sign: g.sign, side, up},
         slots: [
           {key: 'd', dim: 'length', sym: 'd', at: P(X(-d / 2), y + 30), k: 100}, {key: 'f', dim: 'length', sym: 'f', at: P(X(f / 2), y + 30), k: 100}, {key: 'f', dim: 'length', sym: 'OF', at: P(X(f / 2), y + 30), k: 100}, {key: 'h', dim: 'length', sym: 'h', at: mid(obj.foot, obj.tip), k: 100}, {key: 'h', dim: 'length', sym: 'AB', at: mid(obj.foot, obj.tip), k: 100},
@@ -123,6 +133,8 @@ export function lens(L: Look): Found | null {
   return null;
 }
 
+/** hiệu hai góc đưa về (−180°, 180°] */
+export const wrap = (a: number) => a - 360 * Math.round(a / 360);
 /** góc giữa tia OP và pháp tuyến n (độ) */
 const fromNormal = (O: Pt, p: Pt, n: Pt) => {
   const v = minus(p, O);
@@ -180,9 +192,24 @@ export function mirror(L: Look): Found | null {
     const R = Math.max(...real.map((r) => r.s.len));
     const at = (a: number, r: number) => P(O.x + (u.x * Math.sin(a) + n.x * Math.cos(a)) * r, O.y + (u.y * Math.sin(a) + n.y * Math.cos(a)) * r);
     const [A, B] = [at((dir * i0 * Math.PI) / 180, R), at((-dir * i0 * Math.PI) / 180, R)];
+    const lampAngle = (p: Pt) => (dir * Math.atan2((p.x - O.x) * u.x + (p.y - O.y) * u.y, (p.x - O.x) * n.x + (p.y - O.y) * n.y) * 180) / Math.PI;
+    const turnBy = (name: string, box: InkGrip['box'], key: string, sign: 1 | -1): InkGrip => ({
+      name, box, move: (to, from, was) => {
+        // cầm sát trục quay (giữa gương) thì góc nhảy lung tung: coi như cầm vào một cán dài 120 px, đưa tay dọc gương là quay
+        const s = 120 * (1 - arm(from, O)) * (Math.sign((from.x - O.x) * n.x + (from.y - O.y) * n.y) || 1);
+        const at0 = (p: {x: number; y: number}) => lampAngle(P(p.x + n.x * s, p.y + n.y * s));
+        return {[key]: Number(was[key]) + sign * wrap(at0(to) - at0(from))};
+      },
+    });
     return {
       label: 'Tia sáng trên gương phẳng', sure: true, used,
-      hold: (p) => (dir * Math.atan2((p.x - O.x) * u.x + (p.y - O.y) * u.y, (p.x - O.x) * n.x + (p.y - O.y) * n.y) * 180) / Math.PI,
+      hold: lampAngle,
+      grips: () => [
+        turnBy('tia tới', around([inc.O, inc.far]), 'i', 1),
+        ...real.filter((r) => r !== inc).map((r) => turnBy('tia phản xạ', around([r.O, r.far]), 'i', -1)),
+        // gương quay thêm m thì mép gương đi ngược chiều góc đo từ pháp tuyến về phía đèn
+        turnBy('gương', around([m.a, m.b]), 'm', -1),
+      ],
       fig: {kind: 'mirror', num: {i: i0}, phi: Math.round((Math.atan2(n.y, n.x) * 180) / Math.PI), dir: dir * flip, both: real.length === 2},
       slots: [{key: 'i', dim: 'angle', sym: 'i', at: O}],
       tidy: [[m.a, m.b], ...hatchPts(m.a, m.b, u.x * n.y - u.y * n.x > 0 ? 1 : -1), [A, O, B], [O, at(0, 0.75 * R)]],
@@ -235,9 +262,26 @@ export function refraction(L: Look): Found | null {
         const sr = (n1 * Math.sin((i0 * Math.PI) / 180)) / n2;
         const r = sr < 1 ? Math.asin(sr) : Math.PI / 2;
         const a = (i0 * Math.PI) / 180;
+        const fromUp = (p: Pt) => (inc.side * Math.atan2(p.x - O.x, O.y - p.y) * 180) / Math.PI;
+        const fromDown = (p: Pt) => (-inc.side * Math.atan2(p.x - O.x, p.y - O.y) * 180) / Math.PI;
+        const [left, edge] = [Math.min(m.a.x, m.b.x), Math.max(m.a.x, m.b.x)];
         return {
           label: 'Khúc xạ ánh sáng', sure: marked && !straight, used,
-          hold: (p) => (inc.side * Math.atan2(p.x - O.x, O.y - p.y) * 180) / Math.PI,
+          hold: fromUp,
+          grips: () => [
+            {name: 'tia tới', box: around([inc.O, inc.far]), move: (to, from, was) => ({i: Number(was.i) + wrap(fromUp(to) - fromUp(from))})},
+            // cầm tia khúc xạ: tia theo tay, chiết suất môi trường dưới đổi đúng theo định luật khúc xạ
+            {name: 'tia khúc xạ', box: around([ref.O, ref.far]), move: (to, from, was) => {
+              const top = Number(was.n1) * Math.sin((Number(was.i) * Math.PI) / 180);
+              const s = top / Number(was.n2);
+              // phản xạ toàn phần, hoặc tia tới vuông góc: không có tia để bẻ, tay đang ở trong môi trường dưới
+              if (top < 0.02 || s >= 1) return {n2: clamp(Number(was.n2) + (from.y - to.y) * 0.0075, 1, 2.5)};
+              const next = clamp((Math.asin(s) * 180) / Math.PI + wrap(fromDown(to) - fromDown(from)), 3, 89);
+              return {n2: top / Math.sin((next * Math.PI) / 180)};
+            }},
+            slide('môi trường trên', around([P(left, O.y - inc.s.len), P(edge, O.y)], 0), 'n1', P(0, -1), 0.0075),
+            slide('môi trường dưới', around([P(left, O.y), P(edge, O.y + ref.s.len)], 0), 'n2', P(0, -1), 0.0075),
+          ],
           fig: {kind: 'refraction', num: {i: i0, n1, n2}, side: inc.side},
           slots: [{key: 'i', dim: 'angle', sym: 'i', at: P(O.x + inc.side * 20, O.y - 40)}, {key: 'n1', dim: 'none', sym: 'n1', at: P(m.b.x, m.b.y - 40)}, {key: 'n2', dim: 'none', sym: 'n2', at: P(m.b.x, m.b.y + 40)}, {key: 'n2', dim: 'none', sym: 'n', at: P(m.b.x, m.b.y + 40)}],
           tidy: [[P(m.a.x, O.y), P(m.b.x, O.y)], [P(O.x + inc.side * Math.sin(a) * inc.s.len, O.y - Math.cos(a) * inc.s.len), O], [O, P(O.x - inc.side * Math.sin(r) * ref.s.len, O.y + Math.cos(r) * ref.s.len)], [P(O.x, O.y - 0.7 * inc.s.len), P(O.x, O.y + 0.7 * ref.s.len)]],

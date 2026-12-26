@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import {deg, f1, f2, f3, rad} from '../../utils/presets/sceneKit';
-import {boatDynamics, measureStats, measurements, measurementsRaw, resultant, tensions, waveOf} from '../../utils/presets/lyScene1';
+import {boatDynamics, measureStats, measurements, measurementsRaw, resultant, tensions, waveOf, waveReal} from '../../utils/presets/lyScene1';
 import {longitudinal, standingMode, standingU} from '../../utils/presets/physKit';
 import {setLine, type FatLine, type Kit, type SceneDef} from './Stage3D';
 import {V, group, mat, swarm} from './Scenes3DMore';
@@ -555,7 +555,7 @@ const waveScene: SceneDef = {
         const xa = X0 + c1 * KX;
         const xb = X0 + (c1 + lam) * KX;
         setLine(lamBar, [xa, ya, 0, xb, ya, 0, xa, ya - 0.08, 0, xa, ya + 0.08, 0, xb, ya - 0.08, 0, xb, ya + 0.08, 0]);
-        tLam(lamBar.visible ? V((xa + xb) / 2, ya + 0.18, 0) : null, root, `λ = ${f2(lam)} m`);
+        tLam(lamBar.visible ? V((xa + xb) / 2, ya + 0.18, 0) : null, root, `λ = ${f2(waveReal(p, mode).lam)} m`);
         travelArrow.set(V(1.6, 0.35, 0.4), V(2.6, 0.35, 0.4));
         tHint(head.position.clone().add(V(0, 0.5, 0)), root, 'cầm máy rung, kéo lên → biên độ lớn hơn');
         tNote(V(2.1, 0.2, 0.6), root, 'chiều truyền · chấm đỏ chỉ lên xuống');

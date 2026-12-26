@@ -2,7 +2,9 @@
 import {boxOf, dist, insidePoly, mid, project, roundOf, toPath, type Pt} from './ink';
 import {P, ringPts, type Fig, type Found} from './mech';
 import {bends, clamp, endsOf, gapTo, topDown, toSeg, type Blob, type Look, type Seg} from './shapes';
-import {readGroup, type Skeleton} from './molecule';
+import {SWAP, readGroup, swapEnds, type Skeleton} from './molecule';
+import type {InkGrip} from '../chalkHold';
+import {around, choose, slide} from './grips';
 
 const deg = (a: Pt, b: Pt) => (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 /** góc nhọn giữa hai đường thẳng */
@@ -207,7 +209,18 @@ export function organic(L: Look, chem: boolean): Found | null {
     const c = mean(ids.map((k) => atoms[k]));
     tidy.push(ringPts(c, 0.6 * dist(c, atoms[ids[0]])));
   }
+  // chữ đọc sau (`refine`) đổi các đầu thay được: vật cầm theo bản mới nhất
+  let read = fig.mol;
+  /** đầu mạch: đưa tay lên, xuống để đổi nhóm; phần khung còn lại: nghiêng mô hình */
+  const grips = (): InkGrip[] => [
+    ...swapEnds(read).map((k, i): InkGrip => ({
+      name: `nhóm ở đầu ${i + 1}`, box: around([atoms[k]], 0.3 * unit),
+      move: (to, from, was) => ({[`g${i}`]: SWAP[clamp(SWAP.indexOf(String(was[`g${i}`])) + Math.round((from.y - to.y) / 25), 0, SWAP.length - 1)]}),
+    })),
+    slide('khung phân tử', around(atoms), 'tilt', P(0, -1), 0.9),
+  ];
   return {
+    grips,
     label: 'Phân tử hữu cơ', sure: arom.length > 0 || chem, used, tidy, slots: [], fig,
     // nhóm nguyên tử viết ở cuối liên kết
     refine: (f, notes) => {
@@ -226,6 +239,7 @@ export function organic(L: Look, chem: boolean): Found | null {
         else if (degree[e] === 1) unread.add(e);
       }
       mol.unread = [...unread];
+      read = mol;
       return {...f, mol} as Fig;
     },
   };
@@ -291,8 +305,17 @@ export function bohr(L: Look): Found | null {
   if (!e || drawn.some((v, k) => v > SHELL_MAX[k])) return null;
   if (D.some((ps, i) => !used.has(i) && boxOf(ps).size > 0.25 * span)) return null;
   const z = clamp(e, 1, 20);
+  const last = Math.max(...dots.map((d) => d.k));
   return {
     label: 'Vỏ nguyên tử', sure: true, used, slots: [],
+    grips: () => [
+      // electron lớp ngoài: kéo ra xa hạt nhân là bớt, kéo vào là thêm
+      ...dots.filter((d) => d.k === last).map((d): InkGrip => ({
+        name: 'electron lớp ngoài', box: around([d.c], 12),
+        move: (to, from, was) => ({e: Number(was.e) + (dist(from, c) - dist(to, c)) / 40}),
+      })),
+      slide('hạt nhân', around(nucleus.pts, 0), 'z', P(0, -1), 19 / 200),
+    ],
     fig: {kind: 'bohr', num: {z, e: z}, drawn},
     tidy: [ringPts(c, nucleus.size / 2), ...R.map((r) => ringPts(c, r)), ...R.flatMap((r, k) => Array.from({length: drawn[k]}, (_, j) => ringPts(P(c.x + r * Math.cos((2 * Math.PI * j) / drawn[k] - Math.PI / 2), c.y + r * Math.sin((2 * Math.PI * j) / drawn[k] - Math.PI / 2)), Math.max(4, 0.014 * span))))],
     // "+11", "11+" viết trong hạt nhân
@@ -442,5 +465,7 @@ export function pedigree(L: Look): Found | null {
     const y1 = (people[a].y + kids[0].y) / 2;
     tidy.push([P(mx, people[a].y), P(mx, y1)], [P(Math.min(mx, ...kids.map((q) => q.x)), y1), P(Math.max(mx, ...kids.map((q) => q.x)), y1)], ...kids.map((q) => [P(q.x, y1), P(q.x, q.y - h)]));
   }
-  return {label: 'Phả hệ', sure: true, used, slots: [], tidy, fig: {kind: 'pedigree', num: {}, people, pairs}};
+  const spots = order.map((k, i) => ({id: String(i), at: who[k].c}));
+  const grips = () => order.map((k, i) => choose(people[i].name, around(who[k].pts, 4), 'who', spots));
+  return {label: 'Phả hệ', sure: true, used, slots: [], tidy, grips, fig: {kind: 'pedigree', num: {}, people, pairs}};
 }

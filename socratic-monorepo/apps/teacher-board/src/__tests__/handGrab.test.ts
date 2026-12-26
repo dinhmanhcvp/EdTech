@@ -100,7 +100,7 @@ describe('hình phấn là chỗ cầm (chalkHold)', () => {
     offs.push(() => setChalkHold(null));
     const data = {...(PRESETS.PHYS_ELECTROMAGNET.data as SceneData)};
     data.sliders = data.sliders!.map((q) => (q.key === 'x' ? {...q, value: -10} : q));
-    offs.push(handGrab.add(chalkHoldTarget(() => ({id: 'PHYS_ELECTROMAGNET', data, p, set: (k, v) => (p[k] = v)}))));
+    offs.push(handGrab.add(chalkHoldTarget(() => ({id: 'PHYS_ELECTROMAGNET', data, p, set: (k, v) => (p[k] = Number(v))}))));
     return p;
   };
   it('đặt tay ở đầu lõi đã vẽ rồi đưa qua cuộn dây: lõi đi theo đúng tỉ lệ hình vẽ, tới giữa cuộn thì B lớn nhất', () => {

@@ -1,4 +1,6 @@
 /** Hệ trục và đường vẽ tay → đồ thị có nghĩa: chuyển động (x, v, a theo t), năng lượng phản ứng, tăng trưởng quần thể. */
+import type {InkGrip} from '../chalkHold';
+import {around, slide} from './grips';
 import {angle, boxOf, dist, lenOf, minus, project, type Pt} from './ink';
 import {P, type Fig, type Found} from './mech';
 import {turnsOf} from './sceneMany';
@@ -167,9 +169,34 @@ export function graphs(L: Look): Found[] {
   const low = P(A.O.x, Math.max(A.v0.a.y, A.v0.b.y, A.O.y));
   const [R, T] = [P(A.O.x + A.w, A.O.y), P(A.O.x, A.O.y - A.h)];
   const tidy = [[left, R], end(R, P(1, 0)), [low, T], end(T, P(0, -1)), c.pts.map(at)];
+  const [u0, u1] = [c.pts[0][0], c.pts[c.pts.length - 1][0]];
+  /** đỉnh, hố, mức cuối của giản đồ: kéo lên xuống, đúng thang lúc đọc hình (cả chiều cao trục = 200 kJ/mol) */
+  const level = (name: string, spots: UV[], key: string): InkGrip => slide(name, around(spots.map(at), 20), key, P(0, -1), 200 / A.h);
+  const gripsFor = (kind: keyof typeof GRAPH_KINDS, turns?: number[]) => (num: Fig['num']): InkGrip[] => {
+    if (kind === 'steps') return turns!.slice(1).map((i, k) => {
+      const last = k + 2 === turns!.length;
+      return level(last ? 'mức sản phẩm' : k % 2 ? `hố trung gian ${(k + 1) / 2}` : `đỉnh đồi ${k / 2 + 1}`, [c.pts[i]], last ? 'dH' : k % 2 ? `I${(k + 1) / 2}` : `T${k / 2 + 1}`);
+    });
+    if (kind === 'energy') return [level('đỉnh đồi', [c.pts[c.pts.map((p) => p[1]).indexOf(Math.max(...c.pts.map((p) => p[1])))]], 'Ea'), level('mức sản phẩm', [[u1 - 0.15 * (u1 - u0), c.pts[c.pts.length - 1][1]], c.pts[c.pts.length - 1]], 'dH')];
+    const curve = around(c.pts.map(at));
+    if (kind === 'growth') {
+      const per = num.Y / A.h;
+      const top = c.pts.filter((p) => p[0] >= u1 - 0.25 * (u1 - u0));
+      return [
+        slide('vạch sức chứa', around(top.map(at), 16), 'K', P(0, -1), per),
+        slide('đầu đường cong', around([at(c.pts[0])], 24), 'N0', P(0, -1), per),
+        {name: 'đường cong (kéo lên: tăng nhanh hơn)', box: curve, move: (to, from, was) => ({r: Number(was.r) * (1 + (from.y - to.y) / 150)})},
+      ];
+    }
+    return [
+      slide('chấm trên đồ thị', curve, 'c', P(1, 0), 100 / (A.w * (u1 - u0 || 1))),
+      slide('đầu trục thời gian', around([R], 24), 'X', P(1, 0), 0.3),
+      slide('đầu trục tung', around([T], 24), 'Y', P(0, -1), 0.5),
+    ];
+  };
   const make = (kind: keyof typeof GRAPH_KINDS, num: Fig['num'], extra: Record<string, unknown> = {}): Found => ({
     label: GRAPH_KINDS[kind], sure: A.arrows > 0, used: A.used, tidy, slots: kind === 'energy' ? [{key: 'Ea', dim: 'energy', sym: 'Ea', at: at(c.pts[Math.floor(c.pts.length / 2)])}, {key: 'dH', dim: 'energy', sym: 'ΔH', at: at(c.pts[c.pts.length - 1])}] : [],
-    fig: {kind, num, pts: c.pts, poly: c.poly, ...extra}, refine: kind === 'energy' ? undefined : readAxes(A, kind !== 'growth'),
+    fig: {kind, num, pts: c.pts, poly: c.poly, ...extra}, grips: gripsFor(kind, extra.turns as number[] | undefined), refine: kind === 'energy' ? undefined : readAxes(A, kind !== 'growth'),
   });
   const v = c.pts.map((p) => p[1]);
   const [a, b, top] = [v[0], v[v.length - 1], Math.max(...v)];

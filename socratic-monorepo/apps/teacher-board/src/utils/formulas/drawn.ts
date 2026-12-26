@@ -283,7 +283,8 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       {title: 'Phản lực của sàn ngang', tex: `${t('N', 'N')} = mg`},
       {title: 'Khi chưa trượt', tex: `${t('nghi', 'F_{ms} = F \\le \\mu N')}`},
       {title: 'Khi đang trượt', tex: `${t('tr', 'F_{ms}')} = ${t('mu', '\\mu')}\\,N`},
-      {title: 'Định luật II Newton', tex: `${t('a', 'a')} = \\dfrac{F - F_{ms}}{m}`},
+      {title: 'Định luật II Newton', tex: `${t('a', 'a')} = \\dfrac{F - F_{ms}}{m}`, when: (c) => !c.p.ang},
+      {title: 'Lực kéo chếch lên góc α', tex: `N = mg - F\\sin\\alpha \\qquad ${t('a', 'a')} = \\dfrac{F\\cos\\alpha - F_{ms}}{m}`, when: (c) => !!c.p.ang},
     ],
     terms: {
       N: ft('Phản lực N', 'Sàn đỡ vật, vuông góc với mặt sàn. Sàn ngang và lực kéo ngang thì N bằng trọng lượng.', [], (c) => V(pushed(c.p).N, 'N')),

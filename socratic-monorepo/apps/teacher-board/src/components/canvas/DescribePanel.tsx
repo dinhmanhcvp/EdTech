@@ -56,7 +56,7 @@ export const DescribePanel: React.FC = () => {
           </React.Fragment>
         ))}
       </dl>
-      <div className={`flex shrink-0 gap-2 ${float ? 'flex-col' : 'flex-wrap'}`}>
+      <div className={`flex max-w-full shrink-0 gap-2 ${float ? 'flex-col' : 'flex-wrap'}`}>
         <NarrateToggle label className={chip} />
         {story && (
           <button type="button" data-testid="describe-more" aria-expanded={more} onClick={() => setMore((v) => !v)} className={`${chip} cursor-pointer bg-white text-[#1D1B16]`}>

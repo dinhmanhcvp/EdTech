@@ -1,8 +1,10 @@
 /** Hình quang học ghép tự do: nhiều kính, gương trên một trục; tia sáng qua khối trong suốt và gương đặt bất kì. */
+import type {InkGrip} from '../chalkHold';
+import {around, slide, swing} from './grips';
 import {boxOf, dist, lenOf, mid, minus, roundOf, type Pt} from './ink';
 import {trace, type Glass, type Piece, type Plate, type XY} from './light';
 import {P, hatchPts, type Found} from './mech';
-import {glassesOn, headPts, longFlat, tipAt} from './optics';
+import {glassesOn, headPts, longFlat, tipAt, wrap} from './optics';
 import {clamp, endsOf, hatchOf, leftover, round, toSeg, topDown, type Blob, type Look, type Seg, type Slot} from './shapes';
 
 const unit = (v: Pt): XY => {
@@ -82,12 +84,14 @@ export function bench(L: Look): Found | null {
     // tiêu điểm: cặp dấu nhỏ trên trục đối xứng qua kính; gương chỉ cần một dấu phía trước
     const marks = L.D.map((ps, i) => ({i, b: boxOf(ps)})).filter(({i, b}) => !used.has(i) && b.size < 0.06 * span && Math.abs(b.c.y - yAt(b.c.x)) < 0.45 * tol);
     const num: Record<string, number> = {d: 30, h: clamp(round(obj.s.len * cm, 0.5), 1, 15)};
+    const foci: {i: number; m: (typeof marks)[number]}[] = [];
     row.forEach((q, i) => {
       if (i) num[`a${i}`] = Math.max(1, round(Math.abs(q.x - row[i - 1].x) * cm, 1));
       if (!q.piece.sign) return;
       const r = marks.map((m) => ({m, s: Math.sign(m.b.c.x - q.x), r: Math.abs(m.b.c.x - q.x)})).filter((m) => m.r > 0.1 * dpx).sort((a, b) => a.r - b.r);
       const pair = q.piece.t === 'mirror' ? r.find((m) => m.s === -side * q.piece.sign) : r.find((m) => r.some((k) => k.s !== m.s && Math.abs(k.r - m.r) < 0.12 * m.r + 4));
       num[`f${i + 1}`] = clamp(round((pair?.r ?? 20 / cm) * cm, 1), 2, 80);
+      if (pair) r.filter((m) => Math.abs(m.r - pair.r) < 0.12 * pair.r + 4).forEach((m) => foci.push({i, m: m.m}));
     });
     marks.forEach((m) => used.add(m.i));
     const rest = leftover(L, used).big;
@@ -120,6 +124,24 @@ export function bench(L: Look): Found | null {
     return {
       label: row.length === 1 ? (row[0].piece.sign > 0 ? 'Gương cầu lõm' : 'Gương cầu lồi') : 'Quang hệ', sure: true, used, tidy, slots,
       hold: (p, v) => ((side * (row[0].x - p.x)) / dpx) * v.d,
+      grips: () => [
+        slide('vật sáng AB', around([obj.foot, obj.tip]), 'd', P(-side, 0), cm),
+        {name: 'ngọn vật B', box: around([obj.tip], 14), move: (to, from, was) => ({d: Number(was.d) - side * (to.x - from.x) * cm, h: Number(was.h) - up * (to.y - from.y) * cm})},
+        ...row.flatMap((q, i): InkGrip[] => {
+          const name = q.piece.t === 'lens' ? `thấu kính ${i + 1}` : 'gương';
+          const [before, after] = [i ? `a${i}` : 'd', i + 1 < row.length ? `a${i + 1}` : ''];
+          const top = P(q.x, y - q.h / 2);
+          return [
+            // dời một kính: khoảng cách phía trước dài ra bao nhiêu thì phía sau ngắn lại bấy nhiêu, các phần tử khác đứng yên
+            {name, box: around([top, P(q.x, y + q.h / 2)]), move: (to, from, was) => {
+              const dz = Math.min(side * (to.x - from.x) * cm, after ? Number(was[after]) - Math.ceil(num[after] / 8) : Infinity);
+              return {[before]: Number(was[before]) + dz, ...(after ? {[after]: Number(was[after]) - dz} : {})};
+            }},
+            ...(q.piece.sign ? [slide(`đầu trên ${name} (kéo lên: tăng tiêu cự)`, around([top], 14), `f${i + 1}`, P(0, -1), 0.2)] : []),
+          ];
+        }),
+        ...foci.map(({i, m}) => slide('tiêu điểm', around([m.b.c]), `f${i + 1}`, P(Math.sign(m.b.c.x - row[i].x), 0), cm)),
+      ],
       fig: {kind: 'bench', num, pieces: row.map((q) => q.piece), side, up},
     };
   }
@@ -389,8 +411,30 @@ export function path(L: Look): Found | null {
     return a[0] * b[0] + a[1] * b[1] > 0.883;
   });
   const sure = !loose && !thin && (shape[0] !== 'box' || drawnInside || glass.length > 1);
+  const lampAngle = (p: Pt) => (side * Math.atan2((p.x - at[0]) * -n[1] + (p.y - at[1]) * n[0], (p.x - at[0]) * n[0] + (p.y - at[1]) * n[1]) * 180) / Math.PI;
   return {
     label, sure, used, slots, tidy, fig,
-    hold: (p) => clamp((side * Math.atan2((p.x - at[0]) * -n[1] + (p.y - at[1]) * n[0], (p.x - at[0]) * n[0] + (p.y - at[1]) * n[1]) * 180) / Math.PI, 0, 85),
+    hold: (p) => clamp(lampAngle(p), 0, 85),
+    grips: () => {
+      const out: InkGrip[] = [{name: 'tia tới', box: around([inc.from, inc.to]), move: (to, from, was) => ({i: Number(was.i) + wrap(lampAngle(to) - lampAngle(from))})}];
+      if (num.n !== undefined) glass.forEach((g) => out.push(slide('khối trong suốt (kéo lên: tăng chiết suất)', around(g.pts.map((p) => P(...p))), 'n', P(0, -1), 0.0075)));
+      if (num.A !== undefined) {
+        const [o, m, other] = [fig.top, fig.move, 3 - (fig.top as number) - (fig.move as number)].map((k) => P(...glass[0].pts[k as number]));
+        out.push(swing('đỉnh lăng kính', around([m], 20), 'A', o, Math.sign((other.x - o.x) * (m.y - o.y) - (other.y - o.y) * (m.x - o.x)) < 0 ? -1 : 1));
+      }
+      if (num.e !== undefined) {
+        const [a, b] = [0, 1].map((k) => P(...glass[0].pts[((fig.far as number) + k) % 4]));
+        out.push(slide('mặt ra của bản', around([a, b]), 'e', P(-h.n[0], -h.n[1]), num.e / (fig.px as number)));
+      }
+      if (num.al !== undefined) {
+        const hinge = P(...(fig.hinge as XY));
+        const far = (m: Plate) => (dist(P(...m.a), hinge) > dist(P(...m.b), hinge) ? m.a : m.b);
+        const [turning, still] = [plates[fig.turn as number], plates[1 - (fig.turn as number)]];
+        const end = far(still);
+        const sign = Math.sign((end[0] - hinge.x) * still.n[1] - (end[1] - hinge.y) * still.n[0]) < 0 ? -1 : 1;
+        out.push(swing('gương quay được', around([P(...turning.a), P(...turning.b)]), 'al', hinge, sign));
+      }
+      return out;
+    },
   };
 }

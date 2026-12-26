@@ -3,6 +3,9 @@ import {boxOf, dist, mid, type Pt} from './ink';
 import {P, boxPts, type Fig, type Found} from './mech';
 import {arrowsOf, type Subj} from './more';
 import {artOf} from './sceneLife';
+import {crossCards} from './sceneCross';
+import type {InkGrip} from '../chalkHold';
+import {around} from './grips';
 import {guessNames, levelsOf} from './foodWeb';
 import {leftover, type Look, type Note, type Seg} from './shapes';
 
@@ -83,9 +86,24 @@ export function punnett(L: Look, subject: Subj): Found | null {
   /** n loại giao tử trên `genes` gene: log2(n) gene đầu dị hợp, còn lại đồng hợp lặn */
   const guess = (n: number) => letters.slice(0, genes).map((g, i) => (i < Math.log2(n) ? g + g.toLowerCase() : g.toLowerCase().repeat(2))).join('');
   const [sx, sy] = [(x1 - x0) / c, (y1 - y0) / r];
+  // chữ đọc sau (`refine`) đổi bộ thẻ: vật cầm theo bản mới nhất
+  let shown: Fig = {kind: 'cross', num: {}, genes, pick: {p1: guess(m), p2: guess(f)}, ...(m !== f || (headed && m < 2) ? {slim: true} : {})};
+  /** ô kiểu gene bố (hàng trên), mẹ (cột trái): đưa tay sang là đổi thẻ */
+  const card = (name: string, box: InkGrip['box'], key: 'p1' | 'p2'): InkGrip => ({
+    name, box,
+    move: (to, from, was) => {
+      const v = crossCards(shown)[key];
+      return {[key]: v[Math.max(0, Math.min(v.length - 1, v.indexOf(String(was[key])) + Math.round((to.x - from.x) / 60)))]};
+    },
+  });
+  const grips = () => [
+    card('kiểu gene bố', {x0: headed ? x0 + sx : x0, x1, y0: headed ? y0 : y0 - 0.7 * sy, y1: headed ? y0 + sy : y0}, 'p2'),
+    card('kiểu gene mẹ', {x0: headed ? x0 : x0 - 0.7 * sx, x1: headed ? x0 + sx : x0, y0: headed ? y0 + sy : y0, y1}, 'p1'),
+  ];
   return {
+    grips,
     label: 'Khung lai (Punnett)', sure: subject === 'BIOLOGY', used, slots: [],
-    fig: {kind: 'cross', num: {}, genes, pick: {p1: guess(m), p2: guess(f)}, ...(m !== f || (headed && m < 2) ? {slim: true} : {})},
+    fig: shown,
     tidy: [boxPts(x0, y0, x1, y1), ...Array.from({length: r - 1}, (_, i) => [P(x0, y0 + sy * (i + 1)), P(x1, y0 + sy * (i + 1))]), ...Array.from({length: c - 1}, (_, i) => [P(x0 + sx * (i + 1), y0), P(x0 + sx * (i + 1), y1)])],
     // giao tử bố ở hàng trên, giao tử mẹ ở cột trái
     refine: (fig, notes) => {
@@ -93,13 +111,14 @@ export function punnett(L: Look, subject: Subj): Found | null {
       const read = (own: Note[]) => parentOf(own.flatMap((q) => q.text.split(/[,;\s]+/)).map(plain));
       let top = read(notes.filter((q) => q.c.y < hy && q.c.x > hx).sort((p, q) => p.c.x - q.c.x));
       let side = read(notes.filter((q) => q.c.x < hx && q.c.y > hy).sort((p, q) => p.c.y - q.c.y));
+      shown = fig;
       if (!top && !side) return fig;
       if (top && side && (top.mode !== side.mode || top.genes !== side.genes)) return fig;
       // bên có Y là con đực: cảnh luôn để đực ở hàng ngang
       if (side?.geno.includes('Y')) [top, side] = [side, top];
       const any = (top ?? side)!;
       const pick = {...(any.genes === genes && !any.mode ? (fig.pick as Record<string, string>) : {}), ...(side ? {p1: side.geno} : {}), ...(top ? {p2: top.geno} : {})};
-      return {...fig, pick, genes: any.genes, ...(any.mode ? {mode: any.mode} : {letters: any.letters}), guess: false};
+      return (shown = {...fig, pick, genes: any.genes, ...(any.mode ? {mode: any.mode} : {letters: any.letters}), guess: false});
     },
   };
 }
@@ -161,8 +180,13 @@ export function web(L: Look, subject: Subj): Found | null {
   const tall = boxes.map((b) => b.y1 - b.y0).sort((p, q) => p - q);
   if (tall[tall.length - 1] > 0.3 * span || tall[tall.length - 1] > 4.5 * Math.max(tall[0], 0.5 * tall[tall.length >> 1])) return null;
   const fig: Fig = {kind: 'web', num: {}, names: guessNames(lv), xy: boxes.map((b) => [Math.round(b.c.x), Math.round(b.c.y)]), links: edges, guess: true};
+  /** đặt tay lên loài nào rồi nhấc ra: bớt loài đó; nhấc loài đang bị bớt thì trả lại */
+  const grips = () => boxes.map((b, k): InkGrip => ({
+    name: `loài thứ ${k + 1}`, box: around([P(b.x0, b.y0), P(b.x1, b.y1)], 6),
+    move: (to, from, was) => ({cut: dist(to, from) < 40 ? String(was.cut) : String(was.cut) === String(k) ? '-1' : String(k)}),
+  }));
   return {
-    label: 'Lưới thức ăn', sure: false, used, slots: [], fig,
+    label: 'Lưới thức ăn', sure: false, used, slots: [], fig, grips,
     tidy: arrows.flatMap((q) => {
       const d = dist(q.a, q.b) || 1;
       const [ux, uy] = [(q.b.x - q.a.x) / d, (q.b.y - q.a.y) / d];

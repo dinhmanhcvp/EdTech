@@ -103,7 +103,7 @@ npm run dev:ai         # http://localhost:8000
 | **Chuyển LaTeX** | Chữ viết tay thành công thức; ký tự máy phân vân hiện phương án để chạm đổi |
 | **Chấm bài** | Chấm từng dòng, từng ý và cả bài cho Toán, Lí, Hóa, Sinh: dòng đúng có ✓, dòng sai có nút S; chạm S mở câu hỏi dẫn dắt, lí thuyết và công thức để tự sửa, không cho sẵn đáp số. Máy kiểm trước, AI đọc lập luận bổ sung sau |
 | **Môn** | Tự động, hoặc khóa vào Toán, Lí, Hóa, Sinh để đọc đúng ngữ cảnh |
-| **Giọng nói** | Đọc công thức, nói đề để dựng mô hình ngay lúc nói, đổi thanh trượt bằng lời, hỏi AI |
+| **Giọng nói** | Đọc công thức, đọc nguyên đề Toán, Lí, Hóa, Sinh để dựng mô hình (mục 3.3, 3.4), đổi thanh trượt bằng lời, hỏi AI |
 | **Hỏi đáp AI** | Trả lời theo đúng công thức, hình, số đo và mô hình đang có trên bảng; có chế độ gợi ý giải kiểu Socratic cho mọi môn |
 | **Vẽ hình** | Dựng hình từ đề hoặc từ nét vẽ (mục 3.3) |
 
@@ -126,13 +126,30 @@ Khi mở, mô hình tự chọn chỗ trống để không đè lên chữ đang
 
 Cách viết đề và ví dụ: [`docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md`](../docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md).
 
-### 3.4 Hóa học trên bảng
+### 3.4 Đọc đề Lí, Hóa, Sinh là có mô hình
+
+Giáo viên đọc đề bằng lời, gõ đề, hoặc khoanh đề trên bảng. Bảng hiểu tình huống, lấy số liệu của đề và mở đúng mô hình. Chạy trong trình duyệt, không gọi AI (giọng nói cần nhận dạng tiếng nói của trình duyệt hoặc AI Engine).
+
+- **Nói đến đâu, hình hiện đến đó:** giáo viên nhắc tới vật, dụng cụ nào (ô tô, thấu kính, điện trở, ống nghiệm, đinh sắt, châu chấu…) thì hình vật ấy hiện ngay trên bàn kèm số vừa đọc. Đủ để biết tình huống thì các vật ghép thành mô hình; số đọc sau vào thẳng mô hình đang chạy, không dựng lại từ đầu, chỗ giáo viên đã chỉnh giữ nguyên. Lời giảng, lời dặn lớp không mở gì.
+- **Đọc như người nói:** "một mét hai", "không phẩy hai", "âm ba micro cu lông", "54 km/h"; tự đổi đơn vị. Tên chất cũ và mới đều hiểu, chữ hiện ra theo chương trình 2018.
+- **Báo lại đã đọc gì:** "Đã dựng theo đề: 2 kg · 30° · 0,2", số nào của đề mô hình không dùng cũng nói rõ để giáo viên soát.
+- **Chỉ giúp hiểu, không giải hộ:** mô hình chạy đúng hiện tượng, có mũi tên, đồ thị, chuyển động, nhưng mọi số đề không cho đều hiện "?" ở hình, ô số đo, thanh trượt, tab Lý thuyết và cả lời mô tả đọc thành tiếng. Công thức vẫn hiện. Đề hỏi "X là nguyên tố nào" thì vẽ một nguyên tử khác làm ví dụ; đề hỏi kiểu gene của bố mẹ thì hai thẻ đặt sẵn chỉ là một cách thử, học sinh đổi thẻ tới khi có đứa con như đề. Giáo viên kéo một thanh trượt thì số vừa đặt hiện ra, số tính được vẫn che. Mở cùng mô hình bằng tên hay bằng nét vẽ thì không che.
+
+| Môn | Dạng đề đọc được |
+|---|---|
+| Vật lí | Mặt phẳng nghiêng, kéo vật, rơi, ném, chuyển động nhiều chặng, đòn bẩy, ròng rọc, hệ vật nối dây, vật trong chất lỏng, va chạm, tổng hợp lực, chuyển động tròn, vận tốc tương đối, lò xo, con lắc, sóng, giao thoa, mạch điện một chiều và xoay chiều, điện tích, tụ điện, nam châm điện, thấu kính, gương, khúc xạ, lăng kính, khí, nhiệt, phóng xạ |
+| Hóa học | Cấu tạo nguyên tử, công thức Lewis, chất hữu cơ, phản ứng, điện phân, pin, cân bằng, năng lượng phản ứng, pH |
+| Sinh học | Phép lai một và hai cặp gene, gene trên X, nhóm máu, trội không hoàn toàn, phả hệ, Hardy–Weinberg, chuỗi và lưới thức ăn, tăng trưởng quần thể, giới hạn sinh thái, phiên mã và dịch mã |
+
+Chưa đọc: hoán vị và liên kết gene, phả hệ quá ba thế hệ, thanh dẫn trong từ trường, mạch cầu, mạch đặt tên theo nút, nguồn mắc song song, hiện tượng quang điện, hai xe đi gặp nhau. Khối lượng và thể tích trong bài tính theo phương trình hóa học chưa đưa vào mô hình.
+
+### 3.5 Hóa học trên bảng
 
 - Viết vế trái, viết thiếu sản phẩm hoặc viết tên chất: bảng hoàn thành và cân bằng phương trình, nêu điều kiện, hiện tượng, phương án khác.
 - Phòng phản ứng 2D và 3D: dụng cụ, màu, kết tủa, khí; xem trước, diễn biến, sau.
 - Phương trình ion đầy đủ và thu gọn, phức chất theo SGK 2018, polime, peptit, thẻ tính chất của chất.
 
-### 3.5 Trong lớp
+### 3.6 Trong lớp
 
 - **Ghép bảng với tiết:** quét QR trên bảng bằng điện thoại, hoặc nhập mã; bảng nạp sẵn những gì đã chuẩn bị.
 - **Tài nguyên:** mở slide, phiếu, đề; phóng to, viết đè, lưu nét theo trang.
@@ -147,7 +164,7 @@ Cách viết đề và ví dụ: [`docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md`](../docs
 - **AI và giọng nói điều khiển mô hình:** câu trả lời nhắc tới phần nào thì phần đó nổi lên trên hình (ví dụ thiết diện ABC′D′ của hình hộp); nói "tăng chiều dài dây", "chạy", "đặt lại" là mô hình làm theo.
 - **Học theo giáo viên:** nét viết và lựa chọn mô hình đã sửa được nhớ ngay trên máy.
 
-### 3.6 Các trang khác của ứng dụng bảng
+### 3.7 Các trang khác của ứng dụng bảng
 
 | Đường dẫn | Dùng để |
 |---|---|
@@ -184,7 +201,7 @@ Bảng có **138 mô hình soạn theo bài học** (danh mục đầy đủ g�
 Khung cảm ứng hồng ngoại gắn trên bảng phấn, hình chiếu ở màn riêng bên cạnh. Bật và hiệu chỉnh tại `/khung`.
 
 - **Phấn hay tay:** phân biệt theo cỡ vết chạm và thời gian giữ; tay tì khi viết không điều khiển mô hình.
-- **Tay điều khiển mô hình:** cầm vật trong hình (lõi sắt, quả nặng, đường đồ thị, bộ phận cơ thể) hoặc rê để đổi đại lượng đang chọn; dấu tay hiện trên màn chiếu.
+- **Tay điều khiển mô hình:** mỗi hình vẽ có vật để cầm ngay trên nét phấn (lõi sắt, quả nặng, linh kiện mạch điện, cây nến, đường đồ thị, nguyên tử, loài trong lưới thức ăn). Đặt tay lên vật nào thì cầm đúng vật đó và kéo theo hướng tự nhiên của nó; ra ngoài vật thì rê để đổi đại lượng đang chọn. Dấu tay hiện trên màn chiếu.
 - **Dải nút dán mép bảng:** Trực quan, Hoàn tác, Xóa phần vừa viết, Hỏi AI, Trang mới, Tay điều khiển. In tại `/khung/in`.
 - **Chỉ vẽ, đặt tay, lau:** đặt tay yên trên hình vừa vẽ là mô hình mở và tự chạy; cầm vật thì dừng, buông tay thì chạy tiếp; vẽ thêm nét thì mô hình đổi theo; lau hết hình thì mô hình tự cất.
 - **Trực quan không cần khoanh:** lấy phần vừa viết, đặt mô hình cạnh chữ và giữ nguyên nét phấn. Hình có nhiều cách hiểu thì chạm Trực quan lần nữa để đổi.
@@ -375,6 +392,7 @@ Ba app chạy trên Vercel, AI Engine trên Render (`render.yaml`). Khi gộp m�
 
 ```bash
 npm test                                             # vitest: ba app, packages, e2e
+cd apps/teacher-board && WALK=0/7 npx vitest run chalkWalk   # vẽ, đặt tay, kéo từng vật cầm (phần 0 đến 6)
 cd services/ai-engine && python -m pytest tests -q   # AI Engine
 npx tsc --noEmit -p apps/teacher-board               # kiểm tra kiểu, đổi tên app khi cần
 ```
@@ -390,8 +408,12 @@ npx tsc --noEmit -p apps/teacher-board               # kiểm tra kiểu, đổi
 - Giọng đọc tiếng Việt cần giọng có sẵn trong trình duyệt hoặc Windows; chưa nghe thử trên máy có giọng này.
 - Chưa có số đo chính thức về độ trễ, độ chính xác nhận dạng, chi phí AI trong lớp thật.
 
+- Đọc đề bằng giọng nói: đã kiểm bằng văn bản mô phỏng lời đọc, chưa đọc qua micro thật trong lớp ồn.
+
 **Giới hạn hiện tại**
 
+- Khung cảm ứng: hai người cùng đặt tay một lúc thì dùng chung một thao tác cầm.
+- Với đề yêu cầu vẽ công thức cấu tạo, sơ đồ phả hệ hay lưới thức ăn, chính mô hình là hình cần vẽ, nên chỉ nên mở sau khi học sinh đã tự vẽ.
 - Đọc chữ viết tay khó, hỏi đáp và soạn nháp phụ thuộc khóa AI còn hạn mức.
 - Mô hình phục vụ dạy học, có giả định đơn giản hóa; không thay phần mềm mô phỏng chuyên ngành hay huấn luyện y khoa.
 - Phòng học trực tiếp giữ trong bộ nhớ một tiến trình: mất khi máy chủ khởi động lại, chưa chạy nhiều máy chủ. Giới hạn cài đặt là 300 phòng, 120 học sinh mỗi phòng, chưa thử tải.

@@ -13,7 +13,7 @@ const OLD =
   /(?<![\p{L}\d_])(?:[Aa]xit|AXIT|[Bb]azơ|BAZƠ|[Oo]xit|[Pp]eoxit|[Hh]iđro\p{L}*|[Hh]iđrat|[Nn]atri|[Kk]ali|[Ll]iti|[Aa]moni|[Mm]agie|[Cc]anxi|[Bb]ari|[Cc]rom|[Mm]angan|[Nn]iken|[Cc]lo|[Bb]rom|[Ii]ot|[Ff]lo|[Nn]itơ|[Cc]acbon\p{L}*|[Pp]hotpho\p{L}*|[Cc]atot|[Aa]not|[Cc]atôt|[Aa]nôt|\p{L}*(?:clorua|bromua|iotua|florua|sunfat|sunfit|sunfua|cacbonat|photphat|cromat|axetat|clorat)|[Nn]itrat|[Nn]itrit|[Ee]ste|[Aa]ncol|\p{L}*anđehit|[Xx]eton|[Aa]nken|[Aa]nkan|[Aa]nkin|[Mm]etan|[Ee]tilen|[Ee]tylen|[Aa]xetilen|[Bb]enzen|[Pp]olime|\p{L}*peptit|[Gg]lixerol|\p{L}+ozơ|[Ee]nzim|[Aa]moniac|[Pp]henolphtalein|[Oo]xi(?!\s*[-–]?\s*(?:h[óo][aá]|hoá|già|HÓA))|khí oxy)(?![\p{L}\d_])/gu;
 const REGEX = /(?<=[\s(,:=!&|?[])\/(?![/* ])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/[gimsuyv]*(?=[\s).,;:\]}]|$)/gm;
 /** nơi nhận tên cũ người dùng viết, nói; `flo` trong mathExpr là tên biến */
-const INPUT = ['utils/chemReact/names.ts', 'utils/chemReact/substances.ts', 'utils/viKeywords.ts', 'utils/voice/benchScore.ts', 'utils/mathExpr.ts'];
+const INPUT = ['utils/chemReact/names.ts', 'utils/chemReact/substances.ts', 'utils/viKeywords.ts', 'utils/voice/benchScore.ts', 'utils/mathExpr.ts', 'utils/problem/chemText.ts'];
 
 const src = (d: string): string[] => readdirSync(d, {withFileTypes: true}).flatMap((e) => (e.name === '__tests__' ? [] : e.isDirectory() ? src(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));
 

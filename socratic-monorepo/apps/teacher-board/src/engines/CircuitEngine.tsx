@@ -11,6 +11,6 @@ export const CircuitEngine: React.FC<{blueprint: SimulationBlueprint}> = ({bluep
   const circuit = blueprint.meta?.circuit as Circuit | undefined;
   const id = JSON.stringify(circuit ?? null);
   const data = useMemo(() => (circuit?.parts?.length ? circuitScene(circuit) : null), [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  // vẽ thêm linh kiện rồi trực quan lại: mạch khác hẳn, dựng lại từ đầu
-  return data ? <SceneLab key={id} id={CIRCUIT_ID} data={data} /> : null;
+  // vẽ thêm linh kiện rồi trực quan lại: mạch khác hẳn, dựng lại từ đầu; đang đọc đề thì linh kiện mới vào ngay mạch đang mở
+  return data ? <SceneLab key={blueprint.meta?.voice ? `nghe${blueprint.meta.voice}` : id} id={CIRCUIT_ID} data={data} /> : null;
 };

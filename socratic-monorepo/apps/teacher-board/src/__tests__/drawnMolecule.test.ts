@@ -1,4 +1,9 @@
 import {describe, expect, it} from 'vitest';
+import {drawnScene, recognizeDrawn} from '../utils/drawn';
+import {initialP, initialS} from '../engines/families/Controls';
+import {BIO, CHEM, MORE} from './drawnInk.fixture';
+import {WEBS} from './lifeInk.fixture';
+import {sketchPad} from './drawnInk.fixture';
 import {expand, family, formula, moleculeName, readGroup, space, type Skeleton} from '../utils/drawn/molecule';
 
 const zig = (n: number, groups: Record<number, string> = {}, orders: Record<number, number> = {}, side: [number, string?, number?][] = []): Skeleton => {
@@ -104,5 +109,55 @@ describe('công thức khung → công thức phân tử, tên, loại chất', 
 
   it('đọc nhóm viết ngược, viết LaTeX', () => {
     expect(['HO', 'H_{2}N', '\\mathrm{COOH}', 'O₂N', 'CH_3', 'cl', 'xyz'].map(readGroup)).toEqual(['OH', 'NH2', 'COOH', 'NO2', 'CH3', 'Cl', null]);
+  });
+});
+
+describe('vật vẽ bằng phấn: kéo đúng chiều', () => {
+  const grab = (ink: Parameters<typeof recognizeDrawn>[0], subject: 'CHEMISTRY' | 'BIOLOGY', typed?: Parameters<typeof recognizeDrawn>[1]) => {
+    const hit = recognizeDrawn(ink, {subject, ...typed})[0];
+    const scene = drawnScene(hit.fig);
+    const was = {...initialP(scene), ...initialS(scene)};
+    return {was, grips: hit.grips!(hit.fig.num), at: (name: string) => hit.grips!(hit.fig.num).find((g) => g.name === name)!};
+  };
+  const mid = (b: {x0: number; x1: number; y0: number; y1: number}) => ({x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2});
+  const by = (p: {x: number; y: number}, x: number, y: number) => ({x: p.x + x, y: p.y + y});
+
+  it('vỏ nguyên tử: electron kéo ra thì bớt, kéo vào thì thêm; hạt nhân kéo lên thì thêm proton', () => {
+    const {was, grips, at} = grab(CHEM.bohrNa(1), 'CHEMISTRY');
+    const nucleus = mid(at('hạt nhân').box);
+    const e = grips[0];
+    const from = mid(e.box);
+    const out = {x: from.x + (from.x - nucleus.x) * 0.5, y: from.y + (from.y - nucleus.y) * 0.5};
+    const back = {x: from.x - (from.x - nucleus.x) * 0.5, y: from.y - (from.y - nucleus.y) * 0.5};
+    expect(e.move(out, from, was).e).toBeLessThan(Number(was.e));
+    expect(e.move(back, from, was).e).toBeGreaterThan(Number(was.e));
+    expect(at('hạt nhân').move(by(nucleus, 0, -60), nucleus, was).z).toBeGreaterThan(Number(was.z));
+  });
+  it('phenol: đưa tay ở đầu mạch thì đổi nhóm, đặt yên thì giữ OH đã viết', () => {
+    const {was, at} = grab(CHEM.phenol(1), 'CHEMISTRY');
+    const g = at('nhóm ở đầu 1');
+    expect(g.move(mid(g.box), mid(g.box), was).g0).toBe(was.g0);
+    expect(g.move(by(mid(g.box), 0, -30), mid(g.box), was).g0).not.toBe(was.g0);
+  });
+  it('khung lai: đưa tay sang ở hàng bố đổi thẻ bố, ở cột mẹ đổi thẻ mẹ', () => {
+    const {was, at} = grab(MORE.cross(1), 'BIOLOGY');
+    for (const [name, key] of [['kiểu gene bố', 'p2'], ['kiểu gene mẹ', 'p1']]) {
+      const g = at(name);
+      expect(Object.keys(g.move(by(mid(g.box), 70, 0), mid(g.box), was))).toEqual([key]);
+      expect(g.move(by(mid(g.box), 70, 0), mid(g.box), was)[key]).not.toBe(was[key]);
+    }
+  });
+  it('phả hệ: tay ở người nào thì xem người đó', () => {
+    const {was, grips} = grab(BIO.pedigree(1), 'BIOLOGY');
+    grips.forEach((g, i) => expect(g.move(mid(g.box), mid(g.box), was).who).toBe(String(i)));
+  });
+  it('lưới thức ăn: nhấc loài nào ra thì bớt loài đó, nhấc lần nữa thì trả lại', () => {
+    const c = Object.values(WEBS)[0];
+    const {was, grips} = grab(c.draw(sketchPad(3)), 'BIOLOGY', {typed: c.typed});
+    const g = grips[1];
+    const from = mid(g.box);
+    expect(g.move(from, from, was).cut).toBe('-1');
+    expect(g.move(by(from, 80, 0), from, was).cut).toBe('1');
+    expect(g.move(by(from, 80, 0), from, {...was, cut: '1'}).cut).toBe('-1');
   });
 });

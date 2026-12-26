@@ -29,6 +29,12 @@ export function sci(v: number, d = 2): string {
   }
   return `${f1(m, d)}${e ? `·10${e < 0 ? '⁻' : ''}${[...String(Math.abs(e))].map((c) => SUP[+c]).join('')}` : ''}`;
 }
+/** khối lượng: dưới 100 g thì viết gam, để viên đạn 10 g không thành "0 kg" */
+export const kg = (m: number, d = 2) => (m && Math.abs(m) < 0.1 ? `${sig4(m * 1000)} g` : `${f1(m, d)} kg`);
+/** điện dung tính theo µF, đổi sang nF, pF khi quá nhỏ */
+export const farad = (c: number) => (c >= 0.01 || !c ? `${f1(c, 2)} µF` : c >= 1e-5 ? `${sig4(c * 1e3)} nF` : `${sig4(c * 1e6)} pF`);
+/** điện tích tính theo µC, đổi sang nC khi quá nhỏ */
+export const coulomb = (q: number) => (q && Math.abs(q) < 0.05 ? `${sig4(q * 1e3)} nC` : `${f1(q, 2)} µC`);
 export const f2 = (v: number) => f1(v, 2);
 export const f3 = (v: number) => f1(v, 3);
 

@@ -6,6 +6,7 @@ import {GripRing, gripPoint, gripsOf, HandControl, solveGripAll, toView, Tray, t
 import {loadChalkFrame} from '../../utils/chalkFrame';
 import type {Grab3} from './Stage3D';
 import type {Grip, SceneData, Shape} from '../../utils/presets/types';
+import {allow, useVeil, VeilContext, veilScene} from '../../utils/problem/veil';
 import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, liveControls, shown} from './Controls';
 import {liveChanged, useLiveModel} from '../../utils/liveModel';
 import {sceneEffects} from '../../utils/story';
@@ -264,11 +265,21 @@ export const canWebGL = () => {
   }
 };
 
+const merged = <T,>(cur: Record<string, T>, old: Record<string, T>, now: Record<string, T>): Record<string, T> => ({...cur, ...Object.fromEntries(Object.entries(now).filter(([k, v]) => !(k in cur) || old[k] !== v))});
+
 /** Cảnh SVG sinh từ hàm thuần của (tham số, thời gian): dùng cho hình học, cơ–điện–nhiệt, cấu trúc phân tử, ống nghiệm ảo... */
 /** `story`: mã lời mô tả khi khác `id` (hình vẽ tay mượn mã của mô hình có sẵn nhưng bố cục khác). */
-export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> = ({id, data, story = id}) => {
-  const [p, setPs] = useState(() => initialP(data));
-  const [s, setSs] = useState(() => initialS(data));
+export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> = ({id, data: full, story = id}) => {
+  // dựng từ đề bài: che số tính ra (không giải hộ); câu "tăng … thì …" không có số nên lấy từ bản đủ
+  const veil = useVeil();
+  const data = useMemo(() => (veil ? veilScene(full, veil) : full), [full, veil]);
+  const [p0, setPs] = useState(() => initialP(data));
+  const [s0, setSs] = useState(() => initialS(data));
+  // cùng một mô hình mà dữ liệu đổi (đề đang đọc, nghe thêm số): chỉ đại lượng vừa đổi nhận số mới, chỗ thầy đã chỉnh và thời gian giữ nguyên
+  const [was, setWas] = useState(data);
+  const p = was === data ? p0 : merged(p0, initialP(was), initialP(data));
+  const s = was === data ? s0 : merged(s0, initialS(was), initialS(data));
+  if (was !== data) setWas(data), setPs(p), setSs(s);
   const [t, setT] = useState(0);
   const tRef = useRef(0);
   tRef.current = t;
@@ -290,7 +301,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const auto = useRef(0);
   useEffect(() => {
     if (!tm || tm.autoplay || !chalkHold(id)) return;
-    auto.current = window.setTimeout(() => setPlaying(true), 1200);
+    auto.current = window.setTimeout(() => ((auto.current = 0), setPlaying(true)), 1200);
     return () => clearTimeout(auto.current);
   }, [id, tm]);
   useEffect(() => {
@@ -333,7 +344,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const float = useContext(FloatContext);
   const chalk = useChalkOn(); // bảng phấn: lý thuyết hiện sẵn cho HS đọc; kết luận vẫn chờ thầy mở (HS dự đoán trước)
   // câu "tăng … thì …" của lời giới thiệu tính một lần ở trạng thái mở đầu: lời không được đổi giữa chừng kẻo đọc lại từ đầu
-  const intro0 = useMemo(() => sceneEffects(data, liveControls(data, initialP(data), initialS(data)), initialP(data), initialS(data)), [data]);
+  const intro0 = useMemo(() => sceneEffects(full, liveControls(data, initialP(data), initialS(data)), initialP(data), initialS(data)), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const tell = data.tell?.(p, tt, s) ?? '';
   useEffect(() => liveChanged(), [tell]);
   // đọc cho HS khiếm thị: hiện tượng lúc này, đại lượng thầy chỉnh, và số đo (đang chạy thì bỏ số đo đổi theo thời gian, đọc không kịp)
@@ -342,9 +353,9 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
     [
       ...(tell && !quizTrial() ? [['Đang diễn ra', tell] as [string, string]] : []),
       ...(data.choices ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]])).map((q): [string, string] => [q.label, q.options.find(([v]) => v === s[q.key])?.[1] ?? s[q.key]]),
-      ...paramLines(data.sliders, p, s),
+      ...paramLines(data.sliders, p, s, veil),
       ...(data.toggles ?? []).filter((q) => shown(q.when, s)).map((q): [string, string] => [q.label, p[q.key] === 1 ? 'bật' : 'tắt']),
-      ...(tm ? [['Mô hình', playing ? 'đang chạy' : `đang dừng ở ${tm.label ?? 'thời gian'} ${fmtT(t)}${tm.unit ? ` ${tm.unit}` : ''}`] as [string, string]] : []),
+      ...(tm ? [['Mô hình', playing ? 'đang chạy' : veil ? 'đang dừng' : `đang dừng ở ${tm.label ?? 'thời gian'} ${fmtT(t)}${tm.unit ? ` ${tm.unit}` : ''}`] as [string, string]] : []),
       ...(data.readouts ?? []).filter((r) => shown(r.when, s)).filter((r) => !playing || !tm || [0.31, 0.77].every((f) => r.value(p, f * tm.max, s) === r.value(p, 0, s))).map((r): [string, string] => [r.label, r.value(p, tt, s)]),
       ...(showNote && data.note ? [['Kết luận', data.note] as [string, string]] : []),
     ],
@@ -355,6 +366,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   // bảng phấn: bàn tay cầm vật của mô hình (vòng cam 2D / vật kéo được 3D)
   const svgRef = useRef<SVGSVGElement>(null);
   const grab3 = useRef<Grab3 | null>(null);
+  const resume = useRef(false);
   const [chalkOn, setChalkOn] = useState(false);
   useEffect(() => setChalkOn(loadChalkFrame().on), []);
   const trayRef = useRef<SVGSVGElement>(null);
@@ -363,8 +375,19 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   useSceneGrip({
     id, data, p, s, t: tt, in3d: View3D && in3d, svg: svgRef, tray: trayRef, grab3, set: onSet, chip,
     onHold: (g, on) => {
+      // cầm khi mô hình chưa kịp tự chạy: buông tay mới chạy
+      const waiting = !!auto.current;
       clearTimeout(auto.current);
-      if (g.release !== 'play') return;
+      auto.current = 0;
+      if (g.release !== 'play') {
+        // vật tự chạy theo thời gian (vệ tinh, vật buộc dây): cầm thì đứng lại dưới tay, buông thì chạy tiếp
+        const at = (x: number) => String(gripPoint(data, p, s, x, g));
+        const moves = on && !!tm && !g.tray && at(tt) !== at(tt + 0.05 * tm.max);
+        if (on) resume.current ||= waiting || (moves && playing);
+        if (moves) setPlaying(false);
+        if (!on && resume.current) setPlaying(true), (resume.current = false);
+        return;
+      }
       // cầm viên bi: về lúc chưa thả; buông tay: rơi
       if (on) setT(0), setLap(0);
       setPlaying(!on);
@@ -392,7 +415,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
     story,
     tell: data.tell && (() => tell),
     why: data.why,
-    effects: () => sceneEffects(data, liveControls(data, p, s), p, s),
+    effects: () => sceneEffects(full, liveControls(data, p, s), p, s),
     controls: liveControls(data, p, s),
     readouts: (readouts ?? []).map((r) => [r.label, r.value(p, tt, s)]),
     set: onSet,
@@ -488,7 +511,9 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
       )}
       {View3D && in3d ? (
         <Suspense fallback={<div className={`w-full aspect-[560/340] rounded-2xl border border-[#1D1B16]/15 ${night ? 'bg-[#0B0E2A]' : 'bg-[#EEEAE0]'}`} />}>
-          {data.view3d ? <UserScene3D spec={data.view3d} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} /> : <Scene3D id={id} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} />}
+          <VeilContext.Provider value={veil && {...veil, given: allow(veil, data.sliders, p)}}>
+            {data.view3d ? <UserScene3D spec={data.view3d} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} /> : <Scene3D id={id} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} />}
+          </VeilContext.Provider>
         </Suspense>
       ) : (
       <svg ref={svgRef} {...drag2d} onClick={data.tap && onTap} data-interactive={data.tap || drag2d ? 'true' : undefined} viewBox={`0 0 ${vw} ${vh}`} className={`w-full ${data.tap ? 'cursor-pointer' : ''} rounded-2xl border ${night ? 'border-[#1B1B4B]' : 'border-[#1D1B16]/15'}`} data-testid="scene-svg" data-shapes={shapes.length} data-stage={night ? 'night' : glass ? 'glass' : 'studio'}>
@@ -517,24 +542,24 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
         {!float && guide}
       </div>
 
-      <div data-chalk-read={chalk || undefined} className={`${PANEL} flex-[2_1_260px] min-w-0 flex flex-col gap-2.5`}>
+      {(tm || data.sliders?.length || data.toggles?.length || data.choices?.length || data.texts?.length || readouts?.length) && <div data-chalk-read={chalk || undefined} className={`${PANEL} flex-[2_1_260px] min-w-0 flex flex-col gap-2.5`}>
         {tm && (
           <div className="flex items-center gap-2">
             {!chalk && playBtn}
             <div className="flex-1 min-w-0">
-              <Slider testid="scene-time" label={tm.label ?? 'Thời gian'} value={t} min={0} max={tm.max} step={0.05} onChange={(v) => { setPlaying(false); setLap(0); setT(v); }} fmt={(v) => `${fmtT(v)}${tm.unit ? ` ${tm.unit}` : ''}`} />
+              <Slider testid="scene-time" label={tm.label ?? 'Thời gian'} value={t} min={0} max={tm.max} step={0.05} onChange={(v) => { setPlaying(false); setLap(0); setT(v); }} fmt={(v) => (veil ? '' : `${fmtT(v)}${tm.unit ? ` ${tm.unit}` : ''}`)} />
             </div>
           </div>
         )}
         <LabelSet labels={labelsOf(data)}>
           <ControlPanel prefix="scene" c={chalk ? {sliders: data.sliders} : data} p={p} s={s} setP={setP} setS={setS} />
-          {chalk && !float && sliders.length > 0 && <Readouts prefix="scene-set" items={paramLines(sliders, p)} />}
+          {chalk && !float && sliders.length > 0 && <Readouts prefix="scene-set" items={paramLines(sliders, p, {}, veil)} />}
           {readouts && !(float && theory.open) && <Readouts prefix="scene" items={readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
           <LabelFooter labels={labelsOf(data)} />
         </LabelSet>
         {!float && <TheoryToggle state={theory} />}
         {chalk && <TheoryPanel state={{...theory, open: !float || theory.open}} ctx={{p, s, t: tt, shapes}} />}
-      </div>
+      </div>}
       {float && (
         <div className="col-span-full flex min-w-0 flex-col gap-2.5">
           <DescribePanel />

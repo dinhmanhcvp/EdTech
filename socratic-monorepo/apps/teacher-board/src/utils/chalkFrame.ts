@@ -93,7 +93,9 @@ export function homography(src: P2[], dst: P2[]): number[] | null {
       for (let k = c; k < 9; k++) A[r][k] -= f * A[c][k];
     }
   }
-  return [...A.map((r, i) => r[8] / r[i]), 1];
+  const h = [...A.map((r, i) => r[8] / r[i]), 1];
+  // góc chạm sai thứ tự: đường "vô cực" cắt ngang vùng viết, nét văng khỏi màn
+  return src.every(([x, y]) => h[6] * x + h[7] * y + 1 > 0) || src.every(([x, y]) => h[6] * x + h[7] * y + 1 < 0) ? h : null;
 }
 
 /** giữ một góc tối thiểu chừng này (ms): khung báo các chạm chớp nhoáng khi vừa đặt tay, không được lấy làm góc */
@@ -203,6 +205,13 @@ export function applyMap(h: number[], u: number, v: number): P2 {
 export function saveChalkFrame(c: ChalkFrameConfig): void {
   localStorage.setItem(CHALK_FRAME_KEY, JSON.stringify(c));
 }
+
+/** gom điểm tay thành từng bàn tay: cách nhau quá `R` là hai tay / hai người riêng */
+const clusters = <T extends {p: P2}>(hs: T[], R: number): T[][] =>
+  hs.reduce<T[][]>((cs, h) => {
+    const near = cs.filter((c) => c.some((q) => Math.hypot(q.p[0] - h.p[0], q.p[1] - h.p[1]) < R));
+    return [...cs.filter((c) => !near.includes(c)), [...near.flat(), h]];
+  }, []);
 
 type Contact = {pointerType: string; width?: number; height?: number};
 export const contactPx = (e: Contact): number => Math.max(e.width ?? 0, e.height ?? 0);
@@ -524,16 +533,31 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     return [...handAt].filter(([id]) => !rest.has(id)).map(([, q]) => q.p);
   };
   const publishHand = (now: number, down: boolean) => {
-    const ps = live(now);
-    if (!ps.length) return;
-    const c = mean(ps);
+    if (!live(now).length) return;
+    let mine = [...handAt].filter(([id]) => !rest.has(id)).map(([id, q]) => ({...q, id}));
+    // đang cầm vật mà có thêm bàn tay khác đặt lên bảng: vật chỉ theo bàn tay đã cầm nó, không nhảy vào giữa hai tay
+    if (sess?.driving && smooth) {
+      const at0 = smooth;
+      const had = ids.split(',');
+      const far = (h: typeof mine) => Math.min(...h.map((q) => Math.hypot(q.p[0] - at0[0], q.p[1] - at0[1])));
+      const each = clusters(mine, GROUP_R * (target.innerWidth || 1));
+      const own = each.find((h) => h.some((q) => had.includes(String(q.id)))) ?? each.reduce((a, b) => (far(b) < far(a) ? b : a));
+      if (!own.some((q) => had.includes(String(q.id))) && far(own) > GROUP_R * (target.innerWidth || 1)) {
+        // tay cầm đã nhấc, chỉ còn tay người khác: buông vật ở chỗ nó đang đứng
+        handBus.publish({...pos(smooth, false), moved: sess.moved});
+        clear();
+      } else mine = own;
+    }
+    const c = mean(mine.map((q) => q.p));
     // bàn tay đã dời bao xa: trung bình độ dời của từng điểm (ngón thêm / bớt không tính là dời)
-    const from = mean([...handAt].filter(([id]) => !rest.has(id)).map(([, q]) => q.p0));
+    const from = mean(mine.map((q) => q.p0));
     const gone = Math.hypot(c[0] - from[0], c[1] - from[1]);
     if (sess && gone >= HAND_MOVE_PX) sess.moved = true;
     if (sess?.driving && now - sess.t0 >= POSE_MS) sess.fixed = true;
     if (sess && !sess.fixed) {
-      sess.span = Math.max(sess.span, handSpan([...handAt].filter(([id]) => !rest.has(id)).map(([, q]) => ({x: q.p[0], y: q.p[1], r: q.r}))));
+      // hai nắm tay ở xa nhau không phải một bàn tay xòe: đo từng bàn tay
+      const each = clusters([...handAt].filter(([id]) => !rest.has(id)).map(([, q]) => q), GROUP_R * (target.innerWidth || 1));
+      sess.span = Math.max(sess.span, ...each.map((h) => handSpan(h.map((q) => ({x: q.p[0], y: q.p[1], r: q.r})))));
       sess.pose = poseOf(sess.span, cfg, target.innerWidth || 1);
       if (sess.pose === 'open' && sess.driving && !handMode) {
         // ngón đầu chạm trước nên lỡ cầm vật: bàn tay xòe thì trả vật về
@@ -552,7 +576,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       // vật được cầm ở chỗ ĐẶT tay: đặt đúng lõi rồi kéo ngay thì lúc hết chờ tay đã rời lõi
       if (gone > 0) handBus.publish({...pos(from, true), moved: handMode || sess.moved});
     }
-    const key = [...handAt.keys()].filter((id) => !rest.has(id)).join(',');
+    const key = mine.map((q) => q.id).join(',');
     if (smooth && key !== ids) bias = [smooth[0] - c[0], smooth[1] - c[1]];
     else bias = [bias[0] * HAND_SMOOTH, bias[1] * HAND_SMOOTH];
     ids = key;
@@ -569,13 +593,17 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
   const wiping = (q: NonNullable<typeof sess>, c: P2, gone: number): boolean => {
     const hs = [...handAt].filter(([id]) => !rest.has(id)).map(([, h]) => h);
     const pad = (h: (typeof hs)[number]) => Math.max(h.r, 20);
-    const zone = {x0: Math.min(...hs.map((h) => h.p[0] - pad(h))), y0: Math.min(...hs.map((h) => h.p[1] - pad(h))), x1: Math.max(...hs.map((h) => h.p[0] + pad(h))), y1: Math.max(...hs.map((h) => h.p[1] + pad(h)))};
-    const send = (z: typeof zone, first: boolean) => target.dispatchEvent(new CustomEvent(CHALK_WIPE, {detail: {...z, first}}));
+    // mỗi bàn tay một vùng (gộp lại là xóa oan cả khoảng giữa); có nhiều tay thì tay để yên (người khác, điểm kẹt) không lau
+    const each = clusters(hs, GROUP_R * (target.innerWidth || 1));
+    const box = (k: typeof hs) => ({x0: Math.min(...k.map((h) => h.p[0] - pad(h))), y0: Math.min(...k.map((h) => h.p[1] - pad(h))), x1: Math.max(...k.map((h) => h.p[0] + pad(h))), y1: Math.max(...k.map((h) => h.p[1] + pad(h)))});
+    const stays = (k: typeof hs) => each.length > 1 && k.every((h) => Math.hypot(h.p[0] - h.p0[0], h.p[1] - h.p0[1]) < HAND_MOVE_PX);
+    const zones = each.filter((k) => !stays(k)).map(box);
+    const send = (z: Omit<ChalkWipe, 'first'>, first: boolean) => target.dispatchEvent(new CustomEvent(CHALK_WIPE, {detail: {...z, first}}));
     if (q.wipe) {
-      send(zone, false);
+      zones.forEach((z) => send(z, false));
       return true;
     }
-    q.trail.push(zone);
+    q.trail.push(...zones);
     q.pivot ??= c;
     const go: P2 = [c[0] - q.pivot[0], c[1] - q.pivot[1]];
     const len = Math.hypot(...go);
@@ -605,11 +633,15 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     if (q.driving) handBus.publish({...pos(smooth ?? c, false), cancel: true});
     q.driving = false;
     clear();
-    q.trail.forEach((z, i) => send(z, i === 0));
+    // vùng đã ghi của tay để yên (ghi lúc nó còn là tay duy nhất) cũng bỏ
+    const idle = each.filter(stays).map(box);
+    const m = HAND_MOVE_PX;
+    q.trail.filter((z) => !idle.some((i) => z.x0 >= i.x0 - m && z.y0 >= i.y0 - m && z.x1 <= i.x1 + m && z.y1 <= i.y1 + m)).forEach((z, i) => send(z, i === 0));
     return true;
   };
   // chỉ nét phấn đã xác nhận (điểm còn chờ gom có thể là chính bàn tay này)
-  const writing = () => owners.size > 0;
+  // chỉ tính nét đang viết GẦN tay (người khác viết ở đầu kia bảng không liên quan); nét khung quên báo nhấc thì thôi sau HAND_STALE_MS
+  const writing = (p: P2, now: number) => [...owners.values()].some((o) => now - o.last.timeStamp <= HAND_STALE_MS && Math.hypot(o.last.p[0] - p[0], o.last.p[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
   /** một lượt tay: từ điểm tay đầu tiên tới khi nhấc hết. rest = cả lượt là tay tì; driving = đã giao cho mô hình; moved = đã rời chỗ đặt */
   let sess: {
     t0: number; px: number; wait: number; rest: boolean; driving: boolean; moved: boolean; timer: ReturnType<typeof setTimeout> | null;
@@ -650,7 +682,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     hands.add(id);
     lost.delete(id);
     handAt.set(id, {p, p0: p, t: now, r: px / 2});
-    if (!direct() && (writing() || sess?.rest)) {
+    if (!direct() && (writing(p, now) || sess?.rest)) {
       rest.add(id);
       if (sess) sess.rest = true;
     }
@@ -890,13 +922,13 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     }
   }
   return () => {
+    finish(); // tắt chế độ lúc đang cầm: buông vật, không để mô hình kẹt ở trạng thái đang cầm
     style?.remove();
     dot?.remove();
     root?.removeAttribute('data-chalk');
     types.forEach((t) => target.removeEventListener(t, onPointer, opts));
     target.removeEventListener('click', onClick, opts);
     pending.forEach((q) => clearTimeout(q.timer));
-    if (sess?.timer) clearTimeout(sess.timer);
     setHandMode(false);
     if (modeTimer) clearTimeout(modeTimer);
     if (body) body.style.touchAction = prevTouch;

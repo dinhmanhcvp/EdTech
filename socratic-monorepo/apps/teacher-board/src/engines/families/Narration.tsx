@@ -3,6 +3,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {PRESETS} from '../../utils/presets';
 import type {P, PresetParam, S} from '../../utils/presets/types';
+import {veiledKey, type Veil} from '../../utils/problem/veil';
 import {storyOf} from '../../utils/story';
 import {quizTrial} from '../../utils/quizTrial';
 import {changedLines, changePhrase, narrateOn, onNarrate, setNarrate, speak, viVoice} from '../../utils/narrate';
@@ -26,8 +27,8 @@ export const introOf = (id: string, parts: (string | false | 0 | null | undefine
 /** "Thầy cô có thể thay đổi: …, từ … đến …" */
 export const rangesOf = (q: PresetParam[] | undefined): string =>
   q?.length ? `Thầy cô có thể thay đổi: ${q.map((x) => `${x.label}, từ ${viNum(x.min)} đến ${viNum(x.max)}${unitOf(x.unit)}`).join('; ')}` : '';
-export const paramLines = (q: PresetParam[] | undefined, p: P, s: S = {}): [string, string][] =>
-  (q ?? []).filter((x) => !x.when || x.when[1].includes(s[x.when[0]])).map((x) => [x.label, `${viNum(p[x.key])}${unitOf(x.unit)}`]);
+export const paramLines = (q: PresetParam[] | undefined, p: P, s: S = {}, veil: Veil | null = null): [string, string][] =>
+  (q ?? []).filter((x) => !x.when || x.when[1].includes(s[x.when[0]])).map((x) => [x.label, veiledKey(veil, x, p) ? 'chưa biết' : `${viNum(p[x.key])}${unitOf(x.unit)}`]);
 
 export function useNarrateOn(): boolean {
   const [on, setOn] = useState(false);

@@ -2,9 +2,11 @@
  * Đọc hệ cơ học ghép bất kì từ nét vẽ: vật, mặt đỡ (bàn, dốc, sàn), trần, tường, ròng rọc, dây, lò xo, mũi tên lực.
  * Không so với mẫu có sẵn: nhận từng thứ, xem đầu dây nào nối vào đâu, rồi viết ra ràng buộc cho `rig.ts` giải.
  */
+import type {InkGrip} from '../chalkHold';
+import {around, slide, swing} from './grips';
 import {boxOf, coilOf, dist, lenOf, mid, minus, project, type Pt} from './ink';
 import {P, boxPts, hatchPts, ringPts, type Found} from './mech';
-import type {Link, Mover, Push, Rig, Rope} from './rig';
+import {freedom, type Link, type Mover, type Push, type Rig, type Rope} from './rig';
 import {bends, clamp, gapTo, headsAt, hatchOf, leftover, round, tiltOf, topDown, toSeg, type Blob, type Look, type Seg, type Slot} from './shapes';
 
 /** một đầu dây, lò xo hay một chỗ dây vòng qua ròng rọc */
@@ -654,7 +656,38 @@ export function rigOf(L: Look): Found | null {
   const torn = pairKnot.size > 0 && coils.some((c) => coils.some((o) => o !== c && [c.a, c.b].some((e) => [o.a, o.b].some((z) => dist(e, z) < 1.5 * tol && !led(c, e) && !led(o, z)))));
   // vật tròn bị buộc dây mà không có ròng rọc nào: có thể chính nó là ròng rọc
   const wheelish = !wheels.length && bodies.length > 1 && bodies.some((b, i) => b.kind !== 'box' && chains.some((q) => q.nodes.some((n) => n.t === 'body' && n.i === i)));
-  return {label: 'Hệ vật, dây, ròng rọc, lò xo', sure: !torn && !wheelish, used, fig: {kind: 'rig', num, ...fig}, slots, tidy};
+  // ---------------------------------------------------------------- vật cầm trên hình phấn
+  const grips = (v: Record<string, number>): InkGrip[] => {
+    const handOf = chains.map((q) => q.nodes.findIndex((n) => n.t === 'hand'));
+    const slow = handOf.some((h, i) => h >= 0 && !(`H${i + 1}` in v));
+    // cùng điều kiện với `canGrab` của cảnh: có thanh giữ vật lệch `x0`
+    const canGrab = !slow && handOf.every((h) => h < 0) && freedom(fig.rig).n > 0;
+    /** đơn vị hình phấn ứng với 1 m */
+    const px = fig.rig.unit / k;
+    const UP = P(0, -1);
+    return [
+      ...bodies.map((b, i) => {
+        const [name, box] = [bodies.length > 1 ? `vật m${i + 1}` : 'vật', around(b.pts)];
+        return canGrab && i === fig.grab ? slide(name, box, 'x0', headOf(i), (stretchy ? 100 : 1) / px) : slide(name, box, `m${i + 1}`, UP, (stretchy ? 1.95 : 9.5) / 200);
+      }),
+      ...coils.map((c, i) => slide(coils.length > 1 ? `lò xo ${i + 1}` : 'lò xo', around(D[c.i]), `k${i + 1}`, UP, 0.95)),
+      ...pushes.map((q, i) => {
+        const b = bodies[q.i];
+        return slide(pushes.length > 1 ? `lực F${i + 1}` : 'lực F', around([P(b.c.x + (q.dx * b.ob.w) / 2, b.c.y + (q.dy * b.ob.h) / 2), q], 14), `F${i + 1}`, P(q.dx, q.dy), 0.3);
+      }),
+      ...chains.flatMap((q, i) => {
+        const h = handOf[i];
+        if (h < 0) return [];
+        const end = q.nodes[h] as Pt;
+        const out = h ? q.dirs[h - 1] : P(-q.dirs[0].x, -q.dirs[0].y);
+        const box = around([end], 26);
+        return [`H${i + 1}` in v ? slide('đầu dây', box, `H${i + 1}`, out, 0.5) : slide('đầu dây', box, 's', out, 1 / px)];
+      }),
+      // góc đổi thì cảnh giữ đỉnh, dời chân dốc: cầm chân dốc
+      ...surfaces.flatMap((q, i) => (q.flat ? [] : [swing('chân dốc', around([q.toe!], 28), `al${i}`, q.top!, q.toe!.x > q.top!.x ? 1 : -1)])),
+    ];
+  };
+  return {label: 'Hệ vật, dây, ròng rọc, lò xo', sure: !torn && !wheelish, used, fig: {kind: 'rig', num, ...fig}, slots, tidy, grips};
 }
 
 const headPts = (tip: Pt, u: Pt, s = 13): Pt[] => {

@@ -92,7 +92,7 @@ export const TapAndSwapOCR: React.FC<TapAndSwapOCRProps> = ({
           >
             <div
               data-testid="current-formula-display"
-              className="min-w-0 text-[#18181B] text-xs font-medium max-w-md overflow-x-auto"
+              className="min-w-0 text-[#18181B] text-xs font-medium max-w-md overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
             >
               <FormulaBlock latex={selectedFormula} displayMode={false} />
             </div>

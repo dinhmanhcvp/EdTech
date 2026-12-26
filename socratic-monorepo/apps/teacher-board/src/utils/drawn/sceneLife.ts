@@ -50,6 +50,11 @@ export const bloodAt = (u: number, side = 0) => {
   const near = q.k - Math.floor(q.k) < 0.5 ? a : b;
   return {p: q.p, o2: a.o2 + (b.o2 - a.o2) * (q.k - Math.floor(q.k)), at: near.at, mmHg: near.mmHg};
 };
+/** phần của vòng (0 đến 1) ứng với giữa chặng `at`; trung bình theo vòng tròn vì chặng đầu vắt qua mốc 0 */
+export const uOfPlace = (at: string): number => {
+  const ws = Array.from({length: 400}, (_, i) => i / 400).filter((u) => bloodAt(u).at === at).map((u) => u * 2 * Math.PI);
+  return (Math.atan2(ws.reduce((s, w) => s + Math.sin(w), 0), ws.reduce((s, w) => s + Math.cos(w), 0)) / (2 * Math.PI) + 1) % 1;
+};
 /** mức co của tâm nhĩ rồi tâm thất trong một nhịp: nhĩ co 0,1 s, thất co 0,3 s, giãn chung 0,4 s khi tim đập 75 lần/phút */
 export const heartAt = (t: number, hr: number) => {
   const f = ((t * hr) / 60) % 1;

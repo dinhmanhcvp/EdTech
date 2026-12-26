@@ -85,6 +85,11 @@ export const slidersOf = (c: Circuit): PresetParam[] => {
   }
   return all;
 };
+/** đại lượng chính của một linh kiện (thanh kéo cạnh nó, vật cầm trên bảng); mạch xoay chiều cộng hưởng được thì nguồn đổi tần số */
+export const mainKeyOf = (c: Circuit, sliders: PresetParam[]) => {
+  const resonant = modeOf(c) === 'ac' && c.parts.some((q) => q.kind === 'capacitor' || q.kind === 'inductor');
+  return (q: Part): string | undefined => (q.kind === 'pot' ? key(q, 'x') : q.kind === 'ac' && resonant ? key(q, 'f') : sliders.find((s) => s.when?.[1][0] === q.id)?.key);
+};
 /** tần số chung của mạch xoay chiều */
 export const hertz = (c: Circuit, st: States) => c.parts.map((q) => st[q.id].f).find((v) => v) ?? 50;
 

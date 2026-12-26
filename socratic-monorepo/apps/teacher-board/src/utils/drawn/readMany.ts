@@ -1,7 +1,10 @@
 /** Nhiều điện tích, nhiều lực đồng quy: bao nhiêu cũng được, đặt đúng chỗ đã vẽ. */
+import type {InkGrip} from '../chalkHold';
+import {around, slide} from './grips';
 import {boxOf, dist, insidePoly, mid, minus, type Pt} from './ink';
 import {P, boxPts, ringPts, type Found} from './mech';
 import {arrowsOf, signed, type Subj} from './more';
+import {wrap} from './optics';
 import {clamp, gapTo, leftover, round, type Look} from './shapes';
 
 /** từ ba điện tích trở lên, kèm điểm M nếu có chấm */
@@ -46,9 +49,18 @@ export function field(L: Look, subject: Subj): Found | null {
   const num: Record<string, number> = {d: 10};
   q.forEach((v, i) => (num[`q${i + 1}`] = 3 * v.s));
   const dot = D.map((ps, i) => ({i, b: boxOf(ps)})).filter((v) => !used.has(v.i) && v.b.size < 0.03 * span).sort((a, b) => b.b.size - a.b.size)[0];
+  const at = regular(q.map((v) => v.b.c)).map((p) => [Number(p.x.toFixed(4)), Number(p.y.toFixed(4))]);
+  // cùng phép phóng hình như fieldScene (khung 420×232, mỗi ô 20) để điểm M đi đúng theo tay
+  const wide = (k: 0 | 1) => Math.max(1, Math.max(...at.map((p) => p[k])) - Math.min(...at.map((p) => p[k])));
+  const cells = Math.min(420 / wide(0), 232 / wide(1), 2.6) / 20;
   return {
     label: `${q.length} điện tích`, sure: true, used,
-    fig: {kind: 'field', num, at: regular(q.map((v) => v.b.c)).map((p) => [Number(p.x.toFixed(4)), Number(p.y.toFixed(4))]), ...(dot ? {probe: [Math.round(dot.b.c.x), Math.round(dot.b.c.y)]} : {})},
+    grips: () => [
+      // kéo lên xuống đổi điện tích (cả thang −10…10 µC trong 200 đơn vị); chạm vào thì xem lực lên chính nó
+      ...q.map((v, i): InkGrip => ({name: `điện tích q${i + 1}`, box: around([v.b.c], v.b.size / 2), move: (to, from, was) => ({[`q${i + 1}`]: Number(was[`q${i + 1}`]) + (from.y - to.y) * 0.1, on: String(i)})})),
+      ...(dot ? [{name: 'điểm M', box: around([dot.b.c], 16), move: (to, from, was) => ({mx: Number(was.mx) + (to.x - from.x) * cells, my: Number(was.my) + (to.y - from.y) * cells})} as InkGrip] : []),
+    ],
+    fig: {kind: 'field', num, at, ...(dot ? {probe: [Math.round(dot.b.c.x), Math.round(dot.b.c.y)]} : {})},
     slots: [...q.map((v, i) => ({key: `q${i + 1}`, dim: 'none' as const, sym: `q${i + 1}`, at: v.b.c})), ...['a', 'd', 'r'].map((sym) => ({key: 'd', dim: 'length' as const, sym, at: mid(q[0].b.c, q[1].b.c)}))],
     tidy: q.flatMap((v) => {
       const k = 0.24 * v.b.size;
@@ -91,6 +103,21 @@ export function manyForces(L: Look, subject: Subj): Found | null {
   return {
     label: `${arrows.length} lực đồng quy`, sure: arrows.length > 3 || !!own || subject === 'PHYSICS', used, fig: {kind: 'sum', num, n: arrows.length, box: own?.kind === 'box'},
     slots: order.map((i, k) => ({key: `F${k + 1}`, dim: 'force' as const, sym: `F${k + 1}`, at: arrows[i].b})),
+    grips: () => order.map((i, k): InkGrip => {
+      const [a, unit] = [arrows[i], top / 10]; // cùng thang lúc đọc: mũi dài nhất là 10 N
+      const [F, dirKey] = [`F${k + 1}`, `a${k + 1}`];
+      return {
+        name: `lực ${F}`, box: around([mid(a.a, a.b), a.b], 12),
+        move: (to, from, was) => {
+          const t = (Number(was[dirKey]) * Math.PI) / 180;
+          const r = Number(was[F]) * unit;
+          const [x, y] = [r * Math.cos(t) + to.x - from.x, -r * Math.sin(t) + to.y - from.y];
+          let angle = Number(was[dirKey]) + wrap((Math.atan2(-y, x) * 180) / Math.PI - Number(was[dirKey]));
+          if (Math.abs(angle) > 180) angle -= 360 * Math.sign(angle);
+          return {[F]: Math.hypot(x, y) / unit, [dirKey]: angle};
+        },
+      };
+    }),
     // lực ghi P, N, Fms…: lấy đúng tên đứng cạnh ngọn
     refine: (f, notes) => {
       const names = order.map((i, k) => {

@@ -7,6 +7,7 @@
  * Phương án điều kiện khác (đặc/loãng, dư/thiếu…) hiện thành nút để chuyển ngay.
  */
 import React, {Suspense, useEffect, useMemo, useRef, useState} from 'react';
+import {useVeil, VeilContext} from '../utils/problem/veil';
 import {Play, RotateCcw, FlaskConical, Scale, BookOpen, Flame, Thermometer, ExternalLink, Palette, ArrowDownToLine, ArrowUpFromLine, Layers2, Layers, Box, Sparkles, Cloud, Wind, CircleSlash, type LucideIcon} from 'lucide-react';
 import type {SimulationBlueprint} from '@socratic/types';
 import {setupHiDpiCanvas} from './visualKit';
@@ -178,10 +179,13 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
   const base = meta.reaction ?? null;
   const [override, setOverride] = useState<ReactionResult | null>(null);
   /** phản ứng đã chọn sau khi bảng hỏi lại tên chất (hoặc từ thẻ một chất) */
-  const r = override ?? base;
+  const veil = useVeil();
+  const r0 = override ?? base;
+  // dựng từ đề: hệ số, ΔH là đáp số; thầy cô bấm "hiện hệ số" khi lớp đã tự cân bằng xong
+  const r = useMemo(() => (veil && r0 ? {...r0, observations: r0.observations.map((o) => o.replace(/ΔH ≈ ([-−]?)[\d.,]+ kJ(?: \([^)]*\))?/, (_, neg) => `ΔH ${neg ? '<' : '>'} 0`))} : r0), [r0, veil]);
   const givenEq = !!base && !base.predicted && !override;
   const [tab, setTab] = useState<Tab>(base && (base.predicted || base.none) ? 'exp' : 'bal');
-  const [showCoefs, setShowCoefs] = useState(!givenEq);
+  const [showCoefs, setShowCoefs] = useState(!givenEq && !veil);
   const [openProp, setOpenProp] = useState<string | null>(null);
   const expRef = useRef<HTMLCanvasElement | null>(null);
   const balRef = useRef<HTMLCanvasElement | null>(null);
@@ -203,7 +207,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
   }, [blueprint]);
 
   const reagents = useMemo(() => (r ? r.left.map((f) => ({formula: f, name: showName(f)})) : []), [r]);
-  const signs = useMemo(() => (r ? phenomena(r.visual, r.none, r.dH) : []), [r]);
+  const signs = useMemo(() => (r ? phenomena(r.visual, r.none, veil ? undefined : r.dH) : []), [r, veil]);
 
   // lời mô tả đi theo cái đang hiện: thí nghiệm, thẻ một chất, câu hỏi chọn chất; chỉ tab Cân bằng mới là chiếc cân hai đĩa
   const one = !r && ask.substance ? substance(ask.substance) : undefined;
@@ -301,7 +305,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
             {r.added.length > 0 && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-sky-800">thêm {r.added.map(pretty).join(', ')} cho đủ phương trình</span>}
             {r.dH != null && !r.none && (
               <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${r.dH < 0 ? 'bg-red-50 text-red-800' : 'bg-blue-50 text-blue-800'}`}>
-                {r.dH < 0 ? <Flame className="h-3 w-3" /> : <Thermometer className="h-3 w-3" />}ΔH ≈ {r.dH.toLocaleString('vi-VN')} kJ
+                {r.dH < 0 ? <Flame className="h-3 w-3" /> : <Thermometer className="h-3 w-3" />}ΔH {veil ? (r.dH < 0 ? '< 0' : '> 0') : `≈ ${r.dH.toLocaleString('vi-VN')} kJ`}
               </span>
             )}
             {override && base && (
@@ -313,7 +317,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
           {r.note && r.none && <div className="text-[12px] text-amber-800">{r.note}</div>}
           {r.show && <div className="text-[13px] text-stone-700">Công thức cấu tạo: <span className="font-medium">{r.show}</span></div>}
           {r.legacy && <div className="text-[11px] text-stone-500">Cách viết cũ (trước SGK 2018): {r.legacy}</div>}
-          {r.ionic && (showCoefs || !givenEq) && (
+          {r.ionic && (showCoefs || (!givenEq && !veil)) && (
             <div className="rounded-lg border border-[#E6E4DD] bg-[#FBF9F4] px-2.5 py-1.5 text-[12px] text-stone-700" data-testid="ionic-eq">
               <div>
                 <span className="font-semibold">Ion đầy đủ: </span>
@@ -415,7 +419,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
           {in3d ? (
             <div className="relative h-[380px] min-[1600px]:h-[500px] w-full overflow-hidden rounded-2xl border border-[#E6E4DD]" data-testid="reaction-3d">
               <Suspense fallback={<div className="p-4 text-[12px] text-stone-500">Đang tải mô hình 3D…</div>}>
-                <ReactionScene3D key={`${runKey}-${r.entryId ?? r.right.join('+')}`} visual={r.visual} none={r.none} reagents={reagents} freeze={freeze} onFail={() => setIn3d(false)} />
+                <VeilContext.Provider value={null}><ReactionScene3D key={`${runKey}-${r.entryId ?? r.right.join('+')}`} visual={r.visual} none={r.none} reagents={reagents} freeze={freeze} onFail={() => setIn3d(false)} /></VeilContext.Provider>
               </Suspense>
             </div>
           ) : (

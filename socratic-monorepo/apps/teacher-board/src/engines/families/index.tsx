@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type {SimulationBlueprint} from '@socratic/types';
-import {PRESETS, isLabTemplate} from '../../utils/presets';
+import {PRESETS, isLabTemplate, withNumbers} from '../../utils/presets';
 import {quizTrial} from '../../utils/quizTrial';
 import {LabMoved} from '../LabMoved';
 import type {PresetFamily} from '../../utils/presets';
@@ -21,7 +21,11 @@ export const PresetEngine: React.FC<{blueprint: SimulationBlueprint; lab?: boole
   const id = blueprint.templateId;
   const full = Object.prototype.hasOwnProperty.call(PRESETS, id) ? PRESETS[id] : undefined;
   // đang làm bài kiểm tra: bỏ câu kết luận và "Em sẽ thấy", để em tự rút ra từ hình và số đo
-  const spec = React.useMemo(() => (full && quizTrial() ? ({...full, data: {...full.data, note: undefined, see: undefined}} as typeof full) : full), [full]);
+  const set = blueprint.meta?.set as Record<string, unknown> | undefined;
+  const spec = React.useMemo(() => {
+    const own = full && set ? ({...full, data: withNumbers(full.data, set)} as typeof full) : full;
+    return own && quizTrial() ? ({...own, data: {...own.data, note: undefined, see: undefined}} as typeof own) : own;
+  }, [full, set]);
   if (!spec) return null;
   if (!lab && isLabTemplate(id)) return <LabMoved id={id} title={spec.title} />;
   switch (spec.family) {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, {useEffect, useRef, useState} from 'react';
-import {applyMap, BUTTON_R, HAND_WAIT_MS, loadChalkStats, type ChalkStats, CHALK_CMD_LABEL, CHALK_CMDS, contactPx, cornerFromHold, DEFAULT_HAND_PX, handSpan, homography, loadChalkFrame, poseLimits, poseOf, saveChalkFrame, thresholdBetween, type ChalkCmd, type ChalkFrameConfig} from '../../utils/chalkFrame';
+import {applyMap, BUTTON_R, HAND_WAIT_MS, loadChalkStats, type ChalkStats, CHALK_CMD_LABEL, CHALK_CMDS, contactPx, cornerFromHold, DEFAULT_HAND_PX, HAND_STALE_MS, handSpan, homography, loadChalkFrame, poseLimits, poseOf, saveChalkFrame, thresholdBetween, type ChalkCmd, type ChalkFrameConfig} from '../../utils/chalkFrame';
 
 type Live = {id: number; type: string; x: number; y: number; w: number; h: number; p: number};
 type Phase = 'idle' | 'chalk' | 'hand' | 'fist' | 'open';
@@ -69,7 +69,11 @@ export default function KhungPage() {
   useEffect(() => {
     setCfg(loadChalkFrame());
     setRestStats(loadChalkStats());
-    setEnv({maxTouchPoints: navigator.maxTouchPoints, screen: `${screen.width}×${screen.height} @${devicePixelRatio}`, window: `${innerWidth}×${innerHeight}`, w: innerWidth, h: innerHeight});
+    // bấm F11 / phóng trang sau khi mở: vòng ô nút và dáng tay tính theo cỡ cửa sổ hiện tại
+    const read = () => setEnv({maxTouchPoints: navigator.maxTouchPoints, screen: `${screen.width}×${screen.height} @${devicePixelRatio}`, window: `${innerWidth}×${innerHeight}`, w: innerWidth, h: innerHeight});
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
   }, []);
 
   useEffect(() => {
@@ -128,7 +132,8 @@ export default function KhungPage() {
       raw(e);
       // hiệu chỉnh: chỉ một lần giữ mỗi góc; bỏ chạm trong 0,8 s sau khi vừa chốt góc (khung báo chạm dồn khi đặt tay)
       if ((calibRef.current || placingRef.current) && e.pointerType === 'touch') {
-        if (!hold && e.timeStamp - holdEnd > 800) hold = {id: e.pointerId, t0: e.timeStamp, pts: [[e.clientX / innerWidth, e.clientY / innerHeight]]};
+        // khung quên báo nhấc: chạm cũ quá lâu thì thay, không kẹt hiệu chỉnh
+        if ((!hold || e.timeStamp - hold.t0 > HAND_STALE_MS) && e.timeStamp - holdEnd > 800) hold = {id: e.pointerId, t0: e.timeStamp, pts: [[e.clientX / innerWidth, e.clientY / innerHeight]]};
         return;
       }
       if (!map.size) g = {t0: performance.now(), pts: 0, px: 0, x0: e.clientX, x1: e.clientX, y0: e.clientY, y1: e.clientY};
@@ -183,7 +188,7 @@ export default function KhungPage() {
         if (pts.length < 4) return setCalib((calibRef.current = {step: pts.length, pts}));
         setCalib((calibRef.current = null));
         const h = homography(pts, SCREEN);
-        if (!h) return setSaved('Bốn góc thẳng hàng — làm lại hiệu chỉnh.');
+        if (!h) return setSaved('Bốn góc thẳng hàng hoặc sai thứ tự — làm lại hiệu chỉnh.');
         const next = {...cfgRef.current, map: h};
         setCfg(next);
         saveChalkFrame(next);

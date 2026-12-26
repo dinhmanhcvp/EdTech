@@ -9,6 +9,7 @@ import {LineSegments2} from 'three/examples/jsm/lines/LineSegments2.js';
 import {LineSegmentsGeometry} from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import type {P, S} from '../../utils/presets/types';
 import {viNum} from '../../utils/lab/hands/sims/types';
+import {useVeil, veilText} from '../../utils/problem/veil';
 import {warm} from './labParts';
 
 /** một dòng của thẻ thông tin: h = tiêu đề, kv = cặp tên–giá trị, eq = phương trình (chữ đơn cách), p = câu thường, warn = cảnh báo */
@@ -346,6 +347,10 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
   }, []);
   const setRef = useRef(onSet);
   setRef.current = onSet;
+  // mô hình dựng từ đề: chữ trong cảnh 3D cũng che số tính ra như bản 2D
+  const veil = useVeil();
+  const veilRef = useRef(veil);
+  veilRef.current = veil;
   const live = useRef({p, t, s, at: 0});
   live.current = {p, t, s, at: typeof performance !== 'undefined' ? performance.now() : 0};
   const night = !!def.night;
@@ -435,6 +440,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
     /** nhãn nổi: `ay` = phần chiều cao nhãn nằm trên điểm neo (theo lớp -translate-y cũ), `w`/`h` kích thước đệm, `dirty` = chữ vừa đổi, cần đo lại */
     const labels: {el: HTMLElement; pos: THREE.Vector3; on: boolean; card?: boolean; ay: number; w: number; h: number; dirty: boolean; op: string; tx: string}[] = [];
     let capText = '';
+    const say3 = (x: string, strict = false) => (veilRef.current ? veilText(viNum(x), veilRef.current.given, strict) : viNum(x));
     const callouts: {root: HTMLDivElement; svg: SVGSVGElement; ln: SVGLineElement; dot: SVGCircleElement; on: boolean; pos: THREE.Vector3; w: number; h: number; dirty: boolean; side: 'l' | 'r'; x: number; y: number; sheet: boolean; avoid: THREE.Box3[]}[] = [];
     /** hộp bao 3D chiếu lên màn (px trong khung): 8 đỉnh, bỏ qua đỉnh sau máy quay */
     const corner = new THREE.Vector3();
@@ -499,7 +505,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       },
       // max-w theo khung cảnh: nhãn dài hơn cả khung (điện thoại hẹp) thì cắt bằng "…" thay vì bị layoutLabels đẩy lọt ra mép trái
       label: (raw, color, plain = false, size, ay) => {
-        const text = viNum(raw);
+        const text = say3(raw);
         const sp = document.createElement('span');
         sp.dataset.label3d = '';
         sp.className = plain
@@ -522,7 +528,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         const L = {el: sp, pos: new THREE.Vector3(), on: false, ay: ay ?? (plain ? 1.3 : 2), w: 0, h: 0, dirty: true, op: '0', tx: ''};
         labels.push(L);
         return (at, parent, next) => {
-          const say = next === undefined ? next : viNum(next);
+          const say = next === undefined ? next : say3(next);
           if (say !== undefined && tn.data !== say) {
             tn.data = say;
             L.dirty = true;
@@ -558,7 +564,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
                   else d.className = r.t === 'kv' ? 'flex gap-1.5' : 'opacity-85';
                   if (r.t === 'kv') {
                     const k = Object.assign(document.createElement('span'), {className: 'shrink-0 opacity-60', textContent: r.a});
-                    const v = Object.assign(document.createElement('span'), {textContent: viNum(r.b ?? '')});
+                    const v = Object.assign(document.createElement('span'), {textContent: say3(r.b ?? '', true)});
                     if (r.c) {
                       // màu thật của chất là ô mẫu cạnh chữ, không tô lên chữ (chữ màu nhạt hay tối thì không đọc được)
                       const sw = document.createElement('span');
@@ -566,7 +572,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
                       v.prepend(sw);
                     }
                     d.append(k, v);
-                  } else d.textContent = r.t === 'eq' ? r.a : viNum(r.a);
+                  } else d.textContent = r.t === 'eq' ? r.a : say3(r.a);
                   return d;
                 }),
               );
@@ -649,10 +655,11 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       },
       set: (key, value) => setRef.current?.(key, value),
       caption: (text) => {
-        if (text === capText || !cap.current) return;
-        capText = text;
+        // so cả bản đã che: thầy kéo thanh trượt thì số vừa đặt phải hiện ra
+        if (!cap.current || say3(text) === capText) return;
+        capText = say3(text);
         if (!text) return void cap.current.replaceChildren(); // không có chú thích: để khung rỗng thật sự (lớp `empty:hidden` ẩn nó)
-        const [head, ...rest] = viNum(text).split('\n');
+        const [head, ...rest] = say3(text).split('\n');
         cap.current.replaceChildren(Object.assign(document.createElement('b'), {className: 'block text-[13px] font-semibold', textContent: head}), ...rest.map((r) => Object.assign(document.createElement('span'), {className: 'block text-xs opacity-75', textContent: r})));
       },
     };

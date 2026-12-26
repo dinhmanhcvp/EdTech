@@ -1,5 +1,5 @@
 /** Nhiều điện tích (đường sức, lực, điện trường tại điểm M), nhiều lực đồng quy, giản đồ năng lượng nhiều bước. */
-import {C, arrow, f1, gripMark, ln, poly, sci, sig4, txt} from '../presets/sceneKit';
+import {C, arrow, f1, gripMark, ln, poly, sci, sig4, txt, coulomb as micro} from '../presets/sceneKit';
 import type {P, SceneData, Shape} from '../presets/types';
 import {ball, body, type XY} from './look';
 import type {UV} from './graph';
@@ -157,7 +157,7 @@ export function fieldScene(fig: Fig): SceneData {
       out.push(...ball(mx, my, 6, '#6B4BC8'), gripMark(mx, my));
       lab.block(mx - 7, my - 7, mx + 7, my + 7);
       // nhãn điện tích trước, rồi tới ngọn các mũi tên từ to tới nhỏ
-      px.forEach((c, j) => out.push(lab.put(`${names[j]} = ${f1(q[j])} µC`, c[0] > W / 2 ? [[c[0] + 24, c[1] - 18, 'start'], [c[0] + 24, c[1] + 26, 'start'], [c[0], c[1] - 26], [c[0], c[1] + 34], [c[0] - 24, c[1] - 18, 'end'], [c[0] - 24, c[1] + 26, 'end']] : [[c[0] - 24, c[1] - 18, 'end'], [c[0] - 24, c[1] + 26, 'end'], [c[0], c[1] - 26], [c[0], c[1] + 34], [c[0] + 24, c[1] - 18, 'start'], [c[0] + 24, c[1] + 26, 'start']], {size: 13})));
+      px.forEach((c, j) => out.push(lab.put(`${names[j]} = ${micro(q[j])}`, c[0] > W / 2 ? [[c[0] + 24, c[1] - 18, 'start'], [c[0] + 24, c[1] + 26, 'start'], [c[0], c[1] - 26], [c[0], c[1] + 34], [c[0] - 24, c[1] - 18, 'end'], [c[0] - 24, c[1] + 26, 'end']] : [[c[0] - 24, c[1] - 18, 'end'], [c[0] - 24, c[1] + 26, 'end'], [c[0], c[1] - 26], [c[0], c[1] + 34], [c[0] + 24, c[1] - 18, 'start'], [c[0] + 24, c[1] + 26, 'start']], {size: 13})));
       out.push(lab.put('M', around(mx, my, 11), {size: 15, fill: '#6B4BC8'}));
       if (zeroM(p) && onCharge(p) < 0) out.push(lab.put('E ≈ 0', around(mx, my, 24), {size: 15, fill: '#6B4BC8'}));
       [...tips].sort((a, b) => b.w - a.w).forEach((g) => {

@@ -19,6 +19,8 @@ import { syncFocus, type FocusItem } from '../../utils/lessonFocus';
 import { InlineShape } from './InlineShape';
 import { GeometryProblemPanel, type GeoPickConfig, type GeoController } from './GeometryProblemPanel';
 import { buildScene, parseGeometryProblem, parseRichestGeometry, type GeoScene } from '../../utils/geometryProblem';
+import { asksIn, givenOf, liveProblem, problemModel } from '../../utils/problem';
+import { parseProblem } from '../../utils/problem/text';
 import { logQuality, type QualityEvent } from '../../utils/qualityEvents';
 import { attachInkToScene } from '../../utils/geoInkAttach';
 import { blankConstruction, circleFigureText, fitSceneToBox, roundSolidText, draggablePoints, freePoints, layoutGeo, partChips, planeTextWithCoords, selectPartUpTo, setLabelOffset, sketchPlaneTitle, sketchSolidTitle, showUpTo, solidFigureFromSketch, togglePart, type SolidFigure } from '../../utils/geoTools';
@@ -127,10 +129,12 @@ import { classifyLassoIntent, type LassoIntentResult } from '../../utils/lassoIn
 import { inkBoxes, placeBeside, placeClear, placeNear, readableBlock, recentBlock, BLOCK_GAP } from '../../utils/recentBlock';
 import { parseLabel, recognizeCircuit, tidyStrokes, relabel, type CircuitSketch } from '../../utils/circuit/sketchCircuit';
 import { CIRCUIT_ID, makeCircuitBlueprint } from '../../utils/circuit/scene';
-import { KINDS, drawnId, makeDrawnBlueprint, recognizeDrawn, relabelDrawn, type Drawn } from '../../utils/drawn';
+import { PROPS_ID } from '../../utils/problem/props';
+import { DRAWN_IDS, KINDS, drawnId, makeDrawnBlueprint, recognizeDrawn, relabelDrawn, type Drawn } from '../../utils/drawn';
 import { fillFromText } from '../../utils/voice/speechGeneric';
 import { spokenFunctions } from '../../utils/voice/spokenMath';
-import { setChalkHold } from '../../utils/chalkHold';
+import { setChalkHold, type InkGrip } from '../../utils/chalkHold';
+import { circuitGrips } from '../../utils/circuit/inkGrips';
 import { CHALK_CMD, CHALK_CMDS, CHALK_TOUCH, CHALK_WIPE, chalkActive, chalkInk, GRAB_ATTR, loadChalkFrame, type ChalkCmd, type ChalkWipe } from '../../utils/chalkFrame';
 import { apiBase } from '../../utils/apiBase';
 
@@ -183,9 +187,23 @@ export function isPalmContact(e: {pointerType: string; width?: number; height?: 
  * Thử dạng chuẩn hóa trước (để mặt cầu không bị đồ thị nuốt thành hình tròn), rồi mới tới nguyên bản.
  */
 export function matchInstantStemBlueprint(effectiveHint: string): SimulationBlueprint | null {
+  const told = problemModel(effectiveHint);
+  if (told?.asks) return told.bp; // cả một đề Lí, Hóa, Sinh: số liệu đã vào đúng chỗ
   const bp = matchInstantBlueprint(effectiveHint);
-  return bp && fillFromText(bp, effectiveHint);
+  const own = bp && fillFromText(bp, effectiveHint);
+  // không có câu hỏi: lời gọi mô hình có sẵn kèm số ("ném xiên v0 = 20 m/s, góc 30 độ") vẫn mở mô hình đó nếu nó nhận đủ số
+  // câu có hỏi mà bộ đọc đề không nhận, mô hình có sẵn nhận: vẫn không giải hộ
+  if (!told && own && !own.meta?.given) {
+    const q = parseProblem(effectiveHint);
+    if (asksIn(effectiveHint.toLowerCase()) && q.nums.some((n) => n.fam) && !String(own.engine).startsWith('MATH')) return {...own, meta: {...own.meta, given: givenOf(q), set: own.meta?.set ?? {}}} as SimulationBlueprint;
+  }
+  return told && !(own && told.heard.length && ((own.meta?.said as string[] | undefined)?.length ?? 0) >= told.heard.length) ? told.bp : own;
 }
+
+/** Đề đang đọc bằng lời (`meta.voice`): số mới, vật mới vào ngay trong mô hình đang mở. Mô hình khác nội dung thì dựng lại từ đầu. */
+const mountKey = (bp: SimulationBlueprint) => `${bp.templateId}|${bp.meta?.voice && PLACED.has(bp.templateId) ? `nghe${bp.meta.voice}` : `${bp.recognizedLatex}${bp.meta?.voice ? JSON.stringify(bp.meta.set ?? '') : ''}`}`;
+/** mô hình dựng bằng SceneLab: đổi số tại chỗ được */
+const PLACED = new Set([PROPS_ID, 'PHYS_CIRCUIT_SKETCH', ...DRAWN_IDS, ...Object.keys(PRESETS).filter((id) => PRESETS[id].family === 'SCENE_LAB')]);
 
 /** chữ đệm đầu câu, không phải tên mô hình */
 const FILLER = /^\s*(?:(?:hãy|vẽ|dựng|trực quan hóa|trực quan|mô phỏng|khảo sát|xem|hiện tượng|bài toán|quá trình|sự|phân tử|hợp chất|cấu trúc)\s+)+/i;
@@ -3167,6 +3185,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const asked = askNextRef.current;
     askNextRef.current = false;
     const question = asked || /\?|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|giải thích|(?<!\p{L})tính (?!chất|từ|cảm|dẫn)|hình này|đồ thị này/iu.test(text);
+    // đọc nguyên một đề Lí, Hóa, Sinh: dựng tình huống trong đề, dù câu cuối là "tính…", "hỏi…"
+    if (!asked && problemModel(text)) {
+      setIsVoiceQaOpen(false);
+      void handleVisualize(text);
+      return;
+    }
     const draws = /^(?:(?:bây giờ|nào|các em|cô|thầy|em|hãy|ta|và|rồi|giờ|tiếp theo|chúng ta|sẽ|xem|cho|ơi),?\s+)*(?:vẽ|dựng|mở|mô phỏng|chiếu|trực quan|cho(?!\s+(?:cô|thầy|em) hỏi))(?!\p{L})/iu.test(text);
     // đề hình học đọc bằng lời ("cho tam giác ABC vuông tại A, AB bằng 3 cm"): dựng hình; hỏi kèm ("tính BC") thì vẫn mở thẻ hỏi đáp
     if (draws && !asked) {
@@ -3247,6 +3271,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       openTemplate: (id) => {
         setIsVoiceQaOpen(false);
         setActiveBlueprint(makePresetBlueprint(id));
+        setSelectedStrokes([]);
+        setLassoLoop([]);
+        setFormulaInput('');
+      },
+      problem: (t) => (askNextRef.current ? null : problemModel(t)),
+      live: (t) => (askNextRef.current ? null : liveProblem(t)),
+      openProblem: (bp) => {
+        setIsVoiceQaOpen(false);
+        setActiveBlueprint(bp);
         setSelectedStrokes([]);
         setLassoLoop([]);
         setFormulaInput('');
@@ -3569,13 +3602,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   /** đã nắn thì so với chính các nét đã nắn: số đo lệch chút ít so với nét tay, không so lại với nét tay kẻo tưởng hình đổi */
   const neatSig = (raw: Stroke[], own: Stroke[], kind: string | undefined, sig: string) => (own === raw || !frameMode ? sig : inkSig(own, kind)?.sig ?? sig);
-  const holdInk = (ink: Stroke[], bp: SimulationBlueprint, id: string, sig: string, from: Pick<Drawn, 'hold' | 'half' | 'room'> & { num?: Record<string, number> }) => {
+  const holdInk = (ink: Stroke[], bp: SimulationBlueprint, id: string, sig: string, from: Pick<Drawn, 'hold' | 'half' | 'room'> & { num?: Record<string, number>; grips?: InkGrip[] }) => {
     if (!chalkActive()) return;
     heldInkRef.current = { bp, ids: new Set(ink.map((q) => q.id)), box: bboxOfStrokes(ink), sig, seen: '', neat: frameMode ? ink.at(-1)?.id : undefined };
     setChalkHold({
       id,
       box: from.room ?? bboxOfStrokes(ink),
       half: from.half,
+      grips: from.grips,
       value: from.hold && ((p) => from.hold!(p, from.num ?? {})),
       toInk,
     });
@@ -3624,7 +3658,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const own = tidyInPlace(ink, cir.labels, tidyStrokes(cir.circuit));
     const bp = makeCircuitBlueprint(cir.circuit);
     const sig = neatSig(ink, own, undefined, JSON.stringify(cir.circuit));
-    const shown = showSketchModel(bp, own, () => holdInk(own, bp, CIRCUIT_ID, sig, {}));
+    const shown = showSketchModel(bp, own, () => holdInk(own, bp, CIRCUIT_ID, sig, { grips: circuitGrips(cir.circuit) }));
     qlog({ kind: 'route', ok: true, meta: { via: 'circuit', tpl: CIRCUIT_ID, parts: cir.circuit.parts.length } });
     // số ghi tay cạnh linh kiện ("R₁ = 10 Ω"): bộ đọc trên máy hay sót chữ Ω, AI đọc xong sau vài giây thì điền lại đúng chỗ
     if (cir.labels.length) {
@@ -3633,7 +3667,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         const circuit = ai && relabel(cir, ai.lines.map((l) => l.latex).join('\n'));
         if (!circuit) return;
         const next = makeCircuitBlueprint(circuit);
-        if (heldInkRef.current?.bp === bp) holdInk(own, next, CIRCUIT_ID, sig, {});
+        if (heldInkRef.current?.bp === bp) holdInk(own, next, CIRCUIT_ID, sig, { grips: circuitGrips(circuit) });
         setActiveBlueprint((cur) => (cur === bp ? next : cur));
       }).catch(() => undefined);
     }
@@ -3646,7 +3680,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     const extra = new Set(ink.filter((_, i) => !hit.used.has(i)).map((q) => q.id));
     const own = neat.filter((q) => !extra.has(q.id));
     const sig = neatSig(ink, neat, hit.fig.kind, JSON.stringify(hit.fig));
-    const holdBy = (b: SimulationBlueprint, d: Drawn) => holdInk(own, b, KINDS[d.fig.kind].as ?? drawnId(d.fig.kind), sig, { hold: hit.hold, half: hit.half, room: hit.room, num: d.fig.num });
+    const holdBy = (b: SimulationBlueprint, d: Drawn) => holdInk(own, b, KINDS[d.fig.kind].as ?? drawnId(d.fig.kind), sig, { hold: hit.hold, half: hit.half, room: hit.room, num: d.fig.num, grips: hit.grips?.(d.fig.num) });
     const shown = showSketchModel(bp, own, () => holdBy(bp, hit));
     qlog({ kind: 'route', ok: true, meta: { via: 'drawn', tpl: drawnId(hit.fig.kind) } });
     if (hit.labels.length) {
@@ -3886,12 +3920,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     // nên bấm Trực quan trên đề hình học cũng dựng hình luôn (không bắt người dùng đi tìm nút khác).
     if (!overrideHint) {
       const geoSources = [formulaInput, aiRes ? aiRes.lines.map((l) => l.text).join('\n') : '', aiRes ? aiRes.lines.map((l) => l.latex).join('\n') : '', typesetHint, effectiveHint].filter((x) => x && x.trim());
-      let isGeometry = geoSources.some((src) => !!parseGeometryProblem(src).scene);
-      if (!isGeometry && !typesetHint && !namedWords && inkSelected.length >= 1) {
+      // "ba điện tích đặt tại ba đỉnh tam giác đều" là đề Lí
+      const told = !!problemModel(effectiveHint);
+      let isGeometry = !told && geoSources.some((src) => !!parseGeometryProblem(src).scene);
+      if (!told && !isGeometry && !typesetHint && !namedWords && inkSelected.length >= 1) {
         const sk = detectSolidSketch(inkSelected);
         isGeometry = !!sk && sk.confidence >= 0.7;
       }
-      if (!isGeometry && !typesetHint && !namedWords && inkSelected.length >= 1 && inkSelected.length <= 8) {
+      if (!told && !isGeometry && !typesetHint && !namedWords && inkSelected.length >= 1 && inkSelected.length <= 8) {
         const pl = detectPlaneShapeFromStrokes(inkSelected);
         isGeometry = !!pl && pl.confidence >= 0.78;
       }
@@ -3938,7 +3974,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       offerRoutePick(effectiveHint, instantBp.templateId);
       setActiveBlueprint(instantBp);
       const notes = instantBp.meta?.saidWarnings as string[] | undefined;
-      if (notes?.length) flashInfo(notes.join(' '), 6000);
+      const told = instantBp.meta?.told as string | undefined;
+      if (told) flashInfo(told, 8000);
+      else if (notes?.length) flashInfo(notes.join(' '), 6000);
       setSelectedStrokes([]);
       setLassoLoop([]);
       setFormulaInput('');
@@ -4207,6 +4245,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   /** Đặt tay lên hình vừa vẽ rồi kéo: đọc chắc chắn ra hình nào thì mở mô hình đó, không cần nút Trực quan. Chữ và hình chưa chắc thì để yên. */
   const touchReadRef = useRef('');
+  // đóng mô hình hay mở mô hình khác rồi đặt tay lại đúng hình cũ: phải mở được lần nữa
+  useEffect(() => { touchReadRef.current = ''; }, [activeBlueprint]);
   const chalkTouch = ([px, py]: [number, number]) => {
     const p = toInk(px, py);
     const all = sourceStrokes(strokesRef.current);
@@ -5173,6 +5213,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               initialText={geoPanel.text}
               onClose={() => setGeoPanel(null)}
               onCreate={(sc, upTo, src) => insertGeoFigure(sc, upTo, src)}
+              onProblem={(src) => {
+                setGeoPanel(null);
+                void handleVisualize(src);
+              }}
             />
           )}
           {geoPanel?.mode === 'edit' && geoStroke?.shape?.geo && (
@@ -5257,7 +5301,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
               }}
             >
               <SimulationWidget
-                key={`${activeBlueprint.templateId}|${activeBlueprint.recognizedLatex}|holo${frameMode ? '|khung' : ''}`}
+                key={`${mountKey(activeBlueprint)}|holo${frameMode ? '|khung' : ''}`}
                 blueprint={activeBlueprint}
                 displayMode="HOLOGRAM"
                 float={frameMode}
@@ -5408,7 +5452,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
 
             <div className="p-2.5 bg-[#F8F7F4]">
               <SimulationWidget
-                key={`${activeBlueprint.templateId}|${activeBlueprint.recognizedLatex}|${(activeBlueprint.expressions || []).join('|')}`}
+                key={`${mountKey(activeBlueprint)}|${(activeBlueprint.expressions || []).join('|')}`}
                 blueprint={activeBlueprint}
                 displayMode="DOCK"
                 onToggleDisplayMode={() => setDisplayMode('HOLOGRAM')}

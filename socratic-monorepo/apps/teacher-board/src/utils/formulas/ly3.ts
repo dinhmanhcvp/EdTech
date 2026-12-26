@@ -1,6 +1,6 @@
 import type {Shape} from '../presets/types';
 import {C, rad} from '../presets/sceneKit';
-import {orbitPeriodH, orbitSpeed, waveOf} from '../presets/lyScene1';
+import {orbitPeriodH, orbitSpeed, waveOf, waveReal} from '../presets/lyScene1';
 import {dampedShm, longitudinal, standingMode} from '../presets/physKit';
 import {ft, nf, t, V} from './dsl';
 import type {FCtx, Theory} from './types';
@@ -118,10 +118,10 @@ const wv = (c: FCtx) => {
   const kk = (2 * Math.PI) / lam;
   const amp = Math.min(c.p.A * 0.5, 0.9 / kk);
   const pist = x0 + longitudinal(amp, kk, w, 0, c.t).s * k;
-  return {k, x0, cy, w, sm, lam, f, c1, yAt, pist};
+  return {k, x0, cy, w, sm, lam, real: waveReal(c.p, c.s.mode).lam, c1, yAt, pist};
 };
 LY3_THEORIES.PHYS_WAVE_MECH = {
-  intro: 'Chọn loại sóng ở ô "Loại sóng". Ở sóng dừng, dây dài 10 m hai đầu cố định nên chỉ có những bước sóng cho phép λ = 2L/n: chọn số bụng n, tần số phải rung tính theo f = v/λ.',
+  intro: 'Chọn loại sóng ở ô "Loại sóng". Ở sóng dừng, dây dài L hai đầu cố định nên chỉ có những bước sóng cho phép λ = 2L/n: chọn số bụng n, tần số phải rung tính theo f = v/λ.',
   lines: [
     {title: 'Tốc độ truyền sóng', tex: `${t('v', 'v')} = ${t('lam', '\\lambda')}\\,${t('f', 'f')} = \\dfrac{${t('lam', '\\lambda')}}{${t('T', 'T')}}\\qquad ${t('T', 'T')} = \\dfrac{1}{${t('f', 'f')}}`},
     {title: 'Phương trình sóng truyền', tex: `u = ${t('A', 'A')}\\sin\\!\\Big(2\\pi\\big(${t('f', 'f')}\\,t - \\dfrac{x}{${t('lam', '\\lambda')}}\\big)\\Big)`, when: (c) => c.s.mode === 'travel'},
@@ -129,20 +129,21 @@ LY3_THEORIES.PHYS_WAVE_MECH = {
   ],
   terms: {
     v: ft('Tốc độ truyền sóng v', 'Tốc độ lan truyền của dạng sóng (một đỉnh sóng đi được bao xa mỗi giây), không phải tốc độ của từng phần tử dao động. Phụ thuộc môi trường; đổi f thì λ đổi theo để v không đổi.', ['arrow'], (c) => V(c.p.v, 'm/s')),
-    lam: ft('Bước sóng λ', 'Quãng đường sóng truyền được trong một chu kì; cũng là khoảng cách giữa hai đỉnh liên tiếp (hai điểm cùng pha gần nhất). Thước cam trên hình dài đúng λ.', ['lam'], (c) => V(wv(c).lam, 'm')),
-    f: ft('Tần số f', 'Số dao động mỗi giây của một phần tử, bằng tần số của nguồn (cần rung). Không đổi khi sóng đi qua các môi trường khác nhau.', ['probe'], (c) => V(wv(c).f, 'Hz')),
-    T: ft('Chu kì T', 'Thời gian một phần tử dao động hết một vòng, cũng là thời gian sóng đi được đúng một bước sóng.', ['probe'], (c) => V(1 / wv(c).f, 's')),
+    lam: ft('Bước sóng λ', 'Quãng đường sóng truyền được trong một chu kì; cũng là khoảng cách giữa hai đỉnh liên tiếp (hai điểm cùng pha gần nhất). Thước cam trên hình dài đúng λ.', ['lam'], (c) => V(waveReal(c.p, c.s.mode).lam, 'm')),
+    f: ft('Tần số f', 'Số dao động mỗi giây của một phần tử, bằng tần số của nguồn (cần rung). Không đổi khi sóng đi qua các môi trường khác nhau.', ['probe'], (c) => V(waveReal(c.p, c.s.mode).f, 'Hz')),
+    T: ft('Chu kì T', 'Thời gian một phần tử dao động hết một vòng, cũng là thời gian sóng đi được đúng một bước sóng.', ['probe'], (c) => V(1 / waveReal(c.p, c.s.mode).f, 's')),
     A: ft('Biên độ A', 'Li độ cực đại của phần tử dây (hai đường nét đứt nằm ngang). Biên độ càng lớn sóng mang năng lượng càng lớn nhưng không đổi tốc độ truyền.', ['amp'], (c) => V(c.p.A, 'm')),
     n: ft('Số bụng n', 'Dây hai đầu cố định chỉ có sóng dừng khi chiều dài chứa số nguyên nửa bước sóng; n là số bụng (n + 1 nút kể cả hai đầu).', ['nodes'], (c) => V(wv(c).sm.n)),
-    half: ft('λ/2: khoảng cách giữa hai nút liên tiếp', 'Hai nút (chấm đỏ) hoặc hai bụng liên tiếp cách nhau nửa bước sóng.', ['nodes'], (c) => V(wv(c).sm.lam / 2, 'm')),
+    half: ft('λ/2: khoảng cách giữa hai nút liên tiếp', 'Hai nút (chấm đỏ) hoặc hai bụng liên tiếp cách nhau nửa bước sóng.', ['nodes'], (c) => V(waveReal(c.p, c.s.mode).lam / 2, 'm')),
   },
   marks: {
     arrow: (c) => (c.s.mode === 'travel' ? litAll(arrowsOf(c, C.green)) : []),
     lam: (c) => {
       const q = wv(c);
-      if (c.s.mode === 'travel') return hSpan(q.x0 + q.c1 * q.k, 52, q.x0 + (q.c1 + q.lam) * q.k, 52, `λ = ${nf(q.lam)} m`);
-      if (q.lam > 10) return hSpan(q.x0, 262 - 14, q.x0 + 10 * q.k, 262 - 14, `λ/2 = ${nf(q.lam / 2)} m (λ dài hơn dây)`);
-      return hSpan(q.x0, 262 - 14, q.x0 + q.lam * q.k, 262 - 14, `λ = ${nf(q.lam)} m`);
+      if (c.s.mode === 'travel' && q.lam > 10) return hSpan(q.x0, 52, q.x0 + 10 * q.k, 52, `λ = ${nf(q.real)} m (dài hơn đoạn đang vẽ)`);
+      if (c.s.mode === 'travel') return hSpan(q.x0 + q.c1 * q.k, 52, q.x0 + (q.c1 + q.lam) * q.k, 52, `λ = ${nf(q.real)} m`);
+      if (q.lam > 10) return hSpan(q.x0, 262 - 14, q.x0 + 10 * q.k, 262 - 14, `λ/2 = ${nf(q.real / 2)} m (λ dài hơn dây)`);
+      return hSpan(q.x0, 262 - 14, q.x0 + q.lam * q.k, 262 - 14, `λ = ${nf(q.real)} m`);
     },
     probe: (c) => {
       const q = wv(c);
@@ -158,7 +159,7 @@ LY3_THEORIES.PHYS_WAVE_MECH = {
     nodes: (c) => {
       const q = wv(c);
       const pts = Array.from({length: q.sm.n + 1}, (_, i) => hRing(q.x0 + i * (q.sm.lam / 2) * q.k, q.cy, 9));
-      return hAll(...pts, c.s.mode === 'standing' ? hSpan(q.x0, q.cy + 80, q.x0 + (q.sm.lam / 2) * q.k, q.cy + 80, `λ/2 = ${nf(q.sm.lam / 2)} m`) : []);
+      return hAll(...pts, c.s.mode === 'standing' ? hSpan(q.x0, q.cy + 80, q.x0 + (q.sm.lam / 2) * q.k, q.cy + 80, `λ/2 = ${nf(q.real / 2)} m`) : []);
     },
   },
 };

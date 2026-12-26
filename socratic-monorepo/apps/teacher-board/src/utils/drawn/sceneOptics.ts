@@ -232,7 +232,7 @@ export function refractionScene(fig: Fig): SceneData {
   const H = 390;
   const [ox, oy, R] = [W / 2, 195, 142];
   /** màu và tên môi trường theo chiết suất */
-  const medium = (n: number): [string[], string] => (n < 1.05 ? [['#F4F8FA', '#E6EFF4'], 'không khí'] : n < 1.42 ? [['#B8DDF2', '#6FB2DB'], n > 1.3 && n < 1.36 ? 'nước' : 'chất lỏng'] : n < 1.95 ? [['#C4E6DC', '#86C2B2'], 'thủy tinh'] : [['#D9D3EE', '#A99BD6'], n < 2.35 ? 'tinh thể' : 'kim cương']);
+  const medium = (n: number): [string[], string] => (n < 1.05 ? [['#F4F8FA', '#E6EFF4'], 'không khí'] : n < 1.42 ? [['#B8DDF2', '#6FB2DB'], n > 1.3 && n < 1.36 ? 'nước' : 'chất trong suốt'] : n < 1.95 ? [['#C4E6DC', '#86C2B2'], 'thủy tinh'] : [['#D9D3EE', '#A99BD6'], n < 2.35 ? 'tinh thể' : 'kim cương']);
   /** vân của môi trường: gợn sáng trong chất lỏng, vệt bóng chéo trong chất rắn, không khí để trống */
   const grain = (n: number, y0: number): Shape[] => (n < 1.05 ? [] : [0, 1, 2, 3, 4, 5].map((i): Shape => {
     const [x, y] = [30 + i * 108, y0 + 58 + ((i * 47) % 96)];
@@ -361,7 +361,10 @@ export function motionScene(fig: Fig): SceneData {
   const [ox, w] = [64, 520];
   const [h, oy] = neg ? [120, 165] : [240, 282];
   const at = ([u, v]: UV): XY => [ox + u * w, oy - v * h];
-  const unitOf: Record<string, string> = {v: 'm/s', x: 'm', a: 'm/s²'};
+  // đề đi đường dài đọc theo km và giờ, không đổi ra mét và giây
+  const [ut, ux] = fig.unit === 'km' ? ['h', 'km'] : ['s', 'm'];
+  const [uv, ua] = [`${ux}/${ut}`, `${ux}/${ut}²`];
+  const unitOf: Record<string, string> = {v: uv, x: ux, a: ua};
   const now = (p: P, t: number) => {
     const u = uOf(p, t);
     const A = areaTo(pts, u);
@@ -387,14 +390,14 @@ export function motionScene(fig: Fig): SceneData {
   return {
     viewBox: [W, H],
     choices: [{key: 'q', label: 'Trục tung là', value: q0, options: [['v', 'Vận tốc v'], ['x', 'Toạ độ x'], ['a', 'Gia tốc a']]}],
-    sliders: [slider('X', 'Thời gian ở đầu trục hoành', 's', 1, 60, 1, fig.num.X), slider('Y', 'Giá trị ở đầu trục tung', '', 1, 100, 1, fig.num.Y), slider('c', 'Bắt đầu chạy từ', '% đồ thị', 0, 95, 1, 0)],
+    sliders: [slider('X', 'Thời gian ở đầu trục hoành', ut, 1, 60, 1, fig.num.X), slider('Y', 'Giá trị ở đầu trục tung', '', 1, 100, 1, fig.num.Y), slider('c', 'Bắt đầu chạy từ', '% đồ thị', 0, 95, 1, 0)],
     grip: {key: 'c', name: 'điểm trên đồ thị', release: 'play', at: (p, _s, t) => [ox + uOf(p, t) * w, oy], show: (p, _s, t) => at([uOf(p, t), valueAt(pts, uOf(p, t))])},
     time: {max: PLAY, autoplay: true, label: 'Chạy theo đồ thị'},
     draw: (p, t, s) => {
       const n = now(p, t);
       const cur = at([n.u, n.y / p.Y]);
       const fill = [...pts.filter((q) => q[0] < n.u), [n.u, n.y / p.Y] as UV];
-      const out: Shape[] = [...frame(ox, oy, w, h, p.X, p.Y, neg, 't (s)', `${s.q} (${unitOf[s.q]})`)];
+      const out: Shape[] = [...frame(ox, oy, w, h, p.X, p.Y, neg, `t (${ut})`, `${s.q} (${unitOf[s.q]})`)];
       if (s.q !== 'x' && n.u > u0) out.push(poly([[ox + u0 * w, oy], ...fill.map(at), [cur[0], oy]], {fill: '#3B82F6', grad: ['#7FB0F5', '#DCE9FC'], o: 0.55, close: true}));
       out.push(poly(pts.map(at), {stroke: C.blue, w: 3.4, close: false}));
       // tiếp tuyến: độ dốc là đại lượng cần đọc; không vẽ ra ngoài đoạn đã có đồ thị
@@ -419,13 +422,13 @@ export function motionScene(fig: Fig): SceneData {
       return out;
     },
     readouts: [
-      {label: 'Thời điểm', value: (p, t) => `${f2(now(p, t).time)} s`},
-      {label: 'Vận tốc lúc này', value: (p, t) => `${f2(now(p, t).y)} m/s`, when: ['q', ['v']]},
-      {label: 'Gia tốc (độ dốc đồ thị)', value: (p, t) => `${f2(now(p, t).slope)} m/s²`, when: ['q', ['v']]},
-      {label: 'Độ dịch chuyển (diện tích có dấu)', value: (p, t) => `${f2(now(p, t).area)} m`, when: ['q', ['v']]},
-      {label: 'Quãng đường đã đi', value: (p, t) => `${f2(now(p, t).path)} m`, when: ['q', ['v']]},
-      {label: 'Toạ độ lúc này', value: (p, t) => `${f2(now(p, t).y)} m`, when: ['q', ['x']]},
-      {label: 'Vận tốc (độ dốc đồ thị)', value: (p, t) => `${f2(now(p, t).slope)} m/s`, when: ['q', ['x']]},
+      {label: 'Thời điểm', value: (p, t) => `${f2(now(p, t).time)} ${ut}`},
+      {label: 'Vận tốc lúc này', value: (p, t) => `${f2(now(p, t).y)} ${uv}`, when: ['q', ['v']]},
+      {label: 'Gia tốc (độ dốc đồ thị)', value: (p, t) => `${f2(now(p, t).slope)} ${ua}`, when: ['q', ['v']]},
+      {label: 'Độ dịch chuyển (diện tích có dấu)', value: (p, t) => `${f2(now(p, t).area)} ${ux}`, when: ['q', ['v']]},
+      {label: 'Quãng đường đã đi', value: (p, t) => `${f2(now(p, t).path)} ${ux}`, when: ['q', ['v']]},
+      {label: 'Toạ độ lúc này', value: (p, t) => `${f2(now(p, t).y)} ${ux}`, when: ['q', ['x']]},
+      {label: 'Vận tốc (độ dốc đồ thị)', value: (p, t) => `${f2(now(p, t).slope)} ${uv}`, when: ['q', ['x']]},
       {label: 'Gia tốc lúc này', value: (p, t) => `${f2(now(p, t).y)} m/s²`, when: ['q', ['a']]},
       {label: 'Vận tốc tăng thêm (diện tích có dấu)', value: (p, t) => `${f2(now(p, t).area)} m/s`, when: ['q', ['a']]},
     ],
@@ -576,12 +579,20 @@ export const fitGrowth = (pts: UV[]) => {
   return {...best, J: steep && eJ < 0.12, NJ: Math.exp(J.c), rJ: J.k};
 };
 export const logistic = (p: P, t: number) => (p.K * p.N0) / (p.N0 + (p.K - p.N0) * Math.exp(-p.r * t));
+/** vi khuẩn hình que, khẽ lắc */
+const bacillus = (x: number, y: number, deg: number, ph: number): Shape[] => {
+  const a = ((deg + 6 * Math.sin(ph)) * Math.PI) / 180;
+  const [dx, dy] = [7 * Math.cos(a), 7 * Math.sin(a)];
+  return [ln(x - dx, y - dy, x + dx, y + dy, {stroke: '#3F6B4F', w: 9.5}), ln(x - dx, y - dy, x + dx, y + dy, {stroke: '#7FB48E', w: 7}), ln(x - dx * 0.8, y - dy * 0.8 - 1.4, x + dx * 0.7, y + dy * 0.7 - 1.4, {stroke: '#CBE6D2', w: 1.6})];
+};
 export function growthScene(fig: Fig): SceneData {
   const pts = fig.pts as UV[];
   const [X, Y] = [fig.num.X, fig.num.Y];
   const fit = fitGrowth(pts);
   const H = 446;
   const PLAY = 8;
+  // đề về vi khuẩn: mỗi đơn vị thời gian là một thế hệ, vẽ tế bào trên đĩa thạch thay cho đàn thỏ
+  const cell = fig.cell as string | undefined;
   const u1 = pts[pts.length - 1][0];
   const grow = (p: P, t: number, s: Record<string, string>) => (s.kind === 'J' ? p.N0 * Math.exp(p.r * t) : logistic(p, t));
   const tOf = (t: number) => u1 * X * Math.min(1, t / PLAY);
@@ -600,7 +611,7 @@ export function growthScene(fig: Fig): SceneData {
     draw: (p, t, s) => {
       const at = (u: number, n: number): XY => [ox + u * w, oy - Math.min(1.08, n / Y) * h];
       const now = tOf(t);
-      const out: Shape[] = [...frame(ox, oy, w, h, X, Y, false, 'thời gian (đơn vị tùy loài)', 'số cá thể')];
+      const out: Shape[] = [...frame(ox, oy, w, h, X, Y, false, cell ? `thời gian (thế hệ, mỗi thế hệ ${cell})` : 'thời gian (đơn vị tùy loài)', cell ? 'số tế bào' : 'số cá thể')];
       out.push(poly(pts.map(([u, v]) => at(u, v * Y)), {stroke: C.grey, w: 2.4, dash: '7 5', close: false}));
       const curve: XY[] = [];
       for (let i = 0; i <= 120; i++) {
@@ -624,12 +635,13 @@ export function growthScene(fig: Fig): SceneData {
       // đàn thỏ trên đồng cỏ: mỗi con là một phần bằng nhau của đầu trục tung
       const k = Math.min(48, Math.round((n / Y) * 40));
       const [gx, gy, gw, gh] = [30, oy + 40, 580, 80];
-      out.push({t: 'rect', x: gx, y: gy, w: gw, h: gh, rx: 10, fill: '#A9C98A', grad: ['#D6E6B8', '#9CC07A', '#7FA85E'], stroke: '#6D8F4E', sw: 1});
-      for (let i = 0; i < 26; i++) out.push({t: 'path', d: `M${gx + 14 + ((i * 97) % (gw - 28))} ${gy + 16 + ((i * 53) % (gh - 24))} l-3 -7 m3 7 l1 -9 m-1 9 l4 -6`, stroke: '#5E8240', w: 1.1, o: 0.7});
+      out.push({t: 'rect', x: gx, y: gy, w: gw, h: gh, rx: 10, fill: '#A9C98A', grad: cell ? ['#FBF0CF', '#F1DDA4', '#E3C67F'] : ['#D6E6B8', '#9CC07A', '#7FA85E'], stroke: cell ? '#B99A55' : '#6D8F4E', sw: 1});
+      for (let i = 0; i < (cell ? 0 : 26); i++) out.push({t: 'path', d: `M${gx + 14 + ((i * 97) % (gw - 28))} ${gy + 16 + ((i * 53) % (gh - 24))} l-3 -7 m3 7 l1 -9 m-1 9 l4 -6`, stroke: '#5E8240', w: 1.1, o: 0.7});
       // cỏ thưa dần khi đàn gần tới sức chứa
       if (s.kind === 'S') out.push({t: 'rect', x: gx, y: gy, w: gw, h: gh, rx: 10, fill: '#C9A56A', o: 0.5 * Math.min(1, n / p.K) ** 3});
-      for (let i = 0; i < k; i++) out.push(...rabbit(gx + 24 + ((i * 43) % 24) * 22.6 + (i % 3) * 3, gy + 24 + ((i * 29) % 3) * 23 + 2 * Math.abs(Math.sin(t * 3 + i)), i % 2 ? 1 : -1, 1.05, ['#B08A63', '#8C7A68', '#C9B296'][i % 3]));
-      out.push(txt(ox, H - 7, `Mỗi con thỏ ứng với ${sig4(Y / 40)} cá thể. Đường xám là nét đã vẽ.`, {size: 12, anchor: 'start', fill: C.grey}));
+      for (let i = 0; cell && i < k; i++) out.push(...bacillus(gx + 24 + ((i * 43) % 24) * 22.6 + (i % 3) * 3, gy + 18 + ((i * 29) % 3) * 23, (i * 71) % 180, t * 3 + i));
+      for (let i = 0; !cell && i < k; i++) out.push(...rabbit(gx + 24 + ((i * 43) % 24) * 22.6 + (i % 3) * 3, gy + 24 + ((i * 29) % 3) * 23 + 2 * Math.abs(Math.sin(t * 3 + i)), i % 2 ? 1 : -1, 1.05, ['#B08A63', '#8C7A68', '#C9B296'][i % 3]));
+      out.push(txt(ox, H - 7, cell ? `Mỗi hình que ứng với ${sig4(Y / 40)} tế bào.` : `Mỗi con thỏ ứng với ${sig4(Y / 40)} cá thể. Đường xám là nét đã vẽ.`, {size: 12, anchor: 'start', fill: C.grey}));
       out.push(s.kind === 'S' ? gripMark(ox + w * 0.5, at(0, Math.min(p.K, 1.08 * Y))[1]) : gripMark(at(0, p.N0)[0], at(0, p.N0)[1]));
       return out;
     },
@@ -644,6 +656,7 @@ export function growthScene(fig: Fig): SceneData {
     ],
     tell: (p, t, s) => {
       const now = tOf(t);
+      if (cell) return s.kind === 'J' ? `Cứ một thế hệ, mỗi tế bào tách thành hai nên cả quần thể gấp đôi. ${now < 2 ? 'Lúc đầu còn ít tế bào nên số tăng thêm nhỏ.' : 'Càng về sau số tăng thêm mỗi thế hệ càng lớn, đồ thị dốc dần lên.'}` : 'Chất dinh dưỡng có hạn: quần thể vi khuẩn tăng nhanh ở giữa rồi chậm dần khi gần tới sức chứa.';
       if (s.kind === 'J') {
         const x = (now * p.r) / Math.LN2;
         return `${x < 1 ? 'Đàn thỏ còn thưa nên mỗi đợt sinh thêm chưa nhiều.' : x < 3 ? 'Thỏ mẹ đông lên nên mỗi đợt sinh nhiều hơn đợt trước, đồ thị dốc dần.' : 'Đàn thỏ tăng dồn dập, đồ thị gần như dựng đứng.'} Thức ăn coi như không thiếu nên cứ sau những khoảng thời gian bằng nhau, đàn lại đông gấp đôi.`;

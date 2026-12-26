@@ -5,6 +5,7 @@ import katex from 'katex';
 import type {FCtx, FLine, Theory} from '../../utils/formulas';
 import {fmtVal, hlIds, theoryOf, valueOf} from '../../utils/formulas';
 import {BTN_GHOST} from './Controls';
+import {useVeil, veilText} from '../../utils/problem/veil';
 import {useLiveModel} from '../../utils/liveModel';
 import {quizTrial} from '../../utils/quizTrial';
 
@@ -246,7 +247,10 @@ FormulaLines.displayName = 'FormulaLines';
 export const TheoryPanel: React.FC<{state: TheoryState; ctx: FCtx; note?: React.ReactNode}> = ({state, ctx, note}) => {
   const {th, active, setActive} = state;
   const term = th && active ? th.terms[active] : undefined;
-  const val = valueOf(term, ctx);
+  const val0 = valueOf(term, ctx);
+  // dựng từ đề: chỉ nêu ý nghĩa và công thức, giá trị phải tính thì để học sinh tính
+  const veil = useVeil();
+  const val = veil && val0 && veilText(fmtVal(val0), veil.given, true).includes('?') ? null : val0;
   const ids = th ? hlIds(th, active) : [];
   // dòng có điều kiện (theo chế độ của mô hình): chỉ giữ dòng đang áp dụng; khóa theo chỉ số để khối KaTeX không vẽ lại khi số sống đổi
   const shown = th ? th.lines.map((l, i) => (!l.when || l.when(ctx) ? i : -1)).filter((i) => i >= 0) : [];

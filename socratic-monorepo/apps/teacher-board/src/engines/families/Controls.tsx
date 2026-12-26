@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type {Controls, P, S} from '../../utils/presets/types';
+import {useVeil, veiledKey} from '../../utils/problem/veil';
 import {Slider} from '../StemModelEngines';
 import {QLabel} from '../LabelMode';
 import type {LiveControl} from '../../utils/liveModel';
@@ -70,6 +71,7 @@ export const liveControls = (c: Controls, p: P, s: S): LiveControl[] => [
 ];
 
 export const ControlPanel: React.FC<{prefix: string; c: Controls; p: P; s: S; setP: (k: string, v: number) => void; setS: (k: string, v: string) => void}> = ({prefix, c, p, s, setP, setS}) => {
+  const veil = useVeil();
   const p0 = initialP(c);
   const s0 = initialS(c);
   const changed = Object.keys(p0).some((k) => p[k] !== p0[k]) || Object.keys(s0).some((k) => s[k] !== s0[k]);
@@ -96,7 +98,7 @@ export const ControlPanel: React.FC<{prefix: string; c: Controls; p: P; s: S; se
       </label>
     ))}
     {(c.sliders ?? []).filter((q) => shown(q.when, s)).map((q) => (
-      <Slider key={q.key} testid={`${prefix}-param-${q.key}`} label={`${q.label}${q.unit ? ` (${q.unit})` : ''}`} value={p[q.key]} min={q.min} max={q.max} step={q.step} onChange={(v) => setP(q.key, v)} />
+      <Slider key={q.key} testid={`${prefix}-param-${q.key}`} label={`${q.label}${q.unit ? ` (${q.unit})` : ''}`} value={p[q.key]} min={q.min} max={q.max} step={q.step} onChange={(v) => setP(q.key, v)} fmt={veiledKey(veil, q, p) ? () => '?' : undefined} />
     ))}
     {(c.toggles ?? []).some((q) => shown(q.when, s)) && (
       <div className="flex flex-wrap gap-2">

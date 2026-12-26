@@ -3,8 +3,8 @@
  * Không có mạch mẫu nào cả: mọi cách mắc đều giải bằng phương pháp điện thế nút.
  *  - `solve`   dòng không đổi đã ổn định (tụ hở, cuộn cảm thành dây)
  *  - `phasor`  xoay chiều hình sin (số phức)
- *  - `advance` từng bước thời gian: tụ nạp / phóng, dòng qua cuộn cảm, điốt, chỉnh lưu, mạch dao động
- * Mỗi bước, tụ và cuộn cảm được thay bằng một điện trở nối tiếp một nguồn phụ (mô hình đồng hành), điốt là khóa tự đóng mở theo chiều dòng.
+ *  - `advance` từng bước thời gian: tụ nạp / phóng, dòng qua cuộn cảm, diode, chỉnh lưu, mạch dao động
+ * Mỗi bước, tụ và cuộn cảm được thay bằng một điện trở nối tiếp một nguồn phụ (mô hình đồng hành), diode là khóa tự đóng mở theo chiều dòng.
  * Thuần tính toán (không React/DOM).
  */
 export interface Pt {
@@ -23,7 +23,7 @@ export interface Part {
   kind: PartKind;
   /** tên hiện trên hình: R₁, Đ₁, K, A, V… */
   name: string;
-  /** hai đầu nối; nguồn: a là cực dương; điốt: a là anôt; khóa hai vị trí: a là chốt chung; máy biến áp: a, b là cuộn sơ cấp */
+  /** hai đầu nối; nguồn: a là cực dương; diode: a là anode; khóa hai vị trí: a là chốt chung; máy biến áp: a, b là cuộn sơ cấp */
   a: Pt;
   b: Pt;
   /** đầu thứ ba: con chạy của biến trở (`pot`), chốt thứ hai của khóa hai vị trí; máy biến áp: c, d là cuộn thứ cấp */
@@ -73,10 +73,12 @@ export interface Solution {
   u2: Record<string, [number, number]>;
 }
 
-/** điện trở quy ước của ampe kế / khóa đóng, và của vôn kế / khóa mở / tụ đã nạp đầy / điốt phân cực ngược */
+/** điện trở quy ước của ampe kế / khóa đóng, và của vôn kế / diode phân cực ngược (khóa mở, cầu chì đứt: hở hẳn, điện trở vô cùng) */
 const R_CLOSED = 1e-4;
-const R_OPEN = 1e8;
-/** điện áp mở và điện trở khi dẫn của điốt */
+const R_OPEN = 1e10;
+/** một chiều đã ổn định: tụ coi như điện trở rất lớn tỉ lệ 1/C, nên các tụ nối tiếp chia hiệu điện thế đúng như khi cùng điện tích */
+const R_FULL = 1e7;
+/** điện áp mở và điện trở khi dẫn của diode */
 export const FORWARD = {diode: 0.7, led: 2};
 const R_ON = 0.05;
 /** cuộn sơ cấp của máy biến áp và độ ghép giữa hai cuộn */
@@ -93,21 +95,20 @@ const isStore = (q: Part) => q.kind === 'capacitor' || q.kind === 'inductor' || 
 const ohms = (k: PartKind, s: PartState): number => {
   switch (k) {
     case 'switch':
-      return s.closed ? R_CLOSED : R_OPEN;
+      return s.closed ? R_CLOSED : Infinity;
     case 'fuse':
-      return s.closed === false ? R_OPEN : R_CLOSED;
+      return s.closed === false ? Infinity : R_CLOSED;
     case 'ammeter':
     case 'galvanometer':
       return R_CLOSED;
     case 'voltmeter':
-    case 'capacitor':
       return R_OPEN;
     default:
-      return Math.max(s.r ?? 0, R_CLOSED);
+      return s.closed === false ? Infinity : Math.max(s.r ?? 0, R_CLOSED); // đèn, LED đã cháy: hở mạch
   }
 };
 
-/** Khử Gauss có chọn trụ. Mỗi mảnh liên thông có một nút nối đất nên luôn giải được. */
+/** Khử Gauss có chọn trụ. Mỗi mảnh còn dẫn điện có một nút nối đất nên luôn giải được. */
 function gauss(A: number[][], b: number[]): number[] {
   const n = b.length;
   for (let c = 0; c < n; c++) {
@@ -158,8 +159,6 @@ interface Net {
   branches: Branch[];
   /** hai nhánh của cùng máy biến áp */
   pairs: [number, number][];
-  /** một nút của mỗi mảnh liên thông: mốc điện thế */
-  ground: number[];
 }
 const NETS = new WeakMap<Circuit, Net>();
 /** dây dẫn gộp hẳn thành nút: mạng giải chỉ còn linh kiện */
@@ -187,13 +186,16 @@ function netOf(c: Circuit): Net {
     } else if (q.kind === 'transformer' && q.c && q.d) pairs.push([put(0, q.a, q.b), put(1, q.c, q.d)]);
     else put(0, q.a, q.b);
   }
-  const n = idx.size;
-  const root = Array.from({length: n}, (_, i) => i);
-  const top = (i: number): number => (root[i] === i ? i : (root[i] = top(root[i])));
-  for (const b of branches) root[top(b.a)] = top(b.b);
-  const net = {n, branches, pairs, ground: Array.from({length: n}, (_, i) => i).filter((i) => top(i) === i)};
+  const net = {n: idx.size, branches, pairs};
   NETS.set(c, net);
   return net;
+}
+/** mốc điện thế: một nút của mỗi mảnh còn nối với nhau; nhánh hở hẳn (khóa mở) tách mạch thành các mảnh rời */
+function groundsOf({n, branches}: Net, open: (k: number) => boolean): number[] {
+  const root = Array.from({length: n}, (_, i) => i);
+  const top = (i: number): number => (root[i] === i ? i : (root[i] = top(root[i])));
+  branches.forEach((b, k) => !open(k) && (root[top(b.a)] = top(b.b)));
+  return root.map((_, i) => i).filter((i) => top(i) === i);
 }
 
 /** i[k] = y[k]·(v − e[k]) + (nhánh ghép) y12·(v' − e') */
@@ -203,7 +205,7 @@ interface Stamp {
   mutual: number[];
 }
 function nodal(net: Net, s: Stamp): {i: number[]; u: number[]} {
-  const {n, branches, pairs, ground} = net;
+  const {n, branches, pairs} = net;
   const A = Array.from({length: n}, () => new Array<number>(n).fill(0));
   const rhs = new Array<number>(n).fill(0);
   const add = (p: Branch, q: Branch, g: number, e: number) => {
@@ -220,7 +222,7 @@ function nodal(net: Net, s: Stamp): {i: number[]; u: number[]} {
     add(branches[p], branches[q], s.mutual[k], s.e[q]);
     add(branches[q], branches[p], s.mutual[k], s.e[p]);
   });
-  for (const g of ground) {
+  for (const g of groundsOf(net, (k) => s.y[k] === 0)) {
     A[g].fill(0);
     for (const row of A) row[g] = 0;
     A[g][g] = 1;
@@ -236,7 +238,7 @@ function nodal(net: Net, s: Stamp): {i: number[]; u: number[]} {
   return {i, u};
 }
 
-/** trạng thái đang chạy của mạch: dòng và hiệu điện thế từng nhánh ở bước vừa rồi, điốt nào đang dẫn */
+/** trạng thái đang chạy của mạch: dòng và hiệu điện thế từng nhánh ở bước vừa rồi, diode nào đang dẫn */
 export interface Mem {
   t: number;
   i: number[];
@@ -259,13 +261,15 @@ function step(c: Circuit, st: States, mem: Mem, dt: number | null): Mem {
   const y: number[] = [];
   const e: number[] = [];
   const mutual = net.pairs.map(() => 0);
+  const most = Math.max(...net.branches.map(({part: q}) => (q.kind === 'capacitor' ? st[q.id]?.c ?? 1e-4 : 0)));
   net.branches.forEach(({part: q, slot}, k) => {
     const s = st[q.id] ?? {};
     let [r, emf] = [ohms(q.kind, s), 0];
     if (q.kind === 'battery' || q.kind === 'terminals') emf = s.e ?? 0;
     else if (q.kind === 'ac') emf = dt === null ? 0 : (s.e ?? 0) * Math.SQRT2 * Math.sin(2 * Math.PI * (s.f ?? 50) * t);
     else if (q.kind === 'pot' && q.c) r = Math.max((s.r ?? 0) * (slot ? 1 - (s.x ?? 0.5) : s.x ?? 0.5), R_CLOSED);
-    else if (q.kind === 'spdt') r = !!s.closed === !!slot ? R_CLOSED : R_OPEN;
+    else if (q.kind === 'spdt') r = !!s.closed === !!slot ? R_CLOSED : Infinity;
+    else if (q.kind === 'capacitor' && dt === null) r = (R_FULL * most) / (s.c ?? 1e-4);
     else if (q.kind === 'capacitor' && dt !== null) {
       const C = s.c ?? 1e-4;
       r = (th * dt) / C;
@@ -304,13 +308,13 @@ function step(c: Circuit, st: States, mem: Mem, dt: number | null): Mem {
   let sol = {i: [] as number[], u: [] as number[]};
   for (let round = 0; round < 50; round++) {
     for (const k of D) {
-      y[k] = on[k] ? 1 / R_ON : 1 / R_OPEN;
+      y[k] = st[net.branches[k].part.id]?.closed === false ? 0 : on[k] ? 1 / R_ON : 1 / R_OPEN;
       e[k] = on[k] ? FORWARD[net.branches[k].part.kind as 'diode' | 'led'] : 0;
     }
     sol = nodal(net, {y, e, mutual});
     const wrong = D.map((k) => ({k, d: on[k] ? -sol.i[k] * 1e3 : sol.u[k] - FORWARD[net.branches[k].part.kind as 'diode' | 'led']})).filter((q) => q.d > 1e-7).sort((a, b) => b.d - a.d);
     if (!wrong.length) break;
-    // vài lượt đầu lật hết các điốt sai, sau đó lật từng cái để khỏi lật qua lật lại
+    // vài lượt đầu lật hết các diode sai, sau đó lật từng cái để khỏi lật qua lật lại
     (round < 6 ? wrong : [wrong[round % wrong.length]]).forEach(({k}) => (on[k] = !on[k]));
   }
   const flipped = on.some((v, k) => v !== mem.on[k]);
@@ -326,8 +330,8 @@ export function advance(c: Circuit, st: States, mem: Mem, span: number, h: numbe
 }
 
 const tiny = (v: number, eps: number) => (Math.abs(v) < eps ? 0 : v);
-/** dòng, hiệu điện thế từng linh kiện và dòng từng đoạn dây từ kết quả của mạng */
-export function read(c: Circuit, m: Pick<Mem, 'i' | 'u'>): Solution {
+/** dòng, hiệu điện thế từng linh kiện và dòng từng đoạn dây từ kết quả của mạng; `wires` = false: bỏ phần dây cho nhanh */
+export function read(c: Circuit, m: Pick<Mem, 'i' | 'u'>, wires = true): Solution {
   const net = netOf(c);
   const out: Solution = {i: {}, u: {}, wire: [], i2: {}, u2: {}};
   const at = new Map<string, number[]>();
@@ -336,7 +340,7 @@ export function read(c: Circuit, m: Pick<Mem, 'i' | 'u'>): Solution {
   const into: {p: Pt; i: number}[] = [];
   for (const q of c.parts) {
     const ks = at.get(q.id)!;
-    const [i, u] = [ks.map((k) => tiny(m.i[k], 1e-6)), ks.map((k) => tiny(m.u[k], 1e-4))];
+    const [i, u] = [ks.map((k) => tiny(m.i[k], 1e-5)), ks.map((k) => tiny(m.u[k], 1e-4))];
     if (ks.length === 1) {
       [out.i[q.id], out.u[q.id]] = [i[0], u[0]];
       into.push({p: q.a, i: i[0]}, {p: q.b, i: -i[0]});
@@ -355,7 +359,7 @@ export function read(c: Circuit, m: Pick<Mem, 'i' | 'u'>): Solution {
       into.push({p: q.a, i: i[0]}, {p: q.b, i: -i[0]}, {p: q.c!, i: i[1]}, {p: q.d!, i: -i[1]});
     }
   }
-  out.wire = wireFlow(c, into);
+  if (wires) out.wire = wireFlow(c, into);
   return out;
 }
 
@@ -413,15 +417,15 @@ export interface Phasor {
   /** giá trị tức thời của từng nhánh tại thời điểm t (s), đưa vào `read` */
   at: (t: number) => Pick<Mem, 'i' | 'u'>;
 }
-/** xoay chiều một tần số, mạch không có điốt: giải bằng số phức, viết thành hệ thực gấp đôi [G −B; B G] */
+/** xoay chiều một tần số, mạch không có diode: giải bằng số phức, viết thành hệ thực gấp đôi [G −B; B G] */
 export function phasor(c: Circuit, st: States, f: number): Phasor {
   const net = netOf(c);
   const w = 2 * Math.PI * f;
-  const {n, branches, pairs, ground} = net;
+  const {n, branches, pairs} = net;
   const A = Array.from({length: 2 * n}, () => new Array<number>(2 * n).fill(0));
   const rhs = new Array<number>(2 * n).fill(0);
   type Z = [number, number];
-  const inv = ([r, x]: Z): Z => [r / (r * r + x * x), -x / (r * r + x * x)];
+  const inv = ([r, x]: Z): Z => (r === Infinity ? [0, 0] : [r / (r * r + x * x), -x / (r * r + x * x)]);
   const mul = (p: Z, q: Z): Z => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]];
   const y: Z[] = [];
   const e: number[] = [];
@@ -431,13 +435,14 @@ export function phasor(c: Circuit, st: States, f: number): Phasor {
     if (q.kind === 'capacitor') z = [1e-9, -1 / (w * (s.c ?? 1e-4))];
     if (q.kind === 'inductor') z = [s.r ?? 0, w * (s.l ?? 0.5)];
     if (q.kind === 'pot' && q.c) z = [Math.max((s.r ?? 0) * (slot ? 1 - (s.x ?? 0.5) : s.x ?? 0.5), R_CLOSED), 0];
-    if (q.kind === 'spdt') z = [!!s.closed === !!slot ? R_CLOSED : R_OPEN, 0];
+    if (q.kind === 'spdt') z = [!!s.closed === !!slot ? R_CLOSED : Infinity, 0];
     y.push(inv(z));
     e.push(q.kind === 'ac' ? s.e ?? 0 : 0);
   });
   const mutual = pairs.map(([p, q]): Z => {
     const k = st[branches[p].part.id]?.n ?? 0.5;
-    const [z1, z2, m]: Z[] = [[0.01, w * L_PRIMARY], [0.01 * k * k, w * L_PRIMARY * k * k], [0, w * COUPLING * L_PRIMARY * k]];
+    // giải bằng số phức không sợ hệ cứng nên cho máy gần như lí tưởng: U₂ : U₁ = N₂ : N₁ cả khi tải nặng
+    const [z1, z2, m]: Z[] = [[1e-4, w * L_PRIMARY], [1e-4 * k * k, w * L_PRIMARY * k * k], [0, w * (1 - 1e-7) * L_PRIMARY * k]];
     const mm = mul(m, m);
     const zz = mul(z1, z2);
     const D = inv([zz[0] - mm[0], zz[1] - mm[1]]);
@@ -462,7 +467,7 @@ export function phasor(c: Circuit, st: States, f: number): Phasor {
     add(branches[p], branches[q], mutual[k], 0);
     add(branches[q], branches[p], mutual[k], 0);
   });
-  for (const g0 of ground)
+  for (const g0 of groundsOf(net, (k) => y[k][0] === 0 && y[k][1] === 0))
     for (const g of [g0, g0 + n]) {
       A[g].fill(0);
       for (const row of A) row[g] = 0;
@@ -512,7 +517,7 @@ export interface Averages {
   /** giá trị tức thời của từng nhánh tại thời điểm t (s) khi đã ổn định */
   at: (t: number) => Pick<Mem, 'i' | 'u'>;
 }
-/** xoay chiều có điốt: chạy tới khi lặp lại đều rồi lấy trung bình một chu kì */
+/** xoay chiều có diode: chạy tới khi lặp lại đều rồi lấy trung bình một chu kì */
 export function cycle(c: Circuit, st: States, f: number, steps = 160): Averages {
   const T = 1 / f;
   let m = rest(c);
@@ -561,12 +566,13 @@ export function cycle(c: Circuit, st: States, f: number, steps = 160): Averages 
   return out;
 }
 
-/** điện trở nhìn từ hai đầu một linh kiện khi tắt mọi nguồn, tụ hở, cuộn cảm khác thành dây */
+/** điện trở nhìn từ hai đầu một linh kiện khi tắt mọi nguồn, tụ hở, cuộn cảm khác thành dây, diode như đang dẫn */
 export function seenFrom(c: Circuit, st: States, id: string): number {
   const off = Object.fromEntries(Object.entries(st).map(([k, s]) => [k, {...s, e: 0}]));
   const q = c.parts.find((p) => p.id === id)!;
-  const probe: Circuit = {parts: c.parts.map((p) => (p === q ? {...p, kind: 'battery' as const} : p)), wires: c.wires};
+  const probe: Circuit = {parts: c.parts.map((p) => (p === q ? {...p, kind: 'battery' as const} : isDiode(p) && st[p.id]?.closed !== false ? {...p, kind: 'resistor' as const} : p)), wires: c.wires};
   const r = q.kind === 'inductor' ? st[id]?.r ?? 0 : 0;
+  for (const p of c.parts) if (isDiode(p)) off[p.id] = {...off[p.id], r: R_ON};
   const s = solve(probe, {...off, [id]: {e: 1, r: 0}});
   return Math.abs(s.i[id]) > 0 ? 1 / Math.abs(s.i[id]) + r : Infinity;
 }
@@ -574,46 +580,48 @@ export function seenFrom(c: Circuit, st: States, id: string): number {
 const SUB = '₀₁₂₃₄₅₆₇₈₉';
 export const subscript = (n: number | string) => String(n).replace(/\d/g, (d) => SUB[Number(d)]);
 
+/** cách mắc dạng cây: một linh kiện (`t`: tên hiện ra) hoặc một nhóm; nhóm nối tiếp liệt kê theo chiều dòng điện, từ cực dương */
+export type Tree = {q: Part; t: string} | {op: 'nt' | '∥'; kids: Tree[]};
+type Role = 'edge' | 'wire' | 'open';
+
 /**
- * Cách mắc, đi từ cực dương của nguồn: "R₁ nt (R₂ ∥ R₃)". Dây, ampe kế, khóa đóng coi như nối tắt; vôn kế, khóa mở coi như hở.
- * Dòng không đổi: tụ hở, cuộn cảm là dây, điốt dẫn hay chặn theo `on`. Xoay chiều: tụ và cuộn cảm có mặt trong cách mắc.
- * null: không có hoặc có nhiều nguồn, mạch hở, hay mạch cầu (không gộp hết được bằng nối tiếp và song song).
+ * Gộp dần nối tiếp và song song giữa hai cực của nguồn duy nhất. `role`: linh kiện là một nhánh, là dây nối, hay là chỗ hở.
+ * Phần cụt, phần bị nối tắt, phần không nối với nguồn thì bỏ. null: không gộp hết được (mạch cầu, mạng nhiều nút) hay không có đường nào.
  */
-export function arrangement(c: Circuit, state: States, on: (q: Part) => boolean = () => true): string | null {
+export function treeOf(c: Circuit, state: States, role: (q: Part) => Role): Tree | null {
   const src = c.parts.filter(isSource);
   if (src.length !== 1) return null;
-  const ac = src[0].kind === 'ac';
-  if (ac && c.parts.some((q) => isDiode(q) || q.kind === 'transformer')) return null;
   const j = joiner();
   const find = j.find;
   const join = (a: Pt, b: Pt) => j.join(keyOf(a), keyOf(b));
   for (const w of c.wires) for (let k = 1; k < w.length; k++) join(w[k - 1], w[k]);
-  for (const q of c.parts) {
-    if (q.kind === 'ammeter' || q.kind === 'galvanometer' || (q.kind === 'fuse' && state[q.id]?.closed !== false) || (q.kind === 'switch' && state[q.id]?.closed) || (q.kind === 'inductor' && !ac) || (isDiode(q) && on(q))) join(q.a, q.b);
-    if (q.kind === 'spdt') join(q.a, state[q.id]?.closed ? q.c! : q.b);
-  }
-  /** một linh kiện (chuỗi) hoặc một nhóm; nhóm nối tiếp liệt kê theo chiều a → b */
-  type Tree = string | {op: 'nt' | '∥'; kids: Tree[]};
+  for (const q of c.parts) if (!isSource(q) && role(q) === 'wire') join(q.a, q.kind === 'spdt' && state[q.id]?.closed ? q.c! : q.b);
   type E = {a: string; b: string; t: Tree};
-  const flip = (t: Tree): Tree => (typeof t === 'string' ? t : {op: t.op, kids: (t.op === 'nt' ? [...t.kids].reverse() : t.kids).map(flip)});
-  const list = (t: Tree, op: 'nt' | '∥'): Tree[] => (typeof t !== 'string' && t.op === op ? t.kids : [t]);
-  const show = (t: Tree, op = ''): string => (typeof t === 'string' ? t : ((x) => (op ? `(${x})` : x))(t.kids.map((k) => show(k, t.op)).join(` ${t.op} `)));
+  const flip = (t: Tree): Tree => ('q' in t ? t : {op: t.op, kids: (t.op === 'nt' ? [...t.kids].reverse() : t.kids).map(flip)});
+  const list = (t: Tree, op: 'nt' | '∥'): Tree[] => (!('q' in t) && t.op === op ? t.kids : [t]);
   // xếp trên xuống, trái sang phải: các nhánh song song đọc theo thứ tự nhìn thấy
   let es: E[] = [...c.parts]
     .sort((p, q) => p.a.y + p.b.y - q.a.y - q.b.y || p.a.x + p.b.x - q.a.x - q.b.x)
-    .filter((q) => isLoad(q) || (ac && (q.kind === 'inductor' || q.kind === 'capacitor')))
+    .filter((q) => !isSource(q) && role(q) === 'edge')
     .flatMap((q) => {
-      const e = (a: Pt, b: Pt, t: string) => ({a: find(keyOf(a)), b: find(keyOf(b)), t});
+      const e = (a: Pt, b: Pt, t = q.name) => ({a: find(keyOf(a)), b: find(keyOf(b)), t: {q, t}});
       // biến trở có con chạy C: hai phần MC và CN là hai điện trở
-      return q.kind === 'pot' && q.c ? [e(q.a, q.c, `${q.name}(MC)`), e(q.c, q.b, `${q.name}(CN)`)] : [e(q.a, q.b, q.name)];
-    })
-    .filter((e) => e.a !== e.b);
+      if (q.kind === 'pot' && q.c) return [e(q.a, q.c, `${q.name}(MC)`), e(q.c, q.b, `${q.name}(CN)`)];
+      return [e(q.a, q.kind === 'spdt' && state[q.id]?.closed ? q.c! : q.b)];
+    });
   const [P, N] = [find(keyOf(src[0].a)), find(keyOf(src[0].b))];
+  // phần không nối với nguồn (cuộn thứ cấp, mảnh rời) không thuộc mạch này
+  const near = new Set([P, N]);
+  for (let n = 0; n < near.size; ) {
+    n = near.size;
+    for (const e of es) if (near.has(e.a) || near.has(e.b)) near.add(e.a).add(e.b);
+  }
+  es = es.filter((e) => near.has(e.a));
   for (let again = true; again; ) {
     again = false;
-    // nhánh cụt: không có dòng, bỏ
+    // nhánh cụt, nhánh bị nối tắt hai đầu: không có dòng, bỏ
     const deg = (k: string) => es.filter((e) => e.a === k || e.b === k).length;
-    const live = es.filter((e) => [e.a, e.b].every((k) => k === P || k === N || deg(k) > 1));
+    const live = es.filter((e) => e.a !== e.b && [e.a, e.b].every((k) => k === P || k === N || deg(k) > 1));
     if (live.length !== es.length) {
       es = live;
       again = true;
@@ -636,5 +644,41 @@ export function arrangement(c: Circuit, state: States, on: (q: Part) => boolean 
       }
   }
   if (es.length !== 1 || ![es[0].a, es[0].b].includes(P) || ![es[0].a, es[0].b].includes(N)) return null;
-  return show(es[0].a === P ? es[0].t : flip(es[0].t));
+  return es[0].a === P ? es[0].t : flip(es[0].t);
 }
+
+/** "R₁ nt [R₂ ∥ (R₃ nt R₄)]": ngoặc tròn trong cùng, rồi ngoặc vuông, ngoặc nhọn */
+function showTree(t: Tree): string {
+  const tall = (k: Tree): number => ('q' in k ? 0 : 1 + Math.max(...k.kids.map(tall)));
+  if ('q' in t) return t.t;
+  return t.kids.map((k) => ('q' in k ? k.t : ((x, [l, r]) => l + x + r)(showTree(k), ['()', '[]', '{}'][(tall(k) - 1) % 3]))).join(` ${t.op} `);
+}
+
+/**
+ * Cách mắc, đi từ cực dương của nguồn: "R₁ nt (R₂ ∥ R₃)". Dây, ampe kế, khóa đóng coi như nối tắt; vôn kế, khóa mở coi như hở.
+ * Dòng không đổi: tụ hở, cuộn cảm là điện trở của dây quấn (0 Ω thì là dây), diode có mặt hay chặn theo `on`. Xoay chiều: tụ và cuộn cảm có mặt trong cách mắc.
+ * null: không có hoặc có nhiều nguồn, mạch hở, hay mạch cầu (không gộp hết được bằng nối tiếp và song song).
+ */
+export function arrangement(c: Circuit, state: States, on: (q: Part) => boolean = () => true): string | null {
+  const ac = c.parts.some((q) => q.kind === 'ac');
+  if (ac && c.parts.some((q) => isDiode(q) || q.kind === 'transformer')) return null;
+  const t = treeOf(c, state, (q) => {
+    if (q.kind === 'voltmeter' || (q.kind === 'switch' && !state[q.id]?.closed) || (q.kind === 'capacitor' && !ac) || (isDiode(q) && !on(q)) || (q.kind !== 'switch' && q.kind !== 'spdt' && state[q.id]?.closed === false)) return 'open';
+    return isLoad(q) || isDiode(q) || (q.kind === 'inductor' && (ac || state[q.id]?.r !== 0)) || (ac && q.kind === 'capacitor') ? 'edge' : 'wire';
+  });
+  return t && showTree(t);
+}
+
+/** các tải nối thẳng (qua dây dẫn) vào đầu a hay đầu b của linh kiện q */
+export const touching = (c: Circuit, q: Part, end: 'a' | 'b'): Part[] => {
+  const {branches} = netOf(c);
+  const node = branches.find((b) => b.part === q)![end];
+  return [...new Set(branches.filter((b) => b.part !== q && (b.a === node || b.b === node)).map((b) => b.part))].filter(isLoad);
+};
+/** mạch có chỗ rẽ: từ hai vòng kín độc lập trở lên, không kể vôn kế; khóa hai vị trí chỉ tính một đường */
+export const forked = (c: Circuit): boolean => {
+  const j = joiner();
+  return netOf(c).branches.filter((b) => b.part.kind !== 'voltmeter' && !(b.part.kind === 'spdt' && b.slot) && (j.find(String(b.a)) === j.find(String(b.b)) || (j.join(String(b.a), String(b.b)), false))).length > 1;
+};
+/** hai đầu linh kiện nằm trên cùng một nút: bị dây dẫn nối tắt */
+export const bypassed = (c: Circuit, q: Part): boolean => netOf(c).branches.some((b) => b.part === q && b.a === b.b);

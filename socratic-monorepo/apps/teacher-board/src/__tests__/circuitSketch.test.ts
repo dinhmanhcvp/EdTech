@@ -1,7 +1,10 @@
 import {describe, expect, it, vi} from 'vitest';
 import {arrangement, solve, type Circuit, type PartState} from '../utils/circuit/netlist';
 import {nameParts, parseLabel, recognizeCircuit, tidyStrokes, relabel} from '../utils/circuit/sketchCircuit';
-import {circleStrokePoints} from '../utils/sketchSolid';
+import {circleStrokePoints, losesParts} from '../utils/sketchSolid';
+import {recognizeDrawn} from '../utils/drawn';
+import {DECOYS, MECH, OPTICS} from './drawnInk.fixture';
+import {joinedPlate, USER_COIL} from './userCircuitInk.fixture';
 import {CASES, PARTS, pen, type Ink} from './circuitInk.fixture';
 import {asHand} from './handInk.fixture';
 
@@ -158,4 +161,74 @@ describe('chữ ghi cạnh linh kiện', () => {
     nameParts(c, [{c: {x: 25, y: -20}, base: 'R', index: '2', value: 30}, {c: {x: 5, y: 230}, base: 'E', value: 9}, {c: {x: 5, y: 230}, base: 'r', value: 1}]);
     expect(c.parts.map((q) => [q.name, q.value, q.r])).toEqual([['R₂', 30, undefined], ['R₁', undefined, undefined], ['E', 9, 1]]);
   });
+});
+
+it('khung cảm ứng làm nét rung li ti: vẫn đọc ra đúng mạch', () => {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  const dense = (p: {x: number; y: number}[]) => p.flatMap((b, i) => {
+    const a = p[i - 1] ?? b;
+    const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 3));
+    return Array.from({length: n}, (_, j) => ({x: a.x + ((b.x - a.x) * (j + 1)) / n + 2 * rnd(), y: a.y + ((b.y - a.y) * (j + 1)) / n + 2 * rnd()}));
+  });
+  let [n, ok] = [0, 0];
+  for (const [draw, want] of Object.values(CASES)) for (let s = 1; s <= 3; s++) {
+    n++;
+    const c = recognizeCircuit(draw(pen(s)).map((q) => ({points: dense(q.points)})));
+    if (c?.sure && kinds(c.circuit) === want) ok++;
+  }
+  expect(ok).toBeGreaterThanOrEqual(0.85 * n);
+});
+
+it('mạch đọc chưa ra thì không bị nắn thành hình học mất pin, điện trở; hình học thật vẫn nắn', () => {
+  for (const n of ['hộp vẽ bốn nét', 'bộ hai pin', 'tụ song song với điện trở', 'hai đèn song song, nhánh dọc'] as const) expect(losesParts(CASES[n][0](pen(2))), n).toBe(true);
+  for (const [n, f] of Object.entries(DECOYS)) for (let k = 1; k <= 4; k++) expect(losesParts(f(k)), n).toBe(false);
+});
+
+it('cuộn dây và nguồn thầy vẽ trên khung: nhấc phấn chỗ nào cũng ra cuộn dây, bộ đọc mạch vẫn thấy đủ cuộn và pin', () => {
+  for (const [n, ink] of Object.entries(USER_COIL)) {
+    const c = recognizeCircuit(ink);
+    expect(recognizeDrawn(ink)[0]?.fig.kind, n).toBe('solenoid');
+    expect([c?.sure, kinds(c?.circuit), c?.labels], n).toEqual([true, 'battery inductor', []]);
+    expect(kinds(recognizeCircuit(tidyStrokes(c!.circuit).map((points) => ({points})))!.circuit), n).toBe('battery inductor');
+  }
+});
+
+it('móc nhỏ lúc đặt và nhấc bút không làm hỏng việc đọc hình', () => {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  type P = {x: number; y: number};
+  const tail = (e: P, n: P): P[] => {
+    if (rnd() > 0.6) return [];
+    const a = Math.atan2(n.y - e.y, n.x - e.x) + (rnd() < 0.5 ? 1 : -1) * (0.3 + 0.9 * rnd());
+    const r = 10 * (0.5 + rnd() / 2);
+    return [1, 2, 3, 4].map((i) => ({x: e.x + (Math.cos(a) * r * i) / 4, y: e.y + (Math.sin(a) * r * i) / 4}));
+  };
+  const hooked = (ink: {points: P[]}[]) => ink.map(({points: p}) => ({points: [...tail(p[0], p[Math.min(3, p.length - 1)]).reverse(), ...p, ...tail(p[p.length - 1], p[Math.max(0, p.length - 4)])]}));
+  let [n, ok] = [0, 0];
+  for (const [draw, want] of Object.values(CASES)) for (let s = 1; s <= 6; s++) (n++, kinds(recognizeCircuit(hooked(draw(pen(s))))?.circuit) === want && ok++);
+  expect(ok).toBeGreaterThanOrEqual(0.8 * n);
+  for (const f of [...Object.values(MECH), ...Object.values(OPTICS)]) expect(recognizeDrawn(hooked(f(1)))[0]?.fig.kind).toBe(recognizeDrawn(f(1))[0]?.fig.kind);
+});
+
+it('cuộn dây to, vạch pin liền nét với dây: nắn thành ống dây vẫn còn đủ dây dẫn và pin', () => {
+  for (const n of [3, 4, 6]) for (const h of [150, 300]) for (const joined of [true, false]) {
+    const ink = joinedPlate(n, 85, h, joined);
+    const c = recognizeCircuit(ink);
+    expect([kinds(c?.circuit), c?.sure, c?.labels], `${n} ${h} ${joined}`).toEqual(['battery inductor', true, []]);
+    const hit = recognizeDrawn(ink)[0];
+    expect([hit?.fig.kind, hit?.sure], `${n} ${h} ${joined}`).toEqual(['solenoid', true]);
+    expect(kinds(recognizeCircuit(hit.tidy.map((points) => ({points})))!.circuit), `${n} ${h} ${joined}`).toBe('battery inductor');
+    expect(kinds(recognizeCircuit(tidyStrokes(c!.circuit).map((points) => ({points})))!.circuit)).toBe('battery inductor');
+  }
+});
+
+it('ống dây liền dây nối, có hay không có lõi: nắn xong vẫn còn đủ hai dây nối', () => {
+  const coil = Array.from({length: 97}, (_, i) => ({x: 300 + 2.4 * i + 18 * Math.sin((i * Math.PI) / 8), y: 300 - 45 * (1 - Math.cos((i * Math.PI) / 8))}));
+  const ink = [{points: [{x: 300, y: 420}, ...coil, {x: 530, y: 420}]}, {points: [{x: 250, y: 420}, {x: 300, y: 420}]}];
+  for (const all of [ink, [...ink, {points: [{x: 260, y: 255}, {x: 575, y: 255}]}]]) {
+    const hit = recognizeDrawn(all)[0];
+    expect(hit?.fig.kind).toBe('solenoid');
+    for (const x of [300, 530]) expect(hit.tidy.some((ps) => ps.some((p) => Math.hypot(p.x - x, p.y - 420) < 6))).toBe(true);
+  }
 });

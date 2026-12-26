@@ -8,11 +8,11 @@
  * Linh kiện phải chạm dây mới tính: chữ số "0", dấu "=" trong đề bài không thành linh kiện.
  */
 import {angle, boxOf, densify, dist, findLoops, insidePoly, lenOf, mid, minus, orientedBox, project, readingOrder, roundOf, toPath, wordsOf, zigzags, type Loop, type StrokeLike} from '../drawn/ink';
-import {mend} from '../drawn/mend';
+import {calm, mend, unhook} from '../drawn/mend';
 import {hasSupport, look} from '../drawn/shapes';
 import {simplify} from '../sketchSolid';
 import {keyOf, subscript, type Circuit, type Part, type PartKind, type Pt} from './netlist';
-import {boxMark, coilsIn, coreLines, diodesIn, farthest, isTilde, raysBy, type Coil} from './symbols';
+import {boxMark, coilsIn, coreLines, diodesIn, farthest, isTilde, raysBy, splitPlate, type Coil} from './symbols';
 
 export interface CircuitSketch {
   circuit: Circuit;
@@ -23,6 +23,10 @@ export interface CircuitSketch {
   known: Label[];
   /** chỉ số các nét là chữ ghi thêm (giữ nguyên trên bảng khi thay nét vẽ bằng kí hiệu gọn) */
   labels: number[];
+  /** hai đầu cuộn dây đúng như đã vẽ, trước khi thu về cỡ kí hiệu chuẩn */
+  wide: Map<Part, [Pt, Pt]>;
+  /** số chỗ còn hở: đầu dây cụt, linh kiện chưa nối. Mạch vẽ đủ thì bằng 0; khác 0 thường là đọc sót một linh kiện ở đó */
+  open: number;
 }
 /** linh kiện tìm được, trước khi biết hai đầu nối nằm ở đâu */
 interface Comp {
@@ -43,13 +47,33 @@ interface Comp {
   strong: boolean;
 }
 
+/** chữ M: hai chân đứng suốt chiều cao ở hai mép, dù chân dài chân ngắn; ⊗ chỉ có mực ở bốn góc, G hở bên phải */
+function isM(pts: Pt[]): boolean {
+  const b = boxOf(pts);
+  const [w, h] = [b.x1 - b.x0, b.y1 - b.y0];
+  const leg = (side: (x: number) => boolean) => [0.16, 0.3, 0.44, 0.58].every((y) => pts.some((p) => side((p.x - b.x0) / w) && Math.abs((p.y - b.y0) / h - y - 0.07) < 0.07));
+  // V cũng có mực ở hai mép nhưng chụm xuống đáy; bụng chữ M không chạm đáy
+  return h > 0.6 * w && leg((x) => x < 0.28) && leg((x) => x > 0.72) && !pts.some((p) => Math.abs((p.x - b.x0) / w - 0.5) < 0.2 && p.y > b.y0 + 0.85 * h);
+}
+
+const cross2 = (a: Pt, b: Pt, p: Pt) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+/** hai nét thẳng cắt nhau ngay giữa: dấu ⊗ của đèn */
+const isX = (ps: Pt[][]): boolean => {
+  if (ps.length !== 2 || ps.some((q) => q.length < 2 || dist(q[0], q[q.length - 1]) < 0.9 * lenOf(simplify(q, 2)))) return false;
+  const [a, b, c, d] = ps.flatMap((q) => [q[0], q[q.length - 1]]);
+  const [L, M] = [dist(a, b), dist(c, d)];
+  const lean = angle(minus(b, a), minus(d, c));
+  return Math.min(L, M) > 0.6 * Math.max(L, M) && Math.min(lean, 180 - lean) > 40 && dist(mid(a, b), mid(c, d)) < 0.2 * Math.max(L, M);
+};
+
 /** kí hiệu trong vòng tròn: ⊗ đèn, A, V, ~ nguồn xoay chiều, G điện kế, M động cơ */
 function glyphKind(pts: Pt[], c: Pt, r: number): 'lamp' | 'ammeter' | 'voltmeter' | 'ac' | 'galvanometer' | 'motor' {
   const rel = pts.map((p) => ({x: (p.x - c.x) / r, y: (p.y - c.y) / r}));
   const spread = (ps: Pt[]) => (ps.length ? Math.max(...ps.map((p) => p.x)) - Math.min(...ps.map((p) => p.x)) : 0);
   const b = boxOf(rel);
   const [hi, lo] = [b.y0, b.y1];
-  if (hi > -0.35 && lo < 0.35) return 'ac';
+  if (isM(rel)) return 'motor';
+  if (hi > -0.35 && lo < 0.35 && lo - hi < 0.8 * (b.x1 - b.x0)) return 'ac'; // chữ V, A viết nhỏ thì cao gần bằng rộng
   const top = spread(rel.filter((p) => p.y < hi + 0.25 * (lo - hi)));
   const bot = spread(rel.filter((p) => p.y > lo - 0.25 * (lo - hi)));
   // ⊗ rộng cả trên lẫn dưới; V chụm ở dưới, A chụm ở trên
@@ -62,33 +86,45 @@ function glyphKind(pts: Pt[], c: Pt, r: number): 'lamp' | 'ammeter' | 'voltmeter
     if (left && !ink(0.3, 0.6, -0.22, -0.1)) return 'galvanometer';
     return 'lamp';
   }
-  return top > bot ? 'voltmeter' : 'ammeter';
+  // xét chỗ cả hai chân còn đủ: chữ viết nhỏ hay có chân dài chân ngắn
+  const [up, down] = [[0.1, 0.4], [0.6, 0.9]].map(([y0, y1]) => spread(rel.filter((p) => p.y > hi + y0 * (lo - hi) && p.y < hi + y1 * (lo - hi))));
+  return up > down ? 'voltmeter' : 'ammeter';
 }
 
 function loopComps(D: Pt[][], loops: Loop[], span: number): Comp[] {
   const comps: (Comp & {pts: Pt[]; size: number})[] = [];
   for (const L of [...loops].sort((a, b) => a.size - b.size)) {
     if (L.size > 0.42 * span || L.size < 0.045 * span) continue;
+    // hai nét thẳng song song đứng sát nhau là hai bản tụ, không phải hộp
+    if (L.strokes.length === 2 && L.strokes.every((i) => dist(D[i][0], D[i][D[i].length - 1]) > 0.9 * lenOf(simplify(D[i], 2)))) continue;
     // khung dây của một nhánh con: có linh kiện khác nằm TRÊN đường bao của nó
     if (comps.some((q) => toPath(q.c, L.pts) < 0.45 * q.size)) continue;
     const b = orientedBox(L.pts);
     const aspect = b.w / (b.h || 1);
     // vòng méo: xét thêm độ lệch khỏi đường tròn (hình vuông lệch khoảng 0,1)
-    const round = (aspect < 1.5 && (b.fill < 0.84 || roundOf(L.pts).off < 0.075)) || (aspect < 1.75 && roundOf(L.pts.map((p) => ({x: ((p.x - b.c.x) * b.u.x + (p.y - b.c.y) * b.u.y) / b.w, y: ((p.x - b.c.x) * b.v.x + (p.y - b.c.y) * b.v.y) / b.h}))).off < 0.06);
-    if (b.fill < 0.66 || (round && b.fill < 0.7)) continue;
+    const oval = (aspect < 1.5 && (b.fill < 0.84 || roundOf(L.pts).off < 0.075)) || (aspect < 1.75 && roundOf(L.pts.map((p) => ({x: ((p.x - b.c.x) * b.u.x + (p.y - b.c.y) * b.u.y) / b.w, y: ((p.x - b.c.x) * b.v.x + (p.y - b.c.y) * b.v.y) / b.h}))).off < 0.06);
+    if (b.fill < 0.66 || (oval && b.fill < 0.7)) continue;
     const inner = D.map((ps, i) => ({ps, i})).filter(({ps, i}) => !L.strokes.includes(i) && boxOf(ps).size < 1.8 * L.size && dist(boxOf(ps).c, b.c) < 0.35 * L.size);
+    // chữ trong vòng nhỏ chỉ có vài điểm chạm: làm dày rồi mới xét, không thì A thành V, M thành ⊗
+    const fine = (ps: Pt[]) => (ps.length > 1 ? densify(ps, L.size / 40) : ps);
+    // vòng bẹt có chữ bên trong vẫn là đồng hồ đo, động cơ
+    const round = oval || (aspect < 1.9 && inner.some(({ps}) => b.fill < 0.86 && isM(fine(ps)) || b.fill < 0.8 && boxOf(ps).size > 0.3 * L.size)) || (aspect < 2.1 && isX(inner.map((q) => q.ps)));
     let kind: PartKind = 'resistor';
     let strong = false;
     const own = [...L.strokes];
     if (round) {
       const glyph = inner.filter(({ps}) => boxOf(ps).size < 1.35 * L.size);
-      const g = glyph.length ? glyphKind(glyph.flatMap((q) => q.ps), b.c, L.size / 2) : 'lamp';
+      const g = glyph.length ? glyphKind(glyph.flatMap((q) => fine(q.ps)), b.c, L.size / 2) : 'lamp';
       kind = g;
       strong = glyph.length > 0;
       own.push(...glyph.map((q) => q.i));
     } else {
       // mũi tên chéo xuyên hộp: biến trở; vạch chéo có chân: nhiệt điện trở; vạch dọc trục: cầu chì; nét khác trong hộp là chữ ghi thêm
-      for (const {ps, i} of inner) {
+      // vạch chéo hay đứt khúc: hai mẩu nối đuôi nhau thì xét như một nét
+      const tails = D.map((ps, i) => ({ps, i})).filter(({ps, i}) => !L.strokes.includes(i) && ps.length > 1 && boxOf(ps).size < 0.6 * L.size && dist(boxOf(ps).c, b.c) < 0.8 * L.size);
+      const two = inner.flatMap((p) => tails.flatMap((q) => (p.i === q.i ? [] : [p.ps, [...p.ps].reverse()].flatMap((a) => [q.ps, [...q.ps].reverse()].flatMap((r) => (dist(a[a.length - 1], r[0]) < 0.3 * b.h && Math.min(lenOf(a), lenOf(r)) > 0.3 * b.h ? [{ps: [...a, ...r], i: p.i, j: q.i}] : []))))));
+      const long = two.find((q) => boxMark(q.ps, L.pts));
+      for (const {ps, i} of long ? [long, {ps: long.ps, i: long.j}] : inner) {
         const mark = boxMark(ps, L.pts);
         if (mark) {
           kind = mark;
@@ -109,10 +145,18 @@ const boxPts = ({c, axes}: Comp): Pt[] => {
   return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => ({x: c.x + u.x * hw * i + v.x * hh * j, y: c.y + u.y * hw * i + v.y * hh * j}));
 };
 
-/** cặp (hay dãy) vạch song song vuông góc với dây: nguồn (dài, ngắn) hoặc tụ (bằng nhau) */
-function plateComps(D: Pt[][], taken: Set<number>, span: number, tol: number): Comp[] {
-  const bars = D.map((ps, i) => ({i, a: ps[0], b: ps[ps.length - 1], ps}))
-    .filter((q) => !taken.has(q.i))
+/** thân vạch sau khi bỏ móc nhỏ lúc đặt và nhấc bút: đoạn giữa hai điểm xa nhau nhất. Phần thừa dài thì không phải móc, giữ cả nét */
+function shank(ps: Pt[]): {a: Pt; b: Pt; ps: Pt[]} {
+  let [i, j] = [0, ps.length - 1];
+  ps.forEach((p, m) => ps.forEach((q, n) => n > m && dist(p, q) > dist(ps[i], ps[j]) && ([i, j] = [m, n])));
+  const body = ps.slice(i, j + 1);
+  const whole = Math.max(lenOf(ps.slice(0, i + 1)), lenOf(ps.slice(j))) > 0.5 * lenOf(body);
+  return whole ? {a: ps[0], b: ps[ps.length - 1], ps} : {a: ps[i], b: ps[j], ps: body};
+}
+
+/** cặp (hay dãy) vạch song song vuông góc với dây: nguồn (dài, ngắn) hoặc tụ (bằng nhau). `wired`: nét dây có cuộn hay zigzag liền trên nó, không phải vạch nhưng vẫn dẫn tới vạch */
+function plateComps(D: Pt[][], taken: Set<number>, wired: Set<number>, span: number, tol: number): Comp[] {
+  const bars = D.flatMap((ps, i) => (taken.has(i) || wired.has(i) || boxOf(ps).size > 0.28 * span ? [] : [{i, ...shank(ps)}]))
     .map((q) => ({...q, len: dist(q.a, q.b), c: mid(q.a, q.b)}))
     .filter((q) => q.len > 0.025 * span && q.len < 0.28 * span && q.len > 0.9 * lenOf(q.ps));
   const out: Comp[] = [];
@@ -124,7 +168,7 @@ function plateComps(D: Pt[][], taken: Set<number>, span: number, tol: number): C
     const at = (p: Pt) => (p.x - first.c.x) * n.x + (p.y - first.c.y) * n.y;
     const side = (p: Pt) => ((p.x - first.c.x) * along.x + (p.y - first.c.y) * along.y) / first.len;
     const cand = bars
-      .filter((q) => !used.has(q.i) && (q === first || (Math.min(angle(minus(q.b, q.a), along), 180 - angle(minus(q.b, q.a), along)) < 24 && Math.abs(side(q.c)) < 0.35 * first.len)))
+      .filter((q) => !used.has(q.i) && (q === first || (Math.min(angle(minus(q.b, q.a), along), 180 - angle(minus(q.b, q.a), along)) < 30 && Math.abs(side(q.c)) < 0.35 * first.len)))
       .sort((p, q) => at(p.c) - at(q.c));
     // dãy liền nhau quanh vạch đầu, khe không rộng hơn vạch dài
     const k0 = cand.indexOf(first);
@@ -132,6 +176,17 @@ function plateComps(D: Pt[][], taken: Set<number>, span: number, tol: number): C
     let [lo, hi] = [k0, k0];
     while (lo > 0 && at(cand[lo].c) - at(cand[lo - 1].c) < lim) lo--;
     while (hi < cand.length - 1 && at(cand[hi + 1].c) - at(cand[hi].c) < lim) hi++;
+    // vẽ tay hay để khe rộng: một cặp vạch đứng riêng, giữa hai vạch hoàn toàn trống thì vẫn là một nguồn hay một tụ
+    if (lo === hi) {
+      const wide = Math.min(0.95 * first.len, 0.2 * span);
+      const empty = (p: (typeof bars)[number], q: (typeof bars)[number]) => {
+        const [z0, z1] = [at(p.c), at(q.c)];
+        const m = 0.25 * (z1 - z0);
+        return z1 - z0 < wide && !D.some((ps, i) => i !== p.i && i !== q.i && ps.some((w) => at(w) > z0 + m && at(w) < z1 - m && Math.abs(side(w)) < 0.6 * first.len));
+      };
+      if (k0 > 0 && empty(cand[k0 - 1], first)) lo--;
+      else if (k0 < cand.length - 1 && empty(first, cand[k0 + 1])) hi++;
+    }
     const row = cand.slice(lo, hi + 1);
     if (row.length < 2 || row.length % 2) continue;
     const [p, q] = [row[0], row[row.length - 1]];
@@ -139,7 +194,8 @@ function plateComps(D: Pt[][], taken: Set<number>, span: number, tol: number): C
     const ids = new Set(row.map((r) => r.i));
     // phải có dây tới từ PHÍA NGOÀI của cả hai vạch ngoài cùng, đủ dài để là dây (dấu "=", thân chữ R và số 1 trong chữ không có)
     const fed = (bar: (typeof bars)[number], dir: 1 | -1) =>
-      D.some((ps, i) => !ids.has(i) && !taken.has(i) && ps.some((w) => (at(w) - at(bar.c)) * dir > 0.6 * first.len) && ps.some((w) => {
+      // dây phải đi thẳng ra khỏi vạch: cần gạt khóa đứng cạnh chân chữ K thì dây tới chạy chéo so với vạch
+      D.some((ps, i) => !ids.has(i) && !taken.has(i) && ps.some((w) => (at(w) - at(bar.c)) * dir > Math.max(0.6 * first.len, Math.abs(side(w) - side(bar.c)))) && ps.some((w) => {
         const d = (at(w) - at(bar.c)) * dir;
         return d > -0.3 * tol && d < 1.3 * tol && Math.abs(side(w) - side(bar.c)) < 0.4 * Math.max(bar.len, 0.6 * first.len);
       }));
@@ -167,37 +223,145 @@ interface End {
 
 /** `read`: đọc chữ của một cụm nét (bộ đọc chữ trên máy); không có thì tên và giá trị lấy mặc định. `typed`: nhãn gõ sẵn trên bảng */
 export function recognizeCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, typed: Label[] = []): CircuitSketch | null {
-  const c = readBoth(strokes, read, typed);
-  const L = c?.sure && look(strokes);
+  // nét thật trên khung có vạch pin dính liền dây, móc ở đầu nét và rung li ti: nét gốc đọc chưa chắc thì tách vạch, cắt móc, rồi làm mượt
+  const size = partScale(strokes);
+  let c = readBoth(strokes, size, read, typed);
+  if (!c?.sure || !hasSource(c)) c = readSplit(strokes, size, read, typed) ?? c;
+  // còn chỗ hở: đọc lại với khe rộng hơn, rồi bản cắt móc, làm mượt; lấy bản ít chỗ hở nhất
+  const whole = () => !!c?.sure && !c.open;
+  for (const [fix, slack] of [[null, true], [(q: StrokeLike[]) => unhook(q, true), false], [calm, false], [(q: StrokeLike[]) => unhook(calm(q), true), false]] as const) {
+    if (whole()) break;
+    const ink = fix ? fix(strokes) : strokes;
+    if (fix && ink.every((s, i) => s === strokes[i])) continue;
+    const got = readBoth(ink, size, read, typed, slack);
+    if (got && (!c || (got.sure && (!c.sure || (got.open < c.open && covers(got, c)))))) c = got;
+  }
+  // có nguồn và từ bốn linh kiện trở lên thì chắc chắn là mạch: chữ, cần gạt nằm sát dây không phải vạch giá đỡ
+  if (c?.open) c = {...c, sure: false}; // còn chỗ hở, còn nét chưa hiểu: để người dạy xem lại, không tự mở mô hình
+  const L = c?.sure && !(hasSource(c) && c.circuit.parts.length > 3) && look(strokes);
   return c && L && hasSupport(L) ? {...c, sure: false} : c;
 }
-function readBoth(strokes: StrokeLike[], read?: (idx: number[]) => string, typed: Label[] = []): CircuitSketch | null {
-  const {ink, from} = mend(strokes);
+/** cuộn xoắn liền nét với dây: dây vào ở mép vòng, trục cuộn lại ở giữa vòng nên dây bị gãy bậc. Đưa cuộn về ngang dây, bỏ bậc */
+function levelCoils(c: Circuit) {
+  const same = (p: Pt, q: Pt) => dist(p, q) < 0.5;
+  for (const q of c.parts) {
+    if (q.kind !== 'inductor') continue;
+    const L = dist(q.a, q.b);
+    const [u, v]: ['x' | 'y', 'x' | 'y'] = Math.abs(q.b.x - q.a.x) > Math.abs(q.b.y - q.a.y) ? ['x', 'y'] : ['y', 'x'];
+    if (Math.abs(q.a[v] - q.b[v]) > 0.05 * L) continue;
+    // `out`: chiều đi ra khỏi cuộn; đoạn quay vào phía trong là dây dưới của khung, không phải bậc
+    const along = (a: Pt, b: Pt, min: number, out: number) => out * (b[u] - a[u]) > min && Math.abs(b[v] - a[v]) < 0.1 * Math.abs(b[u] - a[u]);
+    // mỗi đầu cuộn: dây đi ra từ đầu ấy, và đoạn đầu tiên chạy dọc trục cuộn
+    const sides = [q.a, q.b].map((e, side) => {
+      const out = Math.sign(side ? q.b[u] - q.a[u] : q.a[u] - q.b[u]);
+      const i = c.wires.findIndex((w) => same(w[0], e) || same(w[w.length - 1], e));
+      if (i < 0 || c.wires.filter((w) => same(w[0], e) || same(w[w.length - 1], e)).length > 1) return null;
+      const w = same(c.wires[i][0], e) ? c.wires[i] : [...c.wires[i]].reverse();
+      const k = w.findIndex((p, j) => j < w.length - 1 && along(p, w[j + 1], j ? 0.04 * L : 1, out));
+      if (k >= 0 && dist(w[k], e) < 0.4 * L) return {i, w, k};
+      return Math.abs(w[1][u] - w[0][u]) < 0.1 * Math.abs(w[1][v] - w[0][v]) ? {i, w, k: -1} : null; // dây thả thẳng xuống từ đầu cuộn
+    });
+    const steps = sides.filter((s) => s && s.k > 0);
+    if (!sides[0] || !sides[1] || sides[0].i === sides[1].i || !steps.length) continue;
+    // đầu dây ở xa là chỗ nối với linh kiện khác hay chỗ rẽ nhánh thì không được dời: lấy theo chính chỗ đó
+    const held = sides.filter((s) => s!.k >= 0 && (s!.k + 2 >= s!.w.length || c.wires.some((o, i) => i !== s!.i && o.some((p) => same(p, s!.w[s!.k + 1]))))).map((s) => s!.w[s!.k + 1][v]);
+    const level = held[0] ?? steps.reduce((sum, s) => sum + s!.w[s!.k][v], 0) / steps.length;
+    if (Math.abs(level - q.a[v]) > 0.3 * L || held.some((h) => Math.abs(h - level) > 0.5)) continue;
+    [q.a, q.b] = [{...q.a, [v]: level}, {...q.b, [v]: level}];
+    sides.forEach((s, j) => (c.wires[s!.i] = [{...(j ? q.b : q.a)}, {...s!.w[s!.k + 1], ...(s!.k < 0 ? {} : {[v]: level})}, ...s!.w.slice(s!.k + 2)]));
+  }
+}
+/** cuộn vẽ rộng gần bằng cả khung dây: kí hiệu chuẩn chỉ dài chừng này, đặt giữa, hai bên là dây */
+const COIL_MAX = 150;
+function trimCoils(c: Circuit): Map<Part, [Pt, Pt]> {
+  const wide = new Map<Part, [Pt, Pt]>();
+  for (const q of c.parts) {
+    const L = dist(q.a, q.b);
+    if (q.kind !== 'inductor') continue;
+    wide.set(q, [q.a, q.b]);
+    if (L < COIL_MAX + 12) continue;
+    const at = (s: number): Pt => ({x: Math.round((q.a.x + ((q.b.x - q.a.x) * s) / L) * 10) / 10, y: Math.round((q.a.y + ((q.b.y - q.a.y) * s) / L) * 10) / 10});
+    const [a, b] = [at((L - COIL_MAX) / 2), at((L + COIL_MAX) / 2)];
+    c.wires.push([q.a, a], [b, q.b]);
+    [q.a, q.b] = [a, b];
+  }
+  return wide;
+}
+/** bản đọc p có đủ mọi linh kiện của bản q */
+const covers = (p: CircuitSketch, q: CircuitSketch) => q.circuit.parts.every(({kind}) => [p, q].map((c) => c.circuit.parts.filter((k) => k.kind === kind).length).reduce((m, n) => m - n) >= 0);
+const hasSource = (c: CircuitSketch) => c.circuit.parts.some((p) => p.kind === 'battery' || p.kind === 'ac');
+/** mạch chưa thấy nguồn: vạch pin có thể đang liền một nét với dây, tách ra rồi đọc lại; chỉ nhận khi ra mạch chắc và có nguồn hay tụ */
+function readSplit(strokes: StrokeLike[], span: number, read?: (idx: number[]) => string, typed: Label[] = []): CircuitSketch | null {
+  const from: number[] = [];
+  const ink = strokes.flatMap((s, i) => {
+    let ps: Pt[] = densify(s.points, Math.max(2, span / 220));
+    const plates: Pt[][] = [];
+    for (let end = 0; end < 2; end++) {
+      const cut = splitPlate(ps, span);
+      if (cut) plates.push(cut[1]);
+      ps = [...(cut ? cut[0] : ps)].reverse();
+    }
+    const out = plates.length ? [{points: ps}, ...plates.map((points) => ({points}))] : [s];
+    from.push(...out.map(() => i));
+    return out;
+  });
+  if (ink.length === strokes.length) return null;
+  const back = read && ((idx: number[]) => read([...new Set(idx.map((i) => from[i]))]));
+  for (const q of [ink, unhook(ink, true), calm(ink)]) {
+    const c = readBoth(q, span, back, typed);
+    if (!c?.sure || !(hasSource(c) || c.circuit.parts.some((p) => p.kind === 'capacitor'))) continue;
+    const used = new Set(from.filter((_, i) => !c.labels.includes(i)));
+    return {...c, labels: [...new Set(c.labels.map((i) => from[i]))].filter((i) => !used.has(i))};
+  }
+  return null;
+}
+function readBoth(strokes: StrokeLike[], size: number, read?: (idx: number[]) => string, typed: Label[] = [], slack = false): CircuitSketch | null {
+  const {ink, from} = mend(strokes, false, size);
   if (ink.some((q, k) => q !== strokes[from[k][0]])) {
-    const c = readCircuit(ink, read && ((idx) => read(idx.flatMap((i) => from[i]))), typed, strokes);
+    const c = readCircuit(ink, size, read && ((idx) => read(idx.flatMap((i) => from[i]))), typed, strokes, slack);
     if (c?.sure) {
       // nối nhầm hai nét của hai kí hiệu đứng sát nhau thì mất một linh kiện: bản nét gốc đọc được nhiều hơn mà không hở thêm chỗ nào thì lấy bản gốc
-      const count = (q: CircuitSketch) => q.circuit.parts.filter((p) => p.kind !== 'switch' && p.kind !== 'spdt' && p.kind !== 'terminals').length;
-      const plain0 = readCircuit(strokes, read, typed);
+      const count = (q: CircuitSketch) => q.circuit.parts.reduce((n, p) => n + (p.kind === 'switch' || p.kind === 'spdt' || p.kind === 'terminals' ? 0 : p.kind === 'transformer' ? 2 : 1), 0);
+      const loose = (q: CircuitSketch) => q.circuit.parts.filter((p) => p.kind === 'switch' || p.kind === 'spdt' || p.kind === 'terminals').length;
+      const plain0 = readCircuit(strokes, size, read, typed, strokes, slack);
       // cần gạt khóa hai vị trí chạm chốt thì hay bị nối liền vào dây của chốt đó
       const kinds = (q: CircuitSketch, k: PartKind) => q.circuit.parts.filter((p) => p.kind === k).length;
       if (plain0?.sure && count(plain0) === count(c) && kinds(plain0, 'spdt') > kinds(c, 'spdt') && !kinds(plain0, 'switch') && !kinds(c, 'switch')) return plain0;
-      if (plain0?.sure && count(plain0) > count(c) && plain0.circuit.parts.length - count(plain0) <= c.circuit.parts.length - count(c)) return plain0;
+      if (plain0?.sure && count(plain0) > count(c) && loose(plain0) <= loose(c)) return plain0;
       return {...c, labels: [...new Set(c.labels.flatMap((i) => from[i]))]};
     }
   }
-  return readCircuit(strokes, read, typed);
+  return readCircuit(strokes, size, read, typed, strokes, slack);
 }
-/** `first`: các nét trước khi nối đuôi (vạch trong cầu chì hay bị nối liền với dây hai bên) */
-function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, typed: Label[] = [], first: StrokeLike[] = strokes): CircuitSketch | null {
+/**
+ * Cỡ dùng cho mọi ngưỡng: mạch ít linh kiện thì theo cả hình; mạch nhiều linh kiện thì hình to ra mà linh kiện vẫn cỡ cũ,
+ * nên lấy theo linh kiện (không thì dung sai rộng hơn cả khe khóa, còn khóa, cuộn dây, vạch pin bị coi là quá nhỏ)
+ */
+function partScale(strokes: StrokeLike[]): number {
+  const all = strokes.flatMap((s) => s.points);
+  const full = all.length ? boxOf(all).size : 0;
+  if (full < 160) return full; // từng là 400: mạch 8 linh kiện vẽ rộng 340 px mất cả khóa mà vẫn báo chắc
+  const D = strokes.map((s) => (s.points.length > 1 ? densify(s.points, Math.max(2, Math.min(4, full / 220))) : s.points));
+  // linh kiện nhỏ so với cả hình thì lần tìm theo cả hình không thấy: tìm lại ở cỡ nhỏ hơn, lấy lần thấy nhiều nhất
+  let sizes: number[] = [];
+  for (const s of [full, 0.6 * full, 0.36 * full]) {
+    const got = loopComps(D, findLoops(D, s), s).map((q) => (q.axes!.round ? 1.6 : 1) * q.axes!.hw * 2);
+    if (got.length > sizes.length) sizes = got;
+  }
+  sizes.sort((a, b) => a - b);
+  return sizes.length < 2 ? full : Math.min(full, sizes.length < 3 ? 8 * sizes[1] : 6.5 * sizes[sizes.length >> 1]);
+}
+/** `first`: các nét trước khi nối đuôi (vạch trong cầu chì hay bị nối liền với dây hai bên). `slack`: hộp, vòng tròn đứt nét khép kín với khe rộng hơn */
+function readCircuit(strokes: StrokeLike[], size: number, read: ((idx: number[]) => string) | undefined, typed: Label[], first: StrokeLike[], slack: boolean): CircuitSketch | null {
   if (strokes.length < 2 || strokes.length > 160) return null;
   const raw = strokes.map((s) => s.points.filter((p, i, a) => !i || p.x !== a[i - 1].x || p.y !== a[i - 1].y));
   const all = raw.flat();
   if (!all.length) return null;
-  const span = boxOf(all).size;
-  if (span < 90) return null;
+  const full = boxOf(all).size;
+  if (full < 90) return null;
+  const D = raw.map((ps) => (ps.length > 1 ? densify(ps, Math.max(2, Math.min(4, full / 220))) : ps));
+  const span = Math.min(full, size);
   const tol = Math.max(9, Math.min(36, 0.05 * span));
-  const D = raw.map((ps) => (ps.length > 1 ? densify(ps, Math.max(2, span / 220)) : ps));
 
   // ---------- 1. linh kiện
   const coils = coilsIn(D, span);
@@ -246,7 +410,7 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     t.strokes.forEach((i) => (taken.add(i), busy.add(i)));
     comps.push({kind: t.led ? 'led' : 'diode', strokes: t.strokes, c: mid(t.a, t.b), ends: [t.a, t.b], inside: (p) => insidePoly(p, t.pts), gap: (p) => Math.min(dist(p, t.a), dist(p, t.b), toPath(p, t.pts)), strong: true});
   }
-  const loops = findLoops(D.map((ps, i) => (busy.has(i) ? [] : ps)), span);
+  const loops = findLoops(D.map((ps, i) => (busy.has(i) ? [] : ps)), span, undefined, undefined, undefined, slack, 5);
   const lc = loopComps(D.map((ps, i) => (taken.has(i) || coiled.has(i) ? [] : ps)), loops, span);
   lc.forEach((q) => q.strokes.forEach((i) => taken.add(i)));
   // hai tia sáng chiếu vào hộp: quang điện trở
@@ -265,7 +429,7 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
   }
   comps.push(...lc);
   const before = comps.length;
-  comps.push(...plateComps(D, new Set([...taken, ...cuts.keys()]), span, tol));
+  comps.push(...plateComps(D, taken, new Set(cuts.keys()), span, tol));
   comps.slice(before).forEach((q) => q.strokes.forEach((i) => taken.add(i)));
   D.forEach((ps, i) => {
     if (taken.has(i) || ps.length < 6) return;
@@ -283,11 +447,24 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
   const wires = new Set(rest.filter(big));
   const dots = rest.filter((i) => boxOf(D[i]).size < 0.04 * span).map((i) => boxOf(D[i]).c);
   loops.filter((L) => L.size <= 0.06 * span && L.strokes.every((i) => !taken.has(i))).forEach((L) => dots.push(boxOf(L.pts).c));
+  // nhánh ngắn: nét thẳng dọc hoặc ngang, dài hơn chữ viết và có đầu nằm ngay trên mạch là dây, xét trước để chữ ghi bên cạnh không kéo nó theo
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const i of rest) {
+      const [p, q] = [D[i][0], D[i][D[i].length - 1]];
+      if (wires.has(i) || dist(p, q) < 0.085 * span || dist(p, q) < 0.93 * lenOf(simplify(D[i], Math.max(1.5, 0.006 * span)))) continue;
+      if (Math.min(Math.abs(p.x - q.x), Math.abs(p.y - q.y)) > 0.4 * Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y))) continue;
+      const reach = (dist(p, q) < 0.1 * span ? 0.5 : dist(p, q) < 0.14 * span ? 0.7 : 0.9) * tol;
+      if (![p, q].some((e) => comps.some((k) => k.gap(e) < reach) || [...wires].some((k) => toPath(e, D[k]) < reach))) continue;
+      wires.add(i);
+      grew = true;
+    }
+  }
   // chữ ghi sát linh kiện (R₁ = 20 Ω, K, E…): nét nhỏ cong / gấp xiên, cùng các nét thẳng kề nó (thân chữ R) — không được lẫn vào dây
   const text = new Set<number>();
   {
     // nét rất nhỏ chỉ tính khi thẳng (một nét của chữ K, dấu =); chấm tròn là chỗ nối dây
-    const small = rest.filter((i) => !big(i) && (boxOf(D[i]).size >= 0.04 * span || (boxOf(D[i]).size > 0.015 * span && dist(D[i][0], D[i][D[i].length - 1]) > 0.9 * lenOf(D[i]))));
+    const small = rest.filter((i) => !wires.has(i) && (boxOf(D[i]).size >= 0.04 * span || (boxOf(D[i]).size > 0.015 * span && dist(D[i][0], D[i][D[i].length - 1]) > 0.9 * lenOf(D[i]))));
     const solid = [...comps.map((q) => q.gap), ...[...wires].map((i) => (p: Pt) => toPath(p, D[i]))];
     const near = (p: Pt) => solid.reduce((m, f, k) => (f(p) < m.d ? {d: f(p), k} : m), {d: tol, k: -1});
     const info = new Map(
@@ -299,6 +476,7 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
         const [n0, n1] = [near(ps[0]), near(ps[ps.length - 1])];
         return [i, {
           b: boxOf(ps),
+          tips: [{p: ps[0], ...n0}, {p: ps[ps.length - 1], ...n1}].filter((q) => q.k >= 0 && q.d < 0.6 * tol),
           straight: v.length === 2,
           /** hai đầu ở hai vật khác nhau: đang nối mạch */
           links: n0.k >= 0 && n1.k >= 0 && n0.k !== n1.k && n0.d + n1.d < tol,
@@ -317,7 +495,10 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     const loose = small.filter((i) => !text.has(i) && !info.get(i)!.links && !info.get(i)!.rooted);
     for (const i of loose) {
       const mates = loose.filter((j) => apart(i, j) < 0.015 * span);
-      if (mates.length > 2) mates.forEach((j) => text.add(j));
+      // cả nhóm bắc từ vật này sang vật khác: nhánh dây ngắn có cần gạt ở giữa, không phải chữ
+      const tips = mates.flatMap((j) => info.get(j)!.tips);
+      const group = boxOf(mates.flatMap((j) => D[j])).size;
+      if (mates.length > 2 && !tips.some((p) => tips.some((q) => p.k !== q.k && dist(p.p, q.p) > 0.75 * group))) mates.forEach((j) => text.add(j));
     }
     for (let grew = true; grew; ) {
       grew = false;
@@ -341,7 +522,9 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
       const ps = D[i];
       if (wires.has(i) || text.has(i) || (boxOf(ps).size < 0.04 * span && !bridges(ps))) continue;
       const v = simplify(ps, Math.max(2.5, 0.015 * span));
-      if (v.length > 4 || lenOf(v) < 0.88 * lenOf(ps) || (dist(ps[0], ps[ps.length - 1]) < 0.4 * lenOf(ps))) continue;
+      // nét ngắn mà tay run thì chiều dài đo theo từng điểm bị dôi ra: đo trên nét đã bỏ rung
+      const L = lenOf(simplify(ps, Math.max(1.5, 0.004 * span)));
+      if (v.length > 4 || lenOf(v) < 0.88 * L || dist(ps[0], ps[ps.length - 1]) < 0.4 * L) continue;
       if (touches(ps[0]) || touches(ps[ps.length - 1])) {
         wires.add(i);
         grew = true;
@@ -349,13 +532,13 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     }
   }
   /** đoạn dây sau khi cắt bỏ phần chui vào linh kiện */
-  const runs: {v: Pt[]; small: boolean; ink: number}[] = [];
+  const runs: {v: Pt[]; fine: Pt[]; small: boolean; ink: number}[] = [];
   for (const i of wires) {
     const ps = D[i];
     let cur: Pt[] = [];
     const flush = () => {
       // mẩu còn sót cạnh cuộn dây vẽ rời là đuôi của chính cuộn đó
-      if (cur.length > 1 && lenOf(cur) > (coiled.has(i) ? 1.1 : 0.35) * tol) runs.push({v: simplify(cur, Math.max(2.5, 0.017 * span)), small: !big(i), ink: i});
+      if (cur.length > 1 && lenOf(cur) > (coiled.has(i) ? 1.1 : 0.35) * tol) runs.push({v: simplify(cur, Math.max(2.5, 0.017 * span)), fine: simplify(cur, Math.max(1.5, 0.007 * span)), small: !big(i), ink: i});
       cur = [];
     };
     ps.forEach((p, k) => {
@@ -448,13 +631,20 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
   };
   const switches: {base: Pt; far: End; lever: End; whole: boolean; other?: End}[] = [];
   /** đầu dây trơ trọi: không chạm đầu dây hay thân dây nào khác (trừ cần gạt đang xét) */
-  const lonely = (e: End, lever: number) => runs.every((r, k) => k === e.run || k === lever || toPath(pos(e), r.v) > 0.8 * tol);
+  const lonely = (e: End, lever: number) => runs.every((r, k) => k === e.run || k === lever || jot[k] || toPath(pos(e), r.v) > 0.8 * tol);
+  /** nét chữ ghi sát khóa (K) còn sót: ngắn, hai đầu không chạm gì */
+  const jot = runs.map((r, k) => r.small && r.v.length === 2 && [2 * k, 2 * k + 1].every((i) => !at.has(ends[i]) && runs.every((q, j) => q.small || toPath(pos(ends[i]), q.v) > 0.3 * tol)) && lenOf(r.v) < 0.07 * span);
   /** hướng dây đi tới gốc cần gạt khi cần gạt là đoạn cuối của nét dây, hoặc gốc nằm ngay trên linh kiện */
   const baseHeading = (e: End, B: Pt): Pt => {
     const v = runs[e.run].v;
     if (v.length > 2) return minus(B, e.tail ? v[v.length - 3] : v[2]);
     const k = at.get(e);
     return k ? minus(B, comps[k.comp].c) : {x: 1, y: 0};
+  };
+  /** dây dẫn đi tiếp chứ không phải một cần gạt khác đứng một mình */
+  const goesOn = (e: End) => {
+    const o = ends[2 * e.run + (e.tail ? 0 : 1)];
+    return !runs[e.run].small || at.has(o) || !lonely(o, -1);
   };
   // khóa hai vị trí: từ một gốc, cần gạt chỉ vào chốt này hoặc nằm giữa, còn chốt kia để hở
   const twoWay: {s: (typeof switches)[number]; cost: number}[] = [];
@@ -470,7 +660,7 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     const root = whole ? ends.find((e) => e.run !== tip.run && dist(pos(e), pos(other)) < tol) : undefined;
     if (whole && !root && !at.get(other)) continue;
     const cand = free()
-      .filter((R) => R.run !== tip.run && R !== root && dist(pos(R), B) > 0.5 * L && dist(pos(R), B) < 1.75 * L && angle(heading(R), minus(B, pos(R))) < 88)
+      .filter((R) => R.run !== tip.run && R !== root && goesOn(R) && dist(pos(R), B) > 0.5 * L && dist(pos(R), B) < 1.75 * L && angle(heading(R), minus(B, pos(R))) < 76)
       .map((R) => ({R, a: angle(minus(Q, B), minus(pos(R), B)) * Math.sign((Q.x - B.x) * (pos(R).y - B.y) - (Q.y - B.y) * (pos(R).x - B.x)), on: dist(Q, pos(R)) < 0.9 * tol}))
       .filter((q) => q.on || (Math.abs(q.a) > 9 && Math.abs(q.a) < 100 && lonely(q.R, tip.run)));
     const near = cand.filter((q) => q.on).sort((p, q) => dist(Q, pos(p.R)) - dist(Q, pos(q.R)))[0];
@@ -494,27 +684,36 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     if (switches.some((s) => s.other && (s.other === tip || s.far === tip))) continue;
     if (switches.some((s) => s.lever.run === tip.run || s.far === tip)) continue;
     const Q = pos(tip);
-    const B = tip.tail ? v[v.length - 2] : v[1];
+    let B = tip.tail ? v[v.length - 2] : v[1];
+    // cần gạt nghiêng ít, vẽ liền với dây: chỗ gãy chỉ thấy khi giản lược nhẹ tay
+    const {fine} = runs[tip.run];
+    const knee = (tip.tail ? [...fine].reverse() : fine).find((p, k) => k > 0 && dist(p, Q) > 0.06 * span);
+    const bent = !!knee && dist(B, Q) > dist(knee, Q) + 0.05 * span && dist(B, knee) + dist(knee, Q) < 1.1 * dist(B, Q);
+    if (bent) B = knee;
     const L = dist(B, Q);
     if (L < 0.05 * span || L > 0.32 * span) continue;
     const other: End = ends.find((e) => e.run === tip.run && e.tail !== tip.tail)!;
-    const whole = v.length === 2;
+    const whole = v.length === 2 && !bent;
     // gốc cần gạt phải là đầu một dây khác hoặc chỗ gãy của chính nét dây đó
     const root = whole ? ends.find((e) => e.run !== tip.run && dist(pos(e), pos(other)) < tol) : undefined;
     const baseComp = whole ? at.get(other) : undefined;
     if (whole && !root && !baseComp) continue;
-    // khóa mở: đầu cần gạt không chạm vào đâu
-    if (!lonely(tip, tip.run)) continue;
     let best: End | null = null;
+    /** đầu dây R đúng tầm và chĩa vào gốc S */
+    const fits = (R: End, S: Pt) => {
+      const [d, a] = [dist(S, pos(R)), angle(minus(Q, B), minus(pos(R), S))];
+      return d >= 0.6 * L && d <= 1.8 * L && a >= 13 && a <= 78 && angle(heading(R), minus(S, pos(R))) <= 26;
+    };
     for (const R of free()) {
-      if (R.run === tip.run && whole) continue;
+      if ((R.run === tip.run && whole) || switches.some((s) => s.lever.run === R.run)) continue;
       if (R === tip || (root && R === root) || R.run === root?.run && dist(pos(R), pos(root!)) < tol) continue;
-      const d = dist(B, pos(R));
-      const a = angle(minus(Q, B), minus(pos(R), B));
-      if (d < 0.6 * L || d > 1.8 * L || a < 13 || a > 78 || dist(Q, pos(R)) < 0.5 * tol) continue;
-      if (angle(heading(R), minus(B, pos(R))) > 26) continue;
-      if ((!best || d < dist(B, pos(best))) && lonely(R, tip.run)) best = R;
+      // cần gạt vẽ rời có thể đặt lệch sang bên: gốc tính theo chính nó hoặc theo đầu dây
+      if (!goesOn(R) || dist(Q, pos(R)) < 0.5 * tol || !(fits(R, B) || (root && fits(R, pos(root))))) continue;
+      // khóa mở: đầu cần gạt không chạm vào đâu; riêng đầu dây đối diện thì được ở gần hơn
+      if (runs.some((r, k) => k !== tip.run && toPath(Q, r.v) < (k === R.run ? 0.5 : 0.8) * tol)) continue;
+      if ((!best || dist(B, pos(R)) < dist(B, pos(best))) && lonely(R, tip.run)) best = R;
     }
+    if (best && bent) v.splice(tip.tail ? v.length - 1 : 1, 0, B);
     if (best) switches.push({base: root ? pos(root) : B, far: best, lever: tip, whole});
   }
 
@@ -582,8 +781,17 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     if (d < tol && !(atSwitch(a) && atSwitch(b))) pairs.push({d, a, b});
   }));
   const joined = new Set<End>(live.filter((e) => at.has(e) || atSwitch(e)));
-  for (const {a, b} of pairs.sort((p, q) => p.d - q.d)) {
+  let kinks = 0;
+  for (const {a, b, d} of pairs.sort((p, q) => p.d - q.d)) {
     if (joined.has(a) && joined.has(b)) continue;
+    // hai đầu dây gần nhau nhưng một bên chĩa chéo đi: có thể là cần gạt của khóa mở chứ không phải chỗ đứt phấn
+    if (d > 0.3 * tol && [[a, b], [b, a]].some(([p, q]) => {
+      const [u, v] = [heading(p), heading(q)];
+      // đoạn xiên đi thẳng ra từ linh kiện là dây của cầu hình thoi
+      if (runs[p.run].v.length === 2 && at.has(ends[2 * p.run + (p.tail ? 0 : 1)])) return false;
+      const lean = angle(u, {x: -v.x, y: -v.y});
+      return Math.hypot(u.x, u.y) < 0.2 * span && lean > 16 && lean < 65 && Math.min(Math.abs(u.x), Math.abs(u.y)) > 0.2 * Math.hypot(u.x, u.y);
+    })) kinks++;
     join(vid(a), vid(b));
     joined.add(a).add(b);
   }
@@ -612,7 +820,21 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     }
     return true;
   };
-  for (const e of loose) if (!atSwitch(e)) if (splice(V[vid(e)], e.run, tol, vid(e))) joined.add(e);
+  for (const e of loose) {
+    if (atSwitch(e)) continue;
+    const id = vid(e);
+    const w = W[e.run];
+    // vẽ quá tay: dây nhánh chạy xuyên qua dây chính một quãng ngắn rồi mới dừng
+    const from = V[w[e.tail ? w.length - 2 : 1]];
+    const over = joined.has(e) ? undefined : W.flatMap((o, k) => (k === e.run || dead.has(k) ? [] : o.slice(1).flatMap((_, j) => {
+      const [a, b] = [V[o[j]], V[o[j + 1]]];
+      const [s, t] = [cross2(from, V[id], a), cross2(from, V[id], b)];
+      if (s * t >= 0 || cross2(a, b, from) * cross2(a, b, V[id]) >= 0 || Math.abs(90 - angle(minus(V[id], from), minus(b, a))) > 40) return [];
+      return [{x: a.x + ((b.x - a.x) * s) / (s - t), y: a.y + ((b.y - a.y) * s) / (s - t)}];
+    }))).filter((p) => dist(p, V[id]) < 1.8 * tol).sort((p, q) => dist(q, V[id]) - dist(p, V[id]))[0];
+    if (over && dist(over, from) > tol) V[id] = over;
+    if (splice(V[id], e.run, tol, id)) joined.add(e);
+  }
   // chấm tròn đậm tại chỗ hai dây cắt nhau: có nối
   for (const d of dots) {
     const hits = W.flatMap((w, k) => (dead.has(k) ? [] : w.slice(1).map((_, j) => ({k, j: j + 1, r: project(d, V[w[j]], V[w[j + 1]])})))).filter((h) => h.r.d < 0.5 * tol && h.r.t > 0.02 && h.r.t < 0.98);
@@ -650,7 +872,7 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     });
     return m;
   };
-  // khe hở lớn hơn một chút giữa hai đầu còn hở và hướng thẳng vào nhau: vẽ hụt, không phải hở mạch
+  // khe hở lớn hơn một chút: hai đầu còn hở hướng thẳng vào nhau, hai đầu vuông góc chưa tới góc khung, hoặc một đầu chĩa thẳng vào thân dây khác. Vẽ hụt, không phải hở mạch
   {
     const deg = degree();
     const hang: {id: number; dir?: Pt}[] = [];
@@ -660,14 +882,43 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     });
     T.forEach((t) => t?.forEach((id, s) => hang.push({id, dir: s < 2 || t.length > 3 ? minus(V[id], V[t[s ^ 1]]) : undefined})));
     const open = hang.filter((h) => deg.get(find(h.id)) === 1);
-    const faces = (p: (typeof open)[number], q: (typeof open)[number]) => !p.dir || angle(p.dir, minus(V[q.id], V[p.id])) < 40;
+    type Hang = (typeof open)[number];
+    const faces = (p: Hang, q: Hang) => !p.dir || angle(p.dir, minus(V[q.id], V[p.id])) < 40;
+    /** còn phải kéo dài bao nhiêu thì đầu p tới được đường thẳng ab; âm: đã quá tay */
+    const ahead = (p: Hang, a: Pt, b: Pt) => {
+      const [u, w] = [p.dir!, minus(b, a)];
+      const k = (w.x * u.y - w.y * u.x) / (Math.hypot(u.x, u.y) * Math.hypot(w.x, w.y) || 1);
+      return Math.abs(k) < 0.7 ? Infinity : (w.x * (a.y - V[p.id].y) - w.y * (a.x - V[p.id].x)) / (k * Math.hypot(w.x, w.y));
+    };
+    const corner = (p: Hang, q: Hang) => {
+      if (!p.dir || !q.dir) return false;
+      const far = (o: Hang) => ({x: V[o.id].x - o.dir!.x, y: V[o.id].y - o.dir!.y});
+      return [ahead(p, far(q), V[q.id]), ahead(q, far(p), V[p.id])].every((s) => s > -0.6 * tol && s < 1.7 * tol);
+    };
+    const still = (h: Hang) => degree().get(find(h.id)) === 1;
     open
       .flatMap((p, i) => open.slice(i + 1).map((q) => ({p, q, d: dist(V[p.id], V[q.id])})))
-      .filter(({p, q, d}) => d < 2 * tol && faces(p, q) && faces(q, p))
+      .filter(({p, q, d}) => d < 2 * tol && ((faces(p, q) && faces(q, p)) || corner(p, q)))
       .sort((a, b) => a.d - b.d)
       .forEach(({p, q}) => {
-        if (degree().get(find(p.id)) === 1 && degree().get(find(q.id)) === 1) join(p.id, q.id);
+        if (still(p) && still(q)) join(p.id, q.id);
       });
+    for (const h of open) {
+      if (!h.dir || !still(h)) continue;
+      let best: {k: number; j: number; s: number} | null = null;
+      W.forEach((w, k) => {
+        if (dead.has(k)) return;
+        for (let j = 1; j < w.length; j++) {
+          if (find(w[j]) === find(h.id) || find(w[j - 1]) === find(h.id)) continue;
+          const s = ahead(h, V[w[j - 1]], V[w[j]]);
+          const n = Math.hypot(h.dir!.x, h.dir!.y);
+          const hit = {x: V[h.id].x + (h.dir!.x / n) * s, y: V[h.id].y + (h.dir!.y / n) * s};
+          if (s > 0 && s < 2.2 * tol && (!best || s < best.s) && project(hit, V[w[j - 1]], V[w[j]]).d < 0.4 * tol) best = {k, j, s};
+        }
+      });
+      const hit = best as {k: number; j: number; s: number} | null;
+      if (hit) splice({x: V[h.id].x + (h.dir.x / Math.hypot(h.dir.x, h.dir.y)) * hit.s, y: V[h.id].y + (h.dir.y / Math.hypot(h.dir.x, h.dir.y)) * hit.s}, null, 0.5 * tol, h.id);
+    }
   }
   for (let again = true; again; ) {
     again = false;
@@ -729,8 +980,8 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
   });
   for (const s of sw) if (s.c === undefined ? push('switch', s.a, s.b) : push('spdt', s.a, s.b, {c: P(s.c)})) strong++;
   const real = parts.length;
+  const hang = [...new Set([...W.flatMap((w, k) => (dead.has(k) ? [] : [w[0], w[w.length - 1]])), ...T.flatMap((t) => t ?? [])].map(find))].filter((i) => (deg.get(i) ?? 0) === 1);
   if (!parts.some((q) => q.kind === 'battery' || q.kind === 'ac')) {
-    const hang = [...new Set([...W.flatMap((w, k) => (dead.has(k) ? [] : [w[0], w[w.length - 1]])), ...T.flatMap((t) => t ?? [])].map(find))].filter((i) => (deg.get(i) ?? 0) === 1);
     if (hang.length === 2) {
       const [a, b] = hang.sort((i, j) => (Math.abs(X[i] - X[j]) > Math.abs(Y[i] - Y[j]) ? X[i] - X[j] : Y[i] - Y[j]));
       // "~" ghi giữa hai đầu: nguồn xoay chiều
@@ -760,9 +1011,24 @@ function readCircuit(strokes: StrokeLike[], read?: (idx: number[]) => string, ty
     const hit = read && parseLabel(read(g));
     if (hit) known.push({...hit, c: notes[k]});
   });
+  levelCoils(circuit);
+  const wide = trimCoils(circuit);
   sourceFirst(circuit);
   nameParts(circuit, known);
-  return {circuit, sure: strong >= 1 && real >= 2 && closed, labels, notes, known};
+  // hai nét ngắn bắt chéo nhau mà chưa thuộc linh kiện nào: dấu ⊗ của đèn có vòng bị đứt
+  const crossed = [...wires, ...text].filter((i) => !big(i) && [...wires, ...text].some((j) => j > i && !big(j) && isX([D[i], D[j]])));
+  // nét nằm chồng ngay giữa dây hay giữa khóa mà không thuộc gì cả: vạch pin, vòng đèn bị đứt chưa đọc được (chữ thì ghi bên cạnh dây)
+  const lines: [Pt, Pt][] = [...W.flatMap((w, k) => (dead.has(k) ? [] : w.slice(1).map((v, j): [Pt, Pt] => [V[w[j]], V[v]]))), ...sw.flatMap((s): [Pt, Pt][] => [[V[s.a], V[s.b]]])];
+  const across = labels.filter((i) => {
+    const b = boxOf(D[i]);
+    return b.size > 0.03 * span && lines.some(([p, q]) => project(b.c, p, q).d < 0.25 * b.size && !(dist(D[i][0], D[i][D[i].length - 1]) > 0.9 * b.size && Math.abs(90 - angle(minus(D[i][D[i].length - 1], D[i][0]), minus(q, p))) > 65));
+  });
+  // biến trở chỉ dùng con chạy và một đầu: đầu kia để không là đúng
+  const spare2 = T.flatMap((t, k) => (t && comps[k].kind === 'pot' ? [t.slice(0, 2).map(find).filter((i) => deg.get(i) === 1)] : [])).filter((h) => h.length === 1).length;
+  const open = kinks + (parts.length > real ? 0 : hang.length - spare2) + stray.filter((i) => boxOf(D[i]).size > 0.16 * span).length + crossed.length + across.length;
+  // không nguồn thì vòng tròn trơn, khóa hai vị trí chưa đủ tin: còn có thể là chuỗi thức ăn, quỹ đạo, bình điện phân
+  const vague = !source && (comps.some((q) => q.axes?.round && !q.strong) || parts.some((q) => q.kind === 'spdt'));
+  return {circuit, sure: strong >= 1 && real >= 2 && closed && !vague, labels, notes, known, wide, open};
 }
 
 // ================================================================== tên và giá trị
@@ -912,6 +1178,14 @@ export function tidyStrokes(c: Circuit): Pt[][] {
       out.push(Array.from({length: 49}, (_, i) => ({x: m.x + (L / 2) * Math.cos((i * Math.PI) / 24), y: m.y + (L / 2) * Math.sin((i * Math.PI) / 24)})));
       return m;
     };
+    /** vẽ tay để khe rộng: kí hiệu chuẩn chỉ rộng `max`, đặt giữa, phần còn lại là dây kéo tới vạch */
+    const lead = (max: number): [number, number] => {
+      const s0 = Math.max(0, (L - max) / 2);
+      if (s0 < 3) return [0, L];
+      line([0, 0], [s0, 0]);
+      line([L - s0, 0], [L, 0]);
+      return [s0, max];
+    };
     const h = Math.max(8, Math.min(0.24 * L, 16));
     switch (q.kind) {
       case 'resistor':
@@ -934,13 +1208,15 @@ export function tidyStrokes(c: Circuit): Pt[][] {
       case 'battery': {
         const n = q.cells ?? 1;
         const w = Math.max(15, Math.min(1.5 * L, 26));
-        for (let k = 0; k < 2 * n; k++) line([(L * k) / (2 * n - 1), k % 2 ? -w / 2 : -w], [(L * k) / (2 * n - 1), k % 2 ? w / 2 : w]);
+        const [s0, G] = lead(24 * (2 * n - 1));
+        for (let k = 0; k < 2 * n; k++) line([s0 + (G * k) / (2 * n - 1), k % 2 ? -w / 2 : -w], [s0 + (G * k) / (2 * n - 1), k % 2 ? w / 2 : w]);
         break;
       }
       case 'capacitor': {
         const w = Math.max(15, Math.min(1.5 * L, 26));
-        line([0, -w], [0, w]);
-        line([L, -w], [L, w]);
+        const [s0, G] = lead(24);
+        line([s0, -w], [s0, w]);
+        line([s0 + G, -w], [s0 + G, w]);
         break;
       }
       case 'lamp': {

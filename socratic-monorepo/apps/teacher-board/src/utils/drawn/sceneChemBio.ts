@@ -6,8 +6,9 @@ import type {Person} from './chembio';
 import {MODES, asFraction, genoName, solvePedigree, type Mode} from './genetics';
 import {ball} from './look';
 import type {Fig} from './mech';
-import {GROUPS, expand, family, formula, moleculeName, space, type Skeleton} from './molecule';
+import {GROUPS, cisTrans, expand, family, formula, moleculeName, space, type Skeleton} from './molecule';
 import {W, slider} from './sceneMech';
+import {EL_NAME, inSight} from './vsepr';
 
 type XY = [number, number];
 const COLOR: Record<string, [string, string, number]> = {C: ['#4A4F57', '#1E2126', 13], H: ['#F4F4F2', '#9A9A94', 8.5], O: ['#E2483D', '#8E1F18', 12.5], N: ['#3F6FD8', '#1E3E8A', 12.5], S: ['#E8C22E', '#8F7410', 14], F: ['#7CCB5A', '#3F7D25', 11.5], Cl: ['#3FAE49', '#1C6B25', 14], Br: ['#A5452B', '#5E2010', 15], I: ['#7A3FA0', '#44205E', 16]};
@@ -34,6 +35,8 @@ export function organicScene(fig: Fig): SceneData {
     }
     return last!.v;
   };
+  /** đầu mạch có chữ chưa đọc được và chưa ai chọn nhóm */
+  const blank = (s: S) => mol.unread.filter((k) => ends.includes(k) && s[`g${ends.indexOf(k)}`] === 'CH3');
   // khung bên trái: đúng bố cục đã vẽ
   const xs = mol.atoms.map((a) => a.x);
   const ys = mol.atoms.map((a) => a.y);
@@ -83,10 +86,7 @@ export function organicScene(fig: Fig): SceneData {
         if (a.g) out.push(txt(flat(k)[0], flat(k)[1] + 5.5, GROUPS[a.g].label, {size: 15, bold: true, fill: C.red, halo: true}));
         else if (ends.includes(k)) out.push(txt(flat(k)[0], flat(k)[1] + 5, 'CH₃', {size: 13, bold: true, fill: C.grey, halo: true}));
       });
-      mol.unread.forEach((k) => {
-        const i = ends.indexOf(k);
-        if (i >= 0 && s[`g${i}`] === 'CH3') out.push(txt(flat(k)[0], flat(k)[1] - 26, 'chưa đọc được chữ', {size: 11.5, bold: true, fill: '#B45309', halo: true}));
-      });
+      blank(s).forEach((k) => out.push(txt(flat(k)[0], flat(k)[1] - 26, 'chưa đọc được chữ', {size: 11.5, bold: true, fill: '#B45309', halo: true})));
       f.over.forEach((i) => out.push({t: 'circle', cx: flat(f.host[i])[0], cy: flat(f.host[i])[1], r: 17, stroke: C.red, w: 3}));
       // mô hình không gian: xoay quanh trục đứng, xa vẽ trước
       const [ay, ax] = [t * (Math.PI / 6), (p.tilt * Math.PI) / 180];
@@ -97,8 +97,11 @@ export function organicScene(fig: Fig): SceneData {
         const [y, z2] = [q[1] * Math.cos(ax) - z * Math.sin(ax), q[1] * Math.sin(ax) + z * Math.cos(ax)];
         return {x: 465 + x * k3, y: 205 - y * k3, z: z2, s: (1 + (0.12 * z2) / reach) * Math.min(1, k3 / 40)};
       };
-      const q = sp.atoms.map((a) => at(a.p));
       const show = (i: number) => p.h === 1 || sp.atoms[i].el !== 'H';
+      const q = sp.atoms.map((a, i) => {
+        const c = at(a.p);
+        return {...c, r: show(i) ? COLOR[a.el][2] * c.s : -99};
+      });
       const items: {z: number; s: Shape[]}[] = [];
       sp.bonds.forEach(([a, b, o]) => {
         if (!show(a) || !show(b)) return;
@@ -110,13 +113,14 @@ export function organicScene(fig: Fig): SceneData {
       });
       sp.atoms.forEach((a, i) => {
         if (!show(i)) return;
-        const [fill, stroke, r] = COLOR[a.el];
-        const R = r * q[i].s;
-        items.push({z: q[i].z, s: [{t: 'circle', cx: q[i].x, cy: q[i].y, r: R, fill, stroke, w: 1.4}, {t: 'circle', cx: q[i].x - R * 0.32, cy: q[i].y - R * 0.34, r: R * 0.28, fill: '#FFFFFF', o: 0.55}, ...(p.no === 1 && R > 7 ? [txt(q[i].x, q[i].y + 4, a.el, {size: 10.5, bold: true, fill: a.el === 'H' || a.el === 'S' ? C.ink : '#FFFFFF', halo: false})] : [])]});
+        const [fill, stroke] = COLOR[a.el];
+        const R = q[i].r;
+        items.push({z: q[i].z, s: [{t: 'circle', cx: q[i].x, cy: q[i].y, r: R, fill, stroke, w: 1.4}, {t: 'circle', cx: q[i].x - R * 0.32, cy: q[i].y - R * 0.34, r: R * 0.28, fill: '#FFFFFF', o: 0.55}, ...(p.no === 1 && R > 7 && inSight(i, q) ? [txt(q[i].x, q[i].y + 4, a.el, {size: 11, bold: true, fill: a.el === 'H' || a.el === 'S' ? C.ink : '#FFFFFF', halo: false})] : [])]});
       });
       items.sort((a, b) => a.z - b.z).forEach((it) => out.push(...it.s));
       const nm = moleculeName(m);
-      out.push(txt(W / 2, H - 14, f.over.length ? 'Có nguyên tử vượt quá hoá trị: kiểm tra lại số liên kết ở chỗ khoanh đỏ' : `${formula(f).text}${nm ? `: ${nm}` : ''}`, {size: 16, bold: true, fill: f.over.length ? C.red : '#1F7A4D'}));
+      const say = f.over.length ? 'Có nguyên tử vượt quá hóa trị: kiểm tra lại số liên kết ở chỗ khoanh đỏ' : `${formula(f).text}${nm ? `: ${nm}` : ''}`;
+      out.push(txt(W / 2, H - 14, say, {size: Math.min(16, 1080 / say.length), bold: true, fill: f.over.length ? C.red : '#1F7A4D'}));
       return out;
     },
     readouts: [
@@ -129,6 +133,22 @@ export function organicScene(fig: Fig): SceneData {
         return `${f1((100 * 12 * (q.count.C ?? 0)) / q.mass, 1)}%`;
       }},
     ],
+    tell: (_p, _t, s) => {
+      const {m, f} = of(s);
+      if (f.over.length) return 'Một nguyên tử đang có nhiều liên kết hơn hóa trị của nó. Cấu tạo này không tồn tại, cần bớt liên kết ở chỗ được khoanh.';
+      const {count} = formula(f);
+      const parts = Object.entries({C: count.C, H: count.H, ...count}).filter(([, n]) => n).map(([e, n]) => `${n} ${EL_NAME[e]}`).join(', ');
+      const geo = cisTrans(m);
+      const cc = (o: number) => m.bonds.some((b) => b[2] === o && !m.atoms[b[0]].g && !m.atoms[b[1]].g);
+      const shape = m.arom.length > 1 ? 'Các vòng đều phẳng, electron chia đều nên trong vòng không phân biệt được liên kết đơn hay đôi.'
+        : m.arom.length ? 'Vòng sáu cạnh phẳng, electron chia đều nên sáu liên kết trong vòng dài bằng nhau.'
+          : cc(3) ? 'Quanh liên kết ba, các nguyên tử nằm trên một đường thẳng.'
+            : cc(2) ? (geo ? `Liên kết đôi phẳng và không xoay được, hai nhánh nằm ${geo === 'cis' ? 'cùng một bên' : 'ở hai bên'} nên là dạng ${geo}.` : 'Quanh liên kết đôi, các nguyên tử nằm trên một mặt phẳng và không xoay được.')
+              : m.bonds.length >= m.atoms.length ? 'Các carbon khép thành vòng bằng liên kết đơn, vòng hơi gấp chứ không phẳng.'
+                : `${m.atoms.length > 2 ? 'Mạch gấp khúc vì bốn' : 'Bốn'} liên kết quanh mỗi carbon hướng về bốn góc hình tứ diện.`;
+      const gs = [...new Set(m.atoms.map((a) => a.g).filter((g): g is string => !!g && !['CH3', 'C2H5'].includes(g)))].map((g) => GROUPS[g].name.replace(/ \(.*/, ''));
+      return `Phân tử ${(moleculeName(m) ?? 'này').replace(/ \(.*/, '')} có ${parts}, ${gs.length ? `gắn nhóm ${gs.join(', ')} nên là` : 'thuộc loại'} ${family(m).replace(/ \(.*/, '')}. ${blank(s).length ? 'Chữ ở một đầu mạch chưa đọc được nên đang tạm coi là nhóm methyl, hãy chọn lại nhóm.' : shape}`;
+    },
     grip: {key: 'tilt', name: 'phân tử', at: (p) => [465, 205 - p.tilt * 1.5], show: () => [465, 205]},
     tryIt: ends.length ? 'Chạm vòng cam ở đầu mạch để đổi nhóm, đọc lại công thức phân tử và loại hợp chất.' : 'Đếm số nguyên tử C, H trên mô hình rồi so với công thức phân tử.',
     see: ends.length ? 'Cùng một khung carbon, đổi nhóm chức là thành loại chất khác.' : 'Mỗi carbon luôn có đủ bốn liên kết, kể cả những H không viết trong công thức khung.',
@@ -166,7 +186,11 @@ export const shellsOf = (e: number): number[] => {
   return out;
 };
 const VI: Record<number, string> = {1: 'hydrogen', 2: 'helium', 3: 'lithium', 4: 'beryllium', 5: 'boron', 6: 'carbon', 7: 'nitrogen', 8: 'oxygen', 9: 'fluorine', 10: 'neon', 11: 'sodium', 12: 'magnesium', 13: 'aluminium', 14: 'silicon', 15: 'phosphorus', 16: 'sulfur', 17: 'chlorine', 18: 'argon', 19: 'potassium', 20: 'calcium'};
-const sup = (q: number) => (q === 0 ? '' : `${Math.abs(q) === 1 ? '' : '⁰¹²³⁴⁵⁶⁷⁸⁹'[Math.abs(q)] ?? Math.abs(q)}${q > 0 ? '⁺' : '⁻'}`);
+const sup = (q: number) => (q === 0 ? '' : `${Math.abs(q) === 1 ? '' : String(Math.abs(q)).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)])}${q > 0 ? '⁺' : '⁻'}`);
+/** điện tích các ion đơn nguyên tử gặp thật trong hợp chất */
+const REAL: Record<number, number[]> = {1: [1, -1], 3: [1], 4: [2], 7: [-3], 8: [-2], 9: [-1], 11: [1], 12: [2], 13: [3], 15: [-3], 16: [-2], 17: [-1], 19: [1], 20: [2]};
+const NOBLE: Record<number, string> = {2: 'helium', 10: 'neon', 18: 'argon'};
+const METAL = [3, 4, 11, 12, 13, 19, 20];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 export function bohrScene(fig: Fig): SceneData {
   const drawn = fig.drawn as number[];
@@ -207,20 +231,31 @@ export function bohrScene(fig: Fig): SceneData {
       });
       out.push(txt(96, 46, `${el(p.z).sym}${sup(q)}`, {size: 40, bold: true, fill: q === 0 ? C.ink : q > 0 ? C.red : C.blue}), txt(96, 72, VI[p.z], {size: 14, fill: C.grey}));
       sh.forEach((n, k) => out.push(txt(W - 20, 40 + k * 22, `Lớp ${k + 1}: ${n} electron`, {size: 13.5, bold: true, anchor: 'end', fill: k === outer ? C.orange : C.grey})));
-      const stable = p.e === 2 || p.e === 10 || p.e === 18;
-      out.push(txt(W / 2, H - 14, q === 0 ? (stable ? 'Nguyên tử khí hiếm: lớp ngoài cùng đã bền' : `Nguyên tử trung hoà, ${sh[outer]} electron lớp ngoài cùng`) : `${q > 0 ? 'Ion dương: thiếu' : 'Ion âm: thừa'} ${Math.abs(q)} electron${stable ? ', vỏ giống khí hiếm' : ''}`, {size: 15, bold: true, fill: stable ? C.green : '#B45309'}));
+      const stable = p.e in NOBLE;
+      const real = q === 0 || REAL[p.z]?.includes(q);
+      out.push(txt(W / 2, H - 14, q === 0 ? (stable ? 'Nguyên tử khí hiếm: lớp ngoài cùng đã bền' : `Nguyên tử trung hòa, ${sh[outer]} electron lớp ngoài cùng`) : `${q > 0 ? 'Ion dương: thiếu' : 'Ion âm: thừa'} ${Math.abs(q)} electron${!real ? ', không gặp trong các hợp chất quen thuộc' : stable ? `, vỏ giống khí hiếm ${NOBLE[p.e]}` : ''}`, {size: 15, bold: true, fill: stable && real ? C.green : '#B45309'}));
       return out;
     },
     readouts: [
       ...(odd ? [{label: 'Trên bảng vẽ', value: () => `${odd}; sắp xếp đúng của ${total} electron là ${layers(total)}`}] : []),
       {label: 'Electron theo lớp', value: (p) => layers(p.e)},
-      {label: 'Điện tích', value: (p) => (p.z === p.e ? '0 (trung hoà)' : `${p.z > p.e ? '+' : '−'}${Math.abs(p.z - p.e)}`)},
+      {label: 'Điện tích', value: (p) => (p.z === p.e ? '0 (trung hòa)' : `${p.z > p.e ? '+' : '−'}${Math.abs(p.z - p.e)}`)},
       {label: 'Vị trí của nguyên tố trong bảng tuần hoàn', value: (p) => {
         const at = periodicPosition(p.z)!;
         const g = at.col < 2 ? at.col : at.col - 10;
         return `ô ${p.z}, chu kì ${at.row + 1}, nhóm ${ROMAN[g]}A`;
       }},
     ],
+    tell: (p) => {
+      const sh = shellsOf(p.e);
+      const q = p.z - p.e;
+      const last = sh[sh.length - 1];
+      const full = p.e <= 2 ? 2 : 8;
+      if (!sh.length) return `Hạt nhân ${VI[p.z]} có ${p.z} proton nhưng quanh nó không còn electron nào, nên hạt mang điện tích dương.`;
+      const head = `Hạt nhân ${VI[p.z]} có ${p.z} proton, quanh nó ${p.e} electron xếp thành ${sh.length} lớp: ${sh.join(', ')}.`;
+      if (q) return `${head} ${q > 0 ? 'Thiếu' : 'Thừa'} ${Math.abs(q)} electron so với proton nên là ion ${q > 0 ? 'dương' : 'âm'}${!REAL[p.z]?.includes(q) ? ', loại này không gặp trong chất quen thuộc' : p.e in NOBLE ? `, lớp ngoài đủ như ${NOBLE[p.e]} nên bền` : ''}.`;
+      return `${head} ${p.e in NOBLE ? 'Lớp ngoài đã đủ nên hầu như không nhường cũng không nhận electron.' : METAL.includes(p.z) ? `Lớp ngoài chỉ có ${last} electron, xa hạt nhân nhất nên dễ nhường đi.` : last >= 5 ? `Lớp ngoài thiếu ${full - last} electron là đủ ${full} nên dễ nhận thêm.` : 'Nguyên tử này thường góp chung electron với nguyên tử khác.'}`;
+    },
     grip: {key: 'e', name: 'electron lớp ngoài', at: (p) => [cx + 60 + (20 - p.e) * 11, cy], show: (p, _s, t) => {
       const sh = shellsOf(p.e);
       const k = sh.length - 1;
@@ -231,7 +266,7 @@ export function bohrScene(fig: Fig): SceneData {
     }},
     tryIt: 'Giữ nguyên số proton, bớt hoặc thêm electron cho tới khi lớp ngoài cùng đủ 8.',
     see: 'Số proton quyết định nguyên tố. Thêm, bớt electron chỉ tạo ion.',
-    note: 'Mô hình lớp electron cho 20 nguyên tố đầu. Electron thật không chạy trên đường tròn, vòng tròn chỉ cho biết lớp.',
+    note: 'Mô hình lớp electron cho 20 nguyên tố đầu. Electron thật không chạy trên đường tròn: mỗi vòng chỉ cho biết một lớp, còn vị trí electron chỉ nói được là hay gặp ở vùng nào.',
   };
 }
 
@@ -257,6 +292,22 @@ export function pedigreeScene(fig: Fig): SceneData {
       memo.set(id, solvePedigree(now(p), pairs, mode, p.q));
     }
     return memo.get(id)!;
+  };
+  const gapPx = gap * kx;
+  const child = (i: number) => {
+    const q = people[i];
+    return `${q.male ? 'con trai' : 'con gái'} ${q.name}`;
+  };
+  /** người làm giả thuyết bị loại: trái ngay với bố mẹ của mình */
+  const clash = (p: P, mode: Mode): string => {
+    const q = now(p);
+    const state = (sick: boolean) => (sick ? 'mắc bệnh' : 'không mắc bệnh');
+    const woman = mode === 'y' ? q.findIndex((c) => !c.male && c.sick) : -1;
+    if (woman >= 0) return `${q[woman].name} là nữ mà mắc bệnh`;
+    const i = q.findIndex((c) => c.dad !== undefined && !solvePedigree([{...q[c.dad], dad: undefined}, {...q[c.mom!], dad: undefined}, {...c, dad: 0, mom: 1}], [[0, 1]], mode, p.q).ok);
+    if (i < 0) return 'ghép cả sơ đồ lại thì không gán được kiểu gene cho mọi người';
+    const [d, m] = [q[q[i].dad!], q[q[i].mom!]];
+    return `${child(i)} ${state(q[i].sick)} mà ${d.sick === m.sick ? `cả bố ${d.name} và mẹ ${m.name} đều ${state(d.sick)}` : `bố ${d.name} ${state(d.sick)}, mẹ ${m.name} ${state(m.sick)}`}`;
   };
   const start: P = Object.fromEntries([['q', 0.05], ...people.map((q, i) => [`s${i}`, q.sick ? 1 : 0])]);
   const all = Object.keys(MODES) as Mode[];
@@ -293,18 +344,23 @@ export function pedigreeScene(fig: Fig): SceneData {
       people.forEach((q, i) => {
         const [x, y] = at(q);
         const sick = p[`s${i}`] === 1;
-        if (s.who === String(i) && s.tap === 'see') out.push({t: 'circle', cx: x, cy: y, r: r + 10, fill: '#F59E0B', o: 0.22}, {t: 'circle', cx: x, cy: y, r: r + 10, stroke: '#F59E0B', w: 2});
+        if (s.who === String(i) && s.tap === 'see') out.push(q.male ? {t: 'rect', x: x - r - 5, y: y - r - 5, w: 2 * r + 10, h: 2 * r + 10, rx: 7, fill: '#F59E0B'} : {t: 'circle', cx: x, cy: y, r: r + 5, fill: '#F59E0B', stroke: '#F59E0B', w: 1});
         const look = {fill: sick ? '#B3372B' : '#F2F6FB', grad: sick ? ['#DB6A5C', '#8E1F18'] : ['#FFFFFF', '#D5E1EE'], stroke: C.ink};
         out.push(q.male ? {t: 'rect', x: x - r, y: y - r, w: 2 * r, h: 2 * r, rx: 3, ...look, sw: 2.2} : {t: 'circle', cx: x, cy: y, r, ...look, w: 2.2});
         const sure = R.ok ? R.geno[i].findIndex((v) => v > 1 - 1e-9) : -1;
         // người bình thường nhưng chắc chắn mang gene bệnh: tô nửa bên phải
         if (!sick && sure >= 0 && /a/.test(genoName(mode, q.male, sure)) && /A/.test(genoName(mode, q.male, sure))) out.push({t: 'path', d: q.male ? `M${x} ${y - r + 1} h${r - 3} q2 0 2 2 v${2 * r - 6} q0 2 -2 2 h${3 - r} Z` : `M${x} ${y - r + 1} A${r - 1} ${r - 1} 0 0 1 ${x} ${y + r - 1} Z`, fill: '#DB8A7E', o: 0.8});
-        out.push(txt(x + 7, y - r - 7, q.name, {size: 12, bold: true, fill: C.grey, anchor: 'start'}));
+        out.push(txt(x + 9, y - r - 9, q.name, {size: 12, bold: true, fill: C.grey, anchor: 'start'}));
         if (!R.ok) return;
         const known = R.geno[i].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9);
-        out.push(txt(x, y + r + 17, known.length === 1 ? genoName(mode, q.male, known[0].k) : known.map((g) => genoName(mode, q.male, g.k)).join(' / '), {size: known.length === 1 ? 14 : Math.min(12, 0.55 * gap * kx / 3.6), bold: true, fill: known.length === 1 ? C.blue : C.purple, halo: true}));
+        const names = known.map((g) => genoName(mode, q.male, g.k));
+        const one = names.join(' / ');
+        // hai khả năng mà người đứng sát nhau: viết hai dòng cho khỏi đè sang bên cạnh
+        const rows = names.length > 1 && one.length * 6.6 > gapPx - 8 ? [`${names[0]} /`, names[1]] : [one];
+        rows.forEach((w, j) => out.push(txt(x, y + r + 19 + j * 13, w, {size: names.length === 1 ? 14 : 12, bold: true, fill: names.length === 1 ? C.blue : C.purple, halo: true})));
       });
-      out.push(txt(W / 2, H - 14, R.ok ? `Sơ đồ phù hợp với giả thuyết: ${MODES[mode]}` : `Loại giả thuyết "${MODES[mode]}": không gán được kiểu gene`, {size: 15, bold: true, fill: R.ok ? C.green : C.red}));
+      const others = all.filter((m) => m !== mode && solve(p, m).ok).length;
+      out.push(txt(W / 2, H - 14, R.ok ? `Sơ đồ phù hợp với giả thuyết: ${MODES[mode]}${others ? `. Còn ${others} giả thuyết khác cũng phù hợp` : ''}` : `Loại giả thuyết "${MODES[mode]}": không gán được kiểu gene`, {size: 14, bold: true, fill: R.ok ? C.green : C.red}));
       return out;
     },
     readouts: [
@@ -312,7 +368,9 @@ export function pedigreeScene(fig: Fig): SceneData {
       {label: 'Kiểu gene của người đang xem', value: (p, _t, s) => {
         const R = solve(p, s.mode as Mode);
         const q = people[Number(s.who)];
-        return R.ok ? `${q.name}: ${R.geno[Number(s.who)].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9).map((g) => `${asFraction(g.v)} ${genoName(s.mode as Mode, q.male, g.k)}`).join(', ')}` : '–';
+        if (!R.ok) return '–';
+        const known = R.geno[Number(s.who)].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9);
+        return `${q.name}: ${known.length === 1 ? 'chắc chắn ' : ''}${known.map((g) => `${known.length === 1 ? '' : `${asFraction(g.v)} `}${genoName(s.mode as Mode, q.male, g.k)}`).join(', ')}`;
       }},
       {label: `Con tiếp theo của ${couple(ask)} mắc bệnh`, value: (p, _t, s) => {
         const R = solve(p, s.mode as Mode);
@@ -320,6 +378,20 @@ export function pedigreeScene(fig: Fig): SceneData {
         return !R.ok ? '–' : Math.abs(n.son - n.daughter) < 1e-9 ? asFraction(n.any) : `${asFraction(n.any)} (con trai ${asFraction(n.son)}, con gái ${asFraction(n.daughter)})`;
       }},
     ],
+    tell: (p, _t, s) => {
+      const mode = s.mode as Mode;
+      const i = Number(s.who);
+      const q = now(p)[i];
+      const R = solve(p, mode);
+      const hyp = {ar: 'gene lặn trên nhiễm sắc thể thường', ad: 'gene trội trên nhiễm sắc thể thường', xr: 'gene lặn trên nhiễm sắc thể X', xd: 'gene trội trên nhiễm sắc thể X', y: 'gene trên nhiễm sắc thể Y'}[mode];
+      if (!R.ok) return `Loại giả thuyết ${hyp}: ${clash(p, mode)}. ${mode === 'ar' ? 'Bố mẹ cùng mang hai allele lặn thì mọi con đều mắc bệnh' : mode === 'ad' ? 'Con mắc bệnh phải nhận allele trội từ bố hoặc mẹ mắc bệnh' : mode === 'y' ? 'Gene trên Y chỉ truyền từ bố sang con trai' : 'Con trai nhận X từ mẹ, con gái nhận X từ cả bố và mẹ'}.`;
+      const names = R.geno[i].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9).map((g) => genoName(mode, q.male, g.k));
+      const why = mode === 'y' ? (q.male ? 'Con trai nhận nguyên Y của bố' : 'Nữ không có nhiễm sắc thể Y')
+        : mode[0] === 'x' && q.male ? 'Nam chỉ có một nhiễm sắc thể X, nhận từ mẹ'
+          : names.length > 1 ? `Có một allele ${mode[1] === 'r' ? 'lặn vẫn không phát bệnh' : 'trội đã phát bệnh'} nên chưa phân biệt được hai kiểu gene`
+            : mode[1] === 'r' ? (q.sick ? 'Phải đủ hai allele lặn mới phát bệnh' : /a|ᵃ/.test(names[0]) ? 'Người này khỏe nhưng bố mẹ hoặc con cho thấy có mang allele lặn' : 'Người này không mang allele lặn') : q.sick ? 'Chỉ cần một allele trội là phát bệnh' : 'Không có allele trội nào thì mới khỏe';
+      return `${q.name} là ${q.male ? 'nam' : 'nữ'} ${q.sick ? 'mắc bệnh' : 'không mắc bệnh'}, nếu do ${hyp} thì kiểu gene là ${names.join(' hoặc ')}. ${why}.`;
+    },
     grip: {key: 'who', name: 'người đang xem', at: (_p, s) => at(people[Number(s.who)])},
     tryIt: 'Đổi giả thuyết và tìm người làm giả thuyết đó bị loại.',
     see: 'Bố mẹ bình thường sinh con gái mắc bệnh thì gene bệnh là gene lặn trên NST thường.',

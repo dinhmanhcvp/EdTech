@@ -1,6 +1,6 @@
 // Nút nam châm: Trực quan "phần vừa viết" thay cho khoanh vùng
 import {describe, expect, it} from 'vitest';
-import {placeBeside, placeClear, readableBlock, recentBlock} from '../utils/recentBlock';
+import {inkBoxes, placeBeside, placeClear, placeNear, readableBlock, recentBlock} from '../utils/recentBlock';
 import type {Stroke} from '../utils/lassoGeometry';
 
 const st = (id: string, x: number, y: number, w = 40, extra: Partial<Stroke> = {}): Stroke => ({id, color: '#fff', width: 3, points: [{x, y}, {x: x + w, y: y + 20}], ...extra});
@@ -72,5 +72,46 @@ describe('placeClear: mô hình không đè lên chữ đang có', () => {
     expect(r.scale).toBe(1);
     expect(r.x + 900).toBeLessThanOrEqual(area.x1);
     expect(r.y + 480).toBeLessThanOrEqual(area.y1);
+  });
+});
+
+describe('placeNear: tab Khung, mô hình nổi ngay cạnh hình vừa vẽ', () => {
+  const area = {x0: 116, y0: 90, x1: 1192, y1: 490};
+  const at = (ink: {x0: number; y0: number; x1: number; y1: number}, more: (typeof ink)[] = [], keep?: {x: number; y: number; scale: number}) => {
+    const s = placeNear(ink, 900, 620, 620 / 900, [ink, ...more], area, keep);
+    return {...s, x1: s.x + 900 * s.scale, y1: s.y + 620 * s.scale};
+  };
+  it('hình bên trái thì mô hình sát bên phải, hình bên phải thì ngược lại', () => {
+    const r = at({x0: 150, y0: 200, x1: 450, y1: 400});
+    expect(r).toMatchObject({x: 474, clear: true});
+    const l = at({x0: 800, y0: 200, x1: 1100, y1: 400});
+    expect(l.clear).toBe(true);
+    expect(l.x1).toBeGreaterThan(770);
+    expect(l.x1).toBeLessThanOrEqual(777);
+  });
+  it('tránh cả chữ viết cạnh hình, không chui vào giữa mạch điện', () => {
+    const wires = [{x0: 150, y0: 120, x1: 560, y1: 122}, {x0: 558, y0: 120, x1: 560, y1: 470}, {x0: 150, y0: 468, x1: 560, y1: 470}, {x0: 150, y0: 120, x1: 152, y1: 470}];
+    const s = placeNear({x0: 150, y0: 120, x1: 560, y1: 470}, 900, 620, 0.68, wires, area);
+    expect(s.clear).toBe(true);
+    expect(s.x).toBeGreaterThanOrEqual(560);
+    const t = at({x0: 150, y0: 200, x1: 400, y1: 400}, [{x0: 440, y0: 200, x1: 600, y1: 240}]);
+    expect(t).toMatchObject({clear: true});
+    expect(t.x).toBeGreaterThanOrEqual(600);
+  });
+  it('mạch vẽ gần kín bảng: vào khoảng trống giữa mạch, không đè dây', () => {
+    const s = (points: {x: number; y: number}[]) => ({id: String(points[0].x), points, color: '#000', width: 4});
+    const boxes = inkBoxes([s([{x: 500, y: 110}, {x: 180, y: 110}, {x: 180, y: 480}, {x: 560, y: 480}]), s([{x: 520, y: 110}, {x: 1100, y: 110}, {x: 1100, y: 480}, {x: 640, y: 480}])]);
+    const r = placeNear({x0: 180, y0: 110, x1: 1100, y1: 480}, 900, 620, 0.68, boxes, area);
+    expect(r.clear).toBe(true);
+    expect(r.x).toBeGreaterThan(180);
+    expect(r.x + 900 * r.scale).toBeLessThan(1100);
+    expect(r.y).toBeGreaterThan(110);
+    expect(r.y + 620 * r.scale).toBeLessThan(480);
+  });
+  it('vẽ thêm mà chỗ cũ còn trống thì đứng yên; bảng kín thì báo', () => {
+    const keep = {x: 560, y: 120, scale: 0.5};
+    expect(at({x0: 150, y0: 200, x1: 500, y1: 400}, [], keep)).toMatchObject(keep);
+    expect(at({x0: 150, y0: 200, x1: 700, y1: 400}, [], keep).x).not.toBe(560);
+    expect(at({x0: 116, y0: 90, x1: 1192, y1: 490}).clear).toBe(false);
   });
 });

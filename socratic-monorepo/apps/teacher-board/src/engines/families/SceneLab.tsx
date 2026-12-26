@@ -1,17 +1,18 @@
 'use client';
 
-import React, {Suspense, useEffect, useId, useMemo, useRef, useState} from 'react';
+import React, {Suspense, useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {GripRing, gripPoint, gripsOf, HandControl, solveGripAll, toView, Tray, trayOptions, useChalkOn, useSceneGrip} from './HandControl';
 import {loadChalkFrame} from '../../utils/chalkFrame';
 import type {Grab3} from './Stage3D';
 import type {Grip, SceneData, Shape} from '../../utils/presets/types';
 import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, liveControls, shown} from './Controls';
-import {useLiveModel} from '../../utils/liveModel';
+import {liveChanged, useLiveModel} from '../../utils/liveModel';
 import {sceneEffects} from '../../utils/story';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {quizTrial} from '../../utils/quizTrial';
+import {DescribePanel, FloatContext} from '../../components/canvas/DescribePanel';
 import {introOf, paramLines, rangesOf, useNarration} from './Narration';
 import {chalkHold} from '../../utils/chalkHold';
 import {marksOf} from '../../utils/formulas';
@@ -329,13 +330,17 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   };
   /** thời gian đưa cho hình và số đọc: liên tục qua các vòng lặp */
   const tt = tm?.loop ? t + lap * tm.max : t;
+  const float = useContext(FloatContext);
   const chalk = useChalkOn(); // bảng phấn: lý thuyết hiện sẵn cho HS đọc; kết luận vẫn chờ thầy mở (HS dự đoán trước)
   // câu "tăng … thì …" của lời giới thiệu tính một lần ở trạng thái mở đầu: lời không được đổi giữa chừng kẻo đọc lại từ đầu
   const intro0 = useMemo(() => sceneEffects(data, liveControls(data, initialP(data), initialS(data)), initialP(data), initialS(data)), [data]);
-  // đọc cho HS khiếm thị: đại lượng thầy chỉnh, và số đo (đang chạy thì bỏ số đo đổi theo thời gian, đọc không kịp)
+  const tell = data.tell?.(p, tt, s) ?? '';
+  useEffect(() => liveChanged(), [tell]);
+  // đọc cho HS khiếm thị: hiện tượng lúc này, đại lượng thầy chỉnh, và số đo (đang chạy thì bỏ số đo đổi theo thời gian, đọc không kịp)
   useNarration(
-    introOf(id, [rangesOf(data.sliders), data.tryIt && `Cách thử: ${data.tryIt}`, data.see && `Điều cần để ý: ${data.see}`, ...intro0, 'Sau đây là các giá trị hiện tại'], story),
+    introOf(id, [rangesOf(data.sliders), data.tryIt && `Cách thử: ${data.tryIt}`, data.see && `Điều cần để ý: ${data.see}`, ...intro0, 'Sau đây là các giá trị hiện tại'], story, data.why),
     [
+      ...(tell && !quizTrial() ? [['Đang diễn ra', tell] as [string, string]] : []),
       ...(data.choices ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]])).map((q): [string, string] => [q.label, q.options.find(([v]) => v === s[q.key])?.[1] ?? s[q.key]]),
       ...paramLines(data.sliders, p, s),
       ...(data.toggles ?? []).filter((q) => shown(q.when, s)).map((q): [string, string] => [q.label, p[q.key] === 1 ? 'bật' : 'tắt']),
@@ -368,7 +373,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   // mô hình khai báo bằng dữ liệu: vòng cầm luôn hiện, chuột / bút / ngón tay kéo được ngay trên hình 2D
   const rings = chalkOn || data.view3d ? grips.filter((g) => !g.tray).map((g) => ({g, q: g.show?.(p, s, tt) ?? gripPoint(data, p, s, tt, g)})) : [];
   // "Lý thuyết": đại lượng đang chọn trong công thức → hình làm nổi vẽ chồng lên cảnh SVG (không có ở bản 3D)
-  const theory = useTheory(id);
+  const theory = useTheory(id, data.theory);
   // chạm một đại lượng trong công thức khi đang xem 3D: tự về 2D để thấy lớp làm nổi (lớp này chỉ vẽ trên hình 2D)
   useEffect(() => {
     if (theory.active && View3D) setIn3d(false);
@@ -385,6 +390,8 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   useLiveModel(() => ({
     id,
     story,
+    tell: data.tell && (() => tell),
+    why: data.why,
     effects: () => sceneEffects(data, liveControls(data, p, s), p, s),
     controls: liveControls(data, p, s),
     readouts: (readouts ?? []).map((r) => [r.label, r.value(p, tt, s)]),
@@ -426,9 +433,49 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
       {playing ? 'Dừng' : 'Chạy'}
     </button>
   );
+  const bar = chalk && (
+    <ChalkBar c={data} p={p} s={s} setP={setP} setS={setS}>
+      {playBtn}
+      <HandControl targets={float ? sliders.map((q) => ({...q, shown: paramLines([q], p, s)[0][1]})) : sliders} set={onSet} initial={sliders.some((q) => q.key === grips[0]?.key) ? grips[0].key : undefined} onPick={setChip} />
+      {float && <TheoryToggle state={theory} />}
+    </ChalkBar>
+  );
+  const guide = (
+    <>
+      {(data.tryIt || data.see) && (
+        <div className="grid gap-2 sm:grid-cols-2 text-xs leading-relaxed text-[#4B473D]" data-testid="scene-try" data-chalk-read={chalk || undefined}>
+          {data.tryIt && (
+            <p className="rounded-xl bg-[#A8481C]/[.07] px-3 py-2">
+              <b className="block font-semibold text-[#A8481C]">Tự tay thử</b>
+              {data.tryIt}
+            </p>
+          )}
+          {data.see && (
+            <p className="rounded-xl bg-[#1F7A4D]/[.07] px-3 py-2">
+              <b className="block font-semibold text-[#1F7A4D]">Em sẽ thấy</b>
+              {data.see}
+            </p>
+          )}
+        </div>
+      )}
+      {data.note &&
+        (showNote ? (
+          <p data-testid="scene-note" className="rounded-xl border border-[#1D1B16]/15 bg-white px-3 py-2 text-xs leading-relaxed text-[#4B473D]">
+            <b className="block font-semibold text-[#1D1B16]">Kết luận</b>
+            {data.note}
+          </p>
+        ) : (
+          <button type="button" data-testid="scene-note-toggle" onClick={() => setShowNote(true)} className={`${BTN} self-start`}>
+            Xem kết luận
+          </button>
+        ))}
+    </>
+  );
   return (
     // bề rộng cố định theo khung (không co theo nội dung): số đọc đổi độ dài khi chạy làm cả khối co giãn từng nhịp, khung 3D đổi cỡ liên tục (bị xoá trắng)
-    <div className="p-4 flex w-full min-w-0 max-w-[1120px] flex-wrap items-start gap-3" data-testid="scene-lab" data-preset={id}>
+    // tab Khung: cảnh to bên trái, số đo (hoặc công thức) bên phải, lời mô tả và nút trải ngang bên dưới để mô hình thấp, đặt vừa cạnh hình vẽ;
+    // chỗ trống hẹp thì xếp một cột (.scene-float trong globals.css, SmartboardCanvas chọn bề rộng)
+    <div className={float ? 'scene-float w-full min-w-0 items-start gap-x-4 gap-y-2.5' : 'p-4 flex w-full min-w-0 max-w-[1120px] flex-wrap items-start gap-3'} data-testid="scene-lab" data-preset={id} data-tap-all={data.tapAll}>
       <div className="flex-[3_1_320px] min-w-0 flex flex-col gap-3">
       {View3D && (
         <div className="flex gap-1 self-end" data-testid="scene-view-toggle">
@@ -464,40 +511,10 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
             <button type="button" className="font-semibold underline" onClick={() => setIn3d(false)}>Chuyển sang 2D</button>
           </p>
         )}
-        {chalk && (
-          <ChalkBar c={data} p={p} s={s} setP={setP} setS={setS}>
-            {playBtn}
-            <HandControl targets={sliders} set={onSet} initial={sliders.some((q) => q.key === grips[0]?.key) ? grips[0].key : undefined} onPick={setChip} />
-          </ChalkBar>
-        )}
+        {!float && bar}
+        {!float && <DescribePanel />}
         {!chalk && <TheoryPanel state={theory} ctx={{p, s, t: tt, shapes}} />}
-        {(data.tryIt || data.see) && (
-          <div className="grid gap-2 sm:grid-cols-2 text-xs leading-relaxed text-[#4B473D]" data-testid="scene-try" data-chalk-read={chalk || undefined}>
-            {data.tryIt && (
-              <p className="rounded-xl bg-[#A8481C]/[.07] px-3 py-2">
-                <b className="block font-semibold text-[#A8481C]">Tự tay thử</b>
-                {data.tryIt}
-              </p>
-            )}
-            {data.see && (
-              <p className="rounded-xl bg-[#1F7A4D]/[.07] px-3 py-2">
-                <b className="block font-semibold text-[#1F7A4D]">Em sẽ thấy</b>
-                {data.see}
-              </p>
-            )}
-          </div>
-        )}
-        {data.note &&
-          (showNote ? (
-            <p data-testid="scene-note" className="rounded-xl border border-[#1D1B16]/15 bg-white px-3 py-2 text-xs leading-relaxed text-[#4B473D]">
-              <b className="block font-semibold text-[#1D1B16]">Kết luận</b>
-              {data.note}
-            </p>
-          ) : (
-            <button type="button" data-testid="scene-note-toggle" onClick={() => setShowNote(true)} className={`${BTN} self-start`}>
-              Xem kết luận
-            </button>
-          ))}
+        {!float && guide}
       </div>
 
       <div data-chalk-read={chalk || undefined} className={`${PANEL} flex-[2_1_260px] min-w-0 flex flex-col gap-2.5`}>
@@ -511,13 +528,20 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
         )}
         <LabelSet labels={labelsOf(data)}>
           <ControlPanel prefix="scene" c={chalk ? {sliders: data.sliders} : data} p={p} s={s} setP={setP} setS={setS} />
-          {chalk && sliders.length > 0 && <Readouts prefix="scene-set" items={paramLines(sliders, p)} />}
-          {readouts && <Readouts prefix="scene" items={readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
+          {chalk && !float && sliders.length > 0 && <Readouts prefix="scene-set" items={paramLines(sliders, p)} />}
+          {readouts && !(float && theory.open) && <Readouts prefix="scene" items={readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
           <LabelFooter labels={labelsOf(data)} />
         </LabelSet>
-        <TheoryToggle state={theory} />
-        {chalk && <TheoryPanel state={{...theory, open: true}} ctx={{p, s, t: tt, shapes}} />}
+        {!float && <TheoryToggle state={theory} />}
+        {chalk && <TheoryPanel state={{...theory, open: !float || theory.open}} ctx={{p, s, t: tt, shapes}} />}
       </div>
+      {float && (
+        <div className="col-span-full flex min-w-0 flex-col gap-2.5">
+          <DescribePanel />
+          {bar}
+          {theory.open && guide}
+        </div>
+      )}
     </div>
   );
 };

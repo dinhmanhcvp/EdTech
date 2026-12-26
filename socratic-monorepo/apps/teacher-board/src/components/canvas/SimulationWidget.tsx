@@ -21,10 +21,11 @@ import { evaluateDynamicSocraticCue, triggerSocraticAcousticFeedback } from '../
 import { apiBase } from '../../utils/apiBase';
 import { RANGE_CLASS, rangeFill } from '../../engines/visualKit';
 import { HandRangeDriver } from '../../engines/families/HandControl';
-import { NarrateToggle, storyLines, useNarration, viNum } from '../../engines/families/Narration';
+import { storyLines, useNarration, viNum } from '../../engines/families/Narration';
 import { domHandle, liveState, useLiveModel, useLiveVersion } from '../../utils/liveModel';
 import { storyOf } from '../../utils/story';
 import { quizTrial } from '../../utils/quizTrial';
+import { DescribePanel, FloatContext } from './DescribePanel';
 import { StoryPanel } from './StoryPanel';
 
 export interface SimulationWidgetProps {
@@ -44,6 +45,8 @@ export interface SimulationWidgetProps {
   onToggleSplitView?: () => void;
   /** Chế độ hiển thị: DOCK (chia đôi cột) hoặc HOLOGRAM (nổi trực tiếp trên bảng, hòa trộn không nền) */
   displayMode?: 'DOCK' | 'HOLOGRAM';
+  /** tab Khung: mô hình nổi cạnh nét vẽ, xếp thấp và ngang */
+  float?: boolean;
   onToggleDisplayMode?: () => void;
   /** Tỉ lệ phóng to thu nhỏ tự do của Hologram (0.5x - 2.0x) */
   holoScale?: number;
@@ -301,6 +304,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   onToggleDisplayMode,
   holoScale = 1.0,
   onScaleChange,
+  float = false,
   onGripPointerDown,
   onGripPointerMove,
   onGripPointerUp,
@@ -310,6 +314,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   const trial = quizTrial();
   const AdvancedEngine = Object.prototype.hasOwnProperty.call(ADVANCED_TEMPLATES, blueprint.templateId);
   const isPresetTemplate = Object.prototype.hasOwnProperty.call(PRESETS, blueprint.templateId);
+  // cảnh dựng bằng SceneLab tự đặt lời mô tả sát dưới hình
+  const hasScene = blueprint.templateId === 'PHYS_CIRCUIT_SKETCH' || DRAWN_IDS.includes(blueprint.templateId) || PRESETS[blueprint.templateId]?.family === 'SCENE_LAB';
   const movedToLab = !lab && isLabTemplate(blueprint.templateId);
   const [engineRevision, setEngineRevision] = useState(0);
   const [activeFormula, setActiveFormula] = useState<string>(blueprint.recognizedLatex);
@@ -533,7 +539,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   // đọc cho HS khiếm thị: mô hình có khai báo sẵn (preset) tự đọc chi tiết; loại còn lại đọc tên, câu hỏi, lời mô tả, tham số
   useNarration(
     selfTold ? '' : [`Mô hình ${getTopicDisplayName(activeBlueprint)}`, blueprint.socraticQuestion && `Câu hỏi: ${blueprint.socraticQuestion}`, storyId && storyLines(storyId).join(' '), activeParameters.length > 0 && `Thầy cô có thể thay đổi: ${activeParameters.map((q) => `${q.label}, từ ${viNum(q.min)} đến ${viNum(q.max)} ${q.unit ?? ''}`).join('; ')}`].filter(Boolean).join('. '),
-    selfTold ? [] : activeParameters.map((q): [string, string] => [q.label, `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()]),
+    selfTold ? [] : [...(liveState()?.tell ? [['Đang diễn ra', liveState()!.tell!] as [string, string]] : []), ...activeParameters.map((q): [string, string] => [q.label, `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()])],
   );
 
   const handleWidgetPointerDown = (e: React.PointerEvent) => {
@@ -933,6 +939,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             svgContent={blueprint.custom_interactive_svg}
           />
         ) : (
+          <FloatContext.Provider value={float}>
           <LabelModeProvider key={engineRevision} subject={blueprint.engine}>
           <React.Suspense fallback={<div data-testid="engine-loading" className="flex min-h-[200px] items-center justify-center text-xs text-[#4B473D]">Đang tải mô phỏng…</div>}>
             {blueprint.engine === 'MATH' && blueprint.templateId === 'MATH_GRAPH' && (
@@ -952,7 +959,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             {blueprint.templateId === 'MATH_VARIATION_TABLE' && <VariationTableEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} />}
             {AdvancedEngine && <AdvancedEngineById key={`${blueprint.templateId}-${engineRevision}`} id={blueprint.templateId} blueprint={activeBlueprint} />}
             {isPresetTemplate && <PresetEngine key={`${blueprint.templateId}-${engineRevision}`} lab={lab} blueprint={activeBlueprint} />}
-            {movedToLab && !isPresetTemplate && <LabMoved id={blueprint.templateId} title="Chuẩn độ axit – bazơ" />}
+            {movedToLab && !isPresetTemplate && <LabMoved id={blueprint.templateId} title="Chuẩn độ acid – base" />}
             {blueprint.engine === 'MATH' && !AdvancedEngine && !isPresetTemplate && !['MATH_GRAPH', 'MATH_LINEAR_PROGRAMMING', 'MATH_COBWEB_CHAOS', 'MATH_STAT_BOXPLOT', 'MATH_VARIATION_TABLE'].includes(blueprint.templateId) && (
               <MathPlotEngine blueprint={activeBlueprint} params={params} curriculumLevel={curriculumLevel} isHologram={isHolo} />
             )}
@@ -976,8 +983,11 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             )}
           </React.Suspense>
           </LabelModeProvider>
+          </FloatContext.Provider>
         )}
       </div>
+
+      {!hasScene && <DescribePanel />}
 
       {/* MACRO SLIDER CONTROLS (Tactile Parameter Scrubbers) */}
       <div
@@ -1147,7 +1157,6 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                 <span className="w-px h-4 bg-stone-200 mx-0.5" />
               </>
             )}
-            <NarrateToggle className="w-6 h-6 rounded-full text-[12px]" />
             <button type="button" data-testid="holo-ctx-socratic-btn" onClick={(e) => { setCueBelow(window.innerHeight - e.currentTarget.getBoundingClientRect().bottom > 280); setShowSocratic((v) => !v); }} className={`w-6 h-6 rounded-full text-[12px] font-bold cursor-pointer ${showSocratic ? 'bg-amber-100 text-amber-700' : 'hover:bg-stone-100 text-stone-700'}`} title="Câu hỏi gợi mở Socratic">?</button>
             <button type="button" data-testid="holo-ctx-reset-btn" onClick={handleReset} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 flex items-center justify-center cursor-pointer" title="Đặt lại thông số gốc"><RotateCcw className="w-3.5 h-3.5" /></button>
             {onToggleDisplayMode && (

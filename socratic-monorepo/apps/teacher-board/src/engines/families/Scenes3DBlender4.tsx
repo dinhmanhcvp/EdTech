@@ -597,7 +597,7 @@ const polymerScene: SceneDef = {
       tag(V(live.x0 + (n * unit) / 2, -1.2, 0), undefined, `${sp.label} · ${sp.type} · n = ${n}`);
       if (w) tM(V(live.x0 + (n * unit) / 2, 2.6, 0), undefined, `${w} phân tử H₂O tách ra`);
       else tM(null);
-      k.caption(`M ≈ ${f1(polymerMass(sp, n))} (g/mol) · mắt xích ${sp.unit} · monome ${sp.monomer}\nKéo chấm đỏ ở đầu mạch sang phải/trái để thêm bớt mắt xích${nylon ? ` · ${waterReleased(sp, n)} H₂O thoát ra` : ''}`);
+      k.caption(`M ≈ ${f1(polymerMass(sp, n))} (g/mol) · mắt xích ${sp.unit} · monomer ${sp.monomer}\nKéo chấm đỏ ở đầu mạch sang phải/trái để thêm bớt mắt xích${nylon ? ` · ${waterReleased(sp, n)} H₂O thoát ra` : ''}`);
     };
   },
 };

@@ -14,9 +14,9 @@ const OPTICS = /thấu kính|thau kinh|\blens\b|tiêu cự|tieu cu|ảnh ảo|�
 /** thấu kính phân kì: gọi tên, rìa dày / lõm, kính cận, hoặc tiêu cự âm (f = −20, 1/f = 1/d − 1/d′ với ảnh ảo vẫn để người dùng chọn) */
 const DIVERGING = /phân k[ìiỳy]|phan ki|diverg|concave|rìa dày|ria day|kính cận|kinh can|thấu kính lõm|(?:^|[^a-z])f\s*=\s*[-−–]\s*\d|[-−–]\s*1\s*\/\s*f\b|[-−–]\s*\\frac\{1\}\{f\}|\bD\s*=\s*[-−–]/i;
 const HEART = /nhịp tim|chu (?:kỳ|kì) tim|điện tâm đồ|dien tam do|\becg\b|\bekg\b|\bbpm\b|tim đập|\bheart\b|wiggers/i;
-// khí sinh ra khi kim loại tác dụng axit, hoặc nói thẳng về tốc độ phản ứng/bọt khí
-const REACTION_WORDS = /tốc độ phản ứng|toc do phan ung|bọt khí|bot khi|phản ứng tạo khí|arrhenius|nồng độ axit|diện tích bề mặt/i;
-const METAL_ACID = /(?:mg|zn|al|fe)\+(?:hcl|h2so4)|(?:hcl|h2so4)\+(?:mg|zn|al|fe)|(?:mg|zn|al)(?:tácdụng|\+)?(?:hcl|h2so4|axit)/;
+// khí sinh ra khi kim loại tác dụng acid, hoặc nói thẳng về tốc độ phản ứng/bọt khí
+const REACTION_WORDS = /tốc độ phản ứng|toc do phan ung|bọt khí|bot khi|phản ứng tạo khí|arrhenius|nồng độ a(?:xit|cid)|diện tích bề mặt/i;
+const METAL_ACID = /(?:mg|zn|al|fe)\+(?:hcl|h2so4)|(?:hcl|h2so4)\+(?:mg|zn|al|fe)|(?:mg|zn|al)(?:tácdụng|\+)?(?:hcl|h2so4|axit|acid)/;
 
 export function makeOpticsBlueprint(f?: number, d?: number, diverging = false): SimulationBlueprint {
   return {
@@ -55,7 +55,7 @@ export function makeReactionLabBlueprint(temperature?: number, concentration?: n
     recognizedLatex: '\\text{Rate} \\propto C_M \\cdot e^{-\\frac{E_a}{RT}}',
     parameters: [
       param('temperature', 'Nhiệt độ (T)', '°C', clamp(temperature ?? 25, 10, 80), 10, 80, 5),
-      param('concentration', 'Nồng độ axit (C_M)', 'M', clamp(concentration ?? 1.5, 0.2, 5), 0.2, 5, 0.2),
+      param('concentration', 'Nồng độ acid (C_M)', 'M', clamp(concentration ?? 1.5, 0.2, 5), 0.2, 5, 0.2),
       param('surfaceArea', 'Diện tích hạt', 'm²/g', 3, 1, 10, 1),
     ],
     socraticQuestion: 'Tại sao tăng nhiệt độ lại làm số bọt khí thoát ra trong một giây tăng lên theo hàm số mũ?',

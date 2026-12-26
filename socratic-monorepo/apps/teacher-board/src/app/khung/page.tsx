@@ -1,10 +1,12 @@
 'use client';
 
 import React, {useEffect, useRef, useState} from 'react';
-import {applyMap, BUTTON_R, HAND_WAIT_MS, loadChalkStats, type ChalkStats, CHALK_CMD_LABEL, CHALK_CMDS, contactPx, cornerFromHold, DEFAULT_HAND_PX, homography, loadChalkFrame, saveChalkFrame, thresholdBetween, type ChalkCmd, type ChalkFrameConfig} from '../../utils/chalkFrame';
+import {applyMap, BUTTON_R, HAND_WAIT_MS, loadChalkStats, type ChalkStats, CHALK_CMD_LABEL, CHALK_CMDS, contactPx, cornerFromHold, DEFAULT_HAND_PX, handSpan, homography, loadChalkFrame, poseLimits, poseOf, saveChalkFrame, thresholdBetween, type ChalkCmd, type ChalkFrameConfig} from '../../utils/chalkFrame';
 
 type Live = {id: number; type: string; x: number; y: number; w: number; h: number; p: number};
-type Phase = 'idle' | 'chalk' | 'hand';
+type Phase = 'idle' | 'chalk' | 'hand' | 'fist' | 'open';
+/** đo dáng tay: bỏ lúc các ngón mới chạm dần (ms) */
+const SETTLE_MS = 250;
 interface Stats {
   types: Record<string, number>;
   maxPoints: number;
@@ -38,6 +40,9 @@ export default function KhungPage() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [chalk, setChalk] = useState<number[]>([]);
   const [hand, setHand] = useState<number[]>([]);
+  /** bề rộng cả bàn tay (px) lúc nắm và lúc xòe */
+  const [fist, setFist] = useState<number[]>([]);
+  const [open, setOpen] = useState<number[]>([]);
   const [corners, setCorners] = useState([false, false, false, false]);
   const [stats, setStats] = useState<Stats>(fresh);
   const [saved, setSaved] = useState('');
@@ -79,6 +84,10 @@ export default function KhungPage() {
       const n = map.size; // đọc ngay: hàm cập nhật chạy muộn, lúc đó điểm có thể đã nhấc
       if (phaseRef.current === 'chalk') setChalk((xs) => (xs.length < 2000 ? [...xs, px] : xs));
       if (phaseRef.current === 'hand') setHand((xs) => (xs.length < 2000 ? [...xs, px] : xs));
+      if ((phaseRef.current === 'fist' || phaseRef.current === 'open') && g && performance.now() - g.t0 > SETTLE_MS) {
+        const w = handSpan([...map.values()].map((q) => ({x: q.x, y: q.y, r: Math.max(q.w, q.h) / 2})));
+        (phaseRef.current === 'fist' ? setFist : setOpen)((xs) => (xs.length < 2000 ? [...xs, w] : xs));
+      }
       setStats((s) => ({
         ...s,
         types: {...s.types, [e.pointerType]: (s.types[e.pointerType] ?? 0) + 1},
@@ -204,6 +213,8 @@ export default function KhungPage() {
   const suggested = thresholdBetween(chalk, hand);
   // đầu phấn dày nhất đã đo (bỏ 10% to nhất do nhiễu): vết tới cỡ này luôn là phấn
   const tipPx = suggested !== null ? Math.min(suggested, Math.ceil([...chalk].sort((a, b) => a - b)[Math.floor(0.9 * (chalk.length - 1))])) : cfg.tipPx;
+  const pose = poseLimits(fist, open);
+  const nowPose = live.length ? poseOf(handSpan(live.map((q) => ({x: q.x, y: q.y, r: Math.max(q.w, q.h) / 2}))), {...cfg, ...pose}, env.w || 1) : undefined;
   const secs = (performance.now() - stats.t0) / 1000;
   const report = {
     ...env,
@@ -217,6 +228,9 @@ export default function KhungPage() {
     handSamples: hand.length,
     chalkPx: spread(chalk),
     handPx: spread(hand),
+    fistSpan: spread(fist),
+    openSpan: spread(open),
+    suggestedPose: pose,
     recent,
     gestures,
     raw: rawRef.current.slice(-1500),
@@ -295,6 +309,7 @@ export default function KhungPage() {
             [gestures.length > 0, 'Khung nhận chạm: chạm thử lên bảng, màn hiện vết.'],
             [!!cfg.map, '“Hiệu chỉnh 4 góc”: chạm giữ lần lượt bốn góc vùng viết. Viết thử: nét phải ra đúng hướng.'],
             [chalk.length > 0 && hand.length > 0, '“Đo vết phấn” rồi viết vài nét; “Đo vết tay / vật” rồi áp bàn tay.'],
+            [!!cfg.openPx || !!pose, '“Đo nắm tay” rồi nắm tay áp lên bảng, rê vài lần; “Đo xòe tay” rồi xòe tay xoa vài lần. Chưa đo thì dùng mức ước lượng.'],
             [!!cfg.buttons?.visualize, '“Đặt dải nút”: in dải nút, dán mép dưới vùng viết, chạm giữ lần lượt từng ô (ít nhất ô Trực quan).'],
             [cfg.on, '“Lưu và bật chế độ bảng phấn”.'],
           ].map(([ok, text], i) => (
@@ -315,10 +330,10 @@ export default function KhungPage() {
           </li>
           <li className="flex gap-2">
             <b className="w-4 shrink-0">·</b>
-            Trên bảng: phấn luôn là viết; đặt tay lên hình đã vẽ rồi kéo là mở mô hình và cầm vật; tì tay yên thì không đổi gì; đưa khăn qua lại là xóa cả trên màn chiếu.
+            <span>Trên bảng: phấn luôn là viết; đặt tay lên hình đã vẽ rồi kéo là mở mô hình và cầm vật; tì tay yên thì không đổi gì. <b>Nắm tay là tương tác</b> với mô hình, <b>xòe tay rồi xoa là xóa bảng</b>, đưa khăn qua lại cũng là xóa; nét trên màn chiếu xóa theo.</span>
           </li>
           <li className="flex flex-wrap gap-x-3 gap-y-1">
-            <b className="w-4 shrink-0">6.</b>
+            <b className="w-4 shrink-0">7.</b>
             Thử:
             <a className="underline" href="/">bảng (viết đề → chạm nút Trực quan)</a>
             <a className="underline" href="/xem?id=PHYS_ELECTROMAGNET">nam châm điện (tay rê ngang kéo lõi sắt)</a>
@@ -354,7 +369,13 @@ export default function KhungPage() {
           <button type="button" className={btn} aria-pressed={phase === 'hand'} onClick={() => setPhase(phase === 'hand' ? 'idle' : 'hand')}>
             {phase === 'hand' ? 'Đang đo tay… bấm để dừng' : `Đo vết tay / vật (${hand.length})`}
           </button>
-          <button type="button" className={btn} onClick={() => { setChalk([]); setHand([]); setStats(fresh()); setTrail([]); setCorners([false, false, false, false]); }}>
+          <button type="button" className={btn} aria-pressed={phase === 'fist'} onClick={() => setPhase(phase === 'fist' ? 'idle' : 'fist')}>
+            {phase === 'fist' ? 'Đang đo nắm tay… bấm để dừng' : `Đo nắm tay (${fist.length})`}
+          </button>
+          <button type="button" className={btn} aria-pressed={phase === 'open'} onClick={() => setPhase(phase === 'open' ? 'idle' : 'open')}>
+            {phase === 'open' ? 'Đang đo xòe tay… bấm để dừng' : `Đo xòe tay (${open.length})`}
+          </button>
+          <button type="button" className={btn} onClick={() => { setChalk([]); setHand([]); setFist([]); setOpen([]); setStats(fresh()); setTrail([]); setCorners([false, false, false, false]); }}>
             Đo lại
           </button>
         </div>
@@ -363,10 +384,13 @@ export default function KhungPage() {
           {tipPx ? <> · đầu phấn tới <b>{tipPx} px</b></> : null}
           {suggested !== null && <> · đề xuất từ số đo: <b>{suggested} px</b></>}
           {chalk.length > 0 && hand.length > 0 && suggested === null && <span className="text-[#A8481C]"> · vết phấn và vết tay cùng cỡ: khung này không phân biệt được theo cỡ.</span>}
+          {nowPose !== undefined && <> · đang chạm: <b data-testid="khung-pose">{nowPose === 'fist' ? 'nắm tay (tương tác)' : nowPose === 'open' ? 'xòe tay (xóa bảng)' : 'chưa rõ dáng tay'}</b></>}
+          {pose && <> · nắm tay tới <b>{pose.fistPx} px</b>, xòe tay từ <b>{pose.openPx} px</b></>}
+          {fist.length > 0 && open.length > 0 && !pose && <span className="text-[#A8481C]"> · nắm tay và xòe tay báo rộng gần như nhau: xòe rộng ngón hơn rồi đo lại.</span>}
           {sizeless && <span className="text-[#A8481C]"> · khung không báo cỡ vết chạm (mọi vết ≤ 2 px).</span>}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${btn} !bg-[#1D1B16] !text-[#F3EFE6]`} onClick={() => save({...cfg, on: true, handPx: suggested ?? cfg.handPx, ...(tipPx ? {tipPx} : {})})}>
+          <button type="button" className={`${btn} !bg-[#1D1B16] !text-[#F3EFE6]`} onClick={() => save({...cfg, on: true, handPx: suggested ?? cfg.handPx, ...(tipPx ? {tipPx} : {}), ...pose})}>
             Lưu và bật chế độ bảng phấn
           </button>
           <button type="button" className={btn} onClick={() => save({...cfg, on: false})}>

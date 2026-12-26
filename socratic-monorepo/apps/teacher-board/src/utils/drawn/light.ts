@@ -18,6 +18,8 @@ export interface Image {
   d: number;
   q: number;
   far: boolean;
+  /** chiều truyền của ánh sáng sau phần tử: +1 đi tiếp, −1 đã quay lại */
+  s: number;
 }
 const FAR = 1e7;
 export const focal = (g: Piece, i: number, p: P) => (g.sign ? g.sign * p[`f${i + 1}`] : Infinity);
@@ -39,7 +41,7 @@ export function images(g: Piece[], p: P): Image[] {
     y = Math.abs(d) < 1e-9 ? y : (-y * q) / d;
     if (g[i].t === 'mirror') s = -s;
     z = x[i] + s * q;
-    return {by: i, z, y, d, q, far: Math.abs(q) > FAR / 100};
+    return {by: i, z, y, d, q, far: Math.abs(q) > FAR / 100, s};
   });
 }
 /** một tia gần trục: các điểm (z, y) tại từng phần tử, rồi độ dốc và chiều đi khi ra khỏi hệ */

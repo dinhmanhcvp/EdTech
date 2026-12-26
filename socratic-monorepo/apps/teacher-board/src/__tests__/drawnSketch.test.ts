@@ -15,9 +15,9 @@ vi.setConfig({testTimeout: 120_000});
 
 const SEEDS = Array.from({length: 24}, (_, i) => i + 1);
 const WANT: Record<string, string> = {
-  lever: 'lever', leverHang: 'lever', incline: 'incline', pendulum: 'pendulum', springFlat: 'spring', springHang: 'spring', buoyFloat: 'buoy', buoyHung: 'buoy', buoySink: 'buoy',
+  lever: 'lever', leverHang: 'lever', leverPress: 'lever', leverEnd: 'lever', leverThree: 'lever', throwDown: 'throw', inclineGround: 'incline', incline: 'incline', pendulum: 'pendulum', springFlat: 'spring', springHang: 'spring', buoyFloat: 'buoy', buoyHung: 'buoy', buoySink: 'buoy',
   pulleyTwo: 'pulley', pulleyOne: 'pulley', pulleyMove: 'pulley', lens: 'lens', lensOval: 'lens', lensDiv: 'lens', lensRays: 'lens', mirror: 'mirror', refraction: 'refraction',
-  coilCore: 'solenoid', coilCoreIn: 'solenoid', coilTurns: 'solenoid', coilUp: 'solenoid', coilOnly: 'solenoid',
+  coilCore: 'solenoid', coilCoreIn: 'solenoid', coilTurns: 'solenoid', coilUp: 'solenoid', coilOnly: 'solenoid', coilLines: 'solenoid',
   vt: 'motion', vt3: 'motion', energy: 'energy', growth: 'growth', bohrNa: 'bohr', pedigree: 'pedigree', pedigree3: 'pedigree',
   fall: 'fall', fallH: 'fall', throwUp: 'throw', throwFlat: 'throw', throwDash: 'throw', push: 'push', pushAll: 'push', cart: 'push', collide: 'collide', collideStill: 'collide', forces: 'forces', forcesSum: 'forces', strings: 'strings', stringsBall: 'strings',
   charges: 'charges', chargesLine: 'charges', orbit: 'orbit', orbitSpoke: 'orbit', electrolysis: 'electrolysis', electrolysisBars: 'electrolysis', galvanic: 'galvanic', galvanicTube: 'galvanic',
@@ -44,12 +44,11 @@ describe('nhận hình vẽ tay Lí, Hóa, Sinh', () => {
     expect(bad).toEqual([]);
   });
 
-  it('hình học và mạch điện không bị nhận nhầm', () => {
-    const bad = SEEDS.flatMap((s) => [
-      ...Object.entries(DECOYS).map(([n, f]) => [n, f(s)] as const),
-      ...Object.entries(CASES).map(([n, c]) => [n, c[0](pen(s))] as const),
-    ].flatMap(([n, ink]) => recognizeDrawn(ink).map((h) => `${n} ${s}: ${h.fig.kind}`)));
-    expect(bad).toEqual([]);
+  it.each([
+    ...Object.entries(DECOYS).map(([n, f]) => [n, f] as const),
+    ...Object.entries(CASES).map(([n, c]) => [n, (s: number) => c[0](pen(s))] as const),
+  ])('hình học và mạch điện không bị nhận nhầm: %s', (_, draw) => {
+    expect(SEEDS.flatMap((s) => recognizeDrawn(draw(s)).map((h) => `${s}: ${h.fig.kind}`))).toEqual([]);
   });
 
   it('đồ thị chưa rõ môn thì đưa nhiều lựa chọn; bài Toán không bị hiểu thành đồ thị vật lí', () => {

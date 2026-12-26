@@ -40,7 +40,7 @@ const BOTTLENECKS = [
     title: 'Bảo toàn electron',
     topic: 'Bảo toàn electron Fe3O4 + HNO3',
     latex: String.raw`\text{Fe}_3\text{O}_4 + \text{HNO}_3 \rightarrow \text{Fe(NO}_3)_3 + \text{NO} + \text{H}_2\text{O}`,
-    note: 'Đếm sai số electron nhường vì sắt trong oxit sắt từ có số oxi hóa trung bình +8/3.',
+    note: 'Đếm sai số electron nhường vì sắt trong oxide sắt từ có số oxi hóa trung bình +8/3.',
     col: 'chemRedox' as const,
     level: 'red' as const,
     tone: 'text-rose-700',
@@ -66,7 +66,7 @@ export const ClassTelemetryMode: React.FC<ClassTelemetryModeProps> = ({
 }) => {
   const [pushedToast, setPushedToast] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [bottleneckText, setBottleneckText] = useState<string>('28.0% Cân bằng Oxi (Fe + O₂)');
+  const [bottleneckText, setBottleneckText] = useState<string>('28.0% Cân bằng Oxygen (Fe + O₂)');
 
   // 35 Students Class 12A1 Curriculum Heatmap
   const defaultStudents: StudentMastery[] = [
@@ -197,8 +197,8 @@ export const ClassTelemetryMode: React.FC<ClassTelemetryModeProps> = ({
         engine: 'CHEMISTRY',
         parameters: { c1: 4, c2: 3, c3: 2 },
         socratic_questions: [
-          'Tại sao số nguyên tử Oxi ở 2 vế phải bằng nhau?',
-          'Làm sao để số nguyên tử Oxi ở 2 vế thăng bằng khi một bên là O2 và một bên là Fe2O3?'
+          'Tại sao số nguyên tử Oxygen ở 2 vế phải bằng nhau?',
+          'Làm sao để số nguyên tử Oxygen ở 2 vế thăng bằng khi một bên là O2 và một bên là Fe2O3?'
         ],
         key_insights: [
           'Định luật bảo toàn khối lượng và bảo toàn nguyên tố Lomonosov',
@@ -310,7 +310,7 @@ export const ClassTelemetryMode: React.FC<ClassTelemetryModeProps> = ({
                   <th className="py-2.5 px-3">Học sinh</th>
                   <th className="py-2.5 px-3">Sóng Sin (Toán)</th>
                   <th className="py-2.5 px-3">Ném xiên / RLC (Lý)</th>
-                  <th className="py-2.5 px-3">Cân bằng Oxi (Hóa)</th>
+                  <th className="py-2.5 px-3">Cân bằng Oxygen (Hóa)</th>
                   <th className="py-2.5 px-3">ADN / Khí khổng (Sinh)</th>
                   <th className="py-2.5 px-3">Điểm Grit</th>
                 </tr>

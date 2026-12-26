@@ -125,8 +125,8 @@ export function shapeOf(pts: UV[]): {hump: boolean; rise: boolean} {
   return {hump: top - Math.max(a, b) > 0.1 && inside > 0.2 && inside < 0.8 && Math.min(...v) > -0.05 && a > 0.06, rise: b - a > 0.25 && falls < 0.12 * (top - Math.min(...v)) && Math.min(...v) > -0.05};
 }
 
-/** chữ ở đầu trục và vạch số trên trục */
-const readAxes = (A: Axes) => (fig: Fig, notes: Note[]): Fig => {
+/** chữ ở đầu trục và vạch số trên trục; trục ghi x, v, a thì là đồ thị chuyển động nên đường tăng trưởng không nhận chữ ấy */
+const readAxes = (A: Axes, moves = true) => (fig: Fig, notes: Note[]): Fig => {
   const num = {...fig.num};
   let q = fig.q as string | undefined;
   const best = {x: 0, y: 0};
@@ -144,9 +144,9 @@ const readAxes = (A: Axes) => (fig: Fig, notes: Note[]): Fig => {
         best.y = v;
         num.Y = Number((val / snap(v, fig.pts as UV[], 1)).toPrecision(3));
       }
-    } else if (atTop && /^[xvas]/i.test(s)) q = s[0].toLowerCase() === 's' ? 'x' : s[0].toLowerCase();
+    } else if (atTop && /^([xvas](?!\p{L})|vận)/iu.test(s)) q = s[0].toLowerCase() === 's' ? 'x' : s[0].toLowerCase();
   }
-  return {...fig, num, ...(q ? {q} : {})};
+  return {...fig, num, ...(q && moves ? {q} : {})};
 };
 /** vạch số ghi lệch vài px so với điểm gãy của đồ thị: lấy đúng điểm gãy */
 const snap = (w: number, pts: UV[], k: 0 | 1) => {
@@ -169,7 +169,7 @@ export function graphs(L: Look): Found[] {
   const tidy = [[left, R], end(R, P(1, 0)), [low, T], end(T, P(0, -1)), c.pts.map(at)];
   const make = (kind: keyof typeof GRAPH_KINDS, num: Fig['num'], extra: Record<string, unknown> = {}): Found => ({
     label: GRAPH_KINDS[kind], sure: A.arrows > 0, used: A.used, tidy, slots: kind === 'energy' ? [{key: 'Ea', dim: 'energy', sym: 'Ea', at: at(c.pts[Math.floor(c.pts.length / 2)])}, {key: 'dH', dim: 'energy', sym: 'ΔH', at: at(c.pts[c.pts.length - 1])}] : [],
-    fig: {kind, num, pts: c.pts, poly: c.poly, ...extra}, refine: kind === 'energy' ? undefined : readAxes(A),
+    fig: {kind, num, pts: c.pts, poly: c.poly, ...extra}, refine: kind === 'energy' ? undefined : readAxes(A, kind !== 'growth'),
   });
   const v = c.pts.map((p) => p[1]);
   const [a, b, top] = [v[0], v[v.length - 1], Math.max(...v)];

@@ -1,15 +1,16 @@
 /** Suy luận trên phả hệ một gene hai allele: liệt kê mọi cách gán kiểu gene hợp lệ, tính xác suất từng người và của người con tiếp theo. */
 import type {Person} from './chembio';
 
-export type Mode = 'ar' | 'ad' | 'xr' | 'xd';
+export type Mode = 'ar' | 'ad' | 'xr' | 'xd' | 'y';
 export const MODES: Record<Mode, string> = {
-  ar: 'Lặn, NST thường', ad: 'Trội, NST thường', xr: 'Lặn, NST X', xd: 'Trội, NST X',
+  ar: 'Lặn, NST thường', ad: 'Trội, NST thường', xr: 'Lặn, NST X', xd: 'Trội, NST X', y: 'Nằm trên NST Y',
 };
-/** số allele gây bệnh: người thường 0–2; nam trên X chỉ 0–1 */
-const copies = (mode: Mode, male: boolean) => (mode[0] === 'x' && male ? [0, 1] : [0, 1, 2]);
-export const ill = (mode: Mode, male: boolean, g: number) => (mode === 'ar' ? g === 2 : mode === 'ad' || mode === 'xd' ? g > 0 : male ? g === 1 : g === 2);
+/** số allele gây bệnh: người thường 0–2; nam trên X chỉ 0–1; gene trên Y thì nữ không có */
+const copies = (mode: Mode, male: boolean) => (mode === 'y' ? (male ? [0, 1] : [0]) : mode[0] === 'x' && male ? [0, 1] : [0, 1, 2]);
+export const ill = (mode: Mode, male: boolean, g: number) => (mode === 'y' ? male && g === 1 : mode === 'ar' ? g === 2 : mode === 'ad' || mode === 'xd' ? g > 0 : male ? g === 1 : g === 2);
 /** xác suất con mang g allele bệnh khi biết bố, mẹ */
 export function pass(mode: Mode, dad: number, mom: number, male: boolean, g: number): number {
+  if (mode === 'y') return g === (male ? dad : 0) ? 1 : 0;
   const m1 = mom / 2;
   if (mode[0] === 'x') {
     if (male) return g === 1 ? m1 : 1 - m1;
@@ -33,7 +34,7 @@ export function solvePedigree(people: Person[], pairs: [number, number][], mode:
   const geno = people.map(() => [0, 0, 0]);
   const next = pairs.map(() => ({any: 0, son: 0, daughter: 0}));
   let total = 0;
-  const prior = (male: boolean, k: number) => (mode[0] === 'x' && male ? [1 - q, q][k] : [(1 - q) ** 2, 2 * q * (1 - q), q * q][k]);
+  const prior = (male: boolean, k: number) => (mode === 'y' && !male ? 1 : mode !== 'ar' && mode !== 'ad' && male ? [1 - q, q][k] : [(1 - q) ** 2, 2 * q * (1 - q), q * q][k]);
   const child = (d: number, m: number, male: boolean) => copies(mode, male).reduce((s, k) => s + (ill(mode, male, k) ? pass(mode, d, m, male, k) : 0), 0);
   // người trong danh sách xếp theo thế hệ nên bố mẹ luôn đứng trước con
   const go = (i: number, w: number) => {
@@ -63,6 +64,7 @@ export function solvePedigree(people: Person[], pairs: [number, number][], mode:
 }
 /** allele gây bệnh là A (trội) hay a (lặn) */
 export const genoName = (mode: Mode, male: boolean, k: number) => {
+  if (mode === 'y') return male ? `XY${k ? 'ᵃ' : 'ᴬ'}` : 'XX';
   const [bad, good] = mode[1] === 'd' ? ['A', 'a'] : ['a', 'A'];
   if (mode[0] === 'x') {
     const X = (c: string) => `X${c === 'A' ? 'ᴬ' : 'ᵃ'}`;

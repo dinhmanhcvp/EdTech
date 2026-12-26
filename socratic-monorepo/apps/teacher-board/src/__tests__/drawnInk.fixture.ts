@@ -61,6 +61,20 @@ export const MECH: Record<string, (s: number) => Ink[]> = {
     const q = sketchPad(s);
     return [q.line([100, 200], [620, 200]), ...q.tri([360, 200], [335, 240], [385, 240]), q.line([150, 200], [150, 270]), ...q.box(150, 296, 54, 50), q.line([540, 200], [540, 280]), ...q.box(540, 305, 50, 48)];
   },
+  leverPress: (s) => {
+    const q = sketchPad(s);
+    // tay ấn đầu trái từ trên xuống, bẩy vật bên phải
+    return [q.line([100, 300], [600, 300]), ...q.tri([400, 300], [372, 345], [428, 345]), ...q.box(540, 265, 80, 66), ...q.arrow(130, 210, 130, 294)];
+  },
+  leverEnd: (s) => {
+    const q = sketchPad(s);
+    // điểm tựa ở đầu thanh, vật ở giữa, tay nâng đầu kia (xe cút kít)
+    return [q.line([100, 300], [600, 300]), ...q.tri([104, 300], [78, 345], [132, 345]), ...q.box(280, 268, 78, 60), ...q.arrow(570, 298, 570, 200)];
+  },
+  leverThree: (s) => {
+    const q = sketchPad(s);
+    return [q.line([80, 300], [620, 300]), ...q.tri([350, 300], [320, 345], [380, 345]), ...q.box(130, 272, 56, 50), ...q.box(250, 274, 52, 46), ...q.box(560, 265, 78, 66)];
+  },
   incline: (s) => {
     const q = sketchPad(s);
     // khối đặt trên mặt nghiêng (α ≈ 30°)
@@ -70,6 +84,11 @@ export const MECH: Record<string, (s: number) => Ink[]> = {
     const o = [...q.tri([100, 160], [100, 400], [515, 400])];
     const c = pen(s + 50, 1.2, 3);
     return [...o, c.line(at(-34, 2), at(-34, 48), at(34, 48), at(34, 2), at(-34, 2))];
+  },
+  inclineGround: (s) => {
+    const q = sketchPad(s);
+    // mặt đất kéo dài quá chân dốc, bi trên dốc có mũi tên vận tốc
+    return [q.line([150, 200], [500, 420]), q.line([100, 420], [560, 420]), ...q.hatch(100, 560, 440), q.line([150, 200], [150, 420]), q.ring(264, 251, 17), ...q.arrow(281, 262, 336, 296)];
   },
   pendulum: (s) => {
     const q = sketchPad(s);
@@ -118,7 +137,7 @@ const inner = (x: number, y: number, r: number, k: number): [V, V] => {
 /** chữ nguệch ngoạc cỡ nhỏ thay cho nhãn (O, H…) */
 const letter = (q: ReturnType<typeof sketchPad>, x: number, y: number): Ink[] => [q.ring(x, y, 8), q.small(x + 14, y - 9, 0, 18), q.small(x + 26, y - 9, 0, 18), q.small(x + 14, y, 12, 0)];
 
-/** ống dây và lõi sắt: cuộn một nét, cuộn kéo liền dây nối, từng vòng xiên, lõi ngoài / trong ống, ống đứng, ống không lõi có dây nối */
+/** ống dây và lõi sắt: cuộn một nét, cuộn kéo liền dây nối, từng vòng xiên, lõi ngoài / trong ống, ống đứng, ống không lõi có dây nối, lõi vẽ hai vạch */
 export const COILS: Record<string, (s: number) => Ink[]> = {
   coilCore: (s) => {
     const q = sketchPad(s);
@@ -139,6 +158,10 @@ export const COILS: Record<string, (s: number) => Ink[]> = {
   coilOnly: (s) => {
     const q = sketchPad(s);
     return [q.loopCoil(300, 300, 520, 300, 8, 45), q.line([300, 300], [300, 440]), q.line([528, 300], [528, 440])];
+  },
+  coilLines: (s) => {
+    const q = sketchPad(s);
+    return [q.loopCoil(300, 300, 520, 300, 8, 45), q.line([250, 288], [575, 288]), q.line([250, 312], [575, 312]), q.line([300, 300], [300, 440]), q.line([528, 300], [528, 440])];
   },
 };
 
@@ -301,6 +324,11 @@ export const MORE: Record<string, (s: number) => Ink[]> = {
   throwFlat: (s) => {
     const q = sketchPad(s);
     return [q.line([60, 160], [150, 160], [150, 420]), q.curve(...arcOf(150, 160, 330, 0, 260)), q.ring(150, 148, 12), ...ground(q, 150, 600, 420), ...q.arrow(162, 146, 250, 146)];
+  },
+  throwDown: (s) => {
+    const q = sketchPad(s);
+    // ném chúc xuống từ mái nhà
+    return [q.line([60, 140], [150, 140], [150, 420]), q.curve(...Array.from({length: 40}, (_, i): V => [150 + 6 * i, 128 + 0.9 * 6 * i + 0.0013 * (6 * i) ** 2])), q.ring(150, 128, 12), ...ground(q, 150, 600, 420), ...q.arrow(160, 138, 214, 188)];
   },
   throwDash: (s) => {
     const q = sketchPad(s);

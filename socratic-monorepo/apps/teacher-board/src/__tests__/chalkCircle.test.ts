@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {circledInk, circleIntent, decideCircle, joinedCircles, keepCircles, turnsOf, type CircleFacts} from '../utils/chalkCircle';
+import {circledInk, circleTo, joinedCircles, keepCircles, readText, turnsOf} from '../utils/chalkCircle';
 import type {Stroke} from '../utils/lassoGeometry';
 import {eraseInZone} from '../utils/eraser';
 import {syncFocus} from '../utils/lessonFocus';
@@ -78,37 +78,23 @@ describe('vòng khoanh hay một phần của hình', () => {
   });
 });
 
-describe('khoanh để trực quan hay để nhấn trọng tâm', () => {
-  const f = (o: Partial<CircleFacts>): CircleFacts => ({turns: 1, figure: false, shown: false, text: '', latex: '', routable: true, ...o});
-  it.each([
-    ['hình vẽ chưa dựng', f({figure: true}), 'visualize'],
-    ['hình đã dựng rồi', f({figure: true, shown: true}), 'focus'],
-    ['hình, khoanh hai vòng', f({figure: true, turns: 2}), 'focus'],
-    ['hàm số', f({latex: 'y = x^3 - 3x + 2'}), 'visualize'],
-    ['hàm số f(x)', f({latex: 'f(x) = \\frac{x+1}{x-1}'}), 'visualize'],
-    ['phản ứng', f({latex: '2H_2 + O_2 \\rightarrow 2H_2O'}), 'visualize'],
-    ['đề có số liệu', f({text: 'Cho con lắc lò xo k = 100 N/m, m = 250 g'}), 'visualize'],
-    ['công thức tổng quát', f({latex: 'F = ma'}), 'focus'],
-    ['công thức có mũ và chỉ số', f({latex: 'E = \\frac{1}{2}mv^2'}), 'focus'],
-    ['chu kì con lắc', f({latex: 'T = 2\\pi\\sqrt{\\frac{l}{g}}'}), 'focus'],
-    ['đáp số', f({latex: 'x = 2'}), 'focus'],
-    ['đáp số có đơn vị', f({text: 'I = 0,5 A'}), 'focus'],
-    ['định luật', f({text: 'Định luật Ôm: I = U/R'}), 'focus'],
-    ['kết luận', f({text: 'Vậy hàm số đồng biến trên (0; 2)'}), 'focus'],
-    ['câu văn không có mô hình', f({text: 'Ý nghĩa nhan đề tác phẩm', routable: false}), 'focus'],
-    ['không đọc ra', f({}), 'focus'],
-    ['tên một mô hình', f({text: 'con lắc đơn'}), 'visualize'],
-  ] as const)('%s', (_n, facts, to) => expect(circleIntent(facts).to).toBe(to));
+it('khoanh một lần là trực quan; hai vòng liền tay hoặc khoanh thêm lần nữa là trọng tâm', () => {
+  const q = ink(write(sketchPad(2), 200, 200, 40, 'SO'));
+  for (const s of [1, 2, 3, 4]) {
+    expect(circleTo(turnsOf(lasso(q, s).points), false)).toBe('visualize');
+    expect(circleTo(turnsOf(lasso(q, s, 2).points), false)).toBe('focus');
+  }
+  expect(circleTo(1, true)).toBe('focus');
 });
 
-describe('đọc rồi quyết định; giữ trọng tâm khi lau bảng', () => {
+describe('đọc chữ trong vòng khoanh; giữ trọng tâm khi lau bảng', () => {
   const q = ink(write(sketchPad(2), 200, 200, 40, 'SO'));
-  const deps = {shown: false, again: false, figure: () => false, local: () => 'y = x^2', ai: async () => null, routes: (t: string) => !!t};
-  it('không có AI thì tin công thức đọc tại chỗ; AI đọc được thì theo AI; khoanh lại là đổi ý', async () => {
-    expect((await decideCircle(q, 1, deps)).to).toBe('visualize');
-    expect(await decideCircle(q, 1, {...deps, ai: async () => ({text: 'Kết luận: hàm số đồng biến', latex: ''})})).toMatchObject({to: 'focus', why: 'câu đúc kết', text: 'Kết luận: hàm số đồng biến'});
-    expect((await decideCircle(q, 1, {...deps, again: true, ai: async () => ({text: 'F = ma', latex: 'F = ma'})})).to).toBe('visualize');
-    expect((await decideCircle(q, 1, {...deps, ai: async () => { throw new Error('mạng'); }})).to).toBe('visualize');
+  const deps = {local: () => 'y = x^2', ai: async () => null};
+  it('không có AI thì tin công thức đọc tại chỗ; AI đọc được thì theo AI', async () => {
+    expect((await readText(q, deps)).latex).toBe('y = x^2');
+    const ai = async () => ({text: 'Kết luận: hàm số đồng biến', latex: ''});
+    expect((await readText(q, {...deps, ai})).text).toBe('Kết luận: hàm số đồng biến');
+    expect((await readText(q, {...deps, ai: async () => { throw new Error('mạng'); }})).latex).toBe('y = x^2');
   });
 
   it('lau sượt qua không mất vòng; lau quá 40% vòng là bỏ khoanh; lau cả nội dung thì vẫn giữ để tổng kết', () => {

@@ -12,6 +12,8 @@ export interface HandTarget {
   min: number;
   max: number;
   step: number;
+  /** trị số đang đặt kèm đơn vị, hiện ngay trên nút (tab Khung không có thanh trượt) */
+  shown?: string;
 }
 
 /** thanh trượt (theo data-testid) của đại lượng key: `…-<key>`, con trỏ `…-cursor` cho đích `__…` */
@@ -40,7 +42,7 @@ const inZone = (z: DOMRect, h: HandPos) => {
 const uIn = (z: DOMRect | null, h: HandPos) => (z ? Math.min(1, Math.max(0, (h.u * window.innerWidth - z.left) / z.width)) : h.u);
 
 /** nhãn đại lượng to cho bảng phấn (thay thanh trượt): chạm giữ để chọn (PICK_SEL trong chalkFrame) */
-const Chips: React.FC<{items: {key: string; label: string}[]; cur: string; down: boolean; pick: (k: string) => void}> = ({items, cur, down, pick}) => (
+const Chips: React.FC<{items: {key: string; label: string; shown?: string}[]; cur: string; down: boolean; pick: (k: string) => void}> = ({items, cur, down, pick}) => (
   <div className="flex flex-wrap items-center gap-2 text-sm text-[#4B473D]">
     <span className={`h-3 w-3 shrink-0 rounded-full ${down ? 'bg-[#F59E0B]' : 'bg-[#1D1B16]/20'}`} />
     Tay ↔
@@ -54,6 +56,7 @@ const Chips: React.FC<{items: {key: string; label: string}[]; cur: string; down:
         className={`rounded-full border px-4 py-2 text-base font-semibold ${q.key === cur ? 'border-[#F59E0B] bg-[#F59E0B] text-[#1D1B16]' : 'border-[#1D1B16]/25 bg-white text-[#1D1B16]'}`}
       >
         {q.label}
+        {q.shown && <span className="ml-1.5 font-mono font-medium tabular-nums">{q.shown}</span>}
       </button>
     ))}
   </div>

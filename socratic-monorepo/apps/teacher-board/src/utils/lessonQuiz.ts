@@ -47,7 +47,7 @@ BIO_POPULATION_GROWTH: tốc độ tăng trưởng r > tốc độ tăng cực �
 BIO_FOOD_WEB_ENERGY: năng lượng của sinh vật sản xuất > năng lượng ở sinh vật tiêu thụ bậc 1
 PHYS_EM_WAVE_3D: biên độ điện trường > biên độ B₀
 PHYS_NEWTON_CRADLE: số quả nâng lên > động lượng p
-PHYS_FREE_FALL: độ cao thả h > thời gian rơi t
+PHYS_FREE_FALL: độ cao thả h > thời gian rơi của bi thép
 PHYS_RELATIVE_VELOCITY: vận tốc dòng nước > thời gian qua sông
 PHYS_MEASUREMENT_ERROR: độ chia nhỏ nhất > sai số dụng cụ
 PHYS_MOMENT_LEVER: vật trái m₁ > moment bên trái M₁; cách điểm tựa d₁ > moment bên phải M₂

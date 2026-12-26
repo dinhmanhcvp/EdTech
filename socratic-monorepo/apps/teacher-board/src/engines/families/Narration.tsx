@@ -14,15 +14,15 @@ export const viNum = (v: number): string => v.toLocaleString('vi-VN', {maximumFr
 const unitOf = (u?: string) => (u ? ` ${u}` : '');
 
 /** Ba phần lời của kho mô tả, thành câu để đọc. */
-export const storyLines = (id: string): string[] => {
+export const storyLines = (id: string, why?: string): string[] => {
   const t = storyOf(id);
   // đang làm bài kiểm tra: chỉ tả hình, không kể trước điều sẽ xảy ra
   if (t && quizTrial()) return t.see ? [`Hình trông như sau. ${t.see}`] : [];
-  return t ? [t.see && `Hình trông như sau. ${t.see}`, t.happen && `Điều xảy ra. ${t.happen}`, t.feel && `Dễ hình dung hơn. ${t.feel}`].filter(Boolean) : [];
+  return t ? [t.see && `Hình trông như sau. ${t.see}`, (why ?? t.happen) && `Điều xảy ra. ${why ?? t.happen}`, t.feel && `Dễ hình dung hơn. ${t.feel}`].filter(Boolean) : [];
 };
 /** Lời giới thiệu mô hình: màn hình ghi gọn, giọng đọc nói đủ — tên, câu hỏi, rồi các ý riêng của từng loại mô hình. */
-export const introOf = (id: string, parts: (string | false | 0 | null | undefined)[], story = id): string =>
-  [PRESETS[id] && `Mô hình ${PRESETS[id].title}`, PRESETS[id]?.question && `Câu hỏi: ${PRESETS[id].question}`, ...storyLines(story), ...parts].filter((x): x is string => !!x).map((x) => x.trim().replace(/([^.?!…])$/, '$1.')).join(' ');
+export const introOf = (id: string, parts: (string | false | 0 | null | undefined)[], story = id, why?: string): string =>
+  [PRESETS[id] && `Mô hình ${PRESETS[id].title}`, PRESETS[id]?.question && `Câu hỏi: ${PRESETS[id].question}`, ...storyLines(story, why), ...parts].filter((x): x is string => !!x).map((x) => x.trim().replace(/([^.?!…])$/, '$1.')).join(' ');
 /** "Thầy cô có thể thay đổi: …, từ … đến …" */
 export const rangesOf = (q: PresetParam[] | undefined): string =>
   q?.length ? `Thầy cô có thể thay đổi: ${q.map((x) => `${x.label}, từ ${viNum(x.min)} đến ${viNum(x.max)}${unitOf(x.unit)}`).join('; ')}` : '';
@@ -69,7 +69,7 @@ export function useNarration(intro: string, lines: [string, string][]): void {
 /** Đã báo thiếu giọng trong lần mở trang này: không báo lại (che mô hình) mỗi khi mở mô hình khác; tắt rồi bật lại thì báo lại. */
 let told = false;
 
-export const NarrateToggle: React.FC<{className?: string}> = ({className = ''}) => {
+export const NarrateToggle: React.FC<{className?: string; label?: boolean}> = ({className = '', label = false}) => {
   const on = useNarrateOn();
   const [noVoice, setNoVoice] = useState(false);
   useEffect(() => {
@@ -97,7 +97,7 @@ export const NarrateToggle: React.FC<{className?: string}> = ({className = ''}) 
       aria-label="Đọc cho học sinh khiếm thị"
       className={`${on ? 'bg-emerald-100 text-emerald-800' : 'hover:bg-stone-100 text-stone-700'} cursor-pointer ${className}`}
     >
-      {on ? '🔊' : '🔈'}
+      {on ? '🔊' : '🔈'}{label && (on ? ' Đang đọc to, chạm để tắt' : ' Đọc cho học sinh khiếm thị')}
     </button>
     {on && noVoice && (
       <span role="alert" data-testid="narrate-no-voice" className="absolute bottom-full right-0 z-10 mb-2 w-64 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 shadow">

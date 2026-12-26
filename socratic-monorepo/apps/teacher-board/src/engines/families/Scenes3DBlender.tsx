@@ -250,7 +250,7 @@ const cellScene: SceneDef = {
       depG.visible = s.cell !== 'nacl';
       depG.scale.set(1, 0.12 + 0.88 * d * 1.8, 1);
       tint(dep, 'copper', s.cell === 'cuso4' ? '#B87333' : '#D4D4D8');
-      // bọt khí: anot luôn có khí; catot chỉ có khi sinh khí (NaCl: H₂)
+      // bọt khí: anode luôn có khí; cathode chỉ có khi sinh khí (NaCl: H₂)
       const speed = 0.35 + p.I * 0.06;
       const nb = Math.round(6 + p.I * 2);
       const bub = (sw: ReturnType<typeof swarm>, x0: number, on: boolean) => {
@@ -263,7 +263,7 @@ const cellScene: SceneDef = {
       };
       bub(bubC, -0.62, s.cell === 'nacl');
       bub(bubA, 0.62, true);
-      // ion: cation (xanh) trôi về catot, anion (đỏ) về anot
+      // ion: cation (xanh) trôi về cathode, anion (đỏ) về anode
       for (let i = 0; i < NI; i++) {
         const f = (t * 0.12 * (0.5 + p.I * 0.1) + seed[i][0]) % 1;
         const y = 0.5 + seed[i][1] * 1.4;
@@ -273,17 +273,17 @@ const cellScene: SceneDef = {
       }
       cat.flush(NI);
       ani.flush(NI);
-      // electron chạy trong dây: từ cực âm nguồn tới catot (dây đen), từ anot về cực dương (dây đỏ)
+      // electron chạy trong dây: từ cực âm nguồn tới cathode (dây đen), từ anode về cực dương (dây đỏ)
       const ef = (t * 0.07 * (0.5 + p.I * 0.18)) % 1;
       for (let i = 0; i < NE; i++) {
         el.at(i, ...polyAt([...WIRE_BLACK].reverse(), ef + i / NE));
         el.at(NE + i, ...polyAt(WIRE_RED, ef + i / NE));
       }
       el.flush(NE * 2);
-      tC(V(-0.62, 2.95, 0), undefined, 'catot (−)');
-      tA(V(0.62, 2.95, 0), undefined, 'anot (+)');
-      k.caption(`catot: ${cell.cathode}
-anot: ${cell.anode} · ${f2(m)} g ${cell.cName}`);
+      tC(V(-0.62, 2.95, 0), undefined, 'cathode (−)');
+      tA(V(0.62, 2.95, 0), undefined, 'anode (+)');
+      k.caption(`cathode: ${cell.cathode}
+anode: ${cell.anode} · ${f2(m)} g ${cell.cName}`);
     };
   },
 };

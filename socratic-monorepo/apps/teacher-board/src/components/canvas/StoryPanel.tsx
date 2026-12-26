@@ -1,7 +1,7 @@
 'use client';
 
 import React, {useEffect, useRef, useState} from 'react';
-import {liveEffects, liveState, useLiveVersion} from '../../utils/liveModel';
+import {liveState, useLiveVersion} from '../../utils/liveModel';
 import {narrateOn, speak} from '../../utils/narrate';
 import {storyOf} from '../../utils/story';
 import {sayAfter, showOnModel, STORY_CMD, type StoryCmdEvent} from '../../utils/modelQa';
@@ -9,7 +9,7 @@ import {MathText} from '../ui/MathText';
 
 const BTN = 'min-h-[36px] rounded-full border border-amber-300 bg-white px-3 text-[12px] font-semibold text-[#78350F] hover:border-amber-500 cursor-pointer';
 
-/** Lời mô tả và câu hỏi gợi mở của mô hình đang mở: đoán trước, xin gợi ý, xem trên hình, rồi mới tới ý chính. */
+/** Câu hỏi gợi mở của mô hình đang mở (lời mô tả ở `DescribePanel`): đoán trước, xin gợi ý, xem trên hình, rồi mới tới ý chính. */
 export const StoryPanel: React.FC = () => {
   useLiveVersion();
   const st = liveState();
@@ -47,9 +47,6 @@ export const StoryPanel: React.FC = () => {
     go(k);
     out(story.asks[k].q);
   };
-  const eff = liveEffects();
-  const lines: [string, string][] = [['Hình trông thế nào', story.see], ['Điều gì xảy ra', story.happen], ['Dễ hình dung', story.feel]];
-  if (eff.length) lines.push(['Khi thay đổi', eff.join(' ')]);
   return (
     <div data-testid="story-panel" onClick={(e) => e.stopPropagation()} className="mt-2 cursor-default border-t border-amber-200 pt-2 text-left font-sans text-[13px] leading-relaxed text-[#78350F]">
       <div role="group" aria-label="Câu hỏi gợi mở về mô hình">
@@ -67,15 +64,6 @@ export const StoryPanel: React.FC = () => {
           <button type="button" data-testid="story-read-ask" className={BTN} aria-label="Đọc to câu hỏi" onClick={() => speak(ask.q, true)}>🔊</button>
         </div>
       </div>
-      <details className="mt-2" data-testid="story-text">
-        <summary className="cursor-pointer font-semibold min-h-[36px] flex items-center">Mô tả bằng lời</summary>
-        {lines.map(([h, t]) => (
-          <div key={h} className="mt-1.5 flex items-start gap-2">
-            <p className="flex-1"><b>{h}. </b>{t}</p>
-            <button type="button" aria-label={`Đọc to: ${h}`} className={`${BTN} shrink-0`} onClick={() => speak(`${h}. ${t}`, true)}>🔊</button>
-          </div>
-        ))}
-      </details>
     </div>
   );
 };

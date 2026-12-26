@@ -9,9 +9,36 @@ import { studentAppUrl } from '../utils/apiBase';
 import { consoleBase } from '../utils/boardSession';
 import { TeacherCodeGate } from '../components/common/TeacherCodeGate';
 import { loadUserModels } from '../utils/userModels/remote';
-import { installChalkFrame, loadChalkFrame } from '../utils/chalkFrame';
+import { installChalkFrame, loadChalkFrame, saveChalkFrame } from '../utils/chalkFrame';
 
-function UnifiedPlatformPage() {
+/** Bảng thường / Khung cảm ứng: cùng một bảng, tab Khung bật chế độ bảng phấn và tự trực quan khi dừng tay. */
+function FrameTabs({ frame, onFrame }: { frame: boolean; onFrame: (on: boolean) => void }) {
+  const tab = (on: boolean, label: string, title: string) => (
+    <button
+      type="button"
+      aria-pressed={frame === on}
+      data-testid={on ? 'tab-khung' : 'tab-bang'}
+      onClick={() => onFrame(on)}
+      title={title}
+      className={`px-3 py-1 rounded-full text-xs font-semibold transition ${frame === on ? 'bg-stone-900 text-white' : 'text-stone-600 hover:text-stone-900'}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div data-chalk-tab="" className="flex items-center gap-0.5 rounded-full bg-stone-100 p-0.5">
+      {tab(false, 'Bảng', 'Bảng tương tác thường')}
+      {tab(true, 'Khung', 'Khung cảm ứng: vẽ, viết xong là tự trực quan, chạm vào nửa bảng của mô hình là cầm vật')}
+      {frame && (
+        <a href="/khung" data-testid="link-can-khung" title="Hiệu chỉnh 4 góc và cỡ vết phấn, vết tay" className="px-2 py-1 text-xs text-stone-600 underline hover:text-stone-900">
+          Cân khung
+        </a>
+      )}
+    </div>
+  );
+}
+
+function UnifiedPlatformPage({ frame, onFrame }: { frame: boolean; onFrame: (on: boolean) => void }) {
 
   const [activeMode, setActiveMode] = useState<'BOARD' | 'SOCRATIC' | 'ANALYTICS'>('BOARD');
   const [curriculumLevel, setCurriculumLevel] = useState<CurriculumLevel>('THPT_STANDARD');
@@ -122,7 +149,7 @@ function UnifiedPlatformPage() {
     CHEM_EQUILIBRIUM_TITRATION: {
       engine: 'CHEMISTRY',
       templateId: 'CHEM_EQUILIBRIUM_TITRATION',
-      recognizedLatex: '\\text{C}_6\\text{H}_6 \\quad \\text{Vòng Benzen 3D & Động học Arrhenius}',
+      recognizedLatex: '\\text{C}_6\\text{H}_6 \\quad \\text{Vòng Benzene 3D & Động học Arrhenius}',
       ocrAlternatives: ['C6H6 Benzene', 'NH3 Ammonia'],
       parameters: [
         { key: 'T', label: 'Nhiệt độ (T)', unit: 'K', defaultValue: 350.0, min: 250.0, max: 500.0, step: 10.0 },
@@ -141,7 +168,7 @@ function UnifiedPlatformPage() {
         { key: 'c2', label: 'Hệ số O₂', unit: '', defaultValue: 3.0, min: 1.0, max: 6.0, step: 1.0 },
         { key: 'c3', label: 'Hệ số Fe₂O₃', unit: '', defaultValue: 2.0, min: 1.0, max: 4.0, step: 1.0 },
       ],
-      socraticQuestion: 'Chiếc cân đang lệch về phía nào? Em cần chọn bội chung nhỏ nhất là mấy để số Oxi hai vế thăng bằng?',
+      socraticQuestion: 'Chiếc cân đang lệch về phía nào? Em cần chọn bội chung nhỏ nhất là mấy để số Oxygen hai vế thăng bằng?',
     },
     BIO_PHOTOSYNTHESIS: {
       engine: 'BIOLOGY',
@@ -175,6 +202,7 @@ function UnifiedPlatformPage() {
           <span className="font-mono text-[10px] tracking-wider text-stone-700 font-bold hidden sm:inline px-1">
             SOCRATIC BOARD
           </span>
+          <FrameTabs frame={frame} onFrame={onFrame} />
           <div className="h-3.5 w-px bg-stone-300 hidden sm:block" />
           <button
             type="button"
@@ -268,6 +296,7 @@ function UnifiedPlatformPage() {
 
           {/* Right: Curriculum Depth Toggle, AI Settings & Export Action */}
           <div className="flex items-center gap-2">
+            <FrameTabs frame={frame} onFrame={onFrame} />
             {/* Curriculum Depth Segmented Toggle */}
             <div
               className="flex items-center bg-[#F2F0EA] border border-[#E6E4DD] p-1 rounded-xl"
@@ -387,6 +416,7 @@ function UnifiedPlatformPage() {
           <SmartboardCanvas
             initialBlueprint={selectedDemoBlueprint}
             apiEndpoint="/api/v1/canvas/compile-lasso"
+            frameMode={frame}
           />
         </div>
 
@@ -400,14 +430,17 @@ function UnifiedPlatformPage() {
 
 // Vào bảng phải nhập mã giáo viên (utils/teacherAccess.ts)
 export default function BoardPage() {
-  // khung cảm ứng trên bảng phấn (bật ở /khung): bọc cả màn mã giáo viên, vì khung lắp xoay thì chạm số cũng phải qua hiệu chỉnh 4 góc
-  useEffect(() => {
-    const c = loadChalkFrame();
-    return c.on ? installChalkFrame(c) : undefined;
-  }, []);
+  // khung cảm ứng trên bảng phấn (bật ở tab Khung hoặc ở /khung): bọc cả màn mã giáo viên, vì khung lắp xoay thì chạm số cũng phải qua hiệu chỉnh 4 góc
+  const [frame, setFrame] = useState(false);
+  useEffect(() => setFrame(loadChalkFrame().on), []);
+  useEffect(() => (frame ? installChalkFrame(loadChalkFrame()) : undefined), [frame]);
+  const onFrame = (on: boolean) => {
+    saveChalkFrame({ ...loadChalkFrame(), on });
+    setFrame(on);
+  };
   return (
     <TeacherCodeGate>
-      <UnifiedPlatformPage />
+      <UnifiedPlatformPage frame={frame} onFrame={onFrame} />
     </TeacherCodeGate>
   );
 }

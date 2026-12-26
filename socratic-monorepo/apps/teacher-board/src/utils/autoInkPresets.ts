@@ -295,7 +295,7 @@ const scene3Blueprint: SimulationBlueprint = {
     { key: 'helicaseProgress', label: 'Tiến trình Helicase tách mạch', unit: '%', defaultValue: 50.0, min: 0.0, max: 100.0, step: 5.0 },
     { key: 'co2Concentration', label: 'Nồng độ CO₂ khuếch tán', unit: 'ppm', defaultValue: 415.0, min: 200.0, max: 800.0, step: 25.0 }
   ],
-  socraticQuestion: 'Trong pha sáng của quang hợp, các phân tử nước H2O bị phân ly giải phóng khí Oxi nhờ quá trình nào? Nhiệt độ môi trường ảnh hưởng như thế nào đến hoạt tính enzyme RuBisCO?',
+  socraticQuestion: 'Trong pha sáng của quang hợp, các phân tử nước H2O bị phân ly giải phóng khí Oxygen nhờ quá trình nào? Nhiệt độ môi trường ảnh hưởng như thế nào đến hoạt tính enzyme RuBisCO?',
   curriculumLevel: 'THPT_STANDARD'
 };
 

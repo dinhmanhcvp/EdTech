@@ -609,8 +609,8 @@ function drawElectro(ctx: CanvasRenderingContext2D, W: number, bench: number, v:
   ctx.fillStyle = '#FBBF24';
   ctx.fillRect(cx - 16, top - 70, 32, 20);
   label(ctx, '−   +', cx, top - 55, INK, 'center', true);
-  label(ctx, 'catot (−)', ex[0], top - 38, MUTED, 'center');
-  label(ctx, 'anot (+)', ex[1], top - 38, MUTED, 'center');
+  label(ctx, 'cathode (−)', ex[0], top - 38, MUTED, 'center');
+  label(ctx, 'anode (+)', ex[1], top - 38, MUTED, 'center');
   label(ctx, labels.start, cx, bench + 22, INK, 'center', true);
   if (!none && t > 0.8) {
     const cathodeGas = v.gases.find((g) => g.formula === 'H2');
@@ -620,7 +620,7 @@ function drawElectro(ctx: CanvasRenderingContext2D, W: number, bench: number, v:
     if (anodeGas?.color) gasAbove(ctx, ex[1], liquidTop - 10, 20, anodeGas.color, p, t);
     if (cathodeGas && p > 0.2) label(ctx, '↑ H₂', ex[0] - 14, liquidTop - 8, '#0369A1', 'right', true);
     if (anodeGas && p > 0.2) label(ctx, `↑ ${pretty(anodeGas.formula)}`, ex[1] + 14, liquidTop - 8, '#0369A1', 'left', true);
-    if (v.deposit && p > 0.3) label(ctx, `${pretty(v.deposit.formula)} bám catot`, ex[0] - 14, bench - 30, '#92400E', 'right');
+    if (v.deposit && p > 0.3) label(ctx, `${pretty(v.deposit.formula)} bám cathode`, ex[0] - 14, bench - 30, '#92400E', 'right');
   }
 }
 
@@ -686,7 +686,7 @@ function drawGas(ctx: CanvasRenderingContext2D, W: number, bench: number, v: Vis
 
 const MONO_COLORS = ['#2563EB', '#C2410C', '#059669', '#7C3AED'];
 /**
- * Trùng hợp / trùng ngưng / tạo peptit: các mắt xích (hạt màu theo loại monome) từ chỗ rải rác trôi vào hàng và nối thành mạch;
+ * Trùng hợp / trùng ngưng / tạo peptide: các mắt xích (hạt màu theo loại monomer) từ chỗ rải rác trôi vào hàng và nối thành mạch;
  * trùng ngưng thì mỗi lần nối có một phân tử nước nhỏ tách ra bay đi.
  */
 function drawPoly(ctx: CanvasRenderingContext2D, W: number, bench: number, v: Visual, t: number, p: number) {
@@ -757,7 +757,7 @@ function drawPoly(ctx: CanvasRenderingContext2D, W: number, bench: number, v: Vi
     label(ctx, `${peptide ? shortName(m) + ' = ' : 'mắt xích từ '}${pretty(m)}`, 42, 28 + i * 20, INK);
   });
   if (p > 0.95) label(ctx, `→ ${peptide ? shortName(info.product) : pretty(info.product)}${info.byproduct ? ` + ${pretty(info.byproduct)}` : ''}`, x0, bench - 12, '#92400E', 'left', true);
-  else label(ctx, peptide ? 'nhóm –COOH nối với nhóm –NH₂ (liên kết peptit –CO–NH–)' : info.byproduct ? 'mỗi lần nối hai mắt xích tách ra một phân tử nước' : 'liên kết đôi mở ra, các mắt xích nối thành mạch dài', x0, bench - 12, MUTED);
+  else label(ctx, peptide ? 'nhóm –COOH nối với nhóm –NH₂ (liên kết peptide –CO–NH–)' : info.byproduct ? 'mỗi lần nối hai mắt xích tách ra một phân tử nước' : 'liên kết đôi mở ra, các mắt xích nối thành mạch dài', x0, bench - 12, MUTED);
 }
 
 const AA: Record<string, string> = {H2NCH2COOH: 'Gly', 'CH3CH(NH2)COOH': 'Ala', '(CH3)2CHCH(NH2)COOH': 'Val', H2NCH2CONHCH2COOH: 'Gly-Gly', 'H2NCH2CONHCH(CH3)COOH': 'Gly-Ala', 'CH3CH(NH2)CONHCH2COOH': 'Ala-Gly'};

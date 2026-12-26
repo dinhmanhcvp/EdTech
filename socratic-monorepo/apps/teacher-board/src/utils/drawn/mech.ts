@@ -61,10 +61,10 @@ export function lever(L: Look): Found | null {
   const {span, tol, loops, segs, D} = L;
   const wedges = [
     ...loops.filter((b) => b.kind === 'triangle' && b.size > 0.045 * span && b.size < 0.42 * span).map((b) => ({strokes: b.strokes, apex: [...b.corners].sort((p, q) => p.y - q.y)[0], c: b.c, size: b.size})),
-    // chữ Λ không có đáy
+    // chữ Λ không có đáy; gạch chéo của trần có móc đầu nét cũng gập nhưng nhỏ và lệch hẳn một bên
     ...D.flatMap((_, i) => {
       const s = segs.filter((q) => q.i === i);
-      if (s.length !== 2 || s.some((q) => q.tilt < 35 || q.len > 0.3 * span)) return [];
+      if (s.length !== 2 || s.some((q) => q.tilt < 35 || q.len > 0.3 * span || q.len < 0.045 * span) || Math.min(s[0].len, s[1].len) < 0.5 * Math.max(s[0].len, s[1].len)) return [];
       const apex = s[0].b;
       return apex.y < s[0].a.y && apex.y < s[1].b.y ? [{strokes: [i], apex, c: mid(s[0].a, s[1].b), size: Math.max(s[0].len, s[1].len)}] : [];
     }),
@@ -79,10 +79,11 @@ export function lever(L: Look): Found | null {
     const [l, r] = bar.a.x < bar.b.x ? [bar.a, bar.b] : [bar.b, bar.a];
     const len = dist(l, r);
     const along = (p: Pt) => project(p, l, r).t * len;
-    const O = along(w.apex);
-    if (O < 0.04 * len || O > 0.96 * len) continue;
+    // điểm tựa ở ngay đầu thanh (xe cút kít, cái mở nắp chai): phải có lực nâng thì mới là đòn bẩy
+    const end = along(w.apex) < 0.06 * len ? 0 : along(w.apex) > 0.94 * len ? len : null;
+    const O = end ?? along(w.apex);
     const used = new Set([...bar.strokes, ...w.strokes]);
-    const loads: {s: number; hang: boolean; force?: boolean; at: Pt; blob?: Blob}[] = [];
+    const loads: {s: number; hang: boolean; force?: boolean; up?: boolean; press?: boolean; at: Pt; blob?: Blob}[] = [];
     for (const b of loops) {
       if (!isBody(b) || b.strokes.some((i) => used.has(i)) || b.size > 0.4 * span || b.size < 0.035 * span) continue;
       const gap = Math.min(...b.pts.map((p) => project(p, l, r).d)) - bar.th;
@@ -96,17 +97,21 @@ export function lever(L: Look): Found | null {
       }
       b.strokes.forEach((i) => used.add(i));
     }
-    // mũi tên lực kéo xuống
+    // mũi tên lực: một đầu ở thanh, ngọn quay lên là lực nâng, quay xuống là lực kéo hay ấn
     for (const s of segs) {
       if (used.has(s.i) || s.tilt < 65 || s.len < 0.08 * span || s.len > 0.6 * span) continue;
       const [t, d] = topDown(s);
-      if (project(t, l, r).d > 1.3 * tol + bar.th) continue;
-      const h = headsAt(L, d, t, new Set([...used, s.i]));
-      const hooked = segs.some((q) => q.i === s.i && q !== s && q.len < 0.4 * s.len && Math.min(dist(q.a, d), dist(q.b, d)) < 0.5 * tol);
-      if (!h.strokes.length && !hooked) continue;
-      [s.i, ...h.strokes].forEach((i) => used.add(i));
-      loads.push({s: along(t), hang: true, force: true, at: d});
+      const [hang, far, near] = project(t, l, r).d < project(d, l, r).d ? [true, d, t] : [false, t, d];
+      if (project(near, l, r).d > 1.3 * tol + bar.th || along(near) < -tol || along(near) > len + tol) continue;
+      const free = new Set([...used, s.i]);
+      const [atFar, atBar] = [headsAt(L, far, near, free), headsAt(L, near, far, free)];
+      const hooked = (e: Pt) => segs.some((q) => q.i === s.i && q !== s && q.len < 0.4 * s.len && Math.min(dist(q.a, e), dist(q.b, e)) < 0.5 * tol);
+      const out = atFar.strokes.length > 0 || hooked(far);
+      if (!out && !atBar.strokes.length && !hooked(near)) continue;
+      [s.i, ...(out ? atFar : atBar).strokes].forEach((i) => used.add(i));
+      loads.push({s: along(near), hang, force: true, up: hang !== out, press: !out, at: far});
     }
+    if (end !== null && !(loads.some((q) => q.up) && loads.some((q) => !q.up))) continue;
     if (!loads.length || loads.length > 6) continue;
     loads.sort((p, q) => p.s - q.s);
     const {big} = leftover(L, used);
@@ -121,7 +126,7 @@ export function lever(L: Look): Found | null {
     const slots: Slot[] = [];
     loads.forEach((q, i) => {
       num[`m${i}`] = m[i];
-      num[`d${i}`] = Math.max(0.05, round(Math.abs(q.s - O) * k, 0.05));
+      num[`d${i}`] = round(Math.abs(q.s - O) * k, 0.05);
       const foot = P(l.x + ((r.x - l.x) * (q.s + O)) / 2 / len, l.y + ((r.y - l.y) * (q.s + O)) / 2 / len);
       slots.push({key: `m${i}`, dim: 'mass', sym: `m${i + 1}`, at: q.at}, {key: `m${i}`, dim: 'force', sym: `F${i + 1}`, at: q.at, k: 0.1}, {key: `m${i}`, dim: 'force', sym: `P${i + 1}`, at: q.at, k: 0.1}, {key: `d${i}`, dim: 'length', sym: `d${i + 1}`, at: foot}, {key: `d${i}`, dim: 'length', sym: `l${i + 1}`, at: foot});
     });
@@ -136,12 +141,19 @@ export function lever(L: Look): Found | null {
         const c = P(x, q.hang ? Math.max(q.blob.c.y, y + bh + 14) : y - bh);
         tidy.push(bodyPts(q.blob, c));
         if (q.hang) tidy.push([P(x, y), P(x, c.y - bh)]);
-      } else tidy.push([P(x, y), P(x, q.at.y)], [P(x - 7, q.at.y - 12), P(x, q.at.y), P(x + 7, q.at.y - 12)]);
+      } else {
+        const [tip, back] = [q.press ? y : q.at.y, q.up ? 12 : -12];
+        tidy.push([P(x, y), P(x, q.at.y)], [P(x - 7, tip + back), P(x, tip), P(x + 7, tip + back)]);
+      }
     });
     return {
       label: 'Đòn bẩy', sure: true, used, slots, tidy,
-      hold: (p, v) => ((along(p) - O) / (loads[loads.length - 1].s - O || 1)) * v[`d${loads.length - 1}`],
-      fig: {kind: 'lever', num, bar: [round((O * k), 0.01), round((len - O) * k, 0.01)], loads: loads.map((q) => ({side: q.s < O ? -1 : 1, hang: q.hang, force: !!q.force, round: q.blob?.kind === 'circle'}))},
+      hold: (p, v) => {
+        const [last, d] = [loads[loads.length - 1], v[`d${loads.length - 1}`]];
+        // vật vẽ đúng điểm tựa: chưa có tỉ lệ riêng, lấy tỉ lệ của cả thanh
+        return d > 0 && Math.abs(last.s - O) > 1 ? ((along(p) - O) / (last.s - O)) * d : (along(p) - O) * (last.s < O ? -k : k);
+      },
+      fig: {kind: 'lever', num, bar: [round((O * k), 0.01), round((len - O) * k, 0.01)], loads: loads.map((q) => ({side: q.s < O ? -1 : 1, hang: q.hang, force: !!q.force, up: !!q.up, press: !!q.press, round: q.blob?.kind === 'circle'}))},
     };
   }
   return null;
@@ -161,13 +173,19 @@ export function incline(L: Look): Found | null {
   }
   // chỉ có đáy và mặt nghiêng (chữ ∠)
   for (const s of segs) {
-    if (s.tilt < 7 || s.tilt > 78 || s.len < 0.4 * span) continue;
+    if (s.tilt < 7 || s.tilt > 78 || s.len < 0.25 * span) continue;
+    const [neck, toe] = topDown(s);
+    // mặt dốc vẽ thành hai nét nối đuôi nhau (nhấc phấn giữa chừng)
+    const upper = segs.find((q) => q.i !== s.i && q.len > 0.25 * span && Math.abs(q.tilt - s.tilt) < 8 && dist(topDown(q)[1], neck) < 1.6 * tol && Math.sign(topDown(q)[0].x - neck.x) === Math.sign(neck.x - toe.x));
+    const top = upper ? topDown(upper)[0] : neck;
+    if (dist(top, toe) < 0.4 * span) continue;
     for (const g of segs) {
       if (g === s || g.tilt > 11 || g.len < 0.35 * span) continue;
-      const [top, toe] = topDown(s);
-      const near = endsOf(g).sort((p, q) => dist(p, toe) - dist(q, toe));
-      if (dist(near[0], toe) > 1.4 * tol || Math.sign(near[1].x - toe.x) !== Math.sign(top.x - toe.x)) continue;
-      wedges.push({strokes: [...new Set([s.i, g.i])], toe, top, foot: P(top.x, toe.y), poly: [toe, top, P(top.x, toe.y)]});
+      // mặt đất hay kéo dài quá chân dốc: chỉ cần chân dốc nằm trên đó và nó chạy vào dưới dốc
+      const side = Math.sign(top.x - toe.x);
+      const under = Math.max(...endsOf(g).map((p) => (p.x - toe.x) * side));
+      if (project(toe, g.a, g.b).d > 1.4 * tol || under < 0.5 * Math.abs(top.x - toe.x)) continue;
+      wedges.push({strokes: [...new Set([s.i, g.i, ...(upper ? [upper.i] : [])])], toe, top, foot: P(top.x, toe.y), poly: [toe, top, P(top.x, toe.y)]});
     }
   }
   for (const w of wedges.sort((p, q) => q.strokes.length - p.strokes.length)) {
@@ -222,6 +240,15 @@ export function pendulum(L: Look): Found | null {
     const ceil = segs.find((q) => q !== s && q.tilt < 20 && toSeg(top, q) < 1.3 * tol && q.len > 0.06 * span && !bob.strokes.includes(q.i));
     const used = new Set([s.i, ...bob.strokes]);
     if (ceil) [ceil.i, ...hatchOf(L, ceil, used)].forEach((i) => used.add(i));
+    // ngọn mũi tên ở đầu trên: đó là lực kéo vật, không phải dây treo
+    else if (headsAt(L, top, end, used).strokes.length) continue;
+    // con lắc vẽ ở nhiều vị trí (thẳng đứng và ở biên) là một con lắc; không có vị trí thẳng đứng thì là hai vật treo chung một điểm
+    const lean = (b: Blob) => Math.abs(Math.atan2(b.c.x - top.x, b.c.y - top.y));
+    const twins = loops.filter((b) => b !== bob && b.kind === bob.kind && Math.abs(dist(b.c, top) / dist(bob.c, top) - 1) < 0.15 && Math.abs(b.size / bob.size - 1) < 0.4);
+    if (twins.length && Math.min(...[bob, ...twins].map(lean)) < 0.1) {
+      if (twins.some((b) => lean(b) > lean(bob))) continue;
+      twins.forEach((b) => [...b.strokes, ...segs.filter((q) => toSeg(top, q) < 1.3 * tol && gapTo(topDown(q)[1], b) < 1.3 * tol).map((q) => q.i)].forEach((i) => used.add(i)));
+    }
     if (loops.some((b) => b !== bob && b.size > 0.35 * bob.size && !b.strokes.some((i) => used.has(i)))) continue;
     const rest = leftover(L, used).big.filter((i) => {
       const own = segs.filter((q) => q.i === i);

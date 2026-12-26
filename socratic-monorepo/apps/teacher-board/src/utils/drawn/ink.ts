@@ -175,14 +175,14 @@ function lap(ps: Pt[], size: number, turn: number): Pt[] | null {
   return lenOf(out) > turn * size && boxOf(out).size > 0.86 * size && over.every((p) => toPath(p, out) < 0.12 * size) ? out : null;
 }
 
-/** đường kín nhỏ: một nét tự khép, hoặc 2–4 nét nối đuôi nhau (hộp vẽ từng cạnh) */
-export function findLoops(D: Pt[][], span: number, max = 0.4, minFill = 0.6, turn = 2.1): Loop[] {
+/** đường kín nhỏ: một nét tự khép, hoặc 2–4 nét nối đuôi nhau (hộp vẽ từng cạnh). `loose`: phấn trượt làm đứt một quãng rộng. `most`: số nét nhiều nhất của một hình */
+export function findLoops(D: Pt[][], span: number, max = 0.4, minFill = 0.6, turn = 2.1, loose = false, most = 4): Loop[] {
   const out: Loop[] = [];
   const open: number[] = [];
   D.forEach((ps, i) => {
     const b = boxOf(ps);
     if (b.size < 0.03 * span) return;
-    if (dist(ps[0], ps[ps.length - 1]) < 0.28 * b.size && lenOf(ps) > turn * b.size) out.push({strokes: [i], pts: ps, size: b.size});
+    if (dist(ps[0], ps[ps.length - 1]) < (loose ? 0.4 : 0.28) * b.size && lenOf(ps) > turn * b.size) out.push({strokes: [i], pts: ps, size: b.size});
     else {
       const own = lap(ps, b.size, turn);
       if (own) out.push({strokes: [i], pts: own, size: b.size});
@@ -195,7 +195,7 @@ export function findLoops(D: Pt[][], span: number, max = 0.4, minFill = 0.6, tur
     const pts = idx.flatMap((i) => D[i]);
     const size = boxOf(pts).size;
     const o = roundOf(pts);
-    if (o.off > 0.11 || o.cover < (idx.length > 1 ? 270 : 300) || o.r * 2 > 1.35 * size || size > max * span) return;
+    if (o.off > (loose ? 0.14 : 0.11) || o.cover < (idx.length > 1 || loose ? 270 : 300) || o.r * 2 > 1.35 * size || size > max * span) return;
     const at = (p: Pt) => Math.atan2(p.y - o.c.y, p.x - o.c.x);
     out.push({strokes: idx, pts: [...pts].sort((p, q) => at(p) - at(q)), size});
     idx.forEach((i) => used.add(i));
@@ -215,11 +215,11 @@ export function findLoops(D: Pt[][], span: number, max = 0.4, minFill = 0.6, tur
         if (size < max * span && Math.abs(orientedBox(pts).fill) > minFill) ways.push({loop: {strokes: chain, pts, size}, cost: (gaps + shut) / size});
         return;
       }
-      if (chain.length === 4) return;
+      if (chain.length === most) return;
       for (const j of open) {
         if (used.has(j) || chain.includes(j) || budget-- < 0) continue;
         const q = D[j];
-        const lim = Math.max(5, 0.27 * Math.min(Math.max(size, boxOf(q).size), 0.25 * span));
+        const lim = Math.max(5, (loose ? 0.36 : 0.27) * Math.min(Math.max(size, boxOf(q).size), 0.25 * span));
         for (const qs of [q, [...q].reverse()]) {
           const d = dist(pts[pts.length - 1], qs[0]);
           if (d <= lim) walk([...chain, j], [...pts, ...qs], gaps + d);

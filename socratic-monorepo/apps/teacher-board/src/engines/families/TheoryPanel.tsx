@@ -23,12 +23,12 @@ export interface TheoryState {
 }
 
 /** Trạng thái "Lý thuyết" của một mô hình: bộ công thức (nếu có), đang mở hay không, đại lượng đang chọn. */
-export function useTheory(id: string): TheoryState {
-  const th = useMemo(() => (quizTrial() ? null : theoryOf(id)), [id]);
+export function useTheory(id: string, own = id): TheoryState {
+  const th = useMemo(() => (quizTrial() ? null : theoryOf(own)), [own]);
   const [open, setOpenRaw] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   // đổi mô hình (vd. đổi chế độ của một engine) thì bỏ chọn cũ
-  useEffect(() => setActive(null), [id]);
+  useEffect(() => setActive(null), [own]);
   const setOpen = useCallback((v: boolean) => {
     setOpenRaw(v);
     if (!v) setActive(null);

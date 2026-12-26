@@ -26,7 +26,7 @@ export function modelContext(st: LiveState): ModelContext {
   const story = st.stories.map(storyOf).find(Boolean);
   return {
     title: clip(st.title, 120),
-    ...(story ? {see: clip(story.see, 400), happen: clip(story.happen, 500)} : {}),
+    ...(story ? {see: clip(story.see, 400), happen: clip(st.why ?? story.happen, 500)} : {}),
     controls: st.controls.slice(0, 16).map((c) => ({key: c.key, label: clip(c.label, 60), kind: c.kind, value: c.value, unit: c.unit, min: c.min, max: c.max, options: c.options?.slice(0, 24)})),
     readouts: st.readouts.slice(0, 16).map(([l, v]) => [clip(l, 60), clip(v, 120)]),
     parts: st.parts.slice(0, 30).map((x) => ({id: x.id, label: clip(x.label, 80), say: x.say && clip(x.say, 180)})),

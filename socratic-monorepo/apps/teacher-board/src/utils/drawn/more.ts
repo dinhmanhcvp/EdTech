@@ -164,9 +164,14 @@ export const thrownArc: Read = (L, subject) => {
     const legs = c.ids.length === 1 ? segs.filter((s) => s.i === c.ids[0]) : [];
     if (legs.length > 1 && legs.length < 5 && c.pts.reduce((s, p) => s + Math.min(...legs.map((g) => project(p, g.a, g.b).d)), 0) / c.pts.length < 0.7 * q.off) continue;
     const sag = (q.A * w * w) / 4; // độ võng so với dây cung
-    if (sag < 0.09 * w) continue;
-    const used = new Set(c.ids);
     const [l, r] = [P(b.x0, q.at(b.x0)), P(b.x1, q.at(b.x1))];
+    // ném chúc xuống: đường bay dốc ngay từ chỗ ném nên võng ít hơn hẳn
+    const dive = l.y < r.y ? q.slope(l.x) : -q.slope(r.x);
+    // bi nằm giữa đầu nét là vật ném; bi đặt trên nét là vật trên dốc, mà dốc vẽ tay cũng hơi cong
+    const start = l.y < r.y ? l : r;
+    const onLine = loops.some((o) => isBody(o) && o.size < 0.16 * span && dist(o.c, start) < 0.3 * o.size);
+    if (sag < (dive < 0.5 ? 0.09 : onLine ? 0.03 : 0.055) * w) continue;
+    const used = new Set(c.ids);
     const balls = loops.filter((o) => isBody(o) && o.size < 0.16 * span && !o.strokes.some((i) => used.has(i)) && Math.min(toPath(o.c, c.pts), dist(o.c, l), dist(o.c, r)) < 0.6 * o.size + 1.2 * tol);
     const pointed = arrowsOf(L, new Set([...used, ...balls.flatMap((o) => o.strokes)]));
     /** mũi tên v₀ đi sát theo đường bay; trục toạ độ thì không */
@@ -189,17 +194,18 @@ export const thrownArc: Read = (L, subject) => {
     const raw = (Math.atan(-q.slope(from.x) * dir) * 180) / Math.PI;
     const hpx = Math.max(0, gy - from.y);
     const flat = hpx > 0.1 * span && raw < 11;
-    const a = flat ? 0 : clamp(Math.round(raw / 5) * 5, 0, 80);
+    // dốc xuống rõ ngay từ đầu: ném chúc xuống từ trên cao
+    const a = hpx > 0.1 * span && raw < -20 ? clamp(Math.round(raw / 5) * 5, -60, 0) : flat ? 0 : clamp(Math.round(raw / 5) * 5, 0, 80);
     const s = 10 / (2 * 100 * Math.cos((a * Math.PI) / 180) ** 2 * q.A); // px mỗi mét
     const h = hpx < 0.07 * span ? 0 : clamp(Math.round(hpx / s), 1, 50);
     if (a < 5 && !h) continue;
     const pts = Array.from({length: 41}, (_, i) => P(b.x0 + (w * i) / 40, q.at(b.x0 + (w * i) / 40)));
     const R = clamp((balls[0]?.size ?? 24) / 2, 8, 22);
     return {
-      label: a ? 'Ném xiên' : 'Ném ngang', sure: true, used,
+      label: a > 0 ? 'Ném xiên' : a ? 'Ném chúc xuống' : 'Ném ngang', sure: true, used,
       fig: {kind: 'throw', num: {v: 10, a, h}, dir},
       slots: [{key: 'v', dim: 'speed', sym: 'v0', at: from}, {key: 'v', dim: 'speed', sym: 'v', at: from}, {key: 'a', dim: 'angle', sym: 'α', at: from}, {key: 'h', dim: 'length', sym: 'h', at: P(from.x, (from.y + gy) / 2)}],
-      hold: (p) => clamp((Math.atan2(from.y - p.y, (p.x - from.x) * dir) * 180) / Math.PI, 0, 85),
+      hold: (p) => clamp((Math.atan2(from.y - p.y, (p.x - from.x) * dir) * 180) / Math.PI, h ? -60 : 0, 85),
       tidy: [pts, ringPts(P(from.x, from.y), R), ...ground(gy, Math.min(b.x0 - 30, floor.a.x, floor.b.x), Math.max(b.x1 + 30, floor.a.x, floor.b.x)), ...(h ? [[P(from.x, from.y + R), P(from.x, gy)]] : [])],
     };
   }
@@ -264,14 +270,16 @@ export const pushOrHit: Read = (L, subject): Found | null => {
   if (leftover(L, used).big.length) return null;
   // hai mũi tên ngược chiều: mũi tên dài hơn là lực kéo
   const dir: 1 | -1 = right >= leftA ? 1 : -1;
-  const c = P(b.c.x, gy - (b.y1 - b.y0) / 2);
+  const what = wheels.length ? 'cart' : b.kind === 'circle' ? 'ball' : 'box';
+  // thùng xe nằm trên bánh, không chạm sàn
+  const c = P(b.c.x, gy - (wheels.length ? Math.max(0, gy - b.y1) : 0) - (b.y1 - b.y0) / 2);
   const s = P(c.x + (dir * (b.x1 - b.x0)) / 2, c.y);
   const e = P(s.x + dir * Math.max(right, leftA, 0.12 * span), s.y);
   return {
-    label: 'Kéo vật trên mặt ngang', sure: true, used, fig: {kind: 'push', num: {F: 10, m: 2, mu: wheels.length ? 0.05 : 0.3}, dir},
+    label: wheels.length ? 'Kéo xe trên mặt ngang' : 'Kéo vật trên mặt ngang', sure: true, used, fig: {kind: 'push', num: {F: 10, m: 2, mu: wheels.length ? 0.05 : 0.3}, dir, body: what},
     slots: [{key: 'F', dim: 'force', sym: 'F', at: e}, {key: 'm', dim: 'mass', sym: 'm', at: c}, {key: 'mu', dim: 'none', sym: 'μ', at: P(c.x, gy)}, {key: 'm', dim: 'force', sym: 'P', at: c, k: 0.1}],
     hold: (p, v) => clamp((((p.x - s.x) * dir) / dist(s, e)) * v.F, 0, 60),
-    tidy: [bodyAt(b, c), ...ground(gy, Math.min(f.a.x, f.b.x, e.x), Math.max(f.a.x, f.b.x, e.x)), [s, e], headPts(s, e)],
+    tidy: [bodyAt(b, c), ...wheels.map((o) => ringPts(P(o.c.x, gy - o.size / 2), o.size / 2)), ...ground(gy, Math.min(f.a.x, f.b.x, e.x), Math.max(f.a.x, f.b.x, e.x)), [s, e], headPts(s, e)],
   };
 };
 
@@ -279,7 +287,8 @@ export const pushOrHit: Read = (L, subject): Found | null => {
 export const forces: Read = (L, subject) => {
   if (subject && subject !== 'PHYSICS') return null;
   const {span, tol, loops, segs} = L;
-  const dot = loops.filter((b) => b.size < 0.24 * span);
+  // chấm gốc lực, hoặc cả vật với mũi tên vẽ từ mép vật
+  const dot = loops.filter((b) => b.size < (b.kind === 'triangle' ? 0.24 : 0.42) * span);
   const arrows = arrowsOf(L, new Set(dot.flatMap((b) => b.strokes)), 0.2).sort((p, q) => q.len - p.len);
   let best: {p: Arrow; q: Arrow; O: Pt} | null = null;
   for (const [i, p] of arrows.entries())
@@ -679,18 +688,23 @@ export const lewis: Read = (L, subject) => {
   };
   // phân tử bất kì: chữ chưa đọc ra thì đoán theo số liên kết (4 → C, 3 → N, 2 → O, 1 → H)
   const linked = atoms.map((_, k) => k).filter((k) => degree[k]);
+  const sum = (k: number) => links.reduce((s, q) => s + (q.a === k || q.b === k ? q.n : 0), 0);
   const whole = (el: (k: number) => string): {g: Mole; known: boolean} => {
-    const sum = (k: number) => links.reduce((s, q) => s + (q.a === k || q.b === k ? q.n : 0), 0);
     const els = linked.map((k) => ({read: el(k), own: el(k) || ['H', 'H', 'O', 'N', 'C', 'P', 'S'][Math.min(6, sum(k))]}));
     return {
       known: els.every((q) => q.read),
-      g: {atoms: linked.map((k, i) => ({el: els[i].own, x: Math.round(atoms[k].b.c.x), y: Math.round(atoms[k].b.c.y)})), bonds: links.map((q) => [linked.indexOf(q.a), linked.indexOf(q.b), q.n])},
+      g: fillH({atoms: linked.map((k, i) => ({el: els[i].own, x: Math.round(atoms[k].b.c.x), y: Math.round(atoms[k].b.c.y)})), bonds: links.map((q) => [linked.indexOf(q.a), linked.indexOf(q.b), q.n])}),
     };
   };
   const elAt = (k: number, notes: Note[]) => {
     const off = (n: Note, i: number) => Math.hypot(Math.max(atoms[i].b.x0 - n.c.x, 0, n.c.x - atoms[i].b.x1), Math.max(atoms[i].b.y0 - n.c.y, 0, n.c.y - atoms[i].b.y1));
     const t = notes.filter((n) => off(n, k) < 0.6 * h && atoms.every((_, i) => off(n, i) >= off(n, k))).map((n) => plain(n.text)).join('');
     return /^(Cl|Br|Be|Al|Si|Xe|H|O|N|C|S|P|F|B|I)$/.exec(t)?.[1] ?? (/^[0o]$/.test(t) ? 'O' : '');
+  };
+  /** chữ ở nguyên tử k: bộ đọc chữ hay đọc O thành C, nên nét khép kín là O, trừ khi có đủ bốn liên kết của carbon */
+  const elOf = (k: number, notes: Note[]) => {
+    const [got, seen] = [elAt(k, notes), guessEl(k)];
+    return got === 'C' && seen === 'O' && sum(k) < 4 ? 'O' : got || seen;
   };
   if (!single) {
     // cây liền một khối, không vòng; các chữ phải là kí hiệu nguyên tử chứ không phải nhóm CH₃, OH
@@ -707,7 +721,7 @@ export const lewis: Read = (L, subject) => {
       fig: {kind: 'mole', num: {}, g: first.g, guess: !first.known},
       tidy: [...bonds.map(({s}) => [s.a, s.b]), ...dots.map((i) => D[i])],
       refine: (f, notes) => {
-        const q = whole((k) => elAt(k, notes) || guessEl(k));
+        const q = whole((k) => elOf(k, notes));
         return {...f, g: q.g, guess: !q.known};
       },
     };
@@ -742,18 +756,42 @@ export const lewis: Read = (L, subject) => {
     label: 'Cấu trúc phân tử', sure: !loose && (subject === 'CHEMISTRY' || (known(hint) && first.s >= 8)), used, slots: [], fig,
     tidy: [...bonds.map(({s}) => [s.a, s.b]), ...dots.map((i) => D[i])],
     refine: (f, notes) => {
-      const el = (k: number) => elAt(k, notes);
-      const own = {c: el(c) || hint.c, e: stars.map((q, i) => el(q.k) || hint.e[i])};
+      const own = {c: elOf(c, notes), e: stars.map((q) => elOf(q.k, notes))};
+      // hai nét H nối vào một chữ hở miệng: nước vẽ chưa khép vòng, không phải carbon thiếu hai liên kết
+      if (own.c === 'C' && sum(c) === 2 && own.e.every((e) => e === 'H')) own.c = 'O';
       const got = choose(own.c, own.e);
       // đọc đủ chữ mà không trùng chất nào trong bảng: dựng đúng phân tử đã vẽ
       const m = MOLS[got.id];
       const sort = (e: string[], o: number[]) => e.map((x, i) => x + o[i]).sort().join();
       const exact = got.s >= 0 && [[own.c, own.e], [own.e[0], [own.c]]].some(([x, e], i) => (!i || stars.length === 1) && x === m.c && sort(e as string[], stars.map((q) => q.n)) === sort(m.e, m.o));
-      if (known(own) && !exact) return {kind: 'mole', num: {}, g: whole((k) => el(k) || guessEl(k)).g, guess: false};
+      if (known(own) && !exact) return {kind: 'mole', num: {}, g: whole((k) => elOf(k, notes)).g, guess: false};
       return got.s < 0 ? f : {...f, mol: got.id, guess: !known(own)};
     },
   };
 };
+/** Công thức vẽ thiếu H (khung C–C–C, C–C–O): thêm H cho đủ hóa trị vào phía còn trống. Có carbon thiếu liên kết mới thêm; CO, CN⁻ giữ nguyên */
+const FULL: Record<string, number> = {C: 4, N: 3, O: 2, S: 2};
+export function fillH(m: Mole): Mole {
+  const at = (i: number) => m.bonds.filter(([a, b]) => a === i || b === i);
+  const lack = (i: number) => (FULL[m.atoms[i].el] ?? 0) - at(i).reduce((s, q) => s + q[2], 0);
+  const short = (i: number) => m.atoms[i].el === 'C' && lack(i) > 0 && !at(i).some(([a, b, n]) => n === 3 && m.atoms[a === i ? b : a].el !== 'C');
+  if (!m.atoms.some((_, i) => short(i))) return m;
+  const bare = !m.atoms.some((a) => a.el === 'H');
+  const long = m.bonds.reduce((s, [a, b]) => s + dist(m.atoms[a] as Pt, m.atoms[b] as Pt), 0) / m.bonds.length;
+  const g: Mole = {atoms: [...m.atoms], bonds: [...m.bonds]};
+  m.atoms.forEach((o, i) => {
+    if (!short(i) && !(bare && o.el !== 'C')) return;
+    const busy = at(i).map(([a, b]) => Math.atan2(m.atoms[a === i ? b : a].y - o.y, m.atoms[a === i ? b : a].x - o.x));
+    for (let k = lack(i); k > 0; k--) {
+      const room = (w: number) => Math.min(...busy.map((v) => Math.abs(Math.atan2(Math.sin(w - v), Math.cos(w - v)))));
+      const w = Array.from({length: 24}, (_, z) => (z * Math.PI) / 12).reduce((p, v) => (room(v) > room(p) + 1e-6 ? v : p));
+      busy.push(w);
+      g.atoms.push({el: 'H', x: Math.round(o.x + 0.7 * long * Math.cos(w)), y: Math.round(o.y + 0.7 * long * Math.sin(w))});
+      g.bonds.push([i, g.atoms.length - 1, 1]);
+    }
+  });
+  return g;
+}
 const scoreFlip = (id: string, a: string, b: string[], order: string) => {
   const m = MOLS[id];
   if (m.e.length !== 1) return -9;

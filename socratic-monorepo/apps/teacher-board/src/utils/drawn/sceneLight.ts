@@ -4,6 +4,7 @@ import type {P, PresetParam, SceneData, Shape} from '../presets/types';
 import {benchRay, images, nOf, passes, placesOf, trace, type Glass, type Image, type Piece, type Plate, type XY} from './light';
 import {candle, laser, protractor, support} from './look';
 import type {Fig} from './mech';
+import {labeler, near, type Spot} from './place';
 import {mirrorPts} from './readLight';
 import {slider} from './sceneMech';
 
@@ -20,6 +21,12 @@ const toEdge = (a: XY, u: XY, H: number, pad = 10): XY => {
   const k = [u[0] > 1e-9 ? (W - pad - a[0]) / u[0] : u[0] < -1e-9 ? (pad - a[0]) / u[0] : Infinity, u[1] > 1e-9 ? (H - 34 - a[1]) / u[1] : u[1] < -1e-9 ? (pad - a[1]) / u[1] : Infinity];
   const t = Math.max(0, Math.min(...k));
   return [a[0] + u[0] * t, a[1] + u[1] * t];
+};
+/** đoạn thẳng cắt gọn trong khung, không chạm dòng chữ phía dưới */
+const clip = (a: XY, b: XY, H: number): [XY, XY] | null => {
+  const inn = (v: XY) => v[0] >= 8 && v[0] <= W - 8 && v[1] >= 8 && v[1] <= H - 34;
+  const from = (u: XY, v: XY) => toEdge(u, [v[0] - u[0], v[1] - u[1]], H);
+  return inn(a) ? [a, inn(b) ? b : from(a, b)] : inn(b) ? [from(b, a), b] : null;
 };
 
 // ------------------------------------------------------------------ quang hệ trên trục
@@ -43,19 +50,22 @@ export function benchScene(fig: Fig): SceneData {
     const k = Math.abs(q.y / h);
     return `${real(q) ? 'thật' : 'ảo'}, ${q.y > 0 ? 'cùng chiều' : 'ngược chiều'} với vật, ${Math.abs(k - 1) < 0.005 ? 'bằng vật' : k > 1 ? `lớn gấp ${f2(k)} lần vật` : `nhỏ bằng ${f2(k)} lần vật`}`;
   };
+  // tỉ lệ vẽ không phụ thuộc chỗ đặt nến, để cây nến đi đúng theo tay chứ cả hình không tự co giãn
+  const dMax = 10 * Math.ceil(Math.min(100, Math.max(1.5 * num.d, g[0].sign ? 2.4 * num.f1 : 0)) / 10);
   const view = (p: P) => {
     const x = placesOf(g.length, p);
+    const S = x[x.length - 1];
+    const core = num.d + S;
     const im = images(g, p);
-    const core = p.d + x[x.length - 1];
-    const seen = im.filter((q) => !q.far && q.z > -p.d - 1.1 * core && q.z < x[x.length - 1] + 1.3 * core);
-    const zs = [-p.d, ...x, ...seen.map((q) => q.z)];
-    const [z0, z1] = [Math.min(...zs) - 0.07 * core, Math.max(...zs, g[g.length - 1].t === 'mirror' ? 0 : x[x.length - 1] + 0.35 * core) + 0.07 * core];
+    const rest = images(g, {...p, d: num.d}).filter((q) => !q.far && q.z > -dMax && q.z < S + 1.2 * core);
+    // gương lõm: chừa chỗ sau gương cho ảnh ảo khi nến vào trong tiêu cự
+    const [z0, z1] = [-dMax - 0.04 * core, Math.max(S + 0.35 * core, g.length < 2 && g[0].sign > 0 ? 1.3 * p.f1 : 0, ...rest.map((q) => q.z + 0.12 * core))];
     const kx = (W - 60) / (z1 - z0);
-    const rays = [0, -p.h / p.d].flatMap((k) => benchRay(g, p, k).pts.map((q) => Math.abs(q[1])));
-    const tall = Math.max(p.h, ...seen.map((q) => Math.abs(q.y)));
-    const ky = Math.min(140 / tall, Math.max(26 / p.h, Math.min(kx * 2, 128 / Math.max(tall, ...rays))));
+    const ky = Math.max(30 / num.h, Math.min(60 / num.h, 120 / Math.max(num.h, ...rest.map((q) => Math.abs(q.y)))));
     const X = (z: number) => (side > 0 ? 30 + (z - z0) * kx : W - 30 - (z - z0) * kx);
-    return {x, im, seen, X, Y: (y: number) => oy - up * y * ky, kx, ky};
+    const Y = (y: number) => oy - up * y * ky;
+    const seen = im.filter((q) => !q.far && X(q.z) > 24 && X(q.z) < W - 24 && Math.abs(q.y * ky) < 158);
+    return {x, im, seen, X, Y, ky};
   };
   const COL = ['#0E7490', C.purple, '#B45309', C.green, '#9D174D', '#1D4ED8', '#4D7C0F'];
   const sum = (p: P) => {
@@ -63,9 +73,9 @@ export function benchScene(fig: Fig): SceneData {
     return q.far ? 'Ảnh cuối ở rất xa: chùm tia ra khỏi hệ song song' : `Ảnh cuối ${nature(q, p.h)}`;
   };
   const sliders: PresetParam[] = [
-    slider('d', `Khoảng cách từ vật tới ${nameOf(g, 0)}`, 'cm', 2, 100, 1, num.d),
-    ...g.flatMap((q, i) => [...(i ? [slider(`a${i}`, `Khoảng cách ${nameOf(g, i - 1)}${nameOf(g, i)}`, 'cm', 1, 100, 1, num[`a${i}`])] : []), ...(q.sign ? [slider(`f${i + 1}`, `Tiêu cự ${nameOf(g, i)} (${kindOf(q)})`, 'cm', 2, 80, 1, num[`f${i + 1}`])] : [])]),
-    slider('h', 'Chiều cao vật AB', 'cm', 1, 15, 0.5, num.h),
+    slider('d', `Khoảng cách từ vật tới ${nameOf(g, 0)}`, 'cm', Math.ceil(dMax / 25), dMax, 1, num.d),
+    ...g.flatMap((q, i) => [...(i ? [slider(`a${i}`, `Khoảng cách ${nameOf(g, i - 1)}${nameOf(g, i)}`, 'cm', Math.ceil(num[`a${i}`] / 8), Math.ceil(2.2 * num[`a${i}`]), 1, num[`a${i}`])] : []), ...(q.sign ? [slider(`f${i + 1}`, `Tiêu cự ${nameOf(g, i)} (${kindOf(q)})`, 'cm', Math.ceil(num[`f${i + 1}`] / 4), 4 * Math.ceil(num[`f${i + 1}`]), 1, num[`f${i + 1}`])] : [])]),
+    slider('h', 'Chiều cao vật AB', 'cm', Math.ceil(num.h) / 2, 2 * num.h, 0.5, num.h),
   ];
   return {
     viewBox: [W, H],
@@ -73,8 +83,11 @@ export function benchScene(fig: Fig): SceneData {
     toggles: n > 1 ? [{key: 'mid', label: 'Hiện ảnh trung gian', value: true}] : [],
     time: {max: 20, loop: true, autoplay: true, label: 'Ngọn nến', unit: 's'},
     draw: (p, t) => {
-      const {x, im, seen, X, Y} = view(p);
+      const {x, im, seen, X, Y, ky} = view(p);
       const out: Shape[] = [ln(12, oy, W - 12, oy, {stroke: C.grey, w: 1.6})];
+      const lab = labeler(W, H);
+      lab.block(0, H - 30, W, H);
+      const focus: [number, string][] = [];
       // kính, gương
       g.forEach((q, i) => {
         const cx = X(x[i]);
@@ -90,30 +103,53 @@ export function benchScene(fig: Fig): SceneData {
           out.push(poly([...face, ...back], {fill: '#7D8896', stroke: '#4B5563', w: 1.2, close: true}), poly(face, {stroke: '#DCEBF5', w: 3.4, close: false}));
           for (let k = 1; k < 24; k += 2) out.push(ln(face[k][0] + side * 9, face[k][1], face[k][0] + side * 18, face[k][1] - 7, {stroke: C.grey, w: 1.2}));
         }
-        out.push(txt(cx, oy - hh - 9, nameOf(g, i), {size: 15, bold: true, fill: '#24597F', halo: true}));
+        lab.block(cx - 14, oy - hh, cx + 14 + (q.t === 'mirror' ? 8 : 0), oy + hh);
+        out.push(lab.put(nameOf(g, i), [[cx, oy - hh - 9], [cx - 7, oy - hh - 9, 'end'], [cx + 7, oy - hh - 9, 'start'], [cx + 24, oy - hh - 9, 'start']], {size: 15, fill: '#24597F'}));
         if (!sign) return;
         const spots: [number, string][] = q.t === 'lens' ? [[-1, 'F'], [1, 'F′']] : [[-sign, 'F']];
         for (const [s, name] of spots) {
           const fx = X(x[i] + s * p[`f${i + 1}`]);
-          if (fx > 12 && fx < W - 12) out.push(dot(fx, oy, 4, C.orange), txt(fx, oy + (i % 2 ? -10 : 19), `${name}${g.length > 1 ? SUB[i + 1] : ''}`, {size: 12.5, bold: true, fill: C.orange, halo: true}));
+          if (fx < 16 || fx > W - 16) continue;
+          out.push(dot(fx, oy, 4, C.orange));
+          focus.push([fx, `${name}${g.length > 1 ? SUB[i + 1] : ''}`]);
         }
       });
-      // hai tia từ ngọn vật: song song trục và qua quang tâm kính đầu
+      // hai tia từ ngọn vật: thường là tia song song trục và tia qua quang tâm kính đầu
       const A: XY = [X(-p.d), oy];
       const B: XY = [X(-p.d), Y(p.h)];
       const last = im[n - 1];
-      for (const [k, col] of [[0, C.red], [-p.h / p.d, C.green]] as const) {
+      // tia nào chạm quá mép kính thì ngả vào cho vừa lọt cả hệ (độ cao ở mỗi kính là hàm bậc nhất của độ dốc)
+      const [y0, y1] = [benchRay(g, p, 0).pts.slice(1), benchRay(g, p, 1).pts.slice(1)];
+      const lim = y0.map(([, a], i) => [-136, 136].map((v) => (v / ky - a) / (y1[i][1] - a || 1e-9)).sort((a1, b1) => a1 - b1));
+      const [lo, hi] = [Math.max(...lim.map((v) => v[0])), Math.min(...lim.map((v) => v[1]))];
+      const fit = [0, -p.h / p.d].map((k) => (lo < hi ? Math.max(lo, Math.min(hi, k)) : k));
+      if (fit[0] === fit[1]) [fit[0], fit[1]] = [hi, lo];
+      for (const [k, col] of [[fit[0], C.red], [fit[1], C.green]] as const) {
         const r = benchRay(g, p, k);
         const q = r.pts.map(([z, y]): XY => [X(z), Y(y)]);
-        for (let i = 1; i < q.length; i++) out.push(...seg(q[i - 1], q[i], col));
+        // tia chạm quá mép kính: vẽ nối dài mặt kính để thấy chỗ tia đổi hướng
+        for (const [cx, cy] of q.slice(1)) if (Math.abs(cy - oy) > 142) out.push(ln(cx, oy + Math.sign(cy - oy) * 142, cx, Math.max(8, Math.min(H - 34, cy)), {stroke: '#3F7CA8', w: 1.2, dash: '4 5', o: 0.6}));
+        const path = (a: XY, b: XY) => {
+          const c = clip(a, b, H);
+          if (!c) return;
+          out.push(...seg(c[0], c[1], col));
+          lab.line(c[0], c[1]);
+        };
+        for (let i = 1; i < q.length; i++) path(q[i - 1], q[i]);
         const e = q[q.length - 1];
         const z = r.pts[r.pts.length - 1];
         const to: XY = [X(z[0] + r.dir), Y(z[1] + r.slope)];
-        const edge = toEdge(e, [to[0] - e[0], to[1] - e[1]], H);
-        out.push(...seg(e, edge, col));
+        const u: XY = [(to[0] - e[0]) * 900, (to[1] - e[1]) * 900];
+        path(e, [e[0] + u[0], e[1] + u[1]]);
         if (!last.far && !real(last) && seen.includes(last)) out.push(ln(e[0], e[1], X(last.z), Y(last.y), {stroke: col, w: 1.4, dash: '5 5', o: 0.7}));
       }
-      out.push(...candle(A[0], A[1], B[1], 1, t), txt(A[0], oy + (up > 0 ? 19 : -9), 'A', {size: 14, bold: true, halo: true}), txt(B[0] - side * 11, B[1] + (up > 0 ? -4 : 14), 'B', {size: 14, bold: true, halo: true}));
+      // đầu ngọn lửa ghi phía ngoài, chân nến ghi phía bên kia trục chính
+      const tag = (px: number, py: number, foot: string, tip: string, fill: string): Shape[] => {
+        lab.block(px - 11, oy, px + 11, py);
+        const pick = (y: number, r: number, good: (v: number) => boolean): Spot[] => near(px, y, r).sort((a, b) => Number(good(b[1])) - Number(good(a[1])));
+        return [lab.put(tip, pick(py, 8, (v) => v > py === py > oy), {fill, size: 13.5}), lab.put(foot, pick(oy, 11, (v) => v > oy !== py > oy), {fill, size: 13.5})];
+      };
+      out.push(...candle(A[0], A[1], B[1], 1, t), ...tag(A[0], B[1], 'A', 'B', C.ink));
       im.forEach((q, i) => {
         if (q.far || !seen.includes(q) || (i < n - 1 && !p.mid)) return;
         const [ix, iy] = [X(q.z), Y(q.y)];
@@ -122,9 +158,11 @@ export function benchScene(fig: Fig): SceneData {
         const ghost = !real(q) || (i < n - 1 && im[i + 1].d < 0);
         out.push(...candle(ix, oy, iy, i === n - 1 ? (ghost ? 0.45 : 0.82) : 0.3, t));
         if (ghost) out.push({t: 'rect', x: ix - 14, y: Math.min(oy, iy) - 5, w: 28, h: Math.abs(iy - oy) + 10, stroke: col, sw: 1.4, rx: 5, o: 0.6});
-        const below = iy > oy ? 1 : -1;
-        out.push(txt(ix, oy - below * 9 + (below < 0 ? 10 : 0), `A${sub(i)}`, {size: 13, bold: true, fill: col, halo: true}), txt(ix + side * 13, Math.max(14, Math.min(H - 40, iy + (below > 0 ? 14 : -4))), `B${sub(i)}`, {size: 13, bold: true, fill: col, halo: true}));
+        // ảnh thật cuối cùng hứng được trên màn
+        if (i === n - 1 && !ghost) out.push({t: 'rect', x: ix + im[i].s * side * 12 - 2.5, y: Math.min(oy, iy) - 10, w: 5, h: Math.abs(iy - oy) + 20, fill: '#FBF9F4', stroke: '#8E99A8', sw: 1.2});
+        out.push(...tag(ix, iy, `A${sub(i)}`, `B${sub(i)}`, col));
       });
+      for (const [fx, name] of focus) out.push(lab.put(name, near(fx, oy, 11), {size: 12.5, fill: C.orange}));
       const s = sum(p);
       out.push(txt(W / 2, H - 12, `${s}${!last.far && !seen.includes(last) ? ' (nằm ngoài khung)' : ''}`, {size: 14, bold: true, fill: C.purple, halo: true}), gripMark(A[0], (oy + B[1]) / 2));
       return out;
@@ -134,13 +172,31 @@ export function benchScene(fig: Fig): SceneData {
         label: n > 1 ? `Lần ${k + 1}, qua ${nameOf(g, i)}` : `Ảnh qua ${kindOf(g[i])}`,
         value: (p: P) => {
           const q = images(g, p)[k];
-          return `vật cách ${f2(Math.abs(q.d))} cm${q.d < 0 ? ' (vật ảo)' : ''}, ảnh ${q.far ? 'ở rất xa' : `${real(q) ? 'thật' : 'ảo'} cách ${f2(Math.abs(q.q))} cm`}`;
+          // ảnh trước ở vô cực: phần tử này đón chùm tia song song
+          const from = k && images(g, p)[k - 1].far ? 'chùm tia tới song song' : `vật cách ${f2(Math.abs(q.d))} cm${q.d < 0 ? ' (vật ảo)' : ''}`;
+          return `${from}, ảnh ${q.far ? 'ở rất xa' : `${real(q) ? 'thật' : 'ảo'} cách ${f2(Math.abs(q.q))} cm`}`;
         },
       })),
       {label: 'Số phóng đại của cả hệ', value: (p: P) => { const q = images(g, p)[n - 1]; return q.far ? 'không xác định, ảnh ở rất xa' : `${f2(q.y / p.h)}`; }},
       {label: 'Chiều cao ảnh cuối', value: (p: P) => { const q = images(g, p)[n - 1]; return q.far ? 'không xác định, ảnh ở rất xa' : `${f2(Math.abs(q.y))} cm`; }},
       {label: 'Tính chất ảnh cuối', value: (p: P) => nature(images(g, p)[n - 1], p.h)},
     ],
+    tell: (p) => {
+      const im = images(g, p);
+      const [a, z] = [im[0], im[n - 1]];
+      const who = (k: number) => `${g[go[k]].t === 'lens' ? 'kính' : 'gương'}${g.length > 1 ? ` ${nameOf(g, go[k])}` : ''}`;
+      const cap = (v: string) => v[0].toUpperCase() + v.slice(1);
+      const big = Math.abs(z.y / p.h);
+      const size = Math.abs(big - 1) < 0.02 ? 'bằng' : big > 1 ? 'to hơn' : 'nhỏ hơn';
+      if (n === 1) {
+        if (!g[0].sign) return 'Gương phẳng cho ảnh ảo cùng chiều, to bằng cây nến và ở sâu sau gương đúng bằng khoảng nến cách gương. Nến lùi ra thì ảnh cũng lùi vào sâu thêm.';
+        if (g[0].sign < 0) return 'Mặt gương phồng ra phía cây nến nên tia sáng bật ra xòe rộng. Vì thế ảnh ảo ở sau gương, cùng chiều, nhỏ hơn vật, và nhìn được một vùng rất rộng.';
+        if (z.far) return 'Cây nến ở đúng tiêu điểm: lòng gương hắt ánh sáng ra thành chùm song song, như đèn pha, nên không có ảnh ở gần.';
+        return z.q < 0 ? 'Cây nến ở sát lòng gương, trong tiêu cự, nên tia bật ra vẫn xòe. Soi vào thấy ảnh ảo sau gương, cùng chiều và to hơn, như gương trang điểm.' : `Lòng gương gom ánh sáng lại phía trước gương thành ảnh thật, lật ngược, ${size} vật. ${big > 1 ? 'Nến càng gần tiêu điểm, ảnh càng to và lùi ra xa.' : 'Nến càng xa, ảnh càng nhỏ và càng về gần tiêu điểm.'}`;
+      }
+      const first = a.far ? `Tia sáng ra khỏi ${who(0)} chạy song song, ${who(1)} đón như ánh sáng từ rất xa tới.` : im[1].d < 0 ? `${cap(who(0))} đang gom tia lại nhưng chưa kịp thành ảnh thì ${who(1)} đã ${g[go[1]].t === 'lens' ? 'bẻ tiếp' : 'hắt ngược lại'}.` : a.q > 0 ? `${cap(who(0))} gom tia thành ảnh thật nằm trước ${who(1)}, ảnh này thành vật của ${who(1)}.` : `Qua ${who(0)} tia vẫn xòe ra như xuất phát từ ảnh ảo, ảnh ảo ấy là vật của ${who(1)}.`;
+      return `${first} ${z.far ? 'Ra khỏi hệ, các tia song song nên không có ảnh ở gần.' : `Sau cùng được ảnh ${z.q > 0 ? 'thật hứng được trên màn' : 'ảo, phải nhìn qua hệ mới thấy'}, ${z.y > 0 ? 'cùng chiều' : 'lật ngược'}, ${size} cây nến.`}`;
+    },
     grip: {key: 'd', name: 'cây nến'},
     tryIt: n > 1 ? 'Dời vật rồi theo dõi ảnh qua từng kính: ảnh lần trước chính là vật của lần sau.' : 'Dời vật từ xa lại gần mặt gương và theo dõi ảnh.',
     see: n > 1 ? 'Ảnh tạo bởi phần tử trước nằm quá phần tử sau thì trở thành vật ảo. Số phóng đại của hệ bằng tích các số phóng đại.' : g[0].sign > 0 ? 'Ngoài tiêu cự, gương lõm cho ảnh thật ngược chiều. Trong tiêu cự, ảnh ảo lớn hơn vật.' : 'Gương lồi luôn cho ảnh ảo, cùng chiều, nhỏ hơn vật.',
@@ -165,10 +221,12 @@ export function pathScene(raw: Fig): SceneData {
   const put = ([x, y]: XY): XY => [W / 2 + (x - (x0 + x1) / 2) * k, 196 + (y - (y0 + y1) / 2) * k];
   const glass0 = fig.glass.map((g): Glass => ({pts: g.pts.map(put), ...(g.arc ? {arc: {c: put(g.arc.c), r: g.arc.r * k}} : {})}));
   const plates0 = fig.plates.map((m): Plate => ({a: put(m.a), b: put(m.b), n: m.n}));
-  const at = put(fig.at);
+  const at0 = put(fig.at);
   const nn = fig.n;
   const tt: XY = [-nn[1], nn[0]];
   const tri = num.A !== undefined;
+  // chỗ chạm nhích về phía đỉnh để tia vuông góc không đâm đúng cạnh đối diện của lăng kính
+  const at: XY = tri ? ((o) => [at0[0] + (o[0] - at0[0]) * 0.06, at0[1] + (o[1] - at0[1]) * 0.06] as XY)(glass0[0].pts[fig.top!]) : at0;
   const slab = num.e !== undefined;
   const cm = slab ? ((fig.px ?? 100) * k) / num.e : 1;
 
@@ -242,6 +300,12 @@ export function pathScene(raw: Fig): SceneData {
     while (b < hi && ok(b + 1)) b++;
     return [a, b];
   };
+  /** tia ló có ngả từ phía đỉnh về phía đáy không */
+  const toBase = (p: P) => {
+    const q = run(p);
+    const [o, a, b] = [0, 1, 2].map((j) => q.glass[0].pts[(fig.top! + j) % 3]);
+    return (q.dir[0] - q.u[0]) * ((a[0] + b[0]) / 2 - o[0]) + (q.dir[1] - q.u[1]) * ((a[1] + b[1]) / 2 - o[1]) > 0;
+  };
   const kindName = (q: ReturnType<typeof run>['hits'][number]) => (q.kind === 'mirror' ? 'phản xạ trên gương' : q.kind === 'total' ? 'phản xạ toàn phần' : 'khúc xạ');
   const say = (p: P) => {
     const q = run(p);
@@ -250,8 +314,9 @@ export function pathScene(raw: Fig): SceneData {
     if (!fig.glass.length) return `Tia phản xạ ${mirrors} lần rồi ${q.blocked ? 'bị lưng gương chặn' : 'đi ra ngoài'}`;
     if (q.hits.length >= 14) return 'Tia bị nhốt trong khối trong suốt vì phản xạ toàn phần liên tiếp';
     if (total) return `Có ${total} lần phản xạ toàn phần trong khối trong suốt`;
-    if (slab) return 'Tia ló song song với tia tới, chỉ bị dời ngang';
-    if (tri) return 'Tia ló lệch về phía đáy lăng kính';
+    if (p.n < 1.005) return 'Khối có chiết suất như không khí nên tia đi thẳng';
+    if (slab) return p.i < 1 ? 'Tia tới vuông góc nên đi thẳng qua bản' : 'Tia ló song song với tia tới, chỉ bị dời ngang';
+    if (tri) return toBase(p) ? 'Tia ló lệch về phía đáy lăng kính' : 'Tia ra khỏi khối ở mặt kề đáy';
     return 'Tia sáng khúc xạ qua từng mặt';
   };
   const [ra, rb] = tri ? range('A', 10, 100) : [0, 0];
@@ -270,7 +335,9 @@ export function pathScene(raw: Fig): SceneData {
     draw: (p) => {
       const q = run(p);
       const out: Shape[] = [];
-      q.glass.forEach((g) => out.push(poly(g.pts, {fill: '#BFE0F0', stroke: '#3F7CA8', w: 2, close: true, o: 0.72}), poly(g.pts.map(([x, y]): XY => {
+      const lab = labeler(W, H);
+      lab.block(0, H - 30, W, H);
+      q.glass.forEach((g) => out.push(poly(g.pts, {fill: '#BFE0F0', grad: ['#A9D3EA', '#E1F2FB', '#9CCBE6'], stroke: '#3F7CA8', w: 2, close: true, o: 0.72}), poly(g.pts.map(([x, y]): XY => {
         const c = g.pts.reduce((s, v): XY => [s[0] + v[0] / g.pts.length, s[1] + v[1] / g.pts.length], [0, 0] as XY);
         return [c[0] + (x - c[0]) * 0.93, c[1] + (y - c[1]) * 0.93];
       }), {stroke: '#FFFFFF', w: 1.6, close: true, o: 0.65})));
@@ -282,34 +349,13 @@ export function pathScene(raw: Fig): SceneData {
       if (p.nor) {
         const first = pivotIn ? {at, n: nn} : q.hits[0];
         if (first) out.push(...protractor(first.at, Math.atan2(first.n[1], first.n[0]), 46));
-        const seen = new Map<string, number>();
-        q.hits.slice(0, 6).forEach((h, j) => {
-          const [x, y] = h.at;
-          out.push(ln(x - h.n[0] * 52, y - h.n[1] * 52, x + h.n[0] * 52, y + h.n[1] * 52, {stroke: C.grey, w: 1.4, dash: '6 5'}));
-          const before = j ? q.hits[j - 1].at : q.s;
-          const after = q.hits[j + 1]?.at ?? [q.end[0] + q.dir[0] * 90, q.end[1] + q.dir[1] * 90];
-          const label = (to: XY, ax: XY, text: string, col: string) => {
-            const L = Math.hypot(to[0] - x, to[1] - y) || 1;
-            const v: XY = [(to[0] - x) / L, (to[1] - y) / L];
-            // nhãn đứng ngoài góc, bên kia tia so với pháp tuyến, để không đè lên tia
-            const out1 = Math.sign(v[0] * -ax[1] + v[1] * ax[0]) || 1;
-            let at2: XY = [x + v[0] * 40 - ax[1] * out1 * 40, y + v[1] * 40 + ax[0] * out1 * 40];
-            // hai nhãn sát nhau thì đẩy cái sau xuống một dòng
-            const key = () => `${Math.round(at2[0] / 44)},${Math.round(at2[1] / 16)}`;
-            for (let z = 0; seen.has(key()) && z < 4; z++) at2 = [at2[0], at2[1] + 16];
-            seen.set(key(), 1);
-            out.push(txt(Math.max(34, Math.min(W - 34, at2[0])), Math.max(16, Math.min(H - 40, at2[1] + 5)), text, {size: 12.5, bold: true, fill: col, halo: true}));
-          };
-          const s = q.hits.length > 1 ? SUB[j + 1] : '';
-          if (h.i >= 4 && q.hits.length <= 5) {
-            label(before, h.n, `i${s} = ${f1(h.i)}°`, C.red);
-            if (h.r !== null) label(after as XY, [-h.n[0], -h.n[1]], `r${s} = ${f1(h.r)}°`, C.blue);
-          }
-        });
+        q.hits.slice(0, 6).forEach((h) => out.push(ln(h.at[0] - h.n[0] * 52, h.at[1] - h.n[1] * 52, h.at[0] + h.n[0] * 52, h.at[1] + h.n[1] * 52, {stroke: C.grey, w: 1.4, dash: '6 5'})));
       }
       const line = (z: ReturnType<typeof run>, col: string, w: number, from = 0, head = 0.55) => {
         z.hits.forEach((h, j) => j >= from && out.push(...seg(j ? z.hits[j - 1].at : z.s, h.at, col, {w, head})));
-        if (!z.blocked && z.hits.length < 14) out.push(...seg(z.end, toEdge(z.end, z.dir, H), col, {w, head}));
+        const end = z.blocked || z.hits.length >= 14 ? z.end : toEdge(z.end, z.dir, H);
+        out.push(...seg(z.hits.length ? z.hits[z.hits.length - 1].at : z.s, end, col, {w, head}));
+        lab.line(z.s, ...z.hits.map((h) => h.at), end);
       };
       if (p.white) {
         out.push(...seg(q.s, q.hits[0]?.at ?? at, '#6B7280', {w: 5, head: 0}), ...seg(q.s, q.hits[0]?.at ?? at, '#FFFFFF', {w: 3.4, head: 0}));
@@ -327,13 +373,33 @@ export function pathScene(raw: Fig): SceneData {
         const o = q.glass[0].pts[fig.top!];
         const c = q.glass[0].pts.reduce((s, v): XY => [s[0] + v[0] / 3, s[1] + v[1] / 3], [0, 0] as XY);
         const l = Math.hypot(c[0] - o[0], c[1] - o[1]) || 1;
-        out.push(txt(Math.max(40, Math.min(W - 40, o[0] - ((c[0] - o[0]) / l) * 14)), Math.max(15, o[1] - ((c[1] - o[1]) / l) * 14 + 5), `A = ${f1(p.A)}°`, {size: 13.5, bold: true, fill: C.orange, halo: true}));
+        const v: XY = [(o[0] - c[0]) / l, (o[1] - c[1]) / l];
+        out.push(lab.put(`A = ${f1(p.A)}°`, [[18, 0], [16, 34], [16, -34], [4, 48], [4, -48]].map(([k, z]): Spot => [Math.max(40, Math.min(W - 40, o[0] + v[0] * k - v[1] * z)), Math.max(16, o[1] + v[1] * k + v[0] * z + 4)]), {size: 13.5, fill: C.orange}));
       }
       if (num.al !== undefined) {
         const o = put(fig.hinge!);
         const v: XY = [q.plates[0].n[0] + q.plates[1].n[0], q.plates[0].n[1] + q.plates[1].n[1]];
         const l = Math.hypot(...v) || 1;
-        out.push(txt(o[0] + (v[0] / l) * 42, o[1] + (v[1] / l) * 42 + 5, `${f1(p.al)}°`, {size: 13.5, bold: true, fill: C.orange, halo: true}));
+        out.push(lab.put(`${f1(p.al)}°`, [42, 30, 56, -26, -40, 74].map((k): Spot => [o[0] + (v[0] / l) * k, o[1] + (v[1] / l) * k + 5]), {size: 13.5, fill: C.orange}));
+      }
+      // số đo góc: nằm trong góc giữa pháp tuyến và tia, chỗ nào trống nhất
+      if (p.nor && q.hits.length <= 5) {
+        lab.block(q.s[0] - 20, q.s[1] - 16, q.s[0] + 20, q.s[1] + 16);
+        q.hits.forEach((h, j) => {
+          const [x, y] = h.at;
+          const mark = (to: XY, ax: XY, text: string, col: string) => {
+            const L = Math.hypot(to[0] - x, to[1] - y) || 1;
+            const [a0, a1] = [Math.atan2(ax[1], ax[0]), Math.atan2(to[1] - y, to[0] - x)];
+            const da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+            if (L > 30) out.push(poly(Array.from({length: 9}, (_, z): XY => [x + 28 * Math.cos(a0 + (da * z) / 8), y + 28 * Math.sin(a0 + (da * z) / 8)]), {stroke: col, w: 1.8, close: false}));
+            const spots = [0.5, 1.25, 1.6, -0.35, -0.7].flatMap((z) => [50, 66, 84].map((r): Spot => [x + r * Math.cos(a0 + da * z), y + r * Math.sin(a0 + da * z) + 5]));
+            out.push(lab.put(text, spots, {size: 12.5, fill: col}));
+          };
+          if (h.i < 4) return;
+          const s = q.hits.length > 1 ? SUB[j + 1] : '';
+          mark(j ? q.hits[j - 1].at : q.s, h.n, `i${s} = ${f1(h.i)}°`, C.red);
+          if (h.r !== null) mark(q.hits[j + 1]?.at ?? [x + q.dir[0] * 90, y + q.dir[1] * 90], [-h.n[0], -h.n[1]], `r${s} = ${f1(h.r)}°`, C.blue);
+        });
       }
       out.push(...laser(q.s, q.hits[0]?.at ?? at, 34), gripMark(q.s[0], q.s[1]), txt(W / 2, H - 12, say(p), {size: 14.5, bold: true, fill: C.purple, halo: true}));
       return out;
@@ -351,6 +417,33 @@ export function pathScene(raw: Fig): SceneData {
       ...(num.n ? [{label: 'Góc tới hạn khi đi từ khối ra không khí', value: (p: P) => (p.n > 1 ? `${f1((Math.asin(1 / p.n) * 180) / Math.PI)}°` : 'không có')}] : []),
       ...(!fig.glass.length ? [{label: 'Số lần phản xạ', value: (p: P) => `${run(p).hits.length}`}, {label: 'Góc giữa tia tới và tia ra cuối cùng', value: (p: P) => `${f1(turnOf(p))}°`}] : []),
     ],
+    tell: (p) => {
+      const q = run(p);
+      const [a, b] = q.hits;
+      const total = q.hits.filter((h) => h.kind === 'total').length;
+      if (!a) return 'Tia sáng đi trượt ra ngoài, không chạm vào vật nào nên cứ thẳng một mạch.';
+      if (!fig.glass.length) {
+        const hit = q.blocked ? 'rồi đập vào lưng gương và tắt ở đó' : 'rồi đi ra ngoài';
+        const turns = q.hits.length === 1 ? `Tia sáng chạm gương một lần, bật ra ${hit}.` : `Tia sáng bật qua bật lại giữa các gương ${q.hits.length >= 14 ? 'rất nhiều' : q.hits.length} lần ${hit}.`;
+        const back = !q.blocked && q.hits.length === 2 && Math.abs(turnOf(p) - 180) < 0.6;
+        return `${turns} ${back ? 'Hai gương vuông góc nên tia ra quay về đúng hướng đã tới, như bóng ném vào góc tường.' : 'Lần nào cũng vậy, tới nghiêng bao nhiêu so với pháp tuyến thì bật ra nghiêng bấy nhiêu.'}`;
+      }
+      if (p.n < 1.005) return 'Khối này có chiết suất bằng không khí nên tia sáng xuyên thẳng qua, không gãy khúc ở mặt nào.';
+      if (pivotIn) {
+        const over = b ? b.kind === 'total' : a.kind === 'total';
+        const h = [a, b].find((v) => v && !v.item && Math.hypot(v.at[0] - at[0], v.at[1] - at[1]) < 2) ?? a;
+        const into = h.r !== null && h.r < h.i;
+        return over ? 'Tia sáng đi trong khối tới giữa mặt phẳng quá nghiêng, vượt góc tới hạn. Không tia nào lọt ra, tất cả bật lại vào trong rồi ra ở mặt cong.' : p.i < 1 ? 'Tia sáng tới vuông góc mặt phẳng nên đi thẳng qua khối, không gãy khúc.' : into ? 'Tia sáng xiên vào mặt phẳng, chậm lại nên gãy về gần pháp tuyến. Ra ở mặt cong nó đi dọc bán kính nên không gãy nữa.' : 'Tia sáng đi dọc bán kính nên qua mặt cong không gãy. Ra khỏi mặt phẳng nó chạy nhanh lên nên gãy khúc, choãi ra xa pháp tuyến.';
+      }
+      const go = a.i < 1 ? 'Tia sáng vào khối vuông góc nên chưa gãy khúc' : 'Tia sáng vào khối thì chậm lại, gãy về gần pháp tuyến';
+      if (q.hits.length >= 14) return `${go}. Bên trong, mặt nào nó tới cũng quá nghiêng nên cứ bật qua bật lại, bị nhốt trong khối.`;
+      if (total) return `${go}. Bên trong nó gặp mặt kế tiếp quá nghiêng nên bật lại toàn bộ như gặp gương, ${total > 1 ? `${total} lần như thế ` : ''}rồi mới ra ngoài.`;
+      if (slab) return a.i < 1 ? `${go}, và cứ thế đi thẳng ra ở mặt kia.` : `${go}. Ra khỏi mặt song song bên kia nó gãy ngược lại đúng bấy nhiêu, nên đi tiếp cùng hướng cũ, chỉ lệch sang bên.`;
+      if (!tri) return `${go}. Ra lại không khí nó chạy nhanh lên và gãy ra xa pháp tuyến.`;
+      if (p.white) return 'Ánh sáng trắng vào lăng kính thì bị tách ra. Tia tím bị bẻ nhiều nhất, tia đỏ ít nhất, các màu xòe ra như nan quạt ngả về phía đáy.';
+      const m = least(p);
+      return `${go}; ra khỏi mặt bên kia lại gãy lần nữa, ${toBase(p) ? 'cả hai lần đều ngả về phía đáy' : 'đi ra ở mặt kề đáy'}. ${m !== null && turnOf(p) - m < 0.4 ? 'Lúc này tia đi cân xứng hai bên, lệch ít nhất có thể.' : ''}`.trim();
+    },
     grip: {key: 'i', name: 'đèn laser'},
     tryIt: tri ? 'Quay đèn từ góc tới lớn về nhỏ và theo dõi góc lệch D: nó giảm, đứng lại rồi tăng.' : slab ? 'Quay đèn rồi so hướng của tia ló với đường kéo dài của tia tới.' : pivotIn ? 'Tăng dần góc tới cho đến khi tia khúc xạ biến mất.' : fig.glass.length ? 'Quay đèn và đoán xem tia sẽ khúc xạ hay phản xạ ở mặt kế tiếp.' : 'Đổi góc giữa hai gương thành 90° rồi quay đèn.',
     see: tri ? 'Khi góc lệch nhỏ nhất, tia sáng đi đối xứng qua lăng kính. Góc tới nhỏ quá thì tia bị phản xạ toàn phần ở mặt thứ hai.' : slab ? 'Hai mặt song song nên tia ló luôn song song với tia tới. Bản càng dày thì tia dời càng xa.' : fig.glass.length ? 'Chỉ khi đi từ khối ra không khí và góc tới lớn hơn góc tới hạn thì mới có phản xạ toàn phần.' : 'Hai gương vuông góc luôn trả tia sáng về đúng chiều ngược lại.',

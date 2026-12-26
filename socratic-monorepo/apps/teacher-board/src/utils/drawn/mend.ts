@@ -1,5 +1,5 @@
 /** Sửa nét trước khi đọc hình: phấn trượt làm một nét đứt thành hai thì nối lại. Dãy gạch đứt, gạch chéo, chữ thì để nguyên. */
-import {angle, boxOf, coilOf, densify, dist, lenOf, minus, toPath, type Pt, type StrokeLike} from './ink';
+import {angle, boxOf, coilOf, densify, dist, lenOf, minus, roundOf, toPath, type Pt, type StrokeLike} from './ink';
 
 export interface Mended {
   ink: StrokeLike[];
@@ -59,17 +59,88 @@ function splitArrow(ps: Pt[], span: number): [Pt[], Pt[]] | null {
   }
   return null;
 }
-/** `corner`: nối cả hai đầu hở gần nhau dù nét gãy góc (đường mạch máu, vòng carbon đứt ngay chỗ rẽ) */
-export function mend(ink: StrokeLike[], corner = false): Mended {
+/** Khung cảm ứng làm nét rung li ti 1–3 đơn vị: làm mượt cho lần đọc dự phòng, đầu mút giữ nguyên. Đọc thẳng được thì không dùng vì góc nhọn bị tù đi. */
+export const calm = (ink: StrokeLike[]): StrokeLike[] =>
+  ink.map((s) => {
+    let p = s.points;
+    for (let k = 0; k < 3; k++) p = p.map((q, i, a) => (i && i < a.length - 1 ? {x: (a[i - 1].x + 2 * q.x + a[i + 1].x) / 4, y: (a[i - 1].y + 2 * q.y + a[i + 1].y) / 4} : q));
+    return {...s, points: p};
+  });
+const HOOK = 18;
+/** bỏ móc nhỏ lúc đặt bút: chỗ quay gắt nhất trong đoạn đầu nét, móc ngắn hẳn so với phần còn lại */
+const offHook = (ps: Pt[], sharp: boolean): Pt[] => {
+  const L = lenOf(ps);
+  // gạch chéo của gương, trần chỉ dài chừng 16 px: móc dài tới bốn phần mười nét vẫn là móc
+  const reach = Math.min(HOOK, 0.4 * L);
+  let [cut, worst] = [0, 40];
+  for (let i = 1, s = dist(ps[0], ps[1]); i < ps.length - 1 && s <= reach; i++, s += dist(ps[i - 1], ps[i])) {
+    const ahead = (d: number) => {
+      let j = i + 1;
+      while (j < ps.length - 1 && dist(ps[i], ps[j]) < d) j++;
+      return minus(ps[j], ps[i]);
+    };
+    const turn = angle(minus(ps[i], ps[0]), ahead(Math.max(8, s)));
+    if (turn > worst && (!sharp || angle(minus(ps[i], ps[0]), ahead(4)) > 25)) [cut, worst] = [i, turn];
+  }
+  return cut ? ps.slice(cut) : ps;
+};
+/** Nét thật trên khung hay có móc nhỏ lúc đặt và nhấc bút: cắt đi, thân nét giữ nguyên. `sharp` (mạch điện): phải gãy ngay tại chỗ cắt, không thì góc của chữ V trong vôn kế cũng thành móc */
+export const unhook = (ink: StrokeLike[], sharp = false): StrokeLike[] =>
+  ink.map((s) => {
+    if (s.points.length < 4) return s;
+    const p = offHook([...offHook(s.points, sharp)].reverse(), sharp).reverse();
+    return p.length === s.points.length ? s : {...s, points: p};
+  });
+/** khoảng cách tới đường thẳng ab */
+const toLine = (p: Pt, a: Pt, b: Pt) => Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) / (dist(a, b) || 1);
+/** vòng tròn đứt thành hai, ba cung (vòng đèn, ampe kế): gom các cung cùng nằm trên một đường tròn, trước khi cung bị nối nhầm vào dây chạm nó */
+function closeRings(P: Pt[][], from: number[][], span: number): void {
+  const seeds = P.flatMap((ps, i) => {
+    const {size} = boxOf(ps);
+    if (ps.length < 8 || size < 0.02 * span || size > 0.2 * span || lenOf(ps) < 1.4 * size) return [];
+    const o = roundOf(ps);
+    return o.off < 0.14 && o.cover >= 150 && o.r * 2 < 1.5 * size ? [{i, ...o}] : [];
+  }).sort((a, b) => b.cover - a.cover);
+  for (const s of seeds) {
+    if (!from[s.i].length || s.cover > 340) continue;
+    let [o, pts] = [s as ReturnType<typeof roundOf>, P[s.i]];
+    const own: number[] = [];
+    P.forEach((q, j) => {
+      if (j === s.i || !from[j].length || q.length < 2 || lenOf(q) < 0.3 * o.r || boxOf(q).size > 2.4 * o.r || q.some((p) => dist(p, o.c) > 2 * o.r)) return;
+      const both = [...pts, ...q];
+      const n = roundOf(both);
+      if (n.off > 0.14 || n.cover < o.cover + 20 || q.some((p) => Math.abs(dist(p, n.c) - n.r) > 0.35 * n.r)) return;
+      [o, pts] = [n, both];
+      own.push(j);
+    });
+    if (!own.length || o.cover < 290) continue;
+    const at = (p: Pt) => Math.atan2(p.y - o.c.y, p.x - o.c.x);
+    P[s.i] = [...pts].sort((p, q) => at(p) - at(q));
+    P[s.i].push(P[s.i][0]);
+    from[s.i] = [...from[s.i], ...own.flatMap((j) => from[j])];
+    own.forEach((j) => ([from[j], P[j]] = [[], P[j].slice(0, 1)]));
+  }
+}
+/** `corner`: nối cả hai đầu hở gần nhau dù nét gãy góc (đường mạch máu, vòng carbon đứt ngay chỗ rẽ). `scale`: mạch điện, cỡ dùng cho các ngưỡng khi hình có nhiều bộ phận nhỏ */
+export function mend(ink: StrokeLike[], corner = false, scale = Infinity): Mended {
   let P = ink.map((s) => s.points.filter((p, i, a) => !i || p.x !== a[i - 1].x || p.y !== a[i - 1].y));
   let from = ink.map((_, i) => [i]);
   const all = P.flat();
   if (P.length < 2 || P.length > 160 || !all.length) return {ink, from};
-  const span = boxOf(all).size;
+  const span = Math.min(scale, boxOf(all).size);
   // nét vẽ bằng công cụ Hình hay nét đã nắn gọn chỉ có đỉnh: rải thêm điểm để xét
-  P = P.map((ps) => (ps.length > 1 ? densify(ps, Math.max(2, span / 220)) : ps));
+  P = P.map((ps) => (ps.length > 1 ? densify(ps, Math.max(2, Math.min(scale < Infinity ? 4 : Infinity, boxOf(all).size / 220))) : ps));
   const src = P;
-  P = P.map((ps) => (coilOf(ps, 0.42) ? ps : once(ps, span)));
+  const circuit = scale < Infinity;
+  if (circuit) closeRings((P = [...P]), from, span);
+  P = P.map((ps) => {
+    if (coilOf(ps, 0.42)) return ps;
+    const q = once(ps, span);
+    if (!circuit) return q;
+    // đồ lại ngay từ đầu nét: bút đi tới rồi mới quay lại đi tiếp
+    const back = once([...q].reverse(), span);
+    return back.length < q.length ? back.reverse() : q;
+  });
   const redone = P.map((ps, i) => ps !== src[i]);
   const heads: {ps: Pt[]; i: number}[] = [];
   P = P.map((ps, i) => {
@@ -98,6 +169,9 @@ export function mend(ink: StrokeLike[], corner = false): Mended {
     const bs = P.map((ps) => boxOf(ps));
     const whole = P.map((ps, k) => len[k] > 1.7 * bs[k].size && !!coilOf(ps));
     const straight = P.map((ps, i) => dist(ps[0], ps[ps.length - 1]) > 0.93 * len[i]);
+    // vòng tròn, hộp vẽ quá tay: đầu nét nằm ngay trên phần cuối của chính nét ấy
+    const lapped = (ps: Pt[], k: number) => circuit && bs[k].size < 0.2 * span && len[k] > 2.3 * bs[k].size && Math.min(toPath(ps[0], ps.slice(ps.length >> 1)), toPath(ps[ps.length - 1], ps.slice(0, ps.length >> 1))) < 0.15 * bs[k].size;
+    const shut = P.map((ps, k) => dist(ps[0], ps[ps.length - 1]) < 0.08 * bs[k].size || lapped(ps, k));
     /** khe cố ý: ở giữa có vạch pin, bóng đèn, chữ. Một nét cắt ngang hay gạch chéo bám bên cạnh thì không tính */
     const filled = (m: Pt, d: number, i: number, j: number, dir: Pt) => {
       const near = P.map((_, k) => k).filter((k) => k !== i && k !== j && dist(bs[k].c, m) < 0.55 * d + 0.3 * bs[k].size && toPath(m, P[k]) < d + 0.3 * bs[k].size && bs[k].size > 0.02 * span && bs[k].size < Math.min(0.35 * span, 7 * d + 0.03 * span));
@@ -109,17 +183,17 @@ export function mend(ink: StrokeLike[], corner = false): Mended {
     /** đầu nét đang mang đầu mũi tên, hoặc có nét khác chạm vào: không phải chỗ đứt */
     const headed = (p: Pt, i: number, j: number) => heads.some((h) => dist(h.ps[0], p) < 0.03 * span) || P.filter((ps, k) => k !== i && k !== j && bs[k].size < 0.12 * span && bs[k].size > 0.012 * span && toPath(p, ps) < 0.016 * span).some((ps, k, near) => dist(ps[0], ps[ps.length - 1]) < 0.86 * lenOf(ps) || near.slice(k + 1).some((q) => (angle(minus(ps[0], ps[ps.length - 1]), minus(q[0], q[q.length - 1])) + 30) % 180 > 60));
     /** đầu một nét thứ ba cũng nằm đúng chỗ đó: góc hộp có mũi tên đi ra, không phải chỗ đứt */
-    const fork = (p: Pt, i: number, j: number) => P.some((ps, k) => k !== i && k !== j && len[k] > 0.07 * span && [ps[0], ps[ps.length - 1]].some((q) => dist(p, q) < 0.03 * span));
-    const dashes = (i: number, j: number) => P.filter((ps, k) => k !== i && k !== j && straight[k] && len[k] > 0.4 * Math.min(len[i], len[j]) && len[k] < 2 * Math.max(len[i], len[j]) && [ps[0], ps[ps.length - 1]].some((p) => Math.min(...[P[i], P[j]].flatMap((q) => [dist(p, q[0]), dist(p, q[q.length - 1])])) < lim) && angle(minus(ps[0], ps[ps.length - 1]), minus(P[i][0], P[i][P[i].length - 1])) % 155 < 25).length > 0;
+    const fork = (p: Pt, i: number, j: number) => P.some((ps, k) => k !== i && k !== j && len[k] > (circuit ? 0.045 : 0.07) * span && [ps[0], ps[ps.length - 1]].some((q) => dist(p, q) < 0.03 * span));
+    const dashes = (i: number, j: number) => P.filter((ps, k) => k !== i && k !== j && straight[k] && (!circuit || toLine(bs[k].c, P[i][0], P[i][P[i].length - 1]) < 0.15 * len[k]) && len[k] > 0.4 * Math.min(len[i], len[j]) && len[k] < 2 * Math.max(len[i], len[j]) && [ps[0], ps[ps.length - 1]].some((p) => Math.min(...[P[i], P[j]].flatMap((q) => [dist(p, q[0]), dist(p, q[q.length - 1])])) < lim) && angle(minus(ps[0], ps[ps.length - 1]), minus(P[i][0], P[i][P[i].length - 1])) % 155 < 25).length > 0;
     const alone = (p: Pt, i: number, j: number) => P.every((ps, k) => k === i || k === j || toPath(p, ps) > 0.045 * span);
     let best: {i: number; ti: boolean; j: number; tj: boolean; d: number} | null = null;
     for (let i = 0; i < P.length; i++)
       for (let j = i + 1; j < P.length; j++) {
         const [lo, hi] = [Math.min(len[i], len[j]), Math.max(len[i], len[j])];
         // hai mẩu đều ngắn là gạch đứt hoặc chữ
-        if (hi < 0.045 * span || lo < 0.025 * span || (hi < 0.11 * span && dashes(i, j))) continue;
+        if (hi < (circuit ? 0.06 : 0.045) * span || lo < 0.025 * span || (hi < 0.11 * span && dashes(i, j))) continue;
         // nét đã tự khép kín (vòng tròn, hộp một nét) không nối thêm với nét nào
-        if ([i, j].some((k) => dist(P[k][0], P[k][P[k].length - 1]) < 0.08 * bs[k].size)) continue;
+        if ([i, j].some((k) => shut[k])) continue;
         // hai lò xo trọn vẹn đặt nối tiếp nhau: để nguyên hai chiếc
         if (whole[i] && whole[j]) continue;
         for (const ti of [true, false])

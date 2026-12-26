@@ -335,7 +335,10 @@ export function pedigree(L: Look): Found | null {
     const ink = D.flatMap((ps, i) => (b.strokes.includes(i) ? [] : ps.filter((p) => insidePoly(p, b.pts)).map((p) => ({i, p}))));
     const n = 5;
     const cells = new Set(ink.map(({p}) => `${Math.floor(((p.x - b.x0) / (b.x1 - b.x0)) * n)},${Math.floor(((p.y - b.y0) / (b.y1 - b.y0)) * n)}`));
-    const full = cells.size >= 0.5 * n * n;
+    // tô chưa tới mép vẫn là tô: nét của riêng hình này dài gấp nhiều lần cỡ hình (chữ ghi trong hình ngắn hơn hẳn)
+    const own = [...new Set(ink.map(({i}) => i))].filter((i) => D[i].filter((p) => insidePoly(p, b.pts)).length > 0.8 * D[i].length);
+    const drawn = own.reduce((sum, i) => sum + D[i].slice(1).reduce((q, p, j) => q + Math.hypot(p.x - D[i][j].x, p.y - D[i][j].y), 0), 0);
+    const full = cells.size >= 0.5 * n * n || (cells.size >= 0.32 * n * n && drawn > 3.4 * b.size);
     // dây nối vẽ quá tay lấn vào trong hình không phải nét tô
     if (full) ink.forEach(({i}) => boxOf(D[i]).size < 1.5 * size && D[i].filter((p) => insidePoly(p, b.pts)).length > 0.6 * D[i].length && used.add(i));
     return full;

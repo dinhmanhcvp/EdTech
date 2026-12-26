@@ -224,7 +224,7 @@ export interface SceneDef {
   /** sàn hứng bóng đổ; máy quay không chui xuống dưới sàn */
   floor?: boolean;
   /**
-   * Tự lùi máy quay khi vật thể đặc tràn khung (chuỗi polime dài, nguyên tử nhiều lớp, vectơ dài, máy Atwood…), rồi về lại góc nhìn
+   * Tự lùi máy quay khi vật thể đặc tràn khung (chuỗi polymer dài, nguyên tử nhiều lớp, vectơ dài, máy Atwood…), rồi về lại góc nhìn
    * chuẩn khi vật nhỏ lại. Chỉ chạy khi nơi dùng Stage3D bật `autoFit`; `false` ở đây để tắt riêng cho cảnh cố ý vượt khung.
    */
   autoFit?: boolean;
@@ -354,9 +354,11 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    // tab Khung: mô hình nổi thẳng trên bảng, không nền. Cảnh đêm, cảnh phòng và cảnh có hậu kì cần nền của chính nó
+    const float = !night && !def.room && !def.post && !!el.closest('.holo-float');
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({antialias: true, stencil: !!def.stencil});
+      renderer = new THREE.WebGLRenderer({antialias: true, stencil: !!def.stencil, alpha: float});
       // vật liệu có `clippingPlanes` riêng (cắt lớp cơ quan) chỉ có tác dụng khi bật cắt cục bộ
       renderer.localClippingEnabled = true;
       // bản chạy thật không đọc lại trạng thái biên dịch shader: lệnh đọc đó chặn luồng chính tới khi GPU dịch xong (giật 100–200 ms khi vật mới hiện)
@@ -375,7 +377,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
 
     const scene = new THREE.Scene();
     const bg = night ? '#0B0E2A' : def.room ? (def.bright ? '#DCD8CE' : '#0E1030') : '#EEEAE0';
-    scene.background = new THREE.Color(bg);
+    if (!float) scene.background = new THREE.Color(bg);
     const pmrem = new THREE.PMREMGenerator(renderer);
     if (night) {
       // sao nền: vị trí cố định theo hạt giống để không nhấp nháy giữa các lần mở
@@ -389,7 +391,7 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       }).flat();
       scene.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)), new THREE.PointsMaterial({color: '#E8E6F5', size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.7})));
     } else {
-      scene.fog = def.bright ? new THREE.Fog(bg, def.dist * 1.2, def.dist * 3.0) : new THREE.Fog(bg, def.dist * 1.6, def.dist * 3.2);
+      if (!float) scene.fog = def.bright ? new THREE.Fog(bg, def.dist * 1.2, def.dist * 3.0) : new THREE.Fog(bg, def.dist * 1.6, def.dist * 3.2);
       scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       // phòng thí nghiệm sáng (chỉ các cảnh /lab): đèn chính mạnh, ánh sáng tản và phản xạ môi trường yếu hơn, phơi sáng 0,9 —
       // bóng đổ rõ, vật có khối, tường và tủ không cháy trắng (trước: đèn tản 0,7 làm cả cảnh bạc màu, bóng gần như mất)

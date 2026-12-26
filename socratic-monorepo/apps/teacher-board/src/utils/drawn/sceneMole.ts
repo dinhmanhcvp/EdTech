@@ -4,7 +4,7 @@ import type {SceneData, Shape} from '../presets/types';
 import {ball, type XY} from './look';
 import type {Fig} from './mech';
 import {slider} from './sceneMech';
-import {around, centre, chargeOf, formalCharge, formulaOf, heart, loneOf, nameOf, polar, spaceOf, type Mole, type V3} from './vsepr';
+import {EL_NAME, around, centreOf, chargeOf, formalCharge, formulaOf, heart, inSight, loneOf, nameOf, polar, polarTell, shapeTell, spaceOf, type Mole, type V3} from './vsepr';
 
 const TONE: Record<string, [string, number]> = {C: ['#4A4F57', 25], H: ['#F1F1EE', 17], O: ['#E2483D', 24], N: ['#3F6FD8', 24], S: ['#E0B92A', 28], P: ['#E08A2A', 28], F: ['#7CCB5A', 22], Cl: ['#3FAE49', 27], B: ['#E3A6A0', 23], Br: ['#A4452C', 29], I: ['#7A3FA0', 31], Si: ['#C9A06A', 28], Xe: ['#3F9FB0', 30], Be: ['#9BBF3B', 24], Al: ['#B9A6A6', 28]};
 const sign = (q: number) => (q ? `${Math.abs(q) > 1 ? Math.abs(q) : ''}${q > 0 ? '+' : '−'}` : '');
@@ -16,7 +16,7 @@ export function moleScene(fig: Fig): SceneData {
   const S = spaceOf(m, root);
   const mids = m.atoms.map((_, i) => i).filter((i) => around(m, i).length > 1);
   const all = mids.length ? mids : [root];
-  const shapeAt = (i: number) => centre(m.atoms[i].el, around(m, i).length, loneOf(m, i));
+  const shapeAt = (i: number) => centreOf(m, i);
   const tag = (i: number) => {
     const same = m.atoms.map((_, k) => k).filter((k) => m.atoms[k].el === m.atoms[i].el && mids.includes(k));
     return `${m.atoms[i].el}${same.length > 1 ? ` thứ ${same.indexOf(i) + 1}` : ''}`;
@@ -33,6 +33,7 @@ export function moleScene(fig: Fig): SceneData {
   const R = Math.min(100, 118 / (reach || 1));
   const bead = Math.min(1, R / 88);
   const q = chargeOf(m);
+  const dipole = polar(m);
   const title = `${formulaOf(m)}${nameOf(m) ? `: ${nameOf(m)}` : ''}`;
   const sharp = (i: number) => {
     const c = shapeAt(i);
@@ -88,6 +89,7 @@ export function moleScene(fig: Fig): SceneData {
       out.push({t: 'path', d: 'M390 342 a84 12 0 1 0 168 0 a84 12 0 1 0 -168 0', fill: '#1D1B16', o: 0.08});
       const items: {z: number; s: Shape[]}[] = [];
       const pts = S.at.map(put);
+      const bulk = pts.map((c, i) => ({...c, r: TONE[m.atoms[i].el][1] * bead * c.s}));
       m.bonds.forEach(([a, b, n]) => {
         const [c0, c1] = [pts[a], pts[b]];
         const L = Math.hypot(c1.x - c0.x, c1.y - c0.y) || 1;
@@ -98,8 +100,8 @@ export function moleScene(fig: Fig): SceneData {
       });
       m.atoms.forEach((a, i) => {
         const c = pts[i];
-        const r = TONE[a.el][1] * bead * c.s;
-        items.push({z: c.z, s: [...(i === at0 && all.length > 1 ? [{t: 'circle', cx: c.x, cy: c.y, r: r + 5, stroke: C.orange, w: 2.6} as Shape] : []), ...ball(c.x, c.y, r, TONE[a.el][0]), txt(c.x, c.y + 5 * bead, a.el, {size: Math.max(10, 15 * bead), bold: true, fill: a.el === 'H' ? C.ink : '#FFFFFF'})]});
+        const {r} = bulk[i];
+        items.push({z: c.z, s: [...(i === at0 && all.length > 1 ? [{t: 'circle', cx: c.x, cy: c.y, r: r + 5, stroke: C.orange, w: 2.6} as Shape] : []), ...ball(c.x, c.y, r, TONE[a.el][0]), ...(inSight(i, bulk) ? [txt(c.x, c.y + 5 * bead, a.el, {size: Math.max(11, 15 * bead), bold: true, fill: a.el === 'H' ? C.ink : '#FFFFFF', halo: false})] : [])]});
       });
       if (p.lone === 1) S.lone.forEach(({i, v}) => {
         const c = pts[i];
@@ -127,11 +129,12 @@ export function moleScene(fig: Fig): SceneData {
             const e = put([o[0] + (pair[0][0] * a + pair[1][0] * b) * 0.5, o[1] + (pair[0][1] * a + pair[1][1] * b) * 0.5, o[2] + (pair[0][2] * a + pair[1][2] * b) * 0.5]);
             return [e.x, e.y];
           });
-          const c = put(o);
-          out.push(poly(arc, {stroke: C.orange, w: 2.6, close: false}), txt(arc[8][0] + (arc[8][0] - c.x) * 0.4, arc[8][1] + (arc[8][1] - c.y) * 0.4 + 6, `${f1((w * 180) / Math.PI)}°`, {size: 15, bold: true, fill: '#8A4B0E', halo: true}));
-        } else out.push(txt(474, 330, 'góc 180°', {size: 15, bold: true, fill: '#8A4B0E', halo: true}));
+          out.push(poly(arc, {stroke: C.orange, w: 2.6, close: false}));
+        }
+        // số đo đứng yên dưới mô hình: phân tử xoay thì chữ không đè lên nguyên tử
+        out.push(txt(474, 374, `Góc giữa hai liên kết: ${f1((w * 180) / Math.PI)}°`, {size: 14, bold: true, fill: '#8A4B0E'}));
       }
-      out.push(txt(W / 2, H - 18, q ? title : `${title}${nameOf(m) ? ', ' : ': '}phân tử ${polar(m) ? 'phân cực' : 'không phân cực'}`, {size: 17, bold: true, fill: '#1F7A4D'}));
+      out.push(txt(W / 2, H - 18, q ? title : `${title}${nameOf(m) ? ', ' : ': '}phân tử ${dipole ? 'phân cực' : 'không phân cực'}`, {size: 17, bold: true, fill: '#1F7A4D'}));
       if (fig.guess) out.push(txt(158, 350, 'Chưa đọc rõ chữ, đang đoán theo số liên kết', {size: 12, bold: true, fill: '#B45309'}));
       return out;
     },
@@ -141,9 +144,15 @@ export function moleScene(fig: Fig): SceneData {
       {label: 'Tổng số cặp electron dùng chung', value: () => String(m.bonds.reduce((a, b) => a + b[2], 0))},
       ...(q ? [{label: 'Điện tích của ion', value: () => sign(q)}] : []),
     ],
+    tell: (_p, _t, s) => {
+      const i = Number(s.at ?? root);
+      const near = around(m, i);
+      const who = tag(i).replace(m.atoms[i].el, EL_NAME[m.atoms[i].el]);
+      return `${shapeTell(who, near.map((v) => m.atoms[v.to].el), near.map((v) => v.n), loneOf(m, i), shapeAt(i))} ${q ? `Cả nhóm nguyên tử mang điện tích ${Math.abs(q)} ${q > 0 ? 'dương' : 'âm'}.` : polarTell(dipole, m.atoms.length === 2)}`;
+    },
     grip: {key: 'rot', name: 'phân tử', at: (p) => [474 + p.rot * 0.9, 194], show: () => [474, 194]},
     tryIt: all.length > 1 ? 'Chọn từng nguyên tử trung tâm và so hình dạng quanh nó.' : 'Cầm phân tử xoay, đếm số nhóm electron quanh nguyên tử trung tâm.',
     see: 'Các nhóm electron quanh một nguyên tử đẩy nhau ra xa nhất. Cặp electron riêng chiếm chỗ nhưng không tính vào hình dạng.',
-    note: 'Hình dạng suy ra từ thuyết đẩy cặp electron; góc khi có cặp riêng là giá trị thường gặp, có thể lệch vài độ so với số đo.',
+    note: 'Hình dạng suy ra từ thuyết đẩy cặp electron; góc khi có cặp electron riêng là giá trị thường gặp, có thể lệch vài độ so với số đo.',
   };
 }

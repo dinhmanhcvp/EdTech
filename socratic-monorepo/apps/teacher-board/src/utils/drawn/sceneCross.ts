@@ -65,7 +65,7 @@ const fly = (x: number, y: number, r: number, male: boolean, eye: string): Shape
 };
 const drop = (x: number, y: number, r: number, s: string): Shape[] => [
   {t: 'path', d: `M${x} ${y - 1.05 * r} C${x + 0.5 * r} ${y - 0.35 * r} ${x + 0.8 * r} ${y} ${x + 0.72 * r} ${y + 0.36 * r} A${0.74 * r} ${0.7 * r} 0 0 1 ${x - 0.72 * r} ${y + 0.36 * r} C${x - 0.8 * r} ${y} ${x - 0.5 * r} ${y - 0.35 * r} ${x} ${y - 1.05 * r} Z`, fill: '#C9302C', grad: ['#EE8A80', '#C9302C', '#8C1C1C'], stroke: '#6E1414', w: 1.1},
-  txt(x, y + 0.52 * r, s, {size: Math.max(10, 0.72 * r), bold: true, fill: '#FFFFFF', halo: false}),
+  ...(r < 14 ? [] : [txt(x, y + 0.52 * r, s, {size: 0.72 * r, bold: true, fill: '#FFFFFF', halo: false})]),
 ];
 /** hình một cá thể con */
 function art(x: number, y: number, r: number, g: string, mode: CrossMode, half: boolean): Shape[] {
@@ -129,7 +129,18 @@ export function crossScene(fig: Fig): SceneData {
   const upto = (t: number) => Math.min(200, Math.floor(t * 8));
   const isHalf = (p: Record<string, number>) => p.half === 1;
   const who = mode === 'abo' || mode === 'x' ? ['mẹ', 'bố'] : ['cây mẹ', 'cây bố'];
-  const unit = mode === 'abo' ? 'con' : mode === 'x' ? 'con' : 'hạt';
+  const unit = mode ? 'con' : 'hạt';
+  /** số con mỗi kiểu hình sau `got` lần bốc giao tử */
+  const count = (s: S, half: boolean, got: number) => {
+    const [m, f] = [list(s.p1), list(s.p2)];
+    const O = offspring(s.p1, s.p2, mode, half);
+    const tally = new Map(O.pheno.map(([w]) => [w, 0]));
+    picks.slice(0, got).forEach(([a, b]) => {
+      const w = word(join(m[Math.floor(a * m.length)], f[Math.floor(b * f.length)]), mode, half);
+      tally.set(w, (tally.get(w) ?? 0) + 1);
+    });
+    return {O, tally};
+  };
   return {
     viewBox: [W, H],
     choices: [{key: 'p1', label: `Kiểu gene ${who[0]}`, value: d1, options: opt(pick(first, d1))}, {key: 'p2', label: `Kiểu gene ${who[1]}`, value: d2, options: opt(pick(second, d2))}],
@@ -138,19 +149,19 @@ export function crossScene(fig: Fig): SceneData {
     draw: (p, t, s) => {
       const half = isHalf(p);
       const [m, f] = [list(s.p1), list(s.p2)];
-      const O = offspring(s.p1, s.p2, mode, half);
       const got = upto(t);
+      const {O, tally} = count(s, half, got);
       const at = (k: number) => [Math.floor(picks[k][0] * m.length), Math.floor(picks[k][1] * f.length)];
       const now = got > 0 && got < 200 ? at(got - 1) : null;
       const [cx, cy] = [side / f.length, side / m.length];
       const c = Math.min(cx, cy);
       const r = Math.min(34, c * (genes === 3 ? 0.21 : 0.2) + (c > 100 ? 6 : 0));
-      const out: Shape[] = [{t: 'rect', x: 12, y: 12, w: 196, h: 346, rx: 12, fill: '#E4EFD6', grad: ['#EAF3F8', '#E4EFD6', '#C9DDB0'], stroke: '#B7CC9A', sw: 1}];
-      ([['♀', s.p1, 142, C.rose], ['♂', s.p2, 314, C.blue]] as const).forEach(([sex, g, y, col], i) => {
+      const out: Shape[] = [{t: 'rect', x: 12, y: 12, w: 196, h: 350, rx: 12, fill: '#E4EFD6', grad: ['#EAF3F8', '#E4EFD6', '#C9DDB0'], stroke: '#B7CC9A', sw: 1}];
+      ([['♀', s.p1, 138, C.rose], ['♂', s.p2, 308, C.blue]] as const).forEach(([sex, g, y, col], i) => {
         const pic = mode || half ? art(84, y - 30, 40, g, mode, half) : plant(92, y, g, Math.sin(t * 1.4 + i * 2));
         out.push(...pic, txt(178, y - 66, sex, {size: 24, bold: true, fill: col}), txt(172, y - 30, show(g), {size: genes === 1 ? 20 : genes === 2 ? 16 : 13, bold: true}), txt(92, y + 40, word(g, mode, half).replace(/, /g, ' '), {size: 12, bold: true, fill: C.grey}));
       });
-      const head = genes === 1 ? 17 : genes === 2 ? 14 : 10;
+      const head = genes === 1 ? 17 : genes === 2 ? 14 : 11;
       const tag = (x: number, y: number, g: string, fill: string, col: string): Shape[] => [{t: 'circle', cx: x, cy: y, r: 16, fill, stroke: col, w: 1.5, o: 1}, txt(x, y + 0.36 * head, show(g), {size: head, bold: true, fill: col, halo: false})];
       out.push({t: 'rect', x: gx - 46, y: gy - 38, w: side + 52, h: side + 44, rx: 10, fill: '#FBF7EC', stroke: '#D8CDB2', sw: 1.1});
       f.forEach((g, i) => out.push(...tag(gx + cx * (i + 0.5), gy - 18, g, '#DCE8FA', C.blue)));
@@ -164,12 +175,6 @@ export function crossScene(fig: Fig): SceneData {
       }));
       // 64 ô thì chữ trong ô quá nhỏ: ghi riêng hạt vừa thu
       if (genes === 3 && now) out.push(txt(110, 392, `Hạt vừa thu: ${show(join(m[now[0]], f[now[1]]))}`, {size: 15, bold: true, fill: '#A8481C'}));
-      const tally = new Map(O.pheno.map(([w]) => [w, 0]));
-      for (let k = 0; k < got; k++) {
-        const [j, i] = at(k);
-        const w = word(join(m[j], f[i]), mode, half);
-        tally.set(w, (tally.get(w) ?? 0) + 1);
-      }
       const total = O.pheno.reduce((a, q) => a + q[1], 0);
       const perRow = O.pheno.length > 4 ? 4 : O.pheno.length;
       const bw = Math.min(280, 596 / perRow);
@@ -181,7 +186,7 @@ export function crossScene(fig: Fig): SceneData {
         const small = perRow > 2;
         out.push(...art(x + 12, y, small ? 9 : 11, eg.slice(0, 4), mode, half), txt(x + 26, y + 5, `${genes === 3 ? w.replace(/, /g, ' ') : w}: ${tally.get(w)}`, {size: genes === 3 ? 11.5 : small ? 13 : 15, bold: true, anchor: 'start'}), {t: 'rect', x: x + 4, y: y + 14, w: bw - 22, h: 10, rx: 5, fill: '#E6E2D8'}, {t: 'rect', x: x + 4, y: y + 14, w: (bw - 22) * share, h: 10, rx: 5, fill: mode || half ? '#D98B2A' : eg.includes('A') ? HEX.yellow : HEX.green}, ln(x + 4 + ((bw - 22) * k) / total, y + 11, x + 4 + ((bw - 22) * k) / total, y + 27, {stroke: C.red, w: 2.2}));
       });
-      out.push(txt(W / 2, H - 14, `Kiểu hình ${O.pheno.map((q) => q[1]).join(' : ')} (vạch đỏ là tỉ lệ lí thuyết, đã có ${got} ${unit})`, {size: 15, bold: true, fill: C.green}));
+      out.push(txt(W / 2, H - 14, `Kiểu hình ${O.pheno.map((q) => q[1]).join(' : ')} (vạch đỏ là tỉ lệ lí thuyết, đã có ${got} ${half ? 'cây' : unit})`, {size: 15, bold: true, fill: C.green}));
       if (fig.guess) out.push(txt(110, 376, 'Chưa đọc rõ giao tử, đang đoán theo số ô', {size: 11.5, bold: true, fill: '#B45309'}));
       return out;
     },
@@ -190,10 +195,22 @@ export function crossScene(fig: Fig): SceneData {
       {label: `Giao tử của ${who[1]}`, value: (_p, _t, s) => own(s.p2).map(show).join(', ')},
       {label: 'Tỉ lệ kiểu gene', value: (_p, _t, s) => {
         const g = offspring(s.p1, s.p2).geno;
-        return g.length > 9 ? `${g.length} kiểu gene, ${g.map((q) => q[1]).filter((v, i, a) => a.indexOf(v) === i).map((v) => `${g.filter((q) => q[1] === v).length} kiểu chiếm ${v} phần`).join(', ')}` : g.map(([a, k]) => `${k} ${show(a)}`).join(' : ');
+        return g.length > 9 ? `${g.length} kiểu gene, ${g.map((q) => q[1]).filter((v, i, a) => a.indexOf(v) === i).map((v) => `${g.filter((q) => q[1] === v).length} kiểu chiếm ${v} phần`).join(', ')}` : [...g].sort(([a], [b]) => (g.length > 3 ? 0 : [...a].reduce((v, c, i) => v || RANK.indexOf(c) - RANK.indexOf(b[i]), 0))).map(([a, k]) => `${k} ${show(a)}`).join(' : ');
       }},
       {label: 'Tỉ lệ kiểu hình', value: (p, _t, s) => offspring(s.p1, s.p2, mode, isHalf(p)).pheno.map(([g, k]) => `${k} ${g}`).join(' : ')},
     ],
+    tell: (p, t, s) => {
+      const half = isHalf(p);
+      const got = upto(t);
+      const {O, tally} = count(s, half, got);
+      const u = half ? 'cây' : unit;
+      const say = (w: string) => w.replace(/, /g, ' ');
+      const ratio = O.pheno.length === 1 ? `tất cả đều ${say(O.pheno[0][0])}` : O.pheno.length > 3 ? O.pheno.map((q) => q[1]).join(' : ') : O.pheno.map(([w, k]) => `${k} ${say(w)}`).join(' : ');
+      const give = (g: string) => (own(g).length > 2 ? `${own(g).length} loại giao tử` : `giao tử ${own(g).map(show).join(' và ')}`);
+      const now = O.pheno.length === 1 ? `Đời con ${ratio}.` : got === 0 ? `Theo lí thuyết, đời con chia theo tỉ lệ ${ratio}.` : got < 50 ? `Mới có ít ${u} nên số đếm còn dễ lệch so với ${ratio}.` : got < 200 ? `Càng nhiều ${u}, số đếm càng gần ${ratio}.`
+        : `Đủ 200 ${u}${O.pheno.length > 4 ? '' : `: ${[...tally].map(([w, k]) => `${k} ${say(w)}`).join(', ')}`}, gần tỉ lệ ${O.pheno.map((q) => q[1]).join(' : ')}.`;
+      return `${who[0][0].toUpperCase()}${who[0].slice(1)} ${show(s.p1)} cho ${give(s.p1)}, ${who[1]} ${show(s.p2)} cho ${give(s.p2)}, gặp nhau ngẫu nhiên. ${now}`;
+    },
     grip: {key: 'p2', name: `thẻ ${who[1]}`, tray: true, alt: [{key: 'p1', name: `thẻ ${who[0]}`, tray: true}]},
     tryIt: `Đổi thẻ ${who[1]}, đoán tỉ lệ kiểu hình trước khi ${mode ? 'xem các con' : 'thu hoạch'}.`,
     see: `Ít ${unit} thì tỉ lệ thật lệch nhiều. Càng nhiều ${unit} càng gần tỉ lệ lí thuyết.`,

@@ -60,26 +60,26 @@ const rep = (el: string, n: number) => Array.from({length: n}, () => el);
 
 export const VSEPR_LIBRARY: VseprMolecule[] = [
   {formula: 'H2O', name: 'Nước', central: 'O', ligands: rep('H', 2), lonePairs: 2, angle: 104.5},
-  {formula: 'NH3', name: 'Amoniac', central: 'N', ligands: rep('H', 3), lonePairs: 1, angle: 107.3},
-  {formula: 'CH4', name: 'Metan', central: 'C', ligands: rep('H', 4), lonePairs: 0},
-  {formula: 'CO2', name: 'Cacbon đioxit', central: 'C', ligands: rep('O', 2), lonePairs: 0, bondOrders: [2, 2]},
-  {formula: 'SO2', name: 'Lưu huỳnh đioxit', central: 'S', ligands: rep('O', 2), lonePairs: 1, bondOrders: [2, 2], angle: 119},
-  {formula: 'SO3', name: 'Lưu huỳnh trioxit', central: 'S', ligands: rep('O', 3), lonePairs: 0, bondOrders: [2, 2, 2]},
-  {formula: 'BF3', name: 'Bo triflorua', central: 'B', ligands: rep('F', 3), lonePairs: 0},
-  {formula: 'BeCl2', name: 'Berili clorua', central: 'Be', ligands: rep('Cl', 2), lonePairs: 0},
-  {formula: 'H2S', name: 'Hiđro sunfua', central: 'S', ligands: rep('H', 2), lonePairs: 2, angle: 92.1},
-  {formula: 'PCl3', name: 'Photpho triclorua', central: 'P', ligands: rep('Cl', 3), lonePairs: 1, angle: 100.3},
-  {formula: 'CCl4', name: 'Cacbon tetraclorua', central: 'C', ligands: rep('Cl', 4), lonePairs: 0},
-  {formula: 'CH2O', name: 'Fomanđehit', central: 'C', ligands: ['O', 'H', 'H'], lonePairs: 0, bondOrders: [2, 1, 1]},
-  {formula: 'HCN', name: 'Hiđro xianua', central: 'C', ligands: ['H', 'N'], lonePairs: 0, bondOrders: [1, 3]},
-  {formula: 'O3', name: 'Ozon', central: 'O', ligands: rep('O', 2), lonePairs: 1, bondOrders: [1.5, 1.5], angle: 116.8, polar: true},
-  {formula: 'PCl5', name: 'Photpho pentaclorua', central: 'P', ligands: rep('Cl', 5), lonePairs: 0},
-  {formula: 'SF4', name: 'Lưu huỳnh tetraflorua', central: 'S', ligands: rep('F', 4), lonePairs: 1},
-  {formula: 'ClF3', name: 'Clo triflorua', central: 'Cl', ligands: rep('F', 3), lonePairs: 2},
-  {formula: 'XeF2', name: 'Xenon điflorua', central: 'Xe', ligands: rep('F', 2), lonePairs: 3},
-  {formula: 'SF6', name: 'Lưu huỳnh hexaflorua', central: 'S', ligands: rep('F', 6), lonePairs: 0},
-  {formula: 'BrF5', name: 'Brom pentaflorua', central: 'Br', ligands: rep('F', 5), lonePairs: 1},
-  {formula: 'XeF4', name: 'Xenon tetraflorua', central: 'Xe', ligands: rep('F', 4), lonePairs: 2},
+  {formula: 'NH3', name: 'Ammonia', central: 'N', ligands: rep('H', 3), lonePairs: 1, angle: 107.3},
+  {formula: 'CH4', name: 'Methane', central: 'C', ligands: rep('H', 4), lonePairs: 0},
+  {formula: 'CO2', name: 'Carbon dioxide', central: 'C', ligands: rep('O', 2), lonePairs: 0, bondOrders: [2, 2]},
+  {formula: 'SO2', name: 'Sulfur dioxide', central: 'S', ligands: rep('O', 2), lonePairs: 1, bondOrders: [2, 2], angle: 119},
+  {formula: 'SO3', name: 'Sulfur trioxide', central: 'S', ligands: rep('O', 3), lonePairs: 0, bondOrders: [2, 2, 2]},
+  {formula: 'BF3', name: 'Boron trifluoride', central: 'B', ligands: rep('F', 3), lonePairs: 0},
+  {formula: 'BeCl2', name: 'Beryllium chloride', central: 'Be', ligands: rep('Cl', 2), lonePairs: 0},
+  {formula: 'H2S', name: 'Hydrogen sulfide', central: 'S', ligands: rep('H', 2), lonePairs: 2, angle: 92.1},
+  {formula: 'PCl3', name: 'Phosphorus trichloride', central: 'P', ligands: rep('Cl', 3), lonePairs: 1, angle: 100.3},
+  {formula: 'CCl4', name: 'Carbon tetrachloride', central: 'C', ligands: rep('Cl', 4), lonePairs: 0},
+  {formula: 'CH2O', name: 'Formaldehyde', central: 'C', ligands: ['O', 'H', 'H'], lonePairs: 0, bondOrders: [2, 1, 1]},
+  {formula: 'HCN', name: 'Hydrogen cyanide', central: 'C', ligands: ['H', 'N'], lonePairs: 0, bondOrders: [1, 3]},
+  {formula: 'O3', name: 'Ozone', central: 'O', ligands: rep('O', 2), lonePairs: 1, bondOrders: [1.5, 1.5], angle: 116.8, polar: true},
+  {formula: 'PCl5', name: 'Phosphorus pentachloride', central: 'P', ligands: rep('Cl', 5), lonePairs: 0},
+  {formula: 'SF4', name: 'Sulfur tetrafluoride', central: 'S', ligands: rep('F', 4), lonePairs: 1},
+  {formula: 'ClF3', name: 'Chlorine trifluoride', central: 'Cl', ligands: rep('F', 3), lonePairs: 2},
+  {formula: 'XeF2', name: 'Xenon difluoride', central: 'Xe', ligands: rep('F', 2), lonePairs: 3},
+  {formula: 'SF6', name: 'Sulfur hexafluoride', central: 'S', ligands: rep('F', 6), lonePairs: 0},
+  {formula: 'BrF5', name: 'Bromine pentafluoride', central: 'Br', ligands: rep('F', 5), lonePairs: 1},
+  {formula: 'XeF4', name: 'Xenon tetrafluoride', central: 'Xe', ligands: rep('F', 4), lonePairs: 2},
 ];
 
 /** Độ âm điện Pauling. */
@@ -267,10 +267,10 @@ export interface Electrode {
   color: string;
 }
 export const ELECTRODES: Electrode[] = [
-  {metal: 'Mg', name: 'Magie', E0: -2.37, color: '#CBD5E1'},
+  {metal: 'Mg', name: 'Magnesium', E0: -2.37, color: '#CBD5E1'},
   {metal: 'Zn', name: 'Kẽm', E0: -0.76, color: '#94A3B8'},
   {metal: 'Fe', name: 'Sắt', E0: -0.44, color: '#78716C'},
-  {metal: 'Ni', name: 'Niken', E0: -0.25, color: '#A8A29E'},
+  {metal: 'Ni', name: 'Nickel', E0: -0.25, color: '#A8A29E'},
   {metal: 'Pb', name: 'Chì', E0: -0.13, color: '#64748B'},
   {metal: 'Cu', name: 'Đồng', E0: 0.34, color: '#C2410C'},
 ];
@@ -290,7 +290,7 @@ export function daniellCell(a: string, b: string): DaniellCell | null {
   return {anode, cathode, E0: cathode.E0 - anode.E0};
 }
 
-/** E = E° − (0,0592/2)·log([ion anot]/[ion catot]) ; hai nửa pin đều là ion hóa trị II. */
+/** E = E° − (0,0592/2)·log([ion anode]/[ion cathode]) ; hai nửa pin đều là ion hóa trị II. */
 export function nernstE(cell: DaniellCell, cAnode: number, cCathode: number): number {
   const q = Math.max(cAnode, 1e-12) / Math.max(cCathode, 1e-12);
   return cell.E0 - (NERNST_SLOPE / 2) * Math.log10(q);
@@ -307,9 +307,9 @@ export interface DaniellState {
 }
 
 const F = 96485;
-/** Một bước phóng điện: dòng I (A) trong dt (s), mỗi nửa pin 100 mL. Nồng độ catot không giảm quá 99,9 %. */
+/** Một bước phóng điện: dòng I (A) trong dt (s), mỗi nửa pin 100 mL. Nồng độ cathode không giảm quá 99,9 %. */
 export function daniellStep(s: DaniellState, cell: DaniellCell, I: number, dt: number, Vl = 0.1): DaniellState {
-  // pin cạn khi E = 0, tức [ion anot]/[ion catot] = K
+  // pin cạn khi E = 0, tức [ion anode]/[ion cathode] = K
   const K = Math.pow(10, (2 * cell.E0) / NERNST_SLOPE);
   const molMax = Math.max(0, Math.min(s.cCathode - 1e-6, (K * s.cCathode - s.cAnode) / (1 + K)) * Vl);
   const mol = Math.min((I * dt) / (2 * F), molMax);

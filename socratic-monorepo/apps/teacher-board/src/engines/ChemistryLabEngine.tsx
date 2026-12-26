@@ -111,7 +111,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
         y: 235 + Math.random() * 18,
         size: 3 + Math.random() * 5,
         rotation: Math.random() * Math.PI,
-        // mảnh kim loại (Mg, Zn…): xám bạc — trước đây tô nâu gỉ như oxit sắt
+        // mảnh kim loại (Mg, Zn…): xám bạc — trước đây tô nâu gỉ như iron oxide
         color: i % 3 === 0 ? '#9AA3AE' : (i % 3 === 1 ? '#C5CBD3' : '#7D8591'),
       });
     }
@@ -699,7 +699,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
           indicatorName = 'Hồng nhạt (Khoảng chuyển màu)';
         } else if (pH > 10.0) {
           solColor = 'rgba(225, 29, 72, 0.75)';
-          indicatorName = 'Hồng tím đậm (Dư bazơ)';
+          indicatorName = 'Hồng tím đậm (Dư base)';
         }
 
         // Left Burette & Conical Flask
@@ -825,7 +825,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
 
         ctx.fillStyle = '#2563EB';
         ctx.font = 'bold 12px monospace';
-        ctx.fillText(formatCanvasMath('ĐƯỜNG CONG CHUẨN ĐỘ AXIT - BAZƠ'), pLeft, 24);
+        ctx.fillText(formatCanvasMath('ĐƯỜNG CONG CHUẨN ĐỘ ACID - BASE'), pLeft, 24);
 
         ctx.strokeStyle = '#94A3B8';
         ctx.lineWidth = 1.5;
@@ -859,7 +859,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
         ctx.fillStyle = '#78716C';
         ctx.textAlign = 'center';
         for (const xv of [0, 25, 50]) ctx.fillText(`${xv}`, pLeft + (xv / 50) * pW, pBottom + 12);
-        ctx.fillText('V bazơ (mL)', pLeft + pW / 2, pBottom + 24);
+        ctx.fillText('V base (mL)', pLeft + pW / 2, pBottom + 24);
         ctx.textAlign = 'right';
         for (const yv of [0, 7, 14]) ctx.fillText(`${yv}`, pLeft - 4, pBottom - (yv / 14) * pH_H + 3);
         ctx.textAlign = 'start';

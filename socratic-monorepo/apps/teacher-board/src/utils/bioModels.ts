@@ -87,7 +87,7 @@ export function osmosis(type: CellType, cOut: number, cIn = 0.9): OsmosisResult 
     const label = {burst: 'Hồng cầu vỡ (tan huyết)', swollen: 'Hồng cầu trương phồng', crenated: 'Hồng cầu teo nhăn (răng cưa)', equilibrium: 'Đẳng trương: thể tích không đổi', turgid: '', plasmolysis: ''}[state];
     return {type, cOut, cIn, volume: Math.min(volume, 1.6), piOut, piIn, turgor: 0, plasmolysis: 0, state, label, waterFlow};
   }
-  // tế bào thực vật: thành xenlulozơ chặn vỡ
+  // tế bào thực vật: thành cellulose chặn vỡ
   if (diff > 0.12) {
     const turgor = diff; // thành tế bào cân bằng áp suất → P = Π_trong − Π_ngoài
     const volume = 1 + 0.1 * clamp(diff / Math.max(piIn, 1e-9));

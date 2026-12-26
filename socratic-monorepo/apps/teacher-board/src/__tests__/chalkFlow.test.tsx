@@ -43,9 +43,10 @@ const write = async (ink: Ink[], k = 1, of = ink) => {
   }
   return {x: (Math.max(...all.map((p) => p.x)) - x0) * k / 2 + 80, y: (Math.max(...all.map((p) => p.y)) - y0) * k / 2 + 140};
 };
-const down = (p: P) => act(async () => send('pointerdown', ++id, p, 60));
-const move = (p: P) => act(async () => send('pointermove', id, p, 60));
-const up = (p: P) => act(async () => send('pointerup', id, p, 60));
+/** vết tay 50 px trên màn 1024 px: chưa tới mức xòe tay (xòe tay là xóa) */
+const down = (p: P) => act(async () => send('pointerdown', ++id, p, 50));
+const move = (p: P) => act(async () => send('pointermove', id, p, 50));
+const up = (p: P) => act(async () => send('pointerup', id, p, 50));
 /** đặt tay yên trên hình rồi nhấc: một thao tác */
 const rest = async (p: P) => {
   await down(p);
@@ -59,6 +60,8 @@ const opened = async () => {
 };
 
 beforeEach(() => {
+  // không gọi AI thật: AI Engine đang chạy trên máy thì bài khoanh chữ phải chờ nó và tốn hạn mức
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
   clock = 1000;
   document.elementFromPoint = () => screen.queryByTestId('chalkboard-canvas');
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({left: 0, top: 0, right: 1200, bottom: 800, width: 1200, height: 800, x: 0, y: 0, toJSON: () => ''});
@@ -150,7 +153,7 @@ describe('bảng phấn: vẽ, đặt tay, lau', () => {
   });
 });
 
-describe('khoanh phấn: tự phân biệt trực quan với trọng tâm', () => {
+describe('khoanh phấn: một lần là trực quan, hai lần là trọng tâm', () => {
   /** vòng khoanh tay quanh phần vừa viết */
   const circle = async (ink: Ink[], turns = 1, k = 1, ms = 1400) => {
     const all = ink.flatMap((s) => s.points);
@@ -180,7 +183,7 @@ describe('khoanh phấn: tự phân biệt trực quan với trọng tâm', () =
     expect(said()).toMatch(/Trực quan phần vừa khoanh/);
     expect(await opened()).toBe('DRAWN_PENDULUM');
     await circle(ink);
-    expect(said()).toMatch(/Đã đánh dấu trọng tâm \(phần này đã dựng mô hình\)/);
+    expect(said()).toMatch(/Đã đánh dấu trọng tâm/);
     expect(model()).toBe('DRAWN_PENDULUM');
   });
 
@@ -188,7 +191,7 @@ describe('khoanh phấn: tự phân biệt trực quan với trọng tâm', () =
     const ink = MECH.pendulum(3);
     await write(ink);
     await circle(ink, 2);
-    expect(said()).toMatch(/Đã đánh dấu trọng tâm \(khoanh hai vòng\)/);
+    expect(said()).toMatch(/Đã đánh dấu trọng tâm/);
     await wait(800);
     expect(model()).toBeNull();
   });
@@ -202,9 +205,20 @@ describe('khoanh phấn: tự phân biệt trực quan với trọng tâm', () =
     expect(said()).not.toMatch(/Đã đánh dấu trọng tâm/);
   });
 
-  it('khoanh dòng chữ viết tay: trọng tâm', async () => {
+  it('khoanh dòng chữ: một lần thì trực quan, không thành trọng tâm; khoanh thêm lần nữa thì thành trọng tâm', async () => {
     const ink = words(sketchPad(2), 100, 200, 40, 'SOSO');
     await write(ink);
+    await circle(ink);
+    expect(said()).toMatch(/Trực quan phần vừa khoanh/);
+    expect(said()).not.toMatch(/Đã đánh dấu trọng tâm/);
+    await circle(ink);
+    expect(said()).toMatch(/Đã đánh dấu trọng tâm/);
+  });
+
+  it('khoanh hai vòng rời, liền tay nhau: trọng tâm, không mở gì', async () => {
+    const ink = MECH.pendulum(3);
+    await write(ink);
+    await circle(ink, 1, 1, 200);
     await circle(ink);
     expect(said()).toMatch(/Đã đánh dấu trọng tâm/);
     expect(model()).toBeNull();

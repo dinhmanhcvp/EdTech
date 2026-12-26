@@ -27,7 +27,7 @@ export function normalizeEquation(raw: string): string {
 /** Số nguyên tử mỗi nguyên tố của một công thức ("Al2(SO4)3"); null nếu không phải công thức hợp lệ. */
 export function parseFormula(f: string): Atoms | null {
   let s = f.replace(/\s+/g, '');
-  // polime "(C2H4)n", "[C6H7O2(OH)3]n": nguyên tử của một mắt xích
+  // polymer "(C2H4)n", "[C6H7O2(OH)3]n": nguyên tử của một mắt xích
   const poly = /^[([](.+)[)\]]n$/.exec(s);
   if (poly) s = poly[1];
   // phức chất viết ngoặc vuông "Na[Al(OH)4]", "[Cu(NH3)4]SO4": ngoặc vuông như ngoặc tròn
@@ -231,21 +231,21 @@ export function predictProducts(reactants: string[]): PredictResult {
   const [a, b] = R;
   // kim loại + O2
   const metalO2 = has('O2') ? oneOf((f) => isMetal(f) && f in METAL_OXIDE) : undefined;
-  if (metalO2) return {products: [METAL_OXIDE[metalO2]], kind: 'phản ứng hóa hợp với oxi', note: metalO2 === 'Fe' ? 'đốt sắt trong oxi tạo oxit sắt từ Fe₃O₄' : 'kim loại cháy trong oxi tạo oxit'};
+  if (metalO2) return {products: [METAL_OXIDE[metalO2]], kind: 'phản ứng hóa hợp với oxygen', note: metalO2 === 'Fe' ? 'đốt sắt trong oxygen tạo oxide sắt từ Fe₃O₄' : 'kim loại cháy trong oxygen tạo oxide'};
   const nonmetal = has('O2') ? oneOf((f) => f in NONMETAL_OXIDE) : undefined;
-  if (nonmetal) return {products: [NONMETAL_OXIDE[nonmetal]], kind: 'phản ứng cháy', note: 'oxi dư, tạo oxit cao nhất'};
+  if (nonmetal) return {products: [NONMETAL_OXIDE[nonmetal]], kind: 'phản ứng cháy', note: 'oxygen dư, tạo oxide cao nhất'};
   const org = has('O2') ? oneOf((f) => { const at = parseFormula(f); return !!at && !!at.C && !!at.H && Object.keys(at).every((e) => e === 'C' || e === 'H' || e === 'O'); }) : undefined;
   if (org) return {products: ['CO2', 'H2O'], kind: 'phản ứng cháy hoàn toàn', note: 'hợp chất hữu cơ cháy hoàn toàn'};
-  // kim loại + axit loãng
+  // kim loại + acid loãng
   const acid = oneOf((f) => f in ACIDS && f !== 'HNO3');
   const metal = oneOf(isMetal);
   if (acid && metal) {
     if (ACTIVITY.indexOf(metal) > ACTIVITY.indexOf('H')) return {none: true, kind: 'không phản ứng', note: `${metal} đứng sau H trong dãy hoạt động hóa học`};
     const v = metal === 'Fe' ? 2 : VAL[metal];
-    return {products: [ionic(metal, v, ACIDS[acid]), 'H2'], kind: 'phản ứng thế (kim loại + axit loãng)', note: metal === 'Fe' ? 'Fe tạo muối sắt(II) với axit loãng' : 'kim loại đứng trước H đẩy H₂ ra khỏi axit'};
+    return {products: [ionic(metal, v, ACIDS[acid]), 'H2'], kind: 'phản ứng thế (kim loại + acid loãng)', note: metal === 'Fe' ? 'Fe tạo muối sắt(II) với acid loãng' : 'kim loại đứng trước H đẩy H₂ ra khỏi acid'};
   }
   // kim loại hoạt động + nước
-  if (metal && has('H2O') && ['Li', 'Na', 'K', 'Ca', 'Ba'].includes(metal)) return {products: [ionic(metal, VAL[metal], 'OH'), 'H2'], kind: 'phản ứng với nước', note: 'kim loại kiềm / kiềm thổ tan trong nước tạo bazơ và H₂'};
+  if (metal && has('H2O') && ['Li', 'Na', 'K', 'Ca', 'Ba'].includes(metal)) return {products: [ionic(metal, VAL[metal], 'OH'), 'H2'], kind: 'phản ứng với nước', note: 'kim loại kiềm / kiềm thổ tan trong nước tạo base và H₂'};
   // kim loại + muối
   const salt = oneOf((f) => !!splitIonic(f) && splitIonic(f)!.an !== 'OH' && splitIonic(f)!.an !== 'CO3');
   if (metal && salt && metal !== salt) {
@@ -255,24 +255,24 @@ export function predictProducts(reactants: string[]): PredictResult {
     const v = metal === 'Fe' ? 2 : VAL[metal];
     return {products: [ionic(metal, v, s.an), s.m], kind: 'phản ứng thế (kim loại + muối)', note: `${metal} đứng trước ${s.m} trong dãy hoạt động nên đẩy ${s.m} ra khỏi muối`};
   }
-  // axit + bazơ / oxit bazơ / muối cacbonat
+  // acid + base / oxide base / muối carbonate
   if (acid) {
     const an = ACIDS[acid];
     const other = R.find((f) => f !== acid)!;
     const ion = splitIonic(other);
-    if (ion && ion.an === 'OH') return {products: [ionic(ion.m, ion.v, an), 'H2O'], kind: 'phản ứng trung hòa', note: 'axit + bazơ → muối + nước'};
-    if (ion && ion.an === 'CO3') return {products: [ionic(ion.m, ion.v, an), 'CO2', 'H2O'], kind: 'axit + muối cacbonat', note: 'tạo muối mới, khí CO₂ và nước'};
+    if (ion && ion.an === 'OH') return {products: [ionic(ion.m, ion.v, an), 'H2O'], kind: 'phản ứng trung hòa', note: 'acid + base → muối + nước'};
+    if (ion && ion.an === 'CO3') return {products: [ionic(ion.m, ion.v, an), 'CO2', 'H2O'], kind: 'acid + muối carbonate', note: 'tạo muối mới, khí CO₂ và nước'};
     const at = parseFormula(other);
     const mo = at && at.O && Object.keys(at).length === 2 ? Object.keys(at).find((e) => e !== 'O') : undefined;
-    if (mo && VAL[mo] && Number.isInteger((2 * at!.O) / at![mo])) return {products: [ionic(mo, (2 * at!.O) / at![mo], an), 'H2O'], kind: 'axit + oxit bazơ', note: 'oxit bazơ tan trong axit tạo muối và nước'};
+    if (mo && VAL[mo] && Number.isInteger((2 * at!.O) / at![mo])) return {products: [ionic(mo, (2 * at!.O) / at![mo], an), 'H2O'], kind: 'acid + oxide base', note: 'oxide base tan trong acid tạo muối và nước'};
   }
-  // CO2 + bazơ
+  // CO2 + base
   if (has('CO2')) {
     const base = R.find((f) => f !== 'CO2')!;
     const ion = splitIonic(base);
-    if (ion && ion.an === 'OH') return {products: [ionic(ion.m, ion.v, 'CO3'), 'H2O'], kind: 'oxit axit + bazơ', note: 'CO₂ + bazơ → muối cacbonat + nước (CO₂ không dư)'};
+    if (ion && ion.an === 'OH') return {products: [ionic(ion.m, ion.v, 'CO3'), 'H2O'], kind: 'oxide acid + base', note: 'CO₂ + base → muối carbonate + nước (CO₂ không dư)'};
   }
-  // muối/bazơ + muối: trao đổi ion, chỉ khi có kết tủa
+  // muối/base + muối: trao đổi ion, chỉ khi có kết tủa
   const ia = splitIonic(a);
   const ib = splitIonic(b);
   if (ia && ib && ia.m !== ib.m && ia.an !== ib.an) {

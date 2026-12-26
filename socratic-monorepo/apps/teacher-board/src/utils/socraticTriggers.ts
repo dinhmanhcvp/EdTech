@@ -84,7 +84,7 @@ export function evaluateDynamicSocraticCue(
         templateId,
         title: 'Cơ chế Đóng Khí khổng Cứu sinh',
         question: 'Khí khổng đã khép chặt để bảo toàn lượng nước. Hiện tượng này ảnh hưởng trực tiếp thế nào đến nồng độ CO₂ trong xoang gian bào?',
-        scientificInsight: 'Hormone Axit Abscisic (ABA) kích hoạt dòng K⁺ và nước tràn ra khỏi tế bào hạt đậu làm khí khổng đóng chặt, ngăn thoát hơi nước nhưng đồng thời chặn dòng CO₂ khuếch tán vào mô giậu.',
+        scientificInsight: 'Hormone Abscisic acid (ABA) kích hoạt dòng K⁺ và nước tràn ra khỏi tế bào hạt đậu làm khí khổng đóng chặt, ngăn thoát hơi nước nhưng đồng thời chặn dòng CO₂ khuếch tán vào mô giậu.',
         urgency: 'INFO',
         thresholdStateKey: `moist_${soilMoisture}`,
       };

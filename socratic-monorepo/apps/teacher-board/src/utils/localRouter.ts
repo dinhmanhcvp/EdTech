@@ -178,7 +178,7 @@ export function matchFormulaBlueprint(text: string): SimulationBlueprint | null 
 
 /** Lai Menđen, cân bằng Hardy–Weinberg, quy hoạch tuyến tính, dãy số quy nạp (mạng nhện). Trả null nếu không chắc. */
 /**
- * Cả câu chỉ là một chất ("ethanol", "dầu ăn", "ammoniac") → thẻ chất và các phản ứng của nó.
+ * Cả câu chỉ là một chất ("ethanol", "dầu ăn", "ammonia") → thẻ chất và các phản ứng của nó.
  * Là đích CUỐI: gọi sau khi mọi bộ định tuyến (kể cả tên mô hình tiếng Việt) đã không nhận.
  */
 export function substanceBlueprint(raw: string): SimulationBlueprint | null {
@@ -272,7 +272,7 @@ function matchStemModelCore(text: string): SimulationBlueprint | null {
   }
   // phương trình hóa học (một hoặc hai vế): cân bằng, dự đoán sản phẩm, thanh trượt hệ số đúng các chất của phương trình.
   // Câu nói về tốc độ/nhiệt độ/nồng độ thì vẫn mở mô phỏng tốc độ phản ứng ở bước sau.
-  // Viết một vế KHÔNG kèm mũi tên/từ "cân bằng, hoàn thành, sản phẩm" mà có axit/bazơ mạnh (HCl, NaOH…) thì giữ hướng dẫn cũ (chuẩn độ, tốc độ phản ứng);
+  // Viết một vế KHÔNG kèm mũi tên/từ "cân bằng, hoàn thành, sản phẩm" mà có acid/base mạnh (HCl, NaOH…) thì giữ hướng dẫn cũ (chuẩn độ, tốc độ phản ứng);
   // thêm "→" cuối (vd "Zn + HCl →") hoặc viết hai vế thì ra sản phẩm và cân bằng.
   // Viết vế trái ("Mg + HCl", "Cu + HNO3 đặc") hay câu có động từ phản ứng ("cho sắt vào dung dịch CuSO4") đều ra sản phẩm + thí nghiệm mô phỏng.
   // Câu nói về tốc độ/nhiệt độ/nồng độ (số liệu) vẫn mở mô phỏng tốc độ phản ứng; "chuẩn độ" mở mô phỏng chuẩn độ.

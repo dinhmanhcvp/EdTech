@@ -1,7 +1,7 @@
 /** Hình Lí, Hóa, Sinh vẽ tay → mô hình chạy được theo đúng hình. Nhận hình trên máy, chữ chỉ dùng để điền số. */
 import type {SimulationBlueprint} from '@socratic/types';
 import type {SceneData} from '../presets/types';
-import {level, mend, type Mended} from './mend';
+import {calm, level, mend, unhook, type Mended} from './mend';
 import {bohr, organic, pedigree} from './chembio';
 import {graphs} from './graph';
 import type {Pt, StrokeLike} from './ink';
@@ -23,7 +23,8 @@ import {energyScene, growthScene, lensScene, mirrorScene, motionScene, refractio
 import {rigOf} from './readRig';
 import {rigScene} from './sceneRig';
 import {moleScene} from './sceneMole';
-import {solenoid, solenoidScene} from './solenoid';
+import {hasOthers, solenoid, solenoidScene} from './solenoid';
+import {recognizeCircuit} from '../circuit/sketchCircuit';
 import {fillSlots, leftover, look, notesFromText, notesOf, type Note} from './shapes';
 
 export type Subject = 'PHYSICS' | 'CHEMISTRY' | 'BIOLOGY' | 'MATH' | undefined;
@@ -39,7 +40,7 @@ interface Kind {
 export const KINDS: Record<string, Kind> = {
   solenoid: {engine: 'PHYSICS', title: 'Lõi sắt và ống dây vừa vẽ', scene: solenoidScene, as: 'PHYS_ELECTROMAGNET', ask: 'Trước khi đưa lõi qua ống dây: em đoán cảm ứng từ trong ống lớn nhất khi lõi ở đâu? Sau khi thử: ghi B khi lõi ở ngoài, vào một nửa và vào hết. Bạn em nói "lõi sắt tự sinh ra từ trường nên tắt dòng điện vẫn hút" — số liệu của em nói gì?'},
   lever: {engine: 'PHYSICS', title: 'Đòn bẩy vừa vẽ', scene: leverScene, ask: 'Trước khi dời vật: em đoán phải đặt vật nhẹ gần hay xa điểm tựa để thanh cân bằng? Sau khi thử: ghi khối lượng, cánh tay đòn hai bên em đọc được. Bạn em nói "vật nặng hơn luôn kéo thanh xuống", hãy dùng số của em để đồng ý hoặc phản bác.'},
-  incline: {engine: 'PHYSICS', title: 'Mặt phẳng nghiêng vừa vẽ', scene: inclineScene, ask: 'Trước khi tăng góc nghiêng: em đoán vật nặng hay vật nhẹ trượt trước? Sau khi thử: ghi góc bắt đầu trượt của hai khối lượng khác nhau. Bạn em nói "vật nặng dễ trượt hơn", số của em nói gì?'},
+  incline: {engine: 'PHYSICS', title: 'Mặt phẳng nghiêng vừa vẽ', scene: inclineScene, ask: 'Trước khi thả: em đoán vật nặng hay vật nhẹ tới chân dốc trước? Sau khi thử: ghi thời gian xuống dốc của hai khối lượng khác nhau. Bạn em nói "vật nặng xuống nhanh hơn", số của em nói gì?'},
   pendulum: {engine: 'PHYSICS', title: 'Con lắc đơn vừa vẽ', scene: pendulumScene, ask: 'Trước khi thử: em đoán đổi khối lượng hay đổi chiều dài dây sẽ làm chu kì thay đổi? Sau khi thử: ghi chu kì của hai chiều dài. Bạn em nói "quả nặng dao động nhanh hơn", hãy phản biện bằng số đọc được.'},
   spring: {engine: 'PHYSICS', title: 'Con lắc lò xo vừa vẽ', scene: springScene, ask: 'Trước khi tăng biên độ: em đoán chu kì tăng, giảm hay giữ nguyên? Sau khi thử: ghi chu kì ở hai biên độ. Bạn em nói "kéo xa hơn thì dao động lâu hơn", số của em nói gì?'},
   buoy: {engine: 'PHYSICS', title: 'Vật trong chất lỏng vừa vẽ', scene: buoyScene, ask: 'Trước khi đổi chất lỏng: em đoán lực đẩy tăng hay giảm khi chất lỏng nặng hơn? Sau khi thử: ghi trọng lượng và lực đẩy. Bạn em nói "vật chìm thì không có lực đẩy", hãy dùng số để phản bác.'},
@@ -72,7 +73,7 @@ export const KINDS: Record<string, Kind> = {
   galvanic: {engine: 'CHEMISTRY', title: 'Pin điện hóa vừa vẽ', scene: galvanicScene, ask: 'Trước khi nhấc cầu muối: em đoán vôn kế thay đổi thế nào? Sau khi thử: ghi số chỉ lúc có và không có cầu muối. Bạn em nói "electron chạy qua cầu muối", hãy phản biện bằng điều em thấy.'},
   lewis: {engine: 'CHEMISTRY', title: 'Cấu trúc phân tử vừa vẽ', scene: lewisScene, ask: 'Trước khi xoay phân tử: em đoán phân tử thẳng, gấp khúc hay chóp? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "viết công thức thẳng hàng thì phân tử thẳng", hãy phản biện.'},
   mole: {engine: 'CHEMISTRY', title: 'Phân tử vừa vẽ', scene: moleScene, ask: 'Trước khi xoay phân tử: em đếm quanh nguyên tử trung tâm có mấy nhóm electron, và đoán hình dạng? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "cứ bốn nguyên tử bao quanh thì phân tử là tứ diện", số liệu của em có đồng ý không?'},
-  cross: {engine: 'BIOLOGY', title: 'Sơ đồ lai vừa vẽ', scene: crossScene, ask: 'Trước khi thu hoạch: em đoán tỉ lệ kiểu hình ở đời con? Sau khi thử: ghi số hạt mỗi loại khi mới thu 20 hạt và khi đủ 200 hạt. Bạn em nói "cứ 4 hạt phải có đúng 1 hạt xanh", số của em nói gì?'},
+  cross: {engine: 'BIOLOGY', title: 'Sơ đồ lai vừa vẽ', scene: crossScene, ask: 'Trước khi chạy: em đoán tỉ lệ kiểu hình ở đời con? Sau khi thử: ghi số con mỗi loại khi mới có khoảng 20 con và khi đủ 200 con. Bạn em nói "tỉ lệ lí thuyết thế nào thì lần nào đếm cũng đúng như thế", số của em nói gì?'},
   circulation: {engine: 'BIOLOGY', title: 'Sơ đồ tuần hoàn vừa vẽ', scene: circulationScene, ask: 'Trước khi dẫn hồng cầu đi: em đoán máu đổi màu ở đâu? Sau khi thử: ghi nơi máu nhận và nhả oxygen. Bạn em nói "động mạch nào cũng chứa máu đỏ tươi", hãy tìm một động mạch phản bác.'},
   chain: {engine: 'BIOLOGY', title: 'Chuỗi thức ăn vừa vẽ', scene: chainScene, ask: 'Trước khi bỏ một loài: em đoán loài nào tăng, loài nào giảm? Sau khi thử: ghi thay đổi của từng loài. Bạn em nói "bớt thú ăn thịt thì cây cỏ được lợi", đúng hay sai trong chuỗi này?'},
 };
@@ -93,7 +94,7 @@ function fill(hit: Found, notes: Note[], reach: number): Fig {
   const got = fillSlots(hit.slots, notes, reach);
   const num = {...hit.fig.num, ...got};
   if (hit.fig.kind === 'lever') {
-    const own = Object.keys(got).filter((k) => k[0] === 'd');
+    const own = Object.keys(got).filter((k) => k[0] === 'd' && hit.fig.num[k] > 0);
     if (own.length) {
       // độ dài ghi trên bảng cho biết tỉ lệ thật của cả thanh
       const k = own.reduce((s, d) => s + got[d] / hit.fig.num[d], 0) / own.length;
@@ -137,13 +138,18 @@ export function recognizeDrawn(ink: StrokeLike[], o: ReadOptions = {}): Drawn[] 
   };
   const whole = mend(ink);
   const cut = whole.ink.some((q, k) => q !== ink[whole.from[k][0]]);
-  // đọc nguyên hình trước; nét đứt thì đọc bản đã nối; tay viết nghiêng thì đọc lại bản đã xoay thẳng
+  // đọc nguyên hình trước; nét đứt thì đọc bản đã nối; tay viết nghiêng thì đọc lại bản đã xoay thẳng; sau cùng bỏ móc đầu nét, làm mượt nét rung
   let first: Drawn[] = [];
   for (const go of [() => (cut ? joined(whole) : []), () => recognize(ink, o), () => joined(whole, level(whole.ink) ?? []), () => {
     const m = mend(ink, true);
     return m.ink.length < whole.ink.length ? joined(m) : [];
-  }]) {
+  }, () => recognize(unhook(ink), o), () => (first.length ? [] : recognize(calm(ink), o))]) {
     const hits = go();
+    // bản đã nối, đã làm mượt có thể làm mất kí hiệu nhỏ của linh kiện khác: xét lại trên nét gốc
+    if (hits[0]?.fig.kind === 'solenoid' && !hits[0].half) {
+      const c = recognizeCircuit(ink);
+      if (c && hasOthers(c)) return [];
+    }
     if (hits[0]?.sure) return hits;
     if (!first.length) first = hits;
   }

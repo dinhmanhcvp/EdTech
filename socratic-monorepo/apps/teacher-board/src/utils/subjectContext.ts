@@ -29,7 +29,7 @@ const RULES: Record<Subject, Rule[]> = {
   ],
   CHEMISTRY: [
     {re: /\bmol(?:\s*\/\s*L)?\b|\bmL\b|\bkJ\s*\/\s*mol\b|\d\s*M\b/, weight: 3, why: 'đơn vị mol, mL, M, kJ/mol'},
-    {re: /\bpH\b|chuẩn độ|axit|bazơ|kết tủa|oxi hóa|khử|cân bằng hóa học|phản ứng/i, weight: 3, why: 'từ khóa hóa học'},
+    {re: /\bpH\b|chuẩn độ|axit|bazơ|acid|\bbase\b|kết tủa|oxi hóa|khử|cân bằng hóa học|phản ứng/i, weight: 3, why: 'từ khóa hóa học'},
     {re: /(?:→|⇌|->|<->|\\rightarrow|\\rightleftharpoons)/, weight: 1.5, why: 'mũi tên phản ứng'},
     {re: /\b(?:HCl|NaOH|H_?2\s*O|CO_?2|O_?2|H_?2\s*SO_?4|Fe_?2\s*O_?3|NaCl|NH_?3|CH_?4|KMnO_?4)\b/, weight: 3, why: 'công thức hóa học'},
     {re: /\b(?:Fe|Cu|Zn|Mg|Al|Na|Ca)\s*[+\-]/, weight: 1.5, why: 'ký hiệu nguyên tố'},

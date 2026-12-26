@@ -10,6 +10,7 @@ describe('Lời đọc cho học sinh khiếm thị', () => {
   it('đơn vị, dấu âm, khoảng, số mũ thành chữ', () => {
     expect(speechText('B = 12,6 mT')).toContain('12,6 mi-li-tét-la');
     expect(speechText('−5 °C')).toBe('âm 5 độ C');
+    expect(speechText('dung dịch copper(II) sulfate')).toBe('dung dịch copper hai sulfate');
     expect(speechText('từ 1–2 m')).toBe('từ 1 đến 2 mét');
     expect(speechText('3·10⁻⁵')).toBe('3 nhân 10 mũ âm 5');
     expect(speechText('Cu²⁺ + 2e → Cu')).toBe('Cu 2 cộng cộng 2e thành Cu');

@@ -1,14 +1,17 @@
 /** Công thức Lewis bất kì → cặp electron riêng, điện tích hình thức, hình dạng không gian theo thuyết đẩy các cặp electron. */
+import {GROUPS, moleculeName, type Skeleton} from './molecule';
+
 export type V3 = [number, number, number];
 /** nguyên tử kèm chỗ đã vẽ; liên kết [nguyên tử, nguyên tử, bậc] */
 export interface Mole {
   atoms: {el: string; x: number; y: number}[];
   bonds: [number, number, number][];
 }
-/** số electron hoá trị, độ âm điện */
+/** số electron hóa trị, độ âm điện */
 export const EL: Record<string, [number, number]> = {
   H: [1, 2.2], Be: [2, 1.57], B: [3, 2.04], C: [4, 2.55], N: [5, 3.04], O: [6, 3.44], F: [7, 3.98], Al: [3, 1.61], Si: [4, 1.9], P: [5, 2.19], S: [6, 2.58], Cl: [7, 3.16], Br: [7, 2.96], I: [7, 2.66], Xe: [8, 2.6],
 };
+export const EL_NAME: Record<string, string> = {H: 'hydrogen', Be: 'beryllium', B: 'boron', C: 'carbon', N: 'nitrogen', O: 'oxygen', F: 'fluorine', Al: 'aluminium', Si: 'silicon', P: 'phosphorus', S: 'sulfur', Cl: 'chlorine', Br: 'bromine', I: 'iodine', Xe: 'xenon'};
 const SHORT = new Set(['C', 'N', 'O', 'F']);
 const rad = (d: number) => (d * Math.PI) / 180;
 export const around = (m: Mole, i: number) => m.bonds.flatMap(([a, b, n]) => (a === i ? [{to: b, n}] : b === i ? [{to: a, n}] : []));
@@ -31,8 +34,8 @@ export interface Centre {
   bonds: V3[];
   lone: V3[];
 }
-/** hình dạng quanh một nguyên tử có `n` nguyên tử gắn vào và `e` cặp electron riêng */
-export function centre(el: string, n: number, e: number): Centre {
+/** hình dạng quanh một nguyên tử có `n` nguyên tử gắn vào và `e` cặp electron riêng; `h`: các nguyên tử gắn vào đều là H (PH₃ 94° nhưng PCl₃ 100°, H₂S 92° nhưng SCl₂ 103°) */
+export function centre(el: string, n: number, e: number, h = true): Centre {
   const big = !SHORT.has(el) && el !== 'B';
   const total = n + e;
   if (n === 1) return {shape: 'thẳng', angles: [], bonds: [[1, 0, 0]], lone: e === 1 ? [[-1, 0, 0]] : Array.from({length: e}, (_, i): V3 => [-0.4, 0.92 * Math.cos((2 * Math.PI * i) / e), 0.92 * Math.sin((2 * Math.PI * i) / e)])};
@@ -42,7 +45,7 @@ export function centre(el: string, n: number, e: number): Centre {
   if (total === 4) {
     const ring = (y: number, r: number): V3[] => [0, 1, 2].map((i) => [r * Math.cos((i * 2 * Math.PI) / 3 + 0.5), y, r * Math.sin((i * 2 * Math.PI) / 3 + 0.5)]);
     if (n === 4) return {shape: 'tứ diện', angles: [109.5], bonds: [[0, 1, 0], ...ring(-1 / 3, 0.943)], lone: []};
-    const a = n === 3 ? (big ? 94 : 107) : big ? 92 : 104.5;
+    const a = n === 3 ? (big ? (h ? 94 : 100) : 107) : big ? (h ? 92 : 103) : 104.5;
     if (n === 2) return {shape: 'gấp khúc', angles: [a], bonds: bent(a), lone: [[0, 0.58, 0.82], [0, 0.58, -0.82]]};
     const r = (2 / Math.sqrt(3)) * Math.sin(rad(a / 2));
     return {shape: 'chóp tam giác', angles: [a], bonds: ring(-Math.sqrt(1 - r * r), r), lone: [[0, 1, 0]]};
@@ -70,6 +73,7 @@ const beside = (a: V3, r?: V3): V3 => {
   }
   return [0, 0, 1];
 };
+export const centreOf = (m: Mole, i: number) => centre(m.atoms[i].el, around(m, i).length, loneOf(m, i), around(m, i).every((q) => m.atoms[q.to].el === 'H'));
 export interface Space {
   at: V3[];
   /** hướng các cặp electron riêng của từng nguyên tử có từ hai liên kết trở lên */
@@ -79,9 +83,15 @@ export interface Space {
 export function spaceOf(m: Mole, root: number): Space {
   const at: V3[] = m.atoms.map(() => [0, 0, 0]);
   const lone: Space['lone'] = [];
-  const go = (i: number, from: number, back?: V3, ref?: V3) => {
+  /** hai nguyên tử vẽ ở cùng một bên của liên kết i–j */
+  const sameSide = (i: number, j: number, p: number, q: number) => {
+    const s = (k: number) => (m.atoms[j].x - m.atoms[i].x) * (m.atoms[k].y - m.atoms[i].y) - (m.atoms[j].y - m.atoms[i].y) * (m.atoms[k].x - m.atoms[i].x);
+    return s(p) * s(q) > 0;
+  };
+  const go = (i: number, from: number, back?: V3, ref?: V3, refAt = -1) => {
     const links = around(m, i);
-    const c = centre(m.atoms[i].el, links.length, loneOf(m, i));
+    const c = centreOf(m, i);
+    const next = links.filter((q) => q.to !== from);
     let turn = (v: V3): V3 => v;
     if (back) {
       // xoay cả cụm: liên kết đầu trỏ về nguyên tử trước, liên kết thứ hai so le với nhánh của nó
@@ -89,7 +99,9 @@ export function spaceOf(m: Mole, root: number): Space {
       const b0 = beside(a0, c.bonds[1] ?? c.lone[0]);
       // hai nguyên tử cạnh nhau cùng có cặp electron riêng (H–O–O–H, N₂H₄) thì xoắn gần vuông góc, còn lại so le đối nhau
       const twist = ref && c.lone.length > 0 && loneOf(m, from) > 0 && links.find((q) => q.to === from)?.n === 1;
-      const [a1, b1] = [back, beside(back, ref && (twist ? cross(back, ref) : ([-ref[0], -ref[1], -ref[2]] as V3)))];
+      // liên kết đôi không xoay được: giữ đúng cùng phía hay khác phía (cis, trans) như đã vẽ
+      const cis = refAt >= 0 && next.length > 0 && links.find((q) => q.to === from)?.n === 2 && sameSide(from, i, refAt, next[0].to);
+      const [a1, b1] = [back, beside(back, ref && (twist ? cross(back, ref) : cis ? ref : ([-ref[0], -ref[1], -ref[2]] as V3)))];
       const [c0, c1] = [cross(a0, b0), cross(a1, b1)];
       turn = (v) => {
         const [p, q, r] = [dot(v, a0), dot(v, b0), dot(v, c0)];
@@ -98,12 +110,12 @@ export function spaceOf(m: Mole, root: number): Space {
     }
     const dirs = c.bonds.map(turn);
     if (links.length > 1) c.lone.map(turn).forEach((v) => lone.push({i, v}));
-    const next = links.filter((q) => q.to !== from);
     next.forEach((q, k) => {
       const d = dirs[k + (back ? 1 : 0)];
       const l = m.atoms[q.to].el === 'H' || m.atoms[i].el === 'H' ? 0.8 : 1;
       at[q.to] = [at[i][0] + d[0] * l, at[i][1] + d[1] * l, at[i][2] + d[2] * l];
-      go(q.to, i, [-d[0], -d[1], -d[2]], dirs.find((v) => v !== d));
+      const j = dirs.findIndex((v) => v !== d);
+      go(q.to, i, [-d[0], -d[1], -d[2]], dirs[j], j < 0 ? -1 : back ? (j ? next[j - 1].to : from) : next[j].to);
     });
   };
   go(root, -1);
@@ -131,11 +143,43 @@ export function formulaOf(m: Mole): string {
   const order = !n.has('H') ? els : n.has('C') && !(m.atoms.length > 3 && n.get('H')! < 3 && n.get('O') === 3) ? ['C', 'H', ...rest.filter((e) => e !== 'C')] : rest.length === 1 && EL[rest[0]][0] < 6 ? [...rest, 'H'] : ['H', ...rest];
   const q = chargeOf(m);
   const up = (k: number) => String(k).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(d)]);
-  return order.map((e) => e + low(n.get(e)!)).join('') + (q ? `${Math.abs(q) > 1 ? up(Math.abs(q)) : ''}${q > 0 ? '⁺' : '⁻'}` : '');
+  const text = order.map((e) => e + low(n.get(e)!)).join('') + (q ? `${Math.abs(q) > 1 ? up(Math.abs(q)) : ''}${q > 0 ? '⁺' : '⁻'}` : '');
+  return text === 'HO⁻' ? 'OH⁻' : text;
 }
 const NAMES: Record<string, string> = {
-  'H₂O₂': 'hydrogen peroxide', 'N₂H₄': 'hydrazine', 'C₂H₆': 'ethane', 'C₂H₄': 'ethylene', 'C₂H₂': 'acetylene', 'C₃H₈': 'propane', 'CH₄O': 'methanol', 'C₂H₆O': '', 'CH₂O': 'formaldehyde', 'CH₂O₂': 'formic acid', 'CH₅N': 'methylamine', 'CH₃Cl': 'chloromethane', 'CH₂Cl₂': 'dichloromethane', 'CHCl₃': 'chloroform',
+  'H₂O₂': 'hydrogen peroxide', 'N₂H₄': 'hydrazine', 'HCN': 'hydrogen cyanide', 'CHCl₃': 'trichloromethane (chloroform)',
   'H₂SO₄': 'sulfuric acid', 'HNO₃': 'nitric acid', 'H₂CO₃': 'carbonic acid', 'H₃PO₄': 'phosphoric acid', 'HClO': 'hypochlorous acid', 'SO₃': 'sulfur trioxide', 'PCl₃': 'phosphorus trichloride', 'PCl₅': 'phosphorus pentachloride', 'SF₄': 'sulfur tetrafluoride', 'SF₆': 'sulfur hexafluoride', 'NF₃': 'nitrogen trifluoride', 'NCl₃': 'nitrogen trichloride', 'ClF₃': 'chlorine trifluoride', 'XeF₂': 'xenon difluoride', 'XeF₄': 'xenon tetrafluoride', 'SiH₄': 'silane', 'BeCl₂': 'beryllium chloride', 'BCl₃': 'boron trichloride', 'AlCl₃': 'aluminium chloride', 'CS₂': 'carbon disulfide', 'CO': 'carbon monoxide', 'O₃': 'ozone', 'BrF₅': 'bromine pentafluoride',
-  'NH₄⁺': 'ion ammonium', 'H₃O⁺': 'ion hydronium', 'OH⁻': 'ion hydroxide', 'HO⁻': 'ion hydroxide', 'NO₃⁻': 'ion nitrate', 'SO₄²⁻': 'ion sulfate', 'CO₃²⁻': 'ion carbonate', 'PO₄³⁻': 'ion phosphate', 'NO₂⁻': 'ion nitrite',
+  'NH₄⁺': 'ion ammonium', 'H₃O⁺': 'ion hydronium', 'OH⁻': 'ion hydroxide', 'HCO₃⁻': 'ion hydrogencarbonate', 'HSO₄⁻': 'ion hydrogensulfate', 'SO₃²⁻': 'ion sulfite', 'CN⁻': 'ion cyanide', 'ClO⁻': 'ion hypochlorite', 'ClO₃⁻': 'ion chlorate', 'ClO₄⁻': 'ion perchlorate', 'NO₃⁻': 'ion nitrate', 'SO₄²⁻': 'ion sulfate', 'CO₃²⁻': 'ion carbonate', 'PO₄³⁻': 'ion phosphate', 'NO₂⁻': 'ion nitrite',
 };
-export const nameOf = (m: Mole) => NAMES[formulaOf(m)] ?? '';
+/** khung carbon của phân tử vẽ đủ H, để gọi tên theo danh pháp hữu cơ; null khi không phải hợp chất hữu cơ quen */
+function skeletonOf(m: Mole): Skeleton | null {
+  const heavy = m.atoms.map((_, i) => i).filter((i) => m.atoms[i].el !== 'H');
+  if (chargeOf(m) || !heavy.some((i) => m.atoms[i].el === 'C') || !m.atoms.some((a) => a.el === 'H')) return null;
+  const atoms = heavy.map((i) => {
+    const {el, x, y} = m.atoms[i];
+    const h = around(m, i).filter((q) => m.atoms[q.to].el === 'H').length;
+    return {x, y, ...(el === 'C' ? {} : {g: el + (h ? 'H' + (h > 1 ? h : '') : '')})};
+  });
+  if (atoms.some((a) => 'g' in a && !GROUPS[a.g!])) return null;
+  return {atoms, bonds: m.bonds.filter(([a, b]) => heavy.includes(a) && heavy.includes(b)).map(([a, b, n]) => [heavy.indexOf(a), heavy.indexOf(b), n]), arom: [], unread: []};
+}
+export const nameOf = (m: Mole): string => {
+  const k = skeletonOf(m);
+  return NAMES[formulaOf(m)] ?? (k && moleculeName(k)) ?? '';
+};
+
+const NUM = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu'];
+const OPEN: Record<number, string> = {
+  2: 'hai phía ngược nhau trên một đường thẳng', 3: 'ba đỉnh một tam giác phẳng, góc 120 độ', 4: 'bốn đỉnh hình tứ diện, góc 109,5 độ',
+  5: 'ba ở vòng giữa, một phía trên, một phía dưới', 6: 'sáu đỉnh bát diện, kề nhau thì vuông góc',
+};
+/** lời kể hình dạng quanh một nguyên tử (`who`) cho người không nhìn thấy hình */
+export function shapeTell(who: string, ends: string[], order: number[], lone: number, c: {shape: string; angles: number[]}): string {
+  if (ends.length === 1) return `${EL_NAME[ends[0]] === who ? `Hai nguyên tử ${who}` : `Nguyên tử ${who} và nguyên tử ${EL_NAME[ends[0]]}`} nối nhau bằng ${NUM[order[0]]} cặp electron dùng chung.`;
+  const kinds = [...new Set(ends)].map((e) => `${NUM[ends.filter((q) => q === e).length]} ${EL_NAME[e]}`).join(lone ? ', ' : ' và ');
+  return `Quanh ${who} có ${kinds}${lone ? ` và ${NUM[lone]} cặp electron riêng` : ''}, đẩy nhau ra xa nhất${!lone ? `: ${OPEN[ends.length]}` : c.shape === 'thẳng' || c.shape === 'vuông phẳng' ? ` thành dạng ${c.shape}` : ` thành dạng ${c.shape}, góc khoảng ${String(c.angles[0]).replace('.', ',')} độ`}.`;
+}
+/** câu thứ hai: vì sao phân cực hay không */
+export const polarTell = (yes: boolean, two: boolean) => (yes ? 'Electron lệch về một phía nên phân tử phân cực.' : two ? 'Hai nguyên tử giống nhau nên phân tử không phân cực.' : 'Các phía cân xứng nên phân tử không phân cực.');
+/** chữ luôn nằm trên mọi hình nên nguyên tử bị vật gần mắt hơn che thì không ghi kí hiệu */
+export const inSight = (i: number, q: {x: number; y: number; z: number; r: number}[]) => q.every((o, j) => j === i || o.z <= q[i].z || Math.hypot(o.x - q[i].x, o.y - q[i].y) > o.r + 4);

@@ -5,6 +5,8 @@
  */
 import type {Stroke} from './lassoGeometry';
 import {bboxOfStrokes, sourceStrokes} from './inkConvert';
+import {strokeBoxes} from './boardImage';
+import {simplify} from './sketchSolid';
 
 /** khoảng hở tối đa (đơn vị bảng, bảng rộng 1200) giữa hai nét cùng khối: cỡ một dòng chữ phấn */
 export const BLOCK_GAP = 70;
@@ -100,4 +102,49 @@ export function placeClear(from: {x: number; y: number}, w: number, h: number, s
     if (k <= min) return {x: full.x, y: full.y, scale};
     k = Math.max(min, k - 0.05);
   }
+}
+
+/** Khung bao từng nét; nét dài (dây mạch điện, cạnh hình) tách theo từng đoạn để biết khoảng trống giữa hình */
+export const inkBoxes = (strokes: Stroke[]): Rect[] =>
+  strokes.flatMap((s) => {
+    const b = strokeBoxes([s]);
+    if (s.typeset || !b.length || Math.hypot(b[0].x1 - b[0].x0, b[0].y1 - b[0].y0) < 200) return b;
+    const p = simplify(s.points, 6);
+    const r = 4; // bề dày nét: đoạn ngang dọc không có bề dày thì placeClear tính diện tích đè bằng 0
+    return p.slice(1).map((q, i) => ({x0: Math.min(q.x, p[i].x) - r, y0: Math.min(q.y, p[i].y) - r, x1: Math.max(q.x, p[i].x) + r, y1: Math.max(q.y, p[i].y) + r}));
+  });
+/**
+ * Tab Khung: chỗ cho mô hình nổi ngay cạnh hình vừa vẽ (`ink`), không đè lên nét nào. Lấy cỡ lớn nhất còn trống (tới `scale`, nhỏ nhất `min`),
+ * cùng cỡ thì chỗ gần hình nhất, ngang tầm với hình. Bên cạnh chật quá (hình to gần kín bảng) thì vào khoảng trống giữa hình. `keep`: chỗ đang đứng, vẫn trống thì giữ để mô hình không nhảy.
+ */
+export function placeNear(ink: Rect | null, w: number, h: number, scale: number, boxes: Rect[], area: Rect, keep?: {x: number; y: number; scale: number}, min = 0.4): {x: number; y: number; scale: number; clear: boolean} {
+  const gap = 24;
+  const hits = (a: Rect, b: Rect, g: number) => a.x0 < b.x1 + g && a.x1 > b.x0 - g && a.y0 < b.y1 + g && a.y1 > b.y0 - g;
+  // các nét sát nhau là một khối: mô hình không chui vào giữa mạch điện hay lòng tam giác
+  const all: Rect[] = [];
+  for (let b of [...(ink ? [ink] : []), ...boxes]) {
+    for (let i; (i = all.findIndex((q) => hits(q, b, gap))) >= 0; ) {
+      const [q] = all.splice(i, 1);
+      b = {x0: Math.min(b.x0, q.x0), y0: Math.min(b.y0, q.y0), x1: Math.max(b.x1, q.x1), y1: Math.max(b.y1, q.y1)};
+    }
+    all.push(b);
+  }
+  const clear = (s: {x: number; y: number; scale: number}, at: Rect[]) => !at.some((b) => hits({x0: s.x, y0: s.y, x1: s.x + w * s.scale, y1: s.y + h * s.scale}, b, 0));
+  const cap = Math.min(scale, (area.x1 - area.x0) / w, (area.y1 - area.y0) / h);
+  if (keep && keep.scale <= cap && keep.x + w * keep.scale <= area.x1 && keep.y + h * keep.scale <= area.y1 && (clear(keep, all) || (keep.scale >= min && clear(keep, boxes)))) return {...keep, clear: true};
+  const on = ink ?? {x0: area.x0, y0: area.y0, x1: area.x0, y1: area.y1};
+  const right = area.x1 - on.x1 >= on.x0 - area.x0;
+  const best = (rs: Rect[]) => {
+    const at = (k: number) => placeClear({x: right ? on.x1 + gap : on.x0 - gap - w * k, y: (on.y0 + on.y1 - h * k) / 2}, w, h, k, rs, area, k, gap);
+    for (let k = cap; k > min; k -= 0.05) {
+      const s = at(k);
+      if (clear(s, rs)) return {...s, clear: true};
+    }
+    const s = at(Math.min(cap, min));
+    return {...s, clear: clear(s, rs)};
+  };
+  const beside = best(all);
+  if (beside.clear && beside.scale >= Math.min(cap, 0.6)) return beside;
+  const inside = best(boxes);
+  return inside.clear && (!beside.clear || inside.scale > beside.scale) ? inside : beside;
 }

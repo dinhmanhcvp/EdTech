@@ -47,6 +47,34 @@ export function guessNames(lv: [number, number][]): string[] {
   });
 }
 
+/** dưới mức này coi như loài đó không còn */
+export const GONE = 0.06;
+const few = (names: string[], q: number[]) => `${q.slice(0, 3).map((i) => names[i].toLowerCase()).join(', ')}${q.length > 3 ? ` và ${q.length - 3} loài khác` : ''}`;
+const sorted = (cut: number, v: number[]) => {
+  const ids = v.map((_, i) => i).filter((i) => i !== cut);
+  return {up: ids.filter((i) => v[i] > 1.04), low: ids.filter((i) => v[i] < 0.96 && v[i] >= GONE), gone: ids.filter((i) => v[i] < GONE)};
+};
+const said = (names: string[], rows: [number[], string][]) => rows.filter(([q]) => q.length).map(([q, w]) => `${few(names, q)} ${w}`).join('; ');
+/** các loài đang đổi ra sao vào lúc này */
+export const changes = (names: string[], cut: number, v: number[]): string => {
+  const {up, low, gone} = sorted(cut, v);
+  return `Mất ${few(names, [cut])}: ${said(names, [[up, 'tăng'], [low, 'giảm'], [gone, 'mất theo']]) || 'các loài khác chưa đổi rõ'}`;
+};
+/** lời kể chỉ đổi theo ba chặng (vừa bỏ, sau 3 ngày, ổn định) cho máy đọc kịp */
+export const phase = (t: number) => (t < 1.5 ? 0 : t < 6 ? 3 : DAYS);
+/** lời kể cho người không nhìn thấy hình: loài nào đổi trước, vì sao, rồi lan tới loài nào */
+export function ripple(names: string[], links: Link[], cut: number, v: number[]): string {
+  const {up, low, gone} = sorted(cut, v);
+  const prey = (i: number) => links.some(([a, b]) => a === i && b === cut);
+  const foe = (i: number) => links.some(([a, b]) => a === cut && b === i);
+  const spare = (i: number) => links.some(([a, b]) => b === i && a !== cut && v[a] >= GONE);
+  const bare = (i: number) => isDecay(names[cut]) && !links.some((q) => q[1] === i);
+  const near = said(names, [[up.filter(prey), 'tăng vì ít bị ăn hơn'], [gone.filter(foe), 'mất theo vì hết thức ăn'], [low.filter((i) => foe(i) && spare(i)), 'chỉ giảm vì còn nguồn thức ăn khác'], [low.filter((i) => foe(i) && !spare(i)), 'giảm vì thiếu thức ăn'], [low.filter(bare), 'giảm vì đất thiếu chất khoáng']]);
+  const far = said(names, [[up.filter((i) => !prey(i)), 'tăng'], [low.filter((i) => !foe(i) && !bare(i)), 'giảm'], [gone.filter((i) => !foe(i)), 'mất theo']]);
+  if (!near && !far) return `Vừa bỏ ${few(names, [cut])}, các loài khác chưa kịp đổi.`;
+  return near ? `Mất ${few(names, [cut])}: ${near}.${far ? ` Ảnh hưởng lan tiếp: ${far}.` : ''}` : `Mất ${few(names, [cut])}: ${far}.`;
+}
+
 const DT = 0.05;
 export const DAYS = 14;
 const cache = new Map<string, number[][]>();

@@ -105,13 +105,21 @@ export function formula(f: Full): {text: string; mass: number; count: Partial<Re
 const STEM = ['', 'meth', 'eth', 'prop', 'but', 'pent', 'hex', 'hept', 'oct', 'non', 'dec', 'undec', 'dodec'];
 const TIMES = ['', '', 'di', 'tri', 'tetra', 'penta', 'hexa'];
 const MONO: Record<string, string> = {CH3: 'toluene (methylbenzene)', OH: 'phenol', NH2: 'aniline', COOH: 'benzoic acid', CHO: 'benzaldehyde', NO2: 'nitrobenzene', Cl: 'chlorobenzene', Br: 'bromobenzene', F: 'fluorobenzene', I: 'iodobenzene', C2H5: 'ethylbenzene', OCH3: 'anisole (methoxybenzene)', SO3H: 'benzenesulfonic acid', CN: 'benzonitrile'};
-const PREFIX: Record<string, string> = {CH3: 'methyl', NO2: 'nitro', Cl: 'chloro', Br: 'bromo', F: 'fluoro', I: 'iodo', C2H5: 'ethyl', OCH3: 'methoxy', NH2: 'amino', OH: 'hydroxy'};
+const PREFIX: Record<string, string> = {CH3: 'methyl', NO2: 'nitro', Cl: 'chloro', Br: 'bromo', F: 'fluoro', I: 'iodo', C2H5: 'ethyl', OCH3: 'methoxy', NH2: 'amino', OH: 'hydroxy', CHO: 'formyl', SO3H: 'sulfo', CN: 'cyano'};
 const BASE: [string, string][] = [['COOH', 'benzoic acid'], ['SO3H', 'benzenesulfonic acid'], ['CHO', 'benzaldehyde'], ['OH', 'phenol'], ['NH2', 'aniline'], ['CH3', 'toluene']];
+/** vòng cyclohexane, và đuôi tên khi nhóm chính có mặt nhiều lần */
+const CYCLO: [string, string][] = [['COOH', 'cyclohexanecarboxylic acid'], ['CHO', 'cyclohexanecarbaldehyde'], ['OH', 'cyclohexanol'], ['NH2', 'cyclohexanamine']];
+const TAIL: Record<string, string> = {COOH: 'carboxylic acid', SO3H: 'sulfonic acid', CHO: 'carbaldehyde', OH: 'ol', NH2: 'amine'};
+/** tên thường dùng trong SGK, ghi trong ngoặc */
+const NICK: Record<string, string> = {
+  'ethanoic acid': 'acetic acid', 'methanoic acid': 'formic acid', propanone: 'acetone', methanal: 'formaldehyde', ethanal: 'acetaldehyde', ethene: 'ethylene', ethyne: 'acetylene',
+  'ethane-1,2-diol': 'ethylene glycol', 'propane-1,2,3-triol': 'glycerol', 'ethanedioic acid': 'oxalic acid', '2-hydroxypropanoic acid': 'lactic acid', '2-aminoethanoic acid': 'glycine', '2-aminopropanoic acid': 'alanine',
+  '1,2-dimethylbenzene': 'o-xylene', '1,3-dimethylbenzene': 'm-xylene', '1,4-dimethylbenzene': 'p-xylene', 'benzene-1,2-diol': 'catechol', 'benzene-1,3-diol': 'resorcinol', 'benzene-1,4-diol': 'hydroquinone',
+  'benzene-1,2-dicarboxylic acid': 'phthalic acid', 'benzene-1,4-dicarboxylic acid': 'terephthalic acid', '2-hydroxybenzoic acid': 'salicylic acid', '2,4,6-trinitrophenol': 'picric acid',
+};
 
-/** các nhóm gắn trên một vòng benzene: [vị trí 0–5, nhóm]; null khi có mạch nhánh phức tạp */
-function onRing(m: Skeleton): [number, string][] | null {
-  if (m.arom.length !== 1) return null;
-  const ring = m.arom[0];
+/** các nhóm gắn trên một vòng sáu cạnh: [vị trí 0–5, nhóm]; null khi có mạch nhánh phức tạp */
+function onRing(m: Skeleton, ring: number[]): [number, string][] | null {
   const out: [number, string][] = [];
   const seen = new Set(ring);
   for (const [k, a] of ring.entries())
@@ -134,49 +142,112 @@ function onRing(m: Skeleton): [number, string][] | null {
   return seen.size === m.atoms.length ? out : null;
 }
 
-const ringName = (subs: [number, string][]): string | null => {
-  if (!subs.length) return 'benzene';
-  if (subs.length === 1) return MONO[subs[0][1]] ?? null;
-  const base = BASE.find(([g]) => subs.some((s) => s[1] === g));
-  const others = (from: number, dir: number, skip: number) => subs.filter((_, i) => i !== skip).map(([k, g]) => [((((k - from) * dir) % 6) + 6) % 6 + 1, g] as const).sort((a, b) => a[0] - b[0]);
-  const starts = base ? subs.map((s, i) => ({s, i})).filter(({s}) => s[1] === base[0]) : subs.map((s, i) => ({s, i: -1 - i}));
-  let best: (readonly [number, string])[] | null = null;
-  const loc = (q: readonly (readonly [number, string])[]) => q.map((r) => r[0]).join();
-  /** cùng bộ số chỉ vị trí: nhóm đứng trước theo bảng chữ cái nhận số nhỏ hơn */
-  const abc = (q: readonly (readonly [number, string])[]) => [...q].sort((a, b) => ((PREFIX[a[1]] ?? '') < (PREFIX[b[1]] ?? '') ? -1 : 1)).map((r) => r[0]).join();
-  for (const {s, i} of starts)
+const ringName = (subs: [number, string][], sat = false): string | null => {
+  const core = sat ? 'cyclohexane' : 'benzene';
+  if (!subs.length) return core;
+  if (subs.length === 1 && !sat) return MONO[subs[0][1]] ?? null;
+  // toluene chỉ làm gốc khi không còn nhóm alkyl nào khác (hai CH₃ thì gọi là dimethylbenzene)
+  const base = (sat ? CYCLO : BASE).find(([g]) => subs.some((s) => s[1] === g) && (g !== 'CH3' || subs.filter((s) => PREFIX[s[1]]?.endsWith('thyl')).length === 1));
+  const chief = subs.filter((s) => base && s[1] === base[0]);
+  const many = chief.length > 1;
+  const at = (k: number, from: number, dir: number) => ((((k - from) * dir) % 6) + 6) % 6 + 1;
+  type Side = [number, string][];
+  const rest = base ? subs.filter((s) => s[1] !== base[0]) : subs;
+  let best: {main: number[]; side: Side} | null = null;
+  // số chỉ vị trí nhỏ nhất: nhóm chính, rồi các nhánh, rồi nhánh đứng trước theo bảng chữ cái
+  const rank = (q: {main: number[]; side: Side}) => [...q.main, ...q.side.map((r) => r[0]), ...[...q.side].sort((a, b) => ((PREFIX[a[1]] ?? '') < (PREFIX[b[1]] ?? '') ? -1 : 1)).map((r) => r[0])].join();
+  for (const [from] of base ? chief : subs)
     for (const dir of [1, -1]) {
-      const q = others(s[0], dir, i);
-      if (!best || loc(q) < loc(best) || (loc(q) === loc(best) && abc(q) < abc(best))) best = q;
+      const q = {main: chief.map((s) => at(s[0], from, dir)).sort((a, b) => a - b), side: rest.map(([k, g]): [number, string] => [at(k, from, dir), g]).sort((a, b) => a[0] - b[0])};
+      if (!best || rank(q) < rank(best)) best = q;
     }
   const by = new Map<string, number[]>();
-  for (const [k, g] of best!) {
+  for (const [k, g] of best!.side) {
     if (!PREFIX[g]) return null;
     by.set(PREFIX[g], [...(by.get(PREFIX[g]) ?? []), k]);
   }
-  const head = [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([n, ks]) => `${ks.join(',')}-${TIMES[ks.length] ?? ''}${n}`).join('-');
-  const full = `${head}${base ? base[1] : 'benzene'}`;
-  if (subs.length !== 2) return full;
-  const gap = Math.abs(subs[0][0] - subs[1][0]);
-  const where = ['', 'ortho', 'meta', 'para', 'meta', 'ortho'][gap];
-  return `${full} (vị trí ${where})`;
+  const head = [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([n, ks]) => `${subs.length === 1 ? '' : `${ks.join(',')}-`}${TIMES[ks.length] ?? ''}${n}`).join('-');
+  const full = head + (many ? `${core}-${best!.main.join(',')}-${TIMES[chief.length]}${TAIL[base![0]]}` : base ? base[1] : core);
+  if (NICK[full]) return `${full} (${NICK[full]})`;
+  if (subs.length !== 2 || sat) return full;
+  return `${full} (vị trí ${['', 'ortho', 'meta', 'para', 'meta', 'ortho'][Math.abs(subs[0][0] - subs[1][0])]})`;
 };
 
-/** mạch hở: tên thay thế khi có tối đa một nhóm chức chính, nhánh là alkyl ngắn hoặc halogen */
+type Links = {to: number; o: number}[][];
+/** ester, ether, amine bậc hai và bậc ba mạch hở; gốc alkyl không nhánh hoặc isopropyl */
+function linkedName(els: El[], adj: Links): string | null {
+  const isC = (i: number) => els[i] === 'C';
+  const mid = els.map((_, i) => i).filter((i) => !isC(i) && adj[i].length > 1);
+  if (mid.length !== 1 || els[mid[0]] === 'S') return null;
+  const x = mid[0];
+  /** gốc alkyl bắt đầu từ `to`: số carbon của mạch, có phải isopropyl không */
+  const alkyl = (to: number, from: number): {n: number; iso: boolean} | null => {
+    for (let [c, back, n] = [to, from, 1]; ; n++) {
+      if (!isC(c)) return null;
+      const next = adj[c].filter((q) => q.to !== back);
+      if (next.some((q) => q.o !== 1)) return null;
+      if (!next.length) return {n, iso: false};
+      if (n === 1 && next.length === 2 && next.every((q) => isC(q.to) && adj[q.to].length === 1)) return {n: 3, iso: true};
+      if (next.length > 1) return null;
+      [c, back] = [next[0].to, c];
+    }
+  };
+  const yl = (r: {n: number; iso: boolean}, common = false) => (r.iso ? (common ? 'isopropyl' : 'propan-2-yl') : `${STEM[r.n]}yl`);
+  const group = (names: string[]) => [...new Set(names)].sort().map((n) => (TIMES[names.filter((q) => q === n).length] ?? '') + n);
+  const acyl = adj[x].filter((q) => adj[q.to].some((r) => els[r.to] === 'O' && r.o === 2));
+  if (acyl.length) {
+    if (els[x] !== 'O' || acyl.length > 1) return null;
+    const c = acyl[0].to;
+    const tail = adj[c].filter((q) => q.to !== x && els[q.to] !== 'O');
+    const R = tail.length ? alkyl(tail[0].to, c) : {n: 0, iso: false};
+    const r = alkyl(adj[x].find((q) => q.to !== c)!.to, x);
+    if (!R || !r || els.filter((e) => e !== 'C').length !== 2) return null;
+    const acid = R.iso ? '2-methylpropanoate' : `${STEM[R.n + 1]}anoate`;
+    const common = ({methanoate: 'formate', ethanoate: 'acetate'} as Record<string, string>)[acid];
+    return `${yl(r)} ${acid}${common ? ` (${yl(r, true)} ${common})` : ''}`;
+  }
+  const own = adj[x].map((q) => alkyl(q.to, x));
+  if (own.some((r) => !r) || els.filter((e) => e !== 'C').length !== 1) return null;
+  const rs = (own as {n: number; iso: boolean}[]).sort((a, b) => b.n - a.n || Number(a.iso) - Number(b.iso));
+  const [top, ...rest] = rs;
+  const common = group(rs.map((r) => yl(r, true))).join(els[x] === 'O' ? ' ' : '');
+  if (els[x] === 'N') return `${group(rest.map((r) => yl(r))).map((n) => (n.startsWith('di') ? `N,N-${n}` : `N-${n}`)).join('-')}${STEM[top.n]}an${top.n > 2 ? `-${top.iso ? 2 : 1}-` : ''}amine (${common}amine)`;
+  if (rest[0].iso) return null;
+  return `${top.n > 2 ? `${top.iso ? 2 : 1}-` : ''}${STEM[rest[0].n]}oxy${STEM[top.n]}ane (${common} ether)`;
+}
+/** hình vẽ liên kết đôi giữa mạch hở là dạng cis hay trans; '' khi không có đồng phân hình học */
+export function cisTrans(m: Skeleton): '' | 'cis' | 'trans' {
+  const two = m.bonds.filter((b) => b[2] === 2 && !m.atoms[b[0]].g && !m.atoms[b[1]].g);
+  if (two.length !== 1 || m.bonds.length >= m.atoms.length) return '';
+  const [a, b] = two[0];
+  const own = [[a, b], [b, a]].map(([c, d]) => m.bonds.flatMap(([p, q]) => (p === c && q !== d ? [q] : q === c && p !== d ? [p] : [])));
+  if (own.some((q) => q.length !== 1)) return '';
+  const [A, B] = [m.atoms[a], m.atoms[b]];
+  const side = (k: number) => (B.x - A.x) * (m.atoms[k].y - A.y) - (B.y - A.y) * (m.atoms[k].x - A.x);
+  const [u, v] = [side(own[0][0]), side(own[1][0])];
+  const L2 = (B.x - A.x) ** 2 + (B.y - A.y) ** 2;
+  return Math.min(Math.abs(u), Math.abs(v)) < 0.2 * L2 ? '' : u * v > 0 ? 'cis' : 'trans';
+}
+
+/** nhóm chính theo thứ tự ưu tiên; –OH và –NH₂ không phải nhóm chính thì đọc như nhánh */
+const RANK = ['oic', 'al', 'one', 'ol', 'amine'];
+const ASIDE: Record<string, string> = {O: 'hydroxy', N: 'amino', Cl: 'chloro', Br: 'bromo', F: 'fluoro', I: 'iodo'};
+/** mạch hở: tên thay thế; nhánh là alkyl ngắn, halogen, –OH hoặc –NH₂ */
 function chainName(m: Skeleton): string | null {
   const n = m.atoms.length;
   if (m.arom.length || m.bonds.length !== n - 1) return null;
   const f = expand(m);
   // đồ thị nguyên tử nặng
   const N = f.els.length;
-  const adj: {to: number; o: number}[][] = Array.from({length: N}, () => []);
+  const adj: Links = Array.from({length: N}, () => []);
   f.bonds.forEach(([a, b, o]) => {
     adj[a].push({to: b, o});
     adj[b].push({to: a, o});
   });
   const isC = (i: number) => f.els[i] === 'C';
   const hetero = f.els.map((_, i) => i).filter((i) => !isC(i));
-  if (hetero.some((i) => ['S'].includes(f.els[i]) || (f.els[i] === 'O' && adj[i].length > 1) || (f.els[i] === 'N' && adj[i].length > 1) || (f.els[i] === 'N' && adj[i][0].o !== 1))) return null;
+  if (hetero.some((i) => adj[i].length > 1)) return linkedName(f.els, adj);
+  if (hetero.some((i) => f.els[i] === 'S' || (f.els[i] === 'N' && adj[i][0].o !== 1))) return null;
   // nhóm chức chính
   const tag = (i: number): string => {
     if (!isC(i)) return '';
@@ -189,10 +260,14 @@ function chainName(m: Skeleton): string | null {
     return adj[i].some((q) => f.els[q.to] === 'N') ? 'amine' : '';
   };
   const tags = f.els.map((_, i) => tag(i));
-  const main = tags.map((t, i) => ({t, i})).filter((q) => q.t);
-  if (main.length > 1) return null;
-  const F = main[0];
-  if (F && adj[F.i].filter((q) => f.els[q.to] === 'O').length > (F.t === 'oic' ? 2 : 1)) return null;
+  const kind = RANK.find((r) => tags.includes(r));
+  const heads = f.els.map((_, i) => i).filter((i) => kind && tags[i] === kind);
+  if (tags.some((t) => t && t !== kind && t !== 'ol' && t !== 'amine')) return null;
+  const own = kind === 'amine' ? 'N' : 'O';
+  // hai nhóm chính trên cùng một carbon (gem-diol…) không bền: không đặt tên
+  if (f.els.some((_, i) => isC(i) && ['O', 'N'].some((e) => adj[i].filter((q) => f.els[q.to] === e).length > (tags[i] === 'oic' && e === 'O' ? 2 : 1)))) return null;
+  // amide: –CO–NH₂ chưa đặt tên
+  if (f.els.some((_, i) => ['oic', 'al', 'one'].includes(tags[i]) && adj[i].some((q) => f.els[q.to] === 'N'))) return null;
   const C = f.els.map((_, i) => i).filter(isC);
   // mọi mạch carbon giữa hai đỉnh
   const paths: number[][] = [];
@@ -202,52 +277,62 @@ function chainName(m: Skeleton): string | null {
   };
   C.forEach((c) => go([c]));
   const multi = f.bonds.filter(([a, b, o]) => isC(a) && isC(b) && o > 1);
-  const good = paths.filter((p) => (!F || p.includes(F.i)) && multi.every(([a, b]) => p.includes(a) && p.includes(b)));
+  const good = paths.filter((p) => heads.every((h) => p.includes(h)) && multi.every(([a, b]) => p.includes(a) && p.includes(b)));
   if (!good.length) return null;
   const long = Math.max(...good.map((p) => p.length));
-  const branches = (p: number[]) =>
-    p.flatMap((c, k) => adj[c].filter((q) => !p.includes(q.to) && !(F && c === F.i && !isC(q.to) && !['Cl', 'Br', 'F', 'I'].includes(f.els[q.to]))).map((q) => ({k: k + 1, to: q.to, from: c})));
+  const branches = (p: number[]) => p.flatMap((c, k) => adj[c].filter((q) => !p.includes(q.to) && !(heads.includes(c) && f.els[q.to] === own)).map((q) => ({k: k + 1, to: q.to, from: c})));
   const nameOf = (to: number, from: number): string | null => {
-    const e = f.els[to];
-    if (e !== 'C') return ({Cl: 'chloro', Br: 'bromo', F: 'fluoro', I: 'iodo'} as Record<string, string>)[e] ?? null;
+    if (!isC(to)) return ASIDE[f.els[to]] ?? null;
     const next = adj[to].filter((q) => q.to !== from);
     if (!next.length) return 'methyl';
     if (next.length === 1 && isC(next[0].to) && next[0].o === 1 && adj[next[0].to].length === 1) return 'ethyl';
     return next.length === 2 && next.every((q) => isC(q.to) && q.o === 1 && adj[q.to].length === 1) ? 'propan-2-yl' : null;
   };
+  const up = (a: number, b: number) => a - b;
+  const pos = (p: number[], bs: typeof multi) => bs.map(([a, b]) => Math.min(p.indexOf(a), p.indexOf(b)) + 1).sort(up);
   type Cand = {p: number[]; key: number[]; br: {k: number; n: string}[]};
   let best: Cand | null = null;
   for (const p of good.filter((q) => q.length === long)) {
-    const br = branches(p).map((b) => ({k: b.k, n: nameOf(b.to, b.from)}));
+    const br = branches(p).map((b) => ({k: b.k, n: nameOf(b.to, b.from)!})).sort((a, b) => (a.n < b.n ? -1 : 1));
     if (br.some((b) => !b.n)) continue;
-    const at = F ? p.indexOf(F.i) + 1 : 0;
-    const locs = multi.map(([a, b]) => Math.min(p.indexOf(a), p.indexOf(b)) + 1).sort((a, b) => a - b);
-    const key = [at, ...locs, -br.length, ...br.map((b) => b.k).sort((a, b) => a - b)];
+    const key = [...heads.map((h) => p.indexOf(h) + 1).sort(up), ...pos(p, multi), -br.length, ...br.map((b) => b.k).sort(up), ...br.map((b) => b.k)];
     const d = best ? key.findIndex((v, i) => v !== (best!.key[i] ?? 99)) : -1;
-    if (!best || (d >= 0 && key[d] < (best.key[d] ?? 99))) best = {p, key, br: br as {k: number; n: string}[]};
+    if (!best || (d >= 0 && key[d] < (best.key[d] ?? 99))) best = {p, key, br};
   }
   if (!best || !STEM[long]) return null;
   const {p, br} = best;
   const by = new Map<string, number[]>();
-  br.forEach((b) => by.set(b.n, [...(by.get(b.n) ?? []), b.k].sort((x, y) => x - y)));
+  br.forEach((b) => by.set(b.n, [...(by.get(b.n) ?? []), b.k].sort(up)));
   // mạch ngắn chỉ có một vị trí gắn được: SGK không ghi số chỉ vị trí (2-methylpropane vẫn ghi)
-  const plain = long === 1 || (long === 2 && !F && !multi.length && br.length === 1);
-  const head = [...by].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([nm, ks]) => `${plain ? '' : `${ks.join(',')}-`}${TIMES[ks.length] ?? ''}${nm}`).join('-');
+  const plain = long === 1 || (long === 2 && !kind && br.length === 1);
+  const head = [...by].map(([nm, ks]) => `${plain ? '' : `${ks.join(',')}-`}${TIMES[ks.length] ?? ''}${nm}`).join('-');
   const [two, three] = [multi.filter((b) => b[2] === 2), multi.filter((b) => b[2] === 3)];
   if (two.length > 3 || three.length > 1 || (two.length && three.length)) return null;
-  const pos = (bs: typeof multi) => bs.map(([a, b]) => Math.min(p.indexOf(a), p.indexOf(b)) + 1).sort((a, b) => a - b);
-  const num = (ks: number[]) => (long <= 3 && ks.length === 1 && !F ? '' : `-${ks.join(',')}-`);
-  const un = two.length ? `${two.length > 1 ? 'a' : ''}${num(pos(two))}${TIMES[two.length]}en` : three.length ? `${num(pos(three))}yn` : 'an';
-  const stem = STEM[long] + un;
-  const at = F ? p.indexOf(F.i) + 1 : 0;
-  const tail = !F ? 'e' : F.t === 'oic' ? 'oic acid' : F.t === 'al' ? 'al' : `${long <= 2 ? '' : `-${at}-`}${F.t}`;
-  // "propan-2-ol", "propanone", "ethanol"
-  const joined = F?.t === 'one' && long === 3 ? `${stem}one` : `${stem}${tail}`;
-  const nick: Record<string, string> = {'ethanoic acid': 'acetic acid', 'methanoic acid': 'formic acid', propanone: 'acetone', methanal: 'formaldehyde', ethanal: 'acetaldehyde', ethene: 'ethylene', ethyne: 'acetylene'};
-  const full = head + joined;
-  return nick[full] ? `${full} (${nick[full]})` : full;
+  const num = (ks: number[]) => (long <= 3 && ks.length === 1 && !kind ? '' : `-${ks.join(',')}-`);
+  const un = two.length ? `${two.length > 1 ? 'a' : ''}${num(pos(p, two))}${TIMES[two.length]}en` : three.length ? `${num(pos(p, three))}yn` : 'an';
+  const at = heads.map((h) => p.indexOf(h) + 1).sort(up);
+  // "propan-2-ol", "propanone", "ethanol", "ethane-1,2-diol", "ethanedioic acid"
+  const tail = !kind ? 'e' : kind === 'oic' || kind === 'al' ? `${at.length > 1 ? 'edi' : ''}${kind === 'oic' ? 'oic acid' : 'al'}`
+    : at.length > 1 ? `e-${at.join(',')}-${TIMES[at.length]}${kind}` : `${long <= 2 || (kind === 'one' && long === 3) ? '' : `-${at[0]}-`}${kind}`;
+  const full = head + STEM[long] + un + tail;
+  const geo = cisTrans(m);
+  return `${geo && `${geo}-`}${full}${NICK[full] ? ` (${NICK[full]})` : ''}`;
 }
 
+/** sáu đỉnh theo thứ tự của vòng duy nhất trong khung; null khi vòng không phải sáu cạnh */
+function cycle6(m: Skeleton): number[] | null {
+  const near = (k: number) => m.bonds.flatMap(([a, b]) => (a === k ? [b] : b === k ? [a] : []));
+  // tỉa dần các đầu mạch, còn lại đúng vòng
+  let left = m.atoms.map((_, k) => k);
+  for (let n = 0; n !== left.length; ) {
+    n = left.length;
+    left = left.filter((k) => near(k).filter((q) => left.includes(q)).length > 1);
+  }
+  if (left.length !== 6) return null;
+  const out = [left[0]];
+  while (out.length < 6) out.push(near(out[out.length - 1]).find((q) => left.includes(q) && !out.includes(q))!);
+  return out;
+}
 export function moleculeName(m: Skeleton): string | null {
   if (m.unread.length) return null;
   const rings = m.bonds.length - m.atoms.length + 1;
@@ -259,19 +344,27 @@ export function moleculeName(m: Skeleton): string | null {
     if (mid) return mid.every((k, i) => m.arom.some((o) => o !== mid && o.includes(k)) === m.arom.some((o) => o !== mid && o.includes(mid[(i + 3) % 6]))) ? 'anthracene' : 'phenanthrene';
   }
   if (m.arom.length === 1 && rings === 1) {
-    const s = onRing(m);
+    const ring = m.arom[0];
+    if (m.atoms.length === 6 && m.atoms.filter((a) => a.g).length === 1 && m.atoms.some((a) => a.g === 'N')) return 'pyridine';
+    if (ring.some((k) => m.atoms[k].g)) return null;
+    const s = onRing(m, ring);
     if (s) return ringName(s);
     // styrene: nhánh CH=CH₂
-    const ring = m.arom[0];
     const side = m.atoms.map((_, k) => k).filter((k) => !ring.includes(k));
     return side.length === 2 && side.every((k) => !m.atoms[k].g) && m.bonds.some(([a, b, o]) => side.includes(a) && side.includes(b) && o === 2) ? 'styrene (vinylbenzene)' : null;
   }
   if (rings === 0) return chainName(m);
-  if (rings === 1 && !m.arom.length && m.atoms.length === 6 && m.atoms.every((a) => !a.g)) {
-    const two = m.bonds.filter((b) => b[2] === 2).length;
-    if (m.bonds.length === 6) return two === 0 ? 'cyclohexane' : two === 1 && m.bonds.every((b) => b[2] < 3) ? 'cyclohexene' : null;
+  const ring = rings === 1 && !m.arom.length ? cycle6(m) : null;
+  if (!ring || ring.some((k) => m.atoms[k].g)) return null;
+  const out = m.bonds.filter(([a, b]) => ring.includes(a) !== ring.includes(b));
+  const many = m.bonds.filter((b) => b[2] > 1);
+  if (!many.length) {
+    const s = onRing(m, ring);
+    return s && ringName(s, true);
   }
-  return null;
+  if (many.length > 1 || many[0][2] > 2) return null;
+  if (!out.length) return 'cyclohexene';
+  return out.length === 1 && out[0] === many[0] && m.atoms.length === 7 && m.atoms.some((a) => a.g === 'O') ? 'cyclohexanone' : null;
 }
 
 /** loại hợp chất theo nhóm chức */
@@ -279,22 +372,26 @@ export function family(m: Skeleton): string {
   const f = expand(m);
   const near = (i: number, e: El, o?: number) => f.bonds.filter(([a, b, k]) => (a === i || b === i) && f.els[a === i ? b : a] === e && (o === undefined || k === o)).length;
   const inArom = new Set(m.arom.flat().map((k) => f.first[k]));
-  /** O này gắn vào carbon của nhóm C=O (ester, acid) */
+  /** nguyên tử này gắn vào carbon của nhóm C=O (ester, acid, amide) */
   const acyl = (o: number) => f.bonds.some(([a, b]) => (a === o || b === o) && f.els[a === o ? b : a] === 'C' && near(a === o ? b : a, 'O', 2) > 0);
   const got = new Set<string>();
   f.els.forEach((e, i) => {
     if (e === 'C') {
       const [d, s] = [near(i, 'O', 2), near(i, 'O', 1)];
-      if (d && s) got.add(f.bonds.some(([a, b, o]) => o === 1 && (a === i || b === i) && f.els[a === i ? b : a] === 'O' && f.h[a === i ? b : a]) ? 'carboxylic acid' : 'ester');
+      if (d && near(i, 'N', 1)) got.add('amide');
+      else if (d && s) got.add(f.bonds.some(([a, b, o]) => o === 1 && (a === i || b === i) && f.els[a === i ? b : a] === 'O' && f.h[a === i ? b : a]) ? 'carboxylic acid' : 'ester');
       else if (d) got.add(f.h[i] ? 'aldehyde' : 'ketone');
       else if (s) f.bonds.forEach(([a, b]) => {
         const o = a === i ? b : b === i ? a : -1;
         if (o >= 0 && f.els[o] === 'O' && !acyl(o)) got.add(f.h[o] ? (inArom.has(i) ? 'phenol' : 'alcohol') : 'ether');
       });
-    } else if (e === 'N' && near(i, 'C') && !near(i, 'O') && near(i, 'C', 3) === 0) got.add('amine');
-    else if (e === 'N' && near(i, 'O')) got.add('hợp chất nitro');
+    } else if (e === 'N' && near(i, 'O')) got.add('hợp chất nitro');
+    else if (e === 'N' && near(i, 'C', 3)) got.add('nitrile');
+    else if (e === 'N' && near(i, 'C') && !acyl(i)) got.add('amine');
+    else if (e === 'S') got.add(near(i, 'O') ? 'sulfonic acid' : f.h[i] ? 'thiol' : 'sulfide');
     else if (['F', 'Cl', 'Br', 'I'].includes(e)) got.add('dẫn xuất halogen');
   });
+  if (got.has('amine') && got.has('carboxylic acid')) return 'amino acid';
   if (got.size) return [...got].join(', ');
   if (m.arom.length) return 'arene (hydrocarbon thơm)';
   const cyc = m.bonds.length >= m.atoms.length;

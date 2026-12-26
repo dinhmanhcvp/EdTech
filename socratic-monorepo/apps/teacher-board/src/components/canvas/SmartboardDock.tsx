@@ -101,7 +101,8 @@ export interface SmartboardDockProps {
   onEraserR: (r: number) => void;
   onExport: () => void;
   isSplitView: boolean;
-  onToggleSplit: () => void;
+  /** không có (tab Khung): ẩn nút Nửa bảng */
+  onToggleSplit?: () => void;
   /** chèn khung sư phạm (Polya, POE, CER, 3-2-1…) lên bảng */
   onInsertFrame?: (id: FrameId) => void;
   onOpenQr: () => void;
@@ -278,10 +279,12 @@ export const SmartboardDock: React.FC<SmartboardDockProps> = (p) => {
       {/* Bảng nhỏ: thêm */}
       <div data-testid="more-popover" className={`${popCls('more')} right-0 flex-col gap-2 w-[min(420px,calc(100vw-110px))]`}>
         <div className="grid grid-cols-6 gap-1">
-          <button data-testid="btn-split-view-toggle" onClick={p.onToggleSplit} className={`${base} ${p.isSplitView ? on : idle}`} title={p.isSplitView ? 'Đang ghim mô phỏng ở nửa bảng phải — chạm để cho nổi lại trên bảng' : 'Ghim mô phỏng sang nửa bảng phải (viết bên trái, mô phỏng bên phải)'}>
-            <Columns className="w-5 h-5" />
-            Nửa bảng
-          </button>
+          {p.onToggleSplit && (
+            <button data-testid="btn-split-view-toggle" onClick={p.onToggleSplit} className={`${base} ${p.isSplitView ? on : idle}`} title={p.isSplitView ? 'Đang ghim mô phỏng ở nửa bảng phải — chạm để cho nổi lại trên bảng' : 'Ghim mô phỏng sang nửa bảng phải (viết bên trái, mô phỏng bên phải)'}>
+              <Columns className="w-5 h-5" />
+              Nửa bảng
+            </button>
+          )}
           <button data-testid="btn-pack-smart-notes" onClick={() => { p.onOpenQr(); setPop(null); }} className={`${base} ${idle}`} title="QR cuối tiết: học sinh quét để xem lại nội dung trên bảng">
             <QrCode className="w-5 h-5" />
             QR cuối tiết

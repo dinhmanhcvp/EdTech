@@ -1,6 +1,6 @@
 // Khung cảm ứng trên bảng phấn: vết nhỏ là nét phấn, vết to là tay / vật điều khiển mô hình
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {applyMap, CHALK_CMD, CHALK_STATS_KEY, CHALK_TOUCH, CHALK_WIPE, type ChalkWipe, INK_STALE_MS, REST_MS, TOUCH_MS, loadChalkFrame, CHALK_FRAME_KEY, cornerFromHold, GROUP_MS, HAND_MODE_IDLE_MS, HAND_WAIT_MS, handBus, handGrab, homography, installChalkFrame, loadChalkStats, thresholdBetween, type HandPos, chalkInk} from '../utils/chalkFrame';
+import {applyMap, CHALK_CMD, CHALK_STATS_KEY, CHALK_TOUCH, CHALK_WIPE, type ChalkWipe, INK_STALE_MS, REST_MS, TOUCH_MS, loadChalkFrame, CHALK_FRAME_KEY, cornerFromHold, GROUP_MS, HAND_MODE_IDLE_MS, HAND_WAIT_MS, handBus, handGrab, homography, installChalkFrame, loadChalkStats, thresholdBetween, type HandPos, chalkInk, GRAB_ATTR, poseLimits, poseOf} from '../utils/chalkFrame';
 
 // khung lắp xoay 90° như khung thật đo ngày 21/12: viết ngang trên bảng ra nét dọc trên màn
 const ROT: [number, number][] = [[1, 0], [1, 1], [0, 1], [0, 0]]; // toạ độ khung báo khi chạm góc TT, TP, DP, DT
@@ -26,6 +26,21 @@ describe('Hiệu chỉnh 4 góc', () => {
 const ptr = (type: string, o: {id: number; x: number; y: number; w: number}) =>
   Object.assign(new Event(type, {bubbles: true, cancelable: true}), {pointerId: o.id, pointerType: 'touch', clientX: o.x, clientY: o.y, width: o.w, height: o.w});
 
+describe('Dáng tay', () => {
+  it('nắm tay và xòe tay phân biệt được trên bảng 2,4 m và 3,6 m khi chưa đo', () => {
+    for (const m of [2.4, 3.6]) {
+      const px = (cm: number) => (cm / 100 / m) * 1920;
+      expect(poseOf(px(8), {}, 1920), `${m}`).toBe('fist');
+      expect(poseOf(px(20), {}, 1920), `${m}`).toBe('open');
+    }
+  });
+  it('mức đo ở /khung: chia khoảng giữa làm ba; hai dáng báo rộng như nhau thì không đặt được', () => {
+    expect(poseLimits([50, 55, 60], [120, 130, 140])).toEqual({fistPx: 80, openPx: 100});
+    expect(poseLimits([50, 60], [62, 70])).toBeNull();
+    expect(poseLimits([], [90])).toBeNull();
+  });
+});
+
 describe('Ngưỡng cỡ vết chạm', () => {
   it('đặt giữa vết phấn và vết tay', () => {
     expect(thresholdBetween([6, 8, 9, 10], [70, 90, 120])).toBe(40);
@@ -37,6 +52,8 @@ describe('Ngưỡng cỡ vết chạm', () => {
 });
 
 describe('Chế độ bảng phấn', () => {
+  /** mức đo khiến mọi vết ở đây đều chưa rõ nắm hay xòe: các bài dưới kiểm luật chung; dáng tay có bài riêng */
+  const ANY = {fistPx: 2, openPx: 900};
   let off = () => {};
   let board: HTMLDivElement;
   const orig = document.elementFromPoint;
@@ -66,7 +83,7 @@ describe('Chế độ bảng phấn', () => {
   };
 
   it('nét phấn tới bảng ngay, đủ, đúng thứ tự; vết cỡ ngón tay thì chờ xem có phải bàn tay; sự kiện gốc không tới bảng', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const got = watch();
     board.dispatchEvent(ptr('pointerdown', {id: 1, x: 10, y: 10, w: 1}));
     board.dispatchEvent(ptr('pointermove', {id: 1, x: 20, y: 10, w: 1}));
@@ -94,7 +111,7 @@ describe('Chế độ bảng phấn', () => {
     };
     const onModel = log(cv);
     const onInk = log(ink);
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     board.dispatchEvent(ptr('pointerdown', {id: 5, x: 100, y: 100, w: 1}));
     vi.advanceTimersByTime(GROUP_MS + 5);
     board.dispatchEvent(ptr('pointermove', {id: 5, x: 104, y: 100, w: 1}));
@@ -113,7 +130,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('vết to: không thành nét, phát vị trí tay; cỡ dao động khi rê vẫn là tay', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {got, unsub} = hands();
     const ink = watch();
     const W = window.innerWidth;
@@ -135,7 +152,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('bàn tay báo thành vài điểm nhỏ gần nhau cùng lúc → tay, không vẽ nét nào', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {got, unsub} = hands();
     const ink = watch();
     board.dispatchEvent(ptr('pointerdown', {id: 7, x: 100, y: 100, w: 5}));
@@ -155,7 +172,7 @@ describe('Chế độ bảng phấn', () => {
   it('nút Trực quan: chạm nhanh trong vùng nút = lệnh, không thành nét; chạm lâu / ngoài nút thì không', () => {
     const W = window.innerWidth;
     const H = window.innerHeight;
-    off = installChalkFrame({on: true, handPx: 40, buttons: {visualize: [0.9, 0.9]}});
+    off = installChalkFrame({...ANY, on: true, handPx: 40, buttons: {visualize: [0.9, 0.9]}});
     const ink = watch();
     let cmds = 0;
     const on = () => cmds++;
@@ -183,7 +200,7 @@ describe('Chế độ bảng phấn', () => {
     const W = window.innerWidth;
     const H = window.innerHeight;
     const buttons = {visualize: [0.3, 0.95], undo: [0.4, 0.95], erase: [0.5, 0.95], ask: [0.6, 0.95], page: [0.7, 0.95]} as const;
-    off = installChalkFrame({on: true, handPx: 40, buttons: buttons as never});
+    off = installChalkFrame({...ANY, on: true, handPx: 40, buttons: buttons as never});
     const got: string[] = [];
     const on = (e: Event) => got.push((e as CustomEvent).detail);
     window.addEventListener(CHALK_CMD, on);
@@ -206,9 +223,9 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('cấu hình cũ chỉ có một nút Trực quan vẫn chạy', () => {
-    localStorage.setItem(CHALK_FRAME_KEY, JSON.stringify({on: true, handPx: 40, button: [0.9, 0.9]}));
+    localStorage.setItem(CHALK_FRAME_KEY, JSON.stringify({...ANY, on: true, handPx: 40, button: [0.9, 0.9]}));
     expect(loadChalkFrame().buttons).toEqual({visualize: [0.9, 0.9]});
-    localStorage.setItem(CHALK_FRAME_KEY, JSON.stringify({on: true, handPx: 40, buttons: {undo: [0.2, 0.9], bad: [1, 1], ask: ['x', 1]}}));
+    localStorage.setItem(CHALK_FRAME_KEY, JSON.stringify({...ANY, on: true, handPx: 40, buttons: {undo: [0.2, 0.9], bad: [1, 1], ask: ['x', 1]}}));
     expect(loadChalkFrame().buttons).toEqual({undo: [0.2, 0.9]});
     localStorage.removeItem(CHALK_FRAME_KEY);
   });
@@ -216,7 +233,7 @@ describe('Chế độ bảng phấn', () => {
   it('trượt từ nút đi: nút dời theo (nam châm), không ra lệnh, không thành nét', () => {
     const W = window.innerWidth;
     const H = window.innerHeight;
-    const cfg: Parameters<typeof installChalkFrame>[0] = {on: true, handPx: 40, buttons: {visualize: [0.9, 0.9], undo: [0.8, 0.9]}};
+    const cfg: Parameters<typeof installChalkFrame>[0] = {...ANY, on: true, handPx: 40, buttons: {visualize: [0.9, 0.9], undo: [0.8, 0.9]}};
     off = installChalkFrame(cfg);
     const ink = watch();
     let cmds = 0;
@@ -241,7 +258,7 @@ describe('Chế độ bảng phấn', () => {
   const ptrT = (type: string, o: {id: number; x: number; y: number; w: number}, ms: number) => Object.defineProperty(ptr(type, o), 'timeStamp', {value: ms});
 
   it('tì tay khi đang viết phấn: nét vẫn vẽ, mô hình không bị kéo', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const ink = watch();
     const seen: HandPos[] = [];
     const un = handBus.subscribe((h) => seen.push(h));
@@ -260,7 +277,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('thêm / nhấc ngón không làm vị trí tay nhảy; rê thì về đúng tâm', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const seen: HandPos[] = [];
     const un = handBus.subscribe((h) => seen.push(h));
     const W = window.innerWidth;
@@ -284,7 +301,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('điểm kẹt của khung (không bao giờ nhấc) bị bỏ sau HAND_STALE_MS: không kéo lệch tay, không nuốt nét phấn', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const ink = watch();
     const seen: HandPos[] = [];
     const un = handBus.subscribe((h) => seen.push(h));
@@ -305,7 +322,7 @@ describe('Chế độ bảng phấn', () => {
   it('đã hiệu chỉnh: nét phấn được phát lại ở vị trí đã sửa', () => {
     const W = window.innerWidth;
     const H = window.innerHeight;
-    off = installChalkFrame({on: true, handPx: 40, map: homography(ROT, SCREEN)!});
+    off = installChalkFrame({...ANY, on: true, handPx: 40, map: homography(ROT, SCREEN)!});
     const got = watch();
     // khung báo (u=1, v=0) = góc trên-trái bảng; (u=1, v=1) = góc trên-phải
     board.dispatchEvent(ptr('pointerdown', {id: 5, x: W, y: 0, w: 1}));
@@ -316,7 +333,7 @@ describe('Chế độ bảng phấn', () => {
 
   it('tì tay TRƯỚC rồi mới đặt phấn: nét vẫn vẽ, mô hình không chạy, kể cả tay trượt theo dòng và nét thứ hai', () => {
     localStorage.removeItem(CHALK_STATS_KEY);
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const ink = watch();
     const seen: HandPos[] = [];
     const un = handBus.subscribe((h) => seen.push(h));
@@ -342,7 +359,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('phấn chạm trễ sau khi tay đã điều khiển: báo trả đại lượng về như cũ, rồi thôi điều khiển', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const seen: HandPos[] = [];
     const un = handBus.subscribe((h) => seen.push(h));
     board.dispatchEvent(ptr('pointerdown', {id: 81, x: 400, y: 360, w: 60}));
@@ -358,7 +375,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('phấn viết đè lên thanh công cụ (thầy không nhìn thấy): thành nét, không bấm nút; ngón tay vẫn bấm được', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     board.dataset.testid = 'chalkboard-canvas';
     const bar = document.createElement('button');
     let clicks = 0;
@@ -382,7 +399,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('khung quên báo nhấc phấn: nét mới vẫn viết được, nét cũ được kết thúc', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const got = watch();
     board.dispatchEvent(ptrT('pointerdown', {id: 6, x: 10, y: 10, w: 1}, 1000));
     board.dispatchEvent(ptrT('pointermove', {id: 6, x: 50, y: 10, w: 1}, 1050));
@@ -402,7 +419,7 @@ describe('Chế độ bảng phấn', () => {
   };
 
   it('đặt tay rồi kéo một chiều: báo chỗ đặt, rồi báo dọc đường đi; tay tì để viết thì không', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {touch, wipe, un} = signals();
     const T = (type: string, id: number, x: number, w: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w}, t));
     T('pointerdown', 151, 300, 60, 1000);
@@ -425,7 +442,7 @@ describe('Chế độ bảng phấn', () => {
 
   it('đặt tay yên trên hình đủ lâu là mở, không phải kéo; tì tay viết hoặc nhấc sớm thì không', () => {
     vi.useFakeTimers();
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {touch, un} = signals();
     const T = (type: string, id: number, x: number, w: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w}, t));
     T('pointerdown', 154, 300, 60, 1000);
@@ -450,7 +467,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('đưa khăn qua lại ngoài vật cầm: xóa từ chỗ đặt, không mở mô hình; lắc vật trên hình vẽ thì vẫn là cầm', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {log, un} = drawnThing();
     const s = signals();
     const T = (type: string, id: number, x: number, y: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y, w: 80}, t));
@@ -473,7 +490,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('cầm vật từ xa đưa zíc zắc: chỗ bảng trống thì vẫn là cầm, chỗ có nét phấn thì là lau (vật trả về)', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const T = (type: string, id: number, x: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 600, w: 80}, t));
     const run = (id: number, t0: number, ink: boolean) => {
       chalkInk.under = () => ink;
@@ -499,7 +516,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('mô hình mở ra khi tay đang đặt trên hình phấn: cầm được luôn, không phải nhấc tay đặt lại', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const T = (type: string, x: number, t: number) => board.dispatchEvent(ptrT(type, {id: 171, x, y: 300, w: 60}, t));
     T('pointerdown', 480, 1000);
     T('pointermove', 500, 1000 + HAND_WAIT_MS);
@@ -526,7 +543,7 @@ describe('Chế độ bảng phấn', () => {
   const send = (type: string, id: number, x: number, y: number, w: number) => board.dispatchEvent(ptr(type, {id, x, y, w}));
 
   it('đặt tay lên vật đã vẽ rồi kéo ngay: cầm ở chỗ đặt, không đợi hết giờ và không bị coi là trượt', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {log, un} = drawnThing();
     const ink = watch();
     send('pointerdown', 101, 500, 300, 60);
@@ -540,7 +557,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('một ngón (5 px) đặt lên vật đã vẽ: cầm vật, không thành nét; chỗ khác trên bảng thì vẫn như cũ', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {log, un} = drawnThing();
     const ink = watch();
     send('pointerdown', 102, 500, 300, 5);
@@ -562,7 +579,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('tì tay lên vật đã vẽ để ghi chú: phấn mòn (6 px) đi một mình cạnh bàn tay đứng yên là nét, vật trả về', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {log, un} = drawnThing();
     const ink = watch();
     send('pointerdown', 111, 500, 300, 60);
@@ -583,7 +600,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('ngón chạm muộn đi cùng bàn tay là thêm ngón, không phải phấn', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {log, un} = drawnThing();
     const ink = watch();
     send('pointerdown', 121, 500, 300, 60);
@@ -601,7 +618,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('cầm vật giữ yên lâu để giảng rồi kéo tiếp: vẫn đang cầm; nhấc tay thì buông', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {log, un} = drawnThing();
     const T = (type: string, x: number, t: number, id = 131) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w: 60}, t));
     T('pointerdown', 500, 1000);
@@ -620,7 +637,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('vừa viết xong gần đó: tay đặt xuống được chờ lâu gấp đôi trước khi điều khiển', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     const {got, unsub} = hands();
     const T = (type: string, id: number, x: number, w: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w}, t));
     T('pointerdown', 141, 200, 1, 1000);
@@ -638,7 +655,7 @@ describe('Chế độ bảng phấn', () => {
   it('ô Tay trên dải nút: mọi chạm (kể cả vật nhỏ cỡ phấn) là tương tác, không chờ, không thành nét; chạm lại / để lâu thì về viết', () => {
     const W = window.innerWidth;
     const H = window.innerHeight;
-    off = installChalkFrame({on: true, handPx: 40, buttons: {hand: [0.95, 0.95]}});
+    off = installChalkFrame({...ANY, on: true, handPx: 40, buttons: {hand: [0.95, 0.95]}});
     const ink = watch();
     const seen: HandPos[] = [];
     const un = handBus.subscribe((h) => seen.push(h));
@@ -665,7 +682,7 @@ describe('Chế độ bảng phấn', () => {
   });
 
   it('ô lựa chọn của AI: chạm lướt không chọn, giữ đủ lâu mới chọn; nút thường chạm nhanh vẫn bấm; vùng lựa chọn phóng to', () => {
-    off = installChalkFrame({on: true, handPx: 40});
+    off = installChalkFrame({...ANY, on: true, handPx: 40});
     expect(document.documentElement.hasAttribute('data-chalk')).toBe(true);
     expect(document.head.textContent).toContain('route-pick-panel');
     const pick = document.createElement('button');
@@ -696,5 +713,83 @@ describe('Chế độ bảng phấn', () => {
     expect(document.documentElement.hasAttribute('data-chalk')).toBe(false);
     pick.remove();
     plain.remove();
+  });
+
+  it('nắm tay là tương tác: kéo, đưa zíc zắc qua nét phấn vẫn là cầm, không xóa', () => {
+    off = installChalkFrame({on: true, handPx: 20});
+    chalkInk.under = () => true;
+    const {log, un} = drawnThing();
+    const s = signals();
+    const T = (type: string, x: number, t: number) => board.dispatchEvent(ptrT(type, {id: 301, x, y: 300, w: 30}, t));
+    T('pointerdown', 500, 1000);
+    [560, 620, 680, 600, 500, 400, 500, 600, 500, 400].forEach((x, i) => T('pointermove', x, 1040 + i * 60));
+    expect(log[0]).toBe('cầm 500');
+    expect(log.at(-1)).toBe('tới 400');
+    T('pointerup', 400, 1700);
+    expect(s.wipe).toEqual([]);
+    s.un();
+    un();
+    chalkInk.under = null;
+  });
+
+  it('xòe tay xoa là xóa: năm ngón rải rộng đưa đi là xóa ngay, kể cả khi đặt trúng vật; để yên thì không xóa', () => {
+    off = installChalkFrame({on: true, handPx: 40});
+    const {log, un} = drawnThing();
+    const s = signals();
+    const fingers = [[-70, 20], [-40, -30], [0, -45], [40, -30], [60, 30]];
+    const all = (type: string, x: number, t: number) => fingers.forEach(([dx, dy], i) => board.dispatchEvent(ptrT(type, {id: 311 + i, x: x + dx, y: 300 + dy, w: 6}, t + i * 8)));
+    all('pointerdown', 500, 1000);
+    vi.advanceTimersByTime(600);
+    all('pointermove', 505, 1700);
+    expect(s.wipe).toEqual([]);
+    all('pointermove', 560, 1760);
+    expect(s.wipe.length).toBeGreaterThan(0);
+    expect(s.wipe[0].first).toBe(true);
+    expect(s.wipe.at(-1)!.x1 - s.wipe.at(-1)!.x0).toBeGreaterThan(130);
+    expect(document.querySelector('[data-chalk-dot]')!.getAttribute('data-state')).toBe('wipe');
+    all('pointerup', 560, 1900);
+    expect(log.filter((q) => q.startsWith('tới'))).toEqual([]);
+    s.un();
+    un();
+  });
+
+  it('ngón đầu của bàn tay xòe lỡ cầm vật nổi: các ngón sau chạm xuống thì trả vật về rồi xóa', () => {
+    const lab = document.createElement('div');
+    lab.setAttribute(GRAB_ATTR, '');
+    board.appendChild(lab);
+    document.elementFromPoint = () => lab;
+    off = installChalkFrame({on: true, handPx: 20});
+    const log: string[] = [];
+    const un = handGrab.add({hit: () => 0, start: () => log.push('cầm'), move: () => log.push('tới'), end: () => log.push('buông'), cancel: () => log.push('trả về')});
+    const s = signals();
+    const T = (type: string, id: number, x: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w: 24}, t));
+    T('pointerdown', 321, 400, 1000);
+    expect(log[0]).toBe('cầm');
+    T('pointerdown', 322, 460, 1030);
+    T('pointerdown', 323, 520, 1060);
+    expect(log.at(-1)).toBe('trả về');
+    [321, 322, 323].forEach((id, i) => T('pointermove', id, 460 + i * 60, 1200 + i));
+    expect(s.wipe.length).toBeGreaterThan(0);
+    [321, 322, 323].forEach((id, i) => T('pointerup', id, 460 + i * 60, 1300 + i));
+    s.un();
+    un();
+  });
+
+  it('đang nắm tay cầm vật thì cổ tay, ống tay áo chạm thêm không biến thành xòe tay', () => {
+    off = installChalkFrame({on: true, handPx: 20});
+    const {log, un} = drawnThing();
+    const s = signals();
+    const T = (type: string, id: number, x: number, t: number) => board.dispatchEvent(ptrT(type, {id, x, y: 300, w: 30}, t));
+    T('pointerdown', 331, 500, 1000);
+    T('pointermove', 331, 570, 1300);
+    T('pointerdown', 332, 680, 1500);
+    T('pointermove', 331, 620, 1600);
+    T('pointermove', 332, 740, 1610);
+    expect(s.wipe).toEqual([]);
+    expect(log.at(-1)).toMatch(/^tới/);
+    T('pointerup', 331, 620, 1700);
+    T('pointerup', 332, 740, 1710);
+    s.un();
+    un();
   });
 });

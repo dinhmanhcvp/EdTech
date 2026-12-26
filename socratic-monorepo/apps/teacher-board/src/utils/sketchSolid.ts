@@ -6,6 +6,7 @@
  * Không dùng AI; chỉ trả kết quả khi cấu trúc khớp rõ ràng, còn lại trả null (để hệ thống quay về AI/nhận dạng chữ).
  */
 import type {SolidKind} from './localRouter';
+import {project} from './drawn/ink';
 
 export interface SketchPt {
   x: number;
@@ -628,6 +629,17 @@ export function looksLikeHandwriting(ink: {points: {x: number; y: number}[]}[]):
   return Math.max(...ink.map((q) => box(q.points))) < 0.3 * box(pts);
 }
 
+/** Có nét vừa vừa dính vào khung hình mà bước dựng hình sẽ bỏ đi (vạch pin, hộp điện trở trên dây): không phải hình học thuần, tự chuyển là mất nét. Nhãn đỉnh đứng rời, dấu góc vuông và dấu bằng nhau nhỏ hơn 34 nên không tính. */
+export function losesParts(ink: {points: SketchPt[]}[]): boolean {
+  const keep = new Set(frameStrokes(ink));
+  const frame = [...keep].map((s) => s.points);
+  const toFrame = (p: SketchPt) => Math.min(...frame.map((q) => Math.min(...q.slice(1).map((b, i) => project(p, q[i], b).d))));
+  return ink.some((s) => {
+    if (keep.has(s) || s.points.length < 2) return false;
+    const [xs, ys] = [s.points.map((p) => p.x), s.points.map((p) => p.y)];
+    return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) >= 34 && s.points.some((p) => toFrame(p) <= 8);
+  });
+}
 /** Các nét LỚN của hình (khung hình); bỏ nhãn đỉnh, dấu góc vuông, dấu bằng nhau… viết kèm. Không có nét nào đủ lớn thì giữ nguyên tất cả. */
 export function frameStrokes<T extends {points: {x: number; y: number}[]}>(ink: T[], ratio = 0.3): T[] {
   const side = (q: T) => Math.max(Math.max(...q.points.map((p) => p.x)) - Math.min(...q.points.map((p) => p.x)), Math.max(...q.points.map((p) => p.y)) - Math.min(...q.points.map((p) => p.y)));

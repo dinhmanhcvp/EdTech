@@ -29,6 +29,10 @@ export interface LiveHandle {
   title?: string;
   /** mã lời mô tả trong kho `story` khi khác `id` (hình vẽ tay mượn mã của mô hình có sẵn) */
   story?: string;
+  /** hiện tượng ngay lúc này kể bằng lời (`SceneData.tell`); lời đổi thì gọi `liveChanged` */
+  tell?: () => string;
+  /** lời "Bản chất" riêng của hình này (`SceneData.why`), thay lời trong kho `story` */
+  why?: string;
   /** các câu "tăng … thì …" ở trạng thái đang mở */
   effects?: () => string[];
   controls?: LiveControl[];
@@ -57,6 +61,8 @@ export interface LiveState {
   canRun: boolean;
   /** mã để tìm lời mô tả, mã khai riêng đứng trước */
   stories: string[];
+  tell?: string;
+  why?: string;
 }
 
 const handles = new Set<() => LiveHandle>();
@@ -74,6 +80,8 @@ export function registerLive(get: () => LiveHandle): () => void {
     changed();
   };
 }
+/** báo các khung đang nghe đọc lại trạng thái */
+export const liveChanged = changed;
 /** Vẽ lại khi có mô hình mở ra, đóng lại (engine nạp chậm nên đăng ký sau khung chứa). */
 export const useLiveVersion = (): number =>
   useSyncExternalStore((f) => (watchers.add(f), () => void watchers.delete(f)), () => version, () => 0);
@@ -99,6 +107,8 @@ export function liveState(): LiveState | null {
     names: q.flatMap((h) => h.names ?? []),
     canRun: q.some((h) => h.run),
     stories: [...q.flatMap((h) => h.story ?? []), ...q.map((h) => h.id)],
+    tell: q.find((h) => h.tell)?.tell!(),
+    why: q.find((h) => h.why)?.why,
   };
 }
 

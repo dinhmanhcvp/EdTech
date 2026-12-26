@@ -139,7 +139,8 @@ export function rigSim(r: Rig, p: P, grab?: Grab, pull = 0) {
     lam.forEach((l, k) => l && col[k].forEach((c, i) => (w[i] -= c * l)));
     const T = r.ropes.map((_, k) => given[k] ?? 0);
     all.forEach((q, k) => q.kind === 'rope' && (T[q.id] = lam[k] / dt));
-    for (let it = 0; it < 800; it++) {
+    // bước đầu chưa có lời giải trước để dựa vào: vật nhẹ kẹp giữa hai vật nặng cần lặp lâu hơn mới đúng
+    for (let it = 0; it < (warm.length ? 800 : 12000); it++) {
       let most = 0;
       all.forEach((q, k) => {
         let next = lam[k] + (q.j.reduce((z, [i, c]) => z + c * w[i], 0) - b[k]) / self[k];

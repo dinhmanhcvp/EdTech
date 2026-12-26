@@ -14,6 +14,9 @@ export interface ChalkFrameConfig {
   handPx: number;
   /** cạnh vết lớn nhất (px) của đầu phấn đã đo ở /khung; chưa đo thì dùng CHALK_TIP_PX */
   tipPx?: number;
+  /** bề rộng cả bàn tay (px), đo ở /khung: tới `fistPx` là nắm tay, từ `openPx` là xòe tay; chưa đo thì dùng FIST_R, OPEN_R */
+  fistPx?: number;
+  openPx?: number;
   /**
    * Biến đổi 4 góc (ma trận 3×3, theo hàng): toạ độ khung báo (u, v chia cửa sổ) → vị trí trên màn chiếu.
    * Khung lắp xoay / lật / vùng viết khác tỉ lệ màn chiếu thì nét ra xoay, lệch; hiệu chỉnh 4 góc ở /khung sửa cả ba.
@@ -63,7 +66,7 @@ export function loadChalkFrame(): ChalkFrameConfig {
     // bản cũ chỉ có một nút Trực quan
     if (!buttons.visualize && pt(raw.button)) buttons.visualize = pt(raw.button);
     const button = Object.keys(buttons).length ? buttons : undefined;
-    return {on: raw.on === true, handPx: Number(raw.handPx) > 0 ? Number(raw.handPx) : DEFAULT_HAND_PX, ...(Number(raw.tipPx) > 0 ? {tipPx: Number(raw.tipPx)} : {}), ...(map ? {map} : {}), ...(button ? {buttons: button} : {})};
+    return {on: raw.on === true, handPx: Number(raw.handPx) > 0 ? Number(raw.handPx) : DEFAULT_HAND_PX, ...(Number(raw.tipPx) > 0 ? {tipPx: Number(raw.tipPx)} : {}), ...(Number(raw.fistPx) > 0 && Number(raw.openPx) > Number(raw.fistPx) ? {fistPx: Number(raw.fistPx), openPx: Number(raw.openPx)} : {}), ...(map ? {map} : {}), ...(button ? {buttons: button} : {})};
   } catch {
     return {on: false, handPx: DEFAULT_HAND_PX};
   }
@@ -140,6 +143,27 @@ export const chalkInk: {under: ((z: Omit<ChalkWipe, 'first'>) => boolean) | null
 /** đi chừng này (px) mới xét chiều đi của tay; đảo chiều đủ WIPE_TURNS lần ở chỗ không có vật cầm = đang lau */
 const WIPE_STEP_PX = 40;
 const WIPE_TURNS = 2;
+/**
+ * Dáng tay (người dùng chốt): NẮM TAY = tương tác với mô hình, XÒE TAY rồi xoa = xóa bảng. Khung chỉ báo các điểm chạm nên phân biệt bằng
+ * bề rộng cả bàn tay. Khoảng giữa hai mức là chưa rõ → theo luật cũ (kéo là cầm, đưa đi đưa lại là lau). Tỉ lệ bề ngang màn, tính cho bảng 2,4–3,6 m.
+ */
+export type Pose = 'fist' | 'open' | null;
+const FIST_R = 0.035;
+const OPEN_R = 0.055;
+/** các ngón của bàn tay xòe chạm không cùng lúc: trong chừng này (ms) dáng tay còn được xét lại, sau đó đang cầm vật thì giữ nguyên là cầm */
+const POSE_MS = 250;
+/** bề rộng (px) của các điểm chạm cùng lúc, kể cả cỡ từng vết */
+export const handSpan = (ps: {x: number; y: number; r: number}[]): number =>
+  ps.length ? Math.max(Math.max(...ps.map((q) => q.x + q.r)) - Math.min(...ps.map((q) => q.x - q.r)), Math.max(...ps.map((q) => q.y + q.r)) - Math.min(...ps.map((q) => q.y - q.r))) : 0;
+export const poseOf = (span: number, cfg: Pick<ChalkFrameConfig, 'fistPx' | 'openPx'>, W: number): Pose =>
+  span >= (cfg.openPx ?? OPEN_R * W) ? 'open' : span <= (cfg.fistPx ?? FIST_R * W) ? 'fist' : null;
+/** Hai mức từ số đo thật ở /khung; null khi hai dáng tay báo rộng gần như nhau (khung không phân biệt được). */
+export function poseLimits(fist: number[], open: number[]): {fistPx: number; openPx: number} | null {
+  if (!fist.length || !open.length) return null;
+  const q = (xs: number[], k: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(k * xs.length))];
+  const [lo, hi] = [q(fist, 0.9), q(open, 0.1)];
+  return hi > lo * 1.2 ? {fistPx: Math.round(lo + (hi - lo) / 3), openPx: Math.round(lo + (2 * (hi - lo)) / 3)} : null;
+}
 /** nét phấn không báo gì quá chừng này (ms) mà đã có đầu phấn khác chạm xuống: khung quên báo nhấc, kết thúc nét cũ */
 export const INK_STALE_MS = 400;
 /** chế độ "Tay điều khiển" (ô Tay trên dải nút) tự tắt sau chừng này (ms) không có chạm nào */
@@ -361,15 +385,19 @@ export const isModelSurface = (el: Element | null): boolean =>
   !!el?.closest?.('[data-testid="simulation-widget"]') && !!el.closest('canvas, svg, [data-preset]') && !el.closest('button, a, input, select, textarea, label, [role="button"], [role="slider"]');
 export const INK_SEL = '[data-testid="chalkboard-canvas"]';
 /** chỗ phấn đi qua mà không phải là viết: mô hình (có luật riêng), ô lựa chọn, ô nhập, thanh trượt. Thanh công cụ nằm đè lên bảng thì thầy không thấy → vẫn là chỗ viết */
-const NOT_INK = `[data-testid="simulation-widget"],${PICK_SEL},input,select,textarea,[role="slider"]`;
+const NOT_INK = `[data-testid="simulation-widget"],[data-chalk-tab],${PICK_SEL},input,select,textarea,[role="slider"]`;
 /** thanh công cụ nổi trên bảng: để mờ, vì nét phấn viết được ở cả phía dưới chúng */
 const CHROME = '[data-board-chrome],[data-testid="smartboard-toolbar"],[data-testid="ai-fab-root"],button[class*="left-3 bottom-"]';
 export const PICK_SCALE = 1.8;
+/** Tab Khung: phần tử mang thuộc tính này là mô hình nổi trên bảng. Chạm rồi rê ở đó là cầm vật ngay (phấn, bút, ngón hay cả bàn tay),
+ * không thành nét, không phải chờ như khi tay tì; chạm nhanh vẫn là bấm. */
+export const GRAB_ATTR = 'data-chalk-grab';
+const CONTROL = 'button,a,input,select,textarea,label,[role="button"],[role="slider"]';
 
 export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window): () => void {
   const doc = target.document;
   const hands = new Set<number>();
-  const owners = new Map<number, {el: Element | null; x: number; y: number; t: number; far: boolean; hold: Snap[] | null; last: Snap}>();
+  const owners = new Map<number, {el: Element | null; x: number; y: number; t: number; far: boolean; hold: Snap[] | null; last: Snap; zone: boolean}>();
   const ours = new WeakSet<Event>();
   let lastUp = -1e9;
   /** chỗ nhấc phấn gần nhất */
@@ -386,6 +414,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     v: Math.min(1, Math.max(0, y / (target.innerHeight || 1))),
     down,
   });
+  const onGrab = (el: Element | null | undefined) => !!el?.closest?.(`[${GRAB_ATTR}]`);
   const isTip = (e: Contact) => contactPx(e) > 0 && contactPx(e) <= Math.max(CHALK_TIP_PX, cfg.tipPx ?? 0);
   const swallow = (e: Event) => {
     e.preventDefault();
@@ -415,8 +444,9 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       const el = doc.elementFromPoint(s.p[0], s.p[1]);
       const free = !!ink && !!el && el !== ink && !el.closest(NOT_INK);
       // đầu phấn luôn là viết; vết to hơn (ngón tay, phấn mòn) và trên hình mô hình: giữ lại tới khi biết là nét viết (đi xa) hay chạm nhanh
-      const write = free && isTip(s);
-      owners.set(id, {el: write ? ink : el, x: s.p[0], y: s.p[1], t: s.timeStamp, far: false, hold: !write && ink && (free || isModelSurface(el)) ? [] : null, last: s});
+      const zone = onGrab(el) && !el?.closest(CONTROL);
+      const write = free && isTip(s) && !zone;
+      owners.set(id, {el: write ? ink : el, x: s.p[0], y: s.p[1], t: s.timeStamp, far: false, hold: zone || (!write && ink && (free || isModelSurface(el))) ? [] : null, last: s, zone});
     }
     const o = owners.get(id);
     if (!o) return;
@@ -426,6 +456,15 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       o.hold.push(s);
       const end = s.type === 'pointerup' || s.type === 'pointercancel';
       if (!o.far && !end) return;
+      if (o.far && o.zone) {
+        owners.delete(id);
+        if (end) return;
+        toHand(id, [o.x, o.y], s.timeStamp, contactPx(s));
+        const h = handAt.get(id);
+        if (h) h.p = s.p;
+        publishHand(s.timeStamp, true);
+        return;
+      }
       if (o.far) o.el = doc.querySelector(INK_SEL) ?? o.el; // thành nét: viết lên bảng
       const q = o.hold;
       o.hold = null;
@@ -492,8 +531,19 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     const from = mean([...handAt].filter(([id]) => !rest.has(id)).map(([, q]) => q.p0));
     const gone = Math.hypot(c[0] - from[0], c[1] - from[1]);
     if (sess && gone >= HAND_MOVE_PX) sess.moved = true;
-    if (!handMode && sess && wiping(sess, c)) return;
-    if (!handMode && sess && !sess.driving) {
+    if (sess?.driving && now - sess.t0 >= POSE_MS) sess.fixed = true;
+    if (sess && !sess.fixed) {
+      sess.span = Math.max(sess.span, handSpan([...handAt].filter(([id]) => !rest.has(id)).map(([, q]) => ({x: q.p[0], y: q.p[1], r: q.r}))));
+      sess.pose = poseOf(sess.span, cfg, target.innerWidth || 1);
+      if (sess.pose === 'open' && sess.driving && !handMode) {
+        // ngón đầu chạm trước nên lỡ cầm vật: bàn tay xòe thì trả vật về
+        handBus.publish({...pos(smooth ?? c, false), cancel: true});
+        sess.driving = false;
+        clear();
+      }
+    }
+    if (!direct() && sess && wiping(sess, c, gone)) return;
+    if (!direct() && sess && !sess.driving) {
       const quick = sess.wait === HAND_WAIT_MS && gone >= HAND_GO_PX && handGrab.over(from[0], from[1]);
       if (now - sess.t0 < sess.wait && !quick) return;
     }
@@ -508,7 +558,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     ids = key;
     smooth = [c[0] + bias[0], c[1] + bias[1]];
     handBus.publish({...pos(smooth, down), moved: handMode || !!sess?.moved});
-    if (!handMode && sess?.moved && !sess.turns && now - sess.t0 >= TOUCH_MS && !handGrab.active && !onModel(from) && (!sess.touched || Math.hypot(c[0] - sess.touched[0], c[1] - sess.touched[1]) >= WIPE_STEP_PX)) {
+    if (!direct() && sess?.moved && !sess.turns && now - sess.t0 >= TOUCH_MS && !handGrab.active && !onModel(from) && (!sess.touched || Math.hypot(c[0] - sess.touched[0], c[1] - sess.touched[1]) >= WIPE_STEP_PX)) {
       // đặt tay cạnh hình rồi đưa vào hình cũng được: báo chỗ đặt, rồi báo tiếp dọc đường đi
       target.dispatchEvent(new CustomEvent(CHALK_TOUCH, {detail: sess.touched ? c : from}));
       sess.touched = c;
@@ -516,7 +566,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
   };
   const onModel = ([x, y]: P2) => !!doc.elementFromPoint(x, y)?.closest?.('[data-testid="simulation-widget"]') || handGrab.over(x, y);
   /** Đưa đi đưa lại ở chỗ không có vật cầm = đang lau bảng: trả vật (nếu lỡ cầm), xóa nét dưới khăn kể từ chỗ đặt. */
-  const wiping = (q: NonNullable<typeof sess>, c: P2): boolean => {
+  const wiping = (q: NonNullable<typeof sess>, c: P2, gone: number): boolean => {
     const hs = [...handAt].filter(([id]) => !rest.has(id)).map(([, h]) => h);
     const pad = (h: (typeof hs)[number]) => Math.max(h.r, 20);
     const zone = {x0: Math.min(...hs.map((h) => h.p[0] - pad(h))), y0: Math.min(...hs.map((h) => h.p[1] - pad(h))), x1: Math.max(...hs.map((h) => h.p[0] + pad(h))), y1: Math.max(...hs.map((h) => h.p[1] + pad(h)))};
@@ -529,7 +579,10 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     q.pivot ??= c;
     const go: P2 = [c[0] - q.pivot[0], c[1] - q.pivot[1]];
     const len = Math.hypot(...go);
-    if (len < WIPE_STEP_PX) return false;
+    const open = q.pose === 'open';
+    // tay xòe đưa đi là xóa ngay; vừa viết xong gần đó thì có thể là tay tì đang dời theo dòng: phải đưa đi đưa lại
+    const palm = open && q.wait === HAND_WAIT_MS && gone >= WIPE_STEP_PX;
+    if (len < WIPE_STEP_PX && !palm) return open; // tay xòe không bao giờ cầm vật
     const dir: P2 = [go[0] / len, go[1] / len];
     if (q.dir && dir[0] * q.dir[0] + dir[1] * q.dir[1] < -0.5) {
       q.turns++;
@@ -537,9 +590,14 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     }
     q.dir = dir;
     q.pivot = c;
-    if (q.rubs < WIPE_TURNS) return false;
+    if (q.rubs < WIPE_TURNS && !palm) return open;
+    // nắm tay khi đang có mô hình: lắc, đưa zíc zắc vẫn là cầm
+    if (q.pose === 'fist' && (handGrab.holding || handBus.listening)) {
+      q.rubs = -Infinity;
+      return false;
+    }
     // đang cầm vật từ xa mà cả đường tay đi không có nét phấn nào: không có gì để lau, là đang lắc / đưa vật zíc zắc
-    if (handGrab.holding && chalkInk.under && !q.trail.some(chalkInk.under)) {
+    if (!open && handGrab.holding && chalkInk.under && !q.trail.some(chalkInk.under)) {
       q.rubs = -Infinity;
       return false;
     }
@@ -557,19 +615,25 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     t0: number; px: number; wait: number; rest: boolean; driving: boolean; moved: boolean; timer: ReturnType<typeof setTimeout> | null;
     /** chỗ phát CHALK_TOUCH gần nhất; số lần đảo chiều, và số lần đảo chiều ở ngoài mọi vật cầm / mô hình; đang lau; các vùng đã quét từ lúc đặt tay */
     touched: P2 | null; turns: number; rubs: number; wipe: boolean; pivot: P2 | null; dir: P2 | null; trail: Omit<ChalkWipe, 'first'>[];
+    /** tay đặt xuống trên mô hình nổi của tab Khung */
+    zone: boolean;
+    /** bề rộng lớn nhất của bàn tay từ lúc đặt, dáng tay suy ra, và đã chốt dáng tay chưa */
+    span: number; pose: Pose; fixed: boolean;
   } | null = null;
   /** chế độ Tay điều khiển: mọi chạm (trừ dải nút) là tương tác, không chờ, không tay tì */
   let handMode = false;
   let modeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** lượt tay này chắc chắn là điều khiển, không phải tì tay hay lau */
+  const direct = () => handMode || (!!sess?.zone && sess.pose !== 'open');
   const toHand = (id: number, p: P2, now: number, px = 0) => {
     live(now); // bỏ điểm kẹt trước: điểm kẹt không được giữ lượt tay cũ mãi
     if (!handAt.size) {
       if (sess?.timer) clearTimeout(sess.timer);
       const wrote = lastInk && now - lastUp < WRITE_RECENT_MS && Math.hypot(lastInk[0] - p[0], lastInk[1] - p[1]) < GROUP_R * (target.innerWidth || 1);
       const wait = wrote ? 2 * HAND_WAIT_MS : HAND_WAIT_MS;
-      sess = {t0: now, px, wait, rest: false, driving: false, moved: false, timer: null, touched: null, turns: 0, rubs: 0, wipe: false, pivot: null, dir: null, trail: []};
+      sess = {t0: now, px, wait, rest: false, driving: false, moved: false, timer: null, touched: null, turns: 0, rubs: 0, wipe: false, pivot: null, dir: null, trail: [], zone: onGrab(doc.elementFromPoint(p[0], p[1])), span: 0, pose: null, fixed: false};
       // tay đứng yên qua hết thời gian chờ vẫn phải bắt đầu điều khiển
-      if (!handMode) sess.timer = setTimeout(() => {
+      if (!direct()) sess.timer = setTimeout(() => {
         if (sess && !sess.rest) publishHand(now + wait, true);
         drawDot(now + wait);
         const me = sess;
@@ -586,14 +650,14 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     hands.add(id);
     lost.delete(id);
     handAt.set(id, {p, p0: p, t: now, r: px / 2});
-    if (!handMode && (writing() || sess?.rest)) {
+    if (!direct() && (writing() || sess?.rest)) {
       rest.add(id);
       if (sess) sess.rest = true;
     }
   };
   /** phấn chạm xuống gần một lượt tay chưa tì: lượt đó là tay tì; nếu đã kịp điều khiển thì trả đại lượng về như cũ */
   const restNear = (p: P2, now: number) => {
-    if (handMode || !sess || sess.rest) return;
+    if (direct() || !sess || sess.rest) return;
     live(now);
     const R = GROUP_R * (target.innerWidth || 1);
     if ([...handAt.values()].some((q) => Math.hypot(q.p[0] - p[0], q.p[1] - p[1]) < R)) asRest(now);
@@ -662,9 +726,9 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
   const drawDot = (now: number) => {
     if (!dot) return;
     const ps = live(now);
-    if (!ps.length || !sess || sess.wipe) return dot.removeAttribute('data-state');
-    const c = handGrab.spot() ?? smooth ?? [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length];
-    dot.setAttribute('data-state', handMode || handGrab.holding || (sess.driving && sess.moved) ? 'on' : 'wait');
+    if (!ps.length || !sess) return dot.removeAttribute('data-state');
+    const c = sess.wipe ? mean(ps) : handGrab.spot() ?? smooth ?? [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length];
+    dot.setAttribute('data-state', sess.wipe ? 'wipe' : handMode || handGrab.holding || (sess.driving && sess.moved) ? 'on' : 'wait');
     dot.style.transform = `translate(${c[0]}px, ${c[1]}px)`;
   };
   const onPointer = (e: PointerEvent) => {
@@ -722,7 +786,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
         if (!live(e.timeStamp).length) finish();
         // chạm sau bàn tay, nhỏ, không thuộc nhóm cùng đặt xuống: có thể là đầu phấn
         const others = new Map([...handAt].map(([k, q]) => [k, q.p]));
-        if (!handMode && !near.length && others.size && !isHandContact(e, cfg.handPx) && sess && e.timeStamp - sess.t0 >= GROUP_MS) late.set(id, {evs: [snap(e, p)], others});
+        if (!direct() && !near.length && others.size && !isHandContact(e, cfg.handPx) && sess && e.timeStamp - sess.t0 >= GROUP_MS) late.set(id, {evs: [snap(e, p)], others});
         near.forEach(([qid, q]) => {
           clearTimeout(q.timer);
           pending.delete(qid);
@@ -809,13 +873,14 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       // khung chữ cạnh mô hình chỉ để HS đọc: không nút, không nhận chạm (phấn đi qua là viết lên bảng); nút cần dùng nằm ngay dưới hình (ChalkBar)
       `html[data-chalk] [data-chalk-read]{pointer-events:none}` +
       `html[data-chalk] [data-chalk-read] :is(button,select,input){display:none}` +
-      `html[data-chalk] :is(${CHROME}):not(:hover){opacity:.35;transition:opacity .2s}` +
+      `html[data-chalk] :is(${CHROME}):not(:hover):not(:has([data-chalk-tab])){opacity:.35;transition:opacity .2s}` +
       `html[data-chalk] [data-chalk-holding]{outline:3px solid #F59E0B;outline-offset:2px;transition:outline-color ${PICK_HOLD_MS}ms}` +
       `html[data-chalk-hand] body::after{content:'✋ Tay điều khiển: mọi chạm trên bảng là tương tác — chạm lại ô Tay để viết';position:fixed;left:50%;bottom:12px;translate:-50% 0;z-index:90;` +
       `padding:8px 16px;border-radius:999px;background:#F59E0B;color:#1D1B16;font:600 15px system-ui;pointer-events:none}`;
     style.textContent +=
       `[data-chalk-dot]{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;z-index:95;display:none;box-sizing:border-box}` +
       `[data-chalk-dot][data-state=wait]{display:block;border:4px dashed #9CA3AF}` +
+      `[data-chalk-dot][data-state=wipe]{display:grid;place-items:center;border:4px solid #6B7280;border-radius:16px;background:rgba(255,255,255,.75)}[data-chalk-dot][data-state=wipe]::after{content:'Xóa';color:#1D1B16;font:600 16px system-ui}` +
       `[data-chalk-dot][data-state=on]{display:block;border:4px solid #F59E0B;background:rgba(245,158,11,.28);box-shadow:0 0 0 6px rgba(245,158,11,.18)}`;
     doc.head.appendChild(style);
     if (dot) {

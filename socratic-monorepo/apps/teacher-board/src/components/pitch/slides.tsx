@@ -161,7 +161,7 @@ const Ergonomics: S = ({n, total}) => (
 const Subjects: S = ({n, total}) => {
   const q = [
     {s: 'Vật lý', src: 'rlc', fx: 0.7, fy: 0.45, tex: String.raw`Z = \sqrt{R^2 + (Z_L - Z_C)^2}`, d: 'Ném xiên · Fresnel RLC · con lắc RK4', c: C.blue},
-    {s: 'Hóa học', src: 'chem', fx: 0.66, fy: 0.47, tex: String.raw`k = A\,e^{-E_a/RT}`, d: 'Năng lượng hoạt hóa · xúc tác · benzen 3D', c: C.pink},
+    {s: 'Hóa học', src: 'chem', fx: 0.66, fy: 0.47, tex: String.raw`k = A\,e^{-E_a/RT}`, d: 'Năng lượng hoạt hóa · xúc tác · benzene 3D', c: C.pink},
     {s: 'Sinh học', src: 'bio', fx: 0.66, fy: 0.56, tex: String.raw`p^2 + 2pq + q^2 = 1`, d: 'ADN tháo xoắn · khí khổng · Hardy–Weinberg', c: C.green},
     {s: 'Toán học', src: '', fx: 0, fy: 0, tex: String.raw`\textstyle\sum_{i=1}^{n} f(x_i^{*})\,\Delta x`, d: 'Tổng Riemann · chuỗi Taylor', c: C.amber},
   ];

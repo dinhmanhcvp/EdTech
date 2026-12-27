@@ -15,6 +15,8 @@ import {BLENDER_SCENES} from './Scenes3DBlender';
 import {BLENDER2_SCENES} from './Scenes3DBlender2';
 import {BLENDER3_SCENES} from './Scenes3DBlender3';
 import {BLENDER4_SCENES} from './Scenes3DBlender4';
+import {BLENDER5_SCENES} from './Scenes3DBlender5';
+import {BLENDER6_SCENES} from './Scenes3DBlender6';
 import {FALL_SCENES} from './Scenes3DFall';
 import type {Grab3} from './Stage3D';
 import {ELECTROMAGNET_SCENES} from './Scenes3DElectromagnet';
@@ -442,7 +444,7 @@ export function glowingSun(radius: number): {sun: THREE.Mesh; halo: THREE.Sprite
   return {sun, halo};
 }
 
-export const SCENES: Record<string, SceneDef> = {...CORE, ...MORE_SCENES, ...BIO_SCENES, ...EXTRA_SCENES, ...BLENDER_SCENES, ...BLENDER2_SCENES, ...BLENDER3_SCENES, ...BLENDER4_SCENES, ...FALL_SCENES, ...ELECTROMAGNET_SCENES, ...PHYS_GRIP_SCENES};
+export const SCENES: Record<string, SceneDef> = {...CORE, ...MORE_SCENES, ...BIO_SCENES, ...EXTRA_SCENES, ...BLENDER_SCENES, ...BLENDER2_SCENES, ...BLENDER3_SCENES, ...BLENDER4_SCENES, ...BLENDER5_SCENES, ...FALL_SCENES, ...ELECTROMAGNET_SCENES, ...PHYS_GRIP_SCENES, ...BLENDER6_SCENES};
 
 // cảnh cố ý có vật lớn vượt khung (mặt phẳng trường, mặt bậc hai, quỹ đạo quanh Mặt Trời…): không tự lùi máy quay
 const NO_FIT = new Set(['PHYS_EM_WAVE_3D', 'PHYS_EARTH_SEASONS', 'MATH_QUADRIC_SURFACES', 'PHYS_ELECTRIC_FIELD', 'PHYS_ALPHA_SCATTERING', 'PHYS_MAGNETIC_FIELD']);

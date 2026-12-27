@@ -3,9 +3,10 @@
 import React, {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import katex from 'katex';
 import type {FCtx, FLine, Theory} from '../../utils/formulas';
+import type {PresetParam} from '../../utils/presets/types';
 import {fmtVal, hlIds, theoryOf, valueOf} from '../../utils/formulas';
 import {BTN_GHOST} from './Controls';
-import {useVeil, veilText} from '../../utils/problem/veil';
+import {echoOf, useVeil, veilText} from '../../utils/problem/veil';
 import {useLiveModel} from '../../utils/liveModel';
 import {quizTrial} from '../../utils/quizTrial';
 
@@ -243,14 +244,14 @@ const FormulaLines: React.FC<{lines: FLine[]; active: string | null; onActive: (
 });
 FormulaLines.displayName = 'FormulaLines';
 
-/** Khung công thức đầy đủ: dòng công thức + thẻ giải thích của đại lượng đang chọn. `note`: lời nhắc thêm (vd. đang xem 3D). */
-export const TheoryPanel: React.FC<{state: TheoryState; ctx: FCtx; note?: React.ReactNode}> = ({state, ctx, note}) => {
+/** Khung công thức đầy đủ: dòng công thức + thẻ giải thích của đại lượng đang chọn. `note`: lời nhắc thêm (vd. đang xem 3D); `params`: thanh trượt của mô hình, để biết đại lượng nào do đề cho. */
+export const TheoryPanel: React.FC<{state: TheoryState; ctx: FCtx; note?: React.ReactNode; params?: PresetParam[]}> = ({state, ctx, note, params}) => {
   const {th, active, setActive} = state;
   const term = th && active ? th.terms[active] : undefined;
   const val0 = valueOf(term, ctx);
   // dựng từ đề: chỉ nêu ý nghĩa và công thức, giá trị phải tính thì để học sinh tính
   const veil = useVeil();
-  const val = veil && val0 && veilText(fmtVal(val0), veil.given, true).includes('?') ? null : val0;
+  const val = veil && val0 && veilText(fmtVal(val0), echoOf(term!.name, veil, params, ctx.p), true).includes('?') ? null : val0;
   const ids = th ? hlIds(th, active) : [];
   // dòng có điều kiện (theo chế độ của mô hình): chỉ giữ dòng đang áp dụng; khóa theo chỉ số để khối KaTeX không vẽ lại khi số sống đổi
   const shown = th ? th.lines.map((l, i) => (!l.when || l.when(ctx) ? i : -1)).filter((i) => i >= 0) : [];

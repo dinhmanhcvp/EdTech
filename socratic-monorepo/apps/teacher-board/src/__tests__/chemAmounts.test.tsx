@@ -154,7 +154,7 @@ describe('chất với nước: hòa tan không phải phản ứng', () => {
   });
   it.each([['Na + H2O', 'NaOH'], ['CaO + H2O', 'Ca(OH)2'], ['Cl2 + H2O', 'HCl'], ['điện phân dung dịch NaCl', 'Cl2'], ['SO3 + H2O', 'H2SO4']])('%s: vẫn phản ứng', (t, out) => expect(completeReaction(t)!.right).toContain(out));
   it('bài pha dung dịch không mở phản ứng', () => {
-    expect(problemModel('Hòa tan 5,85 g NaCl vào nước được 500 ml dung dịch. Tính nồng độ mol.')).toBeNull();
+    expect(problemModel('Hòa tan 5,85 g NaCl vào nước được 500 ml dung dịch. Tính nồng độ mol.')?.bp.templateId).toBe('CHEM_SOLUTION_MIX');
     expect(problemModel('Hòa tan 2,3 g Na vào nước dư. Tính thể tích khí H2 ở điều kiện chuẩn.')?.bp.recognizedLatex).toContain('NaOH');
   });
   it('câu hỏi đứng trước: "Tính … khi khử …"', () => {

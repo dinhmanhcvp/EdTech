@@ -4,11 +4,15 @@ import React, {useState} from 'react';
 import {ErrorNote, SectionTabs, Shell} from '../../components/Shell';
 import {backendBase} from '../../lib/api';
 
-type Row = {id: string; version: number; state: 'draft' | 'approved' | 'rejected' | 'replaced'; key: string; note: string; createdAt: number; spec: {title?: string; subject?: string; examples?: string[]}};
+type Source = {origin: 'ask' | 'say' | 'auto' | ''; say: string; baseVersion: number | null};
+type Row = {id: string; version: number; state: 'draft' | 'approved' | 'rejected' | 'replaced'; key: string; note: string; createdAt: number; spec: {title?: string; subject?: string; examples?: string[]};
+  source?: Source | null; reports?: {kind: string; note: string; at: number}[]};
 
-type Job = {id: string; keyword: string; state: 'queued' | 'building' | 'submitted' | 'failed'; error: string; asks: number; calls: number};
+type Job = {id: string; keyword: string; state: 'queued' | 'building' | 'submitted' | 'failed'; error: string; asks: number; calls: number; origin?: Source['origin']; say?: string; baseVersion?: number};
 const JOB: Record<Job['state'], string> = {queued: 'Đang chờ máy dựng', building: 'Đang dựng', submitted: 'Đã thành bản nháp', failed: 'Cần người xem'};
 
+const ORIGIN = {ask: 'Nhờ dựng mới', say: 'Sửa theo lời giáo viên', auto: 'Tự sửa theo báo cáo'};
+const KIND: Record<string, string> = {knowledge: 'Sai kiến thức', picture: 'Hình sai hoặc khó nhận ra', text: 'Chữ hoặc số sai', action: 'Thao tác không chạy', other: 'Khác'};
 const STATE: Record<Row['state'], string> = {draft: 'Chờ duyệt', approved: 'Đang dùng', rejected: 'Đã trả lại', replaced: 'Đã có bản mới'};
 
 /** Địa chỉ bảng để mở xem thử: biến build > cổng 3001 khi chạy cục bộ > cùng tên miền (link chung). */
@@ -66,6 +70,7 @@ function Models() {
           {jobs.map((j) => (
             <p key={j.id} className="border-t border-rule py-1 first-of-type:border-0">
               {j.keyword} <span className="text-stone-500">· {JOB[j.state]} · hỏi {j.asks} lần · {j.calls} lượt AI</span>
+              {j.origin && <span className="block whitespace-pre-wrap text-stone-600">{ORIGIN[j.origin]} (từ bản {j.baseVersion}): {j.say}</span>}
               {j.error && <span className="block text-rose-700">{j.error}</span>}
             </p>
           ))}
@@ -78,6 +83,13 @@ function Models() {
           <article key={k} data-testid="model-row" className="flex flex-col gap-2 rounded-2xl bg-white p-4 text-sm shadow-card">
             <p className="font-medium">{r.spec.title ?? r.id} <span className="text-stone-500">· bản {r.version} · {r.spec.subject} · {STATE[r.state]}</span></p>
             {r.spec.examples?.length ? <p className="text-stone-600">Gõ trên bảng: {r.spec.examples.join(' · ')}</p> : null}
+            {r.source && <p data-testid="model-source" className="text-stone-600">{ORIGIN[r.source.origin || 'ask']}{r.source.baseVersion ? ` (từ bản ${r.source.baseVersion})` : ''}: {r.source.say}</p>}
+            {r.reports?.length ? (
+              <div data-testid="model-reports" className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+                <p className="font-medium">{r.reports.length} báo cáo</p>
+                <ul className="list-disc pl-5">{r.reports.map((x, i) => <li key={i}>{KIND[x.kind] ?? x.kind}{x.note ? `: ${x.note}` : ''}</li>)}</ul>
+              </div>
+            ) : null}
             {r.note && <p className="text-rose-700">Lý do trả lại: {r.note}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <a data-testid="model-view" className="underline" target="_blank" rel="noreferrer" href={`${boardUrl()}/xem?model=${r.id}&v=${r.version}&key=${encodeURIComponent(r.key)}`}>Xem thử</a>

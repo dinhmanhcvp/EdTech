@@ -61,6 +61,7 @@ const CASES: [string, string | null][] = [
   ['pV = nRT', 'PHYS_GAS_STATE_PV'], ['p1V1 = p2V2', 'PHYS_GAS_STATE_PV'], ['p_1V_1 = p_2V_2', 'PHYS_GAS_STATE_PV'], ['V1/T1 = V2/T2', 'PHYS_GAS_STATE_PV'], ['\\frac{V_1}{T_1} = \\frac{V_2}{T_2}', 'PHYS_GAS_STATE_PV'], ['p1/T1 = p2/T2', 'PHYS_GAS_STATE_PV'],
   ['p1V1/T1 = p2V2/T2', 'PHYS_GAS_STATE_PV'], ['\\frac{p_1V_1}{T_1} = \\frac{p_2V_2}{T_2}', 'PHYS_GAS_STATE_PV'], ['pV/T = const', 'PHYS_GAS_STATE_PV'], ['ΔU = A + Q', 'PHYS_GAS_STATE_PV'], ['\\Delta U = A + Q', 'PHYS_GAS_STATE_PV'], ['H = A/Q1', 'PHYS_GAS_STATE_PV'],
   ['p = 1/3 ρv^2', 'PHYS_KINETIC_GAS_PARTICLES'], ['p = \\frac{1}{3}\\mu m\\overline{v^2}', 'PHYS_KINETIC_GAS_PARTICLES'], ['Wđ = 3/2 kT', 'PHYS_KINETIC_GAS_PARTICLES'], ['E_đ = \\frac{3}{2}kT', 'PHYS_KINETIC_GAS_PARTICLES'],
+  ['tcb = (m1c1t1 + m2c2t2)/(m1c1 + m2c2)', 'PHYS_HEAT_MIX'], ['H = Q/Pt', 'PHYS_KETTLE'], ['H = Q/A', 'PHYS_KETTLE'],
   ['Q = mcΔt', 'PHYS_HEAT_CALORIMETRY'], ['Q = mc\\Delta t', 'PHYS_HEAT_CALORIMETRY'], ['Q = m.c.Δt', 'PHYS_HEAT_CALORIMETRY'], ['Q = mc(t2 - t1)', 'PHYS_HEAT_CALORIMETRY'], ['Q = λm', 'PHYS_HEAT_CALORIMETRY'], ['Q = Lm', 'PHYS_HEAT_CALORIMETRY'], ['Qtỏa = Qthu', 'PHYS_HEAT_CALORIMETRY'], ['Q_{tỏa} = Q_{thu}', 'PHYS_HEAT_CALORIMETRY'],
   ['T = t + 273', 'PHYS_THERMOMETER'], ['T(K) = t(°C) + 273', 'PHYS_THERMOMETER'], ['T = t + 273,15', 'PHYS_THERMOMETER'],
   ['N = N0.2^(-t/T)', 'PHYS_RADIOACTIVE_DECAY'], ['N = N_0 \\cdot 2^{-\\frac{t}{T}}', 'PHYS_RADIOACTIVE_DECAY'], ['N = N0e^(-λt)', 'PHYS_RADIOACTIVE_DECAY'], ['N = N_0 e^{-\\lambda t}', 'PHYS_RADIOACTIVE_DECAY'], ['m = m0.2^(-t/T)', 'PHYS_RADIOACTIVE_DECAY'], ['H = λN', 'PHYS_RADIOACTIVE_DECAY'],
@@ -97,7 +98,7 @@ const CASES: [string, string | null][] = [
   ['P(A) = n(A)/n(Ω)', 'MATH_PROBABILITY_LAB'], ['P(A) = \\frac{n(A)}{n(\\Omega)}', 'MATH_PROBABILITY_LAB'], ['P(A|B) = \\frac{P(AB)}{P(B)}', 'MATH_PROBABILITY_LAB'], ['P(A \\cup B) = P(A) + P(B) - P(AB)', 'MATH_PROBABILITY_LAB'],
   ['\\lim_{x \\to x_0} f(x) = L', 'MATH_LIMIT_CONTINUITY'], ['\\log_a(xy) = \\log_a x + \\log_a y', 'MATH_EXP_LOG'],
   // ---------------------------------------------------------------- công thức CHƯA có mô phỏng đúng bài: không được mở mô phỏng sai
-  ['n1 sin i = n2 sin r', null], ['n_1\\sin i = n_2\\sin r', null], ['ε = hf', 'PHYS_PHOTOELECTRIC'], ['hf = A + Wđmax', 'PHYS_PHOTOELECTRIC'], ['n = m/M', null], ['C% = mct/mdd.100%', null], ['z = a + bi', null], ['V = 1/3 Bh', null], ['S = πr^2', null], ['E = hc/λ', null],
+  ['n1 sin i = n2 sin r', null], ['n_1\\sin i = n_2\\sin r', null], ['ε = hf', 'PHYS_PHOTOELECTRIC'], ['hf = A + Wđmax', 'PHYS_PHOTOELECTRIC'], ['n = m/M', null], ['C% = mct/mdd.100%', 'CHEM_SOLUTION_MIX'], ['C_M = n/V', 'CHEM_SOLUTION_MIX'], ['C_1V_1 = C_2V_2', 'CHEM_SOLUTION_MIX'], ['z = a + bi', null], ['V = 1/3 Bh', null], ['S = πr^2', null], ['E = hc/λ', null],
   ['B = 4π.10^-7 nI', 'PHYS_MAGNETIC_FIELD'],
   ['\\vec{v}_{13} = \\vec{v}_{12} + \\vec{v}_{23}', 'PHYS_RELATIVE_VELOCITY'], ['v13 = v12 + v23', 'PHYS_RELATIVE_VELOCITY'], ['ΔA = ΔAdc + ΔAtb', 'PHYS_MEASUREMENT_ERROR'], ['\\delta A = \\frac{\\Delta A}{\\overline{A}} \\cdot 100\\%', 'PHYS_MEASUREMENT_ERROR'],
   ['S/V = 6a^2/a^3 = 6/a', 'BIO_SCALE_CELL_TYPES'], ['S/V = 3/r', 'BIO_SCALE_CELL_TYPES'], ['H = C_{n+1}/C_n . 100%', 'BIO_FOOD_WEB_ENERGY'],

@@ -377,13 +377,28 @@ const WORDS: [RegExp, PartKind][] = [
 /** đồ dùng điện: trong mạch là một điện trở có số ghi */
 const HEATER = /ban (?:la|ui)(?![a-z])|bep dien|am dien|binh (?:dun|nong lanh)|noi com dien|lo suoi|may say|day dot/;
 
+/** số ôm trong dãy "… điện trở trong … lần lượt …" là điện trở trong, theo thứ tự */
+function innerOf(nums: Num[]): Num[] {
+  return nums.filter((n) => {
+    const head = n.list?.head ?? '';
+    if (n.fam !== 'ohm' || !/dien tro trong/.test(head)) return false;
+    if (!/mach ngoai|dien tro(?! trong)/.test(head)) return true;
+    // kể cả điện trở ngoài trong cùng dãy: lấy theo thứ tự được gọi tên
+    const ohms = nums.filter((q) => q.list === n.list && q.fam === 'ohm');
+    return n === ohms[head.search(/dien tro trong/) < head.search(/mach ngoai|dien tro(?! trong)/) ? 0 : ohms.length - 1];
+  });
+}
+
 /**
  * Hai nguồn trở lên được đặt tên (E1, E2…): suất điện động và điện trở trong của từng cái.
  * null: đề không đặt tên như thế; false: có mà thiếu số, không dựng.
  */
 function namedSources(p: Problem): {list: {e: Num; r?: Num; k: string}[]; own: Set<number>} | null | false {
   const {raw, t} = p;
-  const names = [...new Set([...t.matchAll(/(?<![a-z0-9])(?:e|xi) ?([1-9])(?![a-z0-9])/g)].map((m) => m[1]))].sort();
+  let names = [...new Set([...t.matchAll(/(?<![a-z0-9])(?:e|xi) ?([1-9])(?![a-z0-9])/g)].map((m) => m[1]))].sort();
+  // "hai nguồn có suất điện động lần lượt …": đề không đặt tên thì đánh số theo thứ tự kể
+  const listed = names.length ? [] : p.nums.filter((n) => n.fam === 'volt' && /suat dien dong/.test(n.list?.head ?? ''));
+  if (listed.length > 1 && SEVERAL.test(t)) names = listed.map((_, i) => String(i + 1));
   if (names.length < 2) return null;
   const E = new Map<string, Num>();
   const R = new Map<string, Num>();
@@ -396,15 +411,28 @@ function namedSources(p: Problem): {list: {e: Num; r?: Num; k: string}[]; own: S
   };
   const relabel = (n: Num, letter: string, ks: {k: string}[]) => ([n.sym, n.text] = ['', `${ks.map((x) => letter + sub(x.k)).join(' = ')} = ${n.text}`]);
   let eEnd = -1;
+  /** kí hiệu đã nối sẵn từ danh sách "…lần lượt" */
+  const tied = (n: Num, re: RegExp) => (n.symAt !== undefined && re.test(n.sym) ? [{k: n.sym.slice(-1), at: n.symAt}] : []);
+  const inOrder = innerOf(p.nums);
   for (const n of p.nums) {
-    const es = n.fam === 'volt' ? chain(n, 'e|xi') : [];
+    let es = n.fam === 'volt' ? chain(n, 'e|xi') : [];
+    if (n.fam === 'volt' && !es.length) es = tied(n, /^e[1-9]$/);
+    if (!es.length && listed.includes(n)) es = [{k: names[listed.indexOf(n)], at: -1}];
     if (es.length) {
       es.forEach((x) => E.set(x.k, n));
       relabel(n, 'E', es);
       eEnd = n.end;
       continue;
     }
-    const rs = n.fam === 'ohm' || n.fam === '' ? chain(n, 'r') : [];
+    // không tên: điện trở trong kể trong dãy đi theo thứ tự nguồn
+    const k = inOrder.indexOf(n);
+    if (k >= 0 && k < names.length && !chain(n, 'r').length && !tied(n, /^r[1-9]$/).length) {
+      R.set(names[k], n);
+      relabel(n, 'r', [{k: names[k]}]);
+      continue;
+    }
+    let rs = n.fam === 'ohm' || n.fam === '' ? chain(n, 'r') : [];
+    if (n.fam === 'ohm' && !rs.length) rs = tied(n, /^r[1-9]$/);
     // "r" thường là điện trở trong; đề gõ toàn chữ thường thì chỉ nhận khi nó đứng ngay sau E
     const inner = rs.length && rs.every((x) => raw[x.at] === 'r') && (/R/.test(raw) || (eEnd >= 0 && /^[\s,;v]*(?:va |co dien tro trong )?$/.test(t.slice(eEnd, rs[0].at))));
     if (!inner) continue;
@@ -491,6 +519,7 @@ export function circuitFromText(p: Problem): Reading | null {
     const r = p.nums.find((n) => n.fam === 'ohm' && n.at > uNum.at && n.at - uNum.end < 45 && !/(?<![a-z])(?:r ?\d|den|bong|dien tro(?! trong))/.test(t.slice(uNum.end, n.at)));
     if (r) inner = use(r);
   }
+  const listedInner = multi ? [] : innerOf(p.nums);
   const omega = 2 * Math.PI * (freq ?? 50);
   const rawAt = (i: number) => raw[i] ?? '';
   /** kí hiệu linh kiện; "r" thường là điện trở trong */
@@ -546,7 +575,7 @@ export function circuitFromText(p: Problem): Reading | null {
     if (used.has(n) || !['ohm', 'cap', 'ind'].includes(n.fam)) continue;
     const symbol = n.sym;
     const before = prior(n);
-    if (n.fam === 'ohm' && (/dien tro trong/.test(n.before.slice(-30)) || (!multi && n.sym === 'r' && rawAt(t.lastIndexOf('r', n.at)) === 'r'))) {
+    if (n.fam === 'ohm' && (listedInner.includes(n) || (!n.list && /dien tro trong/.test(n.before.slice(-30))) || (!multi && n.sym === 'r' && rawAt(t.lastIndexOf('r', n.at)) === 'r'))) {
       inner = use(n);
       continue;
     }
@@ -556,7 +585,7 @@ export function circuitFromText(p: Problem): Reading | null {
     const kind: PartKind = reactance || (n.fam === 'cap' ? 'capacitor' : n.fam === 'ind' ? 'inductor' : ofLamp ? 'lamp' : 'resistor');
     const value = reactance === 'inductor' ? Number((n.si / omega).toPrecision(3)) : reactance === 'capacitor' ? Number((1e6 / (omega * n.si)).toPrecision(3)) : n.si;
     // kí hiệu đứng gần nhất phía trước số, cùng loại
-    const owner = [...named].reverse().find((q) => q.end <= n.at && n.at - q.end <= 16 && /^\s*(?:=|bang|la|co gia tri|co dien tro|co dien dung|,)*\s*$/.test(t.slice(q.end, n.at)));
+    const owner = named.find((q) => q.at === n.symAt && specs.get(q.key)!.kind === kind) ?? [...named].reverse().find((q) => q.end <= n.at && n.at - q.end <= 16 && /^\s*(?:=|bang|la|co gia tri|co dien tro|co dien dung|,)*\s*$/.test(t.slice(q.end, n.at)));
     if (owner) {
       specs.get(owner.key)!.value = value;
       // "R1 = R2 = R3 = 6 Ω": các tên nối nhau bằng dấu bằng cùng nhận số này

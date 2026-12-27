@@ -322,7 +322,7 @@ const GENERIC: [Kind, RegExp][] = [
   ['gas', /(?<![\p{L}])(?:khí|khi(?= |$))(?![\p{L}])/gu], ['acid', /(?<![\p{L}])(?:acid|axit)(?![\p{L}])/gu],
 ];
 type Mention = {f?: string; kind?: Kind; at: number; end: number};
-function mentions(p: Problem): Mention[] {
+export function mentions(p: Problem): Mention[] {
   const bare = p.raw.toLowerCase() === p.t;
   const [exact, plain] = names();
   const words = [...(bare ? p.t : p.s).matchAll(/[^\s,.;:?!+=→]+/g)].map((m) => ({w: m[0], at: m.index!, end: m.index! + m[0].length}));
@@ -427,6 +427,9 @@ function reaction(p: Problem): Reading | null {
   const {species, reaction: full, kind} = got!.meta as EquationMeta;
   // "hòa tan 5,85 g NaCl vào nước được 500 ml": bài pha dung dịch, không phải phản ứng
   if (kind === 'hòa tan') return null;
+  // trộn hai acid (hay hai base) không có sản phẩm: không phải phản ứng, không mở cân phương trình
+  const lefts = species.filter((x) => x.side === 'L').map((x) => substance(x.formula)?.cls ?? '');
+  if (lefts.length > 1 && !species.some((x) => x.side === 'R') && (lefts.every((c) => /^acid/.test(c)) || lefts.every((c) => /^base/.test(c)))) return null;
   const side = (s: 'L' | 'R') => species.filter((x) => x.side === s).map((x) => x.formula);
   const given = amounts(p, side('L'), side('R'), full?.visual.ppt?.formula, used);
   const sure = q.left.length >= 2 || EQ_WORD.test(p.raw) ? 2 : 1;
@@ -443,7 +446,7 @@ function reaction(p: Problem): Reading | null {
 
 export function chem(p: Problem): Reading | null {
   // đề Lí có chữ trùng tên chất (đồng quy, chì, nước…): không phải đề Hóa
-  if (/nhiet dung|can bang nhiet|nhiet do (?:khi |luc )?(?:co )?can bang|no (?:dai|khoi)(?![a-z])|j ?\/ ?\(?kg|con lac|lo xo|dao dong|dong quy|thau kinh|tieu cu|dien tro|dien ap|van toc|gia toc|tu truong|khuc xa/.test(p.t)) return null;
+  if (/nhiet dung|can bang nhiet|(?:cuc|vien|mieng|khoi) nuoc da(?![a-z])|nhiet do (?:khi |luc )?(?:co )?can bang|no (?:dai|khoi)(?![a-z])|j ?\/ ?\(?kg|con lac|lo xo|dao dong|dong quy|thau kinh|tieu cu|dien tro|dien ap|van toc|gia toc|tu truong|khuc xa/.test(p.t)) return null;
   if (!/dien phan|pin|cau muoi|nang luong|enthalpy|entanpi|delta h|nguyen t|\bion\b|electron|hat|lewis|phan tu|cong thuc|hinh hoc|can bang|thuan nghich|\bkc\b|toc do|arrhenius|chuan do|\bph\b|\bka\b|dung dich|phan ung|tac dung|\bdot\b|\bsuc\b|nhiet phan|\bnung\b|trung hoa|hoa tan|\btha\b|\bngam\b|\bdan\b|\bcho\b|hap thu|\bkhu\b|\btron\b|phuong trinh|[→]|->|trang bac|len men|thuy phan|nhan biet/.test(p.t)) return null;
   return electrolysis(p) ?? galvanic(p) ?? energy(p) ?? kinetics(p) ?? equilibrium(p) ?? molecule(p) ?? atom(p) ?? acid(p) ?? reaction(p);
 }

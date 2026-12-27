@@ -12,6 +12,7 @@ import {mechanics} from './mechanics';
 import {physMore} from './physMore';
 import {parseProblem, symbolOf, type Num, type Problem} from './text';
 import {propsBlueprint, propsOf} from './props';
+import {solution} from './solution';
 import type {Given} from './veil';
 
 export interface Reading {
@@ -50,7 +51,7 @@ const named: Reader = (p) => {
   return preset(id, r?.params ?? {}, new Set(p.nums.filter((q) => q.fam).slice(0, n)), 0);
 };
 
-const READERS: Reader[] = [physMore, mechanics, electric, heatAtom, chemLife, named];
+const READERS: Reader[] = [physMore, mechanics, electric, heatAtom, solution, chemLife, named];
 export interface ProblemModel {
   bp: SimulationBlueprint;
   /** "2 kg · 30° · 0,2" */

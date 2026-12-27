@@ -1190,6 +1190,20 @@
   "question": "Trước khi cắm thanh điều khiển: em đoán hệ số nhân k cần bằng bao nhiêu để lò chạy ổn định? Sau khi thử: ghi k và số phân hạch ở thế hệ cuối em đọc được ở ba độ cắm. Một bạn nói \"k càng lớn lò càng tốt vì ra nhiều năng lượng\" — số liệu của em cho thấy rủi ro gì?"
  },
  {
+  "id": "PHYS_HEAT_MIX",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Cân bằng nhiệt",
+  "question": "Trước khi thả: em đoán nhiệt độ chung gần nhiệt độ của nước hay của vật nóng hơn, vì sao? Sau khi thử: đổi chất của vật, giữ nguyên khối lượng và nhiệt độ, rồi so. Một bạn nói \"hai vật cân bằng thì nhiệt độ bằng trung bình cộng\" — em tìm bộ số nào bác bỏ?"
+ },
+ {
+  "id": "PHYS_KETTLE",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Đun nước",
+  "question": "Trước khi bật: em đoán gấp đôi lượng nước thì thời gian đun đổi thế nào? Sau khi thử: ghi thời gian ở hai lượng nước, hai công suất. Một bạn nói \"ấm công suất lớn hơn thì tốn ít điện hơn\" — số đo của em ủng hộ hay bác bỏ?"
+ },
+ {
   "id": "PHYS_YOUNG_INTERFERENCE",
   "engine": "PHYSICS",
   "family": "CURVE_LAB",
@@ -1342,6 +1356,13 @@
   "family": "SCENE_LAB",
   "title": "Điện phân và định luật Faraday",
   "question": "Trước khi điện phân CuSO₄: em đoán ở cathode và anode sinh ra chất gì? Sau khi thử: ghi số mol electron và lượng chất em đọc được với hai bộ I, t. Bạn em nói \"tăng gấp đôi cường độ dòng điện thì phải chạy gấp đôi thời gian\" — số liệu Faraday của em nói ngược lại thế nào?"
+ },
+ {
+  "id": "CHEM_SOLUTION_MIX",
+  "engine": "CHEMISTRY",
+  "family": "SCENE_LAB",
+  "title": "Pha dung dịch và nồng độ",
+  "question": "Trước khi thêm nước: em đoán số hạt chất tan và nồng độ thay đổi thế nào? Sau khi thử: ghi nồng độ trước và sau, rồi tính lượng chất tan ở hai lúc. Một bạn nói \"pha loãng gấp đôi thì chất tan còn một nửa\" — thí nghiệm nào của em bác bỏ?"
  },
  {
   "id": "CHEM_ENERGETICS",

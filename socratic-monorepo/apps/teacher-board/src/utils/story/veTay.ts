@@ -240,6 +240,14 @@ V: Hai chuỗi hạt xâu sẵn: muốn đổi hạt cho nhau thì phải cắt 
 ? Giao tử hoán vị có khi nào nhiều hơn giao tử liên kết không? | Mỗi tế bào bắt chéo chỉ đổi đoạn ở hai trong bốn chromatid. | Không, nhiều nhất là bằng nhau
 ? Muốn đọc được giao tử của cơ thể dị hợp thì lai nó với cơ thể nào? | Cơ thể nào chỉ góp allele lặn? | Cơ thể đồng hợp lặn, gọi là lai phân tích
 
+# DRAWN_LINKAGE3
+T: Phía trên là một cặp nhiễm sắc thể tương đồng nằm ngang, mỗi chiếc gồm hai chromatid, trên đó có ba gene đặt cách nhau theo khoảng cách bản đồ, có chỗ bắt chéo khoanh tròn. Phía dưới là bốn cột giao tử: không trao đổi, đơn đoạn I, đơn đoạn II, trao đổi kép.
+H: Trao đổi chéo ở một đoạn đổi gene đầu mút; đổi ở cả hai đoạn cùng lúc chỉ đổi gene nằm giữa nên loại này hiếm nhất.
+V: Hai đoàn tàu ba toa chạy song song: đổi toa cuối thì móc lại một chỗ, đổi riêng toa giữa phải móc lại hai chỗ.
+? Trong tám loại giao tử, loại nào ít nhất? | Loại đó cần mấy chỗ bắt chéo cùng lúc? | Loại trao đổi chéo kép
+? So loại nhiều nhất với loại ít nhất, gene đổi chỗ đứng ở đâu? | Hai gene còn lại có đi cùng nhau không? | Gene đổi chỗ nằm giữa
+? Hai gene đầu mút cách nhau tính thế nào? | Đi từ đầu này tới đầu kia qua gene giữa. | Cộng hai đoạn
+
 # DRAWN_CIRCULATION
 T: Tim cắt dọc ở giữa, hai lá phổi ở trên, các cơ quan ở dưới, mạch máu nối thành hai vòng. Nửa phải của tim chứa máu nghèo oxygen, nửa trái chứa máu giàu oxygen, giữa hai nửa có vách ngăn.
 H: Tim phải đẩy máu lên phổi lấy oxygen, tim trái đẩy máu giàu oxygen đi khắp người rồi máu trở về tim phải.

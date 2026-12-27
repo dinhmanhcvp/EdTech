@@ -347,7 +347,7 @@ describe('va chạm, hợp lực, chuyển động tròn', () => {
       const [u1, u2] = [read(d, 'v₁′', p, 0, {}, 0), read(d, 'v₁′', p, 0, {}, 1)];
       near(m1 * u1 + m2 * u2, m1 * v1 + m2 * v2, 0.08);
       near(u2 - u1, e * (v1 - v2), 0.02);
-      const say = d.draw(p, 6, {}).filter((q) => q.t === 'text' && / m\/s$/.test(q.s)).map((q) => Number((q as {s: string}).s.replace(' m/s', '').replace(',', '.').replace('−', '-')));
+      const say = d.draw(p, 6, {}).filter((q) => q.t === 'text' && / m\/s$/.test(q.s)).map((q) => Number((q as {s: string}).s.replace(/\u2060| m\/s/g, '').replace(',', '.').replace('−', '-')));
       near(say[0], u1, 0.06);
       near(say[1], u2, 0.06);
     }

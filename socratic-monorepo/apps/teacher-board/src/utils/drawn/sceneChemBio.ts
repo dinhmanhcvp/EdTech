@@ -3,7 +3,7 @@ import {ELEMENTS, periodicPosition} from '../presets/hoaData';
 import {C, f1, ln, shadeHex, txt} from '../presets/sceneKit';
 import type {P, S, SceneData, Shape} from '../presets/types';
 import type {Person} from './chembio';
-import {CALC} from '../problem/veil';
+import {CALC, HIDE} from '../problem/veil';
 import {MODES, asFraction, genoName, solvePedigree, type Mode} from './genetics';
 import {ball} from './look';
 import type {Fig} from './mech';
@@ -237,11 +237,11 @@ export function bohrScene(fig: Fig): SceneData {
     readouts: [
       ...(odd ? [{label: 'Trên bảng vẽ', value: () => `${odd}; sắp xếp đúng của ${total} electron là ${layers(total)}`}] : []),
       {label: 'Electron theo lớp', value: (p) => layers(p.e)},
-      {label: 'Điện tích', value: (p) => (p.z === p.e ? '0 (trung hòa)' : `${p.z > p.e ? '+' : '−'}${Math.abs(p.z - p.e)}`)},
+      {label: 'Điện tích', value: (p) => (p.z === p.e ? `0 ${HIDE}(trung hòa)` : `${p.z > p.e ? '+' : '−'}${Math.abs(p.z - p.e)}`)},
       {label: 'Vị trí của nguyên tố trong bảng tuần hoàn', value: (p) => {
         const at = periodicPosition(p.z)!;
         const g = at.col < 2 ? at.col : at.col - 10;
-        return `ô ${p.z}, chu kì ${at.row + 1}, nhóm ${ROMAN[g]}A`;
+        return `ô ${p.z}, chu kì ${at.row + 1}, nhóm ${HIDE}${ROMAN[g]}A`;
       }},
     ],
     tell: (p) => {

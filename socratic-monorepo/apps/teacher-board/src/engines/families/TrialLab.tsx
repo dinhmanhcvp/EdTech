@@ -3,7 +3,7 @@
 import React, {useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {GripRing, HandControl, toScreen, toView, useChalkOn, useHold} from './HandControl';
-import type {TrialData} from '../../utils/presets/types';
+import {shown, type TrialData} from '../../utils/presets/types';
 import {CHART_BG} from '../visualKit';
 import {ChalkBar, ControlPanel, initialP, initialS, liveControls} from './Controls';
 import {useLiveModel} from '../../utils/liveModel';
@@ -194,7 +194,7 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
         <TheoryToggle state={th} />
         {chalk && (
           <ChalkBar c={data} p={p} s={s} setP={setP} setS={setS}>
-            <HandControl onPick={setChip} targets={(data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]))} set={(k, v) => p[k] !== v && setP(k, v)} />
+            <HandControl onPick={setChip} targets={(data.sliders ?? []).filter((q) => shown(q.when, s))} set={(k, v) => p[k] !== v && setP(k, v)} />
           </ChalkBar>
         )}
         <ControlPanel prefix="trial" c={chalk ? {sliders: data.sliders} : data} p={p} s={s} setP={setP} setS={setS} />

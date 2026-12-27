@@ -11,8 +11,15 @@ import {LineSegments2} from 'three/examples/jsm/lines/LineSegments2.js';
 import {LineSegmentsGeometry} from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import {setLine, type Kit} from '../engines/families/Stage3D';
 import {PRESETS} from '../utils/presets';
+import {drawnScene} from '../utils/drawn';
+import type {Fig} from '../utils/drawn/mech';
 import {ORGAN_DETAIL} from '../utils/presets/organDetail';
 
+/** cảnh của hình đọc từ đề (không nằm trong PRESETS): dữ liệu dựng từ một hình mẫu */
+const DRAWN: Record<string, Fig> = {
+  DRAWN_LINKAGE: {kind: 'linkage', num: {f: 20}, p1: 'AB/ab', p2: 'ab/ab', letters: ['A', 'B'], sex: ['cái', 'đực']} as unknown as Fig,
+  DRAWN_LINKAGE3: {kind: 'linkage3', num: {d1: 10, d2: 20, c: 0.5}, letters: ['A', 'B', 'D']} as unknown as Fig,
+};
 /** Bộ dụng cụ giả (không WebGL): đủ để chạy `setup` và hàm cập nhật của từng cảnh, bắt lỗi dựng đối tượng hoặc ngoại lệ lúc chạy. */
 function fakeKit(): Kit {
   const scene = new THREE.Scene();
@@ -47,12 +54,12 @@ function fakeKit(): Kit {
 describe('bản 3D của SCENE_LAB', () => {
   it('danh sách HAS_3D khớp với các cảnh đã dựng và đều là preset SCENE_LAB', () => {
     expect([...HAS_3D].sort()).toEqual(Object.keys(SCENES).sort());
-    for (const id of HAS_3D) expect(PRESETS[id]?.family).toBe('SCENE_LAB');
+    for (const id of HAS_3D) expect(id in DRAWN || PRESETS[id]?.family === 'SCENE_LAB', id).toBe(true);
   });
 
   it.each(Object.keys(SCENES))('%s: dựng và cập nhật nhiều thời điểm không lỗi', (id) => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const data = PRESETS[id].data as Parameters<typeof initialP>[0];
+    const data = (DRAWN[id] ? drawnScene(DRAWN[id]) : PRESETS[id].data) as Parameters<typeof initialP>[0];
     const p = initialP(data);
     const s = initialS(data);
     const update = SCENES[id].setup(fakeKit());

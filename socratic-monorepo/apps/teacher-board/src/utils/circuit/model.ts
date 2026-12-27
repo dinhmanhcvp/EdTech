@@ -4,6 +4,7 @@
  */
 import type {P, PresetParam} from '../presets/types';
 import {f1} from '../presets/sceneKit';
+import {HIDE} from '../problem/veil';
 import {advance, arrangement, cycle, FORWARD, isDiode, isLoad, isSource, keyOf, phasor, read, rest, seenFrom, solve, type Averages, type Circuit, type Part, type PartKind, type PartState, type Phasor, type Solution, type States} from './netlist';
 
 const OHMS = [10, 20, 30, 15, 5, 40];
@@ -482,7 +483,7 @@ export function readoutsOf(c: Circuit, model: (p: P) => CircuitState): Row[] {
         {label: 'Độ lệch pha giữa điện áp và dòng điện', value: (p) => ((m) => {
           if (!(m.I > 1e-6)) return '–';
           const d = phase(m, one);
-          return Math.abs(d) < 0.5 ? '0° (cùng pha)' : `${f1(Math.abs(d), 1)}° (điện áp ${d > 0 ? 'sớm' : 'trễ'} pha hơn dòng điện)`;
+          return Math.abs(d) < 0.5 ? `0° ${HIDE}(cùng pha)` : `${f1(Math.abs(d), 1)}° ${HIDE}(điện áp ${d > 0 ? 'sớm' : 'trễ'} pha hơn dòng điện)`;
         })(model(p))},
         {label: 'Hệ số công suất, công suất của mạch', value: (p) => ((m) => (m.I > 1e-6 ? `${num(Math.cos((phase(m, one) * Math.PI) / 180))}; ${watt(-m.ph!.p[one.id])}` : '–'))(model(p))},
       );
@@ -498,7 +499,7 @@ export function readoutsOf(c: Circuit, model: (p: P) => CircuitState): Row[] {
         if (!isSeries(c, m.arr)) return '–';
         const f0 = 1 / (2 * Math.PI * Math.sqrt(p[key(Ls[0], 'l')] * p[key(Cs[0], 'c')] * 1e-6));
         const f = m.st[one.id].f!;
-        return `${Math.abs(f / f0 - 1) < 0.02 ? 'đang cộng hưởng, dòng lớn nhất' : `cần tần số ${num(f0)} Hz`}`;
+        return `${HIDE}${Math.abs(f / f0 - 1) < 0.02 ? 'đang cộng hưởng, dòng lớn nhất' : `cần tần số ${num(f0)} Hz`}`;
       }});
   }
   rows.push(

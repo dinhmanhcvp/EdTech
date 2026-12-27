@@ -148,7 +148,8 @@ export function house(x: number, by: number, w: number, h: number, wall = '#F3E3
 /** biển tên địa điểm trên cột, chân cột ở `by` */
 export const signpost = (cx: number, by: number, label: string, color = '#1D5FBF'): Shape[] => [
   {t: 'rect', x: cx - 1.6, y: by - 34, w: 3.2, h: 34, fill: STEEL, grad: cylH(STEEL), gdir: 'h'},
-  {t: 'rect', x: cx - 12, y: by - 52, w: 24, h: 20, rx: 4, fill: color, grad: [shadeHex(color, 0.25), shadeHex(color, -0.15)], stroke: '#FFFFFF', sw: 1.6},
+  // tên dài ("trường") thì biển rộng ra theo chữ
+  {t: 'rect', x: cx - Math.max(12, label.length * 4.5 + 5), y: by - 52, w: Math.max(24, label.length * 9 + 10), h: 20, rx: 4, fill: color, grad: [shadeHex(color, 0.25), shadeHex(color, -0.15)], stroke: '#FFFFFF', sw: 1.6},
   txt(cx, by - 37, label, {size: 14, bold: true, fill: '#FFFFFF', halo: false}),
 ];
 

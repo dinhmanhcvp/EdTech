@@ -493,6 +493,8 @@ const waves: Reader = (p) => own(p, (used) => {
     return preset('PHYS_YOUNG_INTERFERENCE', {lam: nm, a: a && r3(a.si * 1000), D: D?.si}, used);
   }
   if (/(?:thuyền|ca ?nô|xuồng|tàu|bơi|người)[^.]*(?:sông|dòng nước|nước chảy|xuôi dòng|ngược dòng)/.test(p.s)) {
+    // cảnh chỉ có thuyền qua sông: đi dọc dòng (xuôi, ngược) mà không sang bờ thì không có hình đúng
+    if (/xuoi|nguoc dong/.test(p.t) && !/(?:sang|qua|ngang) (?:song|bo)|rong|vuong goc|doi dien/.test(p.t)) return null;
     const vr = take(p, used, {fam: 'speed', near: /nuoc|dong|bo/, not: /(?:thuyen|cano|ca no|xuong|tau|boi)[^,.]*$/});
     const vb = take(p, used, {fam: 'speed', near: /thuyen|ca ?no|xuong|tau|boi|nguoi/});
     if (vb === undefined && vr === undefined) return null;

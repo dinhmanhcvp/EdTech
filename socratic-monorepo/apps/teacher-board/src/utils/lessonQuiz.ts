@@ -65,6 +65,9 @@ PHYS_MAGNETIC_FIELD: tốc độ electron > bán kính quỹ đạo r; cảm ứ
 PHYS_TWO_MOVERS: vận tốc xe 1 > thời điểm gặp
 PHYS_RAIL_ROD: tốc độ kéo thanh v > suất điện động cảm ứng ε; cảm ứng từ B > lực từ lên thanh F
 PHYS_PHOTOELECTRIC: bước sóng ánh sáng λ > năng lượng photon ε
+PHYS_HEAT_MIX: khối lượng nước > nhiệt độ cân bằng
+PHYS_KETTLE: công suất > thời gian đun tới khi đạt; khối lượng nước > nhiệt lượng nước và vỏ ấm cần nhận
+CHEM_SOLUTION_MIX: khối lượng nước > nồng độ phần trăm C%; khối lượng chất đem cân > số mol chất tan
 PHYS_EM_INDUCTION: cảm ứng từ B > suất điện động cực đại E₀; số vòng dây N > giá trị hiệu dụng E; diện tích khung S > từ thông cực đại Φ₀
 PHYS_ELECTROMAGNET: số vòng dây N > cảm ứng từ ở tâm ống B
 PHYS_ALPHA_SCATTERING: số proton của bia > khoảng cách tiếp cận gần nhất khi đâm thẳng d₀; động năng hạt α > bán kính hạt nhân

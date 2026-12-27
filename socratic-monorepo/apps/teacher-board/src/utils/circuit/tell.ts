@@ -4,6 +4,7 @@
  * Nhiều nhất hai câu: lời nằm ngay dưới mô hình, dài thêm một dòng là mô hình nhỏ đi một chút.
  */
 import type {P} from '../presets/types';
+import {HIDE} from '../problem/veil';
 import {bypassed, forked, isDiode, isSource, touching, treeOf, type Circuit, type Part, type PartKind, type Solution, type Tree} from './netlist';
 import {called, glowOf, hertz, isLoad, isSeries, key, phase, powerOf, type CircuitState, type Stage} from './model';
 
@@ -249,7 +250,7 @@ export function tellOf(c: Circuit, st: CircuitState, p: P, now: Solution, stage:
           ? `Điện áp lên đỉnh trước, dòng lên đỉnh sau ${lag}, vì cuộn cảm luôn chống lại sự thay đổi của dòng`
           : `Dòng lên đỉnh trước, điện áp lên đỉnh sau ${lag}, vì dòng phải chảy vào tụ thì điện áp giữa hai bản mới tăng`
         : L && C
-          ? isSeries(c, st.arr) ? 'Mạch cộng hưởng: tác dụng của cuộn cảm và tụ khử nhau nên dòng lớn nhất và cùng nhịp với điện áp' : 'Tác dụng của cuộn cảm và tụ gần như khử nhau nên dòng của nguồn cùng nhịp với điện áp'
+          ? isSeries(c, st.arr) ? HIDE + 'Mạch cộng hưởng: tác dụng của cuộn cảm và tụ khử nhau nên dòng lớn nhất và cùng nhịp với điện áp' : HIDE + 'Tác dụng của cuộn cảm và tụ gần như khử nhau nên dòng của nguồn cùng nhịp với điện áp'
           : 'Dòng và điện áp lên đỉnh cùng lúc';
     return two(beat, dead(), shine(), [...(tree ? [`Dòng điện đổi chiều liên tục, chạy tới rồi chạy lui ${route(tree, false)}`] : []), 'Dòng điện đổi chiều liên tục, chạy tới rồi chạy lui trong dây']);
   }

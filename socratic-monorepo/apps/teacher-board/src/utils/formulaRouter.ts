@@ -115,6 +115,8 @@ const RULES: Rule[] = [
   ['via:khí lí tưởng pV = nRT', r(`pv=nrt|pv=m/[mμ]rt|p1v1=p2v2|pv=const|pv=hangso|p~1/v|v1/t1=v2/t2|v/t=const|v/t=hangso|p1/t1=p2/t2|p/t=const|p/t=hangso|p1v1/t1=p2v2/t2|pv/t=const|pv/t=hangso|δu=a\\+q|δu=q\\+a|a=pδv|a=-pδv|h=a/q1|h=q1-q2/q1|h(?:max)?=t1-t2/t1|h=1-t2/t1`)],
   ['PHYS_KINETIC_GAS_PARTICLES', r(`p=1/3ρ(?:bar)?v\\^2|p=1/3nm(?:bar)?v\\^2|p=1/3μm(?:bar)?v\\^2|p=2/3n?wd|p=2/3μed|wd=3/2kt|ed=3/2kt|e[dk]=3/2kt|p=nkt|p=μkt|v=sqrt3rt/m|v=sqrt3kt/m|${half('mv\\^2')}=3/2kt`)],
   ['PHYS_HEAT_CALORIMETRY', r(`q=mcδt|q=mct2-t1|q=cmδt|q=mct-t0|q=λm|q=mλ|q=lm|q=ml|qtoa=qthu|qthu=qtoa|qtoa(?:ra)?=qthu(?:vao)?|c=q/mδt|λ=q/m|l=q/m|m1c1t1-t=m2c2t-t2`)],
+  ['PHYS_HEAT_MIX', r(`tcb=σmicit?i/σmici|(?:tcb=)?m1c1t1\\+m2c2t2/m1c1\\+m2c2`)],
+  ['PHYS_KETTLE', r(`h=q/pt|h=q/a|hpt=mcδt|pth=mcδt`)],
   ['PHYS_THERMOMETER', r(`tk?=t\\+273(?:\\.15)?|tk=t(?:c)?\\+273(?:\\.15)?|t=tk-273(?:\\.15)?|t?f=1\\.8t?c?\\+32|t?f=9/5t?c?\\+32|tf=32\\+1\\.8t|δt=δtk?`)],
   ['PHYS_RADIOACTIVE_DECAY', r(`n=n02\\^-t/t|n=n0e\\^-λt|nt?=n0/2\\^t/t|m=m02\\^-t/t|m=m0e\\^-λt|h=λn|h=h02\\^-t/t|h=h0e\\^-λt|λ=ln2/t|t=ln2/λ|λ=0\\.693/t|δn=n01-2\\^-t/t|δn=n01-e\\^-λt|n=n0${H}\\^t/t`)],
   ['PHYS_PHOTOELECTRIC', r(`(?:ε|e)=hf(?:=hc/λ)?|ε=hc/λ|(?:hf|hc/λ|ε)=a\\+.*(?:mv|wd|w_?d|euh).*|λ_?[0o]=hc/a|euh=.*|e\\|?uh\\|?=.*mv.*`)],
@@ -122,6 +124,7 @@ const RULES: Rule[] = [
   ['PHYS_OPTICS_LENS', r(`1/f=1/d\\+1/d'|1/d\\+1/d'=1/f|k=-d'/d|d=1/f|d'=df/d-f|k=a'b'/ab|f=dd'/d\\+d'|k=f/f-d`)],
   ['via:nhiễu xạ qua cách tử', r(`dsinθ=kλ|asinθ=kλ|dsin${A}=kλ|sinθ=kλ/d`)],
   // ============================================================ HÓA HỌC
+  ['CHEM_SOLUTION_MIX', r(`c%=mct/mdd(?:100%?)?|c%=mct100%?/mdd|mct=c%mdd/100%?|cm=n/v(?:dd)?|c1v1=c2v2|n=cmv|mdd=dv`)],
   ['CHEM_ACID_BASE', r(`ph=-log\\[?h3?o?\\+?\\]?|ph=-lg\\[?h3?o?\\+?\\]?|ph\\+poh=14|\\[?h\\+\\]?\\[?oh-\\]?=10\\^-14|kw=\\[?h\\+\\]?\\[?oh-\\]?(?:=10\\^-14)?|\\[?h\\+\\]?=10\\^-ph|poh=-log\\[?oh-?\\]?|ka=\\[?h\\+\\]?\\[?a-\\]?/\\[?ha\\]?|ph=pka\\+log.*|ph=14\\+log\\[?oh-?\\]?`)],
   ['CHEM_KINETICS', r(`v=k\\[?a\\]?\\^?[amx]?\\[?b\\]?\\^?[bny]?|v=kc_?a\\^?[amx]?c_?b\\^?[bny]?|k=ae\\^-ea/rt|lnk=lna-ea/rt|v(?:tb)?=-?δc/δt|v=δc/δt|v(?:tb)?=-?1/aδc_?a?/δt|vt?2/vt?1=γ\\^t2-t1/10|v2=v1γ\\^t2-t1/10|γ=v_?t\\+10/v_?t|lnk2/k1=ea/r1/t1-1/t2`)],
   ['CHEM_EQUILIBRIUM_GENERAL', r(`kc=.*\\[.*\\].*|kc=\\[?c\\]?\\^c\\[?d\\]?\\^d/\\[?a\\]?\\^a\\[?b\\]?\\^b|kp=.*|qc?=\\[.*\\].*/.*|vt=vn|aa\\+bb(?:⇌|<=>|=)cc\\+dd`)],

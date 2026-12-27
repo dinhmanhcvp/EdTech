@@ -560,6 +560,26 @@ export const VE_TAY = String.raw`
 . 2 cặp chung, 3 cặp riêng
 . 5 cặp chung, 0 cặp riêng
 
+# DRAWN_LINKAGE3
+@ Sinh học 12 · Bản đồ di truyền (phép lai ba gene là phần nâng cao)
+? Bản đồ di truyền ghi thứ tự và khoảng cách giữa các gene trên một nhiễm sắc thể; 1 cM ứng với tần số hoán vị 1%. Nâng cao: với ba gene, lớp đông nhất là giao tử liên kết, lớp ít nhất là trao đổi chéo kép.
+= Ba gene cùng nằm trên một nhiễm sắc thể được xếp theo khoảng cách trên bản đồ di truyền. | Hai gene càng xa nhau thì càng dễ bị tách bởi trao đổi chéo.
++ Hai gene cách nhau càng xa thì tần số hoán vị giữa chúng càng lớn | Đoạn giữa càng dài, càng nhiều chỗ có thể bắt chéo
+- Một centimorgan là đơn vị đo chiều dài thật của phân tử DNA | cM là đơn vị tính theo tần số hoán vị, không phải độ dài đo bằng thước
++ Trong phép lai phân tích ba gene, hai lớp kiểu hình đông nhất mang giao tử liên kết | Phần lớn tế bào không trao đổi chéo ở cả hai đoạn
+- Trao đổi chéo kép làm gene ở đầu mút đổi chỗ so với hai gene kia | Trao đổi ở cả hai đoạn chỉ làm gene nằm giữa đổi chỗ
+~ Bản đồ cho A cách B 8 cM, B cách D 12 cM. Lan nói “A cách D chắc chắn là 4 cM”. Cần biết thêm gì? | B nằm giữa A và D thì A cách D tính thế nào? A nằm giữa thì sao? | Phải biết trật tự: B ở giữa thì A cách D 20 cM, chỉ khi D nằm giữa A và B hoặc A nằm giữa mới ra kết quả khác.
+> Ba gene xếp trên một đường thẳng có mấy cách chọn gene đứng giữa? | Với mỗi cách, khoảng cách giữa hai gene đầu mút được cộng hay trừ? | Số liệu nào của đề giúp loại bớt cách xếp?
+* Phải biết gene nào nằm giữa thì mới cộng trừ được
+. Lúc nào cũng lấy hiệu hai khoảng cách
+. Không bao giờ tính được từ hai khoảng cách
+! Trên bản đồ, ba gene theo trật tự A – B – D với AB = 10 cM, BD = 20 cM, không có nhiễu. Tỉ lệ giao tử do trao đổi chéo kép (cả hai loại) là bao nhiêu? | Hai chỗ bắt chéo độc lập thì xác suất cùng xảy ra tính thế nào? | 0,1 × 0,2 = 0,02, tức 2%, chia cho hai loại đối nhau.
+> Mỗi đoạn trao đổi chéo với tần số bao nhiêu? | Hai việc độc lập cùng xảy ra thì nhân hay cộng? | Kết quả đó chia đều cho mấy loại giao tử?
+* 2%
+. 30%
+. 10%
+. 1%
+
 # DRAWN_CROSS
 @ Sinh học 12 · Thí nghiệm của Mendel
 ? Lai phân tích Aa × aa cho 1/2 mỗi loại; n con độc lập thì xác suất nhân lên n lần. Nhóm máu: Iᴬ, Iᴮ đồng trội; i lặn (có sách viết Iᴼ); nhóm O chỉ có một kiểu gene.

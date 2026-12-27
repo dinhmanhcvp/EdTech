@@ -41,6 +41,8 @@ export const f3 = (v: number) => f1(v, 3);
 export const txt = (x: number, y: number, s: string, o: Partial<Extract<Shape, {t: 'text'}>> = {}): Shape => ({t: 'text', x, y, s, ...o});
 export const ln = (x1: number, y1: number, x2: number, y2: number, o: Partial<Extract<Shape, {t: 'line'}>> = {}): Shape => ({t: 'line', x1, y1, x2, y2, ...o});
 export const arrow = (x1: number, y1: number, x2: number, y2: number, stroke = C.blue, w = 2.4): Shape => ({t: 'line', x1, y1, x2, y2, stroke, w, arrow: true});
+/** mũi tên của một đại lượng vectơ (lực, vận tốc): dài theo độ lớn nên phần che đáp số sẽ đưa về độ dài chung */
+export const vec = (x1: number, y1: number, x2: number, y2: number, stroke: string = C.blue, w = 2.4): Shape => ({t: 'line', x1, y1, x2, y2, stroke, w, arrow: true, vec: 'o'});
 export const dot = (cx: number, cy: number, r = 4, fill: string = C.ink): Shape => ({t: 'circle', cx, cy, r, fill});
 /** dấu ẩn đánh dấu vật cầm của mô hình trên bảng phấn (đặt tại tâm vật); không vẽ gì */
 export const gripMark = (x: number, y: number): Shape => ({t: 'circle', cx: x, cy: y, r: 0, o: 0, grip: true});

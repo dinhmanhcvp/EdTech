@@ -6,6 +6,8 @@ import {routeLocally} from '../localRouter';
 import {logistic} from '../drawn/sceneOptics';
 import {drawn, preset, type Reading} from './index';
 import {traitsOf} from './traits';
+import {threePoint} from '../drawn/sceneLink3';
+import {doubleHet} from '../drawn/sceneLink';
 import type {Num, Problem} from './text';
 
 const has = (p: Problem, re: RegExp) => re.test(p.t);
@@ -352,6 +354,13 @@ function genotype(s: string): {g: string; letters: string[]} | null {
 const hom = (n: number, up: boolean) => [...'ABD'.slice(0, n)].map((c) => (up ? c + c : c.toLowerCase().repeat(2))).join('');
 const het = (n: number) => [...'ABD'.slice(0, n)].map((c) => c + c.toLowerCase()).join('');
 
+/**
+ * Thí nghiệm Morgan: thân (xám, đen) và cánh (dài, cụt) ở ruồi giấm là hai gene liên kết dù đề không nhắc chữ "liên kết".
+ * Đề viết kiểu gene kiểu AaBb, nói phân li độc lập hay kể thêm tính trạng thứ ba thì theo đề.
+ */
+const morgan = (p: Problem) => has(p, /\bruoi\b/) && has(p, /\bthan (?:xam|den)\b/) && has(p, /\bcanh (?:dai|cut)\b/)
+  && !has(p, /phan li doc lap|(?:hai|2|khac) (?:cap )?(?:nst|nhiem sac the)|(?:ba|3) (?:cap|tinh trang)|\bmat (?:do|trang)/) && ![...p.raw.matchAll(TOKEN)].some((m) => m[1].length > 2);
+
 /** đề nói hai gene đi cùng nhau hay đổi chỗ cho nhau */
 const LINKED = /hoan vi gen|lien ket gen|lien ket hoan toan|gene? (?:di truyen )?lien ket(?! (?:voi )?gioi)|co hoan vi|hoan vi o (?:ca )?(?:hai|2)/;
 /** "0,2 AA : 0,6 Aa : 0,2 aa" là cấu trúc quần thể, không phải phép lai */
@@ -363,7 +372,7 @@ function mendel(p: Problem): Reading | null {
   const topic = lai || has(p, /kieu (?:gene|gen|hinh)|doi con|di hop|thuan chung/);
   if (!topic) return null;
   // nhiễm sắc thể liên kết, hoán vị: mô hình Punnett độc lập không đúng
-  if (has(p, LINKED) || SHARE.test(p.raw)) return null;
+  if (has(p, LINKED) || SHARE.test(p.raw) || morgan(p)) return null;
   const again = has(p, /\bf1\b[^.]{0,40}(?:tu thu|giao phan|giao phoi|lai voi nhau)|\bf2\b/);
   const test = has(p, /lai phan tich|dong hop lan/);
   // gene mô tả bằng lời "allele a quy định hoa trắng": bỏ khỏi danh sách kiểu gene (một chữ)
@@ -407,6 +416,14 @@ function mendel(p: Problem): Reading | null {
     }
     return g;
   };
+  // đời con có tính trạng khác cả bố lẫn mẹ: tính trạng của bố mẹ là trội, cả hai đều dị hợp
+  const [parents, kids] = /^([\s\S]*?(?:lai|giao phấn|giao phối|thụ phấn)[^.;]*?)[.;,]?\s*(?:đời con|f1|f₁|thu được|sinh ra|đời sau|con của chúng)([\s\S]*)$/u.exec(p.s)?.slice(1) ?? [];
+  const cross1 = parents?.split(/[.;]/).pop() ?? '';
+  const hidden = !test && traits.length === genes && traits.map((q) => {
+    const [d, r] = [word(cross1, q.d), word(cross1, q.r)];
+    return d !== r && word(kids ?? '', d ? q.r : q.d) ? {...q, d: d ? q.d : q.r, r: d ? q.r : q.d} : null;
+  });
+  if (hidden && !half && hidden.every((q) => q)) return cross({genes, pick: {p1: het(genes), p2: het(genes)}, traits: hidden});
   const named = traits.length === genes && sides.length === 2 && !again && !test && !has(p, /\b(?:toan (?:cay|hat|hoa|than|qua)|dong loat)\b|100 ?%/) ? [byTrait(sides[0].split('cho ').pop()!), byTrait(sides[1])] : [];
   let p1: string;
   let p2: string;
@@ -429,12 +446,28 @@ function mendel(p: Problem): Reading | null {
 /** "AB/ab", "Bv/bV": bốn chữ, mỗi gene một chữ trên mỗi nhiễm sắc thể */
 const ARM = /(?<![\p{L}\d/])([A-Za-z])\s?([A-Za-z])(?:\s?\/{1,2}\s?|\s(?:trên|chia)\s)([A-Za-z])\s?([A-Za-z])(?![\p{L}\d/])/gu;
 const COUNTED = /(\d{1,3}(?:\.\d{3})+|\d{2,})\s*(?:con |cây |cá thể |ruồi |hạt )?:?\s*((?:(?:thân |cánh |hoa |quả |hạt |mắt |lông )?(?:màu )?(?:xám|đen|dài|cụt|cao|thấp|đỏ|trắng|vàng|xanh|tròn|bầu dục|trơn|nhăn|ngắn|ngọt|chua|tím|nâu)(?!\p{L})[, -]*){2})/gu;
+/** tần số hoán vị đề cho: "f = 20%", "tần số hoán vị 0,4", "18 cM", "liên kết hoàn toàn" */
+function freqOf(p: Problem): {f?: number; used: Set<Num>} {
+  const nf = p.nums.find((n) => n.fam === 'percent' && n.value <= 50 && /(?:\bf\s*(?:=|la|bang)?\s*$|tan so (?:hoan vi|trao doi cheo)[^.;%]{0,30}$|hoan vi[^.;%]{0,45}tan so[^.;%]{0,14}$|hoan vi (?:gene |gen )?(?:la |bang )?$)/.test(n.before.slice(-60)) && !/giao tu [a-z]{2}[^.;]{0,8}$/.test(n.before));
+  const cm = /(\d+(?:[.,]\d+)?)\s*cM(?!\p{L})/u.exec(p.raw);
+  const dec = p.nums.find((n) => !n.fam && n.value <= 0.5 && /\bf\s*=\s*$|tan so (?:hoan vi (?:gene |gen )?)?(?:la |bang )?$/.test(n.before));
+  const cmv = cm ? Number(cm[1].replace(',', '.')) : NaN;
+  let f: number | undefined = nf ? nf.value : cmv <= 50 ? cmv : dec ? dec.value * 100 : undefined;
+  if (f === undefined && has(p, /lien ket (?:gene |gen )?hoan toan/)) f = 0;
+  return {f, used: new Set<Num>(nf ? [nf] : dec ? [dec] : p.nums.filter((n) => /cM$/i.test(n.text.trim()) && cmv <= 50))};
+}
+
+/** đề HỎI kiểu gene, kiểu liên kết hay trật tự gene: mô hình không được mở bằng đáp số. "Tỉ lệ kiểu gene" thì không phải hỏi kiểu gene. */
+const asksGene = (p: Problem) => /(?:xac dinh|\btim|\bviet|bien luan|\bhoi|suy ra|\bneu|cho biet)[^.?;]{0,40}?\bkieu (?:gene|gen)\b|\bkieu (?:gene|gen)\b[^.;?]{0,60}(?:la gi\b|the nao|\?)|kieu lien ket|(?:xac dinh|\btim|\bneu|\bhoi)[^.?;]{0,40}trat tu|trat tu[^.;?]{0,40}(?:the nao|\?)/.test(p.t.replace(/(?:ti le|so loai|may loai|bao nhieu loai|bao nhieu|so)\s+(?:cac )?(?:loai )?kieu (?:gene|gen)/g, ''));
+const ASKED = 'Đề hỏi kiểu gene nên thẻ mới chỉ là một cách thử: đổi thẻ rồi đối chiếu đời con với đề, chỗ lệch cho biết phải đổi gì.';
+const askedBp = (r: Reading, question: string): Reading => ({...r, bp: {...r.bp, socraticQuestion: question}, tell: ASKED});
+
 function linkage(p: Problem): Reading | null {
   const arms = [...p.raw.matchAll(ARM)].filter((m) => m[1].toLowerCase() === m[3].toLowerCase() && m[2].toLowerCase() === m[4].toLowerCase() && m[1].toLowerCase() !== m[2].toLowerCase());
   const phased = has(p, /di hop (?:tu )?(?:deu|cheo)/);
-  const said = has(p, LINKED) || has(p, /cung (?:nam )?(?:tren )?(?:mot|1) (?:cap )?(?:nst|nhiem sac the)/);
+  const said = morgan(p) || has(p, LINKED) || has(p, /cung (?:nam )?(?:tren )?(?:mot|1) (?:cap )?(?:nst|nhiem sac the)/);
   if (!arms.length && !(said && (phased || has(p, /\blai\b|giao phoi|giao phan|tu thu|\bf1\b|di hop|tan so/)))) return null;
-  if (has(p, /gioi tinh|\bx ?a\b/) || has(p, /(?:nst|nhiem sac the) x\b/)) return null;
+  if (has(p, /gioi tinh|\bx ?a\b|tren x\b/) || has(p, /(?:nst|nhiem sac the) x\b/)) return null;
   if (!has(p, /\blai\b|giao tu|giao phoi|giao phan|tu thu|kieu (?:gene|gen|hinh)|\bf1\b|\bp ?:|phep lai|co the|ca the|hoan vi|tan so/)) return null;
 
   const L = arms.length ? [arms[0][1].toUpperCase(), arms[0][2].toUpperCase()] : ['A', 'B'];
@@ -455,7 +488,13 @@ function linkage(p: Problem): Reading | null {
     const mix = (s: string) => (s.includes(traits[0].d) && s.includes(traits[1].r)) || (s.includes(traits[0].r) && s.includes(traits[1].d));
     if (side && (mix(side[1]) || mix(side[2]))) cheo = true;
   }
-  const het = cheo ? 'Ab/aB' : 'AB/ab';
+  // đề hỏi kiểu gene mà không nói đều hay chéo: mở ở cách ngược với điều suy ra được từ lớp đông nhất hoặc từ P
+  const hide = !arms.length && !phased && asksGene(p);
+  if (hide && traits.length >= 2) {
+    const top = [...p.s.matchAll(COUNTED)].sort((a, b) => Number(b[1].replace(/\./g, '')) - Number(a[1].replace(/\./g, '')))[0]?.[2];
+    if (top) cheo = !((top.includes(traits[0].d) && top.includes(traits[1].d)) || (top.includes(traits[0].r) && top.includes(traits[1].r)));
+  }
+  const het = cheo !== hide ? 'Ab/aB' : 'AB/ab';
   if (parents.length === 0) parents = [{g: het, sex: ''}];
   // sinh tinh, hạt phấn là giới đực; sinh trứng, noãn là giới cái
   const organ = has(p, /sinh tinh|tinh trung|hat phan/) ? 'đực' : has(p, /sinh trung|sinh noan|\bnoan\b/) ? 'cái' : '';
@@ -478,23 +517,225 @@ function linkage(p: Problem): Reading | null {
   const never = fly ? (sex[0] === 'đực' ? 'p1' : sex[1] === 'đực' ? 'p2' : '') : has(p, /\btam\b.{0,20}(?:cai|dau)|con tam/) ? (sex[0] === 'cái' ? 'p1' : 'p2') : '';
 
   const counts = [...p.s.matchAll(COUNTED)].map((m) => `${m[1]} ${m[2].replace(/[,\s-]+$/, '')}`);
-  const nf = p.nums.find((n) => n.fam === 'percent' && n.value <= 50 && /(?:\bf\s*(?:=|la|bang)?\s*$|tan so (?:hoan vi|trao doi cheo)[^.;%]{0,30}$|hoan vi[^.;%]{0,45}tan so[^.;%]{0,14}$|hoan vi (?:gene |gen )?(?:la |bang )?$)/.test(n.before.slice(-60)) && !/giao tu [a-z]{2}[^.;]{0,8}$/.test(n.before));
-  const cm = /(\d+(?:[.,]\d+)?)\s*cM(?!\p{L})/u.exec(p.raw);
-  const dec = p.nums.find((n) => !n.fam && n.value <= 0.5 && /\bf\s*=\s*$|tan so (?:hoan vi (?:gene |gen )?)?(?:la |bang )?$/.test(n.before));
-  const cmv = cm ? Number(cm[1].replace(',', '.')) : NaN;
-  let f: number | undefined = nf ? nf.value : cmv <= 50 ? cmv : dec ? dec.value * 100 : undefined;
-  if (f === undefined && has(p, /lien ket (?:gene |gen )?hoan toan/)) f = 0;
+  const said2 = freqOf(p);
+  let f = said2.f;
   // chưa biết f (đề hỏi): đặt một giá trị để thử; chỉ nói liên kết mà không nhắc hoán vị thì là liên kết hoàn toàn
-  const trial = f === undefined && (counts.length > 1 || has(p, /hoan vi|trao doi cheo/));
+  // ruồi cái dị hợp có hoán vị: đề không cho f thì thanh f chỉ đặt thử (bị che), không coi là liên kết hoàn toàn
+  const female = morgan(p) && parents.some((q, i) => sex[i] === 'cái' && doubleHet(q.g));
+  const trial = f === undefined && (female || counts.length > 1 || has(p, /hoan vi|trao doi cheo/));
   f ??= trial ? 30 : 0;
   const side = has(p, /(?:hai|2) (?:ben|gioi)/) ? 'both' : has(p, /chi (?:xay ra |co )?(?:o )?(?:ben |co the |ruoi |con )?(?:duc|bo)\b/) ? 'p2' : has(p, /chi (?:xay ra |co )?(?:o )?(?:ben |co the |ruoi |con )?(?:cai|me)\b|(?:mot|1) ben/) ? 'p1' : 'both';
-  const used = new Set<Num>(nf ? [nf] : dec ? [dec] : p.nums.filter((n) => /cM$/i.test(n.text.trim()) && cmv <= 50));
+  const used = said2.used;
   p.nums.forEach((n) => counts.some((c) => c.startsWith(`${n.text} `)) && used.add(n));
   const r = drawn({kind: 'linkage', calc: true, num: {f}, p1: parents[0].g, ...(parents[1] ? {p2: parents[1].g} : {}), letters: L, sex, side, never, fly, counts, ...(oneCell ? {cell: true, swapped: has(p, /hoan vi|trao doi cheo/) && !has(p, /khong (?:xay ra |co )?(?:hoan vi|trao doi cheo)/)} : {}), ...(traits.length > 1 ? {traits} : {})} as unknown as Fig, used);
   const tell = [
     trial && !oneCell ? 'Đề chưa cho tần số hoán vị nên thanh trượt f chỉ đang đặt thử: kéo tới khi đời con của mô hình khớp điều đề cho.' : '',
     counts.length > 1 && !arms.length && !phased && !cheo ? 'Đề không nói dị hợp đều hay chéo nên thẻ kiểu gene dị hợp đều cũng chỉ là đặt thử: đổi thẻ rồi đối chiếu hai lớp đông nhất.' : '',
   ].filter(Boolean).join(' ');
+  if (hide) return askedBp(r, 'Với thẻ đang đặt, hai lớp đông nhất của đời con có trùng đề không? Hai lớp đó nói gì về cách xếp allele?');
+  return tell ? {...r, tell} : r;
+}
+
+// ------------------------------------------------------------------ hai gene cùng trên X
+const XG = /X\s?([A-Za-z])\s?([A-Za-z])\s?(?:X\s?([A-Za-z])\s?([A-Za-z])|(Y))(?![\p{L}])/gu;
+const unsup = (s: string) => [...s].map((c) => ({'ᴬ': 'A', 'ᵃ': 'a', 'ᴮ': 'B', 'ᵇ': 'b', 'ᴰ': 'D', 'ᵈ': 'd', 'ᴹ': 'M', 'ᵐ': 'm', 'ᴴ': 'H', 'ʰ': 'h', 'ⱽ': 'V', 'ᵛ': 'v', 'ᵂ': 'W', 'ʷ': 'w'})[c] ?? c).join('').replace(/[\^{}]/g, '');
+const ON_X = /tren (?:(?:nst|nhiem sac the)(?: gioi tinh)? )?x\b|gioi tinh x\b|lien ket (?:voi )?gioi tinh/;
+/** đề nói rõ hai gene cùng trên X: bộ đọc một gene (trên X hay trên nhiễm sắc thể thường) không được nhận */
+const twoOnX = (p: Problem) => has(p, ON_X) && has(p, /\b(?:hai|2) (?:cap (?:gene|gen|allele|alen|tinh trang)|gene\b|gen\b|tinh trang)/) && !has(p, /nhiem sac the thuong|\bnst thuong/);
+/** tính trạng ruồi giấm quen thuộc, cho đề gõ không dấu: [bộ phận, trội, lặn] */
+const FLY: [string, string, string, string][] = [['mat', 'mắt', 'đỏ', 'trắng'], ['canh', 'cánh', 'dài', 'ngắn'], ['canh', 'cánh', 'nguyên', 'xẻ'], ['canh', 'cánh', 'dài', 'cụt'], ['than', 'thân', 'xám', 'đen']];
+const flat = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+function flyTraits(p: Problem) {
+  // đề không nói bên nào trội thì theo ruồi giấm quen thuộc ("cánh dài" trội so với "cánh ngắn", dù đề nhắc "ngắn" trước)
+  const said = traitsOf(p).map((q) => (!has(p, /\btroi\b/) && FLY.some(([, noun, d, r]) => noun === q.noun && d === q.r && r === q.d) ? {...q, d: q.r, r: q.d} : q));
+  if (said.length > 1) return said;
+  const out: typeof said = [];
+  for (const [part, noun, d, r] of FLY) if (!out.some((q) => q.noun === noun) && has(p, new RegExp(`\\b${part} (?:mau )?${flat(r)}\\b`))) out.push({noun, d, r});
+  return out;
+}
+function linkX(p: Problem): Reading | null {
+  if (has(p, /pha he|\bong\b|\bba (?:noi|ngoai)\b|nhiem sac the thuong|\bnst thuong/) || has(p, /(?<!khong )tuong dong (?:voi |cua )?(?:x va )?y\b|(?<!khong )vung tuong dong/)) return null;
+  const written = [...unsup(p.raw).matchAll(XG)].filter((m) => m[1].toLowerCase() !== m[2].toLowerCase() && (m[5] || (m[1].toLowerCase() === m[3].toLowerCase() && m[2].toLowerCase() === m[4].toLowerCase())));
+  const human = !has(p, /\bruoi\b/);
+  const both = human && has(p, /mu mau/) && has(p, /mau kho dong/);
+  const traits = human ? [] : flyTraits(p);
+  const said = written.length || both || (traits.length >= 2 && has(p, ON_X));
+  if (!said || !has(p, /\blai\b|giao phoi|giao tu|ket hon|\blay\b|\bsinh|\bf1\b|\bf2\b|kieu (?:gene|gen|hinh)/)) return null;
+
+  const L = written.length ? [written[0][1].toUpperCase(), written[0][2].toUpperCase()] : human ? ['M', 'H'] : ['A', 'B'];
+  const arm = (a: string, b: string) => `${a === a.toUpperCase() ? 'A' : 'a'}${b === b.toUpperCase() ? 'B' : 'b'}`;
+  const xx = written.filter((m) => !m[5]).map((m) => `${arm(m[1], m[2])}/${arm(m[3], m[4])}`);
+  const xy = written.filter((m) => m[5]).map((m) => `${arm(m[1], m[2])}/Y`);
+  // tính trạng lặn của từng gene nghe được trong một đoạn: một nhiễm sắc thể X
+  // "bị mù màu, không bị máu khó đông": bỏ vế phủ định trước khi dò bệnh
+  const ill = (s: string, k: number) => {
+    const said = s.replace(/khong (?:bi |mac )(?:ca )?(?:hai )?(?:benh )?(?:mu mau|mau kho dong)?/g, '');
+    return /hai benh/.test(said) || (k ? /mau kho dong/ : /mu mau/).test(said);
+  };
+  const lan = (s: string, k: number) => (human ? ill(s, k) : !!traits[k] && new RegExp(`\\b${flat(traits[k].r)}\\b`).test(s));
+  const xOf = (s: string) => [0, 1].map((k) => (lan(s, k) ? 'ab'[k] : 'AB'[k])).join('');
+  // "có bố bị…": người ấy chỉ cho biết vợ nhận X nào, không phải người trong phép lai
+  const text = human ? p.t.replace(/\bco (?:nguoi )?(?:bo|cha)\b[^,.;]*?(?= lay| ket hon|[,.;]|$)/g, '') : p.t;
+  const marks = human ? /\b(me|vo|phu nu|con gai|bo|cha|chong|dan ong)\b/g : /\b(cai|me|duc|bo)\b/g;
+  const parts = [...text.matchAll(marks)];
+  const female = /^(?:me|vo|phu nu|con gai|cai)$/;
+  const segment = (girl: boolean) => {
+    const i = parts.findIndex((m) => female.test(m[1]) === girl);
+    return i < 0 ? '' : text.slice(parts[i].index! + parts[i][0].length, parts[i + 1]?.index ?? text.length).split(human ? /\bsinh\b|[.?]|xac suat/ : /[.?;]|\d|thu duoc|\bduoc\b|doi con|\bf2\b/)[0];
+  };
+  const fem = segment(true);
+  const male = segment(false);
+  const test = has(p, /lai phan tich|dong hop (?:tu )?lan/);
+  const cheo = has(p, /di hop (?:tu )?cheo/);
+  const deu = has(p, /di hop (?:tu )?deu/);
+
+  // bốn lớp ruồi đực: hai lớp ít là giao tử hoán vị, lớp đông nhất cho biết cách xếp allele trên X của mẹ.
+  // "đực" có thể chỉ đứng một lần ("trong số ruồi đực … có 45% …"), số đứng trước hoặc sau tính trạng
+  let males: {v: number; s: string}[] = [];
+  for (const sentence of human ? [] : p.t.split(/\.(?!\d)|\?/)) {
+    const nums = [...sentence.matchAll(/(?<![a-z\d,.])(\d+(?:,\d+)?)(?![a-z\d]|\s*cm)\s*%?/g)];
+    if (nums.length !== 4 || !/\bduc\b/.test(sentence)) continue;
+    const near = (after: boolean) => nums.map((m, i) => ({v: Number(m[1].replace(',', '.')), s: after ? sentence.slice(m.index! + m[0].length, nums[i + 1]?.index) : sentence.slice(i ? nums[i - 1].index! + nums[i - 1][0].length : 0, m.index)}));
+    const full = (q: {s: string}[]) => new Set(q.map((g) => `${lan(g.s, 0)}${lan(g.s, 1)}`)).size === 4;
+    const hit = [near(true), near(false)].find(full);
+    if (hit) males = hit.sort((a, b) => b.v - a.v);
+  }
+  const fromMales = males.length ? Number((((males[2].v + males[3].v) / males.reduce((a, q) => a + q.v, 0)) * 100).toFixed(1)) : undefined;
+
+  // đời bố mẹ
+  const phase = males.length && traits.length > 1 ? (lan(males[0].s, 0) === lan(males[0].s, 1) ? 'AB/ab' : 'Ab/aB') : '';
+  const father = /(?:vo|phu nu|me|co gai)[^.]{0,30}\bco (?:nguoi )?(?:bo|cha)\b([^,.;]*?)(?= lay| ket hon|[,.;]|$)/.exec(p.t)?.[1] ?? '';
+  const sickDad = [0, 1].filter((k) => lan(father, k)).length;
+  const pure = /dong hop|thuan chung/.test(fem);
+  let p1 = xx[0] ?? (cheo ? 'Ab/aB' : deu ? 'AB/ab' : phase || (sickDad === 2 ? 'AB/ab' : sickDad === 1 ? 'Ab/aB' : pure ? `${xOf(fem)}/${xOf(fem)}` : test || has(p, /di hop/) ? 'AB/ab' : lan(fem, 0) && lan(fem, 1) && !/binh thuong/.test(fem) ? 'ab/ab' : 'AB/ab'));
+  let p2: string | undefined = xy[0] ?? (test ? 'ab/Y' : !has(p, /giao tu/) || has(p, /\blai\b|\blay\b|ket hon|giao phoi/) ? `${xOf(male)}/Y` : undefined);
+  // P thuần chủng → F₁ × F₁: cái F₁ nhận một X của mẹ và X của bố, đực F₁ nhận X của mẹ
+  let f2 = false;
+  if (has(p, /\bf2\b|\bf1\b[^.?]{0,30}(?:giao phoi|voi nhau)/) && (has(p, /thuan chung/) || (xx[0] && xx[0].slice(0, 2) === xx[0].slice(3)))) {
+    const [xm, xf] = [(xx[0] ?? `${xOf(fem)}/`).slice(0, 2), (xy[0] ?? `${xOf(male)}/`).slice(0, 2)];
+    [p1, p2, f2] = [xm <= xf ? `${xm}/${xf}` : `${xf}/${xm}`, `${xm}/Y`, true];
+  }
+
+  const given = freqOf(p);
+  const asksF = has(p, /(?:tinh|xac dinh|\btim)[^.?]{0,40}(?:tan so|khoang cach|\bf\b)/);
+  let f = given.f ?? (asksF ? undefined : fromMales);
+  const trial = f === undefined && (asksF || has(p, /hoan vi|trao doi cheo/));
+  f ??= trial ? 30 : 0;
+  const hide = !written.length && !cheo && !deu && asksGene(p) && p1[0] + p1[1] !== p1.slice(3);
+  if (hide) p1 = p1 === 'AB/ab' ? 'Ab/aB' : 'AB/ab';
+  const used = given.used;
+  p.nums.forEach((n) => males.some((q) => q.v === n.value) && used.add(n));
+  const ills = [['mắt bình thường', 'mù màu'], ['máu đông bình thường', 'máu khó đông']];
+  const r = drawn({kind: 'linkage', calc: true, onX: true, num: {f}, p1, ...(p2 ? {p2} : {}), letters: L, sex: ['cái', 'đực'], never: 'p2', fly: !human, ...(both ? {ills} : {}), ...(traits.length > 1 ? {traits} : {})} as unknown as Fig, used);
+  if (hide) return askedBp(r, 'Con đực chỉ nhận một X của mẹ: với thẻ đang đặt, lớp con đực nào đông nhất? Có trùng đề không?');
+  const tell = [
+    trial ? 'Tần số hoán vị là thứ cần tìm hoặc đề chưa cho, thanh f chỉ đang đặt thử: kéo tới khi con đực của mô hình khớp điều đề cho.' : '',
+    !trial && given.f === undefined && fromMales === undefined && !f ? 'Đề không nói hoán vị nên mô hình để hai gene đi liền nhau; kéo thanh f để xem khi có hoán vị.' : '',
+    f2 ? 'Mô hình đang dựng phép lai F₁ × F₁ để xem đời F₂.' : '',
+  ].filter(Boolean).join(' ');
+  return tell ? {...r, tell} : r;
+}
+
+// ------------------------------------------------------------------ ba gene liên kết
+/** số con đi kèm mỗi lớp kiểu hình: mã bit k = tính trạng trội của gene thứ k; thử cả lối "210 A-B-D-" lẫn "A-B-D-: 210" */
+function classes(p: Problem): {counts: number[]; letters: string[]; used: Set<Num>; traits?: ReturnType<typeof traitsOf>} | null {
+  const nums = [...p.raw.matchAll(/(?<![\p{L}\d,.])(\d{1,3}(?:\.\d{3})+|\d+)(?![\p{L}\d]|[.,]\d)(?!\s*(?:%|lớp|loại|kiểu|cặp|gene|gen|tính|cM))/gu)].map((m) => ({v: Number(m[1].replace(/\./g, '')), at: m.index!, end: m.index! + m[0].length}));
+  if (nums.length < 6) return null;
+  const traits = traitsOf(p);
+  const symbols = (s: string) => [...s.matchAll(/(?<![\p{L}\d])(?:([A-Za-z])(?:[-_–]|\1)?){3}(?![\p{L}\d])/giu)].map((m) => {
+    const units = [...m[0].matchAll(/([A-Za-z])(?:[-_–]|\1)?/gi)].map((u) => u[1]).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+    return {key: units.join('').toUpperCase(), code: units.reduce((c, u, k) => c + (u === u.toUpperCase() ? 1 << k : 0), 0), distinct: new Set(units.map((u) => u.toLowerCase())).size === 3};
+  }).filter((q) => q.distinct);
+  const words = (s: string, last: boolean) => {
+    let code = 0;
+    for (const [k, q] of traits.entries()) {
+      const hits = [...s.toLowerCase().matchAll(new RegExp(`(?<!\\p{L})(${q.d}|${q.r})(?!\\p{L})`, 'gu'))];
+      const hit = hits[last ? hits.length - 1 : 0]?.[1];
+      if (!hit) return null;
+      if (hit === q.d) code += 1 << k;
+    }
+    return code;
+  };
+  const keys = [...new Set(symbols(p.raw).map((q) => q.key)), ...(traits.length === 3 ? [''] : [])];
+  let best: {key: string; got: Map<number, number>} | null = null;
+  for (const key of keys)
+    for (const after of [true, false]) {
+      const got = new Map<number, number>();
+      nums.forEach((n, i) => {
+        const seg = after ? p.raw.slice(n.end, nums[i + 1]?.at ?? p.raw.length) : p.raw.slice(nums[i - 1]?.end ?? 0, n.at);
+        const found = key ? symbols(seg).filter((q) => q.key === key) : [];
+        const code = key ? found[after ? 0 : found.length - 1]?.code : words(seg, !after);
+        if (code !== undefined && code !== null && !got.has(code)) got.set(code, i);
+      });
+      if (!best || got.size > best.got.size) best = {key, got};
+    }
+  if (!best || best.got.size < 6) return null;
+  const {got, key} = best;
+  const missing = [0, 1, 2, 3, 4, 5, 6, 7].filter((c) => !got.has(c));
+  if (missing.length && !(missing.length === 2 && missing[0] + missing[1] === 7)) return null;
+  const counts = [0, 1, 2, 3, 4, 5, 6, 7].map((c) => (got.has(c) ? nums[got.get(c)!].v : 0));
+  const at = new Set([...got.values()].map((i) => nums[i].v));
+  return {counts, letters: key ? [...key] : ['A', 'B', 'D'], used: new Set(p.nums.filter((n) => at.has(n.value))), ...(key ? (traits.length === 3 ? {traits} : {}) : {traits})};
+}
+/** bản đồ đề cho: khoảng cách từng cặp gene, hoặc trật tự kèm hai khoảng cách */
+function mapOf(p: Problem): {letters: string[]; mid: number; d1: number; d2: number; used: Set<Num>} | null {
+  const num = (s: string) => Number(s.replace(',', '.'));
+  const pairs = [
+    ...p.raw.matchAll(/(?<![\p{L}])([A-Z])\s*(?:và|-|–|—|cách|với)\s*(?:(?:gene|gen) )?([A-Z])(?![\p{L}])[^\dA-Z.;]{0,20}(\d+(?:,\d+)?)\s*(?:cM|%)/gu),
+    ...p.raw.matchAll(/(?<![\p{L}])([A-Z])([A-Z])\s*(?:là|bằng|=|:)\s*(\d+(?:,\d+)?)\s*(?:cM|%)/gu),
+  ].filter((m) => m[1] !== m[2]).map((m) => ({a: m[1], b: m[2], d: num(m[3])}));
+  const order = /(?:trật tự|thứ tự|sắp xếp)[^.;?]{0,30}?(?<![\p{L}])([A-Z])\s*[-–—→]\s*([A-Z])\s*[-–—→]\s*([A-Z])(?![\p{L}])/u.exec(p.raw)?.slice(1);
+  const letters = [...new Set([...(order ?? []), ...pairs.flatMap((q) => [q.a, q.b])])].sort();
+  if (letters.length !== 3) return null;
+  const dist = (a: string, b: string) => pairs.find((q) => (q.a === a && q.b === b) || (q.a === b && q.b === a))?.d;
+  let middle = order?.[1];
+  if (!middle) {
+    const far = pairs.length > 2 ? pairs.reduce((a, q) => (q.d > a.d ? q : a)) : null;
+    // shortcut: chỉ hai khoảng cách thì coi gene chung là gene giữa (hai đoạn kề nhau); đề cho cách khác phải ghi thêm trật tự
+    middle = far ? letters.find((c) => c !== far.a && c !== far.b) : letters.find((c) => pairs.every((q) => q.a === c || q.b === c));
+  }
+  if (!middle) return null;
+  const [e1, e2] = letters.filter((c) => c !== middle);
+  const cms = [...p.raw.matchAll(/(\d+(?:,\d+)?)\s*cM/gu)].map((m) => num(m[1]));
+  const seq = order && pairs.length < 2 && cms.length === 2 ? (order[0] === e1 ? cms : [cms[1], cms[0]]) : null;
+  const d1 = dist(e1, middle!) ?? seq?.[0];
+  const d2 = dist(e2, middle!) ?? seq?.[1];
+  if (!(d1! > 0 && d1! <= 50 && d2! > 0 && d2! <= 50)) return null;
+  return {letters, mid: letters.indexOf(middle), d1: d1!, d2: d2!, used: new Set(p.nums.filter((n) => [...pairs.map((q) => q.d), ...cms].includes(n.value)))};
+}
+const fig3 = (fig: Record<string, unknown>, num: {d1: number; d2: number; c: number}, used: Set<Num>) => drawn({kind: 'linkage3', calc: true, num, ...fig} as unknown as Fig, used);
+function linkage3(p: Problem): Reading | null {
+  if (!has(p, /lien ket|cung (?:nam )?(?:tren )?(?:mot|1) (?:cap )?(?:nst|nhiem sac the)|trao doi cheo|hoan vi|ban do|trat tu|\bcm\b|lai phan tich|ba diem/) || has(p, /gioi tinh|(?:nst|nhiem sac the) x\b/)) return null;
+  const arms = /(?<![\p{L}/])([A-Za-z]{3})\s?\/{1,2}\s?([A-Za-z]{3})(?![\p{L}/])/u.exec(p.raw);
+  const armHap = (letters: string[]) => (arms && arms[1].toLowerCase() === arms[2].toLowerCase() && [...arms[1]].map((c) => c.toUpperCase()).sort().join('') === letters.join('') ? letters.reduce((h, c, k) => h + (arms[1].includes(c) ? 1 << k : 0), 0) : undefined);
+  const data = has(p, /lai phan tich|dong hop[^.;]{0,30}\blan\b|giao tu|ba diem/) ? classes(p) : null;
+  const found = data && threePoint(data.counts);
+  if (data && found) {
+    // trật tự, khoảng cách là thứ cần suy ra: luôn mở ở một cách thử khác đáp số
+    const mid = found.mid === 1 ? 0 : 1;
+    const hap = armHap(data.letters) ?? (found.hap === 7 ? 3 : 7);
+    const d = [found.d1, found.d2].includes(20) ? 25 : 20;
+    const r = fig3({letters: data.letters, mid, hap, counts: data.counts, ...(data.traits ? {traits: data.traits} : {})}, {d1: d, d2: d, c: 1}, data.used);
+    return {...r, bp: {...r.bp, socraticQuestion: 'Trong đề, hai lớp nào đông nhất và hai lớp nào ít nhất? So hai cặp đó, gene nào đã đổi chỗ?'}, tell: 'Trật tự gene, khoảng cách và nhiễu là thứ cần tìm nên mô hình mới chỉ là một cách thử: đổi gene nằm giữa, kéo hai khoảng cách và hệ số trùng hợp tới khi số "thử" khớp số của đề.'};
+  }
+  const map = mapOf(p);
+  if (!map) return null;
+  const value = (re: RegExp) => {
+    const m = re.exec(p.t);
+    const hit = m && p.nums.find((n) => n.value === Number(m[1].replace(',', '.')));
+    if (hit) map.used.add(hit);
+    return m ? Number(m[1].replace(',', '.')) : undefined;
+  };
+  const cc = value(/he so trung hop[^0-9]{0,20}(\d+(?:[.,]\d+)?)/);
+  const noise = value(/(?<!bao )\bnhieu\b(?: \(?i\)?)?\s*(?:=|la|bang|:)\s*(\d+(?:[.,]\d+)?)/);
+  const none = has(p, /nhieu hoan toan|khong (?:xay ra |co )?trao doi cheo kep/);
+  const c = none ? 0 : cc ?? (noise !== undefined ? 1 - noise : 1);
+  if (!(c >= 0 && c <= 1)) return null;
+  const hide = asksGene(p);
+  const mid = hide ? (map.mid === 1 ? 0 : 1) : map.mid;
+  const r = fig3({letters: map.letters, mid, hap: armHap(map.letters) ?? 7}, {d1: map.d1, d2: map.d2, c}, map.used);
+  if (hide) return askedBp(r, 'Khoảng cách nào lớn nhất thì hai gene ấy đứng ở đâu? Đổi thẻ trật tự rồi đọc lại bản đồ.');
+  const tell = cc === undefined && noise === undefined && !none && !has(p, /khong co nhieu/) ? 'Đề không cho hệ số trùng hợp nên mô hình coi hai chỗ trao đổi chéo độc lập (C = 1).' : '';
   return tell ? {...r, tell} : r;
 }
 
@@ -715,21 +956,31 @@ function topic(p: Problem): Reading | null {
   return r && n && n !== '4' && /BIO_(?:MITOSIS|MEIOSIS)/.test(hit![1]) ? {...r, tell: `Mô hình minh họa tế bào 2n = 4, đề cho 2n = ${n}.`} : r;
 }
 
-/** đề hỏi chính kiểu gene của bố mẹ: đặt sẵn đáp án là giải hộ. Để thẻ đồng hợp cùng kiểu hình, học sinh đổi thẻ tới khi có đứa con như đề. */
+/**
+ * Đề hỏi kiểu gene: thẻ suy ra từ lời đề không được đặt sẵn. Trội dị hợp đổi sang đồng hợp cùng kiểu hình, trội đồng hợp đổi sang dị hợp;
+ * kiểu gene đề viết sẵn, nói rõ, hoặc buộc phải có theo kiểu hình (lặn, con đực XY, nhóm O, AB) thì giữ. Học sinh đổi thẻ tới khi có đứa con như đề.
+ */
 function onTrial(p: Problem, r: Reading | null): Reading | null {
-  const fig = r?.bp.meta?.drawn as {kind: string; pick?: Record<string, string>} | undefined;
-  if (!r || fig?.kind !== 'cross' || !fig.pick || !has(p, /kieu (?:gene|gen)[^.?;]{0,30}\b(?:bo|me|cha|vo|chong|p|cay dem lai)\b/) || has(p, /di hop|mang (?:gene|gen|allele|alen)/)) return r;
-  const pure = (g: string) => g.replace(/([PQ])i/, '$1$1').replace(/Mm/, 'MM').replace(/([A-D])[a-d]/g, '$1$1');
-  const pick = Object.fromEntries(Object.entries(fig.pick).map(([k, g]) => [k, pure(g)]));
+  const fig = r?.bp.meta?.drawn as {kind: string; mode?: string; pick?: Record<string, string>} | undefined;
+  if (!r || fig?.kind !== 'cross' || !fig.pick || !asksGene(p) || /X\s?[Aa]\s?(?:X\s?[Aa]|Y)\s*(?:x|×)/.test(p.raw)) return r;
+  const written = [...p.raw.matchAll(TOKEN)].map((m) => genotype(m[1])?.g);
+  const carrier = has(p, /di hop|mang (?:gene|gen|allele|alen)/);
+  const given = (g: string) => written.includes(g) || (has(p, /dong hop troi/) && g === g.toUpperCase()) || (carrier && /^(?:Mm|[PQ]i|(?:Aa|Bb|Dd)+)$/.test(g));
+  const swap = (g: string) => (fig.mode === 'x' ? {Mm: 'MM', MM: 'Mm'}[g] ?? g
+    : fig.mode === 'abo' ? {Pi: 'PP', PP: 'Pi', Qi: 'QQ', QQ: 'Qi'}[g] ?? g
+      : g.replace(/([ABD])([abd]|\1)/g, (_, up: string, other: string) => up + (other === up ? up.toLowerCase() : up)));
+  const pick = Object.fromEntries(Object.entries(fig.pick).map(([k, g]) => [k, given(g) ? g : swap(g)]));
   if (JSON.stringify(pick) === JSON.stringify(fig.pick)) return r;
-  const {bp} = cross({...fig, pick}, r.sure);
-  return {...r, bp: {...bp, socraticQuestion: 'Với hai thẻ đang đặt, đời con có đứa nào giống trong đề không? Nếu không, bố mẹ phải mang thêm allele nào?'}, tell: 'Đề hỏi kiểu gene của bố mẹ nên hai thẻ mới chỉ là một cách thử: đổi thẻ tới khi đời con xuất hiện đúng như đề.'};
+  return askedBp(cross({...fig, pick}, r.sure), 'Với hai thẻ đang đặt, đời con có đứa nào giống trong đề không? Nếu không, bố mẹ phải mang thêm allele nào?');
 }
 
 export function life(p: Problem): Reading | null {
   if (has(p, /tam giac|duong tron|ham so|phuong trinh duong|hinh chop|dien tro|mach dien|con lac|thau kinh|tieu cu|van toc|gia toc|lo xo|dao dong/)) return null;
   // đề đã nói gene nằm trên X và chỉ có bố mẹ, con: là bài lai, không phải bài đoán kiểu di truyền từ phả hệ
   const onX = has(p, /(?:tren|thuoc) (?:nst|nhiem sac the)(?: gioi tinh)? x\b/) && !has(p, /pha he|\bong\b|\bba (?:noi|ngoai)\b/);
+  const two = linkage3(p) ?? linkX(p);
+  if (two) return two;
+  if (twoOnX(p)) return pedigree(p);
   const bred = abo(p) ?? (onX ? sexLinked(p) : null);
   if (bred) return onTrial(p, bred);
   return linkage(p) ?? pedigree(p) ?? onTrial(p, sexLinked(p) ?? mendel(p)) ?? food(p) ?? codons(p) ?? doubling(p) ?? growth(p) ?? limits(p) ?? hardy(p) ?? topic(p);

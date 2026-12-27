@@ -4,7 +4,7 @@
  * thước đo B (thang log) có vạch B₀ khi không có lõi.
  */
 import type {Shape} from './types';
-import {C, arrow, cylH, f1, seeded, STEEL, txt} from './sceneKit';
+import {C, cylH, f1, seeded, STEEL, txt, vec} from './sceneKit';
 import {along, COIL_L, COIL_R, CORE_L, CORE_R, electromagnet, fieldAt, fieldLevel, fieldLines, wiresOf} from './electromagnetField';
 
 export const EM_VIEW: [number, number] = [640, 360];
@@ -169,7 +169,7 @@ export function drawElectromagnet(p: {N: number; I: number; x: number}, t: numbe
     const dir = p.x > 0 ? -1 : 1;
     const len = 14 + 50 * pull * Math.min(1, B0 / 0.02);
     const ax = dir > 0 ? cx0 + cw : cx0;
-    out.push(arrow(ax, CY + 48, ax + dir * len, CY + 48, C.red, 3), txt(ax + (dir * len) / 2, CY + 65, 'lực hút', {size: 12, fill: C.red, bold: true}));
+    out.push(vec(ax, CY + 48, ax + dir * len, CY + 48, C.red, 3), txt(ax + (dir * len) / 2, CY + 65, 'lực hút', {size: 12, fill: C.red, bold: true}));
   }
 
   // thước đo B (thang log 0,01 mT → 1,6 T)

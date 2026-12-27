@@ -100,6 +100,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
   const local = u * procs.length - seg;
   const cur: GasState = along(procs[seg], local, n, gamma);
   const pts: GasState[] = procs.flatMap((p) => Array.from({length: 40}, (_, i) => along(p, i / 39, n, gamma)));
+  const end = veil ? pts[pts.length - 1] : cur; // dựng từ đề: ghi trạng thái cuối, để số đề cho ở cuối quá trình luôn đọc được
   const Vmax = Math.max(...pts.map((s) => s.V)) * 1.12;
   const pmax = Math.max(...pts.map((s) => s.p)) * 1.15;
   const sx = (V: number) => 44 + (V / Vmax) * 300;
@@ -172,7 +173,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
           })}
           {procs.map((p, i) => <circle key={`c${i}`} cx={sx(p.from.V)} cy={sy(p.from.p)} r="3.4" fill="#1D1B16" />)}
           <circle cx={sx(cur.V)} cy={sy(cur.p)} r="6.5" fill="#E11D48" stroke="#fff" strokeWidth="2" data-testid="gas-point" />
-          <text x="130" y="228" fontSize="10" fill={stats.Wnet >= 0 ? '#1D4ED8' : '#BE123C'}>{mode === 'one' ? `Từ ${vt(`${fmtNum(procs[0].from.p, 3)} atm; ${fmtNum(procs[0].from.V, 3)} L`)} đến ${vt(`${fmtNum(cur.p, 3)} atm; ${fmtNum(cur.V, 3)} L`)}` : stats.Wnet >= 0 ? 'Chiều kim đồng hồ: khí sinh công' : 'Ngược chiều kim đồng hồ: nhận công'}</text>
+          <text x="130" y="228" fontSize="10" fill={stats.Wnet >= 0 ? '#1D4ED8' : '#BE123C'}>{mode === 'one' ? `Từ ${vt(`${fmtNum(procs[0].from.p, 3)} atm; ${fmtNum(procs[0].from.V, 3)} L`)} đến ${vt(`${fmtNum(end.p, 3)} atm; ${fmtNum(end.V, 3)} L`)}` : stats.Wnet >= 0 ? 'Chiều kim đồng hồ: khí sinh công' : 'Ngược chiều kim đồng hồ: nhận công'}</text>
           <MarkLayer marks={tmarks} />
         </svg>
       </div>

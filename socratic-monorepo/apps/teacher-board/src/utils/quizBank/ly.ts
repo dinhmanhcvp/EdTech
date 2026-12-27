@@ -22,12 +22,12 @@ export const LY = String.raw`
 
 # PHYS_TWO_MOVERS
 @ Vật lí 10 · Chuyển động thẳng đều (Khoa học tự nhiên 7 · Tốc độ)
-? Chuyển động thẳng đều: x = x₀ + v(t − t₀). Hai vật gặp nhau khi x₁ = x₂. Đi ngược chiều thì khoảng cách giảm theo tổng hai tốc độ, đi cùng chiều thì giảm theo hiệu hai tốc độ.
+? Chuyển động thẳng đều: x = x₀ + v(t − t₀). Hai vật gặp nhau khi x₁ = x₂. Đi ngược chiều thì khoảng cách giảm theo tổng hai tốc độ, đi cùng chiều thì giảm theo hiệu hai tốc độ. Vật quay lại: tốc độ trung bình = quãng đường : thời gian, vận tốc trung bình = độ dịch chuyển : thời gian.
 = Hai xe chuyển động thẳng đều trên cùng một con đường. | Xét xem trong mỗi giờ khoảng cách giữa hai xe đổi bao nhiêu.
 + Đi ngược chiều lại gần nhau thì khoảng cách giảm theo tổng hai tốc độ | Cả hai xe cùng góp phần rút ngắn
 + Trên đồ thị tọa độ theo thời gian, lúc gặp nhau là giao điểm hai đường | Tại đó hai xe có cùng tọa độ ở cùng thời điểm
 - Đi cùng chiều thì xe sau luôn đuổi kịp xe trước nếu chờ đủ lâu | Xe sau phải nhanh hơn thì khoảng cách mới giảm
-- Đi ngược chiều thì hai xe luôn gặp nhau ở đúng giữa đường | Chỉ đúng khi hai tốc độ bằng nhau và xuất phát cùng lúc
+- Một xe đi từ A tới B rồi về A thì tốc độ trung bình và vận tốc trung bình cả chuyến bằng nhau | Về đúng chỗ cũ thì độ dịch chuyển bằng không, còn quãng đường đã đi thì không
 ~ Xe sau chạy 50 km/h đuổi theo xe trước chạy 40 km/h, đang cách 20 km. Một bạn nói: “Xe sau đi hết 20 km là tới, mất 20 chia 50 giờ.” Nhận xét nào đúng? | Trong lúc xe sau đi 20 km, xe trước làm gì? | Xe trước vẫn đi tiếp, mỗi giờ xe sau chỉ rút ngắn được hiệu hai tốc độ.
 > Sau một giờ mỗi xe đi được bao xa? | Khoảng cách 20 km lúc này thay đổi bao nhiêu? | Muốn rút hết khoảng cách thì cần bao nhiêu lần như vậy?
 * Sai, vì xe trước cũng đi tiếp nên phải chia cho hiệu hai tốc độ
@@ -759,4 +759,44 @@ export const LY = String.raw`
 . Ngồi sau cửa kính dễ cháy nắng hơn ngoài trời
 . Phòng có cửa kính luôn mát hơn ngoài trời nắng
 . Ánh sáng qua kính chỉ còn lại màu đỏ và màu tím
+
+# PHYS_HEAT_MIX
+@ Vật lí 12 · Vật lí nhiệt: nội năng, nhiệt dung riêng; KHTN 8 · Năng lượng nhiệt
+? Vật đổi nhiệt độ mà không chuyển thể: Q = mcΔt. Hệ cách nhiệt: tổng nhiệt lượng tỏa ra bằng tổng nhiệt lượng thu vào. Nhiệt tự truyền từ vật nóng sang vật lạnh tới khi cùng nhiệt độ.
+= Thả một miếng kim loại nóng vào nước trong bình cách nhiệt. | Xét riêng từng vật: nó nhận hay mất nhiệt, m và c của nó là bao nhiêu?
++ Khi đã cân bằng, miếng kim loại và nước có cùng nhiệt độ | Còn chênh lệch nhiệt độ thì nhiệt còn truyền
++ Nhiệt lượng kim loại tỏa ra bằng nhiệt lượng nước thu vào nếu bỏ qua bình | Hệ cách nhiệt nên năng lượng không mất ra ngoài
+- Nhiệt độ cân bằng luôn bằng trung bình cộng hai nhiệt độ đầu | Chỉ đúng khi hai bên có tích mc bằng nhau
+- Vật có khối lượng lớn hơn luôn tỏa nhiều nhiệt hơn | Nhiệt lượng còn phụ thuộc c, độ biến thiên nhiệt độ và vật ấy nóng hay lạnh
+~ Một bạn đo nhiệt dung riêng của đồng bằng cốc thủy tinh hở và được số lớn hơn bảng. Giải thích nào hợp lí? | Nhiệt đồng tỏa ra có vào hết nước không? Bạn ấy tính phần nào? | Một phần nhiệt ra cốc và không khí, nước ấm lên ít hơn; tính c từ nhiệt nước thu thì ra số nhỏ, tính từ phương trình có đủ cốc mới đúng.
+> Trong phương trình bạn ấy viết, thiếu những nơi nhận nhiệt nào? | Nước ấm lên ít hơn hay nhiều hơn so với khi cách nhiệt tốt? | Từ c = Q/(mΔt), Q đem chia bị tính thiếu thì c ra lớn hay nhỏ?
+* Kết quả ấy phải nhỏ hơn bảng, cần kiểm lại cách đo
+. Cốc hấp thụ nhiệt thì luôn làm c đồng đo được lớn hơn
+. Đồng ở trong cốc hở tự đổi nhiệt dung riêng
+! Trộn m kg nước ở 80 °C với 3m kg nước ở 20 °C trong bình cách nhiệt. Nhiệt độ cân bằng gần mức nào? | Bên nào nhiều nước hơn thì nhiệt độ chung nằm gần bên ấy. Gần tới đâu? | 80 − t = 3(t − 20) nên t = 35 °C.
+> Nước nóng giảm bao nhiêu độ, nước lạnh tăng bao nhiêu độ, viết theo t? | Hai khối lượng khác nhau mấy lần? | c có cần biết không khi hai bên cùng là nước?
+* 35 °C
+. 50 °C
+. 65 °C
+. 44 °C
+
+# PHYS_KETTLE
+@ Vật lí 12 · Nhiệt dung riêng, nhiệt hóa hơi riêng; KHTN 8 · Năng lượng nhiệt
+? Đun nóng: Q = mcΔt. Điện năng A = Pτ, hiệu suất H = Q/A. Ở áp suất thường nước sôi ở 100 °C, khi sôi thu thêm Q = Lm để hóa hơi.
+= Đun nước trong ấm điện từ nhiệt độ phòng tới khi sôi rồi đun thêm. | Đoạn nào nhiệt độ tăng, đoạn nào đứng yên, mỗi đoạn năng lượng dùng vào việc gì?
++ Khi nước đã sôi, đun tiếp thì nhiệt độ vẫn giữ ở 100 °C | Năng lượng nhận thêm dùng để hóa hơi
++ Cùng ấm, cùng nhiệt độ đầu, nước gấp đôi thì thời gian đun sôi gấp đôi nếu bỏ qua vỏ ấm | Q tỉ lệ thuận với m còn P không đổi
+- Ấm công suất lớn hơn làm nước sôi ở nhiệt độ cao hơn | Nhiệt độ sôi do áp suất quyết định, công suất chỉ làm sôi nhanh hơn
+- Hiệu suất của ấm bằng điện năng chia cho nhiệt lượng nước nhận | Phải lấy phần có ích chia cho phần tiêu thụ
+~ Quảng cáo: “Ấm công suất gấp đôi giúp tiết kiệm một nửa điện cho mỗi lần đun.” Em đánh giá thế nào? | Điện năng bằng tích của hai đại lượng nào? Cả hai đổi ra sao? | Công suất gấp đôi thì thời gian còn khoảng một nửa, tích Pτ gần như không đổi nên điện tiêu thụ xấp xỉ như cũ.
+> Lượng nước và nhiệt độ đầu giữ nguyên thì Q cần có đổi không? | P tăng gấp đôi thì τ đổi thế nào? | Tích Pτ lúc này so với trước ra sao?
+* Sai, điện năng cho một lần đun gần như không đổi
+. Đúng, vì thời gian đun giảm đi một nửa
+. Đúng, vì ấm mạnh hơn nên ít thất thoát một nửa
+! Ấm 1000 W, hiệu suất 80 % đun 2 kg nước từ 20 °C tới sôi, lấy c = 4200 J/(kg·K). Thời gian đun gần nhất là bao nhiêu? | Mỗi giây nước thật sự nhận bao nhiêu jun? | Q = 2·4200·80 = 672000 J, mỗi giây nhận 800 J nên τ = 840 s = 14 phút.
+> Nước cần bao nhiêu jun để tới 100 °C? | Trong 1000 J ấm tiêu thụ mỗi giây, nước nhận được mấy phần? | Lấy phần nào chia cho phần nào để ra thời gian?
+* 14 phút
+. 11 phút
+. 9 phút
+. 18 phút
 `;

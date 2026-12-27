@@ -432,6 +432,14 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Viết:** `nhiệt dung riêng` · `nhiệt nóng chảy riêng` · `nhiệt lượng cân bằng nhiệt` · `đồ thị chuyển thể của nước đá` · `Q = mcΔt` · `Q = m.c.Δt` · `Q = mc(t2 - t1)` · `Q = λm` · `Q = Lm` · `Q = mc\Delta t`
 - **Chỉnh:** kéo thanh trượt Khối lượng nước đá; kéo con trỏ trên trục hoành để đọc giá trị các đường.
 
+### PHYS_HEAT_MIX — Cân bằng nhiệt
+- **Viết:** `cân bằng nhiệt` · `nhiệt lượng kế` · `trộn nước nóng với nước lạnh` · hoặc cả đề thả kim loại nóng vào nước, pha nước nóng với nước lạnh (hỏi nhiệt độ cân bằng, khối lượng, nhiệt dung riêng, nhiệt độ đầu).
+- **Chỉnh:** chọn Vật thả vào, Bình đựng; kéo thanh trượt khối lượng, nhiệt độ đầu; trên bảng cầm vật thả, mực nước, nút nhiệt độ.
+
+### PHYS_KETTLE — Đun nước
+- **Viết:** `ấm siêu tốc` · `đun nước bằng ấm điện` · `ấm đun nước` · hoặc cả đề đun nước cho khối lượng hay số lít, nhiệt độ, công suất, thời gian, hiệu suất.
+- **Chỉnh:** chọn Dụng cụ, Khi nước sôi; kéo Khối lượng nước, Công suất, Hiệu suất; trên bảng cầm núm công suất, mực nước, nút nhiệt độ đầu.
+
 ### PHYS_THERMOMETER — Nhiệt độ và các thang đo: Celsius, Kelvin, Fahrenheit
 - **Viết:** `thang nhiệt độ` · `nhiệt độ tuyệt đối` · `nhiệt kế` · `thang Celsius Kelvin Fahrenheit` · `T = t + 273` · `T(K) = t(°C) + 273` · `T = t + 273,15`
 - **Chỉnh:** kéo thanh trượt Nhiệt độ cần đổi; kéo con trỏ trên trục hoành để đọc giá trị các đường.
@@ -682,6 +690,11 @@ Chỉ cần viết **vế trái**, viết **thiếu**, hoặc viết **các ch�
 ### CHEM_POLYMER — Polymer: trùng hợp và trùng ngưng
 - **Viết:** `trùng hợp` · `trùng ngưng` · `polymer` · `mắt xích` · `nylon-6,6`
 - **Chỉnh:** chọn polymer; kéo thanh trượt Số mắt xích n.
+
+### CHEM_SOLUTION_MIX — Pha dung dịch và nồng độ
+- **Viết:** `pha dung dịch và nồng độ` · `nồng độ phần trăm và nồng độ mol` · `pha loãng dung dịch` · `C% = mct/mdd.100%` · `C_M = n/V` · `C_1V_1 = C_2V_2`
+- **Viết đề:** `Hòa tan 20 g NaOH vào nước được 500 ml dung dịch. Tính nồng độ mol.` · `Cần thêm bao nhiêu ml nước vào 200 ml dung dịch NaOH 1,5M để được dung dịch NaOH 0,5M?` · `Cần bao nhiêu gam tinh thể CuSO4.5H2O để pha được 200 g dung dịch CuSO4 16%?`
+- **Chỉnh:** chọn Cách làm (hòa tan, định mức, pha loãng, trộn) và Chất tan; kéo thanh trượt khối lượng, thể tích, nồng độ, độ tan, khối lượng riêng D; nút Chạy/Dừng và thanh Tiến trình pha.
 
 ### CHEM_ELECTROLYSIS — Điện phân và định luật Faraday
 - **Viết:** `điện phân` · `điện phân dung dịch NaCl` · `mạ điện` · `điều chế nhôm` · `m = AIt/nF` · `m = AIt/(96500n)` · `m = \frac{AIt}{nF}` · `n_e = \frac{It}{F}`

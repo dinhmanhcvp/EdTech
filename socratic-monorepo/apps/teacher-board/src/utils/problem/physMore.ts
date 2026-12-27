@@ -18,25 +18,116 @@ const NOT_MOVERS = /(?<!\p{L})(?:sóng|sông|dòng nước|dòng điện|điện
 
 /** đề gọi tên phương tiện nào thì vẽ đúng phương tiện đó; `near` là đoạn lời quanh vận tốc của nó */
 function ride(near: string): string | undefined {
-  const m = [...near.matchAll(/(xe dap)|(xe may|mo to|xe gan may)|(o to|xe tai|xe khach|xe con|xe buyt)|(di bo|chay bo|ban (?:nam|nu|an|binh|hoc sinh)|nguoi)/g)].pop();
+  const m = [...near.matchAll(/(xe dap|dap xe)|(xe may|mo to|xe gan may)|(o to|xe tai|xe khach|xe con|xe buyt|lai xe)|(di bo|chay bo|ban (?:nam|nu|an|binh|hoc sinh)|nguoi)/g)].pop();
   return m && (m[1] ? 'bike' : m[2] ? 'moto' : m[3] ? 'car' : 'walk');
 }
 
+/** có quay đầu: "quay lại", "trở về", "rồi … về" */
+const turns = (p: Problem) => /quay (?:lai|ve|dau)|tro (?:lai|ve)/.test(p.t) || /(?<!\p{L})(?:rồi|sau đó|lúc|lượt|khi) (?:[\p{L}]+ ){0,3}?về(?!\p{L})/u.test(p.s);
+const TWO = /hai (?:xe|nguoi|vat|ban|o to|dong tu)|(?:xe|nguoi|vat) (?:thu )?(?:hai|kia)(?![a-z])|gap/;
+const WATER = /(?<![a-z])(?:ca ?no|thuyen|xuoi|boi|nguoc dong|nuoc)(?![a-z])/;
+const [FROM_A, FROM_B] = [/(?<![a-z])tu a (?:di )?(?:den|toi|ve) b(?![a-z])/, /(?<![a-z])tu b (?:di )?(?:den|toi|ve) a(?![a-z])/];
+const REST = /(?<![a-z])(?:nghi|dung|doi|o lai|luu lai)(?![a-z])/;
+
+/** vận tốc của đề; đã kể "lần lượt" rồi nhắc lại từng xe thì mỗi số chỉ tính một lần */
+function speedsOf(p: Problem): {speeds: Num[]; again: Num[]} {
+  const all = p.nums.filter((n) => n.fam === 'speed');
+  const speeds = all.filter((n, i) => all.findIndex((q) => q.si === n.si) === i);
+  return all.length > 2 && all[0].list && speeds.length === 2 ? {speeds, again: all.filter((n) => !speeds.includes(n))} : {speeds: all, again: []};
+}
+
+/** phương tiện của từng vận tốc, tìm trong lời quanh nó */
+function ridesOf(p: Problem, speeds: Num[]): string[] {
+  const kinds = speeds.map((n, i) => ride(p.t.slice(speeds[i - 1]?.end ?? 0, n.at)) ?? ride(p.t.slice(n.end, speeds[i + 1]?.at ?? p.t.length)) ?? ride(p.t) ?? 'car');
+  // "một xe máy và một ô tô … lần lượt 40 và 60": xe và vận tốc đi theo thứ tự kể
+  const said = [...new Set([...p.t.matchAll(/xe dap|dap xe|xe may|mo to|o to|xe tai|xe khach|lai xe|di bo|chay bo/g)].map((m) => ride(m[0])!))];
+  if (speeds.length === 2 && speeds[0].list && speeds[0].list === speeds[1].list && said.length === 2) return said;
+  // "người" không nói đi bằng gì: nhìn tốc độ
+  return kinds.map((k, i) => (k !== 'walk' || /di bo|chay bo/.test(p.t) || speeds[i].si <= 2.5 ? k : speeds[i].si <= 28 / 3.6 ? 'bike' : 'moto'));
+}
+/** lời nói thời gian này là lúc nghỉ ở đầu đường */
+const resting = (n: Num) => n.fam === 'time' && (REST.test(n.before.split(/[,.;]/).pop()!.slice(-25)) || /^ ?(?:roi )?(?:moi )?(?:nghi|dung)/.test(n.after));
+
+/** đi từ A tới B rồi quay về (một xe), hoặc hai xe mà xe đi trước quay lại gặp xe kia */
+const turning: Reader = (p) => {
+  if (!turns(p) || !MOVER.test(p.t) && !/(?<![a-z])(?:chay|di bo)(?![a-z])/.test(p.t) || NOT_MOVERS.test(p.s.replace(/rơi (?=quay|trở)/g, 'rồi ')) || WATER.test(p.t) || /(?<!\p{L})(?:hơn|kém|gấp|một nửa)(?!\p{L})/u.test(p.s)) return null;
+  const two = TWO.test(p.t);
+  const {speeds, again} = speedsOf(p);
+  const used = new Set<Num>([...speeds, ...again]);
+  if (speeds.length > 2) return null;
+  const len = grab(used, p.nums, (n) => n.fam === 'length' && !/\b(?:bao lau|hoi|tinh)\b/.test(n.before.split(/[.;?]/).pop()!) && /cach|dai|\bab\b|quang duong|doan duong|\bb\b/.test(n.before.slice(-45) + n.after.slice(0, 12)));
+  const inKm = speeds.length ? speeds.some((n) => /km/.test(n.text)) : !!len && /km/.test(len.text);
+  const [kv, kx, kt] = inKm ? [3.6, 1 / 1000, 1 / 3600] : [1, 1, 1];
+  const rest = grab(used, p.nums, resting);
+  let d = len && r6(len.si * kx);
+  const v = speeds.map((n) => r6(n.si * kv));
+  let dir = 'round';
+  if (two) {
+    // shortcut: hai xe phải đủ hai tốc độ và AB, không xuất phát lệch giờ; đề hỏi ngược lại AB thì chưa dựng
+    // "tới nơi hai xe quay lại": cả hai cùng quay
+    const each = /(?:hai xe|ca hai|moi xe|moi nguoi|hai nguoi|hai ban)(?: xe)?(?: deu| lai| cung| lap tuc)* quay|(?:hai xe|moi xe|ca hai)[^.]{0,30}?(?:toi|den) (?:noi|dich)[^.]{0,15}quay/.test(p.t);
+    if (v.length !== 2 || !d || !(each || /(?:den|toi) b(?![a-z])/.test(p.t)) || /xuat phat (?:sau|muon|truoc)|(?:phut|gio|giay) sau/.test(p.t)) return null;
+    if (/tu (?:hai (?:dia )?diem |hai dau )?a va (?:tu )?b(?![a-z])/.test(p.t) && each) {
+      dir = 'both';
+      if (/(?:tu|o) b(?![a-z])/.test(speeds[0].before.replace(/a va (?:tu )?b/, ''))) v.reverse();
+    } else if (each && FROM_A.test(p.t) && FROM_B.test(p.t)) {
+      // "ô tô đi từ A đến B và xe máy đi từ B về A": lời trước vận tốc, không có thì thứ tự kể, cho biết xe nào ở A
+      dir = 'both';
+      const at = [...speeds[0].before.matchAll(/(?:tu|o) ([ab])(?![a-z])/g)].pop()?.[1];
+      if (!speeds[0].list && at ? at === 'b' : p.t.search(FROM_B) < p.t.search(FROM_A)) v.reverse();
+    } else if (/tu (?:hai (?:dia )?diem )?a va (?:tu )?b(?![a-z])/.test(p.t)) {
+      // xe quay lại phải là xe đi từ A; lời ngay trước vận tốc cho biết xe nào ở B
+      if (/(?:den|toi) a(?![a-z])/.test(p.t)) return null;
+      dir = 'backAB';
+      if (/(?:tu|o) b(?![a-z])/.test(speeds[0].before.replace(/a va (?:tu )?b/, '')) ) v.reverse();
+    } else if (/cung (?:[a-z]+ ){0,4}?(?:tu|o|tai|roi) a(?![a-z])|(?:tu|o|tai|roi) a (?:[a-z]+ ){0,4}?cung/.test(p.t)) {
+      dir = 'back';
+      v.sort((a, b) => b - a);
+    } else return null;
+  } else {
+    if (!/(?<![a-z])(?:a|b|nha|truong)(?![a-z])|quang duong|doan duong|ca di lan ve/.test(p.t)) return null;
+    // thời gian từng lượt: nói trước chữ "quay / về" là lượt đi, nói sau là lượt về
+    const turnAt = Math.max(0, p.t.search(/quay|tro (?:lai|ve)|(?:luc|luot|khi) (?:[a-z]+ ){0,2}?ve|(?:roi|sau do) (?:[a-z]+ ){0,3}?ve/));
+    const times = p.nums.filter((n) => n.fam === 'time' && !used.has(n) && /(?:het|mat|trong|thoi gian)[^,.;]{0,15}$/.test(n.before));
+    const go = times.find((n) => n.at < turnAt);
+    const back = times.find((n) => n.at > turnAt);
+    const [t1, t2] = [go, back].map((n) => n && (used.add(n), n.si * kt));
+    const same = /cung (?:toc do|van toc)|(?:toc do|van toc) (?:do|cu|nhu cu|nhu luc di|khong doi)|nhu (?:luc|luot) di/.test(p.t);
+    let out: number | undefined = v[0];
+    let home: number | undefined = v[1] ?? (same ? v[0] : undefined);
+    // một vận tốc mà nó nói cho lượt về
+    if (v.length === 1 && !same && speeds[0].at > turnAt) [out, home] = [undefined, v[0]];
+    out ??= d && t1 ? r6(d / t1) : undefined;
+    home ??= d && t2 ? r6(d / t2) : undefined;
+    d ??= out && t1 ? r6(out * t1) : home && t2 ? r6(home * t2) : undefined;
+    out ??= d && t1 ? r6(d / t1) : undefined;
+    home ??= d && t2 ? r6(d / t2) : undefined;
+    if (!out || !home) return null;
+    // tốc độ trung bình không phụ thuộc AB: đề không cho thì lấy một đoạn vừa hình, số ấy bị che
+    d ??= r6(out * (inKm ? 1.5 : 40));
+    v.splice(0, 2, out, home);
+  }
+  const kinds = speeds.length ? ridesOf(p, speeds) : [ride(p.t) ?? 'car'];
+  const swapped = speeds.length === 2 && r6(speeds[0].si * kv) !== v[0];
+  const [xe1, xe2] = [kinds[swapped ? 1 : 0], kinds[swapped ? 0 : 1] ?? kinds[0]];
+  const noi = two ? undefined : /nha[^.]{0,40}?(?:den|toi) truong|truong[^.]{0,40}?ve nha/.test(p.t) ? 'school' : /nha[^.]{0,40}?(?:den|toi) (?:co quan|cong ty|noi lam)/.test(p.t) ? 'office' : undefined;
+  const [k1, k2, kd, kl, kr] = inKm ? ['v1', 'v2', 'd', 'tre', 'nghi'] : ['u1', 'u2', 'D', 'T0', 'Tn'];
+  const r = preset('PHYS_TWO_MOVERS', {dir, unit: inKm ? 'kmh' : 'ms', [k1]: v[0], [k2]: v[1], [kd]: d, [kl]: 0, [kr]: rest ? r6(rest.si * kt) : 0, xe1, xe2, noi}, used);
+  if (!r || two) return r;
+  return {...r, bp: {...r.bp, recognizedLatex: '\\text{Đi từ A tới B rồi quay về}', socraticQuestion: 'Trước khi chạy: em đoán đồ thị tọa độ – thời gian của cả chuyến có hình gì? Sau khi chạy: so quãng đường đã đi với độ dịch chuyển lúc xe về tới A. Một bạn lấy trung bình cộng hai tốc độ làm tốc độ trung bình: hai lượt tốn thời gian có bằng nhau không?'}};
+};
+
 const movers: Reader = (p) => {
-  if (/quay (?:lai|ve|dau)|tro (?:lai|ve)/.test(p.t) || !MEET.test(p.t) || !MOVER.test(p.t) || NOT_MOVERS.test(p.s) || /(?<!\p{L})(?:hơn|kém) [^.,;]{0,20}\d[^.,;]{0,8}(?:km\/h|m\/s)|km\/h [^.,;]{0,4}hơn/u.test(p.s)) return null;
-  const used = new Set<Num>();
-  const speeds = p.nums.filter((n) => n.fam === 'speed');
+  if (turns(p) || !MEET.test(p.t) || !MOVER.test(p.t) || NOT_MOVERS.test(p.s) || /(?<!\p{L})(?:hơn|kém) [^.,;]{0,20}\d[^.,;]{0,8}(?:km\/h|m\/s)|km\/h [^.,;]{0,4}hơn/u.test(p.s)) return null;
+  const {speeds, again} = speedsOf(p);
+  const used = new Set<Num>(again);
   if (!speeds.length || speeds.length > 2) return null;
   const inKm = speeds.some((n) => /km/.test(n.text));
   const kv = inKm ? 3.6 : 1;
   const kx = inKm ? 1 / 1000 : 1;
   const kt = inKm ? 1 / 3600 : 1;
   speeds.forEach((n) => used.add(n));
-  // mỗi vận tốc: tìm tên xe trong đoạn từ sau vận tốc trước tới nó, không có thì đoạn ngay sau, rồi cả đề
-  const rides = speeds.map((n, i) => ride(p.t.slice(speeds[i - 1]?.end ?? 0, n.at)) ?? ride(p.t.slice(n.end, speeds[i + 1]?.at ?? p.t.length)) ?? ride(p.t) ?? 'car');
-  const kmh = speeds.map((n) => n.si * 3.6);
-  // "người" không nói đi bằng gì: nhìn tốc độ
-  const kinds = rides.map((k, i) => (k !== 'walk' || /di bo|chay bo/.test(p.t) || kmh[i] <= 9 ? k : kmh[i] <= 28 ? 'bike' : 'moto'));
+  const kinds = ridesOf(p, speeds);
   const kindOf = (x: number) => kinds[v0.indexOf(x)] ?? kinds[0];
   const v0 = speeds.map((n) => r6(n.si * kv));
   let v = speeds.map((n) => r6(n.si * kv));
@@ -191,4 +282,4 @@ const photoelectric: Reader = (p) => {
   return preset('PHYS_PHOTOELECTRIC', {metal: named ?? 'other', A, lam: L, U}, used);
 };
 
-export const physMore: Reader = (p: Problem): Reading | null => photoelectric(p) ?? rail(p) ?? movers(p);
+export const physMore: Reader = (p: Problem): Reading | null => photoelectric(p) ?? rail(p) ?? turning(p) ?? movers(p);

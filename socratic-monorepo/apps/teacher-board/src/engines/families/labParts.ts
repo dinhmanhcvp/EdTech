@@ -115,7 +115,8 @@ export function labelBottle(sk: Skin | null, title: string, sub = '', accent = '
   g.textBaseline = 'middle';
   const fit = (text: string, weight: number, size: number, min: number) => {
     g.font = `${weight} ${size}px sans-serif`;
-    while (g.measureText(text).width > 470 && size > min) g.font = `${weight} ${(size -= 4)}px sans-serif`;
+    // 380/512 của cung 150°: rộng hơn thì hai đầu chữ khuất ra hông chai
+    while (g.measureText(text).width > 380 && size > min) g.font = `${weight} ${(size -= 4)}px sans-serif`;
   };
   fit(title, 800, 140, 34);
   g.fillText(title, 256, sub ? 148 : 190);

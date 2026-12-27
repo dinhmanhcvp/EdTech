@@ -168,14 +168,18 @@ def run(server, job, work):
     print(f"Việc {jid}: {job['keyword']}")
     t0 = time.time()
     try:
-        errors = gate({"keyword": job["keyword"]}, work)["errors"]
-        if errors:
-            call(server, f"{path}/fail", {"reason": errors[0]})
-            return print(errors[0])
-        plan = ask(server, f"{path}/plan")
-        near = gate({"near": plan["near"]}, work)["near"] if plan["near"] else []
-        like = snap(work, work / "chuan-dep.png") if near else None
-        print(f"Họ {plan['family']}, học theo: {', '.join(plan['near']) or 'chỉ mô hình mẫu'}")
+        plan, near, like = None, [], None
+        if job.get("baseId"):  # việc sửa: máy chủ soạn từ bản gốc, không kiểm trùng tên, không chọn họ
+            print(f"Sửa {job['baseId']} v{job['baseVersion']}: {job['say']}")
+        else:
+            errors = gate({"keyword": job["keyword"]}, work)["errors"]
+            if errors:
+                call(server, f"{path}/fail", {"reason": errors[0]})
+                return print(errors[0])
+            plan = ask(server, f"{path}/plan")
+            near = gate({"near": plan["near"]}, work)["near"] if plan["near"] else []
+            like = snap(work, work / "chuan-dep.png") if near else None
+            print(f"Họ {plan['family']}, học theo: {', '.join(plan['near']) or 'chỉ mô hình mẫu'}")
         errors, tried = [], []
         for attempt in range(REPAIRS + 1):
             try:
@@ -211,6 +215,14 @@ def run(server, job, work):
         call(server, f"{path}/fail", {"reason": str(e)[:480]})
 
 
+def next_job(server):
+    """Hết việc thì nhờ máy chủ xếp một việc tự sửa (nếu có), rồi nhận luôn."""
+    job = call(server, "/jobs/claim")["job"]
+    if not job and call(server, "/jobs/improve")["job"]:
+        job = call(server, "/jobs/claim")["job"]
+    return job
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--server", default="http://127.0.0.1:8000")
@@ -221,7 +233,7 @@ def main():
     if not os.getenv("ADMIN_TOKEN"):
         ap.error("đặt biến ADMIN_TOKEN")
     while True:
-        job = call(args.server.rstrip("/"), "/jobs/claim")["job"]
+        job = next_job(args.server.rstrip("/"))
         if job:
             work = Path(args.work).resolve() / job["id"]
             work.mkdir(parents=True, exist_ok=True)

@@ -6,7 +6,7 @@ import { setupHiDpiCanvas } from './visualKit';
 import {angleArc, glowPath, hatch, hudCard, lensBody, shadedBlock, stageFill} from '../utils/canvasKit';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
 import { computeProjectile } from '../utils/physics';
-import { useVeil, veilText } from '../utils/problem/veil';
+import { CALC, useVeil, veilText } from '../utils/problem/veil';
 import { Waves, Zap, Compass, ArrowUpRight, Scale } from 'lucide-react';
 import { formatCanvasMath } from '../utils/canvasMath';
 import { lensCase, principalRays, specialPoints, thinLensImage, type LensKind } from '../utils/thinLens';
@@ -685,10 +685,11 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         ctx.stroke();
 
         // Telemetry badges
+        const slow = veil?.given.some(([f]) => f === 'speed'); // đề cho v thì λ là số tính ra, không thì v là số tính ra
         ctx.fillStyle = '#0F172A';
         ctx.font = 'bold 10px monospace';
-        ctx.fillText(vt(`Bước sóng λ: ${lambda} mm | f: ${freq} Hz | v = λf = ${((lambda * freq) / 10).toFixed(1)} cm/s${shown < freq ? ` (chiếu chậm ${Number((freq / shown).toPrecision(2))} lần)` : ''}`), 16, LH - 18);
-        ctx.fillText(vt(`Khoảng cách 2 nguồn d: ${sourceDist} mm (${(sourceDist / lambda).toFixed(1)}λ)`), 16, LH - 6);
+        ctx.fillText(vt(`Bước sóng λ: ${slow ? CALC : ''}${lambda} mm | f: ${freq} Hz | v = λf = ${veil && !slow ? CALC : ''}${((lambda * freq) / 10).toFixed(1)} cm/s${shown < freq ? ` (chiếu chậm ${Number((freq / shown).toPrecision(2))} lần)` : ''}`), 16, LH - 18);
+        ctx.fillText(vt(`Khoảng cách 2 nguồn d: ${sourceDist} mm${veil ? '' : ` (${(sourceDist / lambda).toFixed(1)}λ)`}`), 16, LH - 6);
 
       // ==============================================================
       // 2. PHYS_RLC_PHASOR: Fresnel Vector Phasor Studio (Điện xoay chiều)

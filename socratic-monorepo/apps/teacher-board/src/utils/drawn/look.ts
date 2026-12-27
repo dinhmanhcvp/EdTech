@@ -125,7 +125,7 @@ export const wedge = (a: XY, b: XY, c: XY, color = '#D8BC8A'): Shape[] => {
 export const force = (o: XY, d: XY, len: number, name: string, col: string, side = 0): Shape[] => {
   if (len < 3) return [];
   const e: XY = [o[0] + d[0] * len, o[1] + d[1] * len];
-  return [{t: 'line', x1: o[0], y1: o[1], x2: e[0], y2: e[1], stroke: col, w: 3.6, arrow: true}, dot(o[0], o[1], 3, col), txt(e[0] + d[0] * 14 + side * 9, e[1] + d[1] * 14 + 5, name, {size: 14, bold: true, fill: col, halo: true, anchor: side > 0 ? 'start' : side < 0 ? 'end' : 'middle'})];
+  return [{t: 'line', x1: o[0], y1: o[1], x2: e[0], y2: e[1], stroke: col, w: 3.6, arrow: true, vec: 'o'}, dot(o[0], o[1], 3, col), txt(e[0] + d[0] * 14 + side * 9, e[1] + d[1] * 14 + 5, name, {size: 14, bold: true, fill: col, halo: true, anchor: side > 0 ? 'start' : side < 0 ? 'end' : 'middle'})];
 };
 /** Cây nến cháy đứng ở (x, y0), đầu ngọn lửa ở (x, y1); y1 nằm dưới y0 thì nến lộn ngược. `o` < 1: ảnh hứng được hoặc ảnh ảo. */
 export function candle(x: number, y0: number, y1: number, o = 1, t = 0): Shape[] {

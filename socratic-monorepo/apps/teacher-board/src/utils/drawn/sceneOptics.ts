@@ -1,6 +1,7 @@
 /** Hình quang học và đồ thị đọc từ nét vẽ → mô hình chạy được. */
-import {C, arrow, deg, dot, f1, f2, gripMark, ln, poly, rad, sci, sig4, txt} from '../presets/sceneKit';
+import {C, arrow, deg, dot, f1, f2, gripMark, ln, poly, rad, sci, sig4, txt, vec} from '../presets/sceneKit';
 import type {P, SceneData, Shape} from '../presets/types';
+import {HIDE} from '../problem/veil';
 import type {UV} from './graph';
 import type {Fig} from './mech';
 import {ball, candle, car, laser, protractor, rabbit, support} from './look';
@@ -288,7 +289,7 @@ export function refractionScene(fig: Fig): SceneData {
     readouts: [
       {label: 'Góc khúc xạ r', value: (p) => (snell(p).r === null ? 'không có (phản xạ toàn phần)' : `${f2(snell(p).r!)}°`)},
       {label: 'n₁ sin i', value: (p) => f2(p.n1 * Math.sin(rad(p.i)))},
-      {label: 'Góc tới hạn', value: (p) => (snell(p).crit === null ? 'không có (n₁ không lớn hơn n₂)' : `${f1(snell(p).crit!)}°`)},
+      {label: 'Góc tới hạn', value: (p) => (snell(p).crit === null ? `${HIDE}không có (n₁ không lớn hơn n₂)` : `${f1(snell(p).crit!)}°`)},
       {label: 'Phần ánh sáng bị phản xạ', value: (p) => `${f1(100 * reflectedPart(p))} %`},
       {label: 'Tốc độ ánh sáng phía trên và phía dưới', value: (p) => `${sci(3e8 / p.n1)} m/s; ${sci(3e8 / p.n2)} m/s`},
     ],
@@ -346,8 +347,9 @@ const frame = (ox: number, oy: number, w: number, h: number, X: number, Y: numbe
   const out: Shape[] = [];
   const [sx, sy] = [niceStep(X), niceStep(Y)];
   const word: Shape[] = [];
-  for (let x = sx; x <= X * 1.0001; x += sx) out.push(ln(ox + (x / X) * w, low, ox + (x / X) * w, oy - h, {stroke: C.light, w: 1})), word.push(ln(ox + (x / X) * w, oy - 3, ox + (x / X) * w, oy + 3, {stroke: C.ink, w: 1.2}), txt(ox + (x / X) * w, oy + 16, sig4(x), {size: 12}));
-  for (let y = neg ? -Math.floor(Y / sy) * sy : sy; y <= Y * 1.0001; y += sy) if (Math.abs(y) > 1e-9) out.push(ln(ox, oy - (y / Y) * h, ox + w, oy - (y / Y) * h, {stroke: C.light, w: 1})), word.push(ln(ox - 3, oy - (y / Y) * h, ox + 3, oy - (y / Y) * h, {stroke: C.ink, w: 1.2}), txt(ox - 7, oy - (y / Y) * h + 4, sig4(y), {size: 12, anchor: 'end'}));
+  const unit = (l: string) => /\(([^()]*)\)$/.exec(l)?.[1] ?? '';
+  for (let x = sx; x <= X * 1.0001; x += sx) out.push(ln(ox + (x / X) * w, low, ox + (x / X) * w, oy - h, {stroke: C.light, w: 1, aid: true})), word.push(ln(ox + (x / X) * w, oy - 3, ox + (x / X) * w, oy + 3, {stroke: C.ink, w: 1.2, aid: true}), txt(ox + (x / X) * w, oy + 16, sig4(x), {size: 12, tick: [unit(xl), x]}));
+  for (let y = neg ? -Math.floor(Y / sy) * sy : sy; y <= Y * 1.0001; y += sy) if (Math.abs(y) > 1e-9) out.push(ln(ox, oy - (y / Y) * h, ox + w, oy - (y / Y) * h, {stroke: C.light, w: 1, aid: true})), word.push(ln(ox - 3, oy - (y / Y) * h, ox + 3, oy - (y / Y) * h, {stroke: C.ink, w: 1.2, aid: true}), txt(ox - 7, oy - (y / Y) * h + 4, sig4(y), {size: 12, anchor: 'end', tick: [unit(yl), y]}));
   return [...out, arrow(ox, oy, ox + w + 22, oy, C.ink, 1.8), arrow(ox, low, ox, oy - h - 20, C.ink, 1.8), ...word, txt(ox + w + 24, oy + 33, xl, {size: 13, bold: true, anchor: 'end'}), txt(ox + 9, oy - h - 12, yl, {size: 13, bold: true, anchor: 'start'}), txt(ox - 8, oy + 16, 'O', {size: 12, anchor: 'end'})];
 };
 export function motionScene(fig: Fig): SceneData {
@@ -418,7 +420,7 @@ export function motionScene(fig: Fig): SceneData {
         const u = u0 + ((u1 - u0) * j) / 16;
         if (u <= n.u + 1e-9) out.push(dot(X(posAt(s.q, u)), gy + (velAt(s.q, u) < -1e-9 ? 33 : 26), 2.6, C.orange));
       }
-      out.push(...car(c, gy + 4, back, c - X(0)), ...(Math.abs(v) > 0.01 ? [arrow(c + back * 44, gy - 14, c + back * (56 + 24 * Math.min(1, Math.abs(v))), gy - 14, C.green, 3.2)] : []), txt(W / 2, H - 5, 'Các chấm: chỗ xe đi qua sau những khoảng thời gian bằng nhau', {size: 12, fill: '#6F6A60'}), gripMark(cur[0], cur[1]));
+      out.push(...car(c, gy + 4, back, c - X(0)), ...(Math.abs(v) > 0.01 ? [vec(c + back * 44, gy - 14, c + back * (56 + 24 * Math.min(1, Math.abs(v))), gy - 14, C.green, 3.2)] : []), txt(W / 2, H - 5, 'Các chấm: chỗ xe đi qua sau những khoảng thời gian bằng nhau', {size: 12, fill: '#6F6A60'}), gripMark(cur[0], cur[1]));
       return out;
     },
     readouts: [
@@ -462,7 +464,7 @@ const twice = (pts: UV[], u: number) => {
 export const energyTicks = (ox: number, x1: number, lo: number, hi: number, Y: (e: number) => number): Shape[] => {
   const step = niceStep(hi - lo);
   const out: Shape[] = [];
-  for (let e = Math.ceil(lo / step) * step; e < hi; e += step) out.push(ln(ox, Y(e), x1, Y(e), {stroke: C.light, w: 1}), ln(ox - 3, Y(e), ox + 3, Y(e), {stroke: C.ink, w: 1.2}), txt(ox - 7, Y(e) + 4, sig4(e), {size: 12, anchor: 'end'}));
+  for (let e = Math.ceil(lo / step) * step; e < hi; e += step) out.push(ln(ox, Y(e), x1, Y(e), {stroke: C.light, w: 1, aid: true}), ln(ox - 3, Y(e), ox + 3, Y(e), {stroke: C.ink, w: 1.2, aid: true}), txt(ox - 7, Y(e) + 4, sig4(e), {size: 12, anchor: 'end', tick: ['kJ/mol', e]}));
   return out;
 };
 /** hệ phản ứng A–B + C → A + B–C: k = 0 chất đầu, 1 trạng thái ở đỉnh, 2 sản phẩm */

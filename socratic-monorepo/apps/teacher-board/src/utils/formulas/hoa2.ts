@@ -1,6 +1,7 @@
 import type {Shape} from '../presets/types';
 import {bunsenTop} from '../presets/sceneKit';
 import {configuration, unpaired, valenceElectrons} from '../presets/hoaData';
+import {solve as mixOf} from '../presets/hoaScene3';
 import {FLAMES, HALOGEN_SALTS, MOLECULES, REDOX, SPECTRA, bondEN, bondKind, halogenResult, irTransmittance, testTubeResult} from '../presets/hoaScene1';
 import {CELLS, FARADAY, ORGANICS, POLYMERS, anodeLitres, molElectrons, polymerMass, productMass, waterReleased} from '../presets/hoaScene2';
 import {ft, nf, t, V} from './dsl';
@@ -383,6 +384,36 @@ HOA2_THEORIES.CHEM_ELECTROLYSIS = {
     anode: (c) => (el(c).melt ? hRect(338, 56, 36, 120, {rx: 2}) : hRect(349, 56, 14, 190, {rx: 2})),
     prodC: (c) => (el(c).melt ? hRing(280, 252, 22) : hRing(206, 242, 24)),
     prodA: (c) => (el(c).melt ? hRing(356, 170, 24) : hRing(356, 242, 24)),
+  },
+};
+
+// ================================================================== Pha dung dịch và nồng độ
+const mix = (c: FCtx) => mixOf(c.p, c.s as Record<string, string>);
+const val = (x: number | null, unit: string) => (x === null ? null : V(x, unit));
+HOA2_THEORIES.CHEM_SOLUTION_MIX = {
+  intro: 'Theo dõi chất tan: lượng của nó quyết định mọi nồng độ. Thêm nước thì lượng ấy giữ nguyên.',
+  lines: [
+    {title: 'Nồng độ phần trăm', tex: `${t('cp', 'C\\%')} = \\dfrac{${t('mct', 'm_{ct}')}}{${t('mdd', 'm_{dd}')}}\\cdot 100\\%`},
+    {title: 'Nồng độ mol', tex: `${t('cm', 'C_M')} = \\dfrac{${t('n', 'n')}}{${t('V', 'V_{dd}')}}\\;,\\qquad n = \\dfrac{m_{ct}}{M}`},
+    {title: 'Khối lượng riêng nối hai cách tính', tex: `m_{dd} = ${t('D', 'D')}\\cdot V_{dd}`},
+    {title: 'Pha loãng', tex: `${t('dil', 'C_1V_1 = C_2V_2')}`, when: (c) => c.s.mode.startsWith('loang')},
+    {title: 'Trộn hai dung dịch cùng chất tan', tex: `n = ${t('two', 'n_1 + n_2')}\\;,\\qquad m_{ct} = m_{ct1} + m_{ct2}`, when: (c) => c.s.mode.startsWith('tron')},
+  ],
+  terms: {
+    mct: ft('Khối lượng chất tan', 'Chỉ tính phần đã tan. Tinh thể ngậm nước thì chất tan là phần khan, nước kết tinh nhập vào dung môi.', ['solute'], (c) => val(mix(c).mct, 'g')),
+    mdd: ft('Khối lượng dung dịch', 'Bằng khối lượng chất đã tan cộng khối lượng nước, không tính phần còn đọng ở đáy.', ['solution'], (c) => val(mix(c).mdd, 'g')),
+    cp: ft('Nồng độ phần trăm', 'Số gam chất tan có trong 100 g dung dịch.', ['lens'], (c) => val(mix(c).cp, '%')),
+    cm: ft('Nồng độ mol', 'Số mol chất tan có trong 1 lít dung dịch.', ['lens'], (c) => val(mix(c).cm, 'mol/L')),
+    n: ft('Số mol chất tan', 'Khối lượng chất tan chia khối lượng mol. Pha loãng không làm đại lượng này đổi.', ['solute'], (c) => val(mix(c).n, 'mol')),
+    V: ft('Thể tích dung dịch', 'Thể tích của cả dung dịch sau khi pha, không phải thể tích nước đem dùng.', ['solution'], (c) => val(mix(c).V, 'mL')),
+    D: ft('Khối lượng riêng', 'Khối lượng của 1 mL dung dịch; phải được cho hoặc đo, không tự coi bằng 1 g/mL với dung dịch đặc.', ['solution'], (c) => (c.p.D > 0 ? V(c.p.D, 'g/mL') : null)),
+    dil: ft('Bảo toàn chất tan khi pha loãng', 'Trước và sau khi thêm nước số mol chất tan như nhau.', ['solute'], (c) => val(mix(c).n, 'mol')),
+    two: ft('Cộng lượng chất tan', 'Chất tan của hai cốc gộp lại; nồng độ mới không phải tổng hai nồng độ.', ['solute'], (c) => val(mix(c).n, 'mol')),
+  },
+  marks: {
+    solute: (c) => (['tan', 'dm'].includes(c.s.mode) ? hRing(96, 245, 50) : c.s.mode.startsWith('tron') ? hRing(82, 140, 50) : hRing(70, 290, 52)),
+    solution: (c) => (c.s.mode === 'tan' ? hRect(204, 142, 164, 200) : c.s.mode === 'dm' ? hRect(392, 106, 140, 236) : c.s.mode.startsWith('tron') ? hRect(186, 156, 188, 186) : hRect(220, 106, 144, 236)),
+    lens: (c) => (c.s.mode === 'tan' ? hRing(470, 150, 72) : c.s.mode === 'dm' ? hRing(140, 100, 54) : c.s.mode.startsWith('loang') ? hRing(478, 92, 62) : hRing(280, 58, 50)),
   },
 };
 void nf;

@@ -10,6 +10,7 @@ import {HOA_FLOW_PRESETS} from './hoaFlow';
 import {HOA_LAB_PRESETS} from './hoaLab';
 import {HOA_SCENE1_PRESETS} from './hoaScene1';
 import {HOA_SCENE2_PRESETS} from './hoaScene2';
+import {HOA_SCENE3_PRESETS} from './hoaScene3';
 import {HOA_TABLE_PRESETS} from './hoaTable';
 import {LY_CURVE_PRESETS} from './lyCurve';
 import {LY_FALL_PRESETS} from './lyFall';
@@ -18,6 +19,7 @@ import {LY_SCENE1_PRESETS} from './lyScene1';
 import {LY_SCENE2_PRESETS} from './lyScene2';
 import {LY_SCENE3_PRESETS} from './lyScene3';
 import {LY_SCENE4_PRESETS} from './lyScene4';
+import {LY_SCENE5_PRESETS} from './lyScene5';
 import {PROCESS_PRESETS} from './process';
 import {SINH2_ANAT_PRESETS} from './sinh2Anat';
 import {SINH2_CURVE_PRESETS} from './sinh2Curve';
@@ -65,10 +67,13 @@ export const PRESETS: Record<string, PresetSpec> = {
   ...LY_FALL_PRESETS,
   ...LY_SCENE1_PRESETS,
   ...LY_SCENE2_PRESETS,
+  // đứng trước đồ thị đun nước đá: "cân bằng nhiệt" mở bình nhiệt lượng kế
+  ...LY_SCENE5_PRESETS,
   ...LY_CURVE_PRESETS,
   ...LY_SCENE4_PRESETS,
   ...HOA_SCENE1_PRESETS,
   ...HOA_SCENE2_PRESETS,
+  ...HOA_SCENE3_PRESETS,
   ...HOA_CURVE_PRESETS,
   ...HOA_TABLE_PRESETS,
   ...HOA_FLOW_PRESETS,

@@ -1,6 +1,7 @@
 import {forceLayer} from '../drawn/labels';
+import {CALC, HIDE} from '../problem/veil';
 import type {P, PresetSpec, Shape} from './types';
-import {speedKnob, BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt, sig4, kg} from './sceneKit';
+import {speedKnob, BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt, vec, sig4, kg} from './sceneKit';
 import {collisionRun, dampedShm, frictionForce, longitudinal, standingMode, standingU} from './physKit';
 const cylH_ = () => ['#4A4F58', '#C9CED6', '#8E96A1', '#3D424A'];
 
@@ -278,7 +279,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(dot(88, y - 10, 10, STEEL), {t: 'path', d: `M128 ${y - 24} q9 6 2 22 q-3 -1 -2 -6 q-6 2 -8 -2 q4 -6 8 -14 Z`, fill: '#F5F1E6', stroke: '#8A8478', w: 1}, ln(129, y - 22, 130, y - 3, {stroke: '#8A8478', w: 0.8}));
           out.push(txt(100, 16, 'bi thép', {size: 10, anchor: 'end'}), txt(112, 16, 'lông chim', {size: 10, anchor: 'start'}));
           const vLen = Math.min(46, vf(tc) * 1.6);
-          if (vLen > 1.5) out.push(arrow(176, y - 10, 176, y - 10 + vLen, C.red, 2.4), txt(184, y, 'v', {size: 12, fill: C.red, bold: true, anchor: 'start'}));
+          if (vLen > 1.5) out.push(vec(176, y - 10, 176, y - 10 + vLen, C.red, 2.4), txt(184, y, 'v', {size: 12, fill: C.red, bold: true, anchor: 'start'}));
           out.push(txt(250, 190, `đã rơi ${f2(xf(tc))} m`, {size: 12, anchor: 'start'}), txt(250, 172, 'ống đã hút chân không', {size: 11, fill: C.grey, anchor: 'start'}));
         } else {
           const xs = Array.from({length: 41}, (_, i) => xf((8 * i) / 40));
@@ -291,10 +292,10 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(ln(X(0), 96, X(0), 150, {stroke: C.grey, dash: '3 3', w: 1}), txt(X(0), 90, 'gốc O', {size: 10, fill: C.grey}));
           out.push(...cart(cx - 24, 150, 48, 20, C.blue, cx));
           const vLen = Math.max(-56, Math.min(56, vf(tc) * 5.6));
-          if (Math.abs(vLen) > 1.5) out.push(arrow(cx, 108, cx + vLen, 108, C.red, 2.6), txt(cx + vLen + (vLen > 0 ? 8 : -8), 104, 'v', {size: 12, fill: C.red, bold: true}));
+          if (Math.abs(vLen) > 1.5) out.push(vec(cx, 108, cx + vLen, 108, C.red, 2.6), txt(cx + vLen + (vLen > 0 ? 8 : -8), 104, 'v', {size: 12, fill: C.red, bold: true}));
           out.push(...speedKnob(70, 24, 12, [-10, -5, 0, 5, 10], p.v0, 'v₀', C.red)); // bảng phấn: kéo nút trên thước vận tốc
           const aLen = Math.max(-50, Math.min(50, a * 9));
-          if (Math.abs(aLen) > 1.5) out.push(arrow(cx, 84, cx + aLen, 84, C.green, 2), txt(cx + aLen + (aLen > 0 ? 8 : -8), 80, 'a', {size: 12, fill: C.green, bold: true}));
+          if (Math.abs(aLen) > 1.5) out.push(vec(cx, 84, cx + aLen, 84, C.green, 2), txt(cx + aLen + (aLen > 0 ? 8 : -8), 80, 'a', {size: 12, fill: C.green, bold: true}));
         }
         out.push(...miniGraph(40, 230, 220, 90, (u) => xf(Math.min(u, tEnd)), 0, tEnd, C.blue, 'd(t)', tc), ...miniGraph(300, 230, 220, 90, (u) => vf(Math.min(u, tEnd)), 0, tEnd, C.red, 'v(t)', tc));
         return out;
@@ -363,7 +364,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const s = sv;
         const vbx = p.vb * Math.sin(rad(p.th)) * s;
         const vby = -p.vb * Math.cos(rad(p.th)) * s;
-        out.push(arrow(bx, by, bx + vbx, by + vby, C.blue, 2.4), arrow(bx, by, bx + p.vr * s, by, C.purple, 2.4), arrow(bx, by, bx + vbx + p.vr * s, by + vby, C.red, 3));
+        out.push(vec(bx, by, bx + vbx, by + vby, C.blue, 2.4), vec(bx, by, bx + p.vr * s, by, C.purple, 2.4), vec(bx, by, bx + vbx + p.vr * s, by + vby, C.red, 3));
         out.push(txt(Math.max(14, bx + vbx / 2 - 12), by + vby / 2, 'v⃗₁₂', {fill: C.blue, size: 11}), txt(bx + p.vr * s / 2, by + 14, 'v⃗₂₃', {fill: C.purple, size: 11}), txt(bx + (vbx + p.vr * s) / 2 + 12, by + vby / 2 - 6, 'v⃗₁₃', {fill: C.red, size: 11}));
         return out;
       },
@@ -371,7 +372,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         {label: 'Vận tốc so với bờ |v₁₃|', value: (p) => `${f2(boatDynamics(p.vb, p.vr, p.th, p.W).speed)} m/s`},
         {label: 'Thời gian qua sông', value: (p) => `${f1(boatDynamics(p.vb, p.vr, p.th, p.W).T)} s`},
         {label: 'Bị trôi xuôi dòng', value: (p) => `${f1(boatDynamics(p.vb, p.vr, p.th, p.W).drift)} m`},
-        {label: 'Góc để sang đúng điểm đối diện', value: (p) => (p.vr === 0 ? '0° (nước lặng: lái thẳng)' : p.vr < p.vb ? `${f1(-deg(Math.asin(p.vr / p.vb)))}° (ngược dòng)` : 'không thể: thuyền phải nhanh hơn dòng nước')},
+        {label: 'Góc để sang đúng điểm đối diện', value: (p) => (p.vr === 0 ? `0° ${HIDE}(nước lặng: lái thẳng)` : p.vr < p.vb ? `${f1(-deg(Math.asin(p.vr / p.vb)))}° ${HIDE}(ngược dòng)` : 'không thể: thuyền phải nhanh hơn dòng nước')},
       ],
       note: 'v⃗₁₃ = v⃗₁₂ + v⃗₂₃ (thuyền–bờ = thuyền–nước + nước–bờ). Thành phần vuông góc bờ quyết định thời gian qua sông.',
     },
@@ -475,7 +476,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           for (let d = 0; d <= 180; d += 10) out.push(ln(...ray(d, d % 30 ? 47 : 43), ...ray(d, 52), {stroke: '#8A6F45', w: d % 30 ? 0.8 : 1.3}));
           out.push(poly(Array.from({length: 37}, (_, i) => ray(i * 5, 52)), {stroke: '#8A6F45', w: 1, close: false}));
           if (p.a > 0) out.push(poly([[ox, oy], ...Array.from({length: 19}, (_, i) => ray((p.a * i) / 18, 30))], {fill: C.gold, o: 0.35, close: true}));
-          out.push(poly([e1, r, e2], {fill: C.green, o: 0.08, close: true}), poly([e1, r, e2], {stroke: '#6E6248', dash: '5 4', w: 1.4, close: false}));
+          out.push(poly([e1, r, e2], {fill: C.green, o: 0.08, close: true, aid: true}), poly([e1, r, e2], {aid: true, stroke: '#6E6248', dash: '5 4', w: 1.4, close: false}));
           const F = resultant(p.F1, p.F2, p.a);
           const L = forceLayer(out, 560, 320);
           const way = (e: [number, number]): [number, number] => { const z = Math.hypot(e[0] - ox, e[1] - oy) || 1; return [(e[0] - ox) / z, (e[1] - oy) / z]; };
@@ -640,8 +641,8 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           const k = 1.8; // 60 N (lớn nhất) dài 108 px: hai mũi tên cùng tỉ lệ, luôn nằm trong khung
           out.push(gripMark(px + 96 + p.F * k, 168)); // bảng phấn: cầm đầu dây kéo, kéo xa = lực lớn
           out.push(...ground(40, 520, 200, true), ...cart(px, 200, 90, 34, C.blue, px, kg(p.m, 1)));
-          if (p.F > 0) out.push(ln(px + 90, 168, px + 96, 168, {stroke: '#7A5C3A', w: 2}), arrow(px + 96, 168, px + 96 + p.F * k, 168, C.green, 3), txt(px + 104 + p.F * k, 164, 'F', {fill: C.green, bold: true}));
-          if (fms > 0) out.push(arrow(px + 8, 206, px + 8 - fms * k, 206, C.red, 3), txt(px + 8 - (fms * k) / 2, 226, a > 0 ? 'Fms (trượt)' : 'Fms (nghỉ) = F', {fill: C.red, bold: true, size: 11}));
+          if (p.F > 0) out.push(ln(px + 90, 168, px + 96, 168, {stroke: '#7A5C3A', w: 2}), vec(px + 96, 168, px + 96 + p.F * k, 168, C.green, 3), txt(px + 104 + p.F * k, 164, 'F', {fill: C.green, bold: true}));
+          if (fms > 0) out.push(vec(px + 8, 206, px + 8 - fms * k, 206, C.red, 3), txt(px + 8 - (fms * k) / 2, 226, a > 0 ? 'Fms (trượt)' : 'Fms (nghỉ) = F', {fill: C.red, bold: true, size: 11}));
           out.push(txt(280, 270, `v = ${f2(a * t)} m/s    x = ${f2(x)} m`, {size: 12}));
         } else {
           const {a} = atwood(p.m, p.m2);
@@ -695,7 +696,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         // cỡ quả cân theo căn bậc ba khối lượng (như đòn bẩy): 5 kg không còn tràn khung
         const {w: mw, h: mh} = leverMassSize(p.m * 2);
         out.push(...mass(280, bottom - 2, mw, mh, BRASS, kg(p.m, 1)), gripMark(280, bottom + mh / 2)); // bảng phấn: kéo quả cân xuống
-        out.push(arrow(280 + mw / 2 + 14, bottom + 14, 280 + mw / 2 + 14, bottom + 14 + Math.min(40, p.m * G * 1.2), C.red, 2.4), txt(280 + mw / 2 + 26, bottom + 30, 'P', {size: 12, fill: C.red, bold: true}));
+        out.push(vec(280 + mw / 2 + 14, bottom + 14, 280 + mw / 2 + 14, bottom + 14 + Math.min(40, p.m * G * 1.2), C.red, 2.4), txt(280 + mw / 2 + 26, bottom + 30, 'P', {size: 12, fill: C.red, bold: true}));
         out.push(ln(380, rest, 440, rest, {stroke: C.grey, dash: '3 3', w: 1}), txt(444, rest - 4, 'chưa treo', {size: 10, fill: C.grey, anchor: 'start'}));
         const dlText = `Δl = ${real < 1 ? `${f1(real * 100)} cm` : `${f2(real)} m`}`;
         if (bottom - rest > 6) out.push(ln(410, rest, 410, bottom, {stroke: C.orange, w: 1.6}), ln(403, bottom, 417, bottom, {stroke: C.orange, w: 1.6}), txt(418, Math.max((rest + bottom) / 2 + 4, rest + 14), dlText, {size: 12, fill: C.orange, bold: true, anchor: 'start'}));
@@ -749,7 +750,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const sc = 56 / Math.max(W, FA);
         const mx = 120 + cube / 2;
         const my = top + cube / 2;
-        out.push(arrow(mx - 12, my, mx - 12, my - FA * sc, C.green, 3), txt(mx - 26, my - FA * sc + 6, 'Fₐ', {size: 12, fill: C.green, bold: true, anchor: 'end'}), arrow(mx + 12, my, mx + 12, my + W * sc, C.red, 3), txt(mx + 26, my + W * sc, 'P', {size: 12, fill: C.red, bold: true, anchor: 'start'}));
+        out.push(vec(mx - 12, my, mx - 12, my - FA * sc, C.green, 3), txt(mx - 26, my - FA * sc + 6, 'Fₐ', {size: 12, fill: C.green, bold: true, anchor: 'end'}), vec(mx + 12, my, mx + 12, my + W * sc, C.red, 3), txt(mx + 26, my + W * sc, 'P', {size: 12, fill: C.red, bold: true, anchor: 'start'}));
         const py = 90 + (p.h / 10) * 188;
         out.push(gripMark(300, py)); // bảng phấn: cầm đầu dò áp suất
         out.push(dot(300, py, 5, C.red), ln(300, 90, 300, py, {stroke: C.red, dash: '3 3'}), txt(310, py + 4, `h = ${f1(p.h)} m`, {size: 11, anchor: 'start', fill: C.red}));
@@ -869,12 +870,13 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const top2 = 200 - h(p.m2) - 26;
         const [ca, cb] = [a - w(p.m1) / 2, b + w(p.m2) / 2];
         const tip = (c: number, v: number) => Math.min(552, Math.max(8, c + v * 10));
-        if (Math.abs(run.va) > 0.05) out.push(arrow(ca, top1, tip(ca, run.va), top1, C.blue, 2.6));
+        if (Math.abs(run.va) > 0.05) out.push(vec(ca, top1, tip(ca, run.va), top1, C.blue, 2.6));
         out.push(...speedKnob(70, 24, 16, [-4, 0, 4, 8], p.v1, 'v₁', C.blue)); // bảng phấn: kéo nút trên thước vận tốc
-        if (Math.abs(run.vb) > 0.05) out.push(arrow(cb, top2, tip(cb, run.vb), top2, C.orange, 2.6));
+        if (Math.abs(run.vb) > 0.05) out.push(vec(cb, top2, tip(cb, run.vb), top2, C.orange, 2.6));
         const L = forceLayer(out, 560, 280);
-        L.note(`${f1(run.va)} m/s`, [[ca, top1 - 13], [ca - 16, top1 - 13], [ca, top1 - 30]], C.blue, 12);
-        L.note(`${f1(run.vb)} m/s`, [[cb, top2 - 13], [cb + 16, top2 - 13], [cb, top2 - 30], [cb, top2 - 46]], '#B4540A', 12);
+        const after = run.hit ? CALC : ''; // sau va chạm là số phải tính
+        L.note(`${after}${f1(run.va)} m/s`, [[ca, top1 - 13], [ca - 16, top1 - 13], [ca, top1 - 30]], C.blue, 12);
+        L.note(`${after}${f1(run.vb)} m/s`, [[cb, top2 - 13], [cb + 16, top2 - 13], [cb, top2 - 30], [cb, top2 - 46]], '#B4540A', 12);
         if (run.hit && t - run.tc < 0.25) for (let i = 0; i < 6; i++) out.push(ln(a + 6 * Math.cos(i), 170 + 6 * Math.sin(i * 2.1), a + 16 * Math.cos(i), 170 + 16 * Math.sin(i * 2.1), {stroke: C.gold, w: 2}));
         out.push(txt(280, 262, !Number.isFinite(run.tc) ? 'hai vật không tiến lại gần nhau: không va chạm' : run.ended ? 'một xe đã tới đầu đệm, hình dừng ở đây' : run.hit ? 'sau va chạm' : `trước va chạm (chạm lúc t = ${f2(run.tc)} s)`, {size: 12, bold: true, fill: '#5B5F66'}));
         return L.done();

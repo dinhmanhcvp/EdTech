@@ -17,8 +17,8 @@ V: Duỗi tay phải ra: ngón giữa, ngón trỏ, ngón cái làm ba cạnh vu
 ? Vì sao gọi đây là sóng ngang? | So hướng của các mũi tên với hướng truyền. | Vì điện trường và từ trường đều vuông góc với hướng truyền | @perp
 
 # PHYS_TWO_MOVERS
-T: Phía trên là hai làn đường song song, mỗi làn một xe đánh số 1 và 2, mỗi xe có mũi tên chỉ chiều đi; hai vạch đứt đánh dấu chỗ A và chỗ B. Phía dưới là đồ thị: trục ngang là thời gian, trục đứng là vị trí, mỗi xe là một đường thẳng, chấm trên đường chạy theo thời gian.
-H: Hai xe chạy đều, mỗi giây đi thêm một đoạn bằng nhau. Nếu đi ngược chiều hoặc xe sau nhanh hơn thì khoảng cách thu hẹp dần, tới lúc hai xe ở cùng một chỗ, cũng là lúc hai đường trên đồ thị cắt nhau. Nếu xe sau không nhanh hơn thì chúng không bao giờ gặp.
+T: Phía trên là đường hai làn, mỗi xe có mũi tên chỉ chiều đi; hai biển A, B đánh dấu hai đầu đường, ở B có thêm biển quay đầu khi xe phải quay lại. Phía dưới là đồ thị: trục ngang là thời gian, trục đứng là vị trí, mỗi xe là một đường, chấm trên đường chạy theo thời gian.
+H: Xe chạy đều thì mỗi giây đi thêm một đoạn bằng nhau, đường trên đồ thị là đoạn thẳng. Hai xe ở cùng một chỗ là lúc hai đường cắt nhau: đi ngược chiều hoặc xe sau nhanh hơn thì khoảng cách thu hẹp, xe sau không nhanh hơn thì không đuổi kịp. Xe tới B rồi quay đầu thì đường gãy khúc đi xuống, lúc nghỉ thì đường nằm ngang.
 V: Đặt hai ngón tay ở hai đầu mép bàn rồi cho chúng trượt lại phía nhau, một ngón nhanh, một ngón chậm: hai ngón chạm nhau gần phía ngón chậm hơn.
 ? Nếu xe 1 đi nhanh gấp đôi thì chỗ gặp dời về phía nào? | Trong cùng một khoảng thời gian, xe 1 lúc này đi được xa hơn hay gần hơn? | Dời về phía B và gặp sớm hơn | v1=80;@meet
 ? Đi cùng chiều, khi nào xe phía sau không bao giờ đuổi kịp? | So quãng đường hai xe đi thêm trong cùng một giây. | Khi xe sau không nhanh hơn xe trước | dir=same;chạy
@@ -303,4 +303,20 @@ V: Phím đàn từ trái sang phải: cùng là âm thanh, chỉ khác độ tr
 ? Sóng của điều khiển ti vi và tia X khác nhau ở điểm cốt lõi nào? | Tốc độ trong chân không có khác không? | Khác bước sóng, tần số và năng lượng photon; tốc độ thì như nhau | @lam
 ? Ánh sáng đỏ hay tím có photon mang nhiều năng lượng hơn? | Màu nào tần số cao hơn? | Tím | @E
 ? Vì sao phải mặc áo chì khi chụp tia X mà không cần khi nghe radio? | So năng lượng từng photon. | Vì photon tia X đủ năng lượng ion hóa tế bào, sóng radio thì không | @f
+
+# PHYS_HEAT_MIX
+T: Một bình nhiệt lượng kế vỏ thép cắt dọc, giữa hai lớp vỏ là xốp cách nhiệt, trong bình có nước, que khuấy và nhiệt kế. Phía trên là vật sắp thả vào, được kẹp bằng kìm hoặc đựng trong cốc rót. Bên phải là đồ thị nhiệt độ theo thời gian, dưới đồ thị ghi nhiệt độ của từng vật.
+H: Vật rơi vào nước, nắp đậy lại. Vật nóng nguội đi còn nước ấm lên, lúc đầu nhanh rồi chậm dần, tới khi cả hai cùng một nhiệt độ thì thôi.
+V: Thả một chiếc thìa vừa nhúng nước sôi vào cốc nước mát: lát sau cầm thìa thấy chỉ còn hơi ấm, nước cũng ấm lên một chút.
+? Vì sao miếng kim loại nguội đi rất nhiều mà nước chỉ ấm lên vài độ? | So khả năng giữ nhiệt trên mỗi kilogam của hai chất. | Vì tích khối lượng và nhiệt dung riêng của nước lớn hơn nhiều | @c
+? Thêm nhiều nước hơn thì nhiệt độ chung dời về phía nào? | Cùng một phần nhiệt, lượng nước lớn đổi nhiệt độ nhiều hay ít? | Dời về gần nhiệt độ đầu của nước | m=2;chạy
+? Đổi miếng đồng thành miếng nhôm cùng khối lượng thì nhiệt độ chung ra sao? | Chất nào cần nhiều nhiệt hơn để đổi một độ? | Cao hơn, vì nhôm có nhiệt dung riêng lớn hơn | vat=al;chạy
+
+# PHYS_KETTLE
+T: Một ấm kim loại có ô kính nhìn vào trong, đặt trên đế điện hoặc bếp gas, có vòi bên trái, quai bên phải và nhiệt kế cắm qua nắp. Bên phải là đồ thị nhiệt độ theo thời gian.
+H: Bật lên, nhiệt kế dâng đều, bọt nhỏ bám đáy rồi to dần. Tới 100 °C nước sôi, hơi phụt ra vòi, nhiệt độ không tăng thêm và nếu vẫn đun thì nước vơi đi.
+V: Đặt tay gần vòi ấm đang sôi thấy hơi nóng phả ra, còn tiếng reo của ấm đổi hẳn khi nước chuyển từ nóng sang sôi.
+? Đun lượng nước gấp đôi bằng cùng một ấm thì mất bao lâu so với trước? | Nhiệt lượng cần tỉ lệ thế nào với khối lượng? | Lâu gấp đôi | m=3;chạy
+? Vì sao điện năng ấm tiêu thụ lớn hơn nhiệt lượng nước nhận? | Nhìn những làn sóng thoát ra quanh ấm. | Vì một phần nhiệt truyền ra không khí và vỏ ấm | H=50;chạy
+? Nước đã sôi mà vẫn đun thì nhiệt đi đâu? | Để ý mực nước và nhiệt kế. | Dùng để biến nước thành hơi | hoa=boil;chạy
 `;

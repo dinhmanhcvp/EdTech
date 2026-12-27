@@ -149,6 +149,10 @@ export interface Kit {
   drag(obj: THREE.Object3D, spec: {plane?: THREE.Plane; onStart?: () => void; onMove: (pt: THREE.Vector3) => void; onEnd?: (pt: THREE.Vector3) => void}): () => void;
   /** đẩy giá trị về bảng điều khiển (thanh trượt hoặc lựa chọn); SceneLab chặn theo min/max/bước của thanh trượt */
   set(key: string, value: number | string): void;
+  /** chữ vẽ thẳng lên vật (màn hình số, thang đo) phải đi qua đây: mô hình dựng từ đề thì số tính ra thành "?" như nhãn */
+  say?(text: string): string;
+  /** không tải được mô hình: về bản 2D */
+  fail?(): void;
 }
 type Rect = {left: number; top: number; right: number; bottom: number};
 const area = (r: Rect) => Math.max(0, r.right - r.left) * Math.max(0, r.bottom - r.top);
@@ -654,6 +658,8 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
         return () => void draggables.splice(draggables.indexOf(d), 1);
       },
       set: (key, value) => setRef.current?.(key, value),
+      say: say3,
+      fail: onFail,
       caption: (text) => {
         // so cả bản đã che: thầy kéo thanh trượt thì số vừa đặt phải hiện ra
         if (!cap.current || say3(text) === capText) return;

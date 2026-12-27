@@ -207,4 +207,12 @@ V: Hai dòng người đi ngược chiều trên cầu thang: quặng đi xuốn
 ? Chất nào thật sự lấy oxygen của quặng sắt? | Than cốc cháy tạo ra khí gì? | Khí carbon monoxide | @c
 ? Vì sao phải cho đá vôi vào lò? | Trong quặng còn lẫn đất cát. | Để tạo xỉ kéo tạp chất ra | @charge
 ? Vì sao gang lỏng nằm dưới xỉ? | So khối lượng riêng. | Vì gang nặng hơn xỉ | @hearth
+
+# CHEM_SOLUTION_MIX
+T: Trên bàn có cân điện tử với thuyền đựng chất tan ở bên trái, cốc thủy tinh đựng nước và đũa khuấy ở giữa. Tùy cách làm còn có bình định mức cổ dài có vạch, pipette, chai dung dịch gốc hoặc hai cốc rót vào một cốc lớn. Một kính lúp phóng to một giọt dung dịch cho thấy các hạt chất tan.
+H: Chất tan được cân hoặc đong, cho vào nước rồi khuấy cho tan hết. Khi pha loãng, một lượng dung dịch gốc được hút sang bình rồi thêm nước tới vạch: số hạt chất tan không đổi mà chỗ ở rộng ra. Khi trộn, hạt chất tan của hai cốc dồn chung vào một cốc.
+V: Pha nước chanh đường: cùng một thìa đường, đổ thêm nước thì nhạt đi, nhưng đường trong cốc không hề mất.
+? Thêm nước vào dung dịch thì số hạt chất tan thay đổi ra sao? | Nước mang thêm hạt chất tan nào vào không? | Số hạt giữ nguyên, chỉ thể tích tăng | mode=loang;chạy
+? Trộn cốc đặc với cốc loãng, nồng độ mới nằm ở đâu so với hai nồng độ cũ? | Nếu hai cốc giống hệt nhau thì trộn xong nồng độ có đổi không? | Nằm giữa hai nồng độ ban đầu | mode=tron;chạy
+? Cho thêm mãi chất rắn vào một cốc nước thì chuyện gì xảy ra? | Để ý đáy cốc khi khối lượng cân rất lớn. | Tới độ tan thì phần dư không tan nữa | m=60;w=100;chạy
 `;

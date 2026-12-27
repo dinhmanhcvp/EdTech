@@ -1,6 +1,7 @@
 /** Cảnh cho các hình đọc thêm: kéo vật trên mặt ngang, ném vật, pin điện hóa, công thức Lewis; và các bài sẵn có mượn theo số liệu của hình. */
 import {PRESETS, withNumbers} from '../presets';
 import {C, WOOD, beaker, cylH, f1, f2, f3, gripMark, groundShadow, ln, miniGraph, poly, rad, shadeHex, txt, wheel, kg} from '../presets/sceneKit';
+import {CALC} from '../problem/veil';
 import type {P, S, SceneData, Shape} from '../presets/types';
 import {forceLayer} from './labels';
 import {BLUE, ball, body, box3, support, type XY} from './look';
@@ -200,7 +201,7 @@ export function throwScene(fig: Fig): SceneData {
       out.push({t: 'path', d: `M${c[0] - 9} ${gy + 2} a9 2.4 0 1 0 18 0 a9 2.4 0 1 0 -18 0`, fill: '#1D1B16', o: 0.22}, ...ball(c[0], c[1], 10, '#D9481C'));
       const [r0, r1] = [X(0), X(q.R)];
       out.push(ln(r0, gy + 32, r1, gy + 32, {stroke: C.ink, w: 1.6}), ln(r0, gy + 26, r0, gy + 38, {stroke: C.ink, w: 1.6}), ln(r1, gy + 26, r1, gy + 38, {stroke: C.ink, w: 1.6}), txt(Math.min(W - 70, Math.max(70, (r0 + r1) / 2)), gy + 56, `Tầm xa ${f1(q.R)} m`, {size: 15, bold: true, halo: true}));
-      out.push(txt(W / 2, 26, `Bay ${f2(q.T)} s, lên cao nhất ${f1(q.top)} m`, {size: 16, bold: true}), gripMark(...tip(p)));
+      out.push(txt(W / 2, 26, `Bay ${f2(q.T)} s, lên cao nhất ${CALC}${f1(q.top)} m`, {size: 16, bold: true}), gripMark(...tip(p)));
       const L = forceLayer(out, W, H);
       if (t < 1e-3 || p.show !== 1) {
         L.force([X(0), Y(p.h)], [(dir * q.vx) / p.v, -q.vy / p.v], 34 + p.v * 2, 'v₀', C.green);

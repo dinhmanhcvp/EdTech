@@ -6,7 +6,7 @@ import {GripRing, gripPoint, gripsOf, HandControl, solveGripAll, toView, Tray, t
 import {loadChalkFrame} from '../../utils/chalkFrame';
 import type {Grab3} from './Stage3D';
 import type {Grip, SceneData, Shape} from '../../utils/presets/types';
-import {allow, useVeil, VeilContext, veilScene} from '../../utils/problem/veil';
+import {allow, useVeil, VeilContext, veilScene, veilText} from '../../utils/problem/veil';
 import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, liveControls, shown} from './Controls';
 import {liveChanged, useLiveModel} from '../../utils/liveModel';
 import {sceneEffects} from '../../utils/story';
@@ -251,7 +251,7 @@ export const StageBackdrop: React.FC<{vw: number; vh: number; night: boolean; gl
 );
 
 /** Template có thêm bản 3D thật (three.js), tải khi cần để three không nằm trong gói chính. Bản SVG luôn còn làm dự phòng. */
-export const HAS_3D = new Set(['PHYS_FREE_FALL', 'PHYS_NEWTON_CRADLE', 'PHYS_EM_WAVE_3D', 'PHYS_EARTH_SEASONS', 'MATH_VECTOR_3D', 'MATH_SPACE_RELATIONS', 'MATH_QUADRIC_SURFACES', 'PHYS_MAGNETIC_FIELD', 'PHYS_EM_INDUCTION', 'PHYS_CIRCULAR_MOTION', 'PHYS_KINETIC_GAS_PARTICLES', 'PHYS_STATES_OF_MATTER', 'CHEM_BONDING', 'CHEM_LIPID_SOAP', 'BIO_BIOMOLECULES', 'BIO_MEMBRANE_TRANSPORT', 'BIO_SCALE_CELL_TYPES', 'CHEM_ATOM_STRUCTURE', 'CHEM_ORGANIC_STRUCTURE', 'PHYS_ELECTRIC_FIELD', 'PHYS_ALPHA_SCATTERING', 'BIO_CHROMOSOME', 'PHYS_MOMENT_LEVER', 'PHYS_FLUID_PRESSURE', 'CHEM_ELECTROLYSIS', 'PHYS_FISSION_REACTOR', 'PHYS_KINEMATICS_1D', 'PHYS_NEWTON_LAWS', 'PHYS_COLLISION_1D', 'PHYS_SHM', 'PHYS_SPRING_HOOKE', 'PHYS_WORK_ENERGY', 'PHYS_DC_CIRCUIT', 'CHEM_VIRTUAL_TESTTUBE', 'CHEM_HALOGEN_LAB', 'CHEM_ALKALI_EARTH', 'CHEM_REDOX', 'BIO_TRANSCRIPTION_TRANSLATION', 'BIO_PLANT_TROPISM', 'BIO_PEDIGREE', 'BIO_FOOD_WEB_ENERGY', 'BIO_POPULATION_ECOLOGY', 'BIO_POPULATION_EVOLUTION', 'CHEM_CARBOHYDRATE', 'CHEM_POLYMER', 'CHEM_SPECTRA', 'PHYS_ELECTROMAGNET', 'PHYS_FORCE_COMPOSITION', 'PHYS_RELATIVE_VELOCITY', 'PHYS_WAVE_MECH', 'PHYS_OSCILLOSCOPE', 'PHYS_MEASUREMENT_ERROR']);
+export const HAS_3D = new Set(['PHYS_FREE_FALL', 'PHYS_NEWTON_CRADLE', 'PHYS_EM_WAVE_3D', 'PHYS_EARTH_SEASONS', 'MATH_VECTOR_3D', 'MATH_SPACE_RELATIONS', 'MATH_QUADRIC_SURFACES', 'PHYS_MAGNETIC_FIELD', 'PHYS_EM_INDUCTION', 'PHYS_CIRCULAR_MOTION', 'PHYS_KINETIC_GAS_PARTICLES', 'PHYS_STATES_OF_MATTER', 'CHEM_BONDING', 'CHEM_LIPID_SOAP', 'BIO_BIOMOLECULES', 'BIO_MEMBRANE_TRANSPORT', 'BIO_SCALE_CELL_TYPES', 'CHEM_ATOM_STRUCTURE', 'CHEM_ORGANIC_STRUCTURE', 'PHYS_ELECTRIC_FIELD', 'PHYS_ALPHA_SCATTERING', 'BIO_CHROMOSOME', 'PHYS_MOMENT_LEVER', 'PHYS_FLUID_PRESSURE', 'CHEM_ELECTROLYSIS', 'PHYS_FISSION_REACTOR', 'PHYS_KINEMATICS_1D', 'PHYS_NEWTON_LAWS', 'PHYS_COLLISION_1D', 'PHYS_SHM', 'PHYS_SPRING_HOOKE', 'PHYS_WORK_ENERGY', 'PHYS_DC_CIRCUIT', 'CHEM_VIRTUAL_TESTTUBE', 'CHEM_HALOGEN_LAB', 'CHEM_ALKALI_EARTH', 'CHEM_REDOX', 'BIO_TRANSCRIPTION_TRANSLATION', 'BIO_PLANT_TROPISM', 'BIO_PEDIGREE', 'BIO_FOOD_WEB_ENERGY', 'BIO_POPULATION_ECOLOGY', 'BIO_POPULATION_EVOLUTION', 'CHEM_CARBOHYDRATE', 'CHEM_POLYMER', 'CHEM_SPECTRA', 'PHYS_ELECTROMAGNET', 'PHYS_FORCE_COMPOSITION', 'PHYS_RELATIVE_VELOCITY', 'PHYS_WAVE_MECH', 'PHYS_OSCILLOSCOPE', 'PHYS_MEASUREMENT_ERROR', 'PHYS_HEAT_MIX', 'PHYS_KETTLE', 'CHEM_SOLUTION_MIX', 'DRAWN_LINKAGE', 'DRAWN_LINKAGE3']);
 const Scene3D = React.lazy(() => import('./Scenes3D'));
 const UserScene3D = React.lazy(() => import('../../utils/userModels/UserScene3D'));
 export const canWebGL = () => {
@@ -291,7 +291,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const glass = data.stage === 'glass';
   const [showNote, setShowNote] = useState(false);
   const uid = useId().replace(/:/g, '');
-  const View3D = !quizTrial() && (HAS_3D.has(id) || (!!data.view3d && !data.view3d.only2d));
+  const View3D = !quizTrial() && data.flat !== 'only' && (HAS_3D.has(id) || (!!data.view3d && !data.view3d.only2d));
   const [in3d, setIn3d] = useState(false);
   useEffect(() => {
     if (View3D && !data.flat && canWebGL()) setIn3d(true);
@@ -352,7 +352,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
     introOf(id, [rangesOf(data.sliders), data.tryIt && `Cách thử: ${data.tryIt}`, data.see && `Điều cần để ý: ${data.see}`, ...intro0, 'Sau đây là các giá trị hiện tại'], story, data.why),
     [
       ...(tell && !quizTrial() ? [['Đang diễn ra', tell] as [string, string]] : []),
-      ...(data.choices ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]])).map((q): [string, string] => [q.label, q.options.find(([v]) => v === s[q.key])?.[1] ?? s[q.key]]),
+      ...(data.choices ?? []).filter((q) => shown(q.when, s)).map((q): [string, string] => [q.label, q.options.find(([v]) => v === s[q.key])?.[1] ?? s[q.key]]),
       ...paramLines(data.sliders, p, s, veil),
       ...(data.toggles ?? []).filter((q) => shown(q.when, s)).map((q): [string, string] => [q.label, p[q.key] === 1 ? 'bật' : 'tắt']),
       ...(tm ? [['Mô hình', playing ? 'đang chạy' : veil ? 'đang dừng' : `đang dừng ở ${tm.label ?? 'thời gian'} ${fmtT(t)}${tm.unit ? ` ${tm.unit}` : ''}`] as [string, string]] : []),
@@ -411,7 +411,10 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   useEffect(() => {
     if (theory.active && View3D) setIn3d(false);
   }, [theory.active, View3D]);
-  const marks = useMemo(() => (theory.active ? marksOf<Shape>(theory.th as never, theory.active, {p, s, t: tt, shapes}) : []), [theory.th, theory.active, p, s, tt, shapes]);
+  const marks = useMemo(() => {
+    const all = theory.active ? marksOf<Shape>(theory.th as never, theory.active, {p, s, t: tt, shapes}) : [];
+    return veil ? all.map((h) => (h.t === 'text' ? {...h, s: veilText(h.s, allow(veil, data.sliders, p))} : h)) : all;
+  }, [theory.th, theory.active, p, s, tt, shapes, veil, data.sliders]);
   const [vw, vh] = data.viewBox;
   const readouts = data.readouts?.filter((r) => shown(r.when, s));
 
@@ -460,7 +463,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
     onPointerCancel: () => void (held.current = null),
     style: {touchAction: 'none'},
   } : undefined;
-  const sliders = (data.sliders ?? []).filter((q) => !q.when || q.when[1].includes(s[q.when[0]]));
+  const sliders = (data.sliders ?? []).filter((q) => shown(q.when, s));
   const playBtn = tm && (
     <button type="button" data-testid="scene-play" onClick={() => play(!playing)} className={`${BTN} w-16 shrink-0`}>
       {playing ? 'Dừng' : 'Chạy'}
@@ -522,7 +525,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
       {View3D && in3d ? (
         <Suspense fallback={<div className={`w-full aspect-[560/340] rounded-2xl border border-[#1D1B16]/15 ${night ? 'bg-[#0B0E2A]' : 'bg-[#EEEAE0]'}`} />}>
           <VeilContext.Provider value={veil && {...veil, given: allow(veil, data.sliders, p)}}>
-            {data.view3d ? <UserScene3D spec={data.view3d} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} /> : <Scene3D id={id} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} />}
+            {data.view3d ? <UserScene3D spec={data.view3d} p={p} t={tt} s={s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} /> : <Scene3D id={id} p={p} t={tt} s={data.s3 ? {...s, ...data.s3} : s} onFail={() => setIn3d(false)} onSet={onSet} grab={grab3} />}
           </VeilContext.Provider>
         </Suspense>
       ) : (
@@ -548,7 +551,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
         )}
         {!float && bar}
         {!float && <DescribePanel />}
-        {!chalk && <TheoryPanel state={theory} ctx={{p, s, t: tt, shapes}} />}
+        {!chalk && <TheoryPanel state={theory} ctx={{p, s, t: tt, shapes}} params={data.sliders} />}
         {!float && guide}
       </div>
 
@@ -568,7 +571,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
           <LabelFooter labels={labelsOf(data)} />
         </LabelSet>
         {!float && <TheoryToggle state={theory} />}
-        {chalk && <TheoryPanel state={{...theory, open: !float || theory.open}} ctx={{p, s, t: tt, shapes}} />}
+        {chalk && <TheoryPanel state={{...theory, open: !float || theory.open}} ctx={{p, s, t: tt, shapes}} params={data.sliders} />}
       </div>}
       {float && (
         <div className="col-span-full flex min-w-0 flex-col gap-2.5">

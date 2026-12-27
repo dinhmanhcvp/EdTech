@@ -6,6 +6,7 @@
 import type {SimulationBlueprint} from '@socratic/types';
 import type {Grip, P, S, SceneData, Shape} from '../presets/types';
 import {C, dot, f1, ln, poly, shadeHex, txt, farad} from '../presets/sceneKit';
+import {CALC} from '../problem/veil';
 import {advance, isDiode, rest, type Circuit, type Mem, type Part, type Pt, type Solution} from './netlist';
 import {amp, arrangement, circuitModel, detailOf, endsOf, glowOf, hertz, inWords, isLoad, isSeries, isSource, key, keyOf, mainKeyOf, modeOf, NOUN, num, phase, rangeFor, read, readoutsOf, slidersOf, stageOf, unsaid, volt, wayOf, type CircuitState} from './model';
 import {arrange, boxOf, LINE, textWidth, track, wrap, type Anchor, type Box, type Note, type Spot, type XY} from './layout';
@@ -681,7 +682,7 @@ export function circuitScene(c: Circuit): SceneData {
       const vec = (xe: number, ye: number, stroke: string, sub: string, dx: number, dy: number) => {
         if (Math.hypot(xe, ye) * g < 4) return;
         const [x, y] = [cx + xe * g, cy - ye * g];
-        out.push(ln(cx, cy, x, y, {stroke, w: 2.6, arrow: true}), txt(x + dx, y + dy, 'U', {size: 14, bold: true, fill: stroke, anchor: 'start'}));
+        out.push(ln(cx, cy, x, y, {stroke, w: 2.6, arrow: true, vec: 'o'}), txt(x + dx, y + dy, 'U', {size: 14, bold: true, fill: stroke, anchor: 'start'}));
         if (sub) out.push(txt(x + dx + 10, y + dy + 4, sub, {size: 11, bold: true, fill: stroke, anchor: 'start'}));
       };
       const tilt = uL - uC;
@@ -689,7 +690,7 @@ export function circuitScene(c: Circuit): SceneData {
       vec(0, uL, C.teal, 'L', -26, 8);
       vec(0, -uC, C.purple, 'C', -26, 2);
       vec(uR, tilt, C.blue, '', 5, tilt * g > 10 ? 5 : tilt > 0 ? -3 : 14);
-      out.push(txt(cx + 30, tilt < 0 ? Y + 8 : low, `φ = ${f1(phase(st, one), 0).replace('-', '−')}°`, {size: 14, bold: true, fill: C.blue}));
+      out.push(txt(cx + 30, tilt < 0 ? Y + 8 : low, `φ = ${CALC}${f1(phase(st, one), 0).replace('-', '−')}°`, {size: 14, bold: true, fill: C.blue}));
     }
     return out;
   };

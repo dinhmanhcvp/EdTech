@@ -17,6 +17,7 @@ import {benchScene, pathScene} from './sceneLight';
 import {bohrScene, organicScene, pedigreeScene} from './sceneChemBio';
 import {crossScene} from './sceneCross';
 import {linkageScene} from './sceneLink';
+import {linkage3Scene} from './sceneLink3';
 import {chainScene, circulationScene} from './sceneLife';
 import {borrow, galvanicScene, lewisScene, pushScene, throwScene} from './sceneMore';
 import {buoyScene, inclineScene, leverScene, pendulumScene, pulleyScene, springScene} from './sceneMech';
@@ -86,6 +87,7 @@ export const KINDS: Record<string, Kind> = {
   mole: {engine: 'CHEMISTRY', title: 'Phân tử vừa vẽ', scene: moleScene, ask: 'Trước khi xoay phân tử: em đếm quanh nguyên tử trung tâm có mấy nhóm electron, và đoán hình dạng? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "cứ bốn nguyên tử bao quanh thì phân tử là tứ diện", số liệu của em có đồng ý không?'},
   cross: {engine: 'BIOLOGY', title: 'Sơ đồ lai vừa vẽ', scene: crossScene, ask: 'Trước khi chạy: em đoán tỉ lệ kiểu hình ở đời con? Sau khi thử: ghi số con mỗi loại khi mới có khoảng 20 con và khi đủ 200 con. Bạn em nói "tỉ lệ lí thuyết thế nào thì lần nào đếm cũng đúng như thế", số của em nói gì?'},
   linkage: {engine: 'BIOLOGY', title: 'Sơ đồ liên kết gene, hoán vị gene', scene: linkageScene, ask: 'Trước khi xem giao tử: em đoán loại giao tử nào nhiều hơn, vì sao? Sau khi thử: ghi các loại giao tử của dị hợp đều và dị hợp chéo. Bạn em nói "dị hợp hai cặp gene thì lúc nào cũng cho bốn loại giao tử bằng nhau", em phản biện thế nào?'},
+  linkage3: {engine: 'BIOLOGY', title: 'Bản đồ ba gene liên kết', scene: linkage3Scene, ask: 'Trước khi đổi thẻ: em đoán trong tám loại giao tử, hai loại nào ít nhất? Sau khi thử: ghi gene bị đổi chỗ ở trao đổi chéo kép. Bạn em nói "gene viết đứng giữa trong đề thì nằm giữa trên nhiễm sắc thể", em phản biện thế nào?'},
   circulation: {engine: 'BIOLOGY', title: 'Sơ đồ tuần hoàn vừa vẽ', scene: circulationScene, ask: 'Trước khi dẫn hồng cầu đi: em đoán máu đổi màu ở đâu? Sau khi thử: ghi nơi máu nhận và nhả oxygen. Bạn em nói "động mạch nào cũng chứa máu đỏ tươi", hãy tìm một động mạch phản bác.'},
   chain: {engine: 'BIOLOGY', title: 'Chuỗi thức ăn vừa vẽ', scene: chainScene, ask: 'Trước khi bỏ một loài: em đoán loài nào tăng, loài nào giảm? Sau khi thử: ghi thay đổi của từng loài. Bạn em nói "bớt thú ăn thịt thì cây cỏ được lợi", đúng hay sai trong chuỗi này?'},
 };

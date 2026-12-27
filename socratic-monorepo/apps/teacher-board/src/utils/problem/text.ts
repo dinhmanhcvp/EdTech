@@ -19,6 +19,10 @@ export interface Num {
   after: string;
   at: number;
   end: number;
+  /** số nằm trong một dãy "lần lượt / tương ứng …": lời dẫn của dãy (bỏ dấu), các số cùng dãy chung một đối tượng */
+  list?: {head: string};
+  /** chỗ đứng của kí hiệu khi `sym` được nối từ danh sách kí hiệu */
+  symAt?: number;
 }
 export interface Problem {
   raw: string;
@@ -50,7 +54,13 @@ const UNITS: [string, string, number, RegExp?][] = [
   [`(?:v|von)${PER}${METRE}`, 'field', 1],
   [`(?:kg|ki ?lo ?gam)${PER}${METRE}\\s*(?:\\^?3|khoi)`, 'density', 1],
   [`(?:g|gam)${PER}(?:cm|(?:x[ea]n|cen) ?ti ?met)\\s*(?:\\^?3|khoi)`, 'density', 1000],
+  [`(?:g|gam)${PER}(?:ml|mi ?li ?lit)`, 'density', 1000],
   [`(?:kj|ki ?lo ?jun)${PER}mol`, 'molenergy', 1],
+  // nhiệt dung riêng "J/(kg·K)", "J/kg.độ"; nhiệt nóng chảy, hóa hơi riêng "J/kg": phải đứng trước J trần
+  [`(?:kj|ki ?lo ?jun)${PER}\\(?\\s*(?:kg|ki ?lo ?gam)\\s*(?:\\.|·|⋅|\\*|nhan )?\\s*(?:k|ken ?vin|°c|do(?: c)?)(?:\\s*\\))?`, 'heatcap', 1000],
+  [`(?:j|jun)${PER}\\(?\\s*(?:kg|ki ?lo ?gam)\\s*(?:\\.|·|⋅|\\*|nhan )?\\s*(?:k|ken ?vin|°c|do(?: c)?)(?:\\s*\\))?`, 'heatcap', 1],
+  [`(?:kj|ki ?lo ?jun)${PER}(?:kg|ki ?lo ?gam)`, 'latent', 1000],
+  [`(?:j|jun)${PER}(?:kg|ki ?lo ?gam)`, 'latent', 1],
   [`mol${PER}(?:l|lit)`, 'conc', 1],
   ['(?:cm|(?:x[ea]n|cen) ?ti ?met)\\s*(?:\\^?3|khoi(?! luong))|ml|mi ?li ?lit', 'volume', 0.001],
   ['(?:dm|de ?xi ?met)\\s*(?:\\^?3|khoi(?! luong))', 'volume', 1],
@@ -91,6 +101,8 @@ export function unitAt(raw: string, t: string, i: number): {fam: string; k: numb
     if (!m) continue;
     const end = i + m[0].length;
     if (u.need && !u.need.test(raw.slice(end - m[1].length, end))) continue;
+    // "370 A-B-D-": lớp kiểu hình trong đề di truyền, không phải 370 ampe
+    if (m[1].length === 1 && /^[-_‐–][A-Za-z]/.test(raw.slice(end))) continue;
     return {fam: u.fam, k: u.k, end};
   }
   return null;
@@ -137,7 +149,7 @@ const rootIndex = (s: string) => s.replace(/(chiết suất[^.,;\d√]{0,30}?|(?
   `${lead}${String(Number((r ? Math.sqrt(+r) : +a! / +b!).toFixed(3))).replace('.', ',')}`);
 /** đề gõ không dấu: trả dấu cho những từ mà bộ đọc dựa vào (cùng độ dài, chỉ số không đổi) */
 const ACCENTS = ['mặt phẳng nghiêng', 'mặt nghiêng', 'dốc nghiêng', 'ròng rọc', 'lò xo', 'con lắc đơn', 'con lắc', 'ném xiên', 'ném ngang', 'ném', 'thả rơi', 'rơi tự do', 'rơi', 'thẳng đứng', 'dao động', 'biên độ', 'chu kì', 'tần số', 'ma sát', 'kéo', 'đẩy', 'lực', 'nằm ngang', 'sàn', 'va chạm', 'đòn bẩy', 'gia tốc', 'nhanh dần', 'chậm dần', 'thẳng đều', 'chuyển động', 'khởi hành', 'điện tích', 'điện trường', 'treo', 'vật', 'xe', 'ô tô', 'chạy', 'đi', 'rồi', 'sau đó', 'đẳng nhiệt', 'đẳng áp', 'đẳng tích', 'khối khí', 'lượng khí', 'xi lanh', 'chu kì bán rã', 'phóng xạ', 'giao thoa ánh sáng', 'khoảng vân', 'vân sáng', 'sóng', 'sợi dây', 'tròn đều', 'thuyền', 'sông', 'nhúng', 'chất lỏng'].sort((a, b) => b.length - a.length).map((w): [RegExp, string] => [new RegExp(`(?<![a-z])${flat(w)}(?![a-z])`, 'g'), w]);
-const accented = (s: string) => (s.length > 24 && s === flat(s) ? ACCENTS.reduce((a, [re, w]) => a.replace(re, w), s) : s);
+const accented = (s: string) => (s.length > 24 && s === flat(s) ? ACCENTS.reduce((a, [re, w]) => a.replace(re, w), s.replace(/(?<![a-z])roi(?= (?:quay|tro|ve (?:a|b|nha)(?![a-z])|nghi|dap|chay))/g, 'rồi')) : s);
 
 const SUBS: Record<string, string> = {'₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9', '²': '2', '³': '3', 'µ': 'u', 'μ': 'u', 'Ω': 'ω', '−': '-', '–': '-', '⁻': '-', '⁰': '0', '¹': '1', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9'};
 /** chuẩn hóa một lần: LaTeX, chỉ số, số mũ mười, số bằng chữ, "một mét hai", "nửa mét", "R 1 bằng" */
@@ -165,7 +177,7 @@ export function tidyText(text: string): string {
 const SPOKEN: [RegExp, string][] = [
   [/ki ?l[ôo] ?gam|ki ?l[ôo](?! ?[a-zà-ỹ])|kí l[ôo]/giu, 'kg'], [/mi ?li ?gam/giu, 'mg'], [/gam|gram/giu, 'g'], [/ki ?l[ôo] ?m[ée]t|cây số/giu, 'km'], [/(?:x[eă]n|cen) ?ti ?m[ée]t|xăng ?ti ?m[ée]t/giu, 'cm'], [/đề ?xi ?m[ée]t/giu, 'dm'], [/mi ?li ?m[ée]t(?! thủy)/giu, 'mm'], [/mi ?cr[oô] ?m[ée]t/giu, 'µm'], [/na ?n[ôo] ?m[ée]t/giu, 'nm'], [/m[ée]t/giu, 'm'],
   [/ki ?l[ôo] ?niu ?t[ơo]n/giu, 'kN'], [/niu ?t[ơo]n|newton/giu, 'N'], [/ki ?l[ôo] ?[ôo]m/giu, 'kΩ'], [/[ôo]m|ohm|ω/giu, 'Ω'], [/ki ?l[ôo] ?v[ôo]n/giu, 'kV'], [/mi ?li ?v[ôo]n/giu, 'mV'], [/v[ôo]n/giu, 'V'], [/mi ?li ?am ?pe/giu, 'mA'], [/am ?pe/giu, 'A'], [/ki ?l[ôo] ?oát/giu, 'kW'], [/oát|watt?/giu, 'W'],
-  [/mi ?cr[oô] ?(?:cu ?l[ôo]ng|coulomb)|uc$/giu, 'µC'], [/na ?n[ôo] ?(?:cu ?l[ôo]ng|coulomb)/giu, 'nC'], [/cu ?l[ôo]ng|coulomb/giu, 'C'], [/mi ?cr[oô] ?fara|uf$/giu, 'µF'], [/fara/giu, 'F'], [/mi ?li ?henry|mi ?li ?hen ?r[iy]/giu, 'mH'], [/henry|hen ?r[iy]/giu, 'H'], [/tesla/giu, 'T'], [/ki ?l[ôo] ?hec|ki ?l[ôo] ?h[ée]c/giu, 'kHz'], [/hec|h[ée]c/giu, 'Hz'], [/ki ?l[ôo] ?jun/giu, 'kJ'], [/jun/giu, 'J'], [/pascal|paxcan/giu, 'Pa'], [/phần trăm/giu, '%'], [/mi ?li ?lít/giu, 'ml'], [/lít/giu, 'l'], [/ken ?vin/giu, 'K'], [/độ (?:c|xê|celsius)$/giu, '°C'], [/độ/giu, '°'], [/mi ?li ?giây/giu, 'ms'], [/giây/giu, 's'], [/giờ/giu, 'h'],
+  [/mi ?cr[oô] ?(?:cu ?l[ôo]ng|coulomb)|uc$/giu, 'µC'], [/na ?n[ôo] ?(?:cu ?l[ôo]ng|coulomb)/giu, 'nC'], [/cu ?l[ôo]ng|coulomb/giu, 'C'], [/mi ?cr[oô] ?fara|uf$/giu, 'µF'], [/fara/giu, 'F'], [/mi ?li ?henry|mi ?li ?hen ?r[iy]/giu, 'mH'], [/henry|hen ?r[iy]/giu, 'H'], [/tesla/giu, 'T'], [/ki ?l[ôo] ?hec|ki ?l[ôo] ?h[ée]c/giu, 'kHz'], [/hec|h[ée]c/giu, 'Hz'], [/ki ?l[ôo] ?jun/giu, 'kJ'], [/jun/giu, 'J'], [/pascal|paxcan/giu, 'Pa'], [/phần trăm/giu, '%'], [/mi ?li ?lít/giu, 'ml'], [/lít/giu, 'l'], [/ken ?vin/giu, 'K'], [/(?:độ (?:c|xê|celsius)|(?<![a-zà-ỹ])do c)$/giu, '°C'], [/độ/giu, '°'], [/mi ?li ?giây/giu, 'ms'], [/giây/giu, 's'], [/giờ/giu, 'h'],
 ];
 const shown = (s: string) => SPOKEN.reduce((a, [re, u]) => a.replace(re, u), s)
   .replace(/\s*(?:trên|mỗi|\/)\s*(?:một )?(?=[a-zA-Z])/gu, '/').replace(/\s*(?:bình phương|\^2|(?<=[ms])2$)/gu, '²').replace(/(?<=m)\s*vuông(?! góc)/gu, '²').replace(/(?<=m)\s*(?:khối(?! lượng)|\^3|3$)/gu, '³')
@@ -174,13 +186,21 @@ const shown = (s: string) => SPOKEN.reduce((a, [re, u]) => a.replace(re, u), s)
   .replace(/(\d)\s*°/, '$1°').replace(/([\d⁰¹²³⁴⁵⁶⁷⁸⁹])(?=[a-zA-ZµΩ%])/u, '$1 ');
 const GREEK: Record<string, string> = {alpha: 'α', beta: 'β', phi: 'φ', rho: 'ρ', mu: 'μ', muy: 'μ', lamda: 'λ', lambda: 'λ', delta: 'Δ', omega: 'ω'};
 /** kí hiệu có thật trong đề ("m1", "R₂", "v0", "μ"), bỏ mẩu cuối của một từ tiếng Việt ("là", "của", "cự") */
-export function symbolOf(raw: string, n: Pick<Num, 'sym' | 'at'>): string {
+export function symbolOf(raw: string, n: Pick<Num, 'sym' | 'at'> & Partial<Pick<Num, 'symAt' | 'fam'>>): string {
   if (!n.sym) return '';
+  // "hai đầu AB là 12 V": AB là đoạn mạch, số ấy là hiệu điện thế
+  if (n.sym === 'ab' && n.fam === 'volt') return 'U';
+  const upTo = n.symAt === undefined ? n.at : n.symAt + 3;
   const g = /^([a-z]+?)(\d?)$/.exec(n.sym);
   const [name, i] = [g?.[1] ?? n.sym, g?.[2] ?? ''];
   const sub = i && '₀₁₂₃₄₅₆₇₈₉'[+i];
   if (GREEK[name]) return GREEK[name] + sub;
-  const seen = [...raw.slice(Math.max(0, n.at - 30), n.at).matchAll(new RegExp(`(?<![\\p{L}])(${name})\\s?${i}(?![\\p{L}\\d])`, 'giu'))].pop()?.[1];
+  const seen = [...raw.slice(Math.max(0, upTo - 30), upTo).matchAll(new RegExp(`(?<![\\p{L}])(${name})\\s?${i}(?![\\p{L}\\d])`, 'giu'))].pop()?.[1];
+  // "A-B là 10 cM": khoảng cách của một cặp gene, giữ cả hai tên
+  if (seen && /^[A-Z]$/.test(seen) && /^[\d.,]+\s*cM/.test(raw.slice(n.at))) {
+    const two = [...raw.slice(Math.max(0, n.at - 30), n.at).matchAll(/(?<![\p{L}\d])([A-Z])\s?(?:-|–|—|và|cách|với)\s?(?:(?:gene|gen) )?([A-Z])(?![\p{L}\d])/gu)].pop();
+    if (two?.[2] === seen) return `${two[1]}-${seen}`;
+  }
   return !seen || (seen.length > 1 && seen === seen.toLowerCase()) ? '' : (name === 'r' && i ? 'R' : seen) + sub;
 }
 
@@ -198,7 +218,7 @@ export function parseProblem(text: string, live = false): Problem {
     if (v0 === null) continue;
     // "6 V - 3 W": gạch nối hai số ghi, không phải dấu âm
     const pre = t.slice(0, m.index);
-    const minus = !!m[1] && (m[1] !== '-' || (!/\d\s?[a-zω°%/]{0,6}\s*$/.test(pre) && (/-\d/.test(m[0]) || /(?:^|[=(:,]|\bla|\bbang)\s*$/.test(pre))));
+    const minus = !!m[1] && (m[1] !== '-' || (!/\d\s?(?!va )[a-zω°%/]{0,6}\s*$/.test(pre) && (/-\d/.test(m[0]) || /(?:^|[=(:,]|\bla|\bbang)\s*$/.test(pre))));
     const from = minus ? m.index : m.index + m[0].length - m[2].length;
     const value = (minus ? -1 : 1) * Number((exp ? v0 * 10 ** Number(exp) : v0).toPrecision(12));
     let end = m.index + m[0].length;
@@ -211,12 +231,50 @@ export function parseProblem(text: string, live = false): Problem {
     const clock = u?.fam === 'time' && ((u.k === 3600 && /\bluc\s*$/.test(before)) || (u.k === 60 && prev?.fam === 'clock' && !before.trim()));
     nums.push({
       value, fam: clock ? 'clock' : u?.fam ?? '', si: Number((value * (u?.k ?? 1)).toPrecision(12)), text: shown(raw.slice(from, end).trim()),
-      sym: (SYMBOL.exec(before)?.[1] ?? '').replace(/\s/g, ''), before, after: t.slice(end, end + 30), at: from, end,
+      // "tại B 30 phút": chữ chỉ nơi chốn
+      // "o 100 do C" là chữ "ở" gõ không dấu
+      sym: SYMBOL.exec(before)?.[1].trim() === 'o' || /(?<![a-z])(?:tai|o|den|tu|toi|ve) [a-e] *$/.test(before) ? '' : (SYMBOL.exec(before)?.[1] ?? '').replace(/\s/g, ''), before, after: t.slice(end, end + 30), at: from, end,
     });
     last = end;
     re.lastIndex = Math.max(re.lastIndex, end);
   }
+  lists(t, nums);
   return {raw, s, t, nums, ...(live ? {live} : {})};
+}
+
+const SEP = /^\s*(?:,|;|va(?![a-z]))\s*$/;
+const NAMES = /(?<![a-z0-9])(?:[a-z] ?[0-9]|[rlc](?![a-z0-9]))(?:\s*(?:,|va(?![a-z]))\s*(?:[a-z] ?[0-9]|[rlc](?![a-z0-9])))+/g;
+/** "2, 4 và 6 ôm": số trần mượn đơn vị của số sau; "R1, R2 lần lượt là …": kí hiệu nối với số theo thứ tự */
+function lists(t: string, nums: Num[]): void {
+  const joined = (i: number) => SEP.test(t.slice(nums[i].end, nums[i + 1].at));
+  for (let i = nums.length - 2; i >= 0; i--) {
+    const [a, b] = [nums[i], nums[i + 1]];
+    if (a.fam || !b.fam || b.fam === 'clock' || !joined(i)) continue;
+    let j = i;
+    while (j > 0 && !nums[j - 1].fam && joined(j - 1)) j--;
+    // "vật 1 và 2 kg" là nhãn; dãy không có "và", không có "lần lượt" thì không đoán
+    const lead = t.slice(0, nums[j].at).split(/[.;?]/).pop()!;
+    if (/(?:vat|xe|diem|cau|bai|hinh|thu|lop) $/.test(lead) || !(/va/.test(t.slice(a.end, b.at)) || /lan luot|tuong ung/.test(lead) || (i + 2 < nums.length && joined(i + 1) && nums[i + 2].fam === b.fam))) continue;
+    Object.assign(a, {fam: b.fam, si: Number((a.value * (b.value ? b.si / b.value : 1)).toPrecision(12)), text: `${a.text} ${b.text.replace(/^[^ ]* ?/, '')}`.trim()});
+  }
+  let prev = 0;
+  for (const m of t.matchAll(/(?<![a-z])(?:lan luot|tuong ung)(?![a-z])/g)) {
+    let i = nums.findIndex((n) => n.at >= m.index && n.at >= prev);
+    if (i < 0 || nums[i].at - m.index > 60 || /[.;?]/.test(t.slice(m.index, nums[i].at))) continue;
+    const run = [nums[i]];
+    while (i + 1 < nums.length && joined(i)) run.push(nums[++i]);
+    const head = t.slice(prev, run[0].at).split(/[.;?](?!\d)/).pop()!;
+    const from = run[0].at - head.length;
+    prev = run[run.length - 1].end;
+    const list = {head};
+    run.forEach((n) => (n.list = list));
+    const said = [...head.matchAll(NAMES)].pop();
+    if (!said || /\d/.test(head.slice(said.index + said[0].length))) continue;
+    const names = [...said[0].matchAll(/[a-z] ?[0-9]|[rlc](?![a-z0-9])/g)].filter((x) => x[0] !== 'va');
+    const same = run.filter((n) => n.fam === run[0].fam);
+    const to = run.length === names.length ? run : same.length === names.length ? same : [];
+    to.forEach((n, k) => Object.assign(n, {sym: names[k][0].replace(' ', ''), symAt: from + said.index + names[k].index}));
+  }
 }
 
 export interface Want {

@@ -79,3 +79,25 @@ def test_ai_qua_tai_thi_thu_lai_dung_buoc_do_con_het_luot_thi_thoi(monkeypatch):
     with pytest.raises(urllib.error.HTTPError) as e:
         w.ask('', '/draft')
     assert 'hết lượt gọi' in e.value.read().decode() and len(slept) == 1
+
+
+def test_viec_sua_bo_qua_kiem_trung_ten_va_chon_ho(monkeypatch, tmp_path):
+    log = []
+
+    def call(server, path, body=None, timeout=0):
+        kind = path.rsplit('/', 1)[-1]
+        log.append((kind, body))
+        return {'draft': {'spec': {'n': 1}}, 'critique': {'issues': []}}.get(kind, {})
+
+    monkeypatch.setattr(w, 'call', call)
+    monkeypatch.setattr(w, 'gate', lambda data, work: {'errors': []} if 'n' in data else pytest.fail('không được kiểm tên'))
+    monkeypatch.setattr(w, 'photos', lambda work, tag: [])
+    w.run('', {'id': 'j', 'keyword': 'k', 'baseId': 'm', 'baseVersion': 1, 'say': 's'}, tmp_path)
+    assert [k for k, _ in log] == ['draft', 'finish']
+    assert log[0][1] == {'plan': None, 'near': []}
+
+
+def test_het_viec_thi_xin_viec_tu_sua(monkeypatch):
+    replies = {'claim': [{'job': None}, {'job': {'id': 'a'}}], 'improve': [{'job': {'id': 'a'}}]}
+    monkeypatch.setattr(w, 'call', lambda server, path, body=None: replies[path.rsplit('/', 1)[-1]].pop(0))
+    assert w.next_job('') == {'id': 'a'}

@@ -519,4 +519,25 @@ export const HOA = String.raw`
 . 560 kg
 . 720 kg
 . 252 kg
+
+# CHEM_SOLUTION_MIX
+@ Khoa học tự nhiên 8 · Dung dịch và nồng độ
+? Nồng độ phần trăm: C% = m chất tan : m dung dịch · 100%. Nồng độ mol: C = n : V, với V là thể tích dung dịch tính bằng lít.
+? Khi pha loãng, lượng chất tan không đổi: C₁·V₁ = C₂·V₂. Muốn đổi giữa khối lượng và thể tích dung dịch phải biết khối lượng riêng D: m = D·V.
+= Hút một lượng dung dịch copper(II) sulfate đậm đặc vào bình định mức rồi thêm nước tới vạch. | Đếm xem thứ gì được thêm vào bình và thứ gì không.
++ Số mol copper(II) sulfate trong bình bằng số mol có trong lượng đã hút | Chỉ thêm nước, không thêm cũng không bớt chất tan
++ Màu dung dịch nhạt đi vì mỗi phần thể tích chứa ít chất tan hơn | Cùng lượng chất tan trải ra trong thể tích lớn hơn
+- Khối lượng dung dịch trong bình vẫn bằng khối lượng phần đã hút | Nước thêm vào cũng là một phần của dung dịch
+- Thể tích bình sau pha gấp đôi thì số mol chất tan cũng gấp đôi | Thể tích tăng do nước, lượng chất tan giữ nguyên
+~ Một bạn cân 10 g muối, rót vào đúng 100 g nước rồi ghi nhãn "dung dịch muối 10%". Nhãn ấy thế nào? | Mẫu số của C% là khối lượng của cái gì? | Phải chia cho khối lượng cả dung dịch gồm muối và nước
+> Trong cốc bây giờ có những chất nào, mỗi chất bao nhiêu gam? | Công thức C% lấy gì làm mẫu số? | Con số trên nhãn so với kết quả bạn vừa lập thế nào?
+* Sai, vì khối lượng dung dịch là cả muối lẫn nước nên C% nhỏ hơn 10%
+. Đúng, vì cứ 10 g muối đi với 100 g nước là 10%
+. Sai, vì phải đổi 100 g nước ra lít rồi mới chia được
+! Cần pha 250 ml dung dịch NaOH 0,4M. Cách làm nào đúng? Lấy Na = 23, O = 16, H = 1. | Tính lượng chất tan trước, rồi mới nghĩ xem 250 ml là thể tích của cái gì. | Cân bốn gam NaOH, hòa tan rồi thêm nước tới vạch 250 ml
+> Trong 250 ml dung dịch cần bao nhiêu mol NaOH? | Số mol ấy ứng với bao nhiêu gam? | Vạch trên bình định mức đánh dấu thể tích nước hay thể tích dung dịch?
+* Cân 4 g NaOH, hòa tan trong ít nước rồi thêm nước tới vạch 250 ml
+. Cân 4 g NaOH rồi đổ thêm đúng 250 ml nước
+. Cân 16 g NaOH, hòa tan rồi thêm nước tới vạch 250 ml
+. Cân 1 g NaOH, hòa tan rồi thêm nước tới vạch 250 ml
 `;

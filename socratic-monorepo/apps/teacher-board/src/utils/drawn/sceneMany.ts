@@ -1,6 +1,7 @@
 /** Nhiều điện tích (đường sức, lực, điện trường tại điểm M), nhiều lực đồng quy, giản đồ năng lượng nhiều bước. */
-import {C, arrow, f1, gripMark, ln, poly, sci, sig4, txt, coulomb as micro} from '../presets/sceneKit';
+import {C, arrow, f1, gripMark, ln, poly, sci, sig4, txt, vec, coulomb as micro} from '../presets/sceneKit';
 import type {P, SceneData, Shape} from '../presets/types';
+import {HIDE} from '../problem/veil';
 import {ball, body, type XY} from './look';
 import type {UV} from './graph';
 import type {Fig} from './mech';
@@ -151,7 +152,7 @@ export function fieldScene(fig: Fig): SceneData {
         if (!zeroM(p)) tips.push({at: [mx, my], d: [m.ex * z, m.ey * z], s: 'E', col: '#6B4BC8', w: 3.6, size: 15});
       }
       tips.forEach((g) => {
-        out.push(arrow(g.at[0], g.at[1], g.at[0] + g.d[0], g.at[1] + g.d[1], g.col, g.w));
+        out.push(vec(g.at[0], g.at[1], g.at[0] + g.d[0], g.at[1] + g.d[1], g.col, g.w));
         lab.line(g.at, [g.at[0] + g.d[0], g.at[1] + g.d[1]]);
       });
       out.push(...ball(mx, my, 6, '#6B4BC8'), gripMark(mx, my));
@@ -162,11 +163,13 @@ export function fieldScene(fig: Fig): SceneData {
       if (zeroM(p) && onCharge(p) < 0) out.push(lab.put('E ≈ 0', around(mx, my, 24), {size: 15, fill: '#6B4BC8'}));
       [...tips].sort((a, b) => b.w - a.w).forEach((g) => {
         const L = Math.hypot(...g.d);
-        if (L < 14) return;
+        const fill = g.col === '#A08BE0' ? '#7E63D6' : g.col;
+        // mũi tên quá ngắn thì không ghi tên; lúc che, nó dài bằng các mũi tên khác nên phải có tên
+        if (L < 14) return void out.push({...txt(g.at[0] + g.d[0], g.at[1] + g.d[1], '', {size: g.size, fill, bold: true}), aid: g.s} as Shape);
         const e: XY = [g.at[0] + (g.d[0] * (L + 13)) / L, g.at[1] + (g.d[1] * (L + 13)) / L];
         const side: XY = [(13 * g.d[1]) / L, (-13 * g.d[0]) / L];
         const tip: XY = [g.at[0] + g.d[0], g.at[1] + g.d[1]];
-        out.push(lab.put(g.s, [[e[0], e[1] + 5], [tip[0] + side[0], tip[1] + side[1] + 5], [tip[0] - side[0], tip[1] - side[1] + 5], [e[0] + side[0], e[1] + side[1] + 5], [e[0] - side[0], e[1] - side[1] + 5], [tip[0] - g.d[0] * 0.4 + side[0], tip[1] - g.d[1] * 0.4 + side[1] + 5], [tip[0] - g.d[0] * 0.4 - side[0], tip[1] - g.d[1] * 0.4 - side[1] + 5]] as Spot[], {size: g.size, fill: g.col === '#A08BE0' ? '#7E63D6' : g.col}));
+        out.push(lab.put(g.s, [[e[0], e[1] + 5], [tip[0] + side[0], tip[1] + side[1] + 5], [tip[0] - side[0], tip[1] - side[1] + 5], [e[0] + side[0], e[1] + side[1] + 5], [e[0] - side[0], e[1] - side[1] + 5], [tip[0] - g.d[0] * 0.4 + side[0], tip[1] - g.d[1] * 0.4 + side[1] + 5], [tip[0] - g.d[0] * 0.4 - side[0], tip[1] - g.d[1] * 0.4 - side[1] + 5]] as Spot[], {size: g.size, fill}));
       });
       out.push({t: 'rect', x: 10, y: 8, w: W - 20, h: 32, rx: 9, fill: '#FFFDF6', stroke: '#D8CDB2', sw: 1, o: 0.94}, txt(W / 2, 30, !q[i] ? `${names[i]} không mang điện nên không chịu lực điện` : !top ? `Không có điện tích nào khác tác dụng lên ${names[i]}` : r.F < 1e-3 * top ? `Các lực lên ${names[i]} cân bằng nhau` : `Hợp lực lên ${names[i]}: ${sig4(r.F)} N`, {size: 16, bold: true, fill: C.red}));
       return out;
@@ -174,7 +177,7 @@ export function fieldScene(fig: Fig): SceneData {
     readouts: [
       {label: 'Lực lên điện tích đang xem', value: (p, _t, s) => `${sig4(net(p, Number(s.on)).F)} N`},
       {label: 'Từng lực thành phần', value: (p, _t, s) => net(p, Number(s.on)).parts.flatMap((f, j) => (f ? [`do ${names[j]}: ${sig4(Math.hypot(...f))} N`] : [])).join('; ')},
-      {label: 'Cường độ điện trường tại M', value: (p) => (onCharge(p) < 0 ? `${zeroM(p) ? 'gần bằng 0, ' : ''}${sci(atM(p).e)} V/m` : `M đang nằm trên ${names[onCharge(p)]}, hãy dời ra`)},
+      {label: 'Cường độ điện trường tại M', value: (p) => (onCharge(p) < 0 ? `${zeroM(p) ? `${HIDE}gần bằng 0, ` : ''}${sci(atM(p).e)} V/m` : `M đang nằm trên ${names[onCharge(p)]}, hãy dời ra`)},
       {label: 'Điện thế tại M', value: (p) => (onCharge(p) < 0 ? `${sci(atM(p).v)} V` : 'chưa xác định')},
     ],
     tell: (p, _t, s) => {
@@ -187,7 +190,7 @@ export function fieldScene(fig: Fig): SceneData {
       if (on >= 0) return `${force} Điểm M đang nằm trên ${names[on]}, dời ra mới xét được điện trường.`;
       const m = atM(p);
       const far = Math.min(...px.map((c) => Math.hypot(c[0] - p.mx * cell, c[1] - p.my * cell))) / near;
-      return `${force} ${!topM(p) ? 'Không có điện tích nào nên cũng không có điện trường.' : zeroM(p) ? 'Tại M các điện trường triệt tiêu nhau, hạt mang điện đặt ở đó không bị đẩy đi đâu.' : `Tại M điện trường ${far < 0.4 ? 'rất mạnh, ' : far > 1.1 ? 'yếu, ' : ''}hướng ${dirWord(m.ex, m.ey)}: hạt dương đặt ở đó bị đẩy về phía ấy.`}`;
+      return `${force} ${!topM(p) ? 'Không có điện tích nào nên cũng không có điện trường.' : zeroM(p) ? HIDE + 'Tại M các điện trường triệt tiêu nhau, hạt mang điện đặt ở đó không bị đẩy đi đâu.' : `Tại M điện trường ${far < 0.4 ? 'rất mạnh, ' : far > 1.1 ? 'yếu, ' : ''}hướng ${dirWord(m.ex, m.ey)}: hạt dương đặt ở đó bị đẩy về phía ấy.`}`;
     },
     grip: {key: 'mx', key2: 'my', name: 'điểm M', at: (p) => [p.mx * cell, p.my * cell]},
     tryIt: 'Dời điểm M tìm chỗ điện trường bằng 0, rồi đổi dấu một điện tích và tìm lại.',
@@ -228,7 +231,7 @@ export function sumScene(fig: Fig): SceneData {
       const r = resultant(p, n);
       const R = Math.hypot(...r);
       const v = ids.map((i) => V2(p[`F${i + 1}`], p[`a${i + 1}`]));
-      const out: Shape[] = [txt(O[0], 26, 'Các lực đặt vào vật', {size: 15, bold: true, fill: C.grey}), txt(480, 26, 'Nối đuôi véctơ', {size: 15, bold: true, fill: C.grey}), ln(334, 40, 334, 372, {stroke: C.light, w: 1.4})];
+      const out: Shape[] = [txt(O[0], 26, 'Các lực đặt vào vật', {size: 15, bold: true, fill: C.grey}), txt(480, 26, 'Nối đuôi véctơ', {size: 15, bold: true, fill: C.grey, aid: 'Em thử nối đuôi các véctơ ra giấy'}), ln(334, 40, 334, 372, {stroke: C.light, w: 1.4})];
       const lab = labeler(W, H);
       lab.block(334, 0, W, H);
       lab.block(0, 0, 334, 34);
@@ -248,7 +251,7 @@ export function sumScene(fig: Fig): SceneData {
       const shown = tags.filter((g) => Math.hypot(...g.d) >= 9);
       shown.forEach((g) => {
         const e: XY = [g.o[0] + g.d[0], g.o[1] + g.d[1]];
-        out.push(arrow(...g.o, ...e, g.col, g.w));
+        out.push(vec(...g.o, ...e, g.col, g.w));
         lab.line(g.o, e);
       });
       shown.forEach((g) => {
@@ -276,28 +279,28 @@ export function sumScene(fig: Fig): SceneData {
         const e = at(pts[i]);
         const home = at([0, 0]);
         const o: XY = [home[0] + (e[0] - home[0]) * u, home[1] + (e[1] - home[1]) * u];
-        out.push(arrow(o[0], o[1], o[0] + d[0] * z, o[1] + d[1] * z, TONE[i], 3));
+        out.push({...arrow(o[0], o[1], o[0] + d[0] * z, o[1] + d[1] * z, TONE[i], 3), aid: true} as Shape);
         lab2.line(o, [o[0] + d[0] * z, o[1] + d[1] * z]);
         const L = Math.hypot(...d) || 1;
         if (u === 1 && L * z > 20) says.push(() => lab2.put(low(names[i]), [[0.5, 14], [0.5, -14], [0.3, 14], [0.3, -14], [0.7, 14], [0.7, -14], [0.5, 24], [0.5, -24]].map(([q, b]): Spot => [o[0] + d[0] * z * q - (d[1] / L) * b, o[1] + d[1] * z * q + (d[0] / L) * b + 5]), {size: 13, fill: TONE[i]}));
       });
       if (done >= n) {
         const [a, b] = [at([0, 0]), at(pts[n])];
-        if (calm(r)) out.push({t: 'circle', cx: a[0], cy: a[1], r: 8, stroke: C.red, w: 3});
+        if (calm(r)) out.push({t: 'circle', cx: a[0], cy: a[1], r: 8, stroke: C.red, w: 3, aid: true} as Shape);
         else {
           // có lực cân bằng thì nó đi từ ngọn cuối về gốc, đường gấp khúc khép lại
-          out.push(p.bal === 1 ? arrow(b[0], b[1], a[0], a[1], '#44403C', 4.5) : arrow(a[0], a[1], b[0], b[1], C.red, 5));
+          out.push({...(p.bal === 1 ? arrow(b[0], b[1], a[0], a[1], '#44403C', 4.5) : arrow(a[0], a[1], b[0], b[1], C.red, 5)), aid: true} as Shape);
           lab2.line(a, b);
           if (R * z > 24) says.push(() => lab2.put(p.bal === 1 ? 'F cân bằng' : 'F', [16, -16, 34, -34, 50, -50].map((q): Spot => [(a[0] + b[0]) / 2 - ((b[1] - a[1]) / (R * z)) * q, (a[1] + b[1]) / 2 + ((b[0] - a[0]) / (R * z)) * q + 5]), {size: 14, fill: p.bal === 1 ? '#44403C' : C.red}));
         }
       }
-      out.push(...says.map((f) => f()));
-      out.push(txt(W / 2, H - 16, calm(r) ? 'Đường gấp khúc khép kín: hợp lực bằng 0, vật cân bằng' : p.bal === 1 ? `Thêm lực ${f1(R, 2)} N hướng ${dirWord(-r[0], -r[1])}: vật cân bằng` : `Hợp lực ${f1(R, 2)} N, hướng ${dirWord(...r)}`, {size: 17, bold: true, fill: calm(r) || p.bal === 1 ? '#1F7A4D' : C.red}));
+      out.push(...says.map((f) => ({...f(), aid: ''}) as Shape));
+      out.push(txt(W / 2, H - 16, calm(r) ? HIDE + 'Đường gấp khúc khép kín: hợp lực bằng 0, vật cân bằng' : p.bal === 1 ? `Thêm lực ${f1(R, 2)} N hướng ${dirWord(-r[0], -r[1])}: vật cân bằng` : `Hợp lực ${f1(R, 2)} N, hướng ${dirWord(...r)}`, {size: 17, bold: true, fill: calm(r) || p.bal === 1 ? '#1F7A4D' : C.red}));
       return out;
     },
     readouts: [
       {label: 'Hợp lực', value: (p) => `${f1(Math.hypot(...resultant(p, n)), 2)} N`},
-      {label: 'Hướng hợp lực', value: (p) => { const r = resultant(p, n); return calm(r) ? 'không có, vì hợp lực bằng 0' : `${dirWord(...r)}, tạo với phương ngang góc ${f1(Math.min(Math.abs(angOf(...r)), 180 - Math.abs(angOf(...r))))}°`; }},
+      {label: 'Hướng hợp lực', value: (p) => { const r = resultant(p, n); return calm(r) ? HIDE + 'không có, vì hợp lực bằng 0' : `${dirWord(...r)}, tạo với phương ngang góc ${f1(Math.min(Math.abs(angOf(...r)), 180 - Math.abs(angOf(...r))))}°`; }},
       {label: 'Thành phần ngang (dương: sang phải), dọc (dương: lên trên)', value: (p) => { const r = resultant(p, n); return `${f1(r[0], 2)} N; ${f1(-r[1], 2)} N`; }},
       {label: 'Trạng thái của vật', value: (p) => (p.bal === 1 || calm(resultant(p, n)) ? 'cân bằng: đứng yên hoặc chuyển động thẳng đều' : 'có gia tốc theo hướng hợp lực')},
     ],
@@ -307,7 +310,7 @@ export function sumScene(fig: Fig): SceneData {
       if (!live.length) return 'Chưa có lực nào tác dụng nên vật đứng yên.';
       const pull = (i: number) => `${low(names[i])} kéo ${dirWord(...V2(1, p[`a${i + 1}`]))}`;
       const each = live.length < 4 ? live.map(pull).join(', ') : `${live.length} lực kéo về nhiều phía, trong đó ${pull(live.reduce((a, b) => (p[`F${b + 1}`] > p[`F${a + 1}`] ? b : a)))}`;
-      if (calm(r)) return `${each}. Nối đuôi các mũi tên thì về đúng chỗ xuất phát: hợp lực bằng 0, vật đứng yên.`;
+      if (calm(r)) return `${each}. ${HIDE}Nối đuôi các mũi tên thì về đúng chỗ xuất phát: hợp lực bằng 0, vật đứng yên.`;
       if (p.bal === 1) return `${each}. Lực thêm vào kéo ${dirWord(-r[0], -r[1])}, mạnh đúng bằng hợp lực của chúng, nên vật đứng yên như kéo co ngang sức.`;
       return `${each}. Gộp lại, vật bị kéo ${dirWord(...r)}${Math.hypot(...r) < 0.08 * Math.max(...live.map((i) => p[`F${i + 1}`])) ? ' rất nhẹ, gần cân bằng' : ' và nhích nhanh dần theo hướng đó'}.`;
     },

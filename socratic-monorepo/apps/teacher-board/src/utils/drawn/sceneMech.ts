@@ -1,5 +1,5 @@
 /** Hình cơ học đọc từ nét vẽ → mô hình chạy được, giữ bố cục đã vẽ. Lấy g = 10 m/s² (con lắc đơn: g chỉnh được). */
-import {BRASS, C, WOOD, arrow, coil, dot, f1, f2, gripMark, groundShadow, ln, mass, poly, pulley, rad, sig4, txt, kg} from '../presets/sceneKit';
+import {BRASS, C, WOOD, arrow, coil, dot, f1, f2, gripMark, groundShadow, ln, mass, poly, pulley, rad, sig4, txt, vec, kg} from '../presets/sceneKit';
 import type {P, PresetParam, SceneData, Shape} from '../presets/types';
 import {forceLayer, textBox} from './labels';
 import {BLUE, RUST, ball, body, box3, bubbles, forceMeter, plank, support, tank, wedge, type XY} from './look';
@@ -123,7 +123,7 @@ export function leverScene(fig: Fig): SceneData {
           const block = (hang: boolean) => loads.some((z, k) => !z.force && z.hang === hang && Math.abs(at[k].foot[0] - x) < at[k].s / 2 + 12);
           const below = q.press ? q.up : !q.up;
           const press = block(!!below) && !block(!below) ? !q.press : q.press;
-          late.push((L) => L.force([x, press ? y - way * (len + 20) : y], [0, way], len + 14, `F${n > 2 ? '₁₂₃₄₅₆'[i] : ''} = ${f1(F)} N`, col, q.side, Math.abs(x - ox) < 30 ? 46 : 20)); // sát điểm tựa: nhãn né giá đỡ
+          late.push((L) => L.force([x, press ? y - way * (len + 20) : y], [0, way], len + 14, `F${n > 2 ? '₁₂₃₄₅₆'[i] : ''} = ${f1(F)} N`, col, q.side, Math.abs(x - ox) < 30 ? 46 : 20, press ? 'e' : 'o')); // sát điểm tựa: nhãn né giá đỡ
           return;
         }
         const label = kg(p[`m${i}`]);
@@ -280,7 +280,7 @@ export function inclineScene(fig: Fig): SceneData {
         if (p.split === 1) {
           F.force(c, u, q.px * k, 'P sin α', '#B0443A');
           F.force(c, [-n[0], -n[1]], q.n * k, 'P cos α', '#B0443A');
-          for (const [e, z] of [[u, q.px], [[-n[0], -n[1]], q.n]] as [XY, number][]) out.push(ln(c[0] + e[0] * z * k, c[1] + e[1] * z * k, c[0], c[1] + 84, {stroke: '#B0443A', w: 1, dash: '3 4'}));
+          for (const [e, z] of [[u, q.px], [[-n[0], -n[1]], q.n]] as [XY, number][]) out.push(ln(c[0] + e[0] * z * k, c[1] + e[1] * z * k, c[0], c[1] + 84, {stroke: '#B0443A', w: 1, dash: '3 4', aid: true}));
         }
         F.note(label, [rot(-HW - 6, HH + 12), rot(HW + 6, HH + 12), rot(-HW - 30, HH + 4), rot(HW + 30, HH + 4), rot(-HW - 34, 8), rot(HW + 34, 8), rot(0, HH + 52)], '#33588A', 13);
       }
@@ -473,7 +473,7 @@ export function springScene(fig: Fig): SceneData {
         for (const e of [-1, 1]) out.push({t: 'rect', x: o0 + e * p.A * s - b / 2, y: y - b, w: b, h: b, rx: 3, fill: WOOD, o: 0.13});
         out.push({t: 'rect', x: Math.min(wx, wx + dir * 7), y: y - b / 2 - 12, w: 7, h: 24, fill: '#8E99A8', stroke: '#3D424A', sw: 1}, ...coil(wx + dir * 7, y - b / 2, m, y - b / 2, n, 13), ...body([mid, y - b / 2], b, round, WOOD, undefined, [1, 0], true), txt(mid, y - 6, label, {size: 12, bold: true, fill: '#FFFFFF'}));
         const v = -Math.sin(om(p) * t) * dir;
-        if (Math.abs(v) > 0.12) out.push(arrow(mid, y - b - 16, mid + v * 58, y - b - 16, C.green, 3.2), txt(mid + v * 58 + Math.sign(v) * 12, y - b - 11, 'v', {size: 15, bold: true, fill: C.green}));
+        if (Math.abs(v) > 0.12) out.push(vec(mid, y - b - 16, mid + v * 58, y - b - 16, C.green, 3.2), txt(mid + v * 58 + Math.sign(v) * 12, y - b - 11, 'v', {size: 15, bold: true, fill: C.green}));
         const o = eq + (dir * b) / 2;
         out.push(ln(o, y + 20, o, y - 108, {stroke: C.grey, w: 1.2, dash: '4 4'}), txt(o, y + 36, 'O', {size: 15, bold: true}), ln(o - p.A * s, y + 48, o + p.A * s, y + 48, {stroke: C.orange, w: 2}), ...[-1, 1].map((k) => ln(o + k * p.A * s, y + 42, o + k * p.A * s, y + 54, {stroke: C.orange, w: 2})), txt(o - p.A * s, y + 72, '−A', {size: 13, bold: true, fill: C.orange}), txt(o + p.A * s, y + 72, 'A', {size: 13, bold: true, fill: C.orange}), gripMark(m + (dir * b) / 2, y - b / 2));
         const F = forceLayer(out, W, H);
@@ -494,12 +494,12 @@ export function springScene(fig: Fig): SceneData {
       const rx = cx - 118;
       const span = Math.max(4, Math.ceil(p.A) + 1);
       out.push({t: 'rect', x: rx - 16, y: eq - span * s - 6, w: 26, h: 2 * span * s + 12, rx: 3, fill: '#F2E3B3', grad: ['#E3CF91', '#F8EDC8', '#E3CF91'], gdir: 'h', stroke: '#B79E55', sw: 1});
-      for (let i = -span; i <= span; i++) out.push(ln(rx + 10, eq + i * s, rx + (i % 5 ? 4 : -1), eq + i * s, {stroke: '#5A4A1E', w: i % 5 ? 0.8 : 1.4}), ...(i % 5 ? [] : [txt(rx - 3, eq + i * s + 4, String(Math.abs(i)), {size: 11, anchor: 'end', fill: '#5A4A1E', halo: false})]));
+      for (let i = -span; i <= span; i++) out.push(ln(rx + 10, eq + i * s, rx + (i % 5 ? 4 : -1), eq + i * s, {stroke: '#5A4A1E', w: i % 5 ? 0.8 : 1.4}), ...(i % 5 ? [] : [txt(rx - 3, eq + i * s + 4, String(Math.abs(i)), {tick: ['cm', i], size: 11, anchor: 'end', fill: '#5A4A1E', halo: false})]));
       out.push(poly([[rx + 11, m], [rx + 24, m - 5], [rx + 24, m + 5]], {fill: C.red, close: true}), ln(rx + 22, m, cx - b / 2, m, {stroke: C.red, w: 1.4}));
       for (const e of [-1, 1]) out.push({t: 'rect', x: cx - b / 2, y: eq + e * p.A * s + (dir > 0 ? 0 : -b), w: b, h: b, rx: 3, fill: WOOD, o: 0.12});
       out.push(...coil(cx, wy, cx, m, n, 14), ...(round || dir < 0 ? body([cx, mid], b, round, WOOD, show ? undefined : label, [1, 0], true) : mass(cx, m - 6, b * 0.95, b * 0.9, BRASS, show ? undefined : label)));
       const v = -Math.sin(om(p) * t);
-      if (Math.abs(v) > 0.12) out.push(arrow(cx + b / 2 + 18, mid, cx + b / 2 + 18, mid + v * 52, C.green, 3.2), txt(cx + b / 2 + 32, mid + v * 52 + 5, 'v', {size: 15, bold: true, fill: C.green}));
+      if (Math.abs(v) > 0.12) out.push(vec(cx + b / 2 + 18, mid, cx + b / 2 + 18, mid + v * 52, C.green, 3.2), txt(cx + b / 2 + 32, mid + v * 52 + 5, 'v', {size: 15, bold: true, fill: C.green}));
       const line = (yy: number, label: string, col: string) => out.push(ln(cx - 96, yy, cx + 130, yy, {stroke: col, w: 1.4, dash: '5 4'}), txt(cx + 138, yy + 5, label, {size: 12.5, bold: true, fill: col, anchor: 'start'}));
       if (gap > 14) line(nat, `lò xo không biến dạng${gap < d0(p) * s ? ' (vẽ rút ngắn)' : ''}`, C.grey);
       line(eq, `cân bằng: ${dir > 0 ? 'dãn' : 'nén'} ${f2(d0(p))} cm`, C.orange);
@@ -718,13 +718,13 @@ export function pulleyScene(fig: Fig): SceneData {
         const [xl, xf] = [cx + load * r, cx - load * r];
         const yb = 270 - s * k;
         const yf = 190 + s * k;
-        return [...support(cx - 100, 18, cx + 100, 18, 1), ln(cx, 18, cx, y, {stroke: '#66707D', w: 7}), ...wheel(cx, y, (load * -s * k) / r), over(cx, y), ...rope(xl, y, yb), ...rope(xf, y, yf), ...handle(xf, yf), ...load3(xl, yb, p.m1, p.m1, ''), ...rise(xl + load * 52, yb + size(p.m1, p.m1) + 12, s * k, s), gripMark(xf, yf), arrow(xf, yf, xf, yf + 62, col, 4), txt(xf - load * 12, yf + 44, `F = ${f1(F)} N`, {size: 14, bold: true, fill: col, anchor: load > 0 ? 'end' : 'start'}), txt(xl + load * 40, yb + 34, `P = ${f1(p.m1 * G)} N`, {size: 14, bold: true, fill: C.blue, anchor: load > 0 ? 'start' : 'end'})];
+        return [...support(cx - 100, 18, cx + 100, 18, 1), ln(cx, 18, cx, y, {stroke: '#66707D', w: 7}), ...wheel(cx, y, (load * -s * k) / r), over(cx, y), ...rope(xl, y, yb), ...rope(xf, y, yf), ...handle(xf, yf), ...load3(xl, yb, p.m1, p.m1, ''), ...rise(xl + load * 52, yb + size(p.m1, p.m1) + 12, s * k, s), gripMark(xf, yf), vec(xf, yf, xf, yf + 62, col, 4), txt(xf - load * 12, yf + 44, `F = ${f1(F)} N`, {size: 14, bold: true, fill: col, anchor: load > 0 ? 'end' : 'start'}), txt(xl + load * 40, yb + 34, `P = ${f1(p.m1 * G)} N`, {size: 14, bold: true, fill: C.blue, anchor: load > 0 ? 'start' : 'end'})];
       }
       // đầu dây lên gấp đôi ròng rọc, vẽ đúng tỉ lệ ấy
       const y = 240 - s * 70;
       const [xp, xw] = [cx + load * r, cx - load * r];
       const yf = 130 - 2 * s * 70;
-      return [...support(xw - 60, 24, xw + 60, 24, 1), ...rope(xw, 24, y), ...rope(xp, y, yf), ...wheel(cx, y, (load * -s * 70) / r), {t: 'path', d: `M${cx - r} ${y} A${r} ${r} 0 0 0 ${cx + r} ${y}`, stroke: ROPE, w: 4}, ln(cx, y, cx, y + r + 24, {stroke: '#66707D', w: 6}), ...handle(xp, yf), ...load3(cx, y + r + 24, p.m1, p.m1, ''), ...rise(cx - load * 78, y + r + 36 + size(p.m1, p.m1), s * 70, s), gripMark(xp, yf), arrow(xp, yf, xp, yf - 34, col, 4), txt(xp + load * 14, yf - 10, `F = ${f1(F)} N`, {size: 14, bold: true, fill: col, anchor: load > 0 ? 'start' : 'end'}), txt(cx - load * 52, y + r + 56, `P = ${f1(p.m1 * G)} N`, {size: 14, bold: true, fill: C.blue, anchor: load > 0 ? 'end' : 'start'})];
+      return [...support(xw - 60, 24, xw + 60, 24, 1), ...rope(xw, 24, y), ...rope(xp, y, yf), ...wheel(cx, y, (load * -s * 70) / r), {t: 'path', d: `M${cx - r} ${y} A${r} ${r} 0 0 0 ${cx + r} ${y}`, stroke: ROPE, w: 4}, ln(cx, y, cx, y + r + 24, {stroke: '#66707D', w: 6}), ...handle(xp, yf), ...load3(cx, y + r + 24, p.m1, p.m1, ''), ...rise(cx - load * 78, y + r + 36 + size(p.m1, p.m1), s * 70, s), gripMark(xp, yf), vec(xp, yf, xp, yf - 34, col, 4), txt(xp + load * 14, yf - 10, `F = ${f1(F)} N`, {size: 14, bold: true, fill: col, anchor: load > 0 ? 'start' : 'end'}), txt(cx - load * 52, y + r + 56, `P = ${f1(p.m1 * G)} N`, {size: 14, bold: true, fill: C.blue, anchor: load > 0 ? 'end' : 'start'})];
     },
     readouts: [
       {label: 'Trọng lượng của vật', value: (p) => `${f1(p.m1 * G)} N`},

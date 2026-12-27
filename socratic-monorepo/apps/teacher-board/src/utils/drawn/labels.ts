@@ -9,7 +9,7 @@ import type {XY} from './look';
 type Text = Extract<Shape, {t: 'text'}>;
 type Box = [number, number, number, number];
 /** bề rộng một chữ (em) của phông không chân đậm, ước lượng hơi dư */
-const em = (c: string) => (c === ' ' ? 0.28 : /[.,:;|il'!()]/.test(c) ? 0.3 : /[₀-₉ₓᵧₐ⁰-⁹°jtfr]/.test(c) ? 0.42 : /[mwMW%]/.test(c) ? 0.88 : c !== c.toLowerCase() ? 0.7 : 0.58);
+const em = (c: string) => (c === '\u2060' ? 0 : c === ' ' ? 0.28 : /[.,:;|il'!()]/.test(c) ? 0.3 : /[₀-₉ₓᵧₐ⁰-⁹°jtfr]/.test(c) ? 0.42 : /[mwMW%]/.test(c) ? 0.88 : c !== c.toLowerCase() ? 0.7 : 0.58);
 export const textBox = (q: Text): Box => {
   const z = Math.max(q.size ?? 12, 11);
   const w = [...q.s.normalize('NFC')].reduce((s, c) => s + em(c), 0) * z;
@@ -38,9 +38,12 @@ export const areaOf = (q: Shape) => {
 export interface ForceLayer {
   /**
    * Mũi tên từ o theo hướng d, dài len px; nhãn tự tìm chỗ quanh đầu mũi tên.
-   * `side`: thử phía trái (−1) hay phải (1) trước, với mũi tên đứng; `clear`: nửa bề ngang của vật, để nhãn tránh hẳn ra ngoài vật
+   * `side`: thử phía trái (−1) hay phải (1) trước, với mũi tên đứng; `clear`: nửa bề ngang của vật, để nhãn tránh hẳn ra ngoài vật;
+   * `fixed`: đầu chạm vào vật ('e' khi lực đẩy vẽ từ ngoài vào)
    */
-  force: (o: XY, d: XY, len: number, name: string, col: string, side?: 1 | -1, clear?: number) => void;
+  force: (o: XY, d: XY, len: number, name: string, col: string, side?: 1 | -1, clear?: number, fixed?: 'o' | 'e') => void;
+  /** chỉ tìm chỗ cho nhãn của một mũi tên đã vẽ */
+  tag: (o: XY, d: XY, len: number, name: string, col: string, size?: number, side?: 1 | -1, clear?: number) => void;
   /** chữ không có mũi tên: thử lần lượt các chỗ trong `spots` (tâm chữ) */
   note: (s: string, spots: XY[], col: string, size?: number) => void;
   /** đặt mọi nhãn, trả hình đủ */
@@ -50,13 +53,15 @@ export interface ForceLayer {
 export function forceLayer(out: Shape[], W: number, H: number): ForceLayer {
   const asks: {s: string; col: string; size: number; spots: (w: number, h: number) => XY[]}[] = [];
   return {
-    force(o, d, len, name, col, side, clear = 0) {
+    force(o, d, len, name, col, side, clear, fixed = 'o') {
       if (!(len >= 3)) return;
+      out.push({t: 'line', x1: o[0], y1: o[1], x2: o[0] + d[0] * len, y2: o[1] + d[1] * len, stroke: col, w: 3.6, arrow: true, vec: fixed}, dot(o[0], o[1], 3, col));
+      if (name) this.tag(o, d, len, name, col, 14, side, clear);
+    },
+    tag(o, d, len, name, col, size = 14, side, clear = 0) {
       const e: XY = [o[0] + d[0] * len, o[1] + d[1] * len];
       const n: XY = [-d[1], d[0]];
-      out.push({t: 'line', x1: o[0], y1: o[1], x2: e[0], y2: e[1], stroke: col, w: 3.6, arrow: true}, dot(o[0], o[1], 3, col));
-      if (!name) return;
-      asks.push({s: name, col, size: 14, spots: (w, h) => {
+      asks.push({s: name, col, size, spots: (w, h) => {
         const reach = (v: XY) => (Math.abs(v[0]) * w + Math.abs(v[1]) * h) / 2;
         const beside = (back: number, z: number, gap: number): XY => [e[0] - d[0] * back + n[0] * z * (reach(n) + gap), e[1] - d[1] * back + n[1] * z * (reach(n) + gap)];
         const past = (gap: number, off = 0): XY => [e[0] + d[0] * (reach(d) + gap) + n[0] * off, e[1] + d[1] * (reach(d) + gap) + n[1] * off];

@@ -16,10 +16,13 @@ from typing import Any, Dict, List, Optional
 
 from hub import clock
 from hub.db import LOCK, connect
+from hub.quality import scrub
 
 MAX_SPEC = 200_000
 MAX_GLB = 6_000_000
 MAX_NOTE = 500
+REPORT_KINDS = {"knowledge": "sai kiến thức", "picture": "hình sai hoặc khó nhận ra", "text": "chữ hoặc số sai",
+                "action": "thao tác không chạy", "other": "lỗi khác"}
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 _COMMON = ("title", "subject", "keywords", "examples", "predict")
 _COMPUTED = ("params", "vars", "readouts", "checks")
@@ -73,7 +76,27 @@ def approved() -> List[Dict[str, Any]]:
 def everything() -> List[Dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute(f"SELECT {_COLS} FROM user_models ORDER BY created_at DESC LIMIT 200").fetchall()
-    return [_row(r, with_key=True) for r in rows]
+    out = [_row(r, with_key=True) for r in rows]
+    with connect() as conn:
+        jobs = conn.execute("SELECT spec, model_version, origin, say, keyword, base_version FROM model_jobs WHERE model_version IS NOT NULL").fetchall()
+        reports = conn.execute("SELECT model_id, version, kind, note, at FROM model_reports ORDER BY at").fetchall()  # không lấy mã giáo viên
+    source = {(json.loads(j["spec"])["id"], j["model_version"]):
+              {"origin": j["origin"] or "ask", "say": j["say"] or j["keyword"], "baseVersion": j["base_version"] or None} for j in jobs}
+    for m in out:
+        m["source"] = source.get((m["id"], m["version"]))
+        m["reports"] = [{"kind": r["kind"], "note": r["note"], "at": r["at"]} for r in reports if (r["model_id"], r["version"]) == (m["id"], m["version"])]
+    return out
+
+
+def report(teacher: str, mid: str, version: int, key: str, kind: str, note: str = "") -> Dict[str, Any]:
+    """Một giáo viên một báo cáo cho mỗi phiên bản; gửi lại thì thay."""
+    if not one(mid, version, key):
+        raise KeyError(mid)
+    if kind not in REPORT_KINDS:
+        raise ValueError("bad_kind")
+    with LOCK, connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO model_reports VALUES (?,?,?,?,?,?)", (mid, version, teacher, kind, " ".join(scrub(note).split()), clock.now()))
+    return {"ok": True}
 
 
 def one(mid: str, version: int, key: str) -> Optional[Dict[str, Any]]:

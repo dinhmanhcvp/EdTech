@@ -10,7 +10,7 @@ import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
 import {MarkLayer} from './families/MarkLayer';
 import {marksOf} from '../utils/formulas';
 import type {Shape} from '../utils/presets/types';
-import {useVeil, veilText} from '../utils/problem/veil';
+import {useVeil} from '../utils/problem/veil';
 import {punnett, hardyWeinberg, parseLP, solveLP, cobweb, parseRecurrence, type GenotypeFreqs} from '../utils/stemModels';
 
 interface Props {
@@ -127,7 +127,19 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
   const hw = useMemo(() => hardyWeinberg(obs), [obs]);
   const [p, setP] = useState(hw.p);
   const veil = useVeil();
-  const n3 = (v: number) => (veil ? veilText(fmtNum(v, 3), veil.given, true) : fmtNum(v, 3));
+  // đề cho tần số allele, hay cho tần số kiểu gene? mỗi số của đề chỉ mở đúng một ô, ô trùng số (p = 0,5 thì 2pq cũng 0,5) vẫn che
+  const told = useMemo(() => {
+    if (!veil) return null;
+    const pool = veil.given.filter(([f]) => f === '').map(([, v]) => v);
+    const take = (v: number) => { const i = pool.findIndex((x) => Math.abs(x - v) < 0.006 * v); return i >= 0 && !!pool.splice(i, 1); };
+    const has = (v: number) => pool.some((x) => Math.abs(x - v) < 0.006 * v);
+    const alleles = !(has(obs.AA) && has(obs.Aa) && has(obs.aa)) && (has(hw.p) || has(hw.q));
+    return new Set((alleles ? [['p', hw.p], ['q', hw.q]] as const : [['aa', obs.aa], ['Aa', obs.Aa], ['AA', obs.AA]] as const).filter(([, v]) => take(v)).map(([k]) => k as string));
+  }, [veil, obs, hw]);
+  const n3 = (v: number, k = '') => (told && !told.has(k) ? '?' : fmtNum(v, 3));
+  /** số ghi trên hai trục: dựng từ đề thì chỉ 0, 1 và số đề cho */
+  const [px, fy] = [told ? [0, ...(told.has('p') ? [hw.p] : told.has('q') ? [1 - hw.q] : []), 1] : [0, 0.25, 0.5, 0.75, 1], told ? [0, ...(['aa', 'Aa', 'AA'] as const).filter((k) => told.has(k)).map((k) => obs[k]), 1] : [0, 0.25, 0.5, 0.75, 1]].map((a) => [...new Set(a)]);
+  const rule = (t: number) => (told ? {stroke: t === 1 ? 'none' : '#A8A29E', strokeDasharray: t === 0 ? undefined : '3 5'} : {stroke: '#EFECE6'});
   const W = 560;
   const H = 300;
   const L = 44;
@@ -147,18 +159,22 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="hw-engine" data-p={fmtNum(hw.p, 4)} data-equilibrium={hw.equilibrium}>
       <div className="flex flex-wrap items-baseline gap-3">
-        <span className="font-mono text-sm font-bold text-stone-900">p(A) = {n3(hw.p)} · q(a) = {n3(hw.q)}</span>
+        <span className="font-mono text-sm font-bold text-stone-900">p(A) = {n3(hw.p, 'p')} · q(a) = {n3(hw.q, 'q')}</span>
         <span data-testid="hw-verdict" className={`ml-auto px-2.5 py-1 rounded-lg text-xs font-semibold ${hw.equilibrium ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200'}`}>
           {veil ? 'So các ◆ với đường cong cùng màu: quần thể đã cân bằng chưa?' : hw.equilibrium ? 'Quần thể đang cân bằng Hardy–Weinberg' : `Chưa cân bằng (lệch tối đa ${pct(hw.maxDev)}) — sau 1 thế hệ ngẫu phối sẽ về p², 2pq, q²`}
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="hw-chart">
-        {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-          <g key={t}>
-            <line x1={sx(t)} y1={sy(0)} x2={sx(t)} y2={sy(1)} stroke="#EFECE6" />
-            <line x1={sx(0)} y1={sy(t)} x2={sx(1)} y2={sy(t)} stroke="#EFECE6" />
-            <text x={sx(t)} y={H - 14} fontSize="10" textAnchor="middle" fill="#78716C">{fmtNum(t, 2)}</text>
-            <text x={L - 6} y={sy(t) + 3} fontSize="10" textAnchor="end" fill="#78716C">{fmtNum(t, 2)}</text>
+        {px.map((t) => (
+          <g key={`x${t}`}>
+            <line x1={sx(t)} y1={sy(0)} x2={sx(t)} y2={sy(1)} {...rule(t)} />
+            <text x={sx(t)} y={H - 14} fontSize="10" textAnchor="middle" fill="#78716C">{fmtNum(t, told ? 3 : 2)}</text>
+          </g>
+        ))}
+        {fy.map((t) => (
+          <g key={`y${t}`}>
+            <line x1={sx(0)} y1={sy(t)} x2={sx(1)} y2={sy(t)} {...rule(t)} />
+            <text x={L - 6} y={sy(t) + 3} fontSize="10" textAnchor="end" fill="#78716C">{fmtNum(t, told ? 3 : 2)}</text>
           </g>
         ))}
         <text x={sx(0.5)} y={H - 2} fontSize="11" textAnchor="middle" fill="#57534E">tần số alen p(A)</text>
@@ -178,7 +194,7 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
         <MarkLayer marks={tmarks} />
       </svg>
       <div className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3 flex flex-col gap-2">
-        <Slider testid="hw-p" label="Tần số alen p(A)" value={p} min={0} max={1} step={0.01} onChange={setP} fmt={p === hw.p ? n3 : undefined} />
+        <Slider testid="hw-p" label="Tần số alen p(A)" value={p} min={0} max={1} step={0.01} onChange={setP} fmt={p === hw.p ? (v) => n3(v, 'p') : undefined} />
         <table className="w-full text-xs font-mono text-center" data-testid="hw-table">
           <thead>
             <tr className="text-stone-500">
@@ -192,7 +208,7 @@ export const HardyWeinbergEngine: React.FC<Props> = ({blueprint}) => {
             {rows.map(([k, f]) => (
               <tr key={k}>
                 <td className="text-left font-bold" style={{color: cols[k]}}>{k} = {f}</td>
-                <td>{n3(obs[k])}</td>
+                <td>{n3(obs[k], k)}</td>
                 <td>{n3(cur[k])}</td>
                 <td>{n3(hw.exp[k])}</td>
               </tr>

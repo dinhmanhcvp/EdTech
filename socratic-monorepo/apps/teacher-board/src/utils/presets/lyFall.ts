@@ -1,5 +1,5 @@
 import type {PresetSpec, Shape} from './types';
-import {C, arrow, box, f1, f2, groundShadow, ln, miniGraph, txt} from './sceneKit';
+import {C, box, f1, f2, groundShadow, ln, miniGraph, txt, vec} from './sceneKit';
 
 /**
  * RƠI TỰ DO (Vật lí 10): viết h = ½gt², v = gt, v² = 2gh hay "rơi tự do" đều mở mô phỏng này (trước đây rơi vào mô phỏng chuyển động thẳng).
@@ -139,7 +139,7 @@ export const LY_FALL_PRESETS: Record<string, PresetSpec> = {
         // hai vật lúc này
         const sway = st.inAir && !st.feather.landed ? 7 * Math.sin(t * 5.2) : 0;
         out.push(...ballShape(128, Y(st.ball.s)), ...featherShape(188 + sway, Y(st.feather.s) - 6));
-        if (!st.ball.landed && st.ball.v > 0.05) out.push(arrow(146, Y(st.ball.s), 146, Y(st.ball.s) + Math.min(64, 6 + st.ball.v * 1.5), C.red, 2.4), txt(152, Y(st.ball.s) + 4, `v = ${f1(st.ball.v)} m/s`, {size: 10, anchor: 'start', fill: C.red}));
+        if (!st.ball.landed && st.ball.v > 0.05) out.push(vec(146, Y(st.ball.s), 146, Y(st.ball.s) + Math.min(64, 6 + st.ball.v * 1.5), C.red, 2.4), txt(152, Y(st.ball.s) + 4, `v = ${f1(st.ball.v)} m/s`, {size: 10, anchor: 'start', fill: C.red}));
         // tên hai vật dưới mặt đất, chạm đất thì ghi thêm giờ chạm
         out.push(txt(112, BOT + 32, `bi thép${st.ball.landed ? `: ${f2(st.ball.tEnd)} s` : ''}`, {size: 11, bold: true, fill: C.blue}), txt(210, BOT + 32, `lông chim${st.feather.landed ? `: ${f2(st.feather.tEnd)} s` : ''}`, {size: 11, bold: true, fill: '#8A6A12'}));
         // đồ thị s(t), v(t) của viên bi; lông chim (nét vàng) khi có không khí

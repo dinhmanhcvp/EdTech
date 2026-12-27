@@ -244,7 +244,6 @@ describe('lỗi từ lượt dò mảng Lí', () => {
     expect(set('Lúc 6 giờ một xe đi từ A với vận tốc 40 km/h, đến 6 giờ 30 phút xe khác đi từ B ngược chiều với vận tốc 60 km/h. AB dài 120 km. Khi nào hai xe gặp nhau?').tre).toBe(0.5);
     for (const say of [
       'Hai xe đi ngược chiều, một xe từ A đến B rồi quay lại với vận tốc 40 km/h, xe kia 30 km/h, AB dài 100 km. Khi nào gặp nhau?',
-      'Hai người cùng xuất phát từ A đi về B với vận tốc 5 km/h và 10 km/h, AB dài 20 km. Người đi nhanh đến B rồi đi ngược chiều trở lại. Khi nào gặp nhau?',
       'Hai xe cùng xuất phát từ A đi về B với vận tốc 40 km/h và 60 km/h, AB dài 120 km. Khi nào gặp nhau?',
     ]) expect(problemModel(say)?.bp.templateId).not.toBe('PHYS_TWO_MOVERS');
   });

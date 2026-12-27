@@ -1,3 +1,19 @@
+# 2026-12-28 (56) — Hoàn thiện phần còn dở của mục 55: mô hình còn thiếu, đọc đề, che đáp số, agent tự cải thiện
+- **Mô hình mới, có câu hỏi, lời kể, lí thuyết:** cân bằng nhiệt nhiều vật (`PHYS_HEAT_MIX`), đun nước (`PHYS_KETTLE`), pha dung dịch và nồng độ (`CHEM_SOLUTION_MIX`: hòa tan, định mức, pha loãng, trộn, độ tan), ba gene liên kết (`DRAWN_LINKAGE3`), hai gene cùng trên X (`DRAWN_LINKAGE` cờ `onX`), xe tới nơi rồi quay lại (`PHYS_TWO_MOVERS`).
+- **3D dựng bằng Blender:** nhiệt lượng kế, ấm (`board_parts5.py`), dụng cụ pha dung dịch, nhiễm sắc thể (`board_parts6.py`). Không tải được GLB thì tự về hình 2D.
+- **Đọc đề:** "E1, E2 lần lượt là …" nối đúng từng kí hiệu; một hoặc hai xe quay lại, có nghỉ ở B.
+- **Che đáp số:** mũi tên đại lượng về cùng một độ dài, bỏ lưới và vạch số tính ra, che kiểu gene suy ra, che cả đáp số trùng số đề cho. Quy ước ở `INTERFACES.md`.
+- **Agent dựng mô hình:** nút "Báo sai", sửa bằng lời, tự nhận sửa khi có từ 2 giáo viên báo hoặc bản bị trả lại. Bản ra luôn là nháp chờ người duyệt, tối đa 3 lần tự sửa cho một mô hình. Chưa chạy với AI thật và Blender thật.
+- **Lỗi có từ trước, đã sửa (mỗi lỗi một ca kiểm):** quả cầu nhôm thả vào nước bị mở thành cân phản ứng; ca nô xuôi dòng bị mở thành thuyền qua sông; đề của Morgan bị đọc thành phân li độc lập.
+- **Còn thiếu:**
+  - Đề chưa dựng được: "muốn có 100 lít nước ở 35 °C…", có nước đá, ca nô xuôi và ngược dòng, "rồi quay về nhà" không nêu tốc độ, cho độ tan hỏi lượng nước, tinh thể ngậm nước trong dung dịch bão hòa, cô cạn, đề di truyền hỏi ngược kiểu gene.
+  - Vẫn đo bằng mắt được: quang hình, đường ném, phần chìm, cột nhiệt kế, dáng đồ thị; giản đồ mạch cộng hưởng vẫn đoán được φ = 0. Mô hình từ đề có mũi tên thì ẩn nút 3D.
+  - Agent: các họ TABLE, ANATOMY, TRIAL, FEEDBACK. `sgkCatalog.ts` chỉ có lớp 10 đến 12 nên bài KHTN 8 chưa khai được.
+  - Chưa thử ngoài đời: khung cảm ứng, máy chiếu, micro, camera, AI thật.
+  - Cần thầy cô xác nhận: công thoát của nhôm 3,45 eV; bộ nhiễm sắc thể 2n = 4 chỉ để minh họa.
+- **Lưu ý khi kiểm:** `chalkWalk` mặc định chỉ đi 2 hình; muốn đi hết thì chạy `WALK=0/3`, `1/3`, `2/3`.
+- **Kiểm:** `tsc` sạch ba ứng dụng; bộ kiểm web 9.166 đạt, 2 bỏ qua, 1 lỗi hết giờ khi máy bận (`recapQuiz`, chạy riêng năm lượt đều đạt); `chalkFlow` 16, `khungTab` 8, `chalkWalk` đủ 85 hình đạt; AI Engine và `model_worker` 960 đạt với khóa AI để trống. 3D đo trên Intel Iris Xe: dung dịch, nhiệt lượng kế, ấm khoảng 60 khung hình/giây; kéo ngay trong khoảng một giây đầu sau khi bấm 3D có lần khựng gần nửa giây.
+
 # 2026-12-27 (55) — Lấp các dạng đề còn thiếu, hai người cầm hai vật, AI không nói ra số đang che, dò lại toàn bộ logic
 - **Đề mới có mô hình:** hai xe gặp nhau, đuổi nhau (`PHYS_TWO_MOVERS`); thanh dẫn trượt trên ray (`PHYS_RAIL_ROD`); quang điện (`PHYS_PHOTOELECTRIC`); mạch cầu, mạch gọi tên theo nút, nhiều nguồn song song, nối tiếp, khác nhau (`problem/circuitText.ts` dựng đồ thị theo nút); liên kết và hoán vị gene (`DRAWN_LINKAGE`); phả hệ tới 5 đời. Mỗi mô hình có câu hỏi trong ngân hàng, lời kể, lí thuyết.
 - **Hóa:** khối lượng, thể tích, nồng độ của đề hiện thành thẻ (`ChemAmounts.tsx`). Sản phẩm phụ thuộc tỉ lệ mol mà đề cho lượng cả hai chất thì để học sinh chọn trường hợp (`meta.choose`).

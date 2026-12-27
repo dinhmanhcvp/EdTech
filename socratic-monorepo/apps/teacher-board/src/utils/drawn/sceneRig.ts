@@ -325,7 +325,7 @@ export function rigScene(raw: Fig): SceneData {
     const room = Math.min(...arrows.map(({o, d: [x, y], F}) => (Math.min(x > 0 ? (W - 6 - o[0]) / x : x < 0 ? (6 - o[0]) / x : 1e4, y > 0 ? (H - 6 - o[1]) / y : y < 0 ? (6 - o[1]) / y : 1e4)) / F));
     const k = Math.min(62 / big, Math.max(room, 24 / big));
     // lực đẩy (lò xo bị nén): mũi tên chạm vào vật từ phía lò xo, không đâm vào trong vật
-    arrows.forEach((z) => L.force(z.push ? [z.o[0] - z.d[0] * z.F * k, z.o[1] - z.d[1] * z.F * k] : z.o, z.d, z.F * k, z.name, z.col, undefined, z.clear));
+    arrows.forEach((z) => L.force(z.push ? [z.o[0] - z.d[0] * z.F * k, z.o[1] - z.d[1] * z.F * k] : z.o, z.d, z.F * k, z.name, z.col, undefined, z.clear, z.push ? 'e' : 'o'));
     return L.done();
   };
 

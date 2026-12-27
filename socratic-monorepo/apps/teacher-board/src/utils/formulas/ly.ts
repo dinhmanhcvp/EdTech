@@ -2,6 +2,7 @@ import type {Shape} from '../presets/types';
 import {CATH, MOVER_GRAPH as G, moversOf, moverView, photo, RAIL, railHalf, rodState, TUBE, UMAX, uX} from '../presets/lyScene4';
 import {C, deg, rad} from '../presets/sceneKit';
 import {boatDynamics} from '../presets/lyScene1';
+import {kettleNow, kettleOf, mixOf, mixTemps} from '../presets/lyScene5';
 import {ft, t, nf, nfT, V} from './dsl';
 import type {FCtx, Theory} from './types';
 import {arrowsOf, hAll, hArc, hArrow, hGuide, hLine, hRect, hRing, hSpan, hTag, linesOf, lit, litAll} from './hl';
@@ -73,8 +74,11 @@ const mu = (c: FCtx) => (c.s.unit === 'ms' ? {v: 'm/s', x: 'm', t: 's'} : {v: 'k
 const carts = (c: FCtx, i: number) => (c.shapes ?? []).filter((h): h is Extract<Shape, {t: 'line'}> => h.t === 'line' && !!h.arrow && h.stroke === (i ? C.orange : C.blue)).flatMap((l) => hArrow(l.x1, l.y1, l.x2, l.y2));
 LY_THEORIES.PHYS_TWO_MOVERS = {
   lines: [
-    {title: 'Tọa độ của mỗi vật (gốc ở A)', tex: `x_1 = ${t('v1', 'v_1')}\\,t\\qquad x_2 = ${t('d', 'AB')} \\mp ${t('v2', 'v_2')}\\,(t - ${t('tre', 't_0')})`},
-    {title: 'Điều kiện gặp nhau', tex: `${t('meet', 'x_1 = x_2')}`},
+    {title: 'Tọa độ của mỗi vật (gốc ở A)', when: (c) => c.s.dir === 'opposite' || c.s.dir === 'same', tex: `x_1 = ${t('v1', 'v_1')}\\,t\\qquad x_2 = ${t('d', 'AB')} \\mp ${t('v2', 'v_2')}\\,(t - ${t('tre', 't_0')})`},
+    {title: 'Điều kiện gặp nhau', when: (c) => c.s.dir !== 'round', tex: `${t('meet', 'x_1 = x_2')}`},
+    {title: 'Lượt đi, rồi lượt quay về từ B', when: (c) => c.s.dir === 'back' || c.s.dir === 'backAB', tex: `x_1 = ${t('v1', 'v_1')}\\,t\\qquad x_1 = ${t('d', 'AB')} - v_1\\,(t - t_B)`},
+    {title: 'Tốc độ trung bình cả đi lẫn về', when: (c) => c.s.dir === 'round', tex: `v_{tb} = \\dfrac{2\\,${t('d', 'AB')}}{\\dfrac{AB}{${t('v1', 'v_{di}')}} + t_{nghi} + \\dfrac{AB}{${t('v2', 'v_{ve}')}}}`},
+    {title: 'Vận tốc trung bình', when: (c) => c.s.dir === 'round', tex: `\\vec v = \\dfrac{\\text{độ dịch chuyển}}{\\text{thời gian}}`},
   ],
   terms: {
     v1: ft('Vận tốc vật 1', 'Vật thứ nhất đi từ A, cứ mỗi đơn vị thời gian đi thêm đúng chừng ấy quãng đường.', ['v1'], (c) => V(mv(c).v1, mu(c).v)),
@@ -133,5 +137,55 @@ LY_THEORIES.PHYS_PHOTOELECTRIC = {
     A: () => hRect(CATH - 20, TUBE.cy - 46, 32, 92),
     Ed: (c) => (ph(c).emit ? hTag(290, 150, 'electron nhanh nhất') : []),
     Uh: (c) => (ph(c).emit && ph(c).Uh <= UMAX ? hTag(uX(-ph(c).Uh), 358, 'dòng tắt ở đây') : []),
+  },
+};
+
+const mx = (c: FCtx) => mixOf(c.p, c.s as Record<string, string>);
+LY_THEORIES.PHYS_HEAT_MIX = {
+  intro: 'Trong bình cách nhiệt, nhiệt chỉ truyền qua lại giữa nước, vật thả vào và thành bình.',
+  lines: [
+    {title: 'Nhiệt lượng khi đổi nhiệt độ', tex: `${t('Q', 'Q')} = ${t('m', 'm')}\\,${t('c', 'c')}\\,${t('dt', '\\Delta t')}`},
+    {title: 'Phương trình cân bằng nhiệt', tex: `${t('toa', 'Q_{\\text{tỏa}}')} = ${t('thu', 'Q_{\\text{thu}}')}`},
+    {title: 'Nhiệt độ cân bằng', tex: `${t('tcb', 't_{cb}')} = \\dfrac{\\sum m_i c_i t_i}{\\sum m_i c_i}`},
+  ],
+  terms: {
+    Q: ft('Nhiệt lượng', 'Phần nội năng một vật nhận thêm hay mất đi khi đổi nhiệt độ mà không chuyển thể.', ['body', 'water']),
+    m: ft('Khối lượng', 'Khối lượng của từng vật trao đổi nhiệt, tính bằng kg khi thay số.', ['body', 'water'], (c) => V(c.p.m2, 'kg')),
+    c: ft('Nhiệt dung riêng', 'Nhiệt lượng để 1 kg chất tăng thêm 1 °C. Nước lớn hơn các kim loại nhiều lần nên đổi nhiệt độ chậm.', ['body']),
+    dt: ft('Độ biến thiên nhiệt độ', 'Lấy nhiệt độ cao trừ nhiệt độ thấp của riêng vật đó, không lấy hiệu giữa hai vật.', ['thermo']),
+    toa: ft('Nhiệt lượng tỏa ra', 'Tổng nhiệt lượng của những vật nguội đi.', ['body'], (c) => (mx(c).bad ? null : V(mx(c).Qtoa, 'J'))),
+    thu: ft('Nhiệt lượng thu vào', 'Tổng nhiệt lượng của những vật ấm lên; hệ cách nhiệt nên đúng bằng phần tỏa ra.', ['water'], (c) => (mx(c).bad ? null : V(mx(c).Qthu, 'J'))),
+    tcb: ft('Nhiệt độ cân bằng', 'Mức nhiệt độ chung, nằm giữa các nhiệt độ đầu và gần phía vật có tích mc lớn hơn.', ['thermo'], (c) => (mx(c).bad ? null : V(mx(c).Teq, '°C'))),
+  },
+  marks: {
+    water: () => hRect(122, 240, 156, 116, {fill: false}),
+    body: (c) => (mixTemps(c.p, c.s as Record<string, string>, c.t) && c.s.vat !== 'water' ? hRing(200, c.t > 1.5 ? 330 : 96, 30) : hRect(114, 44, 84, 58, {fill: false})),
+    thermo: () => hRect(250, 44, 18, 296, {rx: 9}),
+  },
+};
+const ke = (c: FCtx) => kettleOf(c.p, c.s as Record<string, string>);
+LY_THEORIES.PHYS_KETTLE = {
+  lines: [
+    {title: 'Nhiệt lượng cần để đun', tex: `${t('Q', 'Q')} = \\big(${t('m', 'm')}\\,${t('c', 'c')} + m_{\\text{vỏ}}c_{\\text{vỏ}}\\big)\\,${t('dt', '\\Delta t')}`},
+    {title: 'Điện năng và hiệu suất', tex: `${t('A', 'A')} = ${t('P', 'P')}\\,${t('tau', '\\tau')} \\qquad ${t('H', 'H')} = \\dfrac{Q}{A}`},
+    {title: 'Khi đã sôi', tex: `Q = ${t('L', 'L')}\\,m_{\\text{hơi}}`},
+  ],
+  terms: {
+    Q: ft('Nhiệt lượng có ích', 'Phần nhiệt nước và vỏ ấm nhận để nóng lên tới nhiệt độ cần đạt.', ['water'], (c) => V(ke(c).Q, 'J')),
+    m: ft('Khối lượng nước', 'Một lít nước nặng xấp xỉ một kilogam.', ['water'], (c) => V(c.p.m, 'kg')),
+    c: ft('Nhiệt dung riêng của nước', 'Nhiệt lượng để 1 kg nước tăng thêm 1 °C, khoảng 4200 J/(kg·K).', ['water']),
+    dt: ft('Độ tăng nhiệt độ', 'Nhiệt độ cần đạt trừ nhiệt độ đầu của nước.', ['thermo'], (c) => V(Math.max(0, ke(c).td - c.p.t0), '°C')),
+    A: ft('Điện năng tiêu thụ', 'Toàn bộ năng lượng lấy từ nguồn, gồm cả phần thất thoát ra không khí.', ['knob'], (c) => V(ke(c).A, 'J')),
+    P: ft('Công suất', 'Năng lượng bếp hay ấm cung cấp mỗi giây.', ['knob'], (c) => V(c.p.P, 'W')),
+    tau: ft('Thời gian đun', 'Khoảng thời gian cấp điện tới lúc nước đạt nhiệt độ cần đạt.', ['graph'], (c) => V(ke(c).heat, 's')),
+    H: ft('Hiệu suất', 'Tỉ số giữa nhiệt lượng có ích và điện năng tiêu thụ, luôn không quá 100 %.', ['knob'], (c) => V(c.p.H, '%')),
+    L: ft('Nhiệt hóa hơi riêng', 'Nhiệt lượng để 1 kg nước đang sôi hóa hơi hết, lúc này nhiệt độ không tăng.', ['steam']),
+  },
+  marks: {
+    water: (c) => (kettleNow(c.p, c.t, c.s as Record<string, string>).gone < c.p.m ? hRect(88, 170, 134, 148, {fill: false}) : []),
+    thermo: () => hRect(197, 44, 18, 262, {rx: 9}),
+    knob: () => hRect(72, 352, 166, 20, {rx: 10, fill: false}),
+    graph: () => hRect(324, 34, 224, 266, {fill: false}),
+    steam: () => hRing(46, 110, 36),
   },
 };

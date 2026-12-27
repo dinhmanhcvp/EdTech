@@ -28,6 +28,7 @@ import { storyOf } from '../../utils/story';
 import { quizTrial } from '../../utils/quizTrial';
 import { DescribePanel, FloatContext } from './DescribePanel';
 import { VeilContext, veiledKey, type Given } from '../../utils/problem/veil';
+import { ModelReport } from './ModelReport';
 import { StoryPanel } from './StoryPanel';
 
 export interface SimulationWidgetProps {
@@ -651,6 +652,8 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
               <span>Gợi ý Socratic</span>
             </button>}
 
+            {!student && !trial && <ModelReport templateId={blueprint.templateId} />}
+
             {/* Reset button */}
             <button
               data-testid="reset-btn"
@@ -1180,6 +1183,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
             )}
             <button type="button" data-testid="holo-ctx-socratic-btn" onClick={(e) => { setCueBelow(window.innerHeight - e.currentTarget.getBoundingClientRect().bottom > 280); setShowSocratic((v) => !v); }} className={`w-6 h-6 rounded-full text-[12px] font-bold cursor-pointer ${showSocratic ? 'bg-amber-100 text-amber-700' : 'hover:bg-stone-100 text-stone-700'}`} title="Câu hỏi gợi mở Socratic">?</button>
             <button type="button" data-testid="holo-ctx-reset-btn" onClick={handleReset} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 flex items-center justify-center cursor-pointer" title="Đặt lại thông số gốc"><RotateCcw className="w-3.5 h-3.5" /></button>
+            {!student && !trial && <ModelReport templateId={blueprint.templateId} small />}
             {onToggleDisplayMode && (
               <button type="button" data-testid="holo-ctx-dock-btn" onClick={onToggleDisplayMode} className="w-6 h-6 rounded-full hover:bg-stone-100 text-stone-700 cursor-pointer text-[13px]" title="Ghim sang nửa bảng">◫</button>
             )}

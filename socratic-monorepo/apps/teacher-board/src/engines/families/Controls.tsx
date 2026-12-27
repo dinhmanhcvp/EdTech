@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import type {Controls, P, S} from '../../utils/presets/types';
+import {shown, type Controls, type P, type S} from '../../utils/presets/types';
 import {useVeil, veiledKey, type Veil} from '../../utils/problem/veil';
 import {Slider} from '../StemModelEngines';
 import {QLabel} from '../LabelMode';
@@ -61,7 +61,7 @@ export const ChalkBar: React.FC<{c: Controls; p: P; s: S; setP: (k: string, v: n
 };
 
 /** Thanh trượt, công tắc, ô chọn, ô nhập: dùng chung cho các họ engine có điều khiển. testid = `${prefix}-param-${key}`. */
-export const shown = (w: [string, string[]] | undefined, s: S) => !w || w[1].includes(s[w[0]]);
+export {shown};
 
 /** Điều khiển đang hiện của một họ engine khai bằng dữ liệu → dạng chung cho AI, giọng nói, câu hỏi. */
 export const liveControls = (c: Controls, p: P, s: S, veil: Veil | null = null): LiveControl[] => [

@@ -6,7 +6,7 @@ import {GRIP_HIT_PX, HandControl, reaches, useChalkOn} from './HandControl';
 import {handGrab} from '../../utils/chalkFrame';
 
 import type {CurveData, P} from '../../utils/presets/types';
-import {useVeil, veilCurve, veiledKey, veilSpoken} from '../../utils/problem/veil';
+import {allow, axisMarks, useVeil, veilCurve, veiledKey, veilSpoken, veilText} from '../../utils/problem/veil';
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
 import {Readouts, liveControls} from './Controls';
@@ -108,7 +108,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
     [
       ...paramLines(data.params, vals, {}, veil),
       ...data.curves.map((c): [string, string] => [`Đường ${c.label}`, curveWords(Array.from({length: 81}, (_, i) => x0 + ((x1 - x0) * i) / 80).map((x) => [x, c.fn(x, vals)]), (v) => fmt(v))]).map(([l, w]): [string, string] => [l, veil ? veilSpoken(w, veil.given, true) : w]),
-      [`Con trỏ ở ${data.xLabel}`, fmt(xc)],
+      ...(veil ? [] : [[`Con trỏ ở ${data.xLabel}`, fmt(xc)] as [string, string]]),
       ...(veil ? [] : data.curves).map((c): [string, string] => [`Tại con trỏ, ${c.label}`, Number.isFinite(c.fn(xc, vals)) ? fmt(c.fn(xc, vals)) : 'không xác định']),
       ...(data.readouts ?? []).map((r): [string, string] => [r.label, r.value(vals)]),
     ],
@@ -205,8 +205,11 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
     [data, vals, x0, x1, y0, y1],
   );
   // vạch chia tròn số (0 · 25 · 50…) thay cho chia tư khoảng (26,25 · 78,75): nhãn trục đọc được ngay
-  const xt = niceTicks(x0, x1, 5);
-  const yt = niceTicks(y0, y1, 5);
+  // dựng từ đề: lưới và số trên trục đọc ra được đáp số nên chỉ đánh dấu số đề cho
+  const g = veil && allow(veil, data.params, vals);
+  const unitOf = (l: string) => /\(([^()]*)\)$/.exec(l)?.[1] ?? '';
+  const xt = g ? axisMarks(unitOf(data.xLabel), x0, x1, g) : niceTicks(x0, x1, 5);
+  const yt = g ? axisMarks(unitOf(data.yLabel), y0, y1, g) : niceTicks(y0, y1, 5);
 
   const hand = (
     <HandControl
@@ -223,16 +226,18 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
         <rect x={sx(x0)} y={sy(y1)} width={sx(x1) - sx(x0)} height={sy(y0) - sy(y1)} fill="none" stroke="#D9D3C4" />
         {xt.map((v) => (
           <g key={`x${v}`}>
-            <line x1={sx(v)} y1={sy(y0)} x2={sx(v)} y2={sy(y1)} stroke="#E9E4D8" />
+            <line x1={sx(v)} y1={sy(y0)} x2={sx(v)} y2={sy(y1)} stroke={veil ? '#A8A29E' : '#E9E4D8'} strokeDasharray={veil ? '3 5' : undefined} />
             <text x={sx(v)} y={H - B + 14} fontSize="10" textAnchor="middle" fill="#78716C">{fmt(v, 3)}</text>
           </g>
         ))}
         {yt.map((v) => (
           <g key={`y${v}`}>
-            <line x1={sx(x0)} y1={sy(v)} x2={sx(x1)} y2={sy(v)} stroke={v === 0 && y0 < 0 ? '#B8B1A0' : '#E9E4D8'} />
+            <line x1={sx(x0)} y1={sy(v)} x2={sx(x1)} y2={sy(v)} stroke={veil ? '#A8A29E' : v === 0 && y0 < 0 ? '#B8B1A0' : '#E9E4D8'} strokeDasharray={veil ? '3 5' : undefined} />
             <text x={L - 6} y={sy(v) + 3} fontSize="10" textAnchor="end" fill="#78716C">{fmt(v, 3)}</text>
           </g>
         ))}
+        {/* không còn lưới: hai trục có mũi tên để vẫn ra dáng một đồ thị */}
+        {veil && <path d={`M${L} ${T - 6} V${H - B} H${W - R + 8} M${L - 4} ${T + 2} L${L} ${T - 7} L${L + 4} ${T + 2} M${W - R} ${H - B - 4} L${W - R + 9} ${H - B} L${W - R} ${H - B + 4}`} fill="none" stroke="#57534E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />}
         <text x={(L + W - R) / 2} y={H - 6} fontSize="11" textAnchor="middle" fill="#57534E">{data.xLabel}</text>
         <text x={12} y={(T + H - B) / 2} fontSize="11" textAnchor="middle" fill="#57534E" transform={`rotate(-90 12 ${(T + H - B) / 2})`}>{data.yLabel}</text>
         <clipPath id={clipId}><rect x={sx(x0)} y={sy(y1) - 2} width={sx(x1) - sx(x0)} height={sy(y0) - sy(y1) + 4} /></clipPath>
@@ -247,11 +252,11 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
           return y >= y0 && y <= y1 ? <circle key={c.id} cx={sx(xc)} cy={sy(y)} r="5" fill="#fff" stroke={c.color} strokeWidth="2.5" /> : null;
         })}
         {marks.length > 0 && (
-          <ChartMarkLayer marks={marks} sx={sx} sy={sy} x0={x0} x1={x1} y0={y0} y1={y1} pathOf={(cid) => paths[data.curves.findIndex((c) => c.id === cid)]} fn={(cid, x) => data.curves.find((c) => c.id === cid)?.fn(x, vals) ?? NaN} />
+          <ChartMarkLayer marks={g ? marks.map((m) => ('label' in m && m.label ? {...m, label: veilText(m.label, g)} : m)) : marks} sx={sx} sy={sy} x0={x0} x1={x1} y0={y0} y1={y1} pathOf={(cid) => paths[data.curves.findIndex((c) => c.id === cid)]} fn={(cid, x) => data.curves.find((c) => c.id === cid)?.fn(x, vals) ?? NaN} />
         )}
       </svg>
       {chalk && hand}
-      {!chalk && <TheoryPanel state={theory} ctx={{p: vals, s: {}, t: xc}} />}
+      {!chalk && <TheoryPanel state={theory} ctx={{p: vals, s: {}, t: xc}} params={data.params} />}
 
       {data.strip && (
         <svg viewBox={`0 0 ${W} 46`} className="w-full" data-testid="curve-strip">
@@ -279,7 +284,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
 
       <div data-chalk-read={chalk || undefined} className="rounded-2xl bg-[#FBF9F4] border border-[#1D1B16]/15 p-3.5 flex-[2_1_260px] min-w-0 flex flex-col gap-2.5">
         <LabelSet labels={[data.xLabel, ...data.params.map((q) => `${q.label}${q.unit ? ` (${q.unit})` : ''}`), ...(data.readouts ?? []).map((r) => r.label)]}>
-        <Slider testid="curve-cursor" label={data.xLabel} value={cur} min={0} max={1} step={0.005} onChange={setCur} fmt={() => fmt(xc, 4)} />
+        <Slider testid="curve-cursor" label={data.xLabel} value={cur} min={0} max={1} step={0.005} onChange={setCur} fmt={() => (veil ? '' : fmt(xc, 4))} />
         {data.params.map((q) => (
           <Slider
             key={q.key}
@@ -298,7 +303,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
         <LabelFooter labels={[data.xLabel, ...data.params.map((q) => `${q.label}${q.unit ? ` (${q.unit})` : ''}`), ...(data.readouts ?? []).map((r) => r.label)]} />
         </LabelSet>
         <TheoryToggle state={theory} />
-        {chalk && <TheoryPanel state={{...theory, open: true}} ctx={{p: vals, s: {}, t: xc}} />}
+        {chalk && <TheoryPanel state={{...theory, open: true}} ctx={{p: vals, s: {}, t: xc}} params={data.params} />}
         {data.note && <p className="text-[11px] leading-relaxed text-[#5A5548]">{data.note}</p>}
       </div>
     </div>

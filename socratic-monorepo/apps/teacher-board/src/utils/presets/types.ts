@@ -5,6 +5,10 @@ import type {CurriculumLevel, SimulationBlueprint} from '@socratic/types';
  * Thêm mô phỏng: viết một PresetSpec trong utils/presets/<họ>.ts; định tuyến, widget, hướng dẫn và kiểm thử tự nhận.
  */
 export type P = Record<string, number>;
+/** điều kiện hiện theo lựa chọn: [khóa, các giá trị]; nhiều cặp thì phải đúng hết */
+export type When = [string, string[]] | [string, string[]][];
+export const conds = (w?: When): [string, string[]][] => (!w ? [] : typeof w[0] === 'string' ? [w as [string, string[]]] : (w as [string, string[]][]));
+export const shown = (w: When | undefined, s: Record<string, string>) => conds(w).every(([k, list]) => list.includes(s[k]));
 
 export interface PresetParam {
   key: string;
@@ -15,7 +19,7 @@ export interface PresetParam {
   step: number;
   value: number;
   /** chỉ hiện khi lựa chọn S[khóa] nằm trong danh sách */
-  when?: [string, string[]];
+  when?: When;
 }
 
 // ---------------------------------------------------------------- CURVE_LAB
@@ -186,14 +190,19 @@ export interface Paint {
   /** dấu điểm cầm của vật trên bảng phấn (xem `gripMark`, `SceneData.grip`) */
   grip?: boolean;
 }
+/**
+ * Dấu cho phần che đáp số (`utils/problem/veil.ts`), mô hình không từ đề thì không dùng tới.
+ * `vec`: mũi tên của một đại lượng vectơ (lực, vận tốc…), dài theo độ lớn; giá trị là đầu phải đứng yên khi đổi độ dài ('o' gốc, 'e' ngọn).
+ * `aid`: nét dựng, vạch lưới chỉ có nghĩa khi hình đúng tỉ lệ → che thì bỏ (chữ thì thay bằng câu này). `tick`: số trên trục, [đơn vị của trục, trị].
+ */
 export type Shape =
-  | {t: 'line'; x1: number; y1: number; x2: number; y2: number; stroke?: string; w?: number; dash?: string; arrow?: boolean; o?: number}
+  | {t: 'line'; x1: number; y1: number; x2: number; y2: number; stroke?: string; w?: number; dash?: string; arrow?: boolean; o?: number; vec?: 'o' | 'e'; aid?: true}
   | ({t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; w?: number; o?: number} & Paint)
   | ({t: 'rect'; x: number; y: number; w: number; h: number; fill?: string; stroke?: string; sw?: number; rx?: number; o?: number} & Paint)
-  | ({t: 'poly'; pts: [number, number][]; fill?: string; stroke?: string; w?: number; close?: boolean; dash?: string; o?: number} & Paint)
+  | ({t: 'poly'; pts: [number, number][]; fill?: string; stroke?: string; w?: number; close?: boolean; dash?: string; o?: number; aid?: true} & Paint)
   | ({t: 'path'; d: string; fill?: string; stroke?: string; w?: number; dash?: string; o?: number} & Paint)
   /** `halo: false`: bỏ viền sáng quanh chữ (chữ trên màn hình tối của dụng cụ, vd. số đọc trên dao động kí) */
-  | {t: 'text'; x: number; y: number; s: string; size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; halo?: boolean};
+  | {t: 'text'; x: number; y: number; s: string; size?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; bold?: boolean; rot?: number; halo?: boolean; tick?: [string, number]; aid?: string};
 
 type GripAt = (p: P, s: S, t: number) => [number, number] | null;
 /** một vật cầm được của mô hình (xem `SceneData.grip`) */
@@ -218,8 +227,10 @@ export interface Grip {
 
 export interface SceneData extends Controls {
   viewBox: [number, number];
-  /** bài có cả hai bản nhưng hình phẳng dễ đọc hơn (sơ đồ, đồ thị, lực trong một mặt phẳng): mở sẵn 2D, nút 3D vẫn còn */
-  flat?: boolean;
+  /** bài có cả hai bản nhưng hình phẳng dễ đọc hơn (sơ đồ, đồ thị, lực trong một mặt phẳng): mở sẵn 2D, nút 3D vẫn còn; 'only': chỉ xem 2D (bản 3D vẽ mũi tên đúng tỉ lệ, đo ra được số đang che) */
+  flat?: boolean | 'only';
+  /** dữ liệu cố định chỉ bản 3D cần, gộp vào các lựa chọn khi giao cho cảnh 3D */
+  s3?: S;
   /** sân khấu: 'studio' (mặc định) nền xám kem mờ có lưới sàn, vật mờ có bóng; 'night' nền chàm sâu, nét phát sáng (thế giới vi mô, vũ trụ) */
   stage?: 'studio' | 'night' | 'glass';
   /** "Tự tay thử": việc học sinh làm với thanh trượt (câu lệnh ngắn) */

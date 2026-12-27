@@ -401,6 +401,21 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
     },
     marks: {},
   },
+  DRAWN_LINKAGE3: {
+    intro: 'Ba gene trên một nhiễm sắc thể: trao đổi chéo ở đoạn I, đoạn II hoặc cả hai đoạn cho các loại giao tử khác nhau.',
+    lines: [
+      {title: 'Khoảng cách đoạn I', tex: `${t('d1', 'd_1')} = f_{\\text{đơn I}} + f_{\\text{kép}}`},
+      {title: 'Khoảng cách đoạn II', tex: `${t('d2', 'd_2')} = f_{\\text{đơn II}} + f_{\\text{kép}}`},
+      {title: 'Hệ số trùng hợp và nhiễu', tex: `${t('C', 'C = \\dfrac{f_{\\text{kép quan sát}}}{d_1 \\times d_2}')}, \\quad ${t('I', 'I = 1 - C')}`},
+    ],
+    terms: {
+      d1: ft('Khoảng cách bản đồ', '1 cM ứng với tần số trao đổi chéo 1% giữa hai gene kề nhau.', []),
+      d2: ft('Khoảng cách bản đồ', 'Trao đổi chéo kép cũng là trao đổi chéo của đoạn này nên phải cộng vào.', []),
+      C: ft('Hệ số trùng hợp', 'So số trao đổi chéo kép thật với số mong đợi khi hai chỗ bắt chéo không ảnh hưởng nhau.', []),
+      I: ft('Nhiễu', 'Một chỗ bắt chéo làm chỗ gần đó khó bắt chéo thêm.', []),
+    },
+    marks: {},
+  },
   DRAWN_CIRCULATION: {
     intro: 'Máu đi qua tim hai lần trong một vòng: vòng nhỏ qua phổi, vòng lớn qua các cơ quan.',
     lines: [

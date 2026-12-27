@@ -1,19 +1,67 @@
 /** Ba cảnh 2D: hai vật chuyển động thẳng đều gặp nhau, thanh dẫn trên hai ray, hiện tượng quang điện. */
 import {wavelengthToRgb} from '../physicsModels';
+import {CALC} from '../problem/veil';
 import type {Grip, P, PresetSpec, S, Shape} from './types';
 import {bulb, cell, dial, house, signpost, tree, vehicle, type Mover} from './lyArt';
-import {BRASS, C, STEEL, arrow, cylH, f1, f2, groundShadow, ln, poly, ring, sci, shadeHex, sig4, txt} from './sceneKit';
+import {BRASS, C, STEEL, arrow, cylH, f1, f2, groundShadow, ln, poly, ring, sci, shadeHex, sig4, txt, vec} from './sceneKit';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** khung đồ thị tọa độ – thời gian dưới mặt đường */
 export const MOVER_GRAPH = {x: 62, y: 232, w: 448, h: 134};
 // ================================================================== hai vật chuyển động thẳng đều
-export interface Movers { v1: number; v2: number; d: number; delay: number; same: boolean }
+export interface Movers {
+  v1: number; v2: number; d: number; delay: number; same: boolean;
+  /** xe 1 tới B rồi quay về: xe 2 cùng rời A (`back`) hay từ B về A (`backAB`); `both`: từ A và B, cả hai tới nơi đều quay về; `round`: chỉ một xe, v2 là tốc độ lượt về */
+  turn?: 'back' | 'backAB' | 'both' | 'round';
+  rest?: number;
+}
+/** các mốc đổi trạng thái khi có quay lại: tới B, rời B, xe 1 về tới A */
+export function turnTimes(m: Movers) {
+  const there = m.d / m.v1;
+  const leave = there + (m.rest ?? 0);
+  // shortcut: hai xe thì xe quay lại giữ nguyên tốc độ; thêm thanh "tốc độ lượt về" khi có đề cần
+  return {there, leave, home: leave + m.d / (m.turn === 'round' ? m.v2 : m.v1)};
+}
 /** vị trí (gốc ở A, chiều dương A → B): vật 1 đi từ A lúc 0; vật 2 ở B (cách A đoạn d), xuất phát muộn `delay` */
-export const moverX = (m: Movers, t: number): [number, number] => [m.v1 * t, m.d + (m.same ? 1 : -1) * m.v2 * Math.max(0, t - m.delay)];
+export function moverX(m: Movers, t: number): [number, number] {
+  const gone = m.v2 * Math.max(0, t - m.delay);
+  if (!m.turn) return [m.v1 * t, m.d + (m.same ? 1 : -1) * gone];
+  const {there, leave} = turnTimes(m);
+  const a = t <= there ? m.v1 * t : Math.max(0, m.d - (m.turn === 'round' ? m.v2 : m.v1) * Math.max(0, t - leave));
+  if (m.turn === 'both') {
+    const u = t - m.delay;
+    const at = m.d / m.v2;
+    return [a, u <= at ? m.d - gone : Math.min(m.d, m.v2 * Math.max(0, u - at - (m.rest ?? 0)))];
+  }
+  return [a, m.turn === 'round' ? a : m.turn === 'back' ? Math.min(m.d, gone) : Math.max(0, m.d - gone)];
+}
+const breaks = (m: Movers): number[] => {
+  if (!m.turn) return [0, m.delay];
+  const {there, leave, home} = turnTimes(m);
+  const at = m.delay + m.d / m.v2;
+  const second = m.turn === 'round' ? [] : m.turn === 'both' ? [m.delay, at, at + (m.rest ?? 0), at + (m.rest ?? 0) + m.d / m.v2] : [m.delay, at];
+  return [0, there, leave, home, ...second].sort((a, b) => a - b);
+};
+/** mọi lần gặp sau lúc 0 */
+export function meetings(m: Movers): {t: number; x: number}[] {
+  if (!m.turn) return ((q) => (q ? [q] : []))(meeting(m));
+  if (m.turn === 'round') return [];
+  const gap = (t: number) => { const [a, b] = moverX(m, t); return a - b; };
+  const out: {t: number; x: number}[] = [];
+  const ts = breaks(m);
+  // giữa hai mốc liền nhau cả hai xe đi đều, khoảng cách đổi theo đường thẳng
+  for (let i = 1; i < ts.length; i++) {
+    const [u, w] = [gap(ts[i - 1]), gap(ts[i])];
+    if (Math.abs(u) < 1e-9) continue;
+    const t = Math.abs(w) < 1e-9 ? ts[i] : u * w < 0 ? ts[i - 1] + ((ts[i] - ts[i - 1]) * u) / (u - w) : null;
+    if (t !== null) out.push({t, x: moverX(m, t)[0]});
+  }
+  return out;
+}
 /** lần gặp đầu tiên sau lúc 0; null = không bao giờ gặp (hoặc đi cạnh nhau suốt) */
 export function meeting(m: Movers): {t: number; x: number} | null {
+  if (m.turn) return meetings(m)[0] ?? null;
   const {v1, v2, d, delay, same} = m;
   let t: number | null = null;
   // vật 1 tới tận chỗ vật 2 đang còn đứng chờ
@@ -28,24 +76,46 @@ export function meeting(m: Movers): {t: number; x: number} | null {
 }
 export function moversOf(p: P, s: S): Movers {
   const m = s.unit === 'ms';
-  return {v1: m ? p.u1 : p.v1, v2: m ? p.u2 : p.v2, d: m ? p.D : p.d, delay: m ? p.T0 : p.tre, same: s.dir === 'same'};
+  const turn = s.dir === 'back' || s.dir === 'backAB' || s.dir === 'both' || s.dir === 'round' ? s.dir : undefined;
+  return {v1: m ? p.u1 : p.v1, v2: m ? p.u2 : p.v2, d: m ? p.D : p.d, delay: m ? p.T0 : p.tre, same: s.dir === 'same', turn, rest: turn ? (m ? p.Tn : p.nghi) : 0};
 }
 const unitsOf = (s: S) => (s.unit === 'ms' ? {x: 'm', v: 'm/s', t: 's'} : {x: 'km', v: 'km/h', t: 'h'});
 /** px trên một đơn vị vận tốc: nấc tỉ lệ theo vận tốc lớn nhất, cho người đi bộ cũng thấy rõ mũi tên */
 const arrowK = (m: Movers) => 58 / ([5, 10, 20, 50, 100].find((q) => q >= Math.max(m.v1, m.v2)) ?? 150);
 /** khung nhìn: khoảng thời gian đủ thấy lúc gặp, và đoạn đường tương ứng */
 export function moverView(m: Movers) {
-  const meet = meeting(m);
-  const T = meet ? meet.t * 1.3 : (m.delay + Math.max(m.d, m.v1) / Math.max(m.v1, m.v2)) * 1.5 || 1;
-  const ends = [0, m.d, ...moverX(m, T)];
-  const lo = Math.min(...ends);
-  const hi = Math.max(...ends, lo + 1);
-  return {meet, T, lo, hi, X: (x: number) => 50 + ((x - lo) / (hi - lo)) * 460};
+  const meets = meetings(m);
+  const meet = meets[0] ?? null;
+  let T: number;
+  let lo = 0;
+  let hi: number;
+  if (m.turn) {
+    const {home} = turnTimes(m);
+    const last = meets[meets.length - 1];
+    T = (m.turn === 'round' ? home * 1.08 : last ? last.t * 1.2 : Math.max(home, m.delay + m.d / m.v2) * 1.05) || 1;
+    // chừa chỗ cho mũi tên vận tốc ở đầu B
+    hi = Math.max(m.d * 1.13, 1);
+  } else {
+    T = meet ? meet.t * 1.3 : (m.delay + Math.max(m.d, m.v1) / Math.max(m.v1, m.v2)) * 1.5 || 1;
+    const ends = [0, m.d, ...moverX(m, T)];
+    lo = Math.min(...ends);
+    hi = Math.max(...ends, lo + 1);
+  }
+  return {meet, meets, T, lo, hi, X: (x: number) => 50 + ((x - lo) / (hi - lo)) * 460};
+}
+/** chiều đi của hai mũi tên vận tốc lúc `t`; đi một mình thì mũi tên dưới là lượt về */
+function moverDirs(m: Movers, t: number): [number, number] {
+  const first = m.turn && m.turn !== 'round' && t > turnTimes(m).leave ? -1 : 1;
+  const back = m.turn === 'both' && t > m.delay + m.d / m.v2 + (m.rest ?? 0);
+  return [first, m.turn === 'back' || m.same || back ? 1 : -1];
 }
 const moverTime = (p: P, s: S, t: number) => (moverView(moversOf(p, s)).T * clamp(t, 0, 10)) / 10;
 const ROAD = {top: 104, bot: 156};
 const LANE = [121, 150];
 const moverColor = [C.blue, C.orange];
+/** tên hai đầu đường theo đề: chỉ bài một xe đi rồi về mới gọi bằng địa danh */
+const PLACES: Record<string, [string, string]> = {ab: ['A', 'B'], school: ['nhà', 'trường'], office: ['nhà', 'cơ quan']};
+const endsOf = (s: S) => (s.dir === 'round' ? PLACES[s.noi] : undefined) ?? PLACES.ab;
 const TIP = [42, 172];
 const KINDS: [string, string][] = [['car', 'ô tô'], ['moto', 'xe máy'], ['bike', 'xe đạp'], ['walk', 'người đi bộ']];
 const kindOf = (s: S, i: number): Mover => (s[i ? 'xe2' : 'xe1'] as Mover) ?? 'car';
@@ -81,36 +151,74 @@ function roadside(xa: number, xb: number, roof: boolean): Shape[] {
   return out;
 }
 
+/** cuối đường ở B: biển quay đầu trên cột và vạch chữ U sơn trên mặt đường */
+function uTurn(x: number, k = 1): Shape[] {
+  // k = -1: lật lại cho đầu A (xe 2 quay đầu ở đó)
+  const at = (dx: number) => x + k * dx;
+  const bend = `M${at(-6)} 115 C${at(30)} 114 ${at(30)} 147 ${at(-4)} 146`;
+  return [
+    {t: 'path', d: bend, stroke: '#F4F1EA', w: 4.5, o: 0.9},
+    {t: 'poly', pts: [[at(-13), 146], [at(-2), 139], [at(-2), 153]], fill: '#F4F1EA', close: true},
+    ...groundShadow(x, 104, 9, 2),
+    {t: 'rect', x: x - 1.6, y: 74, w: 3.2, h: 30, fill: STEEL, grad: cylH(STEEL)},
+    {t: 'circle', cx: x, cy: 67, r: 12.5, fill: '#1D5FBF', grad: ['#4D8BE0', '#14498F'], stroke: '#FFFFFF', w: 2},
+    {t: 'path', d: `M${x + 5} 73 L${x + 5} 65 C${x + 5} 59 ${x - 5} 59 ${x - 5} 65 L${x - 5} 68`, stroke: '#FFFFFF', w: 2.4},
+    {t: 'poly', pts: [[x - 9, 67], [x - 1, 67], [x - 5, 73]], fill: '#FFFFFF', close: true},
+  ];
+}
+
 function drawMovers(p: P, t: number, s: S): Shape[] {
   const m = moversOf(p, s);
   const u = unitsOf(s);
-  const {meet, T, lo, hi, X} = moverView(m);
+  const {meets, T, lo, hi, X} = moverView(m);
   const now = (T * clamp(t, 0, 10)) / 10;
   const xs = moverX(m, now);
+  const one = m.turn === 'round';
+  const tt = m.turn ? turnTimes(m) : null;
+  const dirs = moverDirs(m, now);
+  const [a, b] = endsOf(s);
   const apart = m.d > 0;
   const out: Shape[] = roadside(X(0), X(m.d), true);
-  out.push(...signpost(X(0), 104, 'A'));
-  if (apart) out.push(...signpost(X(m.d), 104, 'B', '#B4470F'));
+  out.push(...signpost(X(0), 104, a));
+  if (apart) out.push(...signpost(X(m.d), 104, b, '#B4470F'));
+  if (tt && apart) out.push(...uTurn(X(m.d) + Math.max(34, b.length * 4.5 + 22)));
+  if (tt && m.turn === 'both') out.push(...uTurn(X(0) - 34, -1));
   // chỗ gặp nhau: chỉ cắm cờ khi hai xe đã tới, để học sinh đoán trước
-  const met = !!meet && now >= meet.t - 1e-9;
-  if (met) out.push(ln(X(meet!.x), 100, X(meet!.x), ROAD.bot + 2, {stroke: '#FFFFFF', w: 2, dash: '4 3'}));
+  const met = meets.filter((q) => now >= q.t - 1e-9);
+  for (const q of met) out.push(ln(X(q.x), 100, X(q.x), ROAD.bot + 2, {stroke: '#FFFFFF', w: 2, dash: '4 3'}));
+  const returning = !!tt && now > tt.leave;
   xs.forEach((x, i) => {
     const cx = X(x);
     const v = i ? m.v2 : m.v1;
-    const dir = i && !m.same ? -1 : 1;
-    const waiting = !!i && m.delay > 0 && now < m.delay;
-    const kind = kindOf(s, i);
-    out.push(...vehicle(kind, cx, LANE[i], dir, moverColor[i], x * (460 / (hi - lo)), kind === 'car' ? 0.92 : 0.82));
+    const dir = dirs[i];
+    const waiting = !!i && !one && m.delay > 0 && now < m.delay;
+    const kind = kindOf(s, one && returning ? 1 : i);
+    // đi một mình: lượt về chạy sang làn bên kia, quay mặt lại
+    if (!one) out.push(...vehicle(kind, cx, LANE[i], dir, moverColor[i], x * (460 / (hi - lo)), kind === 'car' ? 0.92 : 0.82));
+    else if (!i) out.push(...vehicle(kind, cx, LANE[returning ? 1 : 0], returning ? -1 : 1, moverColor[0], (returning ? 2 * m.d - x : x) * (460 / (hi - lo)), kind === 'car' ? 0.92 : 0.82));
     const y = TIP[i];
-    out.push(arrow(cx, y, cx + dir * v * arrowK(m), y, moverColor[i], 3.2));
-    out.push(txt(clamp(cx + (dir * v * arrowK(m)) / 2, 74, 486), i ? y + 15 : y - 8, `v${i ? '₂' : '₁'} = ${f2(v)} ${u.v}${waiting ? ' · chưa đi' : ''}`, {size: 12, fill: shadeHex(moverColor[i], -0.15), bold: true}));
+    const reach = i ? (m.turn === 'both' ? m.delay + m.d / m.v2 : Infinity) : tt?.there ?? Infinity;
+    const resting = !!tt && now > reach && now <= reach + (m.rest ?? 0);
+    // đi hết đường rồi thì đứng yên, mũi tên vận tốc mờ đi
+    const stopped = !!tt && now > 0 && !resting && !waiting && moverX(m, now)[i] === moverX(m, now + 1e-3)[i];
+    // đi một mình: chỉ lượt đang chạy mới nói trạng thái
+    const active = !one || i === (returning ? 1 : 0);
+    const state = !active ? '' : waiting ? ' · chưa đi' : resting ? ' · đang nghỉ' : stopped ? ' · đã dừng' : '';
+    const name = one ? (i ? 'lượt về: v' : 'lượt đi: v') : `v${i ? '₂' : '₁'}`;
+    // mũi tên mờ: vận tốc ấy lúc này không phải của xe (đang nghỉ, hoặc của lượt kia)
+    const off = resting || stopped || (one && (i ? !returning : returning));
+    out.push({...vec(cx, y, cx + dir * v * arrowK(m), y, moverColor[i], 3.2), ...(off && {o: 0.35})});
+    out.push(txt(clamp(cx + (dir * v * arrowK(m)) / 2, state ? 100 : 74, state ? 450 : 486), i ? y + 15 : y - 8, `${name} = ${f2(v)} ${u.v}${state}`, {size: 12, fill: shadeHex(moverColor[i], -0.15), bold: true}));
   });
-  if (met) out.push({t: 'path', d: `M${X(meet!.x)} 74 L${X(meet!.x)} 100 M${X(meet!.x)} 74 L${X(meet!.x) + 15} 79 L${X(meet!.x)} 85`, stroke: '#7F1D1D', w: 1.6}, {t: 'poly', pts: [[X(meet!.x), 74], [X(meet!.x) + 16, 79.5], [X(meet!.x), 85]], fill: C.red, close: true});
+  for (const q of met) out.push({t: 'path', d: `M${X(q.x)} 74 L${X(q.x)} 100 M${X(q.x)} 74 L${X(q.x) + 15} 79 L${X(q.x)} 85`, stroke: '#7F1D1D', w: 1.6}, {t: 'poly', pts: [[X(q.x), 74], [X(q.x) + 16, 79.5], [X(q.x), 85]], fill: C.red, close: true});
   if (apart) {
     const [xa, xb] = [X(0), X(m.d)];
     const y = 200;
     out.push(ln(xa, y - 6, xa, y + 6, {stroke: C.ink, w: 1.2}), ln(xb, y - 6, xb, y + 6, {stroke: C.ink, w: 1.2}), ...(xb - xa > 130 ? [ln(xa, y, (xa + xb) / 2 - 52, y, {stroke: C.ink, w: 1.2}), ln((xa + xb) / 2 + 52, y, xb, y, {stroke: C.ink, w: 1.2})] : [ln(xa, y, xb, y, {stroke: C.ink, w: 1.2})]));
-    out.push(txt(clamp((xa + xb) / 2, 80, 480), xb - xa > 130 ? y + 4 : y - 7, `AB = ${f2(m.d)} ${u.x}`, {size: 12.5, bold: true}));
+    const say = `${a === 'A' ? 'AB =' : `${a} – ${b}:`} ${f2(m.d)} ${u.x}`;
+    // đoạn ngắn thì chữ đứng cạnh, không chèn lên nhãn vận tốc ngay phía trên
+    const wide = xb - xa > 130;
+    out.push(txt(wide ? (xa + xb) / 2 : xb < 420 ? xb + 10 : xa - 10, y + 4, say, {size: 12.5, bold: true, anchor: wide ? 'middle' : xb < 420 ? 'start' : 'end'}));
   } else out.push(txt(clamp(X(0), 90, 470), 204, 'cùng xuất phát từ A', {size: 12}));
 
   // đồ thị tọa độ – thời gian của cả hai trên cùng trục
@@ -118,33 +226,68 @@ function drawMovers(p: P, t: number, s: S): Shape[] {
   const TX = (v: number) => gx + (v / T) * gw;
   const XY = (x: number) => gy + gh - ((x - lo) / (hi - lo)) * gh;
   out.push({t: 'rect', x: gx - 44, y: gy - 22, w: gw + 78, h: gh + 48, rx: 10, fill: '#FFFFFF', grad: ['#FFFFFF', '#FBF9F4'], stroke: '#E0DACB', sw: 1});
-  for (let i = 1; i <= 8; i++) out.push(ln(gx + (i * gw) / 8, gy, gx + (i * gw) / 8, gy + gh, {stroke: '#E9E4D8', w: 0.8}));
-  for (let i = 0; i < 5; i++) out.push(ln(gx, gy + (i * gh) / 5, gx + gw, gy + (i * gh) / 5, {stroke: '#E9E4D8', w: 0.8}));
+  for (let i = 1; i <= 8; i++) out.push(ln(gx + (i * gw) / 8, gy, gx + (i * gw) / 8, gy + gh, {stroke: '#E9E4D8', w: 0.8, aid: true}));
+  for (let i = 0; i < 5; i++) out.push(ln(gx, gy + (i * gh) / 5, gx + gw, gy + (i * gh) / 5, {stroke: '#E9E4D8', w: 0.8, aid: true}));
   out.push(arrow(gx, gy + gh, gx + gw + 14, gy + gh, C.ink, 1.4), arrow(gx, gy + gh, gx, gy - 14, C.ink, 1.4));
   out.push(txt(gx + 8, gy - 8, `x (${u.x})`, {size: 11.5, anchor: 'start'}), txt(gx + gw + 14, gy + gh + 16, `t (${u.t})`, {size: 11.5, anchor: 'end'}));
-  const row = (x: number, name: string, color: string) => out.push(ln(gx, XY(x), gx + gw, XY(x), {stroke: color, dash: '2 4', w: 1, o: 0.6}), txt(gx - 10, XY(x) + 4, name, {size: 13, bold: true, anchor: 'end', fill: color}));
-  row(0, 'A', '#1D5FBF');
-  if (apart) row(m.d, 'B', '#B4470F');
-  const upto = (i: number, end: number) => [0, m.delay, end].filter((v) => v <= end).map((v) => [TX(v), XY(moverX(m, v)[i])] as [number, number]);
-  [0, 1].forEach((i) => out.push(poly(upto(i, T), {stroke: moverColor[i], w: 1.6, close: false, dash: '5 5', o: 0.45}), poly(upto(i, now), {stroke: moverColor[i], w: 3.2, close: false})));
-  if (m.delay > 0 && m.delay <= T) out.push(ln(TX(m.delay), gy, TX(m.delay), gy + gh, {stroke: C.grey, dash: '2 4', w: 1}), txt(TX(m.delay), gy + gh + 16, `t = ${f2(m.delay)} ${u.t}`, {size: 11}));
+  const row = (x: number, name: string, color: string) => out.push(ln(gx, XY(x), gx + gw, XY(x), {stroke: color, dash: '2 4', w: 1, o: 0.6}), txt(gx - (name.length > 1 ? 5 : 10), XY(x) + 4, name, {size: name.length > 1 ? 10.5 : 13, bold: true, anchor: 'end', fill: color}));
+  row(0, a, '#1D5FBF');
+  if (apart) row(m.d, b, '#B4470F');
+  const upto = (i: number, end: number) => [...breaks(m), end].sort((a, b) => a - b).filter((v) => v <= end).map((v) => [TX(v), XY(moverX(m, v)[i])] as [number, number]);
+  (one ? [0] : [0, 1]).forEach((i) => out.push(poly(upto(i, T), {stroke: moverColor[i], w: 1.6, close: false, dash: '5 5', o: 0.45}), poly(upto(i, now), {stroke: moverColor[i], w: 3.2, close: false})));
+  if (!one && m.delay > 0 && m.delay <= T) out.push(ln(TX(m.delay), gy, TX(m.delay), gy + gh, {stroke: C.grey, dash: '2 4', w: 1}), txt(TX(m.delay), gy + gh + 16, `t = ${f2(m.delay)} ${u.t}`, {size: 11}));
   // khoảng cách hai xe lúc này: đoạn thẳng đứng giữa hai đường
-  if (Math.abs(XY(xs[0]) - XY(xs[1])) > 12) out.push(ln(TX(now), XY(xs[0]), TX(now), XY(xs[1]), {stroke: C.ink, dash: '3 3', w: 1.4}));
-  xs.forEach((x, i) => out.push({t: 'circle', cx: TX(now), cy: XY(x), r: 6, fill: moverColor[i], grad: [shadeHex(moverColor[i], 0.5), moverColor[i]], stroke: '#FFFFFF', w: 1.6}));
-  if (met) {
-    const mx = TX(meet!.t);
-    const my = XY(meet!.x);
+  if (!one && Math.abs(XY(xs[0]) - XY(xs[1])) > 12) out.push(ln(TX(now), XY(xs[0]), TX(now), XY(xs[1]), {stroke: C.ink, dash: '3 3', w: 1.4}));
+  xs.slice(0, one ? 1 : 2).forEach((x, i) => out.push({t: 'circle', cx: TX(now), cy: XY(x), r: 6, fill: moverColor[i], grad: [shadeHex(moverColor[i], 0.5), moverColor[i]], stroke: '#FFFFFF', w: 1.6}));
+  met.forEach((q, i) => {
+    const mx = TX(q.t);
+    const my = XY(q.x);
     out.push(ln(mx, my, mx, gy + gh, {stroke: C.red, dash: '3 3', w: 1.2}), ln(gx, my, mx, my, {stroke: C.red, dash: '3 3', w: 1.2}), ring(mx, my, 10, C.red, 2.4));
-    out.push(txt(clamp(mx, 170, 400), my > gy + gh / 2 ? my - 26 : my + 32, `gặp nhau: t = ${f2(meet!.t)} ${u.t}, cách A ${f1(Math.abs(meet!.x), 1)} ${u.x}`, {size: 12.5, fill: C.red, bold: true}));
+    // đi rồi quay lại thì hai số này là đáp số (kể cả khi bằng 0): luôn đặt CALC
+    const c = m.turn ? CALC : '';
+    const two = meets.length > 1;
+    if (two) out.push(txt(mx + 13, my - 9, `${i + 1}`, {size: 12, fill: C.red, bold: true}));
+    out.push(txt(two && !i ? gx + 58 : gx + gw + 30, gy - 7, `${i ? 'lần 2' : 'gặp nhau'}: t = ${c}${f2(q.t)} ${u.t}, cách ${a} ${c}${f1(Math.abs(q.x), 1)} ${u.x}`, {size: two ? 11.5 : 12.5, fill: C.red, bold: true, anchor: two && !i ? 'start' : 'end'}));
+  });
+  if (one && tt) {
+    // hai mốc của chuyến đi: là số tính ra nên luôn đặt CALC
+    for (const [at, x, say, lx, anchor] of [[tt.there, m.d, `tới ${b}`, gx + 58, 'start'], [tt.home, 0, `về tới ${a}`, gx + gw + 30, 'end']] as const) {
+      if (now < at - 1e-9 || at > T) continue;
+      out.push(ring(TX(at), XY(x), 9, C.red, 2), txt(lx, gy - 7, `${say}: t = ${CALC}${f2(at)} ${u.t}`, {size: 12, fill: C.red, bold: true, anchor}));
+    }
   }
   return out;
 }
+
+/** quãng đường một xe đi một mình đã đi tới lúc `t` */
+const walked = (m: Movers, t: number) => (t <= turnTimes(m).there ? m.v1 * t : 2 * m.d - moverX(m, t)[0]);
 
 function tellMovers(p: P, t: number, s: S): string {
   const m = moversOf(p, s);
   const meet = meeting(m);
   const now = moverTime(p, s, t);
   const [a, b] = moverX(m, now);
+  if (m.turn === 'round') {
+    const {there, leave, home} = turnTimes(m);
+    const [from, to] = endsOf(s);
+    if (now < there) return `Đang đi từ ${from} tới ${to}. Đường trên đồ thị đi lên: càng lúc càng xa ${from}.`;
+    if (now <= leave && leave > there) return `Đã tới ${to} và đang nghỉ. Đường trên đồ thị nằm ngang: thời gian vẫn trôi mà vị trí không đổi.`;
+    if (now < home) return `Đã quay đầu, đi trên làn bên kia về ${from}. Đường trên đồ thị đi xuống: quãng đường vẫn tăng thêm còn độ dịch chuyển thì giảm.`;
+    return `Đã về đúng chỗ xuất phát: đường trên đồ thị trở lại vạch ${from}, dù quãng đường đã đi gấp đôi đoạn từ ${from} tới ${to}.`;
+  }
+  if (m.turn) {
+    const {there, leave} = turnTimes(m);
+    const met = !!meet && now >= meet.t - 1e-9;
+    if (meet && Math.abs(now - meet.t) <= moverView(m).T / 60) return 'Lúc này hai xe đang ở cùng một chỗ: đó là lúc gặp nhau, hai đường trên đồ thị cắt nhau.';
+    if (m.turn === 'both') {
+      const [x, y] = moverDirs(m, now);
+      const count = meetings(m).filter((q) => now >= q.t - 1e-9).length;
+      return `Xe thứ nhất đang ${x > 0 ? 'đi từ A sang B' : 'quay về A'}, xe thứ hai đang ${y < 0 ? 'đi từ B sang A' : 'quay về B'}. ${count > 1 ? 'Hai xe đã gặp nhau lần thứ hai.' : count ? 'Hai xe đã gặp nhau một lần.' : 'Hai xe chưa gặp nhau.'}`;
+    }
+    if (now < there) return `Cả hai đang đi: xe thứ nhất từ A sang B, xe thứ hai ${m.turn === 'back' ? 'cũng từ A sang B' : 'từ B về A'}${met ? ', hai xe đã gặp nhau một lần' : ''}.`;
+    if (now <= leave && leave > there) return 'Xe thứ nhất đã tới B và đang nghỉ, xe kia vẫn đi tiếp.';
+    return `Xe thứ nhất đã quay đầu, đang chạy từ B về A${met ? ', hai xe đã gặp nhau' : ' và chưa gặp xe kia'}.`;
+  }
   const way = m.same ? 'cùng đi theo chiều từ A sang B' : 'đi ngược chiều nhau';
   if (!meet) {
     if (m.same && !m.d && !m.delay && m.v1 === m.v2) return 'Hai xe xuất phát cùng chỗ, cùng lúc, cùng tốc độ nên đi cạnh nhau suốt, không xe nào vượt xe nào.';
@@ -163,7 +306,7 @@ function moverGrips(unit: 'kmh' | 'ms'): Grip[] {
   const tip = (i: number) => (p: P, s: S, t: number): [number, number] => {
     const m = moversOf(p, s);
     const x = moverView(m).X(moverX(m, moverTime(p, s, t))[i]);
-    return [x + (i && !m.same ? -1 : 1) * (i ? m.v2 : m.v1) * arrowK(m), TIP[i]];
+    return [x + moverDirs(m, moverTime(p, s, t))[i] * (i ? m.v2 : m.v1) * arrowK(m), TIP[i]];
   };
   return [
     {key: kd, name: 'mốc B', when, at: (p) => [60 + (p[kd] / dmax) * 440, 62], show: (p, s) => [moverView(moversOf(p, s)).X(p[kd]), 62]},
@@ -288,9 +431,9 @@ function drawRod(p: P, t: number, s: S): Shape[] {
   out.push(arrow(mid - turn * 18, top - 17, mid + turn * 18, top - 17, C.orange, 2.6), arrow(mid + turn * 18, bot + 17, mid - turn * 18, bot + 17, C.orange, 2.6));
   // vận tốc (xanh lá) và lực từ (đỏ)
   const vl = 30 + (power ? 20 : p.v * 3);
-  out.push(arrow(x + r.v * 9, top - 28, x + r.v * vl, top - 28, C.green, 4), ...tag(x + r.v * (vl + 14), top - 28, 'v', C.green));
+  out.push(vec(x + r.v * 9, top - 28, x + r.v * vl, top - 28, C.green, 4), ...tag(x + r.v * (vl + 14), top - 28, 'v', C.green));
   const fl = 34 + Math.min(46, r.F * 60);
-  out.push(arrow(x + r.force * 9, y, x + r.force * fl, y, C.red, 4.4), ...tag(x + r.force * (fl + 13), y, 'F', C.red));
+  out.push(vec(x + r.force * 9, y, x + r.force * fl, y, C.red, 4.4), ...tag(x + r.force * (fl + 13), y, 'F', C.red));
   out.push(txt(x, top - 24, 'M', {size: 13, bold: true}), txt(x, bot + 34, 'N', {size: 13, bold: true}));
   out.push(txt(280, 22, `B = ${f2(p.B)} T, hướng ${r.bz < 0 ? 'vào' : 'ra khỏi'} mặt bàn`, {size: 13, fill: pc, bold: true}));
   const dx = 118;
@@ -431,8 +574,8 @@ function drawPhoto(p: P, t: number, s: S): Shape[] {
   const base = G.y + G.h;
   const IY = (v: number) => base - v * (G.h - 14);
   out.push({t: 'rect', x: G.x - 26, y: G.y - 22, w: G.w + 60, h: G.h + 46, rx: 10, fill: '#FFFFFF', grad: ['#FFFFFF', '#FBF9F4'], stroke: '#E0DACB', sw: 1});
-  for (let v = -UMAX; v <= UMAX; v += 2) out.push(ln(uX(v), G.y, uX(v), base, {stroke: '#E9E4D8', w: 0.8}));
-  for (let k = 1; k <= 4; k++) out.push(ln(G.x, base - (k * G.h) / 4, G.x + G.w, base - (k * G.h) / 4, {stroke: '#E9E4D8', w: 0.8}));
+  for (let v = -UMAX; v <= UMAX; v += 2) out.push(ln(uX(v), G.y, uX(v), base, {stroke: '#E9E4D8', w: 0.8, aid: true}));
+  for (let k = 1; k <= 4; k++) out.push(ln(G.x, base - (k * G.h) / 4, G.x + G.w, base - (k * G.h) / 4, {stroke: '#E9E4D8', w: 0.8, aid: true}));
   const pts = Array.from({length: 201}, (_, k) => -UMAX + (k * UMAX) / 100).map((U) => [uX(U), IY(photoCurrent(U, q) * bright)] as [number, number]);
   out.push({t: 'poly', pts: [...pts, [uX(UMAX), base], [uX(-UMAX), base]], fill: color, close: true, o: 0.1});
   out.push(arrow(G.x - 6, base, G.x + G.w + 16, base, C.ink, 1.4), arrow(uX(0), base, uX(0), G.y - 14, C.ink, 1.4));
@@ -451,6 +594,11 @@ function tellPhoto(p: P, _t: number, s: S): string {
   return `Photon đủ năng lượng nên electron bật khỏi cathode và bay sang anode, mạch kín có dòng quang điện. Ánh sáng càng mạnh thì càng nhiều electron mỗi giây${p.U >= 3 ? ', và dòng đã đạt mức bão hòa' : ''}.`;
 }
 
+const MEETING: [string, string[]] = ['dir', ['opposite', 'same', 'back', 'backAB', 'both']];
+const TURNS: [string, string[]] = ['dir', ['back', 'backAB', 'both', 'round']];
+const TWICE: [string, string[]] = ['dir', ['back', 'backAB', 'both']];
+const ROUND: [string, string[]] = ['dir', ['round']];
+
 export const LY_SCENE4_PRESETS: Record<string, PresetSpec> = {
   PHYS_TWO_MOVERS: {
     family: 'SCENE_LAB',
@@ -464,30 +612,38 @@ export const LY_SCENE4_PRESETS: Record<string, PresetSpec> = {
       flat: true,
       grip: {...mainGrip, alt: otherGrips},
       choices: [
-        {key: 'dir', label: 'Chiều chuyển động', value: 'opposite', options: [['opposite', 'Ngược chiều (đi lại gần nhau)'], ['same', 'Cùng chiều (đuổi theo)']]},
+        {key: 'dir', label: 'Chiều chuyển động', value: 'opposite', options: [['opposite', 'Ngược chiều (đi lại gần nhau)'], ['same', 'Cùng chiều (đuổi theo)'], ['back', 'Cùng rời A, xe 1 tới B quay lại'], ['backAB', 'Rời A và B, xe 1 tới B quay lại'], ['both', 'Rời A và B, cả hai tới nơi đều quay lại'], ['round', 'Một xe đi tới B rồi về A']]},
+        {key: 'noi', label: 'Hai đầu đường', value: 'ab', options: [['ab', 'A – B'], ['school', 'nhà – trường'], ['office', 'nhà – cơ quan']], when: ['dir', ['round']]},
         {key: 'unit', label: 'Đơn vị', value: 'kmh', options: [['kmh', 'km · km/h · h'], ['ms', 'm · m/s · s']]},
         {key: 'xe1', label: 'Xe 1 là', value: 'car', options: KINDS},
         {key: 'xe2', label: 'Xe 2 là', value: 'car', options: KINDS},
       ],
       sliders: [
-        {key: 'v1', label: 'Vận tốc xe 1 (từ A)', unit: 'km/h', min: 1, max: 150, step: 0.5, value: 40, when: ['unit', ['kmh']]},
-        {key: 'v2', label: 'Vận tốc xe 2 (từ B)', unit: 'km/h', min: 1, max: 150, step: 0.5, value: 60, when: ['unit', ['kmh']]},
-        {key: 'd', label: 'Khoảng cách ban đầu AB', unit: 'km', min: 0, max: 600, step: 1, value: 120, when: ['unit', ['kmh']]},
-        {key: 'tre', label: 'Xe 2 xuất phát muộn', unit: 'h', min: 0, max: 5, step: 0.25, value: 0, when: ['unit', ['kmh']]},
-        {key: 'u1', label: 'Vận tốc xe 1 (từ A)', unit: 'm/s', min: 0.5, max: 40, step: 0.5, value: 10, when: ['unit', ['ms']]},
-        {key: 'u2', label: 'Vận tốc xe 2 (từ B)', unit: 'm/s', min: 0.5, max: 40, step: 0.5, value: 15, when: ['unit', ['ms']]},
-        {key: 'D', label: 'Khoảng cách ban đầu AB', unit: 'm', min: 0, max: 2000, step: 10, value: 500, when: ['unit', ['ms']]},
-        {key: 'T0', label: 'Xe 2 xuất phát muộn', unit: 's', min: 0, max: 120, step: 1, value: 0, when: ['unit', ['ms']]},
+        {key: 'v1', label: 'Vận tốc xe 1 (hoặc lượt đi)', unit: 'km/h', min: 1, max: 150, step: 0.5, value: 40, when: ['unit', ['kmh']]},
+        {key: 'v2', label: 'Tốc độ xe 2 (hoặc lượt về)', unit: 'km/h', min: 1, max: 150, step: 0.5, value: 60, when: ['unit', ['kmh']]},
+        {key: 'd', label: 'Đoạn đường AB', unit: 'km', min: 0, max: 600, step: 1, value: 120, when: ['unit', ['kmh']]},
+        {key: 'tre', label: 'Xe 2 xuất phát muộn', unit: 'h', min: 0, max: 5, step: 0.25, value: 0, when: [['unit', ['kmh']], MEETING]},
+        {key: 'nghi', label: 'Nghỉ ở B (khi quay lại)', unit: 'h', min: 0, max: 5, step: 0.05, value: 0, when: [['unit', ['kmh']], TURNS]},
+        {key: 'u1', label: 'Vận tốc xe 1 (hoặc lượt đi)', unit: 'm/s', min: 0.5, max: 40, step: 0.5, value: 10, when: ['unit', ['ms']]},
+        {key: 'u2', label: 'Tốc độ xe 2 (hoặc lượt về)', unit: 'm/s', min: 0.5, max: 40, step: 0.5, value: 15, when: ['unit', ['ms']]},
+        {key: 'D', label: 'Đoạn đường AB', unit: 'm', min: 0, max: 2000, step: 10, value: 500, when: ['unit', ['ms']]},
+        {key: 'T0', label: 'Xe 2 xuất phát muộn', unit: 's', min: 0, max: 120, step: 1, value: 0, when: [['unit', ['ms']], MEETING]},
+        {key: 'Tn', label: 'Nghỉ ở B (khi quay lại)', unit: 's', min: 0, max: 600, step: 5, value: 0, when: [['unit', ['ms']], TURNS]},
       ],
       time: {max: 10, label: 'Tiến trình chuyển động (rút gọn)', unit: 's'},
       draw: drawMovers,
       tell: tellMovers,
       readouts: [
-        {label: 'Khoảng cách hai xe lúc này', value: (p, t, s) => { const [a, b] = moverX(moversOf(p, s), moverTime(p, s, t)); return `${f1(Math.abs(b - a), 1)} ${unitsOf(s).x}`; }},
-        {label: 'Thời điểm gặp', value: (p, _t, s) => { const m = meeting(moversOf(p, s)); return m ? `${f2(m.t)} ${unitsOf(s).t}` : 'không gặp'; }},
-        {label: 'Chỗ gặp cách A', value: (p, _t, s) => { const m = meeting(moversOf(p, s)); return m ? `${f1(Math.abs(m.x), 1)} ${unitsOf(s).x}` : 'không gặp'; }},
+        {label: 'Khoảng cách hai xe lúc này', when: MEETING, value: (p, t, s) => { const [a, b] = moverX(moversOf(p, s), moverTime(p, s, t)); return `${f1(Math.abs(b - a), 1)} ${unitsOf(s).x}`; }},
+        {label: 'Thời điểm gặp', when: MEETING, value: (p, _t, s) => { const m = meeting(moversOf(p, s)); return m ? `${s.dir === 'opposite' || s.dir === 'same' ? '' : CALC}${f2(m.t)} ${unitsOf(s).t}` : 'không gặp'; }},
+        {label: 'Chỗ gặp cách A', when: MEETING, value: (p, _t, s) => { const m = meeting(moversOf(p, s)); return m ? `${s.dir === 'opposite' || s.dir === 'same' ? '' : CALC}${f1(Math.abs(m.x), 1)} ${unitsOf(s).x}` : 'không gặp'; }},
+        {label: 'Lần gặp thứ hai', when: TWICE, value: (p, _t, s) => { const q = meetings(moversOf(p, s))[1]; return q ? `${CALC}${f2(q.t)} ${unitsOf(s).t}, cách A ${CALC}${f1(Math.abs(q.x), 1)} ${unitsOf(s).x}` : 'không có'; }},
+        {label: 'Độ dịch chuyển lúc này', when: ROUND, value: (p, t, s) => `${CALC}${f1(moverX(moversOf(p, s), moverTime(p, s, t))[0], 1)} ${unitsOf(s).x}`},
+        {label: 'Quãng đường đã đi', when: ROUND, value: (p, t, s) => `${CALC}${f1(walked(moversOf(p, s), moverTime(p, s, t)), 1)} ${unitsOf(s).x}`},
+        {label: 'Thời gian cả đi lẫn về', when: ROUND, value: (p, _t, s) => `${CALC}${f2(turnTimes(moversOf(p, s)).home)} ${unitsOf(s).t}`},
+        {label: 'Tốc độ trung bình cả chuyến', when: ROUND, value: (p, _t, s) => { const m = moversOf(p, s); return `${CALC}${f1((2 * m.d) / turnTimes(m).home || 0, 1)} ${unitsOf(s).v}`; }},
       ],
-      note: 'Chuyển động thẳng đều: x = x₀ + v(t − t₀). Hai vật gặp nhau khi x₁ = x₂, tức là chỗ hai đường trên đồ thị tọa độ – thời gian cắt nhau. Ngược chiều thì khoảng cách thu hẹp nhanh bằng tổng hai tốc độ, cùng chiều thì bằng hiệu hai tốc độ.',
+      note: 'Chuyển động thẳng đều: x = x₀ + v(t − t₀). Hai vật gặp nhau khi x₁ = x₂, tức là chỗ hai đường trên đồ thị tọa độ – thời gian cắt nhau. Ngược chiều thì khoảng cách thu hẹp nhanh bằng tổng hai tốc độ, cùng chiều thì bằng hiệu hai tốc độ. Quay đầu thì đường trên đồ thị đổi hướng, lúc nghỉ thì nằm ngang. Tốc độ trung bình bằng quãng đường chia thời gian; vận tốc trung bình bằng độ dịch chuyển chia thời gian, hai số ấy khác nhau khi vật quay lại.',
     },
   },
 

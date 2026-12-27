@@ -3,9 +3,18 @@ import {apiBase} from '../apiBase';
 import {PRESETS} from '../presets';
 import {checkModel, presetIdOf} from './compile';
 import {registerUserModel} from './index';
+import {hubModels} from './request';
 import type {AnyUserModel} from './types';
 
 const root = () => `${apiBase()}/api/v1/hub/models`;
+
+/** Đăng ký, và nhớ phiên bản hub nếu là bản AI dựng (máy chủ ghi dấu đó trong `assumptions`). */
+function register(spec: AnyUserModel, mid: string, version: number, key: string): string {
+  const id = registerUserModel(spec);
+  if (spec.assumptions?.some((a) => a.startsWith('AI dựng'))) hubModels.set(id, {mid, version, key});
+  else hubModels.delete(id);
+  return id;
+}
 
 function problems(spec: AnyUserModel): string[] {
   try {
@@ -25,7 +34,7 @@ async function fetchApproved(fetchImpl: typeof fetch): Promise<string[]> {
     if (Object.prototype.hasOwnProperty.call(PRESETS, presetIdOf(spec))) continue;
     const why = problems(spec);
     if (why.length) console.warn(`Bỏ mô hình ${m.id} v${m.version}: ${why[0]}`);
-    else added.push(registerUserModel(spec));
+    else added.push(register(spec, m.id, m.version, ''));
   }
   return added;
 }
@@ -59,7 +68,7 @@ export async function loadPreview(mid: string, version: string, key: string, fet
   // không dựng được thì vẫn trả danh sách lỗi cho người duyệt đọc
   let id = '';
   try {
-    id = registerUserModel(spec);
+    id = register(spec, mid, row.version, row.state === 'approved' ? '' : key);
     if (row.state !== 'approved') PRESETS[id].title += ' (AI dựng, chưa duyệt)';
   } catch {
     /* đã có trong errors */

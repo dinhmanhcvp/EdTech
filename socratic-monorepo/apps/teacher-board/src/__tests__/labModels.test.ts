@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync, statSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe, expect, it} from 'vitest';
 
@@ -46,5 +46,23 @@ describe('mô hình Blender của phòng thực hành: tên nút là hợp đồ
     const names = nodeNames('machines-parts.glb');
     for (const kind of Object.keys(NODE_OF) as (keyof typeof NODE_OF)[]) for (const n of Object.values(NODE_OF[kind])) expect(names, `${kind}:${n}`).toContain(n);
     for (const n of ['MotorStator', 'EngineFrame', 'RobotBase', 'DronePad', 'PcCase', 'PcFan', 'DroneProp']) expect(names, n).toContain(n);
+  });
+  it('nhiệt lượng kế và ấm đun nước: đủ mọi bộ phận mà Scenes3DBlender5 lắp vào, tệp không quá 700 KB', () => {
+    const src = readFileSync(join(__dirname, '../engines/families/Scenes3DBlender5.tsx'), 'utf8');
+    const used = [...src.matchAll(/get\('(\w+)'/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(30);
+    const names = nodeNames('board-parts5.glb');
+    for (const n of [...used, 'Stamp_cu', 'Stamp_al', 'Stamp_fe', 'Stamp_pb']) expect(names, n).toContain(n);
+    expect(statSync(join(__dirname, '../../public/models/board-parts5.glb')).size).toBeLessThan(700 * 1024);
+  });
+  it('cảnh 3D thả vật đúng lúc nhiệt độ bản 2D bắt đầu đổi và hết giờ thì cân bằng', async () => {
+    const {mixOf, mixTemps} = await import('../utils/presets/lyScene5');
+    const p = {m: 0.5, t1: 20, m2: 0.3, t2: 100, c1: 4200, c2: 0, mk: 0.1, cv: 0};
+    const s = {vat: 'cu', vo: 'none'};
+    const src = readFileSync(join(__dirname, '../engines/families/Scenes3DBlender5.tsx'), 'utf8');
+    const num = (k: string) => Number(new RegExp(`const ${k} = ([\\d.]+);`).exec(src)?.[1]);
+    expect(mixTemps(p, s, num('DROP')).body).toBe(100);
+    expect(mixTemps(p, s, num('DROP') + 0.1).body).toBeLessThan(100);
+    expect(mixTemps(p, s, num('END')).body).toBeCloseTo(mixOf(p, s).Teq, 6);
   });
 });

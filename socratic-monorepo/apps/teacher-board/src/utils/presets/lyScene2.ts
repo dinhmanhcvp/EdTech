@@ -1,5 +1,5 @@
 import type {P, PresetSpec, Shape} from './types';
-import {coulomb as micro, C, arrow, batteryV, box, deg, dot, f1, f2, f3, gripMark, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt} from './sceneKit';
+import {coulomb as micro, C, arrow, batteryV, box, deg, dot, f1, f2, f3, gripMark, ln, miniGraph, poly, rad, resistor, ring, seeded, gauss, tick, txt, vec} from './sceneKit';
 
 /** con chạy biến trở dưới điện trở (cx, cy) dài len: vị trí theo R trong [1, 50] Ω, kèm dấu cầm cho bảng phấn */
 const rheostat = (cx: number, cy: number, len: number, R: number): Shape[] => {
@@ -158,7 +158,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           // hai lực trực đối: luôn dài bằng nhau dù hai điện tích khác nhau
           const u = F > 0 ? s : -s;
           const L = Math.min(22 + 20 * Math.sqrt(Math.abs(F)), F > 0 ? 70 : half - 24);
-          out.push(arrow(x + u * 16, 160, x + u * (16 + L), 160, C.green, 4), txt(x + u * (16 + L / 2), 148, 'F', {size: 14, bold: true, fill: C.green, halo: true}));
+          out.push(vec(x + u * 16, 160, x + u * (16 + L), 160, C.green, 4), txt(x + u * (16 + L / 2), 148, 'F', {size: 14, bold: true, fill: C.green, halo: true}));
         }
         const [l, r] = [280 - half, 280 + half];
         out.push(ln(l, 292, r, 292, {stroke: C.ink, w: 1.4}), ln(l, 286, l, 298, {stroke: C.ink, w: 1.4}), ln(r, 286, r, 298, {stroke: C.ink, w: 1.4}), txt(280, 286, `r = ${f2(p.d)} m`, {size: 13, bold: true, halo: true}));
@@ -470,7 +470,7 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           draw(x2, p.I2, C.red);
           const F = wireForcePerLength(p.I1, p.I2, p.d / 100);
           const att = F > 0;
-          if (F !== 0) out.push(arrow(x1, 160, x1 + (att ? 1 : -1) * Math.min(70, Math.abs(F) * 3e4), 160, C.green, 3), arrow(x2, 160, x2 - (att ? 1 : -1) * Math.min(70, Math.abs(F) * 3e4), 160, C.green, 3));
+          if (F !== 0) out.push(vec(x1, 160, x1 + (att ? 1 : -1) * Math.min(70, Math.abs(F) * 3e4), 160, C.green, 3), vec(x2, 160, x2 - (att ? 1 : -1) * Math.min(70, Math.abs(F) * 3e4), 160, C.green, 3));
         }
         return out;
       },

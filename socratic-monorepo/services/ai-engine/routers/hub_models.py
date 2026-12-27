@@ -31,6 +31,19 @@ class Review(BaseModel):
     note: str = Field(default="", max_length=models.MAX_NOTE)
 
 
+class Report(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: str = Field(pattern="^(knowledge|picture|text|action|other)$")
+    note: str = Field(default="", max_length=300)
+    key: str = Field(default="", max_length=64)  # bản chưa duyệt
+
+
+class Revise(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    say: str = Field(min_length=3, max_length=300)
+    key: str = Field(default="", max_length=64)
+
+
 @router.get("")
 def approved():
     return {"models": models.approved()}
@@ -122,6 +135,26 @@ def _job(action):
         raise HTTPException(status_code=502, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
+
+
+@router.post("/{mid}/{version}/reports")
+def report(mid: str, version: int, req: Report, teacher: str = Depends(board_teacher)):
+    return _job(lambda: models.report(teacher, mid, version, req.key, req.kind, req.note))
+
+
+@router.post("/{mid}/{version}/revise")
+def revise(mid: str, version: int, req: Revise, teacher: str = Depends(board_teacher)):
+    try:
+        return _job(lambda: model_jobs.revise(teacher, mid, version, req.say, req.key))
+    except HTTPException as e:
+        if e.detail == "daily_limit":  # ở đây PermissionError là hết hạn mức, không phải agent tắt
+            e.status_code = 429
+        raise
+
+
+@router.post("/jobs/improve", dependencies=[Depends(admin)])
+def improve():
+    return {"job": model_jobs.improve_next()}
 
 
 @router.get("/jobs", dependencies=[Depends(admin)])

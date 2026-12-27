@@ -64,3 +64,41 @@ export async function requestModel(keyword: string, fetchImpl: typeof fetch = fe
   if (res.status === 429) return 'Đã hết lượt gửi hôm nay.';
   return 'Chưa gửi được: viết tên ngắn gọn (3–40 kí tự), không kèm số điện thoại hay đường dẫn.';
 }
+
+/** Phiên bản hub đứng sau một mô hình đang mở (chỉ bản do AI dựng): để báo sai, nhờ sửa. `key` = khóa bản chưa duyệt. */
+export interface HubSource {
+  mid: string;
+  version: number;
+  key: string;
+}
+export const hubModels = new Map<string, HubSource>();
+
+export const REPORT_KINDS = {knowledge: 'Sai kiến thức', picture: 'Hình sai hoặc khó nhận ra', text: 'Chữ hoặc số sai', action: 'Thao tác không chạy', other: 'Khác'};
+
+async function send(src: HubSource, what: 'reports' | 'revise', body: object, fetchImpl: typeof fetch): Promise<Response | string> {
+  let res: Response;
+  try {
+    res = await fetchImpl(`${apiBase()}/api/v1/hub/models/${encodeURIComponent(src.mid)}/${src.version}/${what}`, {method: 'POST', headers: auth(), body: JSON.stringify({...body, key: src.key})});
+  } catch {
+    return 'Không kết nối được máy chủ. Thử lại sau.';
+  }
+  if (res.ok) return res;
+  if (res.status === 401) return 'Cần mở bảng bằng mã giáo viên hoặc ghép tiết mới gửi được.';
+  if (res.status === 429) return 'Đã hết lượt gửi hôm nay.';
+  if (res.status === 404) return 'Phiên bản này không còn trên máy chủ. Mở lại mô hình rồi thử lại.';
+  return 'Chưa gửi được. Viết rõ hơn một chút rồi thử lại.';
+}
+
+export async function reportModel(src: HubSource, kind: string, note: string, fetchImpl: typeof fetch = fetch): Promise<string> {
+  const res = await send(src, 'reports', {kind, note}, fetchImpl);
+  return typeof res === 'string' ? res : 'Đã gửi báo cáo cho người phụ trách.';
+}
+
+/** Việc sửa vào chung danh sách theo dõi với việc nhờ dựng: thẻ góc dưới báo khi mở thử được. */
+export async function reviseModel(src: HubSource, say: string, name: string, fetchImpl: typeof fetch = fetch): Promise<string> {
+  const res = await send(src, 'revise', {say}, fetchImpl);
+  if (typeof res === 'string') return res;
+  const job = (await res.json()) as {id: string};
+  keep([...sentJobs().filter((j) => j.id !== job.id), {id: job.id, keyword: name}]);
+  return 'Đã gửi. Sửa xong bảng sẽ báo để thầy cô mở thử; bản đang dùng giữ nguyên tới khi được duyệt.';
+}

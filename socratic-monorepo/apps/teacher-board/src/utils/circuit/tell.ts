@@ -102,7 +102,11 @@ export function tellOf(c: Circuit, st: CircuitState, p: P, now: Solution, stage:
       return [spins || (led && !st.blown.includes(led) ? `${called(led)} sáng vì được mắc đúng chiều và đủ hiệu điện thế` : '')];
     }
     const [a, z] = [lit[0], lit[lit.length - 1]];
-    if (lit.length === 1) return [and(`${called(a)} ${glow(a) > 1.15 ? 'sáng chói, dễ cháy, vì công suất vượt quá số ghi trên đèn' : glow(a) > 0.7 ? 'sáng mạnh vì nhận công suất lớn' : glow(a) > 0.25 ? 'sáng vừa' : 'chỉ sáng mờ vì công suất nhận được còn nhỏ'}`)];
+    // đèn có số ghi: cùng thang với dòng số đo trên hình (bình thường từ 0,9 đến 1,15 công suất định mức)
+    const level = (g: number) => (g > 1.15 ? 'sáng chói, dễ cháy, vì công suất vượt quá số ghi trên đèn'
+      : a.rated ? (g > 0.9 ? 'sáng bình thường vì nhận đúng công suất ghi trên đèn' : 'sáng yếu vì công suất nhận được nhỏ hơn số ghi trên đèn')
+      : g > 0.7 ? 'sáng mạnh vì nhận công suất lớn' : g > 0.25 ? 'sáng vừa' : 'chỉ sáng mờ vì công suất nhận được còn nhỏ');
+    if (lit.length === 1) return [and(`${called(a)} ${level(glow(a))}`)];
     if (powerOf(st, a) < 1.06 * powerOf(st, z)) return [and(`các đèn ${names([...lit].sort(byName))} sáng như nhau vì nhận cùng một công suất`)];
     const same = (x: Record<string, number>) => Math.abs(Math.abs(x[a.id]) - Math.abs(x[z.id])) < 0.03 * Math.abs(x[a.id]);
     const why = same(sol.i) ? `hai đèn có cùng dòng mà ${a.name} có điện trở lớn hơn` : same(sol.u) ? `hai đèn có cùng hiệu điện thế mà ${a.name} có điện trở nhỏ hơn` : amps(a) > amps(z) ? `dòng qua ${a.name} lớn hơn` : `hiệu điện thế hai đầu ${a.name} lớn hơn`;
@@ -149,6 +153,9 @@ export function tellOf(c: Circuit, st: CircuitState, p: P, now: Solution, stage:
     return `${called(q)} ${heat ? 'ở nhiệt độ phòng: hơ nóng' : 'được chiếu sáng vừa phải: rọi sáng'} thêm thì điện trở của nó giảm`;
   };
 
+  // đề đang hỏi nhánh giữa mạch cầu mà đáp số là 0: không kết luận hộ
+  const asked = c.parts.find((q) => q.ask && Math.abs((q.kind === 'voltmeter' ? sol.u : sol.i)[q.id]) < 1e-4);
+  if (asked && st.flows && mode === 'dc') return two('Dòng từ nguồn chia vào các nhánh của mạch cầu rồi nhập lại', `Em so điện thế ở hai đầu ${called(asked)} rồi đoán xem nhánh giữa thế nào`);
   if (!srcs.length) return 'Mạch chưa có nguồn điện nên không có gì đẩy các hạt mang điện đi: chúng đứng yên trong dây.';
   if (st.short && !st.blown.length)
     return two(st.status.replace('ĐOẢN MẠCH', 'Đoản mạch'), [
@@ -261,7 +268,7 @@ export function tellOf(c: Circuit, st: CircuitState, p: P, now: Solution, stage:
     return two([...(a && b ? [`Mạch cầu, có nhánh bắc ngang: dòng từ cực dương chia vào ${a}, qua các nút ở giữa rồi gom lại ở ${b}`] : []), 'Mạch cầu, có nhánh bắc ngang nên dòng chia và gộp ở nhiều nút'], dead(), mood(), shine(), most());
   }
 
-  const path = [true, false].map((full) => `Dòng điện từ ${src.kind === 'terminals' ? 'đầu A' : `cực dương của ${src.name}`} ${route(tree, full)}${'q' in tree || tree.op === '∥' ? '' : ','} về ${src.kind === 'terminals' ? 'đầu B' : 'cực âm'}`);
+  const path = [true, false].map((full) => `Dòng điện từ ${src.kind === 'terminals' ? `đầu ${c.ends?.[0] ?? 'A'}` : `cực dương của ${src.name}`} ${route(tree, full)}${'q' in tree || tree.op === '∥' ? '' : ','} về ${src.kind === 'terminals' ? `đầu ${c.ends?.[1] ?? 'B'}` : 'cực âm'}`);
   // so các nhánh ở chỗ rẽ lớn nhất
   const share = (): string => {
     const flow = (t: Tree): number => ('q' in t ? (t.t.endsWith('(CN)') ? Math.abs(sol.i2[t.q.id]?.[1] ?? 0) : amps(t.q)) : t.op === 'nt' ? flow(t.kids[0]) : t.kids.reduce((s, x) => s + flow(x), 0));

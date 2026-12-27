@@ -2,6 +2,7 @@
 import {C, gripMark, ln, poly, shadeHex, txt} from '../presets/sceneKit';
 import type {S, SceneData, Shape} from '../presets/types';
 import {ball, type XY} from './look';
+import {CALC} from '../problem/veil';
 import type {Fig} from './mech';
 import {W} from './sceneMech';
 
@@ -128,7 +129,7 @@ function likeSaid(x: number, y: number, r: number, g: string, half: boolean, tra
   return [...ball(x, y, r, col), ...(shape ? [-0.35, 0, 0.35].map((d): Shape => ({t: 'path', d: /xoăn|quăn|cong/.test(shape) ? `M${x + d * r} ${y - len * r * 0.9} q${0.3 * r} ${0.25 * r} 0 ${0.5 * r} q${-0.3 * r} ${0.25 * r} 0 ${0.5 * r}` : `M${x + d * r} ${y - len * r} V${y + len * r}`, stroke: dark, w: Math.max(1.2, 0.1 * r)})) : [])];
 }
 /** hình một cá thể con */
-function art(x: number, y: number, r: number, g: string, mode: CrossMode, half: boolean, look: Look = {}): Shape[] {
+export function art(x: number, y: number, r: number, g: string, mode: CrossMode, half: boolean, look: Look = {}): Shape[] {
   if (mode === 'x' && look.sick) return person(x, y, r, g.includes('Y'), !g.includes('M'));
   if (!mode && look.traits) return likeSaid(x, y, r, g, half, look.traits);
   if (mode === 'abo') return drop(x, y, r, word(g, mode).slice(9));
@@ -178,6 +179,8 @@ export function crossCards(fig: Fig): {p1: string[]; p2: string[]; d1: string; d
 }
 
 export function crossScene(fig: Fig): SceneData {
+  // số đếm, tỉ lệ tính ra: mô hình dựng từ đề che luôn, kể cả khi trùng một số đề cho
+  const n = (v: number) => (fig.calc ? CALC + v : `${v}`);
   const mode = (fig.mode ?? '') as CrossMode;
   const genes = mode ? 1 : ((fig.genes as number) ?? 1);
   const letters = (fig.letters as string[]) ?? ['A', 'B', 'D'];
@@ -259,9 +262,9 @@ export function crossScene(fig: Fig): SceneData {
         const share = got ? tally.get(w)! / got : 0;
         const eg = O.all.find((g) => word(g, mode, half, look) === w)!;
         const small = perRow > 2;
-        out.push(...art(x + 12, y, small ? 9 : 11, look.traits ? eg : eg.slice(0, 4), mode, half, look), txt(x + 26, y + 5, `${genes === 3 ? w.replace(/, /g, ' ') : w}: ${tally.get(w)}`, {size: genes === 3 ? 11.5 : small ? 13 : 15, bold: true, anchor: 'start'}), {t: 'rect', x: x + 4, y: y + 14, w: bw - 22, h: 10, rx: 5, fill: '#E6E2D8'}, {t: 'rect', x: x + 4, y: y + 14, w: (bw - 22) * share, h: 10, rx: 5, fill: mode || half ? '#D98B2A' : eg.includes('A') ? HEX.yellow : HEX.green}, ln(x + 4 + ((bw - 22) * k) / total, y + 11, x + 4 + ((bw - 22) * k) / total, y + 27, {stroke: C.red, w: 2.2}));
+        out.push(...art(x + 12, y, small ? 9 : 11, look.traits ? eg : eg.slice(0, 4), mode, half, look), txt(x + 26, y + 5, `${genes === 3 ? w.replace(/, /g, ' ') : w}: ${n(tally.get(w)!)}`, {size: genes === 3 ? 11.5 : small ? 13 : 15, bold: true, anchor: 'start'}), {t: 'rect', x: x + 4, y: y + 14, w: bw - 22, h: 10, rx: 5, fill: '#E6E2D8'}, {t: 'rect', x: x + 4, y: y + 14, w: (bw - 22) * share, h: 10, rx: 5, fill: mode || half ? '#D98B2A' : eg.includes('A') ? HEX.yellow : HEX.green}, ln(x + 4 + ((bw - 22) * k) / total, y + 11, x + 4 + ((bw - 22) * k) / total, y + 27, {stroke: C.red, w: 2.2}));
       });
-      out.push(txt(W / 2, H - 14, `${O.pheno.length > 1 ? `Kiểu hình ${O.pheno.map((q) => q[1]).join(' : ')}` : `Tất cả đều ${O.pheno[0][0]}`} (vạch đỏ là tỉ lệ lí thuyết, đã có ${got} ${half ? 'cây' : unit})`, {size: 15, bold: true, fill: C.green}));
+      out.push(txt(W / 2, H - 14, `${O.pheno.length > 1 ? `Kiểu hình ${O.pheno.map((q) => n(q[1])).join(' : ')}` : `Tất cả đều ${O.pheno[0][0]}`} (vạch đỏ là tỉ lệ lí thuyết, đã có ${got} ${half ? 'cây' : unit})`, {size: 15, bold: true, fill: C.green}));
       if (fig.guess) out.push(txt(110, 376, 'Chưa đọc rõ giao tử, đang đoán theo số ô', {size: 11.5, bold: true, fill: '#B45309'}));
       return out;
     },
@@ -270,9 +273,9 @@ export function crossScene(fig: Fig): SceneData {
       {label: `Giao tử của ${who[1]}`, value: (_p, _t, s) => own(s.p2).map(show).join(', ')},
       {label: 'Tỉ lệ kiểu gene', value: (_p, _t, s) => {
         const g = offspring(s.p1, s.p2).geno;
-        return g.length > 9 ? `${g.length} kiểu gene, ${g.map((q) => q[1]).filter((v, i, a) => a.indexOf(v) === i).map((v) => `${g.filter((q) => q[1] === v).length} kiểu chiếm ${v} phần`).join(', ')}` : [...g].sort(([a], [b]) => (g.length > 3 ? 0 : [...a].reduce((v, c, i) => v || RANK.indexOf(c) - RANK.indexOf(b[i]), 0))).map(([a, k]) => `${k} ${show(a)}`).join(' : ');
+        return g.length > 9 ? `${g.length} kiểu gene, ${g.map((q) => q[1]).filter((v, i, a) => a.indexOf(v) === i).map((v) => `${g.filter((q) => q[1] === v).length} kiểu chiếm ${v} phần`).join(', ')}` : [...g].sort(([a], [b]) => (g.length > 3 ? 0 : [...a].reduce((v, c, i) => v || RANK.indexOf(c) - RANK.indexOf(b[i]), 0))).map(([a, k]) => `${n(k)} ${show(a)}`).join(' : ');
       }},
-      {label: 'Tỉ lệ kiểu hình', value: (p, _t, s) => offspring(s.p1, s.p2, mode, isHalf(p), look).pheno.map(([g, k]) => `${k} ${g}`).join(' : ')},
+      {label: 'Tỉ lệ kiểu hình', value: (p, _t, s) => offspring(s.p1, s.p2, mode, isHalf(p), look).pheno.map(([g, k]) => `${n(k)} ${g}`).join(' : ')},
     ],
     tell: (p, t, s) => {
       const half = isHalf(p);
@@ -280,10 +283,11 @@ export function crossScene(fig: Fig): SceneData {
       const {O, tally} = count(s, half, got);
       const u = half ? 'cây' : unit;
       const say = (w: string) => w.replace(/, /g, ' ');
-      const ratio = O.pheno.length === 1 ? `tất cả đều ${say(O.pheno[0][0])}` : O.pheno.length > 3 ? O.pheno.map((q) => q[1]).join(' : ') : O.pheno.map(([w, k]) => `${k} ${say(w)}`).join(' : ');
+      const ratio = O.pheno.length === 1 ? `tất cả đều ${say(O.pheno[0][0])}` : O.pheno.length > 3 ? O.pheno.map((q) => n(q[1])).join(' : ') : O.pheno.map(([w, k]) => `${n(k)} ${say(w)}`).join(' : ');
+      const whole = O.pheno.map((q) => n(q[1])).join(' : ');
       const give = (g: string) => (own(g).length > 2 ? `${own(g).length} loại giao tử` : `giao tử ${own(g).map(show).join(' và ')}`);
-      const now = O.pheno.length === 1 ? `Đời con ${ratio}.` : got === 0 ? `Theo lí thuyết, đời con chia theo tỉ lệ ${ratio}.` : got < 50 ? `Mới có ít ${u} nên số đếm còn dễ lệch so với tỉ lệ ${O.pheno.map((q) => q[1]).join(' : ')}.` : got < 200 ? `Càng nhiều ${u}, số đếm càng gần tỉ lệ ${O.pheno.map((q) => q[1]).join(' : ')}.`
-        : `Đủ 200 ${u}${O.pheno.length > 4 ? '' : `: ${[...tally].map(([w, k]) => `${k} ${say(w)}`).join(', ')}`}, gần tỉ lệ ${O.pheno.map((q) => q[1]).join(' : ')}.`;
+      const now = O.pheno.length === 1 ? `Đời con ${ratio}.` : got === 0 ? `Theo lí thuyết, đời con chia theo tỉ lệ ${ratio}.` : got < 50 ? `Mới có ít ${u} nên số đếm còn dễ lệch so với tỉ lệ ${whole}.` : got < 200 ? `Càng nhiều ${u}, số đếm càng gần tỉ lệ ${whole}.`
+        : `Đủ 200 ${u}${O.pheno.length > 4 ? '' : `: ${[...tally].map(([w, k]) => `${n(k)} ${say(w)}`).join(', ')}`}, gần tỉ lệ ${whole}.`;
       return `${who[0][0].toUpperCase()}${who[0].slice(1)} ${show(s.p1)} cho ${give(s.p1)}, ${who[1]} ${show(s.p2)} cho ${give(s.p2)}, gặp nhau ngẫu nhiên. ${now}`;
     },
     grip: {key: 'p2', name: `thẻ ${who[1]}`, tray: true, alt: [{key: 'p1', name: `thẻ ${who[0]}`, tray: true}]},

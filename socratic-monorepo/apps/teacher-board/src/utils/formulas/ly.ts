@@ -1,9 +1,10 @@
 import type {Shape} from '../presets/types';
+import {CATH, MOVER_GRAPH as G, moversOf, moverView, photo, RAIL, railHalf, rodState, TUBE, UMAX, uX} from '../presets/lyScene4';
 import {C, deg, rad} from '../presets/sceneKit';
 import {boatDynamics} from '../presets/lyScene1';
 import {ft, t, nf, nfT, V} from './dsl';
 import type {FCtx, Theory} from './types';
-import {arrowsOf, hAll, hArc, hArrow, hGuide, hLine, hSpan, hTag, linesOf, lit, litAll} from './hl';
+import {arrowsOf, hAll, hArc, hArrow, hGuide, hLine, hRect, hRing, hSpan, hTag, linesOf, lit, litAll} from './hl';
 
 /** Công thức các mô hình Vật lí (họ SCENE_LAB / CURVE_LAB / lõi). */
 export const LY_THEORIES: Record<string, Theory<any>> = {};
@@ -65,3 +66,72 @@ const boat: Theory<Shape[]> = {
 };
 LY_THEORIES.PHYS_RELATIVE_VELOCITY = boat;
 void deg;
+
+// ------------------------------------------------------------------ Hai vật gặp nhau, thanh trên ray, quang điện (lyScene4)
+const mv = (c: FCtx) => moversOf(c.p, c.s as Record<string, string>);
+const mu = (c: FCtx) => (c.s.unit === 'ms' ? {v: 'm/s', x: 'm', t: 's'} : {v: 'km/h', x: 'km', t: 'h'});
+const carts = (c: FCtx, i: number) => (c.shapes ?? []).filter((h): h is Extract<Shape, {t: 'line'}> => h.t === 'line' && !!h.arrow && h.stroke === (i ? C.orange : C.blue)).flatMap((l) => hArrow(l.x1, l.y1, l.x2, l.y2));
+LY_THEORIES.PHYS_TWO_MOVERS = {
+  lines: [
+    {title: 'Tọa độ của mỗi vật (gốc ở A)', tex: `x_1 = ${t('v1', 'v_1')}\\,t\\qquad x_2 = ${t('d', 'AB')} \\mp ${t('v2', 'v_2')}\\,(t - ${t('tre', 't_0')})`},
+    {title: 'Điều kiện gặp nhau', tex: `${t('meet', 'x_1 = x_2')}`},
+  ],
+  terms: {
+    v1: ft('Vận tốc vật 1', 'Vật thứ nhất đi từ A, cứ mỗi đơn vị thời gian đi thêm đúng chừng ấy quãng đường.', ['v1'], (c) => V(mv(c).v1, mu(c).v)),
+    v2: ft('Vận tốc vật 2', 'Dấu trừ khi hai vật đi ngược chiều, dấu cộng khi cùng chiều, vì chiều dương chọn từ A sang B.', ['v2'], (c) => V(mv(c).v2, mu(c).v)),
+    d: ft('Khoảng cách ban đầu', 'Tọa độ lúc đầu của vật thứ hai khi gốc đặt tại A.', ['d'], (c) => V(mv(c).d, mu(c).x)),
+    tre: ft('Thời gian xuất phát muộn', 'Trước thời điểm này vật thứ hai còn đứng yên, công thức của nó chỉ dùng từ lúc đó trở đi.', ['tre'], (c) => V(mv(c).delay, mu(c).t)),
+    meet: ft('Gặp nhau', 'Cùng một lúc hai vật ở cùng một chỗ, trên đồ thị là giao điểm của hai đường.', ['meet']),
+  },
+  marks: {
+    v1: (c) => carts(c, 0),
+    v2: (c) => carts(c, 1),
+    d: (c) => { const m = mv(c); const {X} = moverView(m); return m.d > 0 ? hSpan(X(0), 200, X(m.d), 200) : []; },
+    tre: (c) => { const m = mv(c); const x = G.x + (m.delay / moverView(m).T) * G.w; return m.delay > 0 && m.delay <= moverView(m).T ? hLine(x, G.y, x, G.y + G.h) : []; },
+    meet: (c) => { const {meet, T, lo, hi} = moverView(mv(c)); return meet ? hRing(G.x + (meet.t / T) * G.w, G.y + G.h - ((meet.x - lo) / (hi - lo)) * G.h, 13) : []; },
+  },
+};
+const rod = (c: FCtx) => rodState(c.p, c.s as Record<string, string>);
+const lineOf = (c: FCtx, color: string) => (c.shapes ?? []).flatMap((h) => (h.t === 'line' && h.arrow && h.stroke === color ? hArrow(h.x1, h.y1, h.x2, h.y2) : []));
+LY_THEORIES.PHYS_RAIL_ROD = {
+  lines: [
+    {title: 'Kéo thanh: suất điện động cảm ứng', tex: `${t('emf', '\\varepsilon')} = ${t('B', 'B')}\\,${t('l', 'l')}\\,${t('v', 'v')}\\qquad ${t('I', 'I')} = \\dfrac{\\varepsilon}{R}`},
+    {title: 'Lực từ tác dụng lên thanh', tex: `${t('F', 'F')} = B\\,I\\,l`},
+  ],
+  terms: {
+    B: ft('Cảm ứng từ', 'Từ trường đều, vuông góc với mặt phẳng chứa hai ray; dấu chéo là đi vào, dấu chấm là đi ra.', ['B'], (c) => V(c.p.B, 'T')),
+    l: ft('Chiều dài thanh giữa hai ray', 'Chỉ đoạn thanh nằm giữa hai ray mới có dòng điện và chịu lực, tính bằng mét khi thay số.', ['l'], (c) => V(c.p.l, 'cm')),
+    v: ft('Tốc độ của thanh', 'Thanh càng chạy nhanh thì diện tích của mạch kín đổi càng nhanh, từ thông đổi càng nhanh.', ['v'], (c) => (c.s.mode === 'power' ? null : V(c.p.v, 'm/s'))),
+    emf: ft('Suất điện động cảm ứng', 'Xuất hiện trong thanh khi thanh cắt các đường sức từ, thanh đóng vai trò một nguồn điện.', ['I'], (c) => (c.s.mode === 'power' ? null : V(rod(c).emf, 'V'))),
+    I: ft('Cường độ dòng điện', 'Chiều dòng điện cảm ứng sao cho lực từ của nó cản lại chuyển động đã sinh ra nó.', ['I'], (c) => V(rod(c).I, 'A')),
+    F: ft('Lực từ', 'Lực từ lên đoạn thanh có dòng điện, chiều xác định bằng quy tắc bàn tay trái.', ['F'], (c) => V(rod(c).F, 'N')),
+  },
+  marks: {
+    B: () => hRect(142, RAIL.y - 110, 366, 212, {rx: 10}),
+    l: (c) => hSpan(118, RAIL.y - railHalf(c.p), 118, RAIL.y + railHalf(c.p)),
+    v: (c) => lineOf(c, C.green),
+    I: (c) => lineOf(c, C.orange),
+    F: (c) => lineOf(c, C.red),
+  },
+};
+const ph = (c: FCtx) => photo(c.p, c.s as Record<string, string>);
+LY_THEORIES.PHYS_PHOTOELECTRIC = {
+  lines: [
+    {title: 'Năng lượng photon', tex: `${t('eps', '\\varepsilon')} = \\dfrac{hc}{${t('lam', '\\lambda')}}`},
+    {title: 'Phương trình Einstein', tex: `\\dfrac{hc}{\\lambda} = ${t('A', 'A')} + ${t('Ed', 'W_{\\text{đmax}}')}`},
+    {title: 'Hiệu điện thế hãm', tex: `e\\,${t('Uh', 'U_h')} = W_{\\text{đmax}}`},
+  ],
+  terms: {
+    eps: ft('Năng lượng một photon', 'Mỗi electron chỉ hấp thụ trọn một photon, nên chính năng lượng này quyết định electron có thoát ra được không.', ['lam'], (c) => V(ph(c).eps, 'eV')),
+    lam: ft('Bước sóng ánh sáng', 'Bước sóng càng ngắn thì mỗi photon mang năng lượng càng lớn.', ['lam'], (c) => V(c.p.lam, 'nm')),
+    A: ft('Công thoát', 'Năng lượng tối thiểu để kéo một electron ra khỏi bề mặt kim loại, mỗi kim loại một giá trị.', ['A'], (c) => V(ph(c).A, 'eV')),
+    Ed: ft('Động năng ban đầu cực đại', 'Phần năng lượng còn dư sau khi thắng công thoát, dành cho những electron ở ngay bề mặt.', ['Ed'], (c) => V(ph(c).Ed, 'eV')),
+    Uh: ft('Hiệu điện thế hãm', 'Hiệu điện thế ngược vừa đủ để cả electron nhanh nhất cũng không tới được anode, khi đó dòng điện tắt.', ['Uh'], (c) => V(ph(c).Uh, 'V')),
+  },
+  marks: {
+    lam: (c) => hRing(130 + ((c.p.lam - 100) / 900) * 300, 17.5, 11),
+    A: () => hRect(CATH - 20, TUBE.cy - 46, 32, 92),
+    Ed: (c) => (ph(c).emit ? hTag(290, 150, 'electron nhanh nhất') : []),
+    Uh: (c) => (ph(c).emit && ph(c).Uh <= UMAX ? hTag(uX(-ph(c).Uh), 358, 'dòng tắt ở đây') : []),
+  },
+};

@@ -153,7 +153,7 @@ V: Khách vào một căn phòng nhỏ: lúc đầu ào ào, sau phải có ngư
 ? Muốn khai thác cá lâu dài thì nên giữ đàn ở mức nào? | Mức nào đẻ nhanh nhất? | Quanh nửa sức chứa
 
 # DRAWN_PEDIGREE
-T: Hình vuông là nam, hình tròn là nữ, tô đen là mắc bệnh. Gạch ngang nối vợ chồng, gạch xuống dẫn tới các con, đời trên ở trên, đời dưới ở dưới.
+T: Hình vuông là nam, hình tròn là nữ, tô đỏ sẫm là mắc bệnh. Gạch ngang nối vợ chồng, gạch xuống dẫn tới các con, đời trên ở trên, đời dưới ở dưới.
 H: Lần theo từng gia đình nhỏ để loại dần các giả thuyết về gene gây bệnh.
 V: Kể chuyện gia đình từ ông bà tới cháu, đời nào ở tầng ấy.
 ? Bố mẹ khỏe sinh con bệnh thì gene bệnh trội hay lặn? | Bố mẹ có đang giấu gene không? | Lặn
@@ -231,6 +231,14 @@ V: Bốc mỗi túi một viên bi rồi ghép thành đôi.
 ? Bố mẹ dị hợp một cặp gene thì mấy phần con mang tính trạng lặn? | Đếm ô không có chữ hoa. | Một phần tư
 ? Hai cặp gene phân li độc lập thì có mấy loại giao tử từ AaBb? | Mỗi cặp có 2 cách chọn. | 4 loại
 ? Muốn biết cây trội là AA hay Aa thì lai với cây nào? | Cây nào không giấu được gì? | Cây aa, gọi là lai phân tích
+
+# DRAWN_LINKAGE
+T: Mỗi cơ thể có một khung riêng: bốn thanh đứng là bốn chromatid của một cặp nhiễm sắc thể tương đồng, trên mỗi thanh có chữ của hai gene; dấu gạch chéo ở giữa là chỗ bắt chéo, phía dưới là các giao tử kèm tỉ lệ. Khi có đủ hai cơ thể thì thêm khung lai và các thanh tỉ lệ kiểu hình.
+H: Hai gene trên cùng một nhiễm sắc thể thường đi cùng nhau; trao đổi chéo ở một phần tế bào làm chúng đổi chỗ và tạo giao tử hoán vị.
+V: Hai chuỗi hạt xâu sẵn: muốn đổi hạt cho nhau thì phải cắt cả hai chuỗi ở cùng một chỗ rồi nối chéo.
+? Cơ thể dị hợp đều và dị hợp chéo có cho cùng loại giao tử liên kết không? | Nhìn xem hai chữ nào nằm chung trên một thanh. | Không, giao tử liên kết theo đúng cách xếp allele
+? Giao tử hoán vị có khi nào nhiều hơn giao tử liên kết không? | Mỗi tế bào bắt chéo chỉ đổi đoạn ở hai trong bốn chromatid. | Không, nhiều nhất là bằng nhau
+? Muốn đọc được giao tử của cơ thể dị hợp thì lai nó với cơ thể nào? | Cơ thể nào chỉ góp allele lặn? | Cơ thể đồng hợp lặn, gọi là lai phân tích
 
 # DRAWN_CIRCULATION
 T: Tim cắt dọc ở giữa, hai lá phổi ở trên, các cơ quan ở dưới, mạch máu nối thành hai vòng. Nửa phải của tim chứa máu nghèo oxygen, nửa trái chứa máu giàu oxygen, giữa hai nửa có vách ngăn.

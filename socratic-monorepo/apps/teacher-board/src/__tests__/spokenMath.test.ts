@@ -1,3 +1,4 @@
+import {readPlane} from '../utils/planeFunction';
 import {describe, expect, it} from 'vitest';
 import {spokenFunctions} from '../utils/voice/spokenMath';
 import {parseEquation} from '../utils/mathExpr';
@@ -70,5 +71,27 @@ describe('câu nói có số liệu mở đúng mô hình với đúng số', ()
   it('"vuông tại A" không phải "ống tai"', () => {
     expect(open('Cho tam giác ABC vuông tại A, AB bằng 3 cm, AC bằng 4 cm').id).not.toBe('BIO_EAR_HEARING');
     expect(open('cấu tạo ống tai').id).toBe('BIO_EAR_HEARING');
+  });
+});
+
+describe('lời đọc mơ hồ hoặc nhiều vế', () => {
+  it.each([
+    ['vẽ đồ thị y bằng sin bình x', (x: number) => Math.sin(x) ** 2],
+    ['vẽ đồ thị y bằng cos bình 2x', (x: number) => Math.cos(2 * x) ** 2],
+    ['vẽ đồ thị y bằng tang bình x cộng 1', (x: number) => Math.tan(x) ** 2 + 1],
+    ['vẽ đồ thị y bằng x trừ 1 tất cả bình phương', (x: number) => (x - 1) ** 2],
+    ['vẽ đồ thị y bằng x cộng 1 tất cả mũ 3', (x: number) => (x + 1) ** 3],
+    ['vẽ đồ thị y bằng x cộng 1 tất cả trên x trừ 2', (x: number) => (x + 1) / (x - 2)],
+    ['vẽ đồ thị y bằng x cộng 1 trên x trừ 2', (x: number) => (x + 1) / (x - 2)],
+    ['vẽ đồ thị y bằng x bình trừ 4 trên x', (x: number) => x * x - 4 / x],
+    ['vẽ đồ thị y bằng x cộng một trên x', (x: number) => x + 1 / x],
+    ['vẽ đồ thị y bằng cos của 2x cộng pi trên 3', (x: number) => Math.cos(2 * x + Math.PI / 3)],
+    ['vẽ đồ thị y bằng sin x cộng 1', (x: number) => Math.sin(x) + 1],
+  ])('%s', (text, f) => {
+    for (const x of [0.7, 2.3]) expect(at(text, x)[0]).toBeCloseTo(f(x), 9);
+  });
+  it('bất phương trình và y² không phải hàm số', () => {
+    for (const s of ['y^2 = 4x', String.raw`y \le 2x+1`, 'y > x^2', 'y ≤ 3']) expect(readPlane(s)).toBeNull();
+    expect(readPlane(String.raw`y = \left(x-1\right)^2`)).not.toBeNull();
   });
 });

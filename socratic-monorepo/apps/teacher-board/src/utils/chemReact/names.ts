@@ -104,3 +104,9 @@ export const GROUPS: Record<string, [string, string][]> = {
 
 /** công thức gõ chữ thường không lẫn với từ tiếng Việt / tiếng Anh ("cao" là chữ, không phải CaO) */
 export const LOWER_OK = ['naoh', 'hcl', 'koh', 'nacl', 'hbr'];
+
+/** giọng nói đọc rời từng âm: "a xít clo hi đric" → "axit clohiđric" (không thì "clo" thành khí Cl₂) */
+export const JOIN: [RegExp, string][] = [
+  [/a x[ií]t/giu, 'axit'], [/clo ?hi ?đ?dric|clo hi ?[đd]ric/giu, 'clohiđric'], [/sun ?(?:phu|fu) ?ric/giu, 'sunfuric'], [/ni tric/giu, 'nitric'],
+  [/na tri(?!\p{L})/giu, 'natri'], [/hi ?[đd]r[ôo] ?x[ií]t/giu, 'hiđroxit'], [/hi đroxit/giu, 'hiđroxit'],
+];

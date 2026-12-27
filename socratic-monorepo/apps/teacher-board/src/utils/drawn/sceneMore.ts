@@ -23,6 +23,9 @@ export const pushed = (p: P, what: Pulled = 'box') => {
   const N = Math.max(0, p.m * G - p.F * Math.sin(al));
   const Fx = p.F * Math.cos(al);
   const top = p.mu * N;
+  // phần đứng của lực kéo lớn hơn trọng lực: vật rời sàn, không còn là bài kéo trượt
+  const lift = p.F * Math.sin(al) > p.m * G + 1e-9;
+  if (lift) return {N, top, lift, moves: false, slip: false, fms: 0, a: 0};
   if (what === 'ball' && (2 / 7) * p.F <= top + 1e-9) return {N, top, moves: p.F > 0, slip: false, fms: (2 / 7) * p.F, a: ((5 / 7) * p.F) / p.m};
   const moves = Fx > top + 1e-9;
   return {N, top, moves, slip: moves, fms: moves ? top : Fx, a: moves ? (Fx - top) / p.m : 0};
@@ -87,7 +90,7 @@ export function pushScene(fig: Fig): SceneData {
       const zig: XY[] = Array.from({length: 17}, (_, i) => on(16 + ((reach(p) - 26) * i) / 16, i % 2 ? 5 : -5));
       out.push(ln(a, cy, ...on(16), {stroke: '#5E4322', w: 2.4}), poly(zig, {stroke: '#6F7783', w: 1.8, close: false}), poly([on(16, -13), on(40, -13), on(40, 13), on(16, 13)], {fill: '#F6EFD9', grad: ['#FBF7E8', '#D9CBA0'], stroke: '#7E6A33', w: 1.4, close: true}), {t: 'circle', cx: h[0], cy: h[1], r: 10, stroke: '#4A4F58', w: 4});
       if (p.ang) out.push(ln(a, cy, a + dir * 74, cy, {stroke: C.grey, w: 1.2, dash: '4 4'}), txt(a + dir * 92, cy - 8, `${f1(p.ang)}°`, {size: 13, bold: true, fill: C.grey}));
-      const say = p.F === 0 ? 'Cầm vòng lực kế kéo từ từ' : !q.moves ? `${It} đứng yên: ma sát nghỉ lớn đúng bằng lực kéo` : q.done ? `${It} đã đi hết ${ROOM} m, tốc độ ${f2(q.v)} m/s` : `${It} ${!round ? go : !q.slip ? 'lăn không trượt,' : p.mu ? 'vừa lăn vừa trượt,' : 'trượt mà không quay,'} nhanh dần đều`;
+      const say = p.F === 0 ? 'Cầm vòng lực kế kéo từ từ' : q.lift ? `${It} bị nhấc khỏi sàn: phần đứng của lực kéo lớn hơn trọng lực` : !q.moves ? `${It} đứng yên: ma sát nghỉ lớn đúng bằng lực kéo` : q.done ? `${It} đã đi hết ${ROOM} m, tốc độ ${f2(q.v)} m/s` : `${It} ${!round ? go : !q.slip ? 'lăn không trượt,' : p.mu ? 'vừa lăn vừa trượt,' : 'trượt mà không quay,'} nhanh dần đều`;
       out.push(txt(W / 2, 28, say, {size: 17, bold: true, fill: q.moves ? C.green : '#B45309'}));
       if (!cart) out.push(...miniGraph(150, 320, 340, 76, (F) => Math.min(round ? (2 / 7) * F : F * Math.abs(ca), pushed({...p, F}, what).top), 0, Fs.max, C.purple, `Lực ma sát theo lực kéo F (0 đến ${f1(Fs.max)} N)`, p.F, [0, Math.max(p.mu * p.m * G * 1.3, 10)]));
       out.push(gripMark(h[0], h[1]));
@@ -105,7 +108,7 @@ export function pushScene(fig: Fig): SceneData {
     },
     readouts: [
       {label: 'Phản lực N', value: (p) => `${f1(pushed(p).N)} N`},
-      {label: 'Lực ma sát', value: (p) => { const q = pushed(p, what); return `${f1(q.fms)} N (${cart && q.moves ? 'ma sát lăn' : q.slip ? 'ma sát trượt' : round ? 'ma sát nghỉ, giữ cho bi lăn' : 'ma sát nghỉ'})`; }},
+      {label: 'Lực ma sát', value: (p) => { const q = pushed(p, what); return `${f1(q.fms)} N (${q.lift ? 'vật không còn chạm sàn' : cart && q.moves ? 'ma sát lăn' : q.slip ? 'ma sát trượt' : round ? 'ma sát nghỉ, giữ cho bi lăn' : 'ma sát nghỉ'})`; }},
       {label: 'Phải kéo hơn', value: (p) => (round ? `${f1(3.5 * pushed(p).top)} N bi mới trượt trên sàn` : `${f1(pushed(p).top)} N ${it} mới ${go}`)},
       {label: 'Gia tốc', value: (p) => `${f2(pushed(p, what).a)} m/s²`},
       {label: 'Tốc độ lúc này', value: (p, t) => `${f2(run(p, t).v)} m/s`},
@@ -113,6 +116,7 @@ export function pushScene(fig: Fig): SceneData {
     tell: (p, t) => {
       const q = run(p, t);
       if (p.F === 0) return `${It} nằm yên trên sàn. Chưa ai kéo nên cũng chưa có ma sát.`;
+      if (q.lift) return `${It} bị nhấc khỏi sàn: phần đứng của lực kéo lớn hơn trọng lực nên mặt sàn không còn đỡ và không còn ma sát. Giảm lực hoặc hạ góc kéo để ${it} nằm lại trên sàn.`;
       if (!q.moves) return `${It} vẫn đứng yên dù đang bị kéo. Ma sát nghỉ ghì ngược lại mạnh đúng bằng tay kéo, ${p.F > 0.85 * q.top ? 'và đã gần hết sức: kéo thêm chút nữa là nó chạy' : 'kéo mạnh thêm thì nó cũng ghì mạnh thêm'}.`;
       if (round && t < 1e-3) return 'Bi đang được giữ. Cho thời gian chạy là bi đi theo tay ngay, kéo nhẹ mấy cũng đi, vì nó lăn được chứ không bị ghì lại như khối hộp.';
       if (t < 1e-3) return `Lực kéo này ${q.top ? 'đã vượt sức ghì của ma sát' : 'không gặp ma sát nào cản'}. Cho thời gian chạy là ${it} ${go} đi ngay.`;

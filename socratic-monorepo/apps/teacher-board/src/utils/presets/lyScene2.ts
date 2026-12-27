@@ -445,7 +445,10 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
         if (s.mode === 'lorentz') {
           for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) out.push(ring(80 + i * 55, 60 + j * 55, 6, '#A8A29E', 1), ln(76 + i * 55, 56 + j * 55, 84 + i * 55, 64 + j * 55, {stroke: '#A8A29E', w: 1}), ln(84 + i * 55, 56 + j * 55, 76 + i * 55, 64 + j * 55, {stroke: '#A8A29E', w: 1}));
           const r = lorentzRadius(p.v * 1e6, p.B * 1e-3);
-          const rpx = Math.min(130, 60 * (r / 5.7e-3));
+          // bán kính vẽ tỉ lệ đúng với v; từ trường mạnh thì phóng to, vạch thước ghi lại độ dài thật
+          const zoom = p.B < 5 ? 1 : p.B < 20 ? 5 : 20;
+          const rpx = 26 * (r / 5.7e-3) * zoom;
+          out.push(ln(440, 30, 440 + 26 * (10 / 5.7), 30, {stroke: C.ink, w: 2}), txt(440 + 13 * (10 / 5.7), 22, `${f1(10 / zoom)} mm`, {size: 11}));
           const dir = p.pos === 1 ? 1 : -1;
           const cx = 220;
           const cy = 165;
@@ -455,7 +458,6 @@ export const LY_SCENE2_PRESETS: Record<string, PresetSpec> = {
           const y = cy + rpx * Math.sin(ang);
           out.push(ring(cx, cy, rpx, 'rgba(37,99,235,0.35)', 1.6), dot(x, y, 7, p.pos === 1 ? C.red : C.blue), txt(x + 12, y - 8, p.pos === 1 ? '+' : '−', {size: 14, bold: true}), gripMark(x, y)); // bảng phấn: kéo hạt ra xa tâm = nhanh hơn
           out.push(txt(460, 306, 'B hướng vào trang (×)', {size: 11, fill: C.grey}));
-          if (rpx === 130) out.push(txt(460, 24, 'vòng quá lớn: hình đã thu nhỏ', {size: 11, fill: C.grey}));
         } else {
           const d = p.d * 18;
           const x1 = 280 - d / 2;

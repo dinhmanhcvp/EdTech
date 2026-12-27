@@ -151,7 +151,7 @@ export const LY_CURVE_PRESETS: Record<string, PresetSpec> = {
       yLabel: 'nhiệt độ (°C)',
       xRange: (p: P) => [0, heatStages(p.m).total],
       yRange: [-30, 130],
-      params: [{key: 'm', label: 'Khối lượng nước đá', unit: 'kg', min: 0.1, max: 2, step: 0.1, value: 0.5}],
+      params: [{key: 'm', label: 'Khối lượng nước', unit: 'kg', min: 0.1, max: 5, step: 0.1, value: 0.5}],
       curves: [{id: 'T', label: 'T(Q)', color: '#2563EB', fn: (q, p) => heatCurve(q, p.m)}],
       readouts: [
         {label: 'Làm nóng đá (−20→0 °C) · nóng chảy', value: (p: P) => `${f1(heatStages(p.m).q[0])} kJ · ${f1(heatStages(p.m).q[1])} kJ`},

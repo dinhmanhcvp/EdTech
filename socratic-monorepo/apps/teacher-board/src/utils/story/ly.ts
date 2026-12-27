@@ -16,6 +16,30 @@ V: Duỗi tay phải ra: ngón giữa, ngón trỏ, ngón cái làm ba cạnh vu
 ? Bước sóng dài gấp đôi thì tần số đổi ra sao? | Tốc độ trong chân không có đổi không? Tích của bước sóng và tần số bằng gì? | Tần số còn một nửa, vì tích của chúng luôn bằng tốc độ ánh sáng | lam=4;@f
 ? Vì sao gọi đây là sóng ngang? | So hướng của các mũi tên với hướng truyền. | Vì điện trường và từ trường đều vuông góc với hướng truyền | @perp
 
+# PHYS_TWO_MOVERS
+T: Phía trên là hai làn đường song song, mỗi làn một xe đánh số 1 và 2, mỗi xe có mũi tên chỉ chiều đi; hai vạch đứt đánh dấu chỗ A và chỗ B. Phía dưới là đồ thị: trục ngang là thời gian, trục đứng là vị trí, mỗi xe là một đường thẳng, chấm trên đường chạy theo thời gian.
+H: Hai xe chạy đều, mỗi giây đi thêm một đoạn bằng nhau. Nếu đi ngược chiều hoặc xe sau nhanh hơn thì khoảng cách thu hẹp dần, tới lúc hai xe ở cùng một chỗ, cũng là lúc hai đường trên đồ thị cắt nhau. Nếu xe sau không nhanh hơn thì chúng không bao giờ gặp.
+V: Đặt hai ngón tay ở hai đầu mép bàn rồi cho chúng trượt lại phía nhau, một ngón nhanh, một ngón chậm: hai ngón chạm nhau gần phía ngón chậm hơn.
+? Nếu xe 1 đi nhanh gấp đôi thì chỗ gặp dời về phía nào? | Trong cùng một khoảng thời gian, xe 1 lúc này đi được xa hơn hay gần hơn? | Dời về phía B và gặp sớm hơn | v1=80;@meet
+? Đi cùng chiều, khi nào xe phía sau không bao giờ đuổi kịp? | So quãng đường hai xe đi thêm trong cùng một giây. | Khi xe sau không nhanh hơn xe trước | dir=same;chạy
+? Trên đồ thị, điểm nào cho biết lúc và chỗ gặp nhau? | Lúc gặp thì hai xe có chung những gì? | Giao điểm của hai đường | @meet;chạy
+
+# PHYS_RAIL_ROD
+T: Hai thanh ray kim loại nằm ngang song song, đầu bên trái nối kín qua một bóng đèn hoặc một nguồn điện. Một thanh sáng màu vàng đặt ngang hai ray, hai đầu ghi M và N. Khắp vùng giữa là các kí hiệu tròn chỉ từ trường đi vào hoặc đi ra khỏi mặt hình. Mũi tên chỉ chiều vận tốc, chiều dòng điện và chiều lực.
+H: Khi kéo thanh sang phải, mạch kín rộng ra, từ thông đổi nên có dòng điện làm đèn sáng, và lực từ lên thanh hướng ngược lại tay kéo. Khi nối nguồn thì ngược lại: dòng điện có trước, lực từ đẩy thanh trượt đi.
+V: Quay tay một máy phát nhỏ đang thắp đèn thấy nặng tay hơn lúc không nối đèn, đó chính là lực cản ấy.
+? Đổi chiều từ trường thì chiều dòng điện và chiều lực từ thế nào khi vẫn kéo sang phải? | Lực từ luôn phải làm gì đối với chuyển động? | Dòng điện đổi chiều, lực từ vẫn cản chuyển động | b=out;@F
+? Kéo thanh nhanh gấp đôi thì đèn thế nào? | Trong mỗi giây, mạch kín rộng thêm bao nhiêu? | Suất điện động tăng gấp đôi, đèn sáng hơn | v=8;@I
+? Nối nguồn thay cho bóng đèn thì thanh làm gì? | Đoạn dây có dòng điện đặt trong từ trường chịu gì? | Lực từ đẩy thanh chạy | mode=power;chạy
+
+# PHYS_PHOTOELECTRIC
+T: Giữa hình là một bóng thủy tinh đã hút chân không, bên trái có tấm kim loại cathode, bên phải có anode. Đèn ở góc trên bên trái chiếu chùm sáng vào cathode. Dưới bóng là mạch ngoài có nguồn và điện kế, dưới nữa là đồ thị dòng điện theo hiệu điện thế.
+H: Mỗi hạt ánh sáng đập vào kim loại trao trọn năng lượng cho một electron. Đủ thắng công thoát thì electron bật ra bay sang anode thành dòng điện; không đủ thì không có gì bật ra dù đèn sáng đến đâu. Đặt hiệu điện thế ngược đủ lớn thì electron quay đầu và dòng tắt.
+V: Ném bóng nhỏ vào quả dừa trên cây: một cú ném đủ mạnh thì dừa rơi, còn ném nhẹ nghìn lần liên tiếp cũng không rơi.
+? Ánh sáng bước sóng dài hơn giới hạn, tăng độ sáng thì có electron không? | Độ sáng làm thay đổi số hạt ánh sáng hay năng lượng mỗi hạt? | Không, vì mỗi hạt vẫn không đủ năng lượng | lam=800;P=100
+? Đổi hiệu điện thế thành âm thì dòng điện thế nào? | Lực điện lúc này kéo electron về phía nào? | Dòng yếu dần rồi tắt | U=-3;chạy
+? Ánh sáng bước sóng ngắn hơn thì electron bật ra thế nào? | Phần năng lượng dư sau khi thắng công thoát đi đâu? | Electron có động năng cực đại lớn hơn | lam=250;@Ed
+
 # PHYS_EARTH_SEASONS
 T: Bên trái là Mặt Trời màu vàng ở giữa, quanh nó là đường quỹ đạo nét đứt có ghi bốn mốc 21 tháng 3, 21 tháng 6, 23 tháng 9 và 22 tháng 12, Trái Đất là chấm xanh nằm trên đường đó. Bên phải là Trái Đất phóng to, nửa quay về Mặt Trời thì sáng, nửa kia tối, trục nối cực Bắc với cực Nam nằm nghiêng. Góc dưới bên trái là kính soi góc của tia nắng lúc trưa.
 H: Trái Đất đi một vòng quanh Mặt Trời hết một năm, trong khi trục luôn nghiêng về cùng một phía. Nửa năm Bắc bán cầu ngả về phía Mặt Trời: nắng chiếu gần thẳng đứng, ngày dài, là mùa hè. Nửa năm sau nó ngả ra xa: nắng xiên, ngày ngắn, là mùa đông. Nam bán cầu thì ngược lại.

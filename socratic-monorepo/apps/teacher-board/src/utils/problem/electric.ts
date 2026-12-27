@@ -118,6 +118,9 @@ function optics(p: Problem): Reading | null {
     const signs = [...t.matchAll(/hoi tu|phan k[yi]/g)].map((m) => (m[0] === 'hoi tu' ? 1 : -1));
     const lup = /kinh lup/.test(t);
     const eye = /can thi|vien thi/.test(t) && !/thau kinh/.test(t);
+    // "ảnh cao 1 cm" là chiều cao ảnh, không phải d′
+    const tall = p.nums.find((n) => n.fam === 'length' && !used.has(n) && /(?<![a-z])anh(?! sang)[^,.;0-9]{0,20}cao[^,.;0-9]{0,8}$/.test(n.before));
+    if (tall) used.add(tall);
     const h = cm({sym: /^(?:h|ab)$/, near: /cao|chieu cao/});
     const focal = (i: number): number | undefined => {
       const f = cm({sym: new RegExp(`^f${i || ''}$`), near: /tieu cu(?: f\d?)?|f\d? =/});
@@ -158,6 +161,10 @@ function optics(p: Problem): Reading | null {
       used.add(image);
       const q = image.si * 100 * (/anh ao/.test(t) ? -1 : 1);
       f = Number(((d! * q) / (d! + q)).toPrecision(4));
+    }
+    if (f === undefined && d !== undefined && tall && h) {
+      const q = (tall.si * 100 * d * (sign < 0 || /anh ao/.test(t) ? -1 : 1)) / h;
+      if (d + q) f = Number(((d * q) / (d + q)).toPrecision(4));
     }
     f = Math.abs(f ?? 20);
     const num = {d: d ?? (lup ? Number((0.8 * f).toPrecision(2)) : f < 30 ? 30 : 1.5 * f), f, h: h ?? 2};

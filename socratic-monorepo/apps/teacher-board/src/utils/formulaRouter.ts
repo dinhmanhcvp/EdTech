@@ -117,6 +117,7 @@ const RULES: Rule[] = [
   ['PHYS_HEAT_CALORIMETRY', r(`q=mcδt|q=mct2-t1|q=cmδt|q=mct-t0|q=λm|q=mλ|q=lm|q=ml|qtoa=qthu|qthu=qtoa|qtoa(?:ra)?=qthu(?:vao)?|c=q/mδt|λ=q/m|l=q/m|m1c1t1-t=m2c2t-t2`)],
   ['PHYS_THERMOMETER', r(`tk?=t\\+273(?:\\.15)?|tk=t(?:c)?\\+273(?:\\.15)?|t=tk-273(?:\\.15)?|t?f=1\\.8t?c?\\+32|t?f=9/5t?c?\\+32|tf=32\\+1\\.8t|δt=δtk?`)],
   ['PHYS_RADIOACTIVE_DECAY', r(`n=n02\\^-t/t|n=n0e\\^-λt|nt?=n0/2\\^t/t|m=m02\\^-t/t|m=m0e\\^-λt|h=λn|h=h02\\^-t/t|h=h0e\\^-λt|λ=ln2/t|t=ln2/λ|λ=0\\.693/t|δn=n01-2\\^-t/t|δn=n01-e\\^-λt|n=n0${H}\\^t/t`)],
+  ['PHYS_PHOTOELECTRIC', r(`(?:ε|e)=hf(?:=hc/λ)?|ε=hc/λ|(?:hf|hc/λ|ε)=a\\+.*(?:mv|wd|w_?d|euh).*|λ_?[0o]=hc/a|euh=.*|e\\|?uh\\|?=.*mv.*`)],
   ['PHYS_NUCLEAR_BINDING', r(`e=mc\\^2|e0=m0c\\^2|wlk=δmc\\^2|elk=δmc\\^2|δm=zmp\\+a-zmn-mx|δm=zmp\\+nmn-mx|wlkr=wlk/a|ε=wlk/a|elkr=elk/a|e=δmc\\^2|w=mtruoc-msauc\\^2|δe=δmc\\^2|r=1\\.2\\.?10\\^-15a\\^1/3`)],
   ['PHYS_OPTICS_LENS', r(`1/f=1/d\\+1/d'|1/d\\+1/d'=1/f|k=-d'/d|d=1/f|d'=df/d-f|k=a'b'/ab|f=dd'/d\\+d'|k=f/f-d`)],
   ['via:nhiễu xạ qua cách tử', r(`dsinθ=kλ|asinθ=kλ|dsin${A}=kλ|sinθ=kλ/d`)],

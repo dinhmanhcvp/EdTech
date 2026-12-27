@@ -7,6 +7,7 @@ import {C, arrow, box, f1, f2, groundShadow, ln, miniGraph, txt} from './sceneKi
  */
 export const FALL_PLACES: Record<string, {g: number; name: string; rho: number}> = {
   earth: {g: 9.8, name: 'Trái Đất', rho: 1},
+  earth10: {g: 10, name: 'Trái Đất', rho: 1}, // đề cho lấy g = 10
   moon: {g: 1.62, name: 'Mặt Trăng', rho: 0},
   mars: {g: 3.72, name: 'Sao Hỏa', rho: 0.016},
 };
@@ -84,7 +85,7 @@ export const LY_FALL_PRESETS: Record<string, PresetSpec> = {
       viewBox: [560, 340],
       choices: [
         {key: 'air', label: 'Môi trường', value: 'vac', options: [['vac', 'Chân không (ống Newton)'], ['air', 'Trong không khí']]},
-        {key: 'g', label: 'Nơi thả', value: 'earth', options: [['earth', 'Trái Đất · 9,8 m/s²'], ['mars', 'Sao Hỏa · 3,72 m/s²'], ['moon', 'Mặt Trăng · 1,62 m/s²']]},
+        {key: 'g', label: 'Nơi thả', value: 'earth', options: [['earth', 'Trái Đất · 9,8 m/s²'], ['earth10', 'Trái Đất · lấy g = 10 m/s²'], ['mars', 'Sao Hỏa · 3,72 m/s²'], ['moon', 'Mặt Trăng · 1,62 m/s²']]},
       ],
       sliders: [{key: 'h', label: 'Độ cao thả h', unit: 'm', min: 1, max: 100, step: 1, value: 20}],
       toggles: [{key: 'strobe', label: 'Ảnh hoạt nghiệm', value: true}],

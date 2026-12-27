@@ -8,7 +8,7 @@ const SIZE = 'cao|thấp|lùn';
 const FORM = 'trơn|nhăn|tròn|bầu dục|dẹt|dài|ngắn|cụt|xoăn|thẳng|quăn|cong|ngọt|chua|chín sớm|chín muộn';
 const SAID = new RegExp(`(?<!\\p{L})(${NOUN}) (?:màu |có màu |hình )?(${COLOR}|${SIZE}|${FORM})(?!\\p{L})`, 'gu');
 const LONE = new RegExp(`(?<!\\p{L})(?:so với|a quy định|b quy định|d quy định|và|là|a|b|d) (?:màu )?(${COLOR}|${SIZE}|${FORM})(?!\\p{L})`, 'gu');
-const RECESSIVE = /trắng|thấp|lùn|xanh|nhăn|cụt|thẳng|quăn/;
+const RECESSIVE = /trắng|thấp|lùn|xanh|nhăn|cụt|thẳng|quăn|bầu dục/;
 const kindOf = (v: string) => (new RegExp(`^(?:${COLOR})$`).test(v) ? 'màu' : new RegExp(`^(?:${SIZE})$`).test(v) ? 'cỡ' : 'dạng');
 const noun = (n: string, kind: string) => (n === 'trái' ? 'quả' : n === 'vỏ' || n === 'vỏ hạt' ? 'hạt' : n === 'cây' && kind === 'cỡ' ? 'thân' : n);
 

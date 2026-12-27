@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type {Controls, P, S} from '../../utils/presets/types';
-import {useVeil, veiledKey} from '../../utils/problem/veil';
+import {useVeil, veiledKey, type Veil} from '../../utils/problem/veil';
 import {Slider} from '../StemModelEngines';
 import {QLabel} from '../LabelMode';
 import type {LiveControl} from '../../utils/liveModel';
@@ -64,9 +64,9 @@ export const ChalkBar: React.FC<{c: Controls; p: P; s: S; setP: (k: string, v: n
 export const shown = (w: [string, string[]] | undefined, s: S) => !w || w[1].includes(s[w[0]]);
 
 /** Điều khiển đang hiện của một họ engine khai bằng dữ liệu → dạng chung cho AI, giọng nói, câu hỏi. */
-export const liveControls = (c: Controls, p: P, s: S): LiveControl[] => [
+export const liveControls = (c: Controls, p: P, s: S, veil: Veil | null = null): LiveControl[] => [
   ...(c.choices ?? []).filter((q) => shown(q.when, s)).map((q): LiveControl => ({key: q.key, label: q.label, kind: 'choice', value: s[q.key], options: q.options})),
-  ...(c.sliders ?? []).filter((q) => shown(q.when, s)).map((q): LiveControl => ({key: q.key, label: q.label, kind: 'number', value: p[q.key], unit: q.unit, min: q.min, max: q.max, step: q.step})),
+  ...(c.sliders ?? []).filter((q) => shown(q.when, s)).map((q): LiveControl => ({key: q.key, label: q.label, kind: 'number', value: p[q.key], unit: q.unit, min: q.min, max: q.max, step: q.step, ...(veiledKey(veil, q, p) && {hidden: true})})),
   ...(c.toggles ?? []).filter((q) => shown(q.when, s)).map((q): LiveControl => ({key: q.key, label: q.label, kind: 'toggle', value: p[q.key]})),
 ];
 

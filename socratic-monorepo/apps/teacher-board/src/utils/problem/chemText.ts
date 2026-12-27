@@ -1,5 +1,7 @@
 /** Đề Hóa → mô hình: điện phân, pin, giản đồ năng lượng, nguyên tử, phân tử, cân bằng, tốc độ, pH và phương trình phản ứng. */
-import {matchChemEquation} from '../chemBalanceBlueprint';
+import {matchChemEquation, prettyFormula, type ChemAmount, type EquationMeta} from '../chemBalanceBlueprint';
+import {SUBSTANCES, substance} from '../chemReact/substances';
+import {EXTRA_NAMES} from '../chemReact/names';
 import {parseQuery} from '../chemReact/complete';
 import {chemBlueprint, routeLocally} from '../localRouter';
 import {LEGACY_BLUEPRINTS} from '../legacyBlueprints';
@@ -50,7 +52,7 @@ function electrolysis(p: Problem): Reading | null {
 // ------------------------------------------------------------------ pin điện hóa
 const METAL_WORDS: [string, string][] = [
   ['Mg', 'magie|magnesium|ma ?giê'], ['Al', 'nhôm|alumin[iu]+m'], ['Zn', 'kẽm|zinc'], ['Fe', 'sắt|iron'], ['Ni', 'ni(?:c?ken|ckel)'],
-  ['Sn', 'thiếc|tin'], ['Pb', 'chì|lead'], ['Cu', 'đồng(?! (?:thời|hồ|phân|nghĩa))|copper'], ['Ag', 'bạc|silver'],
+  ['Sn', 'thiếc'], ['Pb', 'chì|lead'], ['Cu', 'đồng(?! (?:thời|hồ|phân|nghĩa))|copper'], ['Ag', 'bạc|silver'],
 ];
 function galvanic(p: Problem): Reading | null {
   if (!has(p, /pin (?:dien ?hoa|galvani|volta|[a-z]{2} ?- ?[a-z]{2})|pin .{0,40}(?:cau muoi|dien cuc)|cau muoi|suat dien dong .{0,30}pin|pin dien/)) return null;
@@ -252,21 +254,167 @@ function acid(p: Problem): Reading | null {
 }
 
 // ------------------------------------------------------------------ phương trình phản ứng
-const REACT = /tac dung|phan ung|\bdot\b|nho .{0,60}(?:vao|len)|\bsuc\b|nhiet phan|\bnung\b|trung hoa|hoa tan|\btha\b|\bngam\b|dan .{0,40}qua|\bcho\b .{0,70}(?:vao|voi)|dien phan|este hoa|trang bac|len men|thuy phan|phuong trinh|\bvao (?:nuoc|dung dich|coc|ong nghiem)/;
+const REACT = /tac dung|phan ung|\bdot\b|nho .{0,60}(?:vao|len)|\bsuc\b|nhiet phan|\bnung\b|trung hoa|hoa tan|\btha\b|\bngam\b|dan .{0,40}(?:qua|vao)|\bcho\b .{0,70}(?:vao|voi)|dien phan|este hoa|trang bac|len men|thuy phan|phuong trinh|\bvao (?:nuoc|dung dich|coc|ong nghiem)|hap thu|\bkhu\b|\btron\b/;
 /** câu hỏi và kết quả phía sau ("tính thể tích khí hydrogen…") không phải chất tham gia */
 const ask = (p: Problem) => p.raw
+  // "Tính khối lượng Fe thu được khi khử 16 g Fe2O3…": câu hỏi đứng trước, chuyện xảy ra đứng sau
+  .replace(/(?<=^\s*|[.?!]\s+)(?:hãy )?(?:tính|xác định|hỏi)(?!\p{L})[^.?!]*?(?<!\p{L})(?:khi|để|nếu)\s+(?=(?:cho|khử|hòa tan|hoà tan|đốt|nung|nhiệt phân|dẫn|sục|trộn|ngâm|thả|trung hòa|trung hoà|hấp thụ|nhỏ|oxi hóa|oxi hoá|thủy phân|điện phân|lên men)(?!\p{L}))/giu, '')
   .replace(/\d[\d.,]*\s*(?:°|độ)\s*C(?!\p{L})/gu, ' ')
   .replace(/(?:,|thì)?\s*(?:thể tích|khối lượng|số mol)(?: khí)? [^.,;]*?(?:sinh ra|thu được|tạo ra|tạo thành)[^.;]*/giu, ' ')
+  // "biết H = 1, Fe = 56", "biết có 6,5 g Zn": dữ kiện kèm theo, không phải chất của phương trình
+  .replace(/[,(;]\s*(?:cho )?biết(?!\p{L})[^.?!]*/giu, ' ')
   .replace(/(?:không có|thiếu|không tiếp xúc với|trong môi trường không có) (?:không khí|oxi|oxygen)/giu, '')
   .split(/(?<=[.?!])\s+/)
-  .map((s) => s.replace(/(?<![\p{L}])(?:tính|nêu|xác định|hỏi|thu được|sinh ra|giải thích|viết phương trình và|sau phản ứng|để)(?![\p{L}])[\s\S]*$/iu, (m, i: number) => (i > 15 ? '' : m)))
-  .filter((s) => !/^\s*(?:tính|nêu|xác định|hỏi|giải thích|cho biết|vì sao|tại sao)/iu.test(s))
+  .map((s) => s.replace(/(?<![\p{L}])(?:tính|tinh(?= the tich| khoi luong)|nêu|xác định|hỏi|thu được|sinh ra|giải thích|viết phương trình và|sau phản ứng|để)(?![\p{L}])[\s\S]*$/iu, (m, i: number) => (i > 15 ? '' : m)))
+  .filter((s) => !/^\s*(?:chất nào|tính|nêu|xác định|hỏi|giải thích|cho biết|vì sao|tại sao)/iu.test(s))
   .join(' ')
   .replace(/\s+cộng(?![\p{L}])/giu, ' +')
   .replace(/(?<![\p{L}])tạo (?:ra|thành)(?![\p{L}])/giu, '→')
   .replace(/(đồng|sắt)\s*(?:\(\s*)?(?:hai|II)(?:\s*\))?\s+(?=s|cl|ox|hi|ni|ch|br)/giu, (_, m: string) => (m.toLowerCase() === 'đồng' ? 'đồng ' : 'sắt(II) '))
   .replace(/sắt\s*(?:\(\s*)?(?:ba|III)(?:\s*\))?\s+/giu, 'sắt(III) ');
 const EQ_WORD = /→|->|=>|⟶/;
+
+// ------------------------------------------------------------------ sản phẩm phụ thuộc tỉ lệ mol
+const ALKALI = /^(?:NaOH|KOH)$/;
+/** [nhãn, câu mở đúng phản ứng]: đề cho lượng cả hai chất thì không khẳng định sẵn trường hợp nào */
+function byRatio([a, b]: string[]): [string, string][] | null {
+  const pair = (one: RegExp, two: RegExp): [string, string] | null => (one.test(a) && two.test(b) ? [a, b] : one.test(b) && two.test(a) ? [b, a] : null);
+  let m = pair(/^(?:CO2|SO2)$/, /^(?:NaOH|KOH|Ca\(OH\)2|Ba\(OH\)2)$/);
+  if (m) return [['Tạo muối trung hòa', `${m[0]} + ${m[1]} dư`], ['Tạo muối acid', `${m[0]} dư + ${m[1]}`]];
+  m = pair(/^(?:AlCl3|Al2\(SO4\)3)$/, /^(?:NaOH|KOH|Ba\(OH\)2)$/) ?? pair(/^ZnSO4$/, /^NaOH$/);
+  // Ba(OH)2 chỉ có dòng danh mục cho Al2(SO4)3
+  if (m && !(m[0] === 'AlCl3' && m[1] === 'Ba(OH)2')) return [['Base vừa đủ hoặc thiếu: kết tủa còn lại', `${m[0]} dư + ${m[1]}`], ['Base dư: kết tủa tan', `${m[0]} + ${m[1]} dư`]];
+  m = pair(/^Fe$/, /^AgNO3$/);
+  if (m) return [['Fe còn dư', 'Fe dư + AgNO3'], ['AgNO3 còn dư', 'Fe + AgNO3 dư']];
+  m = pair(/^H3PO4$/, ALKALI);
+  if (m) {
+    const M = m[1] === 'KOH' ? 'K' : 'Na';
+    return [['Muối dihydrogen phosphate', `H3PO4 dư + ${m[1]}`], ['Muối hydrogen phosphate', `H3PO4 + ${m[1]} → ${M}2HPO4 + H2O`], ['Muối phosphate', `H3PO4 + ${m[1]} dư`]];
+  }
+  if (pair(/^Na2CO3$/, /^HCl$/)) return [['HCl thiếu: chưa thoát khí', 'Na2CO3 + HCl → NaHCO3 + NaCl'], ['HCl dư: thoát khí', 'Na2CO3 + HCl dư']];
+  return null;
+}
+const RATIO_NOTE = 'Sản phẩm phụ thuộc tỉ lệ số mol. Em lập tỉ lệ rồi chọn; tỉ lệ ở khoảng giữa thì tạo cả hai muối.';
+
+// ------------------------------------------------------------------ lượng chất đề cho
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+let NAMES: [Map<string, string>, Map<string, string>] | null = null;
+/** tên chất (bỏ khoảng trắng) → công thức; bản có dấu và bản không dấu */
+function names() {
+  if (NAMES) return NAMES;
+  const all: [string, string][] = [
+    ...Object.entries(EXTRA_NAMES), ['đồng', 'Cu'], ['nước', 'H2O'], ['khí oxi', 'O2'], ['không khí', 'O2'], ['clo', 'Cl2'], ['khí clo', 'Cl2'], ['brom', 'Br2'],
+    ...SUBSTANCES.flatMap((s) => s.aliases.map((a): [string, string] => [a, s.formula])),
+  ];
+  const exact = new Map<string, string>();
+  const plain = new Map<string, string>();
+  for (const [a, f] of all) {
+    const k = a.toLowerCase().normalize('NFC').replace(/\s+/g, '');
+    if (!exact.has(k)) exact.set(k, f);
+    if (!plain.has(fold(k))) plain.set(fold(k), f);
+  }
+  return (NAMES = [exact, plain]);
+}
+/** chữ chỉ chất theo loại: "khí", "kết tủa", "chất rắn", "muối", "acid" */
+type Kind = 'gas' | 'ppt' | 'solid' | 'salt' | 'acid';
+const GENERIC: [Kind, RegExp][] = [
+  ['ppt', /(?<![\p{L}])(?:kết tủa|ket tua)(?![\p{L}])/gu], ['solid', /(?<![\p{L}])(?:chất rắn|chat ran)(?![\p{L}])/gu], ['salt', /(?<![\p{L}])(?:muối|muoi)(?![\p{L}])/gu],
+  ['gas', /(?<![\p{L}])(?:khí|khi(?= |$))(?![\p{L}])/gu], ['acid', /(?<![\p{L}])(?:acid|axit)(?![\p{L}])/gu],
+];
+type Mention = {f?: string; kind?: Kind; at: number; end: number};
+function mentions(p: Problem): Mention[] {
+  const bare = p.raw.toLowerCase() === p.t;
+  const [exact, plain] = names();
+  const words = [...(bare ? p.t : p.s).matchAll(/[^\s,.;:?!+=→]+/g)].map((m) => ({w: m[0], at: m.index!, end: m.index! + m[0].length}));
+  const out: Mention[] = [];
+  for (let i = 0; i < words.length; i++) {
+    let hit: (Mention & {n: number}) | undefined;
+    for (let n = Math.min(5, words.length - i); n > 0 && !hit; n--) {
+      const at = words[i].at;
+      const end = words[i + n - 1].end;
+      let k = words.slice(i, i + n).map((x) => x.w).join('');
+      if (/^\(.*\)$/.test(k)) k = k.slice(1, -1);
+      // công thức giữ nguyên hoa thường ("Co" khác "CO")
+      const raw = p.raw.slice(at, end).replace(/^\((.*)\)$/, '$1').replace(/^\d+(?=[A-Z])/, '');
+      const f = n === 1 && substance(raw) ? raw : (bare ? plain : exact).get(k);
+      if (f) hit = {f, at, end, n};
+    }
+    if (hit) {
+      out.push(hit);
+      i += hit.n - 1;
+    }
+  }
+  for (const [kind, re] of GENERIC) {
+    for (const m of p.s.matchAll(re)) {
+      const at = m.index!;
+      const end = at + m[0].length;
+      // "khí methane", "muối ăn": đã là tên riêng
+      if (!out.some((o) => o.f && ((at >= o.at && at < o.end) || (o.at >= end && !p.s.slice(end, o.at).trim())))) out.push({kind, at, end});
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+/** chữ được phép nằm giữa số và tên chất đứng sau ("2,479 L (đkc) khí …") */
+const LEAD_IN = /^(?:\s|\(\s*(?:đkc|đktc|dkc|dktc)\s*\)|(?:ở )?(?:đkc|đktc)|(?:khí|kim loại|bột|dung dịch|dd|mạt|lá|thanh|đinh|mẩu|miếng|viên|hạt|tinh thể|chất|của|khi|kim loai|bot|dung dich)(?![\p{L}]))*$/u;
+/** chữ được phép nằm giữa tên chất và số đứng sau ("zinc có khối lượng 6,5 g") */
+const TRAIL = /^(?:[\s,():=]|(?:có|với|là|bằng|nặng|khối lượng|thể tích|số mol|nồng độ|loãng|đặc|dư|thu được|sinh ra|thoát ra|tạo ra|tạo thành|ở|đkc|đktc|co|voi|la|bang|khoi luong|the tich|so mol|nong do|thu duoc|sinh ra)(?![\p{L}]))*$/u;
+const AMOUNT = new Set(['mass', 'volume', 'mol', 'conc', 'percent']);
+
+/** gắn số với chất theo chữ đứng sát nó; không chắc thì bỏ, số đó vẫn nằm trong danh sách mô hình không dùng */
+function amounts(p: Problem, left: string[], right: string[], ppt: string | undefined, used: Set<Num>): ChemAmount[] {
+  const ms = mentions(p);
+  const nums = p.nums.filter((n) => AMOUNT.has(n.fam));
+  // nồng độ chen giữa thể tích và tên chất ("200 mL dung dịch 1 M HCl") không cắt liên kết
+  const gap = (a: number, b: number) => nums.reduce((s, n) => (/conc|percent/.test(n.fam) && n.at >= a && n.end <= b ? s.replace(p.s.slice(n.at, n.end), ' ') : s), p.s.slice(a, b));
+  const one = (list: string[]) => (list.length === 1 ? list[0] : undefined);
+  const made = right.filter((f) => f !== 'H2O');
+  const resolve = (m: Mention, at: number): string | undefined => {
+    if (m.f) return m.f;
+    const clause = p.t.slice(0, at).split(/[.;?!](?!\d)/).pop()!;
+    const after = /thu duoc|sinh ra|thoat ra|tao ra|tao thanh|giai phong|bam/.test(clause);
+    if (m.kind === 'ppt') return ppt;
+    if (m.kind === 'acid') return one(left.filter((f) => /acid/.test(substance(f)?.cls ?? '')));
+    if (m.kind === 'salt') return after ? one(made.filter((f) => substance(f)?.cls === 'muối')) : undefined;
+    if (m.kind === 'gas') return one((after ? made : left).filter((f) => substance(f)?.state === 'g'));
+    // "thu được … chất rắn" có thể gồm cả chất còn dư: chỉ nhận khi đề nói chất rắn sinh ra
+    return /sinh ra|tao ra|tao thanh|giai phong|bam/.test(clause) ? one(made.filter((f) => substance(f)?.state === 's')) : undefined;
+  };
+  const dktc = /dktc|dieu kien tieu chuan/.test(p.t) || undefined;
+  const formOf = (f: string, fam: string | undefined, lead: string): ChemAmount['form'] => {
+    const s = substance(f);
+    if (fam === 'conc' || fam === 'percent' || /dung d[iị]ch|(?<![\p{L}])dd(?![\p{L}])/u.test(lead)) return 'solution';
+    return s?.state === 'g' ? 'gas' : s?.state === 'l' ? 'liquid' : s?.state === 'aq' ? 'solution' : 'solid';
+  };
+  const out: ChemAmount[] = [];
+  for (const n of nums) {
+    const next = () => ms.find((m) => m.at >= n.end && LEAD_IN.test(gap(n.end, m.at)));
+    const prev = () => [...ms].reverse().find((m) => m.end <= n.at && TRAIL.test(gap(m.end, n.at)));
+    const m = /conc|percent/.test(n.fam) ? prev() ?? next() : next() ?? prev();
+    if (!m) continue;
+    const f = resolve(m, n.at);
+    if (!f) continue;
+    const role = left.includes(f) ? 'reactant' : right.includes(f) ? 'product' : null;
+    // lượng còn lại sau phản ứng không phải lượng ban đầu
+    if (!role || (role === 'reactant' && /(?:thu duoc|con lai|con du|sau phan ung)[^.;]*$/.test(p.t.slice(0, n.at)))) continue;
+    const lead = m.at >= n.end ? p.s.slice(n.end, m.at) : p.s.slice(Math.max(0, m.at - 12), m.at);
+    const form = formOf(f, n.fam, lead);
+    // phần trăm của chất rắn, chất khí là độ tinh khiết, hiệu suất, thành phần: chưa mô hình hóa
+    if (n.fam === 'percent' && !/dung d[iị]ch|dd/.test(lead) && !['aq', 'l'].includes(substance(f)?.state ?? '')) continue;
+    out.push({formula: f, form, fam: n.fam as ChemAmount['fam'], value: n.value, unit: n.text.replace(/^[^a-zA-Z%µ]+/, ''), text: n.text, role, ...(form === 'gas' && dktc ? {dktc} : {})});
+    used.add(n);
+  }
+  if (!out.length) return out;
+  // "200 mL dung dịch HCl 1 M": thể tích là của dung dịch
+  for (const a of out) if (out.some((b) => b.formula === a.formula && b.form === 'solution')) a.form = 'solution';
+  for (const m of ms) {
+    const f = m.f ?? (m.kind === 'acid' ? resolve(m, m.at) : undefined);
+    if (!f || !left.includes(f) || out.some((a) => a.formula === f)) continue;
+    if (/^[\s,(]*(?:(?:loãng|đặc|nóng|loang|dac|nong)[\s,]*)*(?:dư|du)(?![\p{L}])/u.test(p.s.slice(m.end)) || /(?<![\p{L}])(?:dư|lượng dư|luong du) (?:(?:khí|dung dịch|dd|dung dich) )*$/u.test(p.s.slice(0, m.at))) {
+      out.push({formula: f, form: formOf(f, undefined, p.s.slice(Math.max(0, m.at - 12), m.at)), text: 'dư', role: 'reactant'});
+    }
+  }
+  return out;
+}
 function reaction(p: Problem): Reading | null {
   if (!REACT.test(p.t) && !EQ_WORD.test(p.raw)) return null;
   const text = ask(p);
@@ -274,12 +422,28 @@ function reaction(p: Problem): Reading | null {
   if (!q || !q.left.length) return null;
   const got = matchChemEquation(text) ?? (q.left.length >= 2 ? matchChemEquation(q.left.join(' + ')) : null);
   const bp = chemBlueprint(got);
-  return bp ? {bp: {...bp, meta: bp.meta ?? {}}, used: new Set(), sure: q.left.length >= 2 || EQ_WORD.test(p.raw) ? 2 : 1} : null;
+  if (!bp) return null;
+  const used = new Set<Num>();
+  const {species, reaction: full, kind} = got!.meta as EquationMeta;
+  // "hòa tan 5,85 g NaCl vào nước được 500 ml": bài pha dung dịch, không phải phản ứng
+  if (kind === 'hòa tan') return null;
+  const side = (s: 'L' | 'R') => species.filter((x) => x.side === s).map((x) => x.formula);
+  const given = amounts(p, side('L'), side('R'), full?.visual.ppt?.formula, used);
+  const sure = q.left.length >= 2 || EQ_WORD.test(p.raw) ? 2 : 1;
+  const both = side('L').length === 2 && side('L').every((f) => given.some((a) => a.formula === f && /mass|volume|mol/.test(a.fam ?? '')));
+  const options = both && !EQ_WORD.test(p.raw) && !/(?<!\p{L})(?:dư|du)(?!\p{L})/iu.test(text) ? byRatio(side('L')) : null;
+  if (options) {
+    const name = side('L').map(prettyFormula).join(' + ');
+    // chỉ giữ chất tham gia: hệ số, sản phẩm đều chưa được khẳng định
+    const meta = {species: species.filter((x) => x.side === 'L'), predicted: false, kind: '', solution: null, none: false, amounts: given, choose: {word: 'tỉ lệ', options: options.map(([label, t]) => ({label, text: t}))}, note: RATIO_NOTE.replace('muối.', /^(?:CO2|SO2|H3PO4)$/.test(side('L')[0]) || /^(?:CO2|SO2|H3PO4)$/.test(side('L')[1]) ? 'muối.' : 'sản phẩm.')};
+    return {bp: {...bp, recognizedLatex: `\\text{${name}}`, parameters: [], socraticQuestion: 'Tỉ lệ số mol hai chất bằng bao nhiêu? Tỉ lệ đó ứng với trường hợp nào?', meta}, used, sure};
+  }
+  return {bp: {...bp, meta: {...bp.meta, ...(given.length ? {amounts: given} : {})}}, used, sure};
 }
 
 export function chem(p: Problem): Reading | null {
   // đề Lí có chữ trùng tên chất (đồng quy, chì, nước…): không phải đề Hóa
   if (/nhiet dung|can bang nhiet|nhiet do (?:khi |luc )?(?:co )?can bang|no (?:dai|khoi)(?![a-z])|j ?\/ ?\(?kg|con lac|lo xo|dao dong|dong quy|thau kinh|tieu cu|dien tro|dien ap|van toc|gia toc|tu truong|khuc xa/.test(p.t)) return null;
-  if (!/dien phan|pin|cau muoi|nang luong|enthalpy|entanpi|delta h|nguyen t|\bion\b|electron|hat|lewis|phan tu|cong thuc|hinh hoc|can bang|thuan nghich|\bkc\b|toc do|arrhenius|chuan do|\bph\b|\bka\b|dung dich|phan ung|tac dung|\bdot\b|\bsuc\b|nhiet phan|\bnung\b|trung hoa|hoa tan|\btha\b|\bngam\b|\bdan\b|\bcho\b|phuong trinh|[→]|->|trang bac|len men|thuy phan|nhan biet/.test(p.t)) return null;
+  if (!/dien phan|pin|cau muoi|nang luong|enthalpy|entanpi|delta h|nguyen t|\bion\b|electron|hat|lewis|phan tu|cong thuc|hinh hoc|can bang|thuan nghich|\bkc\b|toc do|arrhenius|chuan do|\bph\b|\bka\b|dung dich|phan ung|tac dung|\bdot\b|\bsuc\b|nhiet phan|\bnung\b|trung hoa|hoa tan|\btha\b|\bngam\b|\bdan\b|\bcho\b|hap thu|\bkhu\b|\btron\b|phuong trinh|[→]|->|trang bac|len men|thuy phan|nhan biet/.test(p.t)) return null;
   return electrolysis(p) ?? galvanic(p) ?? energy(p) ?? kinetics(p) ?? equilibrium(p) ?? molecule(p) ?? atom(p) ?? acid(p) ?? reaction(p);
 }

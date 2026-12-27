@@ -1,3 +1,26 @@
+# 2026-12-27 (55) — Lấp các dạng đề còn thiếu, hai người cầm hai vật, AI không nói ra số đang che, dò lại toàn bộ logic
+- **Đề mới có mô hình:** hai xe gặp nhau, đuổi nhau (`PHYS_TWO_MOVERS`); thanh dẫn trượt trên ray (`PHYS_RAIL_ROD`); quang điện (`PHYS_PHOTOELECTRIC`); mạch cầu, mạch gọi tên theo nút, nhiều nguồn song song, nối tiếp, khác nhau (`problem/circuitText.ts` dựng đồ thị theo nút); liên kết và hoán vị gene (`DRAWN_LINKAGE`); phả hệ tới 5 đời. Mỗi mô hình có câu hỏi trong ngân hàng, lời kể, lí thuyết.
+- **Hóa:** khối lượng, thể tích, nồng độ của đề hiện thành thẻ (`ChemAmounts.tsx`). Sản phẩm phụ thuộc tỉ lệ mol mà đề cho lượng cả hai chất thì để học sinh chọn trường hợp (`meta.choose`).
+- **Hai người cùng đặt tay:** mỗi người cầm một vật, cả khi hai vật trên cùng một mô hình. Hiện tượng chạy khi tay cuối buông.
+- **AI và gợi ý giải:** không nhận và không nói ra số mô hình đang che (`veilAnswer`, `VEIL_GUIDE`); lời giải mẫu mức 5 thì không che.
+- **Dò toàn bộ logic, lỗi có từ trước đã sửa (mỗi lỗi một ca kiểm):**
+  - Chấm bài báo sai bước đúng khi có dấu chấm nhân sau ngoặc, phân số, lũy thừa (`\frac12.6.4`, `3,6.10^6 J = 1 kWh`); góc α và "x > 0" bị đòi thêm nghiệm.
+  - Hóa: chất ít tan (Ca(OH)₂) bị coi là không tan; phương trình không xảy ra (Cu + HCl) vẫn vẽ như thật; "NaOH + H₂O" tự thêm Si, "HCl + H₂O" ra peptide.
+  - Lí: "20 cm khối lượng", "20 cm vuông góc" đọc thành cm³, cm²; g = 10 của đề không vào cảnh rơi; "tăng thêm 100 °C"; đòn bẩy, thấu kính phân kì, phân rã.
+  - Sinh: tần số allele a đọc ngược; chữ F của F1 thành tần số hoán vị; chiều lưới thức ăn; nhóm máu; phả hệ trả lời hộ kiểu gene.
+  - Toán: số đo theo sau bởi chữ bị bỏ; "sin bình x", "tất cả bình phương", "x cộng 1 trên x trừ 2"; số đo vô lí nay báo cho thầy cô.
+  - Hình vẽ tay: "Đ 12V-6W" đọc thành đèn số 1; ΔH âm mất dấu; km/h, kN, nC; phân số 4/3 và 5.10^-6.
+- **Vẽ lại các mô hình mới cho ngang bài cũ** (người dùng chê hình mới sơ sài): hai xe (đường, cây, nhà, ô tô, xe máy, xe đạp, người đi bộ theo đúng tên trong đề), thanh dẫn trên ray, ống quang điện (`presets/lyArt.ts`, `lyScene4.ts`); nhiễm sắc thể, giao tử, khung lai có cá thể theo tính trạng (`drawn/sceneLink.ts`); phả hệ có người và số đời; mạch có viên pin thật khi đủ chỗ; cân, ống đong, bình khí, lọ hóa chất (`ChemAmounts.tsx`), cảnh hai chất sắp gặp nhau khi học sinh chưa chọn trường hợp. Mô hình mới phải chụp ảnh so với bài nam châm điện 2D trước khi báo xong.
+- **Đề hỏi gì thì hình không lộ cái đó:** thanh tỉ lệ kiểu hình để trống (`Fig.calc`), vai trò trong chuỗi thức ăn để dấu hỏi khi đề hỏi bậc (`Fig.roles`).
+- **Việc chưa xong, làm tiếp từ đây:**
+  - **Thử ngoài đời (cần thiết bị, chưa thử lần nào):** khung cảm ứng với phấn, tay và hai người cùng đặt tay; micro trong lớp; AI thật cho hỏi đáp trên bảng, gợi ý giải và chấm bài sau khi có phần che đáp số; camera thật ở `/lab`. Mức nắm tay, xòe tay đo ở `/khung`.
+  - **Mô hình còn thiếu:** pha dung dịch và nồng độ; cân bằng nhiệt có nhiều vật (đun nước mới lấy khối lượng của đề, đồ thị luôn vẽ từ −20 °C đến 120 °C và chưa có cảnh ấm đun); ba gene liên kết; hai gene cùng trên X.
+  - **Đọc đề còn sót:** "E1, E2 lần lượt là …" chưa tách được từng nguồn; bài xe tới nơi rồi quay lại.
+  - **Che đáp số còn hở:** đáp số trùng đúng một số đề cho (thấu kính, Hardy–Weinberg) vẫn hiện; thẻ kiểu gene vẫn hiện kiểu suy ra; độ dài mũi tên và đường đồ thị vẫn vẽ đúng tỉ lệ.
+  - **Agent dựng mô hình (mục 51):** chưa có vòng tự cải thiện, nút "Báo sai", sửa bằng lời, các họ TABLE, ANATOMY, TRIAL, FEEDBACK.
+  - **Cần thầy cô xác nhận:** công thoát của nhôm đang lấy 3,45 eV theo bảng của sách cũ; bộ nhiễm sắc thể 2n = 4 chỉ để minh họa.
+- **Kiểm:** `tsc` sạch; bảng 8.653 bài đạt, 2 bỏ qua; `chalkWalk` 85 đạt; AI Engine 949 đạt (chạy trước khi vẽ lại hình, lượt vẽ lại không sửa mã Python); `student-app` đạt. Đã xem ảnh từng cảnh vẽ lại và phần làm nổi khi chạm công thức.
+
 # 2026-12-26 (54) — Bảng phấn: mỗi hình một vật cầm trên nét phấn; đọc nguyên đề Lí, Hóa, Sinh → mô hình; mô hình từ đề không giải hộ (`apps/teacher-board`)
 - **Vật cầm trên nét phấn** (`utils/chalkHold.ts` `InkGrip`, `utils/drawn/grips.ts`, `utils/circuit/inkGrips.ts`): đặt tay lên vật nào thì cầm đúng vật đó, kéo theo hướng tự nhiên của nó. Đủ mọi loại hình Lí, Hóa, Sinh và mạch điện. Đặt tay lại lên hình sau khi đóng mô hình thì mở lại được.
 - **Đọc đề** (`utils/problem/`): một câu đọc, gõ hay khoanh → tình huống, số liệu SI → mô hình có sẵn hoặc cảnh vẽ. Đầu vào: giọng nói, ô gõ, khoanh chữ, tab Vẽ hình từ đề. Trước khi làm chỉ 6/57 đề mẫu mở đúng mô hình; nay mọi đề mẫu đúng loại và đúng số. Đề lấy tình huống, số liệu từ đề thật, câu chữ viết lại.
@@ -6,7 +29,7 @@
 - **Định tuyến:** tên bài thực hành, tên công thức, lời gọi mô hình ngắn vẫn mở đúng mô hình cũ; chỉ câu đủ thành đề mới vào bộ đọc đề (`problemModel`).
 - **Sửa kèm:** sóng nước dùng đúng tần số của đề (hình chiếu chậm); bố mẹ trong phép lai gọi theo tính trạng; vi khuẩn vẽ bằng hình que; bước sóng dài không tràn khung.
 - **Rà lại:** 20 lỗi đọc đề (π, căn trong chiết suất, đề không dấu, ảnh cao gấp k lần, phương trình dao động, mạch xoay chiều, chu kì bán rã suy từ "còn 1/8"…) có trong `problemsReview.test.ts`.
-- **Chưa làm:** hai xe gặp nhau; hoán vị và liên kết gene, phả hệ quá ba thế hệ, thanh dẫn trong từ trường, mạch cầu, mạch đặt tên theo nút, nguồn song song, quang điện; khối lượng và thể tích trong bài phương trình chưa vào mô hình. Hỏi đáp AI vẫn nhận giá trị thanh trượt nên có thể nói ra số.
+- **Chưa làm** lúc đó, nay đã xong ở mục 55.
 - **Chưa thử:** micro thật, khung thật với phấn và tay. Hai người cùng đặt tay thì dùng chung một phiên cầm.
 - **Kiểm:** `tsc` sạch; bảng 8.222 bài đạt, 2 bỏ qua; `chalkWalk` đi hết 85 hình (vẽ, đặt tay, kéo từng vật cầm) đạt. Chín tệp chạy lại riêng vì máy ngủ giữa lượt. Chưa chạy lại kiểm của `student-app`, `teacher-console`, AI Engine vì lượt này không sửa mã ở đó. Bắt thêm được: cầm giữa gương mà gương không quay (đã sửa).
 

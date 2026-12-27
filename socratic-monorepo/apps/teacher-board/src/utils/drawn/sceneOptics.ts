@@ -114,7 +114,7 @@ export function lensScene(fig: Fig): SceneData {
     tell: (p) => {
       const [here, there] = side > 0 ? ['bên trái', 'bên phải'] : ['bên phải', 'bên trái'];
       const x = p.d / p.f;
-      if (sign < 0) return x > 1 ? `Cây nến đứng ${here} kính. Kính mỏng ở giữa bẻ các tia xòe rộng ra, nên nhìn qua kính chỉ thấy ảnh ảo cùng chiều, nhỏ hơn hẳn và ở gần kính hơn.` : 'Cây nến đã sát kính. Tia sáng vẫn bị bẻ xòe ra nên ảnh vẫn ảo và cùng chiều, nhưng giờ chỉ nhỏ hơn cây nến thật một chút.';
+      if (sign < 0) return x > 1 ? `Cây nến đứng ${here} kính. Kính mỏng ở giữa bẻ các tia xòe rộng ra, nên nhìn qua kính chỉ thấy ảnh ảo cùng chiều, nhỏ hơn hẳn và ở gần kính hơn.` : x >= 0.3 ? `Cây nến đứng ${here} kính, trong khoảng tiêu cự. Ảnh vẫn là ảnh ảo, cùng chiều và nhỏ hơn cây nến thật.` : 'Cây nến đã sát kính. Tia sáng vẫn bị bẻ xòe ra nên ảnh vẫn ảo và cùng chiều, nhưng giờ chỉ nhỏ hơn cây nến thật một chút.';
       if (image(p, sign).far) return 'Cây nến đứng đúng tiêu điểm. Các tia đi qua kính rồi chạy song song như hai thanh ray, không gặp nhau, nên không hứng được ảnh ở đâu cả.';
       if (x < 1) return 'Cây nến đã vào trong tiêu cự nên tia ló vẫn xòe ra, không hứng được ảnh trên màn. Nhìn qua kính thấy ảnh ảo cùng chiều, to hơn vật, như khi soi kính lúp.';
       if (Math.abs(x - 2) < 0.01) return `Cây nến cách kính đúng hai lần tiêu cự. Kính gom ánh sáng lại ở ${there}, cho ảnh thật lật ngược, to bằng vật và cũng cách kính hai lần tiêu cự.`;
@@ -429,8 +429,8 @@ export function motionScene(fig: Fig): SceneData {
       {label: 'Quãng đường đã đi', value: (p, t) => `${f2(now(p, t).path)} ${ux}`, when: ['q', ['v']]},
       {label: 'Toạ độ lúc này', value: (p, t) => `${f2(now(p, t).y)} ${ux}`, when: ['q', ['x']]},
       {label: 'Vận tốc (độ dốc đồ thị)', value: (p, t) => `${f2(now(p, t).slope)} ${uv}`, when: ['q', ['x']]},
-      {label: 'Gia tốc lúc này', value: (p, t) => `${f2(now(p, t).y)} m/s²`, when: ['q', ['a']]},
-      {label: 'Vận tốc tăng thêm (diện tích có dấu)', value: (p, t) => `${f2(now(p, t).area)} m/s`, when: ['q', ['a']]},
+      {label: 'Gia tốc lúc này', value: (p, t) => `${f2(now(p, t).y)} ${ua}`, when: ['q', ['a']]},
+      {label: 'Vận tốc tăng thêm (diện tích có dấu)', value: (p, t) => `${f2(now(p, t).area)} ${uv}`, when: ['q', ['a']]},
     ],
     tell: (p, t, s) => {
       const k = phase(s.q, uOf(p, t));
@@ -651,7 +651,8 @@ export function growthScene(fig: Fig): SceneData {
         const n = grow(p, tOf(t), s);
         return `${f1(s.kind === 'J' ? p.r * n : p.r * n * (1 - n / p.K))} cá thể mỗi đơn vị thời gian`;
       }},
-      {label: 'Tăng nhanh nhất khi', value: (p) => `N = K/2 = ${f1(p.K / 2, 0)} cá thể`, when: ['kind', ['S']]},
+      // đề không cho sức chứa (vi khuẩn nhân đôi) thì không có mốc K/2
+      ...(fig.num.K === undefined ? [] : [{label: 'Tăng nhanh nhất khi', value: (p: P) => `N = K/2 = ${f1(p.K / 2, 0)} cá thể`, when: ['kind', ['S']] as [string, string[]]}]),
       {label: 'Thời gian tăng gấp đôi', value: (p) => `${f2(Math.LN2 / p.r)} đơn vị thời gian`, when: ['kind', ['J']]},
     ],
     tell: (p, t, s) => {

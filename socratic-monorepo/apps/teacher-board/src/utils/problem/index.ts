@@ -9,6 +9,7 @@ import {chemLife} from './chemLife';
 import {electric} from './electric';
 import {heatAtom} from './heatAtom';
 import {mechanics} from './mechanics';
+import {physMore} from './physMore';
 import {parseProblem, symbolOf, type Num, type Problem} from './text';
 import {propsBlueprint, propsOf} from './props';
 import type {Given} from './veil';
@@ -49,7 +50,7 @@ const named: Reader = (p) => {
   return preset(id, r?.params ?? {}, new Set(p.nums.filter((q) => q.fam).slice(0, n)), 0);
 };
 
-const READERS: Reader[] = [mechanics, electric, heatAtom, chemLife, named];
+const READERS: Reader[] = [physMore, mechanics, electric, heatAtom, chemLife, named];
 export interface ProblemModel {
   bp: SimulationBlueprint;
   /** "2 kg · 30° · 0,2" */
@@ -101,6 +102,8 @@ export function problemModel(text: string): ProblemModel | null {
   const old = interpretSpeech(text);
   // tình huống kể đủ bằng lời (phép lai, chuỗi thức ăn), không có số nào để so
   // không số, không câu hỏi ("các em nhớ lại, con lắc đơn phụ thuộc vào đâu"): lời giảng, không phải đề
+  // đã kể tên từ ba sinh vật của một chuỗi thức ăn: vẽ đúng các loài đó
+  if (((r.bp.meta?.drawn as Fig | undefined)?.names as string[] ?? []).length > 2 && r.sure > 1) return r;
   if (!r.heard.length) return r.sure > 1 && /[.;] ?\p{L}/u.test(text) ? r : null;
   return old && Object.keys(old.params).length >= r.heard.length ? null : r;
 }

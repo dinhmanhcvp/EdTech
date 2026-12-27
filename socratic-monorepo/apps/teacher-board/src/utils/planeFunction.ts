@@ -391,6 +391,8 @@ export function readPlane(raw: string, own: SimParamConfig[] = []): PlaneFn | nu
     }
     return integral(usable ?? parseExpr('x^3'), usable ? v : 'x');
   }
+  // bất phương trình, y² = … không phải hàm số y theo x
+  if (/\\(?:le|ge|leq|geq|lt|gt)(?![a-z])|[<>≤≥]/.test(src) || /^\s*y\s*(?:\^|²)/.test(src)) return null;
   const {lhs, rhs, unit} = split(src);
   const node = tryParse(rhs);
   const vars = node ? freeVars(node) : new Set<string>();

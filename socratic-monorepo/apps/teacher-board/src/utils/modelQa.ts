@@ -5,6 +5,9 @@
 import type {BoardQaAction, BoardQaAnswer} from './boardQa';
 import {liveRun, type LiveState, type ModelAct} from './liveModel';
 import {narrateOn, speak} from './narrate';
+import {givenOf} from './problem';
+import {parseProblem} from './problem/text';
+import {veilText, type Given} from './problem/veil';
 import {storyOf, type Ask} from './story';
 import type {StoryCmd} from './voice/modelVoice';
 import {fold} from './voice/viNumber';
@@ -22,14 +25,16 @@ export interface ModelContext {
   can_run: boolean;
   asks: {q: string; hint: string; key: string}[];
 }
-export function modelContext(st: LiveState): ModelContext {
+/** `given`: mô hình dựng từ đề, chữ gửi đi chỉ giữ số đề cho */
+export function modelContext(st: LiveState, given?: Given[]): ModelContext {
+  const shut = (s: string) => (given ? veilText(s, given) : s);
   const story = st.stories.map(storyOf).find(Boolean);
   return {
-    title: clip(st.title, 120),
-    ...(story ? {see: clip(story.see, 400), happen: clip(st.why ?? story.happen, 500)} : {}),
-    controls: st.controls.slice(0, 16).map((c) => ({key: c.key, label: clip(c.label, 60), kind: c.kind, value: c.value, unit: c.unit, min: c.min, max: c.max, options: c.options?.slice(0, 24)})),
-    readouts: st.readouts.slice(0, 16).map(([l, v]) => [clip(l, 60), clip(v, 120)]),
-    parts: st.parts.slice(0, 30).map((x) => ({id: x.id, label: clip(x.label, 80), say: x.say && clip(x.say, 180)})),
+    title: clip(shut(st.title), 120),
+    ...(story ? {see: clip(story.see, 400), happen: clip(shut(st.why ?? story.happen), 500)} : {}),
+    controls: st.controls.slice(0, 16).map((c) => ({key: c.key, label: clip(c.label, 60), kind: c.kind, value: c.hidden ? '?' : c.value, unit: c.unit, min: c.min, max: c.max, options: c.options?.slice(0, 24)})),
+    readouts: st.readouts.slice(0, 16).map(([l, v]) => [clip(l, 60), clip(given ? veilText(v, given, true) : v, 120)]),
+    parts: st.parts.slice(0, 30).map((x) => ({id: x.id, label: clip(x.label, 80), say: x.say && clip(shut(x.say), 180)})),
     ...(st.names.length ? {names: st.names.slice(0, 30)} : {}),
     can_run: st.canRun,
     asks: (story?.asks ?? []).map(({q, hint, key}) => ({q, hint, key})),
@@ -57,6 +62,17 @@ export async function showOnModel(acts: ModelAct[], fresh = true): Promise<{ok: 
   if (!acts.length) return [];
   if (!fresh) return liveRun(acts);
   return (await liveRun([{do: 'clear'}, ...acts])).slice(1);
+}
+
+/** hằng số vật lí, hóa học hay viết trong lời giải: e, h, R, Nₐ, thể tích mol; điều kiện chuẩn 25 °C, 1 bar */
+const KNOWN: Given[] = [...[1.6, 1.602, 6.625, 6.626, 8.31, 6.02, 24.79, 22.4].map((v): Given => ['=', v]), ...givenOf(parseProblem('25 °C và 1 bar'))];
+/** Câu trả lời của AI trên mô hình dựng từ đề: số nào đề không cho thì hiện "?", kể cả khi AI tự tính ra. */
+export function veilAnswer(a: BoardQaAnswer, given: Given[] | undefined): BoardQaAnswer {
+  if (!given) return a;
+  const g = [...given, ...KNOWN];
+  // "2\pi\sqrt{…}", "2\cdot 5": hệ số trong công thức LaTeX, giữ (dấu √ là cách `veilText` nhận ra hệ số)
+  const shut = (s: string) => veilText(s.replace(/(\d)\{,\}(?=\d)/g, '$1,').replace(/(\d)(?=\s*\\(?!,|;|:|!| |text|mathrm|circ|Omega|%|(?:cdot|times)\s*10\s*\^))|(?<=[{(+*/-]\d)(?=[a-zA-Z])/g, '$1√\u2060'), g).replace(/√\u2060/g, '');
+  return {...a, headline: shut(a.headline), steps: a.steps.map(shut), formula_latex: shut(a.formula_latex), think: a.think && shut(a.think), clarify: shut(a.clarify), follow_ups: a.follow_ups.map(shut), highlights: a.highlights.map(shut), actions: a.actions.map((x) => ('label' in x ? {...x, label: shut(x.label)} : x))};
 }
 
 // ------------------------------------------------------------------ trả lời bằng kho câu hỏi

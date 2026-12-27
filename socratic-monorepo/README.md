@@ -137,11 +137,13 @@ Giáo viên đọc đề bằng lời, gõ đề, hoặc khoanh đề trên bả
 
 | Môn | Dạng đề đọc được |
 |---|---|
-| Vật lí | Mặt phẳng nghiêng, kéo vật, rơi, ném, chuyển động nhiều chặng, đòn bẩy, ròng rọc, hệ vật nối dây, vật trong chất lỏng, va chạm, tổng hợp lực, chuyển động tròn, vận tốc tương đối, lò xo, con lắc, sóng, giao thoa, mạch điện một chiều và xoay chiều, điện tích, tụ điện, nam châm điện, thấu kính, gương, khúc xạ, lăng kính, khí, nhiệt, phóng xạ |
-| Hóa học | Cấu tạo nguyên tử, công thức Lewis, chất hữu cơ, phản ứng, điện phân, pin, cân bằng, năng lượng phản ứng, pH |
-| Sinh học | Phép lai một và hai cặp gene, gene trên X, nhóm máu, trội không hoàn toàn, phả hệ, Hardy–Weinberg, chuỗi và lưới thức ăn, tăng trưởng quần thể, giới hạn sinh thái, phiên mã và dịch mã |
+| Vật lí | Mặt phẳng nghiêng, kéo vật, rơi, ném, chuyển động nhiều chặng, hai xe gặp nhau hoặc đuổi nhau, đòn bẩy, ròng rọc, hệ vật nối dây, vật trong chất lỏng, va chạm, tổng hợp lực, chuyển động tròn, vận tốc tương đối, lò xo, con lắc, sóng, giao thoa, mạch điện một chiều và xoay chiều (cả mạch cầu, mạch gọi tên theo nút, nhiều nguồn song song), điện tích, tụ điện, nam châm điện, thanh dẫn trượt trong từ trường, hiện tượng quang điện, thấu kính, gương, khúc xạ, lăng kính, khí, nhiệt, phóng xạ |
+| Hóa học | Cấu tạo nguyên tử, công thức Lewis, chất hữu cơ, phản ứng (kèm khối lượng, thể tích, nồng độ đề cho), điện phân, pin, cân bằng, năng lượng phản ứng, pH |
+| Sinh học | Phép lai một và hai cặp gene, gene trên X, nhóm máu, trội không hoàn toàn, liên kết và hoán vị gene, phả hệ tới năm đời, Hardy–Weinberg, chuỗi và lưới thức ăn, tăng trưởng quần thể, giới hạn sinh thái, phiên mã và dịch mã |
 
-Chưa đọc: hoán vị và liên kết gene, phả hệ quá ba thế hệ, thanh dẫn trong từ trường, mạch cầu, mạch đặt tên theo nút, nguồn mắc song song, hiện tượng quang điện, hai xe đi gặp nhau. Khối lượng và thể tích trong bài tính theo phương trình hóa học chưa đưa vào mô hình.
+Đề mà sản phẩm phụ thuộc tỉ lệ số mol (CO₂ với dung dịch kiềm…) thì bảng không chọn hộ: hiện lượng chất đề cho và để học sinh lập tỉ lệ rồi chọn trường hợp. Hỏi đáp AI và gợi ý giải trên mô hình dựng từ đề cũng không nói ra số mà mô hình đang che; lời giải mẫu chỉ có khi học sinh chủ động xin.
+
+Chưa đọc: liên kết ba gene, hai gene cùng nằm trên X, bài phải đi vòng (xe tới nơi rồi quay lại).
 
 ### 3.5 Hóa học trên bảng
 
@@ -412,7 +414,7 @@ npx tsc --noEmit -p apps/teacher-board               # kiểm tra kiểu, đổi
 
 **Giới hạn hiện tại**
 
-- Khung cảm ứng: hai người cùng đặt tay một lúc thì dùng chung một thao tác cầm.
+- Khung cảm ứng: hai người cầm được hai vật cùng lúc (tay cách nhau từ khoảng một phần mười bề ngang bảng); mới thử bằng tín hiệu giả lập. Mô hình 3D nhận một tay mỗi lúc.
 - Với đề yêu cầu vẽ công thức cấu tạo, sơ đồ phả hệ hay lưới thức ăn, chính mô hình là hình cần vẽ, nên chỉ nên mở sau khi học sinh đã tự vẽ.
 - Đọc chữ viết tay khó, hỏi đáp và soạn nháp phụ thuộc khóa AI còn hạn mức.
 - Mô hình phục vụ dạy học, có giả định đơn giản hóa; không thay phần mềm mô phỏng chuyên ngành hay huấn luyện y khoa.

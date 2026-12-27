@@ -147,3 +147,35 @@ def test_ket_luan_da_bo_nghiem_ngoai_lai_thi_khong_bao_sai(tail, bad):
 def test_bo_nghiem_ngoai_lai_nhung_bo_ca_nghiem_dung():
     got = check_lines([r"\frac{x(x-1)(x-2)}{x} = 0", "x(x-1)(x-2) = 0", r"x = 0 \text{ hoặc } x = 1 \text{ hoặc } x = 2", r"\text{Vậy } x = 1"], "MATH")
     assert "lost_root" in {m.rule for m in got["marks"].values() if m.status == "error"}
+
+
+@pytest.mark.parametrize("subject, problem, lines", [
+    ("MATH", "", [r"V=\frac{1}{3}.12.5=20"]),
+    ("MATH", "", [r"S=\frac12.6.4=12"]),
+    ("MATH", "", [r"(2+3).4=20"]),
+    ("MATH", "", [r"\sqrt{4}.3=6"]),
+    ("MATH", "", [r"S=\frac{(6+10).4}{2}=32"]),
+    ("PHYSICS", "", [r"H=\frac{20}{200}.100=10\%"]),
+    ("PHYSICS", "Vật m = 2 kg, v = 10 m/s", [r"W=\frac12.m.v^2=\frac12.2.10^2=100\ J"]),
+    ("PHYSICS", "", [r"3,6.10^6\ J = 1\ kWh"]),
+    ("PHYSICS", "", [r"W=2,5.10^3\ J=2,5\ kJ"]),
+    ("PHYSICS", "", [r"F=2.10^3.2=4000\ N"]),
+    ("MATH", "", [r"\sin\alpha=\frac12", r"\alpha=30^\circ"]),
+    ("MATH", "Tam giác ABC có cos A = 0", [r"\cos A=0", r"A=90^\circ"]),
+    ("MATH", "Cho x > 0. Tìm x biết x^2 = 25", [r"x^2=25", r"x=5"]),
+    ("MATH", "", [r"x^2=25, x>0", r"x=5"]),
+    ("MATH", "", [r"x^2=25", r"\text{Vì x là độ dài cạnh nên } x=5"]),
+])
+def test_khong_bao_oan_dau_cham_nhan_va_nghiem_da_loai(subject, problem, lines):
+    out = check_lines(lines, subject, problem)
+    assert not [m for m in out["marks"].values() if m.status == "error"], out["marks"]
+
+
+@pytest.mark.parametrize("subject, lines", [
+    ("MATH", [r"V=\frac{1}{3}.12.5=30"]),
+    ("MATH", [r"(2+3).4=24"]),
+    ("PHYSICS", [r"3,6.10^6\ J = 10\ kWh"]),
+    ("MATH", [r"x^2=25", r"x=5"]),
+])
+def test_van_bat_duoc_buoc_sai(subject, lines):
+    assert [m for m in check_lines(lines, subject, "")["marks"].values() if m.status == "error"]

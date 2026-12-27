@@ -367,6 +367,8 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const svgRef = useRef<SVGSVGElement>(null);
   const grab3 = useRef<Grab3 | null>(null);
   const resume = useRef(false);
+  /** số tay đang cầm vật, và cảnh lúc tay đầu tiên cầm */
+  const inHand = useRef({n: 0, playing: false, t: 0, lap: 0});
   const [chalkOn, setChalkOn] = useState(false);
   useEffect(() => setChalkOn(loadChalkFrame().on), []);
   const trayRef = useRef<SVGSVGElement>(null);
@@ -374,11 +376,18 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const grips = gripsOf(data, s);
   useSceneGrip({
     id, data, p, s, t: tt, in3d: View3D && in3d, svg: svgRef, tray: trayRef, grab3, set: onSet, chip,
-    onHold: (g, on) => {
+    onHold: (g, on, undo) => {
       // cầm khi mô hình chưa kịp tự chạy: buông tay mới chạy
       const waiting = !!auto.current;
       clearTimeout(auto.current);
       auto.current = 0;
+      const h = inHand.current;
+      if (on && !h.n) Object.assign(h, {playing: playing || waiting, t, lap});
+      h.n = Math.max(0, h.n + (on ? 1 : -1));
+      // còn tay khác đang cầm vật khác: đứng yên, tay cuối cùng buông ra mới chạy
+      if (!on && h.n) return void (resume.current ||= !undo && g.release === 'play');
+      // tay tì để viết: cảnh về đúng như trước khi tay đặt xuống
+      if (undo && !resume.current) return void (setT(h.t), setLap(h.lap), setPlaying(h.playing));
       if (g.release !== 'play') {
         // vật tự chạy theo thời gian (vệ tinh, vật buộc dây): cầm thì đứng lại dưới tay, buông thì chạy tiếp
         const at = (x: number) => String(gripPoint(data, p, s, x, g));
@@ -390,6 +399,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
       }
       // cầm viên bi: về lúc chưa thả; buông tay: rơi
       if (on) setT(0), setLap(0);
+      else resume.current = false;
       setPlaying(!on);
     },
   });
@@ -416,7 +426,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
     tell: data.tell && (() => tell),
     why: data.why,
     effects: () => sceneEffects(full, liveControls(data, p, s), p, s),
-    controls: liveControls(data, p, s),
+    controls: liveControls(data, p, s, veil),
     readouts: (readouts ?? []).map((r) => [r.label, r.value(p, tt, s)]),
     set: onSet,
     run: tm && play,
@@ -459,7 +469,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const bar = chalk && (
     <ChalkBar c={data} p={p} s={s} setP={setP} setS={setS}>
       {playBtn}
-      <HandControl targets={float ? sliders.map((q) => ({...q, shown: paramLines([q], p, s)[0][1]})) : sliders} set={onSet} initial={sliders.some((q) => q.key === grips[0]?.key) ? grips[0].key : undefined} onPick={setChip} />
+      <HandControl targets={float ? sliders.map((q) => ({...q, shown: paramLines([q], p, s, veil)[0][1]})) : sliders} set={onSet} initial={sliders.some((q) => q.key === grips[0]?.key) ? grips[0].key : undefined} onPick={setChip} />
       {float && <TheoryToggle state={theory} />}
     </ChalkBar>
   );

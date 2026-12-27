@@ -1,8 +1,9 @@
 /** Hình Hóa học, Sinh học đọc từ nét vẽ → mô hình chạy được. */
 import {ELEMENTS, periodicPosition} from '../presets/hoaData';
-import {C, f1, ln, txt} from '../presets/sceneKit';
+import {C, f1, ln, shadeHex, txt} from '../presets/sceneKit';
 import type {P, S, SceneData, Shape} from '../presets/types';
 import type {Person} from './chembio';
+import {CALC} from '../problem/veil';
 import {MODES, asFraction, genoName, solvePedigree, type Mode} from './genetics';
 import {ball} from './look';
 import type {Fig} from './mech';
@@ -268,6 +269,21 @@ export function bohrScene(fig: Fig): SceneData {
 }
 
 // ------------------------------------------------------------------ phả hệ
+/** người nhìn nửa thân nằm gọn trong kí hiệu vuông hoặc tròn bán kính r */
+function bust(x: number, y: number, r: number, male: boolean, sick: boolean, gen: number): Shape[] {
+  const cloth = sick ? '#7D2A22' : male ? '#4F7FB8' : '#C77A9A';
+  const hair = gen === 0 ? '#8B8780' : '#3B2A20';
+  const d = (x1: number, y1: number) => `${(x + x1 * r).toFixed(1)} ${(y + y1 * r).toFixed(1)}`;
+  return [
+    ...(male ? [] : [{t: 'path', d: `M${d(-0.36, 0.34)} C${d(-0.52, -0.2)} ${d(-0.42, -0.74)} ${d(0, -0.74)} C${d(0.42, -0.74)} ${d(0.52, -0.2)} ${d(0.36, 0.34)} Z`, fill: hair, grad: [shadeHex(hair, 0.25), hair]} as Shape]),
+    {t: 'path', d: male ? `M${d(-0.68, 0.72)} C${d(-0.66, 0.36)} ${d(-0.4, 0.26)} ${d(0, 0.24)} C${d(0.4, 0.26)} ${d(0.66, 0.36)} ${d(0.68, 0.72)} C${d(0.3, 0.92)} ${d(-0.3, 0.92)} ${d(-0.68, 0.72)} Z` : `M${d(-0.58, 0.7)} C${d(-0.54, 0.38)} ${d(-0.32, 0.27)} ${d(0, 0.25)} C${d(0.32, 0.27)} ${d(0.54, 0.38)} ${d(0.58, 0.7)} C${d(0.28, 0.9)} ${d(-0.28, 0.9)} ${d(-0.58, 0.7)} Z`, fill: cloth, grad: [shadeHex(cloth, 0.35), cloth, shadeHex(cloth, -0.2)], stroke: shadeHex(cloth, -0.45), w: 0.8},
+    {t: 'path', d: `M${d(-0.13, 0.05)} L${d(-0.13, 0.3)} C${d(-0.06, 0.4)} ${d(0.06, 0.4)} ${d(0.13, 0.3)} L${d(0.13, 0.05)} Z`, fill: '#D9A27A'},
+    {t: 'circle', cx: x, cy: y - 0.22 * r, r: 0.34 * r, fill: '#F0C09A', grad: ['#F9D9BC', '#E5AC82'], stroke: '#9C6B45', w: 0.7},
+    {t: 'path', d: male ? `M${d(-0.36, -0.2)} C${d(-0.42, -0.72)} ${d(0.42, -0.74)} ${d(0.36, -0.2)} C${d(0.3, -0.42)} ${d(0.1, -0.46)} ${d(-0.12, -0.4)} C${d(-0.26, -0.38)} ${d(-0.32, -0.3)} ${d(-0.36, -0.2)} Z` : `M${d(-0.37, -0.12)} C${d(-0.42, -0.72)} ${d(0.42, -0.72)} ${d(0.37, -0.12)} C${d(0.3, -0.36)} ${d(0.12, -0.46)} ${d(0, -0.48)} C${d(-0.12, -0.46)} ${d(-0.3, -0.36)} ${d(-0.37, -0.12)} Z`, fill: hair, grad: [shadeHex(hair, 0.3), hair]},
+    ...[-0.12, 0.12].map((k): Shape => ({t: 'circle', cx: x + k * r, cy: y - 0.18 * r, r: Math.max(0.9, 0.045 * r), fill: '#2B2823', o: 1})),
+    {t: 'path', d: `M${d(-0.1, -0.03)} C${d(-0.04, 0.03)} ${d(0.04, 0.03)} ${d(0.1, -0.03)}`, stroke: '#9C4A3A', w: Math.max(0.8, 0.045 * r)},
+  ];
+}
 export function pedigreeScene(fig: Fig): SceneData {
   const people = fig.people as Person[];
   const pairs = fig.pairs as [number, number][];
@@ -276,12 +292,15 @@ export function pedigreeScene(fig: Fig): SceneData {
   const gap = Math.min(...people.flatMap((p, i) => people.slice(i + 1).filter((q) => Math.abs(q.y - p.y) < 1).map((q) => Math.abs(q.x - p.x))), 400);
   const rows = new Set(ys).size;
   const kx = Math.min(500 / (Math.max(...xs) - Math.min(...xs) || 1), 130 / gap * 1.2);
-  const r = Math.min(24, 0.3 * gap * kx);
-  const H = 90 + (rows - 1) * 118 + 80;
-  const ky = ((rows - 1) * 118) / (Math.max(...ys) - Math.min(...ys) || 1);
-  const at = (p: Person): XY => [W / 2 + (p.x - (Math.min(...xs) + Math.max(...xs)) / 2) * kx, 52 + (p.y - Math.min(...ys)) * ky];
+  const r = Math.min(29, 0.34 * gap * kx);
+  const H = 104 + (rows - 1) * 126 + 104;
+  const ky = ((rows - 1) * 126) / (Math.max(...ys) - Math.min(...ys) || 1);
+  const at = (p: Person): XY => [W / 2 + (p.x - (Math.min(...xs) + Math.max(...xs)) / 2) * kx, 62 + (p.y - Math.min(...ys)) * ky];
   const now = (p: P) => people.map((q, i) => ({...q, sick: p[`s${i}`] === 1}));
   const memo = new Map<string, ReturnType<typeof solvePedigree>>();
+  // đề đang hỏi: không nhãn kiểu gene, không danh sách giả thuyết; thầy cô chọn một giả thuyết thì chỉ báo phù hợp hay không
+  const hide = !!fig.hide;
+  const want = fig.want as Mode[] | undefined;
   const solve = (p: P, mode: Mode) => {
     const id = `${mode}|${p.q}|${people.map((_, i) => p[`s${i}`]).join('')}`;
     if (!memo.has(id)) {
@@ -308,14 +327,15 @@ export function pedigreeScene(fig: Fig): SceneData {
   };
   const start: P = Object.fromEntries([['q', 0.05], ...people.map((q, i) => [`s${i}`, q.sick ? 1 : 0])]);
   const all = Object.keys(MODES) as Mode[];
-  const first = all.find((m) => solve(start, m).ok) ?? 'ar';
+  const first = want ? want.find((m) => solve(start, m).ok) ?? want[0] : hide ? '?' : all.find((m) => solve(start, m).ok) ?? 'ar';
   const couple = (j: number) => pairs[j].map((k) => people[k].name).join(' × ');
   // cặp cuối cùng là cặp thường được hỏi "sinh con tiếp theo"
-  const ask = pairs.length - 1;
+  const depth = (j: number) => people[pairs[j][0]].y;
+  const ask = (fig.ask as number | undefined) ?? pairs.map((_, j) => j).reduce((a, j) => (depth(j) >= depth(a) ? j : a), 0);
   return {
     viewBox: [W, H],
     choices: [
-      {key: 'mode', label: 'Giả thuyết: gene gây bệnh là', value: first, options: all.map((m) => [m, MODES[m]])},
+      {key: 'mode', label: 'Giả thuyết: gene gây bệnh là', value: first, options: [...(hide && !want ? [['?', 'Chưa chọn'] as [string, string]] : []), ...all.map((m): [string, string] => [m, MODES[m]])]},
       {key: 'tap', label: 'Chạm vào người để', value: 'see', options: [['see', 'Xem kiểu gene'], ['flip', 'Đổi mắc bệnh / không']]},
       {key: 'who', label: 'Đang xem', value: String(people.findIndex((q) => q.dad !== undefined && !q.sick) >= 0 ? people.findIndex((q) => q.dad !== undefined && !q.sick) : 0), options: people.map((q, i) => [String(i), q.name])},
     ],
@@ -328,26 +348,37 @@ export function pedigreeScene(fig: Fig): SceneData {
     },
     draw: (p, _t, s) => {
       const mode = s.mode as Mode;
-      const R = solve(p, mode);
+      const R = s.mode === '?' ? {ok: false, geno: [], next: []} : solve(p, mode);
       const out: Shape[] = [];
+      const levels = [...new Set(ys)].sort((a, b) => a - b);
+      // mỗi thế hệ một dải nền có số La Mã
+      levels.forEach((lv, k) => {
+        const y = 62 + (lv - levels[0]) * ky;
+        out.push({t: 'rect', x: 6, y: y - 52, w: W - 12, h: 112, rx: 12, fill: k % 2 ? '#EFE8F4' : '#EAF1F6', o: 0.75}, {t: 'circle', cx: 26, cy: y, r: 13, fill: '#FFFFFF', stroke: '#8A8478', w: 1.2, o: 1}, txt(26, y + 5, ['I', 'II', 'III', 'IV', 'V', 'VI'][k] ?? String(k + 1), {size: 14, bold: true, halo: false}));
+      });
+      const line = (x1: number, y1: number, x2: number, y2: number) => out.push(ln(x1, y1, x2, y2, {stroke: '#4A453D', w: 2.6}));
       for (const [a, b] of pairs) {
         const [A, B] = [at(people[a]), at(people[b])];
-        out.push(ln(A[0], A[1], B[0], B[1], {stroke: C.ink, w: 2.2}));
+        line(A[0], A[1], B[0], B[1]);
         const kids = people.filter((q) => q.dad !== undefined && [q.dad, q.mom].includes(a) && [q.dad, q.mom].includes(b)).map(at);
         if (!kids.length) continue;
-        const [m, y] = [(A[0] + B[0]) / 2, A[1] + 62];
-        out.push(ln(m, A[1], m, y, {stroke: C.ink, w: 2.2}), ln(Math.min(m, ...kids.map((k) => k[0])), y, Math.max(m, ...kids.map((k) => k[0])), y, {stroke: C.ink, w: 2.2}), ...kids.map((k) => ln(k[0], y, k[0], k[1], {stroke: C.ink, w: 2.2})));
+        const [m, y] = [(A[0] + B[0]) / 2, A[1] + 67];
+        line(m, A[1], m, y);
+        line(Math.min(m, ...kids.map((k) => k[0])), y, Math.max(m, ...kids.map((k) => k[0])), y);
+        kids.forEach((k) => line(k[0], y, k[0], k[1]));
       }
       people.forEach((q, i) => {
         const [x, y] = at(q);
         const sick = p[`s${i}`] === 1;
         if (s.who === String(i) && s.tap === 'see') out.push(q.male ? {t: 'rect', x: x - r - 5, y: y - r - 5, w: 2 * r + 10, h: 2 * r + 10, rx: 7, fill: '#F59E0B'} : {t: 'circle', cx: x, cy: y, r: r + 5, fill: '#F59E0B', stroke: '#F59E0B', w: 1});
-        const look = {fill: sick ? '#B3372B' : '#F2F6FB', grad: sick ? ['#DB6A5C', '#8E1F18'] : ['#FFFFFF', '#D5E1EE'], stroke: C.ink};
-        out.push(q.male ? {t: 'rect', x: x - r, y: y - r, w: 2 * r, h: 2 * r, rx: 3, ...look, sw: 2.2} : {t: 'circle', cx: x, cy: y, r, ...look, w: 2.2});
-        const sure = R.ok ? R.geno[i].findIndex((v) => v > 1 - 1e-9) : -1;
+        const look = {fill: sick ? '#B3372B' : '#F2F6FB', grad: sick ? ['#E07565', '#B3372B', '#8E1F18'] : ['#FFFFFF', '#E6EEF6', '#CBDAE9'], stroke: sick ? '#5E130E' : '#33424F'};
+        out.push(q.male ? {t: 'rect', x: x - r, y: y - r, w: 2 * r, h: 2 * r, rx: 6, ...look, sw: 2.4} : {t: 'circle', cx: x, cy: y, r, ...look, w: 2.4});
+        const sure = R.ok && !hide ? R.geno[i].findIndex((v) => v > 1 - 1e-9) : -1;
         // người bình thường nhưng chắc chắn mang gene bệnh: tô nửa bên phải
-        if (!sick && sure >= 0 && /a/.test(genoName(mode, q.male, sure)) && /A/.test(genoName(mode, q.male, sure))) out.push({t: 'path', d: q.male ? `M${x} ${y - r + 1} h${r - 3} q2 0 2 2 v${2 * r - 6} q0 2 -2 2 h${3 - r} Z` : `M${x} ${y - r + 1} A${r - 1} ${r - 1} 0 0 1 ${x} ${y + r - 1} Z`, fill: '#DB8A7E', o: 0.8});
-        out.push(txt(x + 9, y - r - 9, q.name, {size: 12, bold: true, fill: C.grey, anchor: 'start'}));
+        if (!sick && sure >= 0 && /[aᵃ]/.test(genoName(mode, q.male, sure)) && /[Aᴬ]/.test(genoName(mode, q.male, sure))) out.push({t: 'path', d: q.male ? `M${x} ${y - r + 1} h${r - 3} q2 0 2 2 v${2 * r - 6} q0 2 -2 2 h${3 - r} Z` : `M${x} ${y - r + 1} A${r - 1} ${r - 1} 0 0 1 ${x} ${y + r - 1} Z`, fill: '#DB8A7E', o: 0.8});
+        out.push(...bust(x, y, r, q.male, sick, levels.indexOf(q.y)));
+        out.push(txt(x + r * 0.55 + 4, y - r - 7, q.name, {size: 12.5, bold: true, fill: '#6B6459', anchor: 'start'}));
+        if (hide) return void out.push(txt(x, y + r + 19, '?', {size: 14, bold: true, fill: C.blue}));
         if (!R.ok) return;
         const known = R.geno[i].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9);
         const names = known.map((g) => genoName(mode, q.male, g.k));
@@ -356,32 +387,45 @@ export function pedigreeScene(fig: Fig): SceneData {
         const rows = names.length > 1 && one.length * 6.6 > gapPx - 8 ? [`${names[0]} /`, names[1]] : [one];
         rows.forEach((w, j) => out.push(txt(x, y + r + 19 + j * 13, w, {size: names.length === 1 ? 14 : 12, bold: true, fill: names.length === 1 ? C.blue : C.purple, halo: true})));
       });
+      const ly = H - 40;
+      const key = [['nam', true, false], ['nữ', false, false], ['nam, nữ mắc bệnh', true, true]] as const;
+      key.forEach(([w, male, sick], k) => {
+        const x = 176 + k * 92;
+        const paint = {fill: sick ? '#B3372B' : '#FFFFFF', stroke: '#33424F'};
+        out.push(male ? {t: 'rect', x: x - 7, y: ly - 7, w: 14, h: 14, rx: 2.5, ...paint, sw: 1.6} : {t: 'circle', cx: x, cy: ly, r: 7, ...paint, w: 1.6, o: 1}, ...(sick ? [{t: 'circle', cx: x + 18, cy: ly, r: 7, ...paint, w: 1.6, o: 1} as Shape] : []), txt(x + (sick ? 32 : 13), ly + 4.5, w, {size: 12.5, anchor: 'start'}));
+      });
       const others = all.filter((m) => m !== mode && solve(p, m).ok).length;
-      out.push(txt(W / 2, H - 14, R.ok ? `Sơ đồ phù hợp với giả thuyết: ${MODES[mode]}${others ? `. Còn ${others} giả thuyết khác cũng phù hợp` : ''}` : `Loại giả thuyết "${MODES[mode]}": không gán được kiểu gene`, {size: 14, bold: true, fill: R.ok ? C.green : C.red}));
+      if (hide) out.push(txt(W / 2, H - 14, s.mode === '?' ? 'Chọn một giả thuyết để thử với sơ đồ' : `Giả thuyết "${MODES[mode]}": ${R.ok ? 'phù hợp với sơ đồ' : 'không phù hợp'}`, {size: 14, bold: true, fill: s.mode === '?' ? C.grey : R.ok ? C.green : C.red}));
+      else out.push(txt(W / 2, H - 14, R.ok ? `Sơ đồ phù hợp với giả thuyết: ${MODES[mode]}${others ? `. Còn ${others} giả thuyết khác cũng phù hợp` : ''}` : `Loại giả thuyết "${MODES[mode]}": không gán được kiểu gene`, {size: 14, bold: true, fill: R.ok ? C.green : C.red}));
       return out;
     },
     readouts: [
-      {label: 'Các giả thuyết còn phù hợp', value: (p) => all.filter((m) => solve(p, m).ok).map((m) => MODES[m]).join('; ') || 'không có (xem lại sơ đồ)'},
+      {label: 'Các giả thuyết còn phù hợp', value: (p) => hide ? '?' : all.filter((m) => solve(p, m).ok).map((m) => MODES[m]).join('; ') || 'không có (xem lại sơ đồ)'},
       {label: 'Kiểu gene của người đang xem', value: (p, _t, s) => {
+        if (hide) return '?';
         const R = solve(p, s.mode as Mode);
         const q = people[Number(s.who)];
         if (!R.ok) return '–';
         const known = R.geno[Number(s.who)].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9);
-        return `${q.name}: ${known.length === 1 ? 'chắc chắn ' : ''}${known.map((g) => `${known.length === 1 ? '' : `${asFraction(g.v)} `}${genoName(s.mode as Mode, q.male, g.k)}`).join(', ')}`;
+        return `${q.name}: ${known.length === 1 ? 'chắc chắn ' : ''}${known.map((g) => `${known.length === 1 ? '' : `${CALC + asFraction(g.v)} `}${genoName(s.mode as Mode, q.male, g.k)}`).join(', ')}`;
       }},
       {label: `Con tiếp theo của ${couple(ask)} mắc bệnh`, value: (p, _t, s) => {
+        if (hide) return '?';
         const R = solve(p, s.mode as Mode);
         const n = R.next[ask];
-        return !R.ok ? '–' : Math.abs(n.son - n.daughter) < 1e-9 ? asFraction(n.any) : `${asFraction(n.any)} (con trai ${asFraction(n.son)}, con gái ${asFraction(n.daughter)})`;
+        const of = (v: number) => CALC + asFraction(v);
+        return !R.ok ? '–' : Math.abs(n.son - n.daughter) < 1e-9 ? of(n.any) : `${of(n.any)} (con trai ${of(n.son)}, con gái ${of(n.daughter)})`;
       }},
     ],
     tell: (p, _t, s) => {
       const mode = s.mode as Mode;
       const i = Number(s.who);
       const q = now(p)[i];
+      if (s.mode === '?') return `Sơ đồ có ${people.length} người. Đang xem ${people[i].name} là ${q.male ? 'nam' : 'nữ'} ${q.sick ? 'mắc bệnh' : 'không mắc bệnh'}. Hãy chọn một giả thuyết rồi tìm gia đình nhỏ nào ủng hộ hay loại nó.`;
       const R = solve(p, mode);
       const hyp = {ar: 'gene lặn trên nhiễm sắc thể thường', ad: 'gene trội trên nhiễm sắc thể thường', xr: 'gene lặn trên nhiễm sắc thể X', xd: 'gene trội trên nhiễm sắc thể X', y: 'gene trên nhiễm sắc thể Y'}[mode];
       if (!R.ok) return `Loại giả thuyết ${hyp}: ${clash(p, mode)}. ${mode === 'ar' ? 'Bố mẹ cùng mang hai allele lặn thì mọi con đều mắc bệnh' : mode === 'ad' ? 'Con mắc bệnh phải nhận allele trội từ bố hoặc mẹ mắc bệnh' : mode === 'y' ? 'Gene trên Y chỉ truyền từ bố sang con trai' : 'Con trai nhận X từ mẹ, con gái nhận X từ cả bố và mẹ'}.`;
+      if (hide) return `Giả thuyết ${hyp} phù hợp với sơ đồ. Em thử thêm các giả thuyết khác trước khi kết luận.`;
       const names = R.geno[i].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9).map((g) => genoName(mode, q.male, g.k));
       const why = mode === 'y' ? (q.male ? 'Con trai nhận nguyên Y của bố' : 'Nữ không có nhiễm sắc thể Y')
         : mode[0] === 'x' && q.male ? 'Nam chỉ có một nhiễm sắc thể X, nhận từ mẹ'

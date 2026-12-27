@@ -387,6 +387,20 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
     },
     marks: {},
   },
+  DRAWN_LINKAGE: {
+    intro: 'Hai gene trên cùng một nhiễm sắc thể đi cùng nhau, trừ khi hai chromatid khác nguồn đổi đoạn cho nhau.',
+    lines: [
+      {title: 'Giao tử liên kết, mỗi loại', tex: `${t('lk', '\\dfrac{1 - f}{2}')}`},
+      {title: 'Giao tử hoán vị, mỗi loại', tex: `${t('hv', '\\dfrac{f}{2}')}`},
+      {title: 'Tần số hoán vị khi lai phân tích', tex: `${t('f', 'f = \\dfrac{\\text{số cá thể tái tổ hợp}}{\\text{tổng số cá thể}}')}`},
+    ],
+    terms: {
+      lk: ft('Giao tử liên kết', 'Mang đúng tổ hợp allele của một trong hai nhiễm sắc thể ban đầu.', []),
+      hv: ft('Giao tử hoán vị', 'Sinh ra do trao đổi chéo ở kì đầu giảm phân I, luôn ít hơn hoặc bằng giao tử liên kết.', []),
+      f: ft('Tần số hoán vị', 'Tỉ lệ giao tử hoán vị trên tổng số giao tử, không vượt quá một nửa.', []),
+    },
+    marks: {},
+  },
   DRAWN_CIRCULATION: {
     intro: 'Máu đi qua tim hai lần trong một vòng: vòng nhỏ qua phổi, vòng lớn qua các cơ quan.',
     lines: [

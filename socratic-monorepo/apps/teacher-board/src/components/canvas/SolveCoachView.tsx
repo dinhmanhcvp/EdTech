@@ -8,6 +8,9 @@ import {Lightbulb} from 'lucide-react';
 import {askBoard, BoardQaError, type BoardQaResponse} from '../../utils/boardQa';
 import type {BoardContext} from '../../utils/boardContext';
 import {gradeSteps as gradeStepsApi} from '../../utils/gradeUi';
+import {veilAnswer} from '../../utils/modelQa';
+import {givenOf} from '../../utils/problem';
+import {parseProblem} from '../../utils/problem/text';
 import {SUBJECT_NAME, type SubjectId} from '../../utils/socraticBank';
 import {STAGE_TITLE, STUCK_OPTIONS, advance, classifyProblem, hintAt, levelAfterDiagnosis, newSolveState, pitfallQuestion, problemFromContext, reviewChemLine, reviewFromGrade, typesOfSubject, type Level, type SolveState, type Stuck, type StepReview} from '../../utils/socraticSolve';
 
@@ -63,7 +66,9 @@ export const SolveCoachView: React.FC<{
     setBusy(true);
     try {
       const res: BoardQaResponse = await askFn({question: note ? `Em nghĩ: ${note}` : level >= 5 ? 'Cho em xem lời giải mẫu' : 'Gợi ý cho em bước tiếp theo', context: ctxFor(note), mode: 'solve', level, subject});
-      const a = res.answer;
+      // mô hình dựng từ đề: gợi ý không nói ra đáp số; mức 5 là học sinh chủ động xin lời giải mẫu
+      const given = getContext().simulation?.given;
+      const a = level < 5 ? veilAnswer(res.answer, given && [...given, ...givenOf(parseProblem(`${problem} ${note ?? ''}`))]) : res.answer;
       if (a.headline || a.steps.length) {
         pushCoach([a.headline, ...a.steps].filter(Boolean).join(level >= 5 ? '\n' : ' '));
         setVis(a.actions.filter((x): x is Extract<typeof x, {type: 'visualize'}> => x.type === 'visualize').map((x) => ({label: x.label, text: x.text})));

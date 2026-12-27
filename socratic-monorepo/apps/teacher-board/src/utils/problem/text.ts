@@ -52,16 +52,16 @@ const UNITS: [string, string, number, RegExp?][] = [
   [`(?:g|gam)${PER}(?:cm|(?:x[ea]n|cen) ?ti ?met)\\s*(?:\\^?3|khoi)`, 'density', 1000],
   [`(?:kj|ki ?lo ?jun)${PER}mol`, 'molenergy', 1],
   [`mol${PER}(?:l|lit)`, 'conc', 1],
-  ['(?:cm|(?:x[ea]n|cen) ?ti ?met)\\s*(?:\\^?3|khoi)|ml|mi ?li ?lit', 'volume', 0.001],
-  ['(?:dm|de ?xi ?met)\\s*(?:\\^?3|khoi)', 'volume', 1],
-  [`${METRE}\\s*(?:\\^?3|khoi)`, 'volume', 1000],
-  ['(?:cm|(?:x[ea]n|cen) ?ti ?met)\\s*(?:\\^?2|vuong)', 'area', 1e-4],
-  [`${METRE}\\s*(?:\\^?2|vuong)`, 'area', 1],
+  ['(?:cm|(?:x[ea]n|cen) ?ti ?met)\\s*(?:\\^?3|khoi(?! luong))|ml|mi ?li ?lit', 'volume', 0.001],
+  ['(?:dm|de ?xi ?met)\\s*(?:\\^?3|khoi(?! luong))', 'volume', 1],
+  [`${METRE}\\s*(?:\\^?3|khoi(?! luong))`, 'volume', 1000],
+  ['(?:cm|(?:x[ea]n|cen) ?ti ?met)\\s*(?:\\^?2|vuong(?! goc))', 'area', 1e-4],
+  [`${METRE}\\s*(?:\\^?2|vuong(?! goc))`, 'area', 1],
   ['mmhg|mi ?li ?met thuy ngan', 'pressure', 133.3],
   ['kpa', 'pressure', 1000], ['pa|pascal|paxcan', 'pressure', 1], ['atm|at ?mot ?phe', 'pressure', 101325], ['bar', 'pressure', 1e5],
   ['km|ki ?lo ?met', 'length', 1000], ['dm|de ?xi ?met', 'length', 0.1], ['cm|(?:x[ea]n|cen) ?ti ?met|x[ea]n ?ti|xang ?ti ?met', 'length', 0.01], ['phan(?! (?:tram|tu|lop))', 'length', 0.01, /^phân$/],
   ['mm|mi ?li ?met', 'length', 0.001], ['um|micro ?met|mi ?cro ?met', 'length', 1e-6], ['nm|na ?no ?met', 'length', 1e-9],
-  ['kg|ki ?lo ?gam|ki ?lo(?!\\w)|ky|can', 'mass', 1], ['mg|mi ?li ?gam', 'mass', 1e-6], ['g|gam|gram', 'mass', 0.001, /^(?!G$)/], ['tan', 'mass', 1000, /^tấn$/i],
+  ['kg|ki ?lo ?gam|ki ?lo(?!\\w)|ky|can(?! bang)', 'mass', 1], ['mg|mi ?li ?gam', 'mass', 1e-6], ['g|gam|gram', 'mass', 0.001, /^(?!G$)/], ['tan', 'mass', 1000, /^tấn$/i],
   ['ms|mi ?li ?giay', 'time', 0.001], ['phut', 'time', 60], ['gio|h', 'time', 3600, /^(?:giờ|gio|h)$/], ['ngay', 'time', 86400], ['nam', 'time', 31557600, /^năm$/], ['s|giay', 'time', 1],
   ['khz|ki ?lo ?hec', 'freq', 1000], ['mhz|me ?ga ?hec', 'freq', 1e6], ['hz|hec', 'freq', 1],
   ['kn|ki ?lo ?niu ?ton', 'force', 1000], ['n(?! ?(?:=|bang \\d))|niu ?ton', 'force', 1],
@@ -149,7 +149,7 @@ export function tidyText(text: string): string {
   s = s.replace(/10\s*(?:\^\s*)?([⁻−–-]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, e: string) => `10^${[...e].map((c) => SUBS[c] ?? c).join('')}`);
   s = [...s].map((c) => SUBS[c] ?? c).join('').replace(/_/g, '').replace(/α/g, 'alpha').replace(/λ/g, 'lamda').replace(/ρ/g, 'rho').replace(/φ/g, 'phi').replace(/Δ/g, 'delta ');
   s = spellOut(s);
-  s = s.replace(/(\d(?:[.,]\d+)?)\s*(?:×|x|\.|\*|nhân(?: với)?)\s*(?:10|mười)\s*(?:\^|mũ)\s*(-|trừ|âm)?\s*(\d+)/gi, (_, a: string, neg: string, e: string) => `${a}e${neg ? '-' : ''}${e}`);
+  s = s.replace(/(\d(?:[.,]\d+)?)\s*(?:×|x|\.|·|⋅|\*|nhân(?: với)?)\s*(?:10|mười)\s*(?:\^|mũ)\s*(-|trừ|âm)?\s*(\d+)/gi, (_, a: string, neg: string, e: string) => `${a}e${neg ? '-' : ''}${e}`);
   s = s.replace(/(?<![\d.,e])(?:10|mười)\s*(?:\^|mũ)\s*(-|trừ|âm)?\s*(\d+)/gi, (_, neg: string, e: string) => `1e${neg ? '-' : ''}${e}`);
   s = rootIndex(overPi(s));
   s = s.replace(/nửa\s+(?=(?:mét|m|ki|kg|giây|lít)(?!\p{L}))/giu, '0,5 ').replace(/(\d+)\s*(mét|m|kg|ki lô gam|ki lô|giây|lít|phút)\s+rưỡi/giu, '$1,5 $2');
@@ -168,7 +168,7 @@ const SPOKEN: [RegExp, string][] = [
   [/mi ?cr[oô] ?(?:cu ?l[ôo]ng|coulomb)|uc$/giu, 'µC'], [/na ?n[ôo] ?(?:cu ?l[ôo]ng|coulomb)/giu, 'nC'], [/cu ?l[ôo]ng|coulomb/giu, 'C'], [/mi ?cr[oô] ?fara|uf$/giu, 'µF'], [/fara/giu, 'F'], [/mi ?li ?henry|mi ?li ?hen ?r[iy]/giu, 'mH'], [/henry|hen ?r[iy]/giu, 'H'], [/tesla/giu, 'T'], [/ki ?l[ôo] ?hec|ki ?l[ôo] ?h[ée]c/giu, 'kHz'], [/hec|h[ée]c/giu, 'Hz'], [/ki ?l[ôo] ?jun/giu, 'kJ'], [/jun/giu, 'J'], [/pascal|paxcan/giu, 'Pa'], [/phần trăm/giu, '%'], [/mi ?li ?lít/giu, 'ml'], [/lít/giu, 'l'], [/ken ?vin/giu, 'K'], [/độ (?:c|xê|celsius)$/giu, '°C'], [/độ/giu, '°'], [/mi ?li ?giây/giu, 'ms'], [/giây/giu, 's'], [/giờ/giu, 'h'],
 ];
 const shown = (s: string) => SPOKEN.reduce((a, [re, u]) => a.replace(re, u), s)
-  .replace(/\s*(?:trên|mỗi|\/)\s*(?:một )?(?=[a-zA-Z])/gu, '/').replace(/\s*(?:bình phương|\^2|(?<=[ms])2$)/gu, '²').replace(/(?<=m)\s*vuông/gu, '²').replace(/(?<=m)\s*(?:khối|\^3|3$)/gu, '³')
+  .replace(/\s*(?:trên|mỗi|\/)\s*(?:một )?(?=[a-zA-Z])/gu, '/').replace(/\s*(?:bình phương|\^2|(?<=[ms])2$)/gu, '²').replace(/(?<=m)\s*vuông(?! góc)/gu, '²').replace(/(?<=m)\s*(?:khối(?! lượng)|\^3|3$)/gu, '³')
   .replace(/^(?:âm|trừ)\s+/iu, '−')
   .replace(/^(-?)([\d.,]+)e(-?\d+)/, (_, m: string, a: string, e: string) => `${m}${a === '1' ? '' : `${a}·`}10${[...e].map((c) => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]).join('')}`)
   .replace(/(\d)\s*°/, '$1°').replace(/([\d⁰¹²³⁴⁵⁶⁷⁸⁹])(?=[a-zA-ZµΩ%])/u, '$1 ');

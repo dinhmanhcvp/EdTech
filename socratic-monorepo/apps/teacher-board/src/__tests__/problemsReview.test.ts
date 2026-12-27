@@ -32,8 +32,10 @@ describe('đề từng đọc sai', () => {
     expect(read('Vật dao động với phương trình x = 6cos(4πt + π/3) cm. Tính chu kì.').meta.told).toBe('Đã dựng theo đề: x = 6cos(4πt + π/3).');
   });
 
-  it('hai xe gặp nhau chưa có mô hình: thà không mở còn hơn mở sai', () => {
-    expect(read('Lúc 7 giờ hai xe cùng khởi hành từ A và B cách nhau 100 km, đi ngược chiều với vận tốc 40 km/h và 60 km/h. Hỏi khi nào gặp nhau?').id).toBeUndefined();
+  it('hai xe gặp nhau mở đúng bài hai vật, đúng số của đề', () => {
+    const r = read('Lúc 7 giờ hai xe cùng khởi hành từ A và B cách nhau 100 km, đi ngược chiều với vận tốc 40 km/h và 60 km/h. Hỏi khi nào gặp nhau?');
+    expect(r.id).toBe('PHYS_TWO_MOVERS');
+    expect(r.meta.set).toMatchObject({dir: 'opposite', v1: 40, v2: 60, d: 100, tre: 0});
   });
 
   it('"2n = 8" là bộ nhiễm sắc thể, không phải 2 niutơn', () => {

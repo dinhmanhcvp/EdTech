@@ -32,6 +32,8 @@ const toNum = (w: string): number => {
   const v = parseLiteral(m.replace(/^[−-]/, '').replace(/\.(?=\d{3}(?:\.\d{3})*,)/g, '')) ?? NaN;
   return e ? v * 10 ** power(e) : v;
 };
+/** đặt ngay trước một số TÍNH RA (kí tự không hiện): luôn che, kể cả khi trùng giá trị với số của đề (f = 20%, aabb cũng 20%) */
+export const CALC = '\u2060';
 const power = (e: string) => Number([...e].map((c) => (SUP.includes(c) ? SUP.indexOf(c) : '-')).join(''));
 const lastDigit = (w: string): number => {
   const [m, e] = w.split(/\s*[·×.]\s*10(?=[⁻−-]?[⁰¹²³⁴⁵⁶⁷⁸⁹])/);
@@ -55,8 +57,9 @@ export function veilText(text: string, given: Given[], strict = false): string {
   return ratio.replace(NUM, (w, at: number) => {
     const left = ratio.slice(0, at);
     const right = ratio.slice(at + w.length);
+    if (left.endsWith(CALC)) return '?';
     // hệ số của công thức, của phương trình ("2π√", "2L/n", "1/f", "2e⁻"), tên lớp: lí thuyết, không phải đáp số
-    if (/^(?:[π√(]|\/\p{L}|L[/)]|\p{Lu}[⁺⁻₀-₉])/u.test(right) || /Lớp $/.test(left)) return w;
+    if (/^(?:[π√(]|\/\p{L}|L[/)]|\p{Lu}[⁺⁻₀-₉]|(\p{Lu})\s*\+\s*\d*(?!\1)\p{Lu}(?!\p{L}))/u.test(right) || /Lớp $/.test(left)) return w;
     const to = /^\s?[–-]\s?[\d.,]*\d/.exec(right);
     const u = unitAt(ratio, t, at + w.length + (to?.[0].length ?? 0));
     if (!u && /^\p{L}/u.test(right)) return w;
@@ -71,14 +74,16 @@ export function veilText(text: string, given: Given[], strict = false): string {
     if (joint ? v === 0 : u ? known(given, u.fam, v * u.k, tol * u.k) : known(given, '', v, tol)) return w;
     if (u || strict || /^ (?:cặp )?electron/.test(right)) return '?';
     if (/=\s*$/.test(left) && (known(given, '=', v, tol) || /^ \(không khí\)/.test(right))) return w;
+    // "p² + 2pq + q² = 1": tổng các phần bằng một, là công thức
+    if (v === 1 && /\p{L}[^=;,]*\+[^=;,]*\p{L}[^=;,]*=\s*$/u.test(left)) return w;
     // bậc vân "k = 1, 2, 3" là nhãn, không phải đáp số
-    return /[=≈]\s*$/.test(left) && !(/(?<!\p{L})[kn]\s*=\s*$/u.test(left) && Number.isInteger(v) && v < 10) ? '?' : w;
+    return /(?:[=≈]|(?:đáp số|kết quả)\s*:)\s*$/iu.test(left) && !(/(?<!\p{L})[kn]\s*=\s*$/u.test(left) && Number.isInteger(v) && v < 10) ? '?' : w;
   });
 }
 /** bản để đọc thành tiếng: "bằng ? N" → "bằng bao nhiêu N"; "tăng từ ? N lên ? N" → "tăng" */
 export const veilSpoken = (text: string, given: Given[], strict = false): string =>
   veilText(text
-    .replace(/\d+ [^\d:,.;]+(?: : \d+ [^\d:,.;]+)+/g, 'tỉ lệ lí thuyết').replace(/(?<![\p{L}\p{N},.])\d+(?: : \d+)+/gu, 'tỉ lệ lí thuyết').replace(/tỉ lệ (?:tỉ lệ|lí thuyết tỉ lệ)/g, 'tỉ lệ')
+    .replace(/\d+ [^\d:,.;]+(?: ?: \d+ [^\d:,.;]+)+/g, 'tỉ lệ lí thuyết').replace(/(?<![\p{L}\p{N},.])\d+(?: : \d+)+/gu, 'tỉ lệ lí thuyết').replace(/tỉ lệ (?:tỉ lệ|lí thuyết tỉ lệ)/g, 'tỉ lệ')
     .replace(/(xếp thành \d+ lớp): \d+(?:, \d+)*/g, '$1')
     .replace(/(?<![\p{L}\p{N},.])(\d+) (?=(?:lớp|electron|carbon|hydrogen|oxygen|nitrogen|loại|chuỗi|bậc)(?!\p{L}))/gu, (m, n: string) => (known(given, '', Number(n), 0) ? m : 'mấy ')), given, strict).replace(/ từ \? ?[^\s,.;?]* (?:lên|xuống|tới|thành) \? ?[^\s,.;?]*/g, '').replace(/\?(?= |[.,;:)]|$)/g, (_, at: number, all: string) => (/[\p{L}”"]$/u.test(all.slice(0, at)) ? '?' : 'bao nhiêu'));
 

@@ -1047,7 +1047,10 @@ const plain = (text: string) =>
     .replace(/[~∼]/g, '')
     .replace(/\\(?:Omega|ohm)/gi, 'Ω')
     .replace(/\\(?:xi|varepsilon|epsilon|mathcal\{E\})/g, 'E')
-    .replace(/\\mu/g, 'µ')
+    .replace(/\\mu|μ/g, 'µ')
+    .replace(/\u2126/g, 'Ω')
+    // "Đ 12V-6W": giữ ranh giới tên với số, kẻo chữ số đầu của điện áp thành chỉ số
+    .replace(/([đĐDU]_?\{?\d?\}?)\$?\s+(?=\(?\d)/g, '$1:')
     .replace(/\\(?:text|mathrm|mathbf|operatorname|q?quad)|\\[,;! \\]|[{}\s$_]/g, '')
     .replace(/[₀-₉]/g, (d) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(d)))
     .replace(/[đĐ]/g, 'D')
@@ -1086,20 +1089,20 @@ export function relabel(sk: CircuitSketch, text: string): Circuit | null {
 /** "R_{1}=10\Omega" → {base R, index 1, value 10}; "12V" → {base E, value 12}; không hiểu → null */
 export function parseLabel(text: string): Omit<Label, 'c'> | null {
   const s = plain(text);
-  const named = /^([REUurDKCAVξLGMFf])(\d)?(?:[=:](\d+(?:\.\d+)?)(kΩ|Ω|V|µF|uF|nF|pF|mF|mH|H|Hz|A|W)?)?$/.exec(s);
+  const named = /^([REUurDKCAVξLGMFf])(\d)?(?:[=:](\d+(?:\.\d+)?)(MΩ|kΩ|Ω|kV|mV|V|µF|uF|nF|pF|mF|mH|H|Hz|mA|A|W)?)?$/.exec(s);
   if (named && !(named[1] === 'r' && !named[3])) return {base: named[1] === 'ξ' ? 'E' : named[1] === 'u' ? 'U' : named[1], index: named[2], value: named[3] ? scaled(named[3], named[4]) : undefined};
   // đèn ghi số định mức: Đ(6V – 3W); nguồn xoay chiều: 220V – 50Hz
   const pair = /^(?:([DU])(\d)?[:=]?)?\(?(\d+(?:\.\d+)?)V[-–—,;]?(\d+(?:\.\d+)?)(W|Hz)\)?$/.exec(s);
   if (pair) return pair[5] === 'W' ? {base: 'D', index: pair[2], rated: {u: Number(pair[3]), p: Number(pair[4])}} : {base: 'U', index: pair[2], value: Number(pair[3]), hz: Number(pair[4])};
-  const bare = /^(\d+(?:\.\d+)?)(kΩ|Ω|V|µF|uF|nF|pF|mF|mH|H|Hz)$/.exec(s);
+  const bare = /^(\d+(?:\.\d+)?)(MΩ|kΩ|Ω|kV|mV|V|µF|uF|nF|pF|mF|mH|H|Hz)$/.exec(s);
   if (bare) return {base: UNIT_BASE[bare[2]], value: scaled(bare[1], bare[2])};
   return null;
 }
 
 /** một nhãn trong chuỗi AI đọc cả vùng */
-const TOKEN = /(?:[DU]\d?[:=]?)?\(?\d+(?:\.\d+)?V[-–—,;]?\d+(?:\.\d+)?(?:W|Hz)\)?|[REUurDKCAVLGMf]\d?(?:[=:]\d+(?:\.\d+)?(?:kΩ|Ω|V|µF|uF|nF|pF|mF|mH|Hz|H|A|W)?)?|\d+(?:\.\d+)?(?:kΩ|Ω|V|µF|uF|nF|pF|mF|mH|Hz|H)/g;
-const UNIT_BASE: Record<string, string> = {Ω: 'R', kΩ: 'R', V: 'E', µF: 'C', uF: 'C', nF: 'C', pF: 'C', mF: 'C', H: 'L', mH: 'L', Hz: 'f'};
-const FACTOR: Record<string, number> = {kΩ: 1e3, nF: 1e-3, pF: 1e-6, mF: 1e3, mH: 1e-3};
+const TOKEN = /(?:[DU]\d?[:=]?)?\(?\d+(?:\.\d+)?V[-–—,;]?\d+(?:\.\d+)?(?:W|Hz)\)?|[REUurDKCAVLGMf]\d?(?:[=:]\d+(?:\.\d+)?(?:MΩ|kΩ|Ω|kV|mV|V|µF|uF|nF|pF|mF|mH|Hz|H|mA|A|W)?)?|\d+(?:\.\d+)?(?:MΩ|kΩ|Ω|kV|mV|V|µF|uF|nF|pF|mF|mH|Hz|H)/g;
+const UNIT_BASE: Record<string, string> = {Ω: 'R', kΩ: 'R', MΩ: 'R', V: 'E', kV: 'E', mV: 'E', µF: 'C', uF: 'C', nF: 'C', pF: 'C', mF: 'C', H: 'L', mH: 'L', Hz: 'f'};
+const FACTOR: Record<string, number> = {kΩ: 1e3, MΩ: 1e6, kV: 1e3, mV: 1e-3, mA: 1e-3, nF: 1e-3, pF: 1e-6, mF: 1e3, mH: 1e-3};
 /** về đơn vị dùng trong mô hình: Ω, µF, H */
 const scaled = (v: string, unit = '') => Number((Number(v) * (FACTOR[unit] ?? 1)).toPrecision(9));
 

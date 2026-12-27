@@ -3199,6 +3199,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const figure = [...strokes].reverse().find((q) => q.shape?.geo);
       if (geo) {
         insertGeoFigure(geo, geo.parts.length > 1 ? 0 : geo.parts.length - 1, said, undefined, undefined, { quiet: question });
+        if (geo.ignored.length > 0) flashError(`Đã vẽ hình; ${geo.ignored.slice(0, 2).join(' · ')}`, 5000);
         if (!question) return setIsVoiceQaOpen(false);
       } else if (!question && figure && /đường|trung điểm|trọng tâm|trực tâm|tiếp tuyến|(?<!\p{L})điểm|(?<!\p{L})đoạn|phân giác|giao tuyến|thiết diện/iu.test(text) && !spokenFunctions(text) && !matchInstantStemBlueprint(text)) {
         // đang có hình trên bảng: "vẽ đường cao AH" là thêm vào hình đó

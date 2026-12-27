@@ -7,7 +7,7 @@ import type {SimulationBlueprint} from '@socratic/types';
 import type {Grip, P, S, SceneData, Shape} from '../presets/types';
 import {C, dot, f1, ln, poly, shadeHex, txt, farad} from '../presets/sceneKit';
 import {advance, isDiode, rest, type Circuit, type Mem, type Part, type Pt, type Solution} from './netlist';
-import {amp, arrangement, circuitModel, detailOf, endsOf, glowOf, hertz, inWords, isLoad, isSeries, isSource, key, keyOf, mainKeyOf, modeOf, NOUN, num, phase, rangeFor, read, readoutsOf, slidersOf, stageOf, volt, wayOf, type CircuitState} from './model';
+import {amp, arrangement, circuitModel, detailOf, endsOf, glowOf, hertz, inWords, isLoad, isSeries, isSource, key, keyOf, mainKeyOf, modeOf, NOUN, num, phase, rangeFor, read, readoutsOf, slidersOf, stageOf, unsaid, volt, wayOf, type CircuitState} from './model';
 import {arrange, boxOf, LINE, textWidth, track, wrap, type Anchor, type Box, type Note, type Spot, type XY} from './layout';
 import {coilLine} from './sketchCircuit';
 import {sourceTell, tellOf, whyOf} from './tell';
@@ -73,6 +73,7 @@ export function circuitScene(c: Circuit): SceneData {
   /** các đầu dây nối vào điểm p của mạch */
   const tips = (p: Pt) => c.wires.flatMap((w, i) => (w.length > 1 ? [0, w.length - 1].filter((j) => keyOf(w[j]) === keyOf(p)).map((j) => ({i, j})) : []));
   const center = at({x: (x0 + x1) / 2, y: (y0 + y1) / 2});
+  const marks = (c.marks ?? []).map((q) => ({...q, at: at(q.at)}));
   const model = circuitModel(c);
   const parts = c.parts.map((q) => {
     let [a, b] = [at(q.a), at(q.b)];
@@ -112,6 +113,10 @@ export function circuitScene(c: Circuit): SceneData {
       d.c = to;
     }
 
+  /** bộ pin nhiều dãy: nửa khoảng cách giữa dãy ngoài cùng */
+  const rowGap = (q: Part) => Math.min(22, 80 / ((q.rows ?? 2) - 1));
+  const rowsHalf = (q: Part) => (((q.rows ?? 1) - 1) * rowGap(q)) / 2;
+
   // ---- khung thân linh kiện: tầm với về phía n, về phía −n, và phần thừa ra ngoài hai đầu
   const plate = (d: D) => Math.max(17, Math.min(d.L * 1.4, 24));
   const reachOf = (d: D): [number, number, number] => {
@@ -124,7 +129,7 @@ export function circuitScene(c: Circuit): SceneData {
       case 'fuse': case 'resistor': return [half + 1, half + 1, 0];
       case 'switch': return [Math.max(8, L * 0.52 + 3), 7, 5];
       case 'spdt': return [0, 0, 7];
-      case 'battery': return [plate(d), plate(d), 15];
+      case 'battery': return (d.q.rows ?? 1) > 1 ? [rowsHalf(d.q) + 9, rowsHalf(d.q) + 9, 6] : [plate(d), plate(d), 15];
       case 'capacitor': return [plate(d), plate(d), 13];
       case 'inductor': return [half * 2.2, half * 2.2, 2];
       case 'diode': return [Math.max(10, Math.min(L * 0.62, 15)), Math.max(10, Math.min(L * 0.62, 15)), 0];
@@ -242,7 +247,7 @@ export function circuitScene(c: Circuit): SceneData {
       case 'voltmeter': {
         const x = shows(q, st, now);
         const volts = q.kind === 'voltmeter';
-        return cap(Math.abs(x) > 200 && !volts ? 'quá tải' : volts ? volt(x) : amp(q.kind === 'galvanometer' ? Math.abs(x) : x), volts ? '88,8 V' : '88,8 mA', {name: '', fill: volts ? C.blue : q.kind === 'ammeter' ? C.red : C.green});
+        return cap(Math.abs(x) > 200 && !volts ? 'quá tải' : unsaid(q, x, x, volts ? volt(x) : amp(q.kind === 'galvanometer' ? Math.abs(x) : x)), volts ? '88,8 V' : '88,8 mA', {name: '', fill: volts ? C.blue : q.kind === 'ammeter' ? C.red : C.green});
       }
       case 'switch':
         return cap(v('k') === 1 ? 'đóng' : 'mở', 'đóng', {sep: ' ', fill: v('k') === 1 ? C.green : C.red});
@@ -251,6 +256,11 @@ export function circuitScene(c: Circuit): SceneData {
       case 'terminals':
         return cap(`${f1(v('e'), 2)} V`, top('e', 'V'));
       case 'battery':
+        // bộ pin nhiều dãy: chỉ ghi số của từng pin (số đề cho), số của cả bộ để học sinh tự ghép
+        if ((q.rows ?? 1) > 1) {
+          const [m, n] = [q.cells ?? 1, q.rows!];
+          return cap(`mỗi ${q.each ?? 'pin'} ${f1(v('e') / m, 2)} V${v('r') > 0 ? ` – ${f1((v('r') * n) / m, 2)} Ω` : ''}`, 'mỗi pin 8,88 V – 8,88 Ω', {sep: ': '});
+        }
         return cap(`${f1(v('e'), 2)} V`, top('e', 'V'), v('r') > 0 ? {more: `r = ${f1(v('r'), 2)} Ω`, like: [top('e', 'V'), 'r = 8,8 Ω']} : {});
       case 'ac':
         return cap(`${f1(v('e'), 1)} V`, '240 V', {more: `${f1(st.st[q.id].f!, 0)} Hz`, like: ['240 V', '200 Hz']});
@@ -268,11 +278,11 @@ export function circuitScene(c: Circuit): SceneData {
         return mode === 'dc' ? cap(led ? (on ? 'sáng' : 'tắt') : on ? 'dẫn' : 'chặn', led ? 'sáng' : 'chặn', {sep: led ? ' ' : ': ', fill: on ? (led ? C.red : C.green) : C.ink}) : cap('', '');
       }
       default:
-        return cap(`${f1(v('r'), 2)} Ω`, top('r', 'Ω'));
+        return cap(q.hide && v('r') === q.value ? '? Ω' : `${f1(v('r'), 2)} Ω`, top('r', 'Ω'));
     }
   };
   const SIZE = c.parts.length > 9 ? 15 : 16;
-  /** chỗ bám của nhãn chính, kèm hai nhãn U₁, U₂ của máy biến áp và tên hai đầu A, B */
+  /** chỗ bám của nhãn chính, kèm hai nhãn U₁, U₂ của máy biến áp, tên hai đầu A, B và tên các điểm */
   const anchorOf = (d: D): Anchor => {
     const [t1, t2, e] = reachOf(d);
     if (d.q.kind === 'spdt') {
@@ -289,9 +299,10 @@ export function circuitScene(c: Circuit): SceneData {
   };
   const area: Box = [6, 6, W - 6, H0 - FOOT + 4];
   /** nhãn phụ: chữ tự tính theo trạng thái */
-  const extras: {d: D; a: Anchor; like: string; text: (st: CircuitState, now: Solution) => string; fill: string}[] = parts.flatMap((d) => {
+  const extras: {d?: D; a: Anchor; like: string; text: (st: CircuitState, now: Solution) => string; fill: string}[] = parts.flatMap((d) => {
     if (d.q.kind === 'terminals')
-      return ([['A (+)', d.a, -1, C.red], ['B (−)', d.b, 1, C.blue]] as const).map(([s, m, w, fill]) => ({d, a: {m, u: d.n, n: [d.u[0] * w, d.u[1] * w] as XY, half: 7, reach: [8, 8] as [number, number]}, like: s, text: () => s, fill}));
+      // đề đặt tên điểm riêng thì hai chốt nguồn chỉ ghi cực, khỏi lẫn với tên điểm
+      return ([[c.marks?.length ? '(+)' : 'A (+)', d.a, -1, C.red], [c.marks?.length ? '(−)' : 'B (−)', d.b, 1, C.blue]] as const).map(([s, m, w, fill]) => ({d, a: {m, u: d.n, n: [d.u[0] * w, d.u[1] * w] as XY, half: 7, reach: [8, 8] as [number, number]}, like: s, text: () => s, fill}));
     if (d.q.kind !== 'transformer') return [];
     return ([[0, d.a, d.b, d.c!], [1, d.c!, d.d!, d.a]] as const).map(([j, e, f, other]) => {
       const m: XY = [(e[0] + f[0]) / 2, (e[1] + f[1]) / 2];
@@ -302,6 +313,7 @@ export function circuitScene(c: Circuit): SceneData {
       };
     });
   });
+  for (const q of marks) extras.push({a: {m: q.at, u: [-q.n[1], q.n[0]], n: q.n, half: 4, reach: [6, 6]}, like: q.name, text: () => q.name, fill: C.ink});
   // chữ đứng yên khi số đo đổi: chỉ xếp lại khi có thêm hay bớt dòng (điện trở trong của nguồn từ 0 thành khác 0)
   const layouts = new Map<string, Spot[]>();
   const spotsOf = (caps: Caption[]): Spot[] => {
@@ -310,7 +322,7 @@ export function circuitScene(c: Circuit): SceneData {
     if (hit) return hit;
     const notes: Note[] = [
       ...parts.map((d, i) => ({...anchorOf(d), own: d.q.kind === 'spdt' ? -1 : i, size: SIZE, ways: waysOf(caps[i].name, caps[i].sep, caps[i].like[0], caps[i].like[1])})),
-      ...extras.map((x) => ({...x.a, own: parts.indexOf(x.d), size: SIZE - 1, ways: [[x.like]]})),
+      ...extras.map((x) => ({...x.a, own: x.d ? parts.indexOf(x.d) : -1, size: SIZE - 1, ways: [[x.like]]})),
     ];
     const got = arrange(notes, bodies, rails, area);
     layouts.set(id, got);
@@ -473,7 +485,46 @@ export function circuitScene(c: Circuit): SceneData {
       }
       case 'battery': {
         const cells = q.cells ?? 1;
+        if ((q.rows ?? 1) > 1) {
+          // mỗi dãy một hàng pin nối tiếp, hai thanh dọc nối các dãy song song
+          const half = rowsHalf(q);
+          const inset = Math.min(8, L * 0.12);
+          const step = (L - 2 * inset) / cells;
+          const h = Math.min(8, rowGap(q) * 0.4);
+          const wire = {stroke: '#8A5A33', w: 3};
+          out.push(seg(0, -half, 0, half, wire), seg(L, -half, L, half, wire));
+          for (let row = 0; row < q.rows!; row++) {
+            const t = row * rowGap(q) - half;
+            let from = 0;
+            for (let j = 0; j < cells; j++) {
+              const s = inset + step * (j + 0.5);
+              const g = Math.min(3.5, step * 0.18);
+              out.push(seg(from, t, s - g, t, wire), seg(s - g, t - h, s - g, t + h, {stroke: C.red, w: 2.4}), seg(s + g, t - h * 0.55, s + g, t + h * 0.55, {stroke: C.blue, w: 4.4}));
+              from = s + g;
+            }
+            out.push(seg(from, t, L, t, wire));
+          }
+          const [px, py] = loc(-9, -half - 4);
+          const [mx, my] = loc(L + 9, -half - 4);
+          out.push(txt(px, py + 5, '+', {size: 17, bold: true, fill: C.red}), txt(mx, my + 5, '−', {size: 17, bold: true, fill: C.blue}));
+          break;
+        }
         const w = plate(d);
+        // đủ chỗ thì vẽ viên pin thật nằm giữa hai cực; hẹp như kí hiệu vẽ tay thì giữ hai vạch dài, ngắn
+        if (L / cells >= 34) {
+          const flat = Math.abs(d.a[1] - d.b[1]) < Math.abs(d.a[0] - d.b[0]);
+          const gdir = flat ? 'v' as const : 'h' as const;
+          const h = Math.min(17, L / cells / 3);
+          const slab = (s0: number, s1: number, k: number, grad: string[], stroke: string): Shape => poly([loc(s0, -k), loc(s1, -k), loc(s1, k), loc(s0, k)], {fill: grad[1], grad, gdir, stroke, w: 1, close: true});
+          for (let j = 0; j < cells; j++) {
+            const s0 = (L * j) / cells;
+            const s1 = (L * (j + 1)) / cells;
+            const cap = 5;
+            out.push(slab(s0, s0 + cap + 1, h * 0.4, ['#7D8591', '#F4F6F8', '#6F7783'], '#454B54'), slab(s0 + cap, s1, h, ['#0F0E0C', '#6B645A', '#2B2823', '#0F0E0C'], '#0F0E0C'), slab(s0 + cap, s0 + cap + (s1 - s0) * 0.34, h, ['#8A4B08', '#FCD98A', '#E08A1E', '#7C3A06'], '#5B2E05'),
+              txt(...((q0: XY): XY => [q0[0], q0[1] + 5.5])(loc(s0 + cap + (s1 - s0) * 0.17, 0)), '+', {size: 16, bold: true, fill: '#FFFFFF', halo: false}), txt(...((q0: XY): XY => [q0[0], q0[1] + 5.5])(loc(s1 - 11, 0)), '−', {size: 16, bold: true, fill: '#FFFFFF', halo: false}));
+          }
+          break;
+        }
         for (let j = 0; j < 2 * cells; j++) {
           const s = (L * j) / (2 * cells - 1);
           const h = j % 2 ? w * 0.5 : w;
@@ -668,6 +719,7 @@ export function circuitScene(c: Circuit): SceneData {
       }
     });
     for (const [x, y] of joints) out.push(dot(x, y, 4.4, '#5A2C0C'));
+    for (const q of marks) out.push(dot(...q.at, 4.4, '#5A2C0C'));
     for (const d of parts) {
       if (d.q.kind === 'motor' && dt > 0 && dt < 1) spin.set(d.q.id, (spin.get(d.q.id) ?? 0) + turnOf(d.q, st, now) * dt);
       out.push(...drawPart(d, p, st, now, s.sel === d.q.id));

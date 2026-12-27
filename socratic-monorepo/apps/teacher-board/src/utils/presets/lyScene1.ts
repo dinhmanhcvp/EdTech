@@ -1,6 +1,6 @@
 import {forceLayer} from '../drawn/labels';
 import type {P, PresetSpec, Shape} from './types';
-import {BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt, sig4, kg} from './sceneKit';
+import {speedKnob, BRASS, C, STEEL, WOOD, arrow, beam, block, boatTop, box, cart, coil, deg, dot, f1, f2, f3, gauss, gripMark, ground, groundShadow, ln, mass, miniGraph, poly, pulley, rad, ring, ruler, seeded, shadeHex, tick, txt, sig4, kg} from './sceneKit';
 import {collisionRun, dampedShm, frictionForce, longitudinal, standingMode, standingU} from './physKit';
 const cylH_ = () => ['#4A4F58', '#C9CED6', '#8E96A1', '#3D424A'];
 
@@ -292,7 +292,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
           out.push(...cart(cx - 24, 150, 48, 20, C.blue, cx));
           const vLen = Math.max(-56, Math.min(56, vf(tc) * 5.6));
           if (Math.abs(vLen) > 1.5) out.push(arrow(cx, 108, cx + vLen, 108, C.red, 2.6), txt(cx + vLen + (vLen > 0 ? 8 : -8), 104, 'v', {size: 12, fill: C.red, bold: true}));
-          out.push(gripMark(cx + vLen, 108)); // bảng phấn: cầm đầu mũi tên vận tốc
+          out.push(...speedKnob(70, 24, 12, [-10, -5, 0, 5, 10], p.v0, 'v₀', C.red)); // bảng phấn: kéo nút trên thước vận tốc
           const aLen = Math.max(-50, Math.min(50, a * 9));
           if (Math.abs(aLen) > 1.5) out.push(arrow(cx, 84, cx + aLen, 84, C.green, 2), txt(cx + aLen + (aLen > 0 ? 8 : -8), 80, 'a', {size: 12, fill: C.green, bold: true}));
         }
@@ -788,7 +788,7 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const a = slideAccel(p.al, p.mu);
         const L = p.h / Math.sin(rad(p.al));
         const sdist = Math.min(L, 0.5 * a * t * t);
-        const k = Math.min(36, 230 / Math.max(L * Math.cos(rad(p.al)), p.h));
+        const k = Math.min(36, (230 * (0.45 + 0.055 * p.h)) / Math.max(L * Math.cos(rad(p.al)), p.h)); // dốc cao hơn thì vẽ cao hơn, tay kéo đỉnh dốc mới ra đúng một độ cao
         const shown = Math.min(sdist, L - 13 / k); // khối dừng ở chân dốc, không cắm xuống mặt bàn
         const X0 = 60;
         const Y0 = 260;
@@ -870,13 +870,13 @@ export const LY_SCENE1_PRESETS: Record<string, PresetSpec> = {
         const [ca, cb] = [a - w(p.m1) / 2, b + w(p.m2) / 2];
         const tip = (c: number, v: number) => Math.min(552, Math.max(8, c + v * 10));
         if (Math.abs(run.va) > 0.05) out.push(arrow(ca, top1, tip(ca, run.va), top1, C.blue, 2.6));
-        out.push(gripMark(a - w(p.m1) / 2 + run.va * 10, top1)); // bảng phấn: cầm đầu mũi tên v₁
+        out.push(...speedKnob(70, 24, 16, [-4, 0, 4, 8], p.v1, 'v₁', C.blue)); // bảng phấn: kéo nút trên thước vận tốc
         if (Math.abs(run.vb) > 0.05) out.push(arrow(cb, top2, tip(cb, run.vb), top2, C.orange, 2.6));
         const L = forceLayer(out, 560, 280);
         L.note(`${f1(run.va)} m/s`, [[ca, top1 - 13], [ca - 16, top1 - 13], [ca, top1 - 30]], C.blue, 12);
         L.note(`${f1(run.vb)} m/s`, [[cb, top2 - 13], [cb + 16, top2 - 13], [cb, top2 - 30], [cb, top2 - 46]], '#B4540A', 12);
         if (run.hit && t - run.tc < 0.25) for (let i = 0; i < 6; i++) out.push(ln(a + 6 * Math.cos(i), 170 + 6 * Math.sin(i * 2.1), a + 16 * Math.cos(i), 170 + 16 * Math.sin(i * 2.1), {stroke: C.gold, w: 2}));
-        out.push(txt(280, 262, !Number.isFinite(run.tc) ? 'hai xe không tiến lại gần nhau: không va chạm' : run.ended ? 'một xe đã tới đầu đệm, hình dừng ở đây' : run.hit ? 'sau va chạm' : `trước va chạm (chạm lúc t = ${f2(run.tc)} s)`, {size: 12, bold: true, fill: '#5B5F66'}));
+        out.push(txt(280, 262, !Number.isFinite(run.tc) ? 'hai vật không tiến lại gần nhau: không va chạm' : run.ended ? 'một xe đã tới đầu đệm, hình dừng ở đây' : run.hit ? 'sau va chạm' : `trước va chạm (chạm lúc t = ${f2(run.tc)} s)`, {size: 12, bold: true, fill: '#5B5F66'}));
         return L.done();
       },
       readouts: [

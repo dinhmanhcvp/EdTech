@@ -104,6 +104,8 @@ export const CORNER_HOLD_MS = 450;
 export const GROUP_MS = 120;
 /** "gần nhau" khi gom điểm thành một bàn tay: tỉ lệ bề ngang màn */
 export const GROUP_R = 0.25;
+/** hai chỗ chạm cách nhau từ mức này (tỉ lệ bề ngang màn, chừng một gang tay) và ở trên hai vật khác nhau là hai bàn tay */
+export const HAND_APART = 0.1;
 /** bán kính mỗi ô của dải nút (tỉ lệ bề ngang màn): cỡ lòng bàn tay trên bảng; chạm rơi vào ô gần nhất trong bán kính này */
 export const BUTTON_R = 0.035;
 /** cùng một ô chạm lại trong chừng này (ms) chỉ tính một lệnh */
@@ -263,12 +265,37 @@ export interface GrabTarget {
   reach?(x: number, y: number): [number, number] | null;
   /** vật đang ở đâu trên màn (px), để dấu tay hiện ngay tại vật khi cầm từ xa */
   spot?(): [number, number] | null;
+  /** bản riêng cho tay khác khi bản này đang có tay cầm: chỉ nhận những vật còn trống của cùng mô hình; không khai = mô hình một vật */
+  fork?(): GrabTarget;
 }
 const grabTargets = new Set<GrabTarget>();
+/** bản đang được một tay cầm → mô hình gốc của nó */
+const inUse = new Map<GrabTarget, GrabTarget>();
+/** [chỗ nhận tay, mô hình gốc] cho một tay mới */
+const open = (): [GrabTarget, GrabTarget][] => {
+  const busy = new Set(inUse.values());
+  return [...grabTargets].flatMap((t): [GrabTarget, GrabTarget][] => {
+    const g = busy.has(t) ? t.fork?.() : t;
+    return g ? [[g, t]] : [];
+  });
+};
+const nearest = (x: number, y: number): [GrabTarget, GrabTarget] | null => {
+  let best: [GrabTarget, GrabTarget] | null = null;
+  let bd = Infinity;
+  for (const q of open()) {
+    const d = q[0].hit(x, y);
+    if (d !== null && d < bd) [bd, best] = [d, q];
+  }
+  return best;
+};
 let grabbing: GrabTarget | null = null;
 let passing = false;
 /** đang cầm từ xa: độ lệch vật − tay (px) */
 let far: [number, number] | null = null;
+const drop = () => {
+  if (grabbing) inUse.delete(grabbing);
+  grabbing = far = null;
+};
 export const handGrab = {
   add(t: GrabTarget): () => void {
     grabTargets.add(t);
@@ -277,12 +304,13 @@ export const handGrab = {
       passing = false;
       if (far) {
         grabbing?.cancel();
-        grabbing = far = null;
+        drop();
       }
     }
     return () => {
       grabTargets.delete(t);
-      if (grabbing === t) grabbing = far = null;
+      if (grabbing && inUse.get(grabbing) === t) drop();
+      for (const [g, root] of inUse) if (root === t) inUse.delete(g);
     };
   },
   /** đang cầm trúng vật (cầm từ xa không tính: tay vẫn có thể đang đưa vào một hình vẽ khác) */
@@ -298,7 +326,23 @@ export const handGrab = {
   },
   /** điểm (px) có trúng vật cầm nào không; `chalkOnly`: chỉ tính vật vẽ bằng phấn */
   over(x: number, y: number, chalkOnly = false): boolean {
-    return [...grabTargets].some((t) => (!chalkOnly || t.onChalk) && t.hit(x, y) !== null);
+    return [...grabTargets, ...inUse.keys()].some((t) => (!chalkOnly || t.onChalk) && t.hit(x, y) !== null);
+  },
+  /** tay thứ hai trở đi đặt ở (x, y): cầm vật còn trống gần nhất, đi riêng với tay đang cầm; null = không có vật trống ở đó */
+  take(x: number, y: number): Pick<GrabTarget, 'move' | 'end' | 'cancel' | 'spot'> | null {
+    const q = nearest(x, y);
+    if (!q) return null;
+    const [g, root] = q;
+    inUse.set(g, root);
+    g.start(x, y);
+    // mô hình đóng lại giữa chừng thì `inUse` không còn g: tay này thành tay không
+    const live = (f: () => void) => inUse.has(g) && f();
+    return {
+      move: (u, v) => void live(() => g.move(u, v)),
+      end: () => void live(() => (inUse.delete(g), g.end())),
+      cancel: () => void live(() => (inUse.delete(g), g.cancel())),
+      spot: () => (inUse.has(g) ? g.spot?.() ?? null : null),
+    };
   },
   /** true = lượt tay này thuộc một vật cầm (không phát tiếp cho cách điều khiển cũ) */
   route(h: HandPos): boolean {
@@ -306,7 +350,7 @@ export const handGrab = {
     const y = h.v * window.innerHeight;
     if (h.cancel) {
       const g = grabbing;
-      grabbing = far = null;
+      drop();
       passing = false;
       g?.cancel();
       return !!g;
@@ -314,8 +358,9 @@ export const handGrab = {
     if (grabbing) {
       if (h.down) grabbing.move(x + (far?.[0] ?? 0), y + (far?.[1] ?? 0));
       else {
-        grabbing.end();
-        grabbing = far = null;
+        const g = grabbing;
+        drop();
+        g.end();
       }
       return true;
     }
@@ -324,21 +369,14 @@ export const handGrab = {
       return false;
     }
     if (passing) return false;
-    let best: GrabTarget | null = null;
-    let bd = Infinity;
-    for (const t of grabTargets) {
-      const d = t.hit(x, y);
-      if (d !== null && d < bd) {
-        bd = d;
-        best = t;
-      }
-    }
+    const best = nearest(x, y);
     if (!best) {
       if (h.moved === false) return false; // tay còn nằm yên: chưa biết là cầm hay tì
-      for (const t of grabTargets) {
+      for (const [t, root] of open()) {
         const p = t.reach?.(x, y);
         if (!p) continue;
         grabbing = t;
+        inUse.set(t, root);
         far = [p[0] - x, p[1] - y];
         t.start(p[0], p[1]);
         return true;
@@ -346,9 +384,10 @@ export const handGrab = {
       passing = true; // không mô hình nào nhận: để nguyên cho cách cũ tới khi nhấc tay
       return false;
     }
-    grabbing = best;
-    best.start(x, y);
-    best.move(x, y);
+    grabbing = best[0];
+    inUse.set(...best);
+    grabbing.start(x, y);
+    grabbing.move(x, y);
     return true;
   },
 };
@@ -468,6 +507,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
       if (o.far && o.zone) {
         owners.delete(id);
         if (end) return;
+        if (another(id, [o.x, o.y], s.timeStamp, contactPx(s), true)) return moveExtra(id, s.p, s.timeStamp);
         toHand(id, [o.x, o.y], s.timeStamp, contactPx(s));
         const h = handAt.get(id);
         if (h) h.p = s.p;
@@ -708,6 +748,85 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     if (sess.driving && smooth) handBus.publish({...pos(smooth, false), cancel: true});
     clear();
   };
+  /**
+   * Tay thứ hai trở đi (bạn khác, hay tay kia của thầy) đặt lên một vật còn trống trong khi đã có tay ở vật khác: có lượt cầm riêng,
+   * không cộng vào tâm bàn tay đang cầm. Lượt này chỉ cầm và buông; lau, mở mô hình vẫn là việc của lượt chính.
+   */
+  interface Extra {
+    pts: Map<number, {p: P2; p0: P2; t: number; r: number}>;
+    t0: number;
+    /** trên mô hình nổi của tab Khung: cầm ngay, không có chuyện tì tay */
+    zone: boolean;
+    hold: ReturnType<typeof handGrab.take>;
+    /** tay xòe, tay tì, hay không còn vật trống: để yên tới khi nhấc */
+    idle: boolean;
+    smooth: P2 | null;
+    bias: P2;
+    ids: string;
+    dot: HTMLElement | null;
+  }
+  const extras: Extra[] = [];
+  const gapTo = (ps: Iterable<{p: P2}>, p: P2) => Math.min(Infinity, ...[...ps].map((q) => Math.hypot(q.p[0] - p[0], q.p[1] - p[1])));
+  const extraOf = (id: number) => extras.find((e) => e.pts.has(id));
+  const endExtra = (e: Extra, how: 'end' | 'cancel') => {
+    e.hold?.[how]();
+    e.hold = null;
+    e.dot?.remove();
+    extras.splice(extras.indexOf(e), 1);
+  };
+  const idleExtra = (e: Extra) => {
+    e.hold?.cancel();
+    e.hold = null;
+    e.idle = true;
+    e.dot?.removeAttribute('data-state');
+  };
+  /** điểm vừa đặt ở p thuộc một bàn tay khác tay chính: ghi vào lượt riêng của tay đó */
+  const another = (id: number, p: P2, now: number, px: number, zone: boolean): boolean => {
+    // khung quên báo nhấc. Lâu hơn hẳn mức của tay chính: thầy có thể giữ yên vật để giảng, khung không báo gì khi điểm đứng yên
+    for (const e of [...extras]) if ([...e.pts.values()].every((q) => now - q.t > 10 * HAND_STALE_MS)) endExtra(e, 'end');
+    const W = target.innerWidth || 1;
+    const main = gapTo(handAt.values(), p);
+    const e = extras.map((x) => ({x, d: gapTo(x.pts.values(), p)})).sort((a, b) => a.d - b.d)[0];
+    const pt = {p, p0: p, t: now, r: px / 2};
+    const apart = Math.min(main, e?.d ?? Infinity) >= HAND_APART * W && handGrab.over(p[0], p[1]);
+    if (apart && !sess) return false; // tay chính đã nhấc: tay mới đặt lên vật khác thành tay chính
+    const busy = !!sess && handAt.size > 0 && !sess.rest && !sess.wipe && sess.pose !== 'open' && (zone || now - sess.t0 >= GROUP_MS || main >= GROUP_R * W)
+      && (handGrab.holding || [...handAt.values()].some((q) => handGrab.over(q.p0[0], q.p0[1])));
+    if (apart && busy) {
+      const mark = doc?.createElement('div') ?? null;
+      mark?.setAttribute('data-chalk-dot', '');
+      if (mark) doc.body?.appendChild(mark);
+      extras.push({pts: new Map([[id, pt]]), t0: now, zone, hold: null, idle: !zone && writing(p, now), smooth: null, bias: [0, 0], ids: '', dot: mark});
+      return true;
+    }
+    if (!e || e.d >= main || e.d >= GROUP_R * W) return false;
+    e.x.pts.set(id, pt);
+    return true;
+  };
+  const moveExtra = (id: number, p: P2, now: number) => {
+    const e = extraOf(id)!;
+    const q = e.pts.get(id)!;
+    q.p = p;
+    q.t = now;
+    if (e.idle) return;
+    const ps = [...e.pts.values()].filter((h) => now - h.t <= HAND_STALE_MS);
+    if ((!e.hold || now - e.t0 < POSE_MS) && poseOf(handSpan(ps.map((h) => ({x: h.p[0], y: h.p[1], r: h.r}))), cfg, target.innerWidth || 1) === 'open') return idleExtra(e);
+    const c = mean(ps.map((h) => h.p));
+    const from = mean(ps.map((h) => h.p0));
+    const gone = Math.hypot(c[0] - from[0], c[1] - from[1]);
+    if (!e.hold) {
+      if (gone < (e.zone || now - e.t0 >= HAND_WAIT_MS ? HAND_MOVE_PX : HAND_GO_PX)) return;
+      e.hold = handGrab.take(from[0], from[1]);
+      if (!e.hold) return idleExtra(e);
+    }
+    const key = [...e.pts].filter(([, h]) => ps.includes(h)).map(([k]) => k).join(',');
+    e.bias = e.smooth && key !== e.ids ? [e.smooth[0] - c[0], e.smooth[1] - c[1]] : [e.bias[0] * HAND_SMOOTH, e.bias[1] * HAND_SMOOTH];
+    e.ids = key;
+    e.smooth = [c[0] + e.bias[0], c[1] + e.bias[1]];
+    e.hold.move(e.smooth[0], e.smooth[1]);
+    e.dot?.setAttribute('data-state', 'on');
+    if (e.dot) e.dot.style.transform = `translate(${e.smooth[0]}px, ${e.smooth[1]}px)`;
+  };
   const clear = () => {
     smooth = null;
     bias = [0, 0];
@@ -805,14 +924,28 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     }
     const px = contactPx(e);
     const tip = isTip(e);
-    if (e.type === 'pointerdown' && tip && !handMode) restNear(p, e.timeStamp);
+    if (e.type === 'pointerdown' && tip && !handMode) {
+      restNear(p, e.timeStamp);
+      extras.filter((x) => !x.zone && gapTo(x.pts.values(), p) < GROUP_R * (target.innerWidth || 1)).forEach(idleExtra); // phấn chạm cạnh tay: tay ấy tì để viết
+    }
     if (e.type === 'pointerdown' && (handMode || !tip)) {
       const near = [...pending].filter(([, q]) => !q.tip && e.timeStamp - q.t0 < GROUP_MS && Math.hypot(q.p0[0] - p[0], q.p0[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
       // gần một điểm tay đang có (thêm ngón, vật lăn) cũng là tay; không xét "đang có tay ở đâu đó" vì khung có lúc báo điểm kẹt không nhấc
       const nearHand = live(e.timeStamp).concat([...rest].map((r) => handAt.get(r)?.p).filter((q): q is P2 => !!q)).some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < GROUP_R * (target.innerWidth || 1));
       // một ngón hay một vật nhỏ đặt lên vật đã vẽ bằng phấn: là cầm vật, không phải nét
       const holds = !tip && px >= (cfg.tipPx ? 0 : FINGER_PX) && handGrab.over(p[0], p[1], true) && !doc.elementFromPoint(p[0], p[1])?.closest?.('button');
-      if (handMode || isHandContact(e, cfg.handPx) || near.length || nearHand || holds) {
+      if (handMode || isHandContact(e, cfg.handPx) || near.length || nearHand || holds || gapTo(extras.flatMap((x) => [...x.pts.values()]), p) < HAND_APART * (target.innerWidth || 1)) {
+        // ngón chạm trước còn đang chờ cũng thuộc bàn tay này
+        const first = near[0];
+        if (first ? another(first[0], first[1].p0, first[1].t0, 0, handMode) : another(id, p, e.timeStamp, px, handMode)) {
+          near.forEach(([qid, q], i) => {
+            clearTimeout(q.timer);
+            pending.delete(qid);
+            if (i) extraOf(first[0])!.pts.set(qid, {p: q.p0, p0: q.p0, t: e.timeStamp, r: 0});
+          });
+          if (first) extraOf(first[0])!.pts.set(id, {p, p0: p, t: e.timeStamp, r: px / 2});
+          return;
+        }
         // điểm đang chờ gần đó là cùng bàn tay: bỏ, không thành nét
         // bàn tay mới (không còn điểm tay nào đang sống): bắt đầu lại, không bù theo vị trí cũ
         if (!live(e.timeStamp).length) finish();
@@ -828,6 +961,13 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
         publishHand(e.timeStamp, true);
         return;
       }
+    }
+    const other = extraOf(id);
+    if (other) {
+      if (!end) return moveExtra(id, p, e.timeStamp);
+      other.pts.delete(id);
+      if (!other.pts.size) endExtra(other, 'end');
+      return;
     }
     if (lost.has(id) && sess) {
       lost.delete(id);
@@ -922,6 +1062,7 @@ export function installChalkFrame(cfg: ChalkFrameConfig, target: Window = window
     }
   }
   return () => {
+    [...extras].forEach((e) => endExtra(e, 'end'));
     finish(); // tắt chế độ lúc đang cầm: buông vật, không để mô hình kẹt ở trạng thái đang cầm
     style?.remove();
     dot?.remove();

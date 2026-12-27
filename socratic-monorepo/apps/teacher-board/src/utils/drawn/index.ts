@@ -16,6 +16,7 @@ import {webScene} from './sceneWeb';
 import {benchScene, pathScene} from './sceneLight';
 import {bohrScene, organicScene, pedigreeScene} from './sceneChemBio';
 import {crossScene} from './sceneCross';
+import {linkageScene} from './sceneLink';
 import {chainScene, circulationScene} from './sceneLife';
 import {borrow, galvanicScene, lewisScene, pushScene, throwScene} from './sceneMore';
 import {buoyScene, inclineScene, leverScene, pendulumScene, pulleyScene, springScene} from './sceneMech';
@@ -37,6 +38,16 @@ interface Kind {
   /** dùng lại một bài có sẵn (cảnh 3D, lý thuyết, lời đọc theo mã này) */
   as?: string;
 }
+/** đề không nói xe thì lời kể gọi là vật (đạn và gỗ thì gọi đúng tên) */
+const collideScene = (fig: Fig): SceneData => {
+  const d = borrow('PHYS_COLLISION_1D')(fig);
+  const who = fig.who as string | undefined;
+  const tell = d.tell;
+  if (!who || !tell) return d;
+  const named = (x: string) => (who === 'bullet' ? x.replace('Hai xe dính vào nhau', 'Viên đạn cắm vào khối gỗ') : x).replace(/(?<!\p{L})xe(?!\p{L})/gu, 'vật').replace(/(?<!\p{L})Xe(?!\p{L})/gu, 'Vật');
+  return {...d, tell: (...a) => named(tell(...a))};
+};
+
 export const KINDS: Record<string, Kind> = {
   solenoid: {engine: 'PHYSICS', title: 'Lõi sắt và ống dây vừa vẽ', scene: solenoidScene, as: 'PHYS_ELECTROMAGNET', ask: 'Trước khi đưa lõi qua ống dây: em đoán cảm ứng từ trong ống lớn nhất khi lõi ở đâu? Sau khi thử: ghi B khi lõi ở ngoài, vào một nửa và vào hết. Bạn em nói "lõi sắt tự sinh ra từ trường nên tắt dòng điện vẫn hút" — số liệu của em nói gì?'},
   lever: {engine: 'PHYSICS', title: 'Đòn bẩy vừa vẽ', scene: leverScene, ask: 'Trước khi dời vật: em đoán phải đặt vật nhẹ gần hay xa điểm tựa để thanh cân bằng? Sau khi thử: ghi khối lượng, cánh tay đòn hai bên em đọc được. Bạn em nói "vật nặng hơn luôn kéo thanh xuống", hãy dùng số của em để đồng ý hoặc phản bác.'},
@@ -60,7 +71,7 @@ export const KINDS: Record<string, Kind> = {
   fall: {engine: 'PHYSICS', title: 'Vật rơi vừa vẽ', scene: borrow('PHYS_FREE_FALL'), as: 'PHYS_FREE_FALL', ask: 'Trước khi thả: em đoán bi sắt hay lông chim chạm đất trước khi không có không khí? Sau khi thử: ghi thời gian rơi ở hai độ cao. Bạn em nói "vật nặng rơi nhanh hơn", số của em nói gì?'},
   throw: {engine: 'PHYSICS', title: 'Quỹ đạo ném vừa vẽ', scene: throwScene, ask: 'Trước khi ném: em đoán góc nào cho tầm xa lớn nhất? Sau khi thử: ghi tầm xa ở ba góc. Bạn em nói "vật ném ngang rơi lâu hơn vật thả rơi", hãy dùng số để đồng ý hoặc phản bác.'},
   push: {engine: 'PHYSICS', title: 'Kéo vật trên sàn vừa vẽ', scene: pushScene, ask: 'Trước khi kéo: em đoán kéo nhẹ mà vật chưa trượt thì lực ma sát bằng bao nhiêu? Sau khi thử: ghi lực kéo lúc vật vừa trượt với hai khối lượng. Bạn em nói "vật đứng yên thì không có ma sát", số của em nói gì?'},
-  collide: {engine: 'PHYSICS', title: 'Hai vật va chạm vừa vẽ', scene: borrow('PHYS_COLLISION_1D'), as: 'PHYS_COLLISION_1D', ask: 'Trước khi chạy: em đoán sau va chạm mỗi vật đi về phía nào? Sau khi thử: ghi tổng động lượng trước và sau. Bạn em nói "va chạm mềm làm mất động lượng", số của em nói gì?'},
+  collide: {engine: 'PHYSICS', title: 'Hai vật va chạm vừa vẽ', scene: collideScene, as: 'PHYS_COLLISION_1D', ask: 'Trước khi chạy: em đoán sau va chạm mỗi vật đi về phía nào? Sau khi thử: ghi tổng động lượng trước và sau. Bạn em nói "va chạm mềm làm mất động lượng", số của em nói gì?'},
   forces: {engine: 'PHYSICS', title: 'Hai lực vừa vẽ', scene: borrow('PHYS_FORCE_COMPOSITION', {mode: 'sum'}), as: 'PHYS_FORCE_COMPOSITION', ask: 'Trước khi đổi góc: em đoán hợp lực lớn lên hay nhỏ đi khi hai lực mở rộng góc? Sau khi thử: ghi hợp lực ở hai góc. Bạn em nói "hợp lực luôn bằng tổng hai lực", số của em nói gì?'},
   sum: {engine: 'PHYSICS', title: 'Nhiều lực vừa vẽ', scene: sumScene, ask: 'Trước khi nối đuôi các véctơ: em đoán vật có cân bằng không, nếu không thì đi về phía nào? Sau khi thử: ghi hợp lực trước và sau khi xoay một lực. Bạn em nói "càng nhiều lực thì hợp lực càng lớn", số của em có đồng ý không?'},
   field: {engine: 'PHYSICS', title: 'Hệ điện tích vừa vẽ', scene: fieldScene, ask: 'Trước khi dời điểm M: em đoán ở đâu điện trường bằng 0? Sau khi thử: ghi cường độ điện trường ở ba vị trí. Bạn em nói "chỗ điện trường bằng 0 thì điện thế cũng bằng 0", số của em nói gì?'},
@@ -74,6 +85,7 @@ export const KINDS: Record<string, Kind> = {
   lewis: {engine: 'CHEMISTRY', title: 'Cấu trúc phân tử vừa vẽ', scene: lewisScene, ask: 'Trước khi xoay phân tử: em đoán phân tử thẳng, gấp khúc hay chóp? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "viết công thức thẳng hàng thì phân tử thẳng", hãy phản biện.'},
   mole: {engine: 'CHEMISTRY', title: 'Phân tử vừa vẽ', scene: moleScene, ask: 'Trước khi xoay phân tử: em đếm quanh nguyên tử trung tâm có mấy nhóm electron, và đoán hình dạng? Sau khi xem: ghi góc liên kết và số cặp electron riêng. Bạn em nói "cứ bốn nguyên tử bao quanh thì phân tử là tứ diện", số liệu của em có đồng ý không?'},
   cross: {engine: 'BIOLOGY', title: 'Sơ đồ lai vừa vẽ', scene: crossScene, ask: 'Trước khi chạy: em đoán tỉ lệ kiểu hình ở đời con? Sau khi thử: ghi số con mỗi loại khi mới có khoảng 20 con và khi đủ 200 con. Bạn em nói "tỉ lệ lí thuyết thế nào thì lần nào đếm cũng đúng như thế", số của em nói gì?'},
+  linkage: {engine: 'BIOLOGY', title: 'Sơ đồ liên kết gene, hoán vị gene', scene: linkageScene, ask: 'Trước khi xem giao tử: em đoán loại giao tử nào nhiều hơn, vì sao? Sau khi thử: ghi các loại giao tử của dị hợp đều và dị hợp chéo. Bạn em nói "dị hợp hai cặp gene thì lúc nào cũng cho bốn loại giao tử bằng nhau", em phản biện thế nào?'},
   circulation: {engine: 'BIOLOGY', title: 'Sơ đồ tuần hoàn vừa vẽ', scene: circulationScene, ask: 'Trước khi dẫn hồng cầu đi: em đoán máu đổi màu ở đâu? Sau khi thử: ghi nơi máu nhận và nhả oxygen. Bạn em nói "động mạch nào cũng chứa máu đỏ tươi", hãy tìm một động mạch phản bác.'},
   chain: {engine: 'BIOLOGY', title: 'Chuỗi thức ăn vừa vẽ', scene: chainScene, ask: 'Trước khi bỏ một loài: em đoán loài nào tăng, loài nào giảm? Sau khi thử: ghi thay đổi của từng loài. Bạn em nói "bớt thú ăn thịt thì cây cỏ được lợi", đúng hay sai trong chuỗi này?'},
 };
@@ -91,7 +103,8 @@ export interface Drawn extends Found {
 
 /** điền số ghi trên hình; số chưa ghi thì suy theo tỉ lệ hình vẽ */
 function fill(hit: Found, notes: Note[], reach: number): Fig {
-  const got = fillSlots(hit.slots, notes, reach);
+  const signs: Record<string, 1 | -1> = {};
+  const got = fillSlots(hit.slots, notes, reach, signs);
   const num = {...hit.fig.num, ...got};
   if (hit.fig.kind === 'lever') {
     const own = Object.keys(got).filter((k) => k[0] === 'd' && hit.fig.num[k] > 0);
@@ -119,7 +132,15 @@ function fill(hit: Found, notes: Note[], reach: number): Fig {
     else if (!('V' in got)) num.V = Number(((num.m / num.rho) * 1e6).toPrecision(4));
     delete num.m;
   }
-  const fig = {...hit.fig, num};
+  // điện tích: dấu thầy cô viết rõ trong nhãn thắng dấu vẽ trong quả cầu, và lời kể nói ra
+  const flip: string[] = [];
+  if (hit.fig.kind === 'charges')
+    Object.entries(signs).forEach(([k, s]) => {
+      if (!(k in got) || k[0] !== 'q') return;
+      num[k] = s * Math.abs(got[k]);
+      if (hit.fig.num[k] * s < 0) flip.push(k);
+    });
+  const fig = flip.length ? {...hit.fig, num, flip} : {...hit.fig, num};
   return hit.refine ? hit.refine(fig, notes) : fig;
 }
 
@@ -227,4 +248,11 @@ export function makeDrawnBlueprint(fig: Fig): SimulationBlueprint {
     meta: {preset: 'SCENE_LAB', drawn: fig, mo_ta: describe(fig)}, socraticQuestion: k.ask, curriculumLevel: 'THPT_STANDARD',
   } as unknown as SimulationBlueprint;
 }
-export const drawnScene = (fig: Fig): SceneData => KINDS[fig.kind].scene(fig);
+export const drawnScene = (fig: Fig): SceneData => {
+  const scene = KINDS[fig.kind].scene(fig);
+  const flip = fig.flip as string[] | undefined;
+  const tell = scene.tell;
+  if (!flip || !tell) return scene;
+  const who = flip.map((k) => k.replace(/\d/, (d) => '₀₁₂₃₄₅₆₇₈₉'[Number(d)])).join(', ');
+  return {...scene, tell: (...a) => `${tell(...a)} Dấu của ${who} lấy theo nhãn ghi bên cạnh, khác dấu vẽ trong quả cầu.`};
+};

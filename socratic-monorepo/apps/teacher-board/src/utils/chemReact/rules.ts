@@ -55,6 +55,12 @@ const insoluble = (f: string): boolean => {
   return !!s && s.state === 's' && s.soluble !== 'tan';
 };
 
+/** chất THAM GIA ít tan (Ca(OH)2, CaSO4) vẫn phản ứng; chỉ "không tan" thật mới chặn */
+const inert = (f: string): boolean => {
+  const io = ION_MAP.get(f);
+  return io && io.cat !== 'H' ? solubility(io.cat, io.an) === 'không' : insoluble(f);
+};
+
 // ---------------------------------------------------------------- dãy hoạt động, hóa trị
 export const ACTIVITY = ['K', 'Na', 'Li', 'Ba', 'Ca', 'Mg', 'Al', 'Mn', 'Zn', 'Cr', 'Fe', 'Ni', 'Sn', 'Pb', 'H', 'Cu', 'Hg', 'Ag', 'Pt', 'Au'];
 const WATER_METALS = new Set(['K', 'Na', 'Li', 'Ba', 'Ca']);
@@ -233,7 +239,7 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     const sameCat = ca !== 'H' && cb !== 'H' ? ca.sym === cb.sym && ca.z === cb.z : ca === cb;
     if (sameCat || ia.an.sym === ib.an.sym) return {none: true, kind: 'không phản ứng', note: 'hai chất có chung ion nên không trao đổi'};
     const acidA = ca === 'H' ? a : cb === 'H' ? b : null;
-    const solidR = [a, b].filter(insoluble);
+    const solidR = [a, b].filter(inert);
     if (solidR.length) {
       // chất không tan chỉ tan trong acid mạnh khi anion là của acid yếu / dễ bay hơi hoặc là base
       const s = solidR[0];
@@ -241,6 +247,8 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
       const okSolid = acidA && STRONG_ACIDS.has(acidA) && solidR.length === 1 && (['CO3', 'SO3', 'OH', 'PO4', 'F'].includes(io.an.sym) || (io.an.sym === 'S' && io.cat !== 'H' && ['Fe', 'Zn', 'Mn'].includes(io.cat.sym)));
       if (!okSolid) return {none: true, kind: 'không phản ứng', note: `${s} không tan nên không xảy ra phản ứng trao đổi${acidA ? ' (acid không hòa tan được chất này)' : ''}`};
     }
+    // hydrocarbonate + base: ion HCO₃⁻ phản ứng với OH⁻, ghép đôi ion sẽ sai; để danh mục lo
+    if ([ia.an.sym, ib.an.sym].includes('HCO3') && [ia.an.sym, ib.an.sym].includes('OH')) return null;
     const p1 = combine(ca, ib.an);
     const p2 = combine(cb, ia.an);
     if (!p1 || !p2) return null;
@@ -267,13 +275,13 @@ export function ruleProducts(reactants: string[], cond: Set<string>): RuleResult
     const at = parseFormula(h);
     if (!t || !at) continue;
     const n = at.C;
+    if (t === 'alkane' && x === 'Br2' && !cond.has('as')) return {none: true, kind: 'không phản ứng', note: 'alkane không làm mất màu nước bromine (chỉ thế với hơi bromine khi chiếu sáng)'};
     if (t === 'alkane' && (x === 'Cl2' || x === 'Br2') && n <= 4) return {products: [`C${sub(n)}H${2 * n + 1}${x === 'Cl2' ? 'Cl' : 'Br'}`, x === 'Cl2' ? 'HCl' : 'HBr'], kind: 'phản ứng thế', note: 'alkane thế với halogen khi chiếu sáng (sản phẩm thế một lần)', cond: ['as']};
     if (t === 'alkene' && x === 'Br2') return {products: [`C${sub(n)}H${2 * n}Br2`], kind: 'phản ứng cộng', note: 'alkene làm mất màu nước bromine'};
     if (t === 'alkene' && x === 'H2') return {products: [`C${sub(n)}H${2 * n + 2}`], kind: 'phản ứng cộng', note: 'cộng hydrogen có xúc tác Ni', cond: ['t°', 'xt:Ni']};
     if (t === 'alkene' && (x === 'HBr' || x === 'HCl')) return {products: [`C${sub(n)}H${2 * n + 1}${x === 'HBr' ? 'Br' : 'Cl'}`], kind: 'phản ứng cộng', note: 'cộng HX (alkene bất đối xứng theo quy tắc Markovnikov)'};
     if (t === 'alkyne' && x === 'Br2') return {products: [`C${sub(n)}H${2 * n - 2}Br4`], kind: 'phản ứng cộng', note: 'alkyne cộng tối đa 2 phân tử Br₂ (nước bromine mất màu)'};
     if (t === 'alkyne' && x === 'H2') return {products: [`C${sub(n)}H${2 * n + 2}`], kind: 'phản ứng cộng', note: 'cộng hydrogen hoàn toàn (xúc tác Ni)', cond: ['t°', 'xt:Ni']};
-    if (t === 'alkane' && x === 'Br2' && !cond.has('as')) return {none: true, kind: 'không phản ứng', note: 'alkane không làm mất màu nước bromine'};
   }
   // alcohol / carboxylic acid theo đuôi công thức
   const tail = (f: string, t: string) => f.endsWith(t) && f.length > t.length;

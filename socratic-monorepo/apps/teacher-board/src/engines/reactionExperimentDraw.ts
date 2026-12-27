@@ -405,7 +405,7 @@ function drawVessel(ctx: CanvasRenderingContext2D, W: number, bench: number, v: 
   const dep = v.deposit ? {color: v.deposit.color, a: Math.min(1, p * 1.3)} : undefined;
   if (v.solid) {
     const floats = beaker && ['Na', 'K', 'Li', 'Ca', 'Ba'].includes(v.solid.formula);
-    const shrink = v.solid.consumed ? 1 - 0.85 * p : 1;
+    const shrink = v.solid.consumed ? 1 - (v.solid.excess ? 0.3 : 0.85) * p : 1;
     const enter = Math.min(1, t / 0.8);
     if (v.deposit && !floats) {
       nail(ctx, cx - (beaker ? 0 : 6), top - 18 + (1 - enter) * -30, bottom - 10, v.solid.color, dep, liquidTop);
@@ -480,7 +480,7 @@ function drawBurn(ctx: CanvasRenderingContext2D, W: number, bench: number, v: Vi
   ctx.ellipse(cx, sy, 14, 5, 0, 0, Math.PI);
   ctx.fill();
   const solidColor = v.solidTo && p > 0.6 ? v.solidTo.color : (v.solid?.color ?? '#A8A29E');
-  if (v.solid) solidChunk(ctx, cx, sy - 3, 7 * (v.solid.consumed ? 1 - 0.6 * p : 1), solidColor);
+  if (v.solid) solidChunk(ctx, cx, sy - 3, 7 * (v.solid.consumed ? 1 - (v.solid.excess ? 0.2 : 0.6) * p : 1), solidColor);
   if (!none && t > 0.8 && p < 0.985) {
     const amt = Math.sin(Math.min(1, p * 1.2) * Math.PI) * 0.7 + 0.3;
     if (v.light) {
@@ -536,7 +536,7 @@ function drawHeat(ctx: CanvasRenderingContext2D, W: number, bench: number, v: Vi
   // chất rắn trong ống đổi màu dần
   const c0 = v.solid?.color ?? '#A8A29E';
   const c1 = v.solidTo?.color ?? c0;
-  const k = v.solid?.consumed && !v.solidTo ? 1 - 0.9 * p : 1;
+  const k = v.solid?.consumed && !v.solidTo ? 1 - (v.solid.excess ? 0.3 : 0.9) * p : 1;
   ctx.fillStyle = mixLiquid(c0, c1, p).replace(/,[0-9.]+\)$/, ',0.95)');
   ctx.beginPath();
   ctx.ellipse(-30, w / 2 - 7, 34 * k, 6 * Math.max(0.3, k), 0, 0, Math.PI * 2);

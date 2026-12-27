@@ -8,7 +8,9 @@ import {MathText} from '../ui/MathText';
 import {answerDigest, askBoard, BoardQaError, type BoardQaAction, type BoardQaResponse, type BoardQaTurn} from '../../utils/boardQa';
 import {suggestQuestions, summarizeContext, type BoardContext} from '../../utils/boardContext';
 import {liveState} from '../../utils/liveModel';
-import {answerFromStory, modelActs, sayAfter, showOnModel} from '../../utils/modelQa';
+import {answerFromStory, modelActs, sayAfter, showOnModel, veilAnswer} from '../../utils/modelQa';
+import {givenOf} from '../../utils/problem';
+import {parseProblem} from '../../utils/problem/text';
 import {narrateOn, speak} from '../../utils/narrate';
 
 interface Turn {
@@ -79,6 +81,9 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
     if (!q) return;
     setQuery('');
     const ctx = getContext();
+    const given = ctx.simulation?.given;
+    // thanh đang che đáp số: AI không được tự đặt số lên đó
+    const hidden = (key: string) => !!given && !!ctx.simulation?.controls?.some((c) => c.key === key && c.value === '?');
     const id = nextId.current++;
     const history: BoardQaTurn[] = turns.filter((t) => t.status === 'done' && t.res).slice(-4).map((t) => ({q: t.q, a: answerDigest(t.res!.answer)}));
     setTurns((p) => [...p, {id, q, read: summarizeContext(ctx), status: 'loading'}]);
@@ -88,7 +93,7 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
     try {
       const res = await askFn({question: q, context: ctx, history, subject, signal: ctl.signal});
       const own = res.source === 'offline' ? answerFromStory(q, liveState()) : null;
-      await finish(id, own ? {answer: own, source: 'offline'} : res);
+      await finish(id, own ? {answer: own, source: 'offline'} : {...res, answer: veilAnswer({...res.answer, actions: res.answer.actions.filter((a) => !(a.type === 'set_param' && hidden(a.key)))}, given && [...given, ...givenOf(parseProblem(q))])});
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return;
       const own = answerFromStory(q, liveState());

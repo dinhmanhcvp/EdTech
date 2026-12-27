@@ -44,6 +44,19 @@ export const arrow = (x1: number, y1: number, x2: number, y2: number, stroke = C
 export const dot = (cx: number, cy: number, r = 4, fill: string = C.ink): Shape => ({t: 'circle', cx, cy, r, fill});
 /** dấu ẩn đánh dấu vật cầm của mô hình trên bảng phấn (đặt tại tâm vật); không vẽ gì */
 export const gripMark = (x: number, y: number): Shape => ({t: 'circle', cx: x, cy: y, r: 0, o: 0, grip: true});
+/** nút kéo vận tốc trên thước đứng yên: dùng khi chỗ vật đứng đổi theo chính vận tốc, cầm đầu mũi tên trên vật thì số nhảy lung tung */
+export function speedKnob(x: number, y: number, k: number, marks: number[], v: number, label: string, col: string): Shape[] {
+  const at = (u: number) => x + (u - marks[0]) * k;
+  const end = at(marks[marks.length - 1]);
+  return [
+    ln(x, y, end, y, {stroke: C.grey, w: 3, o: 0.5}),
+    ...marks.flatMap((m) => [ln(at(m), y - 5, at(m), y + 5, {stroke: C.grey, w: 1.2}), txt(at(m), y + 18, String(m).replace('-', '−'), {size: 10, fill: '#78716C'})]),
+    txt(x - 12, y + 4, label, {size: 12, bold: true, fill: col, anchor: 'end'}),
+    txt(end + 12, y + 4, 'm/s', {size: 10, fill: '#78716C', anchor: 'start'}),
+    dot(at(v), y, 7, col),
+    gripMark(at(v), y),
+  ];
+}
 export const ring = (cx: number, cy: number, r: number, stroke: string = C.ink, w = 1.8): Shape => ({t: 'circle', cx, cy, r, stroke, w});
 export const box = (x: number, y: number, w: number, h: number, fill?: string, stroke?: string): Shape => ({t: 'rect', x, y, w, h, fill, stroke});
 export const poly = (pts: [number, number][], o: Partial<Extract<Shape, {t: 'poly'}>> = {}): Shape => ({t: 'poly', pts, ...o});

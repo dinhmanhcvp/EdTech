@@ -16,7 +16,7 @@ export interface Visual {
   liquidFromName?: string;
   liquidToName?: string;
   /** chất rắn ban đầu (bị tan / đổi màu) */
-  solid?: {formula: string; color: string; colorName: string; consumed: boolean};
+  solid?: {formula: string; color: string; colorName: string; consumed: boolean; excess?: boolean};
   /** màu chất rắn sau phản ứng (nung, khử oxide) */
   solidTo?: {formula: string; color: string; colorName: string};
   deposit?: {formula: string; color: string; colorName: string};
@@ -217,7 +217,8 @@ export interface Phenomenon {
 }
 
 /** Danh sách hiện tượng ngắn để đọc nhanh trên bảng: chỉ lấy từ mô tả thí nghiệm, không thêm điều dữ liệu không có. */
-export function phenomena(v: Visual, none: boolean, dH?: number): Phenomenon[] {
+export function phenomena(v: Visual, none: boolean, dH?: number, kind = ''): Phenomenon[] {
+  if (kind === 'hòa tan') return [{kind: 'none', text: 'Chất tan dần vào nước thành dung dịch đồng nhất, không sinh ra chất mới'}];
   if (none) return [{kind: 'none', text: 'Không có phản ứng: không thấy thay đổi'}];
   const out: Phenomenon[] = [];
   const color = (c: string) => (c === 'không màu' ? 'không màu' : `màu ${c}`);

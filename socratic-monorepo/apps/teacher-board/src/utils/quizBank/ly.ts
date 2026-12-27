@@ -20,6 +20,66 @@ export const LY = String.raw`
 . Vẫn đúng tuổi thật
 . Không tính được tuổi
 
+# PHYS_TWO_MOVERS
+@ Vật lí 10 · Chuyển động thẳng đều (Khoa học tự nhiên 7 · Tốc độ)
+? Chuyển động thẳng đều: x = x₀ + v(t − t₀). Hai vật gặp nhau khi x₁ = x₂. Đi ngược chiều thì khoảng cách giảm theo tổng hai tốc độ, đi cùng chiều thì giảm theo hiệu hai tốc độ.
+= Hai xe chuyển động thẳng đều trên cùng một con đường. | Xét xem trong mỗi giờ khoảng cách giữa hai xe đổi bao nhiêu.
++ Đi ngược chiều lại gần nhau thì khoảng cách giảm theo tổng hai tốc độ | Cả hai xe cùng góp phần rút ngắn
++ Trên đồ thị tọa độ theo thời gian, lúc gặp nhau là giao điểm hai đường | Tại đó hai xe có cùng tọa độ ở cùng thời điểm
+- Đi cùng chiều thì xe sau luôn đuổi kịp xe trước nếu chờ đủ lâu | Xe sau phải nhanh hơn thì khoảng cách mới giảm
+- Đi ngược chiều thì hai xe luôn gặp nhau ở đúng giữa đường | Chỉ đúng khi hai tốc độ bằng nhau và xuất phát cùng lúc
+~ Xe sau chạy 50 km/h đuổi theo xe trước chạy 40 km/h, đang cách 20 km. Một bạn nói: “Xe sau đi hết 20 km là tới, mất 20 chia 50 giờ.” Nhận xét nào đúng? | Trong lúc xe sau đi 20 km, xe trước làm gì? | Xe trước vẫn đi tiếp, mỗi giờ xe sau chỉ rút ngắn được hiệu hai tốc độ.
+> Sau một giờ mỗi xe đi được bao xa? | Khoảng cách 20 km lúc này thay đổi bao nhiêu? | Muốn rút hết khoảng cách thì cần bao nhiêu lần như vậy?
+* Sai, vì xe trước cũng đi tiếp nên phải chia cho hiệu hai tốc độ
+. Đúng, vì xe sau chỉ cần đi hết đoạn đường đang cách xe trước
+. Sai, vì phải chia khoảng cách cho tổng hai tốc độ của hai xe
+! Hai nơi A, B cách nhau 110 km. Xe một đi từ A với 40 km/h, 30 phút sau xe hai đi từ B ngược chiều với 50 km/h. Kể từ lúc xe một đi, sau bao lâu hai xe gặp nhau? | Trong 30 phút đầu chỉ có một xe chạy. | Đoạn còn lại khi xe hai đi là 90 km, hai xe cùng rút ngắn mỗi giờ 90 km nên cần thêm 1 giờ.
+> Sau 30 phút đầu, hai xe còn cách nhau bao xa? | Từ lúc đó mỗi giờ khoảng cách giảm bao nhiêu? | Thời gian cần tìm tính từ mốc nào?
+* Sau 1,5 giờ
+. Sau 1 giờ
+. Sau 72 phút
+. Sau 2 giờ
+
+# PHYS_RAIL_ROD
+@ Vật lí 12 · Lực từ và hiện tượng cảm ứng điện từ
+? Thanh vuông góc với ray, B vuông góc với mặt phẳng mạch: ε = Blv, I = ε/R, F = BIl. Lực từ lên thanh có dòng điện cảm ứng luôn cản chuyển động của thanh (định luật Lenz).
+= Thanh dẫn được kéo trượt đều trên hai ray nối kín bằng điện trở, trong từ trường vuông góc mặt phẳng ray. | Nghĩ xem điện năng trên điện trở lấy từ đâu.
++ Kéo nhanh gấp đôi thì suất điện động trong thanh tăng gấp đôi | ε = Blv tỉ lệ thuận với tốc độ
++ Lực từ tác dụng lên thanh ngược chiều với vận tốc của nó | Đúng định luật Lenz: cản nguyên nhân sinh ra dòng điện
+- Thanh đã trượt đều thì không cần lực kéo nào nữa | Phải có lực kéo cân bằng với lực từ cản
+- Đổi chiều từ trường thì lực từ sẽ đẩy thanh chạy nhanh thêm | Dòng điện cũng đổi chiều nên lực từ vẫn cản
+~ Một bạn đề xuất: đẩy thanh một cái rồi buông, dòng điện cảm ứng sẽ thắp đèn mãi vì thanh tự chạy. Đánh giá thế nào? | Điện năng làm đèn sáng được lấy từ đâu? | Lực từ cản làm thanh chậm dần, động năng chuyển thành điện năng rồi hết.
+> Khi buông tay, còn lực nào tác dụng theo phương chuyển động? | Lực ấy cùng chiều hay ngược chiều vận tốc? | Đèn sáng tiêu thụ năng lượng, năng lượng của thanh đổi ra sao?
+* Không được, thanh chậm dần vì động năng chuyển thành điện năng
+. Được, vì dòng điện cảm ứng tạo lực đẩy thanh tiếp tục chạy tới
+. Được, vì từ trường cung cấp năng lượng mãi cho mạch điện kín
+! Thanh dài 50 cm trượt đều 5 m/s trên hai ray trong từ trường 0,4 T vuông góc, điện trở mạch 2 Ω, bỏ qua ma sát. Lực kéo cần giữ thanh chạy đều bằng bao nhiêu? | Thanh chạy đều thì lực kéo cân bằng với lực nào? | ε = 1 V, I = 0,5 A, lực từ BIl bằng 0,1 N.
+> Suất điện động trong thanh tính thế nào từ B, l, v? | Dòng điện qua mạch bao nhiêu? | Lực từ lên thanh có dòng ấy là bao nhiêu, lực kéo phải so với nó ra sao?
+* Bằng 0,1 N
+. Bằng 0,2 N
+. Bằng 0,5 N
+. Bằng 0,4 N
+
+# PHYS_PHOTOELECTRIC
+@ Vật lí 12 · Hiệu ứng quang điện (chuyên đề vật lí lượng tử)
+? Photon có năng lượng ε = hf = hc/λ. Hiện tượng quang điện xảy ra khi λ ≤ λ₀ = hc/A. Phương trình Einstein: hc/λ = A + động năng ban đầu cực đại, và e·Uₕ bằng động năng cực đại ấy.
+= Ánh sáng đơn sắc chiếu vào cathode của tế bào quang điện. | Tách hai câu hỏi: mỗi photon mạnh tới đâu, và có bao nhiêu photon.
++ Khi đã có quang điện, tăng cường độ sáng thì dòng bão hòa tăng | Nhiều photon hơn nên nhiều electron bật ra hơn mỗi giây
++ Bước sóng càng ngắn thì electron bật ra có động năng cực đại càng lớn | Photon mạnh hơn, trừ công thoát còn dư nhiều hơn
+- Ánh sáng đỏ đủ mạnh thì làm bật được electron khỏi mọi kim loại | Mỗi photon đỏ không đủ thắng công thoát của nhiều kim loại
+- Tăng cường độ sáng làm từng electron bật ra chuyển động nhanh hơn | Động năng cực đại chỉ phụ thuộc bước sóng và kim loại
+~ Tấm kẽm tích điện âm mất dần điện tích khi chiếu đèn hồ quang, nhưng đặt tấm kính chắn giữa thì không mất nữa. Giải thích nào hợp lí? | Kính cho loại bức xạ nào đi qua, giữ lại loại nào? | Kính chặn tia tử ngoại, ánh sáng nhìn thấy còn lại không đủ năng lượng để làm bật electron khỏi kẽm.
+> Đèn hồ quang phát ra những loại bức xạ nào? | Tấm kính giữ lại phần nào trong số đó? | Phần còn lọt qua có photon mạnh hay yếu so với công thoát của kẽm?
+* Kính chặn tia tử ngoại, phần sáng còn lại không đủ năng lượng
+. Kính làm chùm sáng yếu đi nên không còn đủ số photon cần thiết
+. Kính tích điện dương và hút các electron trở lại mặt tấm kẽm
+! Chiếu bức xạ 400 nm vào cathode có công thoát 2,1 eV. Cần đặt hiệu điện thế hãm cỡ bao nhiêu để dòng quang điện vừa tắt? | Đổi bước sóng ra năng lượng photon tính bằng eV trước. | Photon khoảng 3,1 eV, trừ công thoát còn khoảng 1 eV nên cần hãm bằng khoảng 1 V.
+> Một photon 400 nm mang bao nhiêu eV? | Sau khi thắng công thoát còn dư bao nhiêu cho electron? | Hiệu điện thế nào thì lấy đi đúng phần động năng ấy?
+* Khoảng 1,0 V
+. Khoảng 3,1 V
+. Khoảng 2,1 V
+. Khoảng 5,2 V
+
 # PHYS_EM_WAVE_3D
 @ Vật lí 11 · Sóng điện từ; Vật lí 12 · Mô hình sóng điện từ
 ? E, B và hướng truyền từng đôi vuông góc, lập thành tam diện thuận; E và B dao động cùng pha. Sóng cơ cần môi trường vật chất để truyền, sóng điện từ thì không.
@@ -588,7 +648,7 @@ export const LY = String.raw`
 - Điện dung tăng khi hiệu điện thế đặt vào tăng | Điện dung do cấu tạo của tụ quyết định; điện tích và hiệu điện thế cùng tăng
 + Hai tụ giống nhau ghép nối tiếp có điện dung tương đương bằng nửa mỗi tụ | Nghịch đảo của điện dung cộng lại
 - Hiệu điện thế gấp đôi thì năng lượng tụ gấp đôi | Năng lượng tỉ lệ với bình phương hiệu điện thế nên gấp bốn
-~ Đèn chớp máy ảnh dùng pin nhỏ mà lóe sáng rất mạnh. Lan cho rằng tụ điện đã “tạo thêm năng lượng”. Giải thích nào đúng? | Cùng một năng lượng, phóng ra trong thời gian ngắn hơn thì công suất thế nào? | Tụ tích năng lượng của pin trong vài giây rồi phóng ra trong khoảng một phần nghìn giây. Năng lượng không tăng, công suất mới tăng vọt.
+~ Đèn chớp máy ảnh dùng pin nhỏ mà lóe sáng rất mạnh. Lan cho rằng tụ điện đã “tạo thêm năng lượng”. Giải thích nào đúng? | Cùng một năng lượng, phóng ra trong thời gian ngắn hơn thì công suất thế nào? | Tụ tích năng lượng của pin trong vài giây rồi phóng ra trong khoảng 0,001 s. Năng lượng không tăng, công suất mới tăng vọt.
 > Năng lượng tụ có được lấy từ đâu, trong bao lâu? | Tụ phóng hết phần ấy trong bao lâu? | P = W/t: cùng W, t nhỏ đi nhiều lần thì P thế nào? Có năng lượng nào được sinh thêm không?
 * Tụ tích dần rồi phóng rất nhanh nên công suất lớn
 . Tụ làm suất điện động của pin tăng lên nhiều lần

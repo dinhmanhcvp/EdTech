@@ -97,7 +97,7 @@ const CASES: [string, string | null][] = [
   ['P(A) = n(A)/n(Ω)', 'MATH_PROBABILITY_LAB'], ['P(A) = \\frac{n(A)}{n(\\Omega)}', 'MATH_PROBABILITY_LAB'], ['P(A|B) = \\frac{P(AB)}{P(B)}', 'MATH_PROBABILITY_LAB'], ['P(A \\cup B) = P(A) + P(B) - P(AB)', 'MATH_PROBABILITY_LAB'],
   ['\\lim_{x \\to x_0} f(x) = L', 'MATH_LIMIT_CONTINUITY'], ['\\log_a(xy) = \\log_a x + \\log_a y', 'MATH_EXP_LOG'],
   // ---------------------------------------------------------------- công thức CHƯA có mô phỏng đúng bài: không được mở mô phỏng sai
-  ['n1 sin i = n2 sin r', null], ['n_1\\sin i = n_2\\sin r', null], ['ε = hf', null], ['hf = A + Wđmax', null], ['n = m/M', null], ['C% = mct/mdd.100%', null], ['z = a + bi', null], ['V = 1/3 Bh', null], ['S = πr^2', null], ['E = hc/λ', null],
+  ['n1 sin i = n2 sin r', null], ['n_1\\sin i = n_2\\sin r', null], ['ε = hf', 'PHYS_PHOTOELECTRIC'], ['hf = A + Wđmax', 'PHYS_PHOTOELECTRIC'], ['n = m/M', null], ['C% = mct/mdd.100%', null], ['z = a + bi', null], ['V = 1/3 Bh', null], ['S = πr^2', null], ['E = hc/λ', null],
   ['B = 4π.10^-7 nI', 'PHYS_MAGNETIC_FIELD'],
   ['\\vec{v}_{13} = \\vec{v}_{12} + \\vec{v}_{23}', 'PHYS_RELATIVE_VELOCITY'], ['v13 = v12 + v23', 'PHYS_RELATIVE_VELOCITY'], ['ΔA = ΔAdc + ΔAtb', 'PHYS_MEASUREMENT_ERROR'], ['\\delta A = \\frac{\\Delta A}{\\overline{A}} \\cdot 100\\%', 'PHYS_MEASUREMENT_ERROR'],
   ['S/V = 6a^2/a^3 = 6/a', 'BIO_SCALE_CELL_TYPES'], ['S/V = 3/r', 'BIO_SCALE_CELL_TYPES'], ['H = C_{n+1}/C_n . 100%', 'BIO_FOOD_WEB_ENERGY'],

@@ -315,7 +315,7 @@ function chainName(m: Skeleton): string | null {
   const head = [...by].map(([nm, ks]) => `${plain ? '' : `${ks.join(',')}-`}${TIMES[ks.length] ?? ''}${nm}`).join('-');
   const [two, three] = [multi.filter((b) => b[2] === 2), multi.filter((b) => b[2] === 3)];
   if (two.length > 3 || three.length > 1 || (two.length && three.length)) return null;
-  const num = (ks: number[]) => (long <= 3 && ks.length === 1 && !kind ? '' : `-${ks.join(',')}-`);
+  const num = (ks: number[]) => ((long === 2 || (long === 3 && !kind)) && ks.length === 1 ? '' : `-${ks.join(',')}-`);
   const un = two.length ? `${two.length > 1 ? 'a' : ''}${num(pos(p, two))}${TIMES[two.length]}en` : three.length ? `${num(pos(p, three))}yn` : 'an';
   const at = heads.map((h) => p.indexOf(h) + 1).sort(up);
   // "propan-2-ol", "propanone", "ethanol", "ethane-1,2-diol", "ethanedioic acid"

@@ -249,7 +249,7 @@ export function chainScene(fig: Fig): SceneData {
           if (a) out.push(...beast(a, bx, by, bk, t + j * 1.7 + i));
           else out.push(...ball(bx, by - 26 * bk, 22 * bk, '#8E9E6A'));
         }
-        out.push(txt(x(i), gy + 56, q, {size: n > 5 ? 13 : 16, bold: true, fill: dead ? C.red : C.ink}), txt(x(i), gy + 74, isDecay(q) ? 'sinh vật phân giải' : i === 0 ? 'sinh vật sản xuất' : `tiêu thụ bậc ${i}`, {size: 11, fill: C.grey}));
+        out.push(txt(x(i), gy + 56, q, {size: n > 5 ? 13 : 16, bold: true, fill: dead ? C.red : C.ink}), txt(x(i), gy + 74, fig.roles === 'asked' ? 'giữ vai trò gì?' : isDecay(q) ? 'sinh vật phân giải' : i === 0 ? 'sinh vật sản xuất' : `tiêu thụ bậc ${i}`, {size: 11, fill: C.grey}));
         // mũi tên dòng năng lượng sang bậc sau, hạt chạy dọc, nhiệt mất đi bay lên
         if (i < n - 1 && v[i] > GONE && v[i + 1] > GONE) {
           const [a0, a1] = [x(i) + 40 * k, x(i + 1) - 42 * k];

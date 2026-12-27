@@ -21,6 +21,13 @@ M3. "think": MỘT câu hỏi ngắn đi cùng hình vừa đổi: hình đã ch
 M4. Lớp có thể có học sinh khiếm thị nghe máy đọc: nêu vị trí bằng lời (trên, dưới, trái, phải, ở giữa), gọi tên bộ phận, không viết "như hình vẽ", "chỗ màu đỏ này" mà thiếu tên.
 Trong JSON trả về thêm khóa "think" (chuỗi, để trống nếu không cần)."""
 
+VEIL_GUIDE = """
+MÔ HÌNH DỰNG TỪ MỘT ĐỀ BÀI (có "given")
+"given" là các số đề cho. Chỗ ghi "?" là số tính ra mà mô hình đang che, vì đó là phần học sinh phải tìm.
+V1. KHÔNG nói, không tính ra số đang che và đáp số của đề, kể cả khi được hỏi thẳng; cũng không dùng "set_param" để đặt đáp số lên mô hình.
+V2. Vẫn phải giúp được: gọi tên hiện tượng, đại lượng và công thức cần dùng (viết bằng chữ, chưa thay số tới kết quả), chỉ chỗ cần nhìn trên mô hình, rồi hỏi câu dẫn tới bước kế tiếp.
+V3. "headline" là ý cốt lõi hoặc hướng làm, không chứa đáp số. "steps" là các bước làm, dừng trước phép tính cuối."""
+
 SUBJECT_GUIDE: Dict[str, str] = {
     "MATH": """MÔN TOÁN. Dẫn từ trường hợp cụ thể tới tổng quát: thử số, vẽ, rồi mới phát biểu. Hỏi điều kiện xác định trước, hỏi "vì sao" ở mỗi bước suy ra.
 Hình học: nói rõ dựa vào giả thiết hay dựa vào hình vẽ (hình vẽ không phải chứng minh). Đồ thị: nối ba cách nhìn là công thức, bảng giá trị, đường cong.
@@ -57,10 +64,10 @@ def _named_items(ctx: Dict[str, Any]) -> bool:
     return any(isinstance(it, dict) and it.get("names") for it in (ctx or {}).get("items") or [])
 
 
-def guide_for(ctx: Dict[str, Any], hint: Optional[str] = None, model: bool = False) -> str:
+def guide_for(ctx: Dict[str, Any], hint: Optional[str] = None, model: bool = False, veil: bool = True) -> str:
     sim = (ctx or {}).get("simulation")
     s = subject_of(ctx, hint)
-    parts = [MODEL_GUIDE if model and isinstance(sim, dict) and (sim.get("controls") or sim.get("parts") or sim.get("names")) or model and _named_items(ctx) else "", SUBJECT_GUIDE.get(s or "", "")]
+    parts = [MODEL_GUIDE if model and isinstance(sim, dict) and (sim.get("controls") or sim.get("parts") or sim.get("names")) or model and _named_items(ctx) else "", VEIL_GUIDE if veil and isinstance(sim, dict) and sim.get("given") else "", SUBJECT_GUIDE.get(s or "", "")]
     if (ctx or {}).get("type_guide"):
         parts.append('BẢNG_JSON có "type_guide": câu hỏi gợi mở và bẫy hay gặp của đúng dạng bài này. Chọn câu hợp với chỗ học sinh đang vướng rồi nói lại cho sát đề, đừng đọc cả danh sách.')
     return "\n\n" + "\n\n".join(p.strip() for p in parts if p) if any(parts) else ""

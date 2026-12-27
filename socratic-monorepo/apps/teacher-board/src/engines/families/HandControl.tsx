@@ -520,22 +520,38 @@ export function useHandPoint(o: HandPointOpts) {
   useEffect(() => handGrab.add(handPointTarget(() => live.current)), []);
 }
 
+/** cầm (on) / buông vật g; `undo`: hóa ra là tay tì để viết, mọi thứ phải về như trước khi cầm */
+type OnHold = (g: Grip, on: boolean, undo?: boolean) => void;
+/** sổ dùng chung của các tay trên một mô hình: đại lượng đang có tay giữ, và mọi đại lượng tay khác đã giữ kể từ lúc cầm vật 3D */
+type Busy = {taken: Set<string>; seen: Set<string>};
+const newBusy = (): Busy => ({taken: new Set(), seen: new Set()});
+const keep = (b: Busy, keys: string[]) => keys.forEach((k) => (b.taken.add(k), b.seen.add(k)));
+
 /**
  * Vật cầm là HÌNH PHẤN trên bảng (chalkHold): lõi, vật, tia sáng đã vẽ. Tay ở đâu trên hình vẽ thì vật trong mô hình ở đúng chỗ đó.
  * Tay nằm yên thì không đổi gì (có thể đang tì để ghi chú lên hình).
  */
-export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 'sliders' | 'grip'>; p: P; s?: S; set: (key: string, v: number | string) => void; onHold?: (g: Grip, on: boolean) => void}): GrabTarget {
+export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 'sliders' | 'grip'>; p: P; s?: S; set: (key: string, v: number | string) => void; onHold?: OnHold}, busy: Busy = newBusy()): GrabTarget {
+  const {taken} = busy;
   type Vals = Record<string, number | string>;
-  let held: {h: ChalkHold; from: [number, number]; go: (x: number, y: number) => Vals; was: Vals; touched: Set<string>; g: Grip | undefined; moved: boolean} | null = null;
+  let held: {h: ChalkHold; from: [number, number]; go: (x: number, y: number) => Vals; was: Vals; touched: Set<string>; keys: string[]; g: Grip | undefined; moved: boolean} | null = null;
+  /** các đại lượng vật này đổi (vật đứng yên thì `move` trả đúng giá trị đang có) */
+  const keysOf = (h: ChalkHold, item: InkGrip, x: number, y: number) => Object.keys(item.move(h.toInk(x, y), h.toInk(x, y), {...get().p, ...get().s}));
+  const free = (ks: string[]) => ks.every((k) => held?.keys.includes(k) || !taken.has(k));
+  const release = () => {
+    held?.keys.forEach((k) => taken.delete(k));
+    held = null;
+  };
   const find = (x: number, y: number): {h: ChalkHold; item: InkGrip | null} | null => {
     const {id, data} = get();
     const h = chalkHold(id);
     if (!h) return null;
-    const item = gripUnder(h, x, y);
-    return item || (data.grip && h.value && inHold(h, x, y)) ? {h, item} : null;
+    const item = gripUnder(h, x, y, (g) => free(keysOf(h, g, x, y)));
+    return item || (data.grip && h.value && free([data.grip.key]) && inHold(h, x, y)) ? {h, item} : null;
   };
   return {
     onChalk: true,
+    fork: () => chalkHoldTarget(get, busy),
     hit: (x, y) => (find(x, y) ? 0 : null),
     start: (x, y) => {
       const f = find(x, y);
@@ -546,7 +562,10 @@ export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 's
       const base = {h, was, touched: new Set<string>(), moved: false, from: [x, y] as [number, number]};
       if (item) {
         const a = h.toInk(x, y);
-        held = {...base, g: data.grip, go: (u, v) => item.move(h.toInk(u, v), a, was)};
+        const keys = keysOf(h, item, x, y);
+        // hai vật trên hình phấn: vật phụ không được làm mô hình tưởng là vật chính đang bị cầm
+        held = {...base, keys, g: data.grip, go: (u, v) => item.move(h.toInk(u, v), a, was)};
+        keep(busy, keys);
         return;
       }
       if (!h.value || !data.grip) return;
@@ -557,7 +576,8 @@ export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 's
       // cầm vào thân vật (chỗ nó đang ở, hoặc chỗ đã vẽ): giữ khoảng lệch; đặt chỗ khác: vật tới ngay dưới tay
       const c = [p[key], drawn].find((q) => half > 0 && Math.abs(q - v) <= half);
       const off = c === undefined ? 0 : c - v;
-      held = {...base, g: data.grip, go: (u, w) => ({[key]: value(h.toInk(u, w)) + off})};
+      held = {...base, keys: [key], g: data.grip, go: (u, w) => ({[key]: value(h.toInk(u, w)) + off})};
+      keep(busy, [key]);
     },
     move: (x, y) => {
       if (!held) return;
@@ -574,16 +594,17 @@ export function chalkHoldTarget(get: () => {id: string; data: Pick<SceneData, 's
     },
     // buông tay: hiện tượng chạy từ chỗ vừa đặt vật
     end: () => {
-      if (held?.moved && held.g) get().onHold?.(held.g, false);
-      held = null;
+      const g = held?.moved ? held.g : undefined;
+      release();
+      if (g) get().onHold?.(g, false);
     },
     cancel: () => {
       if (held?.moved) {
         const {was, g} = held;
         held.touched.forEach((k) => k in was && get().set(k, was[k]));
-        if (g) get().onHold?.(g, false);
-      }
-      held = null;
+        release();
+        if (g) get().onHold?.(g, false, true);
+      } else release();
     },
   };
 }
@@ -603,16 +624,25 @@ export type SceneGripOpts = {
   /** đại lượng thầy đã tự chọn bằng nhãn "Tay ↔" ('' = chưa chọn): khác vật cầm thì tay đặt ngoài vật chạy đại lượng đó như cũ */
   chip?: string;
   /** bắt đầu cầm / đã buông vật g */
-  onHold?: (g: Grip, on: boolean) => void;
+  onHold?: OnHold;
 };
 /**
  * Bàn tay trên bảng phấn cầm vật của mô hình SceneLab: bản 2D cầm vòng cam `data.grip`, bản 3D cầm vật kéo được của cảnh (`grab3`).
  * Tay đặt ngoài vật thì vật vẫn đi theo hướng tay kéo (`reach`); cảnh 3D không có vật kéo riêng thì dời theo đường đi của vật trên hình 2D.
  * Tay tì để viết (cancel) thì mọi đại lượng về như lúc cầm.
  */
-export function sceneGripTarget(get: () => SceneGripOpts): GrabTarget {
+export function sceneGripTarget(get: () => SceneGripOpts, busy: Busy = newBusy()): GrabTarget {
+  const {taken} = busy;
   let saved: {p: P; s: S} | null = null;
   let held: Grip | null = null;
+  /** đại lượng (hay '3d': vật của cảnh 3D) mà tay này đang giữ; tay khác không cầm vào được */
+  let mine: string[] = [];
+  const free = (k: string | undefined) => !k || mine.includes(k) || !taken.has(k);
+  const release = () => {
+    mine.forEach((k) => taken.delete(k));
+    mine = [];
+    saved = held = null;
+  };
   /** vật 3D của cảnh · xoay cảnh · vật trên hình 2D (cũng dùng cho cảnh 3D không có vật kéo) */
   let mode: '3d' | 'spin' | 'flat' = 'flat';
   let next = null as '3d' | 'spin' | 'flat' | null;
@@ -621,7 +651,7 @@ export function sceneGripTarget(get: () => SceneGripOpts): GrabTarget {
   let at0: [number, number] = [0, 0];
   const grips = () => {
     const {data, p, s, t} = get();
-    return gripsOf(data, s).filter((g) => gripPoint(data, p, s, t, g));
+    return gripsOf(data, s).filter((g) => free(g.key) && free(g.key2) && gripPoint(data, p, s, t, g));
   };
   /** hình đang vẽ vật g; bản 3D chỉ có khay thẻ là vẽ ra được */
   const sheet = (g: Grip) => (g.tray ? get().tray?.current : get().in3d ? null : get().svg.current) ?? null;
@@ -647,9 +677,10 @@ export function sceneGripTarget(get: () => SceneGripOpts): GrabTarget {
   };
   const el = (): Element | null => (get().in3d ? get().grab3.current?.el ?? null : get().svg.current);
   return {
+    fork: () => sceneGripTarget(get, busy),
     hit: (x, y) => {
       const {in3d, grab3, data} = get();
-      const g = in3d ? grab3.current : null;
+      const g = in3d && free('3d') && free(data.grip?.key) ? grab3.current : null;
       const on = g?.hit(x, y);
       if (on != null) return on;
       const d = nearest(x, y)?.d ?? Infinity;
@@ -659,7 +690,7 @@ export function sceneGripTarget(get: () => SceneGripOpts): GrabTarget {
     },
     reach: (x, y) => {
       const {in3d, grab3, chip, data, id} = get();
-      if (!reaches(el(), x, y, id)) return null;
+      if (!reaches(el(), x, y, id) || !free('3d') || (in3d && !free(data.grip?.key))) return null;
       const g = main();
       if (in3d) {
         // thầy đã chọn một đại lượng khác vật cầm: để tay chạy đại lượng đó như cũ
@@ -676,7 +707,7 @@ export function sceneGripTarget(get: () => SceneGripOpts): GrabTarget {
       const {in3d, grab3, data, p, s, t, onHold} = get();
       saved = {p: {...p}, s: {...s}};
       const near = nearest(x, y);
-      mode = in3d ? next ?? (grab3.current?.hit(x, y) != null ? '3d' : near ? 'flat' : 'spin') : 'flat';
+      mode = in3d ? next ?? (free('3d') && free(data.grip?.key) && grab3.current?.hit(x, y) != null ? '3d' : near ? 'flat' : 'spin') : 'flat';
       handFocus.el = el()?.closest<HTMLElement>('[data-testid="simulation-widget"]') ?? handFocus.el;
       if (mode !== 'flat') {
         held = data.grip ?? null;
@@ -687,6 +718,9 @@ export function sceneGripTarget(get: () => SceneGripOpts): GrabTarget {
         at0 = (held && gripPoint(data, p, s, t, held)) ?? [0, 0];
       }
       next = null;
+      mine = mode === 'flat' ? [held?.key, held?.key2].filter((k): k is string => !!k) : ['3d', ...(held ? [held.key] : [])];
+      if (mode !== 'flat') busy.seen = new Set(taken);
+      keep(busy, mine);
       if (held) onHold?.(held, true);
     },
     move: (x, y) => {
@@ -701,21 +735,30 @@ export function sceneGripTarget(get: () => SceneGripOpts): GrabTarget {
     end: () => {
       if (mode !== 'flat') get().grab3.current?.end();
       const g = held;
-      saved = held = null;
+      release();
       if (g) get().onHold?.(g, false);
     },
     cancel: () => {
       if (mode !== 'flat') get().grab3.current?.end();
       const was = saved;
-      saved = held = null;
+      const g = held;
+      // chỉ trả lại phần của tay này: tay khác có thể đang chỉnh đại lượng khác của cùng mô hình
+      // vật 3D tự đặt đại lượng của cảnh: trả lại mọi thứ trừ phần tay khác đã cầm trong lúc đó; xoay cảnh thì không đổi số nào
+      const keys = new Set(mine);
+      const others = busy.seen;
+      const own = (k: string) => keys.has(k) || (mode === '3d' && !others.has(k));
+      release();
       const {p, s, set} = get();
-      if (was) for (const [k, v] of [...Object.entries(was.p), ...Object.entries(was.s)]) if ((k in was.p ? p[k] : s[k]) !== v) set(k, v);
+      if (was) for (const [k, v] of [...Object.entries(was.p), ...Object.entries(was.s)]) if (own(k) && (k in was.p ? p[k] : s[k]) !== v) set(k, v);
+      if (g) get().onHold?.(g, false, true);
     },
   };
 }
 export function useSceneGrip(o: SceneGripOpts) {
   const live = useRef(o);
   live.current = o;
-  useEffect(() => handGrab.add(chalkHoldTarget(() => live.current)), []);
-  useEffect(() => handGrab.add(sceneGripTarget(() => live.current)), []);
+  // hình phấn và hình trên màn là hai chỗ cầm của cùng một mô hình: chung sổ "đại lượng nào đang có tay giữ"
+  const taken = useRef(newBusy()).current;
+  useEffect(() => handGrab.add(chalkHoldTarget(() => live.current, taken)), [taken]);
+  useEffect(() => handGrab.add(sceneGripTarget(() => live.current, taken)), [taken]);
 }

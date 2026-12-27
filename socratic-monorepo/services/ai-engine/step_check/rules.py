@@ -17,6 +17,8 @@ from .reader import NODIM, Clause, Side, clauses, clean, parse, plain_words, spl
 X = sp.Symbol("x")
 _CMP = {"<": sp.Lt, ">": sp.Gt, "≤": sp.Le, "≥": sp.Ge}
 _REJECT = re.compile(r"\(\s*(?:loại|ktm|không\s*thỏa(?:\s*mãn)?)\s*\)|\bloại\b|không\s*thỏa", re.I)
+_ANGLE = re.compile(r"alpha|beta|gamma|varphi|[A-C]")
+_LENGTH = re.compile(r"độ\s*dài|(?<!\w)cạnh|bán\s*kính|tam\s*giác", re.I)
 _CASE = re.compile(r"\bTH\s*\d|trường\s*hợp|^\s*¦?với\b|thử\s*lại|điều\s*kiện|đkxđ|đk\b", re.I)
 _PEOPLE = re.compile(r"xe|người|km|giờ|chiều\s*dài|số\s*tự\s*nhiên|nguyên|dương|âm|cạnh|đồng|khoảng|đoạn|thuộc", re.I)
 
@@ -463,7 +465,8 @@ class Checker:
             if a.unit and b.unit:
                 if a.unit[1] != b.unit[1] and NODIM not in (a.unit[1], b.unit[1]):
                     return self._leave(c, name, out + [Mark(BAD, "unit_wrong", {"sym": name or a.text, "unit": b.unit_text}, f"{a.text} và {b.text} không cùng loại đại lượng")])
-                ok = compare(a.expr * sp.nsimplify(a.unit[0]), b.expr * sp.nsimplify(b.unit[0]), b.text, True)
+                tries = [compare(u * sp.nsimplify(a.unit[0]), v * sp.nsimplify(b.unit[0]), b.text, True) for u in [a.expr, *a.alts] for v in [b.expr, *b.alts]]
+                ok = True if True in tries else tries[0]
                 if ok is False:
                     return self._leave(c, name, out + [Mark(BAD, "unit_convert", {"from": a.unit_text, "to": b.unit_text}, f"{a.text} không bằng {b.text}")])
             else:
@@ -951,6 +954,11 @@ class Checker:
                 continue
             missing = [v for v in free if not any(_close(v, r) for r in kept)]
             if missing and kept and not self.sub_var:
+                text = [self.problem] + [self.lines[k] for k in range(part["from"], part["to"] + 1)]
+                # góc của hình (α, góc A), ẩn đã cho dương, độ dài: nghiệm bị bỏ có thể đúng là phải bỏ
+                if _ANGLE.fullmatch(str(c.var)) or any(re.search(rf"(?<![A-Za-z]){re.escape(str(c.var))}\s*(?:>|≥|\\geq?(?![a-z]))\s*0", t) or _LENGTH.search(plain_words(t)) for t in text):
+                    self.marks[last] = Mark()
+                    continue
                 if not self.subject.startswith("MATH") and self.subject or _PEOPLE.search(self.problem) or self.rejected or any(_CASE.search(plain_words(self.lines[k])) for k in range(part["from"], part["to"] + 1)):
                     self.marks[last] = Mark()
                     continue

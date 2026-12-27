@@ -203,6 +203,7 @@ def clean(tex: str) -> str:
     s = (tex or "").replace("\\\\", " ; ").replace("\\Omega", "Ω")
     s = re.sub(r"(?<=\d)((?:\\[ ,;]|\s)*)(?:\\mu|μ)\s*(?=(?:\\(?:text|mathrm)\{)?[mCFAsgHTVW]\}?\s*(?:$|[;,)]))", r"\1 µ", s)
     s = re.sub(r"(?<=\d)\.(?=\d)", "˙", s)  # dấu chấm giữa hai số: thập phân, dấu nhân hay dấu ngăn hàng nghìn thì xét sau
+    s = re.sub(r"(\^\s*[+-]?\d)˙(?=\d)|˙(?=10\s*\^)", lambda m: (m.group(1) or "") + "*", s)  # 3,6.10^6 và 10^3.2: chắc chắn là dấu nhân
     s = re.sub(r"\\(?:begin|end)\s*\{[^{}]*\}", " ", s).replace("\\{", "⟨").replace("\\}", "⟩")
     s = re.sub(r"_\s*\{?\s*\\(?:text|mathrm)\s*\{([^{}]*)\}\s*\}?", lambda m: "_{" + m.group(1).strip() + "}", s)
     s = re.sub(r"_\s*(\{[^{}]*\}|[đĐ])", lambda m: "_{" + unicodedata.normalize("NFKD", m.group(1).strip("{}").replace("đ", "d").replace("Đ", "D")).encode("ascii", "ignore").decode() + "}" if _VIET.search(m.group(1)) else m.group(0), s)
@@ -336,7 +337,7 @@ def to_code(text: str, subject: str) -> str:
     s = re.sub(r"(?<=[\w)])\s*(?::)\s*(?=[\w(])", "/", s)
     s = s.replace("×", "*").replace("¦", " ")
     s = re.sub(r"(?<![A-Za-z_])(as|is|in|if|or|for|not|and|def|del|try)(?![A-Za-z_])", lambda m: " ".join(m.group(1)), s)  # 2as là 2·a·s chứ không phải từ khóa của Python
-    s = re.sub(r"(?<=\))\s*\.\s*(?=[(A-Za-z])|(?<=[A-Za-z])\s*\.\s*(?=[(A-Za-z\d])|(?<=\d)\s*\.\s*(?=[(A-Za-z])", "*", s)  # dấu chấm nhân
+    s = re.sub(r"(?<=\))\s*\.\s*(?=[(A-Za-z\d])|(?<=[A-Za-z])\s*\.\s*(?=[(A-Za-z\d])|(?<=\d)\s*\.\s*(?=[(A-Za-z])", "*", s)  # dấu chấm nhân
     s = re.sub(r"(?<![\w])(\d*)([A-Za-z_]\w*)\s*\(", lambda m: m.group(0) if m.group(2) in _NS else f"{m.group(1)}{m.group(2)}*(", s)  # x(x-3) là phép nhân, không phải hàm x
     return re.sub(r"\s+", " ", s).strip()
 
@@ -406,6 +407,7 @@ def parse(text: str, subject: str = "") -> Any:
 
 
 def read_side(text: str, subject: str) -> Side:
+    text = re.sub(r"(?<=[)}])\s*˙", "*", text)  # \frac12.6: chấm sau phân số, sau ngoặc là dấu nhân
     many = re.search(r"\d˙\d+˙\d", text) is not None and not re.search(r"\d{1,3}(?:˙\d{3}){2}", text)
     side = _read_side(text.replace("˙", "*" if many else "."), subject)
     if "˙" in text and not many:

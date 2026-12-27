@@ -13,6 +13,7 @@ import type {SimulationBlueprint} from '@socratic/types';
 import {setupHiDpiCanvas} from './visualKit';
 import {drawEquationScale} from './chemEquationDraw';
 import {drawExperiment} from './reactionExperimentDraw';
+import {ChemAmounts, ChemMeeting, amountsTell} from './ChemAmounts';
 import {matchChemEquation, type EquationMeta} from '../utils/chemBalanceBlueprint';
 import {condLabel, entriesWith, fromEntry, reactionFromEntryId, type ReactionResult} from '../utils/chemReact/complete';
 import {phenomena, pretty, type Phenomenon} from '../utils/chemReact/visual';
@@ -62,7 +63,7 @@ function Equation({r, showCoefs}: {r: ReactionResult; showCoefs: boolean}) {
         <span className="text-stone-500">{r.none ? '↛' : '⟶'}</span>
       </span>
       {r.none ? (
-        <span className="text-[14px] font-medium text-amber-700">không phản ứng</span>
+        <span className="text-[14px] font-medium text-amber-700">{r.kind === 'hòa tan' ? 'hòa tan, không phải phản ứng hóa học' : 'không phản ứng'}</span>
       ) : r.test ? (
         <span className="text-[14px] font-medium text-violet-700">hiện tượng màu (phản ứng nhận biết)</span>
       ) : (
@@ -207,15 +208,18 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
   }, [blueprint]);
 
   const reagents = useMemo(() => (r ? r.left.map((f) => ({formula: f, name: showName(f)})) : []), [r]);
-  const signs = useMemo(() => (r ? phenomena(r.visual, r.none, veil ? undefined : r.dH) : []), [r, veil]);
+  const signs = useMemo(() => (r ? phenomena(r.visual, r.none, veil ? undefined : r.dH, r.kind) : []), [r, veil]);
 
   // lời mô tả đi theo cái đang hiện: thí nghiệm, thẻ một chất, câu hỏi chọn chất; chỉ tab Cân bằng mới là chiếc cân hai đĩa
   const one = !r && ask.substance ? substance(ask.substance) : undefined;
   const oneCard = one && propertyCard(one);
   const onScale = tab === 'bal' && (r ? true : !(ask.substance || ask.choose));
-  const tell = onScale ? '' : r ? r.observations.map((o) => o.replace(/\.$/, '')).join('. ') + '.' : one ? `${pretty(one.formula)}, ${showName(one.formula)}: ${oneCard!.physical.join(', ')}.` : ask.note ?? '';
+  const given = meta.amounts?.length ? meta.amounts : undefined;
+  const sides = r ?? {left: meta.species.map((s) => s.formula), right: [], none: false};
+  const seen = onScale ? '' : r ? r.observations.map((o) => o.replace(/\.$/, '')).join('. ') + '.' : one ? `${pretty(one.formula)}, ${showName(one.formula)}: ${oneCard!.physical.join(', ')}.` : ask.note ?? '';
+  const tell = [seen, given ? amountsTell(sides, given) : ''].filter(Boolean).join(' ');
   const why = onScale ? undefined : r ? (r.none ? r.note || undefined : undefined) : oneCard?.chemical.slice(0, 2).join('. ');
-  useLiveModel(() => ({id: 'CHEM_BALANCE_SCALE', ...(tell && {story: 'CHEM_REACTION', tell: () => tell, why})}));
+  useLiveModel(() => ({id: 'CHEM_BALANCE_SCALE', ...(tell && {...(!onScale && {story: 'CHEM_REACTION'}), tell: () => tell, why})}));
   useEffect(() => liveChanged(), [tell]);
 
   const expLabels = useMemo(() => {
@@ -271,7 +275,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
   const pick = (res: ReactionResult | null) => {
     if (!res) return;
     setOverride(res);
-    setShowCoefs(true);
+    setShowCoefs(!veil);
     setTab('exp');
     setFreeze(null);
     setRunKey((k) => k + 1);
@@ -314,7 +318,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
               </button>
             )}
           </div>
-          {r.note && r.none && <div className="text-[12px] text-amber-800">{r.note}</div>}
+          {r.note && (r.none || r.source === 'given') && <div className="text-[12px] text-amber-800">{r.note}</div>}
           {r.show && <div className="text-[13px] text-stone-700">Công thức cấu tạo: <span className="font-medium">{r.show}</span></div>}
           {r.legacy && <div className="text-[11px] text-stone-500">Cách viết cũ (trước SGK 2018): {r.legacy}</div>}
           {r.ionic && (showCoefs || (!givenEq && !veil)) && (
@@ -369,6 +373,8 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
           ← chọn phản ứng khác
         </button>
       )}
+      {given && <ChemAmounts r={sides} amounts={given} />}
+      {!r && ask.choose && sides.left.length > 1 && <ChemMeeting r={sides} />}
       {r && tab === 'exp' && <Phenomena list={signs} />}
 
       <div className="flex flex-wrap items-center gap-1.5 px-1">
@@ -419,7 +425,7 @@ export const ReactionStudio: React.FC<Props> = ({blueprint, params}) => {
           {in3d ? (
             <div className="relative h-[380px] min-[1600px]:h-[500px] w-full overflow-hidden rounded-2xl border border-[#E6E4DD]" data-testid="reaction-3d">
               <Suspense fallback={<div className="p-4 text-[12px] text-stone-500">Đang tải mô hình 3D…</div>}>
-                <VeilContext.Provider value={null}><ReactionScene3D key={`${runKey}-${r.entryId ?? r.right.join('+')}`} visual={r.visual} none={r.none} reagents={reagents} freeze={freeze} onFail={() => setIn3d(false)} /></VeilContext.Provider>
+                <VeilContext.Provider value={null}><ReactionScene3D key={`${runKey}-${r.entryId ?? r.right.join('+')}`} visual={r.visual.solid?.excess ? {...r.visual, solid: {...r.visual.solid, consumed: false}} : r.visual} none={r.none} reagents={reagents} freeze={freeze} onFail={() => setIn3d(false)} /></VeilContext.Provider>
               </Suspense>
             </div>
           ) : (

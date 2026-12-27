@@ -10,7 +10,7 @@ import {balance, normalizeEquation, parseFormula} from '../chemEquation';
 import {CATALOG_LINES} from './catalog';
 import {ruleProducts} from './rules';
 import {SUBSTANCES, substance} from './substances';
-import {EXTRA_NAMES, GROUPS, LOWER_OK, REPRESENTS} from './names';
+import {EXTRA_NAMES, GROUPS, JOIN, LOWER_OK, REPRESENTS} from './names';
 import {autoObservations, deriveVisual, pretty, type ReactionCore, type Visual} from './visual';
 import {ionicEquation, type IonicEquation} from './ionic';
 
@@ -216,7 +216,7 @@ export interface Choose {
   options: {formula: string; label: string}[];
 }
 
-const VERB = /(?<!\p{L})(?:tác dụng|phản ứng|cho .{1,60}?(?:vào|tác dụng|với)|nhỏ .{1,40}?vào|sục .{1,40}?vào|đốt|nhiệt phân|điện phân|nung|hòa tan|ngâm|thả|dẫn .{1,40}?qua|lên men|thủy phân|xà phòng hóa|este hóa|ester hóa|tráng bạc|hoàn thành|viết phương trình|sản phẩm)(?!\p{L})/iu;
+const VERB = /(?<!\p{L})(?:tác dụng|phản ứng|cho .{1,60}?(?:vào|tác dụng|với)|nhỏ .{1,40}?vào|sục .{1,40}?vào|đốt|nhiệt phân|điện phân|nung|hòa tan|ngâm|thả|dẫn .{1,40}?qua|hấp thụ|khử|trộn|lên men|thủy phân|xà phòng hóa|este hóa|ester hóa|tráng bạc|hoàn thành|viết phương trình|sản phẩm)(?!\p{L})/iu;
 const OPEN_TOKEN = /^(?:\?+|…|\.{2,}|x|y|z|\(\?\))$/i;
 const ROMAN = /^[IVX]+$/;
 
@@ -259,6 +259,9 @@ function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set
   const words = raw.split(/[\s,+]+/).filter(Boolean);
   const folded = words.map((w) => foldVi(w).replace(/[^a-z0-9()]/g, ''));
   const alias = aliasList();
+  /** vị trí ngay sau chất vừa đọc: "NaOH dư, CO2" thì chữ "dư" là của NaOH */
+  let taken = -1;
+  const duBefore = (i: number) => folded[i - 1] === 'du' && taken !== i - 1;
   for (let i = 0; i < words.length; i++) {
     const w = words[i].replace(/^[("']+|[)"']+$/g, (s) => (s.includes('(') && words[i].includes(')') ? s : ''));
     if (OPEN_TOKEN.test(words[i])) {
@@ -274,7 +277,8 @@ function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set
       } else repeat.add(f);
       // "NaOH dư", "dư NaOH"
       if (folded[i + 1] === 'du') cond.add(`dư:${f}`);
-      if (folded[i - 1] === 'du') cond.add(`dư:${f}`);
+      if (duBefore(i)) cond.add(`dư:${f}`);
+      taken = i + 1;
       if (folded[i + 1] === 'thieu') cond.add(`thiếu:${f}`);
       continue;
     }
@@ -310,7 +314,8 @@ function readSide(text: string, cond: Set<string>, repeat: Set<string> = new Set
       } else repeat.add(hit.f);
       byName = true;
       const after = folded[i + hit.words.length];
-      if (after === 'du') cond.add(`dư:${hit.f}`);
+      if (after === 'du' || duBefore(i)) cond.add(`dư:${hit.f}`);
+      taken = i + hit.words.length;
       i += hit.words.length - 1;
     }
   }
@@ -337,7 +342,7 @@ function unknownParts(side: string): string[] {
 export function parseQuery(raw: string): Query | null {
   if (!raw || !raw.trim()) return null;
   const cond = new Set<string>();
-  let t = normalizeStructural(raw);
+  let t = JOIN.reduce((s, [re, w]) => s.replace(re, w), normalizeStructural(raw.normalize('NFC')));
   // điều kiện trong ngoặc "(đặc, nóng)", "(dư)"
   t = t.replace(/\(([^()]*(?:đặc|loãng|nóng|nguội|t°|to|xt|as|dư|đp|men|nóng chảy)[^()]*)\)/giu, (_, inner: string) => ` ${inner} `);
   for (const [re, c] of COND_WORDS) if (re.test(t)) cond.add(c);
@@ -625,12 +630,17 @@ export function resolveQuery(q: Query): ReactionResult | null {
   // phương trình đủ hai vế: giữ nguyên chất người viết, tra danh mục để lấy hiện tượng
   if (q.hasArrow && !q.rightOpen && !q.leftOpen && q.left.length && q.right.length) {
     const same = catalog().find((e) => e.left.length === q.left.length && e.right.length === q.right.length && q.left.every((f) => e.left.includes(f)) && q.right.every((f) => e.right.includes(f)));
+    // không có trong danh mục: đối chiếu luật; bỏ qua chỗ luật không đủ sức (đun, đặc, điện phân, HNO3, chất lưỡng tính + base)
+    const unsure = ['đặc', 't°', 'đp'].some((c) => q.cond.has(c)) || q.left.includes('HNO3') || (q.left.some((f) => /Al|Zn|Cr|Pb/.test(f)) && q.left.some((f) => /^(?:NaOH|KOH|Ba\(OH\)2|Ca\(OH\)2)$/.test(f)));
+    const rr = same || unsure ? null : ruleProducts(q.left, q.cond);
+    if (rr && 'none' in rr) return finish({left: q.left, right: [], coefs: null, cond: [], kind: rr.kind, hints: {}, none: true}, {note: `Phương trình đã viết không xảy ra: ${rr.note}.`, obs: rr.note, predicted: false, added: [], source: 'rule'});
+    const warn = rr && !q.right.every((f) => rr.products.includes(f)) ? `Hãy kiểm lại vế phải: theo quy tắc chung, sản phẩm thường là ${rr.products.map(pretty).join(', ')}.` : '';
     const la = q.left.map((f) => parseFormula(f));
     const ra = q.right.map((f) => parseFormula(f));
     const coefs = la.every(Boolean) && ra.every(Boolean) ? balance(la as never, ra as never) : null;
     return finish(
       {left: q.left, right: q.right, coefs, cond: same?.cond ?? [...q.cond].filter((c) => !c.startsWith('dư')), kind: same?.kind || 'phản ứng đã cho', hints: same?.hints ?? {}, none: false},
-      {written: q.written, note: '', obs: same?.obs || undefined, predicted: false, added: [], source: same ? 'catalog' : 'given', entryId: same?.id},
+      {written: q.written, note: warn, obs: same?.obs || undefined, predicted: false, added: [], source: same ? 'catalog' : 'given', entryId: same?.id},
     );
   }
   const scored: Scored[] = [];
@@ -639,6 +649,18 @@ export function resolveQuery(q: Query): ReactionResult | null {
     if (s != null) scored.push({e, score: s});
   }
   scored.sort((a, b) => b.score - a.score || a.e.left.length - b.e.left.length || a.e.id - b.e.id);
+  // "NaOH + H2O", "NaCl + H2O": tan ra, không phải thiếu một chất nữa để thành phản ứng khác, cũng không tự điện phân
+  if (q.left.length === 2 && q.left.includes('H2O') && !q.right.length && !['đp', 'đpdd', 't°'].some((c) => q.cond.has(c))) {
+    const f = q.left.find((x) => x !== 'H2O');
+    // acid, alcohol tan vô hạn nhưng bảng tính chất không ghi độ tan
+    const dis = f && (substance(f)?.soluble ?? (/^(?:HCl|HBr|HI|HNO3|H2SO4|H3PO4|CH3COOH|C2H5OH|CH3OH|C3H5\(OH\)3)$/.test(f) ? 'tan' : undefined));
+    const real = scored.some(({e}) => e.left.length === 2 && q.left.every((x) => e.left.includes(x)) && !e.cond.some((c) => c.startsWith('đp')));
+    if (f && !real && !ruleProducts(q.left, q.cond) && dis) {
+      const note = dis === 'tan' ? `${pretty(f)} tan trong nước tạo thành dung dịch, không có phản ứng tạo chất mới` : `${pretty(f)} hầu như không tan trong nước và không tác dụng với nước`;
+      const el = scored.filter(({e}) => e.left.length === 2 && q.left.every((x) => e.left.includes(x))).map(({e}) => ({entryId: e.id, label: entryLabel(e)}));
+      return finish({left: q.left, right: [], coefs: null, cond: [], kind: dis === 'tan' ? 'hòa tan' : 'không phản ứng', hints: {}, none: true}, {note, obs: note, predicted: false, added: [], source: 'rule', alternatives: el});
+    }
+  }
   if (scored.length) {
     const best = scored[0];
     const seen = new Set<string>([entryLabel(best.e)]);
@@ -688,6 +710,8 @@ export function completeReaction(raw: string): ReactionResult | null {
   // còn tên chưa rõ (nhóm chất, chữ lạ) thì không đoán phản ứng từ phần còn lại
   if (!q || q.choose || q.unknown.length) return null;
   const r = resolveQuery(q);
+  // đề nói chất rắn dư: hình giữ lại phần còn thừa rõ rệt
+  if (r?.visual.solid && q.cond.has(`dư:${r.visual.solid.formula}`)) r.visual.solid.excess = true;
   return r && q.notes.length ? {...r, note: [...q.notes, r.note].filter(Boolean).join(' '), nameNote: q.notes.join(' ')} : r;
 }
 

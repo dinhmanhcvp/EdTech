@@ -10,7 +10,7 @@ describe('danh mục học liệu theo SGK', () => {
     const keys = SGK_ITEMS.map((i) => `${i.id}@${i.grade}`);
     expect(new Set(keys).size).toBe(keys.length);
     for (const i of SGK_ITEMS) {
-      expect(i.lesson).toMatch(/^(Bài|Hoạt động trải nghiệm)/);
+      expect(i.lesson).toMatch(/^(Bài|Hoạt động trải nghiệm|Chuyên đề)/);
       expect(i.question.length).toBeGreaterThan(20);
     }
   });

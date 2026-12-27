@@ -354,3 +354,41 @@ describe('không va chạm với mô hình chuyên đề của mô-đun Hóa', (
     for (const t of ['nCH2=CH2 →', 'Gly + Ala', 'CuSO4 + NH3 dư', 'Al + NaOH']) expect(matchStemModel(t)?.templateId, t).toBe('CHEM_BALANCE_SCALE');
   });
 });
+
+describe('chất ít tan, phương trình sai, đọc rời, chất dư', () => {
+  const run = (t: string) => {
+    const r = completeReaction(t)!;
+    return r.none ? 'không' : `${r.left.join('+')}>${r.right.join('+')}`;
+  };
+  it.each([
+    ['FeCl3 + Ca(OH)2', 'Fe(OH)3'], ['CuSO4 + Ca(OH)2', 'Cu(OH)2'], ['MgCl2 + Ca(OH)2', 'Mg(OH)2'], ['K2CO3 + Ca(OH)2', 'CaCO3'],
+    ['CH3COOH + Ca(OH)2', '(CH3COO)2Ca'], ['H3PO4 + Ca(OH)2', 'Ca3(PO4)2'], ['H2S + Ca(OH)2', 'CaS'], ['CaSO4 + Na2CO3', 'CaCO3'],
+  ])('ít tan vẫn phản ứng: %s', (t, has) => expect(run(t)).toContain(has));
+
+  it.each(['Cu + HCl → CuCl2 + H2', 'Ag + HCl → AgCl + H2', 'Cu + H2SO4 loãng → CuSO4 + H2', 'NaCl + KNO3 → NaNO3 + KCl', 'Al2O3 + H2 → Al + H2O'])('phương trình viết sai: %s', (t) => {
+    expect(completeReaction(t)!.none).toBe(true);
+    expect(completeReaction(t)!.note).toContain('không xảy ra');
+  });
+  it('sai sản phẩm thì nhắc; đúng thì không nhắc', () => {
+    expect(completeReaction('Fe + HCl → FeCl3 + H2')!.note).toContain('FeCl₂');
+    for (const t of ['Fe + HCl → FeCl2 + H2', 'Zn(OH)2 + NaOH → Na2ZnO2 + H2O', 'CuS + HNO3 → Cu(NO3)2 + H2SO4 + NO + H2O']) {
+      expect(completeReaction(t)!.none, t).toBe(false);
+      expect(completeReaction(t)!.note, t).toBe('');
+    }
+  });
+
+  it('methane không làm mất màu nước bromine, có ánh sáng thì thế', () => {
+    expect(run('CH4 + Br2')).toBe('không');
+    expect(run('CH4 + Br2 (as)')).toContain('CH3Br');
+  });
+
+  it.each([
+    ['axit clo hi đric', 'HCl'], ['a xít clo hi đric', 'HCl'], ['axit sun phu ric', 'H2SO4'], ['axit ni tric', 'HNO3'], ['na tri hi đrô xít', 'NaOH'],
+  ])('đọc rời: %s', (said, f) => expect(parseQuery(`cho ${said} tác dụng với sắt`)!.left.filter((x) => x !== 'Fe')).toEqual([f]));
+
+  it.each([
+    ['HCl dư + NaAlO2', 'AlCl3'], ['Fe dư + HNO3 loãng', 'Fe(NO3)2'], ['Fe dư + H2SO4 đặc, nóng', 'FeSO4'], ['Ba(OH)2 dư + Al2(SO4)3', 'Ba[Al(OH)4]2+BaSO4'],
+    ['NaOH dư + ZnSO4', 'Na2[Zn(OH)4]+Na2SO4'], ['Fe dư + AgNO3', 'Fe(NO3)2+Ag'], ['AlCl3 dư + NaOH', 'Al(OH)3+NaCl'],
+    ['Ca(HCO3)2 + NaOH', 'CaCO3+Na2CO3'], ['Ca(HCO3)2 dư + NaOH', 'CaCO3+NaHCO3'], ['Ba(HCO3)2 + NaOH', 'BaCO3+Na2CO3'], ['Ca(HCO3)2 + Ca(OH)2', 'CaCO3+H2O'], ['Ba(HCO3)2 + Ba(OH)2', 'BaCO3+H2O'],
+  ])('%s', (t, has) => expect(run(t)).toContain(has));
+});

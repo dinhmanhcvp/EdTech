@@ -1239,6 +1239,27 @@
   "question": "Trước khi tra bảng: em xếp sóng vô tuyến, ánh sáng nhìn thấy, tia X theo bước sóng tăng dần. Sau khi tra: ghi chỗ em xếp sai và bước sóng thật em đọc được. Một bạn nói \"tia X và sóng radio là hai loại sóng khác bản chất\" — bảng em vừa xem phản biện thế nào?"
  },
  {
+  "id": "PHYS_TWO_MOVERS",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Hai vật chuyển động thẳng đều gặp nhau",
+  "question": "Trước khi chạy: em đoán hai xe gặp nhau gần A hay gần B hơn, vì sao? Sau khi thử: đổi một vận tốc rồi đọc lại chỗ hai đường trên đồ thị cắt nhau. Một bạn nói \"xe sau cứ đi là sẽ đuổi kịp xe trước\" — em tìm được bộ số nào bác bỏ?"
+ },
+ {
+  "id": "PHYS_RAIL_ROD",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Thanh dẫn trượt trên hai ray trong từ trường",
+  "question": "Trước khi đổi chiều từ trường: em đoán chiều dòng điện và chiều lực từ đổi thế nào? Sau khi thử: ghi chiều của v, I, F ở cả hai chiều của B. Một bạn nói \"lực từ giúp thanh chạy nhanh thêm khi mình kéo nó\" — nếu vậy năng lượng làm đèn sáng lấy từ đâu?"
+ },
+ {
+  "id": "PHYS_PHOTOELECTRIC",
+  "engine": "PHYSICS",
+  "family": "SCENE_LAB",
+  "title": "Hiện tượng quang điện: tế bào quang điện",
+  "question": "Trước khi tăng độ sáng: em đoán electron bật ra sẽ nhanh hơn hay nhiều hơn? Sau khi thử: ghi điều em thấy khi đổi độ sáng và khi đổi bước sóng. Một bạn nói \"ánh sáng đỏ đủ mạnh thì kim loại nào cũng phóng electron\" — thí nghiệm nào của em bác bỏ?"
+ },
+ {
   "id": "CHEM_ATOM_STRUCTURE",
   "engine": "CHEMISTRY",
   "family": "SCENE_LAB",

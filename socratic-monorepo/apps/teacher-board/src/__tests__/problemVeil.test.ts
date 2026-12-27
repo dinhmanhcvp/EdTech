@@ -8,7 +8,7 @@ import type {Fig} from '../utils/drawn/mech';
 import {PRESETS, withNumbers} from '../utils/presets';
 import type {SceneData} from '../utils/presets/types';
 import {problemModel} from '../utils/problem';
-import {veiledKey, veilScene, veilSpoken, veilText, type Given} from '../utils/problem/veil';
+import {CALC, veiledKey, veilScene, veilSpoken, veilText, type Given} from '../utils/problem/veil';
 import * as A from './problems.fixture';
 import * as B from './problemsReal.fixture';
 
@@ -90,6 +90,9 @@ describe('che đáp số ở mô hình dựng từ đề', () => {
     expect(veilText('T = 2π√(l/g), λ = 2L/n, f = 1/T, Cu²⁺ + 2e → Cu', g)).toBe('T = 2π√(l/g), λ = 2L/n, f = 1/T, Cu²⁺ + 2e → Cu');
     expect(veilText('Eₐ = 80, ΔH = 35', g)).toBe('Eₐ = 80, ΔH = ?');
     expect(veilText('300 N·m', [['force', 300]], true)).toBe('? N·m');
+    // số tính ra trùng giá trị với số đề cho: vẫn che
+    expect(veilText(`f = 20%, aabb: ${CALC}20%`, [['percent', 20]]).replace(CALC, '')).toMatch(/aabb: \?%/);
+    expect(veilSpoken('Đời con: 2 hoa hồng : 1 hoa trắng : 1 hoa đỏ.', [])).not.toMatch(/\d/);
     expect(veilSpoken('Bè nổi, tay kéo gấp khoảng 1,4 lần, đi 1,2 m trong 3 s.', g)).toBe('Bè nổi, tay kéo gấp mấy lần, đi 1,2 m trong bao nhiêu s.');
   });
 });

@@ -63,13 +63,27 @@ const push: Reader = (p) => own(p, (used) => {
 const FALL = /rơi tự do|thả rơi|được thả|thả (?:nhẹ |một |không |cho )|rơi (?:từ|không|xuống|trong|ở)|buông|đánh rơi/;
 const fall: Reader = (p) => own(p, (used) => {
   if (!FALL.test(p.s) || SLOPE.test(p.s) || PULLEY.test(p.s) || /lò xo|con lắc|thả (?:chìm |nổi )?(?:vào|vô|trong) (?:nước|chất|bình|dầu)|vào nước|chất lỏng|ném|điện|dính|nam châm|ống dây|nhiệt|đá lạnh/.test(p.s)) return null;
-  const g = gravity(p, used) ?? 10;
+  const given = gravity(p, used);
+  const g = given ?? 10;
+  // "trong (n) giây cuối rơi được s": s = g·n·(t − n/2), độ cao là h = g·t²/2
+  const tail = p.nums.find((n) => n.fam === 'length' && /giay cuoi/.test(`${n.before} ${n.after}`));
+  if (tail) used.add(tail);
+  const span = tail && p.nums.find((n) => n.fam === 'time' && /^\s*cuoi/.test(n.after));
+  if (span) used.add(span);
   let h = take(p, used, {fam: 'length', sym: /^[hs]$/, near: /cao|cach mat dat|gieng|sau|tang|\bh\b/});
+  if (h === undefined && tail) {
+    const n = span?.si ?? 1;
+    const end = tail.si / (g * n) + n / 2;
+    if (end < n) return null;
+    h = r3((g * end * end) / 2);
+  }
+  const derived = h !== undefined && !p.nums.some((n) => n.fam === 'length' && n.si === h);
   const t = h === undefined ? take(p, used, {fam: 'time', near: /sau|trong|het|mat|thoi gian/, not: /cuoi/}) : undefined;
   if (h === undefined && t) h = r3((g * t * t) / 2);
   if (h === undefined && !/rơi tự do/.test(p.s)) return null;
   mass(p, used);
-  return drawn({kind: 'fall', num: {h: h ?? 20}}, used, /rơi/.test(p.s) ? 2 : 1);
+  const ten = given === 10 || (given === undefined && (derived || !!t));
+  return drawn({kind: 'fall', num: {h: h ?? 20}, ...(ten ? {pick: {g: 'earth10'}} : {})}, used, /rơi/.test(p.s) ? 2 : 1);
 });
 
 const THROW = /(?<!\p{L})(?:ném|nem ngang|nem xien|bắn|phóng|đá (?:một |quả |bóng|xiên|phạt)|được đá|sút|tung|phát bóng|đẩy tạ|nhảy xa|thả hàng|phun)(?!\p{L})/u;
@@ -184,6 +198,12 @@ const lever: Reader = (p) => own(p, (used) => {
     const pull = q?.fam === 'force' && !/trong luong|vat/.test(q.before.slice(-30));
     loads.push({side: side[i] || (i ? -loads[0].side : -1), hang: /treo|móc/.test(p.s) && !pull, round: false, ...(pull ? {force: true} : {})});
   }
+  // một vật, hỏi vật kia cho cân bằng: tính theo quy tắc moment (số tính ra bị che)
+  if (things.length === 1 && /cân bằng|thăng bằng/.test(p.s) && num.d0 > 0) {
+    const bar = p.nums.find((x) => x.fam === 'length' && !arms.includes(x));
+    if (arms.length === 1 && bar && bar.si > num.d0) num.d1 = r3(bar.si - num.d0);
+    num.m1 = r3((num.m0 * num.d0) / num.d1);
+  }
   // cả thanh: đề cho thì lấy, không thì dài hơn cánh tay đòn lớn nhất một chút
   const reach = (s: number) => Math.max(0.2, ...loads.map((q, i) => (q.side === s ? num[`d${i}`] : 0)));
   const far = Math.max(reach(-1), reach(1)) * 1.15;
@@ -256,7 +276,9 @@ const buoy: Reader = (p) => own(p, (used) => {
   gravity(p, used);
   const fluid = /nuoc|chat long|dau|thuy ngan|con|bien/;
   const ds = p.nums.filter((n) => n.fam === 'density');
-  const liquid = ds.find((n) => fluid.test(n.before.slice(-34)));
+  // "thả vào nước, khối lượng riêng của gỗ là 600": tên đứng gần số nhất quyết định
+  const last = (s: string, re: RegExp) => Math.max(-1, ...[...s.matchAll(new RegExp(re.source, 'g'))].map((m) => m.index));
+  const liquid = ds.find((n) => last(n.before, fluid) > last(n.before, /(?<![a-z])(?:go|sat|thep|nhom|dong|chi|da|vang|vat|khoi(?! luong)|qua cau)(?![a-z])/));
   const solid = ds.find((n) => n !== liquid);
   [liquid, solid].forEach((n) => n && used.add(n));
   const vol = take(p, used, {fam: 'volume', near: /the tich/});
@@ -281,7 +303,7 @@ const collide: Reader = (p) => own(p, (used) => {
   // vật một đứng yên, vật hai lao tới: đổi vai để vật chạy luôn từ trái sang
   const against = /ngược chiều|đến gần nhau|lại gần nhau|tiến lại|về phía nhau/.test(p.s);
   const e = /mềm|dính|cắm vào|ghép|móc|cùng chuyển động|cùng vận tốc|vận tốc chung/.test(p.s) ? 0 : /đàn hồi/.test(p.s) ? 1 : undefined;
-  return drawn({kind: 'collide', num: pick({m1: 2, m2: 2, v1: 4, v2: 0}, {m1: ms[0], m2: ms[1] ?? (/giống nhau|cùng khối lượng|bằng nhau/.test(p.s) ? ms[0] : undefined), v1: vs[0] && r3(vs[0].si), v2: vs[1] ? r3(against ? -Math.abs(v2) : v2) : rest ? 0 : undefined, e})}, used);
+  return drawn({kind: 'collide', num: pick({m1: 2, m2: 2, v1: 4, v2: 0}, {m1: ms[0], m2: ms[1] ?? (/giống nhau|cùng khối lượng|bằng nhau/.test(p.s) ? ms[0] : undefined), v1: vs[0] && r3(vs[0].si), v2: vs[1] ? r3(against ? -Math.abs(v2) : v2) : rest ? 0 : undefined, e}), ...(/(?<!\p{L})(?:xe|toa|tàu)(?!\p{L})/u.test(p.s) ? {} : {who: /đạn/.test(p.s) && /gỗ/.test(p.s) ? 'bullet' : 'thing'})}, used);
 });
 
 const forces: Reader = (p) => own(p, (used) => {
@@ -415,7 +437,7 @@ const trip: Reader = (p) => own(p, (used) => {
 });
 
 const waves: Reader = (p) => own(p, (used) => {
-  if (/(?:hai|2) nguồn|giao thoa (?:sóng|trên mặt)|s1[^.]{0,12}s2/.test(p.s) && !/ánh sáng|khe/.test(p.s)) {
+  if (/(?:hai|2) nguồn|giao thoa (?:sóng|trên mặt)|s1[^.]{0,12}s2/.test(p.s) && !/ánh sáng|khe|điện|pin|ắc quy|mạch|song song|nối tiếp/.test(p.s)) {
     const f = p.nums.find((n) => n.fam === 'freq');
     const v = p.nums.find((n) => n.fam === 'speed');
     const lam = p.nums.find((n) => n.fam === 'length' && /buoc song|lamda/.test(n.before));

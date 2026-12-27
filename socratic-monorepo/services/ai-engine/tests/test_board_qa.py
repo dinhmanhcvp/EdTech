@@ -280,3 +280,12 @@ def test_each_subject_and_problem_type_gets_its_own_socratic_guide(client, monke
     client.post("/api/v1/canvas/ask-board", json={"question": "Gợi ý", "context": ctx, "mode": "solve"})
     system, user = fake.calls[0]
     assert "MÔN TOÁN" in system and "type_guide" in system and "MÔ HÌNH ĐANG MỞ" not in system and "Dạng nào?" in user
+
+
+def test_model_built_from_a_problem_tells_the_ai_not_to_give_the_answer():
+    from llm.socratic_guides import guide_for
+
+    given = {"simulation": {"engine": "PHYSICS", "controls": [{"key": "v"}], "given": [["speed", 2]]}}
+    assert "KHÔNG nói, không tính ra số đang che" in guide_for(given, None, True)
+    del given["simulation"]["given"]
+    assert "đang che" not in guide_for(given, None, True)

@@ -116,7 +116,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
   useLiveModel(() => ({
     id,
     effects: () => effects(liveControls({sliders: data.params}, vals, {}), vals, (q) => (full.readouts ?? []).map((r) => [r.label, r.value(q)])),
-    controls: liveControls({sliders: data.params}, vals, {}),
+    controls: liveControls({sliders: data.params}, vals, {}, veil),
     readouts: (data.readouts ?? []).map((r) => [r.label, r.value(vals)]),
     set: (k, v) => setVals((x) => ({...x, [k]: Number(v)})),
     reset: () => setVals(Object.fromEntries(data.params.map((q) => [q.key, q.value]))),

@@ -11,7 +11,7 @@ const UNITS: [string, string][] = [
   ['K', 'ken-vin'], ['Pa', 'pát-xcan'], ['s', 'giây'], ['m', 'mét'], ['g', 'gam'], ['L', 'lít'],
 ];
 const esc = (u: string) => u.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-const UNIT_RE = new RegExp(`(\\d)\\s*(${UNITS.map(([u]) => esc(u)).join('|')})(?![\\p{L}\\d₀-₉⁺⁻])`, 'gu');
+const UNIT_RE = new RegExp(`(\\d|(?<=^|[\\s=≈(:])\\?)\\s*(${UNITS.map(([u]) => esc(u)).join('|')})(?![\\p{L}\\d₀-₉⁺⁻])`, 'gu');
 const UNIT_OF = new Map(UNITS);
 
 const SIGNS: Record<string, string> = {
@@ -35,9 +35,12 @@ const geneWords = (s: string) =>
 export function speechText(s: string): string {
   // đơn vị trước, kiểu gene sau: "1 Aa" không được thành "1 am-pe"
   return geneWords(s
+    // dấu vô hình đánh dấu số tính ra (mô hình dựng từ đề)
+    .replace(/\u2060/g, '')
     // H là hen-ri khi nói về cuộn cảm, còn lại là nguyên tố hydro
     .replace(/(\d)\s*H(?![\p{L}\d₀-₉⁺⁻])/gu, (m, d: string) => (/cuộn|cảm/i.test(s) ? `${d} hen-ri` : m))
-    .replace(UNIT_RE, (_, d: string, u: string) => `${d} ${UNIT_OF.get(u)}`))
+    // T sau số là chu kì khi câu nói về phân rã; "? mm" là số đang che
+    .replace(UNIT_RE, (m, d: string, u: string) => (u === 'T' && /bán rã|phân rã|phóng xạ|\dT,/.test(s) ? m : `${d === '?' ? 'bao nhiêu' : d} ${UNIT_OF.get(u)}`)))
     .replace(/(\d)\s*·\s*(?=10[⁻⁰¹²³⁴-⁹])/g, '$1 nhân ')
     // điện tích ion (Cu²⁺, OH⁻) trước, số mũ (10⁻⁵, m²) sau
     .replace(/([²³⁴-⁹]?)([⁺⁻])(?![⁰¹²³⁴-⁹])/g, (_, n: string, sign: string) => ` ${n ? `${'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(n)} ` : ''}${sign === '⁺' ? 'cộng' : 'trừ'} `)

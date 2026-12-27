@@ -532,7 +532,7 @@ async def ask_board(request: Request):
     user = build_user_prompt(req)
     if guided:
         user += f"\n\nhint_level: {level}"
-    system = (COACH_PROMPT if coach else SOLVE_PROMPT if solve else SYSTEM_PROMPT) + guide_for(req.context, req.subject_hint, model=not guided)
+    system = (COACH_PROMPT if coach else SOLVE_PROMPT if solve else SYSTEM_PROMPT) + guide_for(req.context, req.subject_hint, model=not guided, veil=not full_solution)
     try:
         llm = await run_in_threadpool(_llm_json, system, user, g, o)  # gọi mô hình chặn tới ~14 s: không giữ vòng lặp sự kiện
     except Exception:

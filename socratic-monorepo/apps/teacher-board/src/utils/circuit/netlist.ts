@@ -37,12 +37,24 @@ export interface Part {
   f?: number;
   /** đèn: số ghi định mức "6 V – 3 W" */
   rated?: {u: number; p: number};
+  /** đề chưa cho: nhãn trên hình ghi "?" khi còn đúng số hình đang đặt */
+  hide?: boolean;
+  /** nhánh giữa mạch cầu mà đề đang hỏi: số 0 tính ra cũng là đáp số */
+  ask?: boolean;
   /** nguồn: số pin vẽ ghép nối tiếp */
   cells?: number;
+  /** nguồn ghép: đề gọi mỗi phần tử là gì ("pin" nếu không ghi) */
+  each?: string;
+  /** nguồn ghép: số dãy pin mắc song song, mỗi dãy `cells` pin; `value`, `r` vẫn là của cả bộ */
+  rows?: number;
 }
 export interface Circuit {
   parts: Part[];
   wires: Pt[][];
+  /** tên điểm của đề (A, B, M, N…) và phía đặt chữ */
+  marks?: {at: Pt; name: string; n: [number, number]}[];
+  /** tên hai điểm nối nguồn (cực dương, cực âm) khi đề đặt tên khác */
+  ends?: [string, string];
 }
 
 /** trạng thái một linh kiện khi giải; đơn vị SI */

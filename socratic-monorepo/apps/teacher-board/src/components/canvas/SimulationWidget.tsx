@@ -546,7 +546,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
     if (SELF_CONTROLLED.has(blueprint.templateId)) return {...base, ...(handRootRef.current ? domHandle(handRootRef.current) : {})};
     return {
       ...base,
-      controls: activeParameters.map((q) => ({key: q.key, label: q.label, kind: 'number' as const, value: params[q.key] ?? q.defaultValue, unit: q.unit, min: q.min, max: q.max, step: q.step})),
+      controls: activeParameters.map((q) => ({key: q.key, label: q.label, kind: 'number' as const, value: params[q.key] ?? q.defaultValue, unit: q.unit, min: q.min, max: q.max, step: q.step, ...(shownParam(q, params[q.key] ?? q.defaultValue) === '?' && {hidden: true})})),
       set: (k, v) => handleParamChange(k, Number(v)),
     };
   });
@@ -556,7 +556,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   // đọc cho HS khiếm thị: mô hình có khai báo sẵn (preset) tự đọc chi tiết; loại còn lại đọc tên, câu hỏi, lời mô tả, tham số
   useNarration(
     selfTold ? '' : [`Mô hình ${getTopicDisplayName(activeBlueprint)}`, blueprint.socraticQuestion && `Câu hỏi: ${blueprint.socraticQuestion}`, storyId && storyLines(storyId).join(' '), activeParameters.length > 0 && `Thầy cô có thể thay đổi: ${activeParameters.map((q) => `${q.label}, từ ${viNum(q.min)} đến ${viNum(q.max)} ${q.unit ?? ''}`).join('; ')}`].filter(Boolean).join('. '),
-    selfTold ? [] : [...(liveState()?.tell ? [['Đang diễn ra', liveState()!.tell!] as [string, string]] : []), ...activeParameters.map((q): [string, string] => [q.label, `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()])],
+    selfTold ? [] : [...(liveState()?.tell ? [['Đang diễn ra', liveState()!.tell!] as [string, string]] : []), ...activeParameters.map((q): [string, string] => [q.label, shownParam(q, params[q.key] ?? q.defaultValue) === '?' ? 'chưa biết' : `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()])],
   );
 
   const handleWidgetPointerDown = (e: React.PointerEvent) => {
@@ -1033,6 +1033,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                 <button data-testid={`slider-minus-${p.key}`} type="button" onClick={() => { if (autoPlayKey === p.key) setAutoPlayKey(null); handleParamChange(p.key, Math.max(p.min, Number((currentVal - p.step).toFixed(4)))); }} className="w-5 h-5 rounded-full text-stone-600 hover:bg-stone-200/70 text-xs font-bold flex items-center justify-center cursor-pointer shrink-0">−</button>
                 <input
                   type="range"
+                  aria-valuetext={shownParam(p, currentVal) === '?' ? 'chưa biết' : undefined}
                   data-testid={`slider-${p.key}`}
                   min={p.min}
                   max={p.max}
@@ -1094,6 +1095,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
                 </button>
                 <input
                   type="range"
+                  aria-valuetext={shownParam(p, currentVal) === '?' ? 'chưa biết' : undefined}
                   data-testid={`slider-${p.key}`}
                   min={p.min}
                   max={p.max}

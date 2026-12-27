@@ -213,33 +213,52 @@ export interface Quantity {
   sym?: string;
   value: number;
   dim: Dim;
+  /** dấu viết rõ trước số (`value` luôn không âm): chỉ năng lượng và điện tích dùng tới */
+  sign?: 1 | -1;
 }
+// đơn vị dài đứng trước đơn vị ngắn cùng đầu chữ; 'none' = số giữ theo đơn vị của ô (điện tích µC, dòng A, điện dung µF)
 const UNITS: [RegExp, Dim, number][] = [
-  [/^kg\/m(?:3|³)/, 'density', 1], [/^g\/cm(?:3|³)/, 'density', 1000], [/^kg/i, 'mass', 1], [/^N\/m/i, 'stiff', 1], [/^N\/cm/i, 'stiff', 100], [/^(?:cm3|cm³|ml)/i, 'volume', 1], [/^(?:dm3|dm³|l(?![a-z]))/i, 'volume', 1000],
-  [/^m\/s(?!2|²)/, 'speed', 1], [/^kJ(?:\/mol)?/i, 'energy', 1], [/^cm/, 'length', 0.01], [/^mm/, 'length', 0.001], [/^dm/, 'length', 0.1], [/^m(?![a-z])/, 'length', 1], [/^g(?![a-z])/, 'mass', 0.001], [/^N(?![a-z])/, 'force', 1],
-  [/^(?:°|độ|do(?![a-z])|\^?o(?![a-z]))/, 'angle', 1], [/^s(?![a-z])/, 'time', 1],
+  [/^kg\/m(?:3|³)/, 'density', 1], [/^g\/cm(?:3|³)/, 'density', 1000], [/^kg/i, 'mass', 1], [/^tấn/i, 'mass', 1000], [/^mg(?![a-z])/, 'mass', 1e-6], [/^N\/m(?!m)/i, 'stiff', 1], [/^N\/cm/i, 'stiff', 100], [/^(?:cm3|cm³|ml)/i, 'volume', 1], [/^(?:dm3|dm³|l(?![a-z]))/i, 'volume', 1000],
+  [/^km\/h/, 'speed', 1 / 3.6], [/^cm\/s(?!2|²)/, 'speed', 0.01], [/^m\/s(?:2|²)/, 'none', 1], [/^m\/s/, 'speed', 1], [/^kJ(?:\/mol)?/i, 'energy', 1], [/^MJ/, 'energy', 1000], [/^J(?![a-z])/, 'energy', 0.001], [/^km(?![a-z\/])/, 'length', 1000], [/^kN(?![a-z])/, 'force', 1000],
+  [/^cm(?![a-z])/, 'length', 0.01], [/^mm(?![a-z])/, 'length', 0.001], [/^dm(?![a-z])/, 'length', 0.1], [/^ms(?![a-z])/, 'time', 0.001], [/^phút/, 'time', 60], [/^m(?![a-zA-Z\/])/, 'length', 1], [/^g(?![a-z\/])/, 'mass', 0.001], [/^N(?![a-z])/, 'force', 1],
+  [/^°C/, 'none', 1], [/^(?:°|độ|do(?![a-z])|\^?o(?![a-z]))/, 'angle', 1], [/^s(?![a-z])/, 'time', 1],
+  [/^μC/, 'none', 1], [/^uC/, 'none', 1], [/^nC/, 'none', 0.001], [/^pC/, 'none', 1e-6], [/^mC/, 'none', 1000], [/^C(?![a-zA-Z])/, 'none', 1e6],
+  [/^mA(?![a-z])/, 'none', 0.001], [/^A(?![a-zA-Z])/, 'none', 1], [/^kV(?![a-z])/, 'none', 1000], [/^mV(?![a-z])/, 'none', 0.001], [/^V(?![a-z])/, 'none', 1], [/^MΩ/, 'none', 1e6], [/^kΩ/, 'none', 1000], [/^Ω/, 'none', 1],
+  [/^μF/, 'none', 1], [/^uF/, 'none', 1], [/^nF/, 'none', 0.001], [/^pF/, 'none', 1e-6], [/^mF/, 'none', 1000], [/^MHz/, 'none', 1e6], [/^kHz/, 'none', 1000], [/^Hz/, 'none', 1], [/^kW/, 'none', 1000], [/^W(?![a-z])/, 'none', 1],
 ];
+/** trông như đơn vị đo nhưng bảng không có: bỏ cả số, không coi như đơn vị gốc */
+const ODD_UNIT = /^(?:[kMGTmμncdhp]?(?:Pa|mol|eV|cal|Wb|Ω|g|N|J|W|V|A|C|F|H|K|m|s|L)(?:\/[a-zA-Z]{1,3}[²³23]?)?|tạ|yến)(?![A-Za-zÀ-ỹ0-9])/;
+const tenTo = (p: string) => p.replace(/[⁻−]/g, '-').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, (d) => String('⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(d)));
 const clean = (t: string) =>
   t
+    .replace(/\u2126/g, 'Ω')
+    .replace(/\\(?:Omega|ohm)/g, 'Ω')
+    .replace(/(\d)\s*,\s*(\d)/g, '$1.$2')
+    .replace(/\\[dt]?frac\s*\{\s*(\d+(?:\.\d+)?)\s*\}\s*\{\s*(\d+(?:\.\d+)?)\s*\}/g, '$1/$2')
+    .replace(/([=:]\s*[-−]?\s*)(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)(?![\d.])/g, (all, head, a, b) => (Number(b) ? head + Number((Number(a) / Number(b)).toPrecision(6)) : all))
+    // 5.10^-6, 5·10⁻⁶, 10^-6
+    .replace(/(?<![\d.])(?:(\d+(?:\.\d+)?)\s*(?:[.·×x*]|\\cdot|\\times)\s*)?10\s*(?:\^\s*\{?\s*([-−]?\d+)\s*\}?|([⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+))/g, (_, a, p, q) => String(Number(`${a ?? 1}e${tenTo(p ?? q)}`)))
     .replace(/\\(?:alpha)/g, 'α').replace(/\\(?:mu)/g, 'μ').replace(/\\(?:rho)/g, 'ρ').replace(/\\theta/g, 'θ')
     .replace(/\^\{?\\circ\}?|\\degree|\\circ/g, '°')
     .replace(/\\(?:text|mathrm|mathbf|operatorname|q?quad)|\\[,;:! ]|[{}$_\\]/g, ' ')
     .replace(/\^\s*3/g, '3')
     .replace(/[₀-₉]/g, (d) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(d)))
-    .replace(/µ/g, 'μ')
-    .replace(/(\d)\s*,\s*(\d)/g, '$1.$2');
+    .replace(/µ/g, 'μ');
 
 /** "m₁ = 2 kg, α = 30°, 40 cm" → các đại lượng (đổi về kg, m, N, độ, s, kg/m³, cm³, kJ) */
 export function quantitiesIn(text: string): Quantity[] {
   const s = clean(text);
   const out: Quantity[] = [];
-  const re = /(?:([A-Za-zαμρθΔ]\s?[A-Za-z]?\s?\d?)\s*[=:]\s*)?(?<![\d.A-Za-z])(\d+(?:\.\d+)?)\s*/g;
+  const re = /(?:([A-Za-zαμρθΔ]\s?[A-Za-z]?\s?\d?)\s*[=:]\s*)?([-−+]\s?)?(?<![\d.A-Za-z])(\d+(?:\.\d+)?(?:e[-+]?\d+)?)\s*/g;
   for (let m = re.exec(s); m; m = re.exec(s)) {
     const rest = s.slice(re.lastIndex);
     const u = UNITS.find(([r]) => r.test(rest));
+    if (!u && ODD_UNIT.test(rest)) continue;
     const sym = m[1]?.replace(/\s/g, '');
-    if (!u && !sym) out.push({value: Number(m[2]), dim: 'none'});
-    else out.push({sym, value: Number((Number(m[2]) * (u?.[2] ?? 1)).toPrecision(12)), dim: u?.[1] ?? 'none'});
+    // gạch ngang giữa câu là dấu nối, không phải dấu âm
+    const signed = m[2] && (sym || /(?:^|[=:(])\s*$/.test(s.slice(0, m.index))) ? {sign: (m[2].startsWith('+') ? 1 : -1) as 1 | -1} : {};
+    if (!u && !sym) out.push({value: Number(m[3]), dim: 'none', ...signed});
+    else out.push({sym, value: Number((Number(m[3]) * (u?.[2] ?? 1)).toPrecision(12)), dim: u?.[1] ?? 'none', ...signed});
   }
   return out;
 }
@@ -260,9 +279,13 @@ export interface Slot {
 }
 
 /** Ghép số liệu vào ô theo kí hiệu, rồi theo loại đơn vị và khoảng cách. Trả các ô đã điền. */
-export function fillSlots(slots: Slot[], notes: Note[], reach: number): Record<string, number> {
+export function fillSlots(slots: Slot[], notes: Note[], reach: number, signs: Record<string, 1 | -1> = {}): Record<string, number> {
   const got: Record<string, number> = {};
-  const put = (s: Slot, q: Quantity) => (got[s.key] = Number((q.value * (s.k ?? 1)).toPrecision(9)));
+  const put = (s: Slot, q: Quantity) => {
+    if (q.sign) signs[s.key] = q.sign;
+    // chỉ năng lượng mang dấu ở đây; điện tích ghép dấu với dấu vẽ ở bước sau, độ dài và khối lượng luôn dương
+    return (got[s.key] = Number((q.value * (s.k ?? 1) * (s.dim === 'energy' ? q.sign ?? 1 : 1)).toPrecision(9)));
+  };
   const loose: {q: Quantity; c: Pt}[] = [];
   for (const n of notes)
     for (const q of quantitiesIn(n.text)) {
@@ -289,7 +312,7 @@ export function notesFromText(text: string, spots: Pt[], slots: Slot[]): Note[] 
   return [...new Set(qs.map((q) => q.dim))].flatMap((dim) => {
     const own = qs.filter((q) => q.dim === dim);
     const to = readingOrder(slots.filter((s) => s.dim === dim), (s) => s.at);
-    const say = (q: Quantity) => `${q.sym ? `${q.sym} = ` : ''}${q.value} ${{mass: 'kg', length: 'm', force: 'N', angle: '°', stiff: 'N/m', time: 's', speed: 'm/s', density: 'kg/m3', volume: 'cm3', energy: 'kJ', none: ''}[q.dim]}`;
+    const say = (q: Quantity) => `${q.sym ? `${q.sym} = ` : ''}${q.sign === -1 ? '-' : q.sign ? '+' : ''}${q.value} ${{mass: 'kg', length: 'm', force: 'N', angle: '°', stiff: 'N/m', time: 's', speed: 'm/s', density: 'kg/m3', volume: 'cm3', energy: 'kJ', none: ''}[q.dim]}`;
     return own.length === to.length || own.every((q) => q.sym) ? own.map((q, i) => ({c: to[i]?.at ?? spots[0] ?? {x: 0, y: 0}, text: say(q)})) : [];
   });
 }

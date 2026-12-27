@@ -16,7 +16,24 @@ export interface SpeciesMeta {
   side: 'L' | 'R';
   atoms: Atoms;
 }
+/** một lượng chất đề cho, gắn với đúng chất của phản ứng (`utils/problem/chemText.ts`); chỉ giữ số đúng như đề viết */
+export interface ChemAmount {
+  formula: string;
+  /** dạng chất lúc đong đo: rắn, khí, lỏng, dung dịch */
+  form: 'solid' | 'gas' | 'liquid' | 'solution';
+  /** không có = đề chỉ nói "dư" */
+  fam?: 'mass' | 'volume' | 'mol' | 'conc' | 'percent';
+  value?: number;
+  unit?: string;
+  /** chữ của đề: "5,6 g" */
+  text: string;
+  role: 'reactant' | 'product';
+  /** đề tính thể tích khí theo đktc cũ (22,4 L/mol) */
+  dktc?: boolean;
+}
 export interface EquationMeta {
+  /** lượng chất đề cho (chỉ có khi mô hình dựng từ đề) */
+  amounts?: ChemAmount[];
   species: SpeciesMeta[];
   /** sản phẩm do máy dự đoán */
   predicted: boolean;
@@ -169,7 +186,9 @@ export function matchChemEquation(text: string): ChemEquationMatch | null {
       : [],
     question: plan.solution
       ? 'Với mỗi nguyên tố, số nguyên tử ở hai vế đã bằng nhau chưa? Em sẽ điều chỉnh hệ số của chất nào trước, vì sao?'
-      : plan.none
+      : plan.kind === 'hòa tan'
+        ? 'Chất tan vào nước có tạo ra chất mới không? Dựa vào đâu để phân biệt hòa tan với phản ứng hóa học?'
+        : plan.none
         ? 'Vì sao phản ứng này không xảy ra? Cần đổi chất hay điều kiện nào để có phản ứng?'
         : 'Em hãy nêu loại phản ứng này và viết thêm vế phải để kiểm tra cân bằng.',
   };

@@ -161,3 +161,7 @@ describe('vật vẽ bằng phấn: kéo đúng chiều', () => {
     expect(g.move(by(from, 80, 0), from, {...was, cut: '1'}).cut).toBe('-1');
   });
 });
+
+describe('mạch hai carbon không ghi số chỉ vị trí', () => {
+  it.each([['OH', 'ethenol'], ['NH2', 'ethenamine']])('CH₂=CH–%s', (g, name) => expect(moleculeName(zig(3, {2: g}, {0: 2}))).toBe(name));
+});

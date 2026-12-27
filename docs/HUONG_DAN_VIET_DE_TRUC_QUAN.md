@@ -312,6 +312,18 @@ Dán hoặc gõ nguyên đề (kể cả đề chép từ PDF bị ngắt dòng 
 - **Viết:** `tổng hợp vận tốc` · `công thức cộng vận tốc` · `vận tốc kéo theo` · `v13 = v12 + v23` · `\vec{v}_{13} = \vec{v}_{12} + \vec{v}_{23}`
 - **Chỉnh:** kéo thanh trượt Vận tốc thuyền so với nước; Vận tốc dòng nước; Góc lái so với phương vuông góc bờ (+ xuôi dòng); Chiều rộng sông; nút Chạy/Dừng và thanh thời gian.
 
+### PHYS_TWO_MOVERS — Hai vật chuyển động thẳng đều gặp nhau
+- **Viết:** `hai xe gặp nhau` · `bài toán đuổi kịp` · `chuyển động ngược chiều gặp nhau` · hoặc cả đề, ví dụ "Hai xe khởi hành cùng lúc từ A và B cách nhau 120 km, đi ngược chiều với vận tốc 40 km/h và 60 km/h. Hỏi sau bao lâu gặp nhau?"
+- **Chỉnh:** chọn Chiều chuyển động và Đơn vị; kéo thanh trượt Vận tốc hai xe; Khoảng cách ban đầu; Xe 2 xuất phát muộn; nút Chạy/Dừng và thanh thời gian.
+
+### PHYS_RAIL_ROD — Thanh dẫn trượt trên hai ray trong từ trường
+- **Viết:** `thanh dẫn trượt trên hai ray` · `thanh dẫn chuyển động trong từ trường` · hoặc cả đề có thanh, hai ray và từ trường.
+- **Chỉnh:** chọn Chế độ (kéo thanh, nối nguồn) và Chiều từ trường; kéo thanh trượt B; l; v; R hoặc I.
+
+### PHYS_PHOTOELECTRIC — Hiện tượng quang điện: tế bào quang điện
+- **Viết:** `hiện tượng quang điện` · `tế bào quang điện` · `giới hạn quang điện và công thoát` · `ε = hf` · `λ0 = hc/A` · hoặc cả đề cho bước sóng, công thoát, giới hạn quang điện.
+- **Chỉnh:** chọn Kim loại làm cathode; kéo thanh trượt Bước sóng; Công thoát; Hiệu điện thế U; Cường độ chùm sáng.
+
 ### PHYS_MEASUREMENT_ERROR — Sai số phép đo
 - **Viết:** `sai số phép đo` · `sai số dụng cụ và sai số ngẫu nhiên` · `đo nhiều lần lấy giá trị trung bình` · `ΔA = ΔAdc + ΔAtb` · `\delta A = \frac{\Delta A}{\overline{A}} \cdot 100\%`
 - **Chỉnh:** kéo thanh trượt Số lần đo; Độ chia nhỏ nhất; Dao động ngẫu nhiên khi đo.

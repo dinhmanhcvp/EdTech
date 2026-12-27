@@ -4,7 +4,7 @@
  */
 import type {P, PresetParam} from '../presets/types';
 import {f1} from '../presets/sceneKit';
-import {advance, arrangement, cycle, FORWARD, isDiode, isLoad, isSource, keyOf, phasor, read, rest, seenFrom, solve, type Averages, type Circuit, type Part, type PartState, type Phasor, type Solution, type States} from './netlist';
+import {advance, arrangement, cycle, FORWARD, isDiode, isLoad, isSource, keyOf, phasor, read, rest, seenFrom, solve, type Averages, type Circuit, type Part, type PartKind, type PartState, type Phasor, type Solution, type States} from './netlist';
 
 const OHMS = [10, 20, 30, 15, 5, 40];
 const LAMP_OHMS = 12;
@@ -47,7 +47,7 @@ export const slidersOf = (c: Circuit): PresetParam[] => {
       case 'battery':
         return [one('e', `Suất điện động ${q.name}`, 'V', 0.5, 24, 0.5, q.value ?? 12), one('r', `Điện trở trong của ${q.name}`, 'Ω', 0, 10, 0.1, q.r ?? 0)];
       case 'terminals':
-        return [one('e', 'Hiệu điện thế U giữa A và B', 'V', 0.5, 36, 0.5, q.value ?? 12)];
+        return [one('e', `Hiệu điện thế U giữa ${c.ends?.[0] ?? 'A'} và ${c.ends?.[1] ?? 'B'}`, 'V', 0.5, 36, 0.5, q.value ?? 12)];
       case 'ac':
         return [one('e', `Điện áp hiệu dụng ${q.name}`, 'V', 1, 240, 1, q.value ?? 12), one('f', `Tần số của ${q.name}`, 'Hz', 10, 200, 1, q.f ?? 50)];
       case 'resistor':
@@ -269,7 +269,10 @@ export function circuitModel(c: Circuit) {
     const {sol} = now;
     const I = src ? (mode === 'dc' ? -sol.i[src.id] : sol.i[src.id]) : 0;
     const U = src ? sol.u[src.id] : 0;
-    const short = srcs.some((q) => Math.abs(sol.i[q.id]) > 200 || (Math.abs(sol.i[q.id]) > 1e-3 && Math.abs(sol.u[q.id]) < 0.02 * p[key(q, 'e')]));
+    // cộng hưởng nối tiếp không điện trở: dòng khổng lồ đi qua cả cuộn cảm lẫn tụ, không phải dây nối tắt
+    const huge = (kind: PartKind) => c.parts.some((q) => q.kind === kind && Math.abs(sol.i[q.id]) > 200);
+    const ringing = mode === 'ac' && huge('inductor') && huge('capacitor');
+    const short = !ringing && srcs.some((q) => Math.abs(sol.i[q.id]) > 200 || (Math.abs(sol.i[q.id]) > 1e-3 && Math.abs(sol.u[q.id]) < 0.02 * p[key(q, 'e')]));
     const flows = c.parts.some((q) => !isSource(q) && Math.abs(sol.i[q.id]) > 1e-6) || (mode === 'dc' && (sol as Solution).wire.flat().some((i) => i !== 0));
     // tụ nối tiếp với tụ khác cũng nhìn ra điện trở vô cùng lớn, nhưng vẫn được nguồn nạp nên có hiệu điện thế
     const idle = new Set(mode === 'dc' ? c.parts.filter((q) => q.kind === 'capacitor' && Math.abs(sol.u[q.id]) < 1e-3 && seenFrom(c, st, q.id) > 1e6).map((q) => q.id) : []);
@@ -286,7 +289,9 @@ export function circuitModel(c: Circuit) {
       ? 'Mạch chưa có nguồn: vẽ thêm nguồn điện thì mới có dòng điện'
       : blown.length
         ? why(blown[0])
-        : short
+        : ringing
+          ? 'Cộng hưởng: tổng trở gần bằng 0, dòng rất lớn'
+          : short
           ? `ĐOẢN MẠCH: ${wiring.shorting.length ? `${called(wiring.shorting[0])} mắc thẳng vào hai cực nguồn` : zero.length ? `${names(zero)} đang ở 0 Ω nên hai cực nguồn như bị nối tắt` : 'hai cực nguồn nối tắt bằng dây dẫn'}, ${srcs.every((q) => p[key(q, 'r')] > 0) ? 'dòng chỉ còn bị điện trở trong cản lại' : 'dòng rất lớn, có thể cháy nguồn'}`
           : wiring.starved.length
             ? `Vôn kế ${names(wiring.starved.map((x) => x.q))} mắc nối tiếp nên gần như chặn hết dòng qua ${names(wiring.starved[0].of)}. Vôn kế phải mắc song song`
@@ -357,7 +362,7 @@ export function wayOf(c: Circuit, m: CircuitState): string {
   if (m.arr) {
     const way = / (nt|∥) /.test(m.arr) ? inWords(m.arr) : `chỉ có ${m.arr}`;
     const mid = m.wiring.middle;
-    return mid.length ? `mạch cầu, ${mid[0].name} ở nhánh giữa; coi ${mid[0].name} như dây nối thì ${way}` : way;
+    return mid.length ? `mạch cầu, ${called(mid[0])} ở nhánh giữa; coi ${called(mid[0])} như dây nối thì ${way}` : way;
   }
   if (!m.src || m.I === 0) return m.blocked ? 'tụ chặn dòng một chiều' : 'mạch hở';
   return c.parts.some((q) => isLoad(q) && Math.abs(m.sol.i[q.id]) > 1e-6) && !m.short && m.mode !== 'mixed' && !c.parts.some((q) => q.kind === 'transformer') ? 'mạch cầu, mạng nhiều nút: không gộp được thành nối tiếp và song song' : '–';
@@ -373,11 +378,13 @@ export const rangeFor = (v: number): number => {
 /**
  * Số đo đầy đủ của linh kiện đang xem, một dòng dưới hình. `now`: số tức thời của mạch một chiều có tụ, cuộn cảm; `full`: thang của đồng hồ.
  */
+export const unsaid = (q: Part, i: number, u: number, text: string): string =>
+  q.ask && Math.abs(q.kind === 'voltmeter' ? u : i) < 1e-4 ? text.replace(/(?<![\d,])0(?= [mµ]?[AVW](?![a-zA-Z]))/g, '?') : text;
 export function detailOf(c: Circuit, q: Part, m: CircuitState, p: P, now: Pick<Solution, 'i' | 'u'>, full: number): string {
   const v = (k: string) => p[key(q, k)];
   const dc = m.mode === 'dc';
   const [i, u] = dc ? [now.i[q.id], now.u[q.id]] : [m.sol.i[q.id], m.sol.u[q.id]];
-  const iu = `I = ${amp(Math.abs(i))}; U = ${volt(Math.abs(u))}`;
+  const iu = unsaid(q, i, u, `I = ${amp(Math.abs(i))}; U = ${volt(Math.abs(u))}`);
   const w = dc && q.kind !== 'pot' ? Math.abs(i * u) : powerOf(m, q);
   if (m.blown.includes(q)) return `${q.name}: ${q.kind === 'fuse' ? 'đã đứt' : 'đã cháy'}, chỗ này thành hở nên I = 0`;
   switch (q.kind) {
@@ -395,9 +402,9 @@ export function detailOf(c: Circuit, q: Part, m: CircuitState, p: P, now: Pick<S
       return `${q.name}: ${num(m.st[q.id].f!)} Hz; ${iu}${m.ph && m.src && m.I > 1e-6 ? `; cosφ = ${num(Math.cos((phase(m, q) * Math.PI) / 180))}` : ''}`;
     case 'ammeter':
     case 'galvanometer':
-      return Math.abs(i) > 200 ? `${q.name}: quá tải` : `${q.name} chỉ ${amp(Math.abs(i))}, thang đo tới ${amp(full)}`;
+      return Math.abs(i) > 200 ? `${q.name}: quá tải` : `${unsaid(q, i, u, `${q.name} chỉ ${amp(Math.abs(i))}`)}, thang đo tới ${amp(full)}`;
     case 'voltmeter':
-      return `${q.name} chỉ ${volt(Math.abs(u))}, thang đo tới ${volt(full)}`;
+      return `${unsaid(q, i, u, `${q.name} chỉ ${volt(Math.abs(u))}`)}, thang đo tới ${volt(full)}`;
     case 'fuse':
       return `${q.name}: I = ${amp(Math.abs(i))}, chịu được tới ${amp(v('i'))}`;
     case 'capacitor':
@@ -410,7 +417,7 @@ export function detailOf(c: Circuit, q: Part, m: CircuitState, p: P, now: Pick<S
     case 'led':
       return m.avg ? `${q.name}: dòng trung bình ${amp(m.avg.mi[q.id])}, chỉ theo một chiều` : `${q.name}: ${i > 1e-6 ? 'dẫn' : 'chặn'}, ${iu}`;
     default:
-      return `${q.name}: ${iu}; P = ${watt(w)}${ratedNote(q, w)}`;
+      return `${q.name}: ${iu}; ${unsaid(q, i, u, `P = ${watt(w)}`)}${ratedNote(q, w)}`;
   }
 }
 
@@ -508,11 +515,11 @@ export function readoutsOf(c: Circuit, model: (p: P) => CircuitState): Row[] {
           return `phần MC ${num((p[key(q, 'r')] * p[key(q, 'x')]) / 100)} Ω có ${amp(Math.abs(x))}; phần CN ${num(p[key(q, 'r')] * (1 - p[key(q, 'x')] / 100))} Ω có ${amp(Math.abs(y))}`;
         }
         const extra = q.kind === 'thermistor' || q.kind === 'ldr' ? `điện trở ${num(ohmsOf(q, p))} Ω; ` : '';
-        return `${extra}${amp(i)}; ${volt(u)}; ${watt(w)}${ratedNote(q, w)}`;
+        return `${extra}${unsaid(q, i, u, `${amp(i)}; ${volt(u)}; ${watt(w)}`)}${ratedNote(q, w)}`;
       },
     })),
-    ...of('ammeter', 'galvanometer').map((q) => ({label: `Số chỉ ${q.kind === 'ammeter' ? 'ampe kế' : 'điện kế'} ${q.name}${calm}`, value: (p: P) => ((i) => (i > 200 ? 'quá tải' : amp(i)))(iu(p, q)[0])})),
-    ...of('voltmeter').map((q) => ({label: `Số chỉ vôn kế ${q.name}${calm}`, value: (p: P) => volt(iu(p, q)[1])})),
+    ...of('ammeter', 'galvanometer').map((q) => ({label: `Số chỉ ${q.kind === 'ammeter' ? 'ampe kế' : 'điện kế'} ${q.name}${calm}`, value: (p: P) => (([i, u]) => (i > 200 ? 'quá tải' : unsaid(q, i, u, amp(i))))(iu(p, q))})),
+    ...of('voltmeter').map((q) => ({label: `Số chỉ vôn kế ${q.name}${calm}`, value: (p: P) => (([i, u]) => unsaid(q, i, u, volt(u)))(iu(p, q))})),
     ...Cs.map((q) => ({
       ...own(q),
       label: mode === 'dc' ? `Tụ ${q.name}: hiệu điện thế, điện tích khi đã nạp đầy` : `Tụ ${q.name}: cường độ, điện áp hiệu dụng`,
@@ -529,12 +536,15 @@ export function readoutsOf(c: Circuit, model: (p: P) => CircuitState): Row[] {
       label: mode === 'dc' ? `Cuộn cảm ${q.name}: dòng khi ổn định, năng lượng từ trường` : `Cuộn cảm ${q.name}: cường độ, điện áp hiệu dụng`,
       value: (p: P) => {
         const [i, u] = iu(p, q);
+        // đoản mạch lí tưởng: dòng tăng mãi, số năng lượng tính ra vô nghĩa
+        if (mode === 'dc' && i > 200 && model(p).short) return 'rất lớn; không tính được năng lượng';
         return mode === 'dc' ? `${amp(i)}; ${scaled(0.5 * p[key(q, 'l')] * i * i, 'J', 0.1)}` : `${amp(i)}; ${volt(u)}`;
       },
     })),
     ...(mode === 'dc' && Cs.length + Ls.length
       ? [{label: Cs.length + Ls.length > 1 ? 'Thời gian để đi được 63% tới lúc ổn định' : 'Hằng số thời gian', value: (p: P) => {
-          const {tau, osc} = model(p);
+          const {tau, osc, short, sol} = model(p);
+          if (short && Ls.some((q) => Math.abs(sol.i[q.id]) > 200)) return '–';
           const s = (v: number) => (v < 0.1 ? `${num(v * 1e3)} ms` : `${num(v)} s`);
           return [tau ? s(tau) : '', osc ? `chu kì dao động riêng ${s(osc)}` : ''].filter(Boolean).join('; ') || 'gần như tức thời';
         }}]

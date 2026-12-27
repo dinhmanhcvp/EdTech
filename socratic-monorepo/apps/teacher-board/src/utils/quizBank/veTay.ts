@@ -580,6 +580,26 @@ export const VE_TAY = String.raw`
 . 0
 . 3/4
 
+# DRAWN_LINKAGE
+@ Sinh học 12 · Liên kết gene và hoán vị gene
+? Giao tử liên kết mỗi loại (1 − f)/2, giao tử hoán vị mỗi loại f/2, f không quá 50%. Ruồi giấm đực không trao đổi chéo. Lai phân tích: tỉ lệ kiểu hình đời con đúng bằng tỉ lệ giao tử của cơ thể dị hợp.
+= Cặp nhiễm sắc thể tương đồng mang hai gene, có hoặc không có chỗ bắt chéo. | Xem hai allele nào đang nằm chung trên một nhiễm sắc thể trước khi viết giao tử.
++ Cơ thể AB/ab không trao đổi chéo chỉ cho hai loại giao tử | Hai gene đi cùng nhiễm sắc thể: AB và ab
+- Cơ thể Ab/aB cho giao tử liên kết là AB và ab | Liên kết giữ nguyên cách xếp: Ab và aB
++ Ruồi giấm đực dị hợp hai cặp gene liên kết chỉ cho giao tử liên kết | Ruồi giấm đực không trao đổi chéo
+- Tần số hoán vị gene càng lớn khi hai gene nằm càng gần nhau | Càng xa nhau càng dễ có chỗ bắt chéo ở giữa
+~ Lai phân tích một cây dị hợp hai cặp gene, đời con có bốn kiểu hình nhưng hai kiểu rất đông, hai kiểu rất ít. Nam nói “hai gene phân li độc lập, chỉ là do may rủi”. Lập luận nào đúng hơn? | Phân li độc lập thì bốn loại giao tử phải xấp xỉ nhau thế nào? | Hai gene cùng nằm trên một nhiễm sắc thể và có hoán vị: hai lớp đông là giao tử liên kết, hai lớp ít là giao tử hoán vị. Phân li độc lập thì bốn lớp phải gần bằng nhau.
+> Cây đồng hợp lặn góp allele gì vào đời con? | Vậy kiểu hình đời con phản ánh giao tử của bên nào? | Bốn loại giao tử chênh nhau nhiều và đi thành từng cặp nói lên điều gì?
+* Hai gene liên kết có hoán vị, lớp đông là giao tử liên kết
+. Hai gene phân li độc lập, lệch là do số con thu được còn ít
+. Hai gene liên kết hoàn toàn, lớp ít là do đột biến mới sinh
+! Cơ thể Ab/aB giảm phân có hoán vị gene với tần số 30%. Tỉ lệ giao tử AB là bao nhiêu? | Với dị hợp chéo, AB thuộc loại liên kết hay hoán vị? | AB là giao tử hoán vị, mỗi loại hoán vị chiếm f/2 = 15%.
+> Hai nhiễm sắc thể của cơ thể này mang những allele nào? | Giao tử AB có giống nhiễm sắc thể nào trong hai cái đó không? | Loại hoán vị chia đều tần số f cho mấy loại giao tử?
+* 15%
+. 35%
+. 30%
+. 25%
+
 # DRAWN_CIRCULATION
 @ Sinh học 11 · Vận chuyển các chất trong cơ thể động vật
 ? Máu chảy từ nơi áp lực cao sang nơi áp lực thấp; tâm thất trái đẩy máu đi khắp cơ thể, tâm thất phải chỉ lên phổi. Qua mao mạch, áp lực máu giảm mạnh. Động vật hằng nhiệt cần nhiều oxygen hơn.

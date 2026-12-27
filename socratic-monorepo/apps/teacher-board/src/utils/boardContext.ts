@@ -14,6 +14,7 @@ import {goalOf} from './geoCoach';
 import {figureOf, figureSections} from './figureMark';
 import type {LiveState} from './liveModel';
 import {modelContext, type ModelContext} from './modelQa';
+import {veiledKey, veilText, type Given, type Veil} from './problem/veil';
 
 export const BOARD_W = 1200;
 export const BOARD_H = 675;
@@ -68,6 +69,8 @@ export interface BoardContext {
     params: Record<string, number>;
     parameters: {key: string; label: string; unit: string; min: number; max: number}[];
     meta: Record<string, string | number | boolean>;
+    /** mô hình dựng từ đề: các số đề cho. Số khác (hiện "?") là đáp số học sinh phải tìm, AI không được nói ra */
+    given?: Given[];
   } & Partial<ModelContext>;
 }
 
@@ -142,18 +145,25 @@ function solidItem(s: Stroke): BoardItem {
 
 function simulationOf(bp: SimulationBlueprint | null | undefined, live?: Record<string, number>): BoardContext['simulation'] | undefined {
   if (!bp) return undefined;
+  const given = bp.meta?.given as Given[] | undefined;
+  const veil: Veil | null = given ? {given, set: bp.meta?.set ? Object.keys(bp.meta.set as object) : undefined} : null;
+  const shut = (s: string) => (given ? veilText(s, given) : s);
   const params: Record<string, number> = {};
-  for (const p of bp.parameters ?? []) params[p.key] = r2(live?.[p.key] ?? p.defaultValue);
+  for (const p of bp.parameters ?? []) {
+    const v = live?.[p.key] ?? p.defaultValue;
+    if (!veiledKey(veil, {...p, value: p.defaultValue}, {[p.key]: v})) params[p.key] = r2(v);
+  }
   const meta: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(bp.meta ?? {})) {
     if (Object.keys(meta).length >= 12) break;
-    if (typeof v === 'number' || typeof v === 'boolean') meta[k] = v;
-    else if (typeof v === 'string' && v.length <= 120 && !v.trim().startsWith('<')) meta[k] = v; // bỏ SVG/chuỗi dài
+    if (typeof v === 'boolean' || (typeof v === 'number' && !given)) meta[k] = v; // số lẻ không đơn vị trong meta: không biết có phải đáp số nên không gửi
+    else if (typeof v === 'string' && v.length <= 120 && !v.trim().startsWith('<')) meta[k] = shut(v); // bỏ SVG/chuỗi dài
   }
   return {
     templateId: bp.templateId,
     engine: bp.engine,
-    latex: clip(bp.recognizedLatex, 300),
+    latex: clip(shut(bp.recognizedLatex ?? ''), 300),
+    ...(given ? {given} : {}),
     params,
     parameters: (bp.parameters ?? []).slice(0, 12).map((p) => ({key: p.key, label: clip(p.label, 40), unit: p.unit, min: p.min, max: p.max})),
     meta,
@@ -189,7 +199,7 @@ export function buildBoardContext(input: {
   const sel = (input.selected ?? []).map((s) => s.id).filter((id) => ids.has(id));
   if (sel.length) ctx.selection = {item_ids: sel};
   const sim = simulationOf(input.blueprint, input.params);
-  if (sim) ctx.simulation = input.live ? {...sim, ...modelContext(input.live)} : sim;
+  if (sim) ctx.simulation = input.live ? {...sim, ...modelContext(input.live, sim.given)} : sim;
   if (input.subject) ctx.subject = input.subject;
   if (input.lesson) ctx.lesson = input.lesson;
   return ctx;

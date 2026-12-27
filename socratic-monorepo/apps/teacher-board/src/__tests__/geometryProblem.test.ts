@@ -151,3 +151,32 @@ describe('đề lăng trụ có điểm trên mặt đáy trên', () => {
     expect(g[0]).toBeCloseTo((sc.pts["A'"][0] + sc.pts["B'"][0] + sc.pts["C'"][0]) / 3);
   });
 });
+
+describe('số đo nói liền và số đo vô lí', () => {
+  const ratio = (text: string, a: string, b: string) => {
+    const s = buildScene(text).scene!;
+    const L = (n: string) => Math.hypot(...[0, 1, 2].map((i) => s.pts[n[0]][i] - s.pts[n[1]][i]));
+    return L(a) / L(b);
+  };
+  it.each([
+    ['tam giác ABC AB = 3 AC = 4 góc A bằng 90 độ', 'AC', 'AB', 4 / 3],
+    ['Cho hình chóp S.ABCD đáy là hình chữ nhật có AB = 3 AD = 4 SA vuông góc đáy SA = 6', 'AD', 'AB', 4 / 3],
+    ['Cho hình chóp S.ABC có đáy là tam giác đều cạnh 2, SA = 3 vuông góc đáy', 'SA', 'AB', 1.5],
+    ['Cho đường tròn tâm O bán kính 5, dây AB dài 8', 'OA', 'AB', 5 / 8],
+    ['Cho đường tròn tâm O bán kính 5 cm. Vẽ dây AB có độ dài 8 cm', 'OA', 'AB', 5 / 8],
+  ])('%s', (text, a, b, k) => expect(ratio(text, a, b)).toBeCloseTo(k, 6));
+  const warned = (text: string) => buildScene(text).ignored.filter((x) => x.startsWith('Số đo vô lí'));
+  it.each([
+    'Cho tam giác ABC có AB = 3, AC = 4, BC = 8',
+    'Cho tam giác ABC có AB = 3, AC = 4, BC = 7',
+    'Cho tam giác ABC vuông tại A có AB = 5, BC = 3',
+    'Cho tam giác ABC có AB = 6, AC = 8, BC = 10. N thuộc AC sao cho AN = 10',
+  ])('báo cho thầy cô: %s', (text) => expect(warned(text).length).toBeGreaterThan(0));
+  it.each([
+    'Cho tam giác ABC vuông tại A, AB = 6, BC = 10. N thuộc AC sao cho AN = 3',
+    'Cho đoạn thẳng AC = 5, M thuộc AC, AM = 2, MC = 3',
+    'Cho tam giác ABC có AB = 2,5 cm, AC = 6 cm, BC = 6,5 cm',
+    'Cho tam giác ABC có AB = 1 m, AC = 80 cm, BC = 50 cm',
+    'Cho tam giác ABC có AB = a, AC = a√3, BC = 2a',
+  ])('không báo oan: %s', (text) => expect(warned(text)).toEqual([]));
+});

@@ -55,10 +55,10 @@ export const inHold = (h: ChalkHold, x: number, y: number): boolean => {
   return p.x > h.box.x0 - PAD && p.x < h.box.x1 + PAD && p.y > h.box.y0 - PAD && p.y < h.box.y1 + PAD;
 };
 /** vật dưới tay: vùng hẹp nhất chứa tay, không có thì vật gần nhất trong tầm bàn tay */
-export const gripUnder = (h: ChalkHold, x: number, y: number): InkGrip | null => {
+export const gripUnder = (h: ChalkHold, x: number, y: number, free: (g: InkGrip) => boolean = () => true): InkGrip | null => {
   const p = h.toInk(x, y);
   const gap = (b: Box) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
   const size = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0);
-  const near = (h.grips ?? []).filter((g) => gap(g.box) < PAD);
+  const near = (h.grips ?? []).filter((g) => gap(g.box) < PAD && free(g));
   return near.sort((a, b) => gap(a.box) - gap(b.box) || size(a.box) - size(b.box))[0] ?? null;
 };

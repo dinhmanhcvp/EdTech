@@ -459,7 +459,8 @@ export function springScene(fig: Fig): SceneData {
     draw: (p, t) => {
       const show = p.show === 1;
       const label = kg(p.m);
-      const s = Math.min(8, 60 / p.A);
+      // tỉ lệ vẽ không đổi theo A, kẻo vật cầm đi ngược tay khi kéo biên độ
+      const s = Math.min(8, 60 / Math.max(10, fig.num.A));
       const b = 40 + 18 * Math.cbrt(p.m);
       const out: Shape[] = [];
       if (flat) {

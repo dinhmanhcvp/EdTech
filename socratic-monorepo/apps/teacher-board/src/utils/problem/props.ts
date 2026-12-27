@@ -53,7 +53,9 @@ const THINGS: [string, RegExp, Draw][] = [
   ['slits', /hai khe|khe (?:hep|young|i ?-?ang)/, (x, y) => [poly([[x - 7, y - 118], [x + 7, y - 118], [x + 7, y], [x - 7, y]], {fill: '#4A525E', stroke: '#2E343C', w: 1.2}), ln(x - 8, y - 70, x + 8, y - 70, {stroke: '#FDF6D8', w: 5}), ln(x - 8, y - 48, x + 8, y - 48, {stroke: '#FDF6D8', w: 5})]],
   ['laser', /tia (?:sang|toi|laser|laze)|chum sang|den laser|but laser/, (x, y) => [ln(x - 6, y - 46, x + 60, y - 28, {stroke: '#E0462E', w: 3.2, arrow: true}), ...laser([x - 6, y - 46], [x + 60, y - 28], 48)]],
   ['bulb', /bong den|(?<![a-z])den(?= (?:ghi|co|loai|d\d|\d))/, art('bulb', {glow: 0.5}, -58)],
-  ['resistor', /dien tro(?! suat| trong)|bien tro/, art('resistor', {w: 92}, -34)],
+  ['photocell', /te bao quang dien/, (x, y) => [{t: 'rect', x: x - 54, y: y - 88, w: 108, h: 62, rx: 30, fill: '#DCEBF8', o: 0.7, stroke: '#6E8FB0', sw: 2}, {t: 'rect', x: x - 40, y: y - 76, w: 9, h: 38, rx: 3, fill: '#9AA3AE', stroke: C.ink, sw: 1}, {t: 'rect', x: x + 32, y: y - 76, w: 6, h: 38, rx: 3, fill: '#B8963E', stroke: C.ink, sw: 1}, ...[[-14, -66], [4, -50], [16, -68]].flatMap(([dx, dy]): Shape[] => [{t: 'circle', cx: x + dx, cy: y + dy, r: 4, fill: '#3D6FB4'}]), ln(x - 36, y - 26, x - 36, y, {stroke: C.ink, w: 2}), ln(x + 35, y - 26, x + 35, y, {stroke: C.ink, w: 2})]],
+  ['galvano', /dien ke/, meter('G')],
+  ['resistor', /dien tro(?! suat| trong)|bien tro|(?<![a-z\d])r ?[1-9](?= ?(?:=|bang|la|co) ?\d)/, art('resistor', {w: 92}, -34)],
   ['cap', /tu dien|(?<![a-z])tu (?=c\d?(?![a-z])|co dien dung)/, (x, y) => [ln(x - 52, y - 44, x - 9, y - 44, {stroke: C.ink, w: 3}), ln(x + 9, y - 44, x + 52, y - 44, {stroke: C.ink, w: 3}), ...[-9, 9].map((d) => ({t: 'rect', x: x + d - 4, y: y - 78, w: 8, h: 68, rx: 2, fill: '#8FA3B8', grad: ['#5F7488', '#DDE6EE', '#7D92A6'], gdir: 'h', stroke: '#4E6072'}) as Shape)]],
   ['coil', /cuon (?:cam|day)|ong day/, (x, y) => coil(x - 52, y - 34, x + 52, y - 34, 11, 18, '#C77B45')],
   ['loop', /khung day|vong day/, (x, y) => [0, 5, 10].map((d) => poly([[x - 44 + d, y - 92 + d], [x + 40 + d, y - 92 + d], [x + 40 + d, y - 14 + d], [x - 44 + d, y - 14 + d]], {stroke: '#C77B45', w: 3.4, close: true}))],
@@ -77,7 +79,7 @@ const THINGS: [string, RegExp, Draw][] = [
     if (!/^(?:điện )?(?:cực|lá|thanh)/i.test(n)) return drawArt({art: 'block', x, y, w: 62, h: 34, color});
     return [poly([[x - 11, y - 98], [x + 11, y - 98], [x + 11, y], [x - 11, y]], {fill: color, stroke: '#4B5158', w: 1.2}), poly([[x + 11, y - 98], [x + 17, y - 103], [x + 17, y - 5], [x + 11, y]], {fill: color, stroke: '#4B5158', w: 1.2}), ln(x - 5, y - 92, x - 5, y - 8, {stroke: 'rgba(255,255,255,0.45)', w: 3})];
   }],
-  ['rod', /(?<![a-z])thanh (?=thep|dai|nhua|cung|go|mn|cd)|thanh ray|(?<![a-z])thuoc (?=dai|met)/, (x, y) => drawArt({art: 'rod', x: x - 54, y: y - 18, dx: 108, dy: 0, w: 9})],
+  ['rod', /(?<![a-z])thanh (?=thep|dai|nhua|cung|go|mn|cd)|thanh dan(?! dien| den)|(?:hai )?(?:thanh )?(?<![a-z])ray(?![a-z])|(?<![a-z])thuoc (?=dai|met)/, (x, y) => drawArt({art: 'rod', x: x - 54, y: y - 18, dx: 108, dy: 0, w: 9})],
   ['dna', /(?<![a-z])(?:adn|dna|gene|gen)(?![a-z])/, (x, y) => drawArt({art: 'dna', x: x - 56, y: y - 46, w: 112})],
   ['chrom', /nhiem sac the|(?<![a-z])nst(?![a-z])/, art('chromosome', {}, -42)],
   ['bacteria', /vi khuan/, art('bacterium', {}, -40)],

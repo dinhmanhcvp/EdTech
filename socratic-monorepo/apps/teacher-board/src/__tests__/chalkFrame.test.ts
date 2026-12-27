@@ -875,6 +875,155 @@ describe('Sự cố ở bảng', () => {
   });
 });
 
+describe('Hai người cầm hai vật cùng lúc', () => {
+  let board: HTMLDivElement;
+  let off = () => {};
+  const uns: (() => void)[] = [];
+  const orig = document.elementFromPoint;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    board = document.createElement('div');
+    document.body.appendChild(board);
+    document.elementFromPoint = () => board;
+    off = installChalkFrame({on: true, handPx: 20});
+  });
+  afterEach(() => {
+    off();
+    uns.splice(0).forEach((f) => f());
+    vi.useRealTimers();
+    document.elementFromPoint = orig;
+    board.remove();
+  });
+  const T = (type: string, id: number, x: number, w: number, t: number, y = 300) => board.dispatchEvent(Object.defineProperty(ptr(type, {id, x, y, w}), 'timeStamp', {value: t}));
+  const thing = (cx: number) => {
+    const log: string[] = [];
+    uns.push(handGrab.add({
+      onChalk: true,
+      hit: (x, y) => (Math.hypot(x - cx, y - 300) < 60 ? 0 : null),
+      start: (x) => log.push(`cầm ${Math.round(x)}`),
+      move: (x) => log.push(`tới ${Math.round(x)}`),
+      end: () => log.push('buông'),
+      cancel: () => log.push('trả về'),
+    }));
+    return log;
+  };
+
+  it('mỗi tay kéo vật của mình, tay này không làm lệch tay kia, buông riêng', () => {
+    const a = thing(200);
+    const b = thing(700);
+    T('pointerdown', 1, 200, 30, 1000);
+    T('pointermove', 1, 290, 30, 1300);
+    T('pointerdown', 2, 700, 30, 1500);
+    T('pointermove', 2, 790, 30, 1700);
+    expect(a.at(-1)).toBe('tới 290');
+    expect(b[0]).toBe('cầm 700');
+    expect(b.at(-1)).toBe('tới 790');
+    expect(document.querySelectorAll('[data-chalk-dot]').length).toBe(2);
+    T('pointermove', 1, 330, 30, 1750);
+    expect(Number(a.at(-1)!.split(' ')[1])).toBeGreaterThan(300);
+    expect(Number(a.at(-1)!.split(' ')[1])).toBeLessThanOrEqual(330);
+    expect(b.at(-1)).toBe('tới 790');
+    T('pointerup', 1, 330, 30, 1800);
+    expect(a.at(-1)).toBe('buông');
+    expect(b).not.toContain('buông');
+    T('pointermove', 2, 850, 30, 1900);
+    expect(b.at(-1)).toMatch(/^tới 8/);
+    T('pointerup', 2, 850, 30, 2000);
+    expect(b.at(-1)).toBe('buông');
+    expect(document.querySelectorAll('[data-chalk-dot]').length).toBeLessThanOrEqual(1);
+  });
+
+  it('tay đầu buông rồi đặt lên vật thứ ba: vẫn cầm được, tay kia không bị giật', () => {
+    thing(200);
+    const b = thing(700);
+    const c = thing(450);
+    T('pointerdown', 1, 200, 30, 1000);
+    T('pointermove', 1, 290, 30, 1300);
+    T('pointerdown', 2, 700, 30, 1500);
+    T('pointermove', 2, 790, 30, 1700);
+    T('pointerup', 1, 290, 30, 1800);
+    T('pointerdown', 3, 450, 30, 2500);
+    T('pointermove', 3, 380, 30, 2800);
+    expect(c[0]).toBe('cầm 450');
+    expect(b.at(-1)).toBe('tới 790');
+    T('pointerup', 3, 380, 30, 2900);
+    T('pointerup', 2, 790, 30, 2950);
+  });
+
+  it('tay thứ hai tì cạnh phấn để ghi chú: vật của tay ấy trả về, tay đầu vẫn cầm', () => {
+    const a = thing(200);
+    const b = thing(700);
+    T('pointerdown', 1, 200, 30, 1000);
+    T('pointermove', 1, 290, 30, 1300);
+    T('pointerdown', 2, 700, 30, 1500);
+    T('pointermove', 2, 790, 30, 1700);
+    T('pointerdown', 3, 760, 1, 1750, 260);
+    expect(b.at(-1)).toBe('trả về');
+    expect(a.at(-1)).toMatch(/^tới/);
+    T('pointerup', 3, 760, 1, 1800, 260);
+    T('pointerup', 2, 790, 30, 1850);
+    T('pointerup', 1, 290, 30, 1900);
+    expect(a.at(-1)).toBe('buông');
+  });
+
+  it('hai người đặt tay gần như cùng lúc: mỗi người cầm vật của mình', () => {
+    const a = thing(200);
+    const b = thing(700);
+    T('pointerdown', 1, 200, 30, 1000);
+    T('pointerdown', 2, 700, 30, 1050);
+    T('pointermove', 1, 290, 30, 1300);
+    T('pointermove', 2, 790, 30, 1310);
+    expect([a[0], b[0]]).toEqual(['cầm 200', 'cầm 700']);
+    T('pointerup', 1, 290, 30, 1400);
+    T('pointerup', 2, 790, 30, 1410);
+  });
+
+  it('tay thứ hai: đang viết cạnh vật rồi tì tay thì không cầm; xòe tay để yên rồi đưa cũng không cầm', () => {
+    thing(200);
+    const b = thing(700);
+    T('pointerdown', 1, 200, 30, 1000);
+    T('pointermove', 1, 290, 30, 1300);
+    T('pointerdown', 9, 760, 1, 1400, 250);
+    T('pointermove', 9, 770, 1, 1450, 250);
+    T('pointerdown', 2, 700, 30, 1500);
+    T('pointermove', 2, 790, 30, 2200);
+    expect(b).toEqual([]);
+    T('pointerup', 9, 770, 1, 2250, 250);
+    T('pointerup', 2, 790, 30, 2300);
+    T('pointerdown', 3, 700, 200, 6000);
+    T('pointermove', 3, 790, 200, 6400);
+    expect(b).toEqual([]);
+    T('pointerup', 3, 790, 200, 6500);
+    T('pointerup', 1, 290, 30, 6600);
+  });
+
+  it('tay thứ hai giữ yên lâu để giảng, tay đầu thêm ngón: vẫn cầm, kéo tiếp được', () => {
+    thing(200);
+    const b = thing(700);
+    T('pointerdown', 1, 200, 30, 1000);
+    T('pointermove', 1, 290, 30, 1300);
+    T('pointerdown', 2, 700, 30, 1500);
+    T('pointermove', 2, 790, 30, 1700);
+    T('pointerdown', 3, 310, 30, 5500);
+    expect(b).not.toContain('buông');
+    T('pointermove', 2, 850, 30, 5600);
+    expect(Number(b.at(-1)!.split(' ')[1])).toBeGreaterThan(790);
+    [1, 3, 2].forEach((id) => T('pointerup', id, 300, 30, 5700));
+    expect(b.at(-1)).toBe('buông');
+  });
+
+  it('tắt chế độ khi hai tay đang cầm: buông cả hai', () => {
+    const a = thing(200);
+    const b = thing(700);
+    T('pointerdown', 1, 200, 30, 1000);
+    T('pointermove', 1, 290, 30, 1300);
+    T('pointerdown', 2, 700, 30, 1500);
+    T('pointermove', 2, 790, 30, 1700);
+    off();
+    expect([a.at(-1), b.at(-1)]).toEqual(['buông', 'buông']);
+  });
+});
+
 describe('Trang /khung', () => {
   it('khung quên báo nhấc lúc hiệu chỉnh: chạm lại vẫn chốt được góc', async () => {
     vi.stubGlobal('fetch', async () => ({}));

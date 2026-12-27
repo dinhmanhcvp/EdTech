@@ -92,6 +92,51 @@ describe('solveGrip', () => {
   });
 });
 
+describe('hai tay trên cùng một mô hình', () => {
+  // hai vật đã vẽ, mỗi vật một đại lượng riêng
+  const setup = () => {
+    const p: P = {a: 0, b: 0};
+    const box = (x: number) => ({x0: x - 30, y0: 270, x1: x + 30, y1: 330});
+    const grip = (k: string, x: number) => ({name: k, box: box(x), move: (q: {x: number}, from: {x: number}, was: Record<string, number | string>) => ({[k]: Number(was[k]) + (q.x - from.x) / 10})});
+    setChalkHold({id: 'M', box: {x0: 0, y0: 200, x1: 900, y1: 400}, toInk: (x, y) => ({x, y}), grips: [grip('a', 200), grip('b', 600)]});
+    offs.push(() => setChalkHold(null));
+    offs.push(handGrab.add(chalkHoldTarget(() => ({id: 'M', data: {}, p, set: (k, v) => (p[k] = Number(v))}))));
+    return p;
+  };
+  it('tay chính cầm vật a, tay thứ hai cầm vật b; không ai cầm được vật đang có tay', () => {
+    const p = setup();
+    handBus.publish(at(200, 300));
+    handBus.publish(at(250, 300));
+    expect(handGrab.take(205, 300)).toBeNull();
+    const two = handGrab.take(600, 300)!;
+    two.move(700, 300);
+    expect(p).toEqual({a: 5, b: 10});
+    handBus.publish(at(300, 300));
+    expect(p).toEqual({a: 10, b: 10});
+    two.cancel(); // chỉ vật của tay này trả về
+    expect(p).toEqual({a: 10, b: 0});
+    handBus.publish(at(300, 300, false));
+    const again = handGrab.take(200, 300)!; // buông rồi thì cầm lại được
+    again.end();
+    expect(p.a).toBe(10);
+  });
+});
+
+describe('tay tì để viết', () => {
+  it('buông báo "undo": mô hình biết là tay tì, không phải thả vật', () => {
+    const p: P = {a: 0};
+    setChalkHold({id: 'M', box: {x0: 0, y0: 200, x1: 900, y1: 400}, toInk: (x, y) => ({x, y}), grips: [{name: 'a', box: {x0: 170, y0: 270, x1: 230, y1: 330}, move: (q, from) => ({a: q.x - from.x})}]});
+    offs.push(() => setChalkHold(null));
+    const held: string[] = [];
+    offs.push(handGrab.add(chalkHoldTarget(() => ({id: 'M', data: {grip: {key: 'a', name: 'a'} as Grip}, p, set: (k, v) => (p[k] = Number(v)), onHold: (_, on, undo) => held.push(`${on ? 'cầm' : 'buông'}${undo ? ' undo' : ''}`)}))));
+    handBus.publish(at(200, 300));
+    handBus.publish(at(250, 300));
+    handBus.publish({...at(250, 300, false), cancel: true});
+    expect(held).toEqual(['cầm', 'buông undo']);
+    expect(p.a).toBe(0);
+  });
+});
+
 describe('hình phấn là chỗ cầm (chalkHold)', () => {
   // ống dây vẽ từ x = 300 tới 500 (20 px = 1 cm), lõi vẽ ở x = 100..300, tức tâm lệch −10 cm
   const setup = (half: number) => {

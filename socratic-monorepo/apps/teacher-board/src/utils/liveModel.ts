@@ -18,6 +18,8 @@ export interface LiveControl {
   max?: number;
   step?: number;
   options?: [string, string][];
+  /** số do bộ đọc đề tính ra, trên hình đang che bằng "?": không nói ra, không gửi cho AI */
+  hidden?: boolean;
 }
 export interface LivePart {
   id: string;
@@ -114,7 +116,7 @@ export function liveState(): LiveState | null {
 
 const viNum = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 3});
 export const controlText = (c: LiveControl, v: number | string = c.value): string =>
-  c.kind === 'number' ? `${viNum(Number(v))}${c.unit ? ` ${c.unit}` : ''}` : c.kind === 'toggle' ? (Number(v) ? 'bật' : 'tắt') : c.options?.find(([k]) => k === String(v))?.[1] ?? String(v);
+  c.hidden && v === c.value ? 'chưa biết' : c.kind === 'number' ? `${viNum(Number(v))}${c.unit ? ` ${c.unit}` : ''}` : c.kind === 'toggle' ? (Number(v) ? 'bật' : 'tắt') : c.options?.find(([k]) => k === String(v))?.[1] ?? String(v);
 
 /** Giá trị hợp lệ gần nhất cho một điều khiển; null = không hiểu / không có lựa chọn đó. */
 export function fitControl(c: LiveControl, v: number | string): number | string | null {
@@ -207,7 +209,7 @@ export function domHandle(root: HTMLElement): Pick<LiveHandle, 'controls' | 'rea
   const presses = Array.from(area.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).filter((b) => !/^(theory|narrate|story|scene-view)/.test(b.dataset.testid ?? '') && clean(b.textContent));
   const key = (el: HTMLElement, i: number) => el.dataset.testid || `${el.tagName}${i}`;
   const controls: LiveControl[] = [
-    ...ranges.map((r, i): LiveControl => ({key: key(r, i), label: nameOfField(r), kind: 'number', value: Number(r.value), min: Number(r.min || 0), max: Number(r.max || 100), step: Number(r.step) || undefined})),
+    ...ranges.map((r, i): LiveControl => ({key: key(r, i), label: nameOfField(r), kind: 'number', value: Number(r.value), min: Number(r.min || 0), max: Number(r.max || 100), step: Number(r.step) || undefined, ...(r.getAttribute('aria-valuetext') === 'chưa biết' && {hidden: true})})),
     ...selects.map((r, i): LiveControl => ({key: key(r, i), label: nameOfField(r), kind: 'choice', value: r.value, options: Array.from(r.options).map((o) => [o.value, clean(o.textContent)])})),
     ...presses.map((b, i): LiveControl => ({key: key(b, i), label: clean(b.textContent), kind: 'toggle', value: b.getAttribute('aria-pressed') === 'true' ? 1 : 0})),
   ];

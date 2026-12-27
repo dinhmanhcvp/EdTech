@@ -13,7 +13,9 @@ describe('mọi mô hình có thanh trượt đều nhận số bằng giọng n
   // nói tên + đọc từng nhãn với một giá trị trong thang: phải ra đúng mô hình và đúng từng số
   it.each(ids)('%s', (id) => {
     const p = PRESETS[id];
-    const cs = controlsOf(id);
+    // cùng một đại lượng ở hai đơn vị (km/h, m/s) là hai thanh cùng tên: mở mô hình bằng lời thì số đổi về thanh đầu
+    const name = (l: string) => l.replace(/\([^)]*\)/g, '').trim();
+    const cs = controlsOf(id).filter((c, i, all) => all.findIndex((q) => name(q.label) === name(c.label)) === i);
     const want: Record<string, number> = {};
     const parts = cs.map((c) => {
       const v = Number((c.min + c.step * Math.round(((c.max - c.min) / c.step) * 0.4)).toFixed(6));

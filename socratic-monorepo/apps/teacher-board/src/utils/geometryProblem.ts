@@ -970,6 +970,44 @@ function baseTo3D(c: Record<string, P2>): Record<string, V3> {
   return o;
 }
 
+/** Số đo đề cho mà không hình nào có được (bất đẳng thức tam giác, cạnh huyền, điểm trên đoạn): lời báo cho thầy cô. */
+function impossibleLengths(text: string): string[] {
+  // lẫn đơn vị hay lẫn bán kính R thì các số không so thẳng được
+  if (new Set(text.match(/(?<=\d\s*)(?:mm|cm|dm|m)(?![\p{L}])/gu)).size > 1 || /=\s*[\d√\s]*R(?![\p{L}])/u.test(text)) return [];
+  const {get} = lenTable(text);
+  const say = (a: string, b: string) => `${a}${b} = ${String(+get(a, b)!.toFixed(3)).replace('.', ',')}`;
+  const bad = (why: string) => `Số đo vô lí: ${why}. Hình chỉ để minh họa, không theo đúng các số này; thầy cô kiểm lại đề`;
+  const out: string[] = [];
+  const names = [...new Set(pointsIn(text))].sort();
+  names.forEach((a, i) => names.slice(i + 1).forEach((b, j) => names.slice(i + j + 2).forEach((c) => {
+    const sides = [[a, b], [a, c], [b, c]];
+    const v = sides.map(([p, q]) => get(p, q) ?? 0);
+    if (!v.every((x) => x > 0)) return;
+    const max = Math.max(...v);
+    const rest = v[0] + v[1] + v[2] - max;
+    // bằng đúng tổng: ba điểm thẳng hàng là hợp lệ, trừ khi đề gọi là tam giác
+    const tri = [...text.matchAll(/tam giác\s+((?:[A-Z]'?){3})/gu)].some((m) => pointsIn(m[1]).sort().join('') === a + b + c);
+    if (max > rest * (1 + 1e-9) || (tri && max > rest * (1 - 1e-9))) out.push(bad(`${sides.map(([p, q]) => say(p, q)).join(', ')} không lập được tam giác ${a}${b}${c}`));
+  })));
+  for (const m of text.matchAll(/tam giác\s+((?:[A-Z]'?){3})\s*vuông(?:\s*cân)?\s*(?:tại|ở)\s*([A-Z]'?)/gu)) {
+    const [p, q] = pointsIn(m[1]).filter((n) => n !== m[2]);
+    const hyp = p && q ? get(p, q) : undefined;
+    for (const leg of [p, q]) {
+      const l = hyp ? get(m[2], leg) : undefined;
+      if (l && l >= hyp!) out.push(bad(`cạnh huyền ${say(p, q)} không dài hơn cạnh góc vuông ${say(m[2], leg)}`));
+    }
+  }
+  for (const m of text.matchAll(/(?<![\p{L}'])([A-Z]'?)\s*thuộc\s*(?:cạnh\s*|đoạn(?: thẳng)?\s*)?([A-Z]'?)([A-Z]'?)(?![\p{L}'])/gu)) {
+    const [, x, a, b] = m;
+    const whole = get(a, b);
+    for (const end of [a, b]) {
+      const part = whole ? get(end, x) : undefined;
+      if (part && part > whole!) out.push(bad(`${x} nằm trên đoạn ${a}${b} mà ${say(end, x)} dài hơn ${say(a, b)}`));
+    }
+  }
+  return out;
+}
+
 function lenTable(text0: string): {get: (a: string, b: string) => number | undefined; all: number | undefined; angle?: number; side?: number} {
   const m = new Map<string, number>();
   // "AB = AC = AD = a" → AB = a, AC = a, AD = a
@@ -979,9 +1017,10 @@ function lenTable(text0: string): {get: (a: string, b: string) => number | undef
   while ((r = re.exec(text))) {
     const sg = segOf(r[1]);
     // ngoặc đóng thừa ở cuối ("(AB = a, AD = 2a)") không thuộc giá trị
-    const raw = r[2].replace(/\s*(?:đơn vị|cm|m)\b.*$/, '');
+    // lời nói không có dấu phẩy: "AB = 3 AC = 4 góc A…", "SA = 3 vuông góc đáy" → giá trị dừng trước chữ đầu tiên
+    const raw = r[2].replace(/\s*(?:đơn vị|cm|m)\b.*$/, '').replace(/\s+(?!sqrt|căn)(?=\p{L}{2,}).*$/u, '');
     const v = evalLength((raw.match(/\)/g)?.length ?? 0) > (raw.match(/\(/g)?.length ?? 0) ? raw.replace(/\)\s*$/, '') : raw);
-    if (sg && v !== null && !/°/.test(r[2])) m.set(key2(sg[0], sg[1]), v);
+    if (sg && v !== null && !/°/.test(raw)) m.set(key2(sg[0], sg[1]), v);
   }
   // tỉ lệ giữa hai cạnh không kèm số đo ("hình bình hành ABCD có AB = 2AD", "AD = 3/2 AB"): cạnh này theo cạnh kia; chưa cạnh nào có số thì lấy cạnh sau dài 2
   for (let pass = 0; pass < 2; pass++)
@@ -1589,7 +1628,7 @@ function buildFigure(text: string, notes: string[]): Model | null {
       /(?:đường tròn|nửa)\s*(?:tâm\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)|[A-Z]'?)\s*,?\s*(?:có\s*)?(?:bán kính\s*[^,.;]*?\s*)?đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/u.exec(text) ??
       /(?:đường tròn|nửa)\s*(?:tâm\s*)?(?:\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)|[A-Z]'?)\s*,?\s*bán kính\s*([A-Z]'?)([A-Z]'?)\s*=\s*2\s*[Rr](?![\p{L}])/u.exec(text) ??
       /(?:^|[:.;]\s*)(?:[Cc]ho\s*)?\(\s*[A-Z]'?\s*(?:[;,][^)]*)?\)\s*,?\s*đường kính\s*([A-Z]'?)([A-Z]'?)(?![A-Za-z'])/u.exec(text);
-    const rm = /(?:bán kính|(?<![A-Za-z])R)\s*=\s*([\d.,√a/()*+-]+)/u.exec(text) ?? new RegExp(`\\(\\s*${O}\\s*[;,]\\s*(\\d+(?:[.,]\\d+)?)\\s*\\)`, 'u').exec(text);
+    const rm = /(?:(?:bán kính|(?<![A-Za-z])R)\s*(?:=|bằng)\s*|bán kính\s+(?=\d))([\d.,√a/()*+-]+)/u.exec(text) ?? new RegExp(`\\(\\s*${O}\\s*[;,]\\s*(\\d+(?:[.,]\\d+)?)\\s*\\)`, 'u').exec(text);
     const R = (rm ? evalLength(rm[1].replace(/[.,]+$/, '')) : null) ?? (dia ? (L(dia[1], dia[2]) ?? 2) / 2 : 1);
     const m = model(`Đường tròn tâm ${O}`, 2);
     put(m, O, [0, 0, 0]);
@@ -3592,7 +3631,7 @@ export function buildScene(raw00: string): SceneBuild {
       if (rest.length) m.ignored.push(`Chưa dựng được điểm ${rest.join(', ')}`);
     }
   }
-  m.ignored = [...new Set(m.ignored)];
+  m.ignored = [...new Set([...m.ignored, ...impossibleLengths(figText)])];
   m.notes = [...new Set(m.notes)];
   const angleFixed = fixGivenAngles(m, figText);
   hideLineHelpers(m, lineCtx);

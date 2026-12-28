@@ -331,6 +331,6 @@ describe('câu nói tự nhiên: chạy, đặt lại, từng bước, bộ ph�
 
   it('không rõ điều khiển nào thì không đổi', () => {
     expect(got('kéo dài lò xo ra', running)).toBeNull();
-    expect(got('tăng điện trở', stateOf('PHYS_DC_CIRCUIT'))).toBeNull();
+    expect(got('tăng điện trở', stateOf('PHYS_DC_CIRCUIT'))).toHaveProperty('say'); // nhiều điện trở: hỏi lại, không tự đổi
   });
 });

@@ -53,7 +53,19 @@ export function speak(text: string, cut = false): void {
   }
   live.textContent = t;
   if (held) waiting = t;
-  else sayVi(t, apiBase(), cut);
+  else read(t, cut);
+}
+/** Câu máy đang đọc, hoặc vừa đọc xong độ 2 giây ('' = không đọc): để micro không coi tiếng máy là lời thầy cô. */
+export const speakingText = (): string => (Date.now() < saidUntil ? said : '');
+let said = '';
+let saidUntil = 0;
+function read(t: string, cut: boolean): void {
+  const now = Date.now();
+  if (cut || now >= saidUntil) [said, saidUntil] = ['', now + 2000];
+  said += ` ${t}`;
+  // shortcut: ước theo độ dài (độ 14 chữ cái mỗi giây) chứ không theo lúc loa thật sự im, đủ cho việc lọc tiếng vọng
+  saidUntil += (t.length * 70) / viRate();
+  sayVi(t, apiBase(), cut);
 }
 
 let held = false;
@@ -62,8 +74,10 @@ let waiting = '';
 export function holdSpeech(on: boolean): void {
   if (on === held) return;
   held = on;
-  if (on) stopVi();
-  else if (waiting) sayVi(waiting, apiBase(), true);
+  if (on) {
+    stopVi();
+    saidUntil = Math.min(saidUntil, Date.now() + 2000); // chữ micro nghe được tới chậm hơn tiếng
+  } else if (waiting) read(waiting, true);
   waiting = '';
 }
 

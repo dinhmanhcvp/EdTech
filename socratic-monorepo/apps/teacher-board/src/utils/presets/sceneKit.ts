@@ -1,3 +1,4 @@
+import {viNumber} from '../viNumber';
 import type {Shape} from './types';
 
 /** Bộ dựng hình nhỏ cho SCENE_LAB: mọi hàm trả Shape[] hoặc Shape để draw() nối lại. */
@@ -14,9 +15,9 @@ export const groundShadow = (cx: number, cy: number, rx: number, ry = rx * 0.22)
 export const rad = (deg: number) => (deg * Math.PI) / 180;
 export const deg = (r: number) => (r * 180) / Math.PI;
 /** số kiểu Việt Nam, tối đa d chữ số lẻ; số làm tròn thành 0 không mang dấu âm ("-0") */
-export const f1 = (v: number, d = 1) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toLocaleString('vi-VN', {maximumFractionDigits: d});
+export const f1 = (v: number, d = 1) => viNumber(Math.abs(v) < 0.5 * 10 ** -d ? 0 : v, {maximumFractionDigits: d});
 /** 4 chữ số có nghĩa, bỏ sai số máy tính (1e-16 → 0) */
-export const sig4 = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v).toLocaleString('vi-VN', {maximumSignificantDigits: 4});
+export const sig4 = (v: number) => viNumber(Math.abs(v) < 1e-9 ? 0 : v, {maximumSignificantDigits: 4});
 const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 /** luỹ thừa của 10 viết như SGK: 0,00159 → "1,59·10⁻³" */
 export function sci(v: number, d = 2): string {

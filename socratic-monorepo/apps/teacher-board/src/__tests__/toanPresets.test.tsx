@@ -146,7 +146,8 @@ describe('Toán: giao diện', () => {
   it('khảo sát hàm số: các bước hiện dần, bước 3 có bảng biến thiên', () => {
     const r = mount('MATH_FUNCTION_STUDY');
     fireEvent.change(r.getByTestId('scene-param-step'), {target: {value: '1'}});
-    expect(r.container.textContent).not.toContain('Bước 2');
+    const steps = () => { const c = r.container.cloneNode(true) as HTMLElement; c.querySelectorAll('[data-testid="theory-panel"]').forEach((e) => e.remove()); return c.textContent; }; // khung lí thuyết nay mở sẵn
+    expect(steps()).not.toContain('Bước 2');
     fireEvent.change(r.getByTestId('scene-param-step'), {target: {value: '3'}});
     expect(r.container.textContent).toContain('Bước 2');
     expect(r.container.textContent).toContain('−∞');

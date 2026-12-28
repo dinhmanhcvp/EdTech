@@ -29,6 +29,8 @@ export const voiceParamBus = {
       if (!set.size) listeners.delete(id);
     };
   },
+  /** bài này có nhận số đẩy thẳng không (engine tự vẽ điều khiển thì không) */
+  listens: (id: string): boolean => listeners.has(id),
   reset(id?: string) {
     if (id) pending.delete(id);
     else pending.clear();

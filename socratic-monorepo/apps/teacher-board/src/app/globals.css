@@ -112,8 +112,6 @@ body {
 .scene-float { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
 @container (max-width: 700px) {
   .scene-float { grid-template-columns: minmax(0, 1fr); }
-  .holo-float [data-testid="describe-panel"] { flex-wrap: wrap; }
-  .holo-float [data-testid="describe-panel"] > div { flex-direction: row; }
   .holo-float [data-chalk-read] { padding: 0; }
   .holo-float [data-testid="label-footer"] { display: none; }
   /* chạm thẳng vào hình là chọn được: hàng nút chỉ hiện khi đi tới bằng bàn phím hay máy đọc màn hình */
@@ -125,7 +123,6 @@ body {
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .holo-float [data-testid="describe-panel"] [data-spare] { display: none; }
   .holo-float [data-testid="scene-readouts"] li { font-size: 12px; }
   .holo-float [data-testid="scene-readouts"] li b { display: inline; margin-left: 5px; font-size: 15px; }
 }

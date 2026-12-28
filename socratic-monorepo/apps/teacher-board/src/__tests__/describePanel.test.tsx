@@ -27,7 +27,7 @@ const scene: SceneData = {
 
 describe('mô tả hiện tượng cho học sinh khiếm thị', () => {
   for (const mode of ['HOLOGRAM', 'DOCK'] as const)
-    it(`${mode}: mở mô hình là thấy ngay bản chất, không phải bấm nút nào; đúng một khung`, async () => {
+    it(`${mode}: lời mô tả ẩn khỏi mắt, trên màn hình chỉ có nút đọc; lí thuyết và công thức mở sẵn`, async () => {
       const {rerender} = render(<SimulationWidget blueprint={makePresetBlueprint('PHYS_FREE_FALL')} displayMode={mode} float={mode === 'HOLOGRAM'} />);
       await waitFor(() => expect(panel().textContent).toContain(storyOf('PHYS_FREE_FALL')!.happen));
       expect(screen.getAllByTestId('describe-panel').length).toBe(1);
@@ -35,9 +35,14 @@ describe('mô tả hiện tượng cho học sinh khiếm thị', () => {
       rerender(<SimulationWidget key="b" blueprint={makeDrawnBlueprint(fig)} displayMode={mode} float={mode === 'HOLOGRAM'} />);
       await waitFor(() => expect(panel().textContent).toContain(storyOf('DRAWN_PENDULUM')!.happen));
       expect(screen.getAllByTestId('describe-panel').length).toBe(1);
-      expect(panel().textContent).not.toContain('Dễ hình dung');
-      fireEvent.click(screen.getByTestId('describe-more'));
-      expect(panel().textContent).toContain(storyOf('DRAWN_PENDULUM')!.feel);
+      const words = panel().querySelector('dl')!;
+      expect(words.className).toBe('sr-only');
+      expect(words.textContent).toContain(storyOf('DRAWN_PENDULUM')!.feel);
+      expect(screen.getAllByTestId('theory-panel').length).toBe(1);
+      expect(screen.getByTestId('theory-about').textContent).toBe(storyOf('DRAWN_PENDULUM')!.happen);
+      expect(screen.getByTestId('theory-line-0').querySelector('.katex')).toBeTruthy();
+      fireEvent.click(screen.getByTestId('theory-toggle'));
+      expect(screen.queryByTestId('theory-panel')).toBeNull();
     });
 
   it('"Đang diễn ra" đổi theo thao tác; máy đọc màn hình được báo khi chưa bật đọc to', async () => {
@@ -80,9 +85,14 @@ describe('mô tả hiện tượng cho học sinh khiếm thị', () => {
     expect((await open('KMnO4')).textContent).toContain('chất rắn');
   }, 60000);
 
+  it('bài chưa có công thức (bộ xương) vẫn có phần lí thuyết', async () => {
+    render(<SimulationWidget blueprint={makePresetBlueprint('BIO_MUSCLES')} />);
+    await waitFor(() => expect(screen.getByTestId('theory-about').textContent).toBe(storyOf('BIO_MUSCLES')!.happen), {timeout: 20000});
+    expect(screen.queryByTestId('theory-line-0')).toBeNull();
+  }, 30000);
+
   it('chưa có mô hình thì khung chỉ còn nút đọc, không vỡ', () => {
     render(<DescribePanel />);
-    expect(screen.queryByTestId('describe-more')).toBeNull();
     expect(screen.getByTestId('narrate-toggle')).toBeTruthy();
   });
 });

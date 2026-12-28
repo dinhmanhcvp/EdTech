@@ -18,6 +18,7 @@ import {makePresetBlueprint} from '../utils/presets';
 import {STORIES} from '../utils/story';
 import {isOrder, spokenVertices, voiceOrders} from '../utils/voice/modelVoice';
 import {createVoiceBuild} from '../utils/voice/voiceBuild';
+import {voiceParamBus} from '../utils/voice/voiceParamBus';
 
 afterEach(cleanup);
 
@@ -60,8 +61,12 @@ describe('lời nói điều khiển mô hình', () => {
   });
 
   it('câu hỏi, câu mở mô hình khác, câu mơ hồ: không động vào mô hình', () => {
-    for (const t of ['tại sao tăng góc nghiêng thì vật trượt nhanh hơn', 'nếu tăng khối lượng thì sao', 'vẽ đồ thị sin 2x', 'cho tam giác ABC vuông tại A', 'tăng điện trở', 'chạy mô phỏng con lắc đơn', 'làm nổi cái bàn', 'hôm nay chúng ta học bài mới']) expect([t, run(t)]).toEqual([t, null]);
+    for (const t of ['tại sao tăng góc nghiêng thì vật trượt nhanh hơn', 'nếu tăng khối lượng thì sao', 'vẽ đồ thị sin 2x', 'cho tam giác ABC vuông tại A', 'chạy mô phỏng con lắc đơn', 'làm nổi cái bàn', 'hôm nay chúng ta học bài mới']) expect([t, run(t)]).toEqual([t, null]);
+    expect(run('tăng điện trở')).toEqual({say: 'Thầy cô muốn đổi Điện trở R₁ hay Điện trở R₂?'}); // hai tên ngang nhau: hỏi lại
+    expect(isOrder('đặt góc nghiêng 45 độ', ST, none)).toBe(true); // không ai nhận số đẩy thẳng: phải làm như lệnh
+    const off = voiceParamBus.subscribe(ST.id, () => undefined);
     expect(isOrder('đặt góc nghiêng 45 độ', ST, none)).toBe(false); // đường cũ chỉnh theo từng chữ đang nói
+    off();
     expect(isOrder('tăng góc nghiêng thêm 5 độ', ST, none)).toBe(true);
   });
 

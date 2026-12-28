@@ -56,13 +56,15 @@ describe('sketchGestures: nhận hình phác thảo STEM', () => {
     }
   });
 
-  it('elip kín (không có góc) khác khung chữ nhật mạch điện', () => {
+  it('elip kín (không có góc); khung chữ nhật rỗng, trái tim thì không phải hình nào cả', () => {
     for (const seed of SEEDS) {
       const r = rng(seed);
       const e = fn((t) => [300 + 150 * Math.cos(t * 2 * Math.PI), 300 + 90 * Math.sin(t * 2 * Math.PI)], 90, r);
       expect(recognizeSketch([e])?.best.kind, `elip ${seed}`).toBe('ELLIPSE');
       const c = poly([[150, 200], [450, 200], [450, 340], [150, 340], [150, 202]], r, 20);
-      expect(recognizeSketch([c])?.best.kind, `mạch ${seed}`).toBe('CIRCUIT');
+      expect(recognizeSketch([c]), `khung ${seed}`).toBeNull(); // mạch điện thật đã có bộ đọc linh kiện riêng
+      const heart = fn((t) => [300 + 160 * Math.sin(t * 2 * Math.PI) ** 3, 300 - 10 * (13 * Math.cos(t * 2 * Math.PI) - 5 * Math.cos(t * 4 * Math.PI) - 2 * Math.cos(t * 6 * Math.PI) - Math.cos(t * 8 * Math.PI))], 90, r);
+      expect(recognizeSketch([heart]), `tim ${seed}`).toBeNull();
     }
   });
 

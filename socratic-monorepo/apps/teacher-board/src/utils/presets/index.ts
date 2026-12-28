@@ -2,7 +2,7 @@ import type {SimulationBlueprint} from '@socratic/types';
 import {ANATOMY_PRESETS} from './anatomy';
 import {BODY_ANAT_PRESETS} from './bodyAnat';
 import {BODY_PRESETS} from './body';
-import {matchOrgan, type OrganFocus} from './organAtlas';
+import {matchOrgan, organInContext, type OrganFocus} from './organAtlas';
 import {CURVE_PRESETS} from './curve';
 import {FEEDBACK_PRESETS} from './feedback';
 import {HOA_CURVE_PRESETS} from './hoaCurve';
@@ -108,8 +108,33 @@ export function keywordAt(spec: Pick<PresetSpec, 'keywords'>, folded: string): n
 
 export function matchPresetId(text: string): string | null {
   const t = fold(text || '');
-  for (const [id, spec] of Object.entries(PRESETS)) if (keywordAt(spec, t) >= 0) return id;
+  for (const [id, spec] of Object.entries(PRESETS)) {
+    if (keywordAt(spec, t) < 0) continue;
+    // "trái tim người lính", "tìm x" không phải quả tim
+    if (/^(?:trai )?tim$/.test(edged.get(spec.keywords)!.exec(t)![0]) && !organInContext(text, 'tim')) continue;
+    return id;
+  }
   return null;
+}
+
+/** lệch đúng một chữ cái (thay, thiếu hoặc thừa; chữ số khác nhau là bài khác) */
+function oneLetterOff(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (a[i] === b[i]) i++;
+  const skipA = a.length >= b.length ? 1 : 0;
+  const skipB = b.length >= a.length ? 1 : 0;
+  return a.slice(i + skipA) === b.slice(i + skipB) && !/\d/.test((a[i] ?? '') + (b[i] ?? ''));
+}
+let names: [string, string][] | null = null;
+/** Gõ sai một chữ trong tên bài dài → đúng bài đó, trước khi một từ khóa rộng hơn ("ma sát") giành mất câu. */
+export function nearPresetId(text: string): string | null {
+  const t = text.trim().normalize('NFC').toLowerCase();
+  if (t.length < 12 || t.split(/\s+/).length < 3 || /[=<>^|]| \+ /.test(t)) return null;
+  names ??= Object.entries(PRESETS).flatMap(([id, spec]) => spec.examples.map((e): [string, string] => [e.normalize('NFC').toLowerCase(), id]));
+  if (names.some(([n]) => n === t)) return null;
+  const ids = new Set(names.filter(([n]) => oneLetterOff(t, n)).map(([, id]) => id));
+  return ids.size === 1 ? [...ids][0] : null;
 }
 
 export function makePresetBlueprint(id: string, focus?: OrganFocus): SimulationBlueprint {

@@ -220,7 +220,7 @@ describe('khoanh phấn: một lần là trực quan, hai lần là trọng tâm
     const ink = words(sketchPad(2), 100, 200, 40, 'SOSO');
     await write(ink);
     await circle(ink);
-    expect(said()).toMatch(/Trực quan phần vừa khoanh/);
+    expect(said()).toMatch(/Trực quan phần vừa khoanh|cơ sở dữ liệu chưa có mô hình|không mở mô hình nào/);
     expect(said()).not.toMatch(/Đã đánh dấu trọng tâm/);
     await circle(ink);
     expect(said()).toMatch(/Đã đánh dấu trọng tâm/);

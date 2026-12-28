@@ -162,7 +162,7 @@ Chưa đọc: liên kết ba gene, hai gene cùng nằm trên X, bài phải đi
 - **Tổng kết cuối tiết một chạm:** đọc lại toàn bộ phần đã viết trong tiết, kể cả phần đã lau; phần trọng tâm thầy cô khoanh đứng đầu kèm kiến thức đi cùng.
 - **Bài kiểm tra 5 đến 10 phút theo lối Socratic:** lấy từ ngân hàng câu hỏi soạn sẵn cho từng mô hình, bám Chương trình GDPT 2018, không tốn phí AI; có câu đúng/sai bốn ý, câu phản biện, và câu sâu cho phần thầy cô khoanh trọng tâm; thầy cô xem trước và bỏ câu không ưng; học sinh quét QR làm bài, có mô hình 2D để thử ngay trong câu, có phím kí hiệu và công thức trên điện thoại; sai thì nhận câu dẫn từng bước kèm lí thuyết rồi thử lại; bảng hiện số đếm cả lớp và câu, ý nên chữa lại.
 - **Tua lại bài giảng**, tạo vi bài giảng có dàn bài, sơ đồ và lời giảng; xuất tệp `.socr`; QR để học sinh xem lại tiết.
-- **Đọc cho học sinh khiếm thị:** màn hình ghi ngắn, giọng đọc mô tả đủ mô hình và phần vừa thay đổi; mỗi mô hình có lời tả nhìn thấy gì, chuyện gì xảy ra, cảm nhận bằng tay ra sao, cùng câu hỏi gợi mở.
+- **Đọc cho học sinh khiếm thị:** trên màn hình chỉ có nút đọc; ấn vào thì máy tả mô hình đang có gì, hiện tượng ra sao và phần vừa thay đổi. Chỗ còn lại hiện lí thuyết liên quan và công thức.
 - **AI và giọng nói điều khiển mô hình:** câu trả lời nhắc tới phần nào thì phần đó nổi lên trên hình (ví dụ thiết diện ABC′D′ của hình hộp); nói "tăng chiều dài dây", "chạy", "đặt lại" là mô hình làm theo.
 - **Học theo giáo viên:** nét viết và lựa chọn mô hình đã sửa được nhớ ngay trên máy.
 

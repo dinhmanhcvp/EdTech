@@ -122,7 +122,7 @@ describe('nhịp nghe khi vẽ hình và chỉnh mô hình', () => {
     vi.advanceTimersByTime(400);
     expect(log.at(-1)).toBe('draw:mới 2');
     expect(scene()!.pts.M).toBeTruthy();
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(30000); // 5 giây im, rồi 25 giây còn nghe để sửa
     expect(log.at(-1)).toMatch(/^finish:Đã vẽ: /);
     expect(log.some((l) => /^(open|deliver)/.test(l))).toBe(false);
   });
@@ -159,7 +159,7 @@ describe('nhịp nghe khi vẽ hình và chỉnh mô hình', () => {
     vb.partial('nữa');
     vi.advanceTimersByTime(1400);
     expect(log).toEqual(['order:tăng góc nghiêng', 'order:giảm khối lượng', 'order:nữa']);
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(30000);
     expect(log.at(-1)).toBe('finish:');
   });
 
@@ -191,7 +191,7 @@ describe('nhịp nghe khi vẽ hình và chỉnh mô hình', () => {
     vb.final('nối M với D');
     vi.advanceTimersByTime(1000);
     expect(scene()!.aux.some(([a, b]) => `${a}${b}` === 'MD')).toBe(true);
-    vi.advanceTimersByTime(15000);
+    vi.advanceTimersByTime(40000);
     expect(log.at(-1)).toMatch(/^finish:/);
   });
 

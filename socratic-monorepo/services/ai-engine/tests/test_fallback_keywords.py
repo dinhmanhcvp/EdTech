@@ -59,3 +59,9 @@ def test_fallback_template_choice(hint, expected):
 )
 def test_kinematics_formulas_open_the_right_simulation(hint, expected):
     assert tid(hint) == expected
+
+
+@pytest.mark.parametrize("hint,matched", [("Đẳng cấp", False), ("Chào cả lớp", False), ("con lắc đơn", True), ("y = x^2 - 4", True)])
+def test_no_match_is_said_out_loud(hint, matched):
+    """Không khớp mô hình nào thì nói ra, để bảng không mở đồ thị mặc định thay cho câu trả lời."""
+    assert intelligent_fallback_matcher(hint_text=hint)["matched"] is matched

@@ -15,6 +15,7 @@ function setup(over: Partial<Parameters<typeof createVoiceBuild>[0]> = {}) {
     banner: (t) => log.push(`banner:${t}`),
     deliver: (t) => log.push(`deliver:${t}`),
     finish: (n) => log.push(`finish:${n}`),
+    standbyMs: 0, // các bài này kiểm nhịp tắt micro; nghe tiếp để sửa kiểm ở voiceSelfCorrect.test.ts
     publish: (id, p) => {
       pub.push([id, p]);
       voiceParamBus.publish(id, p);
@@ -50,11 +51,11 @@ describe('createVoiceBuild', () => {
     expect(log.at(-1)).toContain('m₂ = 50 kg');
   });
 
-  it('hai số cùng loại là hai vật, không đoán là lời sửa (giới hạn đã biết: chưa hiểu "à nhầm")', () => {
+  it('"à nhầm" sửa số vừa đọc, không thành vật thứ hai', () => {
     const {vb, pub} = setup();
     vb.partial('đòn bẩy vật 10 kg');
     vb.partial('đòn bẩy vật 10 kg à nhầm vật 12 kg');
-    expect(pub.map(([, p]) => p)).toEqual([{m1: 10}, {m2: 12}]);
+    expect(pub.map(([, p]) => p)).toEqual([{m1: 10}, {m1: 12}]);
   });
 
   it('mô hình đã mở sẵn thì không mở lại', () => {

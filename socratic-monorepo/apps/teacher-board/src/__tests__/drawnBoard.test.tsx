@@ -60,11 +60,11 @@ describe('nói đề hình học trên bảng', () => {
     vi.useFakeTimers();
     render(<SmartboardCanvas />);
     const say = async (text: string) => {
-      // micro nghe tiếp 5 giây sau câu cuối; hình vừa dựng mở nhánh dụng cụ vẽ: quay lại vòng chính mới thấy nút nói
+      // micro tự tắt sau câu cuối độ 30 giây; hình vừa dựng mở nhánh dụng cụ vẽ: quay lại vòng chính mới thấy nút nói
       while (!screen.queryByTestId('ai-fab-voice')) await act(async () => void fireEvent.click(screen.getByTestId('ai-fab-back')));
       fireEvent.click(screen.getByTestId('ai-fab-voice'));
       act(() => inst[inst.length - 1].onresult({resultIndex: 0, results: [Object.assign([{transcript: text}], {isFinal: true})]}));
-      await act(async () => void (await vi.advanceTimersByTimeAsync(6000)));
+      await act(async () => void (await vi.advanceTimersByTimeAsync(32000)));
     };
     await say('cho tam giác ABC vuông tại A, AB bằng 3 cm, AC bằng 4 cm');
     expect(screen.getAllByTestId('inline-shape')).toHaveLength(1);

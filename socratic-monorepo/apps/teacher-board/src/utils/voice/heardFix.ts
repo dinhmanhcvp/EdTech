@@ -14,17 +14,20 @@ const soundOf = (word: string): string => {
   if (hard) w = `đ${w.slice(1)}`;
   return w.replace(/(?:ng|nh)$/, 'n').replace(/(?:ch|c|t)$/, 't');
 };
+/** khóa gần âm của một cụm từ: hai cụm nghe giống nhau thì cùng khóa (so lời nghe được với tên vật, nhãn thanh trượt) */
+export const soundKey = (words: string): string =>
+  words.normalize('NFC').split(/\s+/).map((w) => soundOf(w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))).filter(Boolean).join(' ');
 /** thuật ngữ từ hai âm tiết trở lên: trùng âm cả cụm thì gần như chắc là nó */
 const TERMS = [
   'số đo cung', 'số đo góc', 'ném xiên', 'đá xiên', 'ném ngang', 'rơi tự do', 'mặt phẳng nghiêng', 'góc nghiêng', 'ma sát trượt', 'hệ số ma sát', 'ròng rọc', 'đòn bẩy', 'bập bênh', 'con lắc đơn', 'con lắc lò xo', 'lò xo', 'độ cứng', 'biên độ', 'chu kì', 'tần số', 'dao động điều hòa',
   'nhanh dần đều', 'chậm dần đều', 'hãm phanh', 'vận tốc', 'gia tốc', 'trọng trường', 'bước sóng', 'khoảng vân', 'giao thoa', 'thấu kính hội tụ', 'thấu kính phân kì', 'tiêu cự', 'chiết suất', 'khúc xạ', 'phản xạ', 'gương phẳng', 'lăng kính',
   'mắc nối tiếp', 'mắc song song', 'điện trở', 'biến trở', 'hiệu điện thế', 'cường độ dòng điện', 'suất điện động', 'điện tích', 'điện dung', 'tụ điện', 'cuộn cảm', 'cuộn dây', 'từ trường', 'cảm ứng từ', 'máy biến áp',
-  'nhiệt dung riêng', 'nhiệt lượng kế', 'khối lượng riêng', 'xi lanh', 'đẳng nhiệt', 'phóng xạ', 'chu kì bán rã', 'nồng độ', 'kết tủa', 'điện phân', 'dung dịch', 'nhiễm sắc thể', 'kiểu hình', 'dị hợp', 'đồng hợp', 'thuần chủng', 'tự thụ phấn', 'trội hoàn toàn', 'hoán vị', 'chuỗi thức ăn', 'lưới thức ăn', 'châu chấu', 'quần thể',
-].map((t) => ({t, n: t.split(' ').length, key: t.split(' ').map(soundOf).join(' ')})).sort((a, b) => b.n - a.n);
+  'nhiệt dung riêng', 'nhiệt lượng kế', 'khối lượng riêng', 'xi lanh', 'đẳng nhiệt', 'phóng xạ', 'chu kì bán rã', 'nồng độ', 'kết tủa', 'điện phân', 'dung dịch', 'nhiễm sắc thể', 'kiểu hình', 'dị hợp', 'đồng hợp', 'thuần chủng', 'tự thụ phấn', 'trội hoàn toàn', 'hoán vị', 'chuỗi thức ăn', 'lưới thức ăn', 'châu chấu', 'quần thể', 'thấu kính',
+].map((t) => ({t, n: t.split(' ').length, key: soundKey(t)})).sort((a, b) => b.n - a.n);
 
 function nearSound(s: string): string {
   const w = s.split(' ');
-  const key = w.map((x) => soundOf(x.replace(/[^\p{L}]+$/u, '')));
+  const key = w.map(soundKey);
   for (let i = 0; i < w.length; i++) {
     const hit = TERMS.find((q) => key.slice(i, i + q.n).join(' ') === q.key);
     if (!hit) continue;
@@ -50,6 +53,21 @@ const HEARD: [RegExp, string][] = [
   [/(?<!\p{L})(?:ngân hàng|en hát|n h) ?(?:3|ba)(?!\p{L})/giu, 'NH3'],
   [/(?<!\p{L})(?:axit|acid) clo(?= (?:dư|loãng|đặc|nồng)| ?(?:$|[.,]))/giu, 'hydrochloric acid'],
   [/số chị (?=(?:của )?(?:ampe|vôn))/giu, 'số chỉ '],
+  // tên điểm đọc rời bị ghép thành từ: chỉ sửa khi đứng đúng chỗ của một tên điểm
+  [/(?<=(?<!\p{L})(?:qua|điểm) )đê(?= (?:kẻ|kể|vẽ|dựng)(?!\p{L}))/giu, 'D'],
+  [/(?<=(?<!\p{L})(?:mà|thành) (?:là )?)bê ?đê(?!\p{L})/giu, 'BD'],
+  [/(?<=(?<!\p{L})điểm )hát(?= (?:thành|là)(?!\p{L}))/giu, 'H'],
+  [/(?<=(?<!\p{L})gọi )đi(?= là (?:giao|trung|trọng|trực|tâm|hình chiếu)(?!\p{L}))/giu, 'I'],
+  [/(?<!\p{L})(?:kẻ|kể) ?(?:có h|oh)(?= vuông góc)/giu, 'kẻ OH'],
+  [/(?<!\p{L})(?:kể|để|thể|kẽ)(?= (?:tiếp tuyến|dây cung|đường (?:cao|thẳng|kính|chéo|vuông|trung|phân|song)|phần giác)(?!\p{L}))/giu, 'kẻ'],
+  [/(?<!\p{L})phần giác(?= (?:góc|của)(?!\p{L}))/giu, 'phân giác'],
+  [/(?<=hình )thôi(?= (?:\p{Lu}{4}|a b c d)(?!\p{L}))/giu, 'thoi'],
+  [/(?<=cái vừa )(?:vé|vế)(?!\p{L})/giu, 'vẽ'],
+  [/(?<=(?:^|(?<!\p{L})(?:rồi|à|ừ) ))say rồi(?= (?:vẽ|làm|giảm|tăng|$)|$)|(?<!\p{L})say rồi(?=[.,]? (?:vẽ|làm) lại(?!\p{L}))/giu, 'sai rồi'],
+  [/^hoàn (?:tất|tắc)(?=$| đi$| lại$)/giu, 'hoàn tác'],
+  [/(?<=(?<!\p{L})(?:bỏ|hệ số) )mà s[áắ]t(?!\p{L})/giu, 'ma sát'],
+  [/(?<=\d ?)(?:dặm (?:mic|ml|lít)|dặm ?\/ ?lít|phạm lil|mi li ?lít)(?!\p{L})/giu, ' ml'],
+  [/micr[oô] ?phù (?:lông|long)(?!\p{L})/giu, 'micro cu lông'],
 ];
 
 const SEC = '(?:giây|dây|s|sờ)(?!\\p{L})';
@@ -97,10 +115,35 @@ function sentences(s: string): string {
   return out;
 }
 
+/**
+ * Lệnh ngắn: động từ hay bị nghe nhầm. Chỉ sửa khi nó mở đầu lời (hoặc sau "rồi, giờ, hãy…") VÀ đứng trước thứ chỉnh được,
+ * nên lời giảng ("than đá", "chất này tan trong nước") giữ nguyên.
+ */
+const LEAD = '(?<=(?:^|[.,;!?] ?|(?<!\\p{L})(?:rồi|bây giờ|giờ|hãy|nào|à|ừ) )(?:(?:cho|em|thầy|cô|ta|mình) )?)';
+const NOUN = 'góc|khối lượng|vận tốc|tốc độ|biên độ|chiều dài|chiều cao|độ cao|độ cứng|độ lớn|lực|ma sát|hệ số|điện trở|hiệu điện thế|điện áp|cường độ|tần số|chu kì|tiêu cự|khoảng cách|bước sóng|nhiệt độ|áp suất|thể tích|nồng độ|gia tốc';
+const verb = (heard: string, after: string) => new RegExp(`${LEAD}(?:${heard}) (?=(?:${after})(?!\\p{L}))`, 'giu');
+const MOVE = 'lên|xuống|thêm|gấp';
+const ORDERS: [RegExp, string][] = [
+  [/(?<!\p{L})ma (?:xát|xác|xạc)(?!\p{L})/giu, 'ma sát'],
+  [/(?<!\p{L})(?:hoàn (?:tắc|tát|tắt)|hoàng (?:tác|tắc))(?!\p{L})/giu, 'hoàn tác'],
+  [verb('tăn|tâng|tăm', `${NOUN}|${MOVE}`), 'tăng '],
+  // "tan góc nghiêng", "tang 30 độ" là lượng giác, "than" là chất đốt: phải có đại lượng, riêng "góc" thì phải kèm chiều đổi
+  [verb('tan|tang|than', `${NOUN.replace('góc|', '')}|lên|thêm|góc(?=[^.?!]*(?<!\\p{L})(?:${MOVE})(?!\\p{L}))`), 'tăng '],
+  [verb('tầng|tận|thằng|cần|sân', `(?:${NOUN})(?=[^.?!]*(?<!\\p{L})(?:${MOVE})(?!\\p{L}))`), 'tăng '],
+  [/^(?:tầng|cần)(?= (?:thêm )?nữa(?: đi)?$)/giu, 'tăng'],
+  [verb('kiểu|kẻo', '(?:góc|gốc)(?=[^.?!]*(?<!\\p{L})(?:lên|xuống)(?!\\p{L}))'), 'kéo '],
+  [/(?<!\p{L})gốc(?= (?:nghiêng|ném|lệch|tới|khúc xạ)(?!\p{L})| (?:lên|xuống) \d| [abc] (?:=|bằng) ?\d)/giu, 'góc'],
+  [verb('giãm|dảm|dãm|rảm|giẳm|giảng|giám|giản', `${NOUN}|${MOVE}|bớt|đi|còn`), 'giảm '],
+  [verb('xoai|soay|soai|xoài', 'sang|qua|trái|phải|hình|mô hình|khối|lại|thêm|\\d+ ?độ'), 'xoay '],
+];
+
 export function fixHeard(text: string): string {
   let s = text.normalize('NFC').replace(/\s+/g, ' ').trim();
   if (!s) return s;
+  for (const [re, to] of ORDERS) s = s.replace(re, (m) => (/^\p{Lu}/u.test(m) ? to[0].toUpperCase() + to.slice(1) : to));
   for (const [re, to] of HEARD) s = s.replace(re, to);
+  // "sao cho an = 2nb": máy chép tên đoạn chữ thường
+  s = s.replace(/(?<=sao cho )([a-zđ]{2}) ?= ?(\d) ?([a-zđ]{2})(?!\p{L})/giu, (_m, a: string, k: string, b: string) => `${a.toUpperCase()} = ${k} ${b.toUpperCase()}`);
   s = nearSound(s).replace(GRAVITY, '$1 g = $2 m/s² ');
   for (const [re, to] of UNITS) s = s.replace(re, to);
   return sentences(splitIndexes(s)).replace(/\s+/g, ' ').trim();

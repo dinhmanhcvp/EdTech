@@ -293,6 +293,8 @@ export function path(L: Look): Found | null {
     [s.i, t.i].forEach((i) => used.add(i));
   }
   if (!glass.length && plates.length < 2) return null;
+  // hai khối kính không chồng lên nhau được: cây thông, hình trang trí
+  if (glass.some((g, i) => glass.some((h, j) => i !== j && g.pts.some((q) => inPoly(P(...q), h.pts.map((r) => P(...r))))))) return null;
   const outline = [...glass.map((g) => g.pts.map((p) => P(...p))), ...plates.map((m) => [P(...m.a), P(...m.b)])];
   const gap = (p: Pt) => Math.min(...outline.map((g) => near(p, g)));
   const inside = (p: Pt) => glass.some((g) => inPoly(p, g.pts.map((q) => P(...q))));

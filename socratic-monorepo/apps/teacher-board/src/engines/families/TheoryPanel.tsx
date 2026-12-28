@@ -7,11 +7,13 @@ import type {PresetParam} from '../../utils/presets/types';
 import {fmtVal, hlIds, theoryOf, valueOf} from '../../utils/formulas';
 import {BTN_GHOST} from './Controls';
 import {echoOf, useVeil, veilText} from '../../utils/problem/veil';
-import {useLiveModel} from '../../utils/liveModel';
+import {liveState, useLiveModel, useLiveVersion} from '../../utils/liveModel';
+import {storyOf} from '../../utils/story';
+import {MathText} from '../../components/ui/MathText';
 import {quizTrial} from '../../utils/quizTrial';
 
 /**
- * Nút "Lý thuyết" + khung công thức dùng chung cho mọi họ engine.
+ * Nút "Lý thuyết" + khung lí thuyết, công thức dùng chung cho mọi họ engine; mở mô hình là thấy ngay, chạm nút để cất.
  * Chạm một đại lượng: chọn đại lượng nhỏ nhất dưới ngón tay; chạm lại: mở rộng ra cụm lớn hơn chứa nó. Khoanh (kéo một vòng): chọn cụm nhỏ nhất bao hết những gì nằm trong vòng.
  * Đại lượng chọn rồi: lời giải thích + giá trị sống (theo thanh trượt) ở đây, đối tượng tương ứng được làm nổi trên hình (họ engine tự vẽ từ `marks`).
  */
@@ -27,7 +29,7 @@ export interface TheoryState {
 /** Trạng thái "Lý thuyết" của một mô hình: bộ công thức (nếu có), đang mở hay không, đại lượng đang chọn. */
 export function useTheory(id: string, own = id): TheoryState {
   const th = useMemo(() => (quizTrial() ? null : theoryOf(own)), [own]);
-  const [open, setOpenRaw] = useState(false);
+  const [open, setOpenRaw] = useState(true);
   const [active, setActive] = useState<string | null>(null);
   // đổi mô hình (vd. đổi chế độ của một engine) thì bỏ chọn cũ
   useEffect(() => setActive(null), [own]);
@@ -41,9 +43,23 @@ export function useTheory(id: string, own = id): TheoryState {
   return {th, open, setOpen, active, setActive};
 }
 
-/** Nút mở/đóng, đặt trong khu điều khiển; không hiện khi mô hình chưa có công thức. */
+/** Lí thuyết của hiện tượng đang mở, một hai câu; đang làm bài kiểm tra thì không nói trước. `key`: chế độ đang chọn. `liveState` quét cả mô hình nên không gọi theo từng khung hình. */
+function useAbout(key: string): string {
+  const v = useLiveVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => {
+    if (quizTrial()) return '';
+    const st = liveState();
+    const id = st?.stories.find(storyOf);
+    return st?.why ?? (id && storyOf(id)?.happen) ?? '';
+  }, [v, key]);
+}
+const AboutLine = React.memo<{text: string}>(({text}) => <p data-testid="theory-about" className="text-[15px] leading-relaxed text-[#2B2823]"><MathText text={text} /></p>);
+AboutLine.displayName = 'AboutLine';
+
+/** Nút mở/đóng, đặt trong khu điều khiển; không hiện khi mô hình chưa có lí thuyết lẫn công thức. */
 export const TheoryToggle: React.FC<{state: TheoryState; className?: string}> = ({state, className = ''}) => {
-  if (!state.th) return null;
+  if (!useAbout('') && !state.th) return null;
   return (
     <button type="button" data-testid="theory-toggle" aria-pressed={state.open} onClick={() => state.setOpen(!state.open)} className={`${BTN_GHOST} ${state.open ? '!border-[#B45309] !bg-[#FFF7E0] !text-[#7C3A06]' : ''} self-start ${className}`}>
       <span className="mr-1.5 font-serif text-sm italic">fx</span>Lý thuyết
@@ -69,8 +85,8 @@ const CSS = `
 .theory-f{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
 .theory-f .katex{font-size:1.32em}
 [data-chalk-read] .theory-f .katex{font-size:1.1em}
-[data-chalk-read] .theory-lines{flex-flow:row wrap;gap:8px}
-[data-chalk-read] .theory-lines>div{flex:1 1 auto;max-width:100%}
+.theory-lines{display:flex;flex-flow:row wrap;gap:8px}
+.theory-lines>div{flex:1 1 auto;max-width:100%}
 .theory-f [data-ft]{border-radius:6px;padding:7px 3px;margin:0 -3px;transition:background .12s,box-shadow .12s}
 .theory-f [data-ft]:hover{background:rgba(245,158,11,.13)}
 .theory-f [data-ft].ft-in{background:rgba(245,158,11,.17)}
@@ -118,9 +134,9 @@ const FormulaLines: React.FC<{lines: FLine[]; active: string | null; onActive: (
     }
   }, [active, htmls]);
 
-  // khung chỉ đọc (bảng phấn) không cuộn được: công thức dài thu chữ cho vừa dòng, không để bị cắt
+  // công thức dài thu chữ cho vừa dòng, không để bị cắt
   useLayoutEffect(() => {
-    if (!root.current?.closest('[data-chalk-read]')) return;
+    if (!root.current) return;
     for (const f of Array.from(root.current.querySelectorAll<HTMLElement>('.theory-f'))) {
       f.style.fontSize = '';
       if (f.scrollWidth > f.clientWidth) f.style.fontSize = `${Math.max(50, Math.floor((97 * (f.clientWidth - 24)) / (f.scrollWidth - 24)))}%`;
@@ -215,7 +231,7 @@ const FormulaLines: React.FC<{lines: FLine[]; active: string | null; onActive: (
   };
 
   return (
-    <div ref={root} className="theory-lines flex flex-col gap-3" onKeyDown={onKey}>
+    <div ref={root} className="theory-lines" onKeyDown={onKey}>
       {lines.map((l, i) => (
         <div key={i} className="flex flex-col gap-0.5">
           {l.title && <span className="text-[11px] font-medium text-[#5A5548]">{l.title}</span>}
@@ -262,18 +278,20 @@ export const TheoryPanel: React.FC<{state: TheoryState; ctx: FCtx; note?: React.
   useEffect(() => {
     if (active && th && !lines.some((l) => l.tex.includes(`ft=${active}}`))) setActive(null);
   }, [active, lines, th, setActive]);
-  if (!th || !state.open) return null;
+  const about = useAbout(JSON.stringify(ctx.s));
+  if ((!th && !about) || !state.open) return null;
   return (
-    <section data-testid="theory-panel" data-active={active ?? ''} aria-label="Công thức liên quan" className="flex flex-col gap-3 rounded-2xl border border-[#B45309]/30 bg-[#FFFBF0] p-3.5 text-[#1D1B16]">
+    <section data-testid="theory-panel" data-active={active ?? ''} aria-label="Lí thuyết và công thức" className="flex flex-col gap-2.5 rounded-2xl border border-[#B45309]/30 bg-[#FFFBF0] p-3.5 text-[#1D1B16]">
       <style>{CSS}</style>
       <header className="flex items-center gap-2">
-        <b className="text-sm text-[#7C3A06]">Công thức liên quan</b>
+        <b className="text-sm text-[#7C3A06]">{lines.length ? 'Lí thuyết và công thức' : 'Lí thuyết'}</b>
         {active && (
           <button type="button" data-testid="theory-clear" onClick={() => setActive(null)} className="ml-auto min-h-[36px] rounded-lg border border-[#1D1B16]/20 bg-white px-3 text-xs font-medium text-[#1D1B16]">
             Bỏ chọn
           </button>
         )}
       </header>
+      {about && <AboutLine text={about} />}
       {term ? (
         <div data-testid="theory-explain" aria-live="polite" className="rounded-xl border border-[#B45309]/35 bg-white px-3.5 py-3 text-[13px] leading-relaxed text-[#2B2823] shadow-sm">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -293,12 +311,12 @@ export const TheoryPanel: React.FC<{state: TheoryState; ctx: FCtx; note?: React.
             {note}
           </p>
         </div>
-      ) : (
+      ) : th && (
         <p data-testid="theory-explain" className="text-[12px] leading-snug text-[#5A5548]">
           {th.intro ?? 'Chạm hoặc khoanh (kéo một vòng) vào một đại lượng trong công thức để xem ý nghĩa và thấy nó trên hình. Chạm lần nữa để chọn cả cụm chứa nó.'}
         </p>
       )}
-      <FormulaLines lines={lines} active={active} onActive={setActive} />
+      {lines.length > 0 && <FormulaLines lines={lines} active={active} onActive={setActive} />}
     </section>
   );
 };

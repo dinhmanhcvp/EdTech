@@ -610,7 +610,10 @@ def build_vision_prompt(hint_text=None, subject_lock=None):
         else ""
     )
     return (
-        "You are an expert STEM handwriting classifier. Classify the user's handwritten equation/drawing into ONE of these exact template IDs:\n"
+        "You are an expert STEM handwriting classifier. Classify the user's handwritten equation/drawing into ONE of these exact template IDs, "
+        "or NONE when it is not about any concept listed here (greetings, names, class notes, literature, history, doodles, unreadable ink). "
+        "An irregular scribble or zigzag of uneven peaks is a doodle, not a sine wave: answer NONE. "
+        "Never force a match: NONE is better than an unrelated template:\n"
         "- MATH_TRIG_WAVE (y = 2sin(3x), sin, cos, waves, oscillation)\n"
         "- MATH_FUNC_2D (y = 2x+1, y = ax^3+bx^2+cx+d, linear, parabola, cubic, polynomials)\n"
         "- MATH_CONIC_2D (x^2/a^2 + y^2/b^2 = 1, ellipse, circle)\n"
@@ -649,6 +652,14 @@ def build_vision_prompt(hint_text=None, subject_lock=None):
         '  "socraticQuestion": "..."\n'
         "}"
     )
+
+
+#: AI trả lời "không có mô hình nào khớp"
+NO_MATCH = "NONE"
+
+
+def _usable(data: Any) -> bool:
+    return isinstance(data, dict) and (data.get("templateId") == NO_MATCH or data.get("templateId") in OFFLINE_TEMPLATE_REGISTRY)
 
 
 def classify_with_vision_llm(
@@ -697,7 +708,7 @@ def classify_with_vision_llm(
                         data = json.loads(m.group(0))
                     except json.JSONDecodeError:
                         data = json.loads(re.sub(r",\s*([\}\]])", r"\1", m.group(0)))
-                    if "templateId" in data and data["templateId"] in OFFLINE_TEMPLATE_REGISTRY:
+                    if _usable(data):
                         global_key_pool.mark_success("gemini", g_key)
                         data["_provider"] = "GEMINI"
                         data["_model"] = model_name
@@ -729,7 +740,7 @@ def classify_with_vision_llm(
                     except json.JSONDecodeError:
                         clean_or = re.sub(r",\s*([\}\]])", r"\1", clean_or)
                         data = json.loads(clean_or)
-                    if "templateId" in data and data["templateId"] in OFFLINE_TEMPLATE_REGISTRY:
+                    if _usable(data):
                         data["_provider"] = "OPENROUTER"
                         data["_model"] = or_model
                         print(f"[OpenRouter Vision] Succeeded with model: {or_model}")
@@ -760,7 +771,7 @@ def classify_with_vision_llm(
             raw = resp.choices[0].message.content
             if raw:
                 data = json.loads(raw)
-                if "templateId" in data and data["templateId"] in OFFLINE_TEMPLATE_REGISTRY:
+                if _usable(data):
                     return data
         except Exception as oe:
             print(f"[OpenAI Vision] Error: {oe}")
@@ -918,11 +929,13 @@ def intelligent_fallback_matcher(
         raw_strokes_json=raw_strokes_json,
         hint_subject=matched_template or hint_subject or hint_text
     )
+    ocr_res["matched"] = bool(matched_template or ocr_res.get("matched"))
 
     # Detect 3D Sphere Equation from OCR text if present (e.g. x^2 + y^2 + z^2 = 10, or with OCR confusion z -> 2/Z)
     raw_ocr = (ocr_res.get("recognized_latex") or "").strip().lower()
     if any(p in raw_ocr for p in ["z^2", "z^ 2", "z2", "+z^", "+ z^"]) or ("x^2" in raw_ocr and "y^2" in raw_ocr and ("z" in raw_ocr or "2^2" in raw_ocr or "z^2" in raw_ocr)):
         matched_template = "MATH_3D_OXYZ"
+        ocr_res["matched"] = True
         ocr_res["template_id"] = "MATH_3D_OXYZ"
         if not ocr_res.get("recognized_latex") or ocr_res.get("recognized_latex") in ["y = 2x + 1", ""]:
             ocr_res["recognized_latex"] = "x^2 + y^2 + z^2 = 10"
@@ -1034,16 +1047,16 @@ async def compile_lasso(request: Request):
 
     if llm_result and "templateId" in llm_result:
         template_id = llm_result["templateId"]
-        item = OFFLINE_TEMPLATE_REGISTRY.get(template_id, OFFLINE_TEMPLATE_REGISTRY["MATH_TRIG_WAVE"])
-        recognized_latex = llm_result.get("recognizedLatex", item["recognizedLatex"])
+        item = OFFLINE_TEMPLATE_REGISTRY.get(template_id, OFFLINE_TEMPLATE_REGISTRY["MATH_FUNC_2D"])
+        recognized_latex = str(llm_result.get("recognizedLatex") or item["recognizedLatex"])
         if recognized_latex:
             recognized_latex = recognized_latex.strip().strip('$').strip()
             recognized_latex = re.sub(r'(\\cdot|[\.,])\s*d([xyztr])', r' \\, d\1', recognized_latex)
-        socratic_q = llm_result.get("socraticQuestion", item["socraticQuestion"])
-        confidence = float(llm_result.get("confidence", 0.95))
+        socratic_q = str(llm_result.get("socraticQuestion") or item["socraticQuestion"])
+        confidence = float(llm_result.get("confidence") or 0.95)
 
         # Parameters
-        llm_params = llm_result.get("parameters", {})
+        llm_params = llm_result.get("parameters") or {}
         parameters = []
         for p in item["parameters"]:
             param_obj = SimParamConfig(**p)
@@ -1075,6 +1088,7 @@ async def compile_lasso(request: Request):
                 "inference_time_ms": 320.0,
                 "raw_ocr_text": recognized_latex,
                 "engine": "VISION_LLM_GEMINI_FLASH",
+                "matched": template_id != NO_MATCH,
                 "dimensions": "512x256"
             }
         )
@@ -1160,6 +1174,7 @@ async def compile_lasso(request: Request):
             "inference_time_ms": recognition.get("latency_ms", 12.5),
             "raw_ocr_text": recognition.get("raw_text", final_latex),
             "engine": recognition.get("engine", "RAPIDOCR_FALLBACK"),
+            "matched": bool(recognition.get("matched")),
             "dimensions": f"{recognition.get('meta', {}).get('original_size', (512, 256))[0]}x{recognition.get('meta', {}).get('original_size', (512, 256))[1]}"
         }
     )

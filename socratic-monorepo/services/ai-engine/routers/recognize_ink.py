@@ -102,9 +102,11 @@ PROMPT = (
     'Kí hiệu hình học: hai nét XIÊN song song cạnh nhau là dấu song song "//" (VD "MN // BC"): giữ đúng "//" trong "text" '
     'và dùng "//" trong "latex", KHÔNG đọc thành "||", "11", "ll" hay "\\|". Chỉ khi hai nét THẲNG ĐỨNG mới là "||". '
     'Một nét xiên đơn là "/". Giữ nguyên ⊥ (\\perp), △ (\\triangle), ∠ (\\angle) và tên điểm viết hoa.\n'
-    'Trả về DUY NHẤT một JSON: {"lines":[{"text":"...","latex":"...","confidence":0.9,"y0":0.1,"y1":0.4}],'
+    '"drawing": true khi trong ảnh có HÌNH VẼ (sơ đồ, mạch điện, đồ thị, hình học, vật, dụng cụ, công thức cấu tạo), kể cả hình có ghi chữ kèm; '
+    'false khi ảnh chỉ gồm chữ viết, số, công thức. Chữ viết liền tay, viết xấu vẫn là chữ.\n'
+    'Trả về DUY NHẤT một JSON: {"drawing":false,"lines":[{"text":"...","latex":"...","confidence":0.9,"y0":0.1,"y1":0.4}],'
     '"alternatives":["latex khác nếu mơ hồ"],"uncertain":[{"line":0,"token":"5","alternatives":["S"],"x":0.42,"y":0.3}]}\n'
-    "Nếu ảnh không có chữ viết, trả về {\"lines\":[],\"alternatives\":[]}."
+    "Nếu ảnh không có chữ viết, để \"lines\":[],\"alternatives\":[]."
 )
 
 
@@ -193,8 +195,11 @@ def parse_recognition(raw: str) -> Optional[Dict[str, Any]]:
         uncertain.append({"line": max(0, min(li, max(0, len(lines) - 1))), "token": token, "alternatives": opts, "x": round(_clamp01(u.get("x"), 0.5), 3), "y": round(_clamp01(u.get("y"), 0.5), 3)})
         if len(uncertain) >= 6:
             break
+    # mô hình cũ hay quên trường này: None = không biết, bảng tự xét bằng dáng nét
+    drawing = data.get("drawing") if isinstance(data.get("drawing"), bool) else None
     if not lines and not alts:
         return {
+            "drawing": drawing,
             "lines": [],
             "text": "",
             "latex": "",
@@ -208,6 +213,7 @@ def parse_recognition(raw: str) -> Optional[Dict[str, Any]]:
     joined_text = "\n".join(l["text"] for l in lines)
     intent_data = classify_intent_from_text(joined_text, len(lines))
     return {
+        "drawing": drawing,
         "lines": lines,
         "text": joined_text,
         "latex": " \\\\ ".join(l["latex"] for l in lines) if len(lines) > 1 else (lines[0]["latex"] if lines else ""),

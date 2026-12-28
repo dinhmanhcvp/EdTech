@@ -6,7 +6,6 @@
  *   WAVE     nét lượn sóng mượt cắt đường giữa ≥ 4 lần               → đồ thị hình sin
  *   PARABOLA một nét có đúng một cực trị, hai đầu cân đối            → parabol (toán) / quỹ đạo ném xiên (lý)
  *   ELLIPSE  nét kín, không có góc                                   → conic / tế bào
- *   CIRCUIT  nét kín có 4 góc ~90°, khung chữ nhật                   → mạch điện RLC
  *   Y_FORK   ba đoạn gặp nhau tại một điểm (thân + hai nhánh)        → chạc sao chép ADN
  *   BEANS    hai nét cong "( )" đối xứng, ôm lấy khoảng trống        → khí khổng
  * Trả null nếu không có hình nào đủ chắc — khi đó hệ thống nhận dạng chữ/AI như thường.
@@ -19,7 +18,7 @@ export interface SkStroke {
   points: SkPt[];
 }
 
-export type SketchKind = 'SPRING' | 'WAVE' | 'PARABOLA' | 'ELLIPSE' | 'CIRCUIT' | 'Y_FORK' | 'BEANS';
+export type SketchKind = 'SPRING' | 'WAVE' | 'PARABOLA' | 'ELLIPSE' | 'Y_FORK' | 'BEANS';
 export interface SketchGuess {
   kind: SketchKind;
   score: number;
@@ -220,20 +219,6 @@ function scoreEllipse(s: SkPt[]): number {
   return clamp01(0.55 * clamp01(1 - corners / 3) + 0.25 * clamp01(1 - Math.abs(ratio - 1) / 0.25) + 0.2 * clamp01((c - 0.82) / 0.12)) * (selfCrossings(s) <= 1 ? 1 : 0.4);
 }
 
-function scoreCircuit(s: SkPt[]): number {
-  const bb = bbox(s);
-  if (bb.w < 60 || bb.h < 40) return 0;
-  const c = closedness(s);
-  if (c < 0.8) return 0;
-  const diag = Math.hypot(bb.w, bb.h);
-  const v = rdp(resample([...s, s[0]], 120), 0.06 * diag);
-  const ang = turnAngles(v);
-  const right = ang.filter((a) => a > 62 && a < 118).length;
-  const aspect = bb.w / bb.h;
-  const asp = aspect >= 1.15 && aspect <= 3.6 ? 1 : clamp01(1 - Math.min(Math.abs(aspect - 1.15), Math.abs(aspect - 3.6)) / 0.6);
-  return clamp01(0.6 * clamp01((right - 2) / 2) + 0.25 * asp + 0.15 * clamp01((c - 0.8) / 0.15)) * (right >= 3 ? 1 : 0.2);
-}
-
 // -------------------------------------------------------------- nhiều nét
 function scoreFork(strokes: SkStroke[]): number {
   const all = strokes.flatMap((s) => s.points);
@@ -318,7 +303,6 @@ export function scoreSketch(strokes: SkStroke[]): SketchGuess[] {
     push('WAVE', scoreWave(s));
     push('PARABOLA', scoreParabola(s));
     push('ELLIPSE', scoreEllipse(s));
-    push('CIRCUIT', scoreCircuit(s));
   }
   push('Y_FORK', scoreFork(st));
   if (st.length === 2) push('BEANS', scoreBeans(st));

@@ -34,7 +34,7 @@ const JOIN = word('rồi|sau đó|tiếp theo|tiếp đó|tiếp tục|xong rồ
 const VERB = '(?<!vừa |mới |phần |vẽ )thêm(?!\\s+(?:nữa|chút|tí|ít|một chút|một tí|một ít))|dời|di chuyển|lấy|gọi(?!\\s+(?:nó\\s+)?là)|(?<!phần )vẽ|dựng|kẻ|nối|xóa|xoá|ẩn|hiện|đổi tên|tính|đo|tô|hoàn tác|làm lại|khai triển|gập lại|bỏ bước|quay lại|về góc nhìn|cắt hình|xoay|quay|lật|phóng|thu nhỏ|dịch|chuyển|nâng|hạ|đưa|kéo(?! dài)|đẩy|nhìn';
 const NOUN = 'mặt phẳng|mp|thiết diện|tiết diện|góc|khoảng cách|diện tích|thể tích|độ dài|giao tuyến';
 const START = new RegExp(
-  `${BEFORE}(?:(?:${VERB}|${NOUN})${AFTER}|(?<!(?<![A-Z'])[A-Z]'? |và |lượt )(?:điểm\\s+)?[A-Z]'?\\s+là${AFTER}|qua\\s+[A-Z]'?\\s+(?=(?:kẻ|vẽ|dựng)${AFTER})|và\\s+(?=(?:đường\\s+)?(?:cao|trung tuyến|phân giác|trung trực)${AFTER}))`,
+  `${BEFORE}(?:(?:${VERB}|${NOUN})${AFTER}|(?<!(?<![A-Z'])[A-Z]'? |và |lượt )(?:điểm\\s+)?[A-Z]'?\\s+là${AFTER}|(?:qua|từ)\\s+[A-Z]'?\\s+(?=(?:kẻ|vẽ|dựng)${AFTER})|và\\s+(?=(?:đường\\s+)?(?:cao|trung tuyến|phân giác|trung trực)${AFTER}))`,
   'gu',
 );
 /** lệnh đang dở (chữ cuối còn chờ phần sau) thì không được cắt */
@@ -151,6 +151,8 @@ const VOCAB = new Set(
     'ngang bán tia chứa luôn đỉnh cạnh trung trực đường điểm hình kẻ vẽ dựng gọi lấy kéo đánh dấu trùng không gian có được').split(' '),
 );
 const known = (t: string) => VOCAB.has(t) || /^\d*(?:[A-Z]'?\d?)+$/.test(t) || /^\d+(?:[.,/:]\d+)?(?:°|độ)?$/.test(t);
+/** chữ không thuộc lời hình học */
+export const strange = (t: string) => lowerWords(t).split(/\s+/).filter((w) => w && !known(w) && !/^(?:đổi|cân|đều|cơ|đi|mà|không|phải|chứ|vẽ|nối|tại|\d+(?:[.,]\d+)?)$/u.test(w));
 const COMMAND = /(?<!\p{L})(?:vẽ|dựng|kẻ|nối|thêm|lấy|gọi|tô|xóa|xoá|bỏ|ẩn|hiện|tính|đo|xoay|quay|lật|phóng|thu|dịch|đưa|kéo|đẩy|nâng|hạ|chuyển|khai triển|gập|nhìn từ|thiết diện|tiết diện)(?!\p{L})/iu;
 
 interface Ctx {
@@ -1157,14 +1159,21 @@ function point({sc: src, s}: Ctx): GeoStep | null {
   const p = pointDef(sc, rest, nm);
   if (!p) return miss(`Chưa hiểu cách dựng điểm ${nm}`);
   const r = define(sc, nm, p.def);
-  if (r.merged && !name) miss(`Điểm đó đã có tên là ${r.name}`);
+  if (r.merged && !name) {
+    // "dựng hình chiếu của S xuống đáy" mà chân đã có tên: vẫn vẽ đoạn vuông góc ấy
+    const foot = p.def;
+    if (foot.k !== 'foot' && foot.k !== 'fpl') miss(`Điểm đó đã có tên là ${r.name}`);
+    else return {scene: seg(sc, foot.p, r.name), say: `${r.name} ${p.say}`};
+  }
   const chosen = /trung điểm/.test(rest) && !names(rest).length ? ' (cạnh tự chọn)' : '';
   // giao của hai đường thì phải thấy hai đường ấy: đoạn nào chưa có trên hình thì nối
   const d = p.def;
   const lines = d.k === 'inter' ? [[d.a, d.b], [d.c, d.d]] : d.k === 'lpl' ? [[d.a, d.b]] : [];
   const onLine = (n: string, a: string, b: string) => len(cross(sub(P(sc, n), P(sc, a)), norm(sub(P(sc, b), P(sc, a))))) < 1e-6;
   const seen = ([a, b]: string[]) => [...sc.edges, ...sc.aux].some(([x, y]) => !same(P(sc, x), P(sc, y)) && onLine(a, x, y) && onLine(b, x, y));
-  const full = lines.filter((l) => !seen(l)).reduce((q, [a, b]) => seg(q, a, b), sc);
+  let full = lines.filter((l) => !seen(l)).reduce((q, [a, b]) => seg(q, a, b), sc);
+  // "dựng hình chiếu của S" (không đặt tên chân): thầy cô muốn thấy đoạn chiếu
+  if (!name && !r.merged && (d.k === 'foot' || d.k === 'fpl')) full = seg(full, d.p, r.name);
   return {scene: full, say: r.merged ? `${nm} ${p.say}: ${r.merged}` : `${nm} ${p.say}${chosen}`};
 }
 

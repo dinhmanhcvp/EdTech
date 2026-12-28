@@ -36,7 +36,7 @@ function read(say: string, ms = 330) {
     vb.partial(words.slice(0, at).join(' '));
     vi.advanceTimersByTime(ms);
   }
-  vi.advanceTimersByTime(20000);
+  vi.advanceTimersByTime(60000);
   return {shown, delivered, end, last: shown[shown.length - 1]};
 }
 const names = (q: {props: Prop[]}) => q.props.map((x) => [x.name, ...x.nums].join(' '));

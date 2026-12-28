@@ -37,6 +37,8 @@ export interface ConvertResult {
   model?: string;
   /** ký tự AI phân vân: người dùng chọn ngay dưới ký tự đó */
   uncertain?: Uncertain[];
+  /** AI thấy trong vùng có hình vẽ (true) hay chỉ có chữ (false); không có = AI không nói */
+  drawing?: boolean;
 }
 
 /** Màu nét dạ quang (cũng nhận ra nét dạ quang lưu trước khi có cờ `highlight`). */
@@ -221,11 +223,12 @@ async function recognizeWithAiUncached(strokes: Stroke[], opts: AiOptions = {}):
       confidence: typeof l.confidence === 'number' ? l.confidence : 0.8,
       alternatives: [],
     }));
-    if (!lines.length) return null;
+    const drawing = typeof j.drawing === 'boolean' ? j.drawing : undefined;
+    if (!lines.length) return drawing ? { engine: 'gemini', lines, confidence: 0, ms: Date.now() - t0, model: j.model, drawing } : null;
     const alts = ((j.alternatives || []) as string[]).map((a) => ({ latex: a, text: a, confidence: 0.5 }));
     if (alts.length) lines[0].alternatives = alts;
     const uncertain: Uncertain[] = Array.isArray(j.uncertain) ? j.uncertain : [];
-    return { engine: 'gemini', lines, confidence: typeof j.confidence === 'number' ? j.confidence : 0.8, ms: Date.now() - t0, model: j.model, uncertain };
+    return { engine: 'gemini', lines, confidence: typeof j.confidence === 'number' ? j.confidence : 0.8, ms: Date.now() - t0, model: j.model, uncertain, ...(drawing === undefined ? {} : { drawing }) };
   } catch {
     lastAiFailure = `Không kết nối được máy chủ AI (${apiBase() || 'cùng tên miền'}). Hãy chạy máy chủ AI cổng 8000 hoặc đặt địa chỉ trong hộp thoại Kết nối AI.`;
     return null;

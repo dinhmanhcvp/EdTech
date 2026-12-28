@@ -1,4 +1,5 @@
 import {useEffect, useRef} from 'react';
+import {rememberValues} from '../liveModel';
 import {voiceParamBus} from './voiceParamBus';
 
 interface Range {
@@ -23,6 +24,7 @@ export function useVoiceParams(id: string, controls: Range[] | undefined, set: (
   useEffect(
     () =>
       voiceParamBus.subscribe(id, (vals) => {
+        rememberValues(vals); // để "hoàn tác" được cả số đặt thẳng theo lời
         for (const [k, v] of Object.entries(vals)) {
           const c = ctl.current?.find((q) => q.key === k);
           if (ctl.current && !c) continue; // khóa không có trên mô hình này

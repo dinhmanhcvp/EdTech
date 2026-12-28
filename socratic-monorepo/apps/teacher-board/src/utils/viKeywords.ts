@@ -72,8 +72,8 @@ const ALIASES: Alias[] = [
   {canon: 'nhịp tim', keys: ['nhiptim', 'chukytim', 'dientamdo', 'nhipdaptimmach', 'tamthattamnhi']},
   {canon: 'ADN', keys: ['adn', 'nhandoiadn', 'helicase', 'caucadn', 'cautrucadn', 'cautrucphantuadn', 'phantuadn', 'taibanadn', 'tuynhandoi']},
   {canon: 'P: AaBb × AaBb', keys: ['philaimenden', 'bangpunnett', 'punnett', 'phepmenden', 'laihaicaptinhtrang', 'laimotcaptinhtrang', 'quyluatmenden', 'sodolai', 'laiphantichkieugen', 'laiphantichdemoi', 'hoanvigen', 'laitinhtrang']},
-  {canon: '0,04AA + 0,32Aa + 0,64aa = 1', keys: ['hardyweinberg', 'canbangdichuyen', 'quanthedichuyen', 'cautrucdichuyen', 'tansoalen', 'tansokieugen']},
-  {canon: 'khí khổng', keys: ['khikhong', 'khongkhi', 'thoathoinuoc', 'tebaohatdau', 'dongmokhikhong', 'tebaobaove']},
+  {canon: '0,04AA + 0,32Aa + 0,64aa = 1', keys: ['hardyweinberg', 'canbangditruyen', 'quantheditruyen', 'cautrucditruyen', 'tansoalen', 'tansokieugen']},
+  {canon: 'khí khổng', keys: ['khikhong', 'thoathoinuoc', 'tebaohatdau', 'dongmokhikhong', 'tebaobaove']},
   {canon: 'thẩm thấu', keys: ['thamthau', 'comnguyensinh', 'apsuatthamthau']},
   {canon: 'Operon Lac', keys: ['operonlac', 'operon', 'dieuhoagen', 'dieuhoabieuhiengen', 'ecoli', 'lactose', 'dieuhoaoperon', 'gen lacz'.replace(' ', '')]},
   {canon: 'chuỗi truyền electron ATP synthase', keys: ['hohaptebao', 'chuoitruyenelectron', 'chuoichuyenelectron', 'timthe', 'atpsynthase', 'chutrinhkrebs', 'krebs', 'tonghopatp', 'photphohoaoxihoa']},
@@ -85,11 +85,12 @@ const ALIASES: Alias[] = [
 const TABLE = ALIASES.flatMap((a) => a.keys.map((k) => ({canon: a.canon, key: normalizeVi(k), foldKey: fold(normalizeVi(k))}))).filter((k) => k.key.length >= 3);
 
 /** khoảng sửa nhỏ nhất của `key` với MỌI đoạn con của `text` (so khớp gần đúng đoạn con); chuẩn hóa theo độ dài khóa */
-function approxContains(text: string, key: string): number {
+function approxContains(text: string, key: string, whole = false): number {
   const n = text.length;
   const m = key.length;
   if (m === 0) return 1;
-  let prev = new Array(n + 1).fill(0); // hàng 0 = 0: đoạn con có thể bắt đầu ở bất kỳ đâu
+  // hàng 0 = 0: đoạn con có thể bắt đầu ở bất kỳ đâu; `whole`: so cả câu
+  let prev = Array.from({length: n + 1}, (_, j) => (whole ? j : 0));
   for (let i = 1; i <= m; i++) {
     const cur = new Array(n + 1);
     cur[0] = i;
@@ -98,7 +99,17 @@ function approxContains(text: string, key: string): number {
     }
     prev = cur;
   }
-  return Math.min(...prev) / m;
+  return (whole ? prev[n] : Math.min(...prev)) / m;
+}
+
+/** khóa trùng khít phải bắt đầu và kết thúc đúng ranh giới từ ("nho mang" không chứa "ô mạng") */
+function wholeWords(text: string, key: string): boolean {
+  const words = text.replace(/\\[a-z]+/gi, ' ').split(/[^\p{L}\p{M}\p{N}]+|(?<=[\p{L}\p{M}])(?=\p{N})|(?<=\p{N})(?=\p{L})/u).map(normalizeVi);
+  const edges = new Set([0]);
+  let n = '';
+  for (const w of words) edges.add((n += w).length);
+  for (let i = n.indexOf(key); i >= 0; i = n.indexOf(key, i + 1)) if (edges.has(i) && edges.has(i + key.length)) return true;
+  return false;
 }
 
 /** Chữ có giống một câu văn (không phải công thức)? Dùng để không đưa chữ tiếng Việt vào ô công thức như thể là công thức. */
@@ -127,15 +138,17 @@ export function matchViName(text: string): ViMatch | null {
   const n = normalizeVi(text);
   if (n.length < 4) return null;
   const nf = fold(n);
-  // chữ có dấu đầy đủ (gõ, nói, AI đọc) gần như không sai chính tả: chỉ cho lệch rất ít, để "động cơ" không thành "sóng cơ"
-  const clean = /[À-ỹđ]/i.test(text) && !/\?|\p{L}\d|\d\p{L}/u.test(text);
+  // chữ có dấu hoặc viết rời từng tiếng (gõ, nói, AI đọc) gần như không sai chính tả: lệch rất ít, và đoán thì cả câu phải là tên đó
+  const clean = /[À-ỹđ]|\S\s+\S/i.test(text) && !/\?|\p{L}\d|\d\p{L}/u.test(text);
   const scored = TABLE.map((t) => {
     const lim = t.key.length <= 5 || (clean && t.key.length <= 8) ? 0 : clean ? 0.15 : t.key.length <= 8 ? 0.2 : 0.3;
-    const d1 = approxContains(n, t.key);
-    const d2 = t.key.length >= 9 ? approxContains(nf, t.foldKey) + 0.04 : 9; // gộp ký tự hay nhầm chỉ dùng cho khóa dài (khóa ngắn dễ khớp nhầm)
+    const exact = wholeWords(text, t.key);
+    const d1 = exact ? 0 : approxContains(n, t.key, clean) || 1; // trùng mà cắt ngang tiếng thì không tính
+    const d2 = t.key.length >= 9 ? approxContains(nf, t.foldKey, clean) + 0.04 : 9; // gộp ký tự hay nhầm chỉ dùng cho khóa dài (khóa ngắn dễ khớp nhầm)
     const d = Math.min(d1, d2);
     return {t, d, lim};
-  }).filter((x) => x.d <= x.lim + 1e-9);
+    // khớp gần đúng phải phủ phần lớn câu (câu ngắn gọi tên mô hình), không phải một đoạn con của câu dài
+  }).filter((x) => x.d <= x.lim + 1e-9 && (x.d === 0 || x.t.key.length >= 0.7 * n.length));
   if (!scored.length) return null;
   // khóa dài hơn (cụ thể hơn) thắng khi độ lệch tương đương: "con lac kep" thắng "con lac"
   scored.sort((a, b) => a.d - b.d || b.t.key.length - a.t.key.length);
@@ -143,6 +156,7 @@ export function matchViName(text: string): ViMatch | null {
   // chữ nhắc đúng tên một cơ quan (hệ thần kinh, dạ dày…) thì không "sửa gần đúng" thành tên mô phỏng khác ("hethankinh" ≈ "thaukinh")
   if (best.d > 0 && ORGAN_WORDS.some((w) => n.includes(w))) return null;
   const rival = scored.find((x) => x.t.canon !== best.t.canon);
-  if (rival && rival.d - best.d < 0.05 && rival.t.key.length >= best.t.key.length) return null;
+  // đoán gần đúng thì phải hơn hẳn tên đứng nhì, kể cả tên nhì ngắn hơn
+  if (rival && rival.d - best.d < 0.05 && (best.d > 0 || rival.t.key.length >= best.t.key.length)) return null;
   return {canon: best.t.canon, key: best.t.key, distance: best.d};
 }

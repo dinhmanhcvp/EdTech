@@ -28,6 +28,7 @@ export function rankModels(query: string, exclude?: string, limit = 6): {id: str
  * "Không phải mô hình này?": hiện cạnh mô phỏng vừa được bảng tự chọn. Giáo viên chọn mô hình khác → bảng mở mô hình đó và
  * nhớ cho lần sau (utils/personalLearning.ts), đồng thời ghi một sự kiện chất lượng để đội phát triển sửa bộ chọn.
  */
+/** `from` rỗng: không mô hình nào khớp nên bảng chưa mở gì. */
 export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; from: string; onPick: (id: string) => void; onDismiss: () => void}) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -41,6 +42,7 @@ export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; 
     () => /^[\p{L}\d\s-]{3,40}$/u.test(query) && /\s/.test(query) && !covers(query, PRESETS[from]?.title ?? templateLabel(from), PRESETS[from]?.examples),
     [query, from],
   );
+  const at = from ? 'top-3' : 'top-16'; // chưa mở gì: nằm dưới dòng báo "chưa có mô hình"
   const send = (text: string) => {
     setReply('Đang gửi…');
     void requestModel(text).then(setReply);
@@ -48,9 +50,9 @@ export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; 
 
   if (!open) {
     return (
-      <div data-testid="route-pick-chip" className="pointer-events-auto fixed left-1/2 top-3 z-[70] flex -translate-x-1/2 items-center gap-1 rounded-full border border-stone-200 bg-white/90 py-1 pl-3 pr-1 text-xs text-stone-600 shadow-sm backdrop-blur">
+      <div data-testid="route-pick-chip" className={`${at} pointer-events-auto fixed left-1/2 z-[70] flex -translate-x-1/2 items-center gap-1 rounded-full border border-stone-200 bg-white/90 py-1 pl-3 pr-1 text-xs text-stone-600 shadow-sm backdrop-blur`}>
         <button type="button" data-testid="route-pick-open" onClick={() => setOpen(true)} className="flex items-center gap-1.5 font-semibold text-violet-700 hover:underline">
-          <Shuffle className="h-3.5 w-3.5" /> Không phải mô hình này?
+          <Shuffle className="h-3.5 w-3.5" /> {from ? 'Không phải mô hình này?' : 'Chọn mô hình khác'}
         </button>
         {missing && !reply && (
           <button type="button" data-testid="model-ask-direct" onClick={() => send(query)} className="ml-1 rounded-full bg-violet-700 px-2.5 py-1 font-semibold text-white">
@@ -65,7 +67,7 @@ export function RoutePickChip({query, from, onPick, onDismiss}: {query: string; 
     );
   }
   return (
-    <div data-testid="route-pick-panel" className="pointer-events-auto fixed left-1/2 top-3 z-[70] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col gap-2 rounded-2xl border border-stone-200 bg-white p-3 shadow-[0_18px_45px_-20px_rgba(24,24,27,0.45)]">
+    <div data-testid="route-pick-panel" className={`${at} pointer-events-auto fixed left-1/2 z-[70] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col gap-2 rounded-2xl border border-stone-200 bg-white p-3 shadow-[0_18px_45px_-20px_rgba(24,24,27,0.45)]`}>
       <div className="flex items-center justify-between">
         <b className="text-sm text-stone-800">Chọn mô hình đúng</b>
         <button type="button" aria-label="Đóng" onClick={() => setOpen(false)} className="rounded-full p-1 text-stone-400 hover:bg-stone-100">

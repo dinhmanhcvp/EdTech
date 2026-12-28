@@ -50,7 +50,7 @@ describe('nói đề đòn bẩy trên bảng → mô hình dựng ngay lúc nó
     vi.useFakeTimers();
     const inst = mountWithFakeSpeech();
     act(() => inst[0].onresult({resultIndex: 0, results: [res('đòn bẩy 50 cm 80 cm 10 kg 50 kg', true)]}));
-    act(() => void vi.advanceTimersByTime(6100));
+    act(() => void vi.advanceTimersByTime(31000)); // 5 giây im, rồi 25 giây còn nghe để sửa
     expect(inst[0].abort).toHaveBeenCalled();
     expect(screen.getByTestId('voice-notice-banner').textContent).toContain('Đã dựng');
   });

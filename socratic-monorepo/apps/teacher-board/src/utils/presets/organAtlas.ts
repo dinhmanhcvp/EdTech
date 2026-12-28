@@ -73,7 +73,7 @@ const ENTRIES: Entry[] = [
   ['<khí quản>', {preset: RES, part: 'trachea'}],
   ['<(?:phế quản|tiểu phế quản)>', {preset: RES, part: 'bronchi'}],
   ['<phế nang>', {preset: RES, part: 'alveoli'}],
-  ['<(?:hô hấp|hệ hô hấp)>', {preset: RES}],
+  ['<(?:hệ hô hấp|hô hấp(?! tế))>', {preset: RES}],
   // ---- tuần hoàn
   ['<(?:hệ tuần hoàn|tuần hoàn máu|mạch máu|động mạch|tĩnh mạch|mao mạch|tim mạch)>', {preset: HEART}],
   // ---- thần kinh (trước bài tiết: viết không dấu "than kinh" không được nhận thành "thận")
@@ -110,12 +110,28 @@ export function foldVi(s: string): string {
 const toRe = (pat: string) => new RegExp(pat.replace(/</g, '(?<![\\p{L}\\p{N}])').replace(/>/g, '(?![\\p{L}\\p{N}])'), 'u');
 const COMPILED = ENTRIES.map(([pat, focus]) => ({accent: toRe(pat), plain: toRe(foldVi(pat)), focus}));
 
+/** chữ đi kèm không làm đổi nghĩa tên cơ quan ("lá gan của người", "vẽ quả tim") */
+const COMPANY = new Set('la qua trai cai con nguoi cua o trong va ve xem mo phong hinh so do 3d hai doi bo'.split(' '));
+const CUE = '<(?:cấu tạo|chức năng|giải phẫu|bộ phận|cơ quan|hoạt động|máu|hô hấp|tiêu hóa|bài tiết|thần kinh|nước tiểu|enzyme|co bóp|lọc|trao đổi khí|tế bào|bệnh)>';
+const CUE_RE = {accent: toRe(CUE), plain: toRe(foldVi(CUE))};
+
+/** Tên cơ quan một tiếng ("gan", "thận", "trái tim") trong câu dài chỉ tính khi câu có dấu hiệu môn học ("cẩn thận" không phải thận). */
+export function organInContext(text: string, word: string): boolean {
+  const raw = (text || '').normalize('NFC').toLowerCase();
+  const plain = foldVi(raw);
+  if (plain === raw ? CUE_RE.plain.test(raw) : CUE_RE.accent.test(raw)) return true;
+  return plain.replace(toRe(`<${foldVi(word)}>`), ' ').split(/[^a-z0-9]+/).every((w) => !w || COMPANY.has(w));
+}
+
 /** Cơ quan / hệ viết trong chữ → hệ chứa nó, bộ phận tô nổi, khung chi tiết (nếu là phần nhỏ); null nếu không nhắc cơ quan nào. */
 export function matchOrgan(text: string): OrganFocus | null {
   const raw = (text || '').normalize('NFC').toLowerCase();
   if (!raw.trim()) return null;
   const plainOnly = foldVi(raw) === raw; // viết không dấu
-  for (const c of COMPILED) if ((plainOnly ? c.plain : c.accent).test(raw)) return c.focus;
+  for (const c of COMPILED) {
+    const hit = (plainOnly ? c.plain : c.accent).exec(raw)?.[0].trim();
+    if (hit !== undefined && (/\s/.test(hit) || organInContext(raw, hit))) return c.focus;
+  }
   return null;
 }
 

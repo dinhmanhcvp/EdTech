@@ -163,7 +163,8 @@ function make(d: {current: VoiceFigureDeps}) {
       if (k && strokeOf(k)) {
         if (!h.fresh) cur.saveToUndo();
         cur.apply(k, h.scene);
-        if (h.fresh) cur.setStrokes((prev) => prev.map((q) => (q.id === k && q.shape?.geo ? {...q, typeset: {...q.typeset!, text: h.scene.title}, shape: {...q.shape, title: h.scene.title, geo: {...q.shape.geo, source}}} : q)));
+        // sửa "tam giác cân" thành "tam giác đều" thì tên hình đổi theo
+        if (h.fresh || h.scene.title !== before?.title) cur.setStrokes((prev) => prev.map((q) => (q.id === k && q.shape?.geo ? {...q, typeset: {...q.typeset!, text: h.scene.title}, shape: {...q.shape, title: h.scene.title, geo: {...q.shape.geo, source: h.fresh ? source : h.scene.title}}} : q)));
         cur.openPanel(k);
       } else if (h.fresh) freshId = put(h.scene, source);
       else {

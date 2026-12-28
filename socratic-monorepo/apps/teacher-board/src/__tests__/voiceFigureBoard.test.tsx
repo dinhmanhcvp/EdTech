@@ -66,7 +66,7 @@ describe('giọng nói vẽ hình trên bảng', () => {
   it('chạm mic lần hai: vẽ tiếp vào hình đang có, hoàn tác bằng lời', async () => {
     render(<SmartboardCanvas />);
     mic();
-    await say('vẽ tam giác ABC vuông tại A', 7000);
+    await say('vẽ tam giác ABC vuông tại A', 32000); // hết giờ nghe để sửa, micro tự tắt
     mic();
     await say('kẻ đường cao AH');
     expect(figures()).toHaveLength(1);

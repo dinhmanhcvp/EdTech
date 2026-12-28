@@ -15,7 +15,7 @@ import {matchPhysKeywords} from './physicsModels';
 import {matchAdvancedKeywords, ADVANCED_TEMPLATES} from './advancedStemModels';
 import {parseBoxplot, parseVariationTable} from './mathModels';
 import {matchLegacyTemplate} from './legacyTemplates';
-import {matchPreset, makePresetBlueprint, PRESETS} from './presets';
+import {matchPreset, makePresetBlueprint, nearPresetId, PRESETS} from './presets';
 import {matchFormula} from './formulaRouter';
 import {LEGACY_BLUEPRINTS} from './legacyBlueprints';
 import {makeOpticsBlueprint} from './legacyTemplates';
@@ -191,7 +191,10 @@ export function chemBlueprint(one: ReturnType<typeof matchChemSubstance>): Simul
 }
 
 export function matchStemModel(text: string): SimulationBlueprint | null {
-  return matchFormulaBlueprint(text) ?? matchStemModelCore(text);
+  const formula = matchFormulaBlueprint(text);
+  if (formula) return formula;
+  const near = nearPresetId(text || '');
+  return near ? makePresetBlueprint(near) : matchStemModelCore(text);
 }
 
 function matchStemModelCore(text: string): SimulationBlueprint | null {

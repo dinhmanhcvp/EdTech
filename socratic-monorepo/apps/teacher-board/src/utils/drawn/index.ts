@@ -182,6 +182,8 @@ interface ReadOptions {
   read?: (idx: number[]) => string;
   typed?: Note[];
   subject?: Subject;
+  /** nét trông như chữ viết: không tìm cuộn dây (chữ viết liền tay nhiều vòng lượn, đọc ra cuộn dây rất chắc mà sai) */
+  words?: boolean;
 }
 function recognize(ink: StrokeLike[], o: ReadOptions): Drawn[] {
   const L = look(ink);
@@ -189,7 +191,7 @@ function recognize(ink: StrokeLike[], o: ReadOptions): Drawn[] {
   const {subject} = o;
   // ống dây đứng trước lò xo: lõi chạm miệng ống trông như vật gắn đầu lò xo
   // lò xo đứng trước con lắc đơn: lò xo treo cũng là một nét thẳng đứng nối trần với vật
-  const one = [...(subject === 'MATH' ? [] : [(q: typeof L) => thrownArc(q, subject)]), lever, incline, solenoid, springMass, pendulum, buoyancy, pulley, bench, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
+  const one = [...(subject === 'MATH' ? [] : [(q: typeof L) => thrownArc(q, subject)]), lever, incline, ...(o.words ? [] : [solenoid]), springMass, pendulum, buoyancy, pulley, bench, lens, mirror, refraction, bohr, pedigree].flatMap((f) => f(L) ?? []);
   // hệ ghép: nhận khi nó giải thích được nhiều nét hơn bộ đọc hình đơn (bộ đọc ròng rọc bỏ qua vật thứ ba treo bên dưới)
   const whole = subject === 'MATH' ? null : rigOf(L);
   let hits: Found[] = whole && (!one.length || whole.used.size > one[0].used.size || (whole.used.size === one[0].used.size && !['pulley', 'spring', 'incline', 'lever'].includes(one[0].fig.kind))) ? [whole] : one.slice(0, 1);

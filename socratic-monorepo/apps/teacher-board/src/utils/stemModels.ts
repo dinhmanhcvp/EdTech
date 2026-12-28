@@ -56,7 +56,8 @@ export function splitGenotype(g: string): string[] | null {
 export function parseCross(text: string): {p1: string; p2: string} | null {
   const t = (text || '').replace(/[×✕✖]/g, ' x ').replace(/\\times/g, ' x ');
   const m = /(?:^|[\s:(])([A-Za-z]{2,6})\s*(?:x|X|\*)\s*([A-Za-z]{2,6})(?=$|[\s,;.)→-]|\\)/.exec(t);
-  if (!m) return null;
+  // "xxxxx" là bấm bừa, không phải phép lai
+  if (!m || /^x+$/i.test(m[1] + m[2])) return null;
   const a = splitGenotype(m[1]);
   const b = splitGenotype(m[2]);
   if (!a || !b || a.length !== b.length) return null;

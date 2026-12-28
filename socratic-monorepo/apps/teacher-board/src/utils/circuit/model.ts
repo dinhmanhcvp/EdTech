@@ -2,6 +2,7 @@
  * Từ `Circuit` đọc trên bảng tới số đo: đại lượng chỉnh được của từng linh kiện, trạng thái đang có, cách giải hợp với mạch
  * (một chiều, xoay chiều, có diode). Phần vẽ nằm ở `scene.ts`.
  */
+import {viNumber} from '../viNumber';
 import type {P, PresetParam} from '../presets/types';
 import {f1} from '../presets/sceneKit';
 import {HIDE} from '../problem/veil';
@@ -11,7 +12,7 @@ const OHMS = [10, 20, 30, 15, 5, 40];
 const LAMP_OHMS = 12;
 export const key = (q: Part, k: string) => `${q.id}_${k}`;
 /** số có nghĩa cho số đo: 3 chữ số, dấu phẩy thập phân */
-export const num = (v: number) => (Math.abs(v) < 5e-7 ? '0' : Number(v.toPrecision(3)).toLocaleString('vi-VN', {maximumFractionDigits: 6}).replace('-', '−'));
+export const num = (v: number) => (Math.abs(v) < 5e-7 ? '0' : viNumber(Number(v.toPrecision(3)), {maximumFractionDigits: 6}).replace('-', '−'));
 /** số nhỏ viết theo mili / micrô cho dễ đọc */
 const scaled = (v: number, unit: string, from: number) => {
   const a = Math.abs(v);

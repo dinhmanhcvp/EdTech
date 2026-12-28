@@ -18,6 +18,7 @@ import {MathView} from '../common/MathView';
 import {detectSolidSketch, detectPlaneShapeFromStrokes} from '../../utils/sketchSolid';
 import {makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES} from '../../utils/localRouter';
 import {sketchSolidTitle} from '../../utils/geoTools';
+import {isWriting} from '../../utils/writing';
 import {detectSubject, SUBJECT_LABEL, type Subject} from '../../utils/subjectContext';
 import {findAmbiguousTokens, swapTokenInFormula} from '../../utils/ocrConfusions';
 import type {SimulationBlueprint} from '@socratic/types';
@@ -97,11 +98,11 @@ export const InkConvertPanel: React.FC<InkConvertPanelProps> = ({
   const [activeTab, setActiveTab] = useState<'VISUAL' | 'GRADE'>(initialTab);
   const [selectedSubj, setSelectedSubj] = useState<Subject | null>(initialSubject);
   const src = useMemo(() => sourceStrokes(source), [source]);
-  const sketch = useMemo(() => (editing ? null : detectSolidSketch(src.map((x) => ({points: x.points})))), [src, editing]);
+  const sketch = useMemo(() => (editing || isWriting(src) ? null : detectSolidSketch(src.map((x) => ({points: x.points})))), [src, editing]);
   // tên hình SẼ dựng ra (hình hộp chữ nhật / lăng trụ / chóp có cạnh vuông góc đáy…), không phải tên loại khối cố định
   const sketchTitle = useMemo(() => (sketch ? sketchSolidTitle(sketch) ?? SOLID_TITLES[sketch.kind] : ''), [sketch]);
   const planeSketch = useMemo(
-    () => (editing || sketch || src.length < 1 || src.length > 4 ? null : detectPlaneShapeFromStrokes(src.map((x) => ({points: x.points})))),
+    () => (editing || sketch || src.length < 1 || src.length > 4 || isWriting(src) ? null : detectPlaneShapeFromStrokes(src.map((x) => ({points: x.points})))),
     [src, editing, sketch],
   );
   const local = useMemo<ConvertResult | null>(() => (editing || !src.length ? null : recognizeLocal(src)), [src, editing]);
@@ -158,7 +159,7 @@ export const InkConvertPanel: React.FC<InkConvertPanelProps> = ({
     if (!editing && src.length > 0) {
       setAiState('loading');
       recognizeWithAi(src, { hint: s ? `Môn ${SUBJECT_LABEL[s]}` : undefined }).then((r) => {
-        if (!r) {
+        if (!r?.lines.length) {
           setAiState('unavailable');
           return;
         }
@@ -175,7 +176,7 @@ export const InkConvertPanel: React.FC<InkConvertPanelProps> = ({
     if (editing || !src.length) return;
     setAiState('loading');
     recognizeWithAi(src, { hint: selectedSubj ? `Môn ${SUBJECT_LABEL[selectedSubj]}` : undefined }).then((r) => {
-      if (!r) {
+      if (!r?.lines.length) {
         setAiState('unavailable');
         return;
       }
@@ -204,7 +205,7 @@ export const InkConvertPanel: React.FC<InkConvertPanelProps> = ({
     setAiState('loading');
     recognizeWithAi(src).then((r) => {
       if (!alive) return;
-      if (!r) {
+      if (!r?.lines.length) {
         setAiState('unavailable');
         // Vision không dùng được: lúc này mới dùng bản đọc cục bộ
         if (!edited && local?.lines.length) {

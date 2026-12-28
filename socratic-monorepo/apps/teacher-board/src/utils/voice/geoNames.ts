@@ -21,7 +21,7 @@ const MISHEARD: [RegExp, string][] = [
 ];
 
 /** âm đọc tên chữ cái (giữ dấu để không lẫn với từ thường) */
-const SPOKEN: Record<string, string> = {bê: 'B', bờ: 'B', xê: 'C', cê: 'C', cờ: 'C', đê: 'D', đờ: 'D', ép: 'F', gờ: 'G', gê: 'G', giê: 'G', hát: 'H', ka: 'K', lờ: 'L', mờ: 'M', em: 'M', nờ: 'N', en: 'N', pê: 'P', cu: 'Q', rờ: 'R', ét: 'S', sờ: 'S', tê: 'T', vê: 'V', ích: 'X'};
+const SPOKEN: Record<string, string> = {bê: 'B', bờ: 'B', xê: 'C', cê: 'C', cờ: 'C', đ: 'D', đê: 'D', đờ: 'D', ép: 'F', gờ: 'G', gê: 'G', giê: 'G', hát: 'H', ka: 'K', lờ: 'L', mờ: 'M', em: 'M', nờ: 'N', en: 'N', pê: 'P', cu: 'Q', rờ: 'R', ét: 'S', sờ: 'S', tê: 'T', vê: 'V', ích: 'X'};
 /** "en nờ", "em mờ", "ét sờ" là MỘT chữ */
 const DOUBLED: Record<string, string> = {en: 'nờ', em: 'mờ', ét: 'sờ'};
 /** từ không dấu nhiều chữ KHÔNG phải tên đoạn */

@@ -1,10 +1,11 @@
+import {viNumber} from '../viNumber';
 import type {FCtx, FTerm, FVal, Theory} from './types';
 
 /** Bọc một đại lượng/cụm trong công thức: người dùng chạm hoặc khoanh vào đây thì chọn đúng `id`. Lồng nhau được. */
 export const t = (id: string, tex: string): string => `\\htmlData{ft=${id}}{${tex}}`;
 
 /** Số thực kiểu vi-VN, tối đa 4 chữ số có nghĩa (cùng cách với số đọc của các họ engine). */
-export const nf = (v: number, digits = 4): string => (Math.abs(v) < 1e-9 ? '0' : v.toLocaleString('vi-VN', {maximumSignificantDigits: digits}));
+export const nf = (v: number, digits = 4): string => (Math.abs(v) < 1e-9 ? '0' : viNumber(v, {maximumSignificantDigits: digits}));
 /** Số thực kiểu vi-VN cho LaTeX: dấu phẩy thập phân đặt trong `{,}` để không bị thêm khoảng trắng. */
 export const nfT = (v: number, digits = 4): string => nf(v, digits).replace(',', '{,}');
 

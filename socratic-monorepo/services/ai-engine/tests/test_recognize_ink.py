@@ -294,3 +294,11 @@ def test_prompt_keeps_handwritten_parallel_slashes():
     from routers.recognize_ink import PROMPT
 
     assert '"//"' in PROMPT and '"||"' in PROMPT and "XIÊN" in PROMPT
+
+
+def test_drawing_flag_is_kept_and_never_guessed():
+    from routers.recognize_ink import parse_recognition
+
+    assert parse_recognition('{"drawing": true, "lines": []}')["drawing"] is True
+    assert parse_recognition('{"drawing": false, "lines": [{"text": "Đẳng cấp"}]}')["drawing"] is False
+    assert parse_recognition('{"lines": [{"text": "x"}], "drawing": "có"}')["drawing"] is None

@@ -77,7 +77,7 @@ describe('mở mô hình rồi ra lệnh trong cùng một hơi', () => {
     v.partial('mở con lắc lò xo tăng biên độ tăng thêm chút nữa dừng lại');
     vi.advanceTimersByTime(1500);
     expect(done.map((x) => x.do)).toEqual(['set', 'set', 'run']);
-    vi.advanceTimersByTime(20000);
+    vi.advanceTimersByTime(60000); // gồm cả lúc còn nghe để sửa
     expect(done).toHaveLength(3);
     expect(deps.finish).toHaveBeenCalledTimes(1);
     expect(deps.deliver).not.toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe('mở mô hình rồi ra lệnh trong cùng một hơi', () => {
     vi.advanceTimersByTime(1500);
     expect(done).toHaveLength(3);
     expect(deliver).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(20000);
+    vi.advanceTimersByTime(60000);
     expect(finish).toHaveBeenCalledTimes(1);
   });
 

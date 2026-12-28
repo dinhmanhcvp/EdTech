@@ -7,6 +7,7 @@
  */
 import type {SolidKind} from './localRouter';
 import {project} from './drawn/ink';
+import {isWriting} from './writing';
 
 export interface SketchPt {
   x: number;
@@ -455,6 +456,9 @@ export function detectPlaneShapeFromStrokes(strokes: SketchStrokeLike[]): Sketch
   const cx0 = g.verts.reduce((s, p) => s + p.x, 0) / g.verts.length;
   const cy0 = g.verts.reduce((s, p) => s + p.y, 0) / g.verts.length;
   const ordered = [...g.verts].sort((a, b) => Math.atan2(-(a.y - cy0), a.x - cx0) - Math.atan2(-(b.y - cy0), b.x - cx0));
+  // cạnh phải nối hai đỉnh kề nhau: ngôi sao năm cánh vẽ một nét không phải ngũ giác
+  const at = g.verts.map((q) => ordered.indexOf(q));
+  if (g.edges.some(([a, b]) => ![1, ordered.length - 1].includes(Math.abs(at[a] - at[b])))) return null;
   // cạnh vẽ hơi cong (phồng tới ~11% dây cung) bị Douglas–Peucker bẻ làm hai: "đỉnh" có góc trong > 155° không phải đỉnh thật (bát giác đều 135°, ngũ giác lệch vẫn có góc ~153°)
   dropFlatCorners(ordered, 155);
   const V = ordered.length;
@@ -620,9 +624,10 @@ export function dropFlatCorners(ring: SketchPt[], maxDeg: number): SketchPt[] {
 
 /**
  * Nét CHỮ VIẾT (đề viết tay như "△ABC, AH ⊥ BC"), không phải nét VẼ HÌNH: từ 4 nét trở lên và nét nào cũng chỉ cỡ một chữ so với cả vùng
- * (< 30% đường chéo vùng). Hình vẽ tay luôn có cạnh dài cỡ cả hình, nhãn đỉnh viết kèm thì nhỏ.
+ * (< 30% đường chéo vùng). Hình vẽ tay luôn có cạnh dài cỡ cả hình, nhãn đỉnh viết kèm thì nhỏ. Chữ viết liền tay (cả từ một nét) thì xét dáng nét.
  */
 export function looksLikeHandwriting(ink: {points: {x: number; y: number}[]}[]): boolean {
+  if (isWriting(ink)) return true;
   const pts = ink.flatMap((q) => q.points);
   if (ink.length < 4 || pts.length < 2) return false;
   const box = (ps: {x: number; y: number}[]) => Math.hypot(Math.max(...ps.map((p) => p.x)) - Math.min(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.y)) - Math.min(...ps.map((p) => p.y)));

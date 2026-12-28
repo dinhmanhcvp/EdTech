@@ -1,5 +1,6 @@
 'use client';
 
+import {viNumber} from '../../utils/viNumber';
 import React, {Suspense, useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {GripRing, gripPoint, gripsOf, HandControl, solveGripAll, toView, Tray, trayOptions, useChalkOn, useSceneGrip} from './HandControl';
@@ -46,7 +47,7 @@ const vecText = (s: string): React.ReactNode =>
       );
 const fmt = sig4;
 /** thời gian luôn hai chữ số thập phân: độ rộng ô số không đổi khi chạy (0,8796 → 0,88) */
-const fmtT = (v: number) => v.toLocaleString('vi-VN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmtT = (v: number) => viNumber(v, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 
 /** Màu mực mặc định và nét chữ trên nền tối: ánh sáng lạnh thay cho mực. */
 const NIGHT_MAP: Record<string, string> = {'#2B2823': '#E8E6F5', '#44403C': '#E8E6F5', '#A39E93': '#8F8CB0', '#A8A29E': '#8F8CB0', '#E6E2D8': '#2C2F63', '#E7E5E4': '#2C2F63', '#1D1B16': '#05071A'};
@@ -344,7 +345,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string; he
   const float = useContext(FloatContext);
   const chalk = useChalkOn(); // bảng phấn: lý thuyết hiện sẵn cho HS đọc; kết luận vẫn chờ thầy mở (HS dự đoán trước)
   const tell = data.tell?.(p, tt, s) ?? '';
-  useEffect(() => liveChanged(), [tell]);
+  useEffect(() => liveChanged(), [tell, data.why]);
   // đọc cho HS khiếm thị: hiện tượng lúc này, đại lượng thầy chỉnh, và số đo (đang chạy thì bỏ số đo đổi theo thời gian, đọc không kịp)
   useNarration(
     introOf(id, [!quizTrial() && data.see], story, data.why),
@@ -550,19 +551,13 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string; he
       </svg>
       )}
         {chalkOn && grips.filter((g) => g.tray).map((g) => <Tray key={g.key} svgRef={trayRef} options={trayOptions(data, g)} value={s[g.key]} name={g.name} />)}
-        {theory.open && in3d && View3D && (
-          <p className="rounded-xl bg-[#FFF7E0] px-3 py-2 text-xs text-[#7C3A06]" data-testid="theory-3d-note">
-            Lớp làm nổi chỉ vẽ trên hình 2D, nên chạm vào đại lượng sẽ tự về 2D.{' '}
-            <button type="button" className="font-semibold underline" onClick={() => setIn3d(false)}>Chuyển sang 2D</button>
-          </p>
-        )}
         {!float && bar}
         {!float && <DescribePanel />}
-        {!chalk && <TheoryPanel state={theory} ctx={{p, s, t: tt, shapes}} params={data.sliders} />}
         {!float && guide}
       </div>
 
-      {(tm || data.sliders?.length || data.toggles?.length || data.choices?.length || data.texts?.length || readouts?.length) && <div data-chalk-read={chalk || undefined} className={`${PANEL} flex-[2_1_260px] min-w-0 flex flex-col gap-2.5`}>
+      <div className="flex min-w-0 flex-[2_1_260px] flex-col gap-3">
+      {(tm || data.sliders?.length || data.toggles?.length || data.choices?.length || data.texts?.length || readouts?.length) && <div data-chalk-read={chalk || undefined} className={`${PANEL} min-w-0 flex flex-col gap-2.5`}>
         {tm && (
           <div className="flex items-center gap-2">
             {!chalk && playBtn}
@@ -574,16 +569,18 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string; he
         <LabelSet labels={labelsOf(data)}>
           <ControlPanel prefix="scene" c={chalk ? {sliders: data.sliders} : data} p={p} s={s} setP={setP} setS={setS} />
           {chalk && !float && sliders.length > 0 && <Readouts prefix="scene-set" items={paramLines(sliders, p, {}, veil)} />}
-          {readouts && !(float && theory.open) && <Readouts prefix="scene" items={readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
+          {readouts && <Readouts prefix="scene" items={readouts.map((r) => [r.label, r.value(p, tt, s)])} />}
           <LabelFooter labels={labelsOf(data)} />
         </LabelSet>
         {!float && <TheoryToggle state={theory} />}
-        {chalk && <TheoryPanel state={{...theory, open: !float || theory.open}} ctx={{p, s, t: tt, shapes}} params={data.sliders} />}
       </div>}
+      {!float && <div data-chalk-read={chalk || undefined}><TheoryPanel state={{...theory, open: chalk || theory.open}} ctx={{p, s, t: tt, shapes}} params={data.sliders} /></div>}
+      </div>
       {float && (
         <div className="col-span-full flex min-w-0 flex-col gap-2.5">
-          <DescribePanel />
           {bar}
+          <TheoryPanel state={theory} ctx={{p, s, t: tt, shapes}} params={data.sliders} />
+          <div className="flex flex-wrap gap-2"><DescribePanel />{!chalk && <TheoryToggle state={theory} />}</div>
           {theory.open && guide}
         </div>
       )}

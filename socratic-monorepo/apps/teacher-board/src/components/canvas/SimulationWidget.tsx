@@ -1009,7 +1009,7 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
         )}
       </div>
 
-      {!hasScene && <DescribePanel />}
+      {!hasScene && <div className="px-4 py-2"><DescribePanel /></div>}
 
       {/* MACRO SLIDER CONTROLS (Tactile Parameter Scrubbers) */}
       <div

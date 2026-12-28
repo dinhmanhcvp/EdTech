@@ -773,7 +773,8 @@ export function matchAdvancedKeywords(
   )
     return { templateId: "MATH_DYNAMIC_GEOMETRY", meta: {} };
 
-  if (/cyclohexane|cấu dạng|ghế|thuyền|ring.*flip|chair|boat|đồng phân cấu dạng/i.test(t)) {
+  // "ghế", "thuyền" đứng một mình là đồ vật: phải đi với "dạng" hay cyclohexane
+  if (/cyclohexane|cấu dạng|dạng (?:xoắn )?(?:ghế|thuyền)|ring.?flip|(?:chair|boat) (?:form|conformation)/i.test(t)) {
     return {
       templateId: "CHEM_ORGANIC_SKELETAL",
       meta: { form: /thuyền|boat/i.test(t) ? "boat" : /xoắn|twist/i.test(t) ? "twist" : "chair" },
@@ -794,7 +795,7 @@ export function matchAdvancedKeywords(
     };
   }
 
-  if (/gpcr|g-protein|camp|adenylate|truyền tin|apoptosis|caspase/i.test(t)) {
+  if (/gpcr|g-protein|\bcamp\b|adenylate|truyền tin|apoptosis|caspase/i.test(t)) {
     return {
       templateId: "BIO_CELL_SIGNALING",
       meta: { apoptosis: /apoptosis|chết|caspase/i.test(t) ? 1 : 0 },

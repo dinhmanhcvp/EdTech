@@ -17,7 +17,6 @@ export const SKETCH_ACTIONS: Record<SketchKind, () => SketchAction> = {
   WAVE: () => ({label: 'Đồ thị hình sin', blueprint: makeGraphBlueprint(['y = A sin(B x)'])}),
   PARABOLA: () => ({label: 'Parabol y = ax² + bx + c', blueprint: makeGraphBlueprint(['y = a x^2 + b x + c'])}),
   ELLIPSE: () => ({label: 'Elip (đường conic)', blueprint: makeGraphBlueprint(['x^2/a^2 + y^2/b^2 = 1'])}),
-  CIRCUIT: () => ({label: 'Mạch RLC & giản đồ Fresnel', hint: 'mạch điện RLC nối tiếp giản đồ Fresnel'}),
   Y_FORK: () => ({label: 'Chạc sao chép ADN', hint: 'tái bản ADN chạc sao chép helicase'}),
   BEANS: () => ({label: 'Cơ chế đóng mở khí khổng', blueprint: matchStemModel('khí khổng') ?? undefined, hint: 'quang hợp khí khổng lá cây'}),
 };

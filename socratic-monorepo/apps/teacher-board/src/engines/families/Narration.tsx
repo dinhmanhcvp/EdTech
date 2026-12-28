@@ -1,5 +1,6 @@
 'use client';
 
+import {viNumber} from '../../utils/viNumber';
 import React, {useEffect, useRef, useState} from 'react';
 import {PRESETS} from '../../utils/presets';
 import {shown, type P, type PresetParam, type S} from '../../utils/presets/types';
@@ -12,7 +13,7 @@ import {onViMissing, viRate} from '@socratic/types';
 /** Sau lần đổi cuối bao lâu thì đọc (tay thầy còn đang kéo thì chưa đọc, khỏi đọc dồn từng bước). */
 export const NARRATE_SETTLE_MS = 1100;
 
-export const viNum = (v: number): string => v.toLocaleString('vi-VN', {maximumFractionDigits: 3});
+export const viNum = (v: number): string => viNumber(v, {maximumFractionDigits: 3});
 const unitOf = (u?: string) => (u ? ` ${u}` : '');
 
 const HAPPENS = 'Điều xảy ra.';

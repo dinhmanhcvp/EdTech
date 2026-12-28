@@ -20,8 +20,8 @@ export function startStt(providers: SttProvider[], h: SttHandlers): SttSession {
     const mine = ++gen;
     const live = () => !stopped && mine === gen;
     const session = p.start({
-      onPartial: (t) => live() && h.onPartial(t),
-      onFinal: (t) => live() && h.onFinal(t),
+      onPartial: (t, alts) => live() && h.onPartial(t, alts),
+      onFinal: (t, alts) => live() && h.onFinal(t, alts),
       onEnd: () => live() && h.onEnd(),
       onError: (code) => {
         if (!live()) return;

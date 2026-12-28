@@ -1193,6 +1193,7 @@ class BlackboardOCREngine:
             key = "MATH_FUNC_2D"
             latex_formula, extracted_params, dynamic_parameters = self.corrector.normalize_polynomial_2d(cleaned_text)
 
+        matched = bool(key)  # từ đây trở xuống chỉ là đoán cho có mẫu, không phải đọc ra
         # 5. Stroke Geometry Fallback if no text matched
         if not key and parsed_strokes:
             try:
@@ -1267,6 +1268,7 @@ class BlackboardOCREngine:
 
         return {
             "template_id": key,
+            "matched": matched,
             "raw_text": cleaned_text or "Geometric Stroke Inference",
             "recognized_latex": latex_formula,
             "confidence": round(ocr_confidence, 2),

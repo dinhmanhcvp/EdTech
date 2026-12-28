@@ -6,7 +6,7 @@ import {buildScene, type GeoScene} from '../geometryProblem';
 import {coords, examNames, examParts, examText, type ExamParts} from './geoExam';
 import {fitScene, projections} from './geoFit';
 import {freshAt, freshFigure, geoNames, numbers} from './geoNames';
-import {geoOrder, splitOrders, twoParallelograms, type GeoAct} from './geoOrder';
+import {geoOrder, splitOrders, strange, twoParallelograms, type GeoAct} from './geoOrder';
 
 export interface GeoHeard {
   scene: GeoScene;
@@ -223,8 +223,237 @@ function readExam(text: string): GeoHeard | null {
 }
 const count = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
+// ------------------------------------------------------------------ sửa hình bằng lời
+/** lịch sử lời đã dựng nên hình: sửa một chỗ thì dựng lại từ đây, các bước vẽ thêm sau đó vẫn còn */
+// shortcut: chỉ lời nói được dựng lại; nét thêm bằng công cụ, điểm kéo tay mất khi sửa (hoàn tác lấy lại được). Ghi cả thao tác tay vào `cmds` nếu cần.
+interface Told {
+  head: string | null;
+  root: GeoScene;
+  cmds: string[];
+}
+type Voiced = GeoScene & {told?: Told};
+const toldOf = (sc: Voiced): Told => sc.told ?? {head: sc.parts[0]?.text || null, root: sc, cmds: []};
+const withTold = (sc: GeoScene, head: string | null, root: GeoScene, cmds: string[]): Voiced => ({...sc, told: {head, root: {...root, told: undefined} as Voiced, cmds}});
+
+/** lời đệm, giọng ba miền: bỏ đi không đổi ý lệnh */
+function bare(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/(?<!\p{L})(?:cho (?:thầy|cô|mình|em|tôi)|(?:giúp|giùm|hộ)(?: (?:thầy|cô|mình|em|tôi))?|bây giờ|xem nào|ừm|ừ|ờ|nào|thử|coi|ha|hỉ|ni|nhé|nhá|nha|ạ|luôn|cái(?= (?:đường|hình|đoạn|điểm|nhé|nhá|đi)(?!\p{L})|$))(?!\p{L})/giu, ' ')
+    .replace(/(?<!\p{L})xíu(?!\p{L})/giu, 'chút')
+    .replace(/(?<!\p{L})qua (?:bên )?(?=(?:phải|trái)(?!\p{L}))/giu, 'sang ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(?:(?:rồi|và|thôi|giờ)\s+)+/iu, '')
+    .replace(/(?: (?:đi|em|cái))+$/iu, '');
+}
+
+/** tên điểm máy hay nghe lẫn */
+const NEAR: Record<string, string> = {B: 'P', P: 'B', M: 'N', N: 'M', D: 'T', T: 'D', E: 'I', I: 'E'};
+/** lệnh nhắc điểm không có trên hình mà chỉ một điểm gần âm: hiểu là điểm ấy */
+function order(sc: GeoScene, part: string): ReturnType<typeof geoOrder> {
+  // "cho BC dài 8 xen ti mét"
+  part = part.replace(/^cho ([A-Z]'?[A-Z]'?) dài (\d+(?:,\d+)?)(?: ?(?:cm|m|mét|xen ti mét|xăng ti mét))?$/u, 'cho $1 = $2');
+  // "lấy điểm N sao cho AN bằng 2 NB": N nằm trên đoạn AB
+  part = part.replace(/^lấy (?:điểm )?([A-Z]'?) sao cho ([A-Z])\1 (?:=|bằng) (?=(\d+(?:,\d+)?) ?\1([A-Z])$)/u, 'lấy $1 trên $2$4 sao cho $2$1 = ');
+  const r = geoOrder(sc, part);
+  const n = r && 'miss' in r ? /^Trên hình chưa có điểm ([BPMNDTEI])$/.exec(r.miss)?.[1] : undefined;
+  if (!n || !sc.pts[NEAR[n]]) return r;
+  const again = geoOrder(sc, part.replace(new RegExp(`${n}(?!['\\d])`, 'g'), NEAR[n]));
+  if (!again || ('miss' in again && /chưa có điểm/.test(again.miss))) return r;
+  return 'scene' in again ? {...again, say: `${again.say} (nghe “${n}”, hiểu là ${NEAR[n]})`} : again;
+}
+
+/** đầu câu tự sửa: "à nhầm", "sai rồi", "không,", "ý cô là" */
+const OOPS = /^(?:(?:à|ơ|ấy|ôi|thôi|không) )*(?:(?:nhầm|lộn|sai)(?: rồi| mất rồi)?|à không|không(?! phải)|ý (?:là|(?:thầy|cô|tôi|mình|em) (?:là|muốn là))|(?:phải|đúng ra) là)(?!\p{L}) ?/iu;
+const SHAPE = /^(tam giác|hình vuông|hình chữ nhật|hình thoi|hình bình hành|hình thang)(?: (đều|cân|vuông cân|vuông)(?: (?:tại|ở) ([A-Z]))?)?$/u;
+const SEG = /^(?:(?:cạnh|đoạn|độ dài) )?([A-Z]'?[A-Z]'?) (?:(?:phải )?(?:bằng|là|=|dài)|thành) (\d+(?:[.,]\d+)?)(?: ?(?:cm|m|xen ti mét|xăng ti mét|mét))?$/u;
+const KIND = /(?<!\p{L})(?:trung điểm|đường cao|trung tuyến|phân giác|trung trực|tiếp tuyến|đường tròn|thiết diện|vuông|cân|nối)(?!\p{L})/u;
+const NAMEISH = /^(?:(?:[A-Z]'?)+|\d+(?:[.,]\d+)?)$/;
+/** "A", "AB", số: cùng loại thì thế chỗ cho nhau được */
+const typeOf = (w: string) => (/^\d/.test(w) ? '1' : /^[A-Z']+$/.test(w) ? `P${w.match(/[A-Z]/g)!.length}` : 'w');
+const whole = (w: string, flags = 'u') => new RegExp(`(?<![\\p{L}\\d'])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d'])`, flags);
+const flat = (t: string) => t.replace(/(?<!\p{L})(?:của|cạnh(?= [A-Z])|đoạn(?= [A-Z])|điểm(?= [A-Z]'?(?!\p{L})))(?!\p{L}) ?/gu, '').replace(/ = /g, ' bằng ').replace(/\s+/g, ' ').trim();
+
+/** [chữ cũ | null, chữ mới] của một lời tự sửa; null = không phải lời sửa */
+function correction(text: string): [string | null, string] | null {
+  let s = text.replace(/[,.;!?]+(?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+  const oops = OOPS.exec(s)?.[0] ?? '';
+  s = s.slice(oops.length);
+  const end = / (?:cơ|mới đúng|chứ)$/u.exec(s)?.[0] ?? '';
+  s = flat(s.slice(0, s.length - end.length));
+  let m = /^(.+?) chứ (?:không phải|đâu phải)(?: là)? (.+)$/u.exec(s);
+  if (m) return [m[2], m[1]];
+  m = /^không phải(?: là)? (.+?) mà(?: là)? (.+)$/u.exec(s);
+  if (m) return [m[1], m[2]];
+  // không có "mà": vế mới mở đầu giống vế cũ ("không phải tam giác cân tam giác đều")
+  m = /^không phải(?: là)? ((\p{L}+) .+?) (\2 .+)$/u.exec(s);
+  if (m) return [m[1], m[3]];
+  // "đổi thành tam giác đều"
+  m = /^(?:đổi|sửa|chỉnh)(?: lại)? (?:thành|sang) (.+)$/u.exec(s);
+  if (m) return [null, m[1]];
+  m = /^(?:đổi|sửa|chỉnh|thay)(?: lại)? (.+?) (?:thành|bằng|sang|là) (.+)$/u.exec(s);
+  if (m) return /^(?:[A-Z]'?){2}$/.test(m[1]) && /^\d/.test(m[2]) ? [null, `${m[1]} bằng ${m[2]}`] : [m[1], m[2]];
+  return oops || /cơ|mới đúng/.test(end) ? [null, s] : null;
+}
+
+function revise(sc: Voiced, text: string): GeoHeard | null {
+  const t = toldOf(sc);
+  const known = sc.order.filter((n) => !n.startsWith('#'));
+  const answer = (scene: GeoScene, say: string): GeoHeard => ({scene, fresh: false, sure: true, done: [say], missed: [], tells: []});
+  const fail = (what: string): GeoHeard => ({scene: sc, fresh: false, done: [], missed: [`Chưa sửa được “${what}”. Thử nói: đổi tên ${known[0]} thành ${'MNPQKE'.split('').find((n) => !sc.pts[n])}`], tells: []});
+  const cmds = t.cmds.map(flat);
+  let head = t.head && flat(t.head);
+
+  /** dựng lại từ lịch sử đã sửa */
+  const replay = (say: string, edited = -1): GeoHeard | null => {
+    let out: GeoScene | null = head === (t.head && flat(t.head)) ? t.root : (speak(head!, null)?.scene ?? null);
+    if (!out) return fail(say);
+    const kept: string[] = [];
+    for (const [i, c] of cmds.entries()) {
+      const r = order(out, geoNames(c, out.order));
+      if (r && 'scene' in r) {
+        out = r.scene;
+        kept.push(c);
+      } else if (i === edited) return fail(c);
+    }
+    const {rot, roll, net, colors, hideHidden} = sc;
+    return answer(withTold({...out, rot, roll, net, colors, hideHidden}, head, head === (t.head && flat(t.head)) ? t.root : speak(head!, null)!.scene, kept), say);
+  };
+
+  if (/^(?:vẽ|dựng|làm) lại (?:từ đầu|cho (?:đúng|từ đầu))$|^làm lại từ đầu$/u.test(text)) {
+    if (cmds.length) return answer(withTold(t.root, t.head, t.root, []), 'Vẽ lại từ đầu');
+    return {scene: sc, fresh: false, done: [], missed: [], tells: [], act: {do: 'remove'}, actSay: 'Xóa hình'};
+  }
+  // "bỏ đường cao đi": không nói tên thì bỏ bước gần nhất thuộc loại ấy
+  const gone = /^(?:bỏ|xóa|xoá) (?:đường |tia )?(cao|trung tuyến|phân giác|trung trực|tròn|tiếp tuyến|trung điểm)$/u.exec(text)?.[1];
+  if (gone) {
+    const i = cmds.map((c) => c.includes(gone)).lastIndexOf(true);
+    if (i < 0) return null;
+    cmds.splice(i, 1);
+    return replay(`Đã bỏ ${gone === 'cao' ? 'đường cao' : gone}`);
+  }
+
+  // "AB bằng 5" nói trơn trên hình đã cho AB: là đổi số đo ấy
+  const set = SEG.exec(flat(text));
+  const given = !!set && !!head && new RegExp(`(?<![\\p{L}'])(?:${set[1]}|${set[1][1]}${set[1][0]}) (?:bằng|là|dài) \\d`, 'u').test(head);
+  // "cho BC dài 8" với hai đỉnh đang có: đặt số đo
+  const told_ = /^cho (.+)$/u.exec(flat(text))?.[1];
+  const sized = told_ && SEG.exec(told_)?.[1].match(/[A-Z]'?/g)?.every((n) => sc.pts[n]) ? told_ : null;
+  const c = correction(text) ?? (sized ? ([null, sized] as const) : given ? ([null, flat(text)] as const) : null);
+  if (!c) return null;
+  let [from, to] = c;
+  // cả hai vế phải toàn lời hình học, kẻo sửa theo lời nói với lớp
+  if (!to || strange(to).length || (from && strange(from).length)) return null;
+  const all = () => [head ?? '', ...cmds];
+  const put = (i: number, v: string) => (i ? (cmds[i - 1] = v) : (head = v));
+  const done = (i: number, say: string) => replay(say, i - 1);
+  const lastWith = (re: RegExp) => all().map((x) => re.test(x)).lastIndexOf(true);
+
+  // đổi tên điểm
+  if (from && /^[A-Z]'?$/.test(from) && /^[A-Z]'?$/.test(to) && sc.pts[from] && !sc.pts[to]) {
+    cmds.push(`đổi tên ${from} thành ${to}`);
+    return replay(`Đổi tên ${from} thành ${to}`, cmds.length - 1);
+  }
+  // "M là trung điểm BC chứ không phải AB": vế mới chỉ lấy chữ cùng loại với vế cũ
+  if (from && NAMEISH.test(from)) {
+    const same = to.split(' ').reverse().find((w) => NAMEISH.test(w) && typeOf(w) === typeOf(from!));
+    const len = SEG.exec(to);
+    if (!len && same) to = same;
+  }
+  const len = SEG.exec(to);
+  if (len) {
+    const [, seg, v] = len;
+    if (!head || !seg.match(/[A-Z]'?/g)!.every((n) => sc.pts[n])) return null;
+    const re = new RegExp(`(?<![\\p{L}'])(${seg}|${seg[1]}${seg[0]}) (?:bằng|là|dài) \\d+(?:[.,]\\d+)?`, 'u');
+    head = re.test(head) ? head.replace(re, `$1 bằng ${v}`) : `${head} ${seg} bằng ${v}`;
+    return done(0, `${seg} = ${v}`);
+  }
+  const shape = SHAPE.exec(to);
+  if (shape && head) {
+    const named = /(tam giác|hình vuông|hình chữ nhật|hình thoi|hình bình hành|hình thang) ([A-Z]{3,4})/u.exec(head);
+    if (!named) return null;
+    const corners = shape[1] === 'tam giác' ? 3 : 4;
+    if (named[2].length !== corners) return fail(to);
+    head = `cho ${shape[1]} ${named[2]}${shape[2] ? ` ${shape[2]}${shape[3] ? ` tại ${shape[3]}` : ''}` : ''}`;
+    return done(0, `Đổi thành ${to}`);
+  }
+  if (from) {
+    // đoạn "AC" còn được nói "A với C"
+    const two = /^([A-Z])([A-Z])$/.exec(from);
+    const re = two ? new RegExp(`(?<![\\p{L}'])${two[1]}( với | và | )?${two[2]}(?![\\p{L}'])`, 'u') : whole(from);
+    const i = lastWith(re);
+    // "nối C với D" không vẽ thêm gì (đã là cạnh) rồi sửa "không phải CD mà là BD": nối đoạn mới
+    if (i < 0 && two && /^[A-Z]{2}$/.test(to) && sc.pts[to[0]] && sc.pts[to[1]]) {
+      cmds.push(`nối ${to[0]} với ${to[1]}`);
+      return replay(`Nối ${to}`, cmds.length - 1);
+    }
+    if (i < 0) return null;
+    put(i, all()[i].replace(re, (_m, link: unknown) => (typeof link === 'string' && /^[A-Z]{2}$/.test(to) ? `${to[0]}${link}${to[1]}` : to)));
+    return done(i, `Sửa ${from} thành ${to}`);
+  }
+  const angle = /^(vuông|cân) (?:tại|ở) ([A-Z])$/u.exec(to);
+  if (angle) {
+    if (!head || !sc.pts[angle[2]]) return null;
+    const re = /(?:vuông cân|vuông|cân|đều) (?:tại|ở) [A-Z]|(?<=[A-Z]{3} )(?:vuông cân|vuông|cân|đều)(?!\p{L})/u;
+    head = re.test(head) ? head.replace(re, to) : `${head} ${to}`;
+    return done(0, `Đổi thành ${to}`);
+  }
+  // nói lại một phần việc: thay từ chữ chỉ loại việc trở đi, hoặc thay đúng tên cùng loại ở việc gần nhất
+  const kind = KIND.exec(to)?.[0];
+  if (kind) {
+    const i = lastWith(new RegExp(kind, 'u'));
+    if (i < 1) return null;
+    const x = all()[i];
+    put(i, `${x.slice(0, x.indexOf(kind))}${to.slice(to.indexOf(kind))}`);
+    return done(i, to);
+  }
+  if (NAMEISH.test(to) && cmds.length) {
+    const words = cmds[cmds.length - 1].split(' ');
+    const k = words.map((w) => NAMEISH.test(w) && typeOf(w) === typeOf(to)).lastIndexOf(true);
+    if (k < 0) return null;
+    words[k] = to;
+    cmds[cmds.length - 1] = words.join(' ');
+    return done(cmds.length, words.join(' '));
+  }
+  return null;
+}
+
+/** lệnh vẽ mà không hiểu hết: nói rõ chữ lạ và một câu mẫu dùng tên điểm đang có */
+function hint(sc: GeoScene, text: string): GeoHeard | null {
+  const v = sc.order.filter((n) => !n.startsWith('#'));
+  const said = (text.match(/(?<![\p{L}])(?:[A-Z]'?)+(?![\p{L}])/gu) ?? []).flatMap((w) => w.match(/[A-Z]'?/g)!).filter((n) => v.includes(n));
+  const odd = strange(text);
+  if (!/^(?:nối|kẻ|vẽ|dựng|xóa|xoá|lấy|tô|kéo)(?!\p{L})/iu.test(text) || !said.length || !odd.length || text.split(' ').length > 12) return null;
+  const a = said[0];
+  const [b = 'B', c = 'C'] = v.filter((n) => n !== a);
+  const say = /đường|kẻ/u.test(text) ? `kẻ đường cao từ ${a}` : `nối ${a} với ${said[1] ?? c ?? b}`;
+  return {scene: sc, fresh: false, done: [], missed: [`Chưa hiểu “${odd.join(' ')}”. Thử nói: ${say}`], tells: []};
+}
+
+/** "quay lại như cũ", "bỏ cái vừa vẽ": lùi một bước */
+const BACK = /^(?:(?:bỏ|xóa|xoá) cái (?:vừa(?: rồi| xong| vẽ| làm)?|mới vẽ)|(?:quay|trở) lại như cũ|hoàn lại)$/u;
+
+/** lời sửa, lời có đệm trên hình đang có; null = để đường thường */
+function onFigure(heard: string, base: GeoScene): GeoHeard | null {
+  const clean = bare(heard);
+  const words = heard.trim().split(/\s+/).length;
+  const text = geoNames(clean, base.order.filter((n) => !n.startsWith('#')));
+  const rest = text.replace(OOPS, '').replace(/ đi$/u, '');
+  if (BACK.test(rest)) return {scene: base, fresh: false, done: [], missed: [], tells: [], act: {do: 'undo'}, actSay: 'Hoàn tác', words};
+  const fixed = revise(base, text);
+  if (fixed) return {...fixed, words};
+  const r = speak(heard, base);
+  if (r || clean === heard) return r ?? hint(base, text);
+  const again = speak(clean, base);
+  return again ? {...again, ...(again.act ? {words} : {})} : hint(base, text);
+}
+
 export function geoSpeech(heard: string, base: GeoScene | null): GeoHeard | null {
-  const r = speak(heard, rays(base, true));
+  // "sai rồi, vẽ lại đi": bỏ bước vừa vẽ để nói lại
+  heard = heard.replace(/(?<!\p{L})(?:sai|nhầm)(?: rồi)?[ ,.]+(?:vẽ|làm) lại(?: đi)?(?!\p{L})/giu, 'hoàn tác');
+  const seen = rays(base, true);
+  const r = seen ? onFigure(heard, seen) : speak(heard, null);
   if (!r) return null;
   const scene = rays(r.scene, false);
   if (scene === r.scene) return r;
@@ -260,15 +489,19 @@ function speak(heard: string, base: GeoScene | null): GeoHeard | null {
     if (exam) parts = splitOrders(t.slice(cut));
   }
   let scene = exam?.scene ?? base;
+  let told: Told | null = base && at === null ? toldOf(base) : null;
+  if (exam) told = {head: text.slice(at!, at! + (HANDS.exec(text.slice(at!))?.index ?? text.length)).trim(), root: exam.scene, cmds: []};
   if (at !== null && !exam) {
     const k = parts.findIndex((x, i) => i > 0 && (ADDS.test(x) || ADDS.test(x[0].toLowerCase() + x.slice(1)) || MORE.test(x) || ASKS.test(x)));
     const head = k < 0 ? parts : parts.slice(0, k);
     scene = freshFigure(head.join(', '));
     if (!scene) return !HANDS.test(text) && (STEP.test(text) || /(?<!\p{L})(?:hơn|tia|tạo|gốc|bán kính|vectơ|véc ?tơ)(?!\p{L})/u.test(text)) ? readExam(text.slice(at)) : null;
     parts = k < 0 ? [] : parts.slice(k);
+    told = {head: head.join(', '), root: scene, cmds: []};
   }
   if (!scene) return null;
-  const out: GeoHeard = exam ?? {scene, fresh: at !== null, sure: at === null || /[A-Z]'?(?:\.?[A-Z]'?){2}/.test(text), done: [], missed: at === null ? [] : scene.ignored.slice(0, 2), tells: []};
+  if (told && at !== null) scene = withTold(scene, told.head, told.root, []);
+  const out: GeoHeard = exam ? {...exam, scene} :  {scene, fresh: at !== null, sure: at === null || /[A-Z]'?(?:\.?[A-Z]'?){2}/.test(text), done: [], missed: at === null ? [] : scene.ignored.slice(0, 2), tells: []};
   const past: GeoScene[] = [];
   let lost = 0;
   let prev = '';
@@ -280,11 +513,12 @@ function speak(heard: string, base: GeoScene | null): GeoHeard | null {
       out.ask = parts.slice(i).join(', ');
       break;
     }
-    const r = geoOrder(out.scene, part);
+    const r = order(out.scene, part);
     if (!r) lost++;
     else if ('scene' in r) {
       past.push(out.scene);
-      out.scene = r.scene;
+      const t = toldOf(out.scene);
+      out.scene = withTold(r.scene, t.head, t.root, [...t.cmds, part]);
       out.done.push(r.say);
     } else if ('tell' in r) out.tells.push(r.tell);
     else if ('miss' in r) out.missed.push(r.miss);

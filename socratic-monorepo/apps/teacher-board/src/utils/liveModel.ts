@@ -1,3 +1,4 @@
+import {viNumber} from './viNumber';
 import {useEffect, useRef, useSyncExternalStore} from 'react';
 import {speechText} from './narrate';
 
@@ -65,7 +66,9 @@ export type ModelAct =
   | {do: 'reset'}
   | {do: 'turn'; yaw: number; pitch: number}
   | {do: 'move'; dx: number; dy: number}
-  | {do: 'zoom'; k: number};
+  | {do: 'zoom'; k: number}
+  /** trả các điều khiển về trước lần đổi gần nhất bằng lời; gọi nhiều lần thì lùi tiếp */
+  | {do: 'undo'};
 export interface LiveState {
   id: string;
   title: string;
@@ -92,6 +95,7 @@ export function registerLive(get: () => LiveHandle): () => void {
   handles.add(get);
   changed();
   return () => {
+    if (get().title !== undefined) past.length = 0; // đóng mô hình thì bỏ lịch sử hoàn tác
     handles.delete(get);
     changed();
   };
@@ -159,7 +163,7 @@ export function liveState(): LiveState | null {
   };
 }
 
-const viNum = (v: number) => v.toLocaleString('vi-VN', {maximumFractionDigits: 3});
+const viNum = (v: number) => viNumber(v, {maximumFractionDigits: 3});
 export const controlText = (c: LiveControl, v: number | string = c.value): string =>
   c.hidden && v === c.value ? 'chưa biết' : c.kind === 'number' ? `${viNum(Number(v))}${c.unit ? ` ${c.unit}` : ''}` : c.kind === 'toggle' ? (Number(v) ? 'bật' : 'tắt') : c.options?.find(([k]) => k === String(v))?.[1] ?? String(v);
 
@@ -184,8 +188,59 @@ export function liveFind(name: string): LivePart | null {
   return null;
 }
 
-/** Làm một việc trên mô hình đang mở; `say` = câu báo lại (hiện và đọc). */
-export function liveDo(a: ModelAct): {ok: boolean; say: string} {
+// ------------------------------------------------------------------ lịch sử để hoàn tác
+/** `acts`: việc làm ngược lại; `bus`: số đến qua `voiceParamBus` (đọc theo từng chữ nên gộp lại) */
+const past: {id: string; acts: ModelAct[]; at: number; bus?: boolean}[] = [];
+function remember(acts: ModelAct[], group?: ModelAct[]): void {
+  if (group) return void group.unshift(...acts);
+  const id = liveState()?.id;
+  if (id && acts.length) past.push({id, acts, at: Date.now()});
+  if (past.length > 50) past.shift();
+}
+const inverseSet = (c: LiveControl): ModelAct => ({do: 'set', key: c.key, value: c.value});
+/** Gọi TRƯỚC khi số nói thành lời đi thẳng vào mô hình (không qua `liveDo`). */
+export function rememberValues(next: Record<string, number>): void {
+  const st = liveState();
+  if (!st) return;
+  const was = st.controls.filter((c) => c.key in next && Number(c.value) !== next[c.key]);
+  if (!was.length) return;
+  const top = past[past.length - 1];
+  // "bốn" rồi "bốn mươi": vẫn là một lần đổi, giữ giá trị đầu tiên
+  if (top?.bus && Date.now() - top.at < 4000 && was.every((c) => top.acts.some((a) => a.do === 'set' && a.key === c.key))) return void (top.at = Date.now());
+  past.push({id: st.id, acts: was.map(inverseSet), at: Date.now(), bus: true});
+}
+/** điều khiển đổi gần nhất và giá trị trước đó, để hiểu "à không, 40", "nhiều quá" */
+export function lastChange(id: string): {key: string; prev: number | string} | null {
+  for (let i = past.length - 1; i >= 0; i--) {
+    if (past[i].id !== id) continue;
+    const a = past[i].acts.find((x) => x.do === 'set'); // việc làm sau cùng đứng đầu
+    if (a?.do === 'set') return {key: a.key, prev: a.value};
+  }
+  return null;
+}
+/** lần đổi mới nhất trong lịch sử: so trước và sau một lệnh để biết có gì để hoàn tác */
+export const lastEntry = (): unknown => past[past.length - 1];
+export const clearLiveHistory = (): void => void (past.length = 0);
+
+function undo(): {ok: boolean; say: string} {
+  const id = liveState()?.id;
+  for (let i = past.length - 1; i >= 0; i--) {
+    if (past[i].id !== id) continue;
+    const [e] = past.splice(i, 1);
+    const said: string[] = [];
+    for (const a of e.acts) {
+      const c = a.do === 'set' ? liveState()!.controls.find((x) => x.key === a.key) : undefined;
+      if (a.do === 'set' && (!c || String(c.value) === String(a.value))) continue;
+      const r = liveDo(a, []);
+      if (r.ok) said.push(a.do === 'set' ? `${c!.label} về ${controlText(c!, a.value)}` : r.say.replace(/\.$/, ''));
+    }
+    if (said.length) return {ok: true, say: `Đã hoàn tác: ${said.join(', ')}.`};
+  }
+  return {ok: false, say: 'Chưa có thay đổi nào để hoàn tác.'};
+}
+
+/** Làm một việc trên mô hình đang mở; `say` = câu báo lại (hiện và đọc). `group`: gom nhiều việc thành một lần hoàn tác. */
+export function liveDo(a: ModelAct, group?: ModelAct[]): {ok: boolean; say: string} {
   const q = [...handles].map((f) => f());
   if (!q.length) return {ok: false, say: 'Trên bảng chưa có mô hình nào đang mở.'};
   switch (a.do) {
@@ -194,6 +249,7 @@ export function liveDo(a: ModelAct): {ok: boolean; say: string} {
       const c = h?.controls!.find((x) => x.key === a.key);
       const v = c ? fitControl(c, a.value) : null;
       if (!h || !c || v === null) return {ok: false, say: 'Mô hình này không có điều khiển đó.'};
+      if (String(v) !== String(c.value) && !c.hidden) remember([inverseSet(c)], group);
       h.set!(a.key, v);
       const cut = c.kind === 'number' && typeof a.value === 'number' && (a.value > c.max! || a.value < c.min!);
       return {ok: true, say: `${c.label}: ${controlText(c, v)}${cut ? ` (thang chỉ từ ${viNum(c.min!)} đến ${viNum(c.max!)})` : ''}`};
@@ -217,36 +273,44 @@ export function liveDo(a: ModelAct): {ok: boolean; say: string} {
     }
     case 'reset': {
       const all = q.filter((x) => x.reset);
+      if (all.length) remember((liveState()?.controls ?? []).filter((c) => !c.hidden).map(inverseSet), group);
       all.forEach((h) => h.reset!());
       return all.length ? {ok: true, say: 'Đã trả mô hình về lúc đầu.'} : {ok: false, say: 'Mô hình này không có nút đặt lại.'};
     }
     case 'turn': {
       const all = q.filter((x) => x.turn);
       all.forEach((h) => h.turn!(a.yaw, a.pitch));
+      if (all.length) remember([{do: 'turn', yaw: -a.yaw, pitch: -a.pitch}], group);
       const way = [a.yaw && `sang ${a.yaw > 0 ? 'phải' : 'trái'}`, a.pitch && `để nhìn từ ${a.pitch > 0 ? 'trên xuống' : 'dưới lên'}`].filter(Boolean).join(', ');
       return all.length ? {ok: true, say: `Đã xoay mô hình ${way}.`} : {ok: false, say: 'Mô hình này đang là hình phẳng, không xoay được.'};
     }
     case 'move': {
       const h = q.find((x) => x.move);
       h?.move!(a.dx, a.dy);
+      if (h) remember([{do: 'move', dx: -a.dx, dy: -a.dy}], group);
       const way = [a.dy && (a.dy < 0 ? 'lên trên' : 'xuống dưới'), a.dx && `sang ${a.dx > 0 ? 'phải' : 'trái'}`].filter(Boolean).join(', ');
       return h ? {ok: true, say: `Đã đưa mô hình ${way}.`} : {ok: false, say: 'Mô hình này không dời đi được.'};
     }
     case 'zoom': {
       const h = q.find((x) => x.zoom);
       h?.zoom!(a.k);
+      if (h) remember([{do: 'zoom', k: 1 / a.k}], group);
       return h ? {ok: true, say: a.k > 1 ? 'Đã phóng to.' : 'Đã thu nhỏ.'} : {ok: false, say: 'Mô hình này không phóng to, thu nhỏ được.'};
     }
+    case 'undo':
+      return undo();
   }
 }
 
 /** Làm lần lượt; chờ mô hình vẽ lại giữa hai việc vì đổi lựa chọn có thể mở ra thanh trượt mới. */
 export async function liveRun(acts: ModelAct[]): Promise<{ok: boolean; say: string}[]> {
   const out: {ok: boolean; say: string}[] = [];
+  const group: ModelAct[] = [];
   for (const a of acts) {
     if (out.length) await new Promise((r) => setTimeout(r, 60));
-    out.push(liveDo(a));
+    out.push(liveDo(a, group));
   }
+  remember(group);
   return out;
 }
 

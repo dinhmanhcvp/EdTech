@@ -3,9 +3,12 @@
  * "bật vectơ lực", "làm nổi thiết diện lớn nhất", "chạy", "dừng", "đặt lại", "mô tả hình", "đọc số đo", "đọc câu hỏi", "gợi ý".
  * Đọc nhãn điều khiển của chính mô hình nên mô hình nào cũng dùng được, không có danh sách riêng từng bài. Câu hỏi thì trả null để đi đường Hỏi đáp AI.
  */
-import {controlText, fitControl, readoutsText, type LiveControl, type LivePart, type LiveState, type ModelAct} from '../liveModel';
+import {controlText, fitControl, lastChange, readoutsText, type LiveControl, type LivePart, type LiveState, type ModelAct} from '../liveModel';
 import {storyOf} from '../story';
+import {PRESETS} from '../presets';
+import {soundKey} from './pickHeard';
 import {detectPreset, interpretControls, type Control} from './speechGeneric';
+import {voiceParamBus} from './voiceParamBus';
 import {canonSliderUnit, convert, matchUnitAt, unitFamily} from './units';
 import {fold, metreFraction, parseNumberAt, tokenize} from './viNumber';
 
@@ -172,6 +175,7 @@ const ABSOLUTE = /(?<!\w)(?:len|den|toi|bang|thanh|xuong|con|ve)(?: den| toi| co
 function setNumber(c: LiveControl, value: number, relative: boolean, spoken = false): VoiceOrder {
   const v = Number(value.toFixed(6));
   const act: ModelAct = {do: 'set', key: c.key, value: v};
+  Object.defineProperty(act, 'prev', {value: c.value});
   if (relative) Object.defineProperty(act, 'by', {value: Number(((fitControl(c, v) as number) - Number(c.value)).toFixed(6)), enumerable: !spoken});
   return {acts: [act]};
 }
@@ -258,14 +262,14 @@ function looseOrder(text: string, s: string, st: LiveState): VoiceOrder | null {
     const top = Math.max(...fit.map(own));
     if (top > 0) fit = fit.filter((c) => own(c) === top);
   }
-  if (fit.length > 1) return {say: `Thầy cô muốn đổi ${fit.slice(0, -1).map((c) => c.label).join(', ')} hay ${fit[fit.length - 1].label}?`};
+  if (fit.length > 1) return ask(st, fit, {value: spoken !== null && ABSOLUTE.test(s) ? spoken : null, dir, by: spoken});
   if (fit.length === 1) {
     const c = fit[0];
     const mine = new Set([...toks(c.label), ...toks(st.title)]);
     if (unknown.some((w) => !mine.has(w))) return null; // nêu tên một đại lượng khác: không đổi nhầm
     const [lo, hi, v] = [c.min ?? 0, c.max ?? 1, Number(c.value)];
     if (/gấp đôi|(?:gấp|lên) (?:hai|2) lần/.test(low)) return setNumber(c, dir > 0 ? v * 2 : v / 2, true);
-    if (spoken !== null && m.frame !== 'turn' && ABSOLUTE.test(s)) return setNumber(c, spoken, false);
+    if (spoken !== null && (m.frame !== 'turn' || /(?<!\w)bang (?:am )?\d/.test(s)) && ABSOLUTE.test(s)) return setNumber(c, spoken, false);
     const d = spoken !== null ? Math.abs(spoken) : Math.max(c.step ?? 0, (hi - lo) * [0.05, 0.15, 0.35][level]);
     return setNumber(c, v + dir * d, true, spoken !== null);
   }
@@ -294,7 +298,7 @@ function repeatOrder(s: string, st: LiveState, last?: ModelAct[]): VoiceOrder | 
   const way = s.match(/^(tang|giam)(?: them| bot| tiep)?(?: mot)?(?: chut| ti| it| xiu)?(?: nua| tiep| len| xuong| di| nao| nhe)*$/)?.[1];
   if (!way && !/^(?:(?:them|lam|cu) )?(?:(?:mot )?(?:chut|ti|it|xiu) )?(?:nua|tiep(?: tuc)?(?: nua)?)(?: di| nao| nhe)*$|^(?:tiep|tiep tuc) (?:di|nao)$|^them (?:di|nua|chut)(?: di| nao| nhe)*$/.test(s)) return null;
   const acts = last.flatMap((a): ModelAct[] => {
-    if (a.do === 'turn' || a.do === 'move' || a.do === 'zoom') return way ? [] : [a];
+    if (a.do === 'turn' || a.do === 'move' || a.do === 'zoom' || a.do === 'undo') return way ? [] : [a];
     if (a.do !== 'set' || !a.by) return [];
     const c = st.controls.find((q) => q.key === a.key && q.kind === 'number');
     const o = c && setNumber(c, Number(c.value) + (way ? Math.abs(a.by) * (way === 'tang' ? 1 : -1) : a.by), true);
@@ -490,6 +494,8 @@ export function isOrder(text: string, st: LiveState | null, find: (name: string)
   const o = voiceOrders(text, st, find, last);
   if (!o) return false;
   if (!('acts' in o)) return true;
+  // mô hình không nhận số đẩy thẳng theo từng chữ: mọi việc đều phải làm như một lệnh
+  if (st && !voiceParamBus.listens(st.id)) return true;
   const s = fold(text);
   if (/(?<!\w)(?:mo|xem|hien|dung|ve|cho)(?!\w)/.test(s) && o.acts.some((a) => a.do === 'set') && detectPreset(text) && !UP.test(s) && !DOWN.test(s)) return false;
   if (o.acts.some((a) => a.do !== 'set' || typeof a.value === 'string') || UP.test(s) || DOWN.test(s) || /(?<!\w)(?:bat|tat|an|hien)(?!\w)/.test(s)) return true;
@@ -540,7 +546,7 @@ function everyday(text: string, st: LiveState): string {
 }
 
 /** Nhiều việc trong một câu: "chọn thấu kính phân kì rồi tăng tiêu cự"; thiếu một việc hiểu được thì coi như chưa hiểu cả câu. */
-export function voiceOrders(text: string, st: LiveState | null, find: (name: string) => LivePart | null, last?: ModelAct[]): VoiceOrder | null {
+function strictOrders(text: string, st: LiveState | null, find: (name: string) => LivePart | null, last?: ModelAct[]): VoiceOrder | null {
   if (st) text = everyday(text, st);
   const run = st && chained(text.replace(/\s*(?:[;,.](?!\d)|(?<!\p{L})(?:rồi|sau đó|đồng thời|và)(?!\p{L}))\s*/giu, ' ').trim(), st, find, last);
   if (run) return {acts: run};
@@ -550,4 +556,334 @@ export function voiceOrders(text: string, st: LiveState | null, find: (name: str
   const each = parts.map((x) => voiceOrder(x, st, find, last));
   if (each.every((x): x is {acts: ModelAct[]} => !!x && 'acts' in x)) return {acts: each.flatMap((x) => x.acts)};
   return one;
+}
+
+// ------------------------------------------------------------------ nói lại cho đúng: hoàn tác, tự sửa, câu có lời đệm, nghe lệch âm
+const UNDO = /^(?:(?:sai|nham)(?: roi)? )?(?:(?:cho (?:co|thay|em) )?(?:hoan tac|undo)(?: lai)?(?: (?:di|nhe|nao|cai vua roi|buoc vua roi|lan nua|them lan nua|nua))*|(?:quay|tra|tro|dua|doi)(?: lai| ve)? (?:lai |ve )?(?:nhu (?:cu|truoc(?: do| day)?|luc nay|vua nay|the cu)|so cu|gia tri cu|cai cu|luc truoc|luc nay)(?: di| nhe)?|(?:ve|lay lai|de lai)(?: lai)? (?:nhu (?:cu|truoc|luc nay|vua nay)|so cu|gia tri cu|cai cu)(?: di| nhe)?|(?:bo|huy)(?: cai| buoc| lan| thay doi| lenh| so)? vua (?:roi|xong|nay|doi|chinh|lam)(?: di| nhe)?)$|^(?:sai|nham)(?: roi)? (?:quay|tro|tra)(?: lai| ve)?(?: di)?$/;
+const plainText = (s: string) => fold(s).replace(/[“”".!?]|[,;](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
+
+const word2 = (re: string) => new RegExp(`(?<![\\p{L}\\d])(?:${re})(?![\\p{L}\\d])`, 'gu');
+/** lời ngập ngừng, lời xưng hô, lời xin phép: bỏ đi không đổi ý câu */
+const HEDGE = word2('ờ+m?|ừ+m?|ơ|ạ|à|ôi|ấy|nhé|nha|nhá|nhỉ|đấy|hen|hỉ|hè|nghen|chừ|(?<=(?:nhé|nha) )cả lớp|là (?:được|xong)(?=\\s*$)|(?:cô|thầy|em) ơi|xem nào|xem sao|xem (?:thế|ra) nào|cho (?:cô|thầy) xem|thử xem|thử|được không(?: nào| các em)?|được chưa|(?:cho|giúp|giùm) (?:cô|thầy|em|mình|tôi|tui|các em)(?: xem| thấy| nhìn)?|(?:cô|thầy|tôi|tui|mình) muốn|mấy em|luôn|với(?=\\s*$)|giùm|giúp|hộ|cái|bây giờ(?: thì)?|cho các em (?:xem|thấy|nhìn)|một cái');
+/** có các chữ này thì là lời giảng, lời hỏi, không phải lệnh */
+const TALK = word2('thì|khi|nếu|vì|nên|càng|đang|sẽ|đã|vừa|chưa|không|đừng|thấy|rất|cũng|mà|sao|gì|đâu|mấy|hơn (?=\\d|âm|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)');
+const TALK_ONE = new RegExp(TALK.source, 'u');
+const tidy = (text: string) =>
+  text.normalize('NFC').toLowerCase().replace(/[“”"!?]|\.(?!\d)|[,;](?!\d)/g, ' ').replace(HEDGE, ' ')
+    .replace(/(?<![\p{L}])thì\s+(?=(?:cho|để|đặt|chỉnh|tăng|giảm|kéo|đưa|nâng|hạ|là|bằng)(?![\p{L}]))/gu, ' ')
+    .replace(/\s+/g, ' ').trim();
+
+/** chữ của lệnh (đã bỏ dấu), không phải tên đại lượng */
+const SOFT = new Set('thanh lay thoi dat de chinh doi keo dua thay la cung cho no them'.split(' '));
+const VERB = /(?<!\w)(?:lay(?= bang)|tang|giam|dat|de|chinh|doi|keo|dua|nang|ha|cho|thay|them|bot|dieu chinh)(?!\w)/;
+let vocabAll: Set<string> | null = null;
+/** chữ của mọi đại lượng trong mọi mô hình: chữ lạ trùng vào đây là đang nói về đại lượng khác */
+const quantityWords = () => (vocabAll ??= new Set(Object.values(PRESETS).flatMap((p) => {
+  const d = p.data as {sliders?: {label: string}[]; params?: {label: string}[]};
+  return [...(d.sliders ?? d.params ?? []).flatMap((c) => toks(c.label)), ...toks(p.title)];
+}).concat(toks('riêng âm kết quả trung bình câu bài trang tiết phút học sinh bạn tổ nhóm điểm lớp'))));
+
+/** "độ dốc" → tên đang có trên mô hình */
+const SAME: [string, string][] = [['độ nghiêng', 'góc nghiêng'], ['độ dốc', 'góc nghiêng'], ['cân nặng', 'khối lượng'], ['sức nặng', 'khối lượng'], ['tốc độ', 'vận tốc'], ['vận tốc', 'tốc độ'], ['độ dài', 'chiều dài'], ['chiều dài', 'độ dài'], ['chiều cao', 'độ cao'], ['độ cao', 'chiều cao'], ['điện áp', 'hiệu điện thế'], ['chiều rộng', 'độ rộng'], ['bề dày', 'độ dày']];
+/** nghe lệch âm (x/s, ch/tr, d/gi/r, l/n, n/ng) và gọi bằng từ cùng nghĩa → chữ trên nhãn của mô hình này */
+function repair(t: string, st: LiveState): string {
+  const labels = st.controls.flatMap((c) => [c.label, ...(c.options ?? []).map(([, l]) => l)]).map((l) => l.normalize('NFC').toLowerCase());
+  for (const [said, label] of SAME) if (t.includes(said) && !labels.some((l) => l.includes(said)) && labels.some((l) => l.includes(label))) t = t.replace(said, label);
+  const vocab = labels.flatMap((l) => l.split(/[^\p{L}]+/u)).filter((w) => w.length > 1);
+  const known = new Set(vocab.map(fold));
+  const key = (w: string) => soundKey(w).replace(/^l/, 'n');
+  const hasNumber = tokenize(t).some((_, i, a) => !!parseNumberAt(a, i));
+  return t.split(' ').map((w) => {
+    const f = fold(w);
+    // chữ đúng là chữ của một đại lượng khác ("cạnh", "gia tốc") thì không sửa thành chữ gần âm
+    if (!/^\p{L}+$/u.test(w) || known.has(f) || (!hasNumber && quantityWords().has(f)) || SOFT.has(f) || FILLER.has(f) || VERB.test(f) || parseNumberAt([f], 0)) return w;
+    const hits = [...new Set(vocab.filter((v) => key(v) === key(w)).map(fold))];
+    return hits.length === 1 ? vocab.find((v) => fold(v) === hits[0])! : w;
+  }).join(' ');
+}
+
+// ---- hỏi lại: nhớ việc đang dở để câu trả lời ngắn kế tiếp làm nốt
+type Intent = {value: number | null; dir: 1 | -1 | 0; by?: number | null};
+let pending: {id: string; keys: string[]; intent: Intent; at: number; answer?: string} | null = null;
+export const clearVoicePending = (): void => void (pending = null);
+function ask(st: LiveState, list: LiveControl[], intent: Intent): VoiceOrder {
+  pending = {id: st.id, keys: list.map((c) => c.key), intent, at: Date.now()};
+  return {say: `Thầy cô muốn đổi ${list.slice(0, -1).map((c) => c.label).join(', ')} hay ${list[list.length - 1].label}?`};
+}
+function apply(c: LiveControl, {value, dir, by}: Intent): VoiceOrder | null {
+  if (value !== null) return setNumber(c, value, false);
+  if (!dir) return null;
+  const [lo, hi] = [c.min ?? 0, c.max ?? 1];
+  const d = by ? Math.abs(by) : Math.max(c.step ?? 0, (hi - lo) * 0.15);
+  return setNumber(c, Number(c.value) + dir * d, true, !!by);
+}
+/** "cái đầu", "cái sau", "điện trở hai", "khối lượng" */
+function answer(t: string, st: LiveState): VoiceOrder | null {
+  if (!pending || pending.id !== st.id || Date.now() - pending.at > 60000 || (pending.answer && pending.answer !== t)) return null;
+  const list = pending.keys.map((k) => st.controls.find((c) => c.key === k)).filter((c): c is LiveControl => !!c);
+  const s = plainText(t).replace(/(?: di| nhe| a| co| nao| thoi)+$/, '').replace(/^(?:la |chon |doi |cai |dai luong )+/, '');
+  if (!s || s.split(' ').length > 6) return null;
+  let c: LiveControl | undefined = /^(?:dau(?: tien)?|thu nhat|truoc|mot|so mot|1)$/.test(s) ? list[0] : /^(?:sau|thu hai|hai|so hai|2|cuoi)$/.test(s) ? list[1] ?? undefined : /^(?:thu ba|ba|so ba|3)$/.test(s) ? list[2] : undefined;
+  if (!c) {
+    const said = toks(s).map((w) => NUMBER_WORD[w] ?? w);
+    const score = list.map((q) => {
+      const own = new Set(toks(q.label).flatMap((w) => [w, ...(w.match(/\d+/g) ?? [])]));
+      return said.every((w) => own.has(w)) ? said.length : 0;
+    });
+    const top = Math.max(0, ...score);
+    if (top && score.filter((x) => x === top).length === 1) c = list[score.indexOf(top)];
+  }
+  const o = c ? apply(c, pending.intent) : null;
+  if (o) pending.answer = t;
+  return o;
+}
+
+// ---- nói về việc vừa làm: "à không, 40", "nhiều quá", "tăng nó lên", "không phải góc, khối lượng cơ"
+/** đại lượng vừa đổi và giá trị trước đó: theo lịch sử của mô hình, không có thì theo `last` */
+function recent(st: LiveState, last?: ModelAct[]): {c: LiveControl; prev: number | null} | null {
+  const find = (key: string) => st.controls.find((q) => q.key === key && q.kind === 'number');
+  const h = lastChange(st.id);
+  if (h && find(h.key)) return {c: find(h.key)!, prev: Number(h.prev)};
+  for (const a of [...(last ?? [])].reverse()) {
+    if (a.do !== 'set') continue;
+    const c = find(a.key);
+    if (c) return {c, prev: (a as {prev?: number}).prev ?? (a.by ? Number(c.value) - a.by : null)};
+  }
+  return null;
+}
+const FIX = /^(?:(?:a )?(?:khong|nham|lon)(?: roi)?|sai roi|y (?:toi|co|thay|minh|la)(?: la)?|a|thoi) /;
+const TOO_MUCH = /^(?:(?:hoi|bi) )?(?:nhieu|qua)(?: (?:qua|tay))(?: roi)?(?: bot(?: lai)?(?: (?:mot )?(?:chut|ti|it))?)?$|^(?:hoi )?qua(?: roi| tay)+$|^hoi qua$|^it thoi$|^bot lai(?: (?:mot )?(?:chut|ti|it))?(?: di)?$/;
+const TOO_HIGH = /^(?:(?:hoi|bi) )?(?:cao|to|lon|nang|manh|dai|nhanh|rong|day|doc) qua(?: roi)?$/;
+const TOO_LOW = /^(?:(?:hoi|bi) )?(?:thap|nho|nhe|yeu|ngan|cham|hep|mong) qua(?: roi)?$/;
+const NOT_ENOUGH = /^(?:van )?(?:chua du|chua toi|chua den|(?:hoi )?it qua)(?: dau)?(?: roi)?$|^(?:them|nua) chua du$/;
+
+function followUp(text: string, st: LiveState, last?: ModelAct[]): VoiceOrder | null {
+  const t = tidy(text);
+  let s = plainText(t);
+  const whole = plainText(text);
+  const was = recent(st, last);
+  if (was) {
+    const {c, prev} = was;
+    const v = Number(c.value);
+    const delta = prev !== null && prev !== v ? v - prev : Math.max(c.step ?? 0, ((c.max ?? 1) - (c.min ?? 0)) * 0.15);
+    const half = Math.max(c.step ?? 0, Math.abs(delta) / 2);
+    if (/^(?:(?:them|lam) )?(?:(?:mot )?(?:chut|ti|it|xiu) )?nua(?: di| nao| nhe)*$|^them (?:mot )?(?:chut|ti|it)(?: di| nao)*$/.test(s)) return setNumber(c, v + delta, true);
+    const q = whole.replace(/^(?:a |o |u |oi |thoi |ay )+/, '').replace(/(?: a| nhe| roi do)+$/, '');
+    const way = TOO_MUCH.test(q) ? -Math.sign(delta) : NOT_ENOUGH.test(q) ? Math.sign(delta) : TOO_HIGH.test(q) ? -1 : TOO_LOW.test(q) ? 1 : 0;
+    if (way) return setNumber(c, v + way * half, true);
+    // "sai rồi, giảm chứ không phải tăng": làm ngược lại đúng bấy nhiêu từ số cũ
+    const turned = /^(?:(?:sai|nham)(?: roi)? )?(giam|tang)(?: di)? (?:chu )?khong phai(?: la)? (giam|tang)$/.exec(whole);
+    if (turned && turned[1] !== turned[2]) return setNumber(c, (prev ?? v) + (turned[1] === 'tang' ? 1 : -1) * Math.abs(delta), false);
+    // "không phải góc, khối lượng cơ": trả đại lượng cũ, làm với đại lượng được gọi
+    if (/(?<!\w)(?:khong phai|y (?:toi|co|thay|minh) la|nham)(?!\w)|(?<!\w)co(?: ma)?$/.test(whole)) {
+      const named_ = named(toks(whole.replace(/^.*?khong phai \S+(?: \S+){0,3}? (?=(?:ma |la )\S)/, '')), st.controls.filter((q) => q.kind === 'number').map((q) => ({item: q, label: q.label})));
+      const others = st.controls.filter((q) => q.kind === 'number' && q.key !== c.key);
+      const said = content(t.replace(/(?:không phải|mà là|ý (?:tôi|cô|thầy|mình) là|nhầm|cơ|chứ)/g, ' '));
+      const d = named_ && named_ !== 'tie' && named_.item.key !== c.key ? named_.item : best(others, (q) => like(said, q.label));
+      const spare = d ? said.filter((w) => !FILLER.has(w) && !SOFT.has(w) && !content(`${d.label} ${c.label}`).includes(w)) : [];
+      if (d && !spare.length && !/\d/.test(s)) {
+        const same = d.unit === c.unit && v >= (d.min ?? 0) && v <= (d.max ?? 1);
+        const o = same ? setNumber(d, v, false) : apply(d, {value: null, dir: delta < 0 ? -1 : 1});
+        const back = prev !== null && prev !== v ? setNumber(c, prev, false) : null;
+        return o && 'acts' in o ? {acts: [...(back && 'acts' in back ? back.acts : []), ...o.acts]} : null;
+      }
+    }
+  }
+  // "không phải 40, 30 cơ": lấy vế sau
+  const denied = text.normalize('NFC').toLowerCase().match(/^\s*(?:à\s+)?không phải(?:\s+là)?\s+[^,]+?(?:\s*,|\s+mà(?:\s+là)?)\s+(?=\S)/);
+  if (denied) s = `nham ${plainText(tidy(text.normalize('NFC').toLowerCase().slice(denied[0].length)))}`;
+  else s = s.replace(/^(?:a )?khong phai /, 'nham ');
+  const fixed = FIX.test(s) || /(?: co| chu| moi dung| co ma)$/.test(s);
+  while (FIX.test(s)) s = s.replace(FIX, '');
+  s = s.replace(/(?: co(?: ma)?| chu| moi dung| thoi| di| nao)+$/, '');
+  const pronoun = /(?<!\w)(?:no|cai (?:do|nay|ay)|dai luong (?:do|nay)|nhu (?:the|vay)|the nua|vay nua)(?!\w)/.test(plainText(text));
+  s = s.replace(/(?<!\w)(?:no|cai (?:do|nay|ay)|do(?= (?:them|bot))|dai luong (?:do|nay)|nhu (?:the|vay)|the(?= nua)|vay(?= nua))(?= (?:len|xuong|them|bot|nua|con|ve|la|bang|\d)|$)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (pronoun && was) {
+    const m = s.match(/^(?:(tang|giam|them|bot)(?: (?:them|bot))?)?(?: ?(?:len|xuong|nua|di|nao|mot chut|mot ti|chut nua))*$/);
+    if (m) {
+      const dir = /giam|bot|xuong/.test(s) ? -1 : 1;
+      const prevDelta = was.prev !== null ? Number(was.c.value) - was.prev : 0;
+      const by = prevDelta && !m[1] && !/len|xuong/.test(s) ? prevDelta : null;
+      return apply(was.c, {value: null, dir: by ? (by < 0 ? -1 : 1) : dir, by: by ?? undefined});
+    }
+  }
+  // chỉ có số: "40", "bốn mươi độ", "cho nó 40 thôi"
+  const connectors = /^(?:(?:cho|de|dat|chinh|doi|thanh|la|len|xuong|con|ve|bang|lay|gia tri)(?: |$))+/;
+  const verbed = connectors.test(s);
+  const body = unitText(tokenize(s.replace(connectors, '')));
+  // "không" đứng một mình là lời đáp hay chữ đầu của "không phải…", chưa phải số 0
+  if (!body.length || (!verbed && body.join(' ') === 'khong')) return null;
+  const at = /^(?:am|tru)$/.test(body[0]) ? 1 : 0;
+  const num = parseNumberAt(body, at);
+  if (!num) return null;
+  const u = matchUnitAt(body, num.end);
+  let end = num.end + (u?.len ?? 0);
+  if (body[end] === 'ruoi') end++;
+  if (end !== body.length && !(u?.canon === 'm' && metreFraction(body, end, (j) => !!matchUnitAt(body, j)))) return null;
+  const family = u ? unitFamily(u.canon) : null;
+  const fits = (c: LiveControl) => !family || unitFamily(canonSliderUnit(c.unit) ?? '') === family;
+  const nums = st.controls.filter((c) => c.kind === 'number' && fits(c));
+  const value = (c: LiveControl) => numberIn(body, c.unit);
+  const to = (c: LiveControl) => {
+    const x = value(c);
+    return typeof x === 'number' ? setNumber(c, x, false) : null;
+  };
+  if (was && fits(was.c) && (family || !verbed || fixed || pronoun || /^(?:cho|de|dat|chinh|len|xuong|con)/.test(s))) return to(was.c);
+  if (nums.length === 1 && (family || st.controls.filter((c) => c.kind === 'number').length === 1)) return to(nums[0]);
+  if (family && nums.length > 1 && nums.length < 4) {
+    const x = value(nums[0]);
+    return typeof x === 'number' ? ask(st, nums, {value: x, dir: 0}) : null;
+  }
+  return null;
+}
+
+// ---- câu rõ động từ và tên đại lượng nhưng thừa lời, đảo trật tự, gọi tắt
+const REAL_NUMBER = /^(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|nhăm|sáu|bảy|tám|chín|mười|mươi|trăm|nghìn|ngàn|linh|lẻ)$/;
+const COMMAND_WORD = /^(?:tăng|giảm|cho|đặt|để|chỉnh|đổi|thêm|bớt|nâng|hạ|kéo|đưa|lên|xuống|đi|một|chút|tí|ít|nó|thôi|nữa|ra|vào|lại)$/;
+const talking = (t: string, st: LiveState) =>
+  new RegExp(TALK.source, 'u').test(st.controls.reduce((q, c) => q.replace(c.label.normalize('NFC').toLowerCase().replace(/\([^)]*\)/g, '').trim(), ' '), t));
+function loosened(text: string, st: LiveState): VoiceOrder | null {
+  // "đó" không phải "độ"
+  const t = repair(tidy(text), st).replace(word2('đó|đây|kia'), ' ').replace(/\s+/g, ' ').trim();
+  // "tâm", "sau" bỏ dấu trùng từ số: không đọc thành số
+  const own_ = new Set(st.controls.flatMap((c) => c.label.normalize('NFC').toLowerCase().split(/[^\p{L}]+/u)));
+  if (t.split(' ').some((w) => !REAL_NUMBER.test(w) && !own_.has(w) && /^\p{L}+$/u.test(w) && parseNumberAt([fold(w)], 0))) return null;
+  if (!t || talking(t, st)) return null;
+  const nums = st.controls.filter((c) => c.kind === 'number');
+  if (!nums.length) return null;
+  const labels = st.controls.flatMap((c) => [toks(c.label), ...(c.options ?? []).map(([, l]) => toks(l))]);
+  let said = joinSigns(toks(t), labels);
+  const s = said.join(' ');
+  const verb = VERB.test(s);
+  let list: LiveControl[] = [];
+  let exact = false;
+  const all = nums.map((q) => ({item: q, label: q.label}));
+  const hit = named(said, all);
+  if (hit && hit !== 'tie') {
+    list = [hit.item];
+    exact = true;
+    said = [...said.slice(0, hit.at), ...said.slice(hit.at + hit.len)];
+  } else {
+    const words = content(said.join(' ').replace(UP, ' ').replace(DOWN, ' ').replace(SET, ' '));
+    // gọi tắt: từ nửa số chữ của tên trở lên (kể cả chữ "dây", bị `content` coi là lời đệm)
+    const part = (label: string) => {
+      const w = [...new Set(toks(label.replace(/\([^)]*\)/g, ' ')).filter((x) => x.length > 1))];
+      const hits = w.filter((x) => said.includes(x)).length;
+      return w.some((x) => x !== 'do' && said.includes(x)) && hits * 2 >= w.length ? hits / w.length + hits * 0.01 : 0;
+    };
+    const scored = nums.map((q) => [Math.max(like(words, q.label), part(q.label)), q] as const).filter(([x]) => x >= 0.5);
+    const top = Math.max(0, ...scored.map(([x]) => x));
+    list = scored.filter(([x]) => x > top - 0.3).map(([, q]) => q);
+    // "điện trở" khi còn R₁ chỉ là kí hiệu: cùng đơn vị thì cũng phải hỏi
+    if (list.length === 1) list.push(...nums.filter((q) => q !== list[0] && q.unit && q.unit === list[0].unit && toks(q.label).length === 1 && content(list[0].label).some((w) => w.length > 1 && !words.includes(w))));
+    const own = new Set(list.flatMap((q) => [...toks(q.label), ...content(q.label)]));
+    said = said.filter((w) => !own.has(w) || FILLER.has(w) || SOFT.has(w));
+  }
+  if (!list.length) return null;
+  // gọi gần đúng mà không có số: mọi chữ đã nói phải nằm trong tên
+  // so cả dấu: "biên độ" không phải "biến tính", "dòng điện" không phải "điện động"
+  const words_ = t.split(' ').filter((w) => !COMMAND_WORD.test(w));
+  const numbered = t.split(' ').some((w) => /\d/.test(w) || REAL_NUMBER.test(w));
+  // "kéo dài lò xo": nói theo nghĩa thì không đoán theo chữ trùng trong tên
+  if (!exact && !numbered && (meaningOf(t) || !list.some((q) => words_.every((w) => q.label.normalize('NFC').toLowerCase().split(/[^\p{L}]+/u).includes(w))))) return null;
+  const c = list[0];
+  const rest = unitText(said);
+  const unknown = extra(rest, c.unit).filter((w) => !SOFT.has(w));
+  const n = numberIn(rest, c.unit);
+  if (n === 'sai-don-vi') return null;
+  // chữ lạ chỉ bỏ qua khi lệnh đã đủ: động từ, đúng tên, có số
+  if (unknown.length && !(exact && verb && n !== null && unknown.length <= 2 && !unknown.some((w) => quantityWords().has(w)))) return null;
+  if (!exact && !verb && n === null) return null;
+  const joined = rest.join(' ');
+  const up = UP.test(joined);
+  const down = DOWN.test(joined);
+  let intent: Intent | null = null;
+  if (n !== null) intent = (up || down) && !ABSOLUTE.test(joined) && !/(?<!\w)(?:len|xuong|con|ve)(?!\w)/.test(joined) ? {value: null, dir: down ? -1 : 1, by: n} : {value: n, dir: 0};
+  else if (/toi da|het co|lon nhat|cao nhat/.test(joined) && list.length === 1) return setNumber(c, c.max ?? 1, false);
+  else if (/toi thieu|nho nhat|thap nhat/.test(joined) && list.length === 1) return setNumber(c, c.min ?? 0, false);
+  else if ((up || down) && !/gap|lan|nua/.test(joined)) intent = {value: null, dir: down ? -1 : 1};
+  if (!intent) return null;
+  return list.length > 1 ? (list.length < 4 ? ask(st, list, intent) : null) : apply(c, intent);
+}
+
+/** đơn vị máy chép bằng kí hiệu → chữ đọc, đường đọc lệnh chỉ quen chữ */
+const SPELL: [RegExp, string][] = [
+  [/(?<=\d) ?m\/s(?:²|\^?2)/giu, ' mét trên giây bình phương'], [/(?<=\d) ?m\/s(?![\p{L}\d])/giu, ' mét trên giây'], [/(?<=\d) ?km\/h(?!\p{L})/giu, ' ki lô mét trên giờ'], [/(?<=\d) ?N\/m(?!\p{L})/gu, ' niu tơn trên mét'],
+];
+/** gọi đại lượng theo tên thường khi nhãn chỉ là kí hiệu ("độ cứng" ↔ k₁) */
+const BY_UNIT: [string, string][] = [['độ cứng( của)?( lò xo)?', 'N/m']];
+function byName(text: string, st: LiveState): string {
+  for (const [name, unit] of BY_UNIT) {
+    const c = st.controls.find((q) => q.kind === 'number' && !q.hidden && q.unit === unit);
+    const re = new RegExp(name, 'iu');
+    if (c && re.test(text) && !st.controls.some((q) => re.test(q.label))) return text.replace(re, c.label);
+  }
+  return text;
+}
+/** "bỏ ma sát", "gấp đôi chiều dài", "giảm một nửa độ cứng" */
+function scaled(text: string, st: LiveState, find: (name: string) => LivePart | null): VoiceOrder | null {
+  const t = tidy(text).replace(/(?: đi| nào)+$/u, '');
+  if (/^(?:bỏ|loại bỏ|không có)(?: lực)? ma sát(?: trượt)?$/u.test(t)) {
+    const c = st.controls.find((q) => q.kind === 'number' && /ma sát/iu.test(q.label));
+    return c ? setNumber(c, c.min ?? 0, false) : null;
+  }
+  const times = /^(?:(?:tăng|cho) )?(.*?)(?:lên )?gấp (đôi|hai|ba|bốn|[234])(?: lần)?(.*)$/u.exec(t);
+  const half = /^(?:giảm|bớt|cho) (?:đi )?(.*?)(?:đi |còn |xuống )?(?:còn )?(?:một )?nửa(.*)$/u.exec(t);
+  const m = times ?? half;
+  if (!m) return null;
+  const k = times ? ({đôi: 2, hai: 2, ba: 3, bốn: 4}[times[2]] ?? Number(times[2])) : 0.5;
+  const name = `${m[1]} ${times ? m[3] : m[2]}`.trim();
+  if (!name || TALK_ONE.test(name)) return null;
+  const probe = strictOrders(`tăng ${name}`, st, find);
+  const a = probe && 'acts' in probe && probe.acts.length === 1 ? probe.acts[0] : null;
+  const c = a?.do === 'set' ? st.controls.find((q) => q.key === a.key && q.kind === 'number') : undefined;
+  return c ? setNumber(c, Number(c.value) * k, false) : null;
+}
+
+export function voiceOrders(text: string, st: LiveState | null, find: (name: string) => LivePart | null, last?: ModelAct[]): VoiceOrder | null {
+  if (!st) return strictOrders(text, st, find, last);
+  for (const [re, to] of SPELL) text = text.replace(re, to);
+  text = byName(text, st);
+  const f = plainText(tidy(text));
+  if (UNDO.test(f) || UNDO.test(plainText(text))) return {acts: [{do: 'undo'}]};
+  const asked = ASKING.test(plainText(tidy(text)));
+  let o = (pending && answer(text, st)) || (asked ? null : scaled(text, st, find)) || strictOrders(text, st, find, last) || (asked ? null : followUp(text, st, last) ?? loosened(text, st));
+  // có số mà đường cũ hiểu thành dời khung hay đổi lựa chọn: nếu đọc ra đúng đại lượng và số thì lấy đại lượng
+  if (o && !asked && /\d/.test(text) && 'acts' in o && o.acts.every((a) => a.do !== 'set' || typeof a.value === 'string')) {
+    const q = loosened(text, st);
+    if (q && 'acts' in q && q.acts.every((a) => a.do === 'set' && typeof a.value === 'number')) o = q;
+  }
+  if (o && 'acts' in o && pending && pending.answer !== text) pending = null;
+  if (o) return o;
+  // bỏ lời đệm rồi nghe lại như câu gọn
+  const t = repair(tidy(text), st);
+  return !asked && t !== text.toLowerCase() && !talking(t, st) ? strictOrders(t, st, find, last) : null;
+}
+
+/** Tối đa 3 câu lệnh mẫu gần lời vừa nói nhất; câu nào cũng đã tự kiểm là `voiceOrders` hiểu được. */
+export function suggestOrders(text: string, st: LiveState): string[] {
+  const said = soundKey(tidy(text)).split(' ');
+  const near = (label: string) => {
+    const w = soundKey(label.replace(/\([^)]*\)/g, ' ')).split(' ').filter(Boolean);
+    return w.filter((x) => said.includes(x)).length / Math.max(1, w.length);
+  };
+  const low = fold(text);
+  const n = text.match(/-?\d+(?:,\d+)?/)?.[0];
+  const down = DOWN.test(low);
+  const name = (label: string) => label.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase());
+  const lines = st.controls.flatMap((c): [number, string][] => {
+    if (c.hidden) return [];
+    if (c.kind === 'toggle') return [[near(c.label), `${Number(c.value) || /tat|an/.test(low) ? 'tắt' : 'bật'} ${name(c.label)}`]];
+    if (c.kind === 'choice') return (c.options ?? []).filter(([k]) => k !== c.value).map(([, l]): [number, string] => [near(l), `chọn ${name(l)}`]);
+    return [[near(c.label) + 0.01, n ? `cho ${name(c.label)} bằng ${n}` : `${down ? 'giảm' : 'tăng'} ${name(c.label)}`]];
+  });
+  const keep = pending;
+  const out: string[] = [];
+  for (const [, line] of [...lines.sort((a, b) => b[0] - a[0]), [0, 'hoàn tác'], [0, 'đặt lại từ đầu']] as [number, string][]) {
+    const o = voiceOrders(line, st, () => null);
+    if (o && !('say' in o) && !out.includes(line)) out.push(line);
+    if (out.length === 3) break;
+  }
+  pending = keep;
+  return out;
 }

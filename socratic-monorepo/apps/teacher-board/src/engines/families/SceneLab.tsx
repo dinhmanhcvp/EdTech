@@ -14,7 +14,7 @@ import {LabelFooter, LabelSet} from '../LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {quizTrial} from '../../utils/quizTrial';
 import {DescribePanel, FloatContext} from '../../components/canvas/DescribePanel';
-import {introOf, paramLines, rangesOf, useNarration} from './Narration';
+import {introOf, paramLines, useNarration} from './Narration';
 import {chalkHold} from '../../utils/chalkHold';
 import {marksOf} from '../../utils/formulas';
 import {sig4} from '../../utils/presets/sceneKit';
@@ -343,13 +343,11 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
   const tt = tm?.loop ? t + lap * tm.max : t;
   const float = useContext(FloatContext);
   const chalk = useChalkOn(); // bảng phấn: lý thuyết hiện sẵn cho HS đọc; kết luận vẫn chờ thầy mở (HS dự đoán trước)
-  // câu "tăng … thì …" của lời giới thiệu tính một lần ở trạng thái mở đầu: lời không được đổi giữa chừng kẻo đọc lại từ đầu
-  const intro0 = useMemo(() => sceneEffects(full, liveControls(data, initialP(data), initialS(data)), initialP(data), initialS(data)), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const tell = data.tell?.(p, tt, s) ?? '';
   useEffect(() => liveChanged(), [tell]);
   // đọc cho HS khiếm thị: hiện tượng lúc này, đại lượng thầy chỉnh, và số đo (đang chạy thì bỏ số đo đổi theo thời gian, đọc không kịp)
   useNarration(
-    introOf(id, [rangesOf(data.sliders), data.tryIt && `Cách thử: ${data.tryIt}`, data.see && `Điều cần để ý: ${data.see}`, ...intro0, 'Sau đây là các giá trị hiện tại'], story, data.why),
+    introOf(id, [!quizTrial() && data.see], story, data.why),
     [
       ...(tell && !quizTrial() ? [['Đang diễn ra', tell] as [string, string]] : []),
       ...(data.choices ?? []).filter((q) => shown(q.when, s)).map((q): [string, string] => [q.label, q.options.find(([v]) => v === s[q.key])?.[1] ?? s[q.key]]),

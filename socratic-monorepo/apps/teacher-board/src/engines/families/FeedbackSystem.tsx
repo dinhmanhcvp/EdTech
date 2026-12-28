@@ -10,7 +10,7 @@ import {Slider} from '../StemModelEngines';
 import {liveControls} from './Controls';
 import {useLiveModel, type LiveControl} from '../../utils/liveModel';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
-import {introOf, paramLines, rangesOf, useNarration} from './Narration';
+import {introOf, paramLines, useNarration} from './Narration';
 import {ChartMarkLayer} from './ChartMarks';
 import {marksOf, type ChartMark} from '../../utils/formulas';
 
@@ -121,7 +121,7 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
     reset: () => (setVals(Object.fromEntries(data.params.map((q) => [q.key, q.value]))), setOn(Object.fromEntries(data.toggles.map((q) => [q.key, q.value])))),
   }));
   useNarration(
-    introOf(id, [`Đại lượng được điều hòa là ${v.label}, mức chuẩn ${fmtNum(v.setpoint, 3)} ${v.unit}, khoảng bình thường từ ${fmtNum(v.band[0], 3)} đến ${fmtNum(v.band[1], 3)}`, `Tác động: ${data.eventLabel}`, rangesOf(data.params), data.note]),
+    introOf(id, [`Đại lượng được điều hòa là ${v.label}, mức chuẩn ${fmtNum(v.setpoint, 3)} ${v.unit}, khoảng bình thường từ ${fmtNum(v.band[0], 3)} đến ${fmtNum(v.band[1], 3)}`, `Tác động: ${data.eventLabel}`, data.note]),
     [
       ...paramLines(data.params, vals),
       ...data.toggles.map((q): [string, string] => [q.label, on[q.key] ? 'bật' : 'tắt']),

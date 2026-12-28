@@ -25,7 +25,7 @@ V: Chơi bập bênh: bạn nhẹ ngồi xa hơn thì cân được bạn nặng
 ? Vật đặt đúng điểm tựa có làm thanh quay không? | Khoảng cách bằng bao nhiêu? | Không
 
 # DRAWN_INCLINE
-T: Vật nằm trên mặt dốc đã vẽ, các mũi tên lực xuất phát từ vật: trọng lực chỉ thẳng xuống, phản lực vuông góc mặt dốc, ma sát dọc mặt dốc.
+T: Vật nằm trên mặt dốc đã vẽ, các mũi tên lực xuất phát từ vật: trọng lực chỉ thẳng xuống, phản lực vuông góc mặt dốc; dốc nhám thì có thêm ma sát dọc mặt dốc.
 H: Phần trọng lực dọc dốc kéo vật xuống. Nó lớn hơn ma sát nghỉ cực đại thì khối hộp trượt nhanh dần, nhỏ hơn thì đứng yên. Viên bi thì dốc nào cũng lăn xuống.
 V: Nâng dần một đầu quyển sách có cục tẩy ở trên cho tới khi cục tẩy trượt.
 ? Dốc nghiêng hơn thì phần ép vào mặt dốc tăng hay giảm? | Dốc dựng đứng thì vật còn ép không? | Giảm

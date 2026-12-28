@@ -421,11 +421,11 @@ export function pedigreeScene(fig: Fig): SceneData {
       const mode = s.mode as Mode;
       const i = Number(s.who);
       const q = now(p)[i];
-      if (s.mode === '?') return `Sơ đồ có ${people.length} người. Đang xem ${people[i].name} là ${q.male ? 'nam' : 'nữ'} ${q.sick ? 'mắc bệnh' : 'không mắc bệnh'}. Hãy chọn một giả thuyết rồi tìm gia đình nhỏ nào ủng hộ hay loại nó.`;
+      if (s.mode === '?') return `Sơ đồ có ${people.length} người. Đang xem ${people[i].name} là ${q.male ? 'nam' : 'nữ'} ${q.sick ? 'mắc bệnh' : 'không mắc bệnh'}. Hình chưa xét kiểu di truyền nào.`;
       const R = solve(p, mode);
       const hyp = {ar: 'gene lặn trên nhiễm sắc thể thường', ad: 'gene trội trên nhiễm sắc thể thường', xr: 'gene lặn trên nhiễm sắc thể X', xd: 'gene trội trên nhiễm sắc thể X', y: 'gene trên nhiễm sắc thể Y'}[mode];
       if (!R.ok) return `Loại giả thuyết ${hyp}: ${clash(p, mode)}. ${mode === 'ar' ? 'Bố mẹ cùng mang hai allele lặn thì mọi con đều mắc bệnh' : mode === 'ad' ? 'Con mắc bệnh phải nhận allele trội từ bố hoặc mẹ mắc bệnh' : mode === 'y' ? 'Gene trên Y chỉ truyền từ bố sang con trai' : 'Con trai nhận X từ mẹ, con gái nhận X từ cả bố và mẹ'}.`;
-      if (hide) return `Giả thuyết ${hyp} phù hợp với sơ đồ. Em thử thêm các giả thuyết khác trước khi kết luận.`;
+      if (hide) return `Giả thuyết ${hyp} phù hợp với sơ đồ. Xác suất đề hỏi đang để dấu hỏi.`;
       const names = R.geno[i].map((v, k) => ({v, k})).filter((g) => g.v > 1e-9).map((g) => genoName(mode, q.male, g.k));
       const why = mode === 'y' ? (q.male ? 'Con trai nhận nguyên Y của bố' : 'Nữ không có nhiễm sắc thể Y')
         : mode[0] === 'x' && q.male ? 'Nam chỉ có một nhiễm sắc thể X, nhận từ mẹ'

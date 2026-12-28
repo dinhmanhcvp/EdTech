@@ -1,3 +1,11 @@
+# 2026-12-28 (59) — Phần đọc cho học sinh khiếm thị chỉ tả hiện tượng; chỉnh được tốc độ đọc
+
+- **Yêu cầu của thầy cô:** phần đọc cho biết trên màn hình đang có gì, hiện tượng ra sao; không gợi mở Socratic. Gợi mở nằm ở khung câu hỏi (`StoryPanel`) và phần hỏi đáp.
+- **Bỏ khỏi lời đọc:** câu hỏi của mô hình, "Cách thử", "Điều cần để ý", dải trị số thầy cô chỉnh được, các câu "tăng … thì …" (vẫn có trong "Mô tả đầy đủ"). Ba câu giao việc lẫn trong `tell` (mạch cầu, phả hệ) đổi thành lời tả.
+- **Thứ tự mới** (`openingWords` trong `Narration.tsx`): hình có gì, đang diễn ra gì, vì sao, trị số thấy được, rồi một câu kể những ô còn để dấu hỏi (không đọc "bao nhiêu niu-tơn" từng ô). Số đề hỏi vẫn không lộ.
+- **Tốc độ đọc:** mặc định 1,25 lần; nút cạnh nút đọc đổi 1 / 1,25 / 1,5 / 1,75 / 2, nhớ trên máy (`viRate`, `setViRate` trong `packages/types/src/viSpeech.ts`). App học sinh dùng chung mức mặc định, chưa có nút.
+- **Thử thật** trên bảng cổng 3001 (Chrome chạy ẩn): bài mặt phẳng nghiêng, lời đọc không còn câu hỏi, âm thanh phát đúng 1,25 lần, giữ cao độ.
+
 # 2026-12-28 (58) — Đọc cho học sinh khiếm thị luôn bằng giọng tiếng Việt
 
 - **Lỗi:** Chrome trên Windows chỉ có giọng Anh và vài tiếng khác, không có giọng Việt. Lần đọc đầu, danh sách giọng chưa nạp nên lời tiếng Việt vẫn được đưa cho giọng Anh đọc; các lần sau thì im. Nút đọc ở bài kiểm tra của app học sinh luôn đọc bằng giọng mặc định.

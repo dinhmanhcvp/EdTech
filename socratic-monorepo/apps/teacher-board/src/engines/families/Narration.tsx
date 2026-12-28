@@ -6,8 +6,8 @@ import {shown, type P, type PresetParam, type S} from '../../utils/presets/types
 import {veiledKey, type Veil} from '../../utils/problem/veil';
 import {storyOf} from '../../utils/story';
 import {quizTrial} from '../../utils/quizTrial';
-import {changedLines, changePhrase, narrateOn, onNarrate, setNarrate, speak} from '../../utils/narrate';
-import {onViMissing} from '@socratic/types';
+import {changedLines, changePhrase, narrateOn, nextNarrateRate, onNarrate, setNarrate, speak} from '../../utils/narrate';
+import {onViMissing, viRate} from '@socratic/types';
 
 /** Sau lần đổi cuối bao lâu thì đọc (tay thầy còn đang kéo thì chưa đọc, khỏi đọc dồn từng bước). */
 export const NARRATE_SETTLE_MS = 1100;
@@ -15,19 +15,17 @@ export const NARRATE_SETTLE_MS = 1100;
 export const viNum = (v: number): string => v.toLocaleString('vi-VN', {maximumFractionDigits: 3});
 const unitOf = (u?: string) => (u ? ` ${u}` : '');
 
+const HAPPENS = 'Điều xảy ra.';
 /** Ba phần lời của kho mô tả, thành câu để đọc. */
 export const storyLines = (id: string, why?: string): string[] => {
   const t = storyOf(id);
   // đang làm bài kiểm tra: chỉ tả hình, không kể trước điều sẽ xảy ra
   if (t && quizTrial()) return t.see ? [`Hình trông như sau. ${t.see}`] : [];
-  return t ? [t.see && `Hình trông như sau. ${t.see}`, (why ?? t.happen) && `Điều xảy ra. ${why ?? t.happen}`, t.feel && `Dễ hình dung hơn. ${t.feel}`].filter(Boolean) : [];
+  return t ? [t.see && `Hình trông như sau. ${t.see}`, (why ?? t.happen) && `${HAPPENS} ${why ?? t.happen}`, t.feel && `Dễ hình dung hơn. ${t.feel}`].filter(Boolean) : [];
 };
-/** Lời giới thiệu mô hình: màn hình ghi gọn, giọng đọc nói đủ — tên, câu hỏi, rồi các ý riêng của từng loại mô hình. */
+/** Lời đọc khi mở mô hình: chỉ tả đang có gì trên hình và hiện tượng ra sao. Câu hỏi gợi mở, cách thử nằm ở `StoryPanel` và phần hỏi đáp, KHÔNG đọc ở đây. */
 export const introOf = (id: string, parts: (string | false | 0 | null | undefined)[], story = id, why?: string): string =>
-  [PRESETS[id] && `Mô hình ${PRESETS[id].title}`, PRESETS[id]?.question && `Câu hỏi: ${PRESETS[id].question}`, ...storyLines(story, why), ...parts].filter((x): x is string => !!x).map((x) => x.trim().replace(/([^.?!…])$/, '$1.')).join(' ');
-/** "Thầy cô có thể thay đổi: …, từ … đến …" */
-export const rangesOf = (q: PresetParam[] | undefined): string =>
-  q?.length ? `Thầy cô có thể thay đổi: ${q.map((x) => `${x.label}, từ ${viNum(x.min)} đến ${viNum(x.max)}${unitOf(x.unit)}`).join('; ')}` : '';
+  [PRESETS[id] && `Mô hình ${PRESETS[id].title}`, ...storyLines(story, why), ...parts].filter((x): x is string => !!x).map((x) => x.trim().replace(/([^.?!…])$/, '$1.')).join(' ');
 export const paramLines = (q: PresetParam[] | undefined, p: P, s: S = {}, veil: Veil | null = null): [string, string][] =>
   (q ?? []).filter((x) => shown(x.when, s)).map((x) => [x.label, veiledKey(veil, x, p) ? 'chưa biết' : `${viNum(p[x.key])}${unitOf(x.unit)}`]);
 
@@ -38,6 +36,18 @@ export function useNarrateOn(): boolean {
     return onNarrate(setOn);
   }, []);
   return on;
+}
+
+/** ô đang để dấu hỏi trên hình: đọc từng ô thành "bao nhiêu niu-tơn" thì nghe như hỏi bài */
+const masked = (v: string) => v === 'chưa biết' || /(?:^|[\s≈=(])\?/.test(v);
+/** Lời đọc khi mở mô hình: hình có gì → đang diễn ra gì → vì sao → trị số thấy được → những ô còn để dấu hỏi. */
+export function openingWords(intro: string, lines: [string, string][]): string {
+  const say = (q: [string, string][]) => q.map(([l, v]) => `${l}: ${v.replace(/\.$/, '')}.`).join(' ');
+  const now = say(lines.filter(([l]) => l === 'Đang diễn ra'));
+  const rest = lines.filter(([l, v]) => l !== 'Đang diễn ra' && v !== 'tắt');
+  const blank = rest.filter(([, v]) => masked(v)).map(([l]) => l);
+  const at = intro.indexOf(HAPPENS);
+  return [at < 0 ? intro : intro.slice(0, at), now, at < 0 ? '' : intro.slice(at), say(rest.filter(([, v]) => !masked(v))), blank.length ? `Còn để dấu hỏi trên hình: ${blank.join(', ')}.` : ''].map((x) => x.trim()).filter(Boolean).join(' ');
 }
 
 /**
@@ -53,13 +63,13 @@ export function useNarration(intro: string, lines: [string, string][]): void {
   useEffect(() => {
     if (!on) return;
     last.current = new Map(now.current);
-    speak([intro, now.current.map(([l, v]) => `${l}: ${v}`).join('. ')].filter(Boolean).join(' '), true);
+    speak(openingWords(intro, now.current), true);
   }, [on, intro]);
   useEffect(() => {
     if (!on) return;
     const t = setTimeout(() => {
       const prev = last.current;
-      const ch = changedLines(prev, now.current);
+      const ch = changedLines(prev, now.current).filter(([, v]) => !masked(v));
       last.current = new Map(now.current);
       if (ch.length) speak(ch.map(([l, v]) => changePhrase(l, prev.get(l), v)).join('. '), true);
     }, NARRATE_SETTLE_MS);
@@ -74,6 +84,7 @@ let told = false;
 export const NarrateToggle: React.FC<{className?: string; label?: boolean}> = ({className = '', label = false}) => {
   const on = useNarrateOn();
   const [noVoice, setNoVoice] = useState(false);
+  const [rate, setRate] = useState(viRate);
   useEffect(() => {
     if (!on) told = false;
     if (!on || told) return setNoVoice(false);
@@ -101,6 +112,11 @@ export const NarrateToggle: React.FC<{className?: string; label?: boolean}> = ({
     >
       {on ? '🔊' : '🔈'}{label && (on ? ' Đang đọc to, chạm để tắt' : ' Đọc cho học sinh khiếm thị')}
     </button>
+    {on && label && (
+      <button type="button" data-testid="narrate-rate" onClick={() => setRate(nextNarrateRate())} title="Đổi tốc độ đọc" aria-label={`Tốc độ đọc ${viNum(rate)} lần, chạm để đổi`} className={`ml-2 cursor-pointer whitespace-nowrap bg-white text-stone-800 ${className}`}>
+        {viNum(rate)}×
+      </button>
+    )}
     {on && noVoice && (
       <span role="alert" data-testid="narrate-no-voice" className="absolute bottom-full right-0 z-10 mb-2 w-64 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 shadow">
         Chưa lấy được giọng đọc tiếng Việt nên chưa phát ra tiếng: cần có mạng và máy chủ AI đang chạy. Dùng không cần mạng thì cài giọng Tiếng Việt trong Cài đặt Windows → Thời gian &amp; ngôn ngữ → Giọng nói.

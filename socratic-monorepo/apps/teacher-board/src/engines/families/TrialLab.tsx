@@ -8,7 +8,7 @@ import {CHART_BG} from '../visualKit';
 import {ChalkBar, ControlPanel, initialP, initialS, liveControls} from './Controls';
 import {useLiveModel} from '../../utils/liveModel';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
-import {introOf, paramLines, rangesOf, useNarration} from './Narration';
+import {introOf, paramLines, useNarration} from './Narration';
 import {marksOf, type TrialMark} from '../../utils/formulas';
 
 /** Bộ sinh số giả ngẫu nhiên có hạt giống: cùng hạt giống cho cùng chuỗi thử (kiểm thử được). */
@@ -89,7 +89,7 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
     reset: () => reset(run.seed),
   }));
   useNarration(
-    introOf(id, [`Thí nghiệm ngẫu nhiên, mỗi lần thử có thể ra: ${outs.map((o) => o.label).join(', ')}`, rangesOf(data.sliders), data.note]),
+    introOf(id, [`Thí nghiệm ngẫu nhiên, mỗi lần thử có thể ra: ${outs.map((o) => o.label).join(', ')}`, data.note]),
     [
       ...paramLines(data.sliders, p, s),
       ['Số lần đã thử', String(n)],

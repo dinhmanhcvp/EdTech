@@ -3,12 +3,16 @@
  * và những gì vừa đổi khi thầy thao tác; cùng câu đó vào một vùng `aria-live` ẩn cho máy đọc màn hình.
  * Bật / tắt lưu ở localStorage, dùng chung cho mọi mô hình trên bảng.
  */
-import {sayVi, speechText, stopVi} from '@socratic/types';
+import {sayVi, setViRate, speechText, stopVi, viRate} from '@socratic/types';
 import {apiBase} from './apiBase';
 export {speechText};
 
 export const NARRATE_KEY = 'socratic.narrate';
 const listeners = new Set<(on: boolean) => void>();
+
+const RATES = [1, 1.25, 1.5, 1.75, 2];
+/** sang tốc độ đọc kế tiếp, hết thì về mức đầu */
+export const nextNarrateRate = (): number => setViRate(RATES[(RATES.indexOf(viRate()) + 1) % RATES.length]);
 
 export const narrateOn = (): boolean => {
   try {

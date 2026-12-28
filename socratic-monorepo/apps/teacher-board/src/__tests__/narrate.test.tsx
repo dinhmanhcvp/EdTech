@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, cleanup, render} from '@testing-library/react';
 import React from 'react';
 import {changePhrase, curveWords, setNarrate, speechText} from '../utils/narrate';
-import {NARRATE_SETTLE_MS, useNarration} from '../engines/families/Narration';
+import {NARRATE_SETTLE_MS, openingWords, useNarration} from '../engines/families/Narration';
 import {PresetEngine} from '../engines/families';
 import {PRESETS, isLabTemplate} from '../utils/presets';
 
@@ -22,6 +22,10 @@ describe('Lời đọc cho học sinh khiếm thị', () => {
     expect(changePhrase('N', '1.500', '900')).toBe('N giảm từ 1.500 xuống 900');
     expect(changePhrase('B', '12,6 mT', '1,01 T')).toBe('B đổi từ 12,6 mT thành 1,01 T');
     expect(changePhrase('Chế độ', 'chậm', 'nhanh')).toBe('Chế độ: nhanh');
+  });
+  it('mở mô hình: tả hình, hiện tượng lúc này, vì sao, trị số; ô dấu hỏi gộp một câu, không đọc thành câu hỏi', () => {
+    const say = speechText(openingWords('Hình trông như sau. Vật trên dốc. Điều xảy ra. Trọng lực kéo vật xuống.', [['Đang diễn ra', 'Vật đang được giữ.'], ['Dài', '5 m'], ['Lưới', 'tắt'], ['Góc', 'chưa biết'], ['Gia tốc', '? m/s²'], ['Trượt', 'hết ? s']]));
+    expect(say).toBe('Hình trông như sau. Vật trên dốc. Đang diễn ra: Vật đang được giữ. Điều xảy ra. Trọng lực kéo vật xuống. Dài: 5 mét. Còn để dấu hỏi trên hình: Góc, Gia tốc, Trượt.');
   });
   it('dáng đường đồ thị', () => {
     const f = (g: (x: number) => number) => curveWords(Array.from({length: 11}, (_, i) => [i, g(i)]), String);
@@ -64,6 +68,8 @@ describe('useNarration', () => {
       seen.add(spec.family);
       const r = render(<PresetEngine blueprint={{templateId: id} as never} />);
       expect(said(), id).toContain(speechText(spec.title).slice(0, 12));
+      // chỉ tả hiện tượng: câu hỏi gợi mở, lời giao việc nằm ở khung câu hỏi và phần hỏi đáp
+      expect(said(), id).not.toMatch(/\?|Câu hỏi|Cách thử|có thể thay đổi|em đoán/i);
       r.unmount();
     }
     expect(seen.size).toBeGreaterThanOrEqual(7);

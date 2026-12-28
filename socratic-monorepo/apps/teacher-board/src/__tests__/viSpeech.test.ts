@@ -1,11 +1,12 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {onViMissing, sayVi, speechPieces, stopVi} from '@socratic/types';
+import {onViMissing, sayVi, setViRate, speechPieces, stopVi} from '@socratic/types';
 import {holdSpeech, setNarrate, speak} from '../utils/narrate';
 
 /** Lỗi 28/12/2026: Chrome trên Windows chỉ có giọng Anh, lời tiếng Việt bị đọc bằng giọng nước ngoài. */
 const EN = {lang: 'en-US', name: 'Microsoft David'};
 const VI = {lang: 'vi-VN', name: 'Microsoft An'};
-const local: {text: string; voice?: {lang: string}}[] = [];
+const local: {text: string; rate?: number; voice?: {lang: string}}[] = [];
+let audio: {playbackRate: number} | null = null;
 const played: number[] = [];
 let asked: string[] = [];
 let hang = false;
@@ -17,11 +18,14 @@ beforeEach(() => {
   local.length = played.length = 0;
   asked = [];
   hang = false;
+  audio = null;
   vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
   vi.stubGlobal('Audio', class {
     onended?: () => void;
     pause() {}
+    playbackRate = 1;
     async play() {
+      audio = this;
       played.push(1);
       if (!hang) setTimeout(() => this.onended?.(), 0);
     }
@@ -72,6 +76,20 @@ describe('đọc to luôn bằng giọng Việt', () => {
     sayVi('Lời mới.', '', true);
     await vi.waitFor(() => expect(played).toHaveLength(2));
     expect(asked).toEqual(['Lời cũ.', 'Lời mới.']);
+  });
+  it('tốc độ: mặc định nhanh hơn giọng gốc, đổi thì đoạn đang phát đổi ngay và được nhớ', async () => {
+    voices([EN]);
+    server(true);
+    hang = true;
+    sayVi('Vật nặng.', '', true);
+    await vi.waitFor(() => expect(audio?.playbackRate).toBe(1.25));
+    setViRate(1.5);
+    expect(audio!.playbackRate).toBe(1.5);
+    expect(localStorage.getItem('socratic.narrate.rate')).toBe('1.5');
+    voices([VI]);
+    sayVi('Vật nhẹ.', '', true);
+    expect(local[0].rate).toBe(1.5);
+    setViRate(1.25);
   });
   it('đang nghe thầy cô nói thì chưa đọc; nói xong chỉ đọc lời mới nhất', () => {
     voices([VI]);

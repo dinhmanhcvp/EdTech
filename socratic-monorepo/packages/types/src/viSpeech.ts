@@ -10,6 +10,7 @@ let turn = 0;
 let queue: Promise<void> = Promise.resolve();
 let skip: (() => void) | null = null;
 let missing = false;
+let now: HTMLAudioElement | null = null;
 const watchers = new Set<(missing: boolean) => void>();
 const setMissing = (v: boolean) => {
   if (v === missing) return;
@@ -21,6 +22,32 @@ export function onViMissing(f: (missing: boolean) => void): () => void {
   watchers.add(f);
   f(missing);
   return () => void watchers.delete(f);
+}
+
+const RATE_KEY = 'socratic.narrate.rate';
+let rate = 0;
+/** Tốc độ đọc đã chọn trên máy này (1 = nguyên gốc). Giọng lấy về đọc khá chậm nên mặc định nhanh hơn một chút. */
+export function viRate(): number {
+  if (!rate) {
+    try {
+      rate = Number(localStorage.getItem(RATE_KEY));
+    } catch {
+      /* chế độ riêng tư */
+    }
+    if (!(rate >= 0.5 && rate <= 3)) rate = 1.25;
+  }
+  return rate;
+}
+/** đoạn đang phát đổi ngay; giọng có sẵn trong máy thì đổi từ lần đọc sau */
+export function setViRate(r: number): number {
+  rate = r;
+  if (now) now.playbackRate = r;
+  try {
+    localStorage.setItem(RATE_KEY, String(r));
+  } catch {
+    /* chế độ riêng tư: chỉ giữ trong phiên */
+  }
+  return r;
 }
 
 const synth = () => (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' ? undefined : speechSynthesis);
@@ -62,7 +89,7 @@ function sayLocal(voice: SpeechSynthesisVoice, parts: string[]): void {
     const u = new SpeechSynthesisUtterance(part);
     u.lang = 'vi-VN';
     u.voice = voice;
-    u.rate = 0.95;
+    u.rate = viRate();
     synth()!.speak(u);
   }
 }
@@ -80,6 +107,7 @@ const play = (blob: Blob) => new Promise<boolean>((done) => {
   const audio = new Audio(url);
   const end = (ok: boolean) => {
     skip = null;
+    now = null;
     URL.revokeObjectURL(url);
     done(ok);
   };
@@ -89,6 +117,8 @@ const play = (blob: Blob) => new Promise<boolean>((done) => {
   };
   audio.onended = () => end(true);
   audio.onerror = () => end(false);
+  audio.playbackRate = viRate(); // trình duyệt giữ nguyên cao độ, chỉ đọc nhanh hơn
+  now = audio;
   audio.play().catch(() => end(false));
 });
 async function sayRemote(parts: string[], base: string, mine: number): Promise<void> {

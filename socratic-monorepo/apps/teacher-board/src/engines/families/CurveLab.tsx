@@ -18,7 +18,7 @@ import {sig4} from '../../utils/presets/sceneKit';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {ChartMarkLayer} from './ChartMarks';
 import {marksOf, type ChartMark} from '../../utils/formulas';
-import {introOf, paramLines, rangesOf, useNarration} from './Narration';
+import {introOf, paramLines, useNarration} from './Narration';
 import {curveWords} from '../../utils/narrate';
 
 const W = 560;
@@ -104,7 +104,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
   const chalk = useChalkOn(); // bảng phấn: lý thuyết hiện sẵn cho HS đọc
   // đọc cho HS khiếm thị: dáng từng đường thành lời, đọc lại khi tham số làm đường đổi
   useNarration(
-    introOf(id, [`Đồ thị có trục ngang là ${data.xLabel}, trục đứng là ${data.yLabel}`, `Gồm ${data.curves.length} đường: ${data.curves.map((c) => c.label).join('; ')}`, rangesOf(data.params), data.note]),
+    introOf(id, [`Đồ thị có trục ngang là ${data.xLabel}, trục đứng là ${data.yLabel}`, `Gồm ${data.curves.length} đường: ${data.curves.map((c) => c.label).join('; ')}`, data.note]),
     [
       ...paramLines(data.params, vals, {}, veil),
       ...data.curves.map((c): [string, string] => [`Đường ${c.label}`, curveWords(Array.from({length: 81}, (_, i) => x0 + ((x1 - x0) * i) / 80).map((x) => [x, c.fn(x, vals)]), (v) => fmt(v))]).map(([l, w]): [string, string] => [l, veil ? veilSpoken(w, veil.given, true) : w]),

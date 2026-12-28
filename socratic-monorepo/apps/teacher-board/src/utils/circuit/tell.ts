@@ -156,7 +156,7 @@ export function tellOf(c: Circuit, st: CircuitState, p: P, now: Solution, stage:
 
   // đề đang hỏi nhánh giữa mạch cầu mà đáp số là 0: không kết luận hộ
   const asked = c.parts.find((q) => q.ask && Math.abs((q.kind === 'voltmeter' ? sol.u : sol.i)[q.id]) < 1e-4);
-  if (asked && st.flows && mode === 'dc') return two('Dòng từ nguồn chia vào các nhánh của mạch cầu rồi nhập lại', `Em so điện thế ở hai đầu ${called(asked)} rồi đoán xem nhánh giữa thế nào`);
+  if (asked && st.flows && mode === 'dc') return two('Dòng từ nguồn chia vào các nhánh của mạch cầu rồi nhập lại', `Số đo của ${called(asked)} ở nhánh giữa đang để dấu hỏi`);
   if (!srcs.length) return 'Mạch chưa có nguồn điện nên không có gì đẩy các hạt mang điện đi: chúng đứng yên trong dây.';
   if (st.short && !st.blown.length)
     return two(st.status.replace('ĐOẢN MẠCH', 'Đoản mạch'), [

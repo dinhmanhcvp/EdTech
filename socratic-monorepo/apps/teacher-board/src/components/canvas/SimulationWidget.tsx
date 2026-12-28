@@ -554,9 +554,9 @@ export const SimulationWidget: React.FC<SimulationWidgetProps> = ({
   useLiveVersion(); // engine nạp chậm: đăng ký xong thì có lời mô tả
   const storyId = selfTold ? undefined : liveState()?.stories.find(storyOf);
 
-  // đọc cho HS khiếm thị: mô hình có khai báo sẵn (preset) tự đọc chi tiết; loại còn lại đọc tên, câu hỏi, lời mô tả, tham số
+  // đọc cho HS khiếm thị: mô hình có khai báo sẵn (preset) tự đọc chi tiết; loại còn lại đọc tên, lời mô tả, trị số hiện tại
   useNarration(
-    selfTold ? '' : [`Mô hình ${getTopicDisplayName(activeBlueprint)}`, blueprint.socraticQuestion && `Câu hỏi: ${blueprint.socraticQuestion}`, storyId && storyLines(storyId).join(' '), activeParameters.length > 0 && `Thầy cô có thể thay đổi: ${activeParameters.map((q) => `${q.label}, từ ${viNum(q.min)} đến ${viNum(q.max)} ${q.unit ?? ''}`).join('; ')}`].filter(Boolean).join('. '),
+    selfTold ? '' : [`Mô hình ${getTopicDisplayName(activeBlueprint)}`, storyId && storyLines(storyId).join(' ')].filter(Boolean).join('. '),
     selfTold ? [] : [...(liveState()?.tell ? [['Đang diễn ra', liveState()!.tell!] as [string, string]] : []), ...activeParameters.map((q): [string, string] => [q.label, shownParam(q, params[q.key] ?? q.defaultValue) === '?' ? 'chưa biết' : `${viNum(params[q.key] ?? q.defaultValue)} ${q.unit ?? ''}`.trim()])],
   );
 

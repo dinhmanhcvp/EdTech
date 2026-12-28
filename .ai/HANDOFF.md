@@ -1,3 +1,11 @@
+# 2026-12-28 (58) — Đọc cho học sinh khiếm thị luôn bằng giọng tiếng Việt
+
+- **Lỗi:** Chrome trên Windows chỉ có giọng Anh và vài tiếng khác, không có giọng Việt. Lần đọc đầu, danh sách giọng chưa nạp nên lời tiếng Việt vẫn được đưa cho giọng Anh đọc; các lần sau thì im. Nút đọc ở bài kiểm tra của app học sinh luôn đọc bằng giọng mặc định.
+- **Sửa:** `packages/types/src/viSpeech.ts` (`sayVi`, `stopVi`, `onViMissing`) dùng chung cho bảng và app học sinh. Có giọng Việt trong máy thì dùng; không có thì lấy qua `POST /api/v1/tts` (`routers/tts.py`, giọng của Google Dịch, không cần khóa). Cả hai không được thì im và báo ở nút, không bao giờ dùng giọng nước ngoài.
+- **Kèm theo:** đang nghe thầy cô nói thì ngừng đọc (`holdSpeech`), để micro không nghe chính tiếng máy; nói xong đọc lời mới nhất.
+- **Giới hạn:** đường giọng đọc của Google Dịch không có cam kết chính thức, có thể bị chặn khi dùng nhiều; mỗi máy chủ tối đa 120 câu mới mỗi phút. Muốn chắc chắn: cài giọng Tiếng Việt của Windows hoặc thay `_fetch` bằng dịch vụ có hợp đồng.
+- **Thử thật** (Chrome chạy ẩn, bảng ở cổng 3001): bấm nút đọc, tiếng ra sau khoảng 0,7 giây; cho Google nghe lại ba đoạn đầu, khớp gần từng chữ.
+
 # 2026-12-28 (57) — Đọc đề bằng giọng nói: dùng nhận giọng Google có sẵn trong Chrome, sửa chữ nghe nhầm (`apps/teacher-board`)
 - **Mặc định mới:** chạm mic là dùng nhận giọng của Google trong Chrome (Web Speech, không cần khóa). Trước đây máy có khóa Gemini thì bảng tự dùng Gemini qua máy chủ. Gemini nay chỉ là dự phòng khi trình duyệt không nhận được; ép một bên bằng `localStorage.stt_provider` = `chrome` | `server`.
 - **Đo bằng Google thật:** cho Chrome nghe đề mẫu đọc bằng giọng máy. Trước khi sửa 44/71 lượt ra đúng mô hình và đúng số. Chữ thật giữ ở `heardGoogle.fixture.ts` (67 câu), nay đều đúng. 145 đề mẫu bỏ hết dấu câu (Google không ghi dấu câu) cũng đều đúng.

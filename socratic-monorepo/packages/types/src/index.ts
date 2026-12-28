@@ -9,6 +9,7 @@ export * from './schemas';
 export * from './pilot';
 export * from './onlineTutor';
 export * from './speech';
+export * from './viSpeech';
 
 export type SubjectType = 'MATH' | 'PHYSICS' | 'CHEMISTRY' | 'BIOLOGY';
 

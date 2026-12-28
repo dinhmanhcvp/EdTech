@@ -1,9 +1,10 @@
 /**
- * Đọc cho học sinh khiếm thị: máy đọc to (giọng tiếng Việt của trình duyệt, không cần mạng) mô tả mô hình
+ * Đọc cho học sinh khiếm thị: máy đọc to bằng giọng tiếng Việt (của trình duyệt, không có thì qua máy chủ) mô tả mô hình
  * và những gì vừa đổi khi thầy thao tác; cùng câu đó vào một vùng `aria-live` ẩn cho máy đọc màn hình.
  * Bật / tắt lưu ở localStorage, dùng chung cho mọi mô hình trên bảng.
  */
-import {speechText} from '@socratic/types';
+import {sayVi, speechText, stopVi} from '@socratic/types';
+import {apiBase} from './apiBase';
 export {speechText};
 
 export const NARRATE_KEY = 'socratic.narrate';
@@ -22,18 +23,15 @@ export function setNarrate(on: boolean): void {
   } catch {
     /* chế độ riêng tư: chỉ giữ trong phiên */
   }
-  if (!on && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+  if (!on) {
+    waiting = '';
+    stopVi();
+  }
   listeners.forEach((f) => f(on));
 }
 export function onNarrate(f: (on: boolean) => void): () => void {
   listeners.add(f);
   return () => listeners.delete(f);
-}
-
-/** Giọng tiếng Việt của máy / trình duyệt (danh sách giọng nạp muộn: nghe `voiceschanged`). */
-export function viVoice(): SpeechSynthesisVoice | undefined {
-  if (typeof speechSynthesis === 'undefined') return undefined;
-  return speechSynthesis.getVoices().find((v) => v.lang?.toLowerCase().startsWith('vi'));
 }
 
 let live: HTMLElement | null = null;
@@ -43,25 +41,26 @@ export function speak(text: string, cut = false): void {
   if (!t || typeof document === 'undefined') return;
   if (!live) {
     live = document.createElement('div');
+    live.lang = 'vi';
     live.setAttribute('aria-live', 'polite');
     live.setAttribute('data-testid', 'narrate-live');
     live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap';
     document.body.appendChild(live);
   }
   live.textContent = t;
-  if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return;
-  if (cut) speechSynthesis.cancel();
-  const vi = viVoice();
-  // giọng nước ngoài đọc tiếng Việt thành vô nghĩa: thà im và báo trên nút (NarrateToggle)
-  if (!vi && speechSynthesis.getVoices().length) return;
-  // từng câu một: trình duyệt hay cắt ngang câu đọc quá dài
-  for (const part of t.split(/(?<=[.!?;])\s+/)) {
-    const u = new SpeechSynthesisUtterance(part);
-    u.lang = 'vi-VN';
-    u.rate = 0.95;
-    if (vi) u.voice = vi;
-    speechSynthesis.speak(u);
-  }
+  if (held) waiting = t;
+  else sayVi(t, apiBase(), cut);
+}
+
+let held = false;
+let waiting = '';
+/** Thầy cô đang nói vào micro: ngừng đọc để micro không nghe chính tiếng máy; nói xong thì đọc lời mới nhất. */
+export function holdSpeech(on: boolean): void {
+  if (on === held) return;
+  held = on;
+  if (on) stopVi();
+  else if (waiting) sayVi(waiting, apiBase(), true);
+  waiting = '';
 }
 
 /** Những dòng [nhãn, giá trị] đã đổi so với lần đọc trước (dòng mới cũng tính là đổi). */

@@ -2,7 +2,7 @@
 
 import React, {useEffect, useRef, useState} from 'react';
 import {ArrowRight, Volume2} from 'lucide-react';
-import {speechText, type ClassQuizQuestion} from '@socratic/types';
+import {sayVi, speechText, type ClassQuizQuestion} from '@socratic/types';
 import {apiBase, teacherAppUrl} from '../../utils/apiBase';
 import {MathText} from '../ui/MathText';
 
@@ -64,14 +64,7 @@ const deviceId = (): string => {
   return id;
 };
 const plain = (s: string) => speechText(s.replace(/\$|\\(?:text|mathrm)\{([^}]*)\}/g, '$1').replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '$1 trên $2').replace(/\\sqrt\{([^}]*)\}/g, 'căn bậc hai của $1'));
-const speak = (text: string) => {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(plain(text));
-  u.lang = 'vi-VN';
-  u.rate = 0.95;
-  window.speechSynthesis.speak(u);
-};
+const speak = (text: string) => sayVi(plain(text), apiBase(), true);
 
 const HEAR = 'flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-rule bg-white';
 /** Gợi mở → từng bước nghĩ → lý thuyết, công thức. `theory`: mở sẵn phần lý thuyết (em đã thử lại mà chưa ra). */

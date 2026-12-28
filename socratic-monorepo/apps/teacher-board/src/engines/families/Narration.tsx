@@ -6,7 +6,8 @@ import {shown, type P, type PresetParam, type S} from '../../utils/presets/types
 import {veiledKey, type Veil} from '../../utils/problem/veil';
 import {storyOf} from '../../utils/story';
 import {quizTrial} from '../../utils/quizTrial';
-import {changedLines, changePhrase, narrateOn, onNarrate, setNarrate, speak, viVoice} from '../../utils/narrate';
+import {changedLines, changePhrase, narrateOn, onNarrate, setNarrate, speak} from '../../utils/narrate';
+import {onViMissing} from '@socratic/types';
 
 /** Sau lần đổi cuối bao lâu thì đọc (tay thầy còn đang kéo thì chưa đọc, khỏi đọc dồn từng bước). */
 export const NARRATE_SETTLE_MS = 1100;
@@ -76,15 +77,15 @@ export const NarrateToggle: React.FC<{className?: string; label?: boolean}> = ({
   useEffect(() => {
     if (!on) told = false;
     if (!on || told) return setNoVoice(false);
-    if (typeof speechSynthesis === 'undefined') return setNoVoice(true);
-    const check = () => setNoVoice(!viVoice());
-    const t = setTimeout(check, 1500); // danh sách giọng nạp muộn
-    const hide = setTimeout(() => (setNoVoice(false), (told = true)), 12000); // báo xong thì cất, không che mô hình
-    speechSynthesis.addEventListener?.('voiceschanged', check);
-    return () => {
-      clearTimeout(t);
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    const off = onViMissing((none) => {
       clearTimeout(hide);
-      speechSynthesis.removeEventListener?.('voiceschanged', check);
+      setNoVoice(none && !told);
+      if (none) hide = setTimeout(() => (setNoVoice(false), (told = true)), 12000); // báo xong thì cất, không che mô hình
+    });
+    return () => {
+      clearTimeout(hide);
+      off();
     };
   }, [on]);
   return (
@@ -102,7 +103,7 @@ export const NarrateToggle: React.FC<{className?: string; label?: boolean}> = ({
     </button>
     {on && noVoice && (
       <span role="alert" data-testid="narrate-no-voice" className="absolute bottom-full right-0 z-10 mb-2 w-64 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 shadow">
-        Máy này chưa có giọng đọc tiếng Việt nên chưa phát ra tiếng. Mở bảng bằng Edge (có mạng), hoặc cài giọng Tiếng Việt trong Cài đặt Windows → Thời gian &amp; ngôn ngữ → Giọng nói.
+        Chưa lấy được giọng đọc tiếng Việt nên chưa phát ra tiếng: cần có mạng và máy chủ AI đang chạy. Dùng không cần mạng thì cài giọng Tiếng Việt trong Cài đặt Windows → Thời gian &amp; ngôn ngữ → Giọng nói.
       </span>
     )}
     </span>

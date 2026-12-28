@@ -97,7 +97,7 @@ describe('trang xem lại: trọng tâm và bài kiểm tra Socratic', () => {
 
   it('nút đọc: kí hiệu và đơn vị đọc thành lời', async () => {
     const said: string[] = [];
-    vi.stubGlobal('speechSynthesis', {cancel: () => {}, speak: (u: {text: string}) => said.push(u.text)});
+    vi.stubGlobal('speechSynthesis', {getVoices: () => [{lang: 'vi-VN'}], cancel: () => {}, speak: (u: {text: string}) => said.push(u.text)});
     vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
     vi.stubGlobal('fetch', vi.fn(async () => ({ok: true, status: 200, json: async () => ({snapshot: {...SNAP, quiz: {minutes: 5, questions: [{id: 'q1', q: 'Lấy g = 10 m/s², vật 2 kg.', options: ['20 N', '5 N', '12 N']}]}}})})));
     render(<RecapPage code="abc" />);

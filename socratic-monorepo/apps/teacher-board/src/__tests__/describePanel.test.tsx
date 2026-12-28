@@ -54,7 +54,7 @@ describe('mô tả hiện tượng cho học sinh khiếm thị', () => {
   it('bật đọc to: đổi thao tác thì máy đọc hiện tượng mới', async () => {
     const said: string[] = [];
     vi.stubGlobal('SpeechSynthesisUtterance', class { text: string; constructor(t: string) { this.text = t; } });
-    vi.stubGlobal('speechSynthesis', {speak: (u: {text: string}) => said.push(u.text), cancel: () => {}, getVoices: () => [], addEventListener: () => {}, removeEventListener: () => {}});
+    vi.stubGlobal('speechSynthesis', {speak: (u: {text: string}) => said.push(u.text), cancel: () => {}, getVoices: () => [{lang: 'vi-VN'}], addEventListener: () => {}, removeEventListener: () => {}});
     render(<SceneLab id="THU" data={scene} />);
     act(() => setNarrate(true));
     await waitFor(() => expect(said.join(' ')).toContain('Vật nhẹ, dây gần thẳng.'));

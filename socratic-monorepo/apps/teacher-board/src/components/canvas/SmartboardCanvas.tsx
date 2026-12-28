@@ -43,7 +43,7 @@ import { buildBoardContext } from '../../utils/boardContext';
 import { liveFind, liveState } from '../../utils/liveModel';
 import { sayAfter, showOnModel, STORY_CMD, type StoryCmdEvent } from '../../utils/modelQa';
 import { isOrder, voiceOrders } from '../../utils/voice/modelVoice';
-import { speak } from '../../utils/narrate';
+import { holdSpeech, speak } from '../../utils/narrate';
 import { ClassroomPanel } from './ClassroomPanel';
 import { useClassroom } from '../../hooks/useClassroom';
 import { slimBlueprint } from '../../utils/classroomState';
@@ -3147,6 +3147,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       }
     };
   }, []);
+  useEffect(() => holdSpeech(isVoiceListening), [isVoiceListening]);
   const VOICE_ERRORS: Record<SttErrorCode, string> = {
     'not-supported': 'Trình duyệt này chưa nhận được giọng nói (dùng Chrome hoặc Edge). Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
     'not-allowed': 'Bảng chưa được phép dùng micro: chạm biểu tượng ổ khóa cạnh địa chỉ trang → cho phép Micro, rồi chạm mic lại.',

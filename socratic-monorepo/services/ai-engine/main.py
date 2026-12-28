@@ -69,6 +69,7 @@ from routers.hub_models import router as hub_models_router
 from routers.hub_practice import router as hub_practice_router
 from routers.lesson import router as lesson_router
 from routers.stt_ws import router as stt_router
+from routers.tts import router as tts_router
 from llm.key_pool import global_key_pool
 
 app = FastAPI(
@@ -119,6 +120,7 @@ app.include_router(student_context_router)
 app.include_router(online_tutor_router)
 app.include_router(lesson_router)
 app.include_router(stt_router)
+app.include_router(tts_router)
 
 # Trục tam giác (portal giáo viên · bảng · Socratic app): xem docs/superpowers/specs/2026-10-29-tam-giac-he-thong-design.md
 def _seed_demo_teacher() -> None:

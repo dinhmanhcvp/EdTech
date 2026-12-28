@@ -742,9 +742,11 @@ function linkage3(p: Problem): Reading | null {
 // ------------------------------------------------------------------ chuỗi, lưới thức ăn
 const SPECIES = 'cỏ|gián|thằn lằn|chuột đồng|chuột chũi|muỗi|ruồi|bướm|ong|kiến|mối|ốc|cua|lươn|cò|vịt|ngỗng|chồn|sóc|khỉ|gấu|linh miêu|trâu|cừu|lợn|kì nhông|tắc kè|cá rô|cá trê|cá chép|cá lóc|cá quả|rong|bèo|quả|hạt|ngao|sò|mực|hải cẩu|cá voi|chim cánh cụt|nhím|dơi|chim cắt|chim ưng|bọ ngựa|bọ cánh cứng|sâu đục thân|chim gõ kiến|chim ăn hạt|chim ăn thịt|cây gỗ lớn|cây bụi|cây cỏ|động vật ăn rễ cây|côn trùng|nòng nọc|bọ xít|diều|lúa|ngô|rau|tảo|thực vật phù du|cây xanh|thực vật|lá cây|châu chấu|cào cào|sâu ăn lá|sâu|thỏ|chuột|dê|nai|hươu|bò|ngựa vằn|linh dương|rệp|bọ rùa|động vật phù du|giáp xác|tôm|cá nhỏ|cá lớn|cá mập|cá|chim sâu|chim ăn sâu|chim|ếch|nhái|nhện|gà|cáo|mèo|rắn|chó sói|sói|cú|đại bàng|diều hâu|hổ|báo|sư tử|người|vi khuẩn|vi sinh vật|nấm|giun đất';
 export const SP = new RegExp(`(?<![\\p{L}])(?:${SPECIES.split('|').sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}])`, 'giu');
+const NEXT_SP = new RegExp(`^\\s+${SP.source}`, 'iu');
 function food(p: Problem): Reading | null {
   if (!has(p, /thuc an|chuoi|luoi|an thit|\ban\b|->|→/)) return null;
-  const text = p.s.replace(/thức ăn/g, 'thức_ăn').replace(/->/g, '→');
+  // máy nhận giọng không ghi dấu phẩy: hai loài đứng sát nhau là hai loài của một dãy, hoặc hết quan hệ này sang quan hệ khác
+  const text = p.s.replace(/thức ăn/g, 'thức_ăn').replace(/->/g, '→').replace(SP, (m, at: number, all: string) => (NEXT_SP.test(all.slice(at + m.length)) ? `${m},` : m)).replace(/\s+(?=(?:nếu|hỏi|vì sao|tại sao)(?!\p{L}))/gu, '. ');
   const names: string[] = [];
   const at = (n: string) => {
     const k = names.indexOf(n);

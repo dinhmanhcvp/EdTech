@@ -166,7 +166,7 @@ export function tidyText(text: string): string {
   s = rootIndex(overPi(s));
   s = s.replace(/nửa\s+(?=(?:mét|m|ki|kg|giây|lít)(?!\p{L}))/giu, '0,5 ').replace(/(\d+)\s*(mét|m|kg|ki lô gam|ki lô|giây|lít|phút)\s+rưỡi/giu, '$1,5 $2');
   // "một mét hai" = 1,2 m; "1 m 2 vật" thì không
-  s = s.replace(/(?<![\d.,])(\d+)\s*(?:mét|m)\s+(\d{1,2})(?=\s*(?:[,.;]|$|và|so|thì|treo|trên|xuống))/giu, '$1,$2 m');
+  s = s.replace(/(?<![\d.,])(\d+)\s*(?:mét|m)\s+(\d{1,2})(?=\s*(?:[,.;]|$|và|so|thì|treo|trên|xuống|dao động|được|đặt|gắn|nối|rơi|ở|tại|với|kéo|khi|quay))/giu, '$1,$2 m');
   // kí hiệu đọc rời: "R 1 bằng 10", "m 2 bằng"
   s = s.replace(/(?<![\p{L}\d])([RrmMqQFfvVUuCcLlEeDdSsTtIiNnKkĐđAa])\s+([0-9])(?![\d.,]|\s*(?:°|[a-zà-ỹ%WVAΩNJ]))/gu, '$1$2').replace(/(?<![\p{L}\d])([RrmMqQFfvVUuCcLlEeDdSsTtIiNnKkĐđAa])\s+([0-9])(?=\s*(?:bằng|là|=|nối|mắc|song|và\s+[RrmMqQFfVvĐđC]\s*\d))/gu, '$1$2');
   s = s.replace(/(?<![\p{L}\d])([RrmMqQFfvVCcĐđ])\s+(một|hai|ba)(?=\s*(?:bằng|là|=|nối|mắc|song|và\s+[RrmMqQFfVvĐđC]))/giu, (_, a: string, d: string) => a + {'một': 1, 'hai': 2, 'ba': 3}[d.toLowerCase()]);

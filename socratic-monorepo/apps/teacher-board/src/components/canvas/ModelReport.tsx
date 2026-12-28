@@ -31,7 +31,7 @@ export function ModelReport({templateId, small}: {templateId: string; small?: bo
   if (!src) return null;
 
   const dictate = () => {
-    if (listening) return stop();
+    if (listening) return mic.current?.finish ? mic.current.finish() : stop();
     setListening(true);
     mic.current = chromeProvider().start({
       onPartial: () => {},

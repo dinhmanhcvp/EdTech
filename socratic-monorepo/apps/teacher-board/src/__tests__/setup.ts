@@ -8,6 +8,9 @@ await preloadEngines();
 // bảng mẫu nét viết nạp theo nhu cầu trong trình duyệt: nạp sẵn để kiểm thử nhận dạng chạy đồng bộ như trước
 await loadGlyphs();
 
+// bài kiểm không gọi mạng thật: máy chủ AI đang chạy trên máy thì lời gọi sẽ tiêu khóa AI. Bài nào cần thì tự giả lập fetch.
+globalThis.fetch = () => Promise.reject(new TypeError('fetch failed'));
+
 // Polyfill HTMLCanvasElement.prototype.getContext for jsdom
 if (typeof HTMLCanvasElement !== 'undefined') {
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, contextType: string) {

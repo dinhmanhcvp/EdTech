@@ -1,0 +1,52 @@
+/** Chữ Google nghe được từ lời đọc đề → sửa chỗ nghe nhầm → đúng mô hình, đúng số. */
+import {describe, expect, it} from 'vitest';
+import {liveProblem, problemModel} from '../utils/problem';
+import {fixHeard} from '../utils/voice/heardFix';
+import {HEARD_GOOGLE} from './heardGoogle.fixture';
+import {CHEM_LIFE, ELECTRIC, MECHANICS, type Case} from './problems.fixture';
+import {NOT_MINE, REAL} from './problemsReal.fixture';
+
+const facts = (meta: Record<string, unknown>): Record<string, number> => {
+  const {drawn, circuit, set} = meta as {drawn?: {num: Record<string, number>}; circuit?: {parts: {name: string; value?: number}[]}; set?: Record<string, number>};
+  return {...set, ...drawn?.num, ...Object.fromEntries((circuit?.parts ?? []).map((q) => [q.name.replace(/[₀-₉]/g, (c) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(c))), q.value ?? NaN]))};
+};
+const check = (heard: string, c: Case) => {
+  const said = fixHeard(heard);
+  const r = problemModel(said) ?? liveProblem(said);
+  expect(r, said).not.toBeNull();
+  if (c.id !== '*') expect(c.id.split('|'), said).toContain(r!.bp.templateId);
+  const got = facts(r!.bp.meta as Record<string, unknown>);
+  for (const [k, v] of Object.entries(c.num ?? {})) expect(got[k], `${k}: ${said}`).toBeCloseTo(v, 1);
+  for (const w of c.has ?? []) expect(JSON.stringify([r!.bp.recognizedLatex, r!.bp.meta])).toContain(w);
+};
+it.each(HEARD_GOOGLE.map((c) => [c.say, c] as const))('Google nghe: %s', (say, c) => check(say, c));
+
+/** như Google viết: không dấu câu, dấu bằng khi có khi không */
+const asGoogle = (s: string, eq: string) => s.replace(/(?<!\d)[.,;:?!]|[.,;:?!](?!\d)/g, ' ').replace(/\s*=\s*/g, eq).replace(/\s+/g, ' ').trim();
+const ALL = [...MECHANICS, ...ELECTRIC, ...CHEM_LIFE, ...Object.values(REAL).flat()];
+it.each(ALL.map((c) => [c.say, c] as const))('không dấu câu: %s', (say, c) => [' = ', ' bằng '].forEach((eq) => check(asGoogle(say, eq), c)));
+
+describe('fixHeard', () => {
+  it.each([
+    ['lấy dê 10m sờ', 'lấy g = 10 m/s²'],
+    ['lấy d = 10 cm', 'lấy d = 10 cm'],
+    ['lấy dây 9,8 m/s²', 'lấy g = 9,8 m/s²'],
+    ['độ cứng 40 n/m, lực 40 newton', 'độ cứng 40 N/m, lực 40 N'],
+    ['f16n f28n', 'F1 = 6 N F2 = 8 N'],
+    ['biết r14 r26 r312', 'biết R1 = 4 ôm R2 = 6 ôm R3 = 12 ôm'],
+    ['điện trở r110 ôm', 'điện trở r110 ôm'], // một mình thì không rõ là R₁ = 10 hay R = 110
+    ['quả bóng được đá siêng lên', 'quả bóng được đá xiên lên'],
+    ['gia tốc trọng trường 9,8m s', 'gia tốc trọng trường 9,8 m/s²'],
+    ['tăng chiều dài dây lên 2 mét', 'tăng chiều dài dây lên 2 mét'],
+    ['vẽ đồ thị y bằng x bình phương trừ 3x', 'vẽ đồ thị y bằng x bình phương trừ 3x'],
+    ['nêu tính chất của ảnh', 'nêu tính chất của ảnh'],
+  ])('%s → %s', (heard, want) => expect(fixHeard(heard)).toBe(want));
+  it('sửa hai lần cũng như một lần, đề gõ đúng thì giữ nguyên các số', () => {
+    for (const {say} of ALL) {
+      const once = fixHeard(say);
+      expect(fixHeard(once)).toBe(once);
+      expect(once.match(/\d+(?:[.,]\d+)?/g)).toEqual(say.normalize('NFC').match(/\d+(?:[.,]\d+)?/g));
+    }
+  });
+  it.each(NOT_MINE)('không nhận nhầm thành đề: %s', (say) => expect(problemModel(fixHeard(say))?.bp.templateId).toBeUndefined());
+});

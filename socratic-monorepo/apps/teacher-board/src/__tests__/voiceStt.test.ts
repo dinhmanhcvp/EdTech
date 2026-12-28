@@ -120,6 +120,18 @@ describe('chromeProvider', () => {
     }
   });
 
+  it('Chrome ngắt giữa câu khi chữ còn tạm: chốt chữ đó rồi mới nghe tiếp, không mất nửa đề', () => {
+    const {log, h} = recorder();
+    chromeProvider({webkitSpeechRecognition: FakeRec}).start(h);
+    const r = FakeRec.all[0];
+    const res = (t: string, isFinal: boolean) => Object.assign([{transcript: t}], {isFinal});
+    r.onresult({resultIndex: 0, results: [res('một vật khối lượng 2 kg', false)]});
+    r.onend();
+    r.onresult({resultIndex: 0, results: [res('trượt trên mặt phẳng nghiêng', true)]});
+    r.onend();
+    expect(log).toEqual(['p:một vật khối lượng 2 kg', 'f:một vật khối lượng 2 kg', 'f:trượt trên mặt phẳng nghiêng', 'p:']);
+  });
+
   it('stop() dừng thật và bỏ chữ muộn', () => {
     const {log, h} = recorder();
     const s = chromeProvider({webkitSpeechRecognition: FakeRec}).start(h);

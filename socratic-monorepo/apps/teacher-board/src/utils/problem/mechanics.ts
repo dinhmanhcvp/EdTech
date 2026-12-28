@@ -414,7 +414,7 @@ const trip: Reader = (p) => own(p, (used) => {
   if (!/đi|chạy|bơi|bay|trôi|chuyển động/.test(p.s) || /gia tốc|nhanh dần|chậm dần|phanh|lực|sóng|tròn/.test(p.s)) return null;
   const legs: {t: number; s: number}[] = [];
   let at = 0;
-  for (const part of p.s.split(/(?<!\d)[.,;](?!\d)|(?<!\p{L})(?:rồi|sau đó|tiếp theo|tiếp đó|thì|và)(?!\p{L})/u)) {
+  for (const part of p.s.split(/(?<!\d)[.,;](?!\d)|(?<!\p{L})(?:rồi|sau đó|tiếp theo|tiếp đó|thì|và)(?!\p{L})|(?<=\s)(?=(?:nửa|đoạn|phần|quãng đường|quãng) (?:sau|còn lại))/u)) {
     const from = p.s.indexOf(part, at);
     at = from + part.length;
     const here = p.nums.filter((n) => n.at >= from && n.at < at);

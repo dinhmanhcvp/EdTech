@@ -15,6 +15,7 @@
 import type {SimulationBlueprint} from '@socratic/types';
 import {PRESETS} from '../presets';
 import type {ProblemModel} from '../problem';
+import {fixHeard} from './heardFix';
 import {interpretSpeech} from './speechModels';
 import {TranscriptBuffer} from './stt/transcript';
 import {voiceParamBus} from './voiceParamBus';
@@ -53,6 +54,8 @@ const clip = (s: string, n = 90) => (s.length > n ? '…' + s.slice(-n) : s);
 
 export function createVoiceBuild(deps: VoiceBuildDeps) {
   const buf = new TranscriptBuffer();
+  /** chữ đã sửa chỗ máy nghe nhầm: hiện ra, đọc đề và giao cho hỏi đáp đều dùng bản này */
+  const said = () => fixHeard(buf.text());
   const publish = deps.publish ?? ((id, p) => voiceParamBus.publish(id, p));
   const quietMs = deps.quietMs ?? 5000;
   const patientMs = deps.patientMs ?? 15000;
@@ -98,19 +101,19 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   let seen = '';
   /** chữ đổi mà chưa thành mô hình: đếm lại thời gian im từ lúc này */
   const armIdle = (ms = idleMs) => {
-    if (last || told || !buf.text()) return;
+    if (last || told || !said()) return;
     if (idle) clearTimeout(idle);
     idle = setTimeout(() => {
       if (done || last || told) return;
       done = true;
-      deps.deliver(buf.text());
+      deps.deliver(said());
       deps.finish(null);
     }, ms);
   };
 
   const update = () => {
     if (done) return;
-    const text = buf.text();
+    const text = said();
     const changed = text !== seen;
     seen = text;
     const order = !requestedId && !!text && !!deps.isOrder?.(text);
@@ -132,7 +135,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       quiet = setTimeout(() => {
         if (done) return;
         done = true;
-        if (told?.bp.meta?.props) deps.deliver(buf.text());
+        if (told?.bp.meta?.props) deps.deliver(said());
         deps.finish(summary());
       }, ASKED.test(text) ? quietMs : patientMs);
       return;
@@ -159,7 +162,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       publish(r.templateId, diff);
       published = {...published, ...diff};
     }
-    deps.banner(`Đang nghe: “${clip(buf.text())}”${r.heard.length ? ' → ' + r.heard.join(' · ') : ''}${r.warnings.length ? ' ⚠ ' + r.warnings.join(' ⚠ ') : ''}`);
+    deps.banner(`Đang nghe: “${clip(said())}”${r.heard.length ? ' → ' + r.heard.join(' · ') : ''}${r.warnings.length ? ' ⚠ ' + r.warnings.join(' ⚠ ') : ''}`);
     if (quiet) clearTimeout(quiet);
     quiet = setTimeout(() => {
       if (done) return;
@@ -205,16 +208,16 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       if (told) {
         showTold();
         // mới bày được các vật, chưa ra tình huống nào: giữ hình, giao lời cho đường cũ đọc tiếp
-        if (told.bp.meta?.props) deps.deliver(buf.text());
+        if (told.bp.meta?.props) deps.deliver(said());
         return deps.finish(summary());
       }
-      if (!wasModel && buf.text()) deps.deliver(buf.text());
+      if (!wasModel && said()) deps.deliver(said());
       else if (wasModel) deps.finish(summary() + (last!.warnings.length ? ' — ' + last!.warnings.join(' ') : ''));
     },
     dispose() {
       done = true;
       clearTimers();
     },
-    text: () => buf.text(),
+    text: () => said(),
   };
 }

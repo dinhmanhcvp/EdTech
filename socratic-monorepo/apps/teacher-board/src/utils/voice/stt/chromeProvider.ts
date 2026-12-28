@@ -43,6 +43,13 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
       let quick = 0;
       /** kết quả đã CHỐT của lần chạy hiện tại (theo chỉ số), để không báo lại một đoạn chốt hai lần */
       let emitted = new Set<number>();
+      /** chữ tạm chưa kịp chốt: phiên kết thúc giữa chừng thì chốt luôn, không để phiên sau ghi đè mất */
+      let pending = '';
+      const flush = () => {
+        const t = pending;
+        pending = '';
+        if (t.trim()) h.onFinal(t);
+      };
       const begin = () => {
         startedAt = Date.now();
         emitted = new Set();
@@ -67,6 +74,7 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
       const endNow = (ended = false) => {
         if (!active) return;
         stopAll(!ended);
+        flush();
         h.onEnd();
       };
 
@@ -86,6 +94,7 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
             }
           } else interim += (interim && t && !/^\s/.test(t) ? ' ' : '') + t;
         }
+        pending = interim;
         h.onPartial(interim);
       };
       rec.onerror = (e: any) => {
@@ -110,6 +119,7 @@ export function chromeProvider(win: any = typeof window !== 'undefined' ? window
           h.onError('other');
           return;
         }
+        flush();
         begin();
       };
       begin();

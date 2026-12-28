@@ -290,7 +290,7 @@ FastAPI, lưu SQLite và thư mục ảnh. Danh sách đầy đủ, kèm tham s�
 | Nhóm | Đường dẫn chính | Việc |
 |---|---|---|
 | Bảng | `/api/v1/canvas/*` | `compile-lasso`, `recognize-ink`, `ask-board`, `grade-steps`, `similar-problems`, `lesson-notes`, cài khóa AI |
-| Giọng nói | `/api/v1/stt/status`, WS `/ws/stt` | Nhận giọng nói trực tiếp; không có khóa thì bảng dùng bộ nhận giọng của trình duyệt |
+| Giọng nói | `/api/v1/stt/status`, WS `/ws/stt` | Nhận giọng nói dự phòng; bảng dùng bộ nhận giọng có sẵn của Chrome trước, không cần khóa |
 | Phòng học | `/api/v1/rooms`, WS `/ws/rooms/{room_id}` | Đồng bộ mô hình, quyền điều khiển, bình chọn, nộp bài |
 | Trang quản lý | `/api/v1/console/*` | Tài khoản, lớp, bài soạn, tiết, mã vào bảng |
 | Ghép bảng | `/api/v1/board/*` | Mở khóa, ghép, ảnh chụp trạng thái, giáo án, gói tiết |
@@ -410,7 +410,7 @@ npx tsc --noEmit -p apps/teacher-board               # kiểm tra kiểu, đổi
 - Giọng đọc tiếng Việt cần giọng có sẵn trong trình duyệt hoặc Windows; chưa nghe thử trên máy có giọng này.
 - Chưa có số đo chính thức về độ trễ, độ chính xác nhận dạng, chi phí AI trong lớp thật.
 
-- Đọc đề bằng giọng nói: đã kiểm bằng văn bản mô phỏng lời đọc, chưa đọc qua micro thật trong lớp ồn.
+- Đọc đề bằng giọng nói: đã cho bộ nhận giọng của Chrome nghe đề đọc bằng giọng máy, chưa đọc qua micro thật trong lớp ồn.
 
 **Giới hạn hiện tại**
 

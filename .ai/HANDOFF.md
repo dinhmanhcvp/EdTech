@@ -1,3 +1,13 @@
+# 2026-12-28 (57) — Đọc đề bằng giọng nói: dùng nhận giọng Google có sẵn trong Chrome, sửa chữ nghe nhầm (`apps/teacher-board`)
+- **Mặc định mới:** chạm mic là dùng nhận giọng của Google trong Chrome (Web Speech, không cần khóa). Trước đây máy có khóa Gemini thì bảng tự dùng Gemini qua máy chủ. Gemini nay chỉ là dự phòng khi trình duyệt không nhận được; ép một bên bằng `localStorage.stt_provider` = `chrome` | `server`.
+- **Đo bằng Google thật:** cho Chrome nghe đề mẫu đọc bằng giọng máy. Trước khi sửa 44/71 lượt ra đúng mô hình và đúng số. Chữ thật giữ ở `heardGoogle.fixture.ts` (67 câu), nay đều đúng. 145 đề mẫu bỏ hết dấu câu (Google không ghi dấu câu) cũng đều đúng.
+- **`utils/voice/heardFix.ts`** (chỉ cho lời nói): thuật ngữ gần âm ("đá siêng" → "đá xiên"), "lấy dê 10m sờ" → "lấy g = 10 m/s²", "f16n f28n" → "F1 = 6 N F2 = 8 N", đơn vị bị nuốt, tách câu hỏi khỏi phần tả.
+- **Sửa kèm:** Chrome ngắt phiên giữa câu thì chữ tạm từng bị mất, nay chốt lại rồi mới nghe tiếp; chuỗi và lưới thức ăn đọc được khi không có dấu phẩy; "dài 1 mét 2 dao động…" = 1,2 m; đi nửa đầu, nửa sau quãng đường. Nút mic ở "Báo sai" không còn bỏ mất câu cuối.
+- **Thử trên web thật** (Chrome chạy ẩn, giọng máy thay micro): mô hình hiện sau 1,2 đến 1,5 giây khi còn đang đọc, không mở kết nối nhận giọng tới máy chủ.
+- **Bộ kiểm không gọi mạng thật nữa** (`__tests__/setup.ts`): trước đây máy chủ AI đang bật thì vài bài kiểm gọi thẳng vào nó và dùng khóa thật.
+- **Kiểm:** bảng 9.156 bài đạt, 2 bỏ qua; 6 bài nặng (khung, phấn, mạch) hết giờ khi chạy song song, chạy riêng đều đạt; `tsc` sạch.
+- **Chưa thử:** giọng người qua micro thật, lớp ồn, giọng vùng miền. 3 lượt nghe hỏng không đưa vào bộ kiểm vì giọng máy đọc sai kí hiệu (µC, µF, kJ/mol). Nhận giọng của Chrome cần Internet.
+
 # 2026-12-28 (56) — Hoàn thiện phần còn dở của mục 55: mô hình còn thiếu, đọc đề, che đáp số, agent tự cải thiện
 - **Mô hình mới, có câu hỏi, lời kể, lí thuyết:** cân bằng nhiệt nhiều vật (`PHYS_HEAT_MIX`), đun nước (`PHYS_KETTLE`), pha dung dịch và nồng độ (`CHEM_SOLUTION_MIX`: hòa tan, định mức, pha loãng, trộn, độ tan), ba gene liên kết (`DRAWN_LINKAGE3`), hai gene cùng trên X (`DRAWN_LINKAGE` cờ `onX`), xe tới nơi rồi quay lại (`PHYS_TWO_MOVERS`).
 - **3D dựng bằng Blender:** nhiệt lượng kế, ấm (`board_parts5.py`), dụng cụ pha dung dịch, nhiễm sắc thể (`board_parts6.py`). Không tải được GLB thì tự về hình 2D.

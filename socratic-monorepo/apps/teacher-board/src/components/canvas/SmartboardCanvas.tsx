@@ -3233,7 +3233,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const tok = recogRef.current;
       return tok?.finish ? tok.finish() : stopVoice();
     }
-    // Nhà cung cấp: máy chủ (khi đã biết là có) rồi Chrome. Đặt `stt_provider` = chrome | server trong localStorage để ép một bên.
+    // Mặc định: nhận giọng của Google có sẵn trong Chrome (không cần khóa); máy chủ (Gemini, dùng khóa) chỉ là dự phòng.
+    // Đặt `stt_provider` = chrome | server trong localStorage để ép một bên.
     let pref = 'auto';
     try {
       pref = (typeof window !== 'undefined' && window.localStorage.getItem('stt_provider')) || 'auto';
@@ -3242,7 +3243,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     const hasMic = typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
     const useServer = pref !== 'chrome' && hasMic && (pref === 'server' || peekSttStatus()?.available === true);
-    const providers: SttProvider[] = [...(useServer ? [serverProvider()] : []), chromeProvider()];
+    const providers: SttProvider[] = !useServer ? [chromeProvider()] : pref === 'server' ? [serverProvider(), chromeProvider()] : [chromeProvider(), serverProvider()];
     if (hasMic && pref !== 'chrome') void fetchSttStatus(); // làm tươi trạng thái cho lần sau
 
     let finishing = false;
@@ -3315,7 +3316,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         if (t.trim()) heard();
         vb.final(t);
       },
-      onFallback: () => live() && setVoiceNotice('Nhận giọng nói chuyên dụng chưa dùng được, chuyển sang nhận giọng nói của trình duyệt…'),
+      onFallback: (to) => live() && setVoiceNotice(to === 'chrome' ? 'Nhận giọng nói của máy chủ chưa dùng được, chuyển sang nhận giọng nói của trình duyệt…' : 'Trình duyệt chưa nhận được giọng nói, chuyển sang máy chủ. Mời thầy cô nói lại…'),
       onError: (code) => {
         if (!live()) return;
         if (code === 'not-supported') setIsVoiceQaOpen(true);

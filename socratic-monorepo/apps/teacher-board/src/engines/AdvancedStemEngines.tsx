@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveTurn } from "../utils/liveModel";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { SimulationBlueprint } from "@socratic/types";
 import { fmtNum } from "../utils/mathExpr";
@@ -103,6 +104,9 @@ const Scene: React.FC<{
   children: (p: Project, gradient: string) => React.ReactNode;
 }> = ({ label, extent = 4, children }) => {
   const [angles, setAngles] = useState([-0.3, 0.6]);
+  useLiveTurn((yaw, pitch) =>
+    setAngles(([x, y]) => [Math.max(-1.5, Math.min(1.5, x + pitch)), y + yaw]),
+  );
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const id = useId().replace(/:/g, "");
   const project: Project = ([x, y, z]) => {
@@ -475,7 +479,7 @@ export const OxyzEngine: React.FC<Props> = ({ blueprint }) => {
             }
           />
         ))}
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Mặt phẳng so với mặt cầu" className="flex flex-wrap gap-2">
           {[
             ["Cắt", 0],
             ["Tiếp xúc", -radius],
@@ -683,7 +687,7 @@ export const RevolutionEngine: React.FC<Props> = ({ blueprint }) => {
           step={5}
           set={setAngle}
         />
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Hình mẫu" className="flex flex-wrap gap-2">
           {[
             ["Nón", "x"],
             ["Trụ", "2"],
@@ -1131,6 +1135,7 @@ export const DynamicGeometryEngine: React.FC<Props> = ({ blueprint }) => {
             <input
               type="checkbox"
               data-testid={`geo-layer-${key}`}
+              aria-label={["Tâm và đường Euler", "Đường cao", "Trung tuyến", "Đường tròn 9 điểm", "Đối cực", "Nghịch đảo"][i]}
               checked={layers[key]}
               onChange={() => setLayers({ ...layers, [key]: !layers[key] })}
             />
@@ -1170,7 +1175,7 @@ export const DynamicGeometryEngine: React.FC<Props> = ({ blueprint }) => {
           max={3}
           set={(n) => setPoint([point[0], n])}
         />
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Dạng tam giác" className="flex flex-wrap gap-2">
           <button
             className={button}
             data-testid="geo-preset-equilateral"
@@ -1349,6 +1354,7 @@ export const CrystalLatticeEngine: React.FC<Props> = ({ blueprint }) => {
       />
       <div className={panel}>
         <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Kiểu ô mạng" className="contents">
           {(["SC", "BCC", "FCC"] as const).map((k) => (
             <button
               key={k}
@@ -1359,9 +1365,11 @@ export const CrystalLatticeEngine: React.FC<Props> = ({ blueprint }) => {
               {k}
             </button>
           ))}
+          </div>
           <button
             className={button}
             aria-pressed={space}
+            data-say="Quả cầu sát nhau"
             onClick={() => setSpace(!space)}
           >
             {space ? "Hiện tâm nguyên tử" : "Quả cầu sát nhau"}
@@ -1396,6 +1404,7 @@ export const CrystalLatticeEngine: React.FC<Props> = ({ blueprint }) => {
             <input
               type="checkbox"
               checked={hole}
+              aria-label="Hốc bát diện"
               onChange={() => setHole(!hole)}
             />
             Hiện hốc bát diện FCC (r ≈ 0,414 R)
@@ -1586,7 +1595,7 @@ export const CrystalFieldEngine: React.FC<Props> = ({ blueprint }) => {
           step={0.05}
           set={setPairing}
         />
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Phức chất" className="flex flex-wrap gap-2">
           <button
             className={button}
             onClick={() => {
@@ -1816,6 +1825,8 @@ export const Sn2Engine: React.FC<Props> = () => {
         <div className="flex flex-wrap gap-2">
           <button
             className={button}
+            data-live="run"
+            data-on={playing}
             onClick={() => {
               if (progress >= 1) setProgress(0);
               setPlaying(!playing);
@@ -1832,7 +1843,7 @@ export const Sn2Engine: React.FC<Props> = () => {
           >
             Đặt lại
           </button>
-          <button
+          <div role="group" aria-label="Mốc phản ứng" className="contents"><button
             className={button}
             onClick={() => {
               setPlaying(false);
@@ -1840,7 +1851,7 @@ export const Sn2Engine: React.FC<Props> = () => {
             }}
           >
             Trạng thái chuyển tiếp
-          </button>
+          </button></div>
         </div>
       </div>
       <p className="text-xs text-stone-500">
@@ -2036,13 +2047,14 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
       />
 
       <div className={panel}>
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label="Cấu dạng" className="flex flex-wrap gap-2">
           <button
             className={`${button} ${
               form === "chair"
                 ? "bg-[#F3EFE6] font-semibold border-[#1D1B16]"
                 : ""
             }`}
+            aria-pressed={form === "chair"}
             onClick={() => setForm("chair")}
           >
             🪑 Ghế (Chair) - Bền nhất
@@ -2053,6 +2065,7 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-[#F3EFE6] font-semibold border-[#1D1B16]"
                 : ""
             }`}
+            aria-pressed={form === "boat"}
             onClick={() => setForm("boat")}
           >
             ⛵ Thuyền (Boat) (+29.5)
@@ -2063,6 +2076,7 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-[#F3EFE6] font-semibold border-[#1D1B16]"
                 : ""
             }`}
+            aria-pressed={form === "twist"}
             onClick={() => setForm("twist")}
           >
             🌀 Xoắn thuyền (Twist) (+23)
@@ -2073,6 +2087,7 @@ export const CyclohexaneEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-[#F3EFE6] font-semibold border-[#1D1B16]"
                 : ""
             }`}
+            aria-pressed={form === "inverted"}
             onClick={() => setForm("inverted")}
           >
             🔄 Lật vòng (Ring-flip)
@@ -2550,6 +2565,8 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-rose-100 font-semibold border-rose-500 text-rose-900"
                 : ""
             }`}
+            aria-pressed={cyanide}
+            data-say="Đầu độc Cyanide"
             onClick={() => setCyanide(!cyanide)}
           >
             ☠️ {cyanide ? "Giải độc Cyanide" : "Đầu độc Cyanide (CN⁻)"}
@@ -2560,6 +2577,8 @@ export const CellRespirationEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-purple-100 font-semibold border-purple-500 text-purple-900"
                 : ""
             }`}
+            aria-pressed={dnp}
+            data-say="Chất dỡ cặp DNP"
             onClick={() => setDnp(!dnp)}
           >
             🧪 {dnp ? "Loại bỏ chất dỡ cặp DNP" : "Thêm chất dỡ cặp DNP"}
@@ -2847,13 +2866,14 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
       />
 
       <div className={panel}>
-        <div className="flex flex-wrap gap-2 mb-3">
+        <div role="group" aria-label="Kiểu đồ thị" className="flex flex-wrap gap-2 mb-3">
           <button
             className={`${button} ${
               viewMode === "both"
                 ? "bg-[#F3EFE6] font-semibold border-[#1D1B16]"
                 : ""
             }`}
+            aria-pressed={viewMode === "both"}
             onClick={() => setViewMode("both")}
           >
             📊 Hiển thị song song (N(t) & Pha)
@@ -2864,6 +2884,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-[#F3EFE6] font-semibold border-[#1D1B16]"
                 : ""
             }`}
+            aria-pressed={viewMode === "time"}
             onClick={() => setViewMode("time")}
           >
             📈 Đồ thị thời gian N(t)
@@ -2874,6 +2895,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-[#F3EFE6] font-semibold border-[#1D1B16]"
                 : ""
             }`}
+            aria-pressed={viewMode === "phase"}
             onClick={() => setViewMode("phase")}
           >
             🔄 Mặt phẳng pha (x, y)
@@ -2935,7 +2957,7 @@ export const LotkaVolterraEngine: React.FC<Props> = ({ blueprint }) => {
           set={setY0}
         />
 
-        <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-stone-200">
+        <div role="group" aria-label="Kịch bản quần thể" className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-stone-200">
           <button
             className={button}
             onClick={() => {
@@ -3337,6 +3359,8 @@ export const CellSignalingEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-amber-100 font-semibold border-amber-500 text-amber-900"
                 : ""
             }`}
+            aria-pressed={ligand && !apoptosis}
+            data-say="Gắn phối tử Ligand"
             onClick={() => {
               setApoptosis(false);
               setLigand(!ligand);
@@ -3353,6 +3377,8 @@ export const CellSignalingEngine: React.FC<Props> = ({ blueprint }) => {
                 ? "bg-rose-100 font-semibold border-rose-500 text-rose-900"
                 : ""
             }`}
+            aria-pressed={apoptosis}
+            data-say="Thụ thể Fas (Apoptosis)"
             onClick={() => {
               setLigand(false);
               setApoptosis(!apoptosis);

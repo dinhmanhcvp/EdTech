@@ -23,7 +23,7 @@ afterEach(cleanup);
 
 const num = (key: string, label: string, value: number, min: number, max: number, step: number, unit = ''): LiveControl => ({key, label, kind: 'number', value, min, max, step, unit});
 const ST: LiveState = {
-  id: 'X', title: 'Mặt phẳng nghiêng', readouts: [['Gia tốc', '3,1 m/s²']], names: [], canRun: true, stories: ['PHYS_FREE_FALL'],
+  id: 'X', title: 'Mặt phẳng nghiêng', readouts: [['Gia tốc', '3,1 m/s²']], names: [], canRun: true, canTurn: false, stories: ['PHYS_FREE_FALL'],
   parts: [{id: 'P', label: 'Trọng lực'}, {id: 'N', label: 'Phản lực của mặt phẳng'}, {id: 'Fms', label: 'Lực ma sát'}],
   controls: [
     num('alpha', 'Góc nghiêng (α)', 30, 5, 75, 5, 'độ'), num('mu', 'Hệ số ma sát (μ)', 0.15, 0, 0.8, 0.05), num('m', 'Khối lượng vật (m)', 2, 0.5, 10, 0.5, 'kg'), num('R1', 'Điện trở R₁', 4, 1, 50, 1, 'Ω'), num('R2', 'Điện trở R₂', 6, 1, 50, 1, 'Ω'),

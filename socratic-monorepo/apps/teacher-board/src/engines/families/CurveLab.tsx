@@ -10,7 +10,8 @@ import {allow, axisMarks, useVeil, veilCurve, veiledKey, veilSpoken, veilText} f
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
 import {Readouts, liveControls} from './Controls';
-import {useLiveModel} from '../../utils/liveModel';
+import {liveChanged, useLiveModel} from '../../utils/liveModel';
+import {quizTrial} from '../../utils/quizTrial';
 import {effects} from '../../utils/story';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {niceTicks} from '../../utils/presets/physKit';
@@ -102,10 +103,14 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
   // "Lý thuyết": đại lượng chọn trong công thức → hình làm nổi trên đồ thị; ctx.t = giá trị x của con trỏ
   const theory = useTheory(id);
   const chalk = useChalkOn(); // bảng phấn: lý thuyết hiện sẵn cho HS đọc
-  // đọc cho HS khiếm thị: dáng từng đường thành lời, đọc lại khi tham số làm đường đổi
+  const told = data.tell?.(vals, xc) ?? '';
+  const tell = veil ? veilSpoken(told, veil.given, true) : told;
+  useEffect(() => liveChanged(), [tell]);
+  // đọc cho HS khiếm thị: hiện tượng lúc này, rồi dáng từng đường thành lời, đọc lại khi tham số làm đường đổi
   useNarration(
     introOf(id, [`Đồ thị có trục ngang là ${data.xLabel}, trục đứng là ${data.yLabel}`, `Gồm ${data.curves.length} đường: ${data.curves.map((c) => c.label).join('; ')}`, data.note]),
     [
+      ...(tell && !quizTrial() ? [['Đang diễn ra', tell] as [string, string]] : []),
       ...paramLines(data.params, vals, {}, veil),
       ...data.curves.map((c): [string, string] => [`Đường ${c.label}`, curveWords(Array.from({length: 81}, (_, i) => x0 + ((x1 - x0) * i) / 80).map((x) => [x, c.fn(x, vals)]), (v) => fmt(v))]).map(([l, w]): [string, string] => [l, veil ? veilSpoken(w, veil.given, true) : w]),
       ...(veil ? [] : [[`Con trỏ ở ${data.xLabel}`, fmt(xc)] as [string, string]]),
@@ -115,6 +120,7 @@ export const CurveLab: React.FC<{id: string; data: CurveData}> = ({id, data: ful
   );
   useLiveModel(() => ({
     id,
+    tell: data.tell && (() => tell),
     effects: () => effects(liveControls({sliders: data.params}, vals, {}), vals, (q) => (full.readouts ?? []).map((r) => [r.label, r.value(q)])),
     controls: liveControls({sliders: data.params}, vals, {}, veil),
     readouts: (data.readouts ?? []).map((r) => [r.label, r.value(vals)]),

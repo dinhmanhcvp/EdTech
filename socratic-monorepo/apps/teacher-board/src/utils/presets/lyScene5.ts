@@ -262,7 +262,7 @@ function tellMix(p: P, t: number, s: S): string {
   const look = STUFF[m.vat];
   const hot = p.t2 >= p.t1;
   const what = m.vat === 'water' ? 'nước rót thêm' : look.noun;
-  if (m.bad) return `Với bộ số này nước trong bình sẽ ${m.bad === 'boil' ? 'sôi' : 'đóng băng'}, đó là chuyển thể mà mô hình chưa xét. Hãy giảm chênh lệch nhiệt độ hoặc đổi khối lượng.`;
+  if (m.bad) return `Với bộ số này nước trong bình sẽ ${m.bad === 'boil' ? 'sôi' : 'đóng băng'}, đó là chuyển thể mà mô hình chưa xét.`;
   if (t <= DROP) return `Nắp bình cách nhiệt đang mở, ${what} ${m.vat === 'water' ? 'ở cốc phía trên' : 'được kẹp phía trên'} ${hot ? 'nóng' : 'lạnh'} hơn nước trong bình và đang được ${m.vat === 'water' ? 'rót vào' : 'thả xuống'}.`;
   if (t < END - 0.5) return `${what[0].toUpperCase()}${what.slice(1)} đang ${hot ? 'nguội đi' : 'ấm lên'}, nước trong bình đang ${hot ? 'ấm lên' : 'nguội đi'}, vì nhiệt tự truyền từ vật nóng sang vật lạnh. Lúc đầu chênh lệch lớn nên đổi nhanh, càng về sau càng chậm.`;
   return `Nước và ${what} đã cùng một nhiệt độ, không còn truyền nhiệt nữa. Phần nhiệt bên nóng tỏa ra đúng bằng phần bên lạnh thu vào, và nhiệt độ chung nằm gần phía bên có tích khối lượng nhân nhiệt dung riêng lớn hơn.`;

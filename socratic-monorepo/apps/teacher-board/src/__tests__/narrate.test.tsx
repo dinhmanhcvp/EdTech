@@ -60,6 +60,17 @@ describe('useNarration', () => {
     act(() => void vi.advanceTimersByTime(200));
     expect(said()).toBe('I tăng từ 2 am-pe lên 5 am-pe');
   });
+  it('lời kể đã có dấu chấm thì không đọc hai dấu chấm liền nhau', () => {
+    const T: React.FC<{w: string; v: string}> = ({w, v}) => {
+      useNarration('Mô hình thử', [['Đang diễn ra', w], ['I', v]]);
+      return null;
+    };
+    const r = render(<T w="Đèn sáng yếu." v="2 A" />);
+    act(() => setNarrate(true));
+    r.rerender(<T w="Đèn sáng mạnh." v="5 A" />);
+    act(() => void vi.advanceTimersByTime(NARRATE_SETTLE_MS + 100));
+    expect(said()).toBe('Đang diễn ra: Đèn sáng mạnh. I tăng từ 2 am-pe lên 5 am-pe');
+  });
   it('mỗi loại mô hình trên bảng đều có lời giới thiệu', () => {
     act(() => setNarrate(true));
     const seen = new Set<string>();

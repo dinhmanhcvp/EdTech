@@ -1,5 +1,6 @@
 'use client';
 
+import {useLiveTurn} from '../utils/liveModel';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {fmtNum} from '../utils/mathExpr';
@@ -52,6 +53,7 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
   const [showDipole, setShowDipole] = useState(false);
   const drag = useRef<{x: number; y: number} | null>(null);
   const s3 = useMemo(() => build3D(mol), [mol]);
+  useLiveTurn((yaw, pitch) => setR((r) => orthonormalize(mulMM(rotAxis([0, 1, 0], yaw), mulMM(rotAxis([1, 0, 0], pitch), r)))));
 
   useEffect(() => {
     if (!auto) return;
@@ -153,7 +155,7 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5 text-xs text-stone-700">
           Phân tử
-          <select data-testid="vsepr-select" value={mol.formula} onChange={(e) => setMol(VSEPR_LIBRARY.find((m) => m.formula === e.target.value) ?? parseMolecule(e.target.value) ?? mol)} className="border border-[#DCD9D0] rounded-lg px-2 py-1.5 bg-white text-xs font-mono">
+          <select data-testid="vsepr-select" aria-label="Phân tử" value={mol.formula} onChange={(e) => setMol(VSEPR_LIBRARY.find((m) => m.formula === e.target.value) ?? parseMolecule(e.target.value) ?? mol)} className="border border-[#DCD9D0] rounded-lg px-2 py-1.5 bg-white text-xs font-mono">
             {VSEPR_LIBRARY.map((m) => (
               <option key={m.formula} value={m.formula}>
                 {m.formula} — {m.name}
@@ -162,9 +164,9 @@ export const VseprEngine: React.FC<Props> = ({blueprint}) => {
             {!VSEPR_LIBRARY.some((m) => m.formula === mol.formula) && <option value={mol.formula}>{mol.formula}</option>}
           </select>
         </label>
-        <button data-testid="vsepr-auto" onClick={() => setAuto((a) => !a)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${auto ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>Tự xoay</button>
-        <button data-testid="vsepr-lone" onClick={() => setShowLone((a) => !a)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${showLone ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>Cặp e riêng</button>
-        <button data-testid="vsepr-dipole" onClick={() => setShowDipole((a) => !a)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${showDipole ? 'bg-fuchsia-600 text-white border-fuchsia-600' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>Lưỡng cực</button>
+        <button data-testid="vsepr-auto" aria-pressed={auto} onClick={() => setAuto((a) => !a)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${auto ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>Tự xoay</button>
+        <button data-testid="vsepr-lone" aria-pressed={showLone} onClick={() => setShowLone((a) => !a)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${showLone ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>Cặp e riêng</button>
+        <button data-testid="vsepr-dipole" aria-pressed={showDipole} onClick={() => setShowDipole((a) => !a)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${showDipole ? 'bg-fuchsia-600 text-white border-fuchsia-600' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>Lưỡng cực</button>
         <span className="ml-auto font-mono text-sm font-bold text-stone-900">AX{X > 1 ? sub(X) : ''}{E ? `E${E > 1 ? sub(E) : ''}` : ''}</span>
       </div>
       <svg
@@ -395,9 +397,9 @@ export const LeChatelierEngine: React.FC<Props> = () => {
         <Slider testid="lc-v" label="Thể tích (piston)" value={V} min={0.4} max={3} step={0.05} onChange={(v) => { mark(v < V ? 'nén' : 'giãn'); setV(v); }} fmt={(v) => `${fmtNum(v, 3)} L`} />
         <Slider testid="lc-t" label="Nhiệt độ" value={Tc} min={-20} max={120} step={1} onChange={(v) => { mark(v > Tc ? 'đun' : 'làm lạnh'); setTc(v); }} fmt={(v) => `${v} °C`} />
         <div className="flex flex-wrap gap-2">
-          <button data-testid="lc-compress" onClick={() => { mark('nén ×2'); setV((v) => Math.max(0.4, v / 2)); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-[#1D1B16] text-white text-xs font-semibold">Nén piston ×2</button>
+          <div role="group" aria-label="Thao tác piston" className="contents"><button data-testid="lc-compress" onClick={() => { mark('nén ×2'); setV((v) => Math.max(0.4, v / 2)); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-[#1D1B16] text-white text-xs font-semibold">Nén piston ×2</button>
           <button data-testid="lc-heat" onClick={() => { mark('đun nóng'); setTc((t) => Math.min(120, t + 40)); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-orange-600 text-white text-xs font-semibold">Đun nóng +40 °C</button>
-          <button data-testid="lc-cool" onClick={() => { mark('làm lạnh'); setTc((t) => Math.max(-20, t - 40)); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-sky-600 text-white text-xs font-semibold">Làm lạnh −40 °C</button>
+          <button data-testid="lc-cool" onClick={() => { mark('làm lạnh'); setTc((t) => Math.max(-20, t - 40)); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-sky-600 text-white text-xs font-semibold">Làm lạnh −40 °C</button></div>
           <button data-testid="lc-reset" onClick={() => { setVal(1.5, 25); ref.current.xi = lcEquilibrium(N0, 1.5, 298.15); setXi(ref.current.xi); setHist([]); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Đặt lại</button>
         </div>
         <p className="text-[11px] text-stone-500">Nén piston: màu đậm lên NGAY (nồng độ tăng), rồi nhạt dần khi cân bằng chuyển về N₂O₄ — nhưng vẫn đậm hơn lúc đầu. Đun nóng: cân bằng chuyển về NO₂ (chiều thu nhiệt). Kp(298 K) = {LC.Kp298} atm⁻¹.</p>
@@ -547,16 +549,16 @@ export const DaniellEngine: React.FC<Props> = ({blueprint}) => {
       <div className={`${card} flex flex-col gap-2`}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex items-center gap-1">Anode (−)
-            <select data-testid="daniell-anode" value={cell.anode.metal} onChange={(e) => swap(0, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
+            <select data-testid="daniell-anode" aria-label="Điện cực anode" value={cell.anode.metal} onChange={(e) => swap(0, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
               {ELECTRODES.map((m) => <option key={m.metal} value={m.metal}>{m.metal}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-1">Cathode (+)
-            <select data-testid="daniell-cathode" value={cell.cathode.metal} onChange={(e) => swap(1, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
+            <select data-testid="daniell-cathode" aria-label="Điện cực cathode" value={cell.cathode.metal} onChange={(e) => swap(1, e.target.value)} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
               {ELECTRODES.map((m) => <option key={m.metal} value={m.metal}>{m.metal}</option>)}
             </select>
           </label>
-          <button data-testid="daniell-toggle" onClick={() => setClosed((c) => !c)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] text-xs font-semibold ${closed ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}>{closed ? 'Ngắt mạch' : 'Đóng mạch'}</button>
+          <button data-testid="daniell-toggle" aria-pressed={closed} data-say="Đóng mạch" onClick={() => setClosed((c) => !c)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] text-xs font-semibold ${closed ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}>{closed ? 'Ngắt mạch' : 'Đóng mạch'}</button>
           <button data-testid="daniell-reset" onClick={reset} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Đặt lại nồng độ</button>
           {E < 0.001 && <span data-testid="daniell-flat" className="font-semibold text-rose-700">{E > -0.001 ? 'Pin đã cạn: E = 0, phản ứng đạt cân bằng.' : 'E < 0: với nồng độ này phản ứng tự chạy theo chiều ngược lại.'}</span>}
         </div>

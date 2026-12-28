@@ -123,17 +123,17 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
   const tmarks = th.active ? marksOf<Shape>(th.th as never, th.active, tctx) : [];
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="gas-engine" data-eta={stats.eta.toFixed(4)} data-wnet={stats.Wnet.toFixed(2)} data-cycle={mode} data-closure={stats.closureError.toExponential(1)}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Chu trình" className="flex flex-wrap items-center gap-2">
         {([...(one ? [['one', 'Theo đề']] : []), ['carnot', 'Carnot'], ['otto', 'Otto'], ['triangle', 'Tam giác (động cơ)'], ['triangleRev', 'Tam giác (ngược)']] as [CycleMode, string][]).map(([k, l]) => (
-          <button key={k} data-testid={`gas-cycle-${k}`} onClick={() => setMode(k)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${mode === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>{l}</button>
+          <button key={k} data-testid={`gas-cycle-${k}`} aria-pressed={mode === k} onClick={() => setMode(k)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${mode === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>{l}</button>
         ))}
         <label className="flex items-center gap-1.5 text-xs ml-auto">Khí
-          <select data-testid="gas-type" value={diatomic ? 'di' : 'mono'} onChange={(e) => setDiatomic(e.target.value === 'di')} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
+          <select data-testid="gas-type" value={diatomic ? 'di' : 'mono'} aria-label="Loại khí" onChange={(e) => setDiatomic(e.target.value === 'di')} className="border border-[#DCD9D0] rounded px-1.5 py-1 bg-white">
             <option value="mono">đơn nguyên tử (γ = 5/3)</option>
             <option value="di">lưỡng nguyên tử (γ = 7/5)</option>
           </select>
         </label>
-        <button data-testid="gas-play" onClick={() => setPlay((p) => !p)} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">{play ? '⏸ Dừng' : '▶ Chạy'}</button>
+        <button data-testid="gas-play" data-live="run" data-on={play} onClick={() => setPlay((p) => !p)} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">{play ? '⏸ Dừng' : '▶ Chạy'}</button>
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-3">
         <svg viewBox="0 0 220 230" className={`w-full rounded-2xl border border-[#1D1B16]/15 ${CHART_BG}`} data-testid="gas-cylinder">
@@ -330,10 +330,10 @@ export const DoublePendulumEngine: React.FC<Props> = () => {
       </div>
       <div className={`${card} flex flex-col gap-2`}>
         <div className="flex gap-2 flex-wrap">
-          <button data-testid="dp-run" onClick={() => setRunning((r) => !r)} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">{running ? '⏸ Dừng' : '▶ Chạy'}</button>
+          <button data-testid="dp-run" data-live="run" data-on={running} onClick={() => setRunning((r) => !r)} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">{running ? '⏸ Dừng' : '▶ Chạy'}</button>
           <button data-testid="dp-reset" onClick={reset} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-[#1D1B16] text-white text-xs font-semibold">Thả lại</button>
-          <button data-testid="dp-small" onClick={() => { setA1(10); setA2(8); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Biên độ nhỏ (10°, 8°)</button>
-          <button data-testid="dp-large" onClick={() => { setA1(150); setA2(120); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Biên độ lớn (150°, 120°)</button>
+          <div role="group" aria-label="Biên độ" className="contents"><button data-testid="dp-small" onClick={() => { setA1(10); setA2(8); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Biên độ nhỏ (10°, 8°)</button>
+          <button data-testid="dp-large" onClick={() => { setA1(150); setA2(120); }} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Biên độ lớn (150°, 120°)</button></div>
         </div>
         <Slider testid="dp-a1" label="Góc thả θ₁" value={a1} min={0} max={180} step={1} onChange={setA1} fmt={(v) => `${v}°`} />
         <Slider testid="dp-a2" label="Góc thả θ₂" value={a2} min={0} max={180} step={1} onChange={setA2} fmt={(v) => `${v}°`} />
@@ -400,9 +400,9 @@ export const CoriolisEngine: React.FC<Props> = () => {
   const coMarks = thCo.active ? marksOf<Shape>(thCo.th as never, thCo.active, coCtx) : [];
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="coriolis-engine" data-frame={frame} data-deflection={dev.toFixed(2)} data-acor={path.aCor.toFixed(3)}>
-      <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Hệ quy chiếu" className="flex flex-wrap items-center gap-2">
         {([['rot', 'Hệ quy chiếu quay (trên đĩa)'], ['in', 'Hệ quán tính (bên ngoài)']] as ['rot' | 'in', string][]).map(([k, l]) => (
-          <button key={k} data-testid={`cor-frame-${k}`} onClick={() => setFrame(k)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${frame === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>{l}</button>
+          <button key={k} data-testid={`cor-frame-${k}`} aria-pressed={frame === k} onClick={() => setFrame(k)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${frame === k ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-700 border-[#DCD9D0]'}`}>{l}</button>
         ))}
         <span data-testid="cor-text" className="ml-auto text-xs font-semibold text-stone-800">
           {omega === 0 ? 'Đĩa không quay: quỹ đạo thẳng, hai hệ quy chiếu thấy như nhau' : frame === 'rot' ? `Quỹ đạo cong: lệch ${fmtNum(Math.abs(dev), 3)}° ${omega > 0 ? 'sang phải' : 'sang trái'}` : 'Vật chuyển động thẳng đều; chỉ có đĩa quay bên dưới'}

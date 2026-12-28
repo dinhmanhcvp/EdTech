@@ -1,5 +1,6 @@
 'use client';
 
+import {useLiveTurn} from '../../utils/liveModel';
 import React, {useEffect, useRef, useState} from 'react';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
@@ -359,6 +360,8 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
   live.current = {p, t, s, at: typeof performance !== 'undefined' ? performance.now() : 0};
   const night = !!def.night;
   const dark = night || !!def.room;
+  const turnRef = useRef<(yaw: number, pitch: number) => void>(() => {});
+  useLiveTurn((yaw, pitch) => turnRef.current(yaw, pitch));
 
   useEffect(() => {
     const el = box.current;
@@ -440,6 +443,14 @@ export const Stage3D: React.FC<View3 & {def: SceneDef; onFail: () => void; onPic
       camera.position.set(c.x + dd * Math.sin(rad(az)) * Math.cos(rad(e)), c.y + dd * Math.sin(rad(e)), c.z + dd * Math.cos(rad(az)) * Math.cos(rad(e)));
     };
     camera.position.set(0, 0, 1e4); // chưa đặt: place() sẽ dùng def.dist
+    turnRef.current = (yaw, pitch) => {
+      const off = camera.position.clone().sub(controls.target);
+      const sph = new THREE.Spherical().setFromVector3(off);
+      sph.theta -= yaw;
+      sph.phi = Math.min(controls.maxPolarAngle, Math.PI - 0.1, Math.max(0.1, sph.phi - pitch));
+      camera.position.copy(controls.target).add(off.setFromSpherical(sph));
+      camera.lookAt(controls.target);
+    };
 
     /** nhãn nổi: `ay` = phần chiều cao nhãn nằm trên điểm neo (theo lớp -translate-y cũ), `w`/`h` kích thước đệm, `dirty` = chữ vừa đổi, cần đo lại */
     const labels: {el: HTMLElement; pos: THREE.Vector3; on: boolean; card?: boolean; ay: number; w: number; h: number; dirty: boolean; op: string; tx: string}[] = [];

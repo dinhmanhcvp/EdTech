@@ -1,6 +1,7 @@
 // apps/teacher-board/src/engines/ChemistryLabEngine.tsx
 'use client';
 
+import {domHandle, useLiveModel, useLiveTurn} from '../utils/liveModel';
 import React, { useEffect, useRef, useState } from 'react';
 import { setupHiDpiCanvas } from './visualKit';
 import {hudCard, roundRectPath, stageFill} from '../utils/canvasKit';
@@ -69,6 +70,16 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
   const [activeSubMode, setActiveSubMode] = useState<'AUTO' | 'MOLECULAR_3D' | 'REACTION_GLASSWARE'>('AUTO');
 
   const isOlympiad = curriculumLevel === 'OLYMPIAD_ADVANCED';
+  // nút chọn chế độ, chọn chất: nói được như thanh trượt; phân tử 3D thì xoay được
+  const liveRef = useRef<HTMLDivElement>(null);
+  useLiveModel(() => ({id: blueprint.templateId, ...(liveRef.current ? domHandle(liveRef.current) : {})}));
+  useLiveTurn(
+    (yaw, pitch) => {
+      setRotY((y) => y + yaw);
+      setRotX((x) => Math.max(-1.4, Math.min(1.4, x + pitch)));
+    },
+    activeSubMode === 'MOLECULAR_3D' || (activeSubMode === 'AUTO' && blueprint.templateId === 'CHEM_MOLECULE_2D3D'),
+  );
 
   // Công thức liên quan: chọn bộ công thức theo chế độ đang hiển thị (cùng điều kiện với chuỗi if/else trong render)
   const chemId = React.useMemo(() => {
@@ -983,15 +994,17 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
   }, [blueprint, params, curriculumLevel, selectedMolecule, activeSubMode, rotX, rotY]);
 
   return (
-    <div className="flex flex-col gap-2 w-full">
+    <div ref={liveRef} className="flex flex-col gap-2 w-full">
       {/* Molecule Preset Pills (only shown if molecular mode) */}
       <div className={quizTrial() ? 'hidden' : 'flex items-center justify-between gap-2 px-1'}>
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold">
             Chế độ Hóa học:
           </span>
+          <div role="group" aria-label="Chế độ xem" className="contents">
           <button
             type="button"
+            aria-pressed={activeSubMode === 'MOLECULAR_3D'}
             onClick={() => setActiveSubMode('MOLECULAR_3D')}
             className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer border ${
               activeSubMode === 'MOLECULAR_3D'
@@ -1003,6 +1016,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
           </button>
           <button
             type="button"
+            aria-pressed={activeSubMode === 'REACTION_GLASSWARE'}
             onClick={() => setActiveSubMode('REACTION_GLASSWARE')}
             className={`px-2.5 py-1 rounded-md text-[11px] font-mono transition cursor-pointer border ${
               activeSubMode === 'REACTION_GLASSWARE'
@@ -1014,6 +1028,7 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
           </button>
           <button
             type="button"
+            aria-pressed={activeSubMode === 'AUTO'}
             onClick={() => setActiveSubMode('AUTO')}
             className={`px-2 py-1 rounded-md text-[10px] font-mono transition cursor-pointer border ${
               activeSubMode === 'AUTO'
@@ -1023,14 +1038,17 @@ const ChemistryLabEngineCore: React.FC<Props> = ({
           >
             Tự động theo bài
           </button>
+          </div>
         </div>
 
         {activeSubMode === 'MOLECULAR_3D' && (
-          <div className="flex items-center gap-1 bg-[#F2F0EA] p-0.5 rounded-lg border border-[#E6E4DD]">
+          <div role="group" aria-label="Chất" className="flex items-center gap-1 bg-[#F2F0EA] p-0.5 rounded-lg border border-[#E6E4DD]">
             {(['BENZENE', 'WATER', 'METHANE', 'AMMONIA', 'ETHANOL'] as MoleculePreset[]).map((m) => (
               <button
                 key={m}
                 type="button"
+                aria-pressed={selectedMolecule === m}
+                data-say={{BENZENE: 'Benzene C₆H₆', WATER: 'Nước H₂O', METHANE: 'Methane CH₄', AMMONIA: 'Ammonia NH₃', ETHANOL: 'Ethanol C₂H₅OH'}[m]}
                 onClick={() => setSelectedMolecule(m)}
                 className={`px-2 py-0.5 rounded text-[10px] font-mono font-medium transition cursor-pointer ${
                   selectedMolecule === m

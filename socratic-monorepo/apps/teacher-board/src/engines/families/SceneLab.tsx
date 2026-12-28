@@ -8,7 +8,7 @@ import type {Grab3} from './Stage3D';
 import type {Grip, SceneData, Shape} from '../../utils/presets/types';
 import {allow, useVeil, VeilContext, veilScene, veilText} from '../../utils/problem/veil';
 import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, liveControls, shown} from './Controls';
-import {liveChanged, useLiveModel} from '../../utils/liveModel';
+import {liveChanged, useLiveModel, type LiveControl} from '../../utils/liveModel';
 import {sceneEffects} from '../../utils/story';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
@@ -269,7 +269,7 @@ const merged = <T,>(cur: Record<string, T>, old: Record<string, T>, now: Record<
 
 /** Cảnh SVG sinh từ hàm thuần của (tham số, thời gian): dùng cho hình học, cơ–điện–nhiệt, cấu trúc phân tử, ống nghiệm ảo... */
 /** `story`: mã lời mô tả khi khác `id` (hình vẽ tay mượn mã của mô hình có sẵn nhưng bố cục khác). */
-export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> = ({id, data: full, story = id}) => {
+export const SceneLab: React.FC<{id: string; data: SceneData; story?: string; heard?: (c: LiveControl) => LiveControl}> = ({id, data: full, story = id, heard}) => {
   // dựng từ đề bài: che số tính ra (không giải hộ); câu "tăng … thì …" không có số nên lấy từ bản đủ
   const veil = useVeil();
   const data = useMemo(() => (veil ? veilScene(full, veil) : full), [full, veil]);
@@ -427,9 +427,18 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string}> =
     tell: data.tell && (() => tell),
     why: data.why,
     effects: () => sceneEffects(full, liveControls(data, p, s), p, s),
-    controls: liveControls(data, p, s, veil),
+    // thanh trượt chỉ hiện khi chọn đúng linh kiện vẫn gọi được bằng tên; đặt nó thì chuyển "Đang xem" sang linh kiện đó
+    controls: [
+      ...liveControls({...data, sliders: data.sliders?.map((q) => (q.when?.[0] === 'sel' ? {...q, when: undefined} : q))}, p, s, veil).map((c) => heard?.(c) ?? c),
+      ...(View3D ? [{key: 'view', label: 'Kiểu xem', kind: 'choice' as const, value: in3d ? '3d' : '2d', options: [['3d', '3D'], ['2d', '2D']] as [string, string][]}] : []),
+    ],
     readouts: (readouts ?? []).map((r) => [r.label, r.value(p, tt, s)]),
-    set: onSet,
+    set: (k, v) => {
+      if (View3D && k === 'view') return setIn3d(v === '3d');
+      const q = data.sliders?.find((x) => x.key === k);
+      if (q?.when?.[0] === 'sel' && !shown(q.when, s)) onSet('sel', q.when[1][0]);
+      onSet(k, data.toggles?.some((x) => x.key === k) ? Number(v) : v); // khóa khai cho lời nói là lựa chọn '1' / '0'
+    },
     run: tm && play,
     reset: () => (setPs(initialP(data)), setSs(initialS(data)), setT(0), setLap(0)),
   }));

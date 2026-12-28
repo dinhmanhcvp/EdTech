@@ -255,10 +255,10 @@ export const OsmosisEngine: React.FC<Props> = ({blueprint}) => {
         </svg>
       </div>
       <div className={`${card} flex flex-col gap-2`}>
-        <div className="flex items-center gap-2 text-xs">
+        <div role="group" aria-label="Loại tế bào" className="flex items-center gap-2 text-xs">
           <span className="w-28 shrink-0 font-medium text-stone-700">Loại tế bào</span>
           {(['plant', 'rbc'] as CellType[]).map((t) => (
-            <button key={t} data-testid={`osmosis-type-${t}`} onClick={() => setType(t)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${type === t ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}>
+            <button key={t} data-testid={`osmosis-type-${t}`} aria-pressed={type === t} onClick={() => setType(t)} className={`px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border text-xs font-semibold ${type === t ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-stone-700 border-[#DCD9D0] hover:bg-stone-50'}`}>
               {t === 'plant' ? 'Thực vật' : 'Hồng cầu'}
             </button>
           ))}
@@ -305,7 +305,7 @@ export const OperonLacEngine: React.FC<Props> = ({blueprint}) => {
   const lMarks = thL.active ? marksOf<Shape>(thL.th as never, thL.active, lCtx) : [];
   const polStill = {transcribing: 260, weak: 180, blocked: 140, none: 140}[r.rnaPol as string] ?? 140; // giảm chuyển động: RNA pol đứng yên ở vị trí đặc trưng
   const toggle = (on: boolean, set: (b: boolean) => void, label: string, color: string, id: string) => (
-    <button data-testid={id} onClick={() => set(!on)} className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${on ? 'text-white border-transparent' : 'bg-white text-stone-600 border-[#DCD9D0]'}`} style={on ? {background: color} : undefined}>
+    <button data-testid={id} aria-pressed={on} data-say={id === 'lac-glucose' ? 'Glucose' : 'Lactose'} onClick={() => set(!on)} className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition ${on ? 'text-white border-transparent' : 'bg-white text-stone-600 border-[#DCD9D0]'}`} style={on ? {background: color} : undefined}>
       {label}: {on ? 'CÓ' : 'KHÔNG'}
     </button>
   );
@@ -316,7 +316,7 @@ export const OperonLacEngine: React.FC<Props> = ({blueprint}) => {
         {toggle(lactose, setLactose, 'Lactose', '#2459C9', 'lac-lactose')}
         <label className="flex items-center gap-1.5 text-xs text-stone-700 ml-auto">
           Đột biến
-          <select data-testid="lac-mutant" value={mutant} onChange={(e) => setMutant(e.target.value as LacMutant)} className="border border-[#DCD9D0] rounded-lg px-2 py-1.5 bg-white text-xs">
+          <select data-testid="lac-mutant" aria-label="Đột biến" value={mutant} onChange={(e) => setMutant(e.target.value as LacMutant)} className="border border-[#DCD9D0] rounded-lg px-2 py-1.5 bg-white text-xs">
             <option value="none">Kiểu dại</option>
             <option value="lacI-">lacI⁻ (hỏng chất ức chế)</option>
             <option value="lacOc">lacOᶜ (toán tử đột biến)</option>
@@ -606,7 +606,7 @@ export const VariationTableEngine: React.FC<Props> = ({blueprint}) => {
               {table.points.map((p, i) => (
                 <React.Fragment key={i}>
                   <td className={cell}>
-                    <input data-testid={`vt-x-${i}`} type="number" step="0.5" value={p.x} onChange={(e) => upd(i, 'x', parseFloat(e.target.value))} className={inp} />
+                    <input aria-label={`Hoành độ điểm cực trị ${i + 1}`} data-testid={`vt-x-${i}`} type="number" step="0.5" value={p.x} onChange={(e) => upd(i, 'x', parseFloat(e.target.value))} className={inp} />
                   </td>
                   <td className={cell}>{i < table.points.length - 1 ? '' : '+∞'}</td>
                 </React.Fragment>
@@ -628,7 +628,7 @@ export const VariationTableEngine: React.FC<Props> = ({blueprint}) => {
               {table.points.map((p, i) => (
                 <React.Fragment key={i}>
                   <td className={cell}>
-                    <input data-testid={`vt-y-${i}`} type="number" step="0.5" value={p.y} onChange={(e) => upd(i, 'y', parseFloat(e.target.value))} className={inp} />
+                    <input aria-label={`Giá trị điểm cực trị ${i + 1}`} data-testid={`vt-y-${i}`} type="number" step="0.5" value={p.y} onChange={(e) => upd(i, 'y', parseFloat(e.target.value))} className={inp} />
                     <div className={`text-[10px] font-bold ${kinds[i] === 'max' ? 'text-rose-600' : 'text-[#1D1B16]'}`}>{kinds[i] === 'max' ? 'cực đại' : kinds[i] === 'min' ? 'cực tiểu' : ''}</div>
                   </td>
                   <td className={`${cell} text-lg`}>{signs[i + 1] ? ARROW[signs[i + 1] as '+' | '-'] : ''}</td>
@@ -639,9 +639,9 @@ export const VariationTableEngine: React.FC<Props> = ({blueprint}) => {
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button data-testid="vt-add" onClick={addPoint} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-[#1D1B16] text-white text-xs font-semibold">+ Thêm cực trị</button>
-        <button data-testid="vt-remove" onClick={() => table.points.length > 1 && setTable({...table, points: table.points.slice(0, -1)})} disabled={table.points.length <= 1} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs disabled:opacity-40">− Bớt điểm cuối</button>
-        <button data-testid="vt-flip" onClick={() => setTable({...table, leftDir: table.leftDir === 'up' ? 'down' : 'up'})} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Đổi chiều biến thiên đầu: {table.leftDir === 'up' ? '↗ đồng biến' : '↘ nghịch biến'}</button>
+        <div role="group" aria-label="Điểm cực trị" className="contents"><button data-testid="vt-add" onClick={addPoint} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] bg-[#1D1B16] text-white text-xs font-semibold">+ Thêm cực trị</button>
+        <button data-testid="vt-remove" onClick={() => table.points.length > 1 && setTable({...table, points: table.points.slice(0, -1)})} disabled={table.points.length <= 1} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs disabled:opacity-40">− Bớt điểm cuối</button></div>
+        <button data-testid="vt-flip" aria-pressed={table.leftDir === 'up'} data-say="Đồng biến ở khoảng đầu" onClick={() => setTable({...table, leftDir: table.leftDir === 'up' ? 'down' : 'up'})} className="px-3.5 py-2 min-h-[40px] rounded-lg transition active:scale-[0.97] border border-[#DCD9D0] bg-white text-xs">Đổi chiều biến thiên đầu: {table.leftDir === 'up' ? '↗ đồng biến' : '↘ nghịch biến'}</button>
         {err && <span data-testid="vt-error" className="text-xs text-rose-700">{err}</span>}
       </div>
       {f && (

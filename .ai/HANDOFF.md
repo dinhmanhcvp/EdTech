@@ -1,3 +1,22 @@
+# 2026-12-28 (61) — Nói là vẽ hình thẳng trên bảng, đọc được cả đề dài; mọi mô hình chỉnh được bằng lời (`apps/teacher-board`)
+
+- **Yêu cầu của thầy cô:** lời hình học vẽ thẳng lên phần vẽ hình, ra lệnh liên tục, hiểu cả lời chung chung ("xoay", "hạ xuống dưới"); mô hình trực quan nào cũng chỉnh được bằng giọng.
+- **Hình học:** `geoSpeech` đọc lại cả đoạn mỗi khi chữ đổi, `useVoiceFigure` vẽ lên bảng. Đề dài đi qua `geoExam` (tách phần cho / bước dựng / câu hỏi), `geoOrder` (từng bước dựng), `geoFit` (chỉnh tọa độ cho đúng mọi số đo). Điều phải chứng minh, phải tìm thì không vẽ hộ. Chỗ không dựng được phải có câu báo.
+- **Góc xOy, hai đoạn cắt nhau, hai hình bình hành chung cạnh, bài toán thực tế ba điểm** đọc được bằng lời (`opening`, `rays` trong `geoSpeech.ts`: trong lúc làm lệnh tia Ox là điểm X, ra bảng lại thành nhãn "x").
+- **Đọc cả đề dài (trên 20 từ)** thì chờ 15 giây rồi mới tắt micro và không tự bật Hỏi đáp che hình; câu ngắn "tam giác ABC, tính BC" vẫn hỏi ngay.
+- **Mô hình trực quan:** `modelVoice` nhận xoay, dời, phóng, chọn, tăng giảm; cảnh 3D khai `useLiveTurn`.
+- **Kiểm:** `geoExams.test.ts` chấm bằng tọa độ sáu bộ đề (`geoExams*.fixture.ts`), cả khi máy nghe viết thường tên điểm; `geoExamsLive.test.ts` đọc dần từng chữ. Lần chấm đầu của bốn bộ đề lạ: 37/80, 43/80, 31/60, 43/60; đó mới là mức nên chờ đợi với cách nói chưa từng gặp. Sửa theo đề nào thì thêm đề ấy vào bộ kiểm.
+- **Còn lại:** hai điểm trên hai đáy hình trụ (y14, có báo), mặt cầu ngoại tiếp, thiết diện khối tròn xoay, lật hình có cung tròn; `liveControls` trong `Controls.tsx` không khai ô `texts`; `AnatomyFlow.tsx` (OrganDetailView) chưa chỉnh được bằng lời.
+
+# 2026-12-28 (60) — Mọi mô hình có sẵn trên bảng đều kể "Đang diễn ra" khi thầy cô chỉnh (`apps/teacher-board`)
+
+- **Thêm lời cho 88 mô hình:** 57 cảnh (Vật lí 21, Hóa 9, Sinh 10, Toán 17; cảnh đã có lời thì giữ nguyên), 30 đồ thị, 1 hệ điều hòa. Lời ở `src/utils/presets/tells/`, gắn trong `presets/index.ts`. Chỉ đổi khi hiện tượng đổi, không hỏi, không giao việc.
+- **Đồ thị** (`CurveLab.tsx`): `CurveData.tell(p, x)` kể chỗ con trỏ đang đứng; mở từ đề thì vẫn che số như cảnh (`veilSpoken`). **Hệ điều hòa** (`FeedbackSystem.tsx`): `feedbackTell`.
+- **Không thêm** cho quy trình từng bước, bảng, giải phẫu, thử nghiệm ngẫu nhiên (đã kể bước, ô, bộ phận đang chọn), và bài mở ở `/lab`.
+- **Sửa kèm:** tam giác biết a = b·sin A chỉ còn một tam giác (`solveSSA`); thay cặp làm mất mã kết thúc ở bộ ba cuối không còn ghi "nhầm nghĩa" (`classifyMutation`); lời đọc hết hai dấu chấm liền nhau; bỏ câu "Hãy giảm…" ở bài trộn nhiệt.
+- **Kiểm:** `tells.test.ts` quét mọi lựa chọn × biên thanh trượt; thêm mô hình SCENE_LAB hay CURVE_LAB mà thiếu lời thì bài này hỏng.
+- **Còn lại, chưa sửa:** `CHEM_REDOX` bản 3D vẽ cả 6 phản ứng thành pin điện hóa có cầu muối (Na + Cl₂, Mg + O₂, H₂ + CuO là sai; bản 2D đúng). `CHEM_ACID_BASE`: đường đệm không phụ thuộc nồng độ nên dung dịch rất loãng vẫn ra pH 11. `BIO_IMMUNE_RESPONSE`: tiêm lại ngày 10 vẫn cho đáp ứng mạnh. `PHYS_THERMOMETER`: thanh T không dời con trỏ. `BIO_BIOMOLECULES` bậc 2 chỉ vẽ xoắn. `BIO_PLANT_TROPISM`: chấm auxin không bám thân khi cong.
+
 # 2026-12-28 (59) — Phần đọc cho học sinh khiếm thị chỉ tả hiện tượng; chỉnh được tốc độ đọc
 
 - **Yêu cầu của thầy cô:** phần đọc cho biết trên màn hình đang có gì, hiện tượng ra sao; không gợi mở Socratic. Gợi mở nằm ở khung câu hỏi (`StoryPanel`) và phần hỏi đáp.

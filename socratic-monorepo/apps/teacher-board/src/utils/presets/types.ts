@@ -37,6 +37,8 @@ export interface CurveData {
    */
   strip?: {label: string; color: (x: number, p: P) => string; level: (x: number, p: P) => number};
   note?: string;
+  /** hiện tượng ngay lúc này kể cho HS không nhìn thấy hình (như `SceneData.tell`); x = chỗ con trỏ đang đứng trên trục ngang */
+  tell?: (p: P, x: number) => string;
 }
 
 // ---------------------------------------------------------------- ANATOMY_FLOW

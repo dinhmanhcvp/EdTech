@@ -40,7 +40,7 @@ import { GeoCoachPanel } from './GeoCoachPanel';
 import { GradeMarks, StepExplainWindow, UncertainBars } from './GradeOverlay';
 import { applyPick, gradeSteps, lineBox, type GradeResult } from '../../utils/gradeUi';
 import { buildBoardContext } from '../../utils/boardContext';
-import { liveFind, liveState } from '../../utils/liveModel';
+import { liveFind, liveState, useLiveModel, type ModelAct } from '../../utils/liveModel';
 import { sayAfter, showOnModel, STORY_CMD, type StoryCmdEvent } from '../../utils/modelQa';
 import { isOrder, voiceOrders } from '../../utils/voice/modelVoice';
 import { holdSpeech, speak } from '../../utils/narrate';
@@ -113,6 +113,7 @@ import type { InkStroke } from '../../utils/hubBoard';
 import { EMPTY_PREP, SessionError, lessonContext, savePackage, loadSession, pairBoard, resumeBoard, saveLessonToConsole, saveSnapshot, storeSession, type BoardPrep, type BoardSession, type PairResult, type PrepPlanItem } from '../../utils/boardSession';
 import { coverCount, coverLines, hiddenCovers, hideAllCovers, makeCovers, revealNext, setCoverHidden } from '../../utils/answerCover';
 import { useBoardJournal } from '../../hooks/useBoardJournal';
+import { useVoiceFigure } from '../../hooks/useVoiceFigure';
 import { findAmbiguousTokens } from '../../utils/ocrConfusions';
 import { MathView } from '../common/MathView';
 import { PROB_PREFIX } from '../../utils/boardProblem';
@@ -2119,7 +2120,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     typesetDragRef.current = null;
   };
   // Đặt hình dựng từ đề lên bảng; `origin` = tọa độ bảng của góc trên-trái của hình gốc
-  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean; topLeft?: boolean; underText?: boolean } = {}) => {
+  const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean; topLeft?: boolean; underText?: boolean } = {}): string => {
     let origin = at ?? { x: 450, y: 170 };
     // vẽ đến hết phần k → các phần sau ẩn (nút a, b, c… ngay dưới hình để bật/tắt từng phần)
     if (upTo < scene.parts.length - 1) scene = showUpTo(scene, upTo);
@@ -2150,9 +2151,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setLassoLoop([]);
     // trang dựng trắng: không có gì để "nhận ra"
     const label = `${scene.dim === 3 ? 'Hình không gian · ' : ''}${scene.title}`;
-    if (opts.blank) return;
+    if (opts.blank) return id;
     if (opts.underText && L.ax + L.w + 240 < 1200) announceRecognized(label, L.ax + L.w, L.ay + L.h / 2, true);
     else announceRecognized(label, L.ax + L.w / 2, L.ay);
+    return id;
   };
   // sự kiện chất lượng (Q1): môn đang khóa + loại việc; chữ chỉ gửi khi giáo viên bật mức "kèm nội dung"
   const qlog = (ev: Omit<QualityEvent, 'subj'>) => logQuality({ ...ev, subj: subjectLock ?? undefined });
@@ -2229,6 +2231,42 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     flashError('Chưa hiểu yêu cầu này. Thử viết rõ hơn, VD: "vẽ đường tròn ngoại tiếp tam giác ABC", "gọi M là trung điểm SC".');
   }, [geoCtl]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** dải bảng đang nhìn thấy, trừ thanh công cụ trên và dưới */
+  const visibleY = () => {
+    const el = boardWrapRef.current;
+    const v = viewRef.current;
+    const px = ((el?.clientWidth || 1200) / 1200) * v.k;
+    return { y0: Math.max(0, (64 - v.ty) / px), y1: ((el?.clientHeight || 675) - 96 - v.ty) / px };
+  };
+  const voiceFigure = useVoiceFigure({
+    strokes,
+    setStrokes,
+    saveToUndo,
+    boardUndo: () => handleUndo(),
+    insert: (scene, source, at, replace) => insertGeoFigure(scene, scene.parts.length - 1, source, at, replace ? new Set([replace]) : undefined, { quiet: true, blank: true, topLeft: true }),
+    apply: (id, scene) => applyGeo(id, scene, scene.parts.length - 1),
+    spin: (id) => {
+      const was = spinRef.current;
+      spinRef.current = id;
+      if (!id && was) setTimeout(() => setStrokes((prev) => prev.map((q) => (q.id === was && q.shape?.geo ? relayoutGeo(q) : q))), 0);
+    },
+    panelId: geoPanel?.mode === 'edit' ? geoPanel.id : null,
+    openPanel: (id) => setGeoPanel((p) => (id === null ? null : p?.mode === 'edit' && p.id === id ? p : { mode: 'edit', id })),
+    ctl: geoCtl,
+    solid: activeBlueprint?.templateId === 'GEO_SOLID' ? ((activeBlueprint.meta ?? null) as { solid: string; dims?: Record<string, number> } | null) : null,
+    closeModel: () => setActiveBlueprint(null),
+    area: () => ({ x0: 10, y0: visibleY().y0, x1: 1190, y1: visibleY().y1 }),
+  });
+  // khung mô hình nổi trên bảng: dời, phóng to bằng lời
+  useLiveModel(() => ({
+    id: 'khung-bang',
+    board: true,
+    ...(activeBlueprint && displayMode === 'HOLOGRAM' && {
+      move: (dx: number, dy: number) => setHoloPosition((p) => ({ x: Math.max(10, Math.min(1000, p.x + dx)), y: Math.max(HOLO_TOP, Math.min(boardHRef.current - 160, p.y + dy)) })),
+      zoom: (k: number) => setHoloScale((z) => Math.max(0.5, Math.min(2.5, Number((z * k).toFixed(2))))),
+    }),
+  }));
+
   // ảnh từ ngoài (dán Ctrl+V, tải tệp, kéo thả): đặt lên bảng như một đối tượng ảnh, hoàn tác được
   const [imageNote, setImageNote] = useState('');
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -2238,10 +2276,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const img = await loadImageFile(file);
       const fit = fitOnBoard(img.width, img.height);
       // đặt trong phần bảng đang nhìn thấy, vào chỗ trống (không đè chữ đã viết; đang cuộn xuống cuối trang thì ảnh ở cuối)
-      const el = boardWrapRef.current;
-      const v = viewRef.current;
-      const px = ((el?.clientWidth || 1200) / 1200) * v.k;
-      const vis = { y0: Math.max(0, (64 - v.ty) / px), y1: ((el?.clientHeight || 675) - 96 - v.ty) / px };
+      const vis = visibleY();
       const at = placeInView(fit.w, fit.h, vis, strokeBoxes(strokes));
       saveToUndo();
       setStrokes((prev) => [...prev, pastedImageStroke(img.src, at.w, at.h, { x: at.x, y: at.y })]);
@@ -3159,8 +3194,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   // Nói → dựng mô hình ngay lúc nói (đòn bẩy…): xem utils/voice/voiceBuild.ts. Lời không phải mô hình đi đường cũ: hỏi đáp hoặc Trực quan.
   /** Lời nói là lệnh cho mô hình đang mở (hay hình trên bảng): làm ngay, báo đã làm gì. Trả false nếu không phải lệnh. */
-  const runVoiceOrder = (text: string): boolean => {
-    const o = voiceOrders(text, liveState(), liveFind);
+  const lastActsRef = useRef<ModelAct[]>([]);
+  /** `keep`: micro còn nghe tiếp lệnh sau; việc phải đọc thành tiếng thì vẫn dừng nghe */
+  const runVoiceOrder = (text: string, keep = false): boolean => {
+    const o = voiceOrders(text, liveState(), liveFind, lastActsRef.current);
     if (!o) return false;
     setIsVoiceQaOpen(false);
     const tell = (t: string) => stopVoice(t.length > 180 ? `${t.slice(0, 180)}…` : t, 5000);
@@ -3171,9 +3208,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       tell('Đang đọc câu hỏi của mô hình…');
       window.dispatchEvent(new CustomEvent<StoryCmdEvent>(STORY_CMD, { detail: { cmd: o.story, tell } }));
     } else {
-      stopVoice(null);
+      lastActsRef.current = o.acts;
+      if (!keep) stopVoice(null);
       void showOnModel(o.acts, false).then((r) => {
-        flashInfo(r.map((x) => x.say).join('. '), 5000);
+        if (keep && voiceBuildRef.current) setVoiceNotice((n) => (n === null ? n : `${r.map((x) => x.say.replace(/\.$/, '')).join('. ')}. Mời nói tiếp…`));
+        else flashInfo(r.map((x) => x.say).join('. '), 5000);
         sayAfter(o.acts, r.filter((x, k) => !x.ok || o.acts[k].do !== 'set').map((x) => x.say).join('. '));
       });
     }
@@ -3197,22 +3236,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     if (draws && !asked) {
       const said = text.replace(/(\p{Lu}'?\p{Lu}'?)\s+(?:bằng|dài)\s+(?=\d)/gu, '$1 = ');
       const geo = parseGeometryProblem(said).scene;
-      const figure = [...strokes].reverse().find((q) => q.shape?.geo);
       if (geo) {
         insertGeoFigure(geo, geo.parts.length > 1 ? 0 : geo.parts.length - 1, said, undefined, undefined, { quiet: question });
         if (geo.ignored.length > 0) flashError(`Đã vẽ hình; ${geo.ignored.slice(0, 2).join(' · ')}`, 5000);
         if (!question) return setIsVoiceQaOpen(false);
-      } else if (!question && figure && /đường|trung điểm|trọng tâm|trực tâm|tiếp tuyến|(?<!\p{L})điểm|(?<!\p{L})đoạn|phân giác|giao tuyến|thiết diện/iu.test(text) && !spokenFunctions(text) && !matchInstantStemBlueprint(text)) {
-        // đang có hình trên bảng: "vẽ đường cao AH" là thêm vào hình đó
-        setIsVoiceQaOpen(false);
-        if (geoCtl && geoCtl.figureId === figure.id) {
-          const res = geoCtl.addRequirementText(said);
-          flashInfo(res.grew ? `Đã thêm vào hình: ${res.notes.slice(-3).join('; ')}` : 'Chưa hiểu yêu cầu vẽ thêm này. Nói rõ tên điểm, ví dụ "vẽ đường cao AH".', 4000);
-        } else {
-          pendingReqRef.current = { id: figure.id, sources: [said] };
-          setGeoPanel({ mode: 'edit', id: figure.id });
-        }
-        return;
       }
     }
     if (question || (!draws && /thiết diện|lớn nhất|tương giao/i.test(text))) {
@@ -3227,6 +3254,10 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setFormulaInput(hint);
     setTimeout(() => void handleVisualize(hint), 300);
   };
+  // một phiên nghe kéo dài qua nhiều lần vẽ lại: luôn gọi bản mới nhất
+  const visualizeNamed = (hint: string) => handleVisualize(hint);
+  const voiceNow = useRef({ order: runVoiceOrder, deliver: deliverUtterance, visualize: visualizeNamed });
+  voiceNow.current = { order: runVoiceOrder, deliver: deliverUtterance, visualize: visualizeNamed };
   const handleVoiceDictation = () => {
     // chạm mic khi đang nghe = "tôi nói xong": chốt nốt lời vừa nói rồi dùng nó (trước đây dừng ngay và VỨT lời vừa nói).
     // Chạm lần nữa trong lúc đang chốt thì dừng hẳn.
@@ -3270,13 +3301,35 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     let gotText = false;
     const vb = createVoiceBuild({
       getOpenId: () => openIdRef.current,
-      isOrder: (t) => !askNextRef.current && isOrder(t, liveState(), liveFind),
+      isOrder: (t) => !askNextRef.current && isOrder(t, liveState(), liveFind, lastActsRef.current),
+      order: (t) => !askNextRef.current && voiceNow.current.order(t, true),
+      geo: {
+        ...voiceFigure,
+        // mô hình khác đang mở mà lời là lệnh của nó ("nâng vật lên") thì để cho mô hình; khối 3D thì vẽ thành hình trên bảng
+        hear: (t) => (askNextRef.current || (openIdRef.current && openIdRef.current !== 'GEO_SOLID' && isOrder(t, liveState(), liveFind, lastActsRef.current)) ? null : voiceFigure.hear(t)),
+        draw: (h, t) => {
+          setIsVoiceQaOpen(false);
+          voiceFigure.draw(h, t);
+        },
+      },
+      ask: (t) => {
+        stopVoice(`Đã nghe: "${t}"`, 2500);
+        setVoiceQaQuery(t);
+        setVoiceQaNonce((n) => n + 1);
+        setIsVoiceQaOpen(true);
+      },
       openTemplate: (id) => {
         setIsVoiceQaOpen(false);
         setActiveBlueprint(makePresetBlueprint(id));
         setSelectedStrokes([]);
         setLassoLoop([]);
         setFormulaInput('');
+      },
+      openNamed: (t) => {
+        askNextRef.current = false;
+        setIsVoiceQaOpen(false);
+        setFormulaInput(t);
+        void voiceNow.current.visualize(t);
       },
       problem: (t) => (askNextRef.current ? null : problemModel(t)),
       live: (t) => (askNextRef.current ? null : liveProblem(t)),
@@ -3288,15 +3341,17 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         setFormulaInput('');
       },
       banner: (t) => live() && setVoiceNotice(t),
-      deliver: (t) => live() && deliverUtterance(t),
-      finish: (n) => live() && n !== null && stopVoice(n, 6000),
+      deliver: (t) => live() && voiceNow.current.deliver(t),
+      finish: (n) => live() && n !== null && stopVoice(n || null, 6000),
     });
     voiceBuildRef.current?.dispose();
     voiceBuildRef.current = vb;
     vb.start();
+    voiceFigure.start();
+    lastActsRef.current = [];
     recogRef.current = token;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") hoặc đọc đề (vd "đòn bẩy, cánh tay đòn 50 cm và 80 cm, hai vật 10 kg và 50 kg"). Nói xong thì chạm mic lần nữa (hoặc ngừng nói 2 giây).');
+    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") đọc đề, hoặc ra lệnh liên tiếp cho hình đang mở (vd "thêm M là trung điểm AB, nối M với C", "tăng góc nghiêng"). Nói xong thì chạm mic lần nữa, hoặc ngừng nói vài giây.');
     // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
     voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
     const heard = () => {

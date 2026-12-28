@@ -16,7 +16,7 @@ const soundOf = (word: string): string => {
 };
 /** thuật ngữ từ hai âm tiết trở lên: trùng âm cả cụm thì gần như chắc là nó */
 const TERMS = [
-  'ném xiên', 'đá xiên', 'ném ngang', 'rơi tự do', 'mặt phẳng nghiêng', 'góc nghiêng', 'ma sát trượt', 'hệ số ma sát', 'ròng rọc', 'đòn bẩy', 'bập bênh', 'con lắc đơn', 'con lắc lò xo', 'lò xo', 'độ cứng', 'biên độ', 'chu kì', 'tần số', 'dao động điều hòa',
+  'số đo cung', 'số đo góc', 'ném xiên', 'đá xiên', 'ném ngang', 'rơi tự do', 'mặt phẳng nghiêng', 'góc nghiêng', 'ma sát trượt', 'hệ số ma sát', 'ròng rọc', 'đòn bẩy', 'bập bênh', 'con lắc đơn', 'con lắc lò xo', 'lò xo', 'độ cứng', 'biên độ', 'chu kì', 'tần số', 'dao động điều hòa',
   'nhanh dần đều', 'chậm dần đều', 'hãm phanh', 'vận tốc', 'gia tốc', 'trọng trường', 'bước sóng', 'khoảng vân', 'giao thoa', 'thấu kính hội tụ', 'thấu kính phân kì', 'tiêu cự', 'chiết suất', 'khúc xạ', 'phản xạ', 'gương phẳng', 'lăng kính',
   'mắc nối tiếp', 'mắc song song', 'điện trở', 'biến trở', 'hiệu điện thế', 'cường độ dòng điện', 'suất điện động', 'điện tích', 'điện dung', 'tụ điện', 'cuộn cảm', 'cuộn dây', 'từ trường', 'cảm ứng từ', 'máy biến áp',
   'nhiệt dung riêng', 'nhiệt lượng kế', 'khối lượng riêng', 'xi lanh', 'đẳng nhiệt', 'phóng xạ', 'chu kì bán rã', 'nồng độ', 'kết tủa', 'điện phân', 'dung dịch', 'nhiễm sắc thể', 'kiểu hình', 'dị hợp', 'đồng hợp', 'thuần chủng', 'tự thụ phấn', 'trội hoàn toàn', 'hoán vị', 'chuỗi thức ăn', 'lưới thức ăn', 'châu chấu', 'quần thể',

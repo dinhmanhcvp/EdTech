@@ -35,6 +35,11 @@ import {TOAN_CURVE_PRESETS} from './toanCurve';
 import {TOAN_SCENE1_PRESETS} from './toanScene1';
 import {TOAN_SCENE2_PRESETS} from './toanScene2';
 import {TOAN_TRIAL_PRESETS} from './toanTrial';
+import {CURVE_TELLS} from './tells/curve';
+import {HOA_TELLS} from './tells/hoa';
+import {LY_TELLS} from './tells/ly';
+import {SINH_TELLS} from './tells/sinh';
+import {TOAN_TELLS} from './tells/toan';
 import type {CurveData, PresetSpec} from './types';
 
 export type {PresetSpec, PresetFamily} from './types';
@@ -83,6 +88,8 @@ export const PRESETS: Record<string, PresetSpec> = {
   ...TOAN_CURVE_PRESETS,
   ...TOAN_TRIAL_PRESETS,
 };
+// lời "Đang diễn ra" viết ở thư mục tells/; cảnh đã có `tell` ngay trong dữ liệu thì giữ lời ấy
+for (const [id, tell] of Object.entries({...LY_TELLS, ...HOA_TELLS, ...SINH_TELLS, ...TOAN_TELLS, ...CURVE_TELLS})) (PRESETS[id].data as {tell?: unknown}).tell ??= tell;
 
 /** Bỏ dấu, hạ chữ thường: từ khóa preset viết không dấu. */
 export function fold(s: string): string {

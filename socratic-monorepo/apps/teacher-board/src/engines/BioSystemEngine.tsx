@@ -1,6 +1,7 @@
 // apps/teacher-board/src/engines/BioSystemEngine.tsx
 'use client';
 
+import {domHandle, useLiveModel, useLiveTurn} from '../utils/liveModel';
 import React, { useEffect, useRef, useState } from 'react';
 import { setupHiDpiCanvas } from './visualKit';
 import {hudCard, stageFill} from '../utils/canvasKit';
@@ -124,6 +125,12 @@ export const BioSystemEngine: React.FC<Props> = ({
     if (blueprint.templateId === 'BIO_PHOTOSYNTHESIS') return 'LEAF_ANATOMY';
     return 'DNA_HELIX';
   }, [activeMode, blueprint.templateId]);
+  const liveRef = useRef<HTMLDivElement>(null);
+  useLiveModel(() => ({id: blueprint.templateId, ...(liveRef.current ? domHandle(liveRef.current) : {})}));
+  useLiveTurn((yaw, pitch) => {
+    setRotY((y) => y + yaw);
+    setRotX((x) => Math.max(-1.2, Math.min(1.2, x + pitch)));
+  }, currentMode === 'DNA_HELIX');
 
   const bioId = { AUTO: 'ENGINE_BIO_DNA', DNA_HELIX: 'ENGINE_BIO_DNA', LEAF_ANATOMY: 'ENGINE_BIO_LEAF', HEART_WIGGERS: 'ENGINE_BIO_HEART', POPULATION_GENETICS: 'ENGINE_BIO_POP' }[currentMode];
   const thB = useTheory(bioId);
@@ -1117,16 +1124,17 @@ export const BioSystemEngine: React.FC<Props> = ({
   }, [currentMode, params, rotX, rotY, isOlympiad]);
 
   return (
-    <div className="relative w-full max-w-[620px] flex flex-col items-center">
+    <div ref={liveRef} className="relative w-full max-w-[620px] flex flex-col items-center">
       {/* Subject Mode Switcher Ribbon */}
       <div className="w-full flex items-center justify-between px-3 py-1.5 mb-2 bg-white/95 backdrop-blur-md rounded-2xl border border-[#1D1B16]/15 shadow-[0_2px_12px_-2px_rgba(20,20,19,0.04)] flex-wrap gap-2">
         <div className="flex items-center gap-1.5">
           <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 font-semibold">Chế độ Sinh học:</span>
         </div>
 
-        <div className="flex items-center gap-1 flex-wrap">
+        <div role="group" aria-label="Chế độ xem" className="flex items-center gap-1 flex-wrap">
           <button
             type="button"
+            aria-pressed={currentMode === 'DNA_HELIX'}
             onClick={() => setActiveMode('DNA_HELIX')}
             className={`flex items-center gap-1 px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition active:scale-[0.97] cursor-pointer ${
               currentMode === 'DNA_HELIX'
@@ -1140,6 +1148,7 @@ export const BioSystemEngine: React.FC<Props> = ({
 
           <button
             type="button"
+            aria-pressed={currentMode === 'LEAF_ANATOMY'}
             onClick={() => setActiveMode('LEAF_ANATOMY')}
             className={`flex items-center gap-1 px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition active:scale-[0.97] cursor-pointer ${
               currentMode === 'LEAF_ANATOMY'
@@ -1153,6 +1162,7 @@ export const BioSystemEngine: React.FC<Props> = ({
 
           <button
             type="button"
+            aria-pressed={currentMode === 'HEART_WIGGERS'}
             onClick={() => setActiveMode('HEART_WIGGERS')}
             className={`flex items-center gap-1 px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition active:scale-[0.97] cursor-pointer ${
               currentMode === 'HEART_WIGGERS'
@@ -1166,6 +1176,7 @@ export const BioSystemEngine: React.FC<Props> = ({
 
           <button
             type="button"
+            aria-pressed={currentMode === 'POPULATION_GENETICS'}
             onClick={() => setActiveMode('POPULATION_GENETICS')}
             className={`flex items-center gap-1 px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-medium transition active:scale-[0.97] cursor-pointer ${
               currentMode === 'POPULATION_GENETICS'

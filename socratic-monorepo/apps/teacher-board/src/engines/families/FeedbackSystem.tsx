@@ -1,6 +1,6 @@
 'use client';
 
-import React, {useMemo, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {GripRing, HandControl, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import {fmtNum} from '../../utils/mathExpr';
@@ -8,7 +8,8 @@ import type {FeedbackData, P, Phase} from '../../utils/presets/types';
 import {CHART_BG, CurvePath} from '../visualKit';
 import {Slider} from '../StemModelEngines';
 import {liveControls} from './Controls';
-import {useLiveModel, type LiveControl} from '../../utils/liveModel';
+import {liveChanged, useLiveModel, type LiveControl} from '../../utils/liveModel';
+import {quizTrial} from '../../utils/quizTrial';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {introOf, paramLines, useNarration} from './Narration';
 import {ChartMarkLayer} from './ChartMarks';
@@ -31,6 +32,23 @@ const PHASE_STYLE: Record<Phase, string> = {
   ok: 'bg-emerald-50 border-emerald-300 text-emerald-900',
 };
 const PHASE_NAME: Record<Phase, string> = {high: 'Cao hơn bình thường', low: 'Thấp hơn bình thường', ok: 'Trong khoảng bình thường'};
+
+/** điều làm phản ứng tự điều hòa chậm lại, theo khóa công tắc; rượu bia chỉ chặn chiều giữ nước (khi đang cao) */
+const SLOWED: Record<string, {why: string; only?: Phase}> = {alcohol: {why: 'rượu bia ức chế hormone giữ nước', only: 'high'}, weak: {why: 'mạch máu kém đàn hồi'}};
+/** Hiện tượng tại thời điểm thứ i, kể cho HS không nhìn thấy hình: cao hay thấp, đang đi về đâu, vì sao. */
+export function feedbackTell(data: FeedbackData, series: number[], i: number, on: Record<string, boolean>): string {
+  const {label, band} = data.variable;
+  const phase = phaseOf(series[i], band);
+  if (i * data.dt < data.eventAt) return `Chưa có tác động nào, ${label.toLowerCase()} giữ ở mức bình thường.`;
+  const k = Math.min(series.length - 1, i + 3);
+  const d = (series[k] - series[Math.max(0, k - 3)]) / (band[1] - band[0]);
+  const move = Math.abs(d) < 0.01 ? 'gần như đứng yên' : `đang ${d > 0 ? 'tăng' : 'giảm'}${Math.abs(d) > 0.3 ? ' rất nhanh' : Math.abs(d) < 0.05 ? ' chậm' : ''}`;
+  if (phase === 'ok') return `${label} ${move} trong khoảng bình thường.`;
+  const back = move.startsWith('đang') && d > 0 === (phase === 'low');
+  const slow = data.toggles.map((q) => on[q.key] && SLOWED[q.key]).find((x) => x && (!x.only || x.only === phase));
+  const why = !on.loop ? 'Điều hòa ngược đang tắt nên không có gì kéo nó về mức bình thường.' : !back ? 'Cơ thể đã bắt đầu phản ứng nhưng chưa kéo nó về kịp.' : slow ? `Cơ thể đang kéo nó về nhưng yếu, vì ${slow.why}.` : 'Cơ thể đang tự điều chỉnh kéo nó về mức bình thường.';
+  return `${label} ${phase === 'high' ? 'cao hơn' : 'thấp hơn'} bình thường và ${move}. ${why}`;
+}
 
 /** Vật cầm vẽ quanh gốc (0, 0): viên đường, cốc nước, giọt máu */
 const ICON: Record<FeedbackData['hold']['icon'], React.ReactNode> = {
@@ -113,8 +131,11 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
     },
   });
 
+  const tell = feedbackTell(data, series, i, on);
+  useEffect(() => liveChanged(), [tell]);
   useLiveModel(() => ({
     id,
+    tell: () => tell,
     controls: [...liveControls({sliders: data.params}, vals, {}), ...data.toggles.map((q): LiveControl => ({key: q.key, label: q.label, kind: 'toggle', value: on[q.key] ? 1 : 0}))],
     readouts: [[v.label, `${fmtNum(series[i], 3)} ${v.unit}`], ['Mức hiện tại', PHASE_NAME[phase]], ...boxes],
     set: (k, x) => (data.toggles.some((q) => q.key === k) ? setOn((o) => ({...o, [k]: !!Number(x)})) : setVals((o) => ({...o, [k]: Number(x)}))),
@@ -123,6 +144,7 @@ export const FeedbackSystem: React.FC<{id: string; data: FeedbackData}> = ({id, 
   useNarration(
     introOf(id, [`Đại lượng được điều hòa là ${v.label}, mức chuẩn ${fmtNum(v.setpoint, 3)} ${v.unit}, khoảng bình thường từ ${fmtNum(v.band[0], 3)} đến ${fmtNum(v.band[1], 3)}`, `Tác động: ${data.eventLabel}`, data.note]),
     [
+      ...(quizTrial() ? [] : [['Đang diễn ra', tell] as [string, string]]),
       ...paramLines(data.params, vals),
       ...data.toggles.map((q): [string, string] => [q.label, on[q.key] ? 'bật' : 'tắt']),
       ['Thời điểm', `${fmtNum(i * data.dt, 3)} ${data.timeUnit}`],

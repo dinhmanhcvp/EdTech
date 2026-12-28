@@ -30,7 +30,7 @@ export function solveSSA(a: number, b: number, Adeg: number): Tri[] {
   const root = Math.sqrt(Math.max(0, a * a - h * h));
   const base = b * Math.cos(rad(Adeg));
   const out: Tri[] = [];
-  for (const c of root < 1e-9 ? [base] : [base + root, base - root]) {
+  for (const c of root < 1e-6 ? [base] : [base + root, base - root]) {
     if (c <= 1e-9) continue;
     const t = solveSAS(b, c, Adeg);
     out.push({...t, a});

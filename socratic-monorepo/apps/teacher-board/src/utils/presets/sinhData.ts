@@ -47,7 +47,7 @@ export function classifyMutation(orig: string[], mut: string[], kind: MutationKi
   if (!mut.length) return 'mất mã mở đầu AUG: ribosome không bắt đầu dịch mã được';
   if (kind !== 'sub') return 'đột biến dịch khung: từ vị trí đột biến trở đi các bộ ba bị đọc lệch, chuỗi polypeptide thay đổi nhiều';
   const kept = mut.slice(0, -1).every((a, i) => a === orig[i]);
-  if (mut.length > orig.length && orig[orig.length - 1] === '*') return 'đột biến mất mã kết thúc: ribosome đọc tiếp, chuỗi polypeptide dài thêm';
+  if (orig[orig.length - 1] === '*' && (mut.length > orig.length || (kept && mut.length === orig.length && mut[mut.length - 1] !== '*'))) return 'đột biến mất mã kết thúc: ribosome đọc tiếp, chuỗi polypeptide dài thêm';
   if (!kept && mut.length !== orig.length) return 'mã mở đầu thay đổi: ribosome dịch mã từ một AUG khác nên chuỗi polypeptide khác hẳn';
   if (mut.length < orig.length && mut[mut.length - 1] === '*') return 'đột biến vô nghĩa: xuất hiện mã kết thúc sớm, chuỗi bị cắt ngắn';
   return 'đột biến nhầm nghĩa: một amino acid bị thay bằng amino acid khác';

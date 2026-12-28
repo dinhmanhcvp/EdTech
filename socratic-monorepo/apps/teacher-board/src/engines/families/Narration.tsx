@@ -71,7 +71,7 @@ export function useNarration(intro: string, lines: [string, string][]): void {
       const prev = last.current;
       const ch = changedLines(prev, now.current).filter(([, v]) => !masked(v));
       last.current = new Map(now.current);
-      if (ch.length) speak(ch.map(([l, v]) => changePhrase(l, prev.get(l), v)).join('. '), true);
+      if (ch.length) speak(ch.map(([l, v]) => changePhrase(l, prev.get(l), v).replace(/\.$/, '')).join('. '), true);
     }, NARRATE_SETTLE_MS);
     return () => clearTimeout(t);
   }, [on, key]);

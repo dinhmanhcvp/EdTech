@@ -644,6 +644,8 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
                 type="button"
                 data-testid="graph-autoplay-btn"
                 aria-pressed={isPlaying}
+                data-live="run"
+                data-on={isPlaying}
                 onClick={() => setIsPlaying((p) => !p)}
                 className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition cursor-pointer flex items-center gap-1 ${
                   isPlaying

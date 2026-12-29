@@ -44,6 +44,8 @@ const STOP = new Set(['cua', 'va', 'hoac', 'khi', 'la', 'voi', 'tu', 'trong', 'n
 const NUMBER_WORD = /^(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín|mười|mươi|trăm|nghìn|ngàn|từ)$/iu; // "từ trường" cần giữ nguyên để tra tên
 const normalize = (s: string) =>
   s
+    .replace(/hội tụ/giu, 'hội tuj') // không phải số "tư"
+    .replace(/một (?=chiều)/giu, 'motq ')
     .replace(/[µμ]C/g, ' uc ')
     .replace(/[µμ]m/g, ' micro met ')
     .replace(/[µμ]F/g, ' uf ')
@@ -318,7 +320,7 @@ export function interpretControls(transcript: string, ctls: Control[], id: strin
       v = cv;
     }
     const why = derived.notes.get(c.key);
-    const label = `${shortLabel(c)} = ${f(m.value)}${m.unit ? ' ' + (c.unit ?? '') : c.unit ? ' ' + c.unit : ''}${why ? ` (${why})` : ''}`.trim();
+    const label = `${shortLabel(c)} = ${f(Number(v.toFixed(6)))}${m.unit ? ' ' + (c.unit ?? '') : c.unit ? ' ' + c.unit : ''}${why ? ` (${why})` : ''}`.trim();
     if (v < c.min - 1e-9 || v > c.max + 1e-9) {
       warnings.push(`${label} nằm ngoài thang ${f(c.min)}–${f(c.max)}${c.unit ? ' ' + c.unit : ''} của mô hình nên chưa áp.`);
       continue;

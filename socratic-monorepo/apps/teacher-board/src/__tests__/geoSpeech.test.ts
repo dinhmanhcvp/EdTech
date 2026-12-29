@@ -163,7 +163,7 @@ describe('nhịp nghe khi vẽ hình và chỉnh mô hình', () => {
     expect(log.at(-1)).toBe('finish:');
   });
 
-  it('nói với lớp giữa hai lệnh thì bỏ qua; câu hỏi thì vẫn giao đi', () => {
+  it('nói với lớp giữa hai lệnh thì bỏ qua; câu hỏi thì sang Hỏi đáp, mic còn nghe', () => {
     const {vb, log, open} = setup();
     open('PHYS_INCLINED_PLANE');
     vb.final('tăng góc nghiêng');
@@ -173,7 +173,7 @@ describe('nhịp nghe khi vẽ hình và chỉnh mô hình', () => {
     expect(log.some((l) => l.startsWith('deliver'))).toBe(false);
     vb.final('vì sao vật trượt nhanh hơn');
     vi.advanceTimersByTime(2300);
-    expect(log).toContain('deliver:vì sao vật trượt nhanh hơn');
+    expect(log).toContain('ask:vì sao vật trượt nhanh hơn');
   });
 
   it('hỏi kèm hình: vẽ rồi mở Hỏi đáp với cả câu', () => {

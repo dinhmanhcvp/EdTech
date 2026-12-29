@@ -166,7 +166,10 @@ export function liveState(): LiveState | null {
 
 const viNum = (v: number) => viNumber(v, {maximumFractionDigits: 3});
 export const controlText = (c: LiveControl, v: number | string = c.value): string =>
-  c.hidden && v === c.value ? 'chưa biết' : c.kind === 'number' ? `${viNum(Number(v))}${c.unit ? ` ${c.unit}` : ''}` : c.kind === 'toggle' ? (Number(v) ? 'bật' : 'tắt') : c.options?.find(([k]) => k === String(v))?.[1] ?? String(v);
+  c.hidden && v === c.value ? 'chưa biết' : coded(c).find(([n]) => n === Number(v))?.[1] ?? (c.kind === 'number' ? `${viNum(Number(v))}${c.unit ? ` ${c.unit}` : ''}` : c.kind === 'toggle' ? (Number(v) ? 'bật' : 'tắt') : c.options?.find(([k]) => k === String(v))?.[1] ?? String(v));
+/** thanh số thật ra là lựa chọn: "Loại thấu kính (1 hội tụ · −1 phân kì)" → [[1, "hội tụ"], [-1, "phân kì"]] */
+export const coded = (c: LiveControl): [number, string][] =>
+  c.kind === 'number' ? (/\(([^()]*·[^()]*)\)/.exec(c.label)?.[1].split('·').map((x) => /^\s*([−-]?\d+)\s+(\p{L}.*?)\s*$/u.exec(x)).filter((m): m is RegExpExecArray => !!m).map((m): [number, string] => [Number(m[1].replace('−', '-')), m[2].normalize('NFC').toLowerCase()]) ?? []) : [];
 
 /** Giá trị hợp lệ gần nhất cho một điều khiển; null = không hiểu / không có lựa chọn đó. */
 export function fitControl(c: LiveControl, v: number | string): number | string | null {
@@ -253,7 +256,10 @@ export function liveDo(a: ModelAct, group?: ModelAct[]): {ok: boolean; say: stri
       if (String(v) !== String(c.value) && !c.hidden) remember([inverseSet(c)], group);
       h.set!(a.key, v);
       const cut = c.kind === 'number' && typeof a.value === 'number' && (a.value > c.max! || a.value < c.min!);
-      return {ok: true, say: `${c.label}: ${controlText(c, v)}${cut ? ` (thang chỉ từ ${viNum(c.min!)} đến ${viNum(c.max!)})` : ''}`};
+      // nói từ đâu sang đâu; đại lượng đang giấu đáp số thì không nhắc số cũ
+      const named = coded(c).length ? c.label.replace(/\s*\([^()]*·[^()]*\)/, '') : c.label;
+      const from = c.kind === 'number' && !c.hidden && Number(c.value) !== v ? `${coded(c).length ? controlText(c) : viNum(Number(c.value))} → ` : '';
+      return {ok: true, say: `${named}: ${from}${controlText(c, v)}${cut ? ` (thang chỉ từ ${viNum(c.min!)} đến ${viNum(c.max!)})` : ''}`};
     }
     case 'mark': {
       const own = (x: LiveHandle) => x.parts?.find((z) => z.id === a.part) ?? x.find?.(a.part);

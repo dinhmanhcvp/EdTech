@@ -54,6 +54,8 @@ function make(d: {current: VoiceFigureDeps}) {
   /** hình mới sinh ra trong lời đang nghe: lời đổi thì sửa hoặc gỡ đúng hình này */
   let freshId: string | null = null;
   let last: {act: GeoAct; say?: string} | null = null;
+  /** hình vừa xóa bằng lời */
+  let gone: GeoScene | null = null;
   let endTween: (() => void) | null = null;
 
   const strokeOf = (k: string | null) => (k ? d.current.strokes.find((s) => s.id === k && s.shape?.geo) : undefined);
@@ -145,14 +147,18 @@ function make(d: {current: VoiceFigureDeps}) {
     /** `ahead`: đọc trên hình vừa vẽ theo lời đang nghe, chưa chốt */
     hear(text: string, ahead = false): GeoHeard | null {
       const sc = (ahead && drawn) || sceneNow();
+      // hình duy nhất vừa bị xóa bằng lời: "hoàn tác" là lấy lại
+      if (!sc && gone && /^(?:hoàn tác|quay lại|lấy lại(?: hình)?|trả lại)(?: đi| nhé)?$/iu.test(text.trim())) return {scene: gone, fresh: false, done: [], missed: [], tells: [], act: {do: 'undo'}, actSay: 'Hoàn tác', words: text.trim().split(/\s+/).length};
       // "nữa", "tiếp đi" ngay sau khi xoay, dời, phóng to
       if (sc && last && MORE.test(text.trim())) return {scene: sc, fresh: false, done: [], missed: [], tells: [], act: last.act, actSay: last.say, words: text.trim().split(/\s+/).length};
-      return geoSpeech(text, sc);
+      // "vẽ thêm hình chữ nhật MNPQ" không dùng điểm nào của hình cũ: là hình khác
+      const more = sc && /^(.*(?:vẽ|dựng)) thêm ((?:một |1 )?(?:hình|tam giác|tứ giác|tứ diện|khối) [^.]*?)((?:[A-Z]\.)?[A-Z]{3,}.*)$/iu.exec(text);
+      return geoSpeech(more && !(/^[A-Z.]+/.exec(more[3])?.[0].match(/[A-Z]/g) ?? ['']).some((n) => !n || sc!.pts[n]) ? `${more[1]} ${more[2]}${more[3]}` : text, sc);
     },
     /** vẽ cảnh của lời đang nghe; gọi lại với cảnh mới thì sửa chính nét vừa vẽ */
     draw(h: GeoHeard, source: string) {
       endTween?.();
-      if (!h.fresh && !drawn && h.scene === base) return;
+      if (!h.fresh && !drawn && (h.scene === base || h.scene === gone)) return;
       if (drawn && JSON.stringify(drawn) === JSON.stringify(h.scene)) return;
       const cur = d.current;
       if (freshId && !h.fresh) {
@@ -216,6 +222,7 @@ function make(d: {current: VoiceFigureDeps}) {
         const own = ctl?.figureId === k ? ctl : null;
         if (a.do === 'remove') {
           saveToUndo();
+          gone = g.scene;
           setStrokes((prev) => prev.filter((s) => s.id !== k));
           openPanel(null);
           id = null;

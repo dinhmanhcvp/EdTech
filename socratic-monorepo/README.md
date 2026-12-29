@@ -133,6 +133,7 @@ Giáo viên đọc đề bằng lời, gõ đề, hoặc khoanh đề trên bả
 
 - **Nói đến đâu, hình hiện đến đó:** giáo viên nhắc tới vật, dụng cụ nào (ô tô, thấu kính, điện trở, ống nghiệm, đinh sắt, châu chấu…) thì hình vật ấy hiện ngay trên bàn kèm số vừa đọc. Đủ để biết tình huống thì các vật ghép thành mô hình; số đọc sau vào thẳng mô hình đang chạy, không dựng lại từ đầu, chỗ giáo viên đã chỉnh giữ nguyên. Lời giảng, lời dặn lớp không mở gì.
 - **Đọc như người nói:** "một mét hai", "không phẩy hai", "âm ba micro cu lông", "54 km/h"; tự đổi đơn vị. Tên chất cũ và mới đều hiểu, chữ hiện ra theo chương trình 2018.
+- **Nói liền cả tiết:** dựng xong micro còn nghe, nút tròn đổi đỏ và chạm một lần là tắt. "bài tiếp theo…" bỏ đề cũ, câu hỏi sang Hỏi đáp, lời nói với lớp bỏ qua, "tắt mic đi" thì tắt. Rời tab hoặc sang trang thì bảng tự tắt micro và báo.
 - **Báo lại đã đọc gì:** "Đã dựng theo đề: 2 kg · 30° · 0,2", số nào của đề mô hình không dùng cũng nói rõ để giáo viên soát.
 - **Chỉ giúp hiểu, không giải hộ:** mô hình chạy đúng hiện tượng, có mũi tên, đồ thị, chuyển động, nhưng mọi số đề không cho đều hiện "?" ở hình, ô số đo, thanh trượt, tab Lý thuyết và cả lời mô tả đọc thành tiếng. Công thức vẫn hiện. Đề hỏi "X là nguyên tố nào" thì vẽ một nguyên tử khác làm ví dụ; đề hỏi kiểu gene của bố mẹ thì hai thẻ đặt sẵn chỉ là một cách thử, học sinh đổi thẻ tới khi có đứa con như đề. Giáo viên kéo một thanh trượt thì số vừa đặt hiện ra, số tính được vẫn che. Mở cùng mô hình bằng tên hay bằng nét vẽ thì không che.
 

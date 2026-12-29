@@ -55,7 +55,7 @@ describe('nói đề đòn bẩy trên bảng → mô hình dựng ngay lúc nó
     expect(screen.getByTestId('voice-notice-banner').textContent).toContain('Đã dựng');
   });
 
-  it('câu hỏi thường vẫn đi đường Hỏi đáp như trước', () => {
+  it('câu hỏi thường đi đường Hỏi đáp, mic còn nghe để thầy cô nói tiếp', () => {
     vi.useFakeTimers();
     const inst = mountWithFakeSpeech();
     act(() => inst[0].onresult({resultIndex: 0, results: [res('tính cạnh BC', true)]}));
@@ -63,8 +63,9 @@ describe('nói đề đòn bẩy trên bảng → mô hình dựng ngay lúc nó
     act(() => void vi.advanceTimersByTime(1300));
     expect(inst[0].abort).not.toHaveBeenCalled(); // ngắt nghỉ ngắn giữa câu không cắt câu (trước đây 1,2 giây là giao)
     act(() => void vi.advanceTimersByTime(1000));
-    expect(inst[0].abort).toHaveBeenCalled();
-    expect(screen.getByTestId('voice-notice-banner').textContent).toContain('Đã nghe: "tính cạnh BC"');
+    expect(inst[0].abort).not.toHaveBeenCalled();
+    expect(screen.getByTestId('board-ask-question').textContent).toBe('tính cạnh BC');
+    expect(screen.getByTestId('voice-notice-banner').textContent).toContain('sang Hỏi đáp. Mic còn nghe');
   });
 
   it('chạm mic hai lần (đang chốt thì chạm nữa) dừng thật, chữ về sau không dựng gì', () => {

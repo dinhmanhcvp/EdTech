@@ -5,6 +5,7 @@
 export class TranscriptBuffer {
   private finals: string[] = [];
   private interim = '';
+  private at = 0;
 
   setInterim(text: string) {
     this.interim = text.trim();
@@ -15,7 +16,10 @@ export class TranscriptBuffer {
     this.interim = '';
     if (!t) return;
     const last = this.finals[this.finals.length - 1];
-    if (last !== undefined && t.startsWith(last)) this.finals[this.finals.length - 1] = t;
+    // nói lại y câu cũ ("tăng góc nghiêng" hai lần) là hai lệnh; máy gửi lặp thì tới liền nhau
+    const twice = t === last && Date.now() - this.at > 800;
+    this.at = Date.now();
+    if (last !== undefined && t.startsWith(last) && !twice) this.finals[this.finals.length - 1] = t;
     else this.finals.push(t);
   }
 

@@ -609,7 +609,7 @@ export const HOA_SCENE3_PRESETS: Record<string, PresetSpec> = {
     engine: 'CHEMISTRY',
     title: 'Pha dung dịch và nồng độ',
     question: 'Trước khi thêm nước: em đoán số hạt chất tan và nồng độ thay đổi thế nào? Sau khi thử: ghi nồng độ trước và sau, rồi tính lượng chất tan ở hai lúc. Một bạn nói "pha loãng gấp đôi thì chất tan còn một nửa" — thí nghiệm nào của em bác bỏ?',
-    keywords: /pha loang (?:dung dich|acid|axit)|pha che (?:mot )?dung dich|pha (?:mot )?dung dich|nong do (?:phan tram|mol)|nong do (?:cua )?dung dich|dung dich va nong do|tron (?:hai )?dung dich cung chat/,
+    keywords: /pha loang (?:dung dich|acid|axit)|pha che (?:mot )?dung dich|pha (?:mot )?dung dich|pha tron dung dich|nong do (?:phan tram|mol)|nong do (?:cua )?dung dich|dung dich va nong do|tron (?:hai )?dung dich cung chat/,
     examples: ['pha dung dịch và nồng độ', 'nồng độ phần trăm và nồng độ mol', 'pha loãng dung dịch'],
     data: {
       viewBox: [560, 450],

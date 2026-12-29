@@ -1,3 +1,18 @@
+# 2026-12-29 (66) — Giọng nói dùng liền cả tiết: thử như thầy cô đứng lớp, sửa chỗ khó dùng và không hợp logic (`apps/teacher-board`)
+
+- **Yêu cầu của thầy cô:** chia trợ lý thử kĩ phần giọng nói như người dùng, sửa điểm UX kém và chỗ không hợp logic.
+- **Cách thử:** ba nhóm câu nói theo kịch bản tiết học, chạy trên bảng thật trong bài kiểm (câu chữ đưa thẳng vào, không qua tiếng nói). Lần thử đầu, người chấm ước tính: hình học đúng khoảng một nửa của 200 câu, chỉnh mô hình khoảng 100/170, đề và lời giảng khoảng 90/180, trạng thái micro 8 trên khoảng 15 tình huống. Các câu đúng loại lỗi đã thành bài kiểm: `voiceGeoTeacher`, `voiceModelTeacher`, `voiceSessionTeacher`, `voiceMicState`.
+- **Micro luôn rõ trạng thái:** nút tròn đổi đỏ khi đang nghe, chạm một lần là tắt; "tắt mic đi" cũng tắt. Rời tab, sang trang hoặc bảng đọc to thì micro tự tắt và báo "Đã tắt mic". Câu báo của bảng ("chưa có mô hình", câu hỏi lại) giữ trên dải đủ lâu để đọc.
+- **Nói liền:** "bài tiếp theo…", "thôi bỏ bài đó" bỏ đề cũ. Lời quản lớp và tiếng ậm ừ bỏ qua trong im lặng. Câu hỏi sang Hỏi đáp mà micro vẫn nghe. "Không phải thế" thì bảng hỏi sai chỗ nào. "Đóng mô hình" đóng được bằng lời; vẽ đồ thị xong micro còn nghe.
+- **Sửa số:** "nếu là 3 lít thì sao" đổi số của đề. "Đổi góc nghiêng thành…" chưa nói tới số thì chờ. Đang nói dở "18 mét… trên giây" không còn thay nhầm vào độ cao. Nêu tên đại lượng mà thiếu số thì bảng hỏi lại.
+- **Hình học:** đổi bán kính, chiều cao của nón, trụ, cầu; "nối S với tâm O của đáy" khi chưa có O thì dựng O rồi nối; "à nhầm gọi N là…" đổi tên điểm; "vẽ thêm hình…" là hình riêng; hoàn tác trả lại hình vừa xóa bằng lời.
+- **Chrome chép lệch:** cứu thêm "dây giày ra", "nồi S với…", "cho nên mới" khi đang sửa số; số đọc liền "năm sáu bảy" thành 5, 6, 7.
+- **Báo sai đã bỏ:** mở "giao thoa sóng nước" từng báo "Bước sóng = 2 mm nằm ngoài thang", vì số 2 của "d₂ − d₁" bị đọc thành số liệu.
+- **`e2e/socratic-flow.test.tsx`** hỏng từ 28/12 nay chạy lại được: 2/2 đạt; hỏng vì dữ liệu giả của bài kiểm đã cũ, không phải lỗi của bảng.
+- **Đo bằng tiếng đọc máy qua Chrome thật, AI đã lưu lại** (sạch, nhanh, có ồn; các bộ này đã dùng để sửa nên không phải mức chờ đợi với câu lạ): bộ của mục (65) 102 → 109/120, hai bộ kế tiếp giữ nguyên 251/270 và 264/300, bộ cũ 294 → 295/303.
+- **Kiểm:** toàn bộ bài kiểm bảng 11.233 ca đạt, 4 ca bỏ qua, `chalkWalk` 85/85, e2e 2/2, tsc sạch. Python không đổi nên không chạy lại pytest.
+- **Còn lại:** chưa thử bằng giọng thầy cô thật, tiếng vang và loa trong lớp; nút đỏ và dải báo mới kiểm bằng bài kiểm, chưa nhìn trên màn hình. Chưa làm được: "AB bằng 3 SA bằng 5" nói gọn trên hình chóp có sẵn, tô màu riêng một cạnh, "chạy chậm lại"; đề di truyền mới có vật rời, chưa có mô hình. Chrome cắt cụt câu ("hình trụ bán kính…") thì không cứu được.
+
 # 2026-12-29 (65) — Số đo trên hình: độ dài bằng chữ, bán kính, tỉ số, số viết tay, TikZ; giọng nói hiểu thêm cách nói (`apps/teacher-board`)
 
 - **Yêu cầu của thầy cô:** làm nốt các việc còn lại của mục (64).

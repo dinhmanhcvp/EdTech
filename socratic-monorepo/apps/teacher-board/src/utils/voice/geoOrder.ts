@@ -119,6 +119,7 @@ function clean(text: string): string {
   s = s.replace(new RegExp(`(?<=(?:bằng|=) )(${D})(?= (?:[A-Z]|độ|$))|(?<=(?:bằng|=) )(${D})$`, 'gu'), (w) => `${DIGIT[w]}`);
   s = s.replace(/(?<=(?:bằng|=) )nửa(?!\p{L})/gu, '1/2');
   rep('tô đậm', 'tô màu');
+  s = s.replace(/tô màu (?=(?:tam|tứ) giác)/g, 'tô ');
   rep('mặt chéo', 'mp');
   rep('chung điểm', 'trung điểm');
   rep('tiết diện|thiết diệm', 'thiết diện');
@@ -993,7 +994,7 @@ function face({sc: src, s}: Ctx): GeoStep {
   if (sc.polys.some((p) => samePoly(p.names, ns))) miss(`Đã có ${kind} ${label}`);
   ns.forEach((n, i) => (sc = seg(sc, n, ns[(i + 1) % ns.length])));
   sc = {...sc, polys: [...sc.polys, {names: ns, part: 0}]};
-  return {scene: sc, say: `Đã vẽ ${kind} ${label}`};
+  return {scene: sc, say: `Đã ${s.startsWith('tô') ? 'tô' : 'vẽ'} ${kind} ${label}`};
 }
 
 function connect({sc: src, s}: Ctx): GeoStep {
@@ -1291,6 +1292,20 @@ function midline({sc: src, s}: Ctx): GeoStep {
   let sc = clone(src);
   const tm = /tam giác ((?:[A-Z]'? ?){3})/.exec(s);
   const t = tm ? need(sc, names(tm[1])) : base(sc);
+  if (t.length === 4 && !tm) {
+    const [a, b, c, d] = t;
+    const along = (p: string, q: string, r: string, u: string) => len(cross(sub(P(sc, q), P(sc, p)), sub(P(sc, u), P(sc, r)))) < 1e-6;
+    // hai cạnh bên là cặp không song song
+    const legs = along(a, b, d, c) ? [[a, d], [b, c]] : along(a, d, b, c) ? [[a, b], [d, c]] : null;
+    if (legs) {
+      const said = /trung bình (?:là )?([A-Z]) ?([A-Z])(?![\p{L}'])/u.exec(s);
+      const [m, n] = legs.map(([x, y], i) => {
+        const want = said?.[i + 1];
+        return define(sc, want && !sc.pts[want] ? want : nextName(sc), {k: 'seg', a: x, b: y, t: 0.5, fix: true}).name;
+      });
+      return {scene: seg(sc, m, n), say: `${m}${n} là đường trung bình của hình thang`};
+    }
+  }
   if (t.length !== 3) miss('Cần nói đường trung bình của tam giác nào');
   const says = (/(?<!\p{L})(?:ba|3|các)(?!\p{L})/u.test(s) ? [0, 1, 2] : [0]).map((i) => {
     const [x, y, z] = [t[i], t[(i + 1) % 3], t[(i + 2) % 3]];

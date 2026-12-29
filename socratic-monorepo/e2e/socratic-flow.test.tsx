@@ -56,6 +56,8 @@ describe('Socratic Vision Board v2.0 - End-to-End User Scenarios', () => {
         },
       ],
       socraticQuestion: 'Tại sao khi nhiệt độ vượt quá 45°C, khí khổng lại đóng lại để chống mất nước?',
+      // máy chủ báo đã khớp mô hình bằng cách nhìn ảnh; thiếu dòng này bảng chỉ báo chưa có mô hình
+      meta: { matched: true, engine: 'GEMINI_VISION' },
     };
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
@@ -63,6 +65,7 @@ describe('Socratic Vision Board v2.0 - End-to-End User Scenarios', () => {
         ok: true,
         status: 200,
         json: async () => ({
+          drawing: true, // AI nhìn ảnh: vùng khoanh là hình vẽ, nên bảng hỏi máy chủ mô hình nào khớp
           simulation_blueprint: mockBlueprint,
           ocr_result: {
             recognized_latex: mockBlueprint.recognizedLatex,
@@ -226,8 +229,8 @@ describe('Socratic Vision Board v2.0 - End-to-End User Scenarios', () => {
     // 4. Assert Visual Balance Scale appears and tilts right (Left: 2, Right: 3)
     const balanceWrapper = await screen.findByTestId('balance-scale-wrapper');
     expect(balanceWrapper).toBeTruthy();
-    expect(screen.getByText('2 Oxi (O)')).toBeTruthy();
-    expect(screen.getByText('3 Oxi (O)')).toBeTruthy();
+    expect(screen.getByText('2 Oxygen (O)')).toBeTruthy();
+    expect(screen.getByText('3 Oxygen (O)')).toBeTruthy();
     expect(screen.getByText(/Vế phải đang có 3 Oxi, vế trái chỉ có 2/)).toBeTruthy();
 
     // 5. Student corrects the equation to balanced coefficients: 4Fe + 3O₂ → 2Fe₂O₃

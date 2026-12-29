@@ -2,7 +2,7 @@
 
 import React, {useEffect, useRef, useState} from 'react';
 import {liveState, useLiveVersion} from '../../utils/liveModel';
-import {narrateOn, speak} from '../../utils/narrate';
+import {narrateOn, readAloud, speak} from '../../utils/narrate';
 import {storyOf} from '../../utils/story';
 import {sayAfter, showOnModel, STORY_CMD, type StoryCmdEvent} from '../../utils/modelQa';
 import {MathText} from '../ui/MathText';
@@ -29,7 +29,7 @@ export const StoryPanel: React.FC = () => {
   const ask = story?.asks[Math.min(i, story.asks.length - 1)];
   onCmd.current = () => undefined;
   if (!story || !ask) return null;
-  const say = (t: string) => narrateOn() && speak(t, true);
+  const say = (t: string) => narrateOn() && readAloud(t);
   const show = async () => {
     const r = await showOnModel(ask.show);
     setOpen((v) => Math.max(v, 2));
@@ -61,7 +61,7 @@ export const StoryPanel: React.FC = () => {
           {ask.show.length > 0 && <button type="button" data-testid="story-show-btn" className={BTN} onClick={show}>Xem trên hình</button>}
           {open >= 1 && open < 3 && <button type="button" data-testid="story-key-btn" className={BTN} onClick={() => (setOpen(3), say(ask.key))}>Ý chính</button>}
           <button type="button" data-testid="story-next-btn" className={BTN} onClick={() => { const k = (i + 1) % story.asks.length; go(k); say(story.asks[k].q); }}>Câu khác</button>
-          <button type="button" data-testid="story-read-ask" className={BTN} aria-label="Đọc to câu hỏi" onClick={() => speak(ask.q, true)}>🔊</button>
+          <button type="button" data-testid="story-read-ask" className={BTN} aria-label="Đọc to câu hỏi" onClick={() => readAloud(ask.q)}>🔊</button>
         </div>
       </div>
     </div>

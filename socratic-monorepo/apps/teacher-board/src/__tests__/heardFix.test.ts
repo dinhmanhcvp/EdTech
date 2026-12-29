@@ -52,7 +52,8 @@ describe('fixHeard', () => {
     for (const {say} of ALL) {
       const once = fixHeard(say);
       expect(fixHeard(once)).toBe(once);
-      expect(once.match(/\d+(?:[.,]\d+)?/g)).toEqual(say.normalize('NFC').match(/\d+(?:[.,]\d+)?/g));
+      // số đọc bằng chữ thành chữ số là đúng ý, nên chỉ so khi đề không có số đọc bằng chữ
+      if (!/(?<!\p{L})(?:mười|mươi|phẩy)(?!\p{L})/iu.test(say)) expect(once.match(/\d+(?:[.,]\d+)?/g)).toEqual(say.normalize('NFC').match(/\d+(?:[.,]\d+)?/g));
     }
   });
   it.each(NOT_MINE)('không nhận nhầm thành đề: %s', (say) => expect(problemModel(fixHeard(say))?.bp.templateId).toBeUndefined());
@@ -70,7 +71,19 @@ it.each([
   ['góc nghiêng để hai lăm độ xem sao', 'góc nghiêng để 25 độ xem sao'],
   ['nặng ba mốt cân', 'nặng 31 cân'],
   ['nguồn một trăm hai lăm vôn', 'nguồn 125 vôn'],
-  ['ba phẩy hai lăm', 'ba phẩy hai lăm'],
+  ['ba phẩy hai lăm', '3,25'],
+  ['chỗ góc A này phải là sáu mươi độ', 'chỗ góc A này phải là 60 độ'],
+  ['ma sát còn không phẩy một thôi nhé', 'ma sát còn 0,1 thôi nhé'],
+  ['cho mười lăm độ', 'cho 15 độ'],
+  ['năm nay có hai vật', 'năm nay có hai vật'],
+  ['một phần mười', 'một phần mười'],
+  ['một nghìn hai mươi lăm mét', 'một nghìn hai mươi lăm mét'],
+  ['dây giày Gia thành 2,5 m nhé', 'dây dài ra thành 2,5 m nhé'],
+  ['em quên dây giày ở nhà', 'em quên dây giày ở nhà'],
+  ['nồi ép với tâm O của đáy dùm', 'nối S với tâm O của đáy dùm'],
+  ['nồi cơm với bếp ga', 'nồi cơm với bếp ga'],
+  ['cái cạnh AB nhìn ngắn quá cho nên mới đi', 'cái cạnh AB nhìn ngắn quá cho lên 10 đi'],
+  ['trời mưa cho nên mới đi', 'trời mưa cho nên mới đi'],
   ['thả từ trên tao 20 m xuống xem', 'thả từ trên cao 20 m xuống xem'],
   ['tần số năm 50 hết', 'tần số năm 50 héc'],
   ['con tàu dài 20 m', 'con tàu dài 20 m'],

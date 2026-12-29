@@ -87,7 +87,7 @@ export const LY_CURVE_PRESETS: Record<string, PresetSpec> = {
     engine: 'PHYSICS',
     title: 'Giao thoa ánh sáng Young',
     question: 'Trước khi đổi bước sóng: em đoán ánh sáng đỏ hay tím cho vân rộng hơn? Sau khi thử: ghi khoảng vân i em đọc được với hai bước sóng và hai khoảng cách khe a. Bạn em nói "hai khe càng xa nhau vân càng rộng" — số liệu của em bác bỏ thế nào?',
-    keywords: /giao thoa (?:anh sang )?young|khe young|thi nghiem young|khoang van|van sang van toi|giao thoa anh sang/,
+    keywords: /giao thoa (?:anh sang )?(?:young|[yi][ -]?ang)|khe [yi][ -]?ang|giao thoa (?:anh sang )?young|khe young|thi nghiem young|khoang van|van sang van toi|giao thoa anh sang/,
     examples: ['giao thoa Young', 'khoảng vân', 'vân sáng vân tối', 'thí nghiệm Young'],
     data: {
       xLabel: 'vị trí trên màn y (mm)',

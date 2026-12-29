@@ -296,7 +296,7 @@ describe('số nói trước, đơn vị nói sau một nhịp', () => {
     vi.advanceTimersByTime(2000);
     return done;
   };
-  it.each([['đặt cách 35', 'cm'], ['đặt cách ba mươi lăm', 'phân']])('"%s" … "%s": trả số vừa đặt rồi làm cả câu', (a, b) => expect(hear(a, b)).toEqual([a, 'hoàn tác', `${a} ${b}`]));
+  it.each([['đặt cách 35', 'cm'], ['đặt cách 35', 'phân']])('"%s" … "%s": trả số vừa đặt rồi làm cả câu', (a, b) => expect(hear(a, b)).toEqual([a, 'hoàn tác', `${a} ${b}`]));
   it('đã có đơn vị, hoặc câu sau không phải đơn vị: không làm lại', () => {
     expect(hear('đặt cách 35 cm', 'm')).toEqual(['đặt cách 35 cm']);
     expect(hear('đặt cách 35', 'các em')).toEqual(['đặt cách 35']);

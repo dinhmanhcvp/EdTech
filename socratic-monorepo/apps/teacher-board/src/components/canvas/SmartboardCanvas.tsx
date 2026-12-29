@@ -44,7 +44,7 @@ import { buildBoardContext } from '../../utils/boardContext';
 import { liveFind, liveState, useLiveModel, type ModelAct } from '../../utils/liveModel';
 import { sayAfter, showOnModel, STORY_CMD, type StoryCmdEvent } from '../../utils/modelQa';
 import { isOrder, isUnsure, suggestOrders, voiceOrders } from '../../utils/voice/modelVoice';
-import { holdSpeech, speak, speakingText } from '../../utils/narrate';
+import { ASK_ALOUD, holdSpeech, speak, speakingText } from '../../utils/narrate';
 import { ClassroomPanel } from './ClassroomPanel';
 import { useClassroom } from '../../hooks/useClassroom';
 import { slimBlueprint } from '../../utils/classroomState';
@@ -79,7 +79,7 @@ import { userModelFor } from '../../utils/userModels';
 import { learnFromCorrection, preferredRoute, rememberRoute, syncPersonalGlyphs } from '../../utils/personalLearning';
 import { RoutePickChip } from './RoutePickChip';
 import { ModelJobsChip } from './ModelJobsChip';
-import { createVoiceBuild } from '../../utils/voice/voiceBuild';
+import { createVoiceBuild, isQuestion } from '../../utils/voice/voiceBuild';
 import { boardBrief, rephrase } from '../../utils/voice/rephrase';
 import { startStt } from '../../utils/voice/stt/manager';
 import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
@@ -261,7 +261,7 @@ function matchInstantStemBlueprintCore(effectiveHint: string): SimulationBluepri
   if (looksLikeWords(raw)) {
     const vi = matchViName(raw);
     if (vi) {
-      const viHit = routeLocally(vi.canon) ?? (vi.canon === raw ? null : matchInstantStemBlueprint(vi.canon));
+      const viHit = routeLocally(vi.canon) ?? (vi.canon === raw ? null : matchInstantBlueprint(vi.canon)); // chưa điền số: "d₂ − d₁" của công thức không phải số liệu
       if (viHit) return viHit;
     }
   }
@@ -353,6 +353,7 @@ function matchInstantStemBlueprintCore(effectiveHint: string): SimulationBluepri
   return null;
 }
 
+const CLOSE_MODEL = /^(?:(?:thôi|rồi|bây giờ|giờ) )*(?:đóng|tắt|cất) (?:cái )?(?:mô hình|mô phỏng|thí nghiệm)(?: (?:này|đó|đi|lại|nhé))*$/iu;
 export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   onApiCallSpy,
   apiEndpoint = '/api/v1/canvas/compile-lasso',
@@ -2480,6 +2481,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setSketchAlts(null);
     setTextDraft(null);
     setExtraH(0); // trang khác: chiều dài theo nội dung của trang đó
+    if (recogRef.current) stopVoice('Đã tắt mic vì sang trang khác. Chạm mic để nói tiếp.');
   };
   const withCurrentPage = () => {
     const n = pages.slice();
@@ -3164,7 +3166,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   const recogRef = useRef<{ abort: () => void; finish?: () => void } | null>(null);
   const voiceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const voiceBuildRef = useRef<ReturnType<typeof createVoiceBuild> | null>(null);
-  const stopVoice = (notice: string | null = null, ms = 4500) => {
+  /** câu báo quan trọng còn phải để yên tới lúc này, lời nhắc "Mic còn nghe" không đè lên */
+  const noticeHoldRef = useRef(0);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const stopVoice = (notice: string | null = null, ms = 6000) => {
+    askNextRef.current = false;
     if (voiceTimerRef.current) clearTimeout(voiceTimerRef.current);
     voiceTimerRef.current = null;
     voiceBuildRef.current?.dispose();
@@ -3177,12 +3183,20 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     setIsVoiceListening(false);
     setVoiceStandby(false);
     setVoiceNotice(notice);
-    if (notice) setTimeout(() => setVoiceNotice((cur) => (cur === notice ? null : cur)), ms);
+    clearTimeout(noticeTimerRef.current);
+    if (notice) noticeTimerRef.current = setTimeout(() => setVoiceNotice((cur) => (cur === notice ? null : cur)), ms);
   };
   // hỏi sẵn máy chủ có nhận giọng nói chuyên dụng không (chỉ khi có micro), để lần chạm mic đầu tiên quyết định được ngay không phải chờ mạng
   useEffect(() => {
     if (typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function') void fetchSttStatus();
+    // rời bảng (đổi tab, thu nhỏ) hoặc chạm nút đọc to: không để micro mở ngầm
+    const hide = () => document.hidden && recogRef.current && stopVoice('Đã tắt mic vì thầy cô rời bảng. Chạm mic để nói tiếp.', 15000);
+    const quiet = () => recogRef.current && stopVoice('Đã tắt mic để máy đọc.');
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener(ASK_ALOUD, quiet);
     return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener(ASK_ALOUD, quiet);
       voiceBuildRef.current?.dispose();
       try {
         recogRef.current?.abort();
@@ -3207,11 +3221,21 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   /** Lời nói là lệnh cho mô hình đang mở (hay hình trên bảng): làm ngay, báo đã làm gì. Trả false nếu không phải lệnh. */
   const lastActsRef = useRef<ModelAct[]>([]);
   /** `keep`: micro còn nghe tiếp lệnh sau; việc phải đọc thành tiếng thì vẫn dừng nghe */
-  const runVoiceOrder = (text: string, keep = false): boolean => {
+  const runVoiceOrder = (text: string, keep = false): boolean | string => {
+    if (keep && CLOSE_MODEL.test(text) && liveState()) {
+      setActiveBlueprint(null);
+      setVoiceNotice('Đã đóng mô hình. Mời nói tiếp…');
+      return true;
+    }
     const o = voiceOrders(text, liveState(), liveFind, lastActsRef.current);
     if (!o) return false;
     setIsVoiceQaOpen(false);
     const tell = (t: string) => stopVoice(t.length > 180 ? `${t.slice(0, 180)}…` : t, 5000);
+    if ('say' in o && keep && /\?$|không có .{2,40} để đổi/.test(o.say)) {
+      // bảng hỏi lại hay báo không đổi được thì phải nghe câu tiếp
+      setVoiceNotice(o.say);
+      return o.say;
+    }
     if ('say' in o) {
       tell(o.say);
       speak(o.say, true); // thầy cô bảo đọc thì đọc, dù chế độ đọc đang tắt
@@ -3231,13 +3255,12 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   const deliverUtterance = (text: string) => {
     if (!askNextRef.current && runVoiceOrder(text)) return;
-    stopVoice(`Đã nghe: "${text}"`, 2500);
     // chạm ô Hỏi AI trên bảng phấn: câu nói kế tiếp luôn là câu hỏi
     const asked = askNextRef.current;
-    askNextRef.current = false;
-    const question = asked || /\?|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|giải thích|(?<!\p{L})tính (?!chất|từ|cảm|dẫn)|hình này|đồ thị này/iu.test(text);
+    stopVoice(`Đã nghe: "${text}"`, 4000);
+    const question = asked || isQuestion(text) || /\?|tại sao|như thế nào|mấy điểm|là gì|bao nhiêu|vì sao|giải thích|(?<!\p{L})tính (?!chất|từ|cảm|dẫn)|hình này|đồ thị này/iu.test(text);
     // đọc nguyên một đề Lí, Hóa, Sinh: dựng tình huống trong đề, dù câu cuối là "tính…", "hỏi…"
-    if (!asked && problemModel(text)) {
+    if (!asked && !isQuestion(text) && problemModel(text)) {
       setIsVoiceQaOpen(false);
       void handleVisualize(text);
       return;
@@ -3319,7 +3342,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       rephrase: (t) => (askNextRef.current ? Promise.resolve([]) : rephrase(t, boardBrief(openIdRef.current === 'GEO_SOLID' ? null : liveState(), voiceFigure.scene()))),
       onStandby: setVoiceStandby,
       echo: speakingText,
-      isOrder: (t) => !askNextRef.current && isOrder(t, liveState(), liveFind, lastActsRef.current),
+      isOrder: (t) => !askNextRef.current && (CLOSE_MODEL.test(t) && !!liveState() || isOrder(t, liveState(), liveFind, lastActsRef.current)),
       unsure: (t) => !askNextRef.current && isUnsure(t, liveState(), liveFind, lastActsRef.current),
       order: (t) => !askNextRef.current && voiceNow.current.order(t, true),
       geo: {
@@ -3332,7 +3355,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         },
       },
       ask: (t) => {
-        stopVoice(`Đã nghe: "${t}"`, 2500);
+        askNextRef.current = false;
         setVoiceQaQuery(t);
         setVoiceQaNonce((n) => n + 1);
         setIsVoiceQaOpen(true);
@@ -3347,8 +3370,9 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       openNamed: (t) => {
         askNextRef.current = false;
         setIsVoiceQaOpen(false);
-        setFormulaInput(t);
-        void voiceNow.current.visualize(t);
+        const hint = spokenFunctions(t) ?? t;
+        setFormulaInput(hint);
+        void voiceNow.current.visualize(hint);
       },
       problem: (t) => (askNextRef.current ? null : problemModel(t)),
       live: (t) => (askNextRef.current ? null : liveProblem(t)),
@@ -3359,9 +3383,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         setLassoLoop([]);
         setFormulaInput('');
       },
-      banner: (t) => live() && setVoiceNotice(t),
+      banner: (t) => {
+        // vừa báo kho chưa có mô hình: "Đang mở…" của chính câu ấy và lời nhắc mic không đè lên
+        const left = noticeHoldRef.current - Date.now();
+        if (live() && !(left > 6500 && /^Đang mở/.test(t)) && !(left > 0 && /^Mic còn nghe/.test(t))) setVoiceNotice(t);
+      },
       deliver: (t) => live() && voiceNow.current.deliver(t),
-      finish: (n) => live() && n !== null && stopVoice(n || null, 6000),
+      finish: (n) => live() && n !== null && stopVoice(`${n ? `${n.replace(/\.$/, '')}. ` : ''}Đã tắt mic.`, 6000),
     });
     voiceBuildRef.current?.dispose();
     voiceBuildRef.current = vb;
@@ -3370,7 +3398,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     lastActsRef.current = [];
     recogRef.current = token;
     setIsVoiceListening(true);
-    setVoiceNotice('Đang nghe… Hỏi (vd "Tính BC"), yêu cầu vẽ (vd "Vẽ đồ thị sin 2x") đọc đề, hoặc ra lệnh liên tiếp cho hình đang mở (vd "thêm M là trung điểm AB, nối M với C", "tăng góc nghiêng"). Làm xong mỗi lệnh, micro còn nghe độ nửa phút để thầy cô sửa ("không phải 5 mà là 7", "hoàn tác"). Chạm mic để tắt.');
+    setVoiceNotice('Đang nghe. Đọc đề, bảo vẽ, chỉnh hình đang mở, hoặc hỏi. Chạm mic để tắt.');
     // không nghe thấy gì sau 12 giây: tự dừng thay vì treo "Đang nghe" mãi
     voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
     const heard = () => {
@@ -3395,7 +3423,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       onError: (code) => {
         if (!live()) return;
         if (code === 'not-supported') setIsVoiceQaOpen(true);
-        stopVoice(VOICE_ERRORS[code] ?? VOICE_ERRORS.other, 6000);
+        // mất mạng giữa câu: dùng nốt chữ đã nghe được, không vứt câu đang nói
+        if (code === 'network' && vb.text()) {
+          vb.end();
+          flashError('Mạng chập chờn nên mic đã tắt. Bảng dùng phần đã nghe được.', 8000);
+          if (live() && !vb.busy()) stopVoice(null);
+          return;
+        }
+        stopVoice(VOICE_ERRORS[code] ?? VOICE_ERRORS.other, 12000);
       },
       onEnd: () => {
         if (!live()) return;
@@ -3980,10 +4015,14 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     qlog({ kind: 'route', ok: false, text: said || undefined, meta: { via: 'none' } });
     setIsLoading(false);
     setRoutePick(said ? { query: said, from: '', at: Date.now() } : null);
-    flashInfo(
-      drawing ? 'Hiện trong cơ sở dữ liệu chưa có mô hình trực quan cho hình vẽ này.'
+    const say = drawing ? 'Hiện trong cơ sở dữ liệu chưa có mô hình trực quan cho hình vẽ này.'
         : said ? `Hiện trong cơ sở dữ liệu chưa có mô hình trực quan “${said.slice(0, 60)}${said.length > 60 ? '…' : ''}”.`
-          : 'Chưa đọc được phần vừa khoanh nên bảng không mở mô hình nào. Viết rõ hơn, hoặc bấm Sửa chữ để gõ lại.', 7000);
+          : 'Chưa đọc được phần vừa khoanh nên bảng không mở mô hình nào. Viết rõ hơn, hoặc bấm Sửa chữ để gõ lại.';
+    // đang nói: báo ngay trên dải của micro, kẻo dải vẫn ghi "Đang mở…"
+    if (recogRef.current) {
+      noticeHoldRef.current = Date.now() + 7000;
+      setVoiceNotice(`${say} Mời nói tiếp…`);
+    } else flashInfo(say, 7000);
   };
 
   const handleVisualize = async (overrideHint?: string) => {
@@ -4911,9 +4950,11 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       {voiceNotice && (
         <div
           data-testid="voice-notice-banner"
-          className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-xs shadow-sm"
+          role="status"
+          aria-live={isVoiceListening && !voiceStandby ? 'off' : 'polite'}
+          className="flex items-center gap-2 px-4 py-2 w-full pointer-events-auto rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[#1E40AF] text-base shadow-sm"
         >
-          <Mic className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+          {isVoiceListening ? <Mic className="w-5 h-5 text-rose-600 animate-pulse shrink-0" /> : <MicOff className="w-5 h-5 text-stone-400 shrink-0" />}
           <span>{voiceNotice}</span>
         </div>
       )}

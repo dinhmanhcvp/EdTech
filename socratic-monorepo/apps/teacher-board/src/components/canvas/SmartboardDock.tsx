@@ -742,10 +742,13 @@ export const AiFab: React.FC<AiFabProps> = ({
     }
   };
 
+  /** đĩa đang thu và micro đang mở: chạm là tắt micro */
+  const micHot = listening && !open;
+  const tap = () => (micHot ? onVoice() : setOpen((o) => !o));
   const handlePointerUp = (e: React.PointerEvent) => {
     if (!isDraggingRef.current) {
       justToggledByPointerRef.current = true;
-      setOpen((o) => !o);
+      tap();
       setTimeout(() => {
         justToggledByPointerRef.current = false;
       }, 80);
@@ -759,7 +762,7 @@ export const AiFab: React.FC<AiFabProps> = ({
 
   const handleClick = () => {
     if (justToggledByPointerRef.current) return;
-    setOpen((o) => !o);
+    tap();
   };
 
   let rootItems: HubItem[] = [
@@ -824,7 +827,7 @@ export const AiFab: React.FC<AiFabProps> = ({
       icon: listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />,
       run: () => {
         onVoice();
-        onAskQa?.();
+        if (!listening) onAskQa?.();
       },
       tone: listening ? 'text-rose-600 animate-pulse' : 'text-rose-600',
       activeTone: 'bg-rose-50 text-rose-700 ring-1 ring-rose-300',
@@ -1141,10 +1144,13 @@ export const AiFab: React.FC<AiFabProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          {...(micHot && {'aria-label': 'Mic đang nghe, chạm để tắt'})}
           title="Đĩa xoay AI: Chạm giữ để kéo di chuyển khắp bảng • Chạm nhẹ để đóng/mở đĩa công cụ AI"
           className={`relative z-10 rounded-full flex flex-col items-center justify-center cursor-grab active:cursor-grabbing transition-all duration-200 select-none ${
             open
               ? 'w-[64px] h-[64px] bg-[#F8F7F4] hover:bg-stone-100 border-2 border-[#DCD9D0] text-stone-900 shadow-inner'
+              : micHot
+              ? 'w-[60px] h-[60px] bg-rose-600 border border-rose-700 text-white ring-4 ring-rose-300 shadow-[0_8px_28px_rgba(15,23,42,0.22)]'
               : 'w-[54px] h-[54px] bg-white hover:bg-stone-50 border border-[#DCD9D0] text-stone-900 shadow-[0_8px_28px_rgba(15,23,42,0.22),0_2px_6px_rgba(15,23,42,0.08)] hover:scale-105'
           }`}
         >
@@ -1154,6 +1160,11 @@ export const AiFab: React.FC<AiFabProps> = ({
           >
             {busy ? (
               <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
+            ) : micHot ? (
+              <>
+                <Mic className="w-5 h-5 animate-pulse" />
+                <span className="mt-0.5 text-[9.5px] font-bold leading-none">Chạm: tắt</span>
+              </>
             ) : (
               <>
                 <span className="text-[15px] font-extrabold tracking-tight text-stone-800 leading-none font-sans">

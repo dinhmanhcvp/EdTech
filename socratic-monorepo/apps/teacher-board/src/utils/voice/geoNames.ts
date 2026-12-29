@@ -294,7 +294,7 @@ const VOCAB = new Set(
 const geometryOnly = (t: string) => !/(?<!\p{L})Ox?y/u.test(t) && (t.match(/\p{L}+'?/gu) ?? []).every((w) => /^(?:[A-Z]'?)+$/.test(w) || VOCAB.has(w.toLowerCase()));
 
 const NUMBER_WORD = /^(?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười|mươi|trăm|linh|lẻ|lăm|phẩy)$/u;
-const NUMBER_BEFORE = /^(?:gấp|bằng|=|kính|đáy|cao|bên|sinh|cạnh|căn|phần|chia|dài)$/u;
+const NUMBER_BEFORE = /^(?:gấp|bằng|=|kính|đáy|cao|bên|sinh|cạnh|căn|phần|chia|dài|rộng)$/u;
 /** số đọc thành chữ, "độ", "căn 2", "một phần ba" → cách viết bộ đọc đề hiểu */
 export function numbers(t: string): string {
   const w = t.split(' ');

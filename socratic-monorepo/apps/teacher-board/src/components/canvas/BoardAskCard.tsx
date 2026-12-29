@@ -130,7 +130,7 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
             <div className="text-[11px] text-stone-500">AI đọc những gì đang có trên bảng rồi mới trả lời</div>
           </div>
         </div>
-        <button type="button" data-testid="board-ask-close" onClick={onClose} title="Đóng" className="rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-900">
+        <button type="button" data-testid="board-ask-close" onClick={onClose} title="Đóng" className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 hover:text-stone-900">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -215,7 +215,7 @@ export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery 
             data-testid="board-ask-mic"
             onClick={onStartVoice}
             title="Nói câu hỏi"
-            className={`min-h-[44px] rounded-xl border px-3 transition ${isListening ? 'animate-pulse border-rose-400 bg-rose-600 text-white' : 'border-[#DCD9D0] bg-white text-cyan-700 hover:bg-cyan-50'}`}
+            className={`min-h-[44px] min-w-[44px] rounded-xl border px-3 transition ${isListening ? 'animate-pulse border-rose-400 bg-rose-600 text-white' : 'border-[#DCD9D0] bg-white text-cyan-700 hover:bg-cyan-50'}`}
           >
             {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </button>

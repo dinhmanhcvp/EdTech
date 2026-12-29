@@ -8,6 +8,12 @@ import {apiBase} from './apiBase';
 export {speechText};
 
 export const NARRATE_KEY = 'socratic.narrate';
+/** thầy cô chạm nút đọc: micro đang mở thì tắt để nhường loa */
+export const ASK_ALOUD = 'narrate:ask-aloud';
+export const readAloud = (text: string): void => {
+  window.dispatchEvent(new Event(ASK_ALOUD));
+  speak(text, true);
+};
 const listeners = new Set<(on: boolean) => void>();
 
 const RATES = [1, 1.25, 1.5, 1.75, 2];
@@ -31,6 +37,7 @@ export function setNarrate(on: boolean): void {
     waiting = '';
     stopVi();
   }
+  if (on) window.dispatchEvent(new Event(ASK_ALOUD));
   listeners.forEach((f) => f(on));
 }
 export function onNarrate(f: (on: boolean) => void): () => void {

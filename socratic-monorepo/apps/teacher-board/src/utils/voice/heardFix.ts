@@ -5,7 +5,7 @@
  * dính chỉ số với số đo ("f16n f28n"), nhầm "g" thành "d / dê / dây", và thay thuật ngữ bằng từ thường gần âm ("đá siêng").
  * Chỉ sửa khi lời đứng quanh cho biết chắc; còn lại để nguyên cho thầy cô thấy máy đã nghe gì.
  */
-import {fold} from './viNumber';
+import {fold, parseNumberAt} from './viNumber';
 
 /** âm gần giống nhau về một dạng: x = s, tr = ch, d = gi = r, bỏ thanh, n = ng = nh, t = c = ch ở cuối */
 const soundOf = (word: string): string => {
@@ -77,6 +77,12 @@ const HEARD: [RegExp, string][] = [
   [/^(?:dượng|tưởng)(?= (?:giúp|giùm|dùm|hộ|cho) (?:thầy|cô|em|mình)(?!\p{L}))/giu, 'dựng'],
   [/(?<!\p{L})mới phẩy(?=$| (?:nha|nhé|đó|chứ)(?!\p{L}))/giu, 'mới phải'],
   [/(?<=tần số [^.]{0,24}\d ?)hết(?!\p{L})/giu, 'héc'],
+  [/(?<!\p{L})dây (?:giày|giầy|dày) (?:ra|gia|da)(?!\p{L})/giu, 'dây dài ra'],
+  [/^(?:nồi|núi|nội) (?:(?:ép|ét|s) )?(?=với (?:tâm|điểm|trung điểm|đỉnh|\p{Lu}(?!\p{L})))/giu, 'nối S '],
+  [/(?<=cạnh \p{Lu}{2} [^.]{0,24})cho nên (?:mới|mười)(?= đi$| nhé$|$)/giu, 'cho lên 10'],
+  [/(?<=(?:xóa|xoá) (?:hết|sạch|hình|bảng|đi)[^.]{0,16}) (?:rồi )?(?:vẽ|làm) lại(?: đi| nhé)?$/giu, ''],
+  // "cạnh đáy là 6, còn đường cao là 4"
+  [/(?<=\d ?(?:cm|m)? ?)con (?=đường|cạnh|góc|chiều)/giu, 'còn '],
   // "từ trên cao 20 m", "cao 4 cm"
   [/(?<!\p{L})(?:tao|tàu)(?= \d+(?:,\d+)? ?(?:cm|m|mét|phân|xen ti mét)(?!\p{L}))/giu, 'cao'],
   [/(?<=\d )đô(?=$| (?:chứ|thôi|nhé|nha|lận)(?!\p{L}))/giu, 'độ'],
@@ -92,6 +98,15 @@ const tens = (s: string) =>
     // "hai lăm" = 25, "một trăm ba mốt" = 131; sau "phẩy", "nghìn" thì để bộ đọc số lo
     .replace(new RegExp(`(?<![\\p{L}\\d])(?<!(?:trăm|nghìn|ngàn|triệu|phẩy|chấm|lẻ|linh)\\s)(?:(${ONE}) trăm )?(${ONE}) (lăm|mốt)(?!\\p{L})`, 'giu'), (_m, h: string | undefined, t: string, u: string) => String(digit(h) * 100 + digit(t) * 10 + (/^l/iu.test(u) ? 5 : 1)))
     .replace(/(?<!\p{L})nửa (?=lít(?!\p{L}))/giu, '0,5 ');
+
+/** "sáu mươi độ", "không phẩy một", "mười lăm phân" → chữ số như Chrome thường ghi; số một chữ ("hai vật", "năm nay") để nguyên */
+const WORDS = /(?<!\p{L}|(?:phần|nghìn|ngàn|triệu|một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười|mươi|trăm|linh|lẻ) )(?:(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín|mười|mươi|trăm|linh|lẻ|phẩy)(?!\p{L}) ?)+/giu;
+const digits = (s: string) =>
+  s.replace(WORDS, (run) => {
+    const w = run.trim().split(' ');
+    const n = /mười|mươi|phẩy/iu.test(run) ? parseNumberAt(w.map(fold), 0) : null;
+    return n?.end === w.length ? String(n.value).replace('.', ',') + (run.endsWith(' ') ? ' ' : '') : run;
+  });
 
 const SEC = '(?:giây|dây|s|sờ)(?!\\p{L})';
 const UNITS: [RegExp, string][] = [
@@ -171,8 +186,10 @@ export function fixHeard(text: string): string {
   let s = text.normalize('NFC').replace(/\s+/g, ' ').trim();
   if (!s) return s;
   for (const [re, to] of ORDERS) s = s.replace(re, (m) => (/^\p{Lu}/u.test(m) ? to[0].toUpperCase() + to.slice(1) : to));
-  s = tens(s);
+  s = digits(tens(s));
   for (const [re, to] of HEARD) s = s.replace(re, to);
+  // "ba cạnh năm, sáu, bảy"
+  s = s.replace(/(?<=(?:ba|3) cạnh (?:(?:lần lượt|là|bằng) )*)(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)[ ,]+(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)[ ,]+(?:và )?(một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?!\p{L})/giu, (...m: string[]) => m.slice(1, 4).map((w) => parseNumberAt([fold(w)], 0)!.value).join(', '));
   // "sao cho an = 2nb": máy chép tên đoạn chữ thường
   s = s.replace(/(?<=sao cho )([a-zđ]{2}) ?= ?(\d) ?([a-zđ]{2})(?!\p{L})/giu, (_m, a: string, k: string, b: string) => `${a.toUpperCase()} = ${k} ${b.toUpperCase()}`);
   s = nearSound(s).replace(GRAVITY, '$1 g = $2 m/s² ');

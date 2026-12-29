@@ -32,7 +32,7 @@ describe('làm ngay từ chữ tạm', () => {
     vi.advanceTimersByTime(900);
     vb.final('đặt khối lượng là bốn mươi');
     vi.advanceTimersByTime(3000);
-    expect(done).toEqual(['đặt khối lượng là bốn', 'hoàn tác', 'đặt khối lượng là bốn mươi']);
+    expect(done).toEqual(['đặt khối lượng là bốn', 'hoàn tác', 'đặt khối lượng là 40']);
   });
 
   it('chữ chốt trùng chữ tạm thì không làm lần hai', () => {

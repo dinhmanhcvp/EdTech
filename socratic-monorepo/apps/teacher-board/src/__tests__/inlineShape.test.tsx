@@ -5,6 +5,8 @@ import {fitPlaneVertices, planeStats, triangleCenters, solidWire, shapeFromBluep
 import {makeSolidBlueprint} from '../utils/localRouter';
 import {InlineShape} from '../components/canvas/InlineShape';
 import type {Stroke} from '../utils/lassoGeometry';
+import {layoutGeo, toTikz} from '../utils/geoTools';
+import {geoSpeech} from '../utils/voice/geoSpeech';
 
 describe('hình phẳng tại chỗ', () => {
   it('khớp đỉnh vào khung, giữ tỉ lệ, đảo trục y', () => {
@@ -89,5 +91,14 @@ describe('InlineShape', () => {
     expect(screen.getAllByTestId('edge-visible')).toHaveLength(9);
     expect(screen.getAllByTestId('edge-hidden')).toHaveLength(3);
     expect(screen.getByTestId('shape-rotate-handle')).toBeTruthy();
+  });
+
+  it('cạnh được tô riêng hiện đúng màu trên bảng và trong mã xuất', () => {
+    const sc = geoSpeech('tô đỏ cạnh SA', geoSpeech('vẽ hình chóp S.ABCD đáy là hình vuông', null)!.scene)!.scene;
+    const v = layoutGeo(sc, sc.parts.length - 1, {x: 0, y: 0});
+    render(<InlineShape stroke={base({kind: 'solid', geo: {scene: sc}, sketch: v.sketch, w: v.w, h: v.h} as never)} boardScale={1} picked={false} {...handlers()} />);
+    const lines = [...screen.getAllByTestId('edge-visible'), ...screen.getAllByTestId('edge-hidden')];
+    expect(lines.filter((l) => l.getAttribute('stroke') === '#DC2626')).toHaveLength(1);
+    expect(toTikz(sc, 0)).toContain('cDC2626,very thick');
   });
 });

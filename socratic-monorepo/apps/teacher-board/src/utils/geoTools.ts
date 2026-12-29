@@ -1023,7 +1023,8 @@ export function toTikz(sc: GeoScene, upTo: number): string {
   const lines: string[] = ['\\begin{tikzpicture}[line join=round]'];
   fig.verts.forEach((_, i) => lines.push(`  \\coordinate (P${i}) at ${pt(i)};`));
   for (const e of fig.edges) {
-    const opt = [e.hidden ? 'dashed' : '', e.aux ? 'blue' : ''].filter(Boolean).join(',');
+    if (e.tint) lines.push(`  \\definecolor{c${e.tint.slice(1)}}{HTML}{${e.tint.slice(1)}}`);
+    const opt = [e.hidden ? 'dashed' : '', e.tint ? `c${e.tint.slice(1)},very thick` : e.aux ? 'blue' : ''].filter(Boolean).join(',');
     lines.push(`  \\draw${opt ? `[${opt}]` : ''} (P${e.a}) -- (P${e.b});`);
   }
   for (const poly of fig.polys) lines.push(`  \\fill[blue,opacity=0.15] ${poly.map((i) => `(P${i})`).join(' -- ')} -- cycle;`);

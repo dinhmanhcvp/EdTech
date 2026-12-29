@@ -39,7 +39,7 @@ export interface ShapeMeta {
    */
   sketch?: {
     verts: {x: number; y: number}[];
-    edges: {a: number; b: number; hidden: boolean; aux?: boolean}[];
+    edges: {a: number; b: number; hidden: boolean; aux?: boolean; tint?: string}[];
     labels: string[];
     /** tên điểm (hình dựng từ đề): dùng để chọn điểm bằng chạm */
     names?: string[];

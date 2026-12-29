@@ -10,7 +10,7 @@ import type {Grab3} from './Stage3D';
 import type {Grip, SceneData, Shape} from '../../utils/presets/types';
 import {allow, useVeil, VeilContext, veilScene, veilText} from '../../utils/problem/veil';
 import {BTN, ChalkBar, ControlPanel, PANEL, Readouts, initialP, initialS, liveControls, shown} from './Controls';
-import {liveChanged, useLiveModel, type LiveControl} from '../../utils/liveModel';
+import {liveChanged, livePace, useLiveModel, type LiveControl} from '../../utils/liveModel';
 import {sceneEffects} from '../../utils/story';
 import {LabelFooter, LabelSet} from '../LabelMode';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
@@ -315,7 +315,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string; he
     const loop = (now: number) => {
       const dt = Math.min(Math.max(0, now - last) / 1000, 0.1); // giờ của khung hình đầu có thể sớm hơn lúc bấm chạy
       last = now;
-      cur += dt;
+      cur += dt * livePace();
       const n = cur;
       if (n < tm.max) setT(n);
       else if (tm.loop) {
@@ -442,6 +442,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string; he
       onSet(k, data.toggles?.some((x) => x.key === k) ? Number(v) : v); // khóa khai cho lời nói là lựa chọn '1' / '0'
     },
     run: tm && play,
+    going: playing,
     reset: () => (setPs(initialP(data)), setSs(initialS(data)), setT(0), setLap(0)),
   }));
   const setS = (k: string, v: string) => setSs((x) => ({...x, [k]: v}));

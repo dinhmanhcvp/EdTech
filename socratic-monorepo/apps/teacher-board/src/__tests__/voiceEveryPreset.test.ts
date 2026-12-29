@@ -188,6 +188,9 @@ describe('lời chung chung trên mọi mô hình', () => {
             const down = /trái|yếu|nhỏ|chậm|lạnh|tối|gần|nhẹ|thấp|ngắn|loãng|ít|hạ|xuống/.test(text);
             const moved = c && (fitControl(c, a.value) as number) - Number(c.value);
             if (!c || (down ? moved! > 0 : moved! < 0)) bad.push(`${id} «${text}» → ${JSON.stringify(a)}`);
+          } else if (a.do === 'pace') {
+            // không có đại lượng nào hợp thì là nhịp chiếu
+            if (!/nhanh|chậm/.test(text) || a.k < 1 !== /chậm/.test(text)) bad.push(`${id} «${text}» → nhịp ${a.k}`);
           } else bad.push(`${id} «${text}» → ${a.do}`);
         }
       }

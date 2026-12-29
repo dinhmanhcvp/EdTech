@@ -4,6 +4,7 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {SimulationBlueprint, CurriculumLevel} from '@socratic/types';
 import {sci} from '../utils/presets/sceneKit';
 import {fmtNum} from '../utils/mathExpr';
+import {livePace} from '../utils/liveModel';
 import {Slider} from './StemModelEngines';
 import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
 import {MarkLayer} from './families/MarkLayer';
@@ -87,7 +88,7 @@ export const GasEngine: React.FC<Props> = ({blueprint}) => {
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // rAF có thể báo mốc sớm hơn performance.now() → dt âm làm chỉ số mảng âm
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) * livePace(); // rAF có thể báo mốc sớm hơn performance.now() → dt âm làm chỉ số mảng âm
       last = now;
       setU((x) => (x + dt / 10) % 1);
       raf = requestAnimationFrame(tick);
@@ -244,7 +245,7 @@ export const DoublePendulumEngine: React.FC<Props> = () => {
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
-      const dt = Math.max(0, Math.min(0.033, (now - last) / 1000));
+      const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)) * livePace();
       last = now;
       const S = sim.current;
       const steps = Math.max(1, Math.ceil(dt / 0.0025));
@@ -366,7 +367,7 @@ export const CoriolisEngine: React.FC<Props> = () => {
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); // rAF có thể báo mốc sớm hơn performance.now() → dt âm làm chỉ số mảng âm
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) * livePace(); // rAF có thể báo mốc sớm hơn performance.now() → dt âm làm chỉ số mảng âm
       last = now;
       setT((x) => (x + dt > path.tHit + 0.7 ? 0 : x + dt));
       raf = requestAnimationFrame(loop);

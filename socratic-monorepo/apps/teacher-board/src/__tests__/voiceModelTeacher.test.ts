@@ -3,7 +3,7 @@ import React from 'react';
 import {act, cleanup, render} from '@testing-library/react';
 import {afterEach, describe, expect, it} from 'vitest';
 import {SimulationWidget} from '../components/canvas/SimulationWidget';
-import {clearLiveHistory, liveDo, liveFind, liveState, type LiveState} from '../utils/liveModel';
+import {clearLiveHistory, liveDo, liveFind, livePace, liveState, type LiveState} from '../utils/liveModel';
 import {showOnModel} from '../utils/modelQa';
 import {trialBlueprint} from '../utils/trialModel';
 import {clearVoicePending, isOrder, suggestOrders, voiceOrders} from '../utils/voice/modelVoice';
@@ -179,5 +179,20 @@ describe('lỗi gặp trên bảng thật', () => {
   it('câu mở một đề không phải lệnh chỉnh', async () => {
     await open('PHYS_DC_CIRCUIT');
     expect(isOrder('cho mạch điện gồm hai điện trở R1 bằng 6 ôm và R2 bằng 12 ôm mắc song song', liveState(), liveFind)).toBe(false);
+  });
+  it('"chạy chậm lại" chỉ đổi nhịp chiếu, không đụng số liệu; hoàn tác được', async () => {
+    await open('PHYS_PENDULUM');
+    const before = JSON.stringify(liveState()!.controls.map((c) => c.value));
+    expect(await run('chạy chậm lại')).toContain('0,5 lần');
+    expect(await run('cho mô hình chạy chậm thôi')).toContain('0,25 lần');
+    expect(await run('chạy nhanh lên')).toContain('0,5 lần');
+    await run('hoàn tác');
+    expect(livePace()).toBe(0.25);
+    await run('tốc độ bình thường');
+    expect(livePace()).toBe(1);
+    expect(JSON.stringify(liveState()!.controls.map((c) => c.value))).toBe(before);
+    await run('chạy chậm lại');
+    cleanup();
+    expect(livePace()).toBe(1);
   });
 });

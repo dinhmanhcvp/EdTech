@@ -8,6 +8,7 @@ import {TheoryPanel, TheoryToggle, useTheory} from './families/TheoryPanel';
 import {marksOf} from '../utils/formulas';
 import type {CanvasMark} from '../utils/formulas';
 import {fmtNum} from '../utils/mathExpr';
+import {livePace} from '../utils/liveModel';
 import {
   FN_COLORS,
   GraphFn,
@@ -83,7 +84,7 @@ export const GraphEngine: React.FC<Props> = ({blueprint, isHologram = false}) =>
 
     let last = performance.now();
     const tick = (now: number) => {
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) * livePace();
       last = now;
       setPcfg((prev) => {
         const next = {...prev};

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLiveTurn } from "../utils/liveModel";
+import { livePace, useLiveTurn } from "../utils/liveModel";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { SimulationBlueprint } from "@socratic/types";
 import { fmtNum } from "../utils/mathExpr";
@@ -1640,7 +1640,7 @@ export const Sn2Engine: React.FC<Props> = () => {
     const tick = (now: number) => {
       if (last) {
         const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-        setProgress((p) => Math.min(1, p + dt / 6));
+        setProgress((p) => Math.min(1, p + (dt / 6) * livePace()));
       }
       last = now;
       raf = requestAnimationFrame(tick);

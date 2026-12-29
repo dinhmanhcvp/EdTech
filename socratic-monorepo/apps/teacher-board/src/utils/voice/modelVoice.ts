@@ -3,7 +3,7 @@
  * "bật vectơ lực", "làm nổi thiết diện lớn nhất", "chạy", "dừng", "đặt lại", "mô tả hình", "đọc số đo", "đọc câu hỏi", "gợi ý".
  * Đọc nhãn điều khiển của chính mô hình nên mô hình nào cũng dùng được, không có danh sách riêng từng bài. Câu hỏi thì trả null để đi đường Hỏi đáp AI.
  */
-import {coded, controlText, fitControl, lastChange, readoutsText, type LiveControl, type LivePart, type LiveState, type ModelAct} from '../liveModel';
+import {coded, controlText, fitControl, lastChange, readoutsText, type LiveControl, type LivePart, type LiveState, type ModelAct, livePace} from '../liveModel';
 import {storyOf} from '../story';
 import {PRESETS} from '../presets';
 import {soundKey} from './pickHeard';
@@ -632,6 +632,8 @@ function nameOnly(text: string, st: LiveState): VoiceOrder | null {
     const w = bareName(c).split(' ');
     return bareName(c) === s || (s === 'góc' && w[0] === 'góc') || w.some((_, i) => i > 0 && w.slice(0, i + 1).join(' ') === s);
   });
+  // "đổi khối lượng thành…" mà có khối lượng nước, khối lượng vỏ
+  if (hits.length > 1 && hits.length < 4 && / (?:bằng|là|thành)$/.test(tidy(text))) return {say: `Thầy cô muốn đổi ${hits.map((c) => c.label.replace(/ *\([^)]*\)/g, '')).join(' hay ')} bằng bao nhiêu?`};
   if (hits.length !== 1) return null;
   pending = {id: st.id, keys: [hits[0].key], intent: {value: null, dir: 0}, at: Date.now()};
   const picks = coded(hits[0]).map(([, w]) => w);
@@ -793,6 +795,25 @@ const NOT_THING = /(?<!\p{L})(?:các|em|bạn|lớp|tổ|nhóm|cô|thầy|mình|
 const GO = /^(?:(?:bây giờ|giờ|rồi|nào|bắt đầu|tiếp tục|thử) )*(?:(?:cho|để|làm cho) (?:bắt đầu )?((?:\p{L}+ ){0,3}?)(?:bắt đầu )?(?:chạy|rơi|quay|dao động|chuyển động|lăn|trượt|bay|hoạt động|đu đưa|lắc|sáng|vận hành|xuất phát)|(?:thả|buông|ném|bắn|phóng)(?: (?:rơi|tay|ra|nó|vật|quả \p{L}+|bóng|viên \p{L}+|con lắc|tên lửa))*|(?:xuất phát|khởi động|vận hành))(?: (?:đi|nào|xem|thử|luôn|tiếp|ngay|đã|thôi|coi))*$/u;
 const HALT = /^(?:(?:rồi|khoan|từ từ|thôi|nào|cho|nó|vật|hãy|tạm) )*(?:dừng|ngừng|ngưng|đứng(?= (?:im|yên|lại))|giữ(?= nguyên)|khoan|đợi(?= (?:chút|tí|đã))|stop)(?: (?:nó|vật|im|yên|nguyên|lại|ở|đây|đó|chỗ|này|đấy|chút|tí|một|hình|đã|đi|nào|thôi|ngay))*$/u;
 /** "cho vật rơi đi", "thả vật", "đứng im" */
+const PACE_TAIL = '(?: (?:lại|lên|xuống|hơn|thôi|đi|một|chút|tí|xíu|ít|nữa|gấp|đôi|để|xem|thấy|theo dõi|quan sát|kịp|cho|cả|lớp|các em|các bạn|mọi người|dễ|nhìn|quá|lắm|rồi|thật|mô hình|mô phỏng|thí nghiệm|hình))*';
+/** "chạy chậm lại", "chiếu nhanh lên", "tua chậm cho các em xem" */
+const PACE = new RegExp(`^(?:(?:thôi|giờ|bây giờ|rồi|nào|hãy|thử|vẫn|còn|hơi|mô hình|mô phỏng|thí nghiệm|hình) )*(?:(?:cho|để|làm cho) (?:\\p{L}+ ){0,3}?)?(?:nó )?(chạy|phát|chiếu|tua|diễn ra|quay)(?: (?:thật|hơi|vẫn|còn))* (chậm|nhanh|từ từ)(${PACE_TAIL})$`, 'u');
+/** "chậm lại", "nhanh lên chút nữa": chỉ là nhịp chiếu khi vừa chỉnh nhịp, hoặc mô hình không có đại lượng nào hợp */
+const BARE_PACE = new RegExp(`^(?:(?:thôi|giờ|vẫn|còn|hơi|cho|để|làm) )*(chậm|nhanh|từ từ)(${PACE_TAIL})$`, 'u');
+const EVEN_PACE = /^(?:(?:thôi|giờ|bây giờ|cho|để|chạy|chiếu|phát|về|trở lại|trở về|quay lại|quay về|trả) )*(?:với )?(?:(?:tốc độ|nhịp) (?:chạy |chiếu |phát )?(?:bình thường|thường|như cũ|cũ|ban đầu|thật)|(?:chạy|chiếu|phát) (?:lại )?bình thường)(?: (?:lại|đi|như cũ|thôi))*$/u;
+function paceOrder(text: string, st: LiveState, last: ModelAct[] | undefined, bare: boolean): VoiceOrder | null {
+  if (!st.canRun) return null;
+  const t = tidy(text).replace(/ (?:nhé|nha|ạ|nhỉ)(?= |$)/gu, '').trim();
+  if (EVEN_PACE.test(t)) return {acts: [{do: 'pace', k: 1}]};
+  // "cho xe chạy chậm lại": vận tốc của xe trước, mô hình không có mới là nhịp chiếu
+  const shown = bare || !/^(?:cho|để|làm cho) (?!(?:nó|vật|mô hình|mô phỏng|thí nghiệm|hình|cả|chạy|phát|chiếu|tua|quay)(?!\p{L}))/u.test(t);
+  const m = (shown ? PACE.exec(t)?.slice(2) : undefined) ?? (bare || last?.some((a) => a.do === 'pace') ? BARE_PACE.exec(t)?.slice(1) : undefined);
+  if (!m) return null;
+  // "chạy nhanh quá": chê, nên làm ngược lại
+  const slow = (m[0] !== 'nhanh') !== /quá|lắm|rồi/u.test(m[1]);
+  const by = /chút|tí|xíu|ít/u.test(m[1]) ? 1.5 : 2;
+  return {acts: [{do: 'pace', k: livePace() * (slow ? 1 / by : by)}]};
+}
 function runOrder(text: string, st: LiveState): VoiceOrder | null {
   if (!st.canRun) return null;
   const t = text.normalize('NFC').toLowerCase().replace(/[“”"!.,;]/g, ' ').replace(/(?<!\p{L})(?:nhé|nha|ạ|cô|các em)(?!\p{L})/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -1047,6 +1068,8 @@ export function voiceOrders(text: string, st: LiveState | null, find: (name: str
   if (!/(?<!\p{L})từ [^,]*(?:lên|xuống|đến|tới|sang)/iu.test(text)) text = text.replace(/(?<!\p{L})từ (?=(?:độ cao )?\d)/giu, 'ở ');
   // mô hình không có khối lượng: "500 gam" không được rơi vào đại lượng kí hiệu g
   if (NEW_MASS.test(tidy(text)) && !st.controls.some((c) => unitFamily(canonSliderUnit(c.unit) ?? '') === 'mass' || /khối lượng/iu.test(c.label))) return {say: 'Mô hình này không có khối lượng để đổi.'};
+  const paced = paceOrder(text, st, last, false);
+  if (paced) return paced;
   const f = plainText(tidy(text));
   if (UNDO.test(f) || UNDO.test(plainText(text))) return {acts: [{do: 'undo'}]};
   const back = /^(?:(?:hoan tac|undo)(?: lai)?|(lui)(?: lai)?) (mot|hai|ba|bon|nam|\d) (?:lan|buoc)(?: di| nhe| nua| lai)*$/.exec(f);
@@ -1077,7 +1100,7 @@ export function voiceOrders(text: string, st: LiveState | null, find: (name: str
   }
   if (o && 'acts' in o && pending && pending.answer !== text) pending = null;
   if (!asked && (!o || 'say' in o)) o = both(text, st, find, last) ?? o;
-  if (!o && !asked) o = nameOnly(text, st);
+  if (!o && !asked) o = paceOrder(text, st, last, true) ?? nameOnly(text, st);
   if (o) return o;
   // bỏ lời đệm rồi nghe lại như câu gọn
   const t = repair(tidy(text), st);

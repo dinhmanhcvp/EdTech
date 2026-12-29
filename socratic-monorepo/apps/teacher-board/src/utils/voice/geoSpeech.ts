@@ -361,12 +361,18 @@ function condition(text: string): [string, RegExp][] | null {
 }
 
 function revise(sc: Voiced, text: string): GeoHeard | null {
+  // "AB bằng 3 SA bằng 5": nhiều số đo trong một câu
+  const sizes = flat(text).replace(/^(?:cho|để|đặt|lấy) /u, '').split(/,? (?:(?:và|còn|với) )?(?=(?:(?:cạnh(?: bên| đáy)?|đoạn) )?[A-Z]{2} (?:bằng|dài|=) \d)/u);
+  const many = sizes.length > 1 && sizes.every((x) => condition(x)?.length === 1);
   const t = toldOf(sc);
   const known = sc.order.filter((n) => !n.startsWith('#'));
   const answer = (scene: GeoScene, say: string): GeoHeard => ({scene, fresh: false, sure: true, done: [say], missed: [], tells: []});
+  const clash = (what: string): GeoHeard => ({scene: sc, fresh: false, done: [], missed: [`Chưa đặt được ${what} vì trái với số đo đã cho, hình giữ nguyên`], tells: []});
   const fail = (what: string): GeoHeard => ({scene: sc, fresh: false, done: [], missed: [`Chưa sửa được “${what}”. Thử nói: đổi tên ${known[0]} thành ${'MNPQKE'.split('').find((n) => !sc.pts[n])}`], tells: []});
   const cmds = t.cmds.map(flat);
-  let head = t.head && flat(t.head);
+  // bộ đọc đề nhận "hình chóp … SA vuông góc với đáy", không nhận chữ "vẽ" đứng trước
+  const first = t.head && flat(t.head).replace(/^(?:vẽ|dựng) /u, '');
+  let head = first;
   // "bán kính không phải 3 mà là 4", "SA đổi lại thành 6": là đặt lại số đo
   text = text
     .replace(/^(.+?) không phải(?: là)? \d+(?:[.,]\d+)? mà(?: là)? (?=\d)/u, '$1 bằng ')
@@ -388,7 +394,7 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
   const root = () => (/đường cao [A-Z]{2} = /u.test(head!) ? freshFigure(head!) : (speak(head!, null)?.scene ?? null));
   /** dựng lại từ lịch sử đã sửa */
   const replay = (say: string, edited = -1): GeoHeard | null => {
-    let out: GeoScene | null = head === (t.head && flat(t.head)) ? t.root : root();
+    let out: GeoScene | null = head === first ? t.root : root();
     if (!out) return fail(say);
     const kept: string[] = [];
     for (const [i, c] of cmds.entries()) {
@@ -399,7 +405,7 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
       } else if (i === edited) return fail(c);
     }
     const {rot, roll, net, colors, hideHidden} = sc;
-    return answer(withTold({...out, rot, roll, net, colors, hideHidden}, head, head === (t.head && flat(t.head)) ? t.root : root()!, kept), say);
+    return answer(withTold({...out, rot, roll, net, colors, hideHidden}, head, head === first ? t.root : root()!, kept), say);
   };
 
   if (/^(?:vẽ|dựng|làm) lại (?:từ đầu|cho (?:đúng|từ đầu))$|^làm lại từ đầu$/u.test(text)) {
@@ -439,8 +445,8 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
     head = was;
   }
   // "góc B 45 độ thôi", "cạnh hình vuông bằng 4", "SA vuông góc với đáy": ghi thêm vào đề rồi dựng lại, giữ các việc đã làm
-  const more = head && t.root ? condition(flat(text)) : null;
-  if (more && (more[0][0].match(/(?<!\p{L})[A-Z]{1,3}(?!\p{L})/gu) ?? []).every((w) => [...w].every((n) => sc.pts[n]))) {
+  const more = head && t.root ? (many ? sizes.flatMap((x) => condition(x)!) : condition(flat(text))) : null;
+  if (more && (more.map(([x]) => x).join(' ').match(/(?<!\p{L})[A-Z]{1,3}(?!\p{L})/gu) ?? []).every((w) => [...w].every((n) => sc.pts[n]))) {
     const was = head;
     // "góc A bằng 30 độ" trên tam giác vuông tại A: thôi vuông
     const bent = /^góc ([A-Z]) bằng (\d+) độ$/u.exec(more[0][0]);
@@ -461,23 +467,38 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
     const again = read && !read.missed.length && !read.scene.ignored.length && read.scene.order.join() === t.root!.order.join() ? replay(more.map(([x]) => x).join(', ') + (freed && `, bỏ số đo ${freed}`)) : null;
     if (again?.done.length && toldOf(again.scene).cmds.length === cmds.length) {
       const seg = /^([A-Z]{2}) bằng /u.exec(more[0][0])?.[1];
+      const segs = more.flatMap(([x]) => /^([A-Z]{2}) bằng \d/u.exec(x)?.[1] ?? []);
       const key = (a: string, b: string) => [a, b].sort().join('');
       const shown = (s: GeoScene, k: string) => !!s.lengths?.some((l) => key(l.a, l.b) === k);
-      if (!seg || shown(again.scene, key(seg[0], seg[1]))) return again;
-      // số đo cũ nói sau, cùng đầu mút thì nhường trước
-      const old = [...head!.matchAll(/(?:,? (?:và )?)?(?<![\p{L}'])([A-Z])([A-Z]) (?:bằng|là|dài|=) \d+(?:[.,]\d+)?(?: (?:cm|dm|mm|m)(?!\p{L}))?/gu)]
-        .filter((m) => key(m[1], m[2]) !== key(seg[0], seg[1]) && (seg.includes(m[1]) || seg.includes(m[2])))
-        .reverse();
-      const full = head!;
-      for (const m of old) {
-        head = full.replace(m[0], '');
-        const next = replay(`${more[0][0]}, bỏ số đo ${m[1]}${m[2]}`);
-        if (next?.done.length && shown(next.scene, key(seg[0], seg[1])) && toldOf(next.scene).cmds.length === cmds.length) return next;
+      if (!seg || segs.every((x) => shown(again.scene, key(x[0], x[1])))) return again;
+      if (!many) {
+        // số đo cũ nói sau, cùng đầu mút thì nhường trước
+        const old = [...head!.matchAll(/(?:,? (?:và )?)?(?<![\p{L}'])([A-Z])([A-Z]) (?:bằng|là|dài|=) \d+(?:[.,]\d+)?(?: (?:cm|dm|mm|m)(?!\p{L}))?/gu)]
+          .filter((m) => key(m[1], m[2]) !== key(seg[0], seg[1]) && (seg.includes(m[1]) || seg.includes(m[2])))
+          .reverse();
+        const full = head!;
+        for (const m of old) {
+          head = full.replace(m[0], '');
+          const next = replay(`${more[0][0]}, bỏ số đo ${m[1]}${m[2]}`);
+          if (next?.done.length && shown(next.scene, key(seg[0], seg[1])) && toldOf(next.scene).cmds.length === cmds.length) return next;
+        }
+        head = was;
+        return clash(more[0][0]);
       }
-      head = was;
-      return {scene: sc, fresh: false, done: [], missed: [`Chưa đặt được ${more[0][0]} vì trái với số đo đã cho, hình giữ nguyên`], tells: []};
-    }
+    } else if (!many && read?.scene.ignored.some((x) => x.startsWith('Số đo vô lí'))) return clash(more[0][0]);
     head = was;
+  }
+  // đặt cùng lúc không được thì từng số một; hỏng một số thì hình cũ giữ nguyên
+  if (many) {
+    let out: GeoHeard | null = null;
+    const done: string[] = [];
+    for (const x of sizes) {
+      out = revise((out?.scene ?? sc) as Voiced, x);
+      if (!out && !x.match(/[A-Z](?=[A-Z]? )/gu)?.every((n) => sc.pts[n])) return null;
+      if (!out?.done.length || out.missed.length) return clash(x);
+      done.push(...out.done);
+    }
+    return {...out!, done};
   }
   // "bán kính bằng 5", "cho bán kính lớn lên thành 4"
   const across = /^(?:cho |đổi |sửa |để )?(?:đường tròn (?:này |đó |ấy )?(?:có )?)?đường kính (?:(?:lên|xuống|lại|là|bằng|=|thành|còn|phải|dài) )*(\d+(?:[.,]\d+)?)(?: ?(?:cm|m|xen ti mét|xăng ti mét|mét))?(?: thôi| cơ)?$/u.exec(text)?.[1];
@@ -603,7 +624,7 @@ function hint(sc: GeoScene, text: string): GeoHeard | null {
   const said = (text.match(/(?<![\p{L}])(?:[A-Z]'?)+(?![\p{L}])/gu) ?? []).flatMap((w) => w.match(/[A-Z]'?/g)!).filter((n) => v.includes(n));
   const odd = strange(text);
   if (/^tô(?!\p{L})/iu.test(text) && said.length && /(?<!\p{L})(?:đỏ|xanh|vàng|cam|tím|hồng|đen|cạnh|đoạn)(?!\p{L})/iu.test(text))
-    return {scene: sc, fresh: false, done: [], missed: [`Chưa chọn được màu hay tô riêng một cạnh. Thử nói: tô tam giác ${v.slice(0, 3).join('')}`], tells: []};
+    return {scene: sc, fresh: false, done: [], missed: [`Chưa rõ tô phần nào. Thử nói: tô đỏ cạnh ${v.slice(0, 2).join('')}, tô tam giác ${v.slice(0, 3).join('')}`], tells: []};
   if (!/^(?:nối|kẻ|vẽ|dựng|xóa|xoá|lấy|tô|kéo)(?!\p{L})/iu.test(text) || !said.length || !odd.length || text.split(' ').length > 12) return null;
   const a = said[0];
   // đừng gợi ý nối hai điểm đã nối
@@ -664,7 +685,8 @@ export function geoSpeech(heard: string, base: GeoScene | null): GeoHeard | null
   heard = heard.replace(/(?<!\p{L})nối ([A-Z]'?) (?:với|và|tới|đến) tâm ([A-Z]) (?:của )?(?:mặt |hình )?đáy(?: (?:dùm|giùm|dù|giúp|cho|cái|cô|thầy|em|mình|tôi|đi|nhé|nha))*(?!\p{L})/gu, (m, a: string, o: string) => (base && !base.pts[o] ? `gọi ${o} là tâm của đáy, nối ${a} với ${o}` : m))
     // "cái cạnh AB nhìn ngắn quá, cho lên 10 đi"
     .replace(/^(?:cái )?(cạnh|đoạn) ([A-Z]'?[A-Z]'?) (?:[^.\d]{1,30} )?(?:cho|đổi|sửa|tăng|giảm|kéo) (?:\p{L}+ ){0,2}?(?:lên|xuống|thành|bằng|còn) (\d+(?:[.,]\d+)?)/iu, '$1 $2 bằng $3');
-  heard = footName(heard)
+  // màu của từng mặt do bảng chọn để các mặt phân biệt nhau
+  heard = footName(heard.replace(/(?<!\p{L})tô (?:màu )?(?:đỏ|xanh|vàng|cam|tím|hồng|nâu)(?: lá| dương)? (?=(?:hết |tất cả |cả )?(?:các )mặt(?!\p{L}))/giu, 'tô màu ').replace(/(?<!\p{L})(bỏ|tắt|xóa|xoá) tô(?: màu)?(?!\p{L})/giu, '$1 màu').replace(/(?<!\p{L})(bỏ|tắt|xóa|xoá) (?:(?:hết|tất cả|toàn bộ|mọi|các) )+màu(?!\p{L})/giu, '$1 màu'))
     // "vẽ tam giác ABC nội tiếp đường tròn": đa giác và đường tròn đều là phần cho
     .replace(/(?<!\p{L})vẽ (?:cho (?:thầy|cô|em|mình) )?(?=(?:một )?(?:tam giác|tứ giác)(?: \p{Ll}+)? [A-Z]{3,4} (?:\p{Ll}+ )?nội tiếp (?:trong )?(?:nửa )?đường tròn)/giu, 'cho ')
     // hình thoi chỉ nói hai đường chéo, chưa đặt tên đỉnh

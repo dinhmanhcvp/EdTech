@@ -86,6 +86,7 @@ export const TrialLab: React.FC<{id: string; data: TrialData}> = ({id, data}) =>
     readouts: [['Số lần đã thử', String(n)], ...outs.map((o, k): [string, string] => [o.label, `${n ? `tần suất ${pct(counts[k] / n)}, ` : ''}xác suất lí thuyết ${pct(theory[k] ?? 0)}`])],
     set: (k, v) => change(() => (typeof v === 'string' ? setSs((x) => ({...x, [k]: v})) : setPs((x) => ({...x, [k]: v})))),
     run: (on) => on && add(100),
+    instant: true,
     reset: () => reset(run.seed),
   }));
   useNarration(

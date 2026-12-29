@@ -115,6 +115,20 @@ const HANGING = /(?<!\p{L})(?:lên|xuống|thành|là|bằng|sang|thêm|bớt|v�
 const FIXING = /(?<!\p{L})(?:nhầm|sai rồi|không phải (?:thế|vậy|như thế|như vậy)|không đúng|sửa|(?<!không |thay |biến )đổi|ý (?:tôi|thầy|cô|mình) là)(?!\p{L})/iu;
 /** phần nói nốt của một lệnh vừa làm: "lên 30 độ", "bằng 30", "30 độ" */
 const REST_OF_ORDER = /^(?=.)(?:(?:lên|xuống|thành|bằng|là|còn|đến)(?: đến)?(?: |$))?(?:(?:-?\d+(?:[.,]\d+)?|(?:(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|mốt|tư|lăm|trăm|phẩy|rưỡi)(?: |$))+) ?(?:độ|kg|ki ?lô(?: ?gam)?|cm|m\/s|m|mét|n|niu ?tơn|ôm|vôn|v|giây|s)?)?[.]?$/iu;
+/** câu cụt ở chỗ phải có số hay tên điểm ("hình trụ bán kính đáy", "AC bằng", "nối A với"): câu hỏi lại phần thiếu */
+export function owes(text: string): {ask: string; point?: true} | null {
+  const t = text.replace(/[ ,.]+$/, '');
+  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+  const join = /(?<!\p{L})nối (?:điểm |đỉnh )?([A-Z]'?) (?:với|và|tới|đến)(?: điểm| đỉnh)?$/iu.exec(t);
+  if (join) return {ask: `Nối ${join[1].toUpperCase()} với điểm nào?`, point: true};
+  const line = /(?<!\p{L})(đường cao|(?:đường )?trung tuyến|(?:đường |tia )?phân giác)(?: kẻ| hạ| xuất phát)? từ(?: điểm| đỉnh)?$/iu.exec(t);
+  if (line) return {ask: `${cap(line[1])} kẻ từ đỉnh nào?`, point: true};
+  const side = /(?<![\p{L}'])([A-Z]'? ?[A-Z]'?) (?:có độ )?(?:bằng|dài)(?: là| bằng)?$/iu.exec(t);
+  if (side) return {ask: `${side[1].replace(' ', '').toUpperCase()} bằng bao nhiêu?`};
+  // "có AB là đường kính", "vẽ bán kính": không phải số đo
+  const size = /(?<!(?:là|vẽ|kẻ|nối|dựng|theo|một|hai|bỏ|xóa|xoá|đo|với|tính|tìm|thấy|xem|nhìn|rõ|hiểu|của|về) )(?<!\p{L})((?:bán|đường) kính(?: đáy)?|chiều (?:cao|dài|rộng)|đường sinh|cạnh (?:đáy|bên))(?: (?:là|bằng|dài))*$/iu.exec(t);
+  return size ? {ask: `${cap(size[1].toLowerCase())} bằng bao nhiêu?`} : null;
+}
 /** "đặt cách 35" đã làm, một nhịp sau mới nói "cm" */
 const LATE_UNIT = /^(?:độ|kg|ki ?lô(?: ?gam)?|g|gam|mm|cm|dm|m|km|mi ?li ?mét|xen ti mét|xăng ti mét|phân|mét|m\/s|n|niu ?tơn|ôm|vôn|v|a|am pe|giây|phút|s|hz|héc|lít|ml|mi ?li ?lít|w|oát|j|jun)[.]?$/iu;
 const ENDS_IN_NUMBER = /(?<!\p{L})(?:\d+(?:[.,]\d+)?|một|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín|mười|mươi|mốt|trăm|rưỡi)$/iu;
@@ -366,7 +380,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     if (h.ask && deps.ask && !whole()) {
       deps.ask(said());
       then(ASKED_NOTE);
-    } else then(geoSummary(h) || null);
+    } else then(owes(said())?.ask ?? (geoSummary(h) || null));
   };
   /** vẽ những gì đang nghe được, rồi làm việc `act` nếu có */
   const runGeo = () => {
@@ -440,7 +454,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   };
   /** hình ở chỗ thầy cô dừng (`still`) */
   let paused = '';
-  const shapeOf = (h: GeoHeard | null) => (h ? JSON.stringify([h.scene.pts, h.scene.aux, h.scene.circles]) : '');
+  const shapeOf = (h: GeoHeard | null) => (h ? JSON.stringify([h.scene.pts, h.scene.aux, h.scene.circles, h.scene.tints]) : '');
   /** đọc nối câu mới mà mất thứ đã vẽ: điểm, đoạn, hay bán kính đã cho */
   const dropped = (was: GeoHeard, h: GeoHeard) =>
     was.scene.order.some((n) => !h.scene.pts[n]) ||
@@ -516,6 +530,13 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     idle = setTimeout(() => {
       if (done || last || told) return;
       const text = said();
+      // "cạnh AB bằng…" trên hình đang có: hỏi số rồi chờ, câu sau đọc nối vào
+      const owed = owes(text);
+      if (owed && !owed.point && deps.geo?.hear(`${text} 5`, true)?.done.length) {
+        deps.banner(`${owed.ask} Mời nói tiếp…`);
+        quiet = setTimeout(() => consume(words().length, went ?? ''), patientMs);
+        return;
+      }
       if (HUMMING.test(text)) return consume(words().length, went ?? '');
       // "vẽ hàm số y bằng x bình trừ 4x": mở đồ thị mà mic vẫn nghe câu chỉnh
       if (deps.openNamed && (OPENS.test(text) || (deps.getOpenId() && /^(?:đổi|sửa|thay|chuyển) (?:lại )?(?:hàm số |đồ thị )?(?:thành|sang|lại) /iu.test(text))) && !ASKS.test(text) && spokenFunctions(text)) {
@@ -625,7 +646,9 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       if (!spoken(next).every((w) => read.has(w))) standby(false);
       const all = raw();
       const fixed = selfCorrect(all);
-      if (rejoin(mark) || (fixed !== all && fixed !== selfCorrect(raw(skip, mark)))) {
+      const owed = geo && owes(raw(skip, mark));
+      const answered = !!owed && (owed.point ? next.split(' ').length < 4 : REST_OF_ORDER.test(next));
+      if (answered || rejoin(mark) || (fixed !== all && fixed !== selfCorrect(raw(skip, mark)))) {
         // sửa vào đề, mô hình đang dựng: đọc tiếp như chưa hề dừng
         clearTimers();
         waiting = null;
@@ -709,10 +732,12 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
         const [was, old] = [still, paused];
         still = words().length;
         paused = shapeOf(geo);
+        const owed = owes(said());
+        if (geo && owed) return deps.banner(`${owed.ask} Mời nói tiếp…`);
         // câu nói thêm mà hình không đổi gì
         if (geo && !geo.fresh && was <= skip ? !geo.done.length && !geo.act && !geo.tells.length : geo && was > skip && still > was && !geo.act && paused === old) rescue(Math.max(was, skip), () => {});
       }, orderMs);
-      quiet = setTimeout(() => closeGeo(rest), whole() ? patientMs : h.ask ? idleMs : quietMs);
+      quiet = setTimeout(() => closeGeo(rest), whole() || owes(text) ? patientMs : h.ask ? idleMs : quietMs);
       return;
     }
     if (geo?.sure && still > skip && still < words().length) {
@@ -793,7 +818,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     last = r;
     if (!r) {
       if (changed) {
-        armIdle(order && DENIAL.test(text) ? idleMs : order && !HANGING.test(text) ? readyMs : order || (deps.openNamed && NAMED.test(text)) ? orderMs : idleMs);
+        armIdle(order && DENIAL.test(text) ? idleMs : order && !HANGING.test(text) ? readyMs : order || (deps.openNamed && NAMED.test(text)) || owes(text) ? orderMs : idleMs);
         // lời thường cũng hiện chữ đang nghe (trước đây im lặng tới lúc giao đi: trên điện thoại tưởng mic không nghe)
         if (text) deps.banner(`Đang nghe: “${clip(text)}”`);
       }

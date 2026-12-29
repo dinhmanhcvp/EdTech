@@ -24,7 +24,7 @@ export interface DrawnFigure {
   dim: 2 | 3;
   verts: {x: number; y: number}[];
   labels: string[];
-  edges: {a: number; b: number; hidden: boolean; aux: boolean}[];
+  edges: {a: number; b: number; hidden: boolean; aux: boolean; /** màu thầy cô chọn riêng cho đoạn này */ tint?: string}[];
   /** chỉ số đỉnh vẽ chấm (điểm phụ) */
   marks: number[];
   /** đa giác tô nhạt (thiết diện), chỉ số đỉnh theo thứ tự */
@@ -694,6 +694,11 @@ function trapezoidOrder(desc: BaseDesc, V: string[], L: (a: string, b: string) =
 function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) => number | undefined, side?: number, angleDeg?: number): Record<string, P2> {
   const out: Record<string, P2> = {};
   const [A, B, C, D] = names;
+  if (['rect', 'para'].includes(desc.kind)) {
+    // hai cạnh đối bằng nhau: đề cho BC, CD thay cho AD, AB
+    const given = L;
+    L = (a, b) => given(a, b) ?? (key2(a, b) === key2(A, B) ? given(C, D) : key2(a, b) === key2(A, D) ? given(B, C) : undefined);
+  }
   if (names.length === 3) {
     if (desc.kind === 'tri_eq') {
       const s = side ?? L(A, B) ?? L(B, C) ?? L(A, C) ?? 1.6;
@@ -1243,8 +1248,8 @@ function buildFigure(text: string, notes: string[]): Model | null {
     const bd = isRect ? null : describeBase(text, base).kind;
     const baseKind: BaseKind = isRect ? 'rect' : bd === 'rhombus' || bd === 'rect' || bd === 'square' ? bd : 'para';
     const side = T.all;
-    const w = isCube ? side ?? 1.6 : L(base[0], base[1]) ?? side ?? 1.8;
-    const d = isCube ? w : L(base[0], base[3]) ?? side ?? w * 0.7;
+    const w = isCube ? side ?? 1.6 : L(base[0], base[1]) ?? L(base[2], base[3]) ?? side ?? 1.8;
+    const d = isCube ? w : L(base[0], base[3]) ?? L(base[1], base[2]) ?? side ?? w * 0.7;
     const h = isCube ? w : L(base[0], top[0]) ?? side ?? w * 0.9;
     const m = model(`${box[1][0].toUpperCase()}${box[1].slice(1)} ${base.join('')}.${top.join('')}`, 3);
     const c = baseCoords({kind: baseKind}, base, (a, b) => (key2(a, b) === key2(base[0], base[1]) ? w : key2(a, b) === key2(base[0], base[3]) ? d : undefined), undefined, T.angle);
@@ -2954,6 +2959,8 @@ export interface GeoScene {
   roll?: number;
   /** tô màu từng mặt của khối */
   colors?: boolean;
+  /** màu riêng của từng đoạn: [đầu, cuối, mã màu] */
+  tints?: [string, string, string][];
   /** các phần của đề đang ẨN (bật/tắt từng phần a, b, c…); phần 0 luôn hiện. Nét tự vẽ thêm bằng dụng cụ thuộc phần 0 nên không mất khi bật/tắt */
   hiddenParts?: number[];
   /** khai triển thành lưới phẳng: 0 = khối, 1 = lưới (đang gấp/mở khi ở giữa) */
@@ -3189,6 +3196,11 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
     if (hidden && sc.hideHidden) return;
     edges.push({a: idx.get(a)!, b: idx.get(b)!, hidden, aux: true});
   });
+  for (const [a, b, tint] of sc.tints ?? []) {
+    const [i, j] = [idx.get(a), idx.get(b)];
+    const e = edges.find((q) => (q.a === i && q.b === j) || (q.a === j && q.b === i));
+    if (e) e.tint = tint;
+  }
 
   const labels = names.map((n) => {
     if (sc.hiddenLabels?.includes(n)) return '';
@@ -3786,7 +3798,7 @@ export function appendPart(sc: GeoScene, text: string, label?: string): GeoScene
   if (sc.labelOff) next.labelOff = sc.labelOff;
   // thêm yêu cầu (bằng chữ, dụng cụ thiết diện…) không được làm mất cách xem hình: góc xoay / độ nghiêng khớp nét vẽ tay, tô màu mặt,
   // ẩn nét khuất, tên/điểm/phần đang ẩn, số đo đã ghim (trước đây hình nhảy về góc SGK, mất độ nghiêng sau mỗi lần thêm)
-  for (const k of ['rot', 'roll', 'colors', 'hideHidden', 'hiddenLabels', 'hiddenPts', 'hiddenParts', 'measures', 'rigid', 'slice', 'lengths', 'radii'] as const) {
+  for (const k of ['rot', 'roll', 'colors', 'tints', 'hideHidden', 'hiddenLabels', 'hiddenPts', 'hiddenParts', 'measures', 'rigid', 'slice', 'lengths', 'radii'] as const) {
     if (sc[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(sc[k]));
   }
   if (more.length) next.lengths = [...(next.lengths ?? []), ...more];

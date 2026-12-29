@@ -7,7 +7,7 @@ import {StageBackdrop, canWebGL, paleInk, renderShape} from './SceneLab';
 import {GripRing, toScreen, toView, useChalkOn, useHold} from './HandControl';
 import {TheoryPanel, TheoryToggle, useTheory} from './TheoryPanel';
 import {quizTrial} from '../../utils/quizTrial';
-import {useLiveModel} from '../../utils/liveModel';
+import {livePace, useLiveModel, useLiveVersion} from '../../utils/liveModel';
 import {introOf, useNarration} from './Narration';
 import {marksOf} from '../../utils/formulas';
 import type {FlowMark} from '../../utils/formulas/engines18';
@@ -60,7 +60,7 @@ const LiveShapes: React.FC<{draw: (t: number) => Shape[]}> = ({draw}) => {
   const [t, setT] = useState(0);
   useEffect(() => {
     if (reduced) return;
-    const id = setInterval(() => setT((v) => v + 0.05), 50);
+    const id = setInterval(() => setT((v) => v + 0.05 * livePace()), 50);
     return () => clearInterval(id);
   }, [reduced]);
   return <>{draw(t).map((sh, i) => renderShape(sh, i))}</>;
@@ -85,6 +85,7 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
     readouts: [['Bước đang xem', `${data.steps[step].title}. ${data.steps[step].body}`]],
     set: (_, v) => (setPlaying(false), setStep(Number(v) - 1)),
     run: (on) => (on && step >= last && setStep(0), setPlaying(on)),
+    going: playing,
     reset: () => (setPlaying(false), setStep(0)),
   }));
   useNarration(introOf(id, [`Quá trình có ${data.steps.length} bước: ${data.steps.map((x) => x.title).join('; ')}`, data.note]), [['Bước', `thứ ${step + 1} trên ${data.steps.length}. ${data.steps[step].title}. ${data.steps[step].body}`]]);
@@ -139,11 +140,13 @@ export const ProcessSteps: React.FC<{id: string; data: ProcessData}> = ({id, dat
     },
   });
 
+  useLiveVersion(); // đổi nhịp chiếu thì đặt lại bộ đếm
+  const beat = 2600 / livePace();
   useEffect(() => {
     if (!playing) return;
-    const t = setInterval(() => setStep((s) => (s >= last ? s : s + 1)), 2600);
+    const t = setInterval(() => setStep((s) => (s >= last ? s : s + 1)), beat);
     return () => clearInterval(t);
-  }, [playing, last]);
+  }, [playing, last, beat]);
   useEffect(() => {
     if (step >= last) setPlaying(false);
   }, [step, last]);

@@ -2390,10 +2390,13 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       const sk = sh.sketch;
       for (const e of sk.edges) {
         ctx.setLineDash(e.hidden ? [7, 6] : []);
+        const usual: string | CanvasGradient | CanvasPattern = ctx.strokeStyle;
+        if (e.tint) ctx.strokeStyle = e.tint;
         ctx.beginPath();
         ctx.moveTo(ox + sk.verts[e.a].x, oy + sk.verts[e.a].y);
         ctx.lineTo(ox + sk.verts[e.b].x, oy + sk.verts[e.b].y);
         ctx.stroke();
+        ctx.strokeStyle = usual;
       }
       ctx.setLineDash([]);
       sk.verts.forEach((p, i) => ctx.fillText(sk.labels[i] ?? '', ox + p.x + 6, oy + p.y - 6));

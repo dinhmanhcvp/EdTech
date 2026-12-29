@@ -1,3 +1,14 @@
+# 2026-12-29 (67) — Giọng nói: nhiều số đo trong một câu, tô màu từng cạnh, chiếu nhanh chậm, câu cụt thì hỏi phần thiếu (`apps/teacher-board`)
+
+- **Yêu cầu của thầy cô:** làm nốt các việc còn lại của mục (66).
+- **Nhiều số đo trong một câu:** "AB bằng 3 SA bằng 5", "cho AB bằng 3 và SA bằng 5" đặt cùng lúc trên chóp, lăng trụ, hộp, tam giác, tứ giác (`revise` trong `geoSpeech.ts`). Số đo trái nhau thì báo và giữ nguyên hình. Hai lỗi cũ lộ ra khi làm: hình vẽ bằng câu có chữ "vẽ" kèm điều kiện ("vẽ hình chóp… SA vuông góc với đáy") không nhận thêm số đo; "BC bằng 4" trên hình chữ nhật, bình hành, hộp bị bỏ qua vì chỉ đọc AD.
+- **Tô màu từng cạnh:** "tô đỏ cạnh SA", "tô cạnh AB màu đỏ AC màu xanh lá", "đổi màu SA sang tím", "bỏ màu cạnh SA" (chỉ cạnh ấy), "bỏ hết màu". Lưu ở `scene.tints`, ra cả mã TikZ. Tô một tam giác bằng màu nói ra thì viền theo màu ấy, nền vẫn do bảng chọn; tô "các mặt" cũng do bảng chọn.
+- **Nhịp chiếu:** "chạy chậm lại", "tua chậm", "chạy nhanh lên", "tốc độ bình thường", hoàn tác được. Chỉ đổi nhịp chiếu (0,25 đến 4 lần), không đổi số liệu; trước đó "chạy chậm lại" ở bài ném ngang lặng lẽ hạ v₀ từ 12 xuống 6. "Chậm lại" nói trơn vẫn ưu tiên đại lượng hợp nghĩa của mô hình, trừ khi vừa chỉnh nhịp. Đóng mô hình hay đặt lại thì về nhịp thường.
+- **Câu bị chép cụt:** "hình trụ bán kính đáy…", "AC bằng…", "nối A với…", "kẻ đường cao từ…" thì vẽ phần đã nghe, hỏi "Bán kính đáy bằng bao nhiêu?", câu sau chỉ cần nói "7" hay "M" là nối vào. "Đổi khối lượng thành…" mà có hai khối lượng thì hỏi đổi cái nào. Phần Chrome đã bỏ mất thì vẫn phải nói lại.
+- **Đo bằng tiếng đọc máy qua Chrome thật, AI đã lưu lại:** bốn bộ không lùi, 109/120, 251/270, 264/300, 295/303. Các câu mới của mục này chỉ thử bằng chữ đưa thẳng vào bảng, chưa phát thành tiếng.
+- **Kiểm:** toàn bộ bài kiểm bảng 11.243 ca đạt, 4 ca bỏ qua, `chalkWalk` 85/85, e2e 2/2, tsc sạch. Một ca của `voiceEveryPreset` đổi theo hành vi mới: "nhanh lên", "chậm lại" ở mô hình không có đại lượng hợp nghĩa nay là nhịp chiếu. Python không đổi nên không chạy lại pytest.
+- **Còn lại:** chưa thử bằng giọng thầy cô thật, tiếng vang và loa trong lớp; màu cạnh, nút đỏ và dải báo mới kiểm bằng bài kiểm, chưa nhìn trên màn hình. Mô hình không có nút chạy (cân bằng hóa học, hô hấp tế bào…) chưa chỉnh được nhịp chiếu. Đề di truyền mới có vật rời, chưa có mô hình.
+
 # 2026-12-29 (66) — Giọng nói dùng liền cả tiết: thử như thầy cô đứng lớp, sửa chỗ khó dùng và không hợp logic (`apps/teacher-board`)
 
 - **Yêu cầu của thầy cô:** chia trợ lý thử kĩ phần giọng nói như người dùng, sửa điểm UX kém và chỗ không hợp logic.

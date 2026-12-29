@@ -149,6 +149,7 @@ const VOCAB = new Set(
     'đều cân chữ nhật thoi bình hành thang giữa khác mới cái này đó vừa rồi xong bước thao tác trước sau hoàn tác làm lại quay khôi phục lùi khai triển trải gập gấp nhìn hướng ban đầu mặc định lúc cũ về vị trí như trở ' +
     'phóng to thu nhỏ lớn bé dịch chuyển dời di đưa đẩy nâng hạ trái phải chính gần sát phía ra đi thêm nữa tiếp nó chiều mở rộng hẹp chút tí ít nhẹ nhiều mạnh hẳn ngược kim đồng hồ xoay lật nghiêng ngửa úp ' +
     'đứng ngay chia tỉ tỷ số theo đặt kí ký hiệu sửa chỉnh phần thêm điểm ' +
+    'đỏ xanh lá cây dương lam nước biển da trời vàng cam tím hồng nâu đen lại sang ' +
     'ngang bán tia chứa luôn đỉnh cạnh trung trực đường điểm hình kẻ vẽ dựng gọi lấy kéo đánh dấu trùng không gian có được').split(' '),
 );
 const known = (t: string) => VOCAB.has(t) || /^\d*(?:[A-Z]'?\d?)+$/.test(t) || /^\d+(?:[.,/:]\d+)?(?:°|độ)?$/.test(t);
@@ -1402,6 +1403,64 @@ function unsure(sc: GeoScene, s: string): never {
   return miss(`${UNSURE}. Thử nói: ${hint}`);
 }
 
+// ------------------------------------------------------------------ màu riêng của từng đoạn
+const INKS: [RegExp, string, string][] = [
+  [/^đỏ$/, 'đỏ', '#DC2626'],
+  [/^xanh (?:lá|lá cây)$/, 'xanh lá', '#16A34A'],
+  [/^xanh/, 'xanh dương', '#2563EB'],
+  [/^vàng$/, 'vàng', '#CA8A04'],
+  [/^cam$/, 'cam', '#EA580C'],
+  [/^tím$/, 'tím', '#7C3AED'],
+  [/^hồng$/, 'hồng', '#DB2777'],
+  [/^nâu$/, 'nâu', '#92400E'],
+  [/^đen$/, 'đen', ''],
+];
+const INK = '(?:đỏ|xanh(?: lá cây| lá| dương| lam| nước biển| da trời)?|vàng|cam|tím|hồng|nâu|đen)';
+/** "tô đỏ SA", "SB màu xanh", "tô SA SB màu tím", "bỏ màu SA"; tam giác, đáy thì tô mặt và viền theo màu ấy */
+function paint({sc, s}: Ctx): GeoStep | null {
+  const off = /^(?:bỏ|tắt|xóa|xoá)(?: tô)? màu/.test(s);
+  const toks = s.match(new RegExp(`(?<!\\p{L})(?:tô|đáy|${INK}|(?:[A-Z]'?){2,4})(?![\\p{L}'])`, 'gu')) ?? [];
+  const isInk = (w: string) => new RegExp(`^${INK}$`, 'u').test(w);
+  if (toks.some((w) => /[A-Z]/.test(w))) for (let i = toks.length; i--; ) if (toks[i] === 'đáy') toks.splice(i, 1); // "cạnh đáy BC"
+  const things = toks.filter((w) => /[A-Z]|đáy/.test(w));
+  // "tô tam giác SAB" không nói màu thì đi đường cũ
+  if (!/(?<!\p{L})(?:tô|màu)(?!\p{L})/u.test(s) || !things.length || (!off && !toks.some(isInk) && things.some((w) => names(w).length !== 2))) return null;
+  const jobs: [string, string][] = [];
+  let ink = '';
+  let held: string[] = [];
+  const flush = () => (jobs.push(...held.map((w): [string, string] => [w, off ? 'đen' : ink || 'đỏ'])), (held = []), (ink = ''));
+  for (const w of toks) {
+    if (w === 'tô') flush();
+    else if (!isInk(w)) held.push(w);
+    else if (!held.length) ink = w;
+    else {
+      // "tô đỏ SA, SB màu xanh": màu nói sau là của đoạn ngay trước nó
+      if (ink) jobs.push([held.pop()!, w]);
+      else held.forEach((x) => jobs.push([x, w])), (held = []);
+      if (ink) flush();
+    }
+  }
+  flush();
+  let out = clone(sc);
+  const did: string[] = [];
+  for (const [w, c] of jobs) {
+    const [, say, hex] = INKS.find(([re]) => re.test(c))!;
+    const ns = w === 'đáy' ? base(out) : need(out, names(w));
+    if (ns.length > 2 && !off) {
+      const face = run(out, `tô ${ns.length === 3 ? 'tam' : 'tứ'} giác ${ns.join('')}`, false);
+      if (face && 'scene' in face) out = face.scene;
+    }
+    const sides = ns.length === 2 ? [ns] : ns.map((n, i) => [n, ns[(i + 1) % ns.length]]);
+    for (const [a, b] of sides) {
+      out = {...seg(out, a, b)};
+      out.tints = (out.tints ?? []).filter(([x, y]) => !((x === a && y === b) || (x === b && y === a)));
+      if (hex) out.tints.push([a, b, hex]);
+    }
+    did.push(hex ? `${w} màu ${say}` : `${w} về màu thường`);
+  }
+  return {scene: out, say: did.join(', ')};
+}
+
 // ------------------------------------------------------------------ điều phối
 const DRAW = /đường|tuyến|phân giác|chiếu|vuông góc|song song|(?<!\p{L})nối|kéo dài|tô màu|nét|trung điểm|giao/u;
 
@@ -1426,8 +1485,10 @@ function run(sc: GeoScene, s: string, asked: boolean): GeoStep | null {
     const hide = /^(?:ẩn|bỏ|xóa|xoá|tắt)/.test(s);
     return {scene: {...clone(sc), hideHidden: hide}, say: hide ? 'Đã ẩn nét khuất' : 'Đã hiện nét khuất'};
   }
+  const inked = paint(ctx);
+  if (inked) return inked;
   if (/tô màu|bỏ màu|tắt màu/.test(s) && !/(?:tam|tứ) giác/.test(s)) {
-    if (/(?:bỏ|tắt|xóa|xoá).*màu/.test(s)) return {scene: {...clone(sc), colors: false}, say: 'Đã bỏ tô màu'};
+    if (/(?:bỏ|tắt|xóa|xoá).*màu/.test(s)) return {scene: {...clone(sc), colors: false, tints: undefined}, say: 'Đã bỏ tô màu'};
     if (!names(s).length && !/đáy/.test(s)) {
       if (sc.dim !== 3) miss('Chỉ tô màu được các mặt của khối');
       return {scene: {...clone(sc), colors: true}, say: 'Đã tô màu các mặt'};

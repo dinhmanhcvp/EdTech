@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useLiveModel } from '../utils/liveModel';
+import { livePace, useLiveModel } from '../utils/liveModel';
 import { setupHiDpiCanvas } from './visualKit';
 import {angleArc, glowPath, hatch, hudCard, lensBody, shadedBlock, stageFill} from '../utils/canvasKit';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
@@ -382,6 +382,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
         if (on && goingRef.current) timeRef.current = 0;
         goingRef.current = on;
       },
+      going: goingRef.current,
     }),
   }));
   const currentMode = activeMode === 'AUTO' ? ownMode : activeMode;
@@ -495,7 +496,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
     const renderLoop = () => {
       // theo đồng hồ thật: bấm giờ được chu kì con lắc trên hình, màn hình 60 Hz hay 120 Hz đều như nhau
       const now = performance.now();
-      const dt = goingRef.current ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
+      const dt = goingRef.current ? Math.min(0.05, Math.max(0, (now - last) / 1000)) * livePace() : 0;
       last = now;
       timeRef.current += dt;
       const t = timeRef.current;

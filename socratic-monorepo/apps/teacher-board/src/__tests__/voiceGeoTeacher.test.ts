@@ -1,6 +1,7 @@
 /** Lời giáo viên vẽ hình: lời sửa, tên chân đường cao, số đo mâu thuẫn, nội tiếp, tô, đường trung bình. */
 import {describe, expect, it} from 'vitest';
 import {geoSpeech, geoSummary, type GeoHeard} from '../utils/voice/geoSpeech';
+import {owes} from '../utils/voice/voiceBuild';
 
 const run = (...lines: string[]): GeoHeard => {
   let sc: GeoHeard['scene'] | null = null;
@@ -92,9 +93,9 @@ describe('giáo viên vẽ hình bằng lời', () => {
     expect(lengths(run('vẽ hình thoi có hai đường chéo 6 và 8'))).toEqual(['AC=6', 'BD=8']);
   });
 
-  it('tô tam giác; màu và cạnh riêng thì báo chưa được', () => {
+  it('tô tam giác; tô mà không nói phần nào có trên hình thì gợi ý', () => {
     expect(run(TG, 'tô màu tam giác ABC').scene.polys).toHaveLength(1);
-    expect(geoSummary(run(TG, 'tô đỏ cạnh BC'))).toMatch(/Chưa chọn được màu/);
+    expect(geoSummary(run(TG, 'tô đỏ cạnh SD'))).toMatch(/chưa có điểm S/);
   });
 
   it('sửa trung tuyến thành phân giác, kể cả khi dựng bằng "nối A với M"', () => {
@@ -132,5 +133,42 @@ describe('giáo viên vẽ hình bằng lời', () => {
     const h = run('vẽ hình chóp S.ABCD đáy là hình vuông', 'nối S với tâm O của đáy dùm');
     expect(Object.keys(h.scene.pts)).toContain('O');
     expect(lengths(run('vẽ tam giác ABC', 'cái cạnh AB nhìn ngắn quá cho lên 10 đi'))).toEqual(['AB=10']);
+  });
+  it.each([
+    ['vẽ hình chóp S.ABCD đáy là hình vuông SA vuông góc với đáy', 'cho AB bằng 3 và SA bằng 5', ['AB=3', 'AS=5']],
+    ['vẽ hình chóp S.ABCD đáy là hình chữ nhật', 'AB bằng 3 BC bằng 4 SA bằng 5', ['AB=3', 'AS=5', 'BC=4']],
+    ['vẽ hình hộp chữ nhật ABCD.EFGH', 'AB bằng 3 BC bằng 4 AE bằng 5', ['AB=3', 'AE=5', 'BC=4']],
+    [TG, 'AB bằng 3 còn AC bằng 4', ['AB=3', 'AC=4']],
+  ])('nhiều số đo trong một câu: %s, %s', (first, say, want) => {
+    const h = run(first, say);
+    expect(lengths(h)).toEqual(want);
+    const d = (a: string, b: string) => Math.hypot(...h.scene.pts[a].map((v, i) => v - h.scene.pts[b][i]));
+    for (const w of want) expect(d(w[0], w[1]), w).toBeCloseTo(Number(w.slice(3)), 3);
+  });
+
+  it('số đo mâu thuẫn trong một câu: báo rõ, hình giữ nguyên', () => {
+    for (const [first, say] of [[TG, 'AB bằng 3 AC bằng 9 BC bằng 4'], ['vẽ hình chóp S.ABCD đáy là hình vuông', 'AB bằng 3 BC bằng 4']]) {
+      const h = run(first, say);
+      expect(h.missed.join()).toMatch(/trái với số đo/);
+      expect(lengths(h)).toEqual([]);
+    }
+  });
+
+  it('câu cụt thì biết thiếu gì, câu trọn vẹn thì không hỏi', () => {
+    expect(owes('vẽ hình trụ bán kính đáy')?.ask).toBe('Bán kính đáy bằng bao nhiêu?');
+    expect(owes('vẽ tam giác ABC có AB bằng')?.ask).toBe('AB bằng bao nhiêu?');
+    expect(owes('kẻ đường cao từ')?.point).toBe(true);
+    for (const t of ['nối I với A cho các em thấy bán kính', 'đường tròn có AB là đường kính', 'vẽ bán kính', 'nối A với M', 'AB bằng 3', 'tính chiều cao']) expect(owes(t), t).toBeNull();
+  });
+
+  it('tô màu riêng từng cạnh, đổi màu, bỏ màu đúng cạnh ấy', () => {
+    const tints = (h: GeoHeard) => (h.scene.tints ?? []).map(([a, b, c]) => a + b + c);
+    const S = 'vẽ hình chóp S.ABCD đáy là hình vuông';
+    expect(tints(run(S, 'tô đỏ cạnh SA'))).toEqual(['SA#DC2626']);
+    expect(tints(run(S, 'tô cạnh AB màu đỏ AC màu xanh lá'))).toEqual(['AB#DC2626', 'AC#16A34A']);
+    expect(tints(run(S, 'tô đỏ cạnh SA', 'cho cạnh SB màu xanh', 'bỏ màu cạnh SA'))).toEqual(['SB#2563EB']);
+    expect(tints(run(S, 'tô đỏ cạnh SA', 'đổi màu SA sang tím', 'AB bằng 3 SA bằng 5'))).toEqual(['SA#7C3AED']);
+    expect(tints(run(S, 'tô đỏ cạnh SA', 'bỏ hết màu'))).toEqual([]);
+    expect(tints(run(TG, 'tô xanh cạnh đáy BC', 'đổi tên B thành D'))).toEqual(['DC#2563EB']);
   });
 });

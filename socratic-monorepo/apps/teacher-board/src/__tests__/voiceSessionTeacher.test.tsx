@@ -178,4 +178,12 @@ describe('một lượt nói trên lớp: đề và mô hình', () => {
     expect(value('Tốc độ ném')).toBe(18);
     expect(value('Độ cao')).toBe(20);
   });
+  it('câu bị chép cụt: hỏi phần thiếu, câu sau nối vào', async () => {
+    await say('vẽ tam giác ABC có AB bằng 5 AC bằng', 4);
+    expect(document.body.textContent).toContain('AC bằng bao nhiêu?');
+    await say('7', 3);
+    expect(document.body.textContent).toContain('AC bằng 7');
+    await say('nối A với', 4);
+    expect(document.body.textContent).toContain('Nối A với điểm nào?');
+  });
 });

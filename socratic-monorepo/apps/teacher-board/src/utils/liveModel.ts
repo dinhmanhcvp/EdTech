@@ -57,6 +57,10 @@ export interface LiveHandle {
   zoom?: (k: number) => void;
   /** chạy (true), dừng (false) */
   run?: (on: boolean) => void;
+  /** đang chạy hay không, để lời "chạy chậm lại" biết có phải bật lên không */
+  going?: boolean;
+  /** `run` là làm ngay một lượt, không có gì để chiếu nhanh, chậm */
+  instant?: boolean;
   reset?: () => void;
 }
 export type ModelAct =
@@ -65,6 +69,8 @@ export type ModelAct =
   | {do: 'clear'}
   | {do: 'run'; on: boolean}
   | {do: 'reset'}
+  /** chiếu nhanh, chậm gấp `k` lần giờ thật; số liệu của mô hình không đổi */
+  | {do: 'pace'; k: number}
   | {do: 'turn'; yaw: number; pitch: number}
   | {do: 'move'; dx: number; dy: number}
   | {do: 'zoom'; k: number}
@@ -86,6 +92,10 @@ export interface LiveState {
 }
 
 const handles = new Set<() => LiveHandle>();
+/** nhịp chiếu của mô hình đang mở: mọi vòng vẽ theo thời gian nhân `dt` với số này */
+let pace = 1;
+export const livePace = (): number => pace;
+export const PACES = [0.25, 4] as const;
 const watchers = new Set<() => void>();
 let version = 0;
 const changed = () => {
@@ -96,7 +106,7 @@ export function registerLive(get: () => LiveHandle): () => void {
   handles.add(get);
   changed();
   return () => {
-    if (get().title !== undefined) past.length = 0; // đóng mô hình thì bỏ lịch sử hoàn tác
+    if (get().title !== undefined) (past.length = 0), (pace = 1); // đóng mô hình thì bỏ lịch sử hoàn tác
     handles.delete(get);
     changed();
   };
@@ -278,7 +288,19 @@ export function liveDo(a: ModelAct, group?: ModelAct[]): {ok: boolean; say: stri
       h?.run!(a.on);
       return h ? {ok: true, say: a.on ? 'Mô hình đang chạy.' : 'Mô hình đã dừng.'} : {ok: false, say: 'Mô hình này không có phần chạy theo thời gian.'};
     }
+    case 'pace': {
+      const h = q.find((x) => x.run && !x.instant);
+      if (!h) return {ok: false, say: 'Mô hình này không có phần chạy theo thời gian.'};
+      const k = Math.min(PACES[1], Math.max(PACES[0], a.k));
+      const edge = k === pace && k !== 1 ? `, đã ${k < 1 ? 'chậm' : 'nhanh'} nhất` : '';
+      if (k !== pace) remember([{do: 'pace', k: pace}], group);
+      pace = k;
+      if (h.going === false) h.run!(true);
+      changed();
+      return {ok: true, say: k === 1 ? 'Nhịp chiếu bình thường.' : `Nhịp chiếu bằng ${viNum(Number(k.toFixed(2)))} lần bình thường${edge}, số liệu giữ nguyên.`};
+    }
     case 'reset': {
+      pace = 1;
       const all = q.filter((x) => x.reset);
       if (all.length) remember((liveState()?.controls ?? []).filter((c) => !c.hidden).map(inverseSet), group);
       all.forEach((h) => h.reset!());
@@ -377,7 +399,7 @@ export function domHandle(root: HTMLElement): Pick<LiveHandle, 'controls' | 'rea
       const b = presses.find((el, i) => key(el, i) === k);
       if (b && on(b) !== Number(v)) b.click();
     },
-    ...(run && {run: (go: boolean) => void ((run.dataset.on === 'true') !== go && run.click())}),
+    ...(run && {going: run.dataset.on === 'true', run: (go: boolean) => void ((run.dataset.on === 'true') !== go && run.click())}),
   };
 }
 

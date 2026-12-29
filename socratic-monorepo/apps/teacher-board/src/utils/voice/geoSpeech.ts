@@ -255,6 +255,10 @@ function bare(text: string): string {
     .replace(/(?<=(?<!\p{L})[A-Z]{2} )gấp (?:đôi|2|hai)(?: lần)? (?=[A-Z]{2}(?!\p{L}))/gu, 'bằng 2 ')
     .replace(/^(?:lấy|gọi|cho) (?:điểm )?(\S+) (?:nằm |ở )+(?:chính )?giữa (?:cạnh (?:bên )?|đoạn )?([A-Z]{2})$/iu, 'gọi $1 là trung điểm $2')
     .replace(/^trên (?:cạnh (?:bên )?|đoạn )?([A-Z]{2})[,]? lấy (?:điểm )?(\S+) (?:nằm |ở )*(?:chính )?giữa$/iu, 'gọi $2 là trung điểm $1')
+    // "chỗ góc A này phải là 60 độ", "từ B hạ đường vuông góc xuống AC, chân là K", "đường cao hạ từ A là 4"
+    .replace(/^(?:chỗ |ở )?góc ([A-Z]{1,3})(?: (?:này|đó|ấy|kia))?(?: (?:phải|là|bằng|cho|để|thành))+ (?=\d)/iu, (_m, p: string) => `góc ${p.toUpperCase()} bằng `)
+    .replace(/^từ (?:đỉnh )?([A-Z]) (?:hạ|kẻ|vẽ|dựng) (?:đường )?vuông góc (?:xuống|với|tới|đến|lên) (?:cạnh |đoạn )?([A-Z]{2})[,]? (?:có )?chân (?:là|tại|tên) (?:điểm )?([A-Z])$/iu, 'kẻ $1$3 vuông góc với $2')
+    .replace(/đường cao (?:hạ |kẻ )?từ (?:đỉnh )?([A-Z]) (?=(?:(?:là|bằng|dài|=) )*\d)/gu, 'đường cao $1H ')
     // "cho nó thành hình vuông", "ABC đều", "ba cạnh nó bằng nhau hết"
     .replace(/^(?!.*(?:đáy|vẽ|gọi|đổi)(?!\p{L}))(?:.* )?(?:là|thành) (tam giác đều|hình vuông|hình thoi|hình chữ nhật)(?: ấy)?$/iu, 'đổi thành $1')
     .replace(/^(?:cho )?(?:tam giác )?[A-Z]{3} đều$|^(?:thôi )?(?:cho |để )?(?:ba|3) cạnh (?:nó )?bằng nhau(?: hết)?(?: đi)?$/iu, 'đổi thành tam giác đều')
@@ -342,8 +346,10 @@ function condition(text: string): [string, RegExp][] | null {
   const is = (re: string) => new RegExp(`^${re}$`, 'u').exec(s);
   let m = is(`góc ([A-Z](?:[A-Z]{2})?) (?:${LINK})?(\\d+) ?(?:độ|°)`);
   if (m) return [[`góc ${m[1]} bằng ${m[2]} độ`, new RegExp(`góc ${m[1]} (?:bằng|là|=) \\d+ ?(?:độ|°)`, 'u')]];
-  m = is(`(?:cạnh |đoạn )?([A-Z]{2}) ${LINK}${SIZE}`);
+  m = is(`(?:cạnh (?:bên |đáy )?|đáy |đoạn )?([A-Z]{2}) ${LINK}${SIZE}`);
   if (m) return [[`${m[1]} bằng ${m[2]}`, new RegExp(`(?<!\\p{L})(?:${m[1]}|${m[1][1]}${m[1][0]}) (?:bằng|là|dài) ${SIZE}`, 'u')]];
+  m = is(`(?:cạnh (?:bên |đáy )?|đoạn )?([A-Z]{2}) (?:${LINK})?(?:gấp )?(đôi|\\d+(?:,\\d+)?)(?: lần)? ?(?:cạnh |đoạn )?([A-Z]{2})`);
+  if (m) return [[`${m[1]} = ${m[2] === 'đôi' ? 2 : m[2]}${m[3]}`, new RegExp(`(?<!\\p{L})${m[1]} (?:=|bằng|là|dài) [\\d,]+ ?(?:[A-Z]{2}|(?:cm|dm|mm|m)(?!\\p{L}))?`, 'u')]];
   m = is(`(?:độ dài )?cạnh(?: (?:của )?(?:hình vuông|hình thoi|tam giác đều|đáy))? ${LINK}${SIZE}`);
   if (m) return [[`cạnh bằng ${m[1]}`, new RegExp(`cạnh (?:bằng|là|dài) ${SIZE}`, 'u')]];
   m = is(`(?:chiều )?dài (?:${LINK})?${SIZE},? (?:và )?(?:chiều )?rộng (?:${LINK})?${SIZE}`);
@@ -362,9 +368,11 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
   const cmds = t.cmds.map(flat);
   let head = t.head && flat(t.head);
 
+  /** độ dài đường cao phải nằm trong đề thì tam giác mới đúng tỉ lệ */
+  const root = () => (/đường cao [A-Z]{2} = /u.test(head!) ? freshFigure(head!) : (speak(head!, null)?.scene ?? null));
   /** dựng lại từ lịch sử đã sửa */
   const replay = (say: string, edited = -1): GeoHeard | null => {
-    let out: GeoScene | null = head === (t.head && flat(t.head)) ? t.root : (speak(head!, null)?.scene ?? null);
+    let out: GeoScene | null = head === (t.head && flat(t.head)) ? t.root : root();
     if (!out) return fail(say);
     const kept: string[] = [];
     for (const [i, c] of cmds.entries()) {
@@ -375,7 +383,7 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
       } else if (i === edited) return fail(c);
     }
     const {rot, roll, net, colors, hideHidden} = sc;
-    return answer(withTold({...out, rot, roll, net, colors, hideHidden}, head, head === (t.head && flat(t.head)) ? t.root : speak(head!, null)!.scene, kept), say);
+    return answer(withTold({...out, rot, roll, net, colors, hideHidden}, head, head === (t.head && flat(t.head)) ? t.root : root()!, kept), say);
   };
 
   if (/^(?:vẽ|dựng|làm) lại (?:từ đầu|cho (?:đúng|từ đầu))$|^làm lại từ đầu$/u.test(text)) {
@@ -399,6 +407,21 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
     cmds.push(`đổi tên ${newest} thành ${call}`);
     return replay(`Đổi tên ${newest} thành ${call}`, cmds.length - 1);
   }
+  // "BC là 6 còn đường cao AH bằng 4", "AH dài 4" sau khi đã kẻ đường cao AH
+  const says = flat(text).replace(/^(?:còn|con|và) (?=đường cao)/u, '').split(/(?:,? (?:còn|con|và)|,) (?=đường cao)/u);
+  const tall = head && t.root && /tam giác [A-Z]{3}/u.test(head) ? new RegExp(`^(?:(?:cho|để|kẻ|vẽ|dựng) )*(đường cao )?([A-Z])([A-Z]) ${LINK}${SIZE}$`, 'u').exec(says[says.length - 1].replace(/ (?:thôi|cơ|mới đúng)$/u, '')) : null;
+  const side = says.length === 2 ? condition(says[0]) : null;
+  if (tall && t.root!.order.includes(tall[2]) && !t.root!.pts[tall[3]] && (tall[1] || cmds.some((c) => c.includes(`đường cao ${tall[2]}${tall[3]}`))) && says.length === (side ? 2 : 1)) {
+    const was = head;
+    const line = `đường cao ${tall[2]}${tall[3]} = ${tall[4]}`;
+    head = [...(side ?? []), [line, /đường cao [A-Z]{2} = [\d,]+(?: (?:cm|dm|mm|m)(?!\p{L}))?/u] as [string, RegExp]].reduce((h, [say, at]) => (at.test(h) ? h.replace(at, say) : `${h}, ${say}`), head!);
+    const rest = cmds.filter((c) => !c.includes(`đường cao ${tall[2]}${tall[3]}`));
+    if (root()?.pts[tall[3]]) {
+      cmds.splice(0, cmds.length, ...rest);
+      return replay([...(side ?? []).map(([x]) => x), line].join(', '));
+    }
+    head = was;
+  }
   // "góc B 45 độ thôi", "cạnh hình vuông bằng 4", "SA vuông góc với đáy": ghi thêm vào đề rồi dựng lại, giữ các việc đã làm
   const more = head && t.root ? condition(flat(text)) : null;
   if (more && (more[0][0].match(/(?<!\p{L})[A-Z]{1,3}(?!\p{L})/gu) ?? []).every((w) => [...w].every((n) => sc.pts[n]))) {
@@ -413,11 +436,13 @@ function revise(sc: Voiced, text: string): GeoHeard | null {
     head = was;
   }
   // "bán kính bằng 5", "cho bán kính lớn lên thành 4"
-  const r = /^(?:cho |đổi |sửa |tăng |giảm |để |lấy |chỉnh )?bán kính (?:(?:lớn|nhỏ|to|bé|tăng|giảm|dài|lên|xuống|lại|là|bằng|=|thành|còn|tới|đến|phải|chỉ) )*(\d+(?:[.,]\d+)?)(?: ?(?:cm|m|xen ti mét|xăng ti mét|mét))?(?: thôi| cơ)?$/u.exec(text)?.[1];
+  const across = /^(?:cho |đổi |sửa |để )?(?:đường tròn (?:này |đó |ấy )?(?:có )?)?đường kính (?:(?:lên|xuống|lại|là|bằng|=|thành|còn|phải|dài) )*(\d+(?:[.,]\d+)?)(?: ?(?:cm|m|xen ti mét|xăng ti mét|mét))?(?: thôi| cơ)?$/u.exec(text)?.[1];
+  const r = across ?? /^(?:cho |đổi |sửa |tăng |giảm |để |lấy |chỉnh )?(?:đường tròn (?:này |đó |ấy )?(?:có )?)?bán kính (?:(?:lớn|nhỏ|to|bé|tăng|giảm|dài|lên|xuống|lại|là|bằng|=|thành|còn|tới|đến|phải|chỉ) )*(\d+(?:[.,]\d+)?)(?: ?(?:cm|m|xen ti mét|xăng ti mét|mét))?(?: thôi| cơ)?$/u.exec(text)?.[1];
   if (r && head && /đường tròn/u.test(head)) {
-    const re = /bán kính(?: là| bằng| =)? (?:\d+(?:[.,]\d+)?|R)/u;
-    head = re.test(head) ? head.replace(re, `bán kính ${r}`) : `${head} bán kính ${r}`;
-    return replay(`Bán kính ${r}`);
+    const re = /(?:bán|đường) kính(?: là| bằng| =)? (?:\d+(?:[.,]\d+)?|R)/u;
+    const size = `${across ? 'đường' : 'bán'} kính ${r}`;
+    head = re.test(head) ? head.replace(re, size) : `${head} ${size}`;
+    return replay(size[0].toUpperCase() + size.slice(1));
   }
   // "AB bằng 5" nói trơn trên hình đã cho AB: là đổi số đo ấy
   const mild = text.replace(/ (?:thôi|cơ|mới đúng)$/u, '');

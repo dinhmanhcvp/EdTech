@@ -1,3 +1,18 @@
+# 2026-12-29 (65) — Số đo trên hình: độ dài bằng chữ, bán kính, tỉ số, số viết tay, TikZ; giọng nói hiểu thêm cách nói (`apps/teacher-board`)
+
+- **Yêu cầu của thầy cô:** làm nốt các việc còn lại của mục (64).
+- **Số đo trên hình** (`geoLengths.ts`, `geoMarks.ts`): ghi cả độ dài bằng chữ ("AB = 2x", "SA = a√2"), bán kính, đường kính (`scene.radii`). Hình nón, trụ, cầu nhận "cao 4 cm", "bán kính đáy 3 cm" không cần dấu bằng. Tam giác cho đường cao, tam giác nội tiếp cho bán kính, điểm cho khoảng cách tới tâm: dựng đúng tỉ lệ. Chỉ có "(O; R)" thì không ghi nhãn.
+- **Tỉ số:** `plainLengths` đưa "SA bằng hai lần cạnh AB", "AB gấp đôi BC" về "SA = 2AB", "đường cao hạ từ A bằng 4" về "đường cao AH = 4". Trước đó câu gõ "SA = 2 lần cạnh AB" bị đọc thành SA = 2 và ghi nhãn sai. "AB = 2BC" trên hình chữ nhật, bình hành, thang nay đúng tỉ lệ, không có nhãn.
+- **TikZ:** có đường tròn, cung, đường cong và nhãn số đo.
+- **Số viết tay cạnh hình** (`geoInkLengths.ts`): bộ đọc riêng chỉ cho chữ số, dấu phẩy, đơn vị, chữ a; không chắc thì giữ nguyên nét. `sevenOrTwo` trong `inkRecognizer.ts` sửa số 7 một nét bị đọc thành 3 và số 2 có móc bị đọc thành 1, áp dụng cho cả bảng. Đo bằng nét GIẢ LẬP: đúng cả hai nhãn từ khoảng 24 % lên 87 % ở nhóm kiểu viết dùng để chỉnh; nhóm để riêng 655/707 đúng, 4 nhầm (một luật chung có viết sau khi xem nhóm này). Nét không chắc thì bỏ qua.
+- **Giọng nói:** "góc A này phải là 60 độ", "từ B hạ đường vuông góc xuống AC chân là K", "đường tròn này đường kính 10 phân", "AH dài 4"; "hai lăm" = 25, "một trăm hai lăm" = 125; "xin lỗi cả lớp…", "… mới đúng đề" là sửa số cũ.
+- **Đơn vị nói sau:** nói "cách 35", ngừng rồi "cm" trong 3 giây thì bảng làm lại cả câu; trước đó lấy 35 mm. Nghe đơn vị không hợp ("70 kg" cho điện tích) thì gợi ý "cho … bằng … µC", không gợi con số vừa nghe.
+- **Đo bằng tiếng đọc máy qua Chrome thật, AI thật** (sạch, nhanh, có ồn):
+  - Bộ mù mới 40 câu: **lần chấm đầu 82/120**, một đáp án của tôi viết sai (thấu kính tính bằng mm) nên đúng ra khoảng 85/120; sửa xong 102/120.
+  - Ba bộ cũ: 251/270, 264/300, 294/303, không lùi so với mục (64).
+- **Kiểm:** toàn bộ bài kiểm bảng 11.152 ca đạt, `chalkWalk` 85/85, tsc sạch. Python không đổi nên không chạy lại pytest.
+- **Còn lại:** chưa thử giọng thầy cô thật và nét viết thật trên bảng (mọi số trên là tiếng máy đọc, nét giả lập). Chrome chép sai hẳn chữ thì vẫn không cứu được: "dây dài ra" thành "dây giày Gia", "nối S" thành "nồi ép", "lên mười" thành "nên mới". "10 phút nữa mình chữa bài" bị ghi vào dòng "Mô hình không dùng", không đổi mô hình.
+
 # 2026-12-29 (64) — Giọng nói: AI viết lại câu bảng chưa hiểu, đọc lại số liệu đề là đổi đúng số; hình có số đo trên cạnh; hỏi đáp chỉ gợi mở (`apps/teacher-board`, `services/ai-engine`)
 
 - **Yêu cầu của thầy cô:** kiểm kĩ phần giọng nói; hình học có độ dài thì đúng tỉ lệ kèm số đo và đơn vị trên cạnh, không cho thì không ghi; hỏi đáp về hiện tượng, bài tập, lí thuyết thì không giải hộ.

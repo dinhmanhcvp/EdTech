@@ -237,3 +237,35 @@ describe('điều kiện nói thêm khi hình đã vẽ', () => {
   });
   it('điểm không có trên hình thì thôi', () => expect(after(['vẽ tam giác ABC'], 'góc D bằng 30 độ')?.done.length ?? 0).toBe(0));
 });
+
+/** câu mới ghi bằng tiếng máy đọc, lượt đầu bảng làm sai hoặc không làm */
+describe('độ dài, góc, đường kính nói thêm vào hình đang có', () => {
+  const run = (...says: string[]) => says.reduce<GeoScene | null>((sc, t) => geoSpeech(t, sc)!.scene, null)!;
+  const dist = (sc: GeoScene, a: string, b: string) => Math.hypot(...sc.pts[a].map((x, i) => x - sc.pts[b][i]));
+  it.each(['AH dài 4', 'cho AH bằng 4', 'đường cao AH bằng 4'])('đã có đường cao AH và BC = 6, nói "%s"', (t) => {
+    const sc = run('vẽ tam giác ABC', 'BC dài 6', 'kẻ đường cao AH', t);
+    expect(dist(sc, 'A', 'H')).toBeCloseTo(4, 3);
+    expect(dist(sc, 'B', 'C')).toBeCloseTo(6, 3);
+    expect(sc.lengths?.map((l) => l.label)).toEqual(['6', '4']);
+  });
+  it('một câu cho cả đáy lẫn đường cao', () => {
+    const sc = run('vẽ tam giác ABC', 'cạnh đáy BC là 6 còn đường cao hạ từ A là 4');
+    expect([dist(sc, 'B', 'C'), dist(sc, 'A', 'H')].map((x) => +x.toFixed(3))).toEqual([6, 4]);
+  });
+  it('chân đường vuông góc mang đúng tên vừa đọc', () => expect(run('vẽ tam giác ABC', 'từ B hạ đường vuông góc xuống AC chân là K').pts.K).toBeTruthy());
+  it('đường kính giữ đúng số vừa đọc', () => {
+    const sc = run('vẽ đường tròn tâm O bán kính 3', 'đường tròn này đường kính 10 cm cơ');
+    expect(sc.circles![0].r).toBeCloseTo(5, 5);
+  });
+  it.each([['vẽ hình chữ nhật ABCD', 'AB gấp đôi BC', 'AB', 'BC'], ['vẽ hình bình hành ABCD', 'AB = 2BC', 'AB', 'BC'], ['vẽ hình chóp S.ABCD đáy là hình vuông', 'cạnh bên SA bằng 2 lần cạnh AB đi', 'SA', 'AB']])('%s, "%s": đúng tỉ lệ, không ghi số', (a, b, p, q) => {
+    const sc = run(a, b);
+    expect(dist(sc, p[0], p[1]) / dist(sc, q[0], q[1])).toBeCloseTo(2, 3);
+    expect(sc.lengths ?? []).toEqual([]);
+  });
+});
+
+it.each(['vẽ tam giác ABC cạnh đáy BC là 6 con đường cao hạ từ A là 4', 'vẽ tam giác ABC, BC = 6, đường cao hạ từ A bằng 4'])('một hơi: %s', (t) => {
+  const {pts, lengths} = geoSpeech(t, null)!.scene;
+  expect(Math.hypot(...pts.A.map((x, i) => x - pts.H[i]))).toBeCloseTo(4, 3);
+  expect(lengths?.map((l) => l.label)).toEqual(['6', '4']);
+});

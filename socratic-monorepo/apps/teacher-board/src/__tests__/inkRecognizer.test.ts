@@ -118,3 +118,12 @@ describe('kí hiệu song song "//" viết tay (H5)', () => {
     expect(recognizeInk(pair(0)).latex).not.toContain('/');
   });
 });
+
+describe('số 7 một nét, số 2 có móc', () => {
+  const pts = (v: number[][]) => [{points: v.map(([x, y]) => ({x: x * SCALE, y: y * SCALE}))}];
+  it.each([
+    ['7', [[0, 0], [0.3, 0.02], [0.58, 0], [0.45, 0.35], [0.3, 0.7], [0.22, 1]]],
+    ['7', [[0.02, 0.05], [0.55, 0.03], [0.4, 0.5], [0.3, 1]]],
+    ['2', [[0.02, 0.22], [0.2, 0.02], [0.45, 0.05], [0.5, 0.28], [0.3, 0.6], [0.02, 0.96], [0.3, 0.95], [0.58, 0.98]]],
+  ])('%s', (want, v) => expect(recognizeInk(pts(v as number[][])).latex).toBe(want));
+});

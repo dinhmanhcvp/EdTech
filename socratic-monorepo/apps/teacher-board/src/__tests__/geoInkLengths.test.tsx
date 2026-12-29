@@ -124,7 +124,7 @@ describe('số đo ghi tay cạnh hình vẽ tay', () => {
   });
 
   it('cụm chữ cạnh cạnh đọc không ra: cả bộ số giữ nguyên nét, không nhãn', () => {
-    const ink = board(tri, [...write('3', 272, 300), ...write('9', 482, 278)]);
+    const ink = board(tri, [...write('3', 272, 300), [[470, 262], [496, 294], [470, 294], [496, 262], [483, 256], [483, 300]] as XY[]]);
     const out = convert(ink);
     expect(out.scene.lengths).toBeUndefined();
     expect(ink.filter((q) => !out.replace.has(q.id)).map((q) => q.id)).toEqual(ink.slice(3).map((q) => q.id));

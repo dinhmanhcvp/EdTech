@@ -1046,17 +1046,20 @@ export function suggestOrders(text: string, st: LiveState): string[] {
   const low = fold(text);
   const n = text.match(/-?\d+(?:,\d+)?/)?.[0];
   const down = DOWN.test(low);
+  const heard = unitText(joinSigns(toks(low), []));
   const name = (label: string) => label.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase());
   const lines = st.controls.flatMap((c): [number, string][] => {
     if (c.hidden) return [];
     if (c.kind === 'toggle') return [[near(c.label), `${Number(c.value) || /tat|an/.test(low) ? 'tắt' : 'bật'} ${name(c.label)}`]];
     if (c.kind === 'choice') return (c.options ?? []).filter(([k]) => k !== c.value).map(([, l]): [number, string] => [near(l), `chọn ${name(l)}`]);
+    // nghe "70 kg" mà đại lượng này đo bằng µC: nhắc đơn vị, đừng gợi con số vừa nghe
+    if (n && numberIn(heard, c.unit) === 'sai-don-vi') return [[near(c.label) + 0.01, `cho ${name(c.label)} bằng … ${c.unit}`]];
     return [[near(c.label) + 0.01, n ? `cho ${name(c.label)} bằng ${n}` : `${down ? 'giảm' : 'tăng'} ${name(c.label)}`]];
   });
   const keep = pending;
   const out: string[] = [];
   for (const [, line] of [...lines.sort((a, b) => b[0] - a[0]), [0, 'hoàn tác'], [0, 'đặt lại từ đầu']] as [number, string][]) {
-    const o = voiceOrders(line, st, () => null);
+    const o = line.includes('…') ? {} : voiceOrders(line, st, () => null);
     if (o && !('say' in o) && !out.includes(line)) out.push(line);
     if (out.length === 3) break;
   }

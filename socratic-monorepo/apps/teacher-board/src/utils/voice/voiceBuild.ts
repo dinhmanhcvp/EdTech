@@ -100,6 +100,9 @@ const HANGING = /(?<!\p{L})(?:lên|xuống|thành|là|bằng|sang|thêm|bớt|v�
 const FIXING = /(?<!\p{L})(?:nhầm|sai rồi|sửa|đổi|ý (?:tôi|thầy|cô|mình) là)(?!\p{L})/iu;
 /** phần nói nốt của một lệnh vừa làm: "lên 30 độ", "bằng 30", "30 độ" */
 const REST_OF_ORDER = /^(?=.)(?:(?:lên|xuống|thành|bằng|là|còn|đến)(?: đến)?(?: |$))?(?:(?:-?\d+(?:[.,]\d+)?|(?:(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mươi|mốt|tư|lăm|trăm|phẩy|rưỡi)(?: |$))+) ?(?:độ|kg|ki ?lô(?: ?gam)?|cm|m\/s|m|mét|n|niu ?tơn|ôm|vôn|v|giây|s)?)?[.]?$/iu;
+/** "đặt cách 35" đã làm, một nhịp sau mới nói "cm" */
+const LATE_UNIT = /^(?:độ|kg|ki ?lô(?: ?gam)?|g|gam|mm|cm|dm|m|km|mi ?li ?mét|xen ti mét|xăng ti mét|phân|mét|m\/s|n|niu ?tơn|ôm|vôn|v|a|am pe|giây|phút|s|hz|héc|lít|ml|mi ?li ?lít|w|oát|j|jun)[.]?$/iu;
+const ENDS_IN_NUMBER = /(?<!\p{L})(?:\d+(?:[.,]\d+)?|một|hai|ba|bốn|tư|năm|lăm|sáu|bảy|tám|chín|mười|mươi|mốt|trăm|rưỡi)$/iu;
 /** lời sửa nói sau khi hình đã vẽ xong */
 const REDO = /^(?:(?:à|ơ|ấy|ôi)[ ,]+)*(?:không phải|đổi(?! nữa)|sửa(?! lại$)|cho(?= [A-Z]{2} (?:dài|bằng) \d))(?!\p{L})/iu;
 /** "không phải 4…" chưa nói vế đúng: số còn đang đọc dở, chờ lâu hơn */
@@ -306,7 +309,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   const joinOrder = (rest: string) => {
     if (done) return;
     const joined = `${lastOrder} ${rest.replace(/\.$/, '')}`;
-    if (!/\d|mươi|mười|một|hai|ba|bốn|năm|sáu|bảy|tám|chín/iu.test(rest) || !deps.isOrder?.(joined)) return;
+    if (!/\d|mươi|mười|một|hai|ba|bốn|năm|sáu|bảy|tám|chín/iu.test(joined) || !deps.isOrder?.(joined)) return;
     if (deps.isOrder('hoàn tác')) deps.order?.('hoàn tác');
     if (order(joined)) consume(words().length, went ?? '');
   };
@@ -518,9 +521,9 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   const update = (final = false) => {
     if (done) return;
     recheck(final);
-    if (lastOrder && !/\d/.test(lastOrder) && !last && !told && !geo && Date.now() - orderedAt < 3000) {
+    if (lastOrder && !last && !told && !geo && Date.now() - orderedAt < 3000) {
       const next = raw(waiting !== null ? mark : skip);
-      if (next && REST_OF_ORDER.test(next)) {
+      if (next && (/\d/.test(lastOrder) || ENDS_IN_NUMBER.test(lastOrder) ? ENDS_IN_NUMBER.test(lastOrder) && LATE_UNIT.test(next) : REST_OF_ORDER.test(next))) {
         // chữ tạm còn có thể đọc tiếp ("3" → "30"): chờ đứng yên
         if (pause) clearTimeout(pause);
         if (idle) clearTimeout(idle);

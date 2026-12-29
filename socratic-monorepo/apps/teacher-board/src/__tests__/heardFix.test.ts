@@ -65,3 +65,14 @@ it.each([
   ['mấy chục em', 'mấy chục em'],
   ['nén tới 5 át mốt phe', 'nén tới 5 atm'],
 ])('số nói theo chục: %s', (a, b) => expect(fixHeard(a)).toBe(b));
+
+it.each([
+  ['góc nghiêng để hai lăm độ xem sao', 'góc nghiêng để 25 độ xem sao'],
+  ['nặng ba mốt cân', 'nặng 31 cân'],
+  ['nguồn một trăm hai lăm vôn', 'nguồn 125 vôn'],
+  ['ba phẩy hai lăm', 'ba phẩy hai lăm'],
+  ['thả từ trên tao 20 m xuống xem', 'thả từ trên cao 20 m xuống xem'],
+  ['tần số năm 50 hết', 'tần số năm 50 héc'],
+  ['con tàu dài 20 m', 'con tàu dài 20 m'],
+  ['nói 3 câu là hết', 'nói 3 câu là hết'],
+])('chữ Chrome chép lệch: %s', (a, b) => expect(fixHeard(a)).toBe(b));

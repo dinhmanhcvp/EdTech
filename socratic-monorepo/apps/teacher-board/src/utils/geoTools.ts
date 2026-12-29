@@ -210,7 +210,7 @@ const shiftDecor = (d: NonNullable<ReturnType<typeof renderScene>['decor']>, dx:
   rights: d.rights.map((r) => ({...r, at: {x: r.at.x + dx, y: r.at.y + dy}})),
   ticks: d.ticks.map((t) => ({...t, at: {x: t.at.x + dx, y: t.at.y + dy}})),
   arcs: d.arcs.map((a) => ({...a, at: {x: a.at.x + dx, y: a.at.y + dy}})),
-  ...(d.lens ? {lens: d.lens.map((l) => ({...l, at: {x: l.at.x + dx, y: l.at.y + dy}, ...(l.span ? {span: l.span.map((p) => ({x: p.x + dx, y: p.y + dy})) as typeof l.span} : {})}))} : {}),
+  ...(d.lens ? {lens: d.lens.map((l) => ({...l, at: {x: l.at.x + dx, y: l.at.y + dy}, ...(l.span ? {span: l.span.map((p) => ({x: p.x + dx, y: p.y + dy})) as typeof l.span} : {}), ...(l.line ? {line: l.line.map((p) => ({x: p.x + dx, y: p.y + dy})) as typeof l.line} : {})}))} : {}),
 });
 
 /**
@@ -1008,11 +1008,18 @@ export function measureAngle(sc: GeoScene, a: string, v: string, c: string): str
   return `∠${a}${v}${c} = ${+deg.toFixed(1)}°`;
 }
 
+/** nhãn độ dài sang LaTeX: "2,5 cm" → "$2{,}5$\\,cm", "a√2" → "$a\\sqrt{2}$" */
+const texLength = (l: string): string => {
+  const [, num, unit] = /^(.*?)(?: (mm|cm|dm|km|m))?$/u.exec(l)!;
+  return `$${num.replace(/√(\d+)/g, '\\sqrt{$1}').replace(/,/g, '{,}').replace(/−/g, '-')}$${unit ? `\\,${unit}` : ''}`;
+};
+
 // ------------------------------------------------------------------ xuất mã TikZ (nét đứt theo chuẩn SGK)
 export function toTikz(sc: GeoScene, upTo: number): string {
   const fig = renderScene(sc, upTo);
   const S = 50; // px → cm
-  const pt = (i: number) => `(${(fig.verts[i].x / S).toFixed(2)},${(-fig.verts[i].y / S).toFixed(2)})`;
+  const xy = (p: {x: number; y: number}) => `(${(p.x / S).toFixed(2)},${(-p.y / S).toFixed(2)})`;
+  const pt = (i: number) => xy(fig.verts[i]);
   const lines: string[] = ['\\begin{tikzpicture}[line join=round]'];
   fig.verts.forEach((_, i) => lines.push(`  \\coordinate (P${i}) at ${pt(i)};`));
   for (const e of fig.edges) {
@@ -1020,6 +1027,20 @@ export function toTikz(sc: GeoScene, upTo: number): string {
     lines.push(`  \\draw${opt ? `[${opt}]` : ''} (P${e.a}) -- (P${e.b});`);
   }
   for (const poly of fig.polys) lines.push(`  \\fill[blue,opacity=0.15] ${poly.map((i) => `(P${i})`).join(' -- ')} -- cycle;`);
+  // đường tròn, cung: hình phẳng trọn vòng thì \\draw circle, còn lại (nhìn nghiêng, cung) theo điểm mẫu
+  for (const c of fig.curves ?? []) {
+    const [n, p0, half] = [c.pts.length, c.pts[0], c.pts[Math.floor(c.pts.length / 2)]];
+    const mid = {x: (p0.x + half.x) / 2, y: (p0.y + half.y) / 2};
+    const R = Math.hypot(p0.x - mid.x, p0.y - mid.y);
+    const whole = n > 8 && Math.hypot(p0.x - c.pts[n - 1].x, p0.y - c.pts[n - 1].y) < 1 && c.pts.every((p) => Math.abs(Math.hypot(p.x - mid.x, p.y - mid.y) - R) < 1);
+    const opt = c.dashed ? '[dashed]' : '';
+    lines.push(whole ? `  \\draw${opt} ${xy(mid)} circle (${(R / S).toFixed(2)});` : `  \\draw${opt} plot[smooth] coordinates {${c.pts.filter((_, i) => i % 4 === 0 || i === n - 1).map(xy).join(' ')}};`);
+  }
+  for (const l of fig.decor?.lens ?? []) {
+    if (l.line) lines.push(`  \\draw[thin] ${xy(l.line[0])} -- ${xy(l.line[1])};`);
+    if (l.span) lines.push(`  \\draw[|-|,thin] ${xy(l.span[0])} -- ${xy(l.span[1])};`);
+    lines.push(`  \\node at ${xy(l.at)} {${texLength(l.text)}};`);
+  }
   fig.labels.forEach((l, i) => {
     if (l) lines.push(`  \\node[above right] at (P${i}) {$${l.replace(/≡/g, '\\equiv ')}$};`);
   });

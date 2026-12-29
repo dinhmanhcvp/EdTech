@@ -625,6 +625,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
               {/* độ dài đề cho, ghi trên đúng cạnh */}
               {sk.decor?.lens?.map((l) => (
                 <g key={`dl${l.a}${l.b}`} style={{pointerEvents: 'none'}}>
+                  {l.line && <line data-testid="geo-given-radius" x1={l.line[0].x} y1={l.line[0].y} x2={l.line[1].x} y2={l.line[1].y} stroke="#B45309" strokeWidth={1.6} />}
                   {l.span && <path d={spanPath(l.span)} stroke="#B45309" strokeWidth={1.2} fill="none" opacity={0.75} />}
                   <text data-testid="geo-given-length" x={l.at.x} y={l.at.y} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={700} fill="#B45309" stroke="#FFFFFF" strokeWidth={4} paintOrder="stroke">
                     {l.text}

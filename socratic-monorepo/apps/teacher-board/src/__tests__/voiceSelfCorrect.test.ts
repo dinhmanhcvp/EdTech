@@ -254,3 +254,51 @@ describe('nghe tiếp để sửa', () => {
     expect(b.done).toEqual(['giảm khối lượng']);
   });
 });
+
+describe('đọc lại một số liệu kèm lời với lớp', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const told = (...says: string[]) => {
+    let bp: ReturnType<typeof problemModel> | null = null;
+    const vb = createVoiceBuild({
+      getOpenId: () => bp?.bp.templateId, openTemplate: () => {}, banner: () => {}, deliver: () => {}, finish: () => {},
+      problem: problemModel, live: liveProblem, openProblem: (b) => void (bp = {bp: b} as never), standbyMs: 60000,
+    });
+    for (const t of says) {
+      vb.final(t);
+      vi.advanceTimersByTime(8000);
+    }
+    return String(bp!.bp.meta!.told);
+  };
+  it.each([
+    ['một vật được ném ngang từ độ cao 20 m với vận tốc đầu 12 m/s', 'xin lỗi cả lớp vận tốc ném là 18 m/s', '18 m/s', '12 m/s'],
+    ['một ô tô khởi hành chuyển động nhanh dần đều với gia tốc 2 m/s² trong thời gian 5 giây', 'thời gian ở đây là 8 giây nhé các em', '8 s', '5 s'],
+  ])('%s → %s', (a, b, now, was) => {
+    const t = told(a, b);
+    expect(t).toContain(now);
+    expect(t).not.toContain(was);
+    expect(t).not.toContain('không dùng');
+  });
+});
+
+describe('số nói trước, đơn vị nói sau một nhịp', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const hear = (first: string, late: string) => {
+    const done: string[] = [];
+    const vb = createVoiceBuild({
+      getOpenId: () => 'X', openTemplate: () => {}, banner: () => {}, deliver: () => {}, finish: () => {},
+      isOrder: (t) => /^(?:đặt cách|hoàn tác)/.test(t), order: (t) => (done.push(t), true), standbyMs: 60000,
+    });
+    vb.final(first);
+    vi.advanceTimersByTime(1500);
+    vb.final(late);
+    vi.advanceTimersByTime(2000);
+    return done;
+  };
+  it.each([['đặt cách 35', 'cm'], ['đặt cách ba mươi lăm', 'phân']])('"%s" … "%s": trả số vừa đặt rồi làm cả câu', (a, b) => expect(hear(a, b)).toEqual([a, 'hoàn tác', `${a} ${b}`]));
+  it('đã có đơn vị, hoặc câu sau không phải đơn vị: không làm lại', () => {
+    expect(hear('đặt cách 35 cm', 'm')).toEqual(['đặt cách 35 cm']);
+    expect(hear('đặt cách 35', 'các em')).toEqual(['đặt cách 35']);
+  });
+});

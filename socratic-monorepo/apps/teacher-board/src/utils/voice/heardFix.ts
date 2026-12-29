@@ -76,6 +76,9 @@ const HEARD: [RegExp, string][] = [
   [/(?<!\p{L})vì(?= thứ (?:nhất|hai|ba)(?!\p{L}))/giu, 'bi'],
   [/^(?:dượng|tưởng)(?= (?:giúp|giùm|dùm|hộ|cho) (?:thầy|cô|em|mình)(?!\p{L}))/giu, 'dựng'],
   [/(?<!\p{L})mới phẩy(?=$| (?:nha|nhé|đó|chứ)(?!\p{L}))/giu, 'mới phải'],
+  [/(?<=tần số [^.]{0,24}\d ?)hết(?!\p{L})/giu, 'héc'],
+  // "từ trên cao 20 m", "cao 4 cm"
+  [/(?<!\p{L})(?:tao|tàu)(?= \d+(?:,\d+)? ?(?:cm|m|mét|phân|xen ti mét)(?!\p{L}))/giu, 'cao'],
   [/(?<=\d )đô(?=$| (?:chứ|thôi|nhé|nha|lận)(?!\p{L}))/giu, 'độ'],
 ];
 /** "bốn chục", "một trăm hai chục", "trăm rưỡi" → chữ số */
@@ -86,6 +89,8 @@ const tens = (s: string) =>
   s
     .replace(new RegExp(`(?<![\\p{L}\\d])(?:(${ONE}) trăm )?(${ONE}) chục(?!\\p{L})`, 'giu'), (_m, h: string | undefined, t: string) => String(digit(h) * 100 + digit(t) * 10))
     .replace(new RegExp(`(?<![\\p{L}\\d])(?:(${ONE}) )?trăm rưỡi(?!\\p{L})`, 'giu'), (_m, h?: string) => String((digit(h) || 1) * 100 + 50))
+    // "hai lăm" = 25, "một trăm ba mốt" = 131; sau "phẩy", "nghìn" thì để bộ đọc số lo
+    .replace(new RegExp(`(?<![\\p{L}\\d])(?<!(?:trăm|nghìn|ngàn|triệu|phẩy|chấm|lẻ|linh)\\s)(?:(${ONE}) trăm )?(${ONE}) (lăm|mốt)(?!\\p{L})`, 'giu'), (_m, h: string | undefined, t: string, u: string) => String(digit(h) * 100 + digit(t) * 10 + (/^l/iu.test(u) ? 5 : 1)))
     .replace(/(?<!\p{L})nửa (?=lít(?!\p{L}))/giu, '0,5 ');
 
 const SEC = '(?:giây|dây|s|sờ)(?!\\p{L})';

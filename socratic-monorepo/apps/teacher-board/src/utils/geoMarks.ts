@@ -9,14 +9,14 @@
  * Mỗi nhóm bằng nhau một số vạch / số cung riêng (1, 2, 3). Không đánh dấu điều phải chứng minh (bỏ phần sau "chứng minh", KL).
  */
 import {add, cross, dot, len, mul, norm, sub, type V3} from './solids';
-import type {GeoDef, GeoLength} from './geometryProblem';
+import type {GeoCircle, GeoDef, GeoLength} from './geometryProblem';
 
 export interface FigureDecor {
   rights: {at: {x: number; y: number}; u: {x: number; y: number}; v: {x: number; y: number}; size: number}[];
   ticks: {at: {x: number; y: number}; dir: {x: number; y: number}; n: number}[];
   arcs: {at: {x: number; y: number}; a1: number; a2: number; r: number; n: number}[];
   /** độ dài đề cho, đặt cạnh đúng đoạn ấy */
-  lens?: {at: {x: number; y: number}; text: string; a: string; b: string; /** đoạn có điểm chia ở giữa: đường gióng cho rõ số đo là của cả đoạn */ span?: [{x: number; y: number}, {x: number; y: number}]}[];
+  lens?: {at: {x: number; y: number}; text: string; a: string; b: string; /** đoạn có điểm chia ở giữa: đường gióng cho rõ số đo là của cả đoạn */ span?: [{x: number; y: number}, {x: number; y: number}]; /** bán kính, đường kính kẻ thêm để ghi số đo */ line?: [{x: number; y: number}, {x: number; y: number}]}[];
 }
 
 export interface MarkInput {
@@ -33,6 +33,8 @@ export interface MarkInput {
   /** lời đề phần gốc (đẳng thức độ dài cho trước) */
   text: string;
   lengths?: GeoLength[];
+  /** bán kính (`d`: đường kính) đề cho của đường tròn `c`, tâm tên `o` */
+  radii?: {o: string; label: string; d?: true; c: GeoCircle}[];
   pv: (p: V3) => {x: number; y: number};
 }
 
@@ -217,8 +219,18 @@ export function figureMarks(I: MarkInput): FigureDecor {
   }
 
   // ---- độ dài đề cho: đặt phía ngoài hình, tránh nét, tên đỉnh và nhãn khác
-  const lens = (I.lengths ?? []).filter((g) => I.shown.has(g.a) && I.shown.has(g.b) && drawnOn(g.a, g.b));
-  if (lens.length) {
+  const lens = (I.lengths ?? []).filter((g) => I.shown.has(g.a) && I.shown.has(g.b) && len(sub(P(g.a)!, P(g.b)!)) > EPS);
+  // bán kính: đã kẻ tới một điểm trên đường tròn thì ghi ngay trên đoạn ấy, chưa có thì kẻ một bán kính ở chỗ trống
+  const spokes: NonNullable<MarkInput['radii']> = [];
+  for (const r of I.radii ?? []) {
+    const on = [...I.shown].filter((n) => n !== r.o && P(n) && Math.abs(len(sub(P(n)!, r.c.center)) - r.c.r) < 1e-6 * r.c.r);
+    const n = r.d ? undefined : on.find((x) => drawnOn(r.o, x));
+    const two = r.d ? on.flatMap((x) => on.map((y) => [x, y])).find(([x, y]) => len(add(sub(P(x)!, r.c.center), sub(P(y)!, r.c.center))) < 1e-6 * r.c.r && drawnOn(x, y)) : undefined;
+    const [a, b]: (string | undefined)[] = two ?? [r.o, n];
+    if (!a || !b) spokes.push(r);
+    else if (!lens.some((g) => (g.a === a && g.b === b) || (g.a === b && g.b === a))) lens.push({a, b, label: r.label});
+  }
+  if (lens.length || spokes.length) {
     const flat = segs.map(([a, b]) => [I.pv(P(a)!), I.pv(P(b)!)]);
     const dots = [...I.shown].filter((n) => P(n) && !n.startsWith('#')).map((n) => I.pv(P(n)!));
     const mid = {x: dots.reduce((s, p) => s + p.x, 0) / dots.length, y: dots.reduce((s, p) => s + p.y, 0) / dots.length};
@@ -241,7 +253,7 @@ export function figureMarks(I: MarkInput): FigureDecor {
         for (const l of out.lens!) if (inBox(l.at, hw + l.text.length * 4.2 + 4, 2 * HH)) bad += 5;
         return bad;
       };
-      const split = [...I.shown].some((n) => {
+      const split = !drawnOn(g.a, g.b) || [...I.shown].some((n) => {
         const t = n === g.a || n === g.b || n.startsWith('#') || !P(n) ? null : onSeg(P(n)!, P(g.a)!, P(g.b)!);
         return t !== null && t > 1e-6 && t < 1 - 1e-6;
       });
@@ -267,6 +279,45 @@ export function figureMarks(I: MarkInput): FigureDecor {
           if (!best || s < best.s - 1e-9) best = {at, s};
         }
       out.lens.push({at: best!.at, text: g.label, a: g.a, b: g.b});
+    }
+    for (const {o, label, d, c} of spokes) {
+      const w = norm(c.normal);
+      const e1 = norm(c.arc ? c.arc.from : cross(w, Math.abs(w[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+      const e2 = cross(w, e1);
+      const O = I.pv(c.center);
+      const hw = label.length * 4.2 + 2;
+      let best: {at: P2; line: [P2, P2]; s: number} | null = null;
+      for (let k = 1; k < 24; k++) {
+        const t = ((c.arc?.span ?? 2 * Math.PI) * k) / 24;
+        const v = add(mul(e1, c.r * Math.cos(t)), mul(e2, c.r * Math.sin(t)));
+        const [p, q] = [d ? I.pv(sub(c.center, v)) : O, I.pv(add(c.center, v))];
+        const u = unit2(p, q);
+        if (!u) continue;
+        // bán kính kẻ thêm tránh chạy sát điểm, nét đã có
+        let s = 0;
+        for (const x of dots) if (Math.hypot(x.x - O.x, x.y - O.y) > 1 && Math.hypot(x.x - q.x, x.y - q.y) < 26) s += 3;
+        for (const [m1, m2] of flat) for (const f of [0.35, 0.6, 0.85]) {
+          const [x, y] = [O.x + (q.x - O.x) * f, O.y + (q.y - O.y) * f];
+          const L2 = (m2.x - m1.x) ** 2 + (m2.y - m1.y) ** 2 || 1;
+          const g = Math.min(1, Math.max(0, ((x - m1.x) * (m2.x - m1.x) + (y - m1.y) * (m2.y - m1.y)) / L2));
+          if (Math.hypot(x - m1.x - g * (m2.x - m1.x), y - m1.y - g * (m2.y - m1.y)) < 10) s += 1;
+        }
+        for (const side of [1, -1]) {
+          const n = {x: -u.y * side, y: u.x * side};
+          const off = Math.abs(n.x) * hw + Math.abs(n.y) * 9 + 5;
+          const f = d ? 0.75 : 0.55;
+          const at = {x: p.x + (q.x - p.x) * f + n.x * off, y: p.y + (q.y - p.y) * f + n.y * off};
+          let z = s + (n.y > 0 ? 0.2 : 0) + Math.abs(u.y) * 0.1;
+          for (const [a, b] of flat) for (let j = 0; j <= 24; j++) if (Math.abs(a.x + ((b.x - a.x) * j) / 24 - at.x) < hw && Math.abs(a.y + ((b.y - a.y) * j) / 24 - at.y) < 9) {
+            z += 3;
+            break;
+          }
+          for (const x of dots) if (Math.abs(x.x - at.x) < hw + 14 && Math.abs(x.y - at.y) < 21) z += 1.5;
+          for (const l of out.lens) if (Math.abs(l.at.x - at.x) < hw + l.text.length * 4.2 + 4 && Math.abs(l.at.y - at.y) < 18) z += 5;
+          if (!best || z < best.s - 1e-9) best = {at, line: [p, q], s: z};
+        }
+      }
+      if (best) out.lens.push({at: best.at, text: label, a: o, b: '', line: best.line});
     }
   }
   return out;

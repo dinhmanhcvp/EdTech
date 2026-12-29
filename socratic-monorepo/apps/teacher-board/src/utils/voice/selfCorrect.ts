@@ -227,7 +227,7 @@ const SAYS = new RegExp(`^((?:(?!${NUM})[\\p{L}\\d₀-₉]+ ){1,9}?)(?:=\\s*)?($
  */
 export function restated(before: string, clause: string, unused: (t: string) => number | null): string | null {
   const again = AGAIN.test(clause);
-  const said = tidy(clause.normalize('NFC').replace(/(?<!\p{L})(?:(?:cô|thầy) )?(?:đọc|nói|ghi) (?:lộn|nhầm|sai)(?!\p{L})|(?<!\p{L})(?:cơ(?: mà)?|thôi|nhé|nha|nhá|đi|mới (?:đúng|phải|chuẩn)|chứ|ạ|xem nào|nào|à|lận|hà|nghe|hí|hỉ|đó|đấy)(?!\p{L})/giu, ' '));
+  const said = tidy(clause.normalize('NFC').replace(/^(?:(?:cô|thầy) )?xin lỗi(?: (?:cả lớp|các em|các bạn|nhé|nha|,))*[ ,]*|(?<!\p{L})(?:cả lớp|các em|các bạn|ở đây|(?<=mới )đúng đề)(?!\p{L})/giu, (x) => (/đề$/iu.test(x) ? 'đúng' : ' ')).replace(/(?<!\p{L})(?:(?:cô|thầy) )?(?:đọc|nói|ghi) (?:lộn|nhầm|sai)(?!\p{L})|(?<!\p{L})(?:cơ(?: mà)?|thôi|nhé|nha|nhá|đi|mới (?:đúng|phải|chuẩn)|chứ|ạ|xem nào|nào|à|lận|hà|nghe|hí|hỉ|đó|đấy)(?!\p{L})/giu, ' '));
   if (!said || said.split(' ').length > 11 || /(?<!\p{L})(?:thì|nếu|(?<!sau )khi|vì(?! thứ)|hỏi|tính|sau(?! khi)|rồi|thêm|còn lại|kia|khác|bao nhiêu)(?!\p{L})/iu.test(said)) return null;
   const old = unused(before);
   if (old === null) return null;

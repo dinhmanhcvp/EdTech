@@ -347,6 +347,10 @@ export function classify(strokes: Pt[][], k = 6): Candidate[] {
       if (cur === undefined || cur > c) best.set(ch, c);
     }
   }
+  // nét gãy đúng như số 7, số 2: mẫu phông hay cho thua 3 và 1
+  const corner = strokes.length === 1 ? sevenOrTwo(strokes[0]) : null;
+  if (corner === '7') best.set('7', Math.min(best.get('7') ?? 9, 0.05));
+  if (corner === '2' && best.has('1')) best.set('1', best.get('1')! + 0.1);
   return [...best.entries()]
     .map(([ch, cost]) => ({ch, cost}))
     .sort((a, b) => a.cost - b.cost)
@@ -411,6 +415,23 @@ function slashPair(a: Sym, b: Sym, Href: number): boolean {
   if (overlap < 0.6 * hmin) return false;
   const gap = Math.abs(b.cx - a.cx);
   return gap > 0.08 * hmax && gap < 1.0 * hmax;
+}
+
+/** một nét: ngang rồi chéo xuống, cả hai đoạn thẳng → "7"; chéo xuống tới góc dưới trái rồi quay ngang sang phải → "2" */
+function sevenOrTwo(stroke: Pt[]): '7' | '2' | null {
+  const {x0, y0, x1, y1} = bboxOf(stroke);
+  const [w, h] = [x1 - x0, y1 - y0];
+  if (w < 0.3 * h || w > 1.1 * h || h < 1e-6) return null;
+  const p = resample(stroke, 40);
+  const end = p[p.length - 1];
+  const foot = p.findIndex((q) => q.y > y1 - 0.12 * h);
+  if (p[foot].x < x0 + 0.3 * w && p[0].y < y0 + 0.5 * h && end.x > x0 + 0.75 * w && end.y > y1 - 0.25 * h) return '2';
+  // góc của số 7: điểm xa nhất về phía trên bên phải
+  const k = p.reduce((b, q, i) => (q.x - q.y > p[b].x - p[b].y ? i : b), 0);
+  const [a, c] = [p[0], p[k]];
+  if (c.x - a.x < 0.35 * h || Math.abs(c.y - a.y) > 0.18 * h || end.y < y1 - 0.05 * h || end.x > c.x + 0.05 * w) return null;
+  const off = (q: Pt, u: Pt, v: Pt) => Math.abs((v.x - u.x) * (u.y - q.y) - (u.x - q.x) * (v.y - u.y)) / (dist(u, v) || 1);
+  return p.every((q, i) => off(q, i <= k ? a : c, i <= k ? c : end) < 0.09 * h) ? '7' : null;
 }
 
 function isVerticalStem(stroke: Pt[]): boolean {

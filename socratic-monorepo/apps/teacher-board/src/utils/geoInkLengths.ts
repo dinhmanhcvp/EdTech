@@ -13,7 +13,7 @@ import {classify} from './inkRecognizer';
 import type {Stroke} from './lassoGeometry';
 
 type Pt = {x: number; y: number};
-const LABEL = /^(\d+(?:[.,]\d+)?a?|a)(mm|cm|dm|m)?$/;
+const LABEL = /^(?:(?:[1-9]\d*(?:,\d+)?|0,\d*[1-9]\d*)a?|a)$/;
 
 /** gộp các nét nhỏ đứng sát nhau thành từng cụm chữ */
 function clusters(strokes: Stroke[]): Stroke[][] {
@@ -33,40 +33,71 @@ function clusters(strokes: Stroke[]): Stroke[][] {
   return groups;
 }
 
-/** chữ của một cụm; null khi máy đọc không chắc */
-function readText(g: Stroke[]): string | null {
-  const lines = recognizeLocal(g).lines;
-  if (lines.length !== 1 || lines[0].confidence < (/(mm|cm|dm|m)$/.test(lines[0].latex.replace(/\s/g, '')) ? 0.65 : 0.8)) return null;
-  // độ tin cậy của cả dòng không phân biệt được 5 với 6, 8: xét thêm chữ số đã chọn có hơn hẳn chữ số khác không
-  const close = lines[0].symbols?.some(({ch, strokes}) => {
-    const digits = /\d/.test(ch) ? classify(strokes).filter((c) => /^\d$/.test(c.ch)) : [];
-    const mine = digits.find((c) => c.ch === ch);
-    return !!mine && digits.some((c) => c.ch !== ch && c.cost - mine.cost < 0.006);
-  });
-  if (close) return null;
-  return lines[0].latex.replace(/\\[,;: ]|\s/g, '').replace(/\{,\}/g, ',');
+/** nét khép kín: hai đầu gần nhau */
+function closed(s: Stroke): boolean {
+  const b = bboxOfStrokes([s]);
+  const [p, q] = [s.points[0], s.points[s.points.length - 1]];
+  return Math.hypot(p.x - q.x, p.y - q.y) < 0.3 * (b.y1 - b.y0);
+}
+/** nét khép kín tròn đều: số 0 */
+function isOval(s: Stroke): boolean {
+  const b = bboxOfStrokes([s]);
+  const [rx, ry] = [(b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2];
+  if (rx < 0.3 * ry || !closed(s)) return false;
+  return s.points.reduce((t, k) => t + Math.abs(Math.hypot((k.x - b.x0 - rx) / rx, (k.y - b.y0 - ry) / ry) - 1), 0) / s.points.length < 0.18;
 }
 
-/** đọc một cụm thành "số [đơn vị]"; null khi không chắc */
-function readLabel(g: Stroke[]): {num: string; unit: string} | null {
+/** các nét chồng nhau theo chiều ngang là một chữ (vạch của số 4, 7, nét trên của số 5, hai vòng của số 8) */
+function letters(g: Stroke[]): Stroke[][] {
+  const out: Stroke[][] = [];
+  for (const s of [...g].sort((a, b) => bboxOfStrokes([a]).x0 - bboxOfStrokes([b]).x0)) {
+    const last = out[out.length - 1];
+    const [p, q] = [last && bboxOfStrokes(last), bboxOfStrokes([s])];
+    // cuống số 9 chỉ chạm mép vòng tròn của nó
+    const stem = p && q.x1 - q.x0 < 0.3 * (q.y1 - q.y0) && closed(last[0]) && p.x1 - q.x0 > -0.15 * (p.y1 - p.y0) && (p.y1 - p.y0) < 0.8 * (q.y1 - q.y0);
+    if (p && (stem || p.x1 - q.x0 > 0.35 * Math.min(p.x1 - p.x0, q.x1 - q.x0))) last.push(s);
+    else out.push([s]);
+  }
+  return out;
+}
+
+/** hai chữ số khác nhau mà điểm sát nhau thì coi như không đọc được */
+const CLOSE = 0.006;
+/** một chữ, chỉ xét trong bảng `among`; null khi không giống chữ nào, hoặc giống hai chữ như nhau */
+function letter(g: Stroke[], among: RegExp): string | null {
+  const all = classify(g.map((s) => s.points), 99);
+  // giống 9, q, y mà hai nét không nét nào khép vòng: số 4 hở đầu
+  if (among.test('4') && g.length === 2 && /[9qyY]/.test(all[0]?.ch) && !g.some(closed)) return '4';
+  // chân hẹp như một cuống thì chỉ có thể là 1, 4, 7, 9
   const b = bboxOfStrokes(g);
-  const H = b.y1 - b.y0;
-  // dấu phẩy thập phân (nét ngắn sát đáy) hay bị đọc thành "1" hoặc "/" ("2,5" → "215"): tách theo nó rồi đọc hai bên
-  const comma = g.find((s) => {
-    const q = bboxOfStrokes([s]);
-    return q.y1 - q.y0 < 0.4 * H && q.x1 - q.x0 < 0.3 * H && q.y0 > b.y0 + 0.65 * H;
-  });
-  let text: string | null;
-  if (comma) {
-    const mid = (s: Stroke) => (bboxOfStrokes([s]).x0 + bboxOfStrokes([s]).x1) / 2;
-    const side = (before: boolean) => g.filter((s) => s !== comma && mid(s) < mid(comma) === before);
-    const [l, r] = [side(true), side(false)];
-    const [a, z] = [l.length ? readText(l) : null, r.length ? readText(r) : null];
-    text = a && z && /^\d+$/.test(a) && /^\d/.test(z) ? `${a},${z}` : null;
-  } else text = readText(g);
-  const m = text ? LABEL.exec(text) : null;
-  // độ dài 0 không có thật: đó là chữ bị đọc nhầm
-  return m && !/^0+a?$/.test(m[1]) ? {num: m[1], unit: m[2] ?? ''} : null;
+  const foot = g.flatMap((s) => s.points).filter((p) => p.y > b.y1 - 0.3 * (b.y1 - b.y0)).map((p) => p.x);
+  const thin = Math.max(...foot) - Math.min(...foot) < 0.5 * (b.x1 - b.x0);
+  const [one, two] = all.filter((c) => among.test(c.ch) && !(thin && /[023568]/.test(c.ch)));
+  if (among.test('0') && g.length === 1 && isOval(g[0])) return '0';
+  return one && one.cost < all[0].cost + 0.06 && one.cost < 0.17 && (!two || two.cost - one.cost > CLOSE) ? one.ch : null;
+}
+
+/**
+ * Đọc một cụm thành "số [đơn vị]"; null khi không chắc. Ở cạnh hình chỉ có số đo, nên chỉ so với chữ số, "a" và chữ của đơn vị:
+ * bộ đọc chung xét cả bảng chữ cái, số 9 dễ thành "q", số 6 thành "b".
+ */
+function readLabel(g: Stroke[]): {num: string; unit: string} | null {
+  const box = bboxOfStrokes(g);
+  const H = box.y1 - box.y0;
+  const cells = letters(g);
+  const at = cells.map(bboxOfStrokes);
+  // dấu phẩy thập phân: nét ngắn sát đáy
+  const comma = at.findIndex((q) => q.y1 - q.y0 < 0.4 * H && q.x1 - q.x0 < 0.3 * H && q.y0 > box.y0 + 0.65 * H);
+  // chữ của đơn vị và "a" thấp hơn chữ số; "d" cao bằng
+  const low = (i: number) => at[i].y0 > box.y0 + 0.25 * H;
+  const n = cells.length;
+  const m = n > 1 && low(n - 1) && letter(cells[n - 1], /^[acm]$/) === 'm' ? n - 1 : n;
+  const c = m < n && m > 1 && (low(m - 1) ? letter(cells[m - 1], /^[acm]$/) : letter(cells[m - 1], /^[0-9d]$/));
+  const end = c && /[cmd]/.test(c) ? m - 1 : m;
+  const unit = m === n ? '' : end < m ? `${c}m` : 'm';
+  const num = cells.slice(0, end).map((s, i) => (i === comma ? ',' : letter(s, i === end - 1 ? /^[0-9a]$/ : /^\d$/)));
+  const text = num.join('');
+  return num.every(Boolean) && LABEL.test(text) ? {num: text, unit} : null;
 }
 
 /** cạnh mà cụm chữ đứng sát khoảng giữa (không phải ở đỉnh, không cắt ngang cạnh như vạch đánh dấu); null nếu không rõ cạnh nào */
@@ -81,7 +112,9 @@ function sideOf(g: Stroke[], sides: [string, string][], at: Record<string, Pt>, 
       const t = ((c.x - p.x) * dx + (c.y - p.y) * dy) / L2;
       const u = Math.min(1, Math.max(0, t));
       const off = g.flatMap((k) => k.points).map((r) => ((r.x - p.x) * dy - (r.y - p.y) * dx) / Math.sqrt(L2));
-      return {s, t, d: Math.hypot(c.x - p.x - u * dx, c.y - p.y - u * dy), cross: Math.min(...off) < -4 && Math.max(...off) > 4};
+      // nhãn dài ("2,5 cm") cạnh một cạnh đứng: tính từ mép chữ, đừng tính từ giữa
+      const half = (Math.abs(dy) * (b.x1 - b.x0) + Math.abs(dx) * (b.y1 - b.y0)) / 2 / Math.sqrt(L2) - 14;
+      return {s, t, d: Math.max(0, Math.hypot(c.x - p.x - u * dx, c.y - p.y - u * dy) - Math.max(0, half)), cross: Math.min(...off) < -4 && Math.max(...off) > 4};
     })
     .sort((a, z) => a.d - z.d);
   const [best, next] = ds;
@@ -120,7 +153,6 @@ export function inkLengths(scene: GeoScene, at: Pt | undefined, ink: Stroke[]): 
     return side ? [{g, side, read: readLabel(g)}] : [];
   });
   if (!found.length) return same;
-  // một cạnh có hai cụm chữ: không biết cụm nào là số đo
   // còn một cụm cạnh cạnh mà không đọc chắc (hay một cạnh có hai cụm): không đoán trên nửa bộ số; riêng chữ cái tên điểm thì bỏ qua
   const sure = found.every((f) => (f.read ? found.filter((o) => o.side === f.side).length === 1 : /^[A-Z]'?$/.test(recognizeLocal(f.g).lines[0]?.latex ?? '')));
   const good = sure ? found.filter((f) => f.read) : [];

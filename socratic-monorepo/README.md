@@ -119,10 +119,11 @@ Khi mở, mô hình tự chọn chỗ trống để không đè lên chữ đang
 - **Từ hình vẽ Lí, Hóa, Sinh:** khoanh hình vẽ tay rồi bấm Trực quan, nét thành hình gọn, mô hình chạy được mở bên cạnh theo đúng bố cục đã vẽ. Vật lí: đòn bẩy, mặt phẳng nghiêng, con lắc đơn, con lắc lò xo, vật trong chất lỏng, ròng rọc, thấu kính, gương phẳng, khúc xạ, đồ thị chuyển động, ống dây và lõi sắt, rơi tự do, ném, kéo vật trên sàn, va chạm, tổng hợp hai lực, vật treo hai dây, chuyển động tròn; ghép tự do: hệ vật nối dây và ròng rọc, nhiều lực, nhiều điện tích, quang hệ nhiều kính, tia sáng qua nhiều mặt. Hóa học: công thức khung hữu cơ (cả nhiều vòng benzene), công thức Lewis, vỏ nguyên tử, giản đồ năng lượng, điện phân, pin điện hóa. Sinh học: phả hệ, sơ đồ lai, vòng tuần hoàn, chuỗi và lưới thức ăn, đường tăng trưởng quần thể. Số ghi cạnh hình (2 kg, f = 15 cm) được điền vào mô hình; hình có hai cách hiểu thì bảng hỏi một chạm.
 - **Dựng tự do:** điểm, đoạn, đường thẳng, tia, vectơ, trung trực, phân giác, song song, vuông góc, tiếp tuyến, đa giác, đường tròn; phép tịnh tiến, quay, vị tự, đối xứng.
 - **Kéo đỉnh giữ tính chất:** vuông góc, bằng nhau, song song, tiếp xúc được giữ khi kéo.
+- **Số đo trên hình:** đề cho độ dài, bán kính hay đường kính nào thì hình đúng tỉ lệ và ghi đúng số, đơn vị ấy (kể cả "AB = 2x"); đề không cho thì không ghi. Nhận từ đề gõ, lời nói và số viết tay cạnh hình.
 - **Xem từng phần** của đề, đo độ dài và góc, hoàn tác riêng cho hình.
 - **Hình không gian:** xoay, tô màu mặt, nét khuất, thể tích và diện tích, cắt thiết diện, khai triển thành lưới phẳng.
 - **Gợi ý giải:** bốn mức câu hỏi, gợi ý đường phụ, kiểm tra mệnh đề bằng số trên chính hình (không phải chứng minh).
-- **Xuất TikZ** để dán vào LaTeX.
+- **Xuất TikZ** để dán vào LaTeX, kèm đường tròn và số đo.
 
 Cách viết đề và ví dụ: [`docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md`](../docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md).
 

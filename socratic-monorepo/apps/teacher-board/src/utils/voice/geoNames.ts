@@ -5,7 +5,7 @@
  * Chỉ đổi thành tên điểm khi chữ đứng ở CHỖ của tên điểm; còn lại giữ nguyên ("cạnh a" là độ dài).
  * Dựng hình thì chỉ nhận lời toàn từ hình học: đề Lí, Hóa, Sinh nhắc tên hình có từ lạ nên trả null.
  */
-import {symbols} from '../geoLengths';
+import {plainLengths, symbols} from '../geoLengths';
 import {buildScene, evalLength, type GeoScene} from '../geometryProblem';
 import {fold, parseNumberAt} from './viNumber';
 
@@ -471,7 +471,7 @@ function faithful(t: string, sc: GeoScene): boolean {
 
 /** Dựng hình mới từ lời nói. null = không phải đề hình. */
 export function freshFigure(text: string): GeoScene | null {
-  const t = symbols(geoNames(text)).replace(/[,.;]+$/, '');
+  const t = symbols(plainLengths(geoNames(text).replace(/,? (?:còn|con|và) (?=đường cao)/gu, ', '))).replace(/[,.;]+$/, '');
   if (freshAt(t) === null || !geometryOnly(t)) {
     // đề tọa độ: điểm đã có số thì không cần nêu tên hình
     const placed = (t.match(/[A-Z]'?\(-?\d[^()]*;[^()]*\)/g) ?? []).length > 1 ? buildScene(t).scene : null;

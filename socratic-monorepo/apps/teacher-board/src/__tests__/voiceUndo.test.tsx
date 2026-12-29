@@ -80,6 +80,7 @@ describe('nói thêm một câu để sửa', () => {
       for (const line of got) expect([line, voiceOrders(line, st, () => null)]).toEqual([line, expect.objectContaining({acts: expect.anything()})]);
     }
     expect(suggestOrders('khối lượng ấy', st)[0]).toContain('khối lượng');
+    expect(suggestOrders('điện trở R₁ là 70 kg', st)[0]).toBe('cho điện trở R₁ bằng … Ω'); // nghe sai đơn vị: nhắc đơn vị, không gợi số 70
   });
 });
 

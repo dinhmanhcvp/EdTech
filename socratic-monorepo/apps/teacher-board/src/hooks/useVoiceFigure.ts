@@ -140,8 +140,11 @@ function make(d: {current: VoiceFigureDeps}) {
       last = null;
       pick();
     },
-    hear(text: string): GeoHeard | null {
-      const sc = sceneNow();
+    /** hình đang nói tới, kể cả phần vừa vẽ theo lời; null khi bảng chưa có hình */
+    scene: (): GeoScene | null => drawn ?? sceneNow(),
+    /** `ahead`: đọc trên hình vừa vẽ theo lời đang nghe, chưa chốt */
+    hear(text: string, ahead = false): GeoHeard | null {
+      const sc = (ahead && drawn) || sceneNow();
       // "nữa", "tiếp đi" ngay sau khi xoay, dời, phóng to
       if (sc && last && MORE.test(text.trim())) return {scene: sc, fresh: false, done: [], missed: [], tells: [], act: last.act, actSay: last.say, words: text.trim().split(/\s+/).length};
       return geoSpeech(text, sc);

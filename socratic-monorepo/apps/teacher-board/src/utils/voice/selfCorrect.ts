@@ -8,12 +8,13 @@ const WORD_NUM = '(?:không|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mườ
 const FAMILIES: [string, string][] = [
   ['acc', 'm/s²|m/s\\^?2|mét trên giây bình phương'],
   ['speed', 'm/s|km/h|mét trên giây|(?:km|ki ?lô ?mét) trên giờ'],
+  ['springk', 'N/m|niu ?tơn trên mét'], ['press', 'atm|Pa|bar|mmHg|át mốt phe'], ['vol', 'ml|mi ?li ?lít|lít|l'], ['power', 'W|oát'],
   ['mass', 'kg|ki ?lô ?gam|ki ?lô ?gram|ki ?lô(?! ?mét)|cân|ký|gam|g'],
   ['temp', '°C|độ C|độ xê'],
   ['angle', 'độ|°'],
   ['charge', '(?:(?:micr[oô]|na ?n[oô]) ?|[µn])?(?:cu ?l[ôo]ng|C)'],
   ['length', 'km|cm|mm|ki ?lô ?mét|(?:xăng|xen) ?ti ?mét|mi ?li ?mét|mét|m'],
-  ['force', 'N|niu ?tơn'],
+  ['force', 'N|niu ?tơn|newton'],
   ['res', 'Ω|ôm|ohm'],
   ['volt', 'V|vôn'],
   ['amp', 'A|am ?pe'],
@@ -54,6 +55,21 @@ const swap = (s: string, q: Qty, fix: string): string => {
   return s.slice(0, q.at) + fix + s.slice(unit ? q.end : q.at + q.num.length);
 };
 
+/** chữ quá chung, đứng một mình không chỉ rõ đại lượng nào */
+const VAGUE = new Set('vật là của có một hai ba cho với lực góc độ hệ số tốc lượng khối thời gian chiều điện thế bằng ở từ đến và trên trong cái con thì lấy phải khoảng nhiệt áp suất tích gia vận tần hiệu cường tiêu cự'.split(' '));
+/** đại lượng trong `before` có tên trùng nhiều chữ nhất với `key`; tên dài trước: "vận tốc đầu" rồi mới "vận tốc" */
+function nearest(before: string, key: string, all: Qty[]): {q: Qty; full: boolean} | undefined {
+  const words = key.split(' ');
+  for (let n = words.length; n > 0; n--)
+    for (let i = 0; i + n <= words.length; i++) {
+      const part = words.slice(i, i + n);
+      if (n === 1 && words.length > 1 && VAGUE.has(part[0].toLowerCase())) continue;
+      const at = [...before.matchAll(g(`(?<![\\p{L}\\d])${part.map(esc).join('\\s+')}(?![\\p{L}\\d])`))].pop();
+      const q = at && all.find((x) => x.at >= at.index! + at[0].length);
+      if (q) return {q, full: n === words.length};
+    }
+}
+
 const ORDINAL: Record<string, number> = {nhất: 0, 'một': 0, hai: 1, ba: 2, 'bốn': 3, 'tư': 3};
 /** chỗ trong `before` mà lời sửa (`name` + đại lượng `fam`) nói tới */
 function target(before: string, name: string, fam?: string): Qty | undefined {
@@ -69,13 +85,8 @@ function target(before: string, name: string, fam?: string): Qty | undefined {
     return (want && !fam ? all.filter((q) => q.fam === want) : all)[ORDINAL[nth[1].toLowerCase()]];
   }
   if (!key) return all[all.length - 1];
-  const words = key.split(' ');
-  // tên dài trước: "vận tốc đầu" rồi mới "vận tốc"
-  for (let n = words.length; n > 0; n--) {
-    const hit = [...before.matchAll(g(`(?<![\\p{L}\\d])${words.slice(0, n).map(esc).join('\\s+')}(?![\\p{L}\\d])`))].pop();
-    const q = hit && all.find((x) => x.at >= hit.index! + hit[0].length);
-    if (q) return q;
-  }
+  const hit = nearest(before, key, all);
+  if (hit) return hit.q;
   const want = NAMES.find(([re]) => re.test(key))?.[1];
   if (want) return all.filter((q) => q.fam === want).pop();
   return fam && all.some((q) => q.fam === fam) ? all[all.length - 1] : undefined;
@@ -117,8 +128,8 @@ function once(s: string): string {
     const rest = s.slice(m.index + m[0].length);
     if (t && !TALK.test(rest)) return tidy(swap(before, t, m[2]) + rest);
   }
-  // "… 20 chứ không phải 15"
-  m = new RegExp(`[,]? (?:chứ )(?:không|chẳng) phải(?: là)? (${QTY})`, 'iu').exec(s);
+  // "… 20 chứ không phải 15"; bỏ chữ "chứ" thì 15 phải là số đã đọc trước đó
+  m = new RegExp(`[,]? (?:chứ )?(?:không|chẳng) phải(?: là)? (${QTY})`, 'iu').exec(s);
   if (m) {
     const before = s.slice(0, m.index);
     const rest = s.slice(m.index + m[0].length);
@@ -203,4 +214,44 @@ export function selfCorrect(text: string): string {
     s = next;
   }
   return s;
+}
+
+/** cách nói đời thường → tên đại lượng thường viết trong đề */
+const PLAIN: [RegExp, string][] = [[/cứng/iu, 'độ cứng'], [/dây dài|dài/iu, 'chiều dài'], [/nặng/iu, 'khối lượng'], [/^(?:gia tốc (?:trọng trường|rơi tự do))$/iu, 'g']];
+/** chữ cho biết đang nói lại cho đúng, không phải đọc tiếp dữ kiện */
+const AGAIN = /(?<!\p{L})(?:cơ|chứ)$|(?<!\p{L})(?:lận|mới (?:đúng|phải|chuẩn)|thôi hà|(?:đọc|nói|ghi) (?:lộn|nhầm|sai))(?!\p{L})/iu;
+const SAYS = new RegExp(`^((?:(?!${NUM})[\\p{L}\\d₀-₉]+ ){1,9}?)(?:=\\s*)?(${QTY})$`, 'iu');
+/**
+ * Đề đã đọc xong, thầy cô nói lại MỘT số liệu ("biên độ phải là 4 cm", "R2 là 30 ôm", "nghiêng 40 độ thôi"): thay số cũ, không cộng thêm dữ kiện.
+ * `unused(t)`: đọc đoạn `t` thì mấy số mô hình không dùng được (null = không đọc ra mô hình). Trả null khi đó là dữ kiện mới hay lời khác.
+ */
+export function restated(before: string, clause: string, unused: (t: string) => number | null): string | null {
+  const again = AGAIN.test(clause);
+  const said = tidy(clause.normalize('NFC').replace(/(?<!\p{L})(?:(?:cô|thầy) )?(?:đọc|nói|ghi) (?:lộn|nhầm|sai)(?!\p{L})|(?<!\p{L})(?:cơ(?: mà)?|thôi|nhé|nha|nhá|đi|mới (?:đúng|phải|chuẩn)|chứ|ạ|xem nào|nào|à|lận|hà|nghe|hí|hỉ|đó|đấy)(?!\p{L})/giu, ' '));
+  if (!said || said.split(' ').length > 11 || /(?<!\p{L})(?:thì|nếu|(?<!sau )khi|vì(?! thứ)|hỏi|tính|sau(?! khi)|rồi|thêm|còn lại|kia|khác|bao nhiêu)(?!\p{L})/iu.test(said)) return null;
+  const old = unused(before);
+  if (old === null) return null;
+  // "nước lúc đầu 30 độ chứ không phải 20": thay đúng số bị phủ nhận
+  const not = new RegExp(`(${QTY}),? (?:chứ )?(?:không|chẳng) phải(?: là)? (${QTY})$`, 'iu').exec(said);
+  const denied = not ? quantities(before).filter((x) => x.num === quantities(not[2])[0].num) : [];
+  if (not && denied.length === 1) return tidy(swap(before, denied[0], denied[0].fam === 'temp' ? quantities(not[1])[0].num : not[1]));
+  const ok = (t: string | null | undefined) => (t && t !== before && (unused(t) ?? 99) <= old ? tidy(t) : null);
+  const m = SAYS.exec(said);
+  if (!m) return new RegExp(NUM, 'iu').test(said) ? null : ok(repair(before, said.replace(/^(?:là|phải là|đổi (?:sang|thành)|chuyển sang) /iu, '')));
+  const q = quantities(m[2])[0];
+  let key = m[1].replace(/(?<!\p{L})(?:là|bằng|phải|lại|lấy|cho|đặt|để|ở|chỉ|sửa|đổi|thành|có|cái|nó|này|ấy|mà|hết|chạy|tới)(?!\p{L})/giu, ' ').replace(/\s+/g, ' ').trim();
+  const nth = /(?<!\p{L})thứ (?:nhất|hai|ba|tư)(?!\p{L})/iu.test(key);
+  // "vật hai khối lượng 3 kg" khi mới có vật một: dữ kiện mới
+  const other = key.match(/(?<![\p{L}\d])(?:hai|ba|[A-Z]\d?|[a-z][₀-₉\d])(?![\p{L}\d])/gu) ?? [];
+  if (!nth && other.some((w) => !new RegExp(`(?<![\\p{L}\\d])${esc(w)}(?![\\p{L}\\d])`, 'u').test(before))) return null;
+  const same = quantities(before).filter((x) => !q.fam || x.fam === q.fam || (!x.fam && q.fam === 'angle') || (x.fam === 'temp' && q.fam === 'angle'));
+  if (nth) return ok(((t) => t && swap(before, t, m[2]))(target(before, key, q.fam)));
+  let hit = key ? nearest(before, key, same) : undefined;
+  if (!hit?.full) for (const [re, name] of PLAIN) if (re.test(key)) hit = nearest(before, name, same) ?? hit;
+  const added = unused(`${before}, ${said}`);
+  // "nóng tới 120 độ" thay cho "90 độ C": giữ đơn vị cũ
+  const now = q.fam === 'angle' && (hit?.q ?? same[0])?.fam === 'temp' ? q.num : m[2];
+  // tên chỉ khớp một phần mà mô hình dùng được số mới: là dữ kiện đọc tiếp
+  if (hit && (hit.full || again || added === null || added > old)) return ok(swap(before, hit.q, now));
+  return ((added !== null && added > old) || again) && q.fam && same.length === 1 ? ok(swap(before, same[0], now)) : null;
 }

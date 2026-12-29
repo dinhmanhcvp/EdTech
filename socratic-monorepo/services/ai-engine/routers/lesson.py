@@ -156,7 +156,7 @@ def lesson_turn(student_id: str, req: TurnRequest, authorization: Optional[str] 
                 else:
                     status = "VERIFIED_INCORRECT"
         elif req.kind != "HINT" and message:
-            guard = evaluate_student_message(message, scene["subject"], 1)
+            guard = evaluate_student_message(message, scene["subject"], 1, about=f"{scene['title']} {scene['concept']} {question['prompt']}")
             if guard.blocked:
                 keep_message = False
                 blocked_text = guard.message or lesson_llm.fallback_reply(

@@ -11,6 +11,7 @@ from typing import Dict, Any, Optional
 from llm import gemini_rest
 from llm.key_pool import global_key_pool, call_openrouter_text, classify_error_cooldown
 from llm.model_router import model_router
+from llm.socratic_guides import SOCRATIC_RULES, enforce
 
 # Giữ cùng thứ tự ưu tiên với routers/recognize_ink.py: model hạn mức cao trước.
 SOCRATIC_GEMINI_MODELS = gemini_rest.text_models()
@@ -21,8 +22,8 @@ QUY TẮC BẮT BUỘC (INTENTIONAL COGNITIVE FRICTION):
 1. TUYỆT ĐỐI KHÔNG BAO GIỜ nói thẳng đáp án hoặc giải hộ bài toán.
 2. Luôn trả lời bằng một câu hỏi gợi mở tư duy (Socratic Question) hoặc hướng dẫn học sinh kiểm tra lại giả thiết.
 3. Chia nhỏ vấn đề thành từng nấc thang tư duy (Scaffolding).
-4. Giữ giọng văn thân thiện, truyền cảm hứng, ngắn gọn (< 80 từ).
-"""
+4. Giữ giọng văn thân thiện, truyền cảm hứng, ngắn gọn (< 80 từ). Được kèm một ý lí thuyết hoặc công thức dạng chữ.
+""" + SOCRATIC_RULES
 
 
 def generate_socratic_guidance(student_message: str, current_step: int, subject: str = "STEM") -> Dict[str, Any]:
@@ -45,6 +46,7 @@ def generate_socratic_guidance(student_message: str, current_step: int, subject:
                     resp = model.generate_content(user_prompt)
                     model_router.note_latency(model_name, time.time() - t_call)
                     txt = getattr(resp, "text", "") or ""
+                    txt = enforce(txt, student_message, lambda r: model.generate_content(user_prompt + r).text)
                     if txt.strip():
                         global_key_pool.mark_success("gemini", g_key)
                         return {
@@ -73,10 +75,12 @@ def generate_socratic_guidance(student_message: str, current_step: int, subject:
                 pool=global_key_pool,
                 timeout_s=6.0,
             )
-            if or_res and or_res[0].strip():
+            txt = enforce(or_res[0], student_message, lambda r: call_openrouter_text(
+                system_prompt=SOCRATIC_SYSTEM_PROMPT + r, user_prompt=user_prompt, pool=global_key_pool, timeout_s=6.0)[0]) if or_res else ""
+            if txt.strip():
                 return {
                     "source": "LLM_OPENROUTER_POOL",
-                    "socratic_question": or_res[0].strip(),
+                    "socratic_question": txt.strip(),
                     "step_status": "IN_PROGRESS",
                     "eureka_points_delta": 5,
                 }

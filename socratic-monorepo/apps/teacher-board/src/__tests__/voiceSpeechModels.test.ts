@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {interpretSpeech} from '../utils/voice/speechModels';
+import {toStep} from '../utils/voice/viNumber';
 
 const SAMPLE = 'đòn bẩy có cánh tay đòn là 50 cm và 80cm với hai vật lần lượt là 10kg và 50kg';
 
@@ -59,9 +60,11 @@ describe('giọng nói → đòn bẩy', () => {
     expect(r.warnings.join(' ')).toContain('ngoài thang');
   });
 
-  it('số không chia hết bước thanh trượt thì báo làm tròn', () => {
+  it('số không chia hết bước thanh trượt thì giữ đúng như đã nói, không báo làm tròn', () => {
     const r = interpretSpeech('đòn bẩy vật 10,3 kg và 20 kg')!;
-    expect(r.warnings.join(' ')).toContain('làm tròn');
+    expect(r.warnings).toEqual([]);
+    expect(r.params).toMatchObject({m1: 10.3, m2: 20});
+    expect([toStep(2.5, 0.2, 0.2), toStep(128, 10), toStep(3.4, 1), toStep(12.5, 5), toStep(1 / 3, 0.25)]).toEqual([2.5, 128, 3, 15, 0.25]);
   });
 
   it('gam đổi ra kg, xen kẽ độ dài và khối lượng không lẫn', () => {

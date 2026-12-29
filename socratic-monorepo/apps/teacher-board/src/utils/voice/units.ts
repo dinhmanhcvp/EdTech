@@ -6,7 +6,7 @@
 
 /** mã chuẩn → [họ, hệ số về đơn vị gốc của họ] */
 const FAMILY: Record<string, [string, number]> = {
-  mm: ['length', 0.001], cm: ['length', 0.01], m: ['length', 1], km: ['length', 1000], um: ['length', 1e-6],
+  mm: ['length', 0.001], cm: ['length', 0.01], m: ['length', 1], km: ['length', 1000], um: ['length', 1e-6], nm: ['length', 1e-9],
   g: ['mass', 0.001], kg: ['mass', 1],
   ms: ['time', 0.001], s: ['time', 1], min: ['time', 60], hour: ['time', 3600], day: ['time', 86400],
   mps: ['speed', 1], kmh: ['speed', 1 / 3.6],
@@ -18,7 +18,7 @@ const FAMILY: Record<string, [string, number]> = {
 
 /** chuỗi đơn vị ghi trên thanh trượt → mã chuẩn (null: không nhận ra, ví dụ "đvtđ", "V/div") */
 const SLIDER_UNITS: Record<string, string> = {
-  mm: 'mm', cm: 'cm', m: 'm', km: 'km', 'µm': 'um', 'μm': 'um', g: 'g', kg: 'kg', s: 's', ms: 'ms', 'phút': 'min', 'giờ': 'hour', 'ngày': 'day',
+  mm: 'mm', cm: 'cm', m: 'm', km: 'km', 'µm': 'um', 'μm': 'um', nm: 'nm', g: 'g', kg: 'kg', s: 's', ms: 'ms', 'phút': 'min', 'giờ': 'hour', 'ngày': 'day',
   'm/s': 'mps', 'km/h': 'kmh', 'm/s²': 'mps2', N: 'N', 'N/m': 'npm', Hz: 'Hz', V: 'V', A: 'A', 'Ω': 'ohm', '°': 'deg', K: 'K',
   'độ': 'deg', rad: 'rad', 'rad/s': 'radps', '°C': 'C', 'μF': 'uF', 'µF': 'uF', H: 'H', mL: 'mL', 'nhịp/phút': 'bpm',
   'µC': 'uC', 'μC': 'uC', mT: 'mT', T: 'T', MeV: 'MeV', kcal: 'kcal', '%': 'pct', 'kg/m³': 'kgm3',
@@ -30,7 +30,7 @@ const SPOKEN: [string, string][] = [
   ['met tren giay binh phuong', 'mps2'], ['m tren s 2', 'mps2'], ['met tren giay', 'mps'], ['m tren s', 'mps'], ['km tren gio', 'kmh'], ['km tren h', 'kmh'],
   ['niu ton tren met', 'npm'], ['n tren m', 'npm'], ['ki lo gam tren met khoi', 'kgm3'], ['kg tren m 3', 'kgm3'], ['kg tren m3', 'kgm3'],
   ['xen ti met', 'cm'], ['phan', 'cm'], ['xang ti met', 'cm'], ['centimet', 'cm'], ['cm', 'cm'], ['mi li met', 'mm'], ['milimet', 'mm'], ['mm', 'mm'],
-  ['ki lo met', 'km'], ['kilomet', 'km'], ['km', 'km'], ['micro met', 'um'], ['met', 'm'], ['m', 'm'],
+  ['ki lo met', 'km'], ['kilomet', 'km'], ['km', 'km'], ['micro met', 'um'], ['na no met', 'nm'], ['nanomet', 'nm'], ['nm', 'nm'], ['met', 'm'], ['m', 'm'],
   ['ki lo gam', 'kg'], ['kilogam', 'kg'], ['ki lo', 'kg'], ['kg', 'kg'], ['ky', 'kg'], ['ki', 'kg'], ['can', 'kg'], ['gam', 'g'], ['g', 'g'],
   ['mili giay', 'ms'], ['ms', 'ms'], ['giay', 's'], ['s', 's'], ['phut', 'min'], ['gio', 'hour'], ['ngay', 'day'],
   ['niu ton', 'N'], ['niuton', 'N'], ['n', 'N'],

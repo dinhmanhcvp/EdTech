@@ -210,6 +210,7 @@ const shiftDecor = (d: NonNullable<ReturnType<typeof renderScene>['decor']>, dx:
   rights: d.rights.map((r) => ({...r, at: {x: r.at.x + dx, y: r.at.y + dy}})),
   ticks: d.ticks.map((t) => ({...t, at: {x: t.at.x + dx, y: t.at.y + dy}})),
   arcs: d.arcs.map((a) => ({...a, at: {x: a.at.x + dx, y: a.at.y + dy}})),
+  ...(d.lens ? {lens: d.lens.map((l) => ({...l, at: {x: l.at.x + dx, y: l.at.y + dy}, ...(l.span ? {span: l.span.map((p) => ({x: p.x + dx, y: p.y + dy})) as typeof l.span} : {})}))} : {}),
 });
 
 /**

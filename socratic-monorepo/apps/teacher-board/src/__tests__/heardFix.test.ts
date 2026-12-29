@@ -41,6 +41,13 @@ describe('fixHeard', () => {
     ['vẽ đồ thị y bằng x bình phương trừ 3x', 'vẽ đồ thị y bằng x bình phương trừ 3x'],
     ['nêu tính chất của ảnh', 'nêu tính chất của ảnh'],
   ])('%s → %s', (heard, want) => expect(fixHeard(heard)).toBe(want));
+  it.each([
+    ['tận gốc nghiêng lên 40 độ', 'tăng góc nghiêng lên 40 độ'],
+    ['bỏ đường tao đi', 'bỏ đường cao đi'],
+    ['cho góc A 60 độ', 'cho góc A bằng 60 độ'],
+    ['cho góc nghiêng 60 độ', 'cho góc nghiêng 60 độ'],
+    ['tận gốc cây', 'tận gốc cây'],
+  ])('lệnh ngắn %s', (heard, want) => expect(fixHeard(heard)).toBe(want));
   it('sửa hai lần cũng như một lần, đề gõ đúng thì giữ nguyên các số', () => {
     for (const {say} of ALL) {
       const once = fixHeard(say);
@@ -50,3 +57,11 @@ describe('fixHeard', () => {
   });
   it.each(NOT_MINE)('không nhận nhầm thành đề: %s', (say) => expect(problemModel(fixHeard(say))?.bp.templateId).toBeUndefined());
 });
+
+it.each([
+  ['cho nó bốn chục độ', 'cho nó 40 độ'],
+  ['nóng tới một trăm hai chục độ', 'nóng tới 120 độ'],
+  ['rộng trăm rưỡi mét', 'rộng 150 mét'],
+  ['mấy chục em', 'mấy chục em'],
+  ['nén tới 5 át mốt phe', 'nén tới 5 atm'],
+])('số nói theo chục: %s', (a, b) => expect(fixHeard(a)).toBe(b));

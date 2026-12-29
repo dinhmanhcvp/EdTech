@@ -11,7 +11,7 @@
  */
 import type {SimulationBlueprint} from '@socratic/types';
 import {keywordAt, PRESETS} from '../presets';
-import {fold, metreFraction, parseNumberAt, tokenize} from './viNumber';
+import {fold, metreFraction, parseNumberAt, tokenize, toStep} from './viNumber';
 import {canonSliderUnit, convert, matchUnitAt, unitFamily} from './units';
 
 export interface Control {
@@ -41,6 +41,7 @@ const SUB: Record<string, string> = {'₀': '0', '₁': '1', '₂': '2', '₃': 
 const GREEK: Record<string, string> = {'λ': 'lam', 'μ': 'mu', 'ρ': 'rho', 'α': 'alpha', 'φ': 'phi', 'ε': 'epsilon', 'ω': 'omega', 'θ': 'theta', 'β': 'beta', 'γ': 'gamma', 'Δ': 'delta', 'δ': 'delta'};
 const STOP = new Set(['cua', 'va', 'hoac', 'khi', 'la', 'voi', 'tu', 'trong', 'ngoai', 'cho', 'theo', 'mot', 'cac', 'so', 'tren', 'duoi', 'o', 'tai', 'ban', 'dau', 'toi', 'den', 'sau', 'truoc']);
 
+const NUMBER_WORD = /^(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín|mười|mươi|trăm|nghìn|ngàn|từ)$/iu; // "từ trường" cần giữ nguyên để tra tên
 const normalize = (s: string) =>
   s
     .replace(/[µμ]C/g, ' uc ')
@@ -114,6 +115,11 @@ function mentionsOf(tokens: string[], families: Set<string>): Mention[] {
     if (i > 0 && (tokens[i - 1] === 'am' || tokens[i - 1] === 'tru')) value = -value; // "âm 10", "trừ 10"
     let end = num.end;
     let u = matchUnitAt(tokens, end);
+    // "lâu năm phút" khi mô hình không có thời gian: số của chuyện khác
+    if (u && !families.has(unitFamily(u.canon) ?? '') && /^(?:giay|phut|gio)$/.test(tokens[end])) {
+      i = end + u.len;
+      continue;
+    }
     if (u && !families.has(unitFamily(u.canon) ?? '')) u = null; // đơn vị mô hình này không có thanh trượt nào dùng: coi là chữ thường ("bậc hai a")
     if (u) end += u.len;
     if (u && tokens[end] === 'ruoi') {
@@ -221,7 +227,10 @@ export function interpretControls(transcript: string, ctls: Control[], id: strin
       if (/^[a-z]{1,3}$/.test(t) && /^\d+$/.test(w.seq[i + 1] ?? '')) keys.add(t + w.seq[i + 1]);
     });
   const words = raws.map((w) => ({...w, seq: mergeKeys(w.seq, keys)}));
-  const tokens = mergeKeys(tokenize(normalize(transcript)), keys);
+  // "nước muối" (mười), "con tụ" (tư): khác dấu thì không phải số
+  const own = new Set(ctls.flatMap((c) => tokenize(normalize(c.label))));
+  const said = transcript.normalize('NFC').replace(/\p{L}+/gu, (w) => (fold(w) !== w.toLowerCase() && !NUMBER_WORD.test(w) && parseNumberAt([fold(w)], 0) && !own.has(fold(w)) ? `${fold(w)}q` : w));
+  const tokens = mergeKeys(tokenize(normalize(said)), keys);
   // "năm" (5) trong "Ngày trong năm", "sâu" (6) trong "cắm sâu": một từ số đơn lẻ, không đơn vị, trùng chữ của nhãn thì là chữ của nhãn, không phải số
   const labelVocab = new Set(words.flatMap((w) => w.seq)); // gồm cả từ nối như "sau": "cắm sâu" không phải số 6
   const families = new Set(ctls.map((c) => unitFamily(canonSliderUnit(c.unit) ?? '') ?? '').filter(Boolean));
@@ -314,7 +323,7 @@ export function interpretControls(transcript: string, ctls: Control[], id: strin
       warnings.push(`${label} nằm ngoài thang ${f(c.min)}–${f(c.max)}${c.unit ? ' ' + c.unit : ''} của mô hình nên chưa áp.`);
       continue;
     }
-    const snapped = Math.round((v - c.min) / c.step) * c.step + c.min;
+    const snapped = toStep(v, c.step, c.min);
     if (Math.abs(snapped - v) > 1e-9) warnings.push(`${label} làm tròn thành ${f(Number(snapped.toFixed(6)))}${c.unit ? ' ' + c.unit : ''} theo bước thanh trượt.`);
     params[c.key] = v;
     heard.push(label);

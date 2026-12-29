@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useLiveModel } from '../utils/liveModel';
 import { setupHiDpiCanvas } from './visualKit';
 import {angleArc, glowPath, hatch, hudCard, lensBody, shadedBlock, stageFill} from '../utils/canvasKit';
 import { SimulationBlueprint, CurriculumLevel } from '@socratic/types';
@@ -372,6 +373,17 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
 
   // Determine active mode automatically from formula
   const ownMode = React.useMemo(() => detectPhysicsModeFromFormula(blueprint.recognizedLatex || '', blueprint.templateId), [blueprint.recognizedLatex, blueprint.templateId]);
+  /** "dừng lại", "chạy tiếp" bằng lời; đang chạy mà nói "ném đi", "thả" thì làm lại từ đầu */
+  const goingRef = useRef(true);
+  useLiveModel(() => ({
+    id: blueprint.templateId,
+    ...(ownMode !== 'OPTICS_LENS' && ownMode !== 'RLC_PHASOR' && {
+      run: (on) => {
+        if (on && goingRef.current) timeRef.current = 0;
+        goingRef.current = on;
+      },
+    }),
+  }));
   const currentMode = activeMode === 'AUTO' ? ownMode : activeMode;
   // xem tạm mô hình khác bằng nút ở trên: thanh trượt của mô hình gốc không thuộc về nó (cùng khóa `f` là tiêu cự ở thấu kính, tần số ở khay sóng)
   const borrowed = currentMode !== ownMode;
@@ -483,7 +495,7 @@ export const PhysicsSandboxEngine: React.FC<Props> = ({
     const renderLoop = () => {
       // theo đồng hồ thật: bấm giờ được chu kì con lắc trên hình, màn hình 60 Hz hay 120 Hz đều như nhau
       const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+      const dt = goingRef.current ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
       last = now;
       timeRef.current += dt;
       const t = timeRef.current;

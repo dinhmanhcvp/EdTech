@@ -65,10 +65,28 @@ const HEARD: [RegExp, string][] = [
   [/(?<=cái vừa )(?:vé|vế)(?!\p{L})/giu, 'vẽ'],
   [/(?<=(?:^|(?<!\p{L})(?:rồi|à|ừ) ))say rồi(?= (?:vẽ|làm|giảm|tăng|$)|$)|(?<!\p{L})say rồi(?=[.,]? (?:vẽ|làm) lại(?!\p{L}))/giu, 'sai rồi'],
   [/^hoàn (?:tất|tắc)(?=$| đi$| lại$)/giu, 'hoàn tác'],
+  [/(?<=(?<!\p{L})đường )tao(?!\p{L})/giu, 'cao'],
+  // "cho góc A 60 độ": chữ "bằng" bị nuốt
+  [/(?<=(?<!\p{L})(?:cho|đổi|sửa|để|vẽ) góc \p{L}{1,3}) (?=\d+(?:,\d+)? ?(?:độ(?!\p{L})|°))/giu, ' bằng '],
   [/(?<=(?<!\p{L})(?:bỏ|hệ số) )mà s[áắ]t(?!\p{L})/giu, 'ma sát'],
   [/(?<=\d ?)(?:dặm (?:mic|ml|lít)|dặm ?\/ ?lít|phạm lil|mi li ?lít)(?!\p{L})/giu, ' ml'],
   [/micr[oô] ?phù (?:lông|long)(?!\p{L})/giu, 'micro cu lông'],
+  [/^làm (?:cho (?:thầy|cô|mình) )?(?:cái |một )*(?=(?:hình (?:vuông|chữ|thoi|bình|thang|chóp|lập|hộp|lăng|tròn)|tam giác|đường tròn)(?!\p{L}))/giu, 'vẽ '],
+  [/(?<!\p{L})(?:lò|lộc) sau(?!\p{L})/giu, 'lò xo'],
+  [/(?<!\p{L})vì(?= thứ (?:nhất|hai|ba)(?!\p{L}))/giu, 'bi'],
+  [/^(?:dượng|tưởng)(?= (?:giúp|giùm|dùm|hộ|cho) (?:thầy|cô|em|mình)(?!\p{L}))/giu, 'dựng'],
+  [/(?<!\p{L})mới phẩy(?=$| (?:nha|nhé|đó|chứ)(?!\p{L}))/giu, 'mới phải'],
+  [/(?<=\d )đô(?=$| (?:chứ|thôi|nhé|nha|lận)(?!\p{L}))/giu, 'độ'],
 ];
+/** "bốn chục", "một trăm hai chục", "trăm rưỡi" → chữ số */
+const DIGITS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+const ONE = `(?:${DIGITS.slice(1).join('|')}|\\d)`;
+const digit = (w?: string) => (w ? (/\d/.test(w) ? Number(w) : DIGITS.indexOf(w.toLowerCase())) : 0);
+const tens = (s: string) =>
+  s
+    .replace(new RegExp(`(?<![\\p{L}\\d])(?:(${ONE}) trăm )?(${ONE}) chục(?!\\p{L})`, 'giu'), (_m, h: string | undefined, t: string) => String(digit(h) * 100 + digit(t) * 10))
+    .replace(new RegExp(`(?<![\\p{L}\\d])(?:(${ONE}) )?trăm rưỡi(?!\\p{L})`, 'giu'), (_m, h?: string) => String((digit(h) || 1) * 100 + 50))
+    .replace(/(?<!\p{L})nửa (?=lít(?!\p{L}))/giu, '0,5 ');
 
 const SEC = '(?:giây|dây|s|sờ)(?!\\p{L})';
 const UNITS: [RegExp, string][] = [
@@ -87,6 +105,12 @@ const UNITS: [RegExp, string][] = [
   [/(?<=\d)\s*(?:micr[oô]|mi ?cờ ?r[oô]|mi ?cr[oô])\s?(?:c[uô] ?l[ôo]ng?|coulomb|c)(?!\p{L})/giu, ' µC'],
   [/(điện trở trong(?: là| bằng| r)?) (?:một|1)(?!\s*(?:ôm|ohm|Ω|[,.]?\d)|\p{L})/giu, '$1 1 ôm'],
   [/(\d)\s*v\s*(\d+(?:,\d+)?)\s*w(?!\p{L})/giu, '$1 V $2 W'],
+  [/(\d)\s*w(?!\p{L})/gu, '$1 W'],
+  [/(?<=\d)\s*[áa]t ?m[ốô]t ?phe(?!\p{L})/giu, ' atm'],
+  [/(\d ?(?:newton|n|kg|cm|m|phân|độ|giây|phút|lít|atm|v|a)) lần$/giu, '$1 lận'],
+  [/(?<=(?<!\p{L})(?:một|hai|ba|bốn|năm|lăm|sáu|bảy|tám|chín|mười|mươi) )phân(?=$|[.,]| (?:lận|thôi|cơ|chứ|đó|nhé|nha)(?!\p{L}))/giu, 'cm'],
+  // "50 phân" = 50 cm
+  [/(\d) phân(?=$|[.,]|\s+(?:chứ|thôi|nhé|nha|đi|là|và|trước|sau|so|từ|đến|tới|cách|thì|mới|cơ|có|đặt|trong|nữa|lận|đó|vuông góc|khối lượng|vận tốc)(?!\p{L}))/giu, '$1 cm'],
 ];
 /** "lấy g = 10 m/s²": chữ g đứng một mình bị nghe thành d, dê, dây… */
 const GRAVITY = /(?<!\p{L})(lấy|cho|với) (?:g|d|dê|dề|dây|gờ|ghê|gi|gì|rê|giê|di|dy|j|z)\s*(?:=|bằng|là)?\s*(10|9[.,]8\d?)(?![\d,.]\d)(?:\s*(?:m|mét)\s*(?:\/|trên|một|1)?\s*(?:s|sờ|giây|dây)(?!\p{L})\s*(?:²|bình phương|bình(?!\p{L})|2(?![\d,]))?|(?=\s*(?:$|[.,;?]|tính|hỏi|tìm|xác định|bỏ qua)))/giu;
@@ -124,6 +148,8 @@ const NOUN = 'góc|khối lượng|vận tốc|tốc độ|biên độ|chiều d
 const verb = (heard: string, after: string) => new RegExp(`${LEAD}(?:${heard}) (?=(?:${after})(?!\\p{L}))`, 'giu');
 const MOVE = 'lên|xuống|thêm|gấp';
 const ORDERS: [RegExp, string][] = [
+  // đứng đầu: các quy tắc sau nhận ra động từ nhờ chữ "góc" đứng sau nó
+  [/(?<!\p{L})gốc(?= (?:nghiêng|ném|lệch|tới|khúc xạ)(?!\p{L})| (?:lên|xuống) \d| [abc] (?:=|bằng) ?\d)/giu, 'góc'],
   [/(?<!\p{L})ma (?:xát|xác|xạc)(?!\p{L})/giu, 'ma sát'],
   [/(?<!\p{L})(?:hoàn (?:tắc|tát|tắt)|hoàng (?:tác|tắc))(?!\p{L})/giu, 'hoàn tác'],
   [verb('tăn|tâng|tăm', `${NOUN}|${MOVE}`), 'tăng '],
@@ -132,7 +158,6 @@ const ORDERS: [RegExp, string][] = [
   [verb('tầng|tận|thằng|cần|sân', `(?:${NOUN})(?=[^.?!]*(?<!\\p{L})(?:${MOVE})(?!\\p{L}))`), 'tăng '],
   [/^(?:tầng|cần)(?= (?:thêm )?nữa(?: đi)?$)/giu, 'tăng'],
   [verb('kiểu|kẻo', '(?:góc|gốc)(?=[^.?!]*(?<!\\p{L})(?:lên|xuống)(?!\\p{L}))'), 'kéo '],
-  [/(?<!\p{L})gốc(?= (?:nghiêng|ném|lệch|tới|khúc xạ)(?!\p{L})| (?:lên|xuống) \d| [abc] (?:=|bằng) ?\d)/giu, 'góc'],
   [verb('giãm|dảm|dãm|rảm|giẳm|giảng|giám|giản', `${NOUN}|${MOVE}|bớt|đi|còn`), 'giảm '],
   [verb('xoai|soay|soai|xoài', 'sang|qua|trái|phải|hình|mô hình|khối|lại|thêm|\\d+ ?độ'), 'xoay '],
 ];
@@ -141,6 +166,7 @@ export function fixHeard(text: string): string {
   let s = text.normalize('NFC').replace(/\s+/g, ' ').trim();
   if (!s) return s;
   for (const [re, to] of ORDERS) s = s.replace(re, (m) => (/^\p{Lu}/u.test(m) ? to[0].toUpperCase() + to.slice(1) : to));
+  s = tens(s);
   for (const [re, to] of HEARD) s = s.replace(re, to);
   // "sao cho an = 2nb": máy chép tên đoạn chữ thường
   s = s.replace(/(?<=sao cho )([a-zđ]{2}) ?= ?(\d) ?([a-zđ]{2})(?!\p{L})/giu, (_m, a: string, k: string, b: string) => `${a.toUpperCase()} = ${k} ${b.toUpperCase()}`);

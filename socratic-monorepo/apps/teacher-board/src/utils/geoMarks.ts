@@ -4,16 +4,19 @@
  *     đường tròn, góc vuông của đề…); hình không gian: đường thẳng DUY NHẤT vuông góc một mặt (SA ⊥ đáy, đường cao SH), chân đường vuông góc;
  *   - vạch bằng nhau: hai nửa của trung điểm, đối xứng qua điểm, cạnh bằng nhau của tam giác (cân, đều) / tứ giác (thoi, vuông), đẳng thức
  *     độ dài cho trong đề ("MD = MB");
- *   - cung góc bằng nhau: phân giác trong.
+ *   - cung góc bằng nhau: phân giác trong;
+ *   - độ dài đề cho ("3 cm") cạnh đoạn ấy.
  * Mỗi nhóm bằng nhau một số vạch / số cung riêng (1, 2, 3). Không đánh dấu điều phải chứng minh (bỏ phần sau "chứng minh", KL).
  */
 import {add, cross, dot, len, mul, norm, sub, type V3} from './solids';
-import type {GeoDef} from './geometryProblem';
+import type {GeoDef, GeoLength} from './geometryProblem';
 
 export interface FigureDecor {
   rights: {at: {x: number; y: number}; u: {x: number; y: number}; v: {x: number; y: number}; size: number}[];
   ticks: {at: {x: number; y: number}; dir: {x: number; y: number}; n: number}[];
   arcs: {at: {x: number; y: number}; a1: number; a2: number; r: number; n: number}[];
+  /** độ dài đề cho, đặt cạnh đúng đoạn ấy */
+  lens?: {at: {x: number; y: number}; text: string; a: string; b: string; /** đoạn có điểm chia ở giữa: đường gióng cho rõ số đo là của cả đoạn */ span?: [{x: number; y: number}, {x: number; y: number}]}[];
 }
 
 export interface MarkInput {
@@ -29,6 +32,7 @@ export interface MarkInput {
   defs: Map<string, GeoDef>;
   /** lời đề phần gốc (đẳng thức độ dài cho trước) */
   text: string;
+  lengths?: GeoLength[];
   pv: (p: V3) => {x: number; y: number};
 }
 
@@ -37,6 +41,13 @@ type P2 = {x: number; y: number};
 const unit2 = (a: P2, b: P2): P2 | null => {
   const l = Math.hypot(b.x - a.x, b.y - a.y);
   return l < 1e-9 ? null : {x: (b.x - a.x) / l, y: (b.y - a.y) / l};
+};
+
+/** đường gióng kích thước: đoạn thẳng có vạch nhỏ hai đầu */
+export const spanPath = ([p, q]: [P2, P2]): string => {
+  const u = unit2(p, q) ?? {x: 1, y: 0};
+  const cap = (e: P2) => `M ${e.x - u.y * 5} ${e.y + u.x * 5} L ${e.x + u.y * 5} ${e.y - u.x * 5}`;
+  return `M ${p.x} ${p.y} L ${q.x} ${q.y} ${cap(p)} ${cap(q)}`;
 };
 
 export function figureMarks(I: MarkInput): FigureDecor {
@@ -203,6 +214,60 @@ export function figureMarks(I: MarkInput): FigureDecor {
     };
     const n = (ai++ % 3) + 1;
     out.arcs.push({at, a1: ang(bis.a), a2: ang(x), r: 17, n}, {at, a1: ang(x), a2: ang(bis.c), r: 17, n});
+  }
+
+  // ---- độ dài đề cho: đặt phía ngoài hình, tránh nét, tên đỉnh và nhãn khác
+  const lens = (I.lengths ?? []).filter((g) => I.shown.has(g.a) && I.shown.has(g.b) && drawnOn(g.a, g.b));
+  if (lens.length) {
+    const flat = segs.map(([a, b]) => [I.pv(P(a)!), I.pv(P(b)!)]);
+    const dots = [...I.shown].filter((n) => P(n) && !n.startsWith('#')).map((n) => I.pv(P(n)!));
+    const mid = {x: dots.reduce((s, p) => s + p.x, 0) / dots.length, y: dots.reduce((s, p) => s + p.y, 0) / dots.length};
+    out.lens = [];
+    const long = (g: GeoLength) => len(sub(P(g.b)!, P(g.a)!));
+    for (const g of [...lens].sort((x, y) => long(x) - long(y))) {
+      const [A, B] = [I.pv(P(g.a)!), I.pv(P(g.b)!)];
+      const u = unit2(A, B);
+      if (!u) continue;
+      const hw = g.label.length * 4.2 + 2;
+      const HH = 9;
+      const hits = (c: P2) => {
+        const inBox = (p: P2, w: number, h: number) => Math.abs(p.x - c.x) < w && Math.abs(p.y - c.y) < h;
+        let bad = 0;
+        for (const [p, q] of flat) for (let s = 0; s <= 24; s++) if (inBox({x: p.x + ((q.x - p.x) * s) / 24, y: p.y + ((q.y - p.y) * s) / 24}, hw, HH)) {
+          bad += 3;
+          break;
+        }
+        for (const p of dots) if (inBox(p, hw + 16, HH + 14)) bad += 1.5;
+        for (const l of out.lens!) if (inBox(l.at, hw + l.text.length * 4.2 + 4, 2 * HH)) bad += 5;
+        return bad;
+      };
+      const split = [...I.shown].some((n) => {
+        const t = n === g.a || n === g.b || n.startsWith('#') || !P(n) ? null : onSeg(P(n)!, P(g.a)!, P(g.b)!);
+        return t !== null && t > 1e-6 && t < 1 - 1e-6;
+      });
+      if (split) {
+        const far = (side: number): [P2, P2] => [A, B].map((p) => ({x: p.x - u.y * side * 34, y: p.y + u.x * side * 34})) as [P2, P2];
+        const cost = (side: number) => {
+          const [p, q] = far(side);
+          const at = {x: (p.x + q.x) / 2, y: (p.y + q.y) / 2};
+          return hits(at) + ((mid.x - A.x) * -u.y * side + (mid.y - A.y) * u.x * side > 1 ? 4 : 0);
+        };
+        const span = far(cost(1) <= cost(-1) ? 1 : -1);
+        out.lens.push({at: {x: (span[0].x + span[1].x) / 2, y: (span[0].y + span[1].y) / 2}, text: g.label, a: g.a, b: g.b, span});
+        continue;
+      }
+      let best: {at: P2; s: number} | null = null;
+      for (const t of [0.5, 0.36, 0.64])
+        for (const side of [1, -1]) {
+          const n = {x: -u.y * side, y: u.x * side};
+          const off = Math.abs(n.x) * hw + Math.abs(n.y) * HH + 5;
+          const at = {x: A.x + (B.x - A.x) * t + n.x * off, y: A.y + (B.y - A.y) * t + n.y * off};
+          const inner = (mid.x - A.x) * n.x + (mid.y - A.y) * n.y > 1 ? 0.8 : 0;
+          const s = hits(at) + inner + (t === 0.5 ? 0 : 0.6);
+          if (!best || s < best.s - 1e-9) best = {at, s};
+        }
+      out.lens.push({at: best!.at, text: g.label, a: g.a, b: g.b});
+    }
   }
   return out;
 }

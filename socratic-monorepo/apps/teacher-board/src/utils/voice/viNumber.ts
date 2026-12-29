@@ -6,6 +6,13 @@
  * Chỉ nhận con số ĐỨNG NGAY TRƯỚC một đơn vị: "hai vật" (đếm vật) không phải đại lượng, "50 cm" là đại lượng.
  */
 
+/**
+ * Số nói ra đặt đúng như đã nói, dù thanh trượt nhảy nấc khác ("2,5" khi nấc 0,2; "128" khi nấc 10);
+ * đại lượng đếm từng 1 đơn vị thì vẫn làm tròn theo nấc.
+ */
+export const asSaid = (n: number, step: number): boolean => (step >= 5 ? Number.isInteger(n) : step < 1 && Math.abs(Number(n.toFixed(2)) - n) < 1e-9);
+export const toStep = (n: number, step: number, min = 0): number => (!step || asSaid(n, step) ? n : Math.round((n - min) / step) * step + min);
+
 export type Dim = 'length' | 'mass';
 export type Unit = 'mm' | 'cm' | 'm' | 'g' | 'kg';
 

@@ -97,7 +97,7 @@ const miss = (s: string): never => {
 const UNSURE = 'Chưa hiểu';
 const PT = /[A-Z](?:'|\d)?/g;
 const names = (s: string): string[] => s.match(PT) ?? [];
-const NOT_ORDER = /chứng minh|vì sao|tại sao|làm sao|là gì|thế nào|có phải|giải thích|so sánh|nối tiếp(?! tuyến)|xoay chiều|(?<!\p{L})(?:không\s*$|tăng|giảm|chạy|dừng|đặt lại|nếu)(?!\p{L})/u;
+const NOT_ORDER = /chứng minh|vì sao|tại sao|làm sao|là gì|thế nào|có phải|giải thích|so sánh|nối tiếp(?! tuyến)|xoay chiều|đứng lên|ngồi xuống|(?<!\p{L})(?:không\s*$|tăng|giảm|chạy|dừng|đặt lại|nếu)(?!\p{L})/u;
 
 function clean(text: string): string {
   let s = lowerWords(text)

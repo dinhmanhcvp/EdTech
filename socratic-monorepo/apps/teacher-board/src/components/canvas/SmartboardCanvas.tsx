@@ -7,6 +7,7 @@ import { exportIsolatedWebp } from '../../utils/isolatedExporter';
 import { routeLocally, substanceBlueprint, chemBlueprint, matchStemModel, makeSolidBlueprint, makePlaneGeometryBlueprint, SOLID_TITLES, type SolidKind } from '../../utils/localRouter';
 import { matchChemEquation } from '../../utils/chemBalanceBlueprint';
 import { sketchFigure, placeOnInk, hasDashedLine } from '../../utils/sketchFigure';
+import { inkLengths } from '../../utils/geoInkLengths';
 import { detectSolidSketch, detectPlaneShapeFromStrokes, frameStrokes, losesParts, looksLikeHandwriting, recentSession, GEO_LIVE_IDLE_MS, GEO_LIVE_MIN_SIZE, detectCircleSketch, detectRoundSketch, ellipseStrokePoints, isShapeToolStroke, arrowStrokePoints, circleStrokePoints, recentShapeCluster, squareStrokePoints, triangleStrokePoints, type SketchWireGraph } from '../../utils/sketchSolid';
 import { buildSketchWire } from '../../utils/sketchWire';
 import { shapeFromBlueprint, solidWire, planeStats, VERTEX_LABELS } from '../../utils/inlineShape';
@@ -42,7 +43,7 @@ import { applyPick, gradeSteps, lineBox, type GradeResult } from '../../utils/gr
 import { buildBoardContext } from '../../utils/boardContext';
 import { liveFind, liveState, useLiveModel, type ModelAct } from '../../utils/liveModel';
 import { sayAfter, showOnModel, STORY_CMD, type StoryCmdEvent } from '../../utils/modelQa';
-import { isOrder, suggestOrders, voiceOrders } from '../../utils/voice/modelVoice';
+import { isOrder, isUnsure, suggestOrders, voiceOrders } from '../../utils/voice/modelVoice';
 import { holdSpeech, speak, speakingText } from '../../utils/narrate';
 import { ClassroomPanel } from './ClassroomPanel';
 import { useClassroom } from '../../hooks/useClassroom';
@@ -79,6 +80,7 @@ import { learnFromCorrection, preferredRoute, rememberRoute, syncPersonalGlyphs 
 import { RoutePickChip } from './RoutePickChip';
 import { ModelJobsChip } from './ModelJobsChip';
 import { createVoiceBuild } from '../../utils/voice/voiceBuild';
+import { boardBrief, rephrase } from '../../utils/voice/rephrase';
 import { startStt } from '../../utils/voice/stt/manager';
 import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
 import { serverProvider, fetchSttStatus, peekSttStatus } from '../../utils/voice/stt/serverProvider';
@@ -2125,6 +2127,8 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
   };
   // Đặt hình dựng từ đề lên bảng; `origin` = tọa độ bảng của góc trên-trái của hình gốc
   const insertGeoFigure = (scene: GeoScene, upTo: number, source: string, at?: { x: number; y: number }, replaceIds?: Set<string>, opts: { fromInk?: boolean; quiet?: boolean; blank?: boolean; topLeft?: boolean; underText?: boolean } = {}): string => {
+    // số đo ghi tay cạnh các cạnh của hình vẽ: đúng tỉ lệ + nhãn; nét số chưa dùng được thì ở lại
+    if (opts.fromInk && replaceIds) ({ scene, at, replace: replaceIds } = inkLengths(scene, at, strokes.filter((q) => replaceIds!.has(q.id))));
     let origin = at ?? { x: 450, y: 170 };
     // vẽ đến hết phần k → các phần sau ẩn (nút a, b, c… ngay dưới hình để bật/tắt từng phần)
     if (upTo < scene.parts.length - 1) scene = showUpTo(scene, upTo);
@@ -3312,14 +3316,16 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         const st = liveState();
         return st ? suggestOrders(t, st) : [];
       },
+      rephrase: (t) => (askNextRef.current ? Promise.resolve([]) : rephrase(t, boardBrief(openIdRef.current === 'GEO_SOLID' ? null : liveState(), voiceFigure.scene()))),
       onStandby: setVoiceStandby,
       echo: speakingText,
       isOrder: (t) => !askNextRef.current && isOrder(t, liveState(), liveFind, lastActsRef.current),
+      unsure: (t) => !askNextRef.current && isUnsure(t, liveState(), liveFind, lastActsRef.current),
       order: (t) => !askNextRef.current && voiceNow.current.order(t, true),
       geo: {
         ...voiceFigure,
         // mô hình khác đang mở mà lời là lệnh của nó ("nâng vật lên") thì để cho mô hình; khối 3D thì vẽ thành hình trên bảng
-        hear: (t) => (askNextRef.current || (openIdRef.current && openIdRef.current !== 'GEO_SOLID' && isOrder(t, liveState(), liveFind, lastActsRef.current)) ? null : voiceFigure.hear(t)),
+        hear: (t, ahead) => (askNextRef.current || (openIdRef.current && openIdRef.current !== 'GEO_SOLID' && isOrder(t, liveState(), liveFind, lastActsRef.current)) ? null : voiceFigure.hear(t, ahead)),
         draw: (h, t) => {
           setIsVoiceQaOpen(false);
           voiceFigure.draw(h, t);
@@ -3394,7 +3400,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       onEnd: () => {
         if (!live()) return;
         vb.end();
-        if (live()) stopVoice(null);
+        if (live() && !vb.busy()) stopVoice(null);
       },
     });
   };

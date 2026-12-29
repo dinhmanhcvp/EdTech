@@ -99,5 +99,5 @@ export function answerFromStory(question: string, st: LiveState | null): BoardQa
   const label = (x: ModelAct) => (x.do === 'mark' ? st!.parts.find((z) => z.id === x.part)?.label ?? x.part : x.do === 'set' ? st!.controls.find((c) => c.key === x.key)?.label ?? x.key : '');
   const actions = a.show.flatMap((x): BoardQaAction[] =>
     x.do === 'set' ? [{type: 'set_param', key: x.key, value: x.value, label: label(x)}] : x.do === 'mark' ? [{type: 'highlight', part: x.part, label: label(x)}] : x.do === 'run' ? [{type: 'run', on: x.on, label: 'Chạy mô hình'}] : []);
-  return {headline: a.key, steps: [], formula_latex: '', highlights: [], follow_ups: story!.asks.filter((x) => x !== a).slice(0, 2).map((x) => x.q), actions, clarify: '', used: ['Kho câu hỏi của mô hình'], think: a.hint};
+  return {headline: a.hint, steps: [], formula_latex: '', highlights: [], follow_ups: story!.asks.filter((x) => x !== a).slice(0, 2).map((x) => x.q), actions, clarify: '', used: ['Kho câu hỏi của mô hình']};
 }

@@ -5,6 +5,7 @@
  * Chỉ đổi thành tên điểm khi chữ đứng ở CHỖ của tên điểm; còn lại giữ nguyên ("cạnh a" là độ dài).
  * Dựng hình thì chỉ nhận lời toàn từ hình học: đề Lí, Hóa, Sinh nhắc tên hình có từ lạ nên trả null.
  */
+import {symbols} from '../geoLengths';
 import {buildScene, evalLength, type GeoScene} from '../geometryProblem';
 import {fold, parseNumberAt} from './viNumber';
 
@@ -287,7 +288,7 @@ const VOCAB = new Set(
     'đáy là cạnh bên bằng với của và tại ở tâm bán kính chiều cao sinh dài độ góc giữa phẳng song cắt giao điểm trung trọng trực ngoại nội tiếp thuộc nằm trên trong ngoài qua từ lên xuống chiếu ' +
     'gọi lấy nối kẻ đoạn thẳng tia sao lần lượt hai ba các đỉnh tuyến phân thiết tính thể tích chứng minh rằng biết khoảng cách đến tới chân trùng vào ' +
     'tìm đồng dạng thỏa thoả mãn xác định hỏi điều kiện giá trị nhất tổng tỉ lệ so sánh nhau gấp lần đôi đơn căn phần chia bậc số đo cm mm dm m đơn vị a r h lớn nhỏ bé ' +
-    'không bốn năm sáu bảy tám chín mười mươi trăm linh lẻ lăm tư phẩy rưỡi'
+    'không bốn năm sáu bảy tám chín mười mươi trăm linh lẻ lăm tư phẩy rưỡi rộng chéo kích thước huyền km'
   ).split(' '),
 );
 const geometryOnly = (t: string) => !/(?<!\p{L})Ox?y/u.test(t) && (t.match(/\p{L}+'?/gu) ?? []).every((w) => /^(?:[A-Z]'?)+$/.test(w) || VOCAB.has(w.toLowerCase()));
@@ -470,7 +471,7 @@ function faithful(t: string, sc: GeoScene): boolean {
 
 /** Dựng hình mới từ lời nói. null = không phải đề hình. */
 export function freshFigure(text: string): GeoScene | null {
-  const t = geoNames(text).replace(/[,.;]+$/, '');
+  const t = symbols(geoNames(text)).replace(/[,.;]+$/, '');
   if (freshAt(t) === null || !geometryOnly(t)) {
     // đề tọa độ: điểm đã có số thì không cần nêu tên hình
     const placed = (t.match(/[A-Z]'?\(-?\d[^()]*;[^()]*\)/g) ?? []).length > 1 ? buildScene(t).scene : null;

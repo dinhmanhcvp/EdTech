@@ -168,7 +168,8 @@ describe('câu trả lời đổi mô hình', () => {
     card(vi.fn().mockRejectedValue(new BoardQaError('mất mạng')));
     send(a.q);
     await waitFor(() => expect(screen.getByTestId('board-ask-did')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('board-ask-open'));
+    // câu soạn sẵn hiện gợi ý (không phải ý kết luận), không cần bấm mở
+    expect(screen.getByTestId('board-ask-headline').textContent).not.toContain(a.key);
     expect(screen.getByTestId('board-ask-headline').textContent!.length).toBeGreaterThan(10);
     send('Quang hợp cần những chất gì?');
     await waitFor(() => expect(screen.getByTestId('board-ask-error')).toBeInTheDocument());

@@ -10,14 +10,20 @@ export type Cons =
   | {k: 'eq'; a: string; b: string; c: string; d: string} // |ab| = |cd|
   | {k: 'par'; a: string; b: string; c: string; d: string} // ab ∥ cd
   | {k: 'cyc'; a: string; b: string; c: string; d: string}; // bốn điểm cùng thuộc một đường tròn
+/** số đo đề cho, chỉ dùng lúc dựng, không lưu theo hình */
+export type Fit =
+  | Cons
+  | {k: 'len'; a: string; b: string; v: number} // |ab| = v
+  | {k: 'ang'; a: string; v: string; c: string; deg: number}; // góc a-v-c = deg
 
-const names = (c: Cons): string[] => (c.k === 'perp' ? [c.a, c.v, c.c] : [c.a, c.b, c.c, c.d]);
+const names = (c: Fit): string[] => (c.k === 'perp' || c.k === 'ang' ? [c.a, c.v, c.c] : c.k === 'len' ? [c.a, c.b] : [c.a, c.b, c.c, c.d]);
 
-const val = (c: Cons, p: Record<string, P2>): number => {
-  if (c.k === 'perp') {
+const val = (c: Fit, p: Record<string, P2>): number => {
+  if (c.k === 'len') return Math.hypot(p[c.a][0] - p[c.b][0], p[c.a][1] - p[c.b][1]) / c.v - 1;
+  if (c.k === 'perp' || c.k === 'ang') {
     const u = [p[c.a][0] - p[c.v][0], p[c.a][1] - p[c.v][1]];
     const w = [p[c.c][0] - p[c.v][0], p[c.c][1] - p[c.v][1]];
-    return (u[0] * w[0] + u[1] * w[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(w[0], w[1]) || 1);
+    return (u[0] * w[0] + u[1] * w[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(w[0], w[1]) || 1) - (c.k === 'ang' ? Math.cos((c.deg * Math.PI) / 180) : 0);
   }
   if (c.k === 'cyc') {
     // định thức đồng viên (tịnh tiến a về gốc), chia cho bình phương tổng bình phương khoảng cách để không phụ thuộc cỡ hình
@@ -73,7 +79,7 @@ const signs = (pts: Record<string, P2>, ring: string[]) =>
  * Không giải được (suy biến, đảo chiều đa giác, cạnh co về 0) thì trả null: hình đứng yên thay vì méo.
  * `ring` = đa giác (thứ tự đỉnh) để canh chiều; có thể rỗng.
  */
-export function solveDrag(pts: Record<string, P2>, cons: Cons[], pin: string, to: P2, ring: string[] = [], iters = 80, anchor?: string): Record<string, P2> | null {
+export function solveDrag(pts: Record<string, P2>, cons: Fit[], pin: string, to: P2, ring: string[] = [], iters = 80, anchor?: string): Record<string, P2> | null {
   const p: Record<string, P2> = {};
   for (const [n, v] of Object.entries(pts)) p[n] = [v[0], v[1]];
   const used = cons.filter((c) => names(c).every((n) => p[n]));
@@ -114,6 +120,15 @@ export function solveDrag(pts: Record<string, P2>, cons: Cons[], pin: string, to
   if (before.some((s, i) => s !== after[i])) return null;
   const short = Object.keys(p).some((n) => Object.keys(p).some((m) => m !== n && Math.hypot(p[n][0] - p[m][0], p[n][1] - p[m][1]) < minLen * 0.15));
   return short ? null : p;
+}
+
+/** Chỉnh cả hình (không ghim điểm nào) cho mọi ràng buộc cùng đúng; không được, hoặc đa giác bị lật / dẹt, thì null. */
+export function fitCons(pts: Record<string, P2>, cons: Fit[], ring: string[]): Record<string, P2> | null {
+  // ghim một điểm ảo không ràng buộc nào chạm tới: mọi đỉnh thật đều được chỉnh
+  const p = solveDrag({...pts, '#pin': [1e6, 1e6]}, cons, '#pin', [1e6, 1e6], ring, 4000);
+  if (!p) return null;
+  delete p['#pin'];
+  return p;
 }
 
 /**

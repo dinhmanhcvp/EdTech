@@ -10,7 +10,7 @@
 import {angle, boxOf, densify, dist, findLoops, insidePoly, lenOf, mid, minus, orientedBox, project, readingOrder, roundOf, toPath, wordsOf, zigzags, type Loop, type StrokeLike} from '../drawn/ink';
 import {calm, mend, unhook} from '../drawn/mend';
 import {hasSupport, look} from '../drawn/shapes';
-import {simplify} from '../sketchSolid';
+import {detectPlaneShapeFromStrokes, frameStrokes, simplify} from '../sketchSolid';
 import {keyOf, subscript, type Circuit, type Part, type PartKind, type Pt} from './netlist';
 import {boxMark, coilsIn, coreLines, diodesIn, farthest, isTilde, raysBy, splitPlate, type Coil} from './symbols';
 
@@ -237,6 +237,8 @@ export function recognizeCircuit(strokes: StrokeLike[], read?: (idx: number[]) =
     if (got && (!c || (got.sure && (!c.sure || (got.open < c.open && covers(got, c)))))) c = got;
   }
   // có nguồn và từ bốn linh kiện trở lên thì chắc chắn là mạch: chữ, cần gạt nằm sát dây không phải vạch giá đỡ
+  // khung kín không đứt chỗ nào mà chỉ "thấy" điện trở bên cạnh: hình học ghi số đo ("cm" viết tay gấp khúc như điện trở)
+  if (c?.circuit.parts.every((p) => p.kind === 'resistor' || p.kind === 'terminals') && detectPlaneShapeFromStrokes(frameStrokes(strokes))) return null;
   if (c?.open) c = {...c, sure: false}; // còn chỗ hở, còn nét chưa hiểu: để người dạy xem lại, không tự mở mô hình
   const L = c?.sure && !(hasSource(c) && c.circuit.parts.length > 3) && look(strokes);
   return c && L && hasSupport(L) ? {...c, sure: false} : c;

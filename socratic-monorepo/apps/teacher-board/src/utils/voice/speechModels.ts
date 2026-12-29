@@ -9,7 +9,7 @@
  *  - số vượt thang hoặc không chia hết bước thanh trượt KHÔNG bị cắt lặng lẽ: có cảnh báo, số vượt thang không được áp.
  */
 import {PRESETS} from '../presets';
-import {fold, scanQuantities, type Dim, type Quantity} from './viNumber';
+import {fold, scanQuantities, toStep, type Dim, type Quantity} from './viNumber';
 import {controlsOf, detectPreset, interpretGeneric} from './speechGeneric';
 
 export interface SpeechResult {
@@ -147,7 +147,7 @@ export function interpretSpeech(transcript: string, assumeId?: string): SpeechRe
         continue;
       }
       if (spec) {
-        const snapped = Math.round((v - spec.min) / spec.step) * spec.step + spec.min;
+        const snapped = toStep(v, spec.step, spec.min);
         if (Math.abs(snapped - v) > 1e-9) warnings.push(`${label} làm tròn thành ${f(Number(snapped.toFixed(6)))} ${slot.unit} theo bước thanh trượt.`);
       }
       params[slot.key] = v;

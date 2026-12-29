@@ -89,11 +89,11 @@ describe('Gợi ý giải Socratic (mọi môn)', () => {
     expect(p.onVisualize).toHaveBeenCalledWith('ném xiên');
   });
 
-  it('Xem lời giải mẫu chỉ khi bấm (mức 5); không có AI thì nói rõ và không bịa', async () => {
+  it('Xem dàn ý cách làm chỉ khi bấm (mức 5); không có AI thì nói rõ và không bịa', async () => {
     const askFn = vi.fn().mockResolvedValue(RES(''));
     setup('Giải phương trình 2x = 4', {askFn: askFn as never});
     fireEvent.click(screen.getByTestId('solve-stuck-check'));
-    expect(askFn).not.toHaveBeenCalled(); // chưa bấm thì không tự đưa lời giải
+    expect(askFn).not.toHaveBeenCalled(); // chưa bấm thì không tự đưa dàn ý
     fireEvent.click(screen.getByTestId('solve-full'));
     await waitFor(() => expect(askFn).toHaveBeenCalled());
     expect(askFn.mock.calls[0][0].level).toBe(5);

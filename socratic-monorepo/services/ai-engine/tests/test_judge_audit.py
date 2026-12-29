@@ -178,3 +178,12 @@ def test_limiting_case_analysis_olympiad():
     assert lim_t_inf["supported"] is True
     assert lim_t_inf["limit_result"] == "0"
 
+
+
+def test_canned_question_follows_the_problem_topic():
+    """Câu soạn sẵn cho bài ném xiên/quang hợp chỉ dùng khi đề đúng chủ đề đó."""
+    ask = "Cho em xin đáp án luôn"
+    thermal = evaluate_student_message(ask, "PHYSICS", 1, about="Đun nóng 2 kg nước từ 20 °C đến 100 °C").message
+    assert "thẳng đứng" not in thermal and "tóm tắt đề" in thermal
+    assert "thẳng đứng" in evaluate_student_message(ask, "PHYSICS", 1, about="Một vật ném xiên với v0 = 20 m/s").message
+    assert "quang hợp" not in evaluate_student_message(ask, "BIOLOGY", 1, about="Nguyên phân ở rễ hành").message

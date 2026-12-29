@@ -18,7 +18,7 @@ const TASK = re('chứng minh|tính|tìm|xác định|gọi|kẻ|dựng', 'iu');
 export function examText(heard: string): string {
   let t = heard.replace(/\s+/g, ' ').trim();
   // "BD bằng BA" nghe ra "bằng ba": đề không cho số đo nào khác thì là đoạn BA
-  if (/(?<!\p{L})[abc]{3}(?!\p{L})/iu.test(t) && !/(?:bằng|dài) (?:\d+(?!\d| ?(?:độ|°))|hai|bốn|năm|sáu|bảy|tám|chín|mười)/iu.test(t.replace(/(?<=[a-z]{2} bằng )(?:ba|3)(?![\p{L}\d])/giu, ''))) t = t.replace(/(?<=[a-z]{2} bằng )(?:ba|3)(?! ?(?:a|căn|lần|phần|độ|cm|m|\d)(?!\p{L}))(?!\p{L})/giu, 'BA');
+  if (/(?<!\p{L})[abc]{3}(?!\p{L})/iu.test(t) && !/(?:bằng|dài) (?:\d+(?!\d| ?(?:độ|°))|hai|bốn|năm|sáu|bảy|tám|chín|mười)/iu.test(t.replace(/(?<=[a-z]{2} bằng )(?:ba|3)(?![\p{L}\d])/giu, ''))) t = t.replace(/(?<=(?<!ab|ba)(?<=[a-z]{2}) bằng )(?:ba|3)(?! ?(?:a|căn|lần|phần|độ|cm|m|\d)(?!\p{L}))(?!\p{L})/giu, 'BA');
   // chỗ "bằng a …" cuối cùng còn đủ b, c theo sau; "AB bằng a" ở phần cho đứng trước nó
   const stem = [...t.matchAll(/\s+a[.,]?\s/giu)]
     .map((x) => x.index!)

@@ -36,6 +36,7 @@ from routers.companion import router as companion_router
 from routers.classroom import router as classroom_router
 from routers.recognize_ink import router as recognize_ink_router
 from routers.board_qa import router as board_qa_router
+from routers.voice_rephrase import router as voice_rephrase_router
 from routers.grade_steps import router as grade_steps_router
 from routers.lesson_notes import router as lesson_notes_router
 from routers.lesson_quiz import router as lesson_quiz_router
@@ -85,7 +86,7 @@ _cors_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "*").spl
 # Thứ tự: thêm sau = bao ngoài. Giới hạn tần suất nằm trong CORS (để 429 vẫn có tiêu đề CORS), nén gzip nằm giữa.
 app.add_middleware(
     RateLimitMiddleware,
-    prefixes=("/api/v1/canvas/recognize-ink", "/api/v1/canvas/compile-lasso", "/api/v1/canvas/ask-board", "/api/v1/canvas/grade-steps", "/api/v1/canvas/lesson-notes", "/api/v1/canvas/similar-problems", "/api/v1/console/login", "/api/v1/console/register", "/api/v1/board/pair", "/api/v1/hub/auth"),
+    prefixes=("/api/v1/canvas/recognize-ink", "/api/v1/canvas/compile-lasso", "/api/v1/canvas/ask-board", "/api/v1/canvas/voice-rephrase", "/api/v1/canvas/grade-steps", "/api/v1/canvas/lesson-notes", "/api/v1/canvas/similar-problems", "/api/v1/console/login", "/api/v1/console/register", "/api/v1/board/pair", "/api/v1/hub/auth"),
 )
 app.add_middleware(GZipMiddleware, minimum_size=1200)
 app.add_middleware(
@@ -110,6 +111,7 @@ app.include_router(companion_router)
 app.include_router(classroom_router)
 app.include_router(recognize_ink_router)
 app.include_router(board_qa_router)
+app.include_router(voice_rephrase_router)
 app.include_router(grade_steps_router)
 app.include_router(lesson_notes_router)
 app.include_router(lesson_quiz_router)

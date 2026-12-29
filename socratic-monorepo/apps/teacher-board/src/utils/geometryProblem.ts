@@ -14,6 +14,7 @@ import {expandLore, newLoreState, runCircleLore, type LoreApi} from './geoCircle
 import {expandTangentLore} from './geoTangentLore';
 import {angleRays, namedLines, newLineCtx, type LineCtx} from './geoLines';
 import {applyDefs} from './geoTools';
+import {fitLengths, givenLengths, lengthMarks, oneUnit} from './geoLengths';
 import {expandPhrasing} from './geoPhrasing';
 import {figureMarks, type FigureDecor} from './geoMarks';
 import {aliasSubscripts, expandSymbols, shownName, shownText} from './geoSymbols';
@@ -714,6 +715,7 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
         if (l2 !== undefined && l1 === undefined && hyp > l2) l1 = Math.sqrt(hyp * hyp - l2 * l2);
       }
       if (side !== undefined) l1 = l2 = side;
+      if (hyp !== undefined && l1 === undefined && l2 === undefined && !desc.iso) [l1, l2] = [hyp * 0.8, hyp * 0.6];
       if (desc.iso) l1 = l2 = l1 ?? l2 ?? (hyp !== undefined ? hyp / Math.SQRT2 : 1.6);
       out[r] = [0, 0];
       out[v1] = [l1 ?? 1.6, 0];
@@ -725,8 +727,8 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
       const i = names.indexOf(apex);
       const b1 = names[(i + 1) % 3];
       const b2 = names[(i + 2) % 3];
-      const base = L(b1, b2) ?? 1.6;
       const eq = L(apex, b1) ?? L(apex, b2);
+      const base = L(b1, b2) ?? (eq ? eq * 0.8 : 1.6);
       // không cho số đo: cao 1,15 × đáy (góc ở đỉnh ≈ 47°). Trước đây 0,85 × đáy cho tam giác gần như ĐỀU, học sinh dễ hiểu nhầm cân là đều
       const h = eq !== undefined && eq > base / 2 ? Math.sqrt(eq * eq - (base * base) / 4) : base * 1.15;
       out[b1] = [-base / 2, 0];
@@ -756,7 +758,7 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
     }
     out[A] = [0, 0];
     out[B] = [ab ?? 2, 0];
-    out[C] = [0.35 * (ab ?? 2), ac ? Math.sqrt(Math.max(0.1, ac * ac - (0.35 * (ab ?? 2)) ** 2)) : 1.4];
+    out[C] = [0.35 * (ab ?? 2), ac ? Math.sqrt(Math.max(0.1, ac * ac - (0.35 * (ab ?? 2)) ** 2)) : 0.7 * (ab ?? 2)];
     return out;
   }
   if (names.length === 4) {
@@ -796,14 +798,19 @@ function baseCoords(desc: BaseDesc, names: string[], L: (a: string, b: string) =
         const [p0, p1, p2, p3] = trapezoidOrder(desc, names, L);
         // 0,42 (không phải 0,5): đáy lớn gấp đúng 2 lần đáy nhỏ làm giao điểm với đường trung bình rơi đúng trung điểm (quan hệ "ăn may")
         const ratio = desc.kind === 'trap' ? 0.42 : 0.5;
-        const bigL = L(p0, p1) ?? (p0 === A && p1 === B ? ab : undefined);
-        const smallL = L(p2, p3);
+        const told = (w: string) => {
+          const v = new RegExp(`đáy\\s*(?:${w})\\s*(?:bằng|=|là|dài)?\\s*(\\d+(?:[.,]\\d+)?)`, 'u').exec(desc.text ?? '');
+          return v ? evalLength(v[1]) ?? undefined : undefined;
+        };
+        const bigL = L(p0, p1) ?? (p0 === A && p1 === B ? ab : undefined) ?? told('lớn');
+        const smallL = L(p2, p3) ?? told('nhỏ|bé');
         const big = bigL ?? (smallL !== undefined ? smallL / ratio : 2.4);
         const small = smallL ?? big * ratio;
         // hình thang cân cho cạnh bên: chiều cao theo cạnh bên
         const leg = desc.kind === 'trap_iso' ? L(p0, p3) ?? L(p1, p2) : undefined;
         const legH = leg !== undefined && leg > Math.abs(big - small) / 2 ? Math.sqrt(leg * leg - ((big - small) / 2) ** 2) : undefined;
-        const h = (desc.kind === 'trap_right' ? L(p0, p3) : legH) ?? big * 0.5;
+        const tall = /(?:chiều cao|đường cao)\s*(?:[A-Z]'?[A-Z]'?\s*)?(?:bằng|=|là|dài)?\s*(\d+(?:[.,]\d+)?)/u.exec(desc.text ?? '');
+        const h = (desc.kind === 'trap_right' ? L(p0, p3) : legH) ?? (tall ? evalLength(tall[1]) : null) ?? big * 0.5;
         // hình thang thường KHÔNG được cân: đáy nhỏ lệch về một phía (trước đặt giữa → hai cạnh bên bằng nhau)
         const x0 = desc.kind === 'trap_right' ? 0 : desc.kind === 'trap_iso' ? (big - small) / 2 : (big - small) * 0.22;
         Object.assign(out, {[p0]: [0, 0], [p1]: [big, 0], [p2]: [x0 + small, h], [p3]: [x0, h]});
@@ -2893,6 +2900,9 @@ function fixView(m: Model, target = 300): void {
 }
 
 // ------------------------------------------------------------------ cảnh (dạng lưu được) ⇄ mô hình
+/** độ dài đề cho trên đoạn ab, chữ như trong đề ("3 cm", "a√2") */
+export interface GeoLength {a: string; b: string; label: string}
+
 export interface GeoScene {
   /** đề cho số đo (độ dài, bán kính, góc): hình xác định tới phép đồng dạng, kéo đỉnh = xoay / phóng cả hình (không méo, giữ mọi tính chất suy ra từ số đo) */
   rigid?: boolean;
@@ -2919,7 +2929,9 @@ export interface GeoScene {
   /** điểm ẩn tên (điểm phụ của đường dựng, hoặc do người dùng ẩn bằng công cụ Ẩn/hiện tên) */
   hiddenLabels?: string[];
   /** số đo ghim lên hình (dụng cụ Đo): góc ∠(a v c) hoặc độ dài ab; giá trị tính lại mỗi khi kéo đỉnh */
-  measures?: {kind: 'angle' | 'dist'; pts: string[]}[];
+  measures?: {kind: 'angle' | 'dist'; pts: string[]; /** chỉ vẽ cung đánh dấu góc, không ghi số đo */ bare?: boolean}[];
+  /** độ dài đề cho, ghi trên đúng đoạn ấy; đề không cho thì không có */
+  lengths?: GeoLength[];
   /** chữ tên đỉnh người dùng kéo lệch khỏi chỗ mặc định (đơn vị bảng, so với đỉnh; bị chặn trong bán kính nhỏ quanh đỉnh) */
   labelOff?: Record<string, {x: number; y: number}>;
   /** điểm (không thuộc cạnh gốc) và mọi đoạn nối nó bị ẩn bằng công cụ Ẩn/hiện đối tượng */
@@ -3205,7 +3217,7 @@ export function renderScene(sc: GeoScene, upTo = Infinity): DrawnFigure {
   }
   // kí hiệu góc vuông / đoạn bằng nhau / góc bằng nhau trên các đoạn đang hiện (tính lại theo vị trí điểm hiện tại)
   const shownSegs: [string, string][] = [...m.edges, ...m.aux.filter(([a, b], i) => partShown(sc, m.auxPart[i] ?? 0, upTo) && idx.has(a) && idx.has(b))];
-  const decor = figureMarks({dim: m.dim, pts: m.pts, shown: new Set(names), segs: shownSegs, edges: m.edges, faces: m.faces, defs: m.defs, text: sc.parts[0]?.text ?? '', pv});
+  const decor = figureMarks({dim: m.dim, pts: m.pts, shown: new Set(names), segs: shownSegs, edges: m.edges, faces: m.faces, defs: m.defs, text: sc.parts[0]?.text ?? '', lengths: sc.net ? [] : sc.lengths, pv});
   return {
     decor,
     title: m.title,
@@ -3521,6 +3533,10 @@ export function buildScene(raw00: string): SceneBuild {
   const heads = [...raw.matchAll(/(?:^|\n)\s*(?:Bài|Câu)\s*\d+\s*[.:)(]/giu)];
   const moreProblems = heads.length >= 2 ? heads.length - 1 : 0;
   if (moreProblems > 0) raw = raw.slice(heads[0].index, heads[1].index);
+  // đề lẫn đơn vị (3 dm, 40 cm): dựng theo một đơn vị, lời đề và nhãn trên hình giữ như đã viết
+  const asGiven = raw;
+  raw = oneUnit(raw);
+  const mixed = raw !== asGiven;
   const parts = splitParts(raw);
   const notes: string[] = [];
   const lineCtx = newLineCtx();
@@ -3530,6 +3546,18 @@ export function buildScene(raw00: string): SceneBuild {
   if (!m) {
     figText = normalizeProblem(raw, lineCtx);
     m = buildFigure(figText, notes);
+  }
+  const given = m ? givenOn(m, mixed ? normalizeProblem(figText === base ? splitParts(asGiven)[0]?.text ?? '' : asGiven) : figText) : [];
+  if (m && m.dim === 2 && given.length && parseCoords(upperPointNames(raw)).size === 0) {
+    const ring = ringOf(m).ring;
+    const fit = ring.length >= 3 ? fitLengths(Object.fromEntries(m.pts), ring, given, figText, m.title) : null;
+    if (fit) for (const n of ring) m.pts.set(n, fit[n]);
+    // cho độ dài đường chéo thì kẻ nó ra để ghi số đo
+    for (const g of given)
+      if (g.a !== g.b && ring.includes(g.a) && ring.includes(g.b) && ![...m.edges, ...m.aux].some((e) => e.includes(g.a) && e.includes(g.b))) {
+        m.aux.push([g.a, g.b]);
+        m.auxPart.push(0);
+      }
   }
   // tọa độ cho sẵn: đặt các điểm đúng chỗ (hình không nhận ra nhưng có ≥ 2 điểm có tọa độ → vẽ các điểm đó)
   // đề gõ không dấu ("tam giac abc co a(1;2)"): chữ thô chưa có tên hình để viết hoa tên điểm → đọc trên bản đã chuẩn hóa
@@ -3640,13 +3668,45 @@ export function buildScene(raw00: string): SceneBuild {
     m.ignored = m.ignored.map((x) => shownText(x, alias));
     m.notes = m.notes.map((x) => shownText(x, alias));
   }
-  const sc0 = toScene(m, parts.length ? parts : [{label: 'Đề', text: raw}]);
+  const sc0 = toScene(m, parts.length ? (mixed ? splitParts(asGiven) : parts) : [{label: 'Đề', text: asGiven}]);
   // điểm vừa đặt lại theo góc cho trước: tính lại các điểm dựng sau dựa trên nó
   const scene = angleFixed ? applyDefs(sc0) : sc0;
   // số đo trong đề: "AB = a", "AD = 2a", "SA = a√2", "OA = 2R", "(O; 5)", "dây AB = 8", "góc A = 60°"
   if (/(?<![A-Za-z])[A-Z]'?[A-Z]'?\s*=\s*(?:\d+(?:[.,]\d+)?(?!\s*[A-Z])|√|\(?\s*a(?![\p{L}])|\d*\s*R(?![\p{L}]))|\(\s*[A-Z]'?\s*[;,]\s*\d|=\s*\d+(?:[.,]\d+)?\s*°/u.test(base)) scene.rigid = true;
+  if (given.length > 1) scene.rigid = true;
+  const later = (mixed ? splitParts(asGiven) : parts).slice(1).flatMap((pt) => givenLengths(normalizeProblem(pt.text)));
+  const all = [...given, ...later.filter((g) => !given.some((q) => [q.a, q.b].sort().join() === [g.a, g.b].sort().join()))];
+  const marks = lengthMarks(all, (n) => !!scene.pts[n]);
+  if (marks.length) scene.lengths = marks;
+  // "C trên AB sao cho AC = 4 cm": điểm chạy trên đoạn đặt đúng chỗ khi hình đã theo số đo
+  let slid = false;
+  const real = given.find((g) => scene.pts[g.a] && scene.pts[g.b] && Math.abs(len(sub(scene.pts[g.a], scene.pts[g.b])) / g.v - 1) < 1e-6);
+  for (const g of real ? all : [])
+    for (const [x, end] of [[g.a, g.b], [g.b, g.a]]) {
+      const d = scene.defs?.[x];
+      if (d?.k !== 'seg' || d.fix || (d.a !== end && d.b !== end) || !scene.pts[d.a] || !scene.pts[d.b]) continue;
+      const t = g.v / len(sub(scene.pts[d.a], scene.pts[d.b]));
+      if (t > 0 && t < 1 && Math.abs((d.a === end ? t : 1 - t) - d.t) > 1e-6) {
+        scene.defs = {...scene.defs, [x]: {...d, t: d.a === end ? t : 1 - t}};
+        slid = true;
+      }
+    }
+  if (slid) return {scene: applyDefs(scene), notes: m.notes, ignored: m.ignored};
   return {scene, notes: m.notes, ignored: m.ignored};
 }
+
+/** đáy / đa giác gốc, đỉnh chóp và các đỉnh mặt trên, đọc từ tên hình đã dựng ("Hình chóp S.ABCD", "Lăng trụ ABC.A'B'C'") */
+function ringOf(m: Model): {ring: string[]; apex: string | null; tops: string[]} {
+  const nm = /((?:[A-Z]'?)+)(?:\.((?:[A-Z]'?)+))?(?=$| (?:vuông|cân|đều))/u.exec(m.title);
+  const [l, r] = [pointsIn(nm?.[1] ?? ''), pointsIn(nm?.[2] ?? '')];
+  if (m.dim === 2) return {ring: l.length === m.edges.length && l.every((n) => m.pts.has(n)) ? l : m.title.startsWith('Đoạn thẳng') ? l : [], apex: null, tops: []};
+  if (r.length) return l.length === 1 ? {ring: r, apex: l[0], tops: []} : {ring: l, apex: null, tops: r};
+  return {ring: l.slice(1), apex: l[0] ?? null, tops: []};
+}
+const givenOn = (m: Model, text: string) => {
+  const {ring, apex, tops} = ringOf(m);
+  return givenLengths(text, m.title, ring, apex, tops);
+};
 
 /** Thêm một phần/yêu cầu mới vào cảnh đang có (phần cũ giữ nguyên). Trả cảnh mới. */
 export function appendPart(sc: GeoScene, text: string, label?: string): GeoScene {
@@ -3666,12 +3726,14 @@ export function appendPart(sc: GeoScene, text: string, label?: string): GeoScene
   if (!changed && m.ignored.length === 0) next.ignored = [...sc.ignored, `Chưa hiểu yêu cầu: ${text.trim().slice(0, 60)}`];
   else next.ignored = [...sc.ignored, ...m.ignored];
   next.notes = [...sc.notes, ...m.notes];
+  const more = lengthMarks(givenLengths(normalizeProblem(text2)), (x) => !!next.pts[x]).filter((g) => !(sc.lengths ?? []).some((q) => [q.a, q.b].sort().join() === [g.a, g.b].sort().join()));
   if (sc.labelOff) next.labelOff = sc.labelOff;
   // thêm yêu cầu (bằng chữ, dụng cụ thiết diện…) không được làm mất cách xem hình: góc xoay / độ nghiêng khớp nét vẽ tay, tô màu mặt,
   // ẩn nét khuất, tên/điểm/phần đang ẩn, số đo đã ghim (trước đây hình nhảy về góc SGK, mất độ nghiêng sau mỗi lần thêm)
-  for (const k of ['rot', 'roll', 'colors', 'hideHidden', 'hiddenLabels', 'hiddenPts', 'hiddenParts', 'measures', 'rigid', 'slice'] as const) {
+  for (const k of ['rot', 'roll', 'colors', 'hideHidden', 'hiddenLabels', 'hiddenPts', 'hiddenParts', 'measures', 'rigid', 'slice', 'lengths'] as const) {
     if (sc[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = JSON.parse(JSON.stringify(sc[k]));
   }
+  if (more.length) next.lengths = [...(next.lengths ?? []), ...more];
   return next;
 }
 

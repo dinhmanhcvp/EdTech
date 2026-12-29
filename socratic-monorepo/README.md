@@ -104,7 +104,7 @@ npm run dev:ai         # http://localhost:8000
 | **Chấm bài** | Chấm từng dòng, từng ý và cả bài cho Toán, Lí, Hóa, Sinh: dòng đúng có ✓, dòng sai có nút S; chạm S mở câu hỏi dẫn dắt, lí thuyết và công thức để tự sửa, không cho sẵn đáp số. Máy kiểm trước, AI đọc lập luận bổ sung sau |
 | **Môn** | Tự động, hoặc khóa vào Toán, Lí, Hóa, Sinh để đọc đúng ngữ cảnh |
 | **Giọng nói** | Đọc công thức, đọc nguyên đề Toán, Lí, Hóa, Sinh để dựng mô hình (mục 3.3, 3.4), đổi thanh trượt bằng lời, hỏi AI |
-| **Hỏi đáp AI** | Trả lời theo đúng công thức, hình, số đo và mô hình đang có trên bảng; có chế độ gợi ý giải kiểu Socratic cho mọi môn |
+| **Hỏi đáp AI** | Trả lời theo đúng công thức, hình, số đo và mô hình đang có trên bảng; hỏi về hiện tượng, bài tập hay lí thuyết thì chỉ gợi mở, nhắc lí thuyết và cùng lắm là công thức, không giải hộ |
 | **Vẽ hình** | Dựng hình từ đề hoặc từ nét vẽ (mục 3.3) |
 
 Ngoài ra còn sinh đề tương tự, trong đó máy tính lại đáp số và loại đề tính sai.
@@ -128,7 +128,7 @@ Cách viết đề và ví dụ: [`docs/HUONG_DAN_VIET_DE_TRUC_QUAN.md`](../docs
 
 ### 3.4 Đọc đề Lí, Hóa, Sinh là có mô hình
 
-Giáo viên đọc đề bằng lời, gõ đề, hoặc khoanh đề trên bảng. Bảng hiểu tình huống, lấy số liệu của đề và mở đúng mô hình. Chạy trong trình duyệt, không gọi AI (giọng nói cần nhận dạng tiếng nói của trình duyệt hoặc AI Engine).
+Giáo viên đọc đề bằng lời, gõ đề, hoặc khoanh đề trên bảng. Bảng hiểu tình huống, lấy số liệu của đề và mở đúng mô hình. Chạy trong trình duyệt, không gọi AI (giọng nói cần nhận dạng tiếng nói của trình duyệt hoặc AI Engine). Hình học có cho độ dài thì vẽ đúng tỉ lệ, ghi số đo kèm đơn vị trên cạnh; đề không cho thì không ghi.
 
 - **Nói đến đâu, hình hiện đến đó:** giáo viên nhắc tới vật, dụng cụ nào (ô tô, thấu kính, điện trở, ống nghiệm, đinh sắt, châu chấu…) thì hình vật ấy hiện ngay trên bàn kèm số vừa đọc. Đủ để biết tình huống thì các vật ghép thành mô hình; số đọc sau vào thẳng mô hình đang chạy, không dựng lại từ đầu, chỗ giáo viên đã chỉnh giữ nguyên. Lời giảng, lời dặn lớp không mở gì.
 - **Đọc như người nói:** "một mét hai", "không phẩy hai", "âm ba micro cu lông", "54 km/h"; tự đổi đơn vị. Tên chất cũ và mới đều hiểu, chữ hiện ra theo chương trình 2018.
@@ -163,7 +163,7 @@ Chưa đọc: liên kết ba gene, hai gene cùng nằm trên X, bài phải đi
 - **Bài kiểm tra 5 đến 10 phút theo lối Socratic:** lấy từ ngân hàng câu hỏi soạn sẵn cho từng mô hình, bám Chương trình GDPT 2018, không tốn phí AI; có câu đúng/sai bốn ý, câu phản biện, và câu sâu cho phần thầy cô khoanh trọng tâm; thầy cô xem trước và bỏ câu không ưng; học sinh quét QR làm bài, có mô hình 2D để thử ngay trong câu, có phím kí hiệu và công thức trên điện thoại; sai thì nhận câu dẫn từng bước kèm lí thuyết rồi thử lại; bảng hiện số đếm cả lớp và câu, ý nên chữa lại.
 - **Tua lại bài giảng**, tạo vi bài giảng có dàn bài, sơ đồ và lời giảng; xuất tệp `.socr`; QR để học sinh xem lại tiết.
 - **Đọc cho học sinh khiếm thị:** trên màn hình chỉ có nút đọc; ấn vào thì máy tả mô hình đang có gì, hiện tượng ra sao và phần vừa thay đổi. Chỗ còn lại hiện lí thuyết liên quan và công thức.
-- **AI và giọng nói điều khiển mô hình:** câu trả lời nhắc tới phần nào thì phần đó nổi lên trên hình (ví dụ thiết diện ABC′D′ của hình hộp); nói "tăng chiều dài dây", "chạy", "đặt lại" là mô hình làm theo.
+- **AI và giọng nói điều khiển mô hình:** câu trả lời nhắc tới phần nào thì phần đó nổi lên trên hình (ví dụ thiết diện ABC′D′ của hình hộp); nói "tăng chiều dài dây", "chạy", "đặt lại" là mô hình làm theo. Câu nào bảng chưa hiểu mà đang có mô hình hoặc hình vẽ thì nhờ AI viết lại thành lệnh quen thuộc; không có AI Engine thì bảng chỉ gợi ý câu nên nói. Lời giảng bài không được coi là lệnh.
 - **Học theo giáo viên:** nét viết và lựa chọn mô hình đã sửa được nhớ ngay trên máy.
 
 ### 3.7 Các trang khác của ứng dụng bảng
@@ -291,6 +291,7 @@ FastAPI, lưu SQLite và thư mục ảnh. Danh sách đầy đủ, kèm tham s�
 |---|---|---|
 | Bảng | `/api/v1/canvas/*` | `compile-lasso`, `recognize-ink`, `ask-board`, `grade-steps`, `similar-problems`, `lesson-notes`, cài khóa AI |
 | Giọng nói | `/api/v1/stt/status`, WS `/ws/stt` | Nhận giọng nói dự phòng; bảng dùng bộ nhận giọng có sẵn của Chrome trước, không cần khóa |
+| Viết lại lời nói | `/api/v1/canvas/voice-rephrase` | Câu bảng chưa hiểu → lệnh quen thuộc theo mô hình hoặc hình đang mở |
 | Phòng học | `/api/v1/rooms`, WS `/ws/rooms/{room_id}` | Đồng bộ mô hình, quyền điều khiển, bình chọn, nộp bài |
 | Trang quản lý | `/api/v1/console/*` | Tài khoản, lớp, bài soạn, tiết, mã vào bảng |
 | Ghép bảng | `/api/v1/board/*` | Mở khóa, ghép, ảnh chụp trạng thái, giáo án, gói tiết |

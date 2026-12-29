@@ -2,6 +2,7 @@
 
 import {viNumber} from '../../utils/viNumber';
 import React, {Suspense, useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
+import {toStep} from '../../utils/voice/viNumber';
 import {useVoiceParams} from '../../utils/voice/useVoiceParams';
 import {GripRing, gripPoint, gripsOf, HandControl, solveGripAll, toView, Tray, trayOptions, useChalkOn, useSceneGrip} from './HandControl';
 import {loadChalkFrame} from '../../utils/chalkFrame';
@@ -337,7 +338,7 @@ export const SceneLab: React.FC<{id: string; data: SceneData; story?: string; he
   const onSet = (key: string, v: number | string) => {
     if (typeof v === 'string') return setSs((x) => (x[key] === v ? x : {...x, [key]: v}));
     const sl = data.sliders?.find((q) => q.key === key);
-    const n = sl ? Math.min(sl.max, Math.max(sl.min, Math.round((v - sl.min) / sl.step) * sl.step + sl.min)) : v;
+    const n = sl ? Math.min(sl.max, Math.max(sl.min, toStep(v, sl.step, sl.min))) : v;
     setPs((x) => (x[key] === n ? x : {...x, [key]: Number(n.toFixed(6))}));
   };
   /** thời gian đưa cho hình và số đọc: liên tục qua các vòng lặp */

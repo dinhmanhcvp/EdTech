@@ -1,4 +1,5 @@
 import {viNumber} from './viNumber';
+import {toStep} from './voice/viNumber';
 import {useEffect, useRef, useSyncExternalStore} from 'react';
 import {speechText} from './narrate';
 
@@ -174,7 +175,7 @@ export function fitControl(c: LiveControl, v: number | string): number | string 
   if (!Number.isFinite(n)) return null;
   if (c.kind === 'toggle') return n ? 1 : 0;
   const [lo, hi, st] = [c.min ?? -Infinity, c.max ?? Infinity, c.step || 0];
-  const near = st ? Math.round((n - (c.min ?? 0)) / st) * st + (c.min ?? 0) : n;
+  const near = toStep(n, st, c.min);
   return Number(Math.min(hi, Math.max(lo, near)).toFixed(6));
 }
 

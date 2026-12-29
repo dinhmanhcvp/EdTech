@@ -15,6 +15,7 @@ from typing import Iterator, List, Optional, Tuple, Union
 from llm import gemini_rest
 from llm.key_pool import classify_error_cooldown, global_key_pool
 from llm.model_router import model_router
+from llm.socratic_guides import enforce
 
 LLM_TIMEOUT_S = 15.0  # Gemini latency is bursty (1.5 s to 9 s measured): leave room for a second attempt
 PER_CALL_TIMEOUT_S = 7.0
@@ -183,7 +184,7 @@ def generate_reply(ctx: TutorContext, expected: Union[Optional[str], List[str]])
     answers = expected if isinstance(expected, list) else [expected]
     try:
         system, user = build_prompts(ctx)
-        text = _with_timeout(system, user).strip()
+        text = enforce(_with_timeout(system, user), user, lambda r: _with_timeout(system + r, user)).strip()
         if text and not any(leaks_answer(text, a) for a in answers):
             return text, "LLM"
     except Exception:

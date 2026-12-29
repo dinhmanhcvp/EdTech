@@ -77,7 +77,7 @@ export function readProblem(text: string, live = false): ProblemModel | null {
   const score = (r: Reading) => 10 * (r.sure ?? 1) + r.used.size;
   const best = all.reduce((a, b) => (score(b) > score(a) ? b : a));
   // hình tự vẽ tính với g = 10; đề cho 9,8 thì nói ra thay vì báo là đã dùng
-  const g = best.bp.meta?.drawn && p.nums.find((n) => n.fam === 'accel' && n.sym === 'g' && n.si !== 10 && !Object.values((best.bp.meta!.drawn as Fig).num ?? {}).includes(n.si));
+  const g = best.bp.meta?.drawn && p.nums.find((n) => n.fam === 'accel' && n.sym === 'g' && n.si !== 10 && !(n.si === 9.8 && (best.bp.meta!.drawn as Fig).kind === 'fall') && !Object.values((best.bp.meta!.drawn as Fig).num ?? {}).includes(n.si));
   if (g) best.used.delete(g);
   const heard = p.nums.filter((n) => best.used.has(n)).map((n) => [symbolOf(p.raw, n), n.text].filter(Boolean).join(' = '));
   const left = p.nums.filter((n) => n.fam && n.fam !== 'clock' && n !== g && !best.used.has(n)).map((n) => n.text);

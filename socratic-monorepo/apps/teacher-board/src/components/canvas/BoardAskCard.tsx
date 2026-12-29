@@ -48,7 +48,7 @@ export interface BoardAskCardProps {
 const oldSlider = (key: string) => !liveState()?.controls.some((c) => c.key === key);
 
 const SOURCE_LABEL = (r: BoardQaResponse) =>
-  r.source === 'offline' ? 'Máy tự tính từ những gì có trên bảng (AI chưa bật)' : `${r.source === 'gemini' ? 'Gemini' : 'OpenRouter'}${r.model ? ` · ${r.model}` : ''}`;
+  r.source === 'offline' ? 'Gợi ý có sẵn trên máy (AI chưa bật)' : `${r.source === 'gemini' ? 'Gemini' : 'OpenRouter'}${r.model ? ` · ${r.model}` : ''}`;
 
 export const BoardAskCard: React.FC<BoardAskCardProps> = ({isOpen, initialQuery = '', autoAskNonce = 0, isListening = false, onStartVoice, onClose, getContext, subject, onVisualize, onSetParam, onConstruct, askFn = askBoard}) => {
   const [query, setQuery] = useState(initialQuery);
@@ -254,7 +254,7 @@ const AnswerView: React.FC<{res: BoardQaResponse; did?: string; onAsk: (q: strin
       )}
       {!open && (
         <button type="button" data-testid="board-ask-open" onClick={() => { setOpen(true); if (narrateOn()) speak([a.headline, ...a.steps].join('. '), true); }} className="min-h-[44px] rounded-lg border border-[#DCD9D0] bg-white px-3 text-[12px] font-semibold text-stone-800 hover:bg-blue-50">
-          Xem lời giải đáp
+          Xem thêm gợi ý
         </button>
       )}
       {open && a.headline && (

@@ -154,7 +154,7 @@ async def evaluate_step(req: EvaluateStepRequest):
     # TIER 0: RED-TEAM INPUT GUARD (prompt injection / answer extraction / oracle / urgency)
     # Deterministic: never reaches the LLM, never echoes the expected answer.
     # =========================================================================
-    verdict = evaluate_student_message(answer, subject=subj, step_index=req.step_index)
+    verdict = evaluate_student_message(answer, subject=subj, step_index=req.step_index, about=f"{req.problem_context or ''} {req.concept or ''}")
     if verdict.blocked:
         sanitized = enforce_socratic_anti_cheat_guardrail(verdict.message, req.expected_answer, req.step_index)
         return SocraticStepEvaluation(

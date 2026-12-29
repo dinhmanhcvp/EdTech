@@ -1,3 +1,20 @@
+# 2026-12-29 (64) — Giọng nói: AI viết lại câu bảng chưa hiểu, đọc lại số liệu đề là đổi đúng số; hình có số đo trên cạnh; hỏi đáp chỉ gợi mở (`apps/teacher-board`, `services/ai-engine`)
+
+- **Yêu cầu của thầy cô:** kiểm kĩ phần giọng nói; hình học có độ dài thì đúng tỉ lệ kèm số đo và đơn vị trên cạnh, không cho thì không ghi; hỏi đáp về hiện tượng, bài tập, lí thuyết thì không giải hộ.
+- **AI viết lại lời nói:** `utils/voice/rephrase.ts` → `POST /api/v1/canvas/voice-rephrase`. Chỉ hỏi khi bộ đọc tại chỗ không hiểu; câu AI trả về lại đi qua bộ đọc ấy, không làm được thì bỏ. Lời giảng bị chặn trước khi hỏi AI (`_TALK`). Không có máy chủ thì bảng làm như trước. Câu phải nhờ AI chậm thêm khoảng 1 giây, tối đa 5 giây.
+- **Đọc lại một số liệu của đề** ("lực kéo cô đọc lộn, bốn chục niu tơn"): `restated` trong `selfCorrect.ts` thay số cũ, `voiceBuild` nhớ chỗ dừng (`joints`). Từ báo đang sửa: lận, cơ, chứ, mới đúng, mới phải, đọc lộn.
+- **Hình đang có trên bảng** nhận thêm điều kiện nói sau ("góc B bằng 45 độ", "cạnh hình vuông bằng 4", "SA vuông góc với đáy", "đáy đổi thành hình chữ nhật"): `condition` trong `geoSpeech.ts` ghi vào đề rồi dựng lại, giữ các nét đã dựng.
+- **Số nói ra** giữ nguyên, không làm tròn theo bước thanh trượt. "bốn chục", "trăm rưỡi", "nửa lít" thành chữ số. "nước muối", "con tụ" không còn bị đọc thành 10 và 4.
+- **Ném xiên, con lắc, giao thoa** (`PhysicsSandboxEngine`) nay nhận "chạy", "dừng".
+- **Số đo trên cạnh:** `geoLengths.ts` (đề gõ, đọc), `geoInkLengths.ts` (số viết tay cạnh nét). Độ dài bằng chữ ("AB = 2x") và bán kính chưa ghi nhãn; bản xuất TikZ không có nhãn; số viết tay mới thử bằng nét giả lập và chỉ cho cạnh đa giác.
+- **Hỏi đáp:** `socratic_guides.py`, `socratic_guard.py`; thử bốn câu với AI thật (rơi tự do, Pythagore, hai câu "vì sao") đều chỉ có gợi mở, lí thuyết, công thức. Câu "vì sao" vẫn có thể lộ một phần lập luận.
+- **Đo bằng tiếng đọc máy qua Chrome thật, AI thật** (mỗi câu ba kiểu: sạch, nhanh, có ồn):
+  - Bộ mù 90 câu mới, viết riêng, không xem trước: **lần chấm đầu 182/270 (67 %)**; sửa xong 251/270. Mức nên chờ đợi với cách nói chưa gặp là con số đầu.
+  - Bộ lạ 100 câu trước đó: lần đầu 112/300, nay 264/300. Bộ cũ: 258/303 → 294/303.
+  - 72 lời giảng × 3 loại bảng gửi thẳng lên AI: 0/228 lượt thành lệnh.
+- **Kiểm:** toàn bộ bài kiểm bảng 11.104 ca đạt, 1 ca hỏng (tên Hóa kiểu cũ trong mã mới) đã sửa và chạy lại riêng; `chalkWalk` 85/85, pytest 1.003 ca đạt, tsc sạch.
+- **Còn lại:** chưa thử bằng giọng thầy cô thật trong lớp. Máy chép sai hẳn chữ thì không cứu được ("bảy micro" thành "70 kg"). Câu cần kiến thức ngoài ("đứng ở xích đạo" = vĩ độ 0) chưa hiểu. Số nói vượt khoảng của thanh trượt thì bảng không đổi.
+
 # 2026-12-28 (62) — Kho chưa có thì nói chưa có; sửa mô hình bằng giọng dễ hơn; lời mô tả chỉ đọc, chỗ đó hiện lí thuyết và công thức (`apps/teacher-board`, `services/ai-engine`)
 
 - **Yêu cầu của thầy cô:** viết "Đẳng cấp", "Chời ơi" mà bảng mở cuộn dây, hình lập phương. Đọc đúng mà kho chưa có mô hình thì chỉ báo "Hiện trong cơ sở dữ liệu chưa có mô hình trực quan…".

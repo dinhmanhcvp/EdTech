@@ -214,3 +214,26 @@ describe('nhịp nghe khi vẽ hình và chỉnh mô hình', () => {
     expect(log.at(-1)).toMatch(/^finish:Đã vẽ/);
   });
 });
+
+describe('điều kiện nói thêm khi hình đã vẽ', () => {
+  const after = (setup: string[], say: string) => geoSpeech(say, setup.reduce<ReturnType<typeof geoSpeech>>((h, x) => geoSpeech(x, h?.scene ?? null), null)!.scene);
+  const at = (h: ReturnType<typeof geoSpeech>, p: string, v: string, q: string) => {
+    const [P, V, Q] = [p, v, q].map((n) => h!.scene.pts[n]);
+    const d = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
+    const [a, b, c] = [d(V, P), d(V, Q), d(P, Q)];
+    return {deg: (Math.acos((a * a + b * b - c * c) / (2 * a * b)) * 180) / Math.PI, k: a / b};
+  };
+  it('góc, độ dài, hai kích thước, cạnh bên vuông góc đáy', () => {
+    expect(at(after(['vẽ tam giác ABC'], 'góc B bằng 45 độ'), 'A', 'B', 'C').deg).toBeCloseTo(45, 3);
+    expect(at(after(['vẽ hình chữ nhật ABCD'], 'chiều dài 8 chiều rộng 3 nhé'), 'A', 'B', 'C').k).toBeCloseTo(8 / 3, 3);
+    expect(at(after(['vẽ hình chóp S.ABCD đáy là hình vuông'], 'SA vuông góc với đáy'), 'S', 'A', 'B').deg).toBeCloseTo(90, 3);
+    expect(after(['vẽ hình vuông ABCD'], 'cạnh hình vuông bằng 4')!.scene.lengths?.map((l) => l.label)).toEqual(['4']);
+  });
+  it('giữ các nét đã dựng; góc mới thay góc vuông cũ', () => {
+    const h = after(['vẽ tam giác ABC', 'kẻ đường cao AH', 'gọi M là trung điểm BC'], 'góc B bằng 60 độ');
+    expect(Object.keys(h!.scene.pts)).toEqual(expect.arrayContaining(['H', 'M']));
+    expect(at(h, 'A', 'H', 'B').deg).toBeCloseTo(90, 3);
+    expect(at(after(['vẽ tam giác ABC vuông tại A'], 'góc A bằng 30 độ'), 'B', 'A', 'C').deg).toBeCloseTo(30, 3);
+  });
+  it('điểm không có trên hình thì thôi', () => expect(after(['vẽ tam giác ABC'], 'góc D bằng 30 độ')?.done.length ?? 0).toBe(0));
+});

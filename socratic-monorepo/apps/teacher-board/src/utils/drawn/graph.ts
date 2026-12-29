@@ -162,6 +162,9 @@ export function graphs(L: Look): Found[] {
   if (!A) return [];
   const c = curveOf(L, A);
   if (!c || (!A.arrows && c.poly && c.pts.length < 3) || leftover(L, A.used).big.length) return [];
+  // đường nối thẳng đúng hai đầu trục là cạnh của hình học (cạnh huyền; chữ "A" ở đỉnh trông như mũi tên), không phải đồ thị
+  const [p0, p1] = [c.pts[0], c.pts[c.pts.length - 1]];
+  if (c.poly && c.pts.length === 2 && p0[0] < 0.05 && p0[1] > 0.95 && p1[0] > 0.95 && (p1[1] < 0.05 || p1[1] > 0.95)) return [];
   const {hump, rise} = shapeOf(c.pts);
   const at = (p: UV) => P(A.O.x + p[0] * A.w, A.O.y - p[1] * A.h);
   const end = (p: Pt, u: Pt): Pt[] => [P(p.x - u.x * 12 - u.y * 7, p.y - u.y * 12 + u.x * 7), p, P(p.x - u.x * 12 + u.y * 7, p.y - u.y * 12 - u.x * 7)];

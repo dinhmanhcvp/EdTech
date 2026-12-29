@@ -9,6 +9,8 @@ const FIX: [string, string][] = [
   ['một vật 2 kg à nhầm 3 kg', 'một vật 3 kg'],
   ['góc nghiêng 30 độ, không phải, 45 độ', 'góc nghiêng 45 độ'],
   ['góc nghiêng 30 độ không phải 45 độ', 'góc nghiêng 45 độ'],
+  // số bị phủ nhận đã đọc trước đó: giữ số mới nói
+  ['mạch có điện trở 40 ôm mắc vào nguồn 12 vôn điện trở 60 ôm không phải 40', 'mạch có điện trở 60 ôm mắc vào nguồn 12 vôn'],
   ['vật đi với vận tốc 15 m/s sửa vận tốc thành 20', 'vật đi với vận tốc 20 m/s'],
   ['xe có vận tốc 15 m/s khối lượng 2 kg vận tốc là 20 chứ không phải 15', 'xe có vận tốc 20 m/s khối lượng 2 kg'],
   ['R1 bằng 10 à 20 ôm', 'R1 bằng 20 ôm'],

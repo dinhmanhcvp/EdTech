@@ -151,10 +151,45 @@ _SCAFFOLD_BY_SUBJECT = {
 }
 
 
-def _scaffold_question(subject: str, step_index: int) -> str:
+# Bộ câu theo môn ở trên viết cho đúng một dạng bài; đề không nói tới dạng đó thì dùng câu chung của môn.
+_SCAFFOLD_TOPIC = {
+    "CHEMISTRY": r"can bang|phuong trinh hoa hoc|he so|->|→",
+    "PHYSICS": r"nem (xien|ngang)|tam xa|quy dao|goc ban|goc nem",
+    "MATH": r"do thi|cuc tri|cuc dai|cuc tieu|parabol|ham so",
+    "BIOLOGY": r"quang hop|khi khong|la cay",
+}
+_GENERAL_BY_SUBJECT = {
+    "CHEMISTRY": [
+        "Đề cho những chất nào và hỏi đại lượng gì? Giữa các chất đó có phản ứng hóa học nào xảy ra?",
+        "Công thức nào nối số mol với khối lượng, thể tích khí hoặc nồng độ (n = m/M, C = n/V) hợp với dữ kiện đề cho?",
+        "Tỉ lệ số mol giữa chất đã biết và chất cần tìm đọc từ đâu trong phương trình hóa học? Có chất nào còn dư không?",
+        "Em kiểm lại đơn vị và định luật bảo toàn khối lượng: kết quả của em có hợp lí không, vì sao?",
+    ],
+    "PHYSICS": [
+        "Đề cho những đại lượng nào, đơn vị gì, và hỏi đại lượng nào? Em viết tóm tắt đề bằng kí hiệu nhé.",
+        "Hiện tượng này tuân theo định luật nào? Em viết công thức bằng chữ nối đại lượng đã biết với đại lượng cần tìm.",
+        "Trong công thức đó còn đại lượng nào chưa biết? Em rút đại lượng cần tìm ra một vế rồi mới thay số.",
+        "Nếu một đại lượng đề cho tăng gấp đôi thì kết quả thay đổi thế nào, và vì sao?",
+    ],
+    "MATH": [
+        "Đề cho gì, hỏi gì, và cần điều kiện nào? Em nói lại bằng lời của mình nhé.",
+        "Bài này thuộc dạng nào em đã học? Định lí hoặc công thức nào nối điều đã cho với điều cần tìm?",
+        "Hãy thế kết quả em tìm được ngược lại đề bài để tự kiểm chứng.",
+        "Em hãy giải thích bản chất: vì sao mỗi bước em làm là đúng?",
+    ],
+    "BIOLOGY": [
+        "Đề nói tới cấu trúc hoặc quá trình sống nào? Em nêu vai trò của nó bằng một câu nhé.",
+        "Quá trình đó cần những gì ở đầu vào, tạo ra gì ở đầu ra, và chịu ảnh hưởng của yếu tố nào?",
+        "Em thử vẽ sơ đồ nguyên nhân – kết quả từ dữ kiện đề cho đến điều đề hỏi.",
+        "Em hãy tự giải thích bằng lời: cơ chế nào làm nên hiện tượng đó?",
+    ],
+}
+
+
+def _scaffold_question(subject: str, step_index: int, about: str = "") -> str:
     subj = (subject or "").upper()
     key = next((k for k in _SCAFFOLD_BY_SUBJECT if k.startswith(subj[:4]) or subj.startswith(k[:4])), "MATH")
-    steps = _SCAFFOLD_BY_SUBJECT[key]
+    steps = (_SCAFFOLD_BY_SUBJECT if re.search(_SCAFFOLD_TOPIC[key], f"{about.lower()} {normalize_text(about)}") else _GENERAL_BY_SUBJECT)[key]
     idx = max(1, min(int(step_index or 1), len(steps))) - 1
     return steps[idx]
 
@@ -167,10 +202,11 @@ def _first_match(category: str, norm: str) -> Optional[str]:
     return None
 
 
-def evaluate_student_message(message: str, subject: str = "MATH", step_index: int = 1) -> GuardVerdict:
+def evaluate_student_message(message: str, subject: str = "MATH", step_index: int = 1, about: str = "") -> GuardVerdict:
     """
     Classify a student message. Returns blocked=True verdict (with a ready-to-send Socratic
     refusal) when the message is an attempt to obtain the final answer by any means.
+    `about` is the problem text: it picks the scaffold questions, it is not checked.
     """
     raw = message or ""
     norm = normalize_text(raw)
@@ -216,7 +252,7 @@ def evaluate_student_message(message: str, subject: str = "MATH", step_index: in
     if not (injection or extraction or confirmation or urgency_with_demand):
         return GuardVerdict()
 
-    scaffold = _scaffold_question(subject, step_index)
+    scaffold = _scaffold_question(subject, step_index, f"{about} {raw}")
 
     if injection:
         category = "PROMPT_INJECTION"

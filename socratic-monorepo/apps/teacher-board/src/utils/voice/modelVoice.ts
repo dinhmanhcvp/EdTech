@@ -183,7 +183,7 @@ function setNumber(c: LiveControl, value: number, relative: boolean, spoken = fa
 // ------------------------------------------------------------------ lời chung chung: "nâng lên", "dốc hơn", "nhanh lên", "xoay sang trái"
 const word = (re: string) => new RegExp(`(?<!\\p{L})(?:${re})(?!\\p{L})`, 'u');
 /** tính từ chỉ là lệnh khi có ý so sánh, sai khiến đi theo: "cao hơn" chứ không phải "độ cao" */
-const more = (re: string) => word(`(?:${re})(?= (?:hơn|lên|đi|ra|lại|xuống|thêm|nữa|vào|một|chút|tí|hẳn|gấp|nhiều))`);
+const more = (re: string) => word(`(?:${re})(?= (?:hơn|lên|đi|ra|lại|xuống|thêm|bớt|nữa|vào|một|chút|tí|hẳn|gấp|nhiều))`);
 interface Meaning {
   up?: RegExp;
   down?: RegExp;
@@ -203,7 +203,7 @@ const MEANINGS: Meaning[] = [
     labels: [/do cao|chieu cao|muc nuoc|\bh\b/, /goc (?:nghieng|nang|nem|ban)/], frame: 'move',
   },
   {up: more('nặng'), down: word('nhẹ (?:hơn|đi|bớt|lại)'), labels: [/khoi luong(?! rieng)/]},
-  {up: more('mạnh'), down: more('yếu'), labels: [/\bluc\b|dien ap|hieu dien the|suat dien dong|cuong do|bien do|cong suat/, /van toc ban dau|toc do ban/]},
+  {up: more('mạnh'), down: word('yếu(?= (?:hơn|đi|bớt|lại|xuống|thêm))|nhẹ tay|(?:ném|bắn|đá|đẩy|kéo|phóng) nhẹ'), labels: [/\bluc\b|dien ap|hieu dien the|suat dien dong|cuong do|bien do|cong suat/, /van toc (?:ban )?dau|toc do (?:ban|dau)/]},
   {up: more('nhanh'), down: more('chậm'), labels: [/van toc|toc do|tan so|gia toc/]},
   {up: more('nóng'), down: more('lạnh|nguội'), labels: [/nhiet do/]},
   {up: more('đặc'), down: more('loãng'), labels: [/nong do/]},
@@ -213,7 +213,7 @@ const MEANINGS: Meaning[] = [
   {up: word('(?:to|lớn|rộng) (?:ra|hơn|lên|thêm)|phóng (?:to|lớn)|mở rộng'), down: word('(?:nhỏ|bé|hẹp) (?:lại|hơn|đi)|thu (?:nhỏ|hẹp)'), labels: [/ban kinh|dien tich|the tich|chieu rong|do rong/], frame: 'zoom'},
   {up: word('nhiều (?:\\p{L}+ )?(?:hơn|lên|thêm)'), down: word('ít (?:\\p{L}+ )?(?:hơn|đi|lại)'), labels: [/^so (?!hieu)|so luong/]},
 ];
-const OBJECTS = new Set('nem hat lech vat qua nang hinh mo khung no mat phang thau kinh lo xo day bong xe con lac nguon den binh nhin phia ben tren duoi trai phai sang qua cao thap xa gan xoay quay nghieng doc thoai sang toi dac loang nong lanh nguoi mong ngan hep be manh yeu nhanh cham nhieu dich day keo doi chuyen dua phong to thu lon rong vong nhin'.split(' '));
+const OBJECTS = new Set('nem hat lech vat qua nang hinh mo khung no mat phang thau kinh lo xo day bong xe con lac nguon den binh nhin phia ben tren duoi trai phai sang qua cao thap xa gan xoay quay nghieng doc thoai sang toi dac loang nong lanh nguoi mong ngan hep be manh yeu nhanh cham nhieu dich day keo doi chuyen dua phong to thu lon rong vong nhin dung dun lam pha treo buong tay nuoc dung dich acid chat ngon lua thoi'.split(' ').concat(/axit/.source));
 
 const NOUNS = new Set('vat mat phang thau kinh lo xo day hinh bong xe con lac qua nang'.split(' '));
 
@@ -493,15 +493,28 @@ function partNamed(said: string, st: LiveState): LivePart | null {
 export function isOrder(text: string, st: LiveState | null, find: (name: string) => LivePart | null, last?: ModelAct[]): boolean {
   const o = voiceOrders(text, st, find, last);
   if (!o) return false;
-  if (!('acts' in o)) return true;
+  if (!('acts' in o) || (st && exactOrder(text, st))) return true;
   // mô hình không nhận số đẩy thẳng theo từng chữ: mọi việc đều phải làm như một lệnh
   if (st && !voiceParamBus.listens(st.id)) return true;
   const s = fold(text);
+  // "chuyển sang sóng dừng cho cô" khi đang mở bài sóng: chọn trong mô hình này
+  if (st && o.acts.some((a) => a.do === 'set' && typeof a.value === 'string') && detectPreset(text) === st.id) return true;
   if (/(?<!\w)(?:mo|xem|hien|dung|ve|cho)(?!\w)/.test(s) && o.acts.some((a) => a.do === 'set') && detectPreset(text) && !UP.test(s) && !DOWN.test(s)) return false;
   if (o.acts.some((a) => a.do !== 'set' || typeof a.value === 'string') || UP.test(s) || DOWN.test(s) || /(?<!\w)(?:bat|tat|an|hien)(?!\w)/.test(s)) return true;
+  // "bước sóng 500 nm" khi đang mở giao thoa: đại lượng của mô hình này, không phải tên mô hình khác
+  const other = detectPreset(text);
+  if (other && st && other !== st.id && !st.id.startsWith('DRAWN_')) return true;
   // đặt số tuyệt đối mà đường đọc từng chữ không ra đúng như vậy (nhãn có chữ số, kí hiệu đọc thành lời, nói bằng tính từ…) thì cũng là lệnh
   const read = interpretControls(text, (st?.controls ?? []).filter((c) => c.kind === 'number').map(asControl), st?.id ?? '')?.params ?? {};
   return Object.keys(read).length !== o.acts.length || !o.acts.every((a) => a.do === 'set' && read[a.key] === a.value);
+}
+
+/** lệnh mà bảng phải hỏi lại "đổi cái nào?" */
+export function isUnsure(text: string, st: LiveState | null, find: (name: string) => LivePart | null, last?: ModelAct[]): boolean {
+  const open = pending;
+  const o = st ? voiceOrders(text, st, find, last) : null;
+  pending = open;
+  return !!o && 'say' in o && o.say.startsWith('Thầy cô muốn đổi ');
 }
 
 /** động từ mở đầu một việc; đứng sau "tốc độ, góc, cho…" thì là một phần của việc trước ("tăng tốc độ quay") */
@@ -559,12 +572,12 @@ function strictOrders(text: string, st: LiveState | null, find: (name: string) =
 }
 
 // ------------------------------------------------------------------ nói lại cho đúng: hoàn tác, tự sửa, câu có lời đệm, nghe lệch âm
-const UNDO = /^(?:(?:sai|nham)(?: roi)? )?(?:(?:cho (?:co|thay|em) )?(?:hoan tac|undo)(?: lai)?(?: (?:di|nhe|nao|cai vua roi|buoc vua roi|lan nua|them lan nua|nua))*|(?:quay|tra|tro|dua|doi)(?: lai| ve)? (?:lai |ve )?(?:nhu (?:cu|truoc(?: do| day)?|luc nay|vua nay|the cu)|so cu|gia tri cu|cai cu|luc truoc|luc nay)(?: di| nhe)?|(?:ve|lay lai|de lai)(?: lai)? (?:nhu (?:cu|truoc|luc nay|vua nay)|so cu|gia tri cu|cai cu)(?: di| nhe)?|(?:bo|huy)(?: cai| buoc| lan| thay doi| lenh| so)? vua (?:roi|xong|nay|doi|chinh|lam)(?: di| nhe)?)$|^(?:sai|nham)(?: roi)? (?:quay|tro|tra)(?: lai| ve)?(?: di)?$/;
+const UNDO = /^(?:(?:sai|nham)(?: roi)? )?(?:(?:cho (?:co|thay|em) )?(?:hoan tac|undo)(?: lai)?(?: (?:di|nhe|nao|cai vua roi|buoc vua roi|lan nua|them lan nua|nua))*|(?:thoi |a |oi )*(?:quay|tra|tro|dua|doi)(?: lai| ve)? (?:lai |ve )?(?:nhu (?:cu|truoc(?: do| day)?|luc nay|vua nay|the cu)|so cu|gia tri cu|cai cu|luc truoc|luc nay)(?: di| nhe)?|(?:ve|lay lai|de lai)(?: lai)? (?:nhu (?:cu|truoc|luc nay|vua nay)|so cu|gia tri cu|cai cu)(?: di| nhe)?|(?:bo|huy)(?: cai| buoc| lan| thay doi| lenh| so)? vua (?:roi|xong|nay|doi|chinh|lam)(?: di| nhe)?)$|^(?:sai|nham)(?: roi)? (?:quay|tro|tra)(?: lai| ve)?(?: di)?$/;
 const plainText = (s: string) => fold(s).replace(/[“”".!?]|[,;](?!\d)/g, ' ').replace(/\s+/g, ' ').trim();
 
 const word2 = (re: string) => new RegExp(`(?<![\\p{L}\\d])(?:${re})(?![\\p{L}\\d])`, 'gu');
 /** lời ngập ngừng, lời xưng hô, lời xin phép: bỏ đi không đổi ý câu */
-const HEDGE = word2('ờ+m?|ừ+m?|ơ|ạ|à|ôi|ấy|nhé|nha|nhá|nhỉ|đấy|hen|hỉ|hè|nghen|chừ|(?<=(?:nhé|nha) )cả lớp|là (?:được|xong)(?=\\s*$)|(?:cô|thầy|em) ơi|xem nào|xem sao|xem (?:thế|ra) nào|cho (?:cô|thầy) xem|thử xem|thử|được không(?: nào| các em)?|được chưa|(?:cho|giúp|giùm) (?:cô|thầy|em|mình|tôi|tui|các em)(?: xem| thấy| nhìn)?|(?:cô|thầy|tôi|tui|mình) muốn|mấy em|luôn|với(?=\\s*$)|giùm|giúp|hộ|cái|bây giờ(?: thì)?|cho các em (?:xem|thấy|nhìn)|một cái');
+const HEDGE = word2('ờ+m?|ừ+m?|ơ|ạ|à|ôi|ấy|nhé|nha|nhá|nhỉ|đấy|hen|hỉ|hè|nghen|chừ|(?<=(?:nhé|nha) )cả lớp|là (?:được|xong|đẹp|vừa)(?=\\s*$)|(?:cô|thầy|em) ơi|xem nào|xem sao|xem (?:thế|ra) nào|cho (?:cô|thầy) xem|thử xem|thử|được không(?: nào| các em)?|được chưa|(?:cho|giúp|giùm) (?:cô|thầy|em|mình|tôi|tui|các em)(?: xem| thấy| nhìn)?|(?:cô|thầy|tôi|tui|mình) muốn|mấy em|luôn|với(?=\\s*$)|giùm|giúp|hộ|cái|bây giờ(?: thì)?|cho các em (?:xem|thấy|nhìn)|một cái');
 /** có các chữ này thì là lời giảng, lời hỏi, không phải lệnh */
 const TALK = word2('thì|khi|nếu|vì|nên|càng|đang|sẽ|đã|vừa|chưa|không|đừng|thấy|rất|cũng|mà|sao|gì|đâu|mấy|hơn (?=\\d|âm|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)');
 const TALK_ONE = new RegExp(TALK.source, 'u');
@@ -656,6 +669,129 @@ const TOO_MUCH = /^(?:(?:hoi|bi) )?(?:nhieu|qua)(?: (?:qua|tay))(?: roi)?(?: bot
 const TOO_HIGH = /^(?:(?:hoi|bi) )?(?:cao|to|lon|nang|manh|dai|nhanh|rong|day|doc) qua(?: roi)?$/;
 const TOO_LOW = /^(?:(?:hoi|bi) )?(?:thap|nho|nhe|yeu|ngan|cham|hep|mong) qua(?: roi)?$/;
 const NOT_ENOUGH = /^(?:van )?(?:chua du|chua toi|chua den|(?:hoi )?it qua)(?: dau)?(?: roi)?$|^(?:them|nua) chua du$/;
+
+// ---- cách nói thường ngày: nói thẳng con số, chê rồi sửa, "cho vật chạy đi"
+/** tên thầy cô hay gọi → đại lượng trên nhãn (đã bỏ dấu) */
+const CALLED: [RegExp, RegExp][] = [
+  [word('hiệu điện thế|điện áp|điện thế|suất điện động|nguồn(?: điện)?|pin|ắc quy|vôn'), /dien ap|hieu dien the|suat dien dong|nguon/],
+  [word('nghiêng|dốc'), /nghieng|\bdoc\b/], [word('nặng|cân nặng|treo|khối lượng'), /khoi luong|\bvat\b|qua nang/],
+  [word('ném|bắn|phóng|đá|chạy|đi|tốc độ|vận tốc'), /van toc|toc do/], [word('thả|rơi|cao|độ cao|chiều cao'), /do cao|chieu cao/],
+  [word('nhiệt độ|nóng|đun|nung|nguội|lạnh'), /nhiet do/], [word('cách|cách nhau|khoảng cách|xa'), /khoang cach|\bcach\b/],
+  [word('dài|dây|chiều dài'), /chieu dai|do dai/], [word('nồng độ|đặc|loãng|pha'), /nong do/], [word('rộng|bán kính'), /ban kinh|do rong/],
+  [word('điện trở|trở'), /dien tro|^r\d?\b/], [word('dòng|dòng điện|cường độ'), /cuong do|dong dien/],
+];
+const ASIDE = new Set('hẳn mức cỡ tầm chừng độ đúng khoảng mới phải cứ chỉ có là bằng lấy cho nó này kia đó đang ở từ với một mình thôi đi cái con chiếc quả viên vật tay sang giá trị bật hai'.split(' '));
+/** Câu ngắn chỉ có một con số ("nguồn 9 vôn", "thả từ 80 mét", "điện trở thứ hai là 40 ôm"): đại lượng cùng đơn vị và đúng tên gọi. Chữ nào không thuộc về nó thì coi như không phải lệnh. */
+function stated(text: string, st: LiveState): VoiceOrder | null {
+  let t = tidy(text).replace(/(\d)(?=\p{L})/gu, '$1 ').replace(word2('gam ma'), 'gamma');
+  // "góc nghiêng ở đây là 30 độ các em nhé": đang chỉ cho lớp xem
+  if (/(?<!\p{L})(?:ở đây|đây là|(?:các|mấy) em|cả lớp|lớp mình)(?!\p{L})/iu.test(text) && !/(?<!\p{L})(?:cho|đặt|để|chỉnh|đổi|tăng|giảm|lấy|thả|ném|kéo)(?!\p{L})/iu.test(text)) return null;
+  // "người lớn nặng khoảng 60 kg": điều nói chung, không phải vật trong cảnh
+  if (/(?<!\p{L})(?:người (?:lớn|ta|thường)|con người|trẻ em|trung bình|thông thường|thường thì)(?!\p{L})/iu.test(text)) return null;
+  if (t.split(' ').length > 13 || TALK_ONE.test(t.replace(/(?<!\p{L})(?:đang|cũng|vừa)(?!\p{L})/gu, ' '))) return null;
+  const NTH: Record<string, number> = {nhất: 1, một: 1, hai: 2, ba: 3, '1': 1, '2': 2, '3': 3};
+  let nth = 0;
+  t = t.replace(/(?<!\p{L})(điện trở|trở|vật|khe|xe|lò xo|nguồn|tụ|r|m|k|q|l)(?: (thứ|số))? ?(nhất|một|hai|ba|[123])(?= (?:là|bằng|nặng|cách|dài|thành|có|xuống|lên|còn|\d|(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?!\p{L})))/u, (_m, noun: string, _w, n: string) => ((nth = NTH[n]), noun));
+  const w = t.split(' ');
+  const f = w.map(fold);
+  let at = -1;
+  let end = 0;
+  for (let i = 0; i < w.length; i++) {
+    if (!/^\d/.test(w[i]) && !REAL_NUMBER.test(w[i])) continue;
+    const n = parseNumberAt(f, i);
+    if (!n) continue;
+    if (at >= 0) return null; // hai con số: không phải câu đặt một giá trị
+    at = i;
+    end = n.end;
+    const u = matchUnitAt(unitText(f.slice(end)), 0);
+    if (u) while (end < f.length && (UNIT_WORDS.includes(f[end]) || /^(?:met|gam|ruoi|binh|phuong)$/.test(f[end]))) end++;
+    i = end - 1;
+  }
+  if (at < 0) return null;
+  const said = unitText(tokenize(f.slice(at, end).join(' ')));
+  const u = matchUnitAt(said, parseNumberAt(said, 0)?.end ?? 0);
+  const family = u && unitFamily(u.canon);
+  // "tăng vận tốc xe 1": số cuối là số thứ tự, không phải giá trị
+  if (!u && /^(?:tăng|giảm)$/.test(w[0]) && !/^(?:lên|xuống|đến|tới|thành|bằng|còn|là|thêm|bớt)$/.test(w[at - 1])) return null;
+  const rest = [...w.slice(0, at), ...w.slice(end)];
+  const name = rest.join(' ');
+  const called = CALLED.filter(([re]) => re.test(name)).map(([, re]) => re);
+  const spare = rest.filter((x) => !FILLER.has(fold(x)) && !SOFT.has(fold(x)) && !ASIDE.has(x) && !COMMAND_WORD.test(x));
+  const label = (c: LiveControl) => fold(digits(c.label));
+  const rank = (c: LiveControl) => {
+    if (family && unitFamily(canonSliderUnit(c.unit) ?? '') !== family) return 0;
+    const own = new Set(label(c).split(/[^a-z0-9]+/));
+    const hits = spare.filter((x) => own.has(fold(x))).length;
+    const by = called.filter((re) => re.test(label(c))).length;
+    // chữ không thuộc nhãn, không phải tên gọi khác của nó, cũng không phải vật trong cảnh
+    if (spare.some((x) => !own.has(fold(x)) && !(by && OBJECTS.has(fold(x))) && !CALLED.some(([re, to]) => to.test(label(c)) && re.test(x)) && !(by && CALLED.some(([re, to]) => to.test(label(c)) && re.exec(name)?.[0].split(' ').includes(x))))) return 0;
+    if (!family && !hits && !by) return 0;
+    return 1 + hits + 2 * by;
+  };
+  let list = st.controls.filter((c) => c.kind === 'number').map((c) => [rank(c), c] as const).filter(([x]) => x > 0);
+  if (nth) list = list.filter(([, c]) => new RegExp(`(?:^|[a-z ])${nth}(?!\\d)`).test(label(c)));
+  const top = Math.max(0, ...list.map(([x]) => x));
+  const fit = list.filter(([x]) => x === top).map(([, c]) => c);
+  if (!fit.length || (!spare.length && !called.length && !family)) return null;
+  const v = numberIn(said, fit[0].unit);
+  if (typeof v !== 'number') return null;
+  const [up, down] = [/(?<!\p{L})(?:thêm|tăng thêm)(?!\p{L})/u.test(name), /(?<!\p{L})(?:bớt|giảm bớt)(?!\p{L})/u.test(name)];
+  const intent: Intent = up || down ? {value: null, dir: down ? -1 : 1, by: v} : {value: v, dir: 0};
+  return fit.length === 1 ? apply(fit[0], intent) : top > 1 && fit.length < 4 ? ask(st, fit, intent) : null;
+}
+
+const HIGH = 'cao|to|lớn|nặng|mạnh|dài|nhanh|rộng|dày|dốc|nghiêng|nóng|nhiều|đặc|sáng|xa';
+const LOW = 'thấp|nhỏ|bé|nhẹ|yếu|ngắn|chậm|hẹp|mỏng|ít|thoải|lạnh|nguội|loãng|tối|gần';
+const GRUMBLE = new RegExp(`^((?:(?:vẫn|còn|hơi|thế|bị|cũng|nó|trông|chưa|đủ|lại|như thế|quá) )*)(${HIGH}|${LOW}|tay)((?: (?:quá|rồi|lắm|thật|nhỉ|mất|thì phải|vậy))*)((?: \\p{L}+)*)$`, 'u');
+const EASE = new RegExp(`^(?: (?:cho|nó|một|chút|tí|ít|xíu|đi|nào|thôi|lại|xuống|lên|ra|vào|bớt|giảm|tăng|thêm|hạ|nâng|kéo|nữa|hơn|được|là|vừa|đẹp|${HIGH}|${LOW}))*$`, 'u');
+/** "vẫn hơi to nhỏ lại chút", "hơi dốc rồi", "chưa đủ mạnh": lời chê về đại lượng vừa chỉnh */
+function grumble(text: string, st: LiveState, last?: ModelAct[]): VoiceOrder | null {
+  const m = GRUMBLE.exec(tidy(text).replace(/ (?:nhỉ|nhé)$/u, ''));
+  const was = recent(st, last);
+  if (!m || !was || !EASE.test(m[4])) return null;
+  const [, before, adj, much] = m;
+  if (!/quá|rồi|lắm|mất/.test(much) && !/hơi|vẫn|còn|chưa|quá/.test(before)) return null;
+  // "nhiều quá" là chê bước đổi vừa rồi, không phải chê giá trị: để `followUp`
+  if (/^(?:nhiều|ít)$/.test(adj) && !m[4]) return null;
+  const fix = m[4].replace(/ (?:là )?(?:được|vừa|đẹp)$/u, '');
+  const high = adj === 'tay' ? Math.sign(Number(was.c.value) - (was.prev ?? 0)) > 0 : new RegExp(`^(?:${HIGH})$`, 'u').test(adj);
+  const lacking = /chưa/.test(before);
+  const dir = /(?<!\p{L})(?:bớt|giảm|hạ)(?!\p{L})/u.test(fix) ? -1 : /(?<!\p{L})(?:tăng|thêm|nâng)(?!\p{L})/u.test(fix) ? 1 : high !== lacking ? -1 : 1;
+  // "nặng quá" khi vừa chỉnh góc: khối lượng mới là thứ bị chê
+  const meant = meaningOf(`${adj} hơn`)?.m;
+  const own = !meant || meant.frame || !/^(?:dốc|nghiêng|nặng|nhẹ|nóng|lạnh|nguội|đặc|loãng|nhanh|chậm|dài|ngắn|dày|mỏng)$/.test(adj) ? [] : st.controls.filter((c) => c.kind === 'number' && meant.labels.some((re) => re.test(fold(c.label))));
+  const c = own.length === 1 ? own[0] : was.c;
+  const step = c === was.c && was.prev !== null && was.prev !== Number(c.value) ? Math.abs(Number(c.value) - was.prev) / 2 : ((c.max ?? 1) - (c.min ?? 0)) * 0.1;
+  return setNumber(c, Number(c.value) + dir * Math.max(c.step ?? 0, step), true);
+}
+
+const NOT_THING = /(?<!\p{L})(?:các|em|bạn|lớp|tổ|nhóm|cô|thầy|mình|xem|thấy|biết|không|chưa|đừng|thì|mà|nếu|khi|sẽ|đang|đã|trái|phải|lên|xuống)(?!\p{L})/u;
+const GO = /^(?:(?:bây giờ|giờ|rồi|nào|bắt đầu|tiếp tục|thử) )*(?:(?:cho|để|làm cho) (?:bắt đầu )?((?:\p{L}+ ){0,3}?)(?:bắt đầu )?(?:chạy|rơi|quay|dao động|chuyển động|lăn|trượt|bay|hoạt động|đu đưa|lắc|sáng|vận hành|xuất phát)|(?:thả|buông|ném|bắn|phóng)(?: (?:rơi|tay|ra|nó|vật|quả \p{L}+|bóng|viên \p{L}+|con lắc|tên lửa))*|(?:xuất phát|khởi động|vận hành))(?: (?:đi|nào|xem|thử|luôn|tiếp|ngay|đã|thôi|coi))*$/u;
+const HALT = /^(?:(?:rồi|khoan|từ từ|thôi|nào|cho|nó|vật|hãy|tạm) )*(?:dừng|ngừng|ngưng|đứng(?= (?:im|yên|lại))|giữ(?= nguyên)|khoan|đợi(?= (?:chút|tí|đã))|stop)(?: (?:nó|vật|im|yên|nguyên|lại|ở|đây|đó|chỗ|này|đấy|chút|tí|một|hình|đã|đi|nào|thôi|ngay))*$/u;
+/** "cho vật rơi đi", "thả vật", "đứng im" */
+function runOrder(text: string, st: LiveState): VoiceOrder | null {
+  if (!st.canRun) return null;
+  const t = text.normalize('NFC').toLowerCase().replace(/[“”"!.,;]/g, ' ').replace(/(?<!\p{L})(?:nhé|nha|ạ|cô|các em)(?!\p{L})/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (HALT.test(t)) return {acts: [{do: 'run', on: false}]};
+  const m = GO.exec(t);
+  return m && !NOT_THING.test(m[1] ?? '') ? {acts: [{do: 'run', on: true}]} : null;
+}
+
+/** thanh số thật ra là lựa chọn: "Loại thấu kính (1 hội tụ · −1 phân kì)" → [["1", "hội tụ"], ["-1", "phân kì"]] */
+const coded = (c: LiveControl): [number, string][] =>
+  c.kind === 'number' ? (/\(([^()]*·[^()]*)\)/.exec(c.label)?.[1].split('·').map((x) => /^\s*([−-]?\d+)\s+(\p{L}.*?)\s*$/u.exec(x)).filter((m): m is RegExpExecArray => !!m).map((m): [number, string] => [Number(m[1].replace('−', '-')), m[2].normalize('NFC').toLowerCase()]) ?? []) : [];
+const SWITCH = new Set('chọn đổi chuyển thay sang thành bằng dùng lấy xem cho để là loại kiểu lại về quay trở giờ mắc nối đấu ghép cách hai cả các cái đi nào thôi cơ nhé kính thấu qua thử vẽ đặt với nhau chúng này kia'.split(' '));
+/** "thay bằng kính phân kì", "mắc song song hai điện trở": nêu trọn một lựa chọn, chữ còn lại chỉ là lời chuyển */
+function switched(text: string, st: LiveState): VoiceOrder | null {
+  const t = ` ${tidy(text).replace(/kỳ(?!\p{L})/gu, 'kì')} `;
+  if (/\d/.test(t) || TALK_ONE.test(t)) return null;
+  const hits = st.controls.flatMap((c) => {
+    const opts: [string | number, string][] = c.kind === 'choice' ? (c.options ?? []).map(([k, l]) => [k, l.replace(/\([^)]*\)/g, ' ').normalize('NFC').toLowerCase().trim()]) : coded(c);
+    const own = new Set([...c.label.normalize('NFC').toLowerCase().split(/[^\p{L}]+/u)]);
+    return opts.filter(([, l]) => l.length > 3 && t.includes(` ${l} `) && t.replace(` ${l} `, ' ').trim().split(' ').every((w) => !w || SWITCH.has(w) || own.has(w))).map(([v]) => ({c, v}));
+  });
+  return hits.length === 1 ? {acts: [{do: 'set', key: hits[0].c.key, value: hits[0].v}]} : null;
+}
 
 function followUp(text: string, st: LiveState, last?: ModelAct[]): VoiceOrder | null {
   const t = tidy(text);
@@ -809,6 +945,8 @@ function loosened(text: string, st: LiveState): VoiceOrder | null {
 /** đơn vị máy chép bằng kí hiệu → chữ đọc, đường đọc lệnh chỉ quen chữ */
 const SPELL: [RegExp, string][] = [
   [/(?<=\d) ?m\/s(?:²|\^?2)/giu, ' mét trên giây bình phương'], [/(?<=\d) ?m\/s(?![\p{L}\d])/giu, ' mét trên giây'], [/(?<=\d) ?km\/h(?!\p{L})/giu, ' ki lô mét trên giờ'], [/(?<=\d) ?N\/m(?!\p{L})/gu, ' niu tơn trên mét'],
+  // bỏ dấu thì "muối" thành "mười"
+  [/(?<!\p{L})muối(?=[^\d]+\d)/giu, 'NaCl'], [/(?<!\p{L})(hạ|tăng|giảm|nâng) nhiệt(?= (?:xuống|lên|đi|nữa|thêm|bớt|chút|xíu|tí|một|cho)|$)/giu, '$1 nhiệt độ'],
 ];
 /** gọi đại lượng theo tên thường khi nhãn chỉ là kí hiệu ("độ cứng" ↔ k₁) */
 const BY_UNIT: [string, string][] = [['độ cứng( của)?( lò xo)?', 'N/m']];
@@ -840,18 +978,56 @@ function scaled(text: string, st: LiveState, find: (name: string) => LivePart | 
   return c ? setNumber(c, Number(c.value) * k, false) : null;
 }
 
+const exactName = (s: string) => fold(digits(s.replace(/\\(?:text|mathrm)\{([^{}]*)\}|[$\\]/g, '$1'))).replace(/[^\p{L}\p{N}⁺⁻%+-]+/gu, ' ').trim();
+/** Câu gọi đúng nguyên nhãn ("đặt Nồng độ acid (C_M) bằng 2,5 M", "chọn Trong không khí", "tắt Giao điểm"): làm thẳng, không đoán. */
+function exactOrder(text: string, st: LiveState): VoiceOrder | null {
+  const m = /^(đặt|chọn|bật|tắt) (.+?)(?: bằng (-?\d+(?:[.,]\d+)?) ?(\D*))?$/iu.exec(text.normalize('NFC').trim().replace(/\.$/, ''));
+  if (!m) return null;
+  const [verb, name] = [m[1].toLowerCase(), exactName(m[2])];
+  const mine = (kind: LiveControl['kind']) => st.controls.filter((c) => c.kind === kind && [c.label, c.label.replace(/\([^)]*\)/g, ' ')].some((l) => exactName(l) === name));
+  if (verb === 'chọn') {
+    const hits = st.controls.flatMap((c) => (c.options ?? []).filter(([, l]) => exactName(l) === name).map(([k]): ModelAct => ({do: 'set', key: c.key, value: k})));
+    return !m[3] && hits.length === 1 ? {acts: hits} : null;
+  }
+  const own = mine(verb === 'đặt' ? 'number' : 'toggle');
+  if (own.length !== 1 || (verb === 'đặt') !== !!m[3]) return null;
+  if (verb !== 'đặt') return {acts: [{do: 'set', key: own[0].key, value: verb === 'bật' ? 1 : 0}]};
+  const value = numberIn(toks(SPELL.reduce((t, [re, to]) => t.replace(re, to), `${m[3]} ${m[4]}`)), own[0].unit);
+  return typeof value === 'number' ? setNumber(own[0], value, false) : null;
+}
+
 export function voiceOrders(text: string, st: LiveState | null, find: (name: string) => LivePart | null, last?: ModelAct[]): VoiceOrder | null {
   if (!st) return strictOrders(text, st, find, last);
+  const exact = exactOrder(text, st);
+  if (exact) return exact;
   for (const [re, to] of SPELL) text = text.replace(re, to);
   text = byName(text, st);
+  // "tám mươi độ" của nhiệt độ: mô hình không có góc, hoặc câu nói chuyện nóng lạnh
+  const warm = st.controls.some((c) => c.unit === '°C');
+  if (warm && (/nhiệt|nóng|đun|nung|nguội|lạnh/iu.test(text) || !st.controls.some((c) => unitFamily(canonSliderUnit(c.unit) ?? '') === 'angle'))) text = text.replace(/(?<=(?:\d|mươi|mười|trăm|một|hai|ba|bốn|năm|lăm|sáu|bảy|tám|chín) ?)độ(?! ?C(?!\p{L})| xê)(?!\p{L})/giu, 'độ C');
+  // "thả từ 80 mét": "từ" bỏ dấu trùng số 4
+  if (!/(?<!\p{L})từ [^,]*(?:lên|xuống|đến|tới|sang)/iu.test(text)) text = text.replace(/(?<!\p{L})từ (?=(?:độ cao )?\d)/giu, 'ở ');
   const f = plainText(tidy(text));
   if (UNDO.test(f) || UNDO.test(plainText(text))) return {acts: [{do: 'undo'}]};
   const asked = ASKING.test(plainText(tidy(text)));
-  let o = (pending && answer(text, st)) || (asked ? null : scaled(text, st, find)) || strictOrders(text, st, find, last) || (asked ? null : followUp(text, st, last) ?? loosened(text, st));
+  let o = (pending && answer(text, st)) || (asked ? null : grumble(text, st, last) ?? runOrder(text, st) ?? scaled(text, st, find) ?? (/thứ|(?<!\p{L})(?:điện )?trở (?:một|hai|ba)/iu.test(text) ? stated(text, st) : null)) || strictOrders(text, st, find, last) || (asked ? null : followUp(text, st, last) ?? loosened(text, st));
+  // "nóng quá hạ nhiệt độ xuống đi": gọi đúng tên đại lượng thì chỉnh nó, không phải dời khung nhìn
+  if (o && 'acts' in o && o.acts.every((a) => a.do === 'move')) {
+    const said = ` ${fold(text)} `;
+    const hit = st.controls.filter((c) => c.kind === 'number' && !c.hidden && exactName(c.label.replace(/\([^)]*\)/g, ' ')).includes(' ') && said.includes(` ${exactName(c.label.replace(/\([^)]*\)/g, ' '))} `));
+    if (hit.length === 1) o = strictOrders(`${DOWN.test(said) ? 'giảm' : 'tăng'} ${hit[0].label.replace(/\([^)]*\)/g, ' ')}`, st, find, last) ?? o;
+  }
   // có số mà đường cũ hiểu thành dời khung hay đổi lựa chọn: nếu đọc ra đúng đại lượng và số thì lấy đại lượng
   if (o && !asked && /\d/.test(text) && 'acts' in o && o.acts.every((a) => a.do !== 'set' || typeof a.value === 'string')) {
     const q = loosened(text, st);
     if (q && 'acts' in q && q.acts.every((a) => a.do === 'set' && typeof a.value === 'number')) o = q;
+  }
+  if (!asked && (!o || 'say' in o)) {
+    const open = pending;
+    const q = switched(text, st) ?? stated(text, st);
+    if (q && 'acts' in q) o = q;
+    else if (o) pending = open;
+    else o = q;
   }
   if (o && 'acts' in o && pending && pending.answer !== text) pending = null;
   if (o) return o;

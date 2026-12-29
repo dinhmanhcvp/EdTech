@@ -1,7 +1,7 @@
 /**
  * Gợi ý giải Socratic cho MỌI môn (chế độ thứ hai của thẻ Hỏi đáp AI): chẩn đoán chỗ vướng → một câu hỏi dẫn dắt → học sinh tự làm →
  * kiểm tra bước vừa viết (hóa học đếm nguyên tử ngay trên máy; còn lại chấm từng bước qua máy chủ) → hỏi tiếp / hỏi bẫy thường gặp / nâng mức.
- * Lời giải mẫu chỉ có khi học sinh chủ động xin (mức 5, cần AI). Logic ở utils/socraticSolve.ts và utils/socraticBank.ts.
+ * Mức 5 (cần AI): dàn ý cách làm bằng lí thuyết và công thức chữ khi học sinh xin, không giải hộ. Logic ở utils/socraticSolve.ts và utils/socraticBank.ts.
  */
 import React, {useMemo, useRef, useState} from 'react';
 import {Lightbulb} from 'lucide-react';
@@ -65,16 +65,16 @@ export const SolveCoachView: React.FC<{
   const askAi = async (level: number, note?: string) => {
     setBusy(true);
     try {
-      const res: BoardQaResponse = await askFn({question: note ? `Em nghĩ: ${note}` : level >= 5 ? 'Cho em xem lời giải mẫu' : 'Gợi ý cho em bước tiếp theo', context: ctxFor(note), mode: 'solve', level, subject});
-      // mô hình dựng từ đề: gợi ý không nói ra đáp số; mức 5 là học sinh chủ động xin lời giải mẫu
+      const res: BoardQaResponse = await askFn({question: note ? `Em nghĩ: ${note}` : level >= 5 ? 'Cho em xem dàn ý cách làm' : 'Gợi ý cho em bước tiếp theo', context: ctxFor(note), mode: 'solve', level, subject});
+      // mô hình dựng từ đề: gợi ý không nói ra đáp số, kể cả dàn ý ở mức 5
       const given = getContext().simulation?.given;
-      const a = level < 5 ? veilAnswer(res.answer, given && [...given, ...givenOf(parseProblem(`${problem} ${note ?? ''}`))]) : res.answer;
+      const a = veilAnswer(res.answer, given && [...given, ...givenOf(parseProblem(`${problem} ${note ?? ''}`))]);
       if (a.headline || a.steps.length) {
         pushCoach([a.headline, ...a.steps].filter(Boolean).join(level >= 5 ? '\n' : ' '));
         setVis(a.actions.filter((x): x is Extract<typeof x, {type: 'visualize'}> => x.type === 'visualize').map((x) => ({label: x.label, text: x.text})));
       } else {
         say(st.level);
-        if (level >= 5) pushCoach('Lời giải mẫu cần kết nối AI (khóa Gemini/OpenRouter trong "Kết nối AI"). Trong lúc đó em thử làm theo các câu hỏi trên nhé.');
+        if (level >= 5) pushCoach('Dàn ý cách làm cần kết nối AI (khóa Gemini/OpenRouter trong "Kết nối AI"). Trong lúc đó em thử làm theo các câu hỏi trên nhé.');
       }
     } catch (e) {
       pushCoach(`${e instanceof BoardQaError ? e.message : 'Chưa gọi được AI.'} Em dùng gợi ý có sẵn: ${hintAt(ty, st.level, st.variant).question}`);
@@ -157,7 +157,7 @@ export const SolveCoachView: React.FC<{
           <button type="button" data-testid="solve-other" onClick={another} className="rounded-lg border border-[#DCD9D0] px-2 py-1 text-[11px] text-stone-700 hover:bg-stone-50">Ý khác</button>
           <button type="button" data-testid="solve-pitfall" onClick={pitfall} className="rounded-lg border border-[#DCD9D0] px-2 py-1 text-[11px] text-stone-700 hover:bg-stone-50">Bẫy thường gặp</button>
           <button type="button" data-testid="solve-ai" disabled={busy} onClick={() => void askAi(st.level)} className="rounded-lg border border-amber-300 px-2 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-40">{busy ? 'Đang hỏi AI…' : 'Hỏi AI (Socratic)'}</button>
-          <button type="button" data-testid="solve-full" disabled={busy} onClick={() => void askAi(5)} title="Chỉ xem khi em đã thử và muốn xem lời giải mẫu" className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-50 disabled:opacity-40">Xem lời giải mẫu</button>
+          <button type="button" data-testid="solve-full" disabled={busy} onClick={() => void askAi(5)} title="Khi em đã thử mà vẫn bí: kiến thức, công thức và các bước để em tự làm" className="rounded-lg border border-stone-300 px-2 py-1 text-[11px] text-stone-600 hover:bg-stone-50 disabled:opacity-40">Xem dàn ý cách làm</button>
         </div>
       )}
       <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); void submit(); }}>

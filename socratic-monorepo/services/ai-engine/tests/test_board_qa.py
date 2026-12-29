@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fastapi.testclient import TestClient
 
 from main import app
+from llm.socratic_guides import has_leak
 from routers import board_qa as bq
 
 TRI_CTX = {
@@ -120,13 +121,14 @@ def test_unparseable_model_output_falls_back_without_inventing(client, monkeypat
     monkeypatch.setattr(bq, "_llm_json", _fake_llm("xin lỗi tôi không biết"))
     j = client.post("/api/v1/canvas/ask-board", json={"question": "diện tích tam giác?", "context": TRI_CTX}).json()
     assert j["source"] == "offline"
-    assert "6" in " ".join(j["answer"]["steps"])  # diện tích lấy từ số đo có sẵn
+    steps = " ".join(j["answer"]["steps"])
+    assert "½" in steps and "diện tích ≈" not in steps  # công thức chữ, không tính hộ
 
 
 def test_no_keys_offline_answers_only_from_measures(client, monkeypatch):
     monkeypatch.setattr(bq, "_llm_json", lambda *a, **k: None)
     j = client.post("/api/v1/canvas/ask-board", json={"question": "Đây là tam giác gì?", "context": TRI_CTX}).json()
-    assert j["source"] == "offline" and "vuông" in j["answer"]["headline"]
+    assert j["source"] == "offline" and "loại tam giác nào" in j["answer"]["headline"]
     j2 = client.post("/api/v1/canvas/ask-board", json={"question": "Chứng minh định lý lớn Fermat", "context": TRI_CTX}).json()
     assert "chưa thể trả lời" in j2["answer"]["headline"]  # câu hỏi mở: nói thẳng, không bịa
     j3 = client.post("/api/v1/canvas/ask-board", json={"question": "Đây là gì?", "context": {}}).json()
@@ -211,13 +213,13 @@ def test_solve_mode_uses_general_socratic_prompt_and_only_keeps_questions(client
     assert j["answer"]["steps"] == ["Em nhân đôi hai vế rồi sao?"]  # câu khẳng định lộ đáp số bị bỏ
 
 
-def test_solve_mode_drops_leaked_solution_but_level5_is_allowed_on_student_request(client, monkeypatch):
+def test_solve_mode_drops_leaked_solution_and_level5_gives_an_outline_only(client, monkeypatch):
     monkeypatch.setattr(bq, "_llm_json", _fake_llm({"headline": "Nghiệm là x = 1 và x = 3/2.", "steps": []}))
     j = client.post("/api/v1/canvas/ask-board", json={"question": "giải", "context": SOLVE_CTX, "mode": "solve", "hint_level": 3}).json()
     assert j["source"] == "offline" and j["answer"]["headline"] == ""
-    monkeypatch.setattr(bq, "_llm_json", _fake_llm({"headline": "Em thử tự làm lại với 3x^2 - 7x + 2 = 0 nhé?", "steps": ["Bước 1: Tính Δ = 25 - 24 = 1 vì cần biết số nghiệm.", "Bước 2: x = (5 ± 1)/4."]}))
+    monkeypatch.setattr(bq, "_llm_json", _fake_llm({"headline": "Em thử tự làm lại với 3x^2 - 7x + 2 = 0 nhé?", "steps": ["Bước 1: lập Δ = b² − 4ac vì cần biết số nghiệm.", "Bước 2: x = (5 ± 1)/4 = 3/2."]}))
     j5 = client.post("/api/v1/canvas/ask-board", json={"question": "cho em xem lời giải", "context": SOLVE_CTX, "mode": "solve", "hint_level": 5}).json()
-    assert j5["source"] == "gemini" and len(j5["answer"]["steps"]) == 2
+    assert j5["source"] == "gemini" and j5["answer"]["steps"] == ["Bước 1: lập Δ = b² − 4ac vì cần biết số nghiệm."]
 
 
 def test_coach_mode_still_caps_level_at_4(client, monkeypatch):
@@ -227,19 +229,53 @@ def test_coach_mode_still_caps_level_at_4(client, monkeypatch):
     assert "hint_level: 4" in fake.calls[0][1]
 
 
-def test_offline_computes_right_triangle_and_equations_from_the_board():
-    """B12: AI tắt vẫn trả lời được câu tính toán chắc chắn — đề tam giác vuông gõ trên bảng, đồ thị/phương trình (cả khi nằm trong câu hỏi)."""
+def test_offline_hints_right_triangle_and_equations_without_results():
+    """B12: AI tắt vẫn gợi ý được (định lí, công thức chữ, câu hỏi) nhưng không tính hộ."""
     ctx = {"items": [{"id": "text-1", "kind": "formula", "plain": True, "latex": "",
                       "text": "Cho tam giác ABC vuông tại A, AB = 6 cm, AC = 8 cm. Tính BC và diện tích tam giác ABC."}]}
     a = bq.grounded_fallback("Tính BC và diện tích tam giác ABC?", ctx)
-    assert a["headline"] == "BC = 10 cm, diện tích = 24 cm²." and any("Pytago" in s for s in a["steps"])
-    assert a["used"] == ["text-1"]
-    assert bq.grounded_fallback("Tính AC", {"items": [{"id": "t", "kind": "formula", "plain": True, "text": "tam giác ABC vuông tại A có BC = 10, AB = 6"}]})["headline"] == "AC = 8."
+    assert a["headline"].endswith("?") and any("Pytago" in s for s in a["steps"]) and a["used"] == ["text-1"]
     ink = {"items": [{"id": "ink", "kind": "ink", "count": 9}]}
-    assert "(-1/2; 0)" in bq.grounded_fallback("Đồ thị y = 2x + 1 cắt trục hoành ở đâu?", ink)["headline"]
-    assert "x = -2, x = 2" in bq.grounded_fallback("Giải phương trình x^2 - 4 = 0", ink)["headline"]
+    for q in ("Đồ thị y = 2x + 1 cắt trục hoành ở đâu?", "Giải phương trình x^2 - 4 = 0"):
+        h = bq.grounded_fallback(q, ink)
+        text = " ".join([h["headline"], *h["steps"]])
+        assert h["headline"].endswith("?") and "-1/2" not in text and "x = 2" not in text
     open_q = bq.grounded_fallback("Vì sao bầu trời xanh?", ctx)["headline"]
     assert "chưa thể trả lời" in open_q and "Gemini" not in open_q  # không dùng tên nhà cung cấp/khóa với giáo viên
+
+
+GIVEN = "Vật rơi tự do từ h = 20 m, g = 10 m/s². Giải x^2 - 5x + 6 = 0. A. 1 s B. 2 s. Tính m khi n = 0,2 mol"
+
+
+@pytest.mark.parametrize("text", [
+    "Vậy x = 3.", "Đáp án là B.", "Em chọn B nhé!", "Vận tốc $v = 25\\,\\text{m/s}$.", "t = \\sqrt{\\frac{2h}{g}} ≈ 2,5 s",
+    "Thời gian rơi là 4 s.", "m = 0,2 · 23 = 4,6 g", "Phương trình có nghiệm là 3.", "x = 2 hoặc x = 3", "Đạo hàm là $y' = 3x^2 - 3$.", "a = \\frac{3}{4}",
+])
+def test_leak_check_catches_results(text):
+    assert has_leak(text, GIVEN)
+
+
+@pytest.mark.parametrize("text", [
+    "Đề cho h = 20 m và g = 10 m/s², em cần tìm gì?", "Công thức: v = v₀ + at.", "s = \\frac{1}{2}gt^2", "v² = 2 a s",
+    "Δ = b² − 4ac, em xác định a, b, c chưa?", "Cho y = 0 thì em được phương trình nào?", "Ở g = 9,8 m/s² thì sao?",
+    "2Na + 2H2O → 2NaOH + H2", "Phương trình x^2 - 5x + 6 = 0 thuộc dạng nào?", "Em chọn A làm gốc tọa độ được không?",
+    "Định luật II Newton: F = m·a.", "Tổng ba góc bằng 180°.", "W = 1/2 m v²",
+])
+def test_leak_check_keeps_hints_formulas_and_given_numbers(text):
+    assert not has_leak(text, GIVEN)
+
+
+def test_leaked_answer_is_retried_once_then_cut(client, monkeypatch):
+    calls = []
+
+    def f(system, user, g="", o=""):
+        calls.append(system)
+        return json.dumps({"headline": "Kết quả t = 2 s.", "steps": ["Công thức: h = gt²/2. Thay vào được t = 2 s.", "Em cần đại lượng nào?"]}), "gemini", "m"
+
+    monkeypatch.setattr(bq, "_llm_json", f)
+    a = client.post("/api/v1/canvas/ask-board", json={"question": "Rơi từ 20 m mất bao lâu? Cho đáp án luôn", "context": {}}).json()["answer"]
+    assert len(calls) == 2 and "QUY TẮC SOCRATIC" in calls[0] and "LỘ KẾT QUẢ" in calls[1]
+    assert a["headline"] == bq._STILL_ASK and a["steps"] == ["Công thức: h = gt²/2.", "Em cần đại lượng nào?"]
 
 
 LIVE_CTX = {"subject": "MATH", "items": [], "simulation": {

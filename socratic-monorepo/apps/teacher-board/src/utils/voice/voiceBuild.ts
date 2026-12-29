@@ -26,7 +26,7 @@ import type {GeoAct} from './geoOrder';
 import {ASKS, geoSummary, type GeoHeard} from './geoSpeech';
 import {fixHeard} from './heardFix';
 import {pickHeard} from './pickHeard';
-import {selfCorrect} from './selfCorrect';
+import {restated, selfCorrect} from './selfCorrect';
 import {interpretSpeech} from './speechModels';
 import {TranscriptBuffer} from './stt/transcript';
 import {voiceParamBus} from './voiceParamBus';
@@ -42,13 +42,15 @@ export interface VoiceBuildDeps {
   finish(notice: string | null): void;
   /** lời này là lệnh cho mô hình đang mở (tăng, giảm, chọn, làm nổi, chạy…): chờ dứt câu rồi giao đi, không đọc như số liệu mới */
   isOrder?(text: string): boolean;
+  /** là lệnh nhưng chưa rõ đổi đại lượng nào, bảng sẽ phải hỏi lại */
+  unsure?(text: string): boolean;
   /** làm lệnh ngay, micro vẫn nghe tiếp; false = không nhận, giao cho `deliver` */
   order?(text: string): boolean;
   /** "mở <tên mô hình>": mở mà micro vẫn nghe tiếp */
   openNamed?(text: string): void;
   /** hình học: vẽ thẳng lên bảng (hooks/useVoiceFigure) */
   geo?: {
-    hear(text: string): GeoHeard | null;
+    hear(text: string, ahead?: boolean): GeoHeard | null;
     draw(h: GeoHeard, source: string): void;
     act(a: GeoAct, say?: string): string | null;
     drop(): void;
@@ -57,6 +59,8 @@ export interface VoiceBuildDeps {
   };
   /** tối đa 3 câu lệnh mẫu gần lời vừa nói, hiện ra khi chưa hiểu */
   hint?(text: string): string[];
+  /** lời chưa hiểu → câu lệnh chuẩn do AI viết lại; rỗng = không phải lệnh hoặc AI không dùng được */
+  rephrase?(text: string): Promise<string[]>;
   /** câu hỏi đi kèm hình vừa vẽ ("tính BC") */
   ask?(text: string): void;
   /** cả câu là một đề Lí, Hóa, Sinh */
@@ -84,9 +88,11 @@ const ASKED = /(?:hỏi|tính|xác định|tìm|viết|vẽ|nêu|giải thích|b
 /** số cuối câu có thể còn đọc tiếp ("5" → "50", "10 m" → "10 m/s"): bỏ ra, chờ một nhịp */
 const TAIL = /(?:^|\s)(?:(?:bằng|là|=)\s+)?-?\d[\d.,/^]*\s*(?:km|m|mét|ki ?lô ?mét|n|niu ?tơn|kg|ki ?lô ?gam|g|gam|k|ki ?lô|độ|c|j|v|w)?$/iu;
 /** lời mở việc mới, khác lời nói với lớp */
+/** đang giảng, đang hỏi lớp về mô hình trên bảng */
+const EXPLAINS = /(?<!\p{L})(?:cho (?:cô|thầy|cả lớp|các em) biết|cho biết|vì sao|tại sao|ghi vào vở|nghĩa là|(?:được )?gọi là|là (?:hiệu|tổng|tích|thương) (?:của|giữa))(?!\p{L})/iu;
 const OPENS = /(?<!\p{L})(?:vẽ|dựng|mở|mô phỏng|trực quan|đồ thị)(?!\p{L})/iu;
 /** mở đầu bằng động từ sai khiến: lệnh, không phải dữ kiện đọc tiếp của đề */
-const COMMAND = /^(?:(?:rồi|bây giờ|giờ|hãy|và|sau đó|tiếp theo|xong)\s+)*(?:tăng|giảm|cho|đặt|chọn|chuyển|đổi|bật|tắt|chạy|dừng|xoay|quay|nâng|hạ|đưa|đẩy|kéo|phóng|thu|ẩn|hiện|làm|chỉ|thêm|bớt|đóng|mở|trở|quay)(?!\p{L})/iu;
+const COMMAND = /^(?:(?:rồi|bây giờ|giờ|hãy|và|sau đó|tiếp theo|xong)\s+)*(?:tăng|giảm|cho|đặt|chọn|chuyển(?! động)|đổi|bật|tắt|chạy|dừng|xoay|quay|nâng|hạ|đưa|đẩy|kéo|phóng|thu|ẩn|hiện|làm|chỉ|thêm|bớt|đóng|mở|trở|quay)(?!\p{L})/iu;
 const NAMED = /^(?:(?:bây giờ|giờ|nào|các em|cô|thầy|em|hãy|ta|chúng ta|và|rồi|sẽ|cho)\s+)*(?:mở|chiếu)(?:\s+(?:cho|cô|thầy|em|xem|mô hình|thí nghiệm|mô phỏng|bài|phần|về|hiện tượng|cơ chế|quá trình))*\s+(?=\p{L})/iu;
 /** câu lệnh còn dang dở, chờ nói nốt */
 const HANGING = /(?<!\p{L})(?:lên|xuống|thành|là|bằng|sang|thêm|bớt|và|rồi)$/iu;
@@ -112,7 +118,39 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   /** chữ đã sửa chỗ máy nghe nhầm, chưa áp lời tự sửa */
   const raw = (from = skip, to?: number) => fixHeard(words().slice(from, to).join(' '));
   /** hiện ra, đọc đề và giao cho hỏi đáp đều dùng bản đã áp lời tự sửa */
-  const said = (from = skip) => selfCorrect(raw(from));
+  const said = (from = skip, to = words().length) => {
+    let out = '';
+    let at = from;
+    for (const j of [...joints.filter((x) => x > from && x < to), to]) {
+      const next = raw(at, j);
+      out = out ? (restated(out, next, unused) ?? selfCorrect(`${out} ${next}`)) : selfCorrect(next);
+      at = j;
+    }
+    return out;
+  };
+  /** đọc đề tốn thời gian, một lần chữ đổi hỏi lại cùng đoạn nhiều lượt: nhớ mấy đoạn gần nhất */
+  const recalled = new Map<string, ProblemModel | null>();
+  const readAll = (t: string): ProblemModel | null => {
+    if (!recalled.has(t)) {
+      if (recalled.size > 40) recalled.clear();
+      recalled.set(t, deps.problem?.(t) ?? deps.live?.(t) ?? null);
+    }
+    return recalled.get(t)!;
+  };
+  /** chỗ thầy cô dừng rồi nói lại một số liệu của đề (số từ) */
+  let joints: number[] = [];
+  const unused = (t: string) => {
+    const m = readAll(t);
+    return m && !m.bp.meta?.props ? m.left.length : null;
+  };
+  /** lời sau chỗ dừng `at` là nói lại số liệu của đề đang dựng: đánh dấu để đọc như câu sửa */
+  const rejoin = (at: number): boolean => {
+    joints = joints.filter((x) => x !== at);
+    if (!told || told.bp.meta?.props || at <= skip || at >= words().length) return false;
+    const yes = restated(said(skip, at), raw(at), unused) !== null;
+    if (yes) joints.push(at);
+    return yes;
+  };
   const words = () => buf.text().split(/\s+/).filter(Boolean);
   /** số từ đầu lần nghe đã làm xong, không đọc lại */
   let skip = 0;
@@ -150,6 +188,8 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   let drew: GeoHeard | null = null;
   /** lúc chữ đứng yên gần nhất đã nghe bao nhiêu từ: lời sau đó có thể là một lệnh mới */
   let still = 0;
+  /** chỗ bắt đầu câu nói gần nhất đã xét */
+  let spoke = 0;
   let pause: ReturnType<typeof setTimeout> | null = null;
   /** đã làm xong ít nhất một lệnh trong lần nghe này, kèm lời báo của lệnh cuối */
   let went: string | null = null;
@@ -164,6 +204,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   /** `n` từ đầu đã làm xong: phần sau đọc như một lời mới */
   const consume = (n: number, notice: string) => {
     clearTimers();
+    joints = [];
     skip = still = n;
     went = notice;
     waiting = null;
@@ -195,6 +236,56 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   const lost = (text: string) => {
     const tips = deps.hint?.(text).slice(0, 3) ?? [];
     deps.banner(`Chưa hiểu: “${clip(text, 160)}”. ${tips.length ? `Thử nói: ${tips.map((t) => `“${t}”`).join(', ')}.` : 'Mời nói tiếp…'}`);
+  };
+  /** lượt nhờ AI đang chờ; đang chờ để kết thúc phiên nghe */
+  let asking = 0;
+  let ending = false;
+  /** câu vừa làm nhờ AI còn là chữ tạm: chữ chốt tới sau không đọc lại */
+  let settled = false;
+  const forGeo = (cmd: string) => cmd.replace(/^đặt (?=bán kính|cạnh|góc|[A-Z]{2})/u, 'cho ');
+  /** làm một câu lệnh chuẩn trên những gì đang có trên bảng */
+  const perform = (cmd: string): boolean => {
+    const h = deps.geo?.hear(forGeo(cmd));
+    if (h && !h.missed.length && (h.fresh || h.done.length || h.act)) {
+      deps.geo!.draw(h, cmd);
+      if (h.act) deps.geo!.act(h.act, h.actSay);
+      deps.geo!.commit();
+      return true;
+    }
+    if (deps.isOrder?.(cmd)) return order(cmd);
+    if (!deps.openNamed || !NAMED.test(cmd)) return false;
+    deps.openNamed(cmd);
+    openedAt = Date.now();
+    return true;
+  };
+  const doable = (cmd: string) => {
+    const h = deps.geo?.hear(forGeo(cmd), true);
+    return !!(h && !h.missed.length && (h.fresh || h.done.length || h.act)) || !!deps.isOrder?.(cmd) || (!!deps.openNamed && NAMED.test(cmd));
+  };
+  /** lời từ chữ thứ `from` chưa hiểu: nhờ AI viết lại thành câu lệnh rồi tự đọc câu ấy; không được thì `otherwise` */
+  const rescue = (from: number, otherwise: () => void) => {
+    const text = raw(from);
+    const n = words().length;
+    const size = n - from;
+    if (!deps.rephrase || size < 2 || size > 28 || ASKS.test(text)) return otherwise();
+    const mine = ++asking;
+    void deps.rephrase(text).then((cmds) => {
+      // thầy cô đã nói tiếp, hoặc đã tắt micro: câu trả lời này cũ rồi
+      if (done || mine !== asking || words().length !== n) return;
+      if (!cmds.length || !doable(cmds[0])) return otherwise();
+      const kept = geo ? geoSummary(geo) : told || last ? `Đã chỉnh: ${cmds.join(', ')}.` : (went ?? '');
+      if (geo) deps.geo!.commit();
+      settled = buf.text() !== buf.finalText();
+      consume(n, kept);
+      const run = (k: number) => {
+        if (done || mine !== asking) return;
+        perform(cmds[k]);
+        if (k + 1 < cmds.length) return void setTimeout(() => run(k + 1), 150); // bảng vẽ lại xong mới làm câu sau
+        deps.banner(`Hiểu là: “${cmds.join(', ')}”. Mời nói tiếp…`);
+        if (ending) close(went);
+      };
+      run(0);
+    });
   };
   const order = (text: string): boolean => {
     const ok = !!deps.order?.(text);
@@ -228,7 +319,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     }
     if (last || told) return;
     const text = said();
-    if (!text || HANGING.test(text) || !deps.isOrder?.(text) || !order(text)) return;
+    if (!text || HANGING.test(text) || !deps.isOrder?.(text) || deps.unsure?.(text) || !order(text)) return;
     consume(words().length, '');
   };
   /** đọc cả một đề dài: người nói còn muốn chỉnh hình, nên chờ lâu và không tự bật Hỏi đáp che hình; câu ngắn "tam giác ABC, tính BC" thì hỏi luôn */
@@ -268,9 +359,9 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   const tailOrder = (): boolean => {
     if (done || !deps.order || !(last || told)) return false;
     const all = words();
-    for (let i = skip + 2; i < all.length; i++) {
+    for (let i = Math.max(skip + 2, still); i < all.length; i++) {
       const tail = said(i);
-      if (!COMMAND.test(tail) || !deps.isOrder?.(tail)) continue;
+      if (!COMMAND.test(tail) || !deps.isOrder?.(tail) || deps.unsure?.(tail)) continue;
       const head = fixHeard(all.slice(skip, i).join(' '));
       const same = told
         ? (deps.problem?.(head) ?? deps.live?.(head))?.heard.length === told.heard.length
@@ -285,9 +376,31 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   };
   /** chữ đứng yên một nhịp */
   const rested = () => {
-    if (!tailOrder()) still = words().length;
+    if (tailOrder()) return;
+    // chỉ nhận ra tên mô hình đang mở sẵn, chưa hiểu phải làm gì với nó ("cho va chạm mềm hoàn toàn nhé")
+    if (last && !told && atHome && !Object.keys(last.params).length) rescue(skip, () => {});
+    const was = still;
+    still = words().length;
+    if (still > was) spoke = was;
+    // câu nói thêm sau khi đề đã dựng xong mà không số liệu nào đổi, hoặc số vừa nói không dùng được
+    if (told && !told.bp.meta?.props && was > skip && still > was) {
+      const before = readAll(said(skip, was));
+      if (before && (before.heard.join() === told.heard.join() || told.left.length > before.left.length)) rescue(was, () => {});
+    }
   };
+  /** hình ở chỗ thầy cô dừng (`still`) */
+  let paused = '';
+  const shapeOf = (h: GeoHeard | null) => (h ? JSON.stringify([h.scene.pts, h.scene.aux, h.scene.circles]) : '');
+  /** đọc nối câu mới mà mất thứ đã vẽ: điểm, đoạn, hay bán kính đã cho */
+  const dropped = (was: GeoHeard, h: GeoHeard) =>
+    was.scene.order.some((n) => !h.scene.pts[n]) ||
+    (raw() === selfCorrect(raw()) &&
+      (was.scene.aux.some(([a, b]) => ![...h.scene.aux, ...h.scene.edges].some(([x, y]) => (x === a && y === b) || (x === b && y === a))) ||
+        (was.scene.circles ?? []).some((c) => c.own && !(h.scene.circles ?? []).some((k) => k.own && Math.abs(k.r - c.r) < 1e-6))));
+  const headOf = (h: GeoHeard) => (h.scene as {told?: {head: string | null}}).told?.head;
 
+  /** lời đang đọc nhắc đúng mô hình đã mở sẵn */
+  let atHome = false;
   let openedAt = -Infinity;
   /** mô hình tải mất một lúc: giữ lệnh lại, mở xong thì làm */
   const whenOpen = (text: string, was: string | undefined, left = 25) => {
@@ -331,8 +444,10 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   let session = 0;
   /** hiểu tới đâu hiện tới đó; đã thành mô hình thì không lùi về các vật rời */
   const readUp = (text: string) => {
-    const m = deps.problem?.(text) ?? deps.live?.(text);
-    return m && !(m.bp.meta?.props && told && !told.bp.meta?.props) ? m : null;
+    const m = readAll(text);
+    // mô hình đang mở: câu ngắn nhắc tới vài vật ("cho vật chạy đi", "nguồn 9 vôn") không được thay nó bằng các vật rời
+    const few = !told && !!deps.getOpenId() && text.split(/\s+/).length < 10;
+    return m && !(m.bp.meta?.props && (few || (told && !told.bp.meta?.props))) ? m : null;
   };
   const summary = () => {
     if (told) return told.bp.meta?.told as string;
@@ -346,9 +461,15 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
   const armIdle = (ms = idleMs) => {
     if (last || told || !said()) return;
     if (idle) clearTimeout(idle);
+    if (quiet) clearTimeout(quiet); // lời đang chờ hiểu: chưa phải lúc nghỉ
     idle = setTimeout(() => {
       if (done || last || told) return;
       const text = said();
+      const obey = () => {
+        order(text);
+        consume(words().length, '');
+      };
+      if (deps.unsure?.(text)) return rescue(skip, obey);
       const was = {from: skip, heard: raw(), went, entry: lastEntry()};
       if (deps.order && deps.isOrder?.(text) && order(text)) {
         if (buf.text() !== buf.finalText()) early = was;
@@ -361,12 +482,16 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       }
       // đang ra lệnh liên tục mà nghe lẫn một câu nói với lớp: bỏ qua, không mở mô hình khác
       if (went !== null && !ASKS.test(text) && !OPENS.test(text)) {
-        lost(text);
-        return consume(words().length, went);
+        return rescue(skip, () => {
+          lost(text);
+          consume(words().length, went ?? '');
+        });
       }
-      done = true;
-      deps.deliver(said());
-      deps.finish(null);
+      rescue(skip, () => {
+        done = true;
+        deps.deliver(said());
+        deps.finish(null);
+      });
     }, ms);
   };
 
@@ -418,7 +543,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       if (!spoken(next).every((w) => read.has(w))) standby(false);
       const all = raw();
       const fixed = selfCorrect(all);
-      if (fixed !== all && fixed !== selfCorrect(raw(skip, mark))) {
+      if (rejoin(mark) || (fixed !== all && fixed !== selfCorrect(raw(skip, mark)))) {
         // sửa vào đề, mô hình đang dựng: đọc tiếp như chưa hề dừng
         clearTimers();
         waiting = null;
@@ -427,11 +552,15 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
         if (geo) deps.geo!.commit();
         consume(mark, waiting);
       } else {
-        pause = setTimeout(() => {
-          if (FIXING.test(next)) lost(next);
-          mark = words().length;
-          standby(true);
-        }, orderMs);
+        pause = setTimeout(
+          () =>
+            rescue(mark, () => {
+              if (FIXING.test(next)) lost(next);
+              mark = words().length;
+              standby(true);
+            }),
+          orderMs,
+        );
         return;
       }
     }
@@ -446,11 +575,33 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       deps.geo!.commit();
       consume(still, kept);
     }
+    // chữ chốt khác chữ tạm ("năm phân" → "5 phân"): xét lại chính câu vừa nói
+    if (still < words().length) rejoin(still);
+    else if (spoke > skip && spoke < still) rejoin(spoke);
     let text = said();
     if (!text) return;
     const changed = text !== seen;
     seen = text;
-    const h = deps.geo?.hear(text) ?? null;
+    let h = deps.geo?.hear(text) ?? null;
+    // hình đã vẽ xong, thầy cô dừng rồi nói tiếp: đọc nối vào lời cũ mà hỏng thì đọc riêng câu mới trên hình đang có
+    if (h && changed && geo && still > skip && still < words().length && shapeOf(geo) === paused) {
+      const was = geo;
+      const lost = dropped(was, h);
+      const idleRead = !h.act && !h.tells.length && !h.ask && shapeOf(h) === paused;
+      const solo = deps.geo!.hear(raw(still), true);
+      // "cho bán kính lớn lên thành 4": sửa số đo đã cho thì phải sửa trên hình đang có
+      const revised = !!solo?.done.length && !solo.missed.length && !!headOf(was) && headOf(solo) !== headOf(was);
+      // "hoàn tác" nói nối thì lùi đúng bước cuối của lời đang nghe; đọc riêng sẽ gỡ cả hình
+      if (solo?.act?.do !== 'undo' && (revised || (was.sure && (lost || idleRead || h.missed.length > was.missed.length)))) {
+        if (solo && (lost || !solo.missed.length) && (solo.done.length || solo.act || solo.tells.length || solo.missed.length)) {
+          const kept = geoSummary(was);
+          deps.geo!.commit();
+          consume(still, kept);
+          return update();
+        }
+        if (lost) h = was;
+      }
+    }
     if (h) {
       if (!changed) return;
       const first = !geo;
@@ -462,7 +613,13 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       // việc ở cuối lời có thể còn nói tiếp ("xoay" → "xoay sang trái"): chờ lâu hơn
       const tail = !!h.act && (h.words ?? 0) >= text.split(/\s+/).length;
       settle = setTimeout(runGeo, tail ? 900 : first ? 450 : 350);
-      pause = setTimeout(() => (still = words().length), orderMs);
+      pause = setTimeout(() => {
+        const [was, old] = [still, paused];
+        still = words().length;
+        paused = shapeOf(geo);
+        // câu nói thêm mà hình không đổi gì
+        if (geo && !geo.fresh && was <= skip ? !geo.done.length && !geo.act && !geo.tells.length : geo && was > skip && still > was && !geo.act && paused === old) rescue(Math.max(was, skip), () => {});
+      }, orderMs);
       quiet = setTimeout(() => closeGeo(rest), whole() ? patientMs : h.ask ? idleMs : quietMs);
       return;
     }
@@ -491,9 +648,15 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       if (pause) clearTimeout(pause);
       pause = setTimeout(rested, orderMs);
     }
-    const order = !requestedId && !!text && !!deps.isOrder?.(text);
-    const r = order ? null : interpretSpeech(text, deps.getOpenId());
-    const pm = order ? null : (readUp(text) ?? told); // một chữ nghe nhầm giữa chừng không làm mất đề đang dựng
+    const teaching = !!deps.getOpenId() && !/\d/.test(text.replace(/^(?:tổ|nhóm|bàn|dãy) \d/iu, '')) && EXPLAINS.test(text);
+    const order = !requestedId && !!text && !teaching && !!deps.isOrder?.(text);
+    // mô hình đang mở, câu ngắn không có số ("hai lò xo mắc song song vào"): là lời chỉnh nó, không phải một đề mới
+    const tweak = !told && !!deps.getOpenId() && !!deps.rephrase && (teaching || (!/\d/.test(text) && text.split(/\s+/).length < 12)) && !OPENS.test(text);
+    // chữ tạm dừng ở "năm": có thể là "năm phút", chờ chữ sau
+    const cut = buf.text() !== buf.finalText() && /(?<!\p{L})năm$/iu.test(text);
+    const near = order || teaching || cut ? null : interpretSpeech(text, deps.getOpenId());
+    const r = tweak && near?.templateId !== deps.getOpenId() ? null : near;
+    const pm = order || tweak ? null : (readUp(text) ?? told); // một chữ nghe nhầm giữa chừng không làm mất đề đang dựng
     if (pm && (told || !r || pm.lead || pm.asks || pm.heard.length > Object.keys(r.params).length)) {
       told = pm;
       last = null;
@@ -531,6 +694,7 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
     if (requestedId !== r.templateId) {
       requestedId = r.templateId;
       published = {};
+      atHome = deps.getOpenId() === r.templateId;
       if (deps.getOpenId() !== r.templateId) deps.openTemplate(r.templateId);
     }
     const diff: Record<string, number> = {};
@@ -588,6 +752,9 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       mark = 0;
       lastOrder = '';
       early = null;
+      joints = [];
+      asking++;
+      ending = settled = false;
       standby(false);
     },
     partial(text: string, alts?: string[]) {
@@ -600,6 +767,12 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       if (done) return;
       if (isEcho(text)) return buf.setInterim('');
       buf.addFinal(best(text, alts));
+      if (settled) {
+        settled = false;
+        skip = still = words().length;
+        if (waiting !== null) mark = skip;
+        return;
+      }
       const before = orderedAt;
       update(true);
       if (orderedAt === before) now();
@@ -610,6 +783,12 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
      */
     end() {
       if (done) return;
+      const left = said();
+      if (deps.rephrase && !ending && waiting === null && !geo && !last && !told && left && !deps.isOrder?.(left) && !NAMED.test(left)) {
+        ending = true;
+        clearTimers();
+        return rescue(skip, () => this.end());
+      }
       if (waiting !== null) return close(waiting);
       if (geo) return closeGeo(close);
       const text = said();
@@ -635,6 +814,8 @@ export function createVoiceBuild(deps: VoiceBuildDeps) {
       clearTimers();
       standby(false);
     },
+    /** đã hết lời nhưng còn chờ AI hiểu câu cuối: nơi gọi khoan đóng phiên nghe */
+    busy: () => ending && !done,
     text: () => said(),
   };
 }

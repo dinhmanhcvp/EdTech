@@ -9,6 +9,7 @@ import type {SolidKind} from '../../utils/localRouter';
 import {DEFAULT_ORBIT} from '../../utils/geometryProblem';
 import {LABEL_R, clampLabelOffset, defaultLabelOffset} from '../../utils/geoLabels';
 import {BUNDLES, KIND_COLOR, KIND_LABEL, addConstructs, arcPath, distToPolygon, evalConstructs, hasConstruct, nearestSide, polygonBundles, toggleConstruct, type ConstructKind, type PlaneConstruct} from '../../utils/planeConstruct';
+import {spanPath} from '../../utils/geoMarks';
 import {measureAngle, measureDistance} from '../../utils/geoTools';
 import {figureOf, figureSections, markOf} from '../../utils/figureMark';
 import {useLiveModel} from '../../utils/liveModel';
@@ -621,6 +622,15 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                   {sk.decor.arcs.flatMap((a, k) => Array.from({length: a.n}, (_, j) => <path key={`da${k}-${j}`} data-testid={j === 0 ? 'geo-equal-arc' : undefined} d={arcPath(a.at, a.a1, a.a2, a.r + j * 4)} />))}
                 </g>
               )}
+              {/* độ dài đề cho, ghi trên đúng cạnh */}
+              {sk.decor?.lens?.map((l) => (
+                <g key={`dl${l.a}${l.b}`} style={{pointerEvents: 'none'}}>
+                  {l.span && <path d={spanPath(l.span)} stroke="#B45309" strokeWidth={1.2} fill="none" opacity={0.75} />}
+                  <text data-testid="geo-given-length" x={l.at.x} y={l.at.y} textAnchor="middle" dominantBaseline="central" fontSize={15} fontWeight={700} fill="#B45309" stroke="#FFFFFF" strokeWidth={4} paintOrder="stroke">
+                    {l.text}
+                  </text>
+                </g>
+              ))}
               {pickMode === 'place' && sk.names?.[0] && sk.verts[0] && (
                 <rect
                   data-testid="geo-place-area"
@@ -675,6 +685,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                 };
                 const P = m.pts.map(at);
                 if (P.some((q) => !q)) return null;
+                if (m.kind === 'dist' && sk.decor?.lens?.some((l) => m.pts.includes(l.a) && m.pts.includes(l.b))) return null; // đã ghi số đo đề cho
                 const sc = s.geo!.scene;
                 const val = (m.kind === 'dist' ? measureDistance(sc, m.pts[0], m.pts[1]).split(' (')[0] : measureAngle(sc, m.pts[0], m.pts[1], m.pts[2])).split('= ')[1]?.replace(/(\d)\.(\d)/g, '$1,$2'); // dấu phẩy thập phân như sách giáo khoa
                 if (!val) return null;
@@ -698,7 +709,7 @@ export const InlineShape: React.FC<Props> = ({stroke, boardScale, picked, onChan
                 return (
                   <g key={`ms${mi}`} data-testid="geo-pinned-measure" style={{pointerEvents: 'none'}}>
                     <path d={`M ${V.x + r * Math.cos(a1)} ${V.y + r * Math.sin(a1)} A ${r} ${r} 0 0 ${d > 0 ? 1 : 0} ${V.x + r * Math.cos(a2)} ${V.y + r * Math.sin(a2)}`} fill="none" stroke="#D97706" strokeWidth={2} />
-                    <text x={V.x + lr * Math.cos(mid)} y={V.y + lr * Math.sin(mid)} textAnchor="middle" dominantBaseline="central" {...tag}>{val}</text>
+                    {!m.bare && <text x={V.x + lr * Math.cos(mid)} y={V.y + lr * Math.sin(mid)} textAnchor="middle" dominantBaseline="central" {...tag}>{val}</text>}
                   </g>
                 );
               })}

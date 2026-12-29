@@ -1,5 +1,6 @@
 import {useEffect, useRef} from 'react';
 import {rememberValues} from '../liveModel';
+import {toStep} from './viNumber';
 import {voiceParamBus} from './voiceParamBus';
 
 interface Range {
@@ -9,8 +10,8 @@ interface Range {
   step: number;
 }
 
-/** kẹp vào thang và làm tròn theo bước của thanh trượt cùng khóa (như khi kéo tay) */
-export const snapToControl = (c: Range, v: number): number => Number(Math.min(c.max, Math.max(c.min, Math.round((v - c.min) / c.step) * c.step + c.min)).toFixed(6));
+/** kẹp vào thang và giữ đúng số đã nói (`toStep`) */
+export const snapToControl = (c: Range, v: number): number => Number(Math.min(c.max, Math.max(c.min, toStep(v, c.step, c.min))).toFixed(6));
 
 /**
  * Cho một mô hình nhận số do giọng nói đặt: đăng ký với `voiceParamBus` theo mã bài, mỗi số đi qua `set(key, giá trị đã kẹp thang)`.

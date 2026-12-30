@@ -3,6 +3,7 @@ import {pendulumT, slide} from '../drawn/sceneMech';
 import {bloodAt} from '../drawn/sceneLife';
 import {cell, MOLS, pushed, thrown} from '../drawn/sceneMore';
 import {incidence, snell} from '../drawn/sceneOptics';
+import {GENE_THEORIES} from './drawnGene';
 import {ft, t, V} from './dsl';
 import type {Theory} from './types';
 
@@ -11,6 +12,7 @@ import type {Theory} from './types';
  * đại lượng đã ghi sẵn cạnh vật trong hình.
  */
 export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
+  ...GENE_THEORIES,
   DRAWN_LEVER: {
     intro: 'Thanh quay quanh điểm tựa. Mỗi vật tạo một moment làm thanh quay về phía nó.',
     lines: [
@@ -378,12 +380,16 @@ export const DRAWN_THEORIES: Record<string, Theory<Shape[]>> = {
       {title: 'Kiểu hình khi trội hoàn toàn', tex: `${t('ba', '3\\text{ trội} : 1\\text{ lặn}')}`},
       {title: 'Lai phân tích', tex: `${t('pt', 'Aa \\times aa \\to 1Aa : 1aa')}`},
       {title: 'Hai gene phân li độc lập', tex: `${t('hai', '(3:1)(3:1) = 9:3:3:1')}`},
+      {title: 'Hai gene cùng quy định một tính trạng', tex: `${t('tt', '\\text{gộp các nhóm } A\\text{-}B\\text{-},\\ A\\text{-}bb,\\ aaB\\text{-},\\ aabb')}`},
+      {title: 'Gene trên nhiễm sắc thể giới tính', tex: `${t('gt', '\\text{giới dị giao tử chỉ cần một allele lặn là lộ kiểu hình}')}`},
     ],
     terms: {
       mot: ft('Định luật phân li', 'Hai allele của một gene tách nhau khi tạo giao tử, mỗi giao tử chỉ mang một.', []),
       ba: ft('Vì sao 3 : 1', 'AA và Aa có cùng kiểu hình trội nên gộp lại thành 3 phần.', []),
       pt: ft('Lai với cây đồng hợp lặn', 'Giúp biết cây có kiểu hình trội là AA hay Aa.', []),
       hai: ft('Nhân xác suất', 'Hai gene nằm trên hai cặp nhiễm sắc thể khác nhau thì phân li độc lập, xác suất nhân với nhau.', []),
+      tt: ft('Tương tác gene', 'Bốn nhóm kiểu gene vẫn sinh ra như phân li độc lập, chỉ khác ở chỗ nhóm nào cho kiểu hình giống nhau thì cộng lại.', []),
+      gt: ft('Giới dị giao tử', 'Ở người và ruồi giấm là con đực XY, ở gà là con mái ZW. Trên Y hoặc W thường không có allele tương ứng.', []),
     },
     marks: {},
   },

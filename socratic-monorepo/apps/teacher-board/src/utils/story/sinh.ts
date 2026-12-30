@@ -185,8 +185,8 @@ V: Bốc mỗi túi một viên bi mà không nhìn, túi bố và túi mẹ, ha
 ? Hoán vị gene càng nhiều nghĩa là hai gene nằm gần hay xa nhau? | Cắt một sợi dây, hai nút ở xa dễ bị tách hơn không? | Xa nhau | cross=linked;f=0.4;@ff
 
 # BIO_CYTOPLASMIC_INHERITANCE
-T: Khay phía trên là các cây con, bên dưới là ba thanh cho cây xanh, cây đốm và cây trắng.
-H: Con luôn có màu lá theo cây mẹ, hạt phấn của bố từ cây màu gì cũng không ảnh hưởng.
+T: Phía trên, hạt phấn của cây bố đưa nhân vào quả trứng to có nhiều lục lạp của cây mẹ. Phía dưới là khay cây con, mỗi cây một kiểu lá.
+H: Lá của con theo lục lạp của cây mẹ, hạt phấn của bố từ cây màu gì cũng không ảnh hưởng.
 V: Trứng to mang cả đồ đạc trong nhà, tinh trùng hay hạt phấn chỉ mang theo một phong thư. Lục lạp nằm trong đồ đạc của mẹ.
 ? Mẹ lá xanh, bố lá trắng thì con màu gì? | Lục lạp của con đến từ ai? | Xanh | mother=green;chạy;@rule
 ? Đổi vai bố và mẹ cho nhau thì kết quả có giống không? | Tế bào chất lấy từ ai? | Khác, vì con theo mẹ | mother=white;chạy;@rev

@@ -73,7 +73,7 @@ export const REAL: Record<string, Case[]> = {
     {say: 'Ở đậu Hà Lan, gene A quy định thân cao, a thân thấp, gene B hoa đỏ, b hoa trắng. Cho cây dị hợp hai cặp gene tự thụ phấn. Xác định tỉ lệ kiểu hình ở F1.', id: 'DRAWN_CROSS', has: ['AaBb']},
     {say: 'Cho phép lai P: AaBb x aabb. Xác định tỉ lệ kiểu hình ở đời con.', id: 'DRAWN_CROSS', has: ['AaBb', 'aabb']},
     {say: 'Ở ruồi giấm, allele A quy định mắt đỏ, allele a quy định mắt trắng nằm trên nhiễm sắc thể X. Cho ruồi cái mắt trắng lai với ruồi đực mắt đỏ. Xác định kiểu hình đời F1.', id: 'DRAWN_CROSS', has: ['x']},
-    {say: 'Một quần thể có thành phần kiểu gene 0,2 AA : 0,6 Aa : 0,2 aa. Tính tần số allele A và cấu trúc di truyền của quần thể sau một thế hệ ngẫu phối.', id: 'BIO_HARDY_WEINBERG'},
+    {say: 'Một quần thể có thành phần kiểu gene 0,2 AA : 0,6 Aa : 0,2 aa. Tính tần số allele A và cấu trúc di truyền của quần thể sau một thế hệ ngẫu phối.', id: 'DRAWN_POOL', num: {x: 0.2, y: 0.6, g: 1}, has: ['"way":"random"']},
     {say: 'Một gene có 480 nucleotide loại A và 3120 liên kết hydrogen. Khi gene nhân đôi hai lần, môi trường cung cấp bao nhiêu nucleotide?', id: '*'},
     {say: 'Một tế bào của cơ thể có kiểu gene AaBb giảm phân bình thường. Có thể tạo ra những loại giao tử nào?', id: '*'},
     {say: 'Người ta dùng thuốc diệt gián trên một hòn đảo, thằn lằn ăn gián, mèo ăn thằn lằn, mèo ăn chuột. Vì sao số chuột tăng lên?', id: 'DRAWN_WEB|DRAWN_CHAIN'},

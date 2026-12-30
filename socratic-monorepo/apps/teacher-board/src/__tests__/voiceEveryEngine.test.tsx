@@ -20,6 +20,7 @@ import {voiceOrders} from '../utils/voice/modelVoice';
 import {CASES, pen} from './circuitInk.fixture';
 import * as D from './drawnInk.fixture';
 import {CHEM_LIFE, ELECTRIC, MECHANICS} from './problems.fixture';
+import {GENETICS} from './problemsGene.fixture';
 import {REAL} from './problemsReal.fixture';
 
 beforeAll(preloadEngines);
@@ -39,7 +40,7 @@ function blueprints(): Map<string, any> {
       const r = recognizeDrawn(make(3))[0];
       if (r && !bps.has(`DRAWN_${r.fig.kind.toUpperCase()}`)) bps.set(`DRAWN_${r.fig.kind.toUpperCase()}`, makeDrawnBlueprint(r.fig));
     }
-  for (const {say} of [...MECHANICS, ...ELECTRIC, ...CHEM_LIFE, ...Object.values(REAL).flat()]) {
+  for (const {say} of [...MECHANICS, ...ELECTRIC, ...CHEM_LIFE, ...GENETICS, ...Object.values(REAL).flat()]) {
     const bp = problemModel(say)?.bp;
     if (bp && !PRESETS[bp.templateId] && !bps.has(bp.templateId)) bps.set(bp.templateId, bp);
   }
@@ -92,6 +93,8 @@ const NOT_UNDERSTOOD: Record<string, string> = {
   'DRAWN_GALVANIC|R': TWO,
   'DRAWN_CROSS|p1': TWO,
   'DRAWN_CROSS|p2': TWO,
+  ...Object.fromEntries(['LINKAGE', 'POLYGENE', 'POLY'].flatMap((k) => ['p1', 'p2'].map((q) => [`DRAWN_${k}|${q}`, TWO]))),
+  ...Object.fromEntries([0, 1, 2, 3].map((i) => [`DRAWN_PAIRS|w${i}`, 'AA, Aa, aa đọc lên như nhau, máy không phân biệt được'])),
 };
 
 /** cảnh đang chạy vẽ một khung lâu hơn 16 ms trong jsdom thì `act` chờ mãi không dứt: cho khung hình thưa ra */

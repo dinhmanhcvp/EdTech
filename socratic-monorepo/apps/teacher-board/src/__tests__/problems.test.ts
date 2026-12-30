@@ -6,6 +6,7 @@ import {withNumbers} from '../utils/presets';
 import {pushed} from '../utils/drawn/sceneMore';
 import {waveOf, waveReal} from '../utils/presets/lyScene1';
 import {CHEM_LIFE, ELECTRIC, MECHANICS, type Case} from './problems.fixture';
+import {GENETICS} from './problemsGene.fixture';
 import {NOT_MINE, REAL} from './problemsReal.fixture';
 
 const facts = (meta: Record<string, unknown>): Record<string, number> => {
@@ -24,6 +25,7 @@ const run = (name: string, list: Case[]) => describe(name, () => {
   });
 });
 run('Lí: cơ, sóng, hạt nhân', MECHANICS);
+run('Sinh: di truyền', GENETICS);
 run('Lí: điện, quang', ELECTRIC);
 run('Hóa, Sinh', CHEM_LIFE);
 for (const [k, v] of Object.entries(REAL)) run(`đề thật ${k}`, v);
@@ -33,7 +35,7 @@ it.each(NOT_MINE)('không nhận nhầm: %s', (say) => expect(problemModel(say)?
 it('số nào báo "đã dựng theo đề" thì có thật trong số liệu mở mô hình', () => {
   const lost: string[] = [];
   const SCALE = [1, 10, 100, 1000, 1e6, 0.1, 0.01, 0.001, 1e-6, 3.6, 2]; // đổi đơn vị của thanh trượt, hiệu dụng ↔ một nửa
-  for (const {say} of [...MECHANICS, ...ELECTRIC, ...CHEM_LIFE, ...Object.values(REAL).flat()]) {
+  for (const {say} of [...MECHANICS, ...ELECTRIC, ...CHEM_LIFE, ...GENETICS, ...Object.values(REAL).flat()]) {
     const r = readProblem(say);
     // sóng: v = λf nên một trong ba số nằm trong mô hình dưới dạng tính ra
     if (!r || /WAVE_MECH|RIPPLE|GROWTH|GAS_STATE|MOTION/.test(r.bp.templateId)) continue;

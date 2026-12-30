@@ -279,4 +279,76 @@ V: Đoàn người leo qua nhiều con dốc nối nhau: cả đoàn tới nơi 
 ? Phản ứng có ba ngọn đồi thì có mấy chất trung gian? | Đếm số hố nằm giữa các ngọn. | Hai
 ? Bước nào quyết định tốc độ của cả phản ứng? | So độ cao phải leo từ hố ngay trước lên đỉnh. | Bước có năng lượng hoạt hóa lớn nhất
 ? Hạ các ngọn đồi xuống thì enthalpy của phản ứng có đổi không? | Điểm đầu và điểm cuối có dời không? | Không
+
+# DRAWN_POLYGENE
+T: Trên cùng là kiểu gene hai bố mẹ kèm các chấm tròn, chấm đặc là allele trội. Dưới là dãy cột đếm số con ở mỗi bậc, rồi dãy cây, hạt hoặc quả xếp từ ít allele trội tới nhiều, mỗi bậc có chấm tròn riêng.
+H: Các allele trội góp phần như nhau nên con xếp thành nhiều bậc liên tục: bậc ở giữa đông, hai đầu hiếm.
+V: Tung nhiều đồng xu một lúc: được vài mặt ngửa là chuyện thường, còn ngửa hết hay sấp hết thì hiếm.
+? Hai cây cùng số allele trội nhưng khác kiểu gene có cao bằng nhau không? | Chiều cao tính theo số allele trội hay theo tên gene? | Bằng nhau, vì mỗi allele trội góp như nhau
+? Vì sao bậc giữa đông nhất? | Đếm số cách gom được chừng ấy allele trội. | Vì có nhiều cách gom nhất
+? Muốn đời con chỉ có một bậc thì chọn bố mẹ thế nào? | Bố mẹ có cặp dị hợp thì giao tử có mấy loại? | Chọn hai cây đồng hợp mọi cặp gene
+
+# DRAWN_PAIRS
+T: Hàng trên là khung lai riêng của từng cặp gene, ô đúng kiểu đang tìm được tô xanh. Dưới là các thanh ngắn dần, mỗi thanh cho biết phần đời con còn giữ lại sau khi xét thêm một cặp. Cuối cùng là đám chấm, chấm cam là con đúng kiểu ở mọi cặp.
+H: Các cặp gene phân li độc lập nên phần đúng kiểu ở mọi cặp bằng tích các phần của từng cặp.
+V: Lọc thóc qua nhiều sàng: mỗi sàng giữ lại một phần của chỗ còn lại, càng nhiều sàng càng ít hạt.
+? Cặp gene nào làm số con đúng kiểu vơi đi nhiều nhất? | So độ dài hai thanh liền nhau. | Cặp có ít ô đúng kiểu nhất
+? Đổi thứ tự xét các cặp gene thì kết quả cuối có đổi không? | Phép nhân đổi chỗ các thừa số thì sao? | Không đổi
+? Khi nào không được nhân như thế? | Hai gene nằm chung một nhiễm sắc thể thì có độc lập không? | Khi các gene liên kết với nhau
+
+# DRAWN_GAMETE
+T: Khi xét cả cơ thể, hình là một cây rẽ nhánh từ kiểu gene ban đầu, mỗi cặp gene một tầng, cuối nhánh là các loại giao tử và thanh đếm. Khi xét một tế bào, hình là tế bào ở kì giữa I tách thành hai rồi bốn tế bào.
+H: Số loại giao tử của cơ thể tùy số cặp gene dị hợp; một tế bào thì chỉ có một cách xếp hàng nên cho ít loại hơn.
+V: Cả lớp chọn áo và mũ thì có đủ mọi cách phối, còn một bạn trong một buổi chỉ mặc được một cách.
+? Cặp gene đồng hợp có làm thêm loại giao tử không? | Ở tầng đó đường đi có rẽ đôi không? | Không, chỉ cặp dị hợp mới làm rẽ nhánh
+? Một tế bào sinh tinh không trao đổi chéo cho mấy loại tinh trùng? | Hai chromatid của một chiếc mang allele giống hay khác nhau? | Hai loại, mỗi loại hai tinh trùng
+? Vì sao một tế bào sinh trứng chỉ cho một loại trứng? | Trong bốn tế bào tạo ra, mấy tế bào thành trứng? | Vì chỉ một tế bào thành trứng, ba tế bào kia là thể cực
+
+# DRAWN_POOL
+T: Mỗi hàng là một thế hệ gồm bốn mươi cá thể và một thanh chia ba phần theo kiểu gene, dấu tam giác xanh dưới thanh chỉ tần số allele trội. Với nhóm máu, hình là một ô vuông chia theo giao tử của bố và của mẹ, mỗi chấm là một người.
+H: Tự thụ phấn làm giảm dị hợp mà không đổi tần số allele; chọn lọc thì đổi tần số allele; ngẫu phối giữ quần thể cân bằng.
+V: Xếp lại cặp trong một hộp tất: số tất từng màu không đổi, chỉ số đôi cùng màu và khác màu thay đổi.
+? Tự thụ phấn có làm mất allele lặn không? | Dấu tam giác có dịch chuyển không? | Không, tần số allele giữ nguyên
+? Vì sao đào thải mãi mà allele lặn vẫn còn? | Allele lặn có thể nằm trong cá thể nào mà không lộ ra? | Vì còn trong cá thể dị hợp
+? Mấy thế hệ ngẫu phối thì quần thể cân bằng? | So hàng thế hệ một với thế hệ hai. | Chỉ một thế hệ
+
+# DRAWN_POLY
+T: Bên trái là các nhiễm sắc thể tương đồng của mỗi cây, khung cam khoanh những chiếc đang được rút vào giao tử. Bên phải là bảng ghép mọi cách rút của hai cây, mỗi ô là một cây con. Với một cây thể ba, bên phải là các giao tử có thể tạo ra.
+H: Mỗi cách rút nhiễm sắc thể dễ xảy ra như nhau, nên loại giao tử nào có nhiều cách rút hơn thì chiếm phần lớn hơn.
+V: Bốc hai viên bi từ túi có hai đỏ hai trắng: bốc được một đỏ một trắng dễ hơn bốc hai viên cùng màu.
+? Vì sao các loại giao tử không đều nhau? | Đếm số cách rút cho từng loại. | Vì số cách rút khác nhau
+? Cây con mang tính trạng lặn cần giao tử như thế nào từ hai bên? | Chỉ một allele trội thì cây ra sao? | Cả hai giao tử đều toàn allele lặn
+? Giao tử của thể ba có mấy chiếc của cặp đó? | Ba chiếc chia về hai cực thế nào? | Một chiếc hoặc hai chiếc
+
+# DRAWN_KIDS
+T: Phía trên là mọi thứ tự sinh con có thể có, mỗi khung là một gia đình, người mang đặc điểm đang xét mặc áo đỏ, khung viền cam là đúng yêu cầu. Phía dưới là cột đếm hai trăm gia đình chia theo số con mang đặc điểm đó.
+H: Mỗi lần sinh độc lập nên phải kể hết các thứ tự sinh thỏa mãn rồi cộng lại.
+V: Gieo xúc xắc nhiều lần: lần trước ra sáu không làm lần sau khó ra sáu hơn.
+? Con đầu bị bệnh thì con sau có bớt nguy cơ không? | Bố mẹ có nhớ đã cho con đầu allele nào không? | Không, mỗi lần sinh vẫn như nhau
+? Vì sao phải nhân thêm số thứ tự sinh? | Đứa con cần xét có thể sinh thứ mấy? | Vì đứa con đó có thể ở nhiều vị trí
+? Các khung có khả năng xảy ra như nhau không? | Khung toàn áo xanh và khung toàn áo đỏ, khung nào hay gặp hơn? | Không, tùy xác suất ở mỗi lần sinh
+
+# DRAWN_DNA
+T: Phía trên là một đoạn gene hai mạch, mỗi cặp nucleotide có màu riêng, chấm nối ở giữa là liên kết hydrogen. Khi chọn đột biến thì có thêm đoạn sau đột biến ngay bên dưới, cặp bị đổi được khoanh vàng. Dưới cùng là thước chiều dài và bốn thanh đếm A, T, G, C.
+H: Hai mạch bổ sung nhau nên A bằng T, G bằng C; đổi loại cặp thì đổi số liên kết hydrogen, thêm bớt cặp thì đổi cả chiều dài.
+V: Khóa kéo có hai loại răng: loại cài hai móc và loại cài ba móc, thay răng thì dây vẫn dài như cũ nhưng độ chắc đổi.
+? Thay một cặp bằng cặp khác có làm gene dài ra không? | Số cặp có đổi không? | Không, số cặp giữ nguyên
+? Vì sao mất một cặp thường nặng hơn thay một cặp? | Các bộ ba phía sau được đọc bắt đầu từ đâu? | Vì mọi bộ ba phía sau bị đọc lệch
+? Hai gene dài bằng nhau có chắc cùng số liên kết hydrogen không? | Cặp nào có ba liên kết? | Không, còn tùy số cặp G-C
+
+# DRAWN_DOUBLE
+T: Hình là một cây chia đôi từ trên xuống, mỗi hàng là một lần nhân đôi hoặc một lần nguyên phân. Với DNA, mạch cũ màu cam, mạch mới màu xanh, phân tử còn mạch cũ được đóng khung. Với tế bào, mỗi vòng tròn mang bộ nhiễm sắc thể của nó.
+H: Số lượng gấp đôi sau mỗi lần; hai mạch cũ vẫn nguyên và mỗi tế bào con giữ nguyên bộ nhiễm sắc thể.
+V: Gấp đôi một tờ giấy: số lớp tăng rất nhanh dù mỗi lần chỉ làm một việc như nhau.
+? Càng nhân đôi nhiều lần, số phân tử còn mạch cũ có tăng không? | Có mấy mạch cũ từ đầu? | Không, vẫn chỉ có hai
+? Sau nhiều lần nguyên phân, bộ nhiễm sắc thể mỗi tế bào con ra sao? | Trước khi chia, nhiễm sắc thể làm gì? | Giữ nguyên như tế bào mẹ
+? Thêm một lần nữa thì số lượng thay đổi thế nào? | Mỗi tế bào hay phân tử đang có sẽ làm gì? | Gấp đôi số đang có
+
+# DRAWN_NONDIS
+T: Từ trái sang phải: tế bào ban đầu với một cặp nhiễm sắc thể, hai tế bào sau giảm phân I, bốn giao tử, rồi bốn hợp tử khi gặp giao tử bình thường của người kia. Viền đỏ là tế bào thừa hoặc thiếu một chiếc.
+H: Nhiễm sắc thể không tách nhau thì một bên thừa, một bên thiếu; sai ở lần phân chia nào quyết định có mấy giao tử hỏng.
+V: Chia đôi một đôi giày mà hai chiếc buộc dây vào nhau: một người được cả đôi, người kia đi chân đất.
+? Sai ở giảm phân I thì còn giao tử nào bình thường không? | Hai tế bào sau giảm phân I đã đúng số chiếc chưa? | Không, cả bốn giao tử đều sai
+? Sai ở giảm phân II của một tế bào thì sao? | Tế bào còn lại có phân chia bình thường không? | Vẫn còn hai giao tử bình thường
+? Vì sao có giao tử thừa thì cũng có giao tử thiếu? | Chiếc thừa ấy đáng lẽ thuộc về bên nào? | Vì chiếc thừa là chiếc bên kia không nhận được
 `;

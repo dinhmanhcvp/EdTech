@@ -69,7 +69,7 @@ const UNITS: [string, string, number, RegExp?][] = [
   [`${METRE}\\s*(?:\\^?2|vuong(?! goc))`, 'area', 1],
   ['mmhg|mi ?li ?met thuy ngan', 'pressure', 133.3],
   ['kpa', 'pressure', 1000], ['pa|pascal|paxcan', 'pressure', 1], ['atm|at ?mot ?phe', 'pressure', 101325], ['bar', 'pressure', 1e5],
-  ['km|ki ?lo ?met', 'length', 1000], ['dm|de ?xi ?met', 'length', 0.1], ['cm|(?:x[ea]n|cen) ?ti ?met|x[ea]n ?ti|xang ?ti ?met', 'length', 0.01], ['phan(?! (?:tram|tu|lop))', 'length', 0.01, /^phân$/],
+  ['km|ki ?lo ?met', 'length', 1000], ['dm|de ?xi ?met', 'length', 0.1], ['cm|(?:x[ea]n|cen) ?ti ?met|x[ea]n ?ti|xang ?ti ?met', 'length', 0.01], ['phan(?! (?:tram|tu|lop|li|ly)\\b)', 'length', 0.01, /^phân$/],
   ['mm|mi ?li ?met', 'length', 0.001], ['um|micro ?met|mi ?cro ?met', 'length', 1e-6], ['nm|na ?no ?met', 'length', 1e-9],
   ['kg|ki ?lo ?gam|ki ?lo(?!\\w)|ky|can(?! bang)', 'mass', 1], ['mg|mi ?li ?gam', 'mass', 1e-6], ['g|gam|gram', 'mass', 0.001, /^(?!G$)/], ['tan', 'mass', 1000, /^tấn$/i],
   ['ms|mi ?li ?giay', 'time', 0.001], ['phut', 'time', 60], ['gio|h', 'time', 3600, /^(?:giờ|gio|h)$/], ['ngay', 'time', 86400], ['nam', 'time', 31557600, /^năm$/], ['s|giay', 'time', 1],
@@ -86,7 +86,7 @@ const UNITS: [string, string, number, RegExp?][] = [
   ['mt|mi ?li ?tesla', 'tesla', 0.001], ['t|tesla', 'tesla', 1, /^(?:T|tesla)$/i],
   ['k|ken ?vin', 'kelvin', 1, /^(?:K|ken.*)$/i],
   ['mol', 'mol', 1], ['m', 'conc', 1, /^M$/], ['l|lit', 'volume', 1],
-  ['°|do', 'angle', 1, /^(?:°|độ|do)$/i], ['rad(?:ian)?', 'angle', 180 / Math.PI],
+  ['°|do(?! (?:gene?|allele|alen|dot bien|mot|hai|cap|nst|nhiem))', 'angle', 1, /^(?:°|độ|do)$/i], ['rad(?:ian)?', 'angle', 180 / Math.PI],
   ['%|phan tram', 'percent', 1], ['dp|di ?op|dio?p', 'diop', 1],
   [METRE, 'length', 1],
 ];

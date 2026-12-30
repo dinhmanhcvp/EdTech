@@ -143,19 +143,3 @@ SINH1_THEORIES.BIO_MENDEL_EXTENDED = {
     recomb: () => [{k: 'theory', i: 2}, {k: 'theory', i: 3}],
   },
 };
-
-SINH1_THEORIES.BIO_CYTOPLASMIC_INHERITANCE = {
-  intro: 'Chọn cây làm mẹ ở ô "Cây làm mẹ". Mọi hạt đời con mang kiểu hình lá của cây mẹ, bất kể cây bố.',
-  lines: [
-    {title: 'Quy luật di truyền theo mẹ', tex: `${t('rule', `\\text{kiểu hình con} = \\text{kiểu hình mẹ}`)}`},
-    {title: 'Lai thuận ≠ lai nghịch', tex: `${t('rev', `\\text{♀A} \\times \\text{♂B} \\neq \\text{♀B} \\times \\text{♂A}`)}`},
-  ],
-  terms: {
-    rule: ft('Con luôn giống mẹ', 'Gene ở ti thể và lục lạp nằm trong tế bào chất; hợp tử nhận gần như toàn bộ tế bào chất từ trứng, còn tinh trùng (hạt phấn) hầu như không đóng góp. Vì thế thanh của kiểu hình mẹ đạt 100 %, các thanh khác 0 %.', ['theory']),
-    rev: ft('Lai thuận và lai nghịch cho kết quả khác nhau', 'Đây là dấu hiệu nhận biết di truyền tế bào chất; với gene trong nhân thì lai thuận và lai nghịch cho kết quả giống nhau. Đổi cây mẹ ở ô chọn để thấy kết quả đổi theo mẹ.', ['bars']),
-  },
-  marks: {
-    bars: () => [...bars(3, 'bar'), ...bars(3, 'freq')],
-    theory: () => bars(3, 'theory'),
-  },
-};

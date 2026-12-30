@@ -16,6 +16,8 @@ import {webScene} from './sceneWeb';
 import {benchScene, pathScene} from './sceneLight';
 import {bohrScene, organicScene, pedigreeScene} from './sceneChemBio';
 import {crossScene} from './sceneCross';
+import {dnaScene, doubleScene, nondisScene} from './sceneDna';
+import {gameteScene, kidsScene, pairsScene, polygeneScene, polyScene, poolScene} from './sceneGene';
 import {linkageScene} from './sceneLink';
 import {linkage3Scene} from './sceneLink3';
 import {chainScene, circulationScene} from './sceneLife';
@@ -88,6 +90,15 @@ export const KINDS: Record<string, Kind> = {
   cross: {engine: 'BIOLOGY', title: 'Sơ đồ lai vừa vẽ', scene: crossScene, ask: 'Trước khi chạy: em đoán tỉ lệ kiểu hình ở đời con? Sau khi thử: ghi số con mỗi loại khi mới có khoảng 20 con và khi đủ 200 con. Bạn em nói "tỉ lệ lí thuyết thế nào thì lần nào đếm cũng đúng như thế", số của em nói gì?'},
   linkage: {engine: 'BIOLOGY', title: 'Sơ đồ liên kết gene, hoán vị gene', scene: linkageScene, ask: 'Trước khi xem giao tử: em đoán loại giao tử nào nhiều hơn, vì sao? Sau khi thử: ghi các loại giao tử của dị hợp đều và dị hợp chéo. Bạn em nói "dị hợp hai cặp gene thì lúc nào cũng cho bốn loại giao tử bằng nhau", em phản biện thế nào?'},
   linkage3: {engine: 'BIOLOGY', title: 'Bản đồ ba gene liên kết', scene: linkage3Scene, ask: 'Trước khi đổi thẻ: em đoán trong tám loại giao tử, hai loại nào ít nhất? Sau khi thử: ghi gene bị đổi chỗ ở trao đổi chéo kép. Bạn em nói "gene viết đứng giữa trong đề thì nằm giữa trên nhiễm sắc thể", em phản biện thế nào?'},
+  polygene: {engine: 'BIOLOGY', title: 'Tính trạng do nhiều cặp gene cộng gộp', scene: polygeneScene, ask: 'Trước khi gieo: em đoán có mấy bậc kiểu hình, bậc nào đông nhất? Sau khi thử: ghi bậc đông nhất và hai bậc hiếm nhất. Bạn em nói "cây dị hợp mọi cặp thì con phải cao bằng bố mẹ", hãy phản biện.'},
+  pairs: {engine: 'BIOLOGY', title: 'Nhiều cặp gene phân li độc lập', scene: pairsScene, ask: 'Trước khi chạy: em đoán cặp gene nào làm số con đúng kiểu vơi đi nhiều nhất? Sau khi thử: ghi phần giữ lại ở từng cặp. Bạn em nói "bốn cặp gene thì cộng bốn phần lại", số liệu của em có đồng ý không?'},
+  gamete: {engine: 'BIOLOGY', title: 'Giao tử của cơ thể và của một tế bào', scene: gameteScene, ask: 'Trước khi chạy: em đoán một tế bào sinh tinh và cả cơ thể cho mấy loại giao tử? Sau khi thử: ghi các loại em thấy ở hai trường hợp. Bạn em nói "một tế bào sinh tinh cho đủ mọi loại giao tử", em phản biện thế nào?'},
+  pool: {engine: 'BIOLOGY', title: 'Quần thể qua các thế hệ', scene: poolScene, ask: 'Trước khi chạy: em đoán nhóm dị hợp và tần số allele đổi thế nào qua các thế hệ? Sau khi thử: so tự thụ phấn với giao phối ngẫu nhiên. Bạn em nói "allele lặn rồi sẽ biến mất", em cần thêm điều kiện gì mới đồng ý?'},
+  poly: {engine: 'BIOLOGY', title: 'Giao tử của thể đa bội, thể ba', scene: polyScene, ask: 'Trước khi chạy: em liệt kê xem có mấy cách rút nhiễm sắc thể vào giao tử? Sau khi thử: ghi loại giao tử có nhiều cách rút nhất. Bạn em nói "có ba loại giao tử thì mỗi loại một phần ba", hãy phản biện.'},
+  kids: {engine: 'BIOLOGY', title: 'Xác suất trong một gia đình nhiều con', scene: kidsScene, ask: 'Trước khi chạy: em đoán có mấy thứ tự sinh thỏa mãn đề? Sau khi thử: đếm số khung viền cam và so với cột bên dưới. Bạn em nói "con đầu bị bệnh rồi thì các con sau chắc chắn khỏe", hãy phản biện.'},
+  dna: {engine: 'BIOLOGY', title: 'Gene và cặp nucleotide', scene: dnaScene, ask: 'Trước khi đổi thẻ: em đoán đột biến này làm đổi chiều dài hay đổi số liên kết hydrogen? Sau khi thử: ghi loại nucleotide tăng, loại giảm. Bạn em nói "đột biến nào cũng làm gene dài ra hoặc ngắn đi", em phản biện thế nào?'},
+  double: {engine: 'BIOLOGY', title: 'Nhân đôi nhiều lần liên tiếp', scene: doubleScene, ask: 'Trước khi chạy: em đoán sau mỗi lần, số lượng tăng thêm hay gấp lên? Sau khi thử: ghi cái gì đổi, cái gì giữ nguyên. Bạn em nói "nhân đôi nhiều lần thì mạch cũ bị chia nhỏ dần rồi hết", hãy phản biện.'},
+  nondis: {engine: 'BIOLOGY', title: 'Không phân li nhiễm sắc thể', scene: nondisScene, ask: 'Trước khi chạy: em đoán có mấy giao tử bị sai? Sau khi thử: so sai sót ở giảm phân I với giảm phân II. Bạn em nói "không phân li thì giao tử nào cũng thừa một chiếc", em phản biện thế nào?'},
   circulation: {engine: 'BIOLOGY', title: 'Sơ đồ tuần hoàn vừa vẽ', scene: circulationScene, ask: 'Trước khi dẫn hồng cầu đi: em đoán máu đổi màu ở đâu? Sau khi thử: ghi nơi máu nhận và nhả oxygen. Bạn em nói "động mạch nào cũng chứa máu đỏ tươi", hãy tìm một động mạch phản bác.'},
   chain: {engine: 'BIOLOGY', title: 'Chuỗi thức ăn vừa vẽ', scene: chainScene, ask: 'Trước khi bỏ một loài: em đoán loài nào tăng, loài nào giảm? Sau khi thử: ghi thay đổi của từng loài. Bạn em nói "bớt thú ăn thịt thì cây cỏ được lợi", đúng hay sai trong chuỗi này?'},
 };

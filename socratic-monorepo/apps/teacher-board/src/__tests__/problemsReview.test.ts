@@ -40,7 +40,8 @@ describe('đề từng đọc sai', () => {
 
   it('"2n = 8" là bộ nhiễm sắc thể, không phải 2 niutơn', () => {
     const r = read('Một loài có bộ nhiễm sắc thể 2n = 8. Tế bào nguyên phân 3 lần. Tính số tế bào con.');
-    expect(r.id).toBe('BIO_MITOSIS');
+    expect(r.id).toBe('DRAWN_DOUBLE');
+    expect(r.meta.drawn).toMatchObject({what: 'cell', num: {k: 3, c: 8}});
     expect(r.meta.told).not.toContain('2 N');
   });
 

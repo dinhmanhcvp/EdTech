@@ -6,7 +6,8 @@ import {makePresetBlueprint} from '../utils/presets';
 import {CODONS, CODON_AA, classifyMutation, mutate, transcribe, translate} from '../utils/presets/sinhData';
 import {bioAccumulation, driftPath, energyAt, offspring, surfaceToVolume} from '../utils/presets/sinh2Scene';
 import {auxinResponse, bacterialLog, conditioning, estrogen, fsh, lh, norm, ovulationDay, phaseOfGrowth, progesterone, respiration, yieldResponse, bestDose} from '../utils/presets/sinh2Curve';
-import {MENDEL_THEORY, testcrossFreq} from '../utils/presets/sinh2Misc';
+import {MENDEL_THEORY, SINH2_MISC_PRESETS, testcrossFreq} from '../utils/presets/sinh2Misc';
+import type {SceneData} from '../utils/presets/types';
 
 afterEach(cleanup);
 const mount = (id: string) => render(<SimulationWidget blueprint={makePresetBlueprint(id)} />);
@@ -146,15 +147,14 @@ describe('Sinh: giao diện', () => {
     expect(Math.abs(freq(3) - 0.1)).toBeLessThan(0.03);
   });
 
-  it('di truyền tế bào chất: kiểu lá của con do mẹ quyết định', () => {
-    const r = mount('BIO_CYTOPLASMIC_INHERITANCE');
-    fireEvent.click(r.getByTestId('trial-run-100'));
+  it('di truyền tế bào chất: kiểu lá của con do mẹ quyết định, đổi bố không đổi gì', () => {
+    const scene = SINH2_MISC_PRESETS.BIO_CYTOPLASMIC_INHERITANCE.data as SceneData;
+    const tally = (mother: string, father: string) => scene.draw({}, scene.time!.max, {mother, father}).flatMap((q) => (q.t === 'text' && /cây$/.test(q.s) ? [Number(/(\d+) cây/.exec(q.s)![1])] : []));
+    expect(tally('green', 'white')).toEqual([48, 0, 0]);
+    expect(tally('white', 'green')).toEqual([0, 0, 48]);
     // mẹ lá đốm: trứng mang lục lạp xanh, lạp thể trắng hoặc cả hai nên con có đủ ba kiểu lá
-    for (const i of [0, 1, 2]) expect(Number(r.getByTestId(`trial-bar-${i}`).getAttribute('data-count'))).toBeGreaterThan(5);
-    fireEvent.change(r.getByTestId('trial-param-mother'), {target: {value: 'green'}});
-    fireEvent.click(r.getByTestId('trial-run-100'));
-    expect(r.getByTestId('trial-bar-0').getAttribute('data-count')).toBe('100');
-    expect(r.getByTestId('trial-bar-1').getAttribute('data-count')).toBe('0');
+    expect(Math.min(...tally('variegated', 'green'))).toBeGreaterThan(5);
+    expect(tally('variegated', 'green')).toEqual(tally('variegated', 'white'));
   });
 
   it('bảng mã: chạm AUG hiện methionine; UAA thuộc nhóm kết thúc; có 64 ô', () => {

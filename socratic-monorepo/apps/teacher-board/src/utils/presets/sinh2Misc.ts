@@ -1,5 +1,6 @@
 import type {P, PresetSpec, S, TableCell} from './types';
 import {AA_CLASS, AA_FULL, AA_NAME, CODONS} from './sinhData';
+import {cytoplasmScene} from './sinhLeaf';
 import {developmentItems, metabolismItems, nitrogenItems, originItems} from './sinhProcessArt';
 
 
@@ -36,17 +37,7 @@ export const MENDEL_THEORY: Record<string, {labels: string[]; probs: (f: number)
 const AA_CLASS_VN: Record<string, string> = {nonpolar: 'không phân cực', polar: 'phân cực, không tích điện', acidic: 'acid (tích điện âm)', basic: 'base (tích điện dương)', stop: 'mã kết thúc'};
 const MENDEL_COLORS = ['#EF4444', '#FB923C', '#FACC15', '#22C55E'];
 
-/**
- * Di truyền tế bào chất (Correns): con nhận lục lạp từ trứng. Cành mẹ lá xanh hoặc lá trắng chỉ có một loại lạp thể;
- * cành mẹ lá đốm tạo cả ba loại trứng nên cho con xanh, trắng và đốm, không theo tỉ lệ cố định (ở đây lấy ví dụ 1 : 2 : 1).
- */
-type Leaf = 'green' | 'variegated' | 'white';
-export const cytoplasmicTheory = (mother: string): [number, number, number] => (mother === 'green' ? [1, 0, 0] : mother === 'white' ? [0, 0, 1] : [0.25, 0.5, 0.25]);
-export const cytoplasmic = (mother: Leaf, r: () => number): Leaf => {
-  const [g, v] = cytoplasmicTheory(mother);
-  const u = r();
-  return u < g ? 'green' : u < g + v ? 'variegated' : 'white';
-};
+export {cytoplasmic, cytoplasmicTheory} from './sinhLeaf';
 
 // ------------------------------------------------------------------ cytochrome C và sinh học tiến hóa
 const CYTC: [string, string, number, string][] = [
@@ -170,23 +161,13 @@ export const SINH2_MISC_PRESETS: Record<string, PresetSpec> = {
   },
 
   BIO_CYTOPLASMIC_INHERITANCE: {
-    family: 'TRIAL_LAB',
+    family: 'SCENE_LAB',
     engine: 'BIOLOGY',
     title: 'Di truyền tế bào chất (thí nghiệm của Correns)',
     question: 'Trước khi lai: em đoán đời con có lá giống cây bố hay cây mẹ? Sau khi thử: ghi kiểu lá đời con em thấy khi đổi vai cây lá xanh, lá đốm làm mẹ. Một bạn nói "lai thuận và lai nghịch luôn cho kết quả như nhau" — số liệu của em bác bỏ thế nào, và vì sao?',
     keywords: /di truyen te bao chat|di truyen ngoai nhan|correns|di truyen theo me|gene ngoai nhan|gene o luc lap|gene o ti the|lai thuan nghich/,
     examples: ['di truyền tế bào chất', 'thí nghiệm của Correns', 'di truyền theo mẹ', 'gene ngoài nhân', 'lai thuận nghịch'],
-    data: {
-      choices: [{key: 'mother', label: 'Cây làm mẹ (cho trứng)', value: 'variegated', options: [['green', 'Lá xanh'], ['variegated', 'Lá đốm'], ['white', 'Lá trắng']]}],
-      outcomes: () => [{label: 'Con lá xanh', color: '#22C55E'}, {label: 'Con lá đốm', color: '#A3E635'}, {label: 'Con lá trắng', color: '#E7E5E4'}],
-      theory: (_p: P, s: S) => cytoplasmicTheory(s.mother),
-      trial: (rng, _p, s) => {
-        const m = cytoplasmic(s.mother as Leaf, rng);
-        return m === 'green' ? 0 : m === 'variegated' ? 1 : 2;
-      },
-      unit: 'hạt', holdName: 'túi hạt phấn',
-      note: 'Hợp tử nhận gần như toàn bộ tế bào chất (ti thể, lục lạp) từ trứng của mẹ nên kiểu lá của con do cây mẹ quyết định, không phụ thuộc cây bố; kết quả lai thuận và lai nghịch khác nhau. Mẹ lá đốm có cả lục lạp xanh và lạp thể trắng nên con có thể xanh, đốm hoặc trắng, không theo tỉ lệ cố định (mô phỏng lấy ví dụ 1 : 2 : 1).',
-    },
+    data: cytoplasmScene,
   },
 
   BIO_GENETIC_CODE_TABLE: {

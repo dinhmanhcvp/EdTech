@@ -1144,7 +1144,7 @@ Chỉ cần viết **vế trái**, viết **thiếu**, hoặc viết **các ch�
 
 ### BIO_CYTOPLASMIC_INHERITANCE — Di truyền tế bào chất (thí nghiệm của Correns)
 - **Viết:** `di truyền tế bào chất` · `thí nghiệm của Correns` · `di truyền theo mẹ` · `gene ngoài nhân` · `lai thuận nghịch`
-- **Chỉnh:** bấm +1, +10, +100, +1000 để thử nhiều lần, "Làm lại" để xóa; chạm một dòng kết quả để xem tần suất tích lũy của nó so với xác suất lí thuyết; chọn cây làm mẹ (cho trứng).
+- **Chỉnh:** chọn cây làm mẹ (cho trứng), cây làm bố (cho hạt phấn), rồi xem khay cây con mọc dần.
 
 ### BIO_GENETIC_CODE_TABLE — Bảng mã di truyền (64 codon)
 - **Viết:** `bảng mã di truyền` · `tính thoái hóa của mã di truyền` · `codon mở đầu` · `mã kết thúc`

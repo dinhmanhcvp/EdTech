@@ -765,7 +765,7 @@
  {
   "id": "BIO_CYTOPLASMIC_INHERITANCE",
   "engine": "BIOLOGY",
-  "family": "TRIAL_LAB",
+  "family": "SCENE_LAB",
   "title": "Di truyền tế bào chất (thí nghiệm của Correns)",
   "question": "Trước khi lai: em đoán đời con có lá giống cây bố hay cây mẹ? Sau khi thử: ghi kiểu lá đời con em thấy khi đổi vai cây lá xanh, lá đốm làm mẹ. Một bạn nói \"lai thuận và lai nghịch luôn cho kết quả như nhau\" — số liệu của em bác bỏ thế nào, và vì sao?"
  },

@@ -699,4 +699,184 @@ export const VE_TAY = String.raw`
 . Tăng gấp đôi
 . Tăng gấp bốn
 . Giảm một nửa
+
+# DRAWN_POLYGENE
+@ Sinh học 12 · Tương tác gene cộng gộp
+? Khi nhiều gene tương tác cộng gộp, mỗi allele trội góp một phần như nhau vào kiểu hình. Vì thế đời con có nhiều bậc kiểu hình liên tục.
+= Một dãy cây con xếp theo số allele trội, trên mỗi cây có cột đếm số lượng. | Kiểu hình phụ thuộc số allele trội chứ không phụ thuộc allele đó thuộc gene nào.
++ Hai cây có cùng số allele trội thì cao như nhau dù kiểu gene khác nhau | Mỗi allele trội góp một phần như nhau, bất kể thuộc cặp gene nào
+- Khi bố mẹ dị hợp mọi cặp gene thì các bậc kiểu hình ở đời con đông như nhau | Bậc giữa có nhiều cách gom allele nhất nên đông nhất
++ Càng nhiều gene cùng quy định thì tính trạng càng có nhiều bậc | Số bậc bằng hai lần số cặp gene cộng một
+- Tính trạng cộng gộp chỉ có hai kiểu hình trội và lặn | Kiểu hình thay đổi dần theo số allele trội
+~ Hai cây cao trung bình lai với nhau cho cả cây rất thấp và rất cao. Bình nói "chắc là có đột biến". Em giải thích thế nào? | Hai cây trung bình có thể mang những allele nào? | Hai cây dị hợp nhiều cặp gene, đời con gom được rất ít hoặc rất nhiều allele trội.
+> Cây cao trung bình có thể có những kiểu gene nào? | Giao tử nhiều allele trội nhất của mỗi cây là gì? | Hai giao tử ấy gặp nhau thì con cao hay thấp?
+* Bố mẹ dị hợp nên có con gom được nhiều hoặc rất ít allele trội
+. Đột biến xảy ra ở cả hai cây bố mẹ
+. Cây con cao hơn chỉ vì được tưới nhiều nước
+! Chiều cao do 2 cặp gene cộng gộp, mỗi allele trội làm cây cao thêm 10 cm, cây thấp nhất cao 80 cm. Lai hai cây dị hợp cả hai cặp gene thì phần cây con cao 100 cm là bao nhiêu? | 100 cm ứng với mấy allele trội? Có mấy cách gom? | Cao 100 cm là có 2 allele trội trong 4 chỗ: 6 cách trong 16 cách, tức 6/16.
+> 100 cm hơn mức thấp nhất mấy phần? | Có mấy chỗ có thể chứa allele trội ở cây con? | Có bao nhiêu cách chọn chỗ cho chừng ấy allele trội?
+* 6/16
+. 4/16
+. 1/16
+. 9/16
+
+# DRAWN_PAIRS
+@ Sinh học 12 · Quy luật phân li độc lập
+? Các cặp gene nằm trên các cặp nhiễm sắc thể khác nhau phân li độc lập. Vì vậy tính từng cặp rồi nhân các kết quả với nhau.
+= Mỗi cặp gene có một khung lai riêng, thanh bên dưới ngắn dần khi xét thêm từng cặp. | Phần đúng kiểu ở mọi cặp bằng tích các phần của từng cặp.
++ Số loại kiểu gene ở đời con bằng tích số loại kiểu gene của từng cặp | Mỗi loại ở cặp này ghép được với mọi loại ở cặp kia
+- Muốn tìm tỉ lệ con mang nhiều tính trạng thì cộng tỉ lệ của từng tính trạng | Các tính trạng phải xảy ra cùng lúc nên phải nhân
++ Cách nhân từng cặp chỉ đúng khi các gene nằm trên các cặp nhiễm sắc thể khác nhau | Gene liên kết không phân li độc lập
+- Một cặp gene AA × aa làm số loại kiểu gene ở đời con tăng gấp ba | Cặp này chỉ cho một loại là Aa
+~ Lai AaBb × Aabb, An tính cây A-B- chiếm 3/4 + 1/2. Kết quả ấy có gì vô lí? | Một phần của đời con có thể lớn hơn cả đời con không? | Tổng vượt quá 1; phải nhân 3/4 × 1/2.
+> Tỉ lệ lớn nhất có thể có là bao nhiêu? | Cây A-B- phải thỏa mãn một hay cả hai điều kiện? | Hai điều kiện độc lập cùng xảy ra thì cộng hay nhân?
+* Kết quả lớn hơn 1, vì hai điều kiện cùng xảy ra phải nhân
+. Không có gì vô lí
+. Phải lấy hiệu hai tỉ lệ thay cho tổng
+! Phép lai AaBbDd × AabbDd cho đời con có bao nhiêu loại kiểu gene? | Đếm số loại kiểu gene ở từng cặp trước. | Cặp A có 3 loại, cặp B có 2 loại, cặp D có 3 loại: 3 × 2 × 3 = 18.
+> Aa × Aa cho mấy loại kiểu gene? | Bb × bb cho mấy loại kiểu gene? | Ghép các cặp lại thì cộng hay nhân số loại?
+* 18
+. 27
+. 8
+. 12
+
+# DRAWN_GAMETE
+@ Sinh học 12 · Giảm phân và sự hình thành giao tử
+? Cơ thể có n cặp gene dị hợp phân li độc lập cho 2ⁿ loại giao tử. Một tế bào sinh tinh không trao đổi chéo chỉ cho hai loại tinh trùng.
+= Mỗi cặp gene dị hợp là một chỗ rẽ nhánh trên đường tạo giao tử. | Mỗi giao tử nhận một allele của mỗi cặp gene.
++ Cặp gene đồng hợp không làm tăng số loại giao tử | Hai allele giống nhau nên giao tử nào cũng nhận như nhau
+- Một tế bào sinh tinh có kiểu gene AaBb không trao đổi chéo cho đủ bốn loại tinh trùng | Một tế bào chỉ có một cách xếp hàng nên cho hai loại
++ Một tế bào sinh trứng chỉ cho một trứng | Ba tế bào còn lại là thể cực
+- Giao tử của cơ thể AaBb có thể mang cả A và a | Hai allele của một cặp tách nhau về hai giao tử
+~ Một bạn quan sát một tế bào sinh tinh AaBb thấy chỉ có tinh trùng AB và ab, rồi kết luận hai gene liên kết. Kết luận ấy đã chắc chưa? | Một tế bào phân li độc lập có thể cho đúng hai loại ấy không? | Chưa: một tế bào phân li độc lập cũng chỉ cho hai loại; phải xét nhiều tế bào.
+> Ở kì giữa I, các cặp nhiễm sắc thể xếp được mấy kiểu? | Một tế bào dùng được mấy kiểu trong số đó? | Muốn phân biệt thì cần quan sát thêm gì?
+* Chưa chắc, phải quan sát nhiều tế bào
+. Chắc chắn đúng
+. Sai, vì tế bào này không giảm phân
+! Cơ thể có kiểu gene AaBBDdee giảm phân bình thường cho tối đa bao nhiêu loại giao tử? | Đếm số cặp gene dị hợp. | Chỉ Aa và Dd dị hợp nên có 2² = 4 loại.
+> Cặp nào có hai allele khác nhau? | Mỗi cặp ấy cho mấy lựa chọn? | Ghép các lựa chọn lại thành mấy loại?
+* 4
+. 16
+. 8
+. 2
+
+# DRAWN_POOL
+@ Sinh học 12 · Di truyền quần thể
+? Quần thể ngẫu phối đạt cân bằng p² AA : 2pq Aa : q² aa. Tự thụ phấn làm giảm dị hợp nhưng không đổi tần số allele; chọn lọc làm đổi tần số allele.
+= Mỗi hàng là một thế hệ, thanh màu chia theo phần của ba kiểu gene, dấu tam giác chỉ tần số allele trội. | Tần số allele và cấu trúc kiểu gene là hai điều khác nhau.
++ Tự thụ phấn liên tiếp làm nhóm dị hợp giảm một nửa sau mỗi thế hệ | Một nửa số con của cây dị hợp là đồng hợp
+- Tự thụ phấn nhiều thế hệ làm allele lặn biến mất | Tần số allele không đổi, allele chỉ dồn về nhóm đồng hợp
++ Chỉ cần một thế hệ ngẫu phối là quần thể đạt cân bằng nếu không có tác động khác | Giao tử gặp nhau ngẫu nhiên theo tần số allele
+- Loại bỏ mọi cá thể đồng hợp lặn thì allele lặn hết ngay ở thế hệ sau | Allele lặn còn nằm trong cá thể dị hợp
+~ Trại giống loại hết con lông trắng (aa) qua nhiều lứa mà thỉnh thoảng vẫn đẻ ra con trắng. Người nuôi nghĩ mình loại sót. Em giải thích thế nào? | Con lông đen có thể mang allele nào mà không lộ ra? | Con đen dị hợp vẫn truyền allele lặn cho con.
+> Con lông đen có những kiểu gene nào? | Hai con đen dị hợp phối với nhau thì con ra sao? | Vậy chỉ nhìn màu lông có loại hết được allele lặn không?
+* Allele lặn còn ở những con đen dị hợp
+. Mỗi lứa đều có đột biến mới
+. Con trắng sinh ra do thức ăn
+! Quần thể ban đầu có 0,4AA : 0,4Aa : 0,2aa tự thụ phấn hai thế hệ. Phần kiểu gene Aa còn lại là bao nhiêu? | Mỗi thế hệ nhóm dị hợp còn lại bao nhiêu phần? | 0,4 giảm một nửa hai lần còn 0,1.
+> Cây Aa tự thụ thì bao nhiêu phần con vẫn là Aa? | Cây AA và aa tự thụ có cho con Aa không? | Lặp lại hai thế hệ thì còn bao nhiêu?
+* 0,1
+. 0,2
+. 0,4
+. 0,05
+
+# DRAWN_POLY
+@ Sinh học 12 · Đột biến số lượng nhiễm sắc thể: thể đa bội, thể ba
+? Thể tứ bội cho giao tử lưỡng bội bằng cách rút hai trong bốn nhiễm sắc thể tương đồng. Các cách rút dễ xảy ra như nhau.
+= Bốn nhiễm sắc thể tương đồng cùng nằm trong một tế bào, mỗi giao tử nhận hai chiếc. | Phải liệt kê mọi cách rút rồi mới gộp thành loại giao tử.
++ Cây AAaa cho giao tử Aa nhiều hơn giao tử AA | Có nhiều cách rút một A với một a hơn cách rút hai A
+- Cây AAaa cho ba loại giao tử nên mỗi loại chiếm một phần ba | Số cách rút của mỗi loại khác nhau
++ Cây tứ bội chỉ cần một allele trội là mang kiểu hình trội khi trội hoàn toàn | Allele trội át allele lặn cùng gene
+- Thể ba chỉ tạo được giao tử bình thường | Có cả giao tử nhận hai chiếc của cặp đó
+~ Lai hai cây tứ bội quả đỏ AAaa với nhau, hai mươi cây con đầu tiên đều quả đỏ. Có bạn nói "vậy quả vàng không thể xuất hiện". Em nghĩ sao? | Cây quả vàng cần giao tử gì từ mỗi bên? | Vẫn có thể, chỉ là hiếm vì cả hai giao tử đều phải là aa.
+> Cây quả vàng có kiểu gene gì? | Giao tử aa chiếm nhiều hay ít? | Hai giao tử hiếm gặp nhau thì hay gặp hay hiếm gặp?
+* Vẫn có thể nhưng rất hiếm, cần gieo nhiều hơn
+. Đúng, không bao giờ có quả vàng
+. Sai, đáng lẽ một phần tư phải vàng
+! Cây tứ bội Aaaa giảm phân cho giao tử lưỡng bội. Phần giao tử aa là bao nhiêu? | Đếm số cách rút hai chiếc trong bốn chiếc. | Có 6 cách rút, 3 cách rút được hai a: 3/6 = 1/2.
+> Rút hai trong bốn chiếc có mấy cách? | Trong đó mấy cách không có A? | Lập tỉ số hai số ấy.
+* 1/2
+. 1/4
+. 3/4
+. 1/6
+
+# DRAWN_KIDS
+@ Sinh học 12 · Di truyền học người, xác suất trong phả hệ
+? Mỗi lần sinh là độc lập. Xác suất có đúng k con mang đặc điểm trong n con phải tính cả số thứ tự sinh thỏa mãn.
+= Mỗi khung nhỏ là một thứ tự sinh con có thể có trong một gia đình. | Kết quả của lần sinh trước không ảnh hưởng lần sinh sau.
++ Hai vợ chồng cùng dị hợp thì ở lần sinh nào nguy cơ con mắc bệnh lặn cũng như nhau | Mỗi lần thụ tinh là một lần gặp ngẫu nhiên mới
+- Con đầu đã mắc bệnh thì ba con sau chắc chắn bình thường | Tỉ lệ 3 : 1 không phải lịch sinh con
++ Xác suất có ít nhất một con mắc bệnh tăng khi sinh nhiều con hơn | Càng nhiều lần thử càng dễ gặp ít nhất một lần
+- Gia đình có hai con thì chắc chắn một trai một gái | Còn có thể hai trai hoặc hai gái
+~ Một cặp vợ chồng dị hợp đã có hai con khỏe mạnh và nói "đã qua phần may rồi, con sau chắc sẽ bệnh". Em nói với họ thế nào? | Hai lần sinh trước có làm đổi kiểu gene của bố mẹ không? | Nguy cơ của lần sinh sau vẫn như lần đầu.
+> Kiểu gene của bố mẹ có đổi sau mỗi lần sinh không? | Giao tử của lần sau có phụ thuộc giao tử lần trước không? | Vậy nguy cơ lần này so với lần đầu thế nào?
+* Nguy cơ lần sinh sau vẫn như những lần trước
+. Lần sau nguy cơ cao hơn vì đã có hai con khỏe
+. Lần sau không còn nguy cơ nữa
+! Bố mẹ cùng có kiểu gene Aa, allele a gây bệnh. Xác suất để trong hai người con có đúng một người bệnh là bao nhiêu? | Người bệnh có thể là con đầu hoặc con sau. | 2 × 1/4 × 3/4 = 6/16 = 3/8.
+> Xác suất một con bệnh, một con không bệnh là bao nhiêu? | Có mấy thứ tự sinh cho đúng một người bệnh? | Các thứ tự ấy thì cộng hay nhân?
+* 3/8
+. 3/16
+. 1/4
+. 1/2
+
+# DRAWN_DNA
+@ Sinh học 12 · Cấu trúc gene và đột biến gene
+? Trong gene hai mạch, A = T và G = C. Số liên kết hydrogen bằng 2A + 3G; thay một cặp không đổi chiều dài, mất hoặc thêm một cặp thì đổi.
+= Một đoạn gene hai mạch, mỗi cặp nucleotide nối nhau bằng hai hoặc ba liên kết hydrogen. | A luôn đối diện T, G luôn đối diện C.
++ Thay một cặp A-T bằng một cặp G-C làm số liên kết hydrogen tăng thêm một | Cặp cũ có hai liên kết, cặp mới có ba liên kết
+- Thay một cặp nucleotide làm gene dài ra | Số cặp không đổi nên chiều dài không đổi
++ Mất một cặp nucleotide làm các bộ ba phía sau bị đọc lệch | Mã di truyền đọc liên tục từng bộ ba
+- Trong gene hai mạch, số A luôn bằng số G | A bằng T còn G bằng C
+~ Gene đột biến dài bằng gene ban đầu nhưng nhiều hơn một liên kết hydrogen. Chi nói "chắc là thêm một cặp nucleotide". Em phản biện thế nào? | Thêm một cặp thì chiều dài ra sao? | Chiều dài không đổi nên là thay cặp A-T bằng G-C.
+> Thêm một cặp thì gene dài hay ngắn đi? | Số liên kết tăng thêm khi thêm một cặp là bao nhiêu? | Loại đột biến nào giữ nguyên số cặp?
+* Đó là thay một cặp A-T bằng một cặp G-C
+. Đúng là thêm một cặp A-T
+. Đó là mất một cặp G-C
+! Một gene có 2400 nucleotide, trong đó A chiếm 30%. Số liên kết hydrogen của gene là bao nhiêu? | Tính số A, số G rồi dùng H = 2A + 3G. | A = 720, G = 480, H = 1440 + 1440 = 2880.
+> A chiếm 30% thì G chiếm bao nhiêu phần trăm? | Số A và số G là bao nhiêu? | Mỗi loại cặp góp mấy liên kết?
+* 2880
+. 2400
+. 3120
+. 3600
+
+# DRAWN_DOUBLE
+@ Sinh học 12 · Tái bản DNA và nguyên phân
+? Sau mỗi lần nhân đôi, số phân tử DNA gấp đôi theo nguyên tắc bán bảo toàn. Sau mỗi lần nguyên phân, số tế bào gấp đôi và bộ nhiễm sắc thể giữ nguyên.
+= Một cây chia đôi liên tiếp, mỗi hàng là một lần nhân đôi hoặc một lần nguyên phân. | Mạch cũ được giữ nguyên, mạch mới lấy nguyên liệu từ môi trường.
++ Mỗi phân tử DNA con sau lần nhân đôi đầu tiên có một mạch cũ và một mạch mới | Mỗi mạch cũ làm khuôn cho một mạch mới
+- Nhân đôi càng nhiều lần thì càng nhiều phân tử chứa mạch cũ | Chỉ có hai mạch cũ nên chỉ nằm ở hai phân tử
++ Tế bào con sinh ra qua nguyên phân có bộ nhiễm sắc thể như tế bào mẹ | Nhiễm sắc thể đã nhân đôi trước khi chia đều
+- Ba lần nguyên phân từ một tế bào cho sáu tế bào | Mỗi lần số tế bào gấp đôi chứ không cộng thêm hai
+~ DNA đánh dấu N15 nhân đôi nhiều lần trong môi trường N14. Dũng nói "đến lúc nào đó N15 sẽ hết". Em phản biện thế nào? | Hai mạch chứa N15 có bị cắt ra không? | Hai mạch N15 vẫn nguyên, nằm ở hai phân tử.
+> Mạch cũ có bị phá đi khi nhân đôi không? | Sau lần đầu, mạch N15 nằm ở mấy phân tử? | Các lần sau có làm mất hai mạch ấy không?
+* Luôn còn hai phân tử, mỗi phân tử có một mạch N15
+. Đúng, vì N15 bị chia nhỏ dần
+. Mọi phân tử đều còn một ít N15
+! Một phân tử DNA nhân đôi liên tiếp 5 lần. Có bao nhiêu phân tử con được tạo hoàn toàn từ nguyên liệu mới? | Tính tổng số phân tử rồi bớt những phân tử còn mạch cũ. | 2⁵ = 32 phân tử, trừ 2 phân tử còn mạch cũ là 30.
+> Sau 5 lần có tất cả mấy phân tử? | Mấy phân tử còn giữ một mạch cũ? | Các phân tử còn lại có mạch từ đâu?
+* 30
+. 32
+. 31
+. 8
+
+# DRAWN_NONDIS
+@ Sinh học 12 · Đột biến lệch bội
+? Một cặp nhiễm sắc thể không phân li trong giảm phân tạo giao tử n + 1 và n − 1. Thụ tinh với giao tử bình thường cho thể ba và thể một.
+= Từ một tế bào giảm phân, cặp nhiễm sắc thể đang xét không tách nhau ở một lần phân chia. | Bên thừa bao nhiêu thì bên kia thiếu bấy nhiêu.
++ Cặp nhiễm sắc thể không phân li ở giảm phân I thì cả bốn giao tử đều bất thường | Hai tế bào sau giảm phân I đã một thừa một thiếu
+- Không phân li chỉ tạo ra giao tử thừa nhiễm sắc thể | Có giao tử thừa thì cũng có giao tử thiếu
++ Hội chứng Down có thể sinh ra khi giao tử mang hai nhiễm sắc thể 21 gặp giao tử bình thường | Hợp tử khi ấy có ba nhiễm sắc thể 21
+- Thể ba là cơ thể có ba bộ nhiễm sắc thể đầy đủ | Đó là thể tam bội, thể ba chỉ thừa một chiếc ở một cặp
+~ Một người con có bộ nhiễm sắc thể giới tính XYY, bố mẹ đều bình thường. Có bạn đoán lỗi xảy ra ở mẹ. Em nghĩ sao? | Nhiễm sắc thể Y chỉ đến từ ai? | Hai chiếc Y đều từ bố, do hai chromatid của Y không tách nhau ở giảm phân II.
+> Mẹ có nhiễm sắc thể Y không? | Bố phải cho giao tử mang gì? | Giao tử ấy sinh ra khi sai ở lần phân chia nào?
+* Lỗi ở bố, trong giảm phân II
+. Lỗi ở mẹ, trong giảm phân I
+. Lỗi ở mẹ, trong giảm phân II
+! Một loài có 2n = 14. Một cặp nhiễm sắc thể không phân li ở giảm phân I, giao tử tạo ra gặp giao tử bình thường. Hợp tử có thể có bao nhiêu nhiễm sắc thể? | Giao tử bất thường có mấy chiếc? | Giao tử có 8 hoặc 6 chiếc, gặp giao tử 7 chiếc: 15 hoặc 13.
+> Giao tử bình thường của loài có mấy chiếc? | Giao tử thừa và giao tử thiếu có mấy chiếc? | Cộng với giao tử bình thường thì được bao nhiêu?
+* 15 hoặc 13
+. 14 hoặc 15
+. 16 hoặc 12
+. 28 hoặc 14
 `;

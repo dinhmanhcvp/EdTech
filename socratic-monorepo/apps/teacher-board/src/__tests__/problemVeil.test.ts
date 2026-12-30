@@ -13,9 +13,10 @@ import {allow, axisMarks, CALC, HIDE, symOf, veiledKey, veilScene, veilSpoken, v
 import {TWIN, touch, VEC_NOTE} from '../utils/problem/veilShapes';
 import * as A from './problems.fixture';
 import * as B from './problemsReal.fixture';
+import * as G from './problemsGene.fixture';
 
 const says = (o: unknown): string[] => (typeof o === 'object' && o ? [...('say' in o && typeof o.say === 'string' ? [o.say] : []), ...Object.values(o).flatMap(says)] : []);
-const ALL = [...new Set([...says({...A}), ...says({...B})])];
+const ALL = [...new Set([...says({...A}), ...says({...B}), ...says({...G})])];
 const open = (say: string) => {
   const m = problemModel(say)!;
   const meta = m.bp.meta as {given?: Given[]; set?: Record<string, number | string>; drawn?: Fig; circuit?: Circuit};

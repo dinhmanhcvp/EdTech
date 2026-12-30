@@ -1,3 +1,15 @@
+# 2026-12-30 (68) — Mô hình cho đề di truyền (`apps/teacher-board`)
+
+- **Yêu cầu của thầy cô:** làm tiếp mô hình cho đề di truyền.
+- **Đề đọc được thêm** (`problem/geneText.ts`): tương tác gene (bổ sung, át chế, 15 : 1), allele gây chết, gene trên Z, trên Y, biểu hiện theo giới, ngoài nhân; cộng gộp; nhiều cặp gene; giao tử của cơ thể và của một tế bào; quần thể ngẫu phối, tự phối, có chọn lọc, nhóm máu; tứ bội; xác suất sinh con; cấu trúc gene và đột biến một cặp; nhân đôi DNA, nguyên phân; không phân li. Tính trạng lạ đọc từ mẫu câu "… trội so với …" (`saidPair` trong `traits.ts`).
+- **Chín cảnh mới** (`drawn/sceneGene.ts`, `drawn/sceneDna.ts`), kèm lí thuyết, lời đọc cho học sinh khiếm thị, câu hỏi trong ngân hàng. Con vật trong sơ đồ lai vẽ ở `drawn/geneArt.ts` (gà, chuột, thú bốn chân, cá).
+- **Bài lá đốm** (`BIO_CYTOPLASMIC_INHERITANCE`) trước chỉ có thanh tần suất, nay là cảnh có cây mẹ, cây bố, trứng mang lục lạp, khay cây con (`presets/sinhLeaf.ts`). Lí thuyết cũ ghi con luôn giống mẹ, sai với cây mẹ lá đốm, đã sửa.
+- **Không giải hộ:** số tính ra hiện "?". Thanh trượt chỉ mang số đề cho; đề cho gián tiếp thì đặt thử và bảo kéo tới khi khớp. Đề hỏi quy luật hay kiểu gene bố mẹ thì đặt sẵn một cách thử khác đáp án.
+- **Đo bằng đề tôi tự viết, chưa từng dùng để sửa, tính lần chấm đầu:** bộ một 25/32, bộ hai 13/24, bộ ba 22/24. Sửa xong cả ba bộ đều mở đúng, trừ một đề cho khối lượng phân tử DNA (chưa có mô hình nên không mở gì). Đề do máy viết, không phải đề thi thật.
+- **Bài kiểm đổi theo mô hình mới:** năm đề cũ (ngẫu phối, nguyên phân, nhân đôi DNA, ba cặp gene) nay mở cảnh mới thay cảnh chung.
+- **Kiểm:** toàn bộ bài kiểm bảng 11.415 ca đạt, 4 ca bỏ qua, `chalkWalk` 85/85, e2e 2/2, `test_preset_catalog.py` 3/3, tsc sạch. Bốn bộ giọng nói đã ghi âm không lùi. Đã nhìn khoảng 25 cảnh mở từ đề trong ứng dụng thật (trình duyệt chạy ẩn).
+- **Còn lại:** đề nhiều allele của một gene ngoài nhóm máu vẫn báo chưa có. Đề cho "hiệu số phần trăm hai loại nucleotide" mở đúng bài nhưng không dùng số ấy, bảng có báo. Chưa thử bằng giọng nói thật và ảnh chụp đề thật.
+
 # 2026-12-29 (67) — Giọng nói: nhiều số đo trong một câu, tô màu từng cạnh, chiếu nhanh chậm, câu cụt thì hỏi phần thiếu (`apps/teacher-board`)
 
 - **Yêu cầu của thầy cô:** làm nốt các việc còn lại của mục (66).

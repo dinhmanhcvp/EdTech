@@ -5,6 +5,7 @@ import type {Person} from '../drawn/chembio';
 import {routeLocally} from '../localRouter';
 import {logistic} from '../drawn/sceneOptics';
 import {drawn, preset, type Reading} from './index';
+import {crossMore, geneMore, withSeen} from './geneText';
 import {traitsOf} from './traits';
 import {threePoint} from '../drawn/sceneLink3';
 import {doubleHet} from '../drawn/sceneLink';
@@ -376,7 +377,9 @@ function mendel(p: Problem): Reading | null {
   const again = has(p, /\bf1\b[^.]{0,40}(?:tu thu|giao phan|giao phoi|lai voi nhau)|\bf2\b/);
   const test = has(p, /lai phan tich|dong hop lan/);
   // gene mô tả bằng lời "allele a quy định hoa trắng": bỏ khỏi danh sách kiểu gene (một chữ)
-  const pairs = tokens.filter((q) => q.g.length >= 2);
+  // đề giải nghĩa cả ba kiểu gene ("DD hoa đỏ, Dd hoa hồng, dd hoa trắng") rồi mới gọi tên cây đem lai: ba kiểu gene ấy không phải bố mẹ
+  const key = half && traitsOf(p)[0]?.h && ['AA', 'Aa', 'aa'].every((g) => tokens.some((q) => q.g === g)) ? tokens[0].letters : null;
+  const pairs = key ? [] : tokens.filter((q) => q.g.length >= 2);
   const traits = traitsOf(p);
   const own = traits.length ? {traits} : {};
   if (pairs.length) {
@@ -402,7 +405,9 @@ function mendel(p: Problem): Reading | null {
       : rec.test(s) && !/di hop/.test(s) && !(genes > 1 && /vang|tron|cao/.test(s)) ? hom(genes, false)
         : /thuan chung|dong hop/.test(s) ? hom(genes, true) : fallback === 'AA' ? hom(genes, true) : het(genes));
   // đề gọi tên tính trạng của từng bên bố mẹ ("cây thân cao, hoa trắng lai với cây thân thấp, hoa đỏ")
-  const sides = p.s.replace(/^[\s\S]*[.;](?=[^.;]*(?:lai|giao phấn|giao phối|thụ phấn) (?:với|cho))/, '').split(/(?:lai|giao phấn|giao phối|thụ phấn) (?:với|cho)(?! nhau)/);
+  // "lai cây hoa hồng với cây hoa trắng": tên bên thứ nhất chen giữa "lai" và "với"
+  const apart = half ? /(?:lai|giao phấn|thụ phấn)(?: giữa)? ((?:cây|hoa) [^.;?,]+?) (?:với|và) ([^.;?,]+)/u.exec(p.s) : null;
+  const sides = apart ? [apart[1], apart[2]] : p.s.replace(/^[\s\S]*[.;](?=[^.;]*(?:lai|giao phấn|giao phối|thụ phấn) (?:với|cho))/, '').split(/(?:lai|giao phấn|giao phối|thụ phấn) (?:với|cho)(?! nhau)/);
   const word = (s: string, v?: string) => !!v && new RegExp(`(?<!\\p{L})${v}(?!\\p{L})`, 'u').test(s);
   const byTrait = (full: string): string | null => {
     const s = full.split(/[.;?]|(?:thu được|đời con|xác định|tính|sinh ra)/)[0];
@@ -439,7 +444,7 @@ function mendel(p: Problem): Reading | null {
   else if (half && has(p, /hoa do.{0,30}hoa trang|hoa trang.{0,30}hoa do/)) [p1, p2] = ['AA', 'aa'];
   else if (has(p, /\b(?:toan (?:cay|hat|hoa|than|qua)|dong loat)\b|100 ?%/)) [p1, p2] = [hom(genes, true), hom(genes, false)];
   else return null;
-  return cross({genes, pick: {p1, p2}, ...own, ...(half && genes === 1 ? {half: true} : {})}, has(p, /\blai\b|giao phan|tu thu/) ? 2 : 1);
+  return cross({genes, pick: {p1, p2}, ...own, ...(key && genes === 1 ? {letters: key.concat(['B', 'D'])} : {}), ...(half && genes === 1 ? {half: true} : {})}, has(p, /\blai\b|giao phan|tu thu/) ? 2 : 1);
 }
 
 // ------------------------------------------------------------------ liên kết gene, hoán vị gene
@@ -982,8 +987,10 @@ export function life(p: Problem): Reading | null {
   const onX = has(p, /(?:tren|thuoc) (?:nst|nhiem sac the)(?: gioi tinh)? x\b/) && !has(p, /pha he|\bong\b|\bba (?:noi|ngoai)\b/);
   const two = linkage3(p) ?? linkX(p);
   if (two) return two;
+  const more = crossMore(p) ?? geneMore(p);
+  if (more) return more;
   if (twoOnX(p)) return pedigree(p);
   const bred = abo(p) ?? (onX ? sexLinked(p) : null);
   if (bred) return onTrial(p, bred);
-  return linkage(p) ?? pedigree(p) ?? onTrial(p, sexLinked(p) ?? mendel(p)) ?? food(p) ?? codons(p) ?? doubling(p) ?? growth(p) ?? limits(p) ?? hardy(p) ?? topic(p);
+  return linkage(p) ?? pedigree(p) ?? withSeen(p, onTrial(p, sexLinked(p) ?? mendel(p))) ?? food(p) ?? codons(p) ?? doubling(p) ?? growth(p) ?? limits(p) ?? hardy(p) ?? topic(p);
 }

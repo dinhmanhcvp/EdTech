@@ -3,7 +3,7 @@ import {C, f1, gripMark, ln, shadeHex, txt} from '../presets/sceneKit';
 import type {P, S, SceneData, Shape} from '../presets/types';
 import type {Fig} from './mech';
 import {W, slider} from './sceneMech';
-import {art, type Trait} from './sceneCross';
+import {art, SUP, type Trait} from './sceneCross';
 import {CALC} from '../problem/veil';
 
 /** kiểu gene viết theo hai nhiễm sắc thể, "AB/ab"; A, B là hai gene theo chữ chuẩn */
@@ -43,12 +43,11 @@ export function linkCross(mom: string, dad: string, fm: number, fd: number) {
 
 /** màu thứ ba là nhiễm sắc thể Y */
 const HUE = ['#C2476A', '#3566B8', '#8C9A6B'];
-const SUP: Record<string, string> = {a: 'ᵃ', b: 'ᵇ', c: 'ᶜ', d: 'ᵈ', e: 'ᵉ', f: 'ᶠ', g: 'ᵍ', h: 'ʰ', m: 'ᵐ', n: 'ⁿ', p: 'ᵖ', r: 'ʳ', s: 'ˢ', t: 'ᵗ', v: 'ᵛ', w: 'ʷ', A: 'ᴬ', B: 'ᴮ', D: 'ᴰ', E: 'ᴱ', G: 'ᴳ', H: 'ᴴ', M: 'ᴹ', N: 'ᴺ', P: 'ᴾ', R: 'ᴿ', T: 'ᵀ', V: 'ⱽ', W: 'ᵂ'};
 const FILL = ['#FCEBB6', '#D9EBCB', '#D6E6F7', '#EADDF3'];
 // số tính ra: mô hình dựng từ đề che luôn, kể cả khi trùng một số đề cho
 const pct = (v: number) => `${CALC}${f1(v * 100, 2)}%`;
 /** một nửa chromatid (cánh trên hoặc cánh dưới) thuôn về tâm động; `lean` là độ ngả của đầu cánh so với tâm động */
-function arm(cx: number, cen: number, len: number, up: boolean, lean: number, w: number, color: string): Shape[] {
+export function arm(cx: number, cen: number, len: number, up: boolean, lean: number, w: number, color: string): Shape[] {
   const d = up ? -1 : 1;
   const [tx, ty] = [cx + lean, cen + d * len];
   const h = w / 2;
@@ -59,9 +58,9 @@ function arm(cx: number, cen: number, len: number, up: boolean, lean: number, w:
   ];
 }
 /** nhiễm sắc thể đơn thu nhỏ của giao tử và hợp tử: màu cánh trên, cánh dưới cho biết đoạn đến từ đâu */
-const mini = (x: number, y: number, up: number, low: number, k = 1): Shape[] => [...arm(x, y, 13 * k, true, 0, 8 * k, HUE[up]), ...arm(x, y, 13 * k, false, 0, 8 * k, HUE[low]), {t: 'circle', cx: x, cy: y, r: 2 * k, fill: '#2B2823'}];
+export const mini = (x: number, y: number, up: number, low: number, k = 1): Shape[] => [...arm(x, y, 13 * k, true, 0, 8 * k, HUE[up]), ...arm(x, y, 13 * k, false, 0, 8 * k, HUE[low]), {t: 'circle', cx: x, cy: y, r: 2 * k, fill: '#2B2823'}];
 /** tế bào: màng, bào tương, có thể có nhân */
-const cellAt = (x: number, y: number, rx: number, ry: number, edge = '#B98A4B', o = 1): Shape[] => {
+export const cellAt = (x: number, y: number, rx: number, ry: number, edge = '#B98A4B', o = 1): Shape[] => {
   const e = (a: number, b: number) => `M${x - a} ${y} a${a} ${b} 0 1 0 ${2 * a} 0 a${a} ${b} 0 1 0 ${-2 * a} 0 Z`;
   return [{t: 'path', d: e(rx, ry), fill: '#FFF6E2', grad: ['#FFFDF7', '#FBEBCB', '#F0D5A4'], gdir: 'r', stroke: edge, w: 2, o}, {t: 'path', d: e(rx - 3.5, ry - 3.5), stroke: '#FFFFFF', w: 1.4, o: 0.8}];
 };

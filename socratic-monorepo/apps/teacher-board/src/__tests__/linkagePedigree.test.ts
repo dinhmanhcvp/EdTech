@@ -286,7 +286,8 @@ describe('lỗi phần Sinh đã sửa', () => {
     inside(d.full, 'hỏi');
   });
   it('2n khác 4 thì nói rõ mô hình minh họa', () => {
-    expect(read('Tế bào có 2n = 8 nguyên phân 3 lần. Tính số tế bào con.').told).toContain('Mô hình minh họa tế bào 2n = 4, đề cho 2n = 8.');
+    // có số lần nguyên phân thì có cảnh riêng, đếm đúng bộ nhiễm sắc thể của đề
+    expect(read('Tế bào có 2n = 8 nguyên phân 3 lần. Tính số tế bào con.').fig).toMatchObject({kind: 'double', what: 'cell', num: {k: 3, c: 8}});
     expect(read('Ở lúa 2n = 24, một tế bào giảm phân. Xác định số NST trong giao tử.').told).toContain('đề cho 2n = 24');
   });
   it('gene trên X: cho F1 giao phối thì dựng F1 × F1', () => {

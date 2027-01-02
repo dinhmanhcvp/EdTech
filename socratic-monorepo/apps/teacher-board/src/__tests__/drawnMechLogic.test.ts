@@ -53,7 +53,7 @@ describe('bố cục và lời kể của mọi mô hình cơ học', () => {
       const said = Array.from({length: 121}, (_, i) => d.tell!(p, (i / 120) * d.time!.max, s));
       expect(said.filter((q, i) => i && q !== said[i - 1]).length).toBeLessThanOrEqual(4);
     }
-  });
+  }, 30_000); // quét mọi góc thanh trượt của mọi mô hình cơ học: ca nặng nhất (ba vật, hai ròng rọc) chạy ~7 s trên máy 4 nhân
 });
 
 describe('đòn bẩy', () => {

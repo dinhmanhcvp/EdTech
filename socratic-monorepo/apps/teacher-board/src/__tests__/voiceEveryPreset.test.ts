@@ -295,7 +295,7 @@ describe('lời chung chung trên mọi mô hình', () => {
           if (!name.split(' ').every((w) => w === 'vật' || w === 'của' || (w === 'hình' && /^Xoay/.test(c.label)) || nameOf(c.label, true).includes(w) || c.label.toLowerCase().includes(w))) wrong.push(`${st.id} «tăng ${name}» → ${c.label}`);
         }
     expect(wrong).toEqual([]);
-  });
+  }, 30_000); // quét chéo mọi tên đại lượng × mọi mô hình: ~12 s trên máy 4 nhân, vượt giới hạn mặc định 5 s
 });
 
 describe('câu nói tự nhiên: chạy, đặt lại, từng bước, bộ phận', () => {

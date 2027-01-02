@@ -74,6 +74,8 @@ export default function VoiceBenchPage() {
     const buf = new TranscriptBuffer();
     const t0 = performance.now();
     let firstMs: number | null = null;
+    const trace: string[] = [];
+    const note = (e: string) => trace.length < 40 && trace.push(`${Math.round(performance.now() - t0)} ${e}`);
     let done = false;
     let quiet: ReturnType<typeof setTimeout> | null = null;
     const record = (error?: SttErrorCode) => {
@@ -101,6 +103,7 @@ export default function VoiceBenchPage() {
         firstMs,
         totalMs: Math.round(performance.now() - t0),
         ...(error ? {error} : {}),
+        trace: trace.join(' · '),
       };
       // đọc lại một câu thì thay kết quả cũ của câu đó
       setRows((rs) => [...rs.filter((r) => !(r.which === which && r.set === set && r.i === i)), row]);
@@ -123,6 +126,7 @@ export default function VoiceBenchPage() {
       onFinal: (t) => (buf.addFinal(t), onText()),
       onError: (c) => record(c),
       onEnd: () => record(),
+      onTrace: note,
     });
     timers.current.push(setTimeout(() => (sess.current?.finish ? sess.current.finish() : record()), BENCH_MAX_MS));
   };

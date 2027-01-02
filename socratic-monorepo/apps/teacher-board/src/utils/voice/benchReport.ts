@@ -18,6 +18,8 @@ export interface BenchRow {
   firstMs: number | null;
   totalMs: number;
   error?: string;
+  /** nhật ký sự kiện của bộ nhận giọng: "ms sự kiện" */
+  trace?: string;
 }
 
 export const SETS: Record<SetId, {label: string; list: BenchSentence[]}> = {
@@ -60,6 +62,7 @@ export function benchReport(rows: BenchRow[], env: {ua: string; server: string})
     lines.push(`${r.which === 'chrome' ? 'TD' : 'SV'} ${r.set === 'general' ? 'C' : 'Đ'}${r.i + 1} · lỗi ${pct(r.wer)} (bỏ dấu ${pct(r.werNoTone)})${r.numbersOk === null ? '' : r.numbersOk ? ' · số đúng' : ` · số sai: ${r.detail}`}${r.error ? ` · lỗi ${r.error}` : ''}`);
     lines.push(`  mẫu: ${ref}`);
     lines.push(`  nghe: ${r.heard || '(không có)'}`);
+    if (r.trace && (!r.heard || r.error)) lines.push(`  nhật ký: ${r.trace}`);
   }
   return lines.join('\n');
 }

@@ -83,6 +83,7 @@ import { createVoiceBuild, isQuestion } from '../../utils/voice/voiceBuild';
 import { boardBrief, rephrase } from '../../utils/voice/rephrase';
 import { startStt } from '../../utils/voice/stt/manager';
 import { chromeProvider } from '../../utils/voice/stt/chromeProvider';
+import { isIOS } from '../../utils/voice/stt/platform';
 import { serverProvider, fetchSttStatus, peekSttStatus } from '../../utils/voice/stt/serverProvider';
 import type { SttErrorCode, SttProvider } from '../../utils/voice/stt/types';
 import { isWriting } from '../../utils/writing';
@@ -3217,6 +3218,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     'no-speech': 'Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.',
     network: 'Nhận giọng nói cần Internet; mạng đang chập chờn. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
     'audio-capture': 'Không thấy micro nào trên máy này. Cắm micro hoặc gõ câu hỏi nhé.',
+    silent: 'Micro đang mở nhưng không có tiếng. Chạm mic để thử lại; vẫn vậy thì đóng ứng dụng khác đang dùng micro rồi tải lại trang.',
     'server-unavailable': 'Nhận giọng nói chưa dùng được lúc này. Thầy cô gõ câu hỏi vào ô Hỏi đáp nhé.',
     other: 'Chưa nhận được giọng nói. Chạm mic để thử lại.',
   };
@@ -3303,6 +3305,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
       return tok?.finish ? tok.finish() : stopVoice();
     }
     // Mặc định: nhận giọng của Google có sẵn trong Chrome (không cần khóa); máy chủ (Gemini, dùng khóa) chỉ là dự phòng.
+    // iPhone/iPad: nhận giọng có sẵn là của Apple và hay câm từ phiên thứ hai → dùng Google (Gemini qua máy chủ) trước, Apple dự phòng.
     // Đặt `stt_provider` = chrome | server trong localStorage để ép một bên.
     let pref = 'auto';
     try {
@@ -3312,7 +3315,7 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
     }
     const hasMic = typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
     const useServer = pref !== 'chrome' && hasMic && (pref === 'server' || peekSttStatus()?.available === true);
-    const providers: SttProvider[] = !useServer ? [chromeProvider()] : pref === 'server' ? [serverProvider(), chromeProvider()] : [chromeProvider(), serverProvider()];
+    const providers: SttProvider[] = !useServer ? [chromeProvider()] : pref === 'server' || isIOS() ? [serverProvider(), chromeProvider()] : [chromeProvider(), serverProvider()];
     if (hasMic && pref !== 'chrome') void fetchSttStatus(); // làm tươi trạng thái cho lần sau
 
     let finishing = false;
@@ -3422,7 +3425,15 @@ export const SmartboardCanvas: React.FC<SmartboardCanvasProps> = ({
         if (t.trim()) heard();
         vb.final(t, alts);
       },
-      onFallback: (to) => live() && setVoiceNotice(to === 'chrome' ? 'Nhận giọng nói của máy chủ chưa dùng được, chuyển sang nhận giọng nói của trình duyệt…' : 'Trình duyệt chưa nhận được giọng nói, chuyển sang máy chủ. Mời thầy cô nói lại…'),
+      onFallback: (to) => {
+        if (!live()) return;
+        // đổi bộ nhận giọng: cho đủ 12 giây nghe lại từ đầu
+        if (!gotText && voiceTimerRef.current) {
+          clearTimeout(voiceTimerRef.current);
+          voiceTimerRef.current = setTimeout(() => stopVoice('Chưa nghe thấy gì — chạm mic rồi nói gần micro hơn.'), 12000);
+        }
+        setVoiceNotice(to === 'chrome' ? 'Nhận giọng nói của máy chủ chưa dùng được, chuyển sang nhận giọng nói của trình duyệt. Mời thầy cô nói lại…' : 'Trình duyệt chưa nhận được giọng nói, chuyển sang máy chủ. Mời thầy cô nói lại…');
+      },
       onError: (code) => {
         if (!live()) return;
         if (code === 'not-supported') setIsVoiceQaOpen(true);

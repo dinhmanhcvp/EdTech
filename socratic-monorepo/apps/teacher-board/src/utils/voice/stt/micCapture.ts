@@ -43,7 +43,8 @@ export const captureMic: CaptureFn = async (onFrame) => {
       ctx = new AC();
     }
     // iPhone/Safari (và Chrome khi chưa có thao tác người dùng gần đây) tạo AudioContext ở trạng thái "suspended": không đánh thức thì không có mẫu nào
-    if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
+    // resume() trên iPhone có khi không bao giờ xong: chờ có hạn
+    if (ctx.state === 'suspended') await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]);
     const url = URL.createObjectURL(new Blob([WORKLET], {type: 'application/javascript'}));
     try {
       await ctx.audioWorklet.addModule(url);

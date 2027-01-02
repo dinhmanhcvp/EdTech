@@ -1,7 +1,7 @@
 import type {SttErrorCode, SttHandlers, SttProvider, SttSession} from './types';
 
 /** lỗi của nhà cung cấp đứng trước mà đáng thử nhà kế tiếp (không phải lỗi người dùng phải tự xử lý như quyền micro) */
-const FALLBACK_CODES = new Set<SttErrorCode>(['server-unavailable', 'network', 'not-supported']);
+const FALLBACK_CODES = new Set<SttErrorCode>(['server-unavailable', 'network', 'not-supported', 'silent']);
 
 /**
  * Thử lần lượt các nhà cung cấp: lỗi "nhà cung cấp hỏng" thì chuyển sang nhà kế tiếp (một dòng báo `onFallback`);
@@ -23,6 +23,7 @@ export function startStt(providers: SttProvider[], h: SttHandlers): SttSession {
       onPartial: (t, alts) => live() && h.onPartial(t, alts),
       onFinal: (t, alts) => live() && h.onFinal(t, alts),
       onEnd: () => live() && h.onEnd(),
+      onTrace: (e) => !stopped && h.onTrace?.(`${p.id}:${e}`),
       onError: (code) => {
         if (!live()) return;
         if (FALLBACK_CODES.has(code) && i < providers.length) {

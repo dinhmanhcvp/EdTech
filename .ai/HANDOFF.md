@@ -1,3 +1,11 @@
+# 2027-01-02 — iPhone: chỉ nghe được đoạn nói đầu, từ đoạn sau không có chữ (`apps/teacher-board/src/utils/voice/stt`)
+- **Số đo thật đầu tiên** (người dùng, iPhone, Chrome, `/voice-bench`): câu 1 lỗi 0%, chữ đầu 3,2 s; câu 2 trống, không báo lỗi. Trên iPhone mọi trình duyệt là WebKit: nhận giọng có sẵn là của Apple, không phải Google.
+- **Nguyên nhân (SUY ĐOÁN, chưa xác nhận trên máy thật):** mở phiên mới khi phiên cũ chưa nhả micro thì `start()` êm nhưng phiên câm.
+- **Sửa:** (1) `isIOS()` (`platform.ts`): iPhone/iPad dùng máy chủ Gemini trước khi có, Apple dự phòng; Android/máy tính như cũ. (2) `chromeProvider` trên iOS: chờ phiên cũ `onend` (tối đa 1,5 s) + nghỉ 0,3 s, mỗi phiên một bộ nhận giọng mới, không `audiostart` sau 2,5 s thì mở lại (hai lần liền → lỗi), chưa từng có chữ sau 8 s → lỗi `silent`. (3) `serverProvider`: micro toàn số 0 trong 4 s → `silent`; `AudioContext.resume()` chờ tối đa 1,5 s. (4) `silent` nằm trong nhóm lỗi tự đổi bộ nhận giọng; đổi bộ thì đếm lại 12 s chờ nghe. (5) `SttHandlers.onTrace` + dòng "nhật ký" trong kết quả `/voice-bench` khi câu trống hoặc lỗi.
+- **Test:** `voiceSttIos.test.ts` (9 ca, bộ giả WebKit chỉ cho một phiên giữ micro; cách mở cũ câm ở phiên hai).
+- **Kiểm tra:** tsc sạch; vitest teacher-board 403 tệp / 11426 ca đạt.
+- **Chưa kiểm:** iPhone thật, cả đường Apple lẫn đường Gemini. Nhìn dòng "nhật ký" ở lần đo tới: có `start` mà không `audiostart` = micro bị giữ; có `audiostart` mà không `result` = Apple không trả chữ.
+
 # 2026-12-30 (68) — Mô hình cho đề di truyền (`apps/teacher-board`)
 
 - **Yêu cầu của thầy cô:** làm tiếp mô hình cho đề di truyền.

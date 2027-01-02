@@ -58,6 +58,8 @@ export interface ServerDeps {
 }
 
 const wsUrl = (base: string) => base.replace(/^http/i, 'ws') + '/ws/stt';
+/** micro mở rồi mà chừng này chưa có mẫu nào khác 0 (iPhone: micro còn bị phiên khác giữ): báo `silent` để đổi bộ nhận giọng */
+export const MIC_SILENT_MS = 4000;
 const MAX_QUEUE = 40; // 4 giây âm thanh chờ máy chủ sẵn sàng; quá thì bỏ khung cũ nhất
 
 export function serverProvider(deps: ServerDeps = {}): SttProvider {
@@ -75,8 +77,12 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
       let finishing = false;
       let finishTimer: ReturnType<typeof setTimeout> | null = null;
       const queue: ArrayBuffer[] = [];
+      let sound = false;
+      let soundTimer: ReturnType<typeof setTimeout> | null = null;
 
       const cleanup = (graceful: boolean) => {
+        if (soundTimer) clearTimeout(soundTimer);
+        soundTimer = null;
         if (readyTimer) clearTimeout(readyTimer);
         readyTimer = null;
         if (finishTimer) clearTimeout(finishTimer);
@@ -115,6 +121,10 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
 
       const send = (pcm: Int16Array) => {
         if (stopped || finishing) return;
+        if (!sound && pcm.some((v) => v !== 0)) {
+          sound = true;
+          h.onTrace?.('có tiếng');
+        }
         const buf = pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength) as ArrayBuffer;
         if (ready && ws && ws.readyState === 1) ws.send(buf);
         else {
@@ -145,13 +155,16 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
           }
           if (m.type === 'ready') {
             ready = true;
+            h.onTrace?.('ready');
             if (readyTimer) clearTimeout(readyTimer);
             readyTimer = null;
             for (const b of queue.splice(0)) ws?.send(b);
           } else if (m.type === 'partial') h.onPartial(String(m.text ?? ''));
           else if (m.type === 'final') h.onFinal(String(m.text ?? ''));
-          else if (m.type === 'error') fail(SERVER_CODES[String(m.code)] ?? 'server-unavailable');
-          else if (m.type === 'end') endOk();
+          else if (m.type === 'error') {
+            h.onTrace?.(`error ${m.code}`);
+            fail(SERVER_CODES[String(m.code)] ?? 'server-unavailable');
+          } else if (m.type === 'end') endOk();
         };
         ws.onerror = () => fail(ready ? 'network' : 'server-unavailable');
         ws.onclose = () => fail(ready ? 'network' : 'server-unavailable');
@@ -162,7 +175,10 @@ export function serverProvider(deps: ServerDeps = {}): SttProvider {
             return;
           }
           cap = c;
+          h.onTrace?.('mic');
+          if (!sound) soundTimer = setTimeout(() => !sound && !finishing && fail('silent'), MIC_SILENT_MS);
         } catch (e) {
+          h.onTrace?.(`mic lỗi ${e instanceof MicError ? e.code : 'other'}`);
           fail(e instanceof MicError ? e.code : 'other');
         }
       })();

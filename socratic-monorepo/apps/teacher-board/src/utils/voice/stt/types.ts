@@ -4,9 +4,10 @@
  * - `onFinal(text)`: một đoạn đã CHỐT, mỗi đoạn đúng một lần;
  * - `alts`: các phương án nghe khác của đoạn đó (tốt nhất đứng trước, không gồm `text`); nhà cung cấp không có thì bỏ trống;
  * - `onError(code)`: lỗi dừng phiên; `onEnd()`: phiên đã kết thúc (do người dùng dừng hoặc do nhà cung cấp).
+ * - lỗi `silent`: micro mở được mà không có tiếng / không có chữ nào (iPhone từ phiên thứ hai) → thử nhà cung cấp kế tiếp.
  * Sau `stop()` mọi lời gọi ngược bị bỏ: màn hình không nhận chữ muộn của phiên đã dừng.
  */
-export type SttErrorCode = 'not-supported' | 'not-allowed' | 'no-speech' | 'network' | 'audio-capture' | 'server-unavailable' | 'other';
+export type SttErrorCode = 'not-supported' | 'not-allowed' | 'no-speech' | 'network' | 'audio-capture' | 'server-unavailable' | 'silent' | 'other';
 
 export interface SttHandlers {
   onPartial(text: string, alts?: string[]): void;
@@ -15,6 +16,8 @@ export interface SttHandlers {
   onEnd(): void;
   /** chuyển sang nhà cung cấp dự phòng (để báo người dùng một dòng) */
   onFallback?(to: SttProviderId, reason: SttErrorCode): void;
+  /** nhật ký sự kiện của bộ nhận giọng (trang đo dùng để tìm vì sao không nghe được) */
+  onTrace?(event: string): void;
 }
 
 export interface SttSession {
